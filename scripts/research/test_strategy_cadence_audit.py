@@ -1,6 +1,6 @@
 import unittest
 from datetime import timedelta
-from strategy_cadence_audit import at, classify, expected, report_window
+from strategy_cadence_audit import at, classify, expected, report_window, observed_entry_expiries
 
 
 class CadenceTests(unittest.TestCase):
@@ -26,3 +26,15 @@ class CadenceTests(unittest.TestCase):
         self.assertEqual(report_window("2026-11-28T19:29:59Z",start,end),"before")
         self.assertEqual(report_window(start.timestamp()*1000,start,end),"within")
         self.assertEqual(report_window(end.timestamp()*1000,start,end),"after")
+
+    def test_entry_expiry_counts_the_first_observation_per_signal(self):
+        start = at("2026-11-28T19:00:00Z")
+        end = start + timedelta(hours=1)
+        stamp = int(start.timestamp()*1000)
+        def trade(frame, *times):
+            return {"frame":frame, "bar":12345, "decisions":[
+                {"reason":"Einstiegsfenster abgelaufen","reportedAt":t} for t in times]}
+        trades = [trade("4H",stamp+1000),trade("4H",stamp),trade("1H",stamp-1,stamp+1),
+                  trade("15m",int(end.timestamp()*1000)),{"frame":"30m","bar":12345}]
+        self.assertEqual(observed_entry_expiries(trades,start,end),
+                         [{"frame":"4H","bar":12345,"firstReportedAt":stamp}])
