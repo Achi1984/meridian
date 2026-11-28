@@ -87,6 +87,20 @@ def report_window(as_of, start, end):
     return "within" if stamp < end else "after"
 
 
+def observed_entry_expiries(trades, start, end):
+    # Count each signal on its first recorded expiry, including across audit windows.
+    observed = {}
+    for trade in trades:
+        key = (trade["frame"], trade["bar"])
+        for event in trade.get("decisions", []):
+            if event.get("reason") == "Einstiegsfenster abgelaufen":
+                stamp = event["reportedAt"]
+                observed[key] = min(stamp, observed.get(key, stamp))
+    return [{"frame": frame, "bar": bar, "firstReportedAt": stamp}
+            for (frame, bar), stamp in sorted(observed.items(), key=lambda item: item[1])
+            if report_window(stamp, start, end) == "within"]
+
+
 def inspect(name, start, end):
     path = "/actions/workflows/" + name + ".yml/runs"
     runs = []
@@ -103,6 +117,7 @@ def inspect(name, start, end):
     summary["latestReport"] = {"asOf": data["asOf"], "blob": blob["sha"],
                              "relativeToWindow": report_window(data["asOf"], start, end)}
     if name == "okx-fib-demo":
+        summary["observedEntryExpiries"] = observed_entry_expiries(data["paper"], start, end)
         summary["latestReport"]["frames"] = {k: {f:v.get(f) for f in ("bar","signal","decision")} for k,v in data["frames"].items()}
     elif name == "btc-compound-paper":
         summary["latestReport"]["nextBar"] = data["cursor"]
