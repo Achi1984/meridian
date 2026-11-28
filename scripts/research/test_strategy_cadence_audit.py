@@ -1,6 +1,6 @@
 import unittest
 from datetime import timedelta
-from strategy_cadence_audit import at, classify, expected
+from strategy_cadence_audit import at, classify, expected, report_window
 
 
 class CadenceTests(unittest.TestCase):
@@ -19,3 +19,10 @@ class CadenceTests(unittest.TestCase):
         self.assertEqual(result["withSuccessfulSchedule"],1)
         self.assertEqual(result["withoutSchedule"],1)
         self.assertEqual(result["otherEvents"],{"workflow_dispatch":1})
+
+    def test_latest_report_is_not_evidence_inside_an_earlier_window(self):
+        start = at("2026-11-28T19:30:00Z")
+        end = start + timedelta(days=1)
+        self.assertEqual(report_window("2026-11-28T19:29:59Z",start,end),"before")
+        self.assertEqual(report_window(start.timestamp()*1000,start,end),"within")
+        self.assertEqual(report_window(end.timestamp()*1000,start,end),"after")
