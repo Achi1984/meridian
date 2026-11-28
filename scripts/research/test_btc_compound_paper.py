@@ -37,14 +37,15 @@ class CompoundTest(unittest.TestCase):
             bot["compound"]["balance"]=1100
             stop=100-sign*5
             with patch.object(model,"setup",return_value=(stop,"Signal bestätigt")), patch.object(model,"trail",return_value=stop):
-                model.step(bot,{0:(100,101,99,100)},0,sign,.01)
+                model.step(bot,{0:(100,101,99,100)},0,sign,.01,observed_at=7200000)
                 self.assertEqual(bot["decision"],{"closeMs":model.HOUR,"reason":"Position eröffnet"})
                 pos=bot["position"]
                 self.assertEqual(pos["fundingPerBTC"],0)
                 self.assertAlmostEqual(pos["qty"]["compound"]/pos["qty"]["fixed"],1.1)
                 gap=100-sign*10
-                model.step(bot,{1:(gap,gap+1,gap-1,gap)},1,sign,.001)
+                model.step(bot,{1:(gap,gap+1,gap-1,gap)},1,sign,.001,observed_at=10800000)
                 trade,=bot["trades"]
+                self.assertEqual((trade["entryObservedAt"],trade["exitObservedAt"]),(7200000,10800000))
                 self.assertIsNone(bot["position"])
                 self.assertEqual(bot["decision"]["reason"],"Am Stop geschlossen")
                 self.assertAlmostEqual(trade["exit"],gap*(1-sign*model.SLIP))
@@ -64,3 +65,21 @@ class CompoundTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "receipt missing"):
             model.funding_for_hour(80, {}, schedule)
         self.assertEqual(model.funding_for_hour(80, {80: 0.}, schedule), (0., True))
+
+    def test_legacy_observation_remains_an_upper_bound_across_refreshes(self):
+        import io
+        import json
+        from contextlib import redirect_stdout
+        report = model.cohort(0)
+        report.update(cursor=model.HOUR, asOf=model.HOUR+1000)
+        report["bots"]["Short"]["position"] = {"at":0}
+        for delay in (2,3):
+            with patch.object(model.Path,"exists",return_value=True), \
+                 patch.object(model.Path,"read_text",return_value=json.dumps(report)), \
+                 patch.object(model.time,"time",return_value=model.HOUR/1000+delay), \
+                 patch.object(model,"series",return_value={}), \
+                 patch.object(model,"read",return_value=[dict(ts=model.HOUR, fundingTime=8*model.HOUR,instId=model.SYMBOL)]), \
+                 redirect_stdout(io.StringIO()) as output:
+                model.main()
+            report=json.loads(output.getvalue())
+            self.assertEqual(report["bots"]["Short"]["position"],{"at":0,"entryKnownBy":model.HOUR+1000})

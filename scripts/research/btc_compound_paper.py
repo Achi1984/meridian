@@ -102,7 +102,7 @@ def trail(history,t,sign):
             else min(b[2] for b in window[1:])+3*atr)
 
 
-def step(bot, history, t, sign, rate, funding_known=True):
+def step(bot, history, t, sign, rate, funding_known=True, observed_at=None):
     o,h,l,c = history[t]
     p = bot["position"]
     if p:
@@ -124,6 +124,8 @@ def step(bot, history, t, sign, rate, funding_known=True):
             if min(qty.values())>0:
                 reason = "Position eröffnet"
                 p = bot["position"] = dict(at=t,entry=entry,stop=stop,qty=qty,fundingPerBTC=0.,unverifiedFundingHours=[])
+                if observed_at is not None:
+                    p["entryObservedAt"] = observed_at
     hit = p and (l<=p["stop"] if sign==1 else h>=p["stop"])
     if p:
         price = (min(o,p["stop"]) if sign==1 else max(o,p["stop"])) if hit else c
@@ -143,6 +145,12 @@ def step(bot, history, t, sign, rate, funding_known=True):
                                       fees={k:q*FEE*(fill+p["entry"]) for k,q in p["qty"].items()},
                                       funding={k:q*p["fundingPerBTC"] for k,q in p["qty"].items()},
                                       net={k:q*per_btc for k,q in p["qty"].items()}))
+            trade = bot["trades"][-1]
+            for field in ("entryObservedAt", "entryKnownBy"):
+                if field in p:
+                    trade[field] = p[field]
+            if observed_at is not None:
+                trade["exitObservedAt"] = observed_at
             reason = "Am Stop geschlossen"
             bot["position"] = None
         else:
@@ -158,6 +166,14 @@ def main():
     report = json.loads(path.read_text()) if path.exists() else cohort(now)
     if report["instrument"] != SYMBOL or report["version"] != 1:
         raise ValueError("incompatible cohort")
+    # A saved legacy report proves the position existed by its timestamp.
+    # A later refresh of the same candle cannot prove the first observation.
+    for bot in report["bots"].values():
+        pos = bot["position"]
+        if pos and "entryObservedAt" not in pos and "entryKnownBy" not in pos:
+            saved_at = report.get("asOf")
+            if isinstance(saved_at, int) and pos["at"]+HOUR <= saved_at <= now:
+                pos["entryKnownBy"] = saved_at
     first = report["cursor"]
     # Validate the feed on startup as well. Old bars are warmup only.
     bars = series(min(first,end)-WARMUP*HOUR,end)
@@ -173,10 +189,10 @@ def main():
         for side,sign in (("Long",1),("Short",-1)):
             bot = report["bots"][side]
             rate, known = funding_for_hour(t, rates, schedules) if bot["position"] else (0., True)
-            step(bot,bars,t,sign,rate,known)
+            step(bot,bars,t,sign,rate,known,observed_at=int(time.time()*1000))
         report["cursor"] = t+HOUR
     report["fundingSchedules"] = [item for item in schedules if item[1] >= report["cursor"]]
-    report["asOf"] = now
+    report["asOf"] = int(time.time()*1000)
     print(json.dumps(report,allow_nan=False))
 
 
