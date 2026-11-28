@@ -2,6 +2,7 @@
 import argparse
 import base64
 import json
+import os
 import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -21,7 +22,10 @@ REPORTS = {
 
 def read(path, **params):
     url = API + path + "?" + urlencode(params)
-    req = Request(url, headers={"Accept": "application/vnd.github+json", "User-Agent": "meridian-audit"})
+    headers = {"Accept": "application/vnd.github+json", "User-Agent": "meridian-audit"}
+    if token := os.environ.get("MERIDIAN_AUDIT_TOKEN"):
+        headers["Authorization"] = "Bearer " + token
+    req = Request(url, headers=headers)
     with urlopen(req, timeout=20) as response:
         return json.load(response)
 
