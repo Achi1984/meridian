@@ -67,4 +67,12 @@ jobs:
                   observed = row["observedOperation"]
                   print(f"| {name} | {observed['beforeEvidence']} | {observed['expected']} | {row['withSuccessfulSchedule']} | {observed['withoutSchedule']} |")
           print("\nDie Bewertung beginnt mit einem belegten main-Lauf. Die Inbetriebnahme kann früher erfolgt sein.")
+          print("\nMaximal beobachtete Zeiten im ersten Laufversuch, in Sekunden. Der Solltermin ist geschätzt.\n")
+          print("| Strategie | Solltermin bis Anlage | Anlage bis Jobstart | Strategie-Schritt |")
+          print("|---|---:|---:|---:|")
+          for name, row in audit["workflows"].items():
+              runs = [run for slot in row.get("slots", []) for run in slot["runs"]]
+              values = [max((r[key] for r in runs if r.get(key) is not None), default="–")
+                        for key in ("estimatedTriggerSeconds", "jobWaitSeconds", "strategySeconds")]
+              print(f"| {name} | {values[0]} | {values[1]} | {values[2]} |")
           PY
