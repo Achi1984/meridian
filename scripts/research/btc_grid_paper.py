@@ -118,7 +118,7 @@ def simulate(bars):
             drift,vol,shock=features(window)
             examples.append(((drift,vol*100,shock/4),gain))
     anchor=bars[min(len(bars),cut)-1][3]
-    accounts={k:{"btc":500/anchor,"cash":500,"fills":0,"fees":0.0,"cycles":0,"equity":1000,"peak":1000,"drawdown":0}
+    accounts={k:{"btc":500/anchor,"cash":500,"fills":0,"fees":0.0,"cycles":0,"equity":1000,"peak":1000,"drawdownFraction":0.,"drawdown":0}
               for k in ("fixed","adaptive","model")}
     open_buys = {name: deque() for name in accounts}
     decisions={"full":0,"half":0,"pause":0}
@@ -137,11 +137,13 @@ def simulate(bars):
             equity=settle(a,orders,bars[i],scale,open_buys[name])
             a["equity"]=equity
             a["peak"]=max(a["peak"],equity)
+            a["drawdownFraction"]=max(a["drawdownFraction"],(a["peak"]-equity)/a["peak"])
             a["drawdown"]=max(a["drawdown"],a["peak"]-equity)
     hold_equity = 500 + (500 / anchor) * bars[-1][3]
     results = {}
     for name, account in accounts.items():
         results[name] = {key: round(account[key], 2) for key in ("equity", "drawdown", "fills", "cycles")}
+        results[name]["drawdownFraction"] = account["drawdownFraction"]
         results[name]["fees"] = round(account["fees"], 6)
         results[name]["vsHold"] = round(account["equity"] - hold_equity, 2)
     return {"accounts": results, "holdEquity": round(hold_equity, 2),

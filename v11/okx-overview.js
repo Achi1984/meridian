@@ -45,6 +45,10 @@ function demoRows(report){
 }
 const money=new Intl.NumberFormat('de-AT',{minimumFractionDigits:2,maximumFractionDigits:2});
 const signedMoney=new Intl.NumberFormat('de-AT',{minimumFractionDigits:2,maximumFractionDigits:2,signDisplay:'exceptZero'});
+export function capitalReview(drawdown){
+  if(!Number.isFinite(drawdown)||drawdown<0)return 'Verlustgrenze ungeprüft';
+  return drawdown>=0.1-Number.EPSILON?'Kapitalfreigabe gesperrt · gemeinsame Prüfung erforderlich':'';
+}
 function reviewProgress(minutes,closed,unit){
   if(!Number.isSafeInteger(minutes)||minutes<0||!Number.isSafeInteger(closed)||closed<0)
     return 'Bewertungsfortschritt unbekannt';
@@ -106,6 +110,14 @@ function compoundRows(report,previous){
     const minutes=Number.isSafeInteger(report.start)&&Number.isSafeInteger(report.cursor)
       ?(report.cursor-report.start)/60000:null;
     review.textContent=reviewProgress(minutes,verified,'Trades');
+    for(const [label,arm] of [['Compound',a],['Fixrisiko',fixed]]){
+      const message=capitalReview(arm.drawdown);
+      if(message){
+        const alert=document.createElement('p');
+        alert.textContent=label+' · '+message;
+        details.append(alert);
+      }
+    }
     details.append(detail,review,comparison,difference);
     if(a.closed>0){
       const costs=document.createElement('p');
@@ -133,6 +145,8 @@ function gridRows(report){
       (Number.isSafeInteger(a.cycles)?' · '+a.cycles+' geschlossene Zyklen':'')+
       (Number.isFinite(a.vsHold)?' · '+amount.format(a.vsHold)+' USDT ggü. Halten':'')+
       (Number.isFinite(a.drawdown)?' · Max. Drawdown '+money.format(a.drawdown)+' USDT':'')+
+      (Number.isFinite(a.drawdownFraction)?' · '+(a.drawdownFraction*100).toLocaleString('de-AT',{maximumFractionDigits:2})+' %':'')+
+      (capitalReview(a.drawdownFraction)?' · '+capitalReview(a.drawdownFraction):'')+
       (Number.isFinite(a.fees)?' · Gebühren '+money.format(a.fees)+' USDT':'')+
       ' · '+reviewProgress(Number.isSafeInteger(report.bars)?report.bars*15:null,a.cycles,'Zyklen'));
   });
@@ -146,7 +160,8 @@ function gridRows(report){
 function shortRows(report){
   return [['historyFilter','Mit Historienfilter'],['control','Ohne Historienfilter']].map(([key,name])=>{
     const a=report[key];
-    return row(name,number(a.equity)-1000,'USDT',count(a.open)+' offen · '+count(a.closed)+' geschlossen');
+    const risk=capitalReview(a.drawdownFraction);
+    return row(name,number(a.equity)-1000,'USDT',count(a.open)+' offen · '+count(a.closed)+' geschlossen'+(risk?' · '+risk:''));
   });
 }
 
