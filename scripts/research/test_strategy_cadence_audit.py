@@ -1,4 +1,6 @@
 import unittest
+from unittest.mock import patch
+import strategy_cadence_audit as audit
 from datetime import timedelta
 from strategy_cadence_audit import at, classify, expected, report_window, observed_entry_expiries, measured_slots
 
@@ -52,3 +54,20 @@ class CadenceTests(unittest.TestCase):
         rows = classify(times,[run])["slots"]
         self.assertEqual(measured_slots(rows,[],[run])["withoutSchedule"],2)
         self.assertTrue(rows[0]["operatingEvidence"])
+
+    def test_timing_and_conclusion_use_only_original_scheduled_attempt(self):
+        created="2026-11-28T20:09:44Z"
+        rerun=dict(id=12,event="schedule",created_at=created,run_attempt=2,conclusion="success")
+        first=dict(status="completed",conclusion="failure",run_started_at=created)
+        step=dict(name=audit.STRATEGY_STEPS["okx-short-filter"],started_at="2026-11-28T20:09:50Z",
+                  completed_at="2026-11-28T20:09:54Z",conclusion="failure")
+        jobs={"jobs":[dict(started_at="2026-11-28T20:09:46Z",steps=[step])]}
+        with patch.object(audit,"read",side_effect=[first,jobs]) as read:
+            original=audit.original_schedule("okx-short-filter",rerun)
+        self.assertEqual(read.call_args_list[1].args[0],"/actions/runs/12/attempts/1/jobs")
+        result=classify([at("2026-11-28T19:17:00Z")],[original])
+        row=result["slots"][0]["runs"][0]
+        self.assertEqual(result["withSuccessfulSchedule"],0)
+        self.assertEqual((row["estimatedTriggerSeconds"],row["jobWaitSeconds"],row["strategySeconds"]),(3164,2,4))
+        with patch.object(audit,"read",side_effect=OSError("unavailable")):
+            self.assertEqual(audit.original_schedule("okx-short-filter",rerun)["status"],"unknown")
