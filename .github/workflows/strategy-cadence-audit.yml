@@ -1,0 +1,69 @@
+name: Strategy cadence audit
+on:
+  workflow_dispatch:
+    inputs:
+      end_utc:
+        description: Optional UTC end of the 24-hour window
+        required: false
+        type: string
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/strategy-cadence-audit.yml'
+      - 'scripts/research/strategy_cadence_audit.py'
+  schedule:
+    - cron: '30 19 * * *'
+permissions:
+  actions: read
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify cadence classification
+        run: python -m unittest discover -s scripts/research -p test_strategy_cadence_audit.py
+      - name: Inspect five strategy workflows
+        env:
+          MERIDIAN_AUDIT_TOKEN: ${{ github.token }}
+          WINDOW_END: ${{ inputs.end_utc }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            # Anchor the observation to the UTC slot even if the runner starts late.
+            created=$(GH_TOKEN="$MERIDIAN_AUDIT_TOKEN" gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .created_at)
+            day=${created:0:10}
+            if [[ "${created:11:5}" < "19:30" ]]; then day=$(date -u -d "$day -1 day" +%F); fi
+            args=(--end "${day}T19:30:00Z")
+          elif [[ -n "$WINDOW_END" ]]; then
+            args=(--end "$WINDOW_END")
+          fi
+          python scripts/research/strategy_cadence_audit.py "${args[@]}" > cadence.json
+      - name: Publish audit evidence
+        if: ${{ !cancelled() && hashFiles('cadence.json') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: strategy-cadence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: cadence.json
+          retention-days: 35
+      - name: Show observed runs
+        if: ${{ !cancelled() && hashFiles('cadence.json') != '' }}
+        run: |
+          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          with open("cadence.json") as source:
+              audit = json.load(source)
+          print(audit["start"], "bis", audit["end"], "(UTC)\n")
+          print("| Strategie | Solltermine | Mit erfolgreichem Zeitstart | Ohne beobachteten Zeitstart |")
+          print("|---|---:|---:|---:|")
+          for name, row in audit["workflows"].items():
+              if "error" in row:
+                  print(f"| {name} | Abruf fehlgeschlagen | – | – |")
+              else:
+                  print(f"| {name} | {row['expected']} | {row['withSuccessfulSchedule']} | {row['withoutSchedule']} |")
+          print("\nSolltermine vor Inbetriebnahme können im ersten Prüfzeitraum enthalten sein.")
+          PY
