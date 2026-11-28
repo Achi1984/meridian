@@ -58,12 +58,13 @@ jobs:
           with open("cadence.json") as source:
               audit = json.load(source)
           print(audit["start"], "bis", audit["end"], "(UTC)\n")
-          print("| Strategie | Solltermine | Mit erfolgreichem Zeitstart | Ohne beobachteten Zeitstart |")
-          print("|---|---:|---:|---:|")
+          print("| Strategie | Vor Betriebsnachweis | Bewertete Solltermine | Mit erfolgreichem Zeitstart | Ohne beobachteten Zeitstart |")
+          print("|---|---:|---:|---:|---:|")
           for name, row in audit["workflows"].items():
               if "error" in row:
-                  print(f"| {name} | Abruf fehlgeschlagen | – | – |")
+                  print(f"| {name} | Abruf fehlgeschlagen | – | – | – |")
               else:
-                  print(f"| {name} | {row['expected']} | {row['withSuccessfulSchedule']} | {row['withoutSchedule']} |")
-          print("\nSolltermine vor Inbetriebnahme können im ersten Prüfzeitraum enthalten sein.")
+                  observed = row["observedOperation"]
+                  print(f"| {name} | {observed['beforeEvidence']} | {observed['expected']} | {row['withSuccessfulSchedule']} | {observed['withoutSchedule']} |")
+          print("\nDie Bewertung beginnt mit einem belegten main-Lauf. Die Inbetriebnahme kann früher erfolgt sein.")
           PY

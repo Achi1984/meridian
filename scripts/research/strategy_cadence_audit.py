@@ -105,6 +105,22 @@ def observed_entry_expiries(trades, start, end):
             if report_window(stamp, start, end) == "within"]
 
 
+def measured_slots(rows, previous_runs, runs):
+    # A main-branch run proves existence by its creation time. Earlier deployment is possible.
+    evidence = [r for r in [*previous_runs, *runs] if r["event"] in ("schedule", "push", "workflow_dispatch")]
+    first = min(evidence, key=lambda r: at(r["created_at"]), default=None)
+    first_at = at(first["created_at"]) if first else None
+    measured = []
+    for row in rows:
+        # A delayed first schedule still proves a launch for the slot it was assigned to.
+        row["operatingEvidence"] = bool(row["runs"]) or (first_at is not None and at(row["slot"]) >= first_at)
+        if row["operatingEvidence"]:
+            measured.append(row)
+    return {"evidenceRun": {"id": first["id"], "createdAt": first["created_at"]} if first else None,
+            "expected": len(measured), "beforeEvidence": len(rows) - len(measured),
+            "withoutSchedule": sum(not row["runs"] for row in measured)}
+
+
 def inspect(name, start, end):
     path = "/actions/workflows/" + name + ".yml/runs"
     runs = []
@@ -116,6 +132,13 @@ def inspect(name, start, end):
             break
         page += 1
     summary = classify(list(expected(name, start, end)), runs)
+    # A single prior main push suffices; if absent, also check dispatch and scheduled history.
+    previous = []
+    for event in ("push", "workflow_dispatch", "schedule"):
+        previous = read(path, branch="main", event=event, created="<"+iso(start), per_page=1)["workflow_runs"]
+        if previous:
+            break
+    summary["observedOperation"] = measured_slots(summary["slots"], previous, runs)
     blob = read("/contents/" + REPORTS[name] + ".json", ref="paper-dashboard-data")
     data = json.loads(base64.b64decode(blob["content"]))
     summary["latestReport"] = {"asOf": data["asOf"], "blob": blob["sha"],
