@@ -100,6 +100,24 @@ function compoundRows(report,previous){
       stamp.textContent='Ausgewerteter Kerzenschluss · '+localTime.format(bot.decision.closeMs)+' Wien';
       details.append(stamp);
     }
+    const latest=bot.position||bot.trades?.at(-1);
+    if(latest){
+      const stamp=ms=>localTime.format(ms)+' Wien';
+      const entry=latest.at??latest.entryBar;
+      if(Number.isSafeInteger(entry)){
+        const trace=document.createElement('p');
+        const parts=['Modellierter Einstieg '+stamp(entry)];
+        if(Number.isSafeInteger(latest.entryObservedAt))parts.push('erfasst '+stamp(latest.entryObservedAt));
+        else if(Number.isSafeInteger(latest.entryKnownBy))parts.push('spätestens belegt '+stamp(latest.entryKnownBy));
+        else parts.push('Erfassungszeit unbekannt');
+        if(Number.isSafeInteger(latest.exitBar)){
+          parts.push('Ausstieg in der Stundenkerze ab '+stamp(latest.exitBar));
+          if(Number.isSafeInteger(latest.exitObservedAt))parts.push('Ausstieg erfasst '+stamp(latest.exitObservedAt));
+        }
+        trace.textContent=parts.join(' · ');
+        details.append(trace);
+      }
+    }
     const difference=document.createElement('p');
     difference.textContent='Kontowert gegenüber Fixrisiko · '+signedMoney.format(number(a.equity)-number(fixed.equity))+' USDT';
     const review=document.createElement('p');
