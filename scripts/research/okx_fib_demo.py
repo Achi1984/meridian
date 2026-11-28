@@ -8,7 +8,7 @@ from decimal import Decimal as D
 
 from okx_demo_preflight import INSTRUMENT, NAMES, VenueError, check, get, request
 from okx_demo_round_trip import SIZE, ORDER
-from okx_filter_demo import quote, read_order
+from okx_filter_demo import funding_between_orders, quote, read_order
 
 FRAMES = {"4H": 240, "1H": 60, "30m": 30, "15m": 15}
 FEE = D(".0005")
@@ -139,7 +139,7 @@ def reconcile(keys, trade):
         return
     if D(row["accFillSz"])!=SIZE or row["feeCcy"]!="USDC":
         raise ValueError("unexpected entry fill")
-    trade.update(state="filled",fill=row["avgPx"])
+    trade.update(state="filled",fill=row["avgPx"],entryOrder=row["ordId"])
     entry_time = fill_time(row)
     if entry_time is not None:
         trade["entryFillAt"] = entry_time
@@ -158,12 +158,14 @@ def reconcile(keys, trade):
     if len(ids)!=1 or not ids[0]:
         return
     close, = get(ORDER,keys,instId=INSTRUMENT,ordId=ids[0])
-    if (close["state"]=="filled" and close["instId"]==INSTRUMENT and close["side"]!=trade["side"]
+    if (close["state"]=="filled" and close["instId"]==INSTRUMENT and close["ordId"]==ids[0]
+            and close["side"]==({"buy":"sell","sell":"buy"}[trade["side"]])
             and D(close["accFillSz"])==SIZE and close["feeCcy"]=="USDC"):
         exit_time = fill_time(close)
         if exit_time is not None:
             trade["exitFillAt"] = exit_time
-        trade.update(state="closed",exit=close["avgPx"],afterFees=str(D(close["pnl"])+D(close["fee"])+D(row["fee"])))
+        trade.update(state="closed",exit=close["avgPx"],exitOrder=close["ordId"],
+                     entryFeeUSDC=row["fee"],exitFeeUSDC=close["fee"],grossUSDC=close["pnl"],afterFees=str(D(close["pnl"])+D(close["fee"])+D(row["fee"])))
 
 
 def execute(keys, journal, trade, price):
@@ -190,9 +192,7 @@ def execute(keys, journal, trade, price):
     journal.save()
 
 
-def main():
-    keys=tuple(os.environ[n] for n in NAMES)
-    journal=Journal()
+def scan(keys, journal):
     data=journal.data
     contracts=get("/api/v5/account/instruments",keys,instType="FUTURES",instId=INSTRUMENT)
     contract,=contracts
@@ -287,6 +287,26 @@ def entry_decision(trade, rows, price, now):
     if not worthwhile(price, stop, target, sign):
         return "Chance/Risiko nach Gebühren zu gering"
     return "Einstieg freigegeben"
+
+
+def reconcile_closed_funding(keys, journal):
+    for trade in journal.data["demo"]:
+        if trade["state"] != "closed" or trade.get("demoNetUSDC") is not None:
+            continue
+        opened = trade.get("entryFillAt") or trade.get("reservedAt")
+        if not opened or not trade.get("entryOrder") or not trade.get("exitOrder"):
+            continue
+        funding = funding_between_orders(keys, {**trade, "openedMs": opened})
+        if funding is not None:
+            trade.update(fundingUSDC=str(funding), demoNetUSDC=str(D(trade["afterFees"])+funding))
+            journal.save()
+
+
+def main():
+    keys = tuple(os.environ[n] for n in NAMES)
+    journal = Journal()
+    scan(keys, journal)
+    reconcile_closed_funding(keys, journal)
 
 
 if __name__=="__main__":

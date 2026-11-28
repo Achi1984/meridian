@@ -302,7 +302,9 @@ export function createFibComparison() {
         const closed=paper.filter(t=>t.state==='closed');
         const realized=closed.reduce((sum,t)=>sum+num(t.net),0);
         const demoClosed=demo.filter(t=>t.state==='closed');
-        const demoNet=demoClosed.reduce((sum,t)=>sum+num(t.afterFees),0);
+        const afterFees=demoClosed.reduce((sum,t)=>sum+num(t.afterFees),0);
+        const pendingFunding=demoClosed.filter(t=>t.demoNetUSDC==null).length;
+        const demoNet=demoClosed.reduce((sum,t)=>sum+num(t.demoNetUSDC),0);
         const stale=Date.now()-report.asOf>35*60000;
         const uncertain=last?.state==='reserved'||last?.state==='rejected';
         const dot=stale||uncertain?'🟡':'🟢';
@@ -344,7 +346,11 @@ export function createFibComparison() {
             if(order.reservedAt)add('Order reserviert · '+stamp(order.reservedAt));
             if(order.fill)add('Einstieg bestätigt · '+order.fill+' USD'+(order.entryFillAt?' · '+stamp(order.entryFillAt):''));
             if(order.exit)add('Ausstieg bestätigt · '+order.exit+' USD'+(order.exitFillAt?' · '+stamp(order.exitFillAt):''));
-            if(order.state==='closed')add('Ergebnis nach Handelsgebühren · '+signed(num(order.afterFees))+' USDC');
+            if(order.state==='closed'){
+              add('Ergebnis nach Handelsgebühren · '+signed(num(order.afterFees))+' USDC');
+              if(order.demoNetUSDC==null)add('Funding-Abgleich offen');
+              else add('Funding '+signed(num(order.fundingUSDC))+' USDC · Netto '+signed(num(order.demoNetUSDC))+' USDC');
+            }
             if(!['filled','closed'].includes(order.state))add('Orderstatus · '+(states[order.state]||'Unbekannt'));
           }
           trace.dataset.signalBar=String(latestSignal.bar);
@@ -353,7 +359,8 @@ export function createFibComparison() {
         }
         if(last?.state==='reserved')line('Orderabgleich','Bestätigung ausständig · weitere Einstiege gesperrt');
         line('Letzte OKX-Demoorder dieses Zeitrahmens',last?states[last.state]+' · '+side(last):'Keine Order');
-        line('Demo realisiert nach Handelsgebühren',signed(demoNet)+' USDC · '+demoClosed.length+' geschlossen',demoNet);
+        line('Demo realisiert nach Handelsgebühren',signed(afterFees)+' USDC · '+demoClosed.length+' geschlossen',afterFees);
+        if(demoClosed.length)line('Demo netto inkl. Funding',pendingFunding?'Offen · Funding-Beleg fehlt bei '+pendingFunding+(pendingFunding===1?' Abschluss':' Abschlüssen'):signed(demoNet)+' USDC',pendingFunding?0:demoNet);
         if(last?.fill)line('Demo-Einstieg / Stop / Ziel',[last.fill,last.stop,last.target].map(x=>fmt(num(x))).join(' / ')+' USD');
         const floating=open?(open.side==='buy'?1:-1)*(num(mark?.price)-num(open.entry))*num(mark?.sizeBTC)-
           (num(mark?.price)+num(open.entry))*num(mark?.sizeBTC)*num(mark?.feeRate):0;

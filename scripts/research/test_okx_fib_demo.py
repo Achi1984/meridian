@@ -108,11 +108,34 @@ class JournalTraceTests(unittest.TestCase):
 
     def test_closed_demo_records_venue_receipts_and_fees(self):
         trade = dict(id="demo1", side="buy", state="reserved")
-        entry = dict(state="filled", accFillSz=str(fib.SIZE), feeCcy="USDC", avgPx="100", fee="-0.01", fillTime="1000")
+        entry = dict(ordId="entry1",state="filled", accFillSz=str(fib.SIZE), feeCcy="USDC", avgPx="100", fee="-0.01", fillTime="1000")
         protection = dict(instId=fib.INSTRUMENT, algoClOrdId="demo1P", state="effective", ordIdList=["exit1"])
-        exit_fill = dict(state="filled", instId=fib.INSTRUMENT, side="sell", accFillSz=str(fib.SIZE),
+        exit_fill = dict(ordId="exit1",state="filled", instId=fib.INSTRUMENT, side="sell", accFillSz=str(fib.SIZE),
                          feeCcy="USDC", avgPx="110", pnl="1", fee="-0.02", fillTime="2000")
         with patch.object(fib,"read_order",return_value=entry), patch.object(fib,"get",side_effect=[[protection],[exit_fill]]):
             fib.reconcile((),trade)
         self.assertEqual((trade["state"],trade["entryFillAt"],trade["exitFillAt"],trade["afterFees"]),
                          ("closed",1000,2000,"0.97"))
+
+        self.assertEqual((trade["entryOrder"], trade["exitOrder"]), ("entry1","exit1"))
+        journal = Mock()
+        journal.data = {"demo":[trade]}
+        with patch.object(fib,"funding_between_orders",side_effect=[None,D("-0.03")]) as bills:
+            fib.reconcile_closed_funding((),journal)
+            self.assertNotIn("demoNetUSDC",trade)
+            fib.reconcile_closed_funding((),journal)
+            fib.reconcile_closed_funding((),journal)
+            self.assertEqual(bills.call_count,2)
+            self.assertEqual(trade["demoNetUSDC"],"0.94")
+            journal.save.assert_called_once()
+
+    def test_zero_funding_and_missing_legacy_receipts(self):
+        complete=dict(state="closed",entryOrder="1",exitOrder="2",reservedAt=123,afterFees="1.25")
+        legacy=dict(state="closed",afterFees="2")
+        journal=Mock()
+        journal.data={"demo":[legacy,complete]}
+        with patch.object(fib,"funding_between_orders",return_value=D("0")) as bills:
+            fib.reconcile_closed_funding((),journal)
+            bills.assert_called_once()
+        self.assertNotIn("demoNetUSDC",legacy)
+        self.assertEqual(complete["demoNetUSDC"],"1.25")
