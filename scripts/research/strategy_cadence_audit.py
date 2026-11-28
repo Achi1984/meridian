@@ -80,6 +80,13 @@ def classify(slots, runs):
             "withoutSchedule": sum(not slot["runs"] for slot in rows), "otherEvents": others, "slots": rows}
 
 
+def report_window(as_of, start, end):
+    stamp = datetime.fromtimestamp(as_of/1000, timezone.utc) if isinstance(as_of, (float,int)) else at(as_of)
+    if stamp < start:
+        return "before"
+    return "within" if stamp < end else "after"
+
+
 def inspect(name, start, end):
     path = "/actions/workflows/" + name + ".yml/runs"
     runs = []
@@ -93,7 +100,8 @@ def inspect(name, start, end):
     summary = classify(list(expected(name, start, end)), runs)
     blob = read("/contents/" + REPORTS[name] + ".json", ref="paper-dashboard-data")
     data = json.loads(base64.b64decode(blob["content"]))
-    summary["latestReport"] = {"asOf": data["asOf"], "blob": blob["sha"]}
+    summary["latestReport"] = {"asOf": data["asOf"], "blob": blob["sha"],
+                             "relativeToWindow": report_window(data["asOf"], start, end)}
     if name == "okx-fib-demo":
         summary["latestReport"]["frames"] = {k: {f:v.get(f) for f in ("bar","signal","decision")} for k,v in data["frames"].items()}
     elif name == "btc-compound-paper":

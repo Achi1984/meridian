@@ -61,8 +61,17 @@ export function upsertOkxPortfolioAuthority(current={},valueUsd,opts={}){
   if(Number.isFinite(existingTs)&&existingTs>sourceTs){
     return{ok:true,changed:false,reason:'existing_okx_authority_newer',data:next,currentRevision,nextRevision:currentRevision,updatedAt:existing.updatedAt||null,okxValueUsd:num(existing?.valueUsd??existing?.value),source:String(existing?.source||'UNKNOWN')};
   }
+  const sameApiSource=source==='OKX_READ_API_ASSET_VALUATION' && existing?.source===source;
+  if(sameApiSource && existingTs===sourceTs){
+    if(num(existing.valueUsd??existing.value)!==value)return{ok:false,error:'conflicting_okx_valuation',currentRevision};
+    return{ok:true,changed:false,reason:'same_okx_observation',data:next,currentRevision,nextRevision:currentRevision,updatedAt:now,okxValueUsd:value,source};
+  }
+  const row={venue:'OKX',valueUsd:value,value,updatedAt:now,source};
+  if(sameApiSource && Number.isFinite(existingTs) && existingTs<sourceTs){
+    row.previousReadAt=new Date(existingTs).toISOString();
+  }
   const kept=rows.filter(x=>clean(x?.venue||x?.name).toLowerCase()!=='okx');
-  next.portfolio.manualVenueBalances=[...kept,{venue:'OKX',valueUsd:value,value,updatedAt:now,source}];
+  next.portfolio.manualVenueBalances=[...kept,row];
   next.portfolio.okxAuthorityAt=now;
   next.portfolio.okxAuthoritySource=source;
   next.privateUpdateSource=privateUpdateSource;
