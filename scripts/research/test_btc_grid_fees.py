@@ -12,3 +12,16 @@ class GridFeeTests(unittest.TestCase):
         self.assertEqual(account["fills"], 2)
         self.assertAlmostEqual(account["fees"], 50*FEE)
         self.assertAlmostEqual(equity, 1000+20/99+30/101-50*FEE)
+
+    def test_completed_cycles_use_prior_buys_and_require_full_exit(self):
+        from collections import deque
+        lots = deque()
+        a = {"cash": 500, "btc": 5, "fills": 0, "fees": 0., "cycles": 0}
+        bar = (100, 110, 90, 100)
+        settle(a, [(1, 100, 20), (-1, 100, 20)], bar, 1, lots)
+        self.assertEqual(a["cycles"], 0)
+        settle(a, [(-1, 100, 5)], bar, 1, lots)
+        self.assertEqual(a["cycles"], 0)
+        settle(a, [(-1, 100, 20)], bar, 1, lots)
+        self.assertEqual(a["cycles"], 1)
+        self.assertFalse(lots)

@@ -56,3 +56,11 @@ class CompoundTest(unittest.TestCase):
                     self.assertAlmostEqual(trade["net"][arm],gross-trade["fees"][arm]+trade["funding"][arm])
                 self.assertLess(trade["net"]["fixed"],-5)
                 self.assertGreater(bot["fixed"]["drawdown"],0)
+
+    def test_announced_settlement_requires_a_receipt_even_for_zero(self):
+        schedule = [[10, 80]]
+        self.assertEqual(model.funding_for_hour(40, {}, schedule), (0., True))
+        self.assertEqual(model.funding_for_hour(90, {}, schedule), (0., False))
+        with self.assertRaisesRegex(ValueError, "receipt missing"):
+            model.funding_for_hour(80, {}, schedule)
+        self.assertEqual(model.funding_for_hour(80, {80: 0.}, schedule), (0., True))
