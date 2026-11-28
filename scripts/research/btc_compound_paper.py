@@ -67,6 +67,16 @@ def funding(first, end):
     return rates
 
 
+def funding_for_hour(t, rates, schedules):
+    if t in rates:
+        return rates[t], True
+    # An announced settlement requires a receipt, including for a genuine zero.
+    if any(end == t for _, end in schedules):
+        raise ValueError("scheduled funding receipt missing")
+    covered = any(observed <= t < end for observed, end in schedules)
+    return 0., covered
+
+
 def setup(history, t, sign):
     # Aggregate UTC-aligned, fully closed 4h candles. Compare adjacent 3-bar ranges.
     closed = t // (4*HOUR) * 4*HOUR
@@ -92,11 +102,13 @@ def trail(history,t,sign):
             else min(b[2] for b in window[1:])+3*atr)
 
 
-def step(bot, history, t, sign, rate):
+def step(bot, history, t, sign, rate, funding_known=True):
     o,h,l,c = history[t]
     p = bot["position"]
     if p:
         reason = "Position gehalten"
+        if not funding_known:
+            p.setdefault("unverifiedFundingHours", []).append(t)
         p["fundingPerBTC"] -= sign*o*rate
     else:
         stop, reason = setup(history,t,sign)
@@ -111,7 +123,7 @@ def step(bot, history, t, sign, rate):
             reason = "Risikobudget erschöpft"
             if min(qty.values())>0:
                 reason = "Position eröffnet"
-                p = bot["position"] = dict(at=t,entry=entry,stop=stop,qty=qty,fundingPerBTC=0.)
+                p = bot["position"] = dict(at=t,entry=entry,stop=stop,qty=qty,fundingPerBTC=0.,unverifiedFundingHours=[])
     hit = p and (l<=p["stop"] if sign==1 else h>=p["stop"])
     if p:
         price = (min(o,p["stop"]) if sign==1 else max(o,p["stop"])) if hit else c
@@ -127,6 +139,7 @@ def step(bot, history, t, sign, rate):
                 a["closed"] += 1
         if hit:
             bot["trades"].append(dict(entryBar=p["at"],exitBar=t,entry=p["entry"],exit=fill,
+                                      unverifiedFundingHours=p.get("unverifiedFundingHours"),
                                       fees={k:q*FEE*(fill+p["entry"]) for k,q in p["qty"].items()},
                                       funding={k:q*p["fundingPerBTC"] for k,q in p["qty"].items()},
                                       net={k:q*per_btc for k,q in p["qty"].items()}))
@@ -149,10 +162,20 @@ def main():
     # Validate the feed on startup as well. Old bars are warmup only.
     bars = series(min(first,end)-WARMUP*HOUR,end)
     rates = funding(first,end) if first<end else {}
+    schedules = report.get("fundingSchedules", [])
+    quote, = read("public/funding-rate", instId=SYMBOL)
+    observed, due = int(quote["ts"]), int(quote["fundingTime"])
+    if quote["instId"] != SYMBOL or observed > now+60000 or due % HOUR:
+        raise ValueError("invalid funding schedule")
+    if observed < due and [observed, due] not in schedules:
+        schedules.append([observed, due])
     for t in range(first,end,HOUR):
         for side,sign in (("Long",1),("Short",-1)):
-            step(report["bots"][side],bars,t,sign,rates.get(t,0))
+            bot = report["bots"][side]
+            rate, known = funding_for_hour(t, rates, schedules) if bot["position"] else (0., True)
+            step(bot,bars,t,sign,rate,known)
         report["cursor"] = t+HOUR
+    report["fundingSchedules"] = [item for item in schedules if item[1] >= report["cursor"]]
     report["asOf"] = now
     print(json.dumps(report,allow_nan=False))
 

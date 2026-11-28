@@ -1,4 +1,5 @@
 """Fixed forward BTC-USDT spot comparison. No order or private API access."""
+from collections import deque
 import json
 import math
 import statistics
@@ -8,13 +9,12 @@ from okx_rejection_paper import read
 
 START = 1795881600000  # 28 November 2026 16:00 UTC
 BAR = 900000
-END = START + 2 * 86400000
 FEE = .001
 SLIP = .0003
 
 
 def candles(now):
-    cursor = min(now, END)
+    cursor = now
     bars = {}
     first = START - 7 * 86400000
     while cursor > first:
@@ -22,13 +22,13 @@ def candles(now):
         if not batch:
             break
         for t, o, h, l, c, *rest in batch:
-            if rest[-1] == "1" and first <= int(t) and int(t)+BAR <= min(now, END):
+            if rest[-1] == "1" and first <= int(t) and int(t)+BAR <= now:
                 bars[int(t)] = tuple(map(float, (o,h,l,c)))
         older = min(int(row[0]) for row in batch)
         if older >= cursor:
             raise ValueError("pagination")
         cursor = older
-    expected = list(range(first, min(now, END)//BAR*BAR, BAR))
+    expected = list(range(first, now//BAR*BAR, BAR))
     if sorted(bars) != expected:
         raise ValueError("Incomplete 15m history")
     return [bars[t] for t in expected]
@@ -65,10 +65,11 @@ def quotes(window, account, fixed, anchor):
             (-1,ask,min(sell,max(0,(share-.25)*wealth)))]
 
 
-def settle(account, orders, bar, scale):
+def settle(account, orders, bar, scale, open_buys=None):
     _,high,low,close = bar
     # Require penetration beyond the limit. Reserve both orders from pre-bar inventory.
     cash, btc = account["cash"], account["btc"]
+    bought = 0.0
     for side,limit,size in orders:
         qty=size*scale/limit
         if qty<=0 or (side==1 and low>=limit*(1-SLIP)) or (side==-1 and high<=limit*(1+SLIP)):
@@ -84,6 +85,21 @@ def settle(account, orders, bar, scale):
         account["cash"]-=side*qty*limit+fee
         account["fees"]+=fee
         account["fills"]+=1
+        if open_buys is not None:
+            if side == 1:
+                bought += qty
+            else:
+                remaining = qty
+                while remaining > 0 and open_buys:
+                    matched = min(remaining, open_buys[0])
+                    remaining -= matched
+                    open_buys[0] -= matched
+                    if open_buys[0] <= 1e-14:
+                        open_buys.popleft()
+                        account["cycles"] += 1
+    # Same-bar order sequence is unknown. Match sells only to earlier buys.
+    if open_buys is not None and bought:
+        open_buys.append(bought)
     return account["cash"]+account["btc"]*close
 
 
@@ -102,8 +118,9 @@ def simulate(bars):
             drift,vol,shock=features(window)
             examples.append(((drift,vol*100,shock/4),gain))
     anchor=bars[min(len(bars),cut)-1][3]
-    accounts={k:{"btc":500/anchor,"cash":500,"fills":0,"fees":0.0,"equity":1000,"peak":1000,"drawdown":0}
+    accounts={k:{"btc":500/anchor,"cash":500,"fills":0,"fees":0.0,"cycles":0,"equity":1000,"peak":1000,"drawdown":0}
               for k in ("fixed","adaptive","model")}
+    open_buys = {name: deque() for name in accounts}
     decisions={"full":0,"half":0,"pause":0}
     for i in range(cut,len(bars)):
         window=bars[i-16:i]
@@ -117,14 +134,14 @@ def simulate(bars):
                 score=statistics.mean(g for _,g in near) if len(near)==15 else 0
                 scale=1 if score>.02 else .5 if score>0 else 0
                 decisions[{1:"full",.5:"half",0:"pause"}[scale]]+=1
-            equity=settle(a,orders,bars[i],scale)
+            equity=settle(a,orders,bars[i],scale,open_buys[name])
             a["equity"]=equity
             a["peak"]=max(a["peak"],equity)
             a["drawdown"]=max(a["drawdown"],a["peak"]-equity)
     hold_equity = 500 + (500 / anchor) * bars[-1][3]
     results = {}
     for name, account in accounts.items():
-        results[name] = {key: round(account[key], 2) for key in ("equity", "drawdown", "fills")}
+        results[name] = {key: round(account[key], 2) for key in ("equity", "drawdown", "fills", "cycles")}
         results[name]["fees"] = round(account["fees"], 6)
         results[name]["vsHold"] = round(account["equity"] - hold_equity, 2)
     return {"accounts": results, "holdEquity": round(hold_equity, 2),
@@ -134,5 +151,6 @@ def simulate(bars):
 if __name__=="__main__":
     now=int(time.time()*1000)
     report=simulate(candles(now))
-    report.update(asOf=min(now,END),phase="planned" if now<START else "final" if now>=END else "running")
+    report.update(asOf=now, lastClose=START+report["bars"]*BAR if report["bars"] else None,
+                  phase="planned" if now<START else "running")
     print(json.dumps(report,indent=2))

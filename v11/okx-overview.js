@@ -98,6 +98,12 @@ function compoundRows(report,previous){
         costs.textContent='Geschlossene Compound-Trades · Gebühren '+amount.format(fees)+' USDT · modelliertes Funding '+amount.format(funding)+' USDT';
       }else costs.textContent='Kostenaufschlüsselung für geschlossene Trades unvollständig';
       details.append(costs);
+      if(!Array.isArray(trades)||trades.length!==a.closed||trades.some(t=>
+        !Array.isArray(t.unverifiedFundingHours)||t.unverifiedFundingHours.length>0)){
+        const warning=document.createElement('p');
+        warning.textContent='Funding ungeklärt · betroffene Trades von der Rangliste ausgenommen';
+        details.append(warning);
+      }
     }
     return details;
   });
@@ -106,6 +112,7 @@ function gridRows(report){
   const rows= [['fixed','Fest'],['adaptive','Adaptiv'],['model','KI-Filter']].map(([key,name])=>{
     const a=report.accounts[key];
     return row(name,number(a.equity)-1000,'USDT',count(a.fills)+' Ausführungen'+
+      (Number.isSafeInteger(a.cycles)?' · '+a.cycles+' geschlossene Zyklen':'')+
       (Number.isFinite(a.vsHold)?' · '+amount.format(a.vsHold)+' USDT ggü. Halten':'')+
       (Number.isFinite(a.drawdown)?' · Max. Drawdown '+money.format(a.drawdown)+' USDT':'')+
       (Number.isFinite(a.fees)?' · Gebühren '+money.format(a.fees)+' USDT':''));
@@ -177,7 +184,9 @@ export function createOkxOverview(fibonacci){
           const hours=(report.cursor-report.start)/3600000;
           if(Number.isSafeInteger(hours)&&hours>=0)coverage=' · '+hours+' ausgewertete Stundenkerze'+(hours===1?'':'n');
         }
-        status.textContent=light+' '+label+' · '+localTime.format(time)+' Wien'+coverage;
+        const close=render===gridRows?report.lastClose:render===compoundRows&&report.cursor>report.start?report.cursor:null;
+        if(Number.isSafeInteger(close))coverage+=' · Kerzenschluss '+localTime.format(close)+' Wien';
+        status.textContent=light+' '+label+' · Bericht '+localTime.format(time)+' Wien'+coverage;
       }catch{
         status.textContent='⚪ Daten derzeit nicht verfügbar';
         rows.replaceChildren();
