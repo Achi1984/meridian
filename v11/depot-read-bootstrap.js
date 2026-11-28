@@ -11,6 +11,14 @@ export function displayedPositionSize(row){
   return Number.isFinite(row.netSize)?Math.abs(row.netSize):leg;
 }
 
+export function commandTotalUsd(pionex,ledger,okx,quote,now){
+  if(![pionex,ledger,okx].every(x=>Number.isFinite(x?.value)&&x.value>=0&&x.until>=now)||
+     !['USD','USDT'].includes(pionex.currency)||ledger.currency!=='USDT'||
+     !Number.isFinite(quote?.price)||quote.price<=0||!(quote.until>now))return null;
+  const total=(pionex.currency==='USD'?pionex.value:pionex.value*quote.price)+ledger.value*quote.price+okx.value;
+  return Number.isFinite(total)?total:null;
+}
+
 function mountAccountPanels(doc,root,access,now){
   const el=(tag,text)=>{const node=doc.createElement(tag);if(text!==undefined)node.textContent=text;return node;};
   const command=doc.getElementById('view-command'),card=el('section'),value=el('strong','—'),note=el('p');
@@ -31,16 +39,50 @@ function mountAccountPanels(doc,root,access,now){
   symbol.value='BTC_USDT';symbol.required=true;submit.type='submit';form.append(market,symbol,submit);
   root.append(panel);
   let active=null,pionex=null,ledger=null,okx=null,expiry=null;
+  let quote=null,request=null,retryAt=0,closed=false;
+  function clearQuote(){
+    request?.abort();request=null;quote=null;retryAt=0;
+  }
+  async function refreshQuote(){
+    const ctl=new AbortController();
+    request=ctl;
+    const timeout=setTimeout(()=>ctl.abort(),8000);
+    try{
+      const response=await fetch('https://api.exchange.coinbase.com/products/USDT-USD/ticker',{
+        credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:ctl.signal
+      });
+      if(!response.ok)throw Error('quote');
+      const data=await response.json(),at=Date.parse(data.time),price=Number(data.price);
+      if(request!==ctl)return;
+      if(typeof data.price!=='string'||!Number.isFinite(price)||price<=0||!Number.isFinite(at)||at>now()||at+180000<=now())throw Error('quote');
+      quote={price,until:at+180000};
+    }catch{if(request===ctl)quote=null;}
+    finally{
+      clearTimeout(timeout);
+      if(request===ctl){request=null;retryAt=now()+15000;render();}
+    }
+  }
   const fmt=new Intl.NumberFormat('de-AT',{minimumFractionDigits:2,maximumFractionDigits:2});
   function render(){
     clearTimeout(expiry);
+    if(closed)return;
     const t=now(),missing=[];
     for(const [label,item] of [['Pionex',pionex],['Ledger',ledger],['OKX',okx]]){
       if(!item||item.until<t)missing.push(label);
     }
-    value.textContent=missing.length?'—':fmt.format(pionex.value+ledger.value+okx.value)+' USD/USDT';
+    if(!missing.length && !['USD','USDT'].includes(pionex.currency))missing.push('Pionex-Währung');
+    if(!missing.length && ledger.currency!=='USDT')missing.push('Ledger-Währung');
+    if(!missing.length && (!quote||quote.until<=t)){
+      missing.push('USDT/USD-Kurs');
+      if(!request && access.isUnlocked() && !doc.hidden){
+        if(t>=retryAt)void refreshQuote();
+        else expiry=setTimeout(render,retryAt-t+1);
+      }
+    }
+    const total=missing.length?null:commandTotalUsd(pionex,ledger,okx,quote,t);
+    value.textContent=Number.isFinite(total)?fmt.format(total)+' USD':'—';
     note.textContent=missing.length?'Aktuelle Bewertung fehlt · '+missing.join(', '):'Pionex · Ledger · OKX';
-    if(!missing.length)expiry=setTimeout(render,Math.max(1,Math.min(pionex.until,ledger.until,okx.until)-t+1));
+    if(!missing.length)expiry=setTimeout(render,Math.max(1,Math.min(pionex.until,ledger.until,okx.until,quote.until)-t+1));
   }
   function amount(x){return (typeof x==='number'||typeof x==='string'&&/^\d+(\.\d+)?$/.test(x))&&Number.isFinite(+x)&&+x>=0;}
   function snapshot(payload){
@@ -50,7 +92,7 @@ function mountAccountPanels(doc,root,access,now){
         ['OKX_READ_API_ASSET_VALUATION','USER_CONFIRMED_PORTFOLIO_AUTHORITY'].includes(r.source));
     okx=null;
     if(matches.length===1){
-      const r=matches[0],n=r.valueUsd??r.value??r.totalUsd??r.equityUsd,raw=r.updatedAt??r.snapshotAt??r.asOf;
+      const r=matches[0],n=r.valueUsd??r.totalUsd??r.equityUsd??(r.currency==='USD'?r.value:null),raw=r.updatedAt??r.snapshotAt??r.asOf;
       const at=typeof raw==='number'?raw:Date.parse(raw);
       if(amount(n)&&Number.isFinite(at)&&at<=now())okx={value:+n,until:at+86400000};
     }
@@ -100,12 +142,12 @@ function mountAccountPanels(doc,root,access,now){
     finally{clearTimeout(timer);if(active===ctl)active=null;}
   };
   render();
-  return {snapshot,valuation(m){ledger=Number.isFinite(m?.total)?{value:m.total,until:m.priceExpiresAt??Infinity}:null;render();},
+  return {snapshot,valuation(m){ledger=Number.isFinite(m?.total)?{value:m.total,currency:m.valuationCurrency,until:m.priceExpiresAt??Infinity}:null;render();},
     update(state){pionex=state.status==='fresh'&&state.model?.source==='SERVER_PIONEX_CURRENT'?
-      {value:state.model.totalUsd,until:state.model.expiresAt}:null;
-      if(state.status==='locked'){resetFills();snapshot(null);ledger=null;okx=null;}
+      {value:state.model.totalUsd,currency:state.model.valuationCurrency,until:state.model.expiresAt}:null;
+      if(state.status==='locked'){clearQuote();resetFills();snapshot(null);ledger=null;okx=null;}
       render();},
-    dispose(){resetFills();clearTimeout(expiry);card.remove();panel.remove();for(const section of [botOverview,context,sourceDetails])if(section)command.append(section);command.classList.remove('accounts-only');}};
+    dispose(){closed=true;clearQuote();resetFills();clearTimeout(expiry);card.remove();panel.remove();for(const section of [botOverview,context,sourceDetails])if(section)command.append(section);command.classList.remove('accounts-only');}};
 }
 
 // Use the authenticated reader for visible Pionex snapshots.
@@ -169,4 +211,3 @@ export function mountDepotReadAccess(document,window,{
 }
 
 if(typeof document!=='undefined'&&typeof window!=='undefined')mountDepotReadAccess(document,window,{pionexOnly:true,ledgerManual:true});
-

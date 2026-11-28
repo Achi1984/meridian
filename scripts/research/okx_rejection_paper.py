@@ -51,7 +51,8 @@ def evaluate(series, rates, filtered, now):
     positions, pending = {}, {}
     closed = 0
     times = sorted({t for candles in series.values() for t in candles if START <= t < END})
-    marked = cash
+    marked = peak = cash
+    drawdown = 0.0
     for t in times:
         for sym, bars in series.items():
             if t not in bars:
@@ -97,7 +98,9 @@ def evaluate(series, rates, filtered, now):
             if high > level and close < level and close < o and (rejected or not filtered):
                 pending[sym] = high
         marked = cash + sum(q*(e-series[s][t][3]) for s,(e,_,q) in positions.items())
-    return {"cash":round(cash,2),"equity":round(marked,2),"closed":closed,"open":len(positions)}
+        peak = max(peak, marked)
+        drawdown = max(drawdown, (peak-marked)/peak)
+    return {"drawdownFraction":drawdown,"cash":round(cash,2),"equity":round(marked,2),"closed":closed,"open":len(positions)}
 
 
 def main():
