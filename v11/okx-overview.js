@@ -45,6 +45,17 @@ function demoRows(report){
 }
 const money=new Intl.NumberFormat('de-AT',{minimumFractionDigits:2,maximumFractionDigits:2});
 const signedMoney=new Intl.NumberFormat('de-AT',{minimumFractionDigits:2,maximumFractionDigits:2,signDisplay:'exceptZero'});
+function reviewProgress(minutes,closed,unit){
+  if(!Number.isSafeInteger(minutes)||minutes<0||!Number.isSafeInteger(closed)||closed<0)
+    return 'Bewertungsfortschritt unbekannt';
+  const remaining=Math.max(0,30*1440-minutes);
+  const days=Math.floor(remaining/1440),hours=Math.floor(remaining%1440/60),mins=remaining%60;
+  const time=[days&&days+' T',hours&&hours+' h',mins&&mins+' min'].filter(Boolean).join(' ');
+  const trades=Math.max(0,30-closed);
+  const countLabel=unit==='Zyklen'&&trades===1?'Zyklus':unit==='Trades'&&trades===1?'Trade':unit;
+  const missing=[time,trades&&trades+' '+countLabel].filter(Boolean);
+  return missing.length?'Bis zur Bewertung · noch '+missing.join(' und '):'Stichprobe für die gemeinsame Bewertung erreicht';
+}
 function compoundRows(report,previous){
   return ['Long','Short'].map(side=>{
     const bot=report.bots[side], a=bot.compound, fixed=bot.fixed;
@@ -87,10 +98,17 @@ function compoundRows(report,previous){
     }
     const difference=document.createElement('p');
     difference.textContent='Kontowert gegenüber Fixrisiko · '+signedMoney.format(number(a.equity)-number(fixed.equity))+' USDT';
-    details.append(detail,comparison,difference);
+    const review=document.createElement('p');
+    const trades=bot.trades;
+    const verified=Array.isArray(trades)&&trades.length===a.closed
+      ?trades.filter(t=>Array.isArray(t?.unverifiedFundingHours)&&t.unverifiedFundingHours.length===0&&
+        Number.isFinite(t.funding?.compound)&&Number.isFinite(t.funding?.fixed)).length:null;
+    const minutes=Number.isSafeInteger(report.start)&&Number.isSafeInteger(report.cursor)
+      ?(report.cursor-report.start)/60000:null;
+    review.textContent=reviewProgress(minutes,verified,'Trades');
+    details.append(detail,review,comparison,difference);
     if(a.closed>0){
       const costs=document.createElement('p');
-      const trades=bot.trades;
       if(Array.isArray(trades)&&trades.length===a.closed&&trades.every(t=>
         Number.isFinite(t.fees?.compound)&&Number.isFinite(t.funding?.compound))){
         const fees=trades.reduce((sum,t)=>sum+t.fees.compound,0);
@@ -115,7 +133,8 @@ function gridRows(report){
       (Number.isSafeInteger(a.cycles)?' · '+a.cycles+' geschlossene Zyklen':'')+
       (Number.isFinite(a.vsHold)?' · '+amount.format(a.vsHold)+' USDT ggü. Halten':'')+
       (Number.isFinite(a.drawdown)?' · Max. Drawdown '+money.format(a.drawdown)+' USDT':'')+
-      (Number.isFinite(a.fees)?' · Gebühren '+money.format(a.fees)+' USDT':''));
+      (Number.isFinite(a.fees)?' · Gebühren '+money.format(a.fees)+' USDT':'')+
+      ' · '+reviewProgress(Number.isSafeInteger(report.bars)?report.bars*15:null,a.cycles,'Zyklen'));
   });
   if(Number.isFinite(report.holdEquity)){
     const reference=document.createElement('p');
