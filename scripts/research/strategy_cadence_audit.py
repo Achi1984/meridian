@@ -1,4 +1,5 @@
 """Read-only comparison of expected UTC slots, Actions starts and published data."""
+from concurrent.futures import ThreadPoolExecutor
 import argparse
 import base64
 import json
@@ -63,6 +64,49 @@ def expected(name, start, end):
         value += timedelta(minutes=1)
 
 
+STRATEGY_STEPS = {
+    "btc-grid-paper": "Evaluate fixed paper cohort",
+    "btc-compound-paper": "Advance and publish both paired accounts",
+    "okx-fib-demo": "Scan four timeframes and reconcile demo receipts",
+    "okx-short-filter": "Run the paired BTC demo pilot",
+    "okx-rejection-paper": "Evaluate fixed paper cohort",
+}
+
+
+def seconds_between(start, end):
+    if not start or not end:
+        return None
+    seconds = (at(end)-at(start)).total_seconds()
+    return seconds if seconds >= 0 else None
+
+
+def original_schedule(name, run):
+    if run["event"] != "schedule":
+        return run
+    attempt = f"/actions/runs/{run['id']}/attempts/1"
+    run = dict(run)
+    try:
+        if run.get("run_attempt", 1) > 1:
+            original = read(attempt)
+            for key in ("status", "conclusion", "run_started_at"):
+                run[key] = original[key]
+    except (OSError, ValueError, KeyError) as exc:
+        run.update(status="unknown", conclusion=None, run_started_at=None, timingError=str(exc))
+        return run
+    try:
+        jobs = read(attempt+"/jobs", per_page=100)["jobs"]
+        matches = [(job, step) for job in jobs for step in job.get("steps", [])
+                   if step["name"] == STRATEGY_STEPS[name]]
+        if len(matches) == 1:
+            job, step = matches[0]
+            run["jobStart"] = job.get("started_at")
+            run["strategySeconds"] = (seconds_between(step.get("started_at"), step.get("completed_at"))
+                                      if step.get("conclusion") not in ("skipped", "cancelled") else None)
+    except (OSError, ValueError, KeyError) as exc:
+        run["timingError"] = str(exc)
+    return run
+
+
 def classify(slots, runs):
     # GitHub does not expose the intended cron tick. Group by creation window.
     rows = [{"slot": iso(slot), "runs": []} for slot in slots]
@@ -77,7 +121,11 @@ def classify(slots, runs):
         if idx is None:
             continue
         started = run.get("run_started_at")
-        rows[idx]["runs"].append({"id": run["id"], "start": started,
+        rows[idx]["runs"].append({"id": run["id"], "start": started, "createdAt":run["created_at"],
+                                  "estimatedTriggerSeconds":seconds_between(iso(slots[idx]), run["created_at"]),
+                                  "jobStart":run.get("jobStart"),
+                                  "jobWaitSeconds":seconds_between(run["created_at"],run.get("jobStart")),
+                                  "strategySeconds":run.get("strategySeconds"), "timingError":run.get("timingError"),
                                   "minutesAfterSlot": round((at(started)-slots[idx]).total_seconds()/60, 1) if started else None,
                                   "status": run["conclusion"] or run["status"]})
     return {"expected": len(rows), "withSuccessfulSchedule": sum(any(r["status"]=="success" for r in slot["runs"]) for slot in rows),
@@ -131,6 +179,8 @@ def inspect(name, start, end):
         if len(batch) < 100:
             break
         page += 1
+    with ThreadPoolExecutor(max_workers=4) as workers:
+        runs = list(workers.map(lambda run: original_schedule(name, run), runs))
     summary = classify(list(expected(name, start, end)), runs)
     # A single prior main push suffices; if absent, also check dispatch and scheduled history.
     previous = []
