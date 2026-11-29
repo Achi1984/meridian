@@ -9,7 +9,7 @@ export const followupEndpoints = [
   'https://api.github.com/repos/Achi1984/meridian/actions/runs?branch=paper%2Ftop100-confirmation-20261127&event=push&per_page=20',
   'https://api.github.com/repos/Achi1984/meridian/contents/top100-followup-46069348362.json?ref=paper-dashboard-data'
 ];
-export const strategyStatusEndpoints = ['solana-scanner-live', 'okx-filter-demo', 'okx-rejection-paper', 'fib-demo', 'btc-funding-carry', 'btc-grid-paper', 'btc-compound-paper'].map(name =>
+export const strategyStatusEndpoints = ['solana-scanner-live', 'okx-filter-demo', 'okx-rejection-paper', 'fib-demo', 'btc-grid-paper', 'btc-compound-paper', 'btc-funding-carry'].map(name =>
   'https://api.github.com/repos/Achi1984/meridian/contents/' + name + '.json?ref=paper-dashboard-data');
 export const swingCheckpointEndpoint = 'https://api.github.com/repos/Achi1984/meridian/contents/studies/swing48/45624335706/state.json?ref=paper%2Fsecond-wave-48h-data';
 
@@ -30,7 +30,8 @@ export async function servePilotFixture(call, event, payload) {
   if (fulfilledEvents.has(event)) return true;
   fulfilledEvents.add(event);
   if (followup) payload = url === followupEndpoints[0] ? {workflow_runs:[]} : null;
-  if (strategyStatus) payload = url === strategyStatusEndpoints[0]
+  if (strategyStatus && url === strategyStatusEndpoints[6]) payload = {phase:"planned",asOf:Date.now(),accounts:Object.fromEntries(["always","filtered"].map(key=>[key,{pnl:0,equity:1000,quantity:0,settlementsHeld:0}]))};
+  else if (strategyStatus) payload = url === strategyStatusEndpoints[0]
     ? {schema:1,asOf:Math.floor(Date.now()/1000),qualified:0,warnings:[],candidates:[],sampled:0}
     : {instrument:'BTC-USD_UM_XPERP-310328',asOf:new Date().toISOString(),sessions:{test:{state:'tracking',signal:'LONG',demoFilled:false}},
        observation:{flatStartSignal:'FLAT',decisionTs:Date.now()-1000}};
