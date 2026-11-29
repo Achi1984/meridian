@@ -262,6 +262,12 @@ function swingRows(report, previous){
     return card;
   }).concat(element('small','Realisierter PnL nach Modellgebühren · vor Funding'));
 }
+function scalpRows(report){
+  const side=report.position?.side;
+  const status=side===1?'Long offen':side===-1?'Short offen':'Keine Position';
+  return [row('BTC · 1 Minute',number(report.balance)-1000,'USDT',status+' · '+count(report.closed)+
+    ' geschlossen · '+count(report.minutes)+' Minuten ausgewertet · realisiert vor Funding')];
+}
 function shortRows(report){
   return [['historyFilter','Mit Historienfilter'],['control','Ohne Historienfilter']].map(([key,name])=>{
     const a=report[key];
@@ -279,6 +285,7 @@ export function createOkxOverview(fibonacci){
   root.append(heading,fibonacci);
   const groups=[
     ['BTC Fib-Swing-Compounder · Paper','fib-swing-paper',swingRows,120],
+    ['BTC Volumen-Scalper · Paper','btc-scalp-paper',scalpRows,45],
     ['BTC Volumen-Daytrader · Paper','short-radar',daytraderRows,45],
     ['BTC Long/Short · Demo','okx-filter-demo',demoRows,90],
     ['BTC-Compounder · Futures-Paper','btc-compound-paper',compoundRows,90],
