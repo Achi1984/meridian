@@ -169,10 +169,13 @@ def mark_paper(trade, bars, interval):
     if trade["state"] != "open":
         return
     variant = trade.get("breakEven1R")
+    timed = trade.get("fourBarExit")
     if bars[0][0] > trade["next"]:
         trade["state"] = "data_gap"
         if variant and variant["state"] == "open":
             variant["state"] = "data_gap"
+        if timed and timed["state"] == "open":
+            timed["state"] = "data_gap"
         return
     entry, stop, target = (D(trade[key]) for key in ("entry", "stop", "target"))
     sign = 1 if trade["side"] == "buy" else -1
@@ -189,6 +192,16 @@ def mark_paper(trade, bars, interval):
                 # A confirming close arms the tighter stop for the following bar.
                 variant["armed"] = True
         price = paper_exit(trade["side"], opening, high, low, stop, target)
+        if timed and timed["state"] == "open":
+            if timed.get("exitPending"):
+                # The exit was decided at the preceding close. Respect a target gap.
+                timed_price = min(opening,target) if sign == 1 else max(opening,target)
+                close_paper(timed, timed_price, entry, sign)
+                timed["early"] = True
+            elif price is not None:
+                close_paper(timed, price, entry, sign)
+            elif t == trade["bar"] + 4*interval and sign*(close-entry) < 0:
+                timed["exitPending"] = True
         if price is not None:
             close_paper(trade, price, entry, sign)
             break
@@ -303,6 +316,8 @@ def scan(keys, journal):
             trade=dict(**setup,frame=frame,bar=ts,next=ts+interval,state="open",
                        breakEven1R={"state":"open","armed":False})
             trade["higherTrendPass"] = trend_filter_passes(bars, frame, setup["side"])
+            if frame == "30m":
+                trade["fourBarExit"] = {"state":"open"}
             data["paper"].append(trade)
     for trade in data["demo"]:
         if trade["state"] in ("reserved","filled"):
