@@ -13,7 +13,7 @@ export const strategyStatusEndpoints = ['solana-scanner-live', 'okx-filter-demo'
   'https://api.github.com/repos/Achi1984/meridian/contents/' + name + '.json?ref=paper-dashboard-data');
 export const swingCheckpointEndpoint = 'https://api.github.com/repos/Achi1984/meridian/contents/studies/swing48/45624335706/state.json?ref=paper%2Fsecond-wave-48h-data';
 
-export const pionexReadEndpoints=['dashboard','asset-watch','pionex-history?range=1w'].map(path=>
+export const pionexReadEndpoints=['dashboard','asset-watch','pionex-history?range=1w','command-history'].map(path=>
   'https://p01--achi-meridian--ttvk44grdlp7.code.run/api/private/'+path);
 
 export async function servePilotFixture(call, event, payload) {
@@ -40,7 +40,7 @@ export async function servePilotFixture(call, event, payload) {
     payload={phase:'running',asOf:Date.now(),bots:Object.fromEntries(['Long','Short'].map(
       side=>[side,{position:null,compound:account,fixed:account}]))};
   }
-  if(pionex)payload={};
+  if(pionex)payload=url.endsWith('/command-history')?{private:true,points:[]}:{};
   if (checkpoint) payload = {start:1000,lastTick:1600,candidates:{pool:{}},positions:{},cash:{fixed:1e9,runner:1e9}};
   if (runStatus) payload = {workflow_runs:[{id:55,run_number:5,status:'in_progress'}]};
   const preflight = method === 'OPTIONS';
