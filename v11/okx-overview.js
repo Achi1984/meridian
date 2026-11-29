@@ -223,6 +223,14 @@ function carryRows(report){
       ' USDT · '+count(a.settlementsHeld)+' Funding-Abrechnungen');
   });
 }
+function swingRows(report){
+  return [['fib','Fibonacci'],['pullback','Rücksetzer zum 20h-Mittel']].map(([key,label])=>{
+    const arm=report.arms[key], pos=arm.position;
+    const status=pos?(pos.d===1?'Long':'Short')+' · Stop '+money.format(number(pos.stop))+' USDT · '+Math.round(number(pos.remaining)*100)+' % offen':'Wartet';
+    return row(label,number(arm.balances.compound)-1000,'USDT',
+      status+' · '+count(arm.closed)+' geschlossen · Fixrisiko '+signedMoney.format(number(arm.balances.fixed)-1000)+' USDT · realisiert vor Funding');
+  });
+}
 function shortRows(report){
   return [['historyFilter','Mit Historienfilter'],['control','Ohne Historienfilter']].map(([key,name])=>{
     const a=report[key];
@@ -239,6 +247,7 @@ export function createOkxOverview(fibonacci){
   heading.textContent='OKX-Tradingübersicht';
   root.append(heading,fibonacci);
   const groups=[
+    ['BTC Fib-Swing-Compounder · Paper','fib-swing-paper',swingRows,120],
     ['BTC Volumen-Daytrader · Paper','short-radar',daytraderRows,45],
     ['BTC Long/Short · Demo','okx-filter-demo',demoRows,90],
     ['BTC-Compounder · Futures-Paper','btc-compound-paper',compoundRows,90],
