@@ -1,0 +1,39 @@
+name: Volume daytrader research replay
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '21 3 * * *'
+  push:
+    branches: [main]
+    paths: ['scripts/research/volume_replay.py', '.github/workflows/volume-replay.yml']
+permissions:
+  contents: read
+concurrency: volume-replay
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python scripts/research/volume_replay.py > replay.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: volume-replay
+          path: replay.json
+      - name: Publish latest research snapshot
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          branch=paper-dashboard-data
+          path=volume-replay.json
+          api="repos/$GITHUB_REPOSITORY/contents"
+          sha=$(gh api "$api?ref=$branch" | jq -r --arg p "$path" '.[] | select(.name==$p) | .sha')
+          jq -n --arg branch "$branch" --arg sha "$sha" --rawfile report replay.json \
+            '{message:"Update volume daytrader replay",branch:$branch,content:($report|@base64)} + (if $sha=="" then {} else {sha:$sha} end)' \
+            | gh api -X PUT "$api/$path" --input - >/dev/null
