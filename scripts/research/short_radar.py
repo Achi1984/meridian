@@ -153,7 +153,75 @@ def hour_pressure(coin, end):
     change = (last/start-1)*100
     multiple = sum(volumes[-4:])/baseline
     return dict(changePct=change, volumeMultiple=multiple,
+                buying=change >= 1.5 and multiple >= 1.5,
                 selling=change <= -1.5 and multiple >= 1.5)
+
+
+# Fractions refer to the original BTC quantity. All triggers use sampled exit quotes.
+DAY_FEE = 0.0008
+DAY_NOTIONAL = 100
+
+
+def day_exit(bot, pos, fraction, price, stamp, reason):
+    quantity = pos["quantity"] * fraction
+    entry = pos["entry"]
+    sign = 1 if pos["side"] == "long" else -1
+    pnl = quantity * (sign*(price-entry) - DAY_FEE*(entry+price))
+    pos["fills"].append(dict(at=stamp, price=price, fraction=fraction,
+                             reason=reason, pnlBeforeFundingUSDT=pnl))
+    bot["realizedBeforeFundingUSDT"] += pnl
+    pos["remaining"] = round(pos["remaining"]-fraction, 8)
+    if not pos["remaining"]:
+        bot["closedCount"] += 1
+        bot["trades"] = (bot.get("trades", [])+[pos])[-100:]
+        del bot["position"]
+
+
+def daytrader(bot, direction, end):
+    bot.setdefault("realizedBeforeFundingUSDT", 0)
+    bot.setdefault("closedCount", 0)
+    bot["signal"] = direction
+    if direction != "unknown" and direction != bot.get("episode"):
+        bot.update(episode=direction, entered=False)
+    pos = bot.get("position")
+    if not pos and (direction not in ("long", "short") or bot.get("entered")):
+        return
+    try:
+        quote = book("BTC-USDT-SWAP", end)
+    except Exception:
+        bot["quoteStatus"] = "unavailable"
+        return
+    bot["quoteStatus"] = "available"
+    stamp = quote["observedAt"]
+    if not pos:
+        if stamp-end >= BAR:
+            return
+        sign = 1 if direction == "long" else -1
+        entry = quote["ask"] if sign == 1 else quote["bid"]
+        bot.update(entered=True, position=dict(side=direction, entry=entry,
+                   signalClose=end, observedAt=stamp, quantity=DAY_NOTIONAL/entry,
+                   remaining=1.0, stop=entry*(1-sign*0.01), fills=[]))
+        return
+    sign = 1 if pos["side"] == "long" else -1
+    price = quote["bid"] if sign == 1 else quote["ask"]
+    entry = pos["entry"]
+    if sign*(price-pos["stop"]) <= 0:
+        day_exit(bot, pos, pos["remaining"], price, stamp, "stop")
+        return
+    if stamp-pos["observedAt"] >= 16*BAR:
+        day_exit(bot, pos, pos["remaining"], price, stamp, "timeout")
+        return
+    for stage, (move, fraction) in enumerate(((0.01, 0.4), (0.02, 0.3))):
+        if len(pos["fills"]) == stage and sign*(price-entry*(1+sign*move)) >= 0:
+            day_exit(bot, pos, fraction, price, stamp, "tp"+str(stage+1))
+    if pos["fills"]:
+        breakeven = entry*(1+sign*DAY_FEE)/(1-sign*DAY_FEE)
+        stops = [pos["stop"], breakeven]
+        if len(pos["fills"]) == 2:
+            stops.append(price*(1-sign*0.01))
+        pos["stop"] = max(stops) if sign == 1 else min(stops)
+    pos.update(markAt=stamp, markPrice=price, openPnlBeforeFundingUSDT=
+               pos["quantity"]*pos["remaining"]*(sign*(price-entry)-DAY_FEE*(entry+price)))
 
 
 def market_trend(state, end):
@@ -168,6 +236,14 @@ def market_trend(state, end):
     state.update(closedAt=end, panel=observations, missing=missing)
     active = None if missing else (observations["BTC"]["selling"] and
         sum(observations[c]["selling"] for c in PANEL[1:]) >= 4)
+    direction = "unknown"
+    if not missing:
+        direction = "neutral"
+        if active:
+            direction = "short"
+        elif observations["BTC"]["buying"] and sum(observations[c]["buying"] for c in PANEL[1:]) >= 4:
+            direction = "long"
+    daytrader(state.setdefault("daytrader", {}), direction, end)
     state["signal"] = active
     if active is False:
         state["enteredThisEpisode"] = False
