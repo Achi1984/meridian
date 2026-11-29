@@ -110,11 +110,22 @@ def observe_quote(state):
     from short_radar import book
 
     audit=state.setdefault("quoteAudit",dict(samples=0,timely=0,signalsWithQuote=0,errors=0,signals=[]))
-    close=int(time.time()*1000)//M*M
+    now=int(time.time()*1000)
+    close=now//M*M
+    # Leave time for the confirmed candle and a post-decision order book.
+    if now-close>3000 or audit.get("last",{}).get("signalClose")==close:
+        close+=M
+    wait_ms=close+750-now
+    if wait_ms>0:
+        time.sleep(wait_ms/1000)
     if audit.get("last",{}).get("signalClose")==close:
         return
     try:
         data=candles(close-21*M,close)
+        # The venue can publish the confirmed candle just after the minute turns.
+        while close-M not in data and int(time.time()*1000)<close+6000:
+            time.sleep(.4)
+            data=candles(close-21*M,close)
         side=signal([data[t] for t in range(close-21*M,close,M)])
         decision=int(time.time()*1000)
         for attempt in range(3):
