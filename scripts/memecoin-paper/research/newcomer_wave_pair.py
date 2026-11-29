@@ -50,6 +50,7 @@ class Pair:
         self.opened_at = {}
         self.last_resale = {}
         self.missing_route = {}
+        self.warning_exits = {}
         self.expired = set()
 
     def tick(self,index,final,quote=spot_quote,fetch=get):
@@ -120,6 +121,7 @@ class Pair:
                 no_route = error.get('providerErrorCode') in ('NO_ROUTES_FOUND', 'COULD_NOT_FIND_ANY_ROUTE', 'TOKEN_NOT_TRADABLE')
                 self.missing_route[name] = self.missing_route.get(name, 0) + 1 if no_route else 0
                 if self.missing_route[name] == 2:
+                    self.warning_exits.setdefault(name, dict(warningTick=index))
                     emit('liquidityWarning', mint=mint, arm=name, qty=qty, reason='twoMissingRoutes')
                 emit('missingExitQuote', mint=mint, arm=name, qty=qty, heldSeconds=held, **error)
                 continue
@@ -131,12 +133,21 @@ class Pair:
                 continue
             previous = self.last_resale.get(name)
             if previous and proceeds * 100 <= previous * 80:
+                self.warning_exits.setdefault(name, dict(warningTick=index))
                 emit('liquidityWarning', mint=mint, arm=name, qty=qty, reason='resaleDrop',
                      previousRaw=previous, currentRaw=proceeds)
+            warned = self.warning_exits.get(name)
+            if warned and index > warned['warningTick'] and 'earlyRaw' not in warned:
+                warned['earlyRaw'] = proceeds
+                emit('postWarningQuote',mint=mint,arm=name,qty=qty,**warned)
             self.last_resale[name] = proceeds
             self.missing_route[name] = 0
             emit('resaleMark',mint=mint,arm=name,tick=index,qty=qty,usdcRaw=proceeds)
             if age>=HOLD_SECONDS or net>=2*SIZE or net<=-.30*SIZE:
+                if warned:
+                    early = warned.get('earlyRaw')
+                    emit('warningExitComparison', mint=mint, arm=name, qty=qty, regularRaw=proceeds,
+                         earlyMinusRegularUsdc=(early-proceeds)/UNIT if early is not None else None, **warned)
                 self.positions[name][1] = net
                 reason = 'target' if net>=2*SIZE else 'stop' if net<=-.30*SIZE else 'time'
                 emit('exit',mint=mint,arm=name,netUsdc=net/UNIT,usdcRaw=proceeds,qty=qty,
