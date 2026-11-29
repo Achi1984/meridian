@@ -19,6 +19,20 @@ class FibDemoTests(unittest.TestCase):
         self.assertIsNone(fib.signal(bars[:-1]+[bar(25,109,113,108,109)],D(".1")))
         self.assertFalse(fib.worthwhile(D(119),D(108),D(120),1))
 
+    def test_scan_gap_audits_only_skipped_closes_with_full_history(self):
+        bars=[(i,100,102,98,100) for i in range(30)]
+        seen=[]
+        def detect(window,tick):
+            self.assertEqual(len(window),26)
+            seen.append(window[-1][0])
+            return {"side":"buy" if window[-1][0]%2 else "sell"}
+        with patch.object(fib,"signal",side_effect=detect):
+            self.assertIsNone(fib.scan_gap(None,bars,1,D(1)))
+            self.assertIsNone(fib.scan_gap(28,bars,1,D(1)))
+            result=fib.scan_gap(22,bars,1,D(1))
+        self.assertEqual(seen,[25,26,27,28])
+        self.assertEqual(result,dict(previousBar=22,throughBar=28,missed=6,checked=4,unavailable=2,longs=2,shorts=2))
+
     def test_paper_stop_first_and_gap(self):
         t=dict(state="open",side="buy",entry="100",stop="95",target="110",next=10)
         fib.mark_paper(t,[(10,D(91),D(112),D(90),D(110))],10)
