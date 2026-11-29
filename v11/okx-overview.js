@@ -265,8 +265,18 @@ function swingRows(report, previous){
 function scalpRows(report){
   const side=report.position?.side;
   const status=side===1?'Long offen':side===-1?'Short offen':'Keine Position';
-  return [row('BTC · 1 Minute',number(report.balance)-1000,'USDT',status+' · '+count(report.closed)+
+  const rows=[row('BTC · 1 Minute',number(report.balance)-1000,'USDT',status+' · '+count(report.closed)+
     ' geschlossen · '+count(report.minutes)+' Minuten ausgewertet · realisiert vor Funding')];
+  if(report.coverage){
+    const stats=report.coverage;
+    const note=document.createElement('small');
+    const prior=count(stats.unclassified);
+    note.textContent='Signalprüfung seit Messbeginn · '+count(stats.timely)+' binnen 2 Min · '+
+      count(stats.delayed)+' später'+(prior?' · '+prior+' frühere Minuten ohne Zeitmessung':'')+
+      ' · '+count(stats.signals)+' Signale · '+count(stats.entries)+' modellierte Einstiege';
+    rows.push(note);
+  }
+  return rows;
 }
 function shortRows(report){
   return [['historyFilter','Mit Historienfilter'],['control','Ohne Historienfilter']].map(([key,name])=>{
