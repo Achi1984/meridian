@@ -501,6 +501,13 @@ export function createFibComparison() {
           line('Paper-Test · Trendfilter beim Einstieg',signed(delta||0)+' USDC gegenüber allen getesteten Einstiegen · '+
             skipped.length+' von '+trendSample.length+' ausgelassen',delta);
         }
+        const timed=closed.filter(t=>t.fourBarExit?.state==='closed'&&
+          Number.isFinite(num(t.net))&&Number.isFinite(num(t.fourBarExit.net)));
+        if(timed.length){
+          const delta=timed.reduce((sum,t)=>sum+num(t.fourBarExit.net)-num(t.net),0);
+          line('Paper-Test · Verlust nach vier Kerzen',signed(delta)+' USDC gegenüber festem Ausstieg · '+
+            timed.filter(t=>t.fourBarExit.early).length+' von '+timed.length+' früher beendet',delta);
+        }
         info.append(audit);
         return card;
       });
