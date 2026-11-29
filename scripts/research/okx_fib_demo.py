@@ -236,7 +236,8 @@ def scan(keys, journal):
         previous=data["frames"].get(frame,{})
         gap=scan_gap(previous.get("bar"),bars,interval,tick)
         setup=signal(bars,tick)
-        data["frames"][frame]={"bar":ts,"signal":setup["side"] if setup else "wait"}
+        data["frames"][frame]={"bar":ts,"signal":setup["side"] if setup else "wait",
+                             "firstScannedAt":int(time.time()*1000)}
         last_gap=gap or previous.get("lastScanGap")
         if last_gap:
             data["frames"][frame]["lastScanGap"]=last_gap
