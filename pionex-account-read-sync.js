@@ -216,22 +216,34 @@ function unrecognizedNonemptyCategoryCount(detail){
   }
   return count;
 }
-function multiPositionSide(row){
-  const asSide=value=>{
+function multiPositionTerms(row,detail){
+  const data=detail?.buOrderData;
+  const sides=new Set(), leverages=new Set();
+  function addSide(value){
     const side=String(value??'').trim().toUpperCase();
-    return ['LONG','SHORT'].includes(side)?side:null;
-  };
-  const sides=new Set([asSide(row?.positionSide),asSide(row?.positionDirection)].filter(Boolean));
-  // Wallet summaries may identify the direction in a compact product title.
-  // Accept only a product label matching the asset and exactly one direction.
+    if(side==='LONG'||side==='SHORT')sides.add(side);
+  }
+  function addLeverage(value){
+    const leverage=num(value);
+    if(leverage>0)leverages.add(leverage);
+  }
+  for(const source of [row,detail,data]){
+    addSide(source?.positionSide);
+    addSide(source?.positionDirection);
+    addLeverage(source?.leverage);
+  }
   const asset=String(row?.investmentToken??'').trim().toUpperCase();
   const tokens=typeof row?.title==='string'?row.title.toUpperCase().trim().split(/\s+/):[];
-  if(tokens.length && tokens.every(t=>t===asset||['COIN-M','USDT-M','PERP','LONG','SHORT'].includes(t)||/^\d+(?:\.\d+)?[X×]$/.test(t))){
-    for(const token of tokens)if(asSide(token))sides.add(token);
+  const multiplier=/^\d+(?:\.\d+)?[X×]$/;
+  if(asset && tokens.includes(asset) && tokens.every(t=>t===asset||['COIN-M','USDT-M','PERP','LONG','SHORT'].includes(t)||multiplier.test(t))){
+    for(const token of tokens){
+      addSide(token);
+      if(multiplier.test(token))addLeverage(token.slice(0,-1));
+    }
   }
-  return sides.size===1?[...sides][0]:null;
+  return {positionSide:sides.size===1?[...sides][0]:null,leverage:leverages.size===1?[...leverages][0]:null};
 }
-export function normalizeWalletBotEntries(detail=[]){
+export function normalizeWalletBotEntries(detail=[],multiDetails=new Map()){
   const out=[];
   for(const category of Array.isArray(detail)?detail:[]){
     const categoryType=String(category?.type||'').toUpperCase();
@@ -245,8 +257,7 @@ export function normalizeWalletBotEntries(detail=[]){
         cateType:text(row?.cateType),
         baseList:Array.isArray(row?.baseList)?row.baseList.map(x=>text(x)).filter(Boolean):[],
         ...(String(row?.buOrderType).toLowerCase()==='futures_lite'?{
-          positionSide:multiPositionSide(row),
-          leverage:num(row?.leverage)>0?num(row.leverage):null,
+          ...multiPositionTerms(row,multiDetails.get(buOrderId)),
           profitToken:text(row?.profitToken)
         }:{}),
         investmentAmount:num(row?.investmentAmount),
@@ -463,6 +474,19 @@ export async function fetchPionexReadSnapshot({apiKey,apiSecret,fetchImpl=fetch,
     unverifiedCategoryShape:wallet.botUnverifiedCategoryShape,
     categoryDiagnostics:wallet.botCategoryDiagnostics
   }):null;
+  if(walletBotProbe){
+    // A request to the grid endpoint can resolve a different product. Require
+    // the detail response itself to confirm both the private ID and product.
+    const multiDetails=new Map();
+    const duplicates=new Set(walletBotProbe.failures.filter(f=>f.reason==='duplicate_id').map(f=>f.buOrderId));
+    for(const {wallet:entry,detail} of walletBotProbe.details){
+      if(entry.buOrderType==='futures_lite' && detail.buOrderType==='futures_lite' &&
+         typeof detail.buOrderId==='string' && detail.buOrderId===entry.buOrderId && !duplicates.has(entry.buOrderId)){
+        multiDetails.set(entry.buOrderId,detail);
+      }
+    }
+    if(multiDetails.size)wallet.botEntries=normalizeWalletBotEntries(walletResult.value.data.botAccount.detail,multiDetails);
+  }
   const spotBalances=normalizeSpotBalances(spot?.data||{});
   const at=new Date(now()).toISOString();
   const walletBotRisk=walletBotProbe?buildWalletBotRisk(walletBotProbe,at,wallet?.prices||{}):null;

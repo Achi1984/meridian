@@ -293,3 +293,30 @@ test('Multi direction uses explicit position fields and narrowly matched wallet 
   ].map(row=>({...row,buOrderType:'futures_lite',investmentToken:'BTC'}))}]);
   assert.deepEqual(entries.map(row=>row.positionSide),['SHORT','LONG','SHORT',null,null,null,null]);
 });
+
+test('Multi metadata follows matching detail IDs across reorder, changed margin and closure',async()=>{
+  let ids=['one','two','three','four','five'];
+  const details={
+    one:{buOrderType:'futures_lite',buOrderId:'one',buOrderData:{positionSide:'short',leverage:'20'}},
+    two:{buOrderType:'futures_lite',buOrderId:'two',positionDirection:'long',leverage:4},
+    three:{buOrderType:'futures_grid',buOrderId:'three',positionDirection:'long',leverage:7},
+    four:{buOrderType:'futures_lite',buOrderId:'one',positionSide:'short',leverage:20},
+    five:{buOrderType:'futures_lite',buOrderId:'five',positionSide:'long',leverage:3}
+  };
+  const fetchImpl=async input=>{
+    const url=new URL(input);
+    let data={};
+    if(url.pathname.endsWith('balancesFull'))data={botAccount:{detail:[{type:'FUTURES_LITE',count:ids.length,hasMore:false,
+      list:ids.map((id,i)=>({buOrderType:'futures_lite',buOrderId:id,investmentToken:'ETH',
+        investmentAmount:i+1,...(id==='five'?{title:'ETH COIN-M SHORT 8x'}:{})}))}]}};
+    if(url.pathname.endsWith('futuresGrid/order'))data=details[url.searchParams.get('buOrderId')];
+    return {ok:true,status:200,text:async()=>JSON.stringify({result:true,data})};
+  };
+  async function read(){
+    const snapshot=await fetchPionexReadSnapshot({apiKey:'test',apiSecret:'test',fetchImpl});
+    return snapshot.wallet.botEntries.map(r=>[r.buOrderId,r.positionSide,r.leverage]);
+  }
+  assert.deepEqual(await read(),[['one','SHORT',20],['two','LONG',4],['three',null,null],['four',null,null],['five',null,null]]);
+  ids=['two','one','one'];
+  assert.deepEqual(await read(),[['two','LONG',4],['one',null,null],['one',null,null]]);
+});
