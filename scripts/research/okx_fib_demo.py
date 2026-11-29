@@ -215,6 +215,19 @@ def execute(keys, journal, trade, price):
     journal.save()
 
 
+def scan_delays(previous, bar, interval, observed_at):
+    """Durations for the most recent 24 closes. None marks a skipped close."""
+    history = []
+    prior = previous.get("bar")
+    if isinstance(prior, int) and bar > prior and (bar - prior) % interval == 0:
+        history = previous.get("scanDelaysMs", [])
+        if not history and isinstance(previous.get("firstScannedAt"), int):
+            history = [previous["firstScannedAt"] - prior - interval]
+        skipped = min(23, (bar - prior) // interval - 1)
+        history = history[-23:] + [None] * skipped
+    return (history + [observed_at - bar - interval])[-24:]
+
+
 def scan(keys, journal):
     data=journal.data
     contracts=get("/api/v5/account/instruments",keys,instType="FUTURES",instId=INSTRUMENT)
@@ -238,6 +251,8 @@ def scan(keys, journal):
         setup=signal(bars,tick)
         data["frames"][frame]={"bar":ts,"signal":setup["side"] if setup else "wait",
                              "firstScannedAt":int(time.time()*1000)}
+        current = data["frames"][frame]
+        current["scanDelaysMs"] = scan_delays(previous, ts, interval, current["firstScannedAt"])
         last_gap=gap or previous.get("lastScanGap")
         if last_gap:
             data["frames"][frame]["lastScanGap"]=last_gap

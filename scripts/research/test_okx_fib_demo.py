@@ -6,6 +6,18 @@ import okx_fib_demo as fib
 
 
 class FibDemoTests(unittest.TestCase):
+    def test_scan_delays_preserve_first_measurement_and_count_unseen_closes(self):
+        interval = 900000
+        self.assertEqual(fib.scan_delays({}, interval, interval, 2*interval+123), [123])
+        prior = {"bar": interval, "firstScannedAt": 2*interval+67000}
+        self.assertEqual(fib.scan_delays(prior, 4*interval, interval, 5*interval+350000),
+                         [67000, None, None, 350000])
+        prior["scanDelaysMs"] = [5000]*23 + [67000]
+        self.assertEqual(fib.scan_delays(prior, 2*interval, interval, 3*interval+30),
+                         [5000]*22 + [67000, 30])
+        self.assertEqual(fib.scan_delays(prior, 100*interval, interval, 101*interval+10),
+                         [None]*23 + [10])
+
     def test_mirrored_zone_reclaim_and_no_premature_entry(self):
         def bar(t, o, h, l, c):
             return (t, *map(D, (o,h,l,c)))
