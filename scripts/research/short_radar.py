@@ -142,7 +142,12 @@ def hour_pressure(coin, end):
                 bar="15m", after=end, limit=100)
     confirmed = {int(r[0]): r for r in rows if r[-1] == "1"}
     bars = [confirmed[end-i*BAR] for i in range(84, 0, -1)]
-    return pressure_from_bars(bars)
+    pressure = pressure_from_bars(bars)
+    if coin == "BTC":
+        turnover = median(float(row[7]) for row in bars[-21:-1])
+        pressure.update(close=float(bars[-1][4]), previous=float(bars[-2][4]),
+                        renewedVolume=turnover > 0 and float(bars[-1][7]) >= 1.5*turnover)
+    return pressure
 
 
 def pressure_from_bars(bars):
@@ -233,6 +238,66 @@ def apply_day_quote(bot, direction, end, quote):
                pos["quantity"]*pos["remaining"]*(sign*(price-entry)-DAY_FEE*(entry+price)))
 
 
+def compare_entries(state, end, direction, btc):
+    """Prospective paired BTC episodes. Observe once per confirmed quarter hour."""
+    study = state.setdefault("entryComparison", {})
+    previous = study.get("cursor")
+    if previous is not None and end <= previous:
+        return
+    journal = study.setdefault("journal", [])
+    if previous is not None and end > previous + BAR:
+        journal.append(dict(status="missed", first=previous+BAR, last=end-BAR))
+        study.pop("episode", None)
+        study.pop("lastImpulse", None)
+    study["cursor"] = end
+    decided = int(time.time()*1000)
+    try:
+        quote = book("BTC-USDT-SWAP", decided)
+    except Exception:
+        quote = None
+    record = dict(close=end, decidedAt=decided, breadth=direction, quote=quote)
+    journal.append(record)
+    del journal[:-672]
+    impulse = None
+    if btc and btc["volumeMultiple"] >= 1.5 and abs(btc["changePct"]) >= 1.0:
+        impulse = "long" if btc["changePct"] > 0 else "short"
+    episode = study.get("episode")
+    if episode and (end > episode["start"] + 4*BAR or not btc or
+                    (impulse and impulse != episode["side"])):
+        episode = None
+        study.pop("episode")
+    if impulse and impulse != study.get("lastImpulse") and not episode:
+        episode = dict(start=end, side=impulse, pulled=False, attempted=[])
+        study["episode"] = episode
+    study["lastImpulse"] = impulse
+    triggers = []
+    if episode:
+        side = episode["side"]
+        record.update(setup=episode["start"], side=side)
+        if direction == side:
+            triggers.append("breadth")
+        change = (btc["close"] - btc["previous"]) * (1 if side == "long" else -1)
+        if end > episode["start"]:
+            if change < 0:
+                episode["pulled"] = True
+            elif change > 0 and episode["pulled"] and btc["renewedVolume"]:
+                triggers.append("pullback")
+    for name in ("breadth", "pullback"):
+        arm = study.setdefault(name, dict(closedCount=0, realizedBeforeFundingUSDT=0))
+        triggered = name in triggers and name not in episode["attempted"]
+        if triggered:
+            episode["attempted"].append(name)
+        position = arm.get("position")
+        if triggered:
+            record[name] = ("occupied" if position else "noQuote" if not quote else
+                            "late" if quote["observedAt"]-end >= BAR else "entered")
+        if quote and position:
+            apply_day_quote(arm, position["side"], end, quote)
+        elif triggered and record[name] == "entered":
+            apply_day_quote(arm, episode["side"], end, quote)
+            arm["position"]["setup"] = episode["start"]
+
+
 def market_trend(state, end):
     observations, missing = {}, []
     with ThreadPoolExecutor(max_workers=3) as pool:
@@ -259,6 +324,7 @@ def market_trend(state, end):
             direction = "short"
         elif observations["BTC"]["buying"] and sum(observations[c]["buying"] for c in PANEL[1:]) >= 4:
             direction = "long"
+    compare_entries(state, end, direction, observations.get("BTC"))
     daytrader(state.setdefault("daytrader", {}), direction, end)
     state["signal"] = active
     if active is False:
