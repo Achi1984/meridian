@@ -227,3 +227,8 @@
 
 #app .multi-total{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.35rem 1rem;padding:.6rem 0 .85rem;font-variant-numeric:tabular-nums}
 #app .multi-total small{flex-basis:100%}
+
+#app .bot-card-badge[data-side=long]{color:#a5dbff;background:#17354c;border-color:#629cbd}
+#app .bot-card-badge[data-side=short]{color:#e4c9ff;background:#362643;border-color:#9976b5}
+#app .multi-directions{grid-column:1/-1;display:flex;gap:.35rem;flex-wrap:wrap}
+#app .multi-leg .position-direction{margin-inline-start:.5rem;vertical-align:middle}

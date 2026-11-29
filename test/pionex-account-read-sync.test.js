@@ -284,3 +284,12 @@ test('keeps missing futures metrics separate from actual zero and hedge quantiti
   assert.equal(flatPnl.side,'SHORT');
   assert.equal(flatPnl.unrealizedPnl,0);
 });
+
+test('Multi direction uses explicit position fields and narrowly matched wallet labels',()=>{
+  const entries=normalizeWalletBotEntries([{type:'FUTURES_LITE',list:[
+    {positionSide:'SHORT'},{positionDirection:'long'},{title:'BTC COIN-M Short 10x'},
+    {positionSide:'LONG',title:'BTC COIN-M SHORT'},{title:'My Short hedge'},
+    {profit:-1},{profit:1}
+  ].map(row=>({...row,buOrderType:'futures_lite',investmentToken:'BTC'}))}]);
+  assert.deepEqual(entries.map(row=>row.positionSide),['SHORT','LONG','SHORT',null,null,null,null]);
+});
