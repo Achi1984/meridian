@@ -559,7 +559,7 @@ test('M11 Paper cockpit demo is responsive and keyboard accessible at five width
         })()`);
         assert.equal(focus,true);
         await key('Tab','Tab',9);
-        for (const selector of [...['15m','30m','1H','4H'].map(frame=>'#fib-bots [data-frame="'+frame+'"] > summary'),...['Long','Short'].map(side=>'.compound-bot[data-side="'+side+'"] > summary'),'#solana-scanner-live > summary','#solana-meme-paper > summary','#paper-advisor > summary', '.advisor-detail > summary', '[data-key="v4-duel"] > summary', '[data-key="history"] > summary', '[data-key="trades"] > summary', '[data-advisor-live]', '[data-advisor-file]', '#okx-demo-account > summary', '#okx-short-study > summary', '#top100-paper > summary','#paper-reports-section > summary']) {
+        for (const selector of [...['15m','30m','1H','4H'].map(frame=>'#fib-bots [data-frame="'+frame+'"] > summary'),...['fib','pullback'].map(arm=>'.swing-arm[data-arm="'+arm+'"] > summary'),...['Long','Short'].map(side=>'.compound-bot[data-side="'+side+'"] > summary'),'#solana-scanner-live > summary','#solana-meme-paper > summary','#paper-advisor > summary', '.advisor-detail > summary', '[data-key="v4-duel"] > summary', '[data-key="history"] > summary', '[data-key="trades"] > summary', '[data-advisor-live]', '[data-advisor-file]', '#okx-demo-account > summary', '#okx-short-study > summary', '#top100-paper > summary','#paper-reports-section > summary']) {
           assert.equal(await evaluate(`document.activeElement===document.querySelector('${selector}')`),
             true, 'live pilot control is reachable in document order: '+selector);
           await key('Tab','Tab',9);

@@ -223,13 +223,44 @@ function carryRows(report){
       ' USDT · '+count(a.settlementsHeld)+' Funding-Abrechnungen');
   });
 }
-function swingRows(report){
-  return [['fib','Fibonacci'],['pullback','Rücksetzer zum 20h-Mittel']].map(([key,label])=>{
+function swingRows(report, previous){
+  function element(tag, text, className){
+    const node=document.createElement(tag);
+    node.textContent=text;
+    if(className)node.className=className;
+    return node;
+  }
+  function result(label, value){
+    return element('strong', label+' '+signedMoney.format(value)+' USDT',
+      value>0?'paper-gain':value<0?'paper-loss':'');
+  }
+  return [['fib','Fibonacci'],['pullback','Rücksetzer · 20h-Mittel']].map(([key,label])=>{
     const arm=report.arms[key], pos=arm.position;
-    const status=pos?(pos.d===1?'Long':'Short')+' · Stop '+money.format(number(pos.stop))+' USDT · '+Math.round(number(pos.remaining)*100)+' % offen':'Wartet';
-    return row(label,number(arm.balances.compound)-1000,'USDT',
-      status+' · '+count(arm.closed)+' geschlossen · Fixrisiko '+signedMoney.format(number(arm.balances.fixed)-1000)+' USDT · realisiert vor Funding');
-  });
+    const balance=number(arm.balances.compound), fixed=number(arm.balances.fixed);
+    const card=document.createElement('details');
+    card.className='swing-arm';
+    card.dataset.arm=key;
+    card.open=Boolean(previous.querySelector('[data-arm="'+key+'"][open]'));
+    const summary=document.createElement('summary');
+    const line=element('span','','swing-line');
+    line.append(element('strong',label),result('PnL',balance-1000));
+    const metrics=element('span','','swing-line swing-meta');
+    const side=pos?(pos.d===1?'long':pos.d===-1?'short':null):'neutral';
+    if(!side)throw Error('position direction');
+    const badge=element('b',{long:'Long offen',short:'Short offen',neutral:'Keine Position'}[side]);
+    badge.dataset.tradeSide=side;
+    metrics.append(badge,element('span',count(arm.closed)+' geschlossen'));
+    summary.append(line,metrics);
+    card.append(summary);
+    if(pos){
+      card.append(element('p','Einstieg '+money.format(number(pos.entry))+' · Stop '+money.format(number(pos.stop))+' USDT'),
+        element('p','Restposition '+Math.round(number(pos.remaining)*100)+' % · '+count(pos.stage)+' von 2 Gewinnstufen erreicht'));
+    }
+    card.append(element('p','Realisiertes Guthaben '+money.format(balance)+' USDT'),
+      result('PnL bei Fixrisiko',fixed-1000),
+      element('p','Compounding gegenüber Fixrisiko '+signedMoney.format(balance-fixed)+' USDT'));
+    return card;
+  }).concat(element('small','Realisierter PnL nach Modellgebühren · vor Funding'));
 }
 function shortRows(report){
   return [['historyFilter','Mit Historienfilter'],['control','Ohne Historienfilter']].map(([key,name])=>{
@@ -291,8 +322,10 @@ export function createOkxOverview(fibonacci){
           light=report.phase==='running'?'🟢':report.phase==='final'?'🔴':'🟡';
           if(report.phase!=='final' && Date.now()-time>maxMinutes*60000){light='🟡';label='Stand veraltet';}
         }
+        const swingFocus=rows.contains(document.activeElement)?document.activeElement.closest('.swing-arm')?.dataset.arm:null;
         const focused=rows.contains(document.activeElement)?document.activeElement.closest('.compound-bot')?.dataset.side:null;
         rows.replaceChildren(...render(report,rows));
+        if(swingFocus)rows.querySelector('[data-arm="'+swingFocus+'"] > summary')?.focus({preventScroll:true});
         if(focused)rows.querySelector('[data-side="'+focused+'"] > summary')?.focus({preventScroll:true});
         let coverage='';
         if(render===gridRows && Number.isSafeInteger(report.bars)&&report.bars>=0)
