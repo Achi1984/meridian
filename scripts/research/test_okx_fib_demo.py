@@ -31,6 +31,19 @@ class FibDemoTests(unittest.TestCase):
         self.assertIsNone(fib.signal(bars[:-1]+[bar(25,109,113,108,109)],D(".1")))
         self.assertFalse(fib.worthwhile(D(119),D(108),D(120),1))
 
+    def test_trend_filter_uses_twelve_finished_higher_bars(self):
+        for frame, group in [("15m",4),("30m",4),("1H",4),("4H",6)]:
+            dt=fib.FRAMES[frame]*60000
+            bars=[(i*dt,0,0,0,D(i+1)) for i in range(12*group)]
+            self.assertIsNone(fib.trend_filter_passes(bars[1:],frame,"buy"))
+            self.assertTrue(fib.trend_filter_passes(bars,frame,"buy"))
+            self.assertFalse(fib.trend_filter_passes(bars,frame,"sell"))
+            bars.append((len(bars)*dt,0,0,0,D(0)))
+            self.assertTrue(fib.trend_filter_passes(bars,frame,"buy"))
+            flat=[(*b[:4],D(100)) for b in bars]
+            for side in ("buy","sell"):
+                self.assertFalse(fib.trend_filter_passes(flat,frame,side))
+
     def test_scan_gap_audits_only_skipped_closes_with_full_history(self):
         bars=[(i,100,102,98,100) for i in range(30)]
         seen=[]

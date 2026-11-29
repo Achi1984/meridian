@@ -486,6 +486,13 @@ export function createFibComparison() {
           line('Paper-Test · Stopp auf Einstieg nach 1R',
             signed(delta)+' USDC gegenüber festem Stopp · '+paired.length+' abgeschlossene Paare',delta);
         }
+        const trendSample=closed.filter(t=>typeof t.higherTrendPass==='boolean'&&Number.isFinite(num(t.net)));
+        if(trendSample.length){
+          const skipped=trendSample.filter(t=>!t.higherTrendPass);
+          const delta=-skipped.reduce((sum,t)=>sum+num(t.net),0);
+          line('Paper-Test · Trendfilter beim Einstieg',signed(delta||0)+' USDC gegenüber allen getesteten Einstiegen · '+
+            skipped.length+' von '+trendSample.length+' ausgelassen',delta);
+        }
         info.append(audit);
         return card;
       });

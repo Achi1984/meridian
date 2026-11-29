@@ -105,6 +105,20 @@ def signal(bars, tick):
         return dict(side="buy" if long else "sell", entry=str(confirm[4]), stop=str(stop), target=str(extreme))
 
 
+def trend_filter_passes(bars, frame, side):
+    """Compare the last completed higher-timeframe close to its 12-close mean."""
+    interval = FRAMES[frame] * 60000
+    multiple = 6 if frame == "4H" else 4
+    period = multiple * interval
+    # candles() supplies consecutive closed bars. Ignore incomplete edge groups.
+    closes = [bar[4] for i, bar in enumerate(bars)
+              if i >= multiple-1 and (bar[0]+interval) % period == 0]
+    if len(closes) < 12:
+        return None
+    offset = 12 * closes[-1] - sum(closes[-12:])
+    return offset > 0 if side == "buy" else offset < 0
+
+
 def scan_gap(previous, bars, interval, tick):
     """Audit skipped closes using only data available at each close."""
     if previous is None:
@@ -288,6 +302,7 @@ def scan(keys, journal):
         if setup and not any(t["frame"]==frame and t["state"]=="open" for t in data["paper"]):
             trade=dict(**setup,frame=frame,bar=ts,next=ts+interval,state="open",
                        breakEven1R={"state":"open","armed":False})
+            trade["higherTrendPass"] = trend_filter_passes(bars, frame, setup["side"])
             data["paper"].append(trade)
     for trade in data["demo"]:
         if trade["state"] in ("reserved","filled"):
