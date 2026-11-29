@@ -252,10 +252,10 @@ def compare_entries(state, end, direction, btc):
     study["cursor"] = end
     decided = int(time.time()*1000)
     try:
-        quote = book("BTC-USDT-SWAP", decided)
+        quote = book("BTC-USDT-SWAP", max(end, decided - 10_000))
     except Exception:
         quote = None
-    record = dict(close=end, decidedAt=decided, breadth=direction, quote=quote)
+    record = dict(close=end, decidedAt=decided, breadth=direction, btc=btc, quote=quote)
     journal.append(record)
     del journal[:-672]
     impulse = None
