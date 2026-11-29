@@ -156,6 +156,39 @@ function compoundRows(report,previous){
     return details;
   });
 }
+function daytraderRows(report){
+  const bot=report.marketTrend.daytrader;
+  const pos=bot.position;
+  const signal={neutral:'Neutral',long:'Long',short:'Short',unknown:'Unbekannt'}[bot.signal];
+  if(!signal)throw Error('signal');
+  const realized=number(bot.realizedBeforeFundingUSDT);
+  const summary=row('Realisiert',realized,'USDT','Signal '+signal+' · '+count(bot.closedCount)+' Trades geschlossen · vor Funding');
+  if(!pos){
+    const flat=document.createElement('small');
+    flat.textContent='Keine offene Position';
+    return [summary,flat];
+  }
+  if(!['long','short'].includes(pos.side))throw Error('position side');
+  const side=pos.side==='long'?'Long':'Short';
+  const details='Einstieg '+money.format(number(pos.entry))+' · Stop '+money.format(number(pos.stop))+
+    ' USDT · '+money.format(number(pos.remaining)*100)+' % offen';
+  const open=document.createElement('div');
+  const direction=document.createElement('strong');
+  direction.className=pos.side==='long'?'paper-gain':'paper-loss';
+  direction.textContent=side+' offen';
+  const mark=document.createElement('p');
+  const freshMark=Number.isSafeInteger(pos.markAt)&&pos.markAt>=report.marketTrend.closedAt&&bot.quoteStatus==='available';
+  if(freshMark && Number.isFinite(pos.openPnlBeforeFundingUSDT)){
+    const value=pos.openPnlBeforeFundingUSDT;
+    mark.textContent='Offener PnL '+signedMoney.format(value)+' USDT';
+    mark.className=value>0?'paper-gain':value<0?'paper-loss':'';
+  }else mark.textContent='Offener PnL · Bewertung ausstehend';
+  const levels=document.createElement('small');
+  levels.textContent=details;
+  open.append(direction,mark,levels);
+  return [summary,open];
+}
+
 function gridRows(report){
   const rows= [['fixed','Fest'],['adaptive','Adaptiv'],['model','KI-Filter']].map(([key,name])=>{
     const a=report.accounts[key];
@@ -199,6 +232,7 @@ export function createOkxOverview(fibonacci){
   heading.textContent='OKX-Tradingübersicht';
   root.append(heading,fibonacci);
   const groups=[
+    ['BTC Volumen-Daytrader · Paper','short-radar',daytraderRows,45],
     ['BTC Long/Short · Demo','okx-filter-demo',demoRows,90],
     ['BTC-Compounder · Futures-Paper','btc-compound-paper',compoundRows,90],
     ['BTC Funding-Carry · Paper','btc-funding-carry',carryRows,720],
@@ -225,7 +259,13 @@ export function createOkxOverview(fibonacci){
         const time=typeof report.asOf==='number'?report.asOf:Date.parse(report.asOf);
         if(!Number.isFinite(time)||time>Date.now()+60000)throw Error('timestamp');
         let label,light;
-        if(render===demoRows){
+        if(render===daytraderRows){
+          const trend=report.marketTrend;
+          if(!Number.isSafeInteger(trend?.closedAt)||trend.closedAt<=0||trend.closedAt>time)throw Error('signal timestamp');
+          light='🟢';label='Aktiv';
+          if(Date.now()-trend.closedAt>maxMinutes*60000){light='🟡';label='Stand veraltet';}
+          else if(trend.daytrader?.signal==='unknown'){light='🟡';label='Marktdaten unvollständig';}
+        }else if(render===demoRows){
           const [tone,state,detail]=okxStatus(report);
           light={on:'🟢',warn:'🟡',off:'🔴',unknown:'⚪'}[tone]||'⚪';
           label=state==='Aktiv'?detail:state;
@@ -245,7 +285,7 @@ export function createOkxOverview(fibonacci){
           const hours=(report.cursor-report.start)/3600000;
           if(Number.isSafeInteger(hours)&&hours>=0)coverage=' · '+hours+' ausgewertete Stundenkerze'+(hours===1?'':'n');
         }
-        const close=render===gridRows?report.lastClose:render===compoundRows&&report.cursor>report.start?report.cursor:null;
+        const close=render===daytraderRows?report.marketTrend.closedAt:render===gridRows?report.lastClose:render===compoundRows&&report.cursor>report.start?report.cursor:null;
         if(Number.isSafeInteger(close))coverage+=' · Kerzenschluss '+localTime.format(close)+' Wien';
         status.textContent=light+' '+label+' · Bericht '+localTime.format(time)+' Wien'+coverage;
       }catch{
