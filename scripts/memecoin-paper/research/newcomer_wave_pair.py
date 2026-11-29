@@ -48,6 +48,8 @@ class Pair:
         self.sold_into = False
         self.tripled_at = {}
         self.opened_at = {}
+        self.last_resale = {}
+        self.missing_route = {}
         self.expired = set()
 
     def tick(self,index,final,quote=spot_quote,fetch=get):
@@ -73,6 +75,8 @@ class Pair:
                 emit('costRejected',mint=mint,arm=name,usdcRaw=mark)
                 return qty
             self.positions[name] = [qty,None]
+            self.last_resale[name] = mark
+            self.missing_route[name] = 0
             self.opened_at[name] = time.monotonic()
             emit('entry',mint=mint,arm=name,qty=qty,usdc=SIZE/UNIT)
             emit('resaleMark',mint=mint,arm=name,tick=index,qty=qty,usdcRaw=mark)
@@ -112,8 +116,12 @@ class Pair:
                 held = time.monotonic() - self.opened_at[name]
                 if held >= HOLD_SECONDS+EXIT_GRACE:
                     self.expired.add(name)
-                emit('missingExitQuote', mint=mint, arm=name, qty=qty, heldSeconds=held,
-                     **provider_error_fields(exc))
+                error = provider_error_fields(exc)
+                no_route = error.get('providerErrorCode') in ('NO_ROUTES_FOUND', 'COULD_NOT_FIND_ANY_ROUTE', 'TOKEN_NOT_TRADABLE')
+                self.missing_route[name] = self.missing_route.get(name, 0) + 1 if no_route else 0
+                if self.missing_route[name] == 2:
+                    emit('liquidityWarning', mint=mint, arm=name, qty=qty, reason='twoMissingRoutes')
+                emit('missingExitQuote', mint=mint, arm=name, qty=qty, heldSeconds=held, **error)
                 continue
             net = proceeds-SIZE-2*FEE
             age = time.monotonic()-self.opened_at[name]
@@ -121,6 +129,12 @@ class Pair:
                 self.expired.add(name)
                 emit('lateExitQuote',mint=mint,arm=name,heldSeconds=age,usdcRaw=proceeds)
                 continue
+            previous = self.last_resale.get(name)
+            if previous and proceeds * 100 <= previous * 80:
+                emit('liquidityWarning', mint=mint, arm=name, qty=qty, reason='resaleDrop',
+                     previousRaw=previous, currentRaw=proceeds)
+            self.last_resale[name] = proceeds
+            self.missing_route[name] = 0
             emit('resaleMark',mint=mint,arm=name,tick=index,qty=qty,usdcRaw=proceeds)
             if age>=HOLD_SECONDS or net>=2*SIZE or net<=-.30*SIZE:
                 self.positions[name][1] = net

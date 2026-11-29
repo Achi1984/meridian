@@ -1,5 +1,7 @@
 name: Solana newcomer paired paper test
 on:
+  schedule:
+    - cron: '8 * * * *'
   workflow_dispatch:
   push:
     branches: [main]
@@ -20,6 +22,10 @@ jobs:
       - run: python3 -m unittest test_newcomer_wave_pair test_newcomer_research test_newcomer_refresh
       - run: python3 newcomer_wave_pair.py | tee wave-pair.jsonl
         shell: bash
+      - name: Show liquidity warnings in the bot report
+        run: |
+          echo '### Solana liquidity warnings' >> "$GITHUB_STEP_SUMMARY"
+          jq -cs '[.[] | select(.event=="liquidityWarning")]' wave-pair.jsonl >> "$GITHUB_STEP_SUMMARY"
       - name: Summarize buy-pressure bands and entry arms
         run: |
           python3 wave_band_report.py wave-pair.jsonl > wave-band-results.json
