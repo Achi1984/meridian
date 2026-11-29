@@ -25,7 +25,7 @@ jobs:
       - name: Show liquidity warnings in the bot report
         run: |
           echo '### Solana liquidity warnings' >> "$GITHUB_STEP_SUMMARY"
-          jq -cs '[.[] | select(.event=="liquidityWarning")]' wave-pair.jsonl >> "$GITHUB_STEP_SUMMARY"
+          jq -cs '[.[] | select(.event=="liquidityWarning" or .event=="postWarningQuote" or .event=="warningExitComparison")]' wave-pair.jsonl >> "$GITHUB_STEP_SUMMARY"
       - name: Summarize buy-pressure bands and entry arms
         run: |
           python3 wave_band_report.py wave-pair.jsonl > wave-band-results.json
