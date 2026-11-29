@@ -1,4 +1,4 @@
-import {getPaperReadiness} from './paper-readiness.js?v=B20-M11-FIX9';
+import {getPaperReadiness} from './paper-readiness.js?v=B20-M11-FIX10';
 
 const statusLabels = Object.freeze({
   UNVERIFIED:'Noch zu prüfen',

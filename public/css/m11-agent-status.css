@@ -224,3 +224,6 @@
 #app .multi-coin>summary strong{font-variant-numeric:tabular-nums}
 #app .multi-coin>summary small{grid-column:1/-1;font-weight:normal;color:#b3c5d7}
 #app .multi-leg{display:grid;gap:.2rem;padding:.55rem 0;border-top:1px solid #344559;font-size:.88rem}
+
+#app .multi-total{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.35rem 1rem;padding:.6rem 0 .85rem;font-variant-numeric:tabular-nums}
+#app .multi-total small{flex-basis:100%}

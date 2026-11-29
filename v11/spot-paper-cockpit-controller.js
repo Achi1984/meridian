@@ -1,7 +1,7 @@
-import {appAccess} from './app-access.js?v=B20-M11-FIX9';
-import {createSpotPaperReportConnector} from './spot-paper-report-connector.js?v=B20-M11-FIX9';
-import {presentSpotPaperCockpit} from './spot-paper-cockpit-model.js?v=B20-M11-FIX9';
-import {renderSpotPaperCockpit} from './spot-paper-cockpit-view.js?v=B20-M11-FIX9';
+import {appAccess} from './app-access.js?v=B20-M11-FIX10';
+import {createSpotPaperReportConnector} from './spot-paper-report-connector.js?v=B20-M11-FIX10';
+import {presentSpotPaperCockpit} from './spot-paper-cockpit-model.js?v=B20-M11-FIX10';
+import {renderSpotPaperCockpit} from './spot-paper-cockpit-view.js?v=B20-M11-FIX10';
 
 export const SPOT_PAPER_REPORT_ENDPOINT =
   'https://p01--achi-meridian--ttvk44grdlp7.code.run/api/private/spot-paper-report';
