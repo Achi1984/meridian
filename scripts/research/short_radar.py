@@ -142,6 +142,10 @@ def hour_pressure(coin, end):
                 bar="15m", after=end, limit=100)
     confirmed = {int(r[0]): r for r in rows if r[-1] == "1"}
     bars = [confirmed[end-i*BAR] for i in range(84, 0, -1)]
+    return pressure_from_bars(bars)
+
+
+def pressure_from_bars(bars):
     volumes = [float(r[7]) for r in bars]  # OKX quote-currency turnover
     start, last = float(bars[-5][4]), float(bars[-1][4])
     if not all(isfinite(v) and v >= 0 for v in volumes) or not all(
@@ -192,6 +196,11 @@ def daytrader(bot, direction, end):
         bot["quoteStatus"] = "unavailable"
         return
     bot["quoteStatus"] = "available"
+    apply_day_quote(bot, direction, end, quote)
+
+
+def apply_day_quote(bot, direction, end, quote):
+    pos = bot.get("position")
     stamp = quote["observedAt"]
     if not pos:
         if stamp-end >= BAR:
