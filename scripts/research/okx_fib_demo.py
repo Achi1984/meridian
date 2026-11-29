@@ -331,10 +331,12 @@ def scan(keys, journal):
         return
     check(keys)
     rows=get("/api/v5/market/candles",keys,instId=INSTRUMENT,bar="15m",limit="4")
-    _,bid,ask=quote(keys)
+    book,bid,ask=quote(keys)
     # Preserve the original longer-frame priority when multiple frames qualify.
     for trade in sorted(candidates,key=lambda t: -FRAMES[t["frame"]]):
         price=ask if trade["side"]=="buy" else bid
+        if "firstEntryQuote" not in trade:
+            trade["firstEntryQuote"] = {"time": int(book["ts"]), "bid": str(bid), "ask": str(ask)}
         reason=entry_decision(trade, rows, price, int(time.time()*1000))
         data["frames"][trade["frame"]]["decision"]=reason
         if reason=="Einstieg freigegeben":
