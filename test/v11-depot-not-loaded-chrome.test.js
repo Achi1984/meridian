@@ -41,7 +41,7 @@ test('V11 Depot Chrome: central unlock loads both Pionex surfaces automatically'
           await call('Input.dispatchKeyEvent',{type:'keyDown',key:name,code,windowsVirtualKeyCode:keyCode,...(text?{text,unmodifiedText:text}:{})});
           await call('Input.dispatchKeyEvent',{type:'keyUp',key:name,code,windowsVirtualKeyCode:keyCode});
         };
-        const counts={bots:0,dashboard:0,prices:0,history:0,pionexHistory:0};let failure=null;
+        const counts={bots:0,dashboard:0,prices:0,history:0,commandHistory:0,pionexHistory:0};let failure=null;
         const cors=[{name:'Access-Control-Allow-Origin',value:'*'},{name:'Cache-Control',value:'no-store'}];
         call.onEvent('Fetch.requestPaused',event=>{void (async()=>{
           const url=event.request.url;
@@ -50,10 +50,10 @@ test('V11 Depot Chrome: central unlock loads both Pionex surfaces automatically'
               {name:'Access-Control-Allow-Methods',value:'GET'},{name:'Access-Control-Allow-Headers',value:'authorization,accept'}]});
             return;
           }
-          const kind=url.includes('asset-watch')?'bots':url.includes('/api/private/dashboard')?'dashboard':url.includes('portfolio-history')?'history':url.includes('pionex-history')?'pionexHistory':url.includes('binance.vision')?'prices':null;
+          const kind=url.endsWith('/api/private/command-history')?'commandHistory':url.includes('asset-watch')?'bots':url.includes('/api/private/dashboard')?'dashboard':url.includes('portfolio-history')?'history':url.includes('pionex-history')?'pionexHistory':url.includes('binance.vision')?'prices':null;
           if(!kind)throw Error('unexpected request');
           counts[kind]++;
-          const body=kind==='prices'?[]:kind==='history'||kind==='pionexHistory'?{points:[]}:{};
+          const body=kind==='commandHistory'?{private:true,points:[]}:kind==='prices'?[]:kind==='history'||kind==='pionexHistory'?{points:[]}:{};
           await call('Fetch.fulfillRequest',{requestId:event.requestId,responseCode:200,
             responseHeaders:[...cors,{name:'Content-Type',value:'application/json'}],body:Buffer.from(JSON.stringify(body)).toString('base64')});
         })().catch(error=>{failure=error;});});
