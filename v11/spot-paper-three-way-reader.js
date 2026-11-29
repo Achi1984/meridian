@@ -1,4 +1,4 @@
-import {isSpotPaperThreeWayDashboardEnvelope} from '../scripts/spot-paper-research/three-way-dashboard-contract.mjs?v=B20-M11-FIX6';
+import {isSpotPaperThreeWayDashboardEnvelope} from '../scripts/spot-paper-research/three-way-dashboard-contract.mjs?v=B20-M11-FIX7';
 
 const MAX_REPORT_BYTES = 64 * 1024 * 1024;
 

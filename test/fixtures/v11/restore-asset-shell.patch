@@ -90,10 +90,10 @@
 -    #app .command-ledger strong{color:var(--reading-blue);font-variant-numeric:tabular-nums}
 -  </style>
 @@ -629 +542 @@
--        <button id="version-toggle" type="button" class="preview-pill version-toggle" aria-expanded="false" aria-controls="version-panel">11 · Vorschau B20.6<small>Versionsverlauf ▾</small></button>
+-        <button id="version-toggle" type="button" class="preview-pill version-toggle" aria-expanded="false" aria-controls="version-panel">11 · Vorschau B20.7<small>Versionsverlauf ▾</small></button>
 +        <button id="version-toggle" type="button" class="preview-pill version-toggle" aria-expanded="false" aria-controls="version-panel">11 · Vorschau B20<small>Versionsverlauf ▾</small></button>
 @@ -640 +553 @@
--        <li><strong>Meridian 11 · B20</strong><span class="version-status">Vorschau</span><p>Kompakte Depotwerte, Paperbot-Timer und P/L je Asset. Quellen und Messdetails lassen sich aufklappen.</p></li>
+-        <li><strong>Meridian 11 · B20</strong><span class="version-status">Vorschau</span><p>Command zeigt das Gesamtvermögen von Pionex, Ledger und OKX mit Verlauf für 24 Stunden, 7 und 30 Tage. Kompakte Depotwerte, Paperbot-Timer und P/L je Asset. Quellen und Messdetails lassen sich aufklappen.</p></li>
 +        <li><strong>Meridian 11 · B20</strong><span class="version-status">Vorschau</span><p>Command bündelt Paperbots und Kontostatus. Details lassen sich aufklappen.</p></li>
 @@ -701 +614 @@
 -          <p>Pionex-Daten werden beim Öffnen der Ansicht aktualisiert. Nur lesend, keine Handlungsempfehlung oder automatische Order. Keine Aussage über Liquidationsgefahr oder Handelsschutz.</p>
