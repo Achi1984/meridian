@@ -1,3 +1,4 @@
+import {syncMultiConfirmations} from './pionex-multi-confirmation.js';
 import {dispatchAssetWatchMirror} from './asset-watch-runtime-dispatch.js';
 import pg from 'pg';
 import {pionexReadGet} from './pionex-read-client.js';
@@ -518,7 +519,10 @@ export function readCredentials(env={}){
 
 export function mergePionexAccountState(current,{snapshot=null,status,error=null,attemptAt,successAt=null,configured=false}={}){
   const base=current==null?{}:JSON.parse(JSON.stringify(current));
-  if(snapshot)base.pionexAccount=snapshot;
+  if(snapshot){
+    syncMultiConfirmations(base,snapshot);
+    base.pionexAccount=snapshot;
+  }
   base.pionexAccountSync={
     configured:!!configured,
     readOnly:true,
