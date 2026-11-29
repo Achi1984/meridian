@@ -50,6 +50,7 @@ function reportStatus(stamp, interval, state){
   return [...state,stamp];
 }
 const phaseSources=[
+  ['BTC Volumen-Scalper','btc-scalp-paper',45],
   ['BTC Fib-Swing-Compounder','fib-swing-paper',120],
   ['BTC-Compounder','btc-compound-paper',90],['BTC Funding-Carry','btc-funding-carry',720],
   ['BTC-Grid','btc-grid-paper',45],['Short nach Fehlausbruch','okx-rejection-paper',360]
