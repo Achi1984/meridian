@@ -51,8 +51,87 @@ def scan(symbol, first, end):
         base = median(v for _,_,v in history)
         _, close, vol = bars[t]
         if base > 0 and close < min(low for low,_,_ in history) and vol >= 2 * base:
-            alerts.append(dict(instrument=symbol, closedAt=t+BAR, close=close, volumeMultiple=round(vol/base,2)))
+            alerts.append(dict(instrument=symbol, closedAt=t+BAR, close=close, brokenLow=min(low for low,_,_ in history), detectedAt=int(time.time()*1000), volumeMultiple=round(vol/base,2)))
     return alerts
+
+
+def book(symbol, minimum):
+    row = read("market/books", instId=symbol, sz=1)[0]
+    stamp = int(row["ts"])
+    received = int(time.time()*1000)
+    bid, ask = float(row["bids"][0][0]), float(row["asks"][0][0])
+    if not (minimum <= stamp <= received + 2000 and received-stamp <= 10000 and 0 < bid <= ask):
+        raise ValueError("no fresh post-detection book")
+    return dict(at=stamp, observedAt=received, bid=bid, ask=ask)
+
+
+def measure(symbol, alerts):
+    active = [a for a in alerts if "detectedAt" in a and not a.get("complete")]
+    if not active:
+        return
+    now = int(time.time()*1000)
+    for a in active:
+        if now-a["detectedAt"] > 9*3600000:
+            a.update(complete=True, coverageExpired=True)
+    active = [a for a in active if not a.get("complete")]
+    if not active:
+        return
+    rows = read("market/history-candles", instId=symbol, bar="15m", limit=100)
+    bars = {int(r[0]):tuple(map(float,r[1:5])) for r in rows if r[-1]=="1"}
+    quote = book(symbol,max(a["detectedAt"] for a in active))
+    minute = 60_000
+    minute_bars = {}
+    existing = [arm["entry"]["observedAt"] for a in active for arm in
+                (a.get("direct",{}),a.get("retest",{})) if "entry" in arm and "240" not in arm.get("minutes",{})]
+    cursor = now//minute*minute
+    while existing and cursor > min(existing)//minute*minute:
+        rows = read("market/history-candles", instId=symbol, bar="1m", after=cursor, limit=100)
+        if not rows:
+            break
+        oldest = min(int(r[0]) for r in rows)
+        if oldest >= cursor:
+            raise ValueError("minute pagination stalled")
+        minute_bars.update({int(r[0]):tuple(map(float,r[1:5])) for r in rows if r[-1]=="1"})
+        cursor = oldest
+    for a in active:
+        direct = a.setdefault("direct", dict(entry=quote))
+        retest = a.setdefault("retest", {})
+        if "entry" not in retest and not retest.get("missed"):
+            first = (direct["entry"]["observedAt"]+BAR-1)//BAR*BAR
+            deadline = direct["entry"]["observedAt"] + 4*3600000
+            if quote["observedAt"] > deadline:
+                retest.update(missed=True)
+            elif any(t >= first and t+BAR <= quote["at"] and h >= a["brokenLow"] > c
+                     for t, (_,h,_,c) in bars.items()):
+                retest.update(entry=quote)
+        for arm in (direct,retest):
+            if "entry" not in arm:
+                continue
+            entry = arm["entry"]
+            first = (entry["observedAt"]+minute-1)//minute*minute
+            for count in (1,4,16):
+                key = str(count*15)
+                outcomes = arm.setdefault("minutes", {})
+                if key in outcomes:
+                    continue
+                # First minute close at or after the nominal horizon.
+                times = list(range(first,first+count*BAR,minute))
+                if not all(t in minute_bars for t in times) or first-minute not in minute_bars:
+                    continue
+                price = entry["bid"]
+                high = max(minute_bars[t][1] for t in times)
+                close = minute_bars[times[-1]][3]
+                stop = price*1.01
+                stopped = next((t for t in times if minute_bars[t][1]>=stop),None)
+                exit_price = close if stopped is None else max(stop,minute_bars[stopped][0])
+                size = 100/price
+                ambiguous = first > entry["observedAt"] and minute_bars[first-minute][1] >= stop
+                outcomes[key] = dict(endAt=times[-1]+minute, close=close,
+                    shortMovePct=100*(1-close/price), adversePct=max(0,100*(high/price-1)),
+                    entryMinuteAmbiguous=ambiguous, stopped=None if ambiguous else stopped is not None,
+                    modelPnlBeforeFundingUSDT=None if ambiguous else size*((price-exit_price)-.0008*(price+exit_price)))
+        a["complete"] = "240" in direct.get("minutes",{}) and (
+            retest.get("missed",False) or "240" in retest.get("minutes",{}))
 
 
 def report(previous):
@@ -61,7 +140,7 @@ def report(previous):
     symbols = universe()
     cursors = previous.get("cursors", {})
     alerts = {(a["instrument"],a["closedAt"]):a for a in previous.get("alerts", [])
-              if a["closedAt"] > end-96*BAR}
+              if a["closedAt"] > end-30*96*BAR}
     errors = {}
     def check(symbol):
         first = max(end-96*BAR, min(cursors.get(symbol,end-4*BAR),end))
@@ -71,13 +150,25 @@ def report(previous):
         for symbol, job in jobs.items():
             try:
                 for a in job.result():
-                    alerts[symbol,a["closedAt"]] = a
+                    alerts.setdefault((symbol,a["closedAt"]),a)
                 cursors[symbol] = end
             except Exception as exc:
                 errors[symbol] = type(exc).__name__
     if len(errors) == len(symbols):
         raise ValueError("All instruments unavailable")
-    return dict(asOf=now, symbols=symbols, cursors={s:cursors[s] for s in symbols if s in cursors},
+    pending = {}
+    for alert in alerts.values():
+        if "detectedAt" in alert and not alert.get("complete"):
+            pending.setdefault(alert["instrument"], []).append(alert)
+    outcome_errors = {}
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        jobs = {symbol:pool.submit(measure,symbol,group) for symbol,group in pending.items()}
+        for symbol,job in jobs.items():
+            try:
+                job.result()
+            except Exception as exc:
+                outcome_errors[symbol] = type(exc).__name__
+    return dict(outcomeUnavailable=outcome_errors, asOf=now, symbols=symbols, cursors={s:cursors[s] for s in symbols if s in cursors},
                 unavailable=errors, alerts=sorted(alerts.values(),key=lambda a:a["closedAt"]))
 
 
