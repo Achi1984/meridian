@@ -1,0 +1,56 @@
+name: BTC funding carry paper
+on:
+  push:
+    branches: [main]
+    paths: ['scripts/research/btc_funding_carry.py', '.github/workflows/btc-funding-carry.yml', 'scripts/research/okx_rejection_paper.py']
+  schedule:
+    - cron: '12 2,10,18 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: btc-funding-carry-${{ github.ref_name }}
+jobs:
+  compare:
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check for completed cohort
+        id: window
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          phase=$(gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GITHUB_REPOSITORY/contents/btc-funding-carry.json?ref=paper-dashboard-data" --jq '.phase' 2>/dev/null || true)
+          echo "phase=$phase" >> "$GITHUB_OUTPUT"
+      - name: Evaluate fixed paper cohort
+        if: steps.window.outputs.phase != 'final'
+        run: |
+          python scripts/research/test_btc_funding_carry.py
+          python scripts/research/btc_funding_carry.py > report.json
+          cat report.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('report.json') != '' && success()
+        with:
+          name: btc-funding-carry
+          path: report.json
+      - name: Publish summary for dashboard
+        if: github.ref == 'refs/heads/main' && hashFiles('report.json') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          branch=paper-dashboard-data
+          path=btc-funding-carry.json
+          api="repos/$GITHUB_REPOSITORY/contents"
+          sha=$(gh api "$api?ref=$branch" | jq -r --arg p "$path" '.[] | select(.name==$p) | .sha')
+          args=()
+          if [[ -n "$sha" ]]; then
+            gh api -H 'Accept: application/vnd.github.raw+json' "$api/$path?ref=$branch" > previous.json
+            if jq -e --slurpfile next report.json '.asOf >= $next[0].asOf' previous.json >/dev/null; then exit 0; fi
+            args+=(-f "sha=$sha")
+          fi
+          gh api -X PUT "$api/$path" -f branch="$branch" -f message="Update BTC carry comparison" \
+            -f content="$(base64 -w0 report.json)" "${args[@]}" >/dev/null

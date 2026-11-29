@@ -1,0 +1,127 @@
+"""BTC spot/perpetual paired paper account. No private endpoints or order calls."""
+from collections import deque
+import math
+
+HOUR = 3_600_000
+PERIOD = 8 * HOUR
+ENTRY = .00008
+SPOT_COST = .0013  # fee 10 bp and slippage 3 bp
+PERP_COST = .0008  # fee 5 bp and slippage 3 bp
+CAPITAL = 1000.
+
+
+def replay(events, start, mode="filtered", stress=1., warmup=()):
+    """Event = settlement ms, realized rate, mark at settlement, spot/perp opens one hour later."""
+    equity = peak = CAPITAL
+    drawdown = qty = funding = costs = basis = 0.
+    if mode not in ("filtered", "always") or stress <= 0 or not all(map(math.isfinite, warmup)):
+        raise ValueError("invalid model settings")
+    rates = deque(warmup, maxlen=21)
+    entered = exited = held = decisions = 0
+    previous = None
+    first_spot = None
+    for t, rate, mark, spot, perp in events:
+        if (not all(map(math.isfinite, (rate,mark,spot,perp))) or min(mark,spot,perp)<=0
+                or t % PERIOD or (previous and t != previous[0]+PERIOD)):
+            raise ValueError("invalid or missing eight-hour market observation")
+        rates.append(rate)
+        if t >= start:
+            if first_spot is None and t != start:
+                raise ValueError("missing first evaluation")
+            if len(rates) != 21:
+                raise ValueError("missing funding warm-up")
+            if first_spot is None:
+                first_spot = spot
+            decisions += 1
+            if qty:
+                change = qty*((spot-previous[1])-(perp-previous[2]))
+                receipt = qty*mark*rate
+                equity += change+receipt
+                basis += change
+                funding += receipt
+                held += 1
+            mean = sum(rates)/len(rates)
+            active = mode=="always" or (mean>0 if qty else mean>=ENTRY)
+            if active != bool(qty):
+                size = qty or .4*equity/max(spot,perp)
+                charge = size*(spot*SPOT_COST+perp*PERP_COST)*stress
+                equity -= charge
+                costs += charge
+                if qty:
+                    exited += 1
+                    qty = 0.
+                else:
+                    entered += 1
+                    qty = size
+            # All reported results reserve liquidation costs on any open legs.
+            exit_cost = qty*(spot*SPOT_COST+perp*PERP_COST)*stress
+            net = equity-exit_cost
+            peak = max(peak,net)
+            drawdown = max(drawdown,1-net/peak)
+        previous = (t,spot,perp)
+    if first_spot is None:
+        raise ValueError("no evaluation events")
+    return dict(equity=net,pnl=net-CAPITAL,funding=funding,basis=basis,costs=costs,
+                exitReserve=exit_cost, drawdown=drawdown,entries=entered,exits=exited,
+                quantity=qty,settlementsHeld=held,observations=decisions,meanRate=mean,
+                cashBenchmark=CAPITAL,holdBenchmark=CAPITAL*(spot/first_spot)*(1-SPOT_COST*stress)/(1+SPOT_COST*stress),
+                decisionAt=t+HOUR)
+
+
+START = 1795968000000  # 2026-11-29 16:00 UTC
+END = START + 30 * 24 * HOUR
+
+
+def history(read, endpoint, symbol, first, last, funding=False):
+    cursor = last + 1
+    values = {}
+    while cursor > first:
+        params = {} if funding else {"bar": "1H"}
+        rows = read(endpoint, instId=symbol, after=cursor, limit=100, **params)
+        if not rows:
+            break
+        times = []
+        for row in rows:
+            stamp = int(row["fundingTime"] if funding else row[0])
+            times.append(stamp)
+            if first <= stamp <= last and (funding or row[-1] == "1"):
+                value = float(row["realizedRate"] if funding else row[1])
+                if stamp in values and values[stamp] != value:
+                    raise ValueError("conflicting observations")
+                values[stamp] = value
+        oldest = min(times)
+        if oldest >= cursor:
+            raise ValueError("stalled pagination")
+        cursor = oldest
+    return values
+
+
+def forward(now, read):
+    last = min(END, ((now - 2 * HOUR) // PERIOD) * PERIOD)
+    first = min(START, last) - 20 * PERIOD
+    swap = "BTC-USDT-SWAP"
+    rates = history(read, "public/funding-rate-history", swap, first, last, True)
+    if set(rates) != set(range(first, last + 1, PERIOD)):
+        raise ValueError("unexpected funding schedule or missing rate")
+    price_start = min(START, last)
+    marks = history(read, "market/history-mark-price-candles", swap, price_start, last)
+    spot = history(read, "market/history-candles", "BTC-USDT", price_start + HOUR, last + HOUR)
+    perp = history(read, "market/history-candles", swap, price_start + HOUR, last + HOUR)
+    events = [(t, rates[t], marks[t], spot[t+HOUR], perp[t+HOUR])
+              for t in range(price_start, last + 1, PERIOD)]
+    accounts = {}
+    for mode in ("always", "filtered"):
+        if last < START:
+            accounts[mode] = dict(equity=CAPITAL, pnl=0, quantity=0, settlementsHeld=0)
+        else:
+            warmup = [rates[t] for t in range(first, START, PERIOD)]
+            accounts[mode] = replay(events, START, mode, warmup=warmup)
+    phase = "planned" if last < START else "final" if last == END else "running"
+    return dict(asOf=now, start=START, lastObservation=last, phase=phase, accounts=accounts)
+
+
+if __name__ == "__main__":
+    import json
+    import time
+    from okx_rejection_paper import read
+    print(json.dumps(forward(int(time.time()*1000), read), allow_nan=False))
