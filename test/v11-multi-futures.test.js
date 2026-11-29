@@ -31,3 +31,17 @@ test('group USD values use the respective currencies and propagate partial cover
   assert.equal(partial.investmentUsd,12);
   assert.equal(partial.rows[0].profitUsd,-0.4);
 });
+
+test('personal view matches the same private ID across refresh, ignores closed or conflicting positions',async()=>{
+  const {buildMultiView,applyMultiView}=await import('../v11/depot-read-bootstrap.js');
+  const a={id:'sample-alpha',coin:'ETH',inverse:true,side:'SHORT',leverage:4};
+  const b={...a,id:'sample-beta',side:'LONG',leverage:2};
+  const view=await buildMultiView([a,b]);
+  assert.ok(!view.includes(a.id)&&!view.includes('ETH'));
+  const next=[{...b,side:null,leverage:null},{...a,id:'sample-new',side:null},{...a,side:'LONG'}];
+  const notes=await applyMultiView(view,next);
+  assert.deepEqual([...notes.keys()],[b.id]);
+  assert.equal(notes.get(b.id).leverage,2);
+  assert.equal((await applyMultiView(view,[{...a,coin:'BTC'},{...b,manualTerms:{side:'SHORT'}}])).size,0);
+  assert.equal((await applyMultiView(view+'!',next)).size,0);
+});
