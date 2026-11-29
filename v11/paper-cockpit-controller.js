@@ -1,7 +1,7 @@
-import {appAccess} from './app-access.js?v=B20-M11-FIX6';
-import {createPaperReportConnector} from './paper-report-connector.js?v=B20-M11-FIX6';
-import {presentPaperCockpitReport} from './paper-cockpit-model.js?v=B20-M11-FIX6';
-import {renderPaperCockpit} from './paper-cockpit-view.js?v=B20-M11-FIX6';
+import {appAccess} from './app-access.js?v=B20-M11-FIX7';
+import {createPaperReportConnector} from './paper-report-connector.js?v=B20-M11-FIX7';
+import {presentPaperCockpitReport} from './paper-cockpit-model.js?v=B20-M11-FIX7';
+import {renderPaperCockpit} from './paper-cockpit-view.js?v=B20-M11-FIX7';
 
 export const PAPER_REPORT_ENDPOINT =
   'https://p01--achi-meridian--ttvk44grdlp7.code.run/api/private/paper-report';
