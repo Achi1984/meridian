@@ -105,6 +105,42 @@ def report(old,now):
     return state
 
 
+def observe_quote(state):
+    """Sample the most recent confirmed minute once per run, independently of replay fills."""
+    from short_radar import book
+
+    audit=state.setdefault("quoteAudit",dict(samples=0,timely=0,signalsWithQuote=0,errors=0,signals=[]))
+    close=int(time.time()*1000)//M*M
+    if audit.get("last",{}).get("signalClose")==close:
+        return
+    try:
+        data=candles(close-21*M,close)
+        side=signal([data[t] for t in range(close-21*M,close,M)])
+        decision=int(time.time()*1000)
+        for attempt in range(3):
+            try:
+                quote=book("BTC-USDT-SWAP",decision)
+                break
+            except ValueError:
+                if attempt==2:
+                    raise
+                time.sleep(.3)
+        timely=0<=quote["observedAt"]-close<=10000
+        sample=dict(signalClose=close,decisionAt=decision,side=side,timely=timely,**quote)
+        audit["last"]=sample
+        audit["samples"]+=1
+        audit["timely"]+=int(timely)
+        if side and timely:
+            audit["signalsWithQuote"]+=1
+            audit["signals"]=(audit["signals"]+[dict(sample,entryQuote=quote["ask"] if side==1 else quote["bid"])])[-100:]
+        audit.pop("lastError",None)
+    except (KeyError, IndexError, ValueError, OSError, RuntimeError) as exc:
+        audit["errors"]+=1
+        audit["lastError"]=dict(signalClose=close,reason=type(exc).__name__)
+
+
 if __name__=="__main__":
     p=Path("prior-scalp.json")
-    print(json.dumps(report(json.loads(p.read_text()) if p.exists() else {},int(time.time()*1000)),allow_nan=False))
+    state=report(json.loads(p.read_text()) if p.exists() else {},int(time.time()*1000))
+    observe_quote(state)
+    print(json.dumps(state,allow_nan=False))
