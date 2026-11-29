@@ -261,7 +261,30 @@ export function createFibComparison() {
   const title=document.createElement('h2');
   title.textContent='Fibonacci-Bots · OKX-Demo';
   const body=document.createElement('div');
-  card.append(title,body);
+  const style=document.createElement('style');
+  style.textContent=`
+    #fib-bots details[data-frame]{margin:6px 0;padding:0;border:1px solid #304054;background:#111a28;border-radius:12px;overflow:hidden}
+    #fib-bots summary{cursor:pointer}
+    #fib-bots .fib-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 10px;padding:10px 12px;min-height:44px;text-transform:none;letter-spacing:normal}
+    #fib-bots .fib-head::-webkit-details-marker{display:none}
+    #fib-bots .fib-frame{display:flex;align-items:center;gap:7px;color:#edf3fa;font-size:1rem}
+    #fib-bots .fib-frame::before{content:'▸';color:#91a3bb;font-size:.8rem}
+    #fib-bots [data-frame][open]>.fib-head .fib-frame::before{content:'▾'}
+    #fib-bots .fib-signal{justify-self:start;font-size:.78rem;font-weight:650;padding:2px 8px;border-radius:5px;color:#c2cedd;background:#243144}
+    #fib-bots .fib-signal[data-side=buy]{color:#86edbc;background:#14372d}
+    #fib-bots .fib-signal[data-side=sell]{color:#ffadad;background:#412630}
+    #fib-bots .fib-pl{grid-column:2;grid-row:1 / 3;text-align:right;color:#d5e0ed;font-variant-numeric:tabular-nums;font-weight:650}
+    #fib-bots .fib-pl small{display:block;font-weight:400;color:#acbbce}
+    #fib-bots .paper-gain{color:#86edbc} #fib-bots .paper-loss{color:#ffadad}
+    #fib-bots .fib-note{grid-column:1 / -1;color:#bfdaef;font-size:.85rem}
+    #fib-bots .fib-alert{color:#ffd18b}
+    #fib-bots .fib-info{padding:0 12px 10px}
+    #fib-bots .fib-info p{margin:0;padding:5px 0;font-size:.86rem;line-height:1.35;color:#afbed1}
+    #fib-bots .fib-info strong:not([class]){color:#e1eaf4}
+    #fib-bots .fib-audit{margin:5px 0 0;border:none;border-top:1px solid #304054;border-radius:0;background:transparent}
+    #fib-bots .fib-audit>summary{padding:10px 0;font-size:.86rem;color:#abc9e6}
+  `;
+  card.append(style,title,body);
   let loading=false;
   body.textContent='Botstatus wird geladen …';
   let lastView='';
@@ -286,6 +309,7 @@ export function createFibComparison() {
         rejected:'Abgelehnt',unfilled:'Ohne Ausführung'};
       const mark=report.valuation;
       const expanded=new Set([...body.querySelectorAll('details[data-frame][open]')].map(item=>item.dataset.frame));
+      const expandedAudits=new Set([...body.querySelectorAll('.fib-audit[open]')].map(item=>item.closest('[data-frame]').dataset.frame));
       const expandedSignals=new Set([...body.querySelectorAll('details[data-signal-bar][open]')].map(item=>
         item.closest('[data-frame]').dataset.frame+'-'+item.dataset.signalBar));
       const rows=['15m','30m','1H','4H'].map(frame=>{
@@ -314,16 +338,23 @@ export function createFibComparison() {
         const delay=measured?observation.firstScannedAt-closeMs:null;
         const stale=Date.now()-report.asOf>35*60000;
         const uncertain=last?.state==='reserved'||last?.state==='rejected';
-        const dot=overdue||stale||uncertain||delay>=graceMs?'🟡':'🟢';
-        head.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 6px;padding:8px 10px;font-size:1rem;letter-spacing:normal;line-height:1.35;min-height:44px;border-top:1px solid var(--line,#334155);cursor:pointer';
-        card.append(head);
-        function line(label,value,tone=0){
+        head.className='fib-head';
+        const info=document.createElement('div');
+        info.className='fib-info';
+        const audit=document.createElement('details');
+        audit.className='fib-audit';
+        audit.open=expandedAudits.has(frame);
+        const auditTitle=document.createElement('summary');
+        auditTitle.textContent='Prüfdetails & Verlauf';
+        audit.append(auditTitle);
+        card.append(head,info);
+        function line(label,value,tone=0,parent=audit){
           const row=document.createElement('p');
           const strong=document.createElement('strong');
           strong.textContent=value;
           if(tone)strong.className=tone>0?'paper-gain':'paper-loss';
           row.append(label+' · ',strong);
-          card.append(row);
+          parent.append(row);
         }
         const currentOrder=demo.find(order=>order.bar===observation.bar);
         if(Number.isSafeInteger(observation.bar)){
@@ -340,7 +371,7 @@ export function createFibComparison() {
           line('Scanverlauf ('+delays.length+' Kerzenschlüsse)',timely+' unter 5 min · '+
             (delays.length-timely-skipped)+' verzögert · '+skipped+' übersprungen');
         }
-        line('Signal',signal);
+
         const gap=observation.lastScanGap;
         if(gap&&[gap.missed,gap.checked,gap.unavailable,gap.longs,gap.shorts].every(n=>Number.isSafeInteger(n)&&n>=0)&&
            gap.missed===gap.checked+gap.unavailable&&gap.longs+gap.shorts<=gap.checked&&Number.isSafeInteger(gap.throughBar)){
@@ -349,7 +380,7 @@ export function createFibComparison() {
           line('Nachträgliche Setups',gap.longs+' Long · '+gap.shorts+' Short · nur Auswertung');
         }
         if(observation.decision)line('Einstiegsentscheidung',observation.decision);
-        line('Order zur Signalkerze',currentOrder?states[currentOrder.state]:'Keine Order im Journal');
+        if(currentOrder)line('Order zur Signalkerze',states[currentOrder.state]);
         if(currentOrder?.fill)line('Bestätigter Einstieg',currentOrder.fill+' USD');
         if(currentOrder?.exit)line('Bestätigter Ausstieg',currentOrder.exit+' USD');
         const latestSignal=paper.at(-1);
@@ -378,45 +409,61 @@ export function createFibComparison() {
           }
           trace.dataset.signalBar=String(latestSignal.bar);
           trace.open=expandedSignals.has(frame+'-'+latestSignal.bar);
-          trace.append(entries);card.append(trace);
+          trace.append(entries);audit.append(trace);
         }
         if(last?.state==='reserved')line('Orderabgleich','Bestätigung ausständig · weitere Einstiege gesperrt');
-        line('Letzte OKX-Demoorder dieses Zeitrahmens',last?states[last.state]+' · '+side(last):'Keine Order');
-        line('Demo realisiert nach Handelsgebühren',signed(afterFees)+' USDC · '+demoClosed.length+' geschlossen',afterFees);
+        if(last)line('Letzte Demoorder',states[last.state]+' · '+side(last));
+        if(demoClosed.length)line('Demo realisiert nach Handelsgebühren',signed(afterFees)+' USDC · '+demoClosed.length+' geschlossen',afterFees);
         if(demoClosed.length)line('Demo netto inkl. Funding',pendingFunding?'Offen · Funding-Beleg fehlt bei '+pendingFunding+(pendingFunding===1?' Abschluss':' Abschlüssen'):signed(demoNet)+' USDC',pendingFunding?0:demoNet);
         if(last?.fill)line('Demo-Einstieg / Stop / Ziel',[last.fill,last.stop,last.target].map(x=>fmt(num(x))).join(' / ')+' USD');
         const floating=open?(open.side==='buy'?1:-1)*(num(mark?.price)-num(open.entry))*num(mark?.sizeBTC)-
           (num(mark?.price)+num(open.entry))*num(mark?.sizeBTC)*num(mark?.feeRate):0;
         const equity=paper.some(t=>t.state==='data_gap')?NaN:1000+realized+floating;
-        const result=document.createElement('small');
-        result.textContent='Paper-P/L '+signed(equity-1000)+' USDC';
-        result.className=equity>1000?'paper-gain':equity<1000?'paper-loss':'';
-        const venue=document.createElement('small');
-        venue.textContent=currentOrder?'OKX · '+states[currentOrder.state]+' · '+side(currentOrder):'OKX · Keine Order';
         const name=document.createElement('strong');
-        name.textContent=dot+' '+frame.replace('H',' h').replace('m',' min');
-        venue.style.gridColumn='1 / -1';
-        venue.textContent=[overdue?'Neue Kerze ausständig':delay>=graceMs?'Verzögert geprüft':'',signal,open?'Paper '+side(open):'',venue.textContent,observation.decision].filter(Boolean).join(' · ');
-        head.append(name,result,venue);
-        line('Modellkonto ab 1.000 USDC',fmt(equity,6)+' USDC',equity-1000);
-        line('Paper realisiert',signed(realized)+' USDC · '+closed.length+' geschlossen',realized);
+        name.className='fib-frame';
+        name.textContent=frame.replace('H',' h').replace('m',' min');
+        const badge=document.createElement('span');
+        badge.className='fib-signal';
+        badge.dataset.side=observation.signal;
+        badge.textContent=signal||'Signal unbekannt';
+        const result=document.createElement('span');
+        result.className='fib-pl'+(equity>1000?' paper-gain':equity<1000?' paper-loss':'');
+        const plLabel=document.createElement('small');
+        plLabel.textContent='Paper-P/L';
+        result.append(plLabel,signed(equity-1000)+' USDC');
+        head.append(name,result,badge);
+        const activeDemo=demo.findLast(t=>t.state==='filled'||t.state==='reserved');
+        const warning=stale?'Bericht veraltet':overdue?'Neue Kerze ausständig':delay>=graceMs?'Verzögert geprüft':'';
+        const note=[warning,activeDemo?'Demo '+side(activeDemo)+' · '+states[activeDemo.state]:
+          uncertain?'Demoorder abgelehnt':open?'Paper '+side(open)+' offen':''].filter(Boolean).join(' · ');
+        if(note){
+          const status=document.createElement('small');
+          status.className='fib-note'+(warning||uncertain?' fib-alert':'');
+          status.textContent=note;
+          head.append(status);
+        }
+        line('Modellkonto',fmt(equity,6)+' USDC',equity-1000,info);
+        if(closeMs!==null)line('Kerzenschluss',new Date(closeMs).toLocaleTimeString('de-AT',{timeZone:'Europe/Vienna',hour:'2-digit',minute:'2-digit'})+' Wien',0,info);
+        if(closed.length)line('Paper realisiert',signed(realized)+' USDC · '+closed.length+' geschlossen',realized);
         if(open){
           line('Paper-Einstieg / Stop / Ziel',[open.entry,open.stop,open.target].map(x=>fmt(num(x))).join(' / ')+' USD');
           line('Paper offen inkl. geschätzter Gebühren',signed(floating)+' USDC',floating);
           if(mark)line('BTC am 15-min-Schluss',fmt(num(mark.price))+' USD · '+new Date(mark.closeMs).toLocaleTimeString('de-AT',{timeZone:'Europe/Vienna'}));
         }
+        info.append(audit);
         return card;
       });
       const stamp=document.createElement('small');
-      stamp.textContent=(Date.now()-report.asOf>35*60000?'Stand veraltet · ':'')+'Gemeinsames OKX-Demokonto · Letzte Prüfung '+new Date(report.asOf).toLocaleString('de-AT',{timeZone:'Europe/Vienna'})+' Wien · vor '+Math.max(0,Math.floor((Date.now()-report.asOf)/60000))+' Min.';
+      stamp.textContent=(Date.now()-report.asOf>35*60000?'Stand veraltet · ':'')+'Letzte Prüfung '+new Date(report.asOf).toLocaleString('de-AT',{timeZone:'Europe/Vienna',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+' Wien';
       const active=body.contains(document.activeElement)?document.activeElement:null;
       const focusFrame=active?.closest('[data-frame]')?.dataset.frame;
       const focusSignal=active?.closest('[data-signal-bar]')?.dataset.signalBar;
+      const focusAudit=active?.closest('.fib-audit');
       body.replaceChildren(...rows,stamp);
       if(focusFrame){
         const row=rows.find(item=>item.dataset.frame===focusFrame);
         const trace=row?.querySelector('[data-signal-bar]');
-        const owner=focusSignal&&trace?.dataset.signalBar===focusSignal?trace:row;
+        const owner=focusSignal&&trace?.dataset.signalBar===focusSignal?trace:focusAudit?row?.querySelector('.fib-audit'):row;
         owner?.querySelector('summary')?.focus({preventScroll:true});
       }
       lastView=fingerprint;
