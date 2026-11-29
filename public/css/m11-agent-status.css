@@ -200,3 +200,19 @@
 #app .account-trades form{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}
 #app .account-trades form>*{min-height:44px;max-width:100%}
 #app .account-trades summary{min-height:44px;align-content:center;cursor:pointer;overflow-wrap:anywhere}
+
+#app .account-total {background:linear-gradient(155deg,#17263c,#101b2b 76%);padding:clamp(18px,4vw,32px);border:1px solid #30445b}
+#app .account-total h1 {font-size:1rem;color:#b8c9da;font-weight:600;margin:0 0 .5rem}
+#app .account-total .portfolio-value {color:#f5f9ff;font-size:clamp(2rem,8vw,3.5rem);overflow-wrap:anywhere}
+#app .account-total .command-sources,#app .account-total .command-detail,#app .command-stamp {color:#afc1d4;font-size:.83rem}
+#app .account-total .command-sources {margin:.35rem 0 1rem}
+#app .account-total .command-change {font-size:1rem;font-weight:650;font-variant-numeric:tabular-nums}
+#app .command-change[data-sign=up]{color:#70e1b7}
+#app .command-change[data-sign=down]{color:#ffa6a0}
+#app .account-total .command-sources + p {color:#ffcb7b}
+#app .command-ranges {display:flex;gap:.35rem;margin:.85rem 0}
+#app .command-ranges button {min-height:44px;min-width:52px;background:#101b2b;color:#bfd0e1;border:1px solid #344962;border-radius:.6rem}
+#app .command-ranges button[aria-pressed=true]{background:#213e59;color:#c6eaff;border-color:#80bfee}
+#app .command-trend {display:block;width:100%;height:126px;touch-action:pan-y}
+#app .command-trend[hidden]{display:none}
+#app .account-total .command-detail {margin:.35rem 0 .7rem}

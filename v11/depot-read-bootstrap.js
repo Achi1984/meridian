@@ -1,3 +1,4 @@
+import {mountCommandChart} from './command-chart.js';
 import {appAccess,refreshOnOpen} from './app-access.js?v=B20-M11-FIX6';
 import {createDepotReadClient} from './depot-read-client.js?v=B20-M11-FIX6';
 import {createDepotReadView} from './depot-read-view.js?v=B20-M11-FIX6';
@@ -25,6 +26,7 @@ function mountAccountPanels(doc,root,access,now){
   card.className='card account-total';value.className='portfolio-value';
   card.append(el('h1','Gesamtvermögen'),value,note);
   command.prepend(card);command.classList.add('accounts-only');
+  const chart=mountCommandChart(card,value,note,access,now);
   const sourceDetails=command.querySelector('.command-source-details');
   const context=command.querySelector('.command-context-details');
   const botOverview=command.querySelector('[aria-labelledby="command-bots-heading"]');
@@ -80,8 +82,7 @@ function mountAccountPanels(doc,root,access,now){
       }
     }
     const total=missing.length?null:commandTotalUsd(pionex,ledger,okx,quote,t);
-    value.textContent=Number.isFinite(total)?fmt.format(total)+' USD':'—';
-    note.textContent=missing.length?'Aktuelle Bewertung fehlt · '+missing.join(', '):'Pionex · Ledger · OKX';
+    chart.update(total,missing);
     if(!missing.length)expiry=setTimeout(render,Math.max(1,Math.min(pionex.until,ledger.until,okx.until,quote.until)-t+1));
   }
   function amount(x){return (typeof x==='number'||typeof x==='string'&&/^\d+(\.\d+)?$/.test(x))&&Number.isFinite(+x)&&+x>=0;}
@@ -147,7 +148,7 @@ function mountAccountPanels(doc,root,access,now){
       {value:state.model.totalUsd,currency:state.model.valuationCurrency,until:state.model.expiresAt}:null;
       if(state.status==='locked'){clearQuote();resetFills();snapshot(null);ledger=null;okx=null;}
       render();},
-    dispose(){closed=true;clearQuote();resetFills();clearTimeout(expiry);card.remove();panel.remove();for(const section of [botOverview,context,sourceDetails])if(section)command.append(section);command.classList.remove('accounts-only');}};
+    dispose(){closed=true;chart.dispose();clearQuote();resetFills();clearTimeout(expiry);card.remove();panel.remove();for(const section of [botOverview,context,sourceDetails])if(section)command.append(section);command.classList.remove('accounts-only');}};
 }
 
 // Use the authenticated reader for visible Pionex snapshots.
