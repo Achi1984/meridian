@@ -1,9 +1,9 @@
-import {mountCommandChart} from './command-chart.js?v=B20-M11-FIX8';
-import {appAccess,refreshOnOpen} from './app-access.js?v=B20-M11-FIX8';
-import {createDepotReadClient} from './depot-read-client.js?v=B20-M11-FIX8';
-import {createDepotReadView} from './depot-read-view.js?v=B20-M11-FIX8';
-import {mountLedgerReview} from './ledger-review-view.js?v=B20-M11-FIX8';
-import {mountLedgerManual} from './ledger-manual-view.js?v=B20-M11-FIX8';
+import {mountCommandChart} from './command-chart.js?v=B20-M11-FIX9';
+import {appAccess,refreshOnOpen} from './app-access.js?v=B20-M11-FIX9';
+import {createDepotReadClient} from './depot-read-client.js?v=B20-M11-FIX9';
+import {createDepotReadView} from './depot-read-view.js?v=B20-M11-FIX9';
+import {mountLedgerReview} from './ledger-review-view.js?v=B20-M11-FIX9';
+import {mountLedgerManual} from './ledger-manual-view.js?v=B20-M11-FIX9';
 
 export function displayedPositionSize(row){
   const leg=row.side==='LONG'?row.sizeLong:row.sizeShort;
@@ -43,6 +43,30 @@ export function walletMultiPositions(account){
       side:row.positionSide,leverage:row.leverage});
   }
   return {positions,complete};
+}
+
+export function groupMultiPositions(rows,prices){
+  const groups=new Map();
+  function inUsd(amount,token){
+    if(!Number.isFinite(amount)||!token)return null;
+    if(amount===0)return 0;
+    const rate=token==='USD'?1:prices?.[token]?.priceInUsd;
+    const value=amount*rate;
+    return Number.isFinite(rate)&&rate>0&&Number.isFinite(value)?value:null;
+  }
+  for(const row of rows){
+    const asset=row.asset.trim().toUpperCase();
+    if(!groups.has(asset))groups.set(asset,{asset,rows:[],investmentUsd:0,profitUsd:0});
+    const group=groups.get(asset);
+    const investmentUsd=inUsd(row.investment,row.coin);
+    const profitUsd=inUsd(row.profit,row.profitCoin?.toUpperCase());
+    group.rows.push({...row,investmentUsd,profitUsd});
+    for(const [key,value] of Object.entries({investmentUsd,profitUsd})){
+      const sum=group[key]+value;
+      group[key]=group[key]!==null&&value!==null&&Number.isFinite(sum)?sum:null;
+    }
+  }
+  return [...groups.values()].sort((a,b)=>a.asset.localeCompare(b.asset));
 }
 
 function mountAccountPanels(doc,root,access,now){
@@ -123,6 +147,7 @@ function mountAccountPanels(doc,root,access,now){
       if(amount(n)&&Number.isFinite(at)&&at<=now())okx={value:+n,until:at+86400000};
     }
     const a=data?.pionexAccount,rows=a?.futuresPositions;
+    const expanded=new Set(Array.from(positions.querySelectorAll('details[data-asset][open]'),d=>d.dataset.asset));
     positions.replaceChildren(el('h4','Offene Futures-Positionen'));
     if(!a||data?.pionexAccountSync?.status!=='OK')positions.append(el('p','Positionsdaten fehlen.'));
     else{
@@ -132,15 +157,31 @@ function mountAccountPanels(doc,root,access,now){
       const multi=walletMultiPositions(a);
       const quantity=new Intl.NumberFormat('de-AT',{maximumSignificantDigits:8});
       positions.append(el('h4',multi.positions.length||multi.complete?'Multi · '+multi.positions.length+' gemeldet':'Multi · Daten fehlen'));
-      for(const row of multi.positions){
-        const d=el('details');
-        const title=[row.asset,row.inverse?'COIN-M':null,row.side,row.leverage?row.leverage+'×':null].filter(Boolean);
-        const summary=el('summary',title.join(' · '));
-        if(Number.isFinite(row.profit)&&row.profitCoin){
-          summary.textContent+=' · '+(row.profit>0?'+':'')+quantity.format(row.profit)+' '+row.profitCoin;
-          summary.className=row.profit>0?'paper-gain':row.profit<0?'paper-loss':'';
+      function usd(value,signed=false){
+        if(!Number.isFinite(value))return '—';
+        if(value!==0&&Math.abs(value)<0.005)return (value<0?'−':signed?'+':'')+'< 0,01 USD';
+        return (signed&&value>0?'+':'')+fmt.format(value)+' USD';
+      }
+      function native(value,token){
+        return Number.isFinite(value)&&token?quantity.format(value)+' '+token:'—';
+      }
+      for(const group of groupMultiPositions(multi.positions,a.wallet?.prices)){
+        const d=el('details'), summary=el('summary');
+        d.className='multi-coin'; d.dataset.asset=group.asset; d.open=expanded.has(group.asset);
+        const n=group.rows.length;
+        const pnl=el('strong','PnL '+usd(group.profitUsd,true));
+        pnl.className=group.profitUsd>0?'paper-gain':group.profitUsd<0?'paper-loss':'';
+        summary.append(el('b',group.asset),pnl,el('small',n+(n===1?' Position':' Positionen')+' · Investiert '+usd(group.investmentUsd)));
+        d.append(summary);
+        for(const [index,row] of group.rows.entries()){
+          const item=el('div');item.className='multi-leg';
+          const title=['Position '+(index+1),row.inverse?'COIN-M':null,row.side,row.leverage?row.leverage+'×':null].filter(Boolean);
+          item.append(el('b',title.join(' · ')),
+            el('span','Investiert '+usd(row.investmentUsd)+' · '+native(row.investment,row.coin)),
+            el('span','PnL '+usd(row.profitUsd,true)+' · '+native(row.profit,row.profitCoin)));
+          d.append(item);
         }
-        d.append(summary,el('p','Investition '+(Number.isFinite(row.investment)&&row.coin?quantity.format(row.investment)+' '+row.coin:'—')));
+        if(group.investmentUsd===null||group.profitUsd===null)d.append(el('small','USD-Bewertung unvollständig: Betrag, Währung oder Walletkurs fehlt.'));
         positions.append(d);
       }
       if(!multi.complete)positions.append(el('p','Multi-Positionen möglicherweise unvollständig.'));
