@@ -232,3 +232,7 @@
 #app .bot-card-badge[data-side=short]{color:#e4c9ff;background:#362643;border-color:#9976b5}
 #app .multi-directions{grid-column:1/-1;display:flex;gap:.35rem;flex-wrap:wrap}
 #app .multi-leg .position-direction{margin-inline-start:.5rem;vertical-align:middle}
+
+/* Expanded coin summaries keep their direction group and nested badges horizontal. */
+#app .multi-coin > summary .multi-directions,
+#app .multi-coin > summary .position-direction{transform:none}
