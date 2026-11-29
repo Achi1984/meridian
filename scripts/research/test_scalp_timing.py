@@ -32,3 +32,14 @@ class CoverageTest(TestCase):
             bot.step(state,stamp+bot.M,bar,side)
             self.assertEqual(state["quoteAudit"]["matchedEntries"],1)
             self.assertAlmostEqual(sample["adverseBps"],3)
+
+    def test_stop_candle_extreme_has_uncertain_order(self):
+        for side in (1,-1):
+            trade=dict(at=0,exitBar=0,entry=100,side=side,pnl=-.55,reason="stop")
+            peak=bot.peak_pnl(trade,{0:(100,101,99,100,1)})
+            self.assertLess(peak["netLower"],0)
+            self.assertGreater(peak["netUpper"],0)
+            trade.update(reason="timeout",pnl=-.2)
+            peak=bot.peak_pnl(trade,{0:(100,100.34,99.66,100,1)})
+            self.assertGreater(peak["netLower"],0)
+            self.assertEqual(peak["netUpper"],peak["netLower"])
