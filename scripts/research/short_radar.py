@@ -10,16 +10,18 @@ from okx_rejection_paper import read
 BAR = 900_000
 
 
-def universe(now):
+def universe():
     active = {r["instId"] for r in read("public/instruments", instType="SWAP")
               if r["state"] == "live" and r["ctType"] == "linear" and r["settleCcy"] == "USDT"}
     losses = []
-    for row in read("market/tickers", instType="SWAP"):
+    tickers = read("market/tickers", instType="SWAP")
+    received = int(time.time()*1000)
+    for row in tickers:
         symbol = row["instId"]
         if symbol not in active or not row["open24h"] or not row["last"]:
             continue
         opening, last = float(row["open24h"]), float(row["last"])
-        if 0 < last < opening and 0 <= now - int(row["ts"]) < 180_000:
+        if 0 < last < opening and -2000 <= received - int(row["ts"]) < 180_000:
             losses.append((last / opening, symbol))
     if not losses:
         raise ValueError("No current loss ranking available")
@@ -56,7 +58,7 @@ def scan(symbol, first, end):
 def report(previous):
     now = int(time.time()*1000)
     end = now//BAR*BAR
-    symbols = universe(now)
+    symbols = universe()
     cursors = previous.get("cursors", {})
     alerts = {(a["instrument"],a["closedAt"]):a for a in previous.get("alerts", [])
               if a["closedAt"] > end-96*BAR}
