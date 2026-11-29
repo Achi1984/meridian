@@ -139,7 +139,7 @@ class FibDemoTests(unittest.TestCase):
             for name, value in dict(FRAMES={"4H":240}, NAMES=()).items():
                 mocks.enter_context(patch.object(fib,name,value))
             for name, value in dict(Journal=journal,candles=[(0,100,101,99,100)],
-                                    check=None,quote=(0,D(101),D(102))).items():
+                                    check=None,quote=({"ts": str(close+18*60000)},D(101),D(102))).items():
                 mocks.enter_context(patch.object(fib,name,return_value=value))
             mocks.enter_context(patch.object(fib.time,"time",return_value=close/1000+18*60))
             mocks.enter_context(patch.object(fib,"get",side_effect=venue))
@@ -147,6 +147,7 @@ class FibDemoTests(unittest.TestCase):
             fib.main()
             fib.main()
             execute.assert_called_once()
+            self.assertEqual(paper["firstEntryQuote"], {"time":close+18*60000,"bid":"101","ask":"102"})
             self.assertEqual(len(journal.data["paper"]),1)
 
 
