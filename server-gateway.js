@@ -1,3 +1,4 @@
+import {commandHistory} from './command-history.js';
 import {pionexReadGet} from './pionex-read-client.js';
 import {latestPilotReport} from "./paper-advisor-gateway.js";
 import http from "node:http";
@@ -764,6 +765,11 @@ const server=http.createServer(async(req,res)=>{
         return writeJson(res,200,{private:true,market,symbol,fills},origin||"");
       }catch{return writeJson(res,502,{error:"pionex_fills_unavailable"},origin||"");}
     }
+    if(req.method==="GET"&&u.pathname==="/api/private/command-history"){
+      if(!authorizedRead(req))return writeJson(res,401,{error:"read_token_required"},origin||"");
+      if(!commandArchive)return writeJson(res,503,{error:"history_unavailable"},origin||"");
+      return writeJson(res,200,await commandArchive.read(),origin||"");
+    }
     if(req.method==="GET"&&u.pathname==="/api/private/pionex-history"){
       return writeJson(res,200,await readPionexHistory(pool(),{rangeMs:portfolioHistoryRangeMs(u.searchParams.get("range"))}),origin||"");
     }
@@ -785,4 +791,9 @@ const server=http.createServer(async(req,res)=>{
     return proxy(req,res,origin||"");
   }catch(e){return writeJson(res,500,{error:String(e?.message||e)});}
 });
+const commandArchive=DATABASE_URL?commandHistory(pool(),()=>stateGet(PRIVATE_STATE_KEY)):null;
+if(commandArchive){
+  void commandArchive.capture();
+  setInterval(commandArchive.capture,300000).unref();
+}
 server.listen(EXTERNAL_PORT,"0.0.0.0",()=>console.log(`[GATEWAY] MERIDIAN ${String(RELEASE.version||RELEASE.ui||"?")} / ${String(RELEASE.buildId||"?")} on :${EXTERNAL_PORT} -> internal :${INTERNAL_PORT}`));
