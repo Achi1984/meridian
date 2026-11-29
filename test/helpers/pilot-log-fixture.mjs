@@ -9,7 +9,7 @@ export const followupEndpoints = [
   'https://api.github.com/repos/Achi1984/meridian/actions/runs?branch=paper%2Ftop100-confirmation-20261127&event=push&per_page=20',
   'https://api.github.com/repos/Achi1984/meridian/contents/top100-followup-46069348362.json?ref=paper-dashboard-data'
 ];
-export const strategyStatusEndpoints = ['solana-scanner-live', 'okx-filter-demo', 'okx-rejection-paper', 'fib-demo', 'btc-grid-paper', 'btc-compound-paper'].map(name =>
+export const strategyStatusEndpoints = ['solana-scanner-live', 'okx-filter-demo', 'okx-rejection-paper', 'fib-demo', 'btc-funding-carry', 'btc-grid-paper', 'btc-compound-paper'].map(name =>
   'https://api.github.com/repos/Achi1984/meridian/contents/' + name + '.json?ref=paper-dashboard-data');
 export const swingCheckpointEndpoint = 'https://api.github.com/repos/Achi1984/meridian/contents/studies/swing48/45624335706/state.json?ref=paper%2Fsecond-wave-48h-data';
 
