@@ -82,7 +82,73 @@ def compare(side, close, end):
     return dict(result, status="pending")
 
 
-def audit(end):
+FORWARD_START = 1795996800000  # 2026-11-30 00:00 UTC, fixed before collecting forward events.
+
+
+def candidate_side(window):
+    if (window["signal"] != "neutral" or window["btcVolumeMultiple"] < 1.5
+            or abs(window["btcChangePct"]) < 1.5):
+        return None
+    return "long" if window["btcChangePct"] > 0 else "short"
+
+
+def lag_study(windows, baseline, end, prior):
+    events = []
+    base = {(event["signalClose"], event["side"]): event for event in baseline}
+    forward = dict(prior.get("forwardEvents", {}))
+    # Evaluate the first setup in an uninterrupted run of same-side candidates.
+    for before, setup, confirm in zip(windows, windows[1:], windows[2:]):
+        side = candidate_side(setup)
+        if not side or before["signal"] == "unknown" or candidate_side(before) == side:
+            continue
+        t = confirm["close"]
+        event = dict(setupClose=setup["close"], signalClose=t, side=side)
+        if confirm["missing"]:
+            event["status"] = "missingConfirmation"
+        elif (confirm["bulls" if side == "long" else "bears"] < 4 or
+              confirm["btcChangePct"] * (1 if side == "long" else -1) <= 0):
+            event["status"] = "unconfirmed"
+        elif (t, side) in base:
+            event["status"] = "sameBaselineEntry"
+        elif t-windows[0]["close"] < 16*BAR:
+            event["status"] = "insufficientPriorCoverage"
+        else:
+            # A baseline leg may already hold BTC. Use the staged leg's last fill.
+            recent = [b for b in baseline if t-16*BAR <= b["signalClose"] < t]
+            if any(b["status"] != "complete" or b["fills"][-1]["at"] > t for b in recent):
+                event["status"] = "baselineExposureOrUnknown"
+            elif any(w["missing"] for w in windows if t-16*BAR <= w["close"] < t):
+                event["status"] = "insufficientPriorCoverage"
+            else:
+                event.update(compare(side, t, end), incremental=True)
+        events.append(event)
+        if setup["close"] >= FORWARD_START:
+            key = str(setup["close"]) + "-" + side
+            if key not in forward or forward[key]["status"] in (
+                    "pending", "missingMinute", "invalidPrice", "insufficientPriorCoverage",
+                    "baselineExposureOrUnknown", "missingConfirmation"):
+                # Left-edge uncertainty must never overwrite a better observation.
+                if key not in forward or event["status"] != "insufficientPriorCoverage":
+                    forward[key] = event
+    # Primary endpoint: first 30 non-overlapping staged outcomes vs skipping (zero).
+    sample = []
+    busy_until = 0
+    for event in sorted(forward.values(), key=lambda e: e["signalClose"]):
+        if not event.get("incremental") or event["signalClose"] < busy_until:
+            continue
+        if event["status"] != "complete":
+            break
+        sample.append(event)
+        busy_until = event["fills"][-1]["at"]
+        if len(sample) == 30:
+            break
+    pnl = sum(e["stagedPnl"] for e in sample)
+    verdict = "collecting" if len(sample) < 30 else ("reject" if pnl <= 0 else "furtherValidation")
+    return dict(version=1, forwardStart=FORWARD_START, events=events, forwardEvents=forward,
+                primary=dict(target=30, count=len(sample), stagedPnlBeforeFunding=pnl, verdict=verdict))
+
+
+def audit(end, prior=None):
     start = end-7*96*BAR
     panel = {c:history(c, "15m", start-85*BAR, end) for c in PANEL}
     windows, events = [], []
@@ -100,11 +166,14 @@ def audit(end):
     candidates = [dict(hypothesis=name, qualifyingWindows=len(group), status="untested")
                   for name, group in (("Delayed volume confirmation", price_only),
                                       ("Altcoin breadth follows BTC with a lag", thin)) if group]
-    return dict(start=start, end=end, hypotheses=candidates, method="Independent signal episodes, minute closes, 5 bp impact and 8 bp fees per side, before funding",
+    return dict(start=start, end=end, delayedBreadth=lag_study(windows, events, end, prior or {}), hypotheses=candidates, method="Independent signal episodes, minute closes, 5 bp impact and 8 bp fees per side, before funding",
                 worstBtcHour=min(downs, key=lambda w:w["btcChangePct"]) if downs else None,
                 unknownWindows=sum(w["signal"]=="unknown" for w in windows),
                 windows=windows, pairs=events)
 
 
 if __name__ == "__main__":
-    print(json.dumps(audit(int(time.time()*1000)//BAR*BAR), allow_nan=False))
+    from pathlib import Path
+    path = Path("previous-volume-replay.json")
+    previous = json.loads(path.read_text()).get("delayedBreadth", {}) if path.exists() else {}
+    print(json.dumps(audit(int(time.time()*1000)//BAR*BAR, previous), allow_nan=False))
