@@ -479,6 +479,13 @@ export function createFibComparison() {
           line('Paper offen inkl. geschätzter Gebühren',signed(floating)+' USDC',floating);
           if(mark)line('BTC am 15-min-Schluss',fmt(num(mark.price))+' USD · '+new Date(mark.closeMs).toLocaleTimeString('de-AT',{timeZone:'Europe/Vienna'}));
         }
+        const paired=closed.filter(t=>t.breakEven1R?.state==='closed'&&
+          Number.isFinite(num(t.net))&&Number.isFinite(num(t.breakEven1R.net)));
+        if(paired.length){
+          const delta=paired.reduce((sum,t)=>sum+num(t.breakEven1R.net)-num(t.net),0);
+          line('Paper-Test · Stopp auf Einstieg nach 1R',
+            signed(delta)+' USDC gegenüber festem Stopp · '+paired.length+' abgeschlossene Paare',delta);
+        }
         info.append(audit);
         return card;
       });

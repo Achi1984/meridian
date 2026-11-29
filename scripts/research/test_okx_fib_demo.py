@@ -53,6 +53,26 @@ class FibDemoTests(unittest.TestCase):
         fib.mark_paper(t,[(10,1,1,1,1)],10)
         self.assertEqual(t["state"],"data_gap")
 
+    def test_break_even_is_paired_and_arms_only_after_a_confirming_close(self):
+        for side, sign in [("buy", 1), ("sell", -1)]:
+            def bar(t,o,h,l,c):
+                prices = [D(100+sign*(x-100)) for x in (o,h,l,c)]
+                return (t,prices[0],max(prices[1:3]),min(prices[1:3]),prices[3])
+            variant = {"state":"open","armed":False}
+            trade = dict(state="open", side=side,entry="100",stop=str(100-sign*5),
+                         target=str(100+sign*15),next=10,breakEven1R=variant)
+            fib.mark_paper(trade,[bar(10,100,108,98,104)],10)
+            self.assertFalse(variant["armed"])
+            fib.mark_paper(trade,[bar(20,104,110,99,105)],10)
+            self.assertEqual(variant, {"state":"open","armed":True})
+            fib.mark_paper(trade,[bar(30,106,109,99,108)],10)
+            self.assertEqual(variant["exit"], "100")
+            self.assertLess(D(variant["net"]), 0)  # fees still apply at entry price
+            self.assertEqual(trade["state"], "open")
+            fib.mark_paper(trade,[bar(40,117,118,90,110)],10)
+            self.assertEqual(trade["exit"],trade["target"])  # known open before later stop
+            self.assertEqual(variant["exit"], "100")
+
     def test_reserve_before_post_and_reconcile_missing(self):
         journal=Mock()
         journal.data={"demo":[]}
