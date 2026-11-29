@@ -40,7 +40,7 @@ export function walletMultiPositions(account){
     const asset=inverse && coin ? coin : base;
     positions.push({asset:asset||'Futures',inverse,coin,investment:row.investmentAmount,
       profit:row.profit,profitCoin:row.profitToken||(inverse?coin:null),
-      side:row.positionSide,leverage:row.leverage});
+      id:row.buOrderId,manualTerms:row.manualTerms,side:row.positionSide||row.manualTerms?.side,leverage:row.leverage??row.manualTerms?.leverage});
   }
   return {positions,complete};
 }
@@ -69,7 +69,7 @@ export function groupMultiPositions(rows,prices){
   return [...groups.values()].sort((a,b)=>a.asset.localeCompare(b.asset));
 }
 
-function mountAccountPanels(doc,root,access,now){
+function mountAccountPanels(doc,root,access,now,refresh){
   const el=(tag,text)=>{const node=doc.createElement(tag);if(text!==undefined)node.textContent=text;return node;};
   const command=doc.getElementById('view-command'),card=el('section'),value=el('strong','—'),note=el('p');
   card.className='card account-total';value.className='portfolio-value';
@@ -89,6 +89,61 @@ function mountAccountPanels(doc,root,access,now){
   market.setAttribute('aria-label','Pionex-Markt');symbol.setAttribute('aria-label','Handelspaar');
   symbol.value='BTC_USDT';symbol.required=true;submit.type='submit';form.append(market,symbol,submit);
   root.append(panel);
+  let editor=null,saveRequest=null;
+  const saveStatus=el('p');
+  saveStatus.setAttribute('role','status');panel.append(saveStatus);
+  function closeEditor(){
+    saveRequest?.abort();saveRequest=null;
+    editor?.remove();editor=null;
+  }
+  function editTerms(rows,snapshotAt){
+    closeEditor();saveStatus.textContent='';
+    const box=el('form'),fields=[];
+    editor=box;box.append(el('h4','Multi-Positionen bestätigen'));
+    for(const row of rows){
+      const line=el('fieldset'),side=el('select'),lever=el('input');
+      line.append(el('legend',row.asset+' · '+row.investment+' '+row.coin));
+      for(const [value,label] of [['','Überspringen'],['LONG','Long'],['SHORT','Short']]){
+        const option=el('option',label);option.value=value;side.append(option);
+      }
+      side.setAttribute('aria-label','Richtung '+row.asset);
+      lever.type='number';lever.step='any';lever.placeholder='Hebel';lever.setAttribute('aria-label','Hebel '+row.asset);
+      line.append(side,lever);box.append(line);fields.push({row,side,lever});
+    }
+    const keyLabel=el('label','Meridian-Schreibschlüssel '),key=el('input');
+    key.type='password';key.autocomplete='off';key.required=true;keyLabel.append(key);
+    const save=el('button','Bestätigungen speichern'),cancel=el('button','Abbrechen');
+    save.type='submit';cancel.type='button';cancel.onclick=()=>closeEditor();
+    box.append(keyLabel,save,cancel);panel.insertBefore(box,form);box.scrollIntoView?.({block:'center'});
+    box.onsubmit=async event=>{
+      event.preventDefault();
+      if(saveRequest||!access.isUnlocked())return;
+      const entries=fields.filter(f=>f.side.value).map(({row,side,lever})=>({
+        id:row.id,coin:row.coin,side:side.value,leverage:lever.valueAsNumber,previous:row.manualTerms?.confirmedAt??null
+      }));
+      if(!entries.length||entries.some(e=>!Number.isFinite(e.leverage)||e.leverage<=0)){
+        saveStatus.textContent='Für jede gewählte Position einen positiven Hebel eintragen.';return;
+      }
+      const ctl=new AbortController();saveRequest=ctl;save.disabled=true;
+      const timer=setTimeout(()=>ctl.abort(),10000);
+      try{
+        const response=await fetch('https://p01--achi-meridian--ttvk44grdlp7.code.run/api/private/pionex-multi-confirmations',{
+          method:'POST',credentials:'omit',redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',signal:ctl.signal,
+          headers:{'content-type':'application/json',authorization:'Bearer '+access.getToken(),'x-meridian-write-token':key.value.trim()},
+          body:JSON.stringify({snapshotAt,entries})
+        });
+        if(editor!==box)return;
+        if(response.status===409){closeEditor();saveStatus.textContent='Daten geändert. Bitte die aktualisierten Positionen prüfen.';refresh();return;}
+        if(response.status===401||response.status===403){saveStatus.textContent='Schreibzugang prüfen.';return;}
+        if(!response.ok)throw Error();
+        const receipt=await response.json();
+        if(editor!==box)return;
+        if(receipt.ok!==true||receipt.count!==entries.length)throw Error();
+        closeEditor();saveStatus.textContent=entries.length+' Positionen bestätigt.';refresh();
+      }catch{if(editor===box)saveStatus.textContent='Speicherung unbestätigt. Bitte Depot aktualisieren.';}
+      finally{clearTimeout(timer);key.value='';if(saveRequest===ctl)saveRequest=null;save.disabled=false;}
+    };
+  }
   let multiSort="coin";
   let active=null,pionex=null,ledger=null,okx=null,expiry=null;
   let quote=null,request=null,retryAt=0,closed=false;
@@ -156,6 +211,10 @@ function mountAccountPanels(doc,root,access,now){
       positions.append(el('small',Number.isFinite(when)?'Stand '+new Date(when).toLocaleString('de-AT',{timeZone:'Europe/Vienna'})+' Wien':'Stand unbekannt'));
       const open=(Array.isArray(rows)?rows:[]).filter(r=>[r.netSize,r.sizeLong,r.sizeShort].some(x=>Number.isFinite(x)&&x!==0));
       const multi=walletMultiPositions(a);
+      if(multi.positions.length){
+        const edit=el('button','Richtung und Hebel bestätigen');edit.type='button';
+        edit.onclick=()=>editTerms(multi.positions,a.updatedAt);positions.append(edit);
+      }
       const quantity=new Intl.NumberFormat('de-AT',{maximumSignificantDigits:8});
       positions.append(el('h4',multi.positions.length||multi.complete?'Multi · '+multi.positions.length+' gemeldet':'Multi · Daten fehlen'));
       function usd(value,signed=false){
@@ -231,6 +290,7 @@ function mountAccountPanels(doc,root,access,now){
           item.append(heading,
             el('span','Investiert '+usd(row.investmentUsd)+' · '+native(row.investment,row.coin)),
             el('span','PnL '+usd(row.profitUsd,true)+' · '+native(row.profit,row.profitCoin)));
+          if(row.manualTerms)item.append(el('small','Manuell bestätigt · '+new Date(row.manualTerms.confirmedAt).toLocaleString('de-AT',{timeZone:'Europe/Vienna'})+' Wien'));
           d.append(item);
         }
         if(group.investmentUsd===null||group.profitUsd===null)d.append(el('small','USD-Bewertung unvollständig: Betrag, Währung oder Walletkurs fehlt.'));
@@ -281,9 +341,9 @@ function mountAccountPanels(doc,root,access,now){
   return {snapshot,valuation(m){ledger=Number.isFinite(m?.total)?{value:m.total,currency:m.valuationCurrency,until:m.priceExpiresAt??Infinity}:null;render();},
     update(state){pionex=state.status==='fresh'&&state.model?.source==='SERVER_PIONEX_CURRENT'?
       {value:state.model.totalUsd,currency:state.model.valuationCurrency,until:state.model.expiresAt}:null;
-      if(state.status==='locked'){clearQuote();resetFills();snapshot(null);ledger=null;okx=null;}
+      if(state.status==='locked'){closeEditor();saveStatus.textContent='';clearQuote();resetFills();snapshot(null);ledger=null;okx=null;}
       render();},
-    dispose(){closed=true;chart.dispose();clearQuote();resetFills();clearTimeout(expiry);card.remove();panel.remove();for(const section of [botOverview,context,sourceDetails])if(section)command.append(section);command.classList.remove('accounts-only');}};
+    dispose(){closed=true;closeEditor();chart.dispose();clearQuote();resetFills();clearTimeout(expiry);card.remove();panel.remove();for(const section of [botOverview,context,sourceDetails])if(section)command.append(section);command.classList.remove('accounts-only');}};
 }
 
 // Use the authenticated reader for visible Pionex snapshots.
@@ -329,7 +389,7 @@ export function mountDepotReadAccess(document,window,{
     unsubscribe=access.subscribe(s=>{if(!disposed&&s?.status==='unlocked')view?.revalidate();});
     stopAutoRefresh=refreshOnOpen(document,access,['command', 'depot', 'bots'],()=>{if(!reading)client?.refresh();},now);
     if(ledgerManual){
-      if(document.getElementById('view-command')?.classList)panels=mountAccountPanels(document,root,access,now);
+      if(document.getElementById('view-command')?.classList)panels=mountAccountPanels(document,root,access,now,()=>client?.refresh());
       ledgerReview=createLedgerManualView(root,{access,onValuation:m=>panels?.valuation(m)});
 
     }

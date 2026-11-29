@@ -320,3 +320,27 @@ test('Multi metadata follows matching detail IDs across reorder, changed margin 
   ids=['two','one','one'];
   assert.deepEqual(await read(),[['two','LONG',4],['one',null,null],['one',null,null]]);
 });
+
+test('private Multi confirmations survive margin changes by ID only and respect later exchange evidence',async()=>{
+  const {confirmMultiTerms,carryMultiConfirmations}=await import('../pionex-multi-confirmation.js');
+  const time=Date.parse('2025-04-01T12:00:00Z'),at=new Date(time).toISOString();
+  const row=id=>({buOrderType:'futures_lite',buOrderId:id,investmentToken:'ETH',cateType:'inverse',investmentAmount:2});
+  const account=(...rows)=>({updatedAt:at,walletStatus:'OK',wallet:{botEntries:rows}});
+  const initial=account(row('a'),row('b'));
+  const state={privateRevision:2,pionexAccount:initial,pionexAccountSync:{status:'OK'}};
+  const e={id:'a',coin:'ETH',side:'LONG',leverage:4,previous:null};
+  const submit=entries=>confirmMultiTerms(state,{snapshotAt:at,entries},time);
+  assert.equal(submit([e,{...e,id:'closed'}]).status,409);
+  assert.equal(initial.wallet.botEntries[0].manualTerms,undefined);
+  assert.equal(submit([e]).status,200);
+  assert.equal(submit([e]).status,409);
+  const next=account(row('b'),{...row('a'),investmentAmount:5},row('new'));
+  carryMultiConfirmations(initial,next);
+  assert.deepEqual(next.wallet.botEntries.map(r=>r.manualTerms?.side),[undefined,'LONG',undefined]);
+  const conflict=account({...row('a'),positionSide:'SHORT'});
+  carryMultiConfirmations(next,conflict);
+  assert.equal(conflict.wallet.botEntries[0].manualTerms,undefined);
+  const duplicates=account(row('a'),row('a'));
+  carryMultiConfirmations(next,duplicates);
+  assert.ok(duplicates.wallet.botEntries.every(r=>!r.manualTerms));
+});

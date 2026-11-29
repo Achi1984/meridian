@@ -1,3 +1,4 @@
+import {confirmMultiTerms} from './pionex-multi-confirmation.js';
 import {commandHistory} from './command-history.js';
 import {pionexReadGet} from './pionex-read-client.js';
 import {latestPilotReport} from "./paper-advisor-gateway.js";
@@ -580,6 +581,24 @@ const server=http.createServer(async(req,res)=>{
         writeEndpoint:"/api/private/dashboard-update",
         holdingsSyncEndpoint:"/api/private/holdings-sync"
       },origin||"");
+    }
+    if(req.method==="POST"&&u.pathname==="/api/private/pionex-multi-confirmations"){
+      if(!authorizedRead(req)||!authorizedWrite(req))return writeJson(res,401,{error:"write_authorization_required"},origin||"");
+      let body;
+      try{body=await readJsonBody(req,32768);}catch(e){
+        if(e?.code==="BODY_TOO_LARGE")return writeJson(res,413,{error:"request_body_too_large"},origin||"");
+        if(e?.code==="INVALID_JSON")return writeJson(res,400,{error:"invalid_json"},origin||"");
+        throw e;
+      }
+      const current=await stateGet(PRIVATE_STATE_KEY);
+      if(!current)return writeJson(res,503,{error:"private_dashboard_unavailable"},origin||"");
+      const original=JSON.stringify(current);
+      const result=confirmMultiTerms(current,body);
+      if(!result.ok)return writeJson(res,result.status,{error:result.error},origin||"");
+      const saved=await pool().query("UPDATE meridian_state SET value=$2::jsonb,updated_at=now() WHERE key=$1 AND value=$3::jsonb",
+        [PRIVATE_STATE_KEY,JSON.stringify(current),original]);
+      if(saved.rowCount!==1)return writeJson(res,409,{error:"snapshot_changed"},origin||"");
+      return writeJson(res,200,{ok:true,count:result.count},origin||"");
     }
     if(req.method==="POST"&&u.pathname==="/api/private/ledger-snapshot"){
       if(!authorizedRead(req)||!authorizedWrite(req))return writeJson(res,401,{error:"ledger_write_authorization_required"},origin||"");
