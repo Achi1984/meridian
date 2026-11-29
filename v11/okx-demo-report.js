@@ -47,10 +47,11 @@ export function mountOkxDemo(section) {
   const bots = doc.createElement('p');
   bots.setAttribute('role', 'status');
   const lamp = strategyLamp(section);
-  const concise = doc.createElement('p');
+  const concise = doc.createElement('div');
+  concise.className='okx-direction-overview';
   const details = doc.createElement('details');
   const title = doc.createElement('summary');
-  title.textContent = 'Details';
+  title.textContent = 'Handelsverlauf & Berichte';
   details.append(title, bots, swing, status);
   section.append(concise, details, button);
   async function loadBots() {
@@ -64,7 +65,35 @@ export function mountOkxDemo(section) {
       const [tone,label,detail] = okxStatus(report);
       lamp(tone,label);
       const fills = Object.values(report.sessions).filter(r=>r.state==='closed' && r.demoFilled);
-      concise.textContent = detail + ' · ' + fills.length + ' abgeschlossene Demotrades';
+      const direction=report.observation.flatStartSignal;
+      const chip=doc.createElement('strong');
+      const colors={LONG:['#14372d','#86edbc'],SHORT:['#412630','#ffadad'],FLAT:['#243144','#c2cedd']};
+      const [background,color]=colors[direction];
+      chip.style.cssText='display:inline-block;border-radius:5px;padding:2px 8px;background:'+background+';color:'+color;
+      chip.textContent={LONG:'Long',SHORT:'Short',FLAT:'Kein Signal'}[direction];
+      const heading=doc.createElement('p');
+      heading.append('Letztes Signal · ',chip);
+      const performance=doc.createElement('p');
+      if(fills.length){
+        const settled=fills.every(trade=>typeof trade.demoNetUSDC==='string'&&trade.demoNetUSDC.trim()!=='');
+        const field=settled?'demoNetUSDC':'demoAfterFees';
+        if(fills.some(trade=>typeof trade[field]!=='string'||!trade[field].trim()||!Number.isFinite(Number(trade[field]))))
+          throw Error('invalid demo result');
+        const pnl=fills.reduce((sum,trade)=>sum+Number(trade[field]),0);
+        const value=doc.createElement('strong');
+        value.textContent=(pnl>0?'+':'')+amount(pnl)+' USDC';
+        value.className=pnl>0?'paper-gain':pnl<0?'paper-loss':'';
+        performance.append(settled?'Demo netto · ':'Demo vor Funding · ',value,' · '+fills.length+(fills.length===1?' Abschluss':' Abschlüsse'));
+      }else{
+        performance.textContent='Noch kein abgeschlossener Demotrade';
+      }
+      concise.replaceChildren(heading,performance);
+      if(detail!=='Wartet auf Signal'&&detail!=='Signal '+direction){
+        const state=doc.createElement('small');
+        state.textContent=detail;
+        if(tone==='warn')state.style.color='#ffd18b';
+        concise.append(state);
+      }
     } catch {
       lamp('unknown','Unbekannt');
       concise.textContent = 'Demobericht nicht verfügbar.';
