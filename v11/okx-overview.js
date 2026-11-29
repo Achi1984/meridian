@@ -175,6 +175,14 @@ function gridRows(report){
   }
   return rows;
 }
+function carryRows(report){
+  return [['always','Durchgehend abgesichert'],['filtered','Mit Funding-Filter']].map(([key,name])=>{
+    const a=report.accounts[key];
+    const state=number(a.quantity)>0?'BTC Spot + Short':'Cash';
+    return row(name,number(a.pnl),'USDT',state+' · Konto '+money.format(number(a.equity))+
+      ' USDT · '+count(a.settlementsHeld)+' Funding-Abrechnungen');
+  });
+}
 function shortRows(report){
   return [['historyFilter','Mit Historienfilter'],['control','Ohne Historienfilter']].map(([key,name])=>{
     const a=report[key];
@@ -193,6 +201,7 @@ export function createOkxOverview(fibonacci){
   const groups=[
     ['BTC Long/Short · Demo','okx-filter-demo',demoRows,90],
     ['BTC-Compounder · Futures-Paper','btc-compound-paper',compoundRows,90],
+    ['BTC Funding-Carry · Paper','btc-funding-carry',carryRows,720],
     ['BTC-Grid · Paper','btc-grid-paper',gridRows,45],
     ['Short nach Fehlausbruch · Paper','okx-rejection-paper',shortRows,360]
   ];
