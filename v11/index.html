@@ -97,8 +97,8 @@
     summary{min-height:48px;padding:13px 15px;cursor:pointer;color:#d4e2ef;display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:730;letter-spacing:.06em;font-size:11px}
     summary::marker{content:""}
     summary::-webkit-details-marker{display:none}
-    summary > span[aria-hidden="true"]:last-child{color:var(--muted);font-size:17px;transition:transform .2s}
-    details[open] > summary > span[aria-hidden="true"]:last-child{transform:rotate(45deg)}
+    summary span:last-child{color:var(--muted);font-size:17px;transition:transform .2s}
+    details[open] summary span:last-child{transform:rotate(45deg)}
     .details-body{border-top:1px solid var(--line);padding:13px 15px}
     .details-body p{font-size:12px;line-height:1.75}
     .details-body p+p{margin-top:8px}
