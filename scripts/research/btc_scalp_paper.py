@@ -117,6 +117,40 @@ def report(old,now):
     return state
 
 
+def peak_pnl(trade, bars):
+    entry, side = trade["entry"], trade["side"]
+    def net(raw):
+        exit_price = raw*(1-side*IMPACT)
+        return 100/entry*(side*(exit_price-entry)-FEE*(entry+exit_price))
+
+    best = upper = trade["pnl"]
+    for t in range(trade["at"], trade["exitBar"]+M, M):
+        opening, high, low, _, _ = bars[t]
+        favorable = high if side==1 else low
+        if t == trade["exitBar"] and trade["reason"] == "target":
+            break  # The position ends at the modeled target.
+        if t == trade["exitBar"] and trade["reason"] == "stop":
+            stop = entry*(1-side*.0035)
+            if side*(opening-stop)>0:
+                best = max(best, net(opening))
+                target = entry*(1+side*.008)
+                upper = max(upper, min(net(favorable),net(target)))
+            break
+        best = max(best, net(favorable))
+    return dict(netLower=best, netUpper=max(best,upper), givebackLower=best-trade["pnl"])
+
+
+def measure_peaks(state):
+    for trade in state["trades"]:
+        if "peak" in trade:
+            continue
+        try:
+            bars=candles(trade["at"], trade["exitBar"]+M)
+            trade["peak"]=peak_pnl(trade,bars)
+        except (KeyError, IndexError, ValueError, OSError, RuntimeError):
+            continue  # Leave incomplete measurements eligible for the next run.
+
+
 def observe_quote(state):
     """Sample the most recent confirmed minute once per run, independently of replay fills."""
     from short_radar import book
@@ -166,4 +200,5 @@ if __name__=="__main__":
     p=Path("prior-scalp.json")
     state=report(json.loads(p.read_text()) if p.exists() else {},int(time.time()*1000))
     observe_quote(state)
+    measure_peaks(state)
     print(json.dumps(state,allow_nan=False))
