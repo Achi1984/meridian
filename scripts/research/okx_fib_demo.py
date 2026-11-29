@@ -128,27 +128,56 @@ def scan_gap(previous, bars, interval, tick):
                 checked=checked, unavailable=missed-checked, longs=longs, shorts=shorts)
 
 
+def paper_exit(side, opening, high, low, stop, target):
+    # A gap establishes the first price. For an ambiguous intrabar path use the stop.
+    if side == "buy":
+        if opening >= target:
+            return target
+        if low <= stop:
+            return min(opening, stop)
+        if high >= target:
+            return target
+    else:
+        if opening <= target:
+            return target
+        if high >= stop:
+            return max(opening, stop)
+        if low <= target:
+            return target
+
+
+def close_paper(result, price, entry, sign):
+    result.update(state="closed", exit=str(price),
+                  net=str(SIZE*((price-entry)*sign-(price+entry)*FEE)))
+
+
 def mark_paper(trade, bars, interval):
-    if trade["state"]!="open":
+    if trade["state"] != "open":
         return
-    if bars[0][0]>trade["next"]:
-        trade["state"]="data_gap"
+    variant = trade.get("breakEven1R")
+    if bars[0][0] > trade["next"]:
+        trade["state"] = "data_gap"
+        if variant and variant["state"] == "open":
+            variant["state"] = "data_gap"
         return
-    for t,o,h,l,_ in bars:
-        if t<trade["next"]:
+    entry, stop, target = (D(trade[key]) for key in ("entry", "stop", "target"))
+    sign = 1 if trade["side"] == "buy" else -1
+    for t, opening, high, low, close in bars:
+        if t < trade["next"]:
             continue
-        trade["next"]=t+interval
-        long = trade["side"]=="buy"
-        stop,target = D(trade["stop"]),D(trade["target"])
-        if (l<=stop if long else h>=stop):
-            price=min(o,stop) if long else max(o,stop)
-        elif (h>=target if long else l<=target):
-            price=target
-        else:
-            continue
-        entry=D(trade["entry"])
-        trade.update(state="closed", exit=str(price), net=str(SIZE*((price-entry)*(1 if long else -1)-(price+entry)*FEE)))
-        break
+        trade["next"] = t + interval
+        if variant and variant["state"] == "open":
+            variant_stop = entry if variant["armed"] else stop
+            price = paper_exit(trade["side"], opening, high, low, variant_stop, target)
+            if price is not None:
+                close_paper(variant, price, entry, sign)
+            elif (close-entry)*sign >= abs(entry-stop):
+                # A confirming close arms the tighter stop for the following bar.
+                variant["armed"] = True
+        price = paper_exit(trade["side"], opening, high, low, stop, target)
+        if price is not None:
+            close_paper(trade, price, entry, sign)
+            break
 
 
 def reconcile(keys, trade):
@@ -257,7 +286,8 @@ def scan(keys, journal):
         if last_gap:
             data["frames"][frame]["lastScanGap"]=last_gap
         if setup and not any(t["frame"]==frame and t["state"]=="open" for t in data["paper"]):
-            trade=dict(**setup,frame=frame,bar=ts,next=ts+interval,state="open")
+            trade=dict(**setup,frame=frame,bar=ts,next=ts+interval,state="open",
+                       breakEven1R={"state":"open","armed":False})
             data["paper"].append(trade)
     for trade in data["demo"]:
         if trade["state"] in ("reserved","filled"):
