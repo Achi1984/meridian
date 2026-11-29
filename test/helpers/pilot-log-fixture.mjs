@@ -9,7 +9,7 @@ export const followupEndpoints = [
   'https://api.github.com/repos/Achi1984/meridian/actions/runs?branch=paper%2Ftop100-confirmation-20261127&event=push&per_page=20',
   'https://api.github.com/repos/Achi1984/meridian/contents/top100-followup-46069348362.json?ref=paper-dashboard-data'
 ];
-export const strategyStatusEndpoints = ['solana-scanner-live', 'okx-filter-demo', 'okx-rejection-paper', 'fib-demo', 'btc-grid-paper', 'btc-compound-paper', 'btc-funding-carry'].map(name =>
+export const strategyStatusEndpoints = ['solana-scanner-live', 'okx-filter-demo', 'okx-rejection-paper', 'fib-demo', 'btc-grid-paper', 'btc-compound-paper', 'btc-funding-carry', 'short-radar'].map(name =>
   'https://api.github.com/repos/Achi1984/meridian/contents/' + name + '.json?ref=paper-dashboard-data');
 export const swingCheckpointEndpoint = 'https://api.github.com/repos/Achi1984/meridian/contents/studies/swing48/45624335706/state.json?ref=paper%2Fsecond-wave-48h-data';
 
@@ -35,6 +35,11 @@ export async function servePilotFixture(call, event, payload) {
     ? {schema:1,asOf:Math.floor(Date.now()/1000),qualified:0,warnings:[],candidates:[],sampled:0}
     : {instrument:'BTC-USD_UM_XPERP-310328',asOf:new Date().toISOString(),sessions:{test:{state:'tracking',signal:'LONG',demoFilled:false}},
        observation:{flatStartSignal:'FLAT',decisionTs:Date.now()-1000}};
+  if(url === strategyStatusEndpoints[7]){
+    const asOf=Date.now();
+    payload={asOf,marketTrend:{closedAt:Math.floor(asOf/900000)*900000,
+      daytrader:{signal:'neutral',closedCount:0,realizedBeforeFundingUSDT:0}}};
+  }
   if(url === strategyStatusEndpoints[2]) payload={phase:'running',asOf:new Date().toISOString(),
     historyFilter:{open:0,closed:0,equity:1000},control:{open:0,closed:0,equity:1000}};
   if(url === strategyStatusEndpoints[3]) payload={asOf:Date.now(),paper:[],demo:[],
