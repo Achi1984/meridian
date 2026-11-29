@@ -73,12 +73,33 @@ def step(state,t,bar,side):
 def report(old,now):
     end=now//M*M
     state=old or dict(start=end+M,cursor=end,balance=1000.,closed=0,trades=[],nextEntry=end+M,minutes=0)
+    if end < state["cursor"]:
+        raise ValueError("clock behind published cursor")
+    stats=state.setdefault("coverage",dict(timely=0,delayed=0,unclassified=state["minutes"],
+                                          signals=0,entries=0,blockedOpen=0,blockedCooldown=0))
     first=max(state["start"],state["cursor"])
     if first<end:
         data=candles(first-21*M,end)
+        observed=max(now,int(time.time()*1000))
+        # Compare with the signal candle close (t), not the exit/fill candle close (t+M).
+        # Every modeled entry is still a replay, including observations within two minutes.
+        batch=dict(firstSignalClose=first,lastSignalClose=end-M,observedAt=observed,timely=0,delayed=0)
         for t in range(first,end,M):
             history=[data[t-i*M] for i in range(21,0,-1)]
-            step(state,t,data[t],signal(history))
+            side=signal(history)
+            bucket="timely" if observed-t <= 2*M else "delayed"
+            batch[bucket]+=1
+            stats[bucket]+=1
+            if side:
+                stats["signals"]+=1
+                if "position" in state:
+                    stats["blockedOpen"]+=1
+                elif t < state["nextEntry"]:
+                    stats["blockedCooldown"]+=1
+                else:
+                    stats["entries"]+=1
+            step(state,t,data[t],side)
+        state["lastBatch"]=batch
         state["minutes"]+=(end-first)//M
     state.update(cursor=end,asOf=now,phase="running",basis="Minute replay, realized USDT before funding")
     return state

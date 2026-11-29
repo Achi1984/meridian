@@ -30,6 +30,7 @@ jobs:
           if jq -e --arg path "$path" 'any(.[]; .name==$path)' <<< "$files" >/dev/null; then
             gh api -H 'Accept: application/vnd.github.raw+json' "$api/$path?ref=paper-dashboard-data" > prior-scalp.json
           fi
+      - run: python -m unittest discover -s scripts/research -p test_scalp_timing.py
       - run: python scripts/research/btc_scalp_paper.py > replay.json
       - uses: actions/upload-artifact@v4
         with:
