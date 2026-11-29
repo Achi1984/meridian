@@ -20,6 +20,44 @@ export function commandTotalUsd(pionex,ledger,okx,quote,now){
   return Number.isFinite(total)?total:null;
 }
 
+const hex=bytes=>Array.from(bytes,n=>n.toString(16).padStart(2,'0')).join('');
+async function viewTag(salt,row){
+  const input=new TextEncoder().encode(JSON.stringify([salt,'futures_lite',row.id,row.coin,row.inverse]));
+  return hex(new Uint8Array(await crypto.subtle.digest('SHA-256',input)).subarray(0,12));
+}
+
+export async function buildMultiView(entries,now=Date.now()){
+  if(!entries.length||entries.length>100)throw Error('invalid_selection');
+  const salt=hex(crypto.getRandomValues(new Uint8Array(16)));
+  const notes=await Promise.all(entries.map(async entry=>{
+    if(!entry.id||!entry.coin||!['LONG','SHORT'].includes(entry.side)||!(entry.leverage>0&&entry.leverage<=10000))throw Error('invalid_terms');
+    return (await viewTag(salt,entry))+'~'+(entry.side==='LONG'?'L':'S')+entry.leverage;
+  }));
+  return '#multi=v1.'+salt+'.'+now.toString(36)+'.'+notes.join(',');
+}
+
+export async function applyMultiView(fragment,rows){
+  const notes=new Map();
+  if(typeof fragment!=='string'||fragment.length>6000)return notes;
+  const match=/^#multi=v1\.([a-f0-9]{32})\.([0-9a-z]{1,10})\.(.+)$/.exec(fragment);
+  if(!match)return notes;
+  const date=Number.parseInt(match[2],36);
+  if(date<=0||date>Date.now()+60000)return notes;
+  const confirmedAt=new Date(date).toISOString();
+  const terms=new Map();
+  for(const item of match[3].split(',')){
+    const fields=/^([a-f0-9]{24})~([LS])(\d+(?:\.\d+)?)$/.exec(item);
+    if(!fields||terms.has(fields[1])||terms.size>=100)return notes;
+    const leverage=Number(fields[3]);if(!(leverage>0&&leverage<=10000))return notes;
+    terms.set(fields[1],{side:fields[2]==='L'?'LONG':'SHORT',leverage,confirmedAt});
+  }
+  await Promise.all(rows.map(async row=>{
+    const note=terms.get(await viewTag(match[1],row));
+    if(note&&!row.manualTerms&&(!row.side||row.side===note.side)&&(!row.leverage||row.leverage===note.leverage))notes.set(row.id,note);
+  }));
+  return notes;
+}
+
 export function walletMultiPositions(account){
   const wallet=account?.wallet;
   const positions=[],ids=new Set();
@@ -89,7 +127,7 @@ function mountAccountPanels(doc,root,access,now,refresh){
   market.setAttribute('aria-label','Pionex-Markt');symbol.setAttribute('aria-label','Handelspaar');
   symbol.value='BTC_USDT';symbol.required=true;submit.type='submit';form.append(market,symbol,submit);
   root.append(panel);
-  let editor=null,saveRequest=null;
+  let editor=null,saveRequest=null,snapshotGeneration=0;
   const saveStatus=el('p');
   saveStatus.setAttribute('role','status');panel.append(saveStatus);
   function closeEditor(){
@@ -114,7 +152,21 @@ function mountAccountPanels(doc,root,access,now,refresh){
     key.type='password';key.autocomplete='off';key.required=true;keyLabel.append(key);
     const save=el('button','Bestätigungen speichern'),cancel=el('button','Abbrechen');
     save.type='submit';cancel.type='button';cancel.onclick=()=>closeEditor();
-    box.append(keyLabel,save,cancel);panel.insertBefore(box,form);box.scrollIntoView?.({block:'center'});
+    const personal=el('button','Persönlichen Depotlink erstellen');personal.type='button';
+    personal.onclick=async()=>{
+      if(!access.isUnlocked())return;
+      const chosen=fields.filter(f=>f.side.value).map(({row,side,lever})=>({...row,side:side.value,leverage:lever.valueAsNumber}));
+      try{
+        const fragment=await buildMultiView(chosen);
+        if(editor!==box||!access.isUnlocked())return;
+        const url=new URL(doc.location.href);url.hash=fragment;
+        const link=el('a','Persönliche Depotansicht öffnen');link.href=url.href;
+        doc.defaultView.history.replaceState(null,'',url.href);
+        closeEditor();saveStatus.replaceChildren(link);refresh();
+      }catch{if(editor===box)saveStatus.textContent='Richtung und positiven Hebel für mindestens eine Position prüfen.';}
+    };
+    const shared=el('details');shared.append(el('summary','Im gemeinsamen Depot speichern'),keyLabel,save);
+    box.append(personal,cancel,shared);panel.insertBefore(box,form);box.scrollIntoView?.({block:'center'});
     box.onsubmit=async event=>{
       event.preventDefault();
       if(saveRequest||!access.isUnlocked())return;
@@ -191,7 +243,8 @@ function mountAccountPanels(doc,root,access,now,refresh){
     if(!missing.length)expiry=setTimeout(render,Math.max(1,Math.min(pionex.until,ledger.until,okx.until,quote.until)-t+1));
   }
   function amount(x){return (typeof x==='number'||typeof x==='string'&&/^\d+(\.\d+)?$/.test(x))&&Number.isFinite(+x)&&+x>=0;}
-  function snapshot(payload){
+  function snapshot(payload,personalNotes=null){
+    const generation=++snapshotGeneration;
     const data=payload?.private===true?payload.data:null;
     const matches=(Array.isArray(data?.portfolio?.manualVenueBalances)?data.portfolio.manualVenueBalances:[])
       .filter(r=>String(r?.venue??r?.name).trim().toUpperCase()==='OKX'&&
@@ -211,6 +264,16 @@ function mountAccountPanels(doc,root,access,now,refresh){
       positions.append(el('small',Number.isFinite(when)?'Stand '+new Date(when).toLocaleString('de-AT',{timeZone:'Europe/Vienna'})+' Wien':'Stand unbekannt'));
       const open=(Array.isArray(rows)?rows:[]).filter(r=>[r.netSize,r.sizeLong,r.sizeShort].some(x=>Number.isFinite(x)&&x!==0));
       const multi=walletMultiPositions(a);
+      const fragment=doc.location?.hash??'';
+      if(!personalNotes&&fragment.startsWith('#multi=')){
+        void applyMultiView(fragment,multi.positions).then(notes=>{
+          if(!closed&&generation===snapshotGeneration&&access.isUnlocked()&&doc.location.hash===fragment)snapshot(payload,notes);
+        }).catch(()=>{});
+      }
+      for(const row of multi.positions){
+        const note=personalNotes?.get(row.id);
+        if(note){row.side=note.side;row.leverage=note.leverage;row.viewNote=note;}
+      }
       if(multi.positions.length){
         const edit=el('button','Richtung und Hebel bestätigen');edit.type='button';
         edit.onclick=()=>editTerms(multi.positions,a.updatedAt);positions.append(edit);
@@ -290,6 +353,7 @@ function mountAccountPanels(doc,root,access,now,refresh){
           item.append(heading,
             el('span','Investiert '+usd(row.investmentUsd)+' · '+native(row.investment,row.coin)),
             el('span','PnL '+usd(row.profitUsd,true)+' · '+native(row.profit,row.profitCoin)));
+          if(row.viewNote)item.append(el('small','Persönliche Bestätigung · '+new Date(row.viewNote.confirmedAt).toLocaleString('de-AT',{timeZone:'Europe/Vienna'})+' Wien'));
           if(row.manualTerms)item.append(el('small','Manuell bestätigt · '+new Date(row.manualTerms.confirmedAt).toLocaleString('de-AT',{timeZone:'Europe/Vienna'})+' Wien'));
           d.append(item);
         }
