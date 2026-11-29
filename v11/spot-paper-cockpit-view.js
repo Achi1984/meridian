@@ -1,4 +1,4 @@
-import {presentSpotPaperCockpit} from './spot-paper-cockpit-model.js?v=B20-M11-FIX9';
+import {presentSpotPaperCockpit} from './spot-paper-cockpit-model.js?v=B20-M11-FIX10';
 
 const views = new WeakMap();
 

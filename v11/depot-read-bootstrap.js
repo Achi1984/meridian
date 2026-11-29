@@ -1,9 +1,9 @@
-import {mountCommandChart} from './command-chart.js?v=B20-M11-FIX9';
-import {appAccess,refreshOnOpen} from './app-access.js?v=B20-M11-FIX9';
-import {createDepotReadClient} from './depot-read-client.js?v=B20-M11-FIX9';
-import {createDepotReadView} from './depot-read-view.js?v=B20-M11-FIX9';
-import {mountLedgerReview} from './ledger-review-view.js?v=B20-M11-FIX9';
-import {mountLedgerManual} from './ledger-manual-view.js?v=B20-M11-FIX9';
+import {mountCommandChart} from './command-chart.js?v=B20-M11-FIX10';
+import {appAccess,refreshOnOpen} from './app-access.js?v=B20-M11-FIX10';
+import {createDepotReadClient} from './depot-read-client.js?v=B20-M11-FIX10';
+import {createDepotReadView} from './depot-read-view.js?v=B20-M11-FIX10';
+import {mountLedgerReview} from './ledger-review-view.js?v=B20-M11-FIX10';
+import {mountLedgerManual} from './ledger-manual-view.js?v=B20-M11-FIX10';
 
 export function displayedPositionSize(row){
   const leg=row.side==='LONG'?row.sizeLong:row.sizeShort;
@@ -89,6 +89,7 @@ function mountAccountPanels(doc,root,access,now){
   market.setAttribute('aria-label','Pionex-Markt');symbol.setAttribute('aria-label','Handelspaar');
   symbol.value='BTC_USDT';symbol.required=true;submit.type='submit';form.append(market,symbol,submit);
   root.append(panel);
+  let multiSort="coin";
   let active=null,pionex=null,ledger=null,okx=null,expiry=null;
   let quote=null,request=null,retryAt=0,closed=false;
   function clearQuote(){
@@ -165,7 +166,40 @@ function mountAccountPanels(doc,root,access,now){
       function native(value,token){
         return Number.isFinite(value)&&token?quantity.format(value)+' '+token:'—';
       }
-      for(const group of groupMultiPositions(multi.positions,a.wallet?.prices)){
+      const groups=groupMultiPositions(multi.positions,a.wallet?.prices);
+      const legs=groups.flatMap(group=>group.rows);
+      const valued=legs.filter(row=>Number.isFinite(row.investmentUsd)&&Number.isFinite(row.profitUsd)).length;
+      if(legs.length){
+        const total=key=>multi.complete&&legs.every(row=>Number.isFinite(row[key]))
+          ?legs.reduce((sum,row)=>sum+row[key],0):null;
+        const investment=total('investmentUsd'), profit=total('profitUsd');
+        const header=el('div');header.className='multi-total';
+        const pnl=el('strong','Gesamt-PnL '+usd(profit,true));
+        pnl.className=profit>0?'paper-gain':profit<0?'paper-loss':'';
+        header.append(el('span','Investiert '+usd(investment)),pnl);
+        if(valued!==legs.length||!multi.complete)header.append(el('small',valued+' von '+legs.length+' gemeldeten Positionen vollständig bewertet'));
+        positions.append(header);
+      }
+      const cards=el('div'), entries=new Map();
+      function sortCards(){
+        const sorted=[...groups];
+        if(multiSort!=='coin')sorted.sort((a,b)=>{
+          if(a.profitUsd===null)return b.profitUsd===null?0:1;
+          if(b.profitUsd===null)return -1;
+          return multiSort==='gains'?b.profitUsd-a.profitUsd:a.profitUsd-b.profitUsd;
+        });
+        for(const group of sorted)cards.append(entries.get(group));
+      }
+      if(groups.length>1){
+        const label=el('label','Sortierung '),select=el('select');
+        for(const [key,name] of [['coin','Coin A–Z'],['gains','Gewinner zuerst'],['losses','Verlierer zuerst']]){
+          const option=el('option',name);option.value=key;select.append(option);
+        }
+        select.value=multiSort;
+        select.onchange=()=>{multiSort=select.value;sortCards();};
+        label.append(select);positions.append(label);
+      }
+      for(const group of groups){
         const d=el('details'), summary=el('summary');
         d.className='multi-coin'; d.dataset.asset=group.asset; d.open=expanded.has(group.asset);
         const n=group.rows.length;
@@ -182,8 +216,9 @@ function mountAccountPanels(doc,root,access,now){
           d.append(item);
         }
         if(group.investmentUsd===null||group.profitUsd===null)d.append(el('small','USD-Bewertung unvollständig: Betrag, Währung oder Walletkurs fehlt.'));
-        positions.append(d);
+        entries.set(group,d);
       }
+      sortCards();positions.append(cards);
       if(!multi.complete)positions.append(el('p','Multi-Positionen möglicherweise unvollständig.'));
       positions.append(el('h4','Cross & Isolated'));
       if(!open.length)positions.append(el('p',Array.isArray(rows)?'Für Cross & Isolated wurde keine offene Position gemeldet.':'Positionsdaten fehlen.'));
