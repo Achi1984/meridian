@@ -1,3 +1,4 @@
+import {createFibClock} from './okx-fib-clock.mjs';
 import {confirmMultiTerms} from './pionex-multi-confirmation.js';
 import {commandHistory} from './command-history.js';
 import {pionexReadGet} from './pionex-read-client.js';
@@ -471,7 +472,7 @@ const server=http.createServer(async(req,res)=>{
     }
     if(req.method==="GET"&&u.pathname==="/gateway-health"){
       const identity={
-        ok:true,version:String(RELEASE.version||RELEASE.ui||""),buildId:String(RELEASE.buildId||""),terminalBuild:String(RELEASE.terminalBuild||""),engine:String(RELEASE.engine||""),ruleset:String(RELEASE.ruleset||""),deploymentSha:DEPLOYMENT_SHA||null,uptimeSec:Math.floor(process.uptime()),internalPort:INTERNAL_PORT,
+        ok:true,version:String(RELEASE.version||RELEASE.ui||""),buildId:String(RELEASE.buildId||""),terminalBuild:String(RELEASE.terminalBuild||""),engine:String(RELEASE.engine||""),ruleset:String(RELEASE.ruleset||""),deploymentSha:DEPLOYMENT_SHA||null,uptimeSec:Math.floor(process.uptime()),internalPort:INTERNAL_PORT,fibClock:fibClock.status,
       };
       const diagnosticAccess=authorizedRead(req);
       if(!diagnosticAccess&&!u.searchParams.has("smoke")){
@@ -815,4 +816,11 @@ if(commandArchive){
   void commandArchive.capture();
   setInterval(commandArchive.capture,300000).unref();
 }
+const fibClock = createFibClock({
+  db: pool(),
+  enabled: process.env.MERIDIAN_OKX_FIB_CLOCK_ENABLED !== 'false',
+  token: process.env.MERIDIAN_GITHUB_FIB_DISPATCH_TOKEN || process.env.MERIDIAN_GITHUB_ASSET_WATCH_TOKEN
+});
+void fibClock.tick();
+setInterval(fibClock.tick, 15_000).unref();
 server.listen(EXTERNAL_PORT,"0.0.0.0",()=>console.log(`[GATEWAY] MERIDIAN ${String(RELEASE.version||RELEASE.ui||"?")} / ${String(RELEASE.buildId||"?")} on :${EXTERNAL_PORT} -> internal :${INTERNAL_PORT}`));
