@@ -18,6 +18,7 @@ function row(name,pnl,currency,detail){
   div.style.cssText='display:flex;flex-wrap:wrap;justify-content:space-between;gap:1px 8px;padding:6px 0;border-bottom:1px solid var(--line,#334155)';
   const title=document.createElement('strong');
   title.textContent=name;
+  if(name==='Long'||name==='Short')title.dataset.tradeSide=name.toLowerCase();
   const value=document.createElement('strong');
   value.textContent='PnL '+amount.format(pnl)+' '+currency;
   value.className=pnl>0?'paper-gain':pnl<0?'paper-loss':'';
@@ -163,6 +164,12 @@ function daytraderRows(report){
   if(!signal)throw Error('signal');
   const realized=number(bot.realizedBeforeFundingUSDT);
   const summary=row('Realisiert',realized,'USDT','Signal '+signal+' · '+count(bot.closedCount)+' Trades geschlossen · vor Funding');
+  const signalLabel=document.createElement('b');
+  signalLabel.textContent='Signal '+signal;
+  signalLabel.dataset.tradeSide=bot.signal;
+  const note=summary.querySelector('small');
+  note.textContent=' · '+count(bot.closedCount)+' Trades geschlossen · vor Funding';
+  note.prepend(signalLabel);
   if(!pos){
     const flat=document.createElement('small');
     flat.textContent='Keine offene Position';
@@ -174,7 +181,7 @@ function daytraderRows(report){
     ' USDT · '+money.format(number(pos.remaining)*100)+' % offen';
   const open=document.createElement('div');
   const direction=document.createElement('strong');
-  direction.className=pos.side==='long'?'paper-gain':'paper-loss';
+  direction.dataset.tradeSide=pos.side;
   direction.textContent=side+' offen';
   const mark=document.createElement('p');
   const freshMark=Number.isSafeInteger(pos.markAt)&&pos.markAt>=report.marketTrend.closedAt&&bot.quoteStatus==='available';
