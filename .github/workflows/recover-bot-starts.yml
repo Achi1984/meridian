@@ -1,0 +1,29 @@
+name: Recover overdue Meridian bot starts
+on:
+  schedule:
+    - cron: '11,26,41,56 * * * *'
+  workflow_dispatch:
+  workflow_run:
+    workflows: ['OKX Fibonacci demo']
+    types: [completed]
+    branches: [main]
+  push:
+    branches: [main]
+    paths: ['scripts/research/recover_bot_starts.py','.github/workflows/recover-bot-starts.yml']
+permissions:
+  contents: read
+  actions: write
+concurrency: recover-bot-starts-main
+jobs:
+  recover:
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - run: python scripts/research/recover_bot_starts.py
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -1,0 +1,89 @@
+"""BTC spot-price long/short paper proxy on BTC-USDT-SWAP one-minute OHLCV."""
+import json
+import time
+from math import isfinite
+from pathlib import Path
+from statistics import median
+from okx_rejection_paper import read
+
+M = 60_000
+FEE, IMPACT = .0008, .0005
+
+
+def candles(start,end):
+    data={}
+    cursor=end
+    while cursor>start:
+        batch=read("market/history-candles",instId="BTC-USDT-SWAP",bar="1m",after=cursor,limit=100)
+        if not batch:
+            break
+        oldest=min(int(r[0]) for r in batch)
+        if oldest>=cursor:
+            raise ValueError("stalled pagination")
+        for r in batch:
+            t=int(r[0])
+            if start<=t<end and r[-1]=="1":
+                o,h,l,c,v=map(float,(r[1],r[2],r[3],r[4],r[7]))
+                if not all(map(isfinite,(o,h,l,c,v))) or not 0<l<=min(o,c)<=max(o,c)<=h or v<0:
+                    raise ValueError("invalid minute")
+                data[t]=(o,h,l,c,v)
+        cursor=oldest
+    return data
+
+
+def signal(history):
+    prior,bar=history[:-1],history[-1]
+    normal=median(b[4] for b in prior)
+    if normal<=0 or bar[4]<2*normal:
+        return 0
+    if bar[3]>max(b[1] for b in prior):
+        return 1
+    if bar[3]<min(b[2] for b in prior):
+        return -1
+    return 0
+
+
+def step(state,t,bar,side):
+    o,h,l,c,_=bar
+    if "position" not in state and side and t>=state["nextEntry"]:
+        state["position"]=dict(at=t,entry=o*(1+side*IMPACT),side=side)
+    pos=state.get("position")
+    if not pos:
+        return
+    d,entry=pos["side"],pos["entry"]
+    stop,target=entry*(1-d*.0035),entry*(1+d*.008)
+    if (l<=stop if d==1 else h>=stop):
+        raw=min(stop,o) if d==1 else max(stop,o)
+        reason="stop"
+    elif (h>=target if d==1 else l<=target):
+        raw,reason=target,"target"
+    elif t+M-pos["at"]>=10*M:
+        raw,reason=c,"timeout"
+    else:
+        return
+    exit_price=raw*(1-d*IMPACT)
+    pnl=100/entry*(d*(exit_price-entry)-FEE*(entry+exit_price))
+    state["balance"]+=pnl
+    state["closed"]+=1
+    state["trades"]=(state["trades"]+[dict(**pos,exitBar=t,exit=exit_price,reason=reason,pnl=pnl)])[-100:]
+    state["nextEntry"]=t+6*M
+    del state["position"]
+
+
+def report(old,now):
+    end=now//M*M
+    state=old or dict(start=end+M,cursor=end,balance=1000.,closed=0,trades=[],nextEntry=end+M,minutes=0)
+    first=max(state["start"],state["cursor"])
+    if first<end:
+        data=candles(first-21*M,end)
+        for t in range(first,end,M):
+            history=[data[t-i*M] for i in range(21,0,-1)]
+            step(state,t,data[t],signal(history))
+        state["minutes"]+=(end-first)//M
+    state.update(cursor=end,asOf=now,phase="running",basis="Minute replay, realized USDT before funding")
+    return state
+
+
+if __name__=="__main__":
+    p=Path("prior-scalp.json")
+    print(json.dumps(report(json.loads(p.read_text()) if p.exists() else {},int(time.time()*1000)),allow_nan=False))
