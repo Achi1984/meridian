@@ -125,10 +125,11 @@ def manage(arm, bar, t, trailing):
     if d*(adverse-p["stop"])<=0:
         fill(arm,min(o,p["stop"]) if d==1 else max(o,p["stop"]),p["remaining"],"stop",t)
         return
-    for stage,frac in ((1,.4),(2,.3)):
+    for stage in range(p["stage"]+1,3):
+        frac=.4 if stage==1 else .3
         # Solve for a target realizing stage times the original risk per BTC after costs.
         target=(p["entry"]*(1+d*FEE)+d*stage*p["risk"])/((1-d*FEE)*(1-d*SLIP))
-        if p["stage"]!=stage-1 or d*(favorable-target)<0:
+        if d*(favorable-target)<0:
             break
         fill(arm,target,frac,"tp"+str(stage),t)
         p["stage"]=stage
