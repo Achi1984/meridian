@@ -3,6 +3,7 @@ import json
 import time
 from math import isfinite
 from pathlib import Path
+from statistics import median
 from okx_rejection_paper import read
 
 H = 3600000
@@ -25,7 +26,10 @@ def candles(start, end):
                 o,h,l,c = map(float,row[1:5])
                 if not all(isfinite(x) for x in (o,h,l,c)) or not 0<l<=min(o,c)<=max(o,c)<=h:
                     raise ValueError("invalid candle")
-                data[t] = (o,h,l,c)
+                turnover=float(row[7])
+                if not isfinite(turnover) or turnover<0:
+                    raise ValueError("invalid turnover")
+                data[t] = (o,h,l,c,turnover)
         cursor = oldest
     return data
 
@@ -58,7 +62,7 @@ def setup(history, kind):
         origin,extreme = highs[-1][1],lows[-1][1]
     if not direction:
         return
-    o,hi,lo,c = history[-1]
+    o,hi,lo,c = history[-1][:4]
     d = direction
     if d*(c-o)<=0 or d*(extreme-origin)<=0:
         return
@@ -110,6 +114,11 @@ def fill(arm, raw, fraction, reason, t):
     p["fills"].append(dict(bar=t,price=exit_price,fraction=fraction,reason=reason,pnl=pnl))
     p["remaining"]=round(p["remaining"]-fraction,8)
     if not p["remaining"]:
+        if "volumeMultiple" in p and p["volumeMultiple"] is not None:
+            group="high" if p["volumeMultiple"]>=1.5 else "ordinary"
+            totals=arm.setdefault("volumeResearch",{}).setdefault(group,dict(closed=0,fixedPnl=0.))
+            totals["closed"]+=1
+            totals["fixedPnl"]+=sum(f["pnl"]["fixed"] for f in p["fills"])
         arm["closed"]+=1
         arm["trades"]=(arm["trades"]+[arm.pop("position")])[-50:]
 
@@ -117,7 +126,7 @@ def fill(arm, raw, fraction, reason, t):
 def manage(arm, bar, t, trailing):
     p=arm["position"]
     d=p["d"]
-    o,hi,lo,_=bar
+    o,hi,lo,_=bar[:4]
     if p["stage"]==2 and trailing is not None:
         p["stop"]=max(p["stop"],trailing) if d==1 else min(p["stop"],trailing)
     adverse=lo if d==1 else hi
@@ -159,6 +168,9 @@ def report(old,end):
                 signal=setup(history,kind)
                 if signal:
                     open_trade(arm,signal,data[t][0],t)
+                    if arm.get("position"):
+                        baseline=median(b[4] for b in history[-21:-1])
+                        arm["position"]["volumeMultiple"]=history[-1][4]/baseline if baseline>0 else None
             if arm.get("position"):
                 points=lows if arm["position"]["d"]==1 else highs
                 manage(arm,data[t],t,points[-1][1] if points else None)
