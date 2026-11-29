@@ -1,9 +1,9 @@
-import {mountCommandChart} from './command-chart.js?v=B20-M11-FIX7';
-import {appAccess,refreshOnOpen} from './app-access.js?v=B20-M11-FIX7';
-import {createDepotReadClient} from './depot-read-client.js?v=B20-M11-FIX7';
-import {createDepotReadView} from './depot-read-view.js?v=B20-M11-FIX7';
-import {mountLedgerReview} from './ledger-review-view.js?v=B20-M11-FIX7';
-import {mountLedgerManual} from './ledger-manual-view.js?v=B20-M11-FIX7';
+import {mountCommandChart} from './command-chart.js?v=B20-M11-FIX8';
+import {appAccess,refreshOnOpen} from './app-access.js?v=B20-M11-FIX8';
+import {createDepotReadClient} from './depot-read-client.js?v=B20-M11-FIX8';
+import {createDepotReadView} from './depot-read-view.js?v=B20-M11-FIX8';
+import {mountLedgerReview} from './ledger-review-view.js?v=B20-M11-FIX8';
+import {mountLedgerManual} from './ledger-manual-view.js?v=B20-M11-FIX8';
 
 export function displayedPositionSize(row){
   const leg=row.side==='LONG'?row.sizeLong:row.sizeShort;
@@ -18,6 +18,31 @@ export function commandTotalUsd(pionex,ledger,okx,quote,now){
      !Number.isFinite(quote?.price)||quote.price<=0||!(quote.until>now))return null;
   const total=(pionex.currency==='USD'?pionex.value:pionex.value*quote.price)+ledger.value*quote.price+okx.value;
   return Number.isFinite(total)?total:null;
+}
+
+export function walletMultiPositions(account){
+  const wallet=account?.wallet;
+  const positions=[],ids=new Set();
+  let complete=account?.walletStatus==='OK' && Array.isArray(wallet?.botEntries) &&
+    wallet.botPaginationComplete===true && wallet.botScopeCategoriesVerified===true;
+  for(const row of Array.isArray(wallet?.botEntries)?wallet.botEntries:[]){
+    const type=String(row?.buOrderType??'').toLowerCase();
+    if(type!=='futures_lite'){
+      if(row?.walletCategory==='FUTURES_LITE')complete=false;
+      continue;
+    }
+    if(!row.buOrderId){complete=false;continue;}
+    if(ids.has(row.buOrderId))continue;
+    ids.add(row.buOrderId);
+    const coin=String(row.investmentToken??'').trim().toUpperCase();
+    const inverse=String(row.cateType??'').toLowerCase()==='inverse';
+    const base=Array.isArray(row.baseList)?row.baseList.join(' / '):'';
+    const asset=inverse && coin ? coin : base;
+    positions.push({asset:asset||'Futures',inverse,coin,investment:row.investmentAmount,
+      profit:row.profit,profitCoin:row.profitToken||(inverse?coin:null),
+      side:row.positionSide,leverage:row.leverage});
+  }
+  return {positions,complete};
 }
 
 function mountAccountPanels(doc,root,access,now){
@@ -99,12 +124,28 @@ function mountAccountPanels(doc,root,access,now){
     }
     const a=data?.pionexAccount,rows=a?.futuresPositions;
     positions.replaceChildren(el('h4','Offene Futures-Positionen'));
-    if(!Array.isArray(rows)||data?.pionexAccountSync?.status!=='OK')positions.append(el('p','Positionsdaten fehlen.'));
+    if(!a||data?.pionexAccountSync?.status!=='OK')positions.append(el('p','Positionsdaten fehlen.'));
     else{
       const when=Date.parse(a.updatedAt??a.snapshotAt);
       positions.append(el('small',Number.isFinite(when)?'Stand '+new Date(when).toLocaleString('de-AT',{timeZone:'Europe/Vienna'})+' Wien':'Stand unbekannt'));
-      const open=rows.filter(r=>[r.netSize,r.sizeLong,r.sizeShort].some(x=>Number.isFinite(x)&&x!==0));
-      if(!open.length)positions.append(el('p','Keine offene Futures-Position in dieser Meldung.'));
+      const open=(Array.isArray(rows)?rows:[]).filter(r=>[r.netSize,r.sizeLong,r.sizeShort].some(x=>Number.isFinite(x)&&x!==0));
+      const multi=walletMultiPositions(a);
+      const quantity=new Intl.NumberFormat('de-AT',{maximumSignificantDigits:8});
+      positions.append(el('h4',multi.positions.length||multi.complete?'Multi · '+multi.positions.length+' gemeldet':'Multi · Daten fehlen'));
+      for(const row of multi.positions){
+        const d=el('details');
+        const title=[row.asset,row.inverse?'COIN-M':null,row.side,row.leverage?row.leverage+'×':null].filter(Boolean);
+        const summary=el('summary',title.join(' · '));
+        if(Number.isFinite(row.profit)&&row.profitCoin){
+          summary.textContent+=' · '+(row.profit>0?'+':'')+quantity.format(row.profit)+' '+row.profitCoin;
+          summary.className=row.profit>0?'paper-gain':row.profit<0?'paper-loss':'';
+        }
+        d.append(summary,el('p','Investition '+(Number.isFinite(row.investment)&&row.coin?quantity.format(row.investment)+' '+row.coin:'—')));
+        positions.append(d);
+      }
+      if(!multi.complete)positions.append(el('p','Multi-Positionen möglicherweise unvollständig.'));
+      positions.append(el('h4','Cross & Isolated'));
+      if(!open.length)positions.append(el('p',Array.isArray(rows)?'Für Cross & Isolated wurde keine offene Position gemeldet.':'Positionsdaten fehlen.'));
       for(const r of open){
         const d=el('details'),summary=el('summary',r.symbol+' · '+r.side+' · PnL '+(Number.isFinite(r.unrealizedPnl)?fmt.format(r.unrealizedPnl):'—'));
         if(Number.isFinite(r.unrealizedPnl))summary.className=r.unrealizedPnl>0?'paper-gain':r.unrealizedPnl<0?'paper-loss':'';

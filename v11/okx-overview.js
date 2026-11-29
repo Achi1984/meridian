@@ -1,4 +1,4 @@
-import {okxStatus} from './paper-status.js?v=B20-M11-FIX7';
+import {okxStatus} from './paper-status.js?v=B20-M11-FIX8';
 
 const source='https://api.github.com/repos/Achi1984/meridian/contents/';
 const amount=new Intl.NumberFormat('de-AT',{maximumFractionDigits:6,signDisplay:'exceptZero'});

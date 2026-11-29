@@ -1,7 +1,7 @@
-import './paper-status.js?v=B20-M11-FIX7';
-import {appAccess,refreshOnOpen} from './app-access.js?v=B20-M11-FIX7';
-import {createBotReadClient} from './bot-read-client.js?v=B20-M11-FIX7';
-import {createBotReadView,renderCommandBotOverview} from './bot-read-view.js?v=B20-M11-FIX7';
+import './paper-status.js?v=B20-M11-FIX8';
+import {appAccess,refreshOnOpen} from './app-access.js?v=B20-M11-FIX8';
+import {createBotReadClient} from './bot-read-client.js?v=B20-M11-FIX8';
+import {createBotReadView,renderCommandBotOverview} from './bot-read-view.js?v=B20-M11-FIX8';
 
 // Use the authenticated reader for visible Pionex snapshots.
 export function mountBotReadAccess(document,window,{

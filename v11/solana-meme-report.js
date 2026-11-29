@@ -1,5 +1,5 @@
-import {paperGroupPnl, strategyLamp} from './paper-group-pnl.js?v=B20-M11-FIX7';
-import {updateRunClock} from './paper-run-clock.js?v=B20-M11-FIX7';
+import {paperGroupPnl, strategyLamp} from './paper-group-pnl.js?v=B20-M11-FIX8';
+import {updateRunClock} from './paper-run-clock.js?v=B20-M11-FIX8';
 const repo = 'Achi1984/meridian';
 const workflow = 'solana-meme-paper-bot.yml';
 const api = 'https://api.github.com/repos/' + repo;
@@ -17,8 +17,8 @@ async function read(url, raw = false) {
   return response.json();
 }
 
-import {mountHolderComparison} from './holder-comparison.js?v=B20-M11-FIX7';
-import {mountEightHourComparison} from './solana-eight-hour.js?v=B20-M11-FIX7';
+import {mountHolderComparison} from './holder-comparison.js?v=B20-M11-FIX8';
+import {mountEightHourComparison} from './solana-eight-hour.js?v=B20-M11-FIX8';
 
 // The experiment stores raw USDC in millionths and charges 0.05 USDC per fill.
 const swingRun = 45624335706;
