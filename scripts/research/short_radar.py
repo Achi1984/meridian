@@ -134,10 +134,84 @@ def measure(symbol, alerts):
             retest.get("missed",False) or "240" in retest.get("minutes",{}))
 
 
+PANEL = ("BTC", "ETH", "SOL", "XRP", "DOGE", "ADA", "AVAX", "LINK")
+
+
+def hour_pressure(coin, end):
+    rows = read("market/history-candles", instId=coin+"-USDT-SWAP",
+                bar="15m", after=end, limit=100)
+    confirmed = {int(r[0]): r for r in rows if r[-1] == "1"}
+    bars = [confirmed[end-i*BAR] for i in range(84, 0, -1)]
+    volumes = [float(r[7]) for r in bars]  # OKX quote-currency turnover
+    start, last = float(bars[-5][4]), float(bars[-1][4])
+    if not all(isfinite(v) and v >= 0 for v in volumes) or not all(
+            isfinite(p) and p > 0 for p in (start, last)):
+        raise ValueError("invalid market data")
+    baseline = median(sum(volumes[i:i+4]) for i in range(0, 80, 4))
+    if baseline <= 0:
+        raise ValueError("missing volume baseline")
+    change = (last/start-1)*100
+    multiple = sum(volumes[-4:])/baseline
+    return dict(changePct=change, volumeMultiple=multiple,
+                selling=change <= -1.5 and multiple >= 1.5)
+
+
+def market_trend(state, end):
+    observations, missing = {}, []
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        jobs = {coin:pool.submit(hour_pressure, coin, end) for coin in PANEL}
+        for coin, job in jobs.items():
+            try:
+                observations[coin] = job.result()
+            except Exception:
+                missing.append(coin)
+    state.update(closedAt=end, panel=observations, missing=missing)
+    active = None if missing else (observations["BTC"]["selling"] and
+        sum(observations[c]["selling"] for c in PANEL[1:]) >= 4)
+    state["signal"] = active
+    if active is False:
+        state["enteredThisEpisode"] = False
+    position = state.get("position")
+    if not position and (not active or state.get("enteredThisEpisode")):
+        return state
+    try:
+        quote = book("BTC-USDT-SWAP", end)
+    except Exception:
+        state["quoteStatus"] = "unavailable"
+        return state
+    state["quoteStatus"] = "available"
+    stamp = quote["observedAt"]
+    if position:
+        entry, ask = position["bid"], quote["ask"]
+        pnl = 100*((entry-ask)-0.0008*(entry+ask))/entry
+        position.update(markAt=stamp, markPnlBeforeFundingUSDT=pnl)
+        reason = None
+        if ask >= entry*1.01:
+            reason = "stop"
+        elif ask <= entry*0.97:
+            reason = "target"
+        elif stamp-position["observedAt"] >= 16*BAR:
+            reason = "timeout"
+        if reason:
+            trade = dict(**position, exitAsk=ask, exitReason=reason)
+            state["trades"] = (state.get("trades", [])+[trade])[-100:]
+            state["closedCount"] = state.get("closedCount", 0)+1
+            state["realizedBeforeFundingUSDT"] = state.get("realizedBeforeFundingUSDT", 0)+pnl
+            state.pop("position")
+    elif stamp-end < BAR:
+        state.update(position=dict(bid=quote["bid"], observedAt=stamp, signalClose=end),
+                     enteredThisEpisode=True)
+    return state
+
+
 def report(previous):
     now = int(time.time()*1000)
     end = now//BAR*BAR
-    symbols = universe()
+    trend = market_trend(previous.get("marketTrend", {}), end)
+    try:
+        symbols = universe()
+    except Exception as exc:
+        return dict(previous, asOf=now, marketTrend=trend, universeError=type(exc).__name__)
     cursors = previous.get("cursors", {})
     alerts = {(a["instrument"],a["closedAt"]):a for a in previous.get("alerts", [])
               if a["closedAt"] > end-30*96*BAR}
@@ -154,8 +228,6 @@ def report(previous):
                 cursors[symbol] = end
             except Exception as exc:
                 errors[symbol] = type(exc).__name__
-    if len(errors) == len(symbols):
-        raise ValueError("All instruments unavailable")
     pending = {}
     for alert in alerts.values():
         if "detectedAt" in alert and not alert.get("complete"):
@@ -168,7 +240,7 @@ def report(previous):
                 job.result()
             except Exception as exc:
                 outcome_errors[symbol] = type(exc).__name__
-    return dict(outcomeUnavailable=outcome_errors, asOf=now, symbols=symbols, cursors={s:cursors[s] for s in symbols if s in cursors},
+    return dict(marketTrend=trend, outcomeUnavailable=outcome_errors, asOf=now, symbols=symbols, cursors={s:cursors[s] for s in symbols if s in cursors},
                 unavailable=errors, alerts=sorted(alerts.values(),key=lambda a:a["closedAt"]))
 
 
