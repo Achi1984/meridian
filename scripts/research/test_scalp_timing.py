@@ -17,3 +17,18 @@ class CoverageTest(TestCase):
             self.assertEqual((stats["signals"],stats["entries"]),(1,1))
             before=deepcopy(state)
             self.assertEqual(bot.report(state,30*m),before)
+
+    def test_quote_comparison_requires_same_minute_side_and_entry(self):
+        for side in (1,-1):
+            stamp=100*bot.M
+            entry=100*(1+side*bot.IMPACT)
+            sample=dict(signalClose=stamp,side=side,timely=True,entryQuote=entry*(1+side*.0003))
+            state=dict(quoteAudit=dict(signals=[sample]),nextEntry=stamp)
+            bar=(100,100.01,99.99,100,10)
+            bot.step(state,stamp,bar,-side)
+            self.assertNotIn("matchedEntries",state["quoteAudit"])
+            state.pop("position")
+            bot.step(state,stamp,bar,side)
+            bot.step(state,stamp+bot.M,bar,side)
+            self.assertEqual(state["quoteAudit"]["matchedEntries"],1)
+            self.assertAlmostEqual(sample["adverseBps"],3)

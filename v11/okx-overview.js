@@ -276,6 +276,19 @@ function scalpRows(report){
       ' · '+count(stats.signals)+' Signale · '+count(stats.entries)+' modellierte Einstiege';
     rows.push(note);
   }
+  if(report.quoteAudit){
+    const audit=report.quoteAudit;
+    const note=document.createElement('p');
+    const matched=count(audit.matchedEntries??0);
+    note.textContent='Orderbuch binnen 10 s · '+count(audit.timely)+' von '+count(audit.samples)+
+      ' Stichproben · '+matched+' vergleichbare Einstiege';
+    if(matched){
+      const bps=number(audit.sumAdverseBps)/matched;
+      note.textContent+=' · Ø '+money.format(Math.abs(bps))+' Basispunkte '+
+        (bps>0?'schlechter als im Modell':bps<0?'besser als im Modell':'Abweichung');
+    }
+    rows.push(note);
+  }
   return rows;
 }
 function shortRows(report){

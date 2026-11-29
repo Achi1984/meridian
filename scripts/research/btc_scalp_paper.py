@@ -46,7 +46,19 @@ def signal(history):
 def step(state,t,bar,side):
     o,h,l,c,_=bar
     if "position" not in state and side and t>=state["nextEntry"]:
-        state["position"]=dict(at=t,entry=o*(1+side*IMPACT),side=side)
+        entry=o*(1+side*IMPACT)
+        state["position"]=dict(at=t,entry=entry,side=side)
+        audit=state.get("quoteAudit",{})
+        for sample in reversed(audit.get("signals",[])):
+            if sample["signalClose"]<t:
+                break
+            if sample["signalClose"]==t and sample["side"]==side and sample["timely"]:
+                # Positive means worse for the trader in either direction.
+                bps=side*(sample["entryQuote"]-entry)/entry*10000
+                sample.update(modelEntry=entry,adverseBps=bps)
+                audit["matchedEntries"]=audit.get("matchedEntries",0)+1
+                audit["sumAdverseBps"]=audit.get("sumAdverseBps",0.0)+bps
+                break
     pos=state.get("position")
     if not pos:
         return
