@@ -105,6 +105,29 @@ def signal(bars, tick):
         return dict(side="buy" if long else "sell", entry=str(confirm[4]), stop=str(stop), target=str(extreme))
 
 
+def scan_gap(previous, bars, interval, tick):
+    """Audit skipped closes using only data available at each close."""
+    if previous is None:
+        return None
+    latest = bars[-1][0]
+    if latest <= previous or (latest - previous) % interval:
+        raise ValueError("invalid Fibonacci scan cursor")
+    missed = (latest - previous) // interval - 1
+    if missed == 0:
+        return None
+    checked = longs = shorts = 0
+    for end in range(25, len(bars) - 1):
+        if bars[end][0] <= previous:
+            continue
+        setup = signal(bars[end-25:end+1], tick)
+        checked += 1
+        if setup:
+            longs += int(setup["side"] == "buy")
+            shorts += int(setup["side"] == "sell")
+    return dict(previousBar=previous, throughBar=latest-interval, missed=missed,
+                checked=checked, unavailable=missed-checked, longs=longs, shorts=shorts)
+
+
 def mark_paper(trade, bars, interval):
     if trade["state"]!="open":
         return
@@ -210,8 +233,13 @@ def scan(keys, journal):
                                  "sizeBTC": str(SIZE), "feeRate": str(FEE)}
         if data["frames"].get(frame,{}).get("bar")==ts:
             continue
+        previous=data["frames"].get(frame,{})
+        gap=scan_gap(previous.get("bar"),bars,interval,tick)
         setup=signal(bars,tick)
         data["frames"][frame]={"bar":ts,"signal":setup["side"] if setup else "wait"}
+        last_gap=gap or previous.get("lastScanGap")
+        if last_gap:
+            data["frames"][frame]["lastScanGap"]=last_gap
         if setup and not any(t["frame"]==frame and t["state"]=="open" for t in data["paper"]):
             trade=dict(**setup,frame=frame,bar=ts,next=ts+interval,state="open")
             data["paper"].append(trade)

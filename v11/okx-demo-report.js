@@ -325,6 +325,13 @@ export function createFibComparison() {
           line('Ausgewerteter Kerzenschluss',close.toLocaleString('de-AT',{timeZone:'Europe/Vienna'})+' Wien');
         }
         line('Signal',signal);
+        const gap=observation.lastScanGap;
+        if(gap&&[gap.missed,gap.checked,gap.unavailable,gap.longs,gap.shorts].every(n=>Number.isSafeInteger(n)&&n>=0)&&
+           gap.missed===gap.checked+gap.unavailable&&gap.longs+gap.shorts<=gap.checked&&Number.isSafeInteger(gap.throughBar)){
+          const until=new Date(gap.throughBar+frameMinutes*60000).toLocaleString('de-AT',{timeZone:'Europe/Vienna'});
+          line('Letzte Prüflücke',gap.missed+' Kerzen bis '+until+' Wien · '+gap.checked+' nachträglich geprüft · '+gap.unavailable+' ohne ausreichende Historie');
+          line('Nachträgliche Setups',gap.longs+' Long · '+gap.shorts+' Short · nur Auswertung');
+        }
         if(observation.decision)line('Einstiegsentscheidung',observation.decision);
         line('Order zur Signalkerze',currentOrder?states[currentOrder.state]:'Keine Order im Journal');
         if(currentOrder?.fill)line('Bestätigter Einstieg',currentOrder.fill+' USD');
