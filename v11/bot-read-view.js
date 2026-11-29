@@ -1,7 +1,7 @@
 // Inactive component: mount explicitly with the existing read-client factory.
 // No network, credentials, storage or engine imports belong to this renderer.
-import {buildBotOverviewModel} from './bot-overview-model.js?v=B20-M11-FIX10';
-import {subscribeDepotPortfolio} from './depot-portfolio-state.js?v=B20-M11-FIX10';
+import {buildBotOverviewModel} from './bot-overview-model.js?v=B20-M11-FIX11';
+import {subscribeDepotPortfolio} from './depot-portfolio-state.js?v=B20-M11-FIX11';
 
 const LABELS = {
   locked: ['Gesperrt', 'Meridian entsperren, um die Bots zu laden.'],
@@ -359,6 +359,7 @@ export function renderBotReadState(root, state, filters = {}) {
         const heading=element(document,'span',bot.symbol);heading.className='bot-card-heading';
         const badges=element(document,'span');badges.className='bot-card-badges';
         const direction=element(document,'span',bot.side);direction.className='bot-card-badge bot-card-direction';
+        direction.setAttribute('data-side',bot.side.toLowerCase());
         const leverage=element(document,'span','Hebel '+(bot.leverage===MISSING?'—':bot.leverage));leverage.className='bot-card-badge bot-card-leverage';
         badges.append(direction,leverage);
         if(bot.productCategory){

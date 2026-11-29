@@ -1,9 +1,9 @@
-import {mountCommandChart} from './command-chart.js?v=B20-M11-FIX10';
-import {appAccess,refreshOnOpen} from './app-access.js?v=B20-M11-FIX10';
-import {createDepotReadClient} from './depot-read-client.js?v=B20-M11-FIX10';
-import {createDepotReadView} from './depot-read-view.js?v=B20-M11-FIX10';
-import {mountLedgerReview} from './ledger-review-view.js?v=B20-M11-FIX10';
-import {mountLedgerManual} from './ledger-manual-view.js?v=B20-M11-FIX10';
+import {mountCommandChart} from './command-chart.js?v=B20-M11-FIX11';
+import {appAccess,refreshOnOpen} from './app-access.js?v=B20-M11-FIX11';
+import {createDepotReadClient} from './depot-read-client.js?v=B20-M11-FIX11';
+import {createDepotReadView} from './depot-read-view.js?v=B20-M11-FIX11';
+import {mountLedgerReview} from './ledger-review-view.js?v=B20-M11-FIX11';
+import {mountLedgerManual} from './ledger-manual-view.js?v=B20-M11-FIX11';
 
 export function displayedPositionSize(row){
   const leg=row.side==='LONG'?row.sizeLong:row.sizeShort;
@@ -199,6 +199,13 @@ function mountAccountPanels(doc,root,access,now){
         select.onchange=()=>{multiSort=select.value;sortCards();};
         label.append(select);positions.append(label);
       }
+      function sideBadge(side,count){
+        const label=side==='LONG'?'Long':side==='SHORT'?'Short':'Richtung offen';
+        const badge=el('span',label+(count?' · '+count:''));
+        badge.className='bot-card-badge position-direction';
+        badge.setAttribute('data-side',label.toLowerCase());
+        return badge;
+      }
       for(const group of groups){
         const d=el('details'), summary=el('summary');
         d.className='multi-coin'; d.dataset.asset=group.asset; d.open=expanded.has(group.asset);
@@ -206,11 +213,22 @@ function mountAccountPanels(doc,root,access,now){
         const pnl=el('strong','PnL '+usd(group.profitUsd,true));
         pnl.className=group.profitUsd>0?'paper-gain':group.profitUsd<0?'paper-loss':'';
         summary.append(el('b',group.asset),pnl,el('small',n+(n===1?' Position':' Positionen')+' · Investiert '+usd(group.investmentUsd)));
+        const directions=el('span');
+        directions.className='multi-directions';
+        const counts=new Map();
+        for(const row of group.rows){
+          const side=row.side==='LONG'||row.side==='SHORT'?row.side:null;
+          counts.set(side,(counts.get(side)||0)+1);
+        }
+        for(const [side,count] of counts)directions.append(sideBadge(side,n>1?count:0));
+        summary.append(directions);
         d.append(summary);
         for(const [index,row] of group.rows.entries()){
           const item=el('div');item.className='multi-leg';
-          const title=['Position '+(index+1),row.inverse?'COIN-M':null,row.side,row.leverage?row.leverage+'×':null].filter(Boolean);
-          item.append(el('b',title.join(' · ')),
+          const title=['Position '+(index+1),row.inverse?'COIN-M':null,row.leverage?row.leverage+'×':null].filter(Boolean);
+          const heading=el('b',title.join(' · '));
+          heading.append(sideBadge(row.side));
+          item.append(heading,
             el('span','Investiert '+usd(row.investmentUsd)+' · '+native(row.investment,row.coin)),
             el('span','PnL '+usd(row.profitUsd,true)+' · '+native(row.profit,row.profitCoin)));
           d.append(item);

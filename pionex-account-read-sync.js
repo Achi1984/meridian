@@ -216,6 +216,21 @@ function unrecognizedNonemptyCategoryCount(detail){
   }
   return count;
 }
+function multiPositionSide(row){
+  const asSide=value=>{
+    const side=String(value??'').trim().toUpperCase();
+    return ['LONG','SHORT'].includes(side)?side:null;
+  };
+  const sides=new Set([asSide(row?.positionSide),asSide(row?.positionDirection)].filter(Boolean));
+  // Wallet summaries may identify the direction in a compact product title.
+  // Accept only a product label matching the asset and exactly one direction.
+  const asset=String(row?.investmentToken??'').trim().toUpperCase();
+  const tokens=typeof row?.title==='string'?row.title.toUpperCase().trim().split(/\s+/):[];
+  if(tokens.length && tokens.every(t=>t===asset||['COIN-M','USDT-M','PERP','LONG','SHORT'].includes(t)||/^\d+(?:\.\d+)?[X×]$/.test(t))){
+    for(const token of tokens)if(asSide(token))sides.add(token);
+  }
+  return sides.size===1?[...sides][0]:null;
+}
 export function normalizeWalletBotEntries(detail=[]){
   const out=[];
   for(const category of Array.isArray(detail)?detail:[]){
@@ -230,7 +245,7 @@ export function normalizeWalletBotEntries(detail=[]){
         cateType:text(row?.cateType),
         baseList:Array.isArray(row?.baseList)?row.baseList.map(x=>text(x)).filter(Boolean):[],
         ...(String(row?.buOrderType).toLowerCase()==='futures_lite'?{
-          positionSide:['LONG','SHORT'].includes(String(row?.positionSide).toUpperCase())?String(row.positionSide).toUpperCase():null,
+          positionSide:multiPositionSide(row),
           leverage:num(row?.leverage)>0?num(row.leverage):null,
           profitToken:text(row?.profitToken)
         }:{}),
