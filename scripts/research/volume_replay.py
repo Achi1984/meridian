@@ -148,6 +148,37 @@ def lag_study(windows, baseline, end, prior):
                 primary=dict(target=30, count=len(sample), stagedPnlBeforeFunding=pnl, verdict=verdict))
 
 
+def staged_attribution(events):
+    """Decompose observed fills, keeping the original quantity and exit decisions fixed."""
+    gross = fees = impact = net = 0.0
+    completed = first_target = second_target = early_stops = 0
+    for event in events:
+        if event["status"] != "complete":
+            continue
+        completed += 1
+        entry = event["modeledEntry"]
+        sign = 1 if event["side"] == "long" else -1
+        mid_entry = entry / (1 + sign*IMPACT)
+        fills = event["fills"]
+        first_target += any(f["reason"] == "tp1" for f in fills)
+        second_target += any(f["reason"] == "tp2" for f in fills)
+        early_stops += fills[0]["reason"] == "stop" and fills[0]["at"]-event["entryAt"] <= BAR
+        for fill in fills:
+            quantity = DAY_NOTIONAL / entry * fill["fraction"]
+            exit_price = fill["price"]
+            mid_exit = exit_price / (1 - sign*IMPACT)
+            mid_pnl = quantity * sign * (mid_exit-mid_entry)
+            gross += mid_pnl
+            impact += mid_pnl - quantity * sign * (exit_price-entry)
+            fees += quantity * DAY_FEE * (entry+exit_price)
+        net += event["stagedPnl"]
+    if abs(gross-impact-fees-net) > 1e-7 * max(1, completed):
+        raise ValueError("staged attribution disagrees with fill ledger")
+    return dict(completed=completed, grossAtMinuteCloses=gross, modeledFees=fees,
+                modeledImpact=impact, netBeforeFunding=net, reachedTP1=first_target,
+                reachedTP2=second_target, stoppedBeforeTP1Within15m=early_stops)
+
+
 def audit(end, prior=None):
     start = end-7*96*BAR
     panel = {c:history(c, "15m", start-85*BAR, end) for c in PANEL}
@@ -166,7 +197,7 @@ def audit(end, prior=None):
     candidates = [dict(hypothesis=name, qualifyingWindows=len(group), status="untested")
                   for name, group in (("Delayed volume confirmation", price_only),
                                       ("Altcoin breadth follows BTC with a lag", thin)) if group]
-    return dict(start=start, end=end, delayedBreadth=lag_study(windows, events, end, prior or {}), hypotheses=candidates, method="Independent signal episodes, minute closes, 5 bp impact and 8 bp fees per side, before funding",
+    return dict(start=start, end=end, stagedAttribution=staged_attribution(events), delayedBreadth=lag_study(windows, events, end, prior or {}), hypotheses=candidates, method="Independent signal episodes, minute closes, 5 bp impact and 8 bp fees per side, before funding",
                 worstBtcHour=min(downs, key=lambda w:w["btcChangePct"]) if downs else None,
                 unknownWindows=sum(w["signal"]=="unknown" for w in windows),
                 windows=windows, pairs=events)
