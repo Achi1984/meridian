@@ -22,8 +22,61 @@ export function carryMultiConfirmations(previous,next){
   }
 }
 
+// Display-only inference from synchronized native-coin PnL and the wallet USD price.
+function sample(account,row){
+  const coin=row?.investmentToken;
+  if(!coin||account?.walletStatus!=='OK'||row.cateType!=='inverse'||
+     (row.profitToken&&row.profitToken!==coin)||!Number.isFinite(row.profit)||
+     !Number.isFinite(row.investmentAmount)||row.investmentAmount<=0)return null;
+  const price=account.wallet.prices?.[coin]?.priceInUsd,time=Date.parse(account.updatedAt);
+  if(!Number.isFinite(price)||price<=0||!Number.isFinite(time))return null;
+  return {time,price,profit:row.profit};
+}
+
+function estimateFromSamples(points){
+  if(points.length<4)return null;
+  const slopes=[];
+  let up=false,down=false;
+  for(let i=1;i<points.length;i++){
+    const a=points[i-1],b=points[i],move=b.price/a.price-1;
+    if(Math.abs(move)<0.0008)continue;
+    const slope=(b.profit-a.profit)/(1/a.price-1/b.price);
+    if(!Number.isFinite(slope)||slope===0)return null;
+    slopes.push(slope);
+    if(move>0)up=true;else down=true;
+  }
+  if(slopes.length<3||!up||!down)return null;
+  slopes.sort((a,b)=>a-b);
+  const typical=slopes[Math.floor(slopes.length/2)];
+  if(slopes.some(x=>Math.abs(x/typical-1)>0.25))return null;
+  // Detect funding, fees or a position change even on a near-flat price interval.
+  for(let i=1;i<points.length;i++){
+    const a=points[i-1],b=points[i],expected=typical*(1/a.price-1/b.price);
+    if(Math.abs((b.profit-a.profit)-expected)>Math.max(Math.abs(expected)*0.25,Math.abs(typical/a.price)*0.00025))return null;
+  }
+  return typical>0?'LONG':'SHORT';
+}
+
+function observeDirections(previous,next){
+  const priorRows=uniqueMultiRows(previous);
+  for(const [id,row] of uniqueMultiRows(next)){
+    const current=sample(next,row);
+    if(!current)continue;
+    const prior=priorRows.get(id),last=sample(previous,prior);
+    let points=[];
+    if(last&&prior.investmentToken===row.investmentToken&&prior.investmentAmount===row.investmentAmount&&
+       current.time>last.time&&current.time-last.time<=900000){
+      points=prior.directionSamples?.at(-1)?.time===last.time?prior.directionSamples.slice(-7):[last];
+    }
+    points.push(current);
+    row.directionSamples=points;
+    row.estimatedSide=estimateFromSamples(points);
+  }
+}
+
 // Retain unavailable IDs during partial reads. A complete list retires closed IDs.
 export function syncMultiConfirmations(state,snapshot){
+  observeDirections(state.pionexAccount,snapshot);
   const saved=new Map((Array.isArray(state.pionexMultiNotes)?state.pionexMultiNotes:[]).map(row=>[row.buOrderId,row]));
   for(const [id,row] of uniqueMultiRows(state.pionexAccount)){
     if(row?.manualTerms)saved.set(id,row);

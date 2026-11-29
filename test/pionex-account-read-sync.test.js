@@ -344,3 +344,26 @@ test('private Multi confirmations survive margin changes by ID only and respect 
   carryMultiConfirmations(next,duplicates);
   assert.ok(duplicates.wallet.botEntries.every(r=>!r.manualTerms));
 });
+
+test('COIN-M direction estimate requires consistent native PnL across market reversals for the same position',async()=>{
+  const {syncMultiConfirmations}=await import('../pionex-multi-confirmation.js');
+  function series(prices,sign,change=()=>{}){
+    const state={};
+    for(const [i,price] of prices.entries()){
+      const row={buOrderType:'futures_lite',buOrderId:'sample',cateType:'inverse',investmentToken:'ETH',
+        investmentAmount:2,profit:-3+sign*100*(1/100-1/price)};
+      change(row,i);
+      const next={updatedAt:new Date(1e12+i*300000).toISOString(),walletStatus:'OK',
+        wallet:{botEntries:[row],prices:{ETH:{priceInUsd:price}}}};
+      syncMultiConfirmations(state,next);state.pionexAccount=next;
+    }
+    return state.pionexAccount.wallet.botEntries[0].estimatedSide;
+  }
+  const p=[100,101,100.5,101.4];
+  assert.equal(series(p,1),'LONG');assert.equal(series(p,-1),'SHORT');
+  assert.equal(series([100,101,102,103],1),null);
+  for(const change of [r=>r.investmentAmount++,r=>r.buOrderId='other',r=>r.profit+=1]){
+    assert.equal(series(p,1,(row,i)=>{if(i===3)change(row);}),null);
+  }
+  assert.equal(series(p,1,row=>{row.profitToken='USDT';}),undefined);
+});
