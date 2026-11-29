@@ -1,4 +1,4 @@
-import {mountCommandChart} from './command-chart.js';
+import {mountCommandChart} from './command-chart.js?v=B20-M11-FIX6';
 import {appAccess,refreshOnOpen} from './app-access.js?v=B20-M11-FIX6';
 import {createDepotReadClient} from './depot-read-client.js?v=B20-M11-FIX6';
 import {createDepotReadView} from './depot-read-view.js?v=B20-M11-FIX6';

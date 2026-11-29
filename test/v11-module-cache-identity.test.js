@@ -19,6 +19,7 @@ const expectedModules=[
   'app-access-bootstrap.js','app-access.js',
   'arena-historical-export.js','arena-historical-result.js','arena-inspection-report.js','arena-result-view.js',
   'bot-overview-model.js','bot-read-bootstrap.js','bot-read-client.js','bot-read-model.js','bot-read-view.js',
+  'command-chart.js',
   'depot-current-model.js','depot-history-model.js','depot-history-view.js','depot-portfolio-state.js','depot-read-bootstrap.js',
   'depot-read-client.js','depot-read-model.js','depot-read-view.js',
   'holder-comparison.js','ledger-manual-client.js','ledger-manual-model.js','ledger-manual-view.js','ledger-review-client.js','ledger-review-model.js','ledger-review-view.js','okx-demo-report.js','okx-overview.js','paper-advisor-view.js','paper-bot-report-bootstrap.js','paper-cockpit-controller.js','paper-cockpit-model.js','paper-cockpit-view.js','paper-group-pnl.js','paper-readiness-view.js','paper-readiness.js','paper-report-connector.js','paper-run-clock.js','paper-status.js','pionex-history-model.js','release-update.js','research-evidence.js',
