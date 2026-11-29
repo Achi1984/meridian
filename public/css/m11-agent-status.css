@@ -216,3 +216,11 @@
 #app .command-trend {display:block;width:100%;height:126px;touch-action:pan-y}
 #app .command-trend[hidden]{display:none}
 #app .account-total .command-detail {margin:.35rem 0 .7rem}
+
+#app .account-trades .multi-coin{margin:.4rem 0;padding:.15rem .75rem}
+#app .account-trades .multi-coin>summary{display:grid;grid-template-columns:1fr auto;gap:.2rem .6rem;padding:.4rem 0;text-transform:none;letter-spacing:normal;font-size:.95rem}
+#app .multi-coin>summary b::before{content:'▸ ';color:#94b6d4}
+#app .multi-coin[open]>summary b::before{content:'▾ '}
+#app .multi-coin>summary strong{font-variant-numeric:tabular-nums}
+#app .multi-coin>summary small{grid-column:1/-1;font-weight:normal;color:#b3c5d7}
+#app .multi-leg{display:grid;gap:.2rem;padding:.55rem 0;border-top:1px solid #344559;font-size:.88rem}
