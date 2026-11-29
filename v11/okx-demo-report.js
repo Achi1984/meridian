@@ -332,6 +332,14 @@ export function createFibComparison() {
         }
         if(measured)line('Erste Auswertung',new Date(observation.firstScannedAt).toLocaleTimeString('de-AT',{timeZone:'Europe/Vienna'})+
           ' Wien · '+Math.floor(delay/60000)+' min '+Math.floor(delay/1000)%60+' s nach Schluss');
+        const delays=observation.scanDelaysMs;
+        if(Array.isArray(delays)&&delays.length>0&&delays.length<=24&&
+           delays.every(ms=>ms===null||(Number.isSafeInteger(ms)&&ms>=0))){
+          const timely=delays.filter(ms=>ms!==null&&ms<graceMs).length;
+          const skipped=delays.filter(ms=>ms===null).length;
+          line('Scanverlauf ('+delays.length+' Kerzenschlüsse)',timely+' unter 5 min · '+
+            (delays.length-timely-skipped)+' verzögert · '+skipped+' übersprungen');
+        }
         line('Signal',signal);
         const gap=observation.lastScanGap;
         if(gap&&[gap.missed,gap.checked,gap.unavailable,gap.longs,gap.shorts].every(n=>Number.isSafeInteger(n)&&n>=0)&&
