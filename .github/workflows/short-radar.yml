@@ -1,0 +1,54 @@
+name: Meridian futures short radar
+on:
+  push:
+    branches: [main]
+    paths: ['scripts/research/short_radar.py', '.github/workflows/short-radar.yml', 'scripts/research/okx_rejection_paper.py']
+  schedule:
+    - cron: '3,18,33,48 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: short-radar-${{ github.ref_name }}
+jobs:
+  compare:
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Read previous scanner cursor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          api="repos/$GITHUB_REPOSITORY/contents"
+          found=$(gh api "$api?ref=paper-dashboard-data" --jq '.[] | select(.name=="short-radar.json") | .name')
+          if [[ -n "$found" ]]; then gh api -H 'Accept: application/vnd.github.raw+json' "$api/$found?ref=paper-dashboard-data" > prior.json; fi
+      - name: Scan completed candles
+        run: |
+          python scripts/research/short_radar.py > report.json
+          cat report.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('report.json') != '' && success()
+        with:
+          name: short-radar
+          path: report.json
+      - name: Publish summary for dashboard
+        if: github.ref == 'refs/heads/main' && hashFiles('report.json') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          branch=paper-dashboard-data
+          path=short-radar.json
+          api="repos/$GITHUB_REPOSITORY/contents"
+          sha=$(gh api "$api?ref=$branch" | jq -r --arg p "$path" '.[] | select(.name==$p) | .sha')
+          args=()
+          if [[ -n "$sha" ]]; then
+            gh api -H 'Accept: application/vnd.github.raw+json' "$api/$path?ref=$branch" > previous.json
+            if jq -e --slurpfile next report.json '.asOf >= $next[0].asOf' previous.json >/dev/null; then exit 0; fi
+            args+=(-f "sha=$sha")
+          fi
+          gh api -X PUT "$api/$path" -f branch="$branch" -f message="Update futures radar" \
+            -f content="$(base64 -w0 report.json)" "${args[@]}" >/dev/null
