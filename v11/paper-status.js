@@ -44,7 +44,34 @@ async function read(url, isRaw=false) {
   if (!response.ok) throw Error('unavailable');
   return response.json();
 }
+function reportStatus(stamp, interval, state){
+  if(!Number.isSafeInteger(stamp)||stamp<=0||stamp>Date.now()+60000)return uncertain;
+  if(state[0]!=='off' && Date.now()-stamp>interval*60000)return ['warn','Stand veraltet','Letzter Bericht',stamp];
+  return [...state,stamp];
+}
+const phaseSources=[
+  ['BTC-Compounder','btc-compound-paper',90],['BTC Funding-Carry','btc-funding-carry',720],
+  ['BTC-Grid','btc-grid-paper',45],['Short nach Fehlausbruch','okx-rejection-paper',360]
+];
 const sources = [
+  ['BTC Volumen-Daytrader',async()=>{
+    const trend=(await read(raw('short-radar.json'),true)).marketTrend;
+    const signals={long:'Signal Long',short:'Signal Short',neutral:'Wartet auf Signal',unknown:'Marktdaten unvollständig'};
+    const signal=trend?.daytrader?.signal;
+    if(!Object.hasOwn(signals,signal))return uncertain;
+    return reportStatus(trend.closedAt,45,signal==='unknown'?['warn','Prüfen',signals[signal]]:
+      ['on','Aktiv',signals[signal]]);
+  }],
+  ['Fibonacci-Bots · OKX-Demo',async()=>{
+    const r=await read(raw('fib-demo.json'),true);
+    if(!r.frames||!Object.keys(r.frames).length)return uncertain;
+    return reportStatus(r.asOf,45,['on','Aktiv','Zeitfenster im Strategievergleich']);
+  }],
+  ...phaseSources.map(([name,file,interval])=>[name,async()=>{
+    const r=await read(raw(file+'.json'),true);
+    const phase={running:['on','Aktiv','Paperlauf läuft'],planned:['warn','Geplant','Start ausstehend'],final:['off','Beendet','Paperlauf abgeschlossen']}[r.phase];
+    return phase?reportStatus(typeof r.asOf==='number'?r.asOf:Date.parse(r.asOf),interval,phase):uncertain;
+  }]),
   ['OKX · BTC Long/Short', async () => okxStatus(await read(raw('okx-filter-demo.json'),true))],
   ['OKX · BTC-Swingpilot', async () => {
     const r=await read(raw('okx-swing-demo.json'),true);
@@ -75,8 +102,9 @@ export function mountPaperStatus(panel) {
       const results=await Promise.all(sources.map(async ([name,load])=>{
         try {return [name,await load()];} catch {return [name,uncertain];}
       }));
-      const visible = results.filter(([,state])=>state[0]!=='off');
-      visible.sort((a,b)=>Number(b[1][0]==='on')-Number(a[1][0]==='on'));
+      const visible = results;
+      const order={on:0,warn:1,unknown:2,off:3};
+      visible.sort((a,b)=>order[a[1][0]]-order[b[1][0]]);
       const fragment=document.createDocumentFragment();
       for (const [name,[tone,label,detail,stamp]] of visible) {
         const row=document.createElement('div');
