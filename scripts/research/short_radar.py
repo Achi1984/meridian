@@ -242,6 +242,13 @@ def market_trend(state, end):
                 observations[coin] = job.result()
             except Exception:
                 missing.append(coin)
+    previous_close = state.get("closedAt")
+    if previous_close is not None and end > previous_close:
+        skipped = max(0, (end-previous_close)//BAR-1)
+        state["lastMissedIntervals"] = skipped
+        state["missedIntervals"] = state.get("missedIntervals", 0)+skipped
+        if skipped:
+            state["lastScanGap"] = dict(after=previous_close, before=end, missed=skipped)
     state.update(closedAt=end, panel=observations, missing=missing)
     active = None if missing else (observations["BTC"]["selling"] and
         sum(observations[c]["selling"] for c in PANEL[1:]) >= 4)
