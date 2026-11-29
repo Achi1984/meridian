@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from io import TextIOWrapper
 from zipfile import ZipFile
 
-from btc_funding_carry import HOUR, PERIOD, replay
+from btc_funding_carry import OKX_BTC_STEP, HOUR, PERIOD, replay
 
 
 def load(patterns, funding=False):
@@ -45,6 +45,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ("spot", "perp", "mark", "funding"):
         parser.add_argument("--" + key, required=True, nargs="+")
+    parser.add_argument("--okx-lots", action="store_true", help="apply frozen OKX sizing as a sensitivity test")
     args = parser.parse_args()
     spot, perp, mark = (load(paths) for paths in (args.spot, args.perp, args.mark))
     rates = load(args.funding, True)
@@ -55,4 +56,4 @@ if __name__ == "__main__":
         for mode in ("always","filtered"):
             for cost in (1,2):
                 print(json.dumps(dict(start=first, endExclusive=end, mode=mode, costsMultiple=cost,
-                                      result=replay(events,start,mode,cost))))
+                                      okxLots=args.okx_lots, result=replay(events,start,mode,cost,step=OKX_BTC_STEP if args.okx_lots else None))))
