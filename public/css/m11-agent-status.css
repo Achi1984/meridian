@@ -243,3 +243,11 @@
 #app #paper-status-panel [data-tone]{color:var(--lamp,#afbdcd);font-weight:650}
 #app #paper-status-panel [data-status-rows] strong{min-width:0;overflow-wrap:anywhere}
 #app #paper-status-panel [data-status-rows] small{line-height:1.4}
+
+#okx-overview .swing-arm{padding:6px 0;border-top:1px solid var(--line,#334155)}
+#okx-overview .swing-arm summary{cursor:pointer;min-height:44px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 8px}
+#okx-overview .swing-arm summary::after{content:'▸';grid-column:2;grid-row:1/3;color:#afbdcd}
+#okx-overview .swing-arm[open] summary::after{content:'▾'}
+#okx-overview .swing-line{grid-column:1;display:flex;flex-wrap:wrap;justify-content:space-between;gap:3px 8px;font-variant-numeric:tabular-nums}
+#okx-overview .swing-meta{font-size:.82rem;color:#afbdcd}
+#okx-overview .swing-arm p{margin:.35rem 0}
