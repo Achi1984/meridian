@@ -78,7 +78,7 @@ export function walletMultiPositions(account){
     const asset=inverse && coin ? coin : base;
     positions.push({asset:asset||'Futures',inverse,coin,investment:row.investmentAmount,
       profit:row.profit,profitCoin:row.profitToken||(inverse?coin:null),
-      id:row.buOrderId,manualTerms:row.manualTerms,side:row.positionSide||row.manualTerms?.side,leverage:row.leverage??row.manualTerms?.leverage});
+      estimatedSide:row.estimatedSide,sampleCount:row.directionSamples?.length??0,id:row.buOrderId,manualTerms:row.manualTerms,side:row.positionSide||row.manualTerms?.side,leverage:row.leverage??row.manualTerms?.leverage});
   }
   return {positions,complete};
 }
@@ -273,6 +273,9 @@ function mountAccountPanels(doc,root,access,now,refresh){
       for(const row of multi.positions){
         const note=personalNotes?.get(row.id);
         if(note){row.side=note.side;row.leverage=note.leverage;row.viewNote=note;}
+        if(!row.side&&['LONG','SHORT'].includes(row.estimatedSide)){
+          row.side=row.estimatedSide;row.estimated=true;
+        }
       }
       if(multi.positions.length){
         const edit=el('button','Richtung und Hebel bestätigen');edit.type='button';
@@ -322,8 +325,8 @@ function mountAccountPanels(doc,root,access,now,refresh){
         label.append(select);positions.append(label);
       }
       function sideBadge(side,count){
-        const label=side==='LONG'?'Long':side==='SHORT'?'Short':'Richtung offen';
-        const badge=el('span',label+(count?' · '+count:''));
+        const label=side==='LONG'||side==='LONG_EST'?'Long':side==='SHORT'||side==='SHORT_EST'?'Short':'Richtung offen';
+        const badge=el('span',label+(side?.endsWith('_EST')?' (geschätzt)':'')+(count?' · '+count:''));
         badge.className='bot-card-badge position-direction';
         badge.setAttribute('data-side',label.toLowerCase());
         return badge;
@@ -340,7 +343,8 @@ function mountAccountPanels(doc,root,access,now,refresh){
         const counts=new Map();
         for(const row of group.rows){
           const side=row.side==='LONG'||row.side==='SHORT'?row.side:null;
-          counts.set(side,(counts.get(side)||0)+1);
+          const key=row.estimated?side+'_EST':side;
+          counts.set(key,(counts.get(key)||0)+1);
         }
         for(const [side,count] of counts)directions.append(sideBadge(side,n>1?count:0));
         summary.append(directions);
@@ -349,10 +353,12 @@ function mountAccountPanels(doc,root,access,now,refresh){
           const item=el('div');item.className='multi-leg';
           const title=['Position '+(index+1),row.inverse?'COIN-M':null,row.leverage?row.leverage+'×':null].filter(Boolean);
           const heading=el('b',title.join(' · '));
-          heading.append(sideBadge(row.side));
+          heading.append(sideBadge(row.estimated?row.side+'_EST':row.side));
           item.append(heading,
             el('span','Investiert '+usd(row.investmentUsd)+' · '+native(row.investment,row.coin)),
             el('span','PnL '+usd(row.profitUsd,true)+' · '+native(row.profit,row.profitCoin)));
+          if(row.estimated)item.append(el('small','Aus Kurs und Coin-PnL geschätzt · '+row.sampleCount+' Messpunkte'));
+          if(!row.side&&row.inverse)item.append(el('small','Richtungserkennung · '+row.sampleCount+' Messpunkte · Muster noch uneindeutig'));
           if(row.viewNote)item.append(el('small','Persönliche Bestätigung · '+new Date(row.viewNote.confirmedAt).toLocaleString('de-AT',{timeZone:'Europe/Vienna'})+' Wien'));
           if(row.manualTerms)item.append(el('small','Manuell bestätigt · '+new Date(row.manualTerms.confirmedAt).toLocaleString('de-AT',{timeZone:'Europe/Vienna'})+' Wien'));
           d.append(item);
