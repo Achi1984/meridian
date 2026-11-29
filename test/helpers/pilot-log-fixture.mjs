@@ -16,6 +16,8 @@ export const swingCheckpointEndpoint = 'https://api.github.com/repos/Achi1984/me
 export const pionexReadEndpoints=['dashboard','asset-watch','pionex-history?range=1w','command-history'].map(path=>
   'https://p01--achi-meridian--ttvk44grdlp7.code.run/api/private/'+path);
 
+const fulfilledEvents = new WeakSet();
+
 export async function servePilotFixture(call, event, payload) {
   const {method, headers, url} = event.request;
   const runStatus = url === pilotStatusEndpoint;
@@ -24,6 +26,9 @@ export async function servePilotFixture(call, event, payload) {
   const followup = followupEndpoints.includes(url);
   const strategyStatus = strategyStatusEndpoints.includes(url);
   if (!strategyStatus && !followup && url!==top100Endpoint && !runStatus && !checkpoint && !pionex && url !== pilotEndpoint) return false;
+  // The gate and workspace listeners can receive the same paused browser request.
+  if (fulfilledEvents.has(event)) return true;
+  fulfilledEvents.add(event);
   if (followup) payload = url === followupEndpoints[0] ? {workflow_runs:[]} : null;
   if (strategyStatus) payload = url === strategyStatusEndpoints[0]
     ? {schema:1,asOf:Math.floor(Date.now()/1000),qualified:0,warnings:[],candidates:[],sampled:0}
