@@ -236,3 +236,10 @@
 /* Expanded coin summaries keep their direction group and nested badges horizontal. */
 #app .multi-coin > summary .multi-directions,
 #app .multi-coin > summary .position-direction{transform:none}
+
+#app #okx-overview [data-trade-side=long]{color:#a5dbff}
+#app #okx-overview [data-trade-side=short]{color:#e4c9ff}
+#app #okx-overview :is([data-trade-side=neutral],[data-trade-side=unknown]){color:var(--reading-muted,#afbdcd)}
+#app #paper-status-panel [data-tone]{color:var(--lamp,#afbdcd);font-weight:650}
+#app #paper-status-panel [data-status-rows] strong{min-width:0;overflow-wrap:anywhere}
+#app #paper-status-panel [data-status-rows] small{line-height:1.4}
