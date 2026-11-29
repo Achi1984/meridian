@@ -423,6 +423,14 @@ export function createFibComparison() {
           const entries=document.createElement('ol');
           const add=text=>{const item=document.createElement('li');item.textContent=text;entries.append(item);};
           add('Signal am Kerzenschluss · '+stamp(latestSignal.bar+frameMinutes*60000)+' · '+side(latestSignal));
+          const quote=latestSignal.firstEntryQuote;
+          if(quote&&Number.isSafeInteger(quote.time)&&num(quote.bid)>0&&num(quote.ask)>=num(quote.bid)&&num(latestSignal.entry)>0){
+            const long=latestSignal.side==='buy';
+            const price=num(long?quote.ask:quote.bid);
+            const adverse=(long?1:-1)*(price/num(latestSignal.entry)-1)*10000;
+            add('Erster OKX-'+(long?'Briefkurs':'Geldkurs')+' · '+fmt(price,2)+' USD um '+stamp(quote.time)+
+              ' · '+fmt(Math.abs(adverse),2)+' Basispunkte '+(adverse>0?'ungünstiger':adverse<0?'günstiger':'Abweichung')+' gegenüber Paper-Einstieg');
+          }
           for(const event of latestSignal.decisions||[])add('Im Bericht um '+stamp(event.reportedAt)+' · '+event.reason);
           if(!order)add('Keine zugehörige Demoorder im Journal');
           else{
