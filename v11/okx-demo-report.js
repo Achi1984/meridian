@@ -305,9 +305,16 @@ export function createFibComparison() {
         const afterFees=demoClosed.reduce((sum,t)=>sum+num(t.afterFees),0);
         const pendingFunding=demoClosed.filter(t=>t.demoNetUSDC==null).length;
         const demoNet=demoClosed.reduce((sum,t)=>sum+num(t.demoNetUSDC),0);
+        const frameMinutes={'15m':15,'30m':30,'1H':60,'4H':240}[frame];
+        const interval=frameMinutes*60000;
+        const closeMs=Number.isSafeInteger(observation.bar)?observation.bar+interval:null;
+        const graceMs=5*60000;
+        const overdue=closeMs!==null&&Date.now()>=closeMs+interval+graceMs;
+        const measured=closeMs!==null&&Number.isSafeInteger(observation.firstScannedAt)&&observation.firstScannedAt>=closeMs;
+        const delay=measured?observation.firstScannedAt-closeMs:null;
         const stale=Date.now()-report.asOf>35*60000;
         const uncertain=last?.state==='reserved'||last?.state==='rejected';
-        const dot=stale||uncertain?'🟡':'🟢';
+        const dot=overdue||stale||uncertain||delay>=graceMs?'🟡':'🟢';
         head.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 6px;padding:8px 10px;font-size:1rem;letter-spacing:normal;line-height:1.35;min-height:44px;border-top:1px solid var(--line,#334155);cursor:pointer';
         card.append(head);
         function line(label,value,tone=0){
@@ -318,12 +325,13 @@ export function createFibComparison() {
           row.append(label+' · ',strong);
           card.append(row);
         }
-        const frameMinutes={'15m':15,'30m':30,'1H':60,'4H':240}[frame];
         const currentOrder=demo.find(order=>order.bar===observation.bar);
         if(Number.isSafeInteger(observation.bar)){
           const close=new Date(observation.bar+frameMinutes*60000);
           line('Ausgewerteter Kerzenschluss',close.toLocaleString('de-AT',{timeZone:'Europe/Vienna'})+' Wien');
         }
+        if(measured)line('Erste Auswertung',new Date(observation.firstScannedAt).toLocaleTimeString('de-AT',{timeZone:'Europe/Vienna'})+
+          ' Wien · '+Math.floor(delay/60000)+' min '+Math.floor(delay/1000)%60+' s nach Schluss');
         line('Signal',signal);
         const gap=observation.lastScanGap;
         if(gap&&[gap.missed,gap.checked,gap.unavailable,gap.longs,gap.shorts].every(n=>Number.isSafeInteger(n)&&n>=0)&&
@@ -380,7 +388,7 @@ export function createFibComparison() {
         const name=document.createElement('strong');
         name.textContent=dot+' '+frame.replace('H',' h').replace('m',' min');
         venue.style.gridColumn='1 / -1';
-        venue.textContent=[signal,open?'Paper '+side(open):'',venue.textContent,observation.decision].filter(Boolean).join(' · ');
+        venue.textContent=[overdue?'Neue Kerze ausständig':delay>=graceMs?'Verzögert geprüft':'',signal,open?'Paper '+side(open):'',venue.textContent,observation.decision].filter(Boolean).join(' · ');
         head.append(name,result,venue);
         line('Modellkonto ab 1.000 USDC',fmt(equity,6)+' USDC',equity-1000);
         line('Paper realisiert',signed(realized)+' USDC · '+closed.length+' geschlossen',realized);
