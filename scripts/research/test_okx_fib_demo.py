@@ -86,6 +86,21 @@ class FibDemoTests(unittest.TestCase):
             self.assertEqual(trade["exit"],trade["target"])  # known open before later stop
             self.assertEqual(variant["exit"], "100")
 
+    def test_four_bar_losing_exit_uses_next_open_and_leaves_baseline_running(self):
+        for side, sign in [("buy",1),("sell",-1)]:
+            timed = {"state":"open"}
+            trade = dict(state="open",side=side,entry="100",target=str(100+10*sign),
+                         stop=str(100-5*sign),bar=0,next=1,fourBarExit=timed)
+            candles = [(t,D(100),D(102),D(98),D(100-sign)) for t in range(1,5)]
+            mark = lambda rows: fib.mark_paper(trade,rows,1)
+            mark(candles)
+            self.assertEqual(timed,{"state":"open","exitPending":True})
+            mark(candles)
+            mark([(5,D(100-2*sign),D(103),D(97),D(100))])
+            self.assertTrue(timed["early"])
+            self.assertEqual(D(timed["exit"]),D(100-2*sign))
+            self.assertEqual(trade["state"],"open")
+
     def test_reserve_before_post_and_reconcile_missing(self):
         journal=Mock()
         journal.data={"demo":[]}
