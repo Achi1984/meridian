@@ -30,6 +30,7 @@ jobs:
           if jq -e --arg path "$path" 'any(.[]; .name==$path)' <<< "$files" >/dev/null; then
             gh api -H 'Accept: application/vnd.github.raw+json' "$api/$path?ref=paper-dashboard-data" > prior-fib.json
           fi
+      - run: python -m unittest discover -s scripts/research -p test_fib_swing.py
       - run: python scripts/research/fib_swing.py > replay.json
       - uses: actions/upload-artifact@v4
         with:
