@@ -229,6 +229,11 @@ export function normalizeWalletBotEntries(detail=[]){
         buOrderType:text(row?.buOrderType),
         cateType:text(row?.cateType),
         baseList:Array.isArray(row?.baseList)?row.baseList.map(x=>text(x)).filter(Boolean):[],
+        ...(String(row?.buOrderType).toLowerCase()==='futures_lite'?{
+          positionSide:['LONG','SHORT'].includes(String(row?.positionSide).toUpperCase())?String(row.positionSide).toUpperCase():null,
+          leverage:num(row?.leverage)>0?num(row.leverage):null,
+          profitToken:text(row?.profitToken)
+        }:{}),
         investmentAmount:num(row?.investmentAmount),
         investmentToken:text(row?.investmentToken),
         profit:optionalWalletNumber(row?.profit),
