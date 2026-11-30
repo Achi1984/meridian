@@ -59,8 +59,9 @@ function mountWorkspace(){
   refreshSolanaStatus = refresh;
   const scanner = collapsedSection('solana-scanner-live','Solana-Scanner',solana);
   refreshScanner = mountLiveScanner(scanner);
-  refreshDemo = mountOkxDemo(collapsedSection('okx-demo-account','OKX-Demo · BTC Long/Short',botReports));
-  const shortStudy=collapsedSection('okx-short-study','Short nach Fehlausbruch',botReports);
+  const demoReport=collapsedSection('okx-demo-account','Orderdetails und Demoverlauf',botReports);
+  refreshDemo = mountOkxDemo(demoReport);
+  const shortStudy=collapsedSection('okx-short-study','Details zum Fehlausbruch-Test',botReports);
   refreshShortStudy=createShortComparison(shortStudy);
   refreshTop100=mountTop100(collapsedSection('top100-paper','Top 100 · Ausbruch und Rücktest',botReports));
   const pairedReports=collapsedSection('paired-paper-report-section','Gepaarter Paper-Vergleich');
@@ -96,6 +97,8 @@ function mountWorkspace(){
   reports.append(createGridComparison());
   const overview=createOkxOverview(createFibComparison());
   scanner.before(overview);
+  overview.querySelector('#overview-okx-filter-demo').append(demoReport);
+  overview.querySelector('#overview-okx-rejection-paper').append(shortStudy);
   const commandIntro=document.querySelector('#view-command > div');
   if(commandIntro){
     const shortcut=document.createElement('button');
