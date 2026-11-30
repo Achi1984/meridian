@@ -1,0 +1,43 @@
+name: Wallet copy and confirmation paper study
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '2,22,42 * * * *'
+  push:
+    branches: [main]
+    paths: ['scripts/research/wallet-paper.mjs', '.github/workflows/wallet-paper.yml']
+permissions:
+  contents: write
+concurrency:
+  group: wallet-paper-forward
+  cancel-in-progress: false
+jobs:
+  observe:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 27
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Restore paper ledger
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          api="repos/$GITHUB_REPOSITORY/contents"
+          gh api "$api?ref=paper-dashboard-data" > listing.json
+          sha=$(jq -r '.[] | select(.name=="wallet-paper.json") | .sha' listing.json)
+          echo "PRIOR_SHA=$sha" >> "$GITHUB_ENV"
+          if [[ -n "$sha" ]]; then gh api -H 'Accept: application/vnd.github.raw+json' "$api/wallet-paper.json?ref=paper-dashboard-data" > wallet-paper.json; fi
+      - name: Observe new public wallet fills
+        run: node scripts/research/wallet-paper.mjs
+      - name: Publish paper accounts
+        if: always() && hashFiles('wallet-paper.json') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          jq -n --arg sha "$PRIOR_SHA" --rawfile data wallet-paper.json '{branch:"paper-dashboard-data",message:"Publish observed wallet paper accounts",content:($data|@base64)} + (if $sha=="" then {} else {sha:$sha} end)' |
+            gh api -X PUT "repos/$GITHUB_REPOSITORY/contents/wallet-paper.json" --input - >/dev/null
