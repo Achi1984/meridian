@@ -424,6 +424,19 @@ function scalpRows(report){
   }
   return rows;
 }
+function walletRows(report){
+  const copy=report.copy, confirmation=report.confirmation;
+  const decisions=Object.values(confirmation.decisions);
+  const rows=[
+    row('Wallet-Kopie',number(copy.balance)-1000,'USDT',Object.keys(copy.positions).length+' offen · '+copy.closed+' geschlossen · vor Funding'),
+    row('BTC-Pullback mit Bestätigung',number(confirmation.balance)-1000,'USDT',decisions.filter(d=>d.accepted).length+' bestätigt · '+decisions.filter(d=>d.coverage==='incomplete').length+' unvollständig beobachtet · vor Funding')
+  ];
+  const note=document.createElement('small');
+  note.textContent=report.error?'Datenerfassung unterbrochen · '+report.error:
+    report.comparisonError?'Pullback-Abgleich ausstehend':
+    '3 Wallets · BTC und ETH · je 1.000 USDT Paper-Startkapital';
+  return [...rows,note];
+}
 function shortRows(report){
   return [['historyFilter','Mit Historienfilter'],['control','Ohne Historienfilter']].map(([key,name])=>{
     const a=report[key];
@@ -440,6 +453,7 @@ export function createOkxOverview(fibonacci){
   heading.textContent='OKX-Tradingübersicht';
   root.append(heading,fibonacci);
   const groups=[
+    ['Wallet-Trader · Paper','wallet-paper',walletRows,60],
     ['BTC Fib-Swing-Compounder · Paper','fib-swing-paper',swingRows,120],
     ['BTC Volumen-Scalper · Paper','btc-scalp-paper',scalpRows,45],
     ['BTC Volumen-Daytrader · Paper','short-radar',daytraderRows,45],
