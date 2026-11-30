@@ -43,7 +43,7 @@ def signal(history):
     return 0
 
 
-def step(state,t,bar,side):
+def step(state,t,bar,side,hold_minutes=10):
     o,h,l,c,_=bar
     if "position" not in state and side and t>=state["nextEntry"]:
         entry=o*(1+side*IMPACT)
@@ -69,7 +69,7 @@ def step(state,t,bar,side):
         reason="stop"
     elif (h>=target if d==1 else l<=target):
         raw,reason=target,"target"
-    elif t+M-pos["at"]>=10*M:
+    elif t+M-pos["at"]>=hold_minutes*M:
         raw,reason=c,"timeout"
     else:
         return
@@ -90,6 +90,8 @@ def report(old,now):
     stats=state.setdefault("coverage",dict(timely=0,delayed=0,unclassified=state["minutes"],
                                           signals=0,entries=0,blockedOpen=0,blockedCooldown=0))
     first=max(state["start"],state["cursor"])
+    pair=state.setdefault("timeoutComparison",dict(start=end,arms={
+        str(n):dict(balance=1000.,closed=0,trades=[],nextEntry=end) for n in (10,20)}))
     if first<end:
         data=candles(first-21*M,end)
         observed=max(now,int(time.time()*1000))
@@ -111,6 +113,9 @@ def report(old,now):
                 else:
                     stats["entries"]+=1
             step(state,t,data[t],side)
+            if t>=pair["start"]:
+                for duration, arm in pair["arms"].items():
+                    step(arm,t,data[t],side,int(duration))
         state["lastBatch"]=batch
         state["minutes"]+=(end-first)//M
     state.update(cursor=end,asOf=now,phase="running",basis="Minute replay, realized USDT before funding")
