@@ -277,18 +277,7 @@ export function createGridComparison() {
       const stamp=document.createElement('small');
       const phase={planned:'Geplant',running:'Im Test',final:'Beendet'}[data.phase];
       stamp.textContent=(phase?phase+' · ':'')+'Stand '+new Date(data.asOf).toLocaleString('de-AT',{timeZone:'Europe/Vienna'})+' Wien · '+data.bars+' bewertete Viertelstunden';
-      const waiting=rows.filter(item=>item.dataset.waiting==='true');
-      const visible=rows.filter(item=>item.dataset.waiting!=='true');
-      if(waiting.length){
-        const group=document.createElement('details');
-        group.className='fib-waiting';
-        group.open=Boolean(body.querySelector('.fib-waiting[open]')) || waiting.some(item=>item.open);
-        const label=document.createElement('summary');
-        label.textContent='Warten auf Signal · '+waiting.map(item=>item.dataset.frame).join(' / ');
-        group.append(label,...waiting);
-        visible.push(group);
-      }
-      body.replaceChildren(...visible,stamp);
+      body.replaceChildren(...rows,stamp);
     } catch {body.textContent='Grid-Bericht derzeit nicht abrufbar.';}
   });
   return card;
@@ -530,7 +519,18 @@ export function createFibComparison() {
       const focusFrame=active?.closest('[data-frame]')?.dataset.frame;
       const focusSignal=active?.closest('[data-signal-bar]')?.dataset.signalBar;
       const focusAudit=active?.closest('.fib-audit');
-      body.replaceChildren(...rows,stamp);
+      const waiting=rows.filter(item=>item.dataset.waiting==='true');
+      const visible=rows.filter(item=>item.dataset.waiting!=='true');
+      if(waiting.length){
+        const group=document.createElement('details');
+        group.className='fib-waiting';
+        group.open=Boolean(body.querySelector('.fib-waiting[open]')) || waiting.some(item=>item.open);
+        const label=document.createElement('summary');
+        label.textContent='Warten auf Signal · '+waiting.map(item=>item.dataset.frame).join(' / ');
+        group.append(label,...waiting);
+        visible.push(group);
+      }
+      body.replaceChildren(...visible,stamp);
       if(focusFrame){
         const row=rows.find(item=>item.dataset.frame===focusFrame);
         const trace=row?.querySelector('[data-signal-bar]');
