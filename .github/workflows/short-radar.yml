@@ -2,7 +2,7 @@ name: Meridian futures short radar
 on:
   push:
     branches: [main]
-    paths: ['scripts/research/short_radar.py', '.github/workflows/short-radar.yml', 'scripts/research/okx_rejection_paper.py']
+    paths: ['scripts/research/short_radar.py', 'scripts/research/pump_reversal.py', '.github/workflows/short-radar.yml', 'scripts/research/okx_rejection_paper.py']
   schedule:
     - cron: '3,18,33,48 * * * *'
   workflow_dispatch:
@@ -11,6 +11,8 @@ permissions:
 concurrency: short-radar-${{ github.ref_name }}
 jobs:
   compare:
+    if: github.ref == 'refs/heads/main'
+    timeout-minutes: 90
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -25,30 +27,29 @@ jobs:
           api="repos/$GITHUB_REPOSITORY/contents"
           found=$(gh api "$api?ref=paper-dashboard-data" --jq '.[] | select(.name=="short-radar.json") | .name')
           if [[ -n "$found" ]]; then gh api -H 'Accept: application/vnd.github.raw+json' "$api/$found?ref=paper-dashboard-data" > prior.json; fi
-      - name: Scan completed candles
-        run: |
-          python scripts/research/short_radar.py > report.json
-          cat report.json >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
-        if: hashFiles('report.json') != '' && success()
-        with:
-          name: short-radar
-          path: report.json
-      - name: Publish summary for dashboard
-        if: github.ref == 'refs/heads/main' && hashFiles('report.json') != ''
+      - name: Observe consecutive quarter-hour closes and publish each sample
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY/contents/short-radar.json"
           branch=paper-dashboard-data
-          path=short-radar.json
-          api="repos/$GITHUB_REPOSITORY/contents"
-          sha=$(gh api "$api?ref=$branch" | jq -r --arg p "$path" '.[] | select(.name==$p) | .sha')
-          args=()
-          if [[ -n "$sha" ]]; then
-            gh api -H 'Accept: application/vnd.github.raw+json' "$api/$path?ref=$branch" > previous.json
-            if jq -e --slurpfile next report.json '.asOf >= $next[0].asOf' previous.json >/dev/null; then exit 0; fi
-            args+=(-f "sha=$sha")
-          fi
-          gh api -X PUT "$api/$path" -f branch="$branch" -f message="Update futures radar" \
-            -f content="$(base64 -w0 report.json)" "${args[@]}" >/dev/null
+          python -m unittest discover -s scripts/research -p test_pump_reversal.py
+          for sample in 1 2 3 4; do
+            python scripts/research/short_radar.py > report.json
+            sha=$(gh api "$api?ref=$branch" --jq '.sha')
+            jq -n --arg branch "$branch" --arg sha "$sha" --rawfile report report.json \
+              '{branch:$branch,sha:$sha,message:"Update futures radar",content:($report|@base64)}' \
+              | gh api -X PUT "$api" --input - >/dev/null
+            cp report.json prior.json
+            if [[ "$sample" != 4 ]]; then
+              close=$(jq '.marketTrend.closedAt / 1000' report.json)
+              delay=$((close + 900 + 15 - $(date +%s)))
+              if ((delay > 0)); then sleep "$delay"; fi
+            fi
+          done
+      - uses: actions/upload-artifact@v4
+        if: always() && hashFiles('report.json') != ''
+        with:
+          name: short-radar
+          path: report.json
