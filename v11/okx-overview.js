@@ -20,7 +20,8 @@ function row(name,pnl,currency,detail){
   title.textContent=name;
   if(name==='Long'||name==='Short')title.dataset.tradeSide=name.toLowerCase();
   const value=document.createElement('strong');
-  value.textContent='PnL '+amount.format(pnl)+' '+currency;
+  value.textContent='PnL '+signedMoney.format(pnl)+' '+currency;
+  value.title=amount.format(pnl)+' '+currency;
   value.className=pnl>0?'paper-gain':pnl<0?'paper-loss':'';
   const note=document.createElement('small');
   note.style.flexBasis='100%';
@@ -202,7 +203,7 @@ function radarDetails(report, rows){
         const side=document.createElement('strong');
         side.dataset.tradeSide=pos.side;
         side.textContent=pos.side==='short'?'Short':pos.side==='long'?'Long':'Position';
-        line.append(side,' · Einstieg '+money.format(pos.entry)+' USDT');
+        line.append(side);
         const pnl=pos.openPnlBeforeFundingUSDT;
         if(Number.isSafeInteger(pos.markAt) && pos.markAt>=study.cursor && Number.isFinite(pnl)){
           const value=document.createElement('span');
@@ -210,8 +211,12 @@ function radarDetails(report, rows){
           value.textContent=signedMoney.format(pnl)+' USDT';
           line.append(' · offen vor Funding ',value);
         }else line.append(' · Bewertung ausstehend');
+        const levels=document.createElement('small');
+        levels.style.display='block';
+        levels.textContent='Einstieg '+money.format(pos.entry)+(Number.isFinite(pos.stop)?' · Stop '+money.format(pos.stop):'')+' USDT';
+        line.append(levels);
       }
-      nodes.push(line);
+      if(pos)nodes.unshift(line);else nodes.push(line);
     }
   }
   if(!report.pumpReversal)return nodes;
@@ -300,8 +305,8 @@ function daytraderRows(report, rows){
   note.prepend(signalLabel);
   if(!pos){
     const flat=document.createElement('small');
-    flat.textContent='Keine offene Position';
-    return [summary,flat,...radarDetails(report,rows)];
+    flat.textContent='Basisstrategie · keine offene Position';
+    return [...radarDetails(report,rows),summary,flat];
   }
   if(!['long','short'].includes(pos.side))throw Error('position side');
   const side=pos.side==='long'?'Long':'Short';
@@ -444,6 +449,16 @@ export function createOkxOverview(fibonacci){
     ['BTC-Grid · Paper','btc-grid-paper',gridRows,45],
     ['Short nach Fehlausbruch · Paper','okx-rejection-paper',shortRows,360]
   ];
+  const cards=[];
+  function prioritize(){
+    const ordered=[...cards.filter(card=>card.dataset.openPosition==='true'),fibonacci,
+      ...cards.filter(card=>card.dataset.openPosition!=='true')];
+    let previous=heading;
+    for(const card of ordered){
+      if(previous.nextElementSibling!==card)previous.after(card);
+      previous=card;
+    }
+  }
   const updates=groups.map(([title,file,render,maxMinutes])=>{
     const section=document.createElement('section');
     section.className='card';
@@ -454,6 +469,7 @@ export function createOkxOverview(fibonacci){
     const rows=document.createElement('div');
     section.append(name,status,rows);
     root.append(section);
+    cards.push(section);
     return async()=>{
       try{
         const response=await fetch(source+file+'.json?ref=paper-dashboard-data',{
@@ -483,6 +499,16 @@ export function createOkxOverview(fibonacci){
         const swingFocus=rows.contains(document.activeElement)?document.activeElement.closest('.swing-arm')?.dataset.arm:null;
         const focused=rows.contains(document.activeElement)?document.activeElement.closest('.compound-bot')?.dataset.side:null;
         rows.replaceChildren(...render(report,rows));
+        const openPosition={
+          'short-radar':report.marketTrend?.daytrader?.position || Object.values(report.marketTrend?.entryComparison??{}).some(arm=>arm?.position),
+          'btc-scalp-paper':report.position,
+          'btc-compound-paper':Object.values(report.bots??{}).some(bot=>bot.position),
+          'fib-swing-paper':Object.values(report.arms??{}).some(arm=>arm.position),
+          'okx-filter-demo':Object.values(report.sessions??{}).some(t=>t.demoFilled && t.state!=='closed'),
+          'okx-rejection-paper':report.historyFilter?.open || report.control?.open,
+          'btc-funding-carry':Object.values(report.accounts??{}).some(a=>a.quantity>0)
+        }[file];
+        section.dataset.openPosition=String(Boolean(openPosition));
         if(swingFocus)rows.querySelector('[data-arm="'+swingFocus+'"] > summary')?.focus({preventScroll:true});
         if(focused)rows.querySelector('[data-side="'+focused+'"] > summary')?.focus({preventScroll:true});
         let coverage='';
@@ -496,6 +522,7 @@ export function createOkxOverview(fibonacci){
         if(Number.isSafeInteger(close))coverage+=' · Kerzenschluss '+localTime.format(close)+' Wien';
         status.textContent=light+' '+label+' · Bericht '+localTime.format(time)+' Wien'+coverage;
       }catch{
+        delete section.dataset.openPosition;
         status.textContent='⚪ Daten derzeit nicht verfügbar';
         rows.replaceChildren();
       }
@@ -505,7 +532,7 @@ export function createOkxOverview(fibonacci){
   async function refresh(){
     if(busy||document.hidden||!root.getClientRects().length)return;
     busy=true;
-    try{await Promise.all(updates.map(update=>update()));}finally{busy=false;}
+    try{await Promise.all(updates.map(update=>update()));prioritize();}finally{busy=false;}
   }
   new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting))void refresh();}).observe(root);
   setInterval(refresh,60000);

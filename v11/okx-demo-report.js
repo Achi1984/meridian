@@ -347,7 +347,7 @@ export function createFibComparison() {
         card.open=expanded.has(frame);
         const head=document.createElement('summary');
         const observation=report.frames[frame];
-        const signal={buy:'Long-Signal',sell:'Short-Signal',wait:'Wartet'}[observation.signal];
+        const signal={buy:'Long-Signal',sell:'Short-Signal',wait:'Wartet auf Signal'}[observation.signal];
         const demo=report.demo.filter(t=>t.frame===frame);
         const last=demo.at(-1);
         const paper=report.paper.filter(t=>t.frame===frame);
@@ -467,12 +467,14 @@ export function createFibComparison() {
         result.className='fib-pl'+(equity>1000?' paper-gain':equity<1000?' paper-loss':'');
         const plLabel=document.createElement('small');
         plLabel.textContent='Paper-P/L';
-        result.append(plLabel,signed(equity-1000)+' USDC');
+        result.title=signed(equity-1000)+' USDC';
+        result.append(plLabel,(equity-1000).toLocaleString('de-AT',{minimumFractionDigits:2,maximumFractionDigits:2,signDisplay:'exceptZero'})+' USDC');
         head.append(name,result,badge);
         const activeDemo=demo.findLast(t=>t.state==='filled'||t.state==='reserved');
         const warning=stale?'Bericht veraltet':overdue?'Neue Kerze ausständig':delay>=graceMs?'Verzögert geprüft':'';
         const note=[warning,activeDemo?'Demo '+side(activeDemo)+' · '+states[activeDemo.state]:
           uncertain?'Demoorder abgelehnt':open?'Paper '+side(open)+' offen':''].filter(Boolean).join(' · ');
+        card.dataset.waiting=String(observation.signal==='wait' && !open && !activeDemo && !uncertain && !warning);
         if(note){
           const status=document.createElement('small');
           status.className='fib-note'+(warning||uncertain?' fib-alert':'');
@@ -517,7 +519,18 @@ export function createFibComparison() {
       const focusFrame=active?.closest('[data-frame]')?.dataset.frame;
       const focusSignal=active?.closest('[data-signal-bar]')?.dataset.signalBar;
       const focusAudit=active?.closest('.fib-audit');
-      body.replaceChildren(...rows,stamp);
+      const waiting=rows.filter(item=>item.dataset.waiting==='true');
+      const visible=rows.filter(item=>item.dataset.waiting!=='true');
+      if(waiting.length){
+        const group=document.createElement('details');
+        group.className='fib-waiting';
+        group.open=Boolean(body.querySelector('.fib-waiting[open]')) || waiting.some(item=>item.open);
+        const label=document.createElement('summary');
+        label.textContent='Warten auf Signal · '+waiting.map(item=>item.dataset.frame).join(' / ');
+        group.append(label,...waiting);
+        visible.push(group);
+      }
+      body.replaceChildren(...visible,stamp);
       if(focusFrame){
         const row=rows.find(item=>item.dataset.frame===focusFrame);
         const trace=row?.querySelector('[data-signal-bar]');
