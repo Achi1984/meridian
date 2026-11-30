@@ -157,6 +157,22 @@ function compoundRows(report,previous){
     return details;
   });
 }
+function entryCoverage(journal, lastClose){
+  const quarter=900000;
+  const samples=new Map(journal.filter(row=>Number.isSafeInteger(row.close)).map(row=>[row.close,row]));
+  const starts=[...samples.values()].filter(row=>row.setup===row.close);
+  let complete=0, pending=0;
+  for(const start of starts){
+    if(start.close+4*quarter>lastClose){pending++;continue;}
+    const covered=[0,1,2,3,4].every(offset=>{
+      const sample=samples.get(start.close+offset*quarter);
+      return sample?.btc && sample.quote && sample.breadth!=='unknown';
+    });
+    if(covered)complete++;
+  }
+  return {total:starts.length,complete,pending,incomplete:starts.length-complete-pending};
+}
+
 function radarDetails(report, rows){
   const coverage=report.quarterCoverage;
   const nodes=[];
@@ -164,6 +180,15 @@ function radarDetails(report, rows){
     const note=document.createElement('p');
     note.textContent='15-Minuten-Fenster seit Umstellung · '+coverage.observed+' / '+coverage.expected+' erfasst';
     if(coverage.observed<coverage.expected)note.textContent+=' · Lücken: '+(coverage.expected-coverage.observed);
+    nodes.push(note);
+  }
+  const study=report.marketTrend?.entryComparison;
+  if(Array.isArray(study?.journal) && Number.isSafeInteger(study.cursor)){
+    const stats=entryCoverage(study.journal,study.cursor);
+    const note=document.createElement('p');
+    note.textContent='BTC-Einstiegsvergleich · '+stats.complete+' / '+stats.total+
+      ' Impulse im Journal mit vollständiger Folgestunde'+(stats.pending?' · '+stats.pending+' ausstehend':'');
+    note.title='Impuls und vier folgende Viertelstunden mit BTC-Daten, Marktbreite und Orderbuch.';
     nodes.push(note);
   }
   if(!report.pumpReversal)return nodes;
