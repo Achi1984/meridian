@@ -559,9 +559,19 @@ test('M11 Paper cockpit demo is responsive and keyboard accessible at five width
         })()`);
         assert.equal(focus,true);
         await key('Tab','Tab',9);
-        for (const selector of [...['15m','30m','1H','4H'].map(frame=>'#fib-bots [data-frame="'+frame+'"] > summary'),...['fib','pullback'].map(arm=>'.swing-arm[data-arm="'+arm+'"] > summary'),...['Long','Short'].map(side=>'.compound-bot[data-side="'+side+'"] > summary'),'#solana-scanner-live > summary','#solana-meme-paper > summary','#paper-advisor > summary', '.advisor-detail > summary', '[data-key="v4-duel"] > summary', '[data-key="history"] > summary', '[data-key="trades"] > summary', '[data-advisor-live]', '[data-advisor-file]', '#okx-demo-account > summary', '#okx-short-study > summary', '#top100-paper > summary','#paper-reports-section > summary']) {
+        const overviewControls=await evaluate(`[...document.querySelectorAll('#okx-overview summary')].flatMap(summary=>{
+          const owner=summary.parentElement;
+          if(owner.matches('.fib-waiting'))return ['.fib-waiting > summary'];
+          if(owner.dataset.frame)return ['#fib-bots [data-frame="'+owner.dataset.frame+'"] > summary'];
+          if(owner.matches('.swing-arm'))return ['.swing-arm[data-arm="'+owner.dataset.arm+'"] > summary'];
+          if(owner.matches('.compound-bot'))return ['.compound-bot[data-side="'+owner.dataset.side+'"] > summary'];
+          return [];
+        })`);
+        assert.equal(overviewControls.filter(selector=>selector.includes('data-frame')).length,4);
+        for (const selector of [...overviewControls,'#solana-scanner-live > summary','#solana-meme-paper > summary','#paper-advisor > summary', '.advisor-detail > summary', '[data-key="v4-duel"] > summary', '[data-key="history"] > summary', '[data-key="trades"] > summary', '[data-advisor-live]', '[data-advisor-file]', '#okx-demo-account > summary', '#okx-short-study > summary', '#top100-paper > summary','#paper-reports-section > summary']) {
           assert.equal(await evaluate(`document.activeElement===document.querySelector('${selector}')`),
             true, 'live pilot control is reachable in document order: '+selector);
+          if(selector==='.fib-waiting > summary')await key('Enter','Enter',13);
           await key('Tab','Tab',9);
         }
         assert.equal(await evaluate("document.querySelector('#paper-history-section').contains(document.querySelector('#spot-paper-host8h-root'))"),true);
