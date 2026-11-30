@@ -52,3 +52,26 @@ class RoutingTest(unittest.TestCase):
         self.assertEqual(state["routes"]["EVAAUSDT"]["status"], "noCurrentMatch")
         self.assertEqual(state["routes"]["BTWUSDT"]["status"], "priceMismatch")
         self.assertEqual(state["routes"]["OLDUSDT"]["status"], "staleDiscovery")
+
+
+class TwoCloseTest(unittest.TestCase):
+    def test_forward_confirmation(self):
+        base = [(98,100,96,99,200)] * 20
+        for missing in (True,False):
+            event = dict(start=BAR,cursor=BAR)
+            def update(n, candle):
+                end = n*BAR
+                book = dict(observedAt=end+100,bid=94.8,ask=94.9,bidQty=100,askQty=100)
+                advance(event,base+[candle],end,None if missing and n==6 else book)
+            update(2,(101,102,97,99,400))
+            update(3,(98,99,94,95,100))
+            update(4,(95,98,94,97,100))
+            update(5,(97,98,94,95,100))
+            self.assertNotIn("twoCloses",event)
+            update(6,(95,96,94,95,100))
+            leg=event["twoCloses"]
+            self.assertEqual(leg["status"],"noQuote" if missing else "open")
+            if not missing:
+                self.assertEqual(leg["entry"],94.8)
+                self.assertEqual(leg["entryAt"],6*BAR+100)
+            self.assertNotIn("direct",event)
