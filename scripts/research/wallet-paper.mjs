@@ -171,7 +171,7 @@ try{
     if(msg.channel!=='userFills'||msg.data.isSnapshot||!leaders.includes(msg.data.user.toLowerCase()))return;
     for(const f of msg.data.fills)queue=queue.then(()=>fill(msg.data.user.toLowerCase(),f,received)).catch(e=>{state.skipped++;state.lastSkip=e.message;});
   };
-  for(let i=0;i<(process.env.GITHUB_EVENT_NAME==='push'?6:114);i++){
+  for(let i=0;i<114;i++){
     await new Promise(resolve=>setTimeout(resolve,10000));
     if(lost||(!ready&&i>=1))throw Error('wallet stream disconnected');
     if(ready && i%3===0)socket.send(JSON.stringify({method:'ping'}));
