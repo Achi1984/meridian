@@ -144,6 +144,10 @@ def hour_pressure(coin, end):
     bars = [confirmed[end-i*BAR] for i in range(84, 0, -1)]
     pressure = pressure_from_bars(bars)
     if coin == "BTC":
+        highs = [float(row[2]) for row in bars]
+        hourly_highs = [max(highs[start:start+4]) for start in (-13,-9,-5)]
+        pressure.update(decliningHighs=hourly_highs[0] > hourly_highs[1] > hourly_highs[2],
+                        ceiling=hourly_highs[-1], high=highs[-1], priorLow=min(float(row[3]) for row in bars[-5:-1]))
         turnover = median(float(row[7]) for row in bars[-21:-1])
         pressure.update(close=float(bars[-1][4]), previous=float(bars[-2][4]),
                         renewedVolume=turnover > 0 and float(bars[-1][7]) >= 1.5*turnover)
@@ -238,6 +242,52 @@ def apply_day_quote(bot, direction, end, quote):
                pos["quantity"]*pos["remaining"]*(sign*(price-entry)-DAY_FEE*(entry+price)))
 
 
+def slow_short(arm, end, btc, quote):
+    previous = arm.get("cursor")
+    if previous is not None and end <= previous:
+        return
+    arm["cursor"] = end
+    if previous != end-BAR or not btc:
+        arm.pop("rebound", None)
+    pos = arm.get("position")
+    if pos:
+        if not quote:
+            return
+        price, stamp = quote["ask"], quote["observedAt"]
+        reason = ("stop" if price >= pos["stop"] else "target" if price <= pos["target"]
+                  else "timeout" if stamp-pos["observedAt"] >= 16*BAR else None)
+        if reason:
+            day_exit(arm, pos, 1, price, stamp, reason)
+        else:
+            pos.update(markAt=stamp, markPrice=price, openPnlBeforeFundingUSDT=
+                       pos["quantity"]*(pos["entry"]-price-DAY_FEE*(pos["entry"]+price)))
+        return
+    if not btc or "decliningHighs" not in btc:
+        return
+    setup = arm.get("rebound")
+    if setup and end-setup["at"] > 4*BAR:
+        arm.pop("rebound")
+        setup = None
+    if setup:
+        setup["high"] = max(setup["high"], btc["high"])
+        if setup["high"] >= setup["ceiling"]:
+            arm.pop("rebound")
+            return
+        if btc["close"] < setup["level"]:
+            arm.pop("rebound")
+            if not quote or not end <= quote["observedAt"] < end+BAR:
+                return
+            entry = quote["bid"]
+            stop = setup["high"] + 0.1
+            risk = stop-entry
+            if not 0 < risk < entry/3:
+                return
+            apply_day_quote(arm, "short", end, quote)
+            arm["position"].update(stop=stop, target=entry-3*risk, setup=setup["at"])
+    elif btc["decliningHighs"] and btc["high"] < btc["ceiling"] and btc["close"] > btc["previous"]:
+        arm["rebound"] = dict(at=end, level=btc["priorLow"], high=btc["high"], ceiling=btc["ceiling"])
+
+
 def compare_entries(state, end, direction, btc):
     """Prospective paired BTC episodes. Observe once per confirmed quarter hour."""
     study = state.setdefault("entryComparison", {})
@@ -255,6 +305,8 @@ def compare_entries(state, end, direction, btc):
         quote = book("BTC-USDT-SWAP", max(end, decided - 10_000))
     except Exception:
         quote = None
+    slow_short(study.setdefault("slowShort", dict(closedCount=0, realizedBeforeFundingUSDT=0)),
+               end, btc, quote if quote and quote["at"] >= decided else None)
     record = dict(close=end, decidedAt=decided, breadth=direction, btc=btc, quote=quote)
     journal.append(record)
     del journal[:-672]
