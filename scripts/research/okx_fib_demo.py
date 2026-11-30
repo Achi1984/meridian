@@ -227,10 +227,29 @@ def reconcile(keys, trade):
     try:
         algo, = get("/api/v5/trade/order-algo",keys,algoClOrdId=trade["id"]+"P")
     except VenueError as exc:
-        if exc.code=="51603":
-            trade["venueCheck"] = {"at":int(time.time()*1000), "protection":"unavailable"}
-            return
-        raise
+        if exc.code!="51603":
+            raise
+        cid=trade["id"]+"P"
+        positions=get("/api/v5/account/positions",keys,instId=INSTRUMENT)
+        active=any(p["instId"]==INSTRUMENT and D(p["pos"])!=0 for p in positions)
+        trade["protection"]="unavailable"
+        trade["venueCheck"]={"at":int(time.time()*1000), "protection":"unavailable",
+                             "instrumentPosition":"open" if active else "flat"}
+        history=get("/api/v5/trade/orders-algo-history",keys,ordType="oco",instType="FUTURES",
+                    instId=INSTRUMENT,state="effective",limit="100")
+        matched=[a for a in history if a.get("instId")==INSTRUMENT and a.get("algoClOrdId")==cid]
+        if len(matched)==1:
+            algo=matched[0]
+        else:
+            attached={a["attachAlgoId"] for a in row.get("attachAlgoOrds",[]) if
+                      a.get("attachAlgoClOrdId")==cid and a.get("attachAlgoId")}
+            exits=get("/api/v5/trade/orders-history",keys,instType="FUTURES",instId=INSTRUMENT,limit="100")
+            linked=[o for o in exits if o.get("instId")==INSTRUMENT and o.get("state")=="filled" and
+                    (o.get("algoClOrdId")==cid or o.get("algoId") in attached)]
+            if len(linked)!=1:
+                return
+            algo=dict(instId=INSTRUMENT,algoClOrdId=cid,state="effective",ordIdList=[linked[0]["ordId"]])
+        trade["venueCheck"]["protection"]="effective"
     if algo["instId"]!=INSTRUMENT or algo["algoClOrdId"]!=trade["id"]+"P":
         raise ValueError("exit identity mismatch")
     trade["protection"]=algo["state"]
