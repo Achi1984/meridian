@@ -424,6 +424,22 @@ function scalpRows(report){
   }
   return rows;
 }
+function walletCoverage(report){
+  const end=report.asOf;
+  const start=Math.max(report.start,end-3600000);
+  if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start||!Array.isArray(report.windows))return null;
+  let cursor=start, observed=0;
+  for(const window of report.windows){
+    if(!Number.isFinite(window?.start)||!Number.isFinite(window.end))continue;
+    const from=Math.max(cursor,window.start),to=Math.min(end,window.end);
+    if(to>from){
+      observed+=to-from;
+      cursor=to;
+    }
+  }
+  const elapsed=end-start;
+  return {observed,elapsed};
+}
 function walletRows(report){
   const copy=report.copy, confirmation=report.confirmation;
   const decisions=Object.values(confirmation.decisions);
@@ -435,6 +451,15 @@ function walletRows(report){
   note.textContent=report.error?'Datenerfassung unterbrochen · '+report.error:
     report.comparisonError?'Pullback-Abgleich ausstehend':
     '3 Wallets · BTC und ETH · je 1.000 USDT Paper-Startkapital';
+  const coverage=walletCoverage(report);
+  if(coverage){
+    const sample=document.createElement('p');
+    const minutes=ms=>(ms/60000).toLocaleString('de-AT',{maximumFractionDigits:1});
+    sample.textContent='Beobachtung bis Berichtszeit · '+minutes(coverage.observed)+' von '+minutes(coverage.elapsed)+' min';
+    if(coverage.elapsed-coverage.observed>=1000)
+      sample.append(' · '+minutes(coverage.elapsed-coverage.observed)+' min ohne Abdeckung');
+    rows.push(sample);
+  }
   return [...rows,note];
 }
 function shortRows(report){
@@ -514,6 +539,7 @@ export function createOkxOverview(fibonacci){
         const focused=rows.contains(document.activeElement)?document.activeElement.closest('.compound-bot')?.dataset.side:null;
         rows.replaceChildren(...render(report,rows));
         const openPosition={
+          'wallet-paper':Object.keys(report.copy?.positions??{}).length || Object.values(report.confirmation?.decisions??{}).some(d=>d.accepted&&!d.closed),
           'short-radar':report.marketTrend?.daytrader?.position || Object.values(report.marketTrend?.entryComparison??{}).some(arm=>arm?.position),
           'btc-scalp-paper':report.position,
           'btc-compound-paper':Object.values(report.bots??{}).some(bot=>bot.position),
