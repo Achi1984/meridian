@@ -21,9 +21,10 @@ let window;
 state.gaps++;
 const seen = new Set();
 const contract = {};
-const tracked = new Map();
+const tracked = new Map(Object.entries(state.leaderPositions??{}));
 const equity = new Map();
 function save(){
+  state.leaderPositions=Object.fromEntries(tracked);
   state.asOf=Date.now();
   state.phase=state.error?'planned':'running';
   fs.writeFileSync(file+'.tmp', JSON.stringify(state));
@@ -69,7 +70,7 @@ async function apply(key,target,b,reason){
   state.events=state.events.slice(-1000);
 }
 async function fill(wallet,f,received){
-  if(!assets.includes(f.coin)||+f.time<sessionStart)return;
+  if(!assets.includes(f.coin)||+f.time<sessionStart||+f.time>received+250)return;
   const id=wallet+':'+f.coin+':'+f.tid;
   if(seen.has(id))return;
   seen.add(id);
@@ -125,13 +126,22 @@ try{
     if(inst.ctValCcy!==coin||!(Number(inst.ctVal)>0))throw Error('unexpected contract');
     contract[coin]=Number(inst.ctVal);
   }
-  for(const key of Object.keys(acct.positions)){
-    const b=await book(key.split(':')[1],Date.now());
-    await apply(key,0,b,'observer restart');
-  }
   for(const user of leaders){
     const data=await json(hl,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'clearinghouseState',user})});
     equity.set(user,Number(data.marginSummary.accountValue));
+    const previousKeys=[...tracked.keys()].filter(key=>key.startsWith(user+':'));
+    if(!previousKeys.length)continue;
+    const fills=await json(hl,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+      type:'userFillsByTime',user,startTime:state.lastObserved??state.start
+    })});
+    for(const key of previousKeys){
+      const coin=key.split(':')[1];
+      const actual=Number(data.assetPositions.find(p=>p.position.coin===coin)?.position.szi??0);
+      if(fills.length>=2000 || fills.some(f=>f.coin===coin) || Math.abs(actual-tracked.get(key))>1e-7){
+        if(acct.positions[key])await apply(key,0,await book(coin,Date.now()),'unobserved wallet activity');
+        tracked.delete(key);
+      }
+    }
   }
   socket=new WebSocket('wss://api.hyperliquid.xyz/ws');
   let ready=false, lost=false;
@@ -147,10 +157,10 @@ try{
         window={start:received,end:received};state.windows.push(window);
       }
     }
-    if(msg.channel!=='userFills'||msg.data.isSnapshot||!leaders.includes(msg.data.user))return;
-    for(const f of msg.data.fills)queue=queue.then(()=>fill(msg.data.user,f,received)).catch(e=>{state.skipped++;state.lastSkip=e.message;});
+    if(msg.channel!=='userFills'||msg.data.isSnapshot||!leaders.includes(msg.data.user.toLowerCase()))return;
+    for(const f of msg.data.fills)queue=queue.then(()=>fill(msg.data.user.toLowerCase(),f,received)).catch(e=>{state.skipped++;state.lastSkip=e.message;});
   };
-  for(let i=0;i<114;i++){
+  for(let i=0;i<(process.env.GITHUB_EVENT_NAME==='push'?6:114);i++){
     await new Promise(resolve=>setTimeout(resolve,10000));
     if(lost||(!ready&&i>=1))throw Error('wallet stream disconnected');
     if(ready && i%3===0)socket.send(JSON.stringify({method:'ping'}));
@@ -159,6 +169,7 @@ try{
     if(window)window.end=Date.now();
     state.lastObserved=window?.end??state.lastObserved;save();
   }
+  if(!window)throw Error('subscriptions unconfirmed');
   delete state.error;
 }catch(e){state.error=e.message;process.exitCode=1;}
 finally{socket?.close();await queue;save();}
