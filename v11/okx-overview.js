@@ -190,6 +190,29 @@ function radarDetails(report, rows){
       ' Impulse im Journal mit vollständiger Folgestunde'+(stats.pending?' · '+stats.pending+' ausstehend':'');
     note.title='Impuls und vier folgende Viertelstunden mit BTC-Daten, Marktbreite und Orderbuch.';
     nodes.push(note);
+    for(const [key,label] of [['breadth','Marktbreite'],['pullback','Pullback']]){
+      const arm=study[key];
+      if(!arm)continue;
+      const line=document.createElement('p');
+      const pos=arm.position;
+      line.textContent=label+' · ';
+      if(!pos){
+        line.append('Keine offene Position');
+      }else{
+        const side=document.createElement('strong');
+        side.dataset.tradeSide=pos.side;
+        side.textContent=pos.side==='short'?'Short':pos.side==='long'?'Long':'Position';
+        line.append(side,' · Einstieg '+money.format(pos.entry)+' USDT');
+        const pnl=pos.openPnlBeforeFundingUSDT;
+        if(Number.isSafeInteger(pos.markAt) && pos.markAt>=study.cursor && Number.isFinite(pnl)){
+          const value=document.createElement('span');
+          value.className=pnl>0?'paper-gain':pnl<0?'paper-loss':'';
+          value.textContent=signedMoney.format(pnl)+' USDT';
+          line.append(' · offen vor Funding ',value);
+        }else line.append(' · Bewertung ausstehend');
+      }
+      nodes.push(line);
+    }
   }
   if(!report.pumpReversal)return nodes;
   const panel=document.createElement('details');
