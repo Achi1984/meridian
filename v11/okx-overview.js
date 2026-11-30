@@ -15,7 +15,7 @@ function count(value){
 }
 function row(name,pnl,currency,detail){
   const div=document.createElement('div');
-  div.style.cssText='display:flex;flex-wrap:wrap;justify-content:space-between;gap:1px 8px;padding:6px 0;border-bottom:1px solid var(--line,#334155)';
+  div.className='okx-metric';
   const title=document.createElement('strong');
   title.textContent=name;
   if(name==='Long'||name==='Short')title.dataset.tradeSide=name.toLowerCase();
@@ -356,24 +356,41 @@ function daytraderRows(report, rows){
   return [...channelRows,summary,open,...radarDetails(report,rows)];
 }
 
-function gridRows(report){
-  const rows= [['fixed','Fest'],['adaptive','Adaptiv'],['model','KI-Filter']].map(([key,name])=>{
+function comparison(label,previous,key){
+  const details=document.createElement('details');
+  details.className='okx-comparison';
+  details.dataset.comparison=key;
+  details.open=Boolean(previous?.querySelector('[data-comparison="'+key+'"][open]'));
+  const summary=document.createElement('summary');
+  summary.textContent=label;
+  details.append(summary);
+  return details;
+}
+function gridRows(report,previous){
+  const rows=[];
+  const details=comparison('Risiko, Gebühren und Testfortschritt',previous,'grid');
+  for(const [key,name] of [['fixed','Fest'],['adaptive','Adaptiv'],['model','KI-Filter']]){
     const a=report.accounts[key];
-    return row(name,number(a.equity)-1000,'USDT',count(a.fills)+' Ausführungen'+
+    const fills=count(a.fills);
+    const basis=fills===0?'Wertänderung des Startbestands':'Kontowert seit Teststart';
+    const benchmark=Number.isFinite(a.vsHold)?' · '+amount.format(a.vsHold)+' USDT ggü. Halten':'';
+    const risk=capitalReview(a.drawdownFraction);
+    rows.push(row(name,number(a.equity)-1000,'USDT',basis+benchmark+(risk?' · '+risk:'')));
+    const note=document.createElement('p');
+    note.textContent=name+' · '+fills+' Ausführungen'+
       (Number.isSafeInteger(a.cycles)?' · '+a.cycles+' geschlossene Zyklen':'')+
-      (Number.isFinite(a.vsHold)?' · '+amount.format(a.vsHold)+' USDT ggü. Halten':'')+
       (Number.isFinite(a.drawdown)?' · Max. Drawdown '+money.format(a.drawdown)+' USDT':'')+
-      (Number.isFinite(a.drawdownFraction)?' · '+(a.drawdownFraction*100).toLocaleString('de-AT',{maximumFractionDigits:2})+' %':'')+
-      (capitalReview(a.drawdownFraction)?' · '+capitalReview(a.drawdownFraction):'')+
-      (Number.isFinite(a.fees)?' · Gebühren '+money.format(a.fees)+' USDT':'')+
-      ' · '+reviewProgress(Number.isSafeInteger(report.bars)?report.bars*15:null,a.cycles,'Zyklen'));
-  });
+      (Number.isFinite(a.drawdownFraction)?' · '+money.format(a.drawdownFraction*100)+' %':'')+
+      (Number.isFinite(a.fees)?' · Gebühren '+money.format(a.fees)+' USDT':'')+' · '+
+      reviewProgress(Number.isSafeInteger(report.bars)?report.bars*15:null,a.cycles,'Zyklen');
+    details.append(note);
+  }
   if(Number.isFinite(report.holdEquity)){
     const reference=document.createElement('p');
     reference.textContent='Halten ab Teststart · 500 USDT in BTC und 500 USDT in Cash · Kontowert '+money.format(report.holdEquity)+' USDT';
-    rows.push(reference);
+    details.append(reference);
   }
-  return rows;
+  return [...rows,details];
 }
 function carryRows(report){
   return [['always','Durchgehend abgesichert'],['filtered','Mit Funding-Filter']].map(([key,name])=>{
@@ -422,26 +439,33 @@ function swingRows(report, previous){
     return card;
   }).concat(element('small','Realisierter PnL nach Modellgebühren · vor Funding'));
 }
-function scalpRows(report){
+function scalpRows(report,previous){
   const side=report.position?.side;
   const status=side===1?'Long offen':side===-1?'Short offen':'Keine Position';
   const rows=[row('BTC · 1 Minute',number(report.balance)-1000,'USDT',status+' · '+count(report.closed)+
     ' geschlossen · '+count(report.minutes)+' Minuten ausgewertet · realisiert vor Funding')];
+  const research=comparison('Haltedauer, Abdeckung und Orderbuch',previous,'scalp');
   if(report.timeoutComparison){
     const detail=document.createElement('p');
     const arms=report.timeoutComparison.arms;
     detail.textContent='Haltedauer im Minuten-Replay · '+['10','20'].map(n=>
       n+' min: '+signedMoney.format(number(arms[n].balance)-1000)+' USDT ('+count(arms[n].closed)+' geschlossen)').join(' · ');
-    rows.push(detail);
+    research.append(detail);
   }
   if(report.coverage){
     const stats=report.coverage;
     const note=document.createElement('small');
     const prior=count(stats.unclassified);
+    if(count(stats.delayed)>report.minutes/2){
+      const quality=document.createElement('small');
+      quality.className='okx-quality';
+      quality.textContent='Überwiegend nachträglich ausgewertet · '+count(stats.timely)+' von '+count(report.minutes)+' Minuten binnen 2 min';
+      rows.push(quality);
+    }
     note.textContent='Signalprüfung seit Messbeginn · '+count(stats.timely)+' binnen 2 Min · '+
       count(stats.delayed)+' später'+(prior?' · '+prior+' frühere Minuten ohne Zeitmessung':'')+
       ' · '+count(stats.signals)+' Signale · '+count(stats.entries)+' modellierte Einstiege';
-    rows.push(note);
+    research.append(note);
   }
   if(report.quoteAudit){
     const audit=report.quoteAudit;
@@ -454,8 +478,9 @@ function scalpRows(report){
       note.textContent+=' · Ø '+money.format(Math.abs(bps))+' Basispunkte '+
         (bps>0?'schlechter als im Modell':bps<0?'besser als im Modell':'Abweichung');
     }
-    rows.push(note);
+    research.append(note);
   }
+  if(research.children.length>1)rows.push(research);
   return rows;
 }
 function walletCoverage(report){
@@ -522,25 +547,52 @@ export function createOkxOverview(fibonacci){
     ['BTC-Grid · Paper','btc-grid-paper',gridRows,45],
     ['Short nach Fehlausbruch · Paper','okx-rejection-paper',shortRows,360]
   ];
+  const positions=document.createElement('h3');
+  positions.textContent='Offene Positionen';
+  const others=document.createElement('h3');
+  others.textContent='Weitere Strategien';
+  positions.hidden=others.hidden=true;
+  root.append(positions,others);
+  const css=document.createElement('style');
+  css.textContent=`
+    #okx-overview .okx-metric{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:3px 8px;padding:7px 0;border-bottom:1px solid var(--line,#334155)}
+    #okx-overview .okx-metric>strong:nth-child(2){text-align:right;font-variant-numeric:tabular-nums}
+    #okx-overview .okx-metric>small{grid-column:1/-1}
+    #okx-overview .okx-head{cursor:pointer;min-height:44px;text-transform:none;letter-spacing:normal}
+    #okx-overview .okx-head>strong{font-size:1rem}
+    #okx-overview .okx-head>small{display:block;color:#b8c7d7;font-weight:400}
+    #okx-overview .okx-head>small::before{content:'';display:inline-block;width:.55em;height:.55em;background:var(--status-tone,#94a3b8);border-radius:50%;margin-right:.45em}
+    #okx-overview .okx-comparison>summary{cursor:pointer;min-height:44px;align-content:center}
+    #okx-overview .okx-quality{color:#f3c680}
+    @media(max-width:600px){#okx-overview>.card{padding:10px 12px;margin-block:6px}#okx-overview>.card h2{margin-block:4px 8px}#okx-overview .okx-metric{font-size:.94rem}body:has(#nav [data-v="strategies"][aria-current="page"]) #version-toggle{font-size:.75rem;padding:4px 8px;min-height:44px}}
+  `;
+  root.prepend(css);
   const cards=[];
   function prioritize(){
-    const ordered=[...cards.filter(card=>card.dataset.openPosition==='true'),fibonacci,
-      ...cards.filter(card=>card.dataset.openPosition!=='true')];
+    const all=[fibonacci,...cards];
+    const open=all.filter(card=>card.dataset.openPosition==='true');
+    positions.hidden=others.hidden=!open.length;
+    const ordered=[positions,...open,others,...all.filter(card=>!open.includes(card))];
     let previous=heading;
     for(const card of ordered){
       if(previous.nextElementSibling!==card)previous.after(card);
       previous=card;
     }
   }
+  fibonacci.addEventListener('fib-positions',prioritize);
   const updates=groups.map(([title,file,render,maxMinutes])=>{
-    const section=document.createElement('section');
+    const section=document.createElement('details');
+    section.id='overview-'+file;
     section.className='card';
-    const name=document.createElement('h3');
+    const head=document.createElement('summary');
+    head.className='okx-head';
+    const name=document.createElement('strong');
     name.textContent=title;
     const status=document.createElement('small');
     status.textContent='Daten werden geladen …';
     const rows=document.createElement('div');
-    section.append(name,status,rows);
+    head.append(name,status);
+    section.append(head,rows);
     root.append(section);
     cards.push(section);
     return async()=>{
@@ -582,6 +634,7 @@ export function createOkxOverview(fibonacci){
           'okx-rejection-paper':report.historyFilter?.open || report.control?.open,
           'btc-funding-carry':Object.values(report.accounts??{}).some(a=>a.quantity>0)
         }[file];
+        if(section.dataset.openPosition===undefined && openPosition)section.open=true;
         section.dataset.openPosition=String(Boolean(openPosition));
         if(swingFocus)rows.querySelector('[data-arm="'+swingFocus+'"] > summary')?.focus({preventScroll:true});
         if(focused)rows.querySelector('[data-side="'+focused+'"] > summary')?.focus({preventScroll:true});
@@ -594,10 +647,20 @@ export function createOkxOverview(fibonacci){
         }
         const close=render===daytraderRows?report.marketTrend.closedAt:render===gridRows?report.lastClose:render===compoundRows&&report.cursor>report.start?report.cursor:null;
         if(Number.isSafeInteger(close))coverage+=' · Kerzenschluss '+localTime.format(close)+' Wien';
-        status.textContent=light+' '+label+' · Bericht '+localTime.format(time)+' Wien'+coverage;
+        status.style.setProperty('--status-tone',({'🟢':'#66d8ac','🟡':'#efc477','🔴':'#ff999f'})[light]||'#94a3b8');
+        status.textContent=label+(openPosition?' · Position offen':'')+' · '+localTime.format(time)+' Wien';
+        if(render===scalpRows){
+          const net=number(report.balance)-1000;
+          const pnl=document.createElement('span');
+          pnl.className=net<0?'paper-loss':net>0?'paper-gain':'';
+          pnl.textContent=' · '+signedMoney.format(net)+' USDT realisiert';
+          status.append(pnl);
+        }
+        if(coverage){const audit=document.createElement('small');audit.textContent=coverage.slice(3);rows.append(audit);}
       }catch{
         delete section.dataset.openPosition;
-        status.textContent='⚪ Daten derzeit nicht verfügbar';
+        status.style.removeProperty('--status-tone');
+        status.textContent='Bericht nicht verfügbar';
         rows.replaceChildren();
       }
     };
