@@ -288,7 +288,7 @@ export function createFibComparison() {
   card.className='card';
   card.id='fib-bots';
   const title=document.createElement('h2');
-  title.textContent='Fibonacci-Bots · OKX-Demo';
+  title.textContent='Fibonacci-Bots · OKX-Demo und Paper';
   const body=document.createElement('div');
   const style=document.createElement('style');
   style.textContent=`
@@ -300,8 +300,8 @@ export function createFibComparison() {
     #fib-bots .fib-frame::before{content:'▸';color:#91a3bb;font-size:.8rem}
     #fib-bots [data-frame][open]>.fib-head .fib-frame::before{content:'▾'}
     #fib-bots .fib-signal{justify-self:start;font-size:.78rem;font-weight:650;padding:2px 8px;border-radius:5px;color:#c2cedd;background:#243144}
-    #fib-bots .fib-signal[data-side=buy]{color:#86edbc;background:#14372d}
-    #fib-bots .fib-signal[data-side=sell]{color:#ffadad;background:#412630}
+    #fib-bots .fib-signal[data-side=buy]{color:#a6d9ff;background:#183650}
+    #fib-bots .fib-signal[data-side=sell]{color:#dec3ff;background:#362746}
     #fib-bots .fib-pl{grid-column:2;grid-row:1 / 3;text-align:right;color:#d5e0ed;font-variant-numeric:tabular-nums;font-weight:650}
     #fib-bots .fib-pl small{display:block;font-weight:400;color:#acbbce}
     #fib-bots .paper-gain{color:#86edbc} #fib-bots .paper-loss{color:#ffadad}
@@ -462,18 +462,19 @@ export function createFibComparison() {
         const badge=document.createElement('span');
         badge.className='fib-signal';
         badge.dataset.side=observation.signal;
-        badge.textContent=signal||'Signal unbekannt';
+        badge.textContent='Signal · '+(signal==='Wartet auf Signal'?'Warten':signal||'Unbekannt');
         const result=document.createElement('span');
         result.className='fib-pl'+(equity>1000?' paper-gain':equity<1000?' paper-loss':'');
         const plLabel=document.createElement('small');
-        plLabel.textContent='Paper-P/L';
+        plLabel.textContent='Paper-PnL gesamt';
         result.title=signed(equity-1000)+' USDC';
         result.append(plLabel,(equity-1000).toLocaleString('de-AT',{minimumFractionDigits:2,maximumFractionDigits:2,signDisplay:'exceptZero'})+' USDC');
         head.append(name,result,badge);
         const activeDemo=demo.findLast(t=>t.state==='filled'||t.state==='reserved');
         const warning=stale?'Bericht veraltet':overdue?'Neue Kerze ausständig':delay>=graceMs?'Verzögert geprüft':'';
-        const note=[warning,activeDemo?'Demo '+side(activeDemo)+' · '+states[activeDemo.state]:
-          uncertain?'Demoorder abgelehnt':open?'Paper '+side(open)+' offen':''].filter(Boolean).join(' · ');
+        const demoStatus=activeDemo?'OKX-Demo · '+side(activeDemo)+' · '+states[activeDemo.state]:
+          uncertain?'OKX-Demo · Order abgelehnt':'OKX-Demo · keine offene Position';
+        const note=[warning,demoStatus,open?'Paper '+side(open)+' offen'+(Number.isFinite(floating)?' · '+signed(floating)+' USDC offen':''):'Paper · keine Position'].filter(Boolean).join(' · ');
         card.dataset.waiting=String(observation.signal==='wait' && !open && !activeDemo && !uncertain && !warning);
         if(note){
           const status=document.createElement('small');
@@ -531,6 +532,8 @@ export function createFibComparison() {
         visible.push(group);
       }
       body.replaceChildren(...visible,stamp);
+      card.dataset.openPosition=String(report.demo.some(t=>t.state==='filled')||report.paper.some(t=>t.state==='open'));
+      card.dispatchEvent(new Event('fib-positions'));
       if(focusFrame){
         const row=rows.find(item=>item.dataset.frame===focusFrame);
         const trace=row?.querySelector('[data-signal-bar]');
@@ -538,7 +541,7 @@ export function createFibComparison() {
         owner?.querySelector('summary')?.focus({preventScroll:true});
       }
       lastView=fingerprint;
-    } catch {lastView='';body.textContent='🟡 Fibonacci-Bericht derzeit nicht abrufbar.';}
+    } catch {lastView='';delete card.dataset.openPosition;card.dispatchEvent(new Event('fib-positions'));body.textContent='Fibonacci-Bericht derzeit nicht abrufbar.';}
     finally {loading=false;}
   }
   new IntersectionObserver(entries=>{if(entries.some(item=>item.isIntersecting))void refresh();}).observe(card);
