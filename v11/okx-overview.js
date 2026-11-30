@@ -558,9 +558,13 @@ export function createOkxOverview(fibonacci){
     #okx-overview .okx-metric{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:3px 8px;padding:7px 0;border-bottom:1px solid var(--line,#334155)}
     #okx-overview .okx-metric>strong:nth-child(2){text-align:right;font-variant-numeric:tabular-nums}
     #okx-overview .okx-metric>small{grid-column:1/-1}
-    #okx-overview .okx-head{cursor:pointer;min-height:44px;text-transform:none;letter-spacing:normal}
+    #okx-overview details.card>summary.okx-head{display:grid;grid-template-columns:minmax(0,1fr) 1rem;align-content:center;align-items:center;gap:3px 8px;cursor:pointer;min-height:48px;text-transform:none;letter-spacing:normal}
+    #okx-overview details.card>summary.okx-head::after{content:'▾';grid-column:2;grid-row:1/3;color:#aac0d5;font-size:.95rem}
+    #okx-overview details.card[open]>summary.okx-head::after{content:'▴'}
+    #okx-overview .okx-head::-webkit-details-marker{display:none}
     #okx-overview .okx-head>strong{font-size:1rem}
-    #okx-overview .okx-head>small{display:block;color:#b8c7d7;font-weight:400}
+    #okx-overview details.card>.okx-head>small{grid-column:1;display:block;font:400 .82rem/1.35 system-ui;color:#b8c7d7}
+    #okx-overview details.card>.okx-head>small span{font:inherit}
     #okx-overview .okx-head>small::before{content:'';display:inline-block;width:.55em;height:.55em;background:var(--status-tone,#94a3b8);border-radius:50%;margin-right:.45em}
     #okx-overview .okx-comparison>summary{cursor:pointer;min-height:44px;align-content:center}
     #okx-overview .okx-quality{color:#f3c680}
