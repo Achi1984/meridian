@@ -152,10 +152,11 @@ def advance(event, bars, end, quote):
     event["cursor"] = end
     if not contiguous:
         event["gaps"] = event.get("gaps",0)+1
+        event.pop("twoCloseSetup",None)
         event.pop("failedHigh",None)
         if "breakAt" in event and "retest" not in event:
             event["retest"] = dict(status="gap")
-    for arm in ("direct","retest"):
+    for arm in ("direct","retest","twoCloses"):
         leg = event.get(arm,{})
         if leg.get("status") != "open" or not quote:
             continue
@@ -167,6 +168,19 @@ def advance(event, bars, end, quote):
                        beforeFunding=leg["qty"]*(leg["entry"]-price-FEE*(leg["entry"]+price)))
     if end-event["start"]>DAY or end==event["start"]:
         return
+    candidate = event.get("twoCloseSetup")
+    if candidate and "twoCloses" not in event:
+        if h > candidate["stop"]:
+            event.pop("twoCloseSetup")
+        elif c < candidate["level"]:
+            if candidate.get("firstClose") == end-BAR:
+                enter(event, "twoCloses", quote, candidate["stop"])
+                event["twoCloses"].update(signalAt=end, level=candidate["level"])
+                event.pop("twoCloseSetup")
+            else:
+                candidate["firstClose"] = end
+        else:
+            candidate.pop("firstClose", None)
     if "breakAt" in event:
         age=end-event["breakAt"]
         if "retest" not in event:
@@ -184,6 +198,8 @@ def advance(event, bars, end, quote):
         enter(event,"direct",quote,peak["stop"])
     elif h>=max(b[1] for b in bars[-5:-1]) and c<max(b[1] for b in bars[-5:-1]) and c<o:
         event["failedHigh"]=dict(stop=h, level=min(b[2] for b in bars[-5:-1]), at=end)
+        if "twoCloses" not in event:
+            event["twoCloseSetup"] = dict(event["failedHigh"])
 
 
 def venue_scan(venue, prior, end, discoveries=None):
@@ -215,7 +231,7 @@ def venue_scan(venue, prior, end, discoveries=None):
             except Exception as observation_error:
                 errors["independentWatch"]=str(observation_error)[:140]
     active={e["symbol"] for e in events if end-e["start"]<=DAY or
-            any(e.get(a,{}).get("status")=="open" for a in ("direct","retest"))}
+            any(e.get(a,{}).get("status")=="open" for a in ("direct","retest","twoCloses"))}
     candidates={sym:(gain,unit) for gain,sym,unit,_,_ in ranked if sym not in active}
     for route in state.get("routes", {}).values():
         if route["status"] == "matched" and route["contract"] not in active:
@@ -229,7 +245,7 @@ def venue_scan(venue, prior, end, discoveries=None):
     def update(e):
         sym=e["symbol"]
         try:
-            if end>e["cursor"] and (end-e["start"]<=DAY or any(e.get(a,{}).get("status")=="open" for a in ("direct","retest"))):
+            if end>e["cursor"] and (end-e["start"]<=DAY or any(e.get(a,{}).get("status")=="open" for a in ("direct","retest","twoCloses"))):
                 bars=candles(venue,sym,end)
                 base=median(b[4] for b in bars[:-1])
                 if base<=0:
@@ -248,7 +264,7 @@ def venue_scan(venue, prior, end, discoveries=None):
                     advance(e,bars,end,q)
                 else:
                     e["cursor"]=end
-            for a in ("direct","retest"):
+            for a in ("direct","retest","twoCloses"):
                 leg=e.get(a,{})
                 if leg.get("status")=="closed" and "net" not in leg:
                     settle(venue,sym,leg)
