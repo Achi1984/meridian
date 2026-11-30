@@ -3,6 +3,7 @@ const minute = 60_000;
 const workflows = 'https://api.github.com/repos/Achi1984/meridian/actions/workflows/';
 const fibonacci = {workflow: 'okx-fib-demo', key: 'okx_fib_clock', period: quarter, offset: 0};
 export const companionSchedules = [
+  ['wallet-paper', 20, 2],
   ['btc-grid-paper', 15, 7],
   ['btc-compound-paper', 60, 8],
   ['okx-short-filter', 60, 17],
