@@ -34,12 +34,12 @@ export function commandObservation(data,tickers,fx,now) {
 }
 
 export function commandHistory(db,load) {
-  let ready, busy = false;
+  let ready, busy = false, completedSlot = null, prunedSlot = null;
   function schema() {
     return ready ??= db.query('CREATE TABLE IF NOT EXISTS meridian_command_history (slot bigint PRIMARY KEY, at_ms bigint NOT NULL, sample jsonb)').catch(e=>{ready=null;throw e;});
   }
   async function capture() {
-    if (busy) return;
+    if (busy || completedSlot === Math.floor(Date.now()/interval)) return;
     busy=true;
     try {
       await schema();
@@ -50,9 +50,14 @@ export function commandHistory(db,load) {
         sample=commandObservation(data,tickers,fx,Date.now());
       } catch { /* Record the missed observation. */ }
       const at=Date.now();
+      const slot=Math.floor(at/interval);
       await db.query('INSERT INTO meridian_command_history VALUES ($1,$2,$3::jsonb) ON CONFLICT (slot) DO UPDATE SET at_ms=EXCLUDED.at_ms,sample=EXCLUDED.sample WHERE meridian_command_history.sample IS NULL AND EXCLUDED.sample IS NOT NULL',
-        [Math.floor(at/interval),at,sample?JSON.stringify(sample):null]);
-      await db.query('DELETE FROM meridian_command_history WHERE at_ms < $1',[at-32*86400000]);
+        [slot,at,sample?JSON.stringify(sample):null]);
+      if (sample) completedSlot=slot;
+      if (prunedSlot !== slot) {
+        await db.query('DELETE FROM meridian_command_history WHERE at_ms < $1',[at-32*86400000]);
+        prunedSlot=slot;
+      }
     } catch { console.warn('[COMMAND_HISTORY] capture unavailable'); }
     finally {busy=false;}
   }

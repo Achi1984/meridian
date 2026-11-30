@@ -31,9 +31,16 @@ export function mountCommandChart(card,value,note,access,now) {
   function draw(){
     if(!access.isUnlocked())return;
     const t=now(), start=t-days*DAY;
-    const rows=points;
-    const archived=rows.findLast(row=>row[1]!==null);
+    const archived=points.findLast(row=>row[1]!==null);
     const last=live && (!archived || live[0]>=archived[0]) ? live : archived;
+    let rows=points;
+    if(last && last===live && live[0]<=t){
+      // A newer incomplete archive row can follow the last full live valuation.
+      const following=points.findIndex(([at])=>at>=live[0]);
+      rows=following<0?[...points,live]:[
+        ...points.slice(0,following),live,...points.slice(following+Number(points[following][0]===live[0]))
+      ];
+    }
     visible=rows.filter(([at,v])=>at>=start && at<=t && v!==null);
     value.textContent=last?money.format(last[1]):'—';
     note.textContent=missing.length?'Aktuelle Bewertung fehlt · '+missing.join(', '):'';
@@ -59,7 +66,7 @@ export function mountCommandChart(card,value,note,access,now) {
     const duration=[Math.floor(minutes/1440)+' T',Math.floor(minutes%1440/60)+' h',minutes%60+' min']
       .filter(part=>!part.startsWith('0 ')).join(' ')||'< 1 min';
     coverage.textContent='Messzeitraum '+duration+' · Auswahl '+(days===1?'24 h':days+' T');
-    change.title='Veränderung zwischen den archivierten Bewertungen vom '+stamp(first[0])+' und '+stamp(end[0])+' Wien';
+    change.title='Veränderung zwischen den vollständigen Bewertungen vom '+stamp(first[0])+' und '+stamp(end[0])+' Wien';
     const w=Math.max(1,canvas.clientWidth),h=152,dpr=doc.defaultView.devicePixelRatio||1;
     canvas.width=w*dpr;canvas.height=h*dpr;
     const ctx=canvas.getContext('2d');ctx.scale(dpr,dpr);
