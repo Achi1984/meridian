@@ -3,6 +3,8 @@ import {okxStatus} from './paper-status.js?v=B20-M11-FIX11';
 const source='https://api.github.com/repos/Achi1984/meridian/contents/';
 const amount=new Intl.NumberFormat('de-AT',{maximumFractionDigits:6,signDisplay:'exceptZero'});
 const localTime=new Intl.DateTimeFormat('de-AT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Vienna'});
+const viennaDay=new Intl.DateTimeFormat('de-AT',{timeZone:'Europe/Vienna',year:'numeric',month:'2-digit',day:'2-digit'});
+const clock=new Intl.DateTimeFormat('de-AT',{timeZone:'Europe/Vienna',hour:'2-digit',minute:'2-digit'});
 const phases={planned:'Geplant',running:'Läuft',final:'Beendet'};
 
 function number(value){
@@ -652,12 +654,15 @@ export function createOkxOverview(fibonacci){
         const close=render===daytraderRows?report.marketTrend.closedAt:render===gridRows?report.lastClose:render===compoundRows&&report.cursor>report.start?report.cursor:null;
         if(Number.isSafeInteger(close))coverage+=' · Kerzenschluss '+localTime.format(close)+' Wien';
         status.style.setProperty('--status-tone',({'🟢':'#66d8ac','🟡':'#efc477','🔴':'#ff999f'})[light]||'#94a3b8');
-        status.textContent=label+(openPosition?' · Position offen':'')+' · '+localTime.format(time)+' Wien';
+        status.title='Bericht '+localTime.format(time)+' Wien';
+        const updated=viennaDay.format(time)===viennaDay.format(Date.now())?clock.format(time):localTime.format(time);
+        status.textContent=label+(openPosition?' · Position offen':'')+' · '+updated;
         if(render===scalpRows){
           const net=number(report.balance)-1000;
           const pnl=document.createElement('span');
           pnl.className=net<0?'paper-loss':net>0?'paper-gain':'';
-          pnl.textContent=' · '+signedMoney.format(net)+' USDT realisiert';
+          pnl.style.cssText='display:inline-block;white-space:nowrap;margin-inline-start:.5em';
+          pnl.textContent=signedMoney.format(net)+' USDT realisiert';
           status.append(pnl);
         }
         if(coverage){const audit=document.createElement('small');audit.textContent=coverage.slice(3);rows.append(audit);}

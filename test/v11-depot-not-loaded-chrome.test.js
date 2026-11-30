@@ -12,7 +12,7 @@ import {startV11StaticServer} from './helpers/v11-static-server.mjs';
 const chrome=[process.env.CHROME_BIN,'/usr/bin/google-chrome','/usr/bin/chromium'].find(path=>path&&existsSync(path));
 const sizes=[{width:320,height:568},{width:390,height:844}];
 const PASSWORD='synthetic-browser-gate-password';
-const evidence=process.env.V11_DEPOT_EVIDENCE_DIR;
+const evidence=process.env.V11_DEPOT_EVIDENCE_DIR || process.env.V11_A2_EVIDENCE_DIR;
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 
 test('V11 Depot Chrome: central unlock loads both Pionex surfaces automatically',{timeout:120000},async()=>{
@@ -53,7 +53,7 @@ test('V11 Depot Chrome: central unlock loads both Pionex surfaces automatically'
           const kind=url.endsWith('/api/private/command-history')?'commandHistory':url.includes('asset-watch')?'bots':url.includes('/api/private/dashboard')?'dashboard':url.includes('portfolio-history')?'history':url.includes('pionex-history')?'pionexHistory':url.includes('binance.vision')?'prices':null;
           if(!kind)throw Error('unexpected request');
           counts[kind]++;
-          const body=kind==='commandHistory'?{private:true,points:[]}:kind==='prices'?[]:kind==='history'||kind==='pionexHistory'?{points:[]}:{};
+          const body=kind==='commandHistory'?{private:true,points:Array.from({length:360},(_,i)=>[Date.now()-(360-i)*300000,i>=120&&i<135?null:10500+45*Math.sin(i/23)])}:kind==='prices'?[]:kind==='history'||kind==='pionexHistory'?{points:[]}:{};
           await call('Fetch.fulfillRequest',{requestId:event.requestId,responseCode:200,
             responseHeaders:[...cors,{name:'Content-Type',value:'application/json'}],body:Buffer.from(JSON.stringify(body)).toString('base64')});
         })().catch(error=>{failure=error;});});
@@ -126,7 +126,17 @@ test('V11 Depot Chrome: central unlock loads both Pionex surfaces automatically'
         assert.equal(s.overflow,false);assert.equal(s.targets,true);assert.equal(s.ledgerHidden,true,'Legacy Ledger review stays hidden');assert.equal(s.leak,false);
         await showCommand();s=await snap();
         assert.equal(s.command,'unavailable');assert.equal(s.overlap,false);assert.equal(s.overflow,false);
-        await shot('command-unavailable');
+        await evaluate("document.querySelector('.command-trend').scrollIntoView({block:'center'})");
+        await shot('command-week');
+        for(let i=0;i<100 && !await evaluate("!!document.querySelector('.command-coverage')?.textContent");i++)await sleep(25);
+        assert.match(await evaluate("document.querySelector('.command-coverage').textContent"),/Messzeitraum .*Auswahl 7 T/);
+        assert.match(await evaluate("document.querySelector('.command-detail').textContent"),/Datenlücke/);
+        await evaluate("document.querySelector('.command-trend').focus()");
+        await key('ArrowLeft','ArrowLeft',37);
+        assert.match(await evaluate("document.querySelector('.command-detail').textContent"),/USD/);
+        await evaluate("document.querySelector('.command-ranges [data-days=\"1\"]').click()");
+        assert.match(await evaluate("document.querySelector('.command-coverage').textContent"),/Auswahl 24 h/);
+        await shot('command-history');
 
         // Shared lock, then re-unlock returns to not-loaded with prior private view cleared.
         await tabTo("a=>a.id==='app-access-lock'",'global lock button');

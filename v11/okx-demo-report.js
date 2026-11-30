@@ -466,7 +466,7 @@ export function createFibComparison() {
         const result=document.createElement('span');
         result.className='fib-pl'+(equity>1000?' paper-gain':equity<1000?' paper-loss':'');
         const plLabel=document.createElement('small');
-        plLabel.textContent='Paper-PnL gesamt';
+        plLabel.textContent=open && !closed.length?'Paper-PnL offen':'Paper-PnL gesamt';
         result.title=signed(equity-1000)+' USDC';
         result.append(plLabel,(equity-1000).toLocaleString('de-AT',{minimumFractionDigits:2,maximumFractionDigits:2,signDisplay:'exceptZero'})+' USDC');
         head.append(name,result,badge);
@@ -474,12 +474,16 @@ export function createFibComparison() {
         const warning=stale?'Bericht veraltet':overdue?'Neue Kerze ausständig':delay>=graceMs?'Verzögert geprüft':'';
         const demoStatus=activeDemo?'OKX-Demo · '+side(activeDemo)+' · '+states[activeDemo.state]:
           uncertain?'OKX-Demo · Order abgelehnt':'OKX-Demo · keine offene Position';
-        const note=[warning,demoStatus,open?'Paper '+side(open)+' offen'+(Number.isFinite(floating)?' · '+signed(floating)+' USDC offen':''):'Paper · keine Position'].filter(Boolean).join(' · ');
         card.dataset.waiting=String(observation.signal==='wait' && !open && !activeDemo && !uncertain && !warning);
-        if(note){
+        for(const [text,alert] of [[warning,true],[demoStatus,uncertain],
+          [open?'Paper · '+side(open)+' offen':'Paper · keine Position',false]]){
+          if(!text)continue;
           const status=document.createElement('small');
-          status.className='fib-note'+(warning||uncertain?' fib-alert':'');
-          status.textContent=note;
+          status.className='fib-note'+(alert?' fib-alert':'');
+          status.textContent=text;
+          if(open && closed.length && text.startsWith('Paper ·') && Number.isFinite(floating)){
+            status.append(' · '+floating.toLocaleString('de-AT',{minimumFractionDigits:2,maximumFractionDigits:2,signDisplay:'exceptZero'})+' USDC offen');
+          }
           head.append(status);
         }
         line('Modellkonto',fmt(equity,6)+' USDC',equity-1000,info);
