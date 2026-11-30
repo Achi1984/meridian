@@ -394,13 +394,23 @@ function gridRows(report,previous){
   }
   return [...rows,details];
 }
-function carryRows(report){
-  return [['always','Durchgehend abgesichert'],['filtered','Mit Funding-Filter']].map(([key,name])=>{
+function carryRows(report,previous){
+  const active=[], cash=[];
+  for(const [key,name] of [['always','Durchgehend abgesichert'],['filtered','Mit Funding-Filter']]){
     const a=report.accounts[key];
-    const state=number(a.quantity)>0?'BTC Spot + Short':'Cash';
-    return row(name,number(a.pnl),'USDT',state+' · Konto '+money.format(number(a.equity))+
-      ' USDT · '+count(a.settlementsHeld)+' Funding-Abrechnungen');
-  });
+    const open=number(a.quantity)>0;
+    const metric=row(name,number(a.pnl),'USDT',(open?'BTC Spot + Short':'Cash')+
+      ' · Konto '+money.format(number(a.equity))+' USDT · '+count(a.settlementsHeld)+' Funding-Abrechnungen');
+    (open?active:cash).push(metric);
+  }
+  if(!active.length || !cash.length)return [...active,...cash];
+  const details=document.createElement('details');
+  details.className='okx-comparison carry-cash';
+  details.open=previous?.querySelector('.carry-cash')?.open===true;
+  const summary=document.createElement('summary');
+  summary.textContent='Varianten ohne Position ('+cash.length+')';
+  details.append(summary,...cash);
+  return [...active,details];
 }
 function swingRows(report, previous){
   function element(tag, text, className){

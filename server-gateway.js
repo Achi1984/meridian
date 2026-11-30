@@ -814,7 +814,7 @@ const server=http.createServer(async(req,res)=>{
 const commandArchive=DATABASE_URL?commandHistory(pool(),()=>stateGet(PRIVATE_STATE_KEY)):null;
 if(commandArchive){
   void commandArchive.capture();
-  setInterval(commandArchive.capture,300000).unref();
+  setInterval(commandArchive.capture,60000).unref();
 }
 const fibClock = createFibClock({
   db: pool(),
