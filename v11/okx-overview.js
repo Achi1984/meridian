@@ -303,6 +303,21 @@ function radarDetails(report, rows){
   return [...nodes,panel];
 }
 function daytraderRows(report, rows){
+  const channel=report.dailyChannel;
+  const channelRows=[];
+  if(channel){
+    const labels={scheduled:'Start '+localTime.format(channel.start)+' Wien',unavailable:'Marktdaten fehlen',entry_window_missed:'Einstiegsfenster verpasst',observed:'Beobachtung aktiv'};
+    const pos=channel.position;
+    const when=channel.lastAttempt && channel.status==='unavailable'?channel.lastAttempt:channel.checkedAt;
+    const detail=(labels[channel.status]||'Status unbekannt')+' · '+(pos?(pos.side===1?'Long':'Short')+' offen':'Keine Position')+
+      ' · '+count(channel.closed)+' geschlossen · Stand '+localTime.format(when)+' Wien';
+    channelRows.push(row('BTC-Tagesausbruch · Paper',number(channel.cash)-1000+number(channel.openNet),'USDT',detail));
+    if(pos){
+      const fill=document.createElement('small');
+      fill.textContent='Einstieg '+money.format(pos.entry)+' · Stop '+money.format(pos.stop)+' USDT · Kurs erfasst '+localTime.format(pos.entryQuote.observedAt)+' Wien';
+      channelRows.push(fill);
+    }
+  }
   const bot=report.marketTrend.daytrader;
   const pos=bot.position;
   const signal={neutral:'Neutral',long:'Long',short:'Short',unknown:'Unbekannt'}[bot.signal];
@@ -318,7 +333,7 @@ function daytraderRows(report, rows){
   if(!pos){
     const flat=document.createElement('small');
     flat.textContent='Basisstrategie · keine offene Position';
-    return [...radarDetails(report,rows),summary,flat];
+    return [...channelRows,...radarDetails(report,rows),summary,flat];
   }
   if(!['long','short'].includes(pos.side))throw Error('position side');
   const side=pos.side==='long'?'Long':'Short';
@@ -338,7 +353,7 @@ function daytraderRows(report, rows){
   const levels=document.createElement('small');
   levels.textContent=details;
   open.append(direction,mark,levels);
-  return [summary,open,...radarDetails(report,rows)];
+  return [...channelRows,summary,open,...radarDetails(report,rows)];
 }
 
 function gridRows(report){
@@ -559,7 +574,7 @@ export function createOkxOverview(fibonacci){
         rows.replaceChildren(...render(report,rows));
         const openPosition={
           'wallet-paper':Object.keys(report.copy?.positions??{}).length || Object.values(report.confirmation?.decisions??{}).some(d=>d.accepted&&!d.closed),
-          'short-radar':report.marketTrend?.daytrader?.position || Object.values(report.marketTrend?.entryComparison??{}).some(arm=>arm?.position),
+          'short-radar':report.dailyChannel?.position || report.marketTrend?.daytrader?.position || Object.values(report.marketTrend?.entryComparison??{}).some(arm=>arm?.position),
           'btc-scalp-paper':report.position,
           'btc-compound-paper':[...Object.values(report.bots??{}),...Object.values(report.longStopComparison?.arms??{})].some(bot=>bot.position),
           'fib-swing-paper':Object.values(report.arms??{}).some(arm=>arm.position),
