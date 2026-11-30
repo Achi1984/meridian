@@ -208,8 +208,10 @@ def mark_paper(trade, bars, interval):
 
 
 def reconcile(keys, trade):
+    trade.pop("venueCheck", None)
     row = read_order(keys,trade["id"],trade["side"],False)
     if row is None:
+        trade["venueCheck"] = {"at":int(time.time()*1000), "entry":"unavailable"}
         return  # Ambiguous submission stays reserved. Never resend or claim a fill.
     if row["state"]=="canceled":
         if D(row["accFillSz"])!=0:
@@ -226,12 +228,25 @@ def reconcile(keys, trade):
         algo, = get("/api/v5/trade/order-algo",keys,algoClOrdId=trade["id"]+"P")
     except VenueError as exc:
         if exc.code=="51603":
+            trade["venueCheck"] = {"at":int(time.time()*1000), "protection":"unavailable"}
             return
         raise
     if algo["instId"]!=INSTRUMENT or algo["algoClOrdId"]!=trade["id"]+"P":
         raise ValueError("exit identity mismatch")
     trade["protection"]=algo["state"]
     if algo["state"]!="effective":
+        positions=get("/api/v5/account/positions",keys,instId=INSTRUMENT)
+        active=[p for p in positions if p["instId"]==INSTRUMENT and D(p["pos"])!=0]
+        ticker,=get("/api/v5/market/ticker",keys,instId=INSTRUMENT)
+        if ticker["instId"]!=INSTRUMENT:
+            raise ValueError("ticker instrument mismatch")
+        trade["venueCheck"] = {
+            "at":int(time.time()*1000), "protection":algo["state"],
+            "instrumentPosition":"open" if active else "flat",
+            "last":ticker["last"], "lastAt":int(ticker["ts"]),
+            "tpTrigger":algo.get("tpTriggerPx"), "tpBasis":algo.get("tpTriggerPxType"),
+            "slTrigger":algo.get("slTriggerPx"), "slBasis":algo.get("slTriggerPxType")
+        }
         return
     ids=algo.get("ordIdList") or [algo.get("ordId")]
     if len(ids)!=1 or not ids[0]:
