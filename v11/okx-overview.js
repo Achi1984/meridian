@@ -191,14 +191,15 @@ function radarDetails(report, rows){
       ' Impulse im Journal mit vollständiger Folgestunde'+(stats.pending?' · '+stats.pending+' ausstehend':'');
     note.title='Impuls und vier folgende Viertelstunden mit BTC-Daten, Marktbreite und Orderbuch.';
     nodes.push(note);
-    for(const [key,label] of [['breadth','Marktbreite'],['pullback','Pullback']]){
+    for(const [key,label] of [['breadth','Marktbreite'],['pullback','Pullback'],['slowShort','Langsamer Abwärtstrend']]){
       const arm=study[key];
       if(!arm)continue;
       const line=document.createElement('p');
       const pos=arm.position;
       line.textContent=label+' · ';
       if(!pos){
-        line.append('Keine offene Position');
+        line.append(arm.rebound?'Rücklauf erkannt · wartet auf Tiefbruch':'Keine offene Position');
+        if(key==='slowShort')line.append(' · '+count(arm.closedCount)+' geschlossen · '+signedMoney.format(number(arm.realizedBeforeFundingUSDT))+' USDT');
       }else{
         const side=document.createElement('strong');
         side.dataset.tradeSide=pos.side;
@@ -400,6 +401,13 @@ function scalpRows(report){
   const status=side===1?'Long offen':side===-1?'Short offen':'Keine Position';
   const rows=[row('BTC · 1 Minute',number(report.balance)-1000,'USDT',status+' · '+count(report.closed)+
     ' geschlossen · '+count(report.minutes)+' Minuten ausgewertet · realisiert vor Funding')];
+  if(report.timeoutComparison){
+    const detail=document.createElement('p');
+    const arms=report.timeoutComparison.arms;
+    detail.textContent='Haltedauer im Minuten-Replay · '+['10','20'].map(n=>
+      n+' min: '+signedMoney.format(number(arms[n].balance)-1000)+' USDT ('+count(arms[n].closed)+' geschlossen)').join(' · ');
+    rows.push(detail);
+  }
   if(report.coverage){
     const stats=report.coverage;
     const note=document.createElement('small');
