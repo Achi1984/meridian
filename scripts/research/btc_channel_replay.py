@@ -27,6 +27,16 @@ def candles(start, end):
     return bars
 
 
+def channel_signal(history):
+    prior, last = history[:-1], history[-1]
+    close = last[3]
+    side = 1 if close > max(r[1] for r in prior) else -1 if close < min(r[2] for r in prior) else 0
+    exit_side = 1 if close < min(r[2] for r in prior[-10:]) else -1 if close > max(r[1] for r in prior[-10:]) else 0
+    atr = mean(max(row[1]-row[2], abs(row[1]-prev[3]), abs(row[2]-prev[3]))
+               for prev,row in zip(history, history[1:]))
+    return side, exit_side, atr
+
+
 def net_value(position, price, fee, slip):
     side = position["side"]
     fill = price * (1-side*slip)
@@ -49,25 +59,16 @@ def replay(bars, start, end, funding_per_day=0.0003, fee=0.0005, slip=0.0003):
     for t in range(start, end, DAY):
         opening, high, low, close = bars[t]
         history = [bars[t-i*DAY] for i in range(WARMUP, 0, -1)]
-        prior, signal = history[:-1], history[-1]
+        side, exit_side, atr = channel_signal(history)
         if position:
             position["carry"] += position["qty"] * opening * funding_per_day
-            long_exit = signal[3] < min(row[2] for row in prior[-10:])
-            short_exit = signal[3] > max(row[1] for row in prior[-10:])
-            if (position["side"] == 1 and long_exit) or (position["side"] == -1 and short_exit):
+            if position["side"] == exit_side:
                 pnl = net_value(position, opening, fee, slip)
                 cash += pnl
                 trades.append(pnl)
                 position = None
         if not position:
-            side = 0
-            if signal[3] > max(row[1] for row in prior):
-                side = 1
-            elif signal[3] < min(row[2] for row in prior):
-                side = -1
             if side:
-                atr = mean(max(row[1]-row[2], abs(row[1]-prev[3]), abs(row[2]-prev[3]))
-                           for prev,row in zip(history, history[1:]))
                 entry = opening*(1+side*slip)
                 stop = entry-side*2*atr
                 stop_fill = stop*(1-side*slip)
