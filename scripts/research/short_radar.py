@@ -404,4 +404,19 @@ def report(previous):
 
 if __name__ == "__main__":
     path = Path("prior.json")
-    print(json.dumps(report(json.loads(path.read_text()) if path.exists() else {}), allow_nan=False))
+    from pump_reversal import report as pump_report
+    previous = json.loads(path.read_text()) if path.exists() else {}
+    result = report(previous)
+    trend = result["marketTrend"]
+    end = trend["closedAt"]
+    start = previous.get("quarterCoverage", {}).get("since", end)
+    entries = trend["entryComparison"]["journal"]
+    observed = sum(1 for row in entries if row.get("close", 0) >= start)
+    # Journal retention is bounded. Keep lifetime counters beyond the retained rows.
+    old = previous.get("quarterCoverage", {})
+    if old:
+        observed = old["observed"] + int(end > old["last"])
+    result["quarterCoverage"] = dict(since=start, last=end, observed=observed,
+                                      expected=(end-start)//BAR+1)
+    result["pumpReversal"] = pump_report(previous.get("pumpReversal", {}), result["marketTrend"]["closedAt"])
+    print(json.dumps(result, allow_nan=False))
