@@ -49,25 +49,24 @@ def rank(venue):
 
 def independent_watch(state):
     """CoinGecko observations are discovery evidence only, never simulated fills."""
-    url = "https://api.coingecko.com/api/v3/derivatives"
+    url = "https://api.coingecko.com/api/v3/derivatives/exchanges/binance_futures?include_tickers=unexpired"
     with urlopen(Request(url, headers={"User-Agent": "Meridian-paper"}), timeout=12) as response:
-        rows = json.load(response)
+        rows = json.load(response)["tickers"]
     at = now()
-    fresh = [r for r in rows if (r.get("exchange_id") == "binance_futures" or
-             r.get("market") == "Binance (Futures)") and r.get("contract_type") == "perpetual"
-             and r["symbol"].endswith("USDT") and r.get("last_traded_at")
-             and -2000 <= at-int(r["last_traded_at"])*1000 < BAR]
+    fresh = [r for r in rows if r.get("target") == "USDT" and r.get("contract_type") == "perpetual"
+             and r["symbol"].endswith("USDT") and r.get("last_traded")
+             and -2000 <= at-int(r["last_traded"])*1000 < BAR]
     if not fresh:
         raise ValueError("no fresh CoinGecko Binance perpetual observations")
-    gainers = sorted((r for r in fresh if float(r.get("price_percentage_change_24h") or 0)>=30),
-                     key=lambda r: float(r["price_percentage_change_24h"]), reverse=True)[:20]
+    gainers = sorted((r for r in fresh if float(r.get("h24_percentage_change") or 0)>=30),
+                     key=lambda r: float(r["h24_percentage_change"]), reverse=True)[:20]
     seen = state.setdefault("watchHistory", {})
     for row in gainers:
         sym = row["symbol"]
         item = seen.setdefault(sym, dict(firstSeen=at))
-        item.update(lastSeen=at, dataAt=int(row["last_traded_at"])*1000,
-                    gainPct=float(row["price_percentage_change_24h"]), price=float(row["price"]),
-                    turnover24hUSD=float(row.get("volume_24h") or 0))
+        item.update(lastSeen=at, dataAt=int(row["last_traded"])*1000,
+                    gainPct=float(row["h24_percentage_change"]), price=float(row["last"]),
+                    turnover24hUSD=float((row.get("converted_volume") or {}).get("usd") or 0))
     state["independentWatch"] = dict(source="CoinGecko", observedAt=at, instruments=len(fresh),
                                      symbols=[r["symbol"] for r in gainers])
 
