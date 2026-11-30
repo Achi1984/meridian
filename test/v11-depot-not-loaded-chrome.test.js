@@ -12,7 +12,7 @@ import {startV11StaticServer} from './helpers/v11-static-server.mjs';
 const chrome=[process.env.CHROME_BIN,'/usr/bin/google-chrome','/usr/bin/chromium'].find(path=>path&&existsSync(path));
 const sizes=[{width:320,height:568},{width:390,height:844}];
 const PASSWORD='synthetic-browser-gate-password';
-const evidence=process.env.V11_DEPOT_EVIDENCE_DIR;
+const evidence=process.env.V11_DEPOT_EVIDENCE_DIR || process.env.V11_A2_EVIDENCE_DIR;
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 
 test('V11 Depot Chrome: central unlock loads both Pionex surfaces automatically',{timeout:120000},async()=>{
@@ -126,7 +126,8 @@ test('V11 Depot Chrome: central unlock loads both Pionex surfaces automatically'
         assert.equal(s.overflow,false);assert.equal(s.targets,true);assert.equal(s.ledgerHidden,true,'Legacy Ledger review stays hidden');assert.equal(s.leak,false);
         await showCommand();s=await snap();
         assert.equal(s.command,'unavailable');assert.equal(s.overlap,false);assert.equal(s.overflow,false);
-        await shot('command-unavailable');
+        await evaluate("document.querySelector('.command-trend').scrollIntoView({block:'center'})");
+        await shot('command-week');
         for(let i=0;i<100 && !await evaluate("!!document.querySelector('.command-coverage')?.textContent");i++)await sleep(25);
         assert.match(await evaluate("document.querySelector('.command-coverage').textContent"),/Messzeitraum .*Auswahl 7 T/);
         assert.match(await evaluate("document.querySelector('.command-detail').textContent"),/Datenlücke/);
