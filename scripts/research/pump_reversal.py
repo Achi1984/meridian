@@ -47,6 +47,31 @@ def rank(venue):
     return sorted(ranked, reverse=True)[:20]
 
 
+def independent_watch(state):
+    """CoinGecko observations are discovery evidence only, never simulated fills."""
+    url = "https://api.coingecko.com/api/v3/derivatives"
+    with urlopen(Request(url, headers={"User-Agent": "Meridian-paper"}), timeout=12) as response:
+        rows = json.load(response)
+    at = now()
+    fresh = [r for r in rows if (r.get("exchange_id") == "binance_futures" or
+             r.get("market") == "Binance (Futures)") and r.get("contract_type") == "perpetual"
+             and r["symbol"].endswith("USDT") and r.get("last_traded_at")
+             and -2000 <= at-int(r["last_traded_at"])*1000 < BAR]
+    if not fresh:
+        raise ValueError("no fresh CoinGecko Binance perpetual observations")
+    gainers = sorted((r for r in fresh if float(r.get("price_percentage_change_24h") or 0)>=30),
+                     key=lambda r: float(r["price_percentage_change_24h"]), reverse=True)[:20]
+    seen = state.setdefault("watchHistory", {})
+    for row in gainers:
+        sym = row["symbol"]
+        item = seen.setdefault(sym, dict(firstSeen=at))
+        item.update(lastSeen=at, dataAt=int(row["last_traded_at"])*1000,
+                    gainPct=float(row["price_percentage_change_24h"]), price=float(row["price"]),
+                    turnover24hUSD=float(row.get("volume_24h") or 0))
+    state["independentWatch"] = dict(source="CoinGecko", observedAt=at, instruments=len(fresh),
+                                     symbols=[r["symbol"] for r in gainers])
+
+
 def candles(venue, symbol, end):
     if venue == "Binance":
         rows = binance("klines", symbol=symbol, interval="15m", endTime=end-1, limit=25)
@@ -160,6 +185,11 @@ def venue_scan(venue, prior, end):
     except Exception as exc:
         ranked=[]
         errors["ranking"]=str(exc)[:140]
+        if venue == "Binance":
+            try:
+                independent_watch(state)
+            except Exception as observation_error:
+                errors["independentWatch"]=str(observation_error)[:140]
     active={e["symbol"] for e in events if end-e["start"]<=DAY or
             any(e.get(a,{}).get("status")=="open" for a in ("direct","retest"))}
     candidates={sym:(gain,unit) for gain,sym,unit in ranked if sym not in active}
