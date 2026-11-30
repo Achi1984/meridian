@@ -26,7 +26,7 @@ def now():
     return int(time.time()*1000)
 
 
-def rank(venue):
+def rank(venue, discoveries=None, routes=None):
     if venue == "Binance":
         live = {r["symbol"] for r in binance("exchangeInfo")["symbols"]
                 if r["status"] == "TRADING" and r["contractType"] == "PERPETUAL" and r["quoteAsset"] == "USDT"}
@@ -42,8 +42,20 @@ def rank(venue):
     for sym, opening, last, stamp, unit in rows:
         if opening and last and float(opening)>0 and -2000 <= now()-int(stamp) < 180000:
             gain = float(last)/float(opening)-1
+            if venue == "OKX" and discoveries:
+                key = sym.removesuffix("-USDT-SWAP") + "USDT"
+                hint = discoveries.get(key)
+                if hint:
+                    route = routes[key]
+                    route["contract"] = sym
+                    if now()-hint["at"] >= BAR:
+                        route["status"] = "staleDiscovery"
+                    elif abs(float(last)/hint["price"]-1) > .05:
+                        route["status"] = "priceMismatch"
+                    else:
+                        route.update(status="matched", okxPrice=float(last), unit=unit, okxGain=gain)
             if gain >= .30:
-                ranked.append((gain, sym, unit))
+                ranked.append((gain, sym, unit, float(last), int(stamp)))
     return sorted(ranked, reverse=True)[:20]
 
 
@@ -174,26 +186,46 @@ def advance(event, bars, end, quote):
         event["failedHigh"]=dict(stop=h, level=min(b[2] for b in bars[-5:-1]), at=end)
 
 
-def venue_scan(venue, prior, end):
+def venue_scan(venue, prior, end, discoveries=None):
     state=prior
     errors={}
     events=state.setdefault("events",[])
     try:
-        ranked=rank(venue)
+        routes = {sym:dict(status="noCurrentMatch", source=hint["source"], dataAt=hint["at"])
+                  for sym,hint in (discoveries or {}).items()}
+        ranked=rank(venue, discoveries, routes)
+        if venue == "Binance":
+            state["discoveries"] = {sym:dict(price=last, at=stamp, source="Binance")
+                                    for _,sym,_,last,stamp in ranked}
+        else:
+            state["routes"] = routes
         state["rankAt"]=now()
     except Exception as exc:
         ranked=[]
+        state.pop("routes", None)
+        state.pop("discoveries", None)
         errors["ranking"]=str(exc)[:140]
         if venue == "Binance":
             try:
                 independent_watch(state)
+                state["discoveries"] = {
+                    sym:dict(price=state["watchHistory"][sym]["price"], at=state["watchHistory"][sym]["dataAt"],
+                             source="CoinGecko")
+                    for sym in state["independentWatch"]["symbols"] if state["watchHistory"][sym]["price"]>0}
             except Exception as observation_error:
                 errors["independentWatch"]=str(observation_error)[:140]
     active={e["symbol"] for e in events if end-e["start"]<=DAY or
             any(e.get(a,{}).get("status")=="open" for a in ("direct","retest"))}
-    candidates={sym:(gain,unit) for gain,sym,unit in ranked if sym not in active}
+    candidates={sym:(gain,unit) for gain,sym,unit,_,_ in ranked if sym not in active}
+    for route in state.get("routes", {}).values():
+        if route["status"] == "matched" and route["contract"] not in active:
+            candidates.setdefault(route["contract"], (route["okxGain"], route["unit"]))
     for sym,(gain,unit) in candidates.items():
         events.append(dict(symbol=sym,gain24h=gain,unit=unit,start=end,cursor=end-BAR))
+    for sym,route in state.get("routes", {}).items():
+        if route["status"] == "matched":
+            event = next(e for e in reversed(events) if e["symbol"] == route["contract"])
+            event.setdefault("crossDiscovery",dict(symbol=sym, source=route["source"], firstSeen=now()))
     def update(e):
         sym=e["symbol"]
         try:
@@ -231,6 +263,6 @@ def venue_scan(venue, prior, end):
 
 
 def report(prior,end):
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        jobs={v:pool.submit(venue_scan,v,prior.get(v,{}),end) for v in ("OKX","Binance")}
-        return {v:j.result() for v,j in jobs.items()}
+    binance_state = venue_scan("Binance", prior.get("Binance", {}), end)
+    okx_state = venue_scan("OKX", prior.get("OKX", {}), end, binance_state.get("discoveries"))
+    return {"Binance":binance_state, "OKX":okx_state}
