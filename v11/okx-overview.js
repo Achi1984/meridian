@@ -205,7 +205,7 @@ function radarDetails(report, rows){
     title.textContent=venue;
     const note=document.createElement('p');
     const active=(state.events??[]).filter(event=>report.asOf-event.start<=86400000 ||
-      ['direct','retest'].some(arm=>event[arm]?.status==='open'));
+      ['direct','retest','twoCloses'].some(arm=>event[arm]?.status==='open'));
     const watch=state.independentWatch;
     const secondary=Boolean(state.errors?.ranking && watch && !state.errors.independentWatch &&
       Math.abs(report.asOf-watch.observedAt)<900000);
@@ -217,7 +217,7 @@ function radarDetails(report, rows){
     if(secondary)note.textContent+=' · CoinGecko';
     if(state.errors?.ranking)note.textContent+=' · direkter Börsenzugriff gestört';
     const events=state.events??[];
-    if(!events.some(e=>[e.direct?.status,e.retest?.status].some(status=>status==='open'||status==='closed')))note.textContent+=' · bisher kein Paper-Einstieg';
+    if(!events.some(e=>[e.direct?.status,e.retest?.status,e.twoCloses?.status].some(status=>status==='open'||status==='closed')))note.textContent+=' · bisher kein Paper-Einstieg';
     panel.append(title,note);
     if(venue==='OKX' && state.routes){
       const routes=Object.entries(state.routes);
@@ -241,7 +241,7 @@ function radarDetails(report, rows){
         panel.append(line);
       }
     }
-    for(const [key,label] of [['direct','Bruch'],['retest','Rücklauf']]){
+    for(const [key,label] of [['direct','Bruch'],['retest','Rücklauf'],['twoCloses','Zwei Schlusskurse']]){
       const legs=events.map(e=>e[key]).filter(Boolean);
       if(!legs.length)continue;
       const closed=legs.filter(leg=>leg.status==='closed');
