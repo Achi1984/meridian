@@ -42,3 +42,33 @@ test('retries database outage but consumes slot on ambiguous dispatch', async ()
   assert.equal(clock.status.state, 'dispatch_unconfirmed');
   assert.equal(attempts, 1);
 });
+
+test('companion fallback respects UTC offsets, existing runs and separate claims', async () => {
+  const {companionSchedules} = await import('../okx-fib-clock.mjs');
+  for (const schedule of companionSchedules) {
+    let time = schedule.period + schedule.offset;
+    let runs = [{status:'completed', conclusion:'success'}];
+    const posted = [];
+    const clock = createFibClock({schedule, token:'test', now:() => time,
+      db:{async query(sql, [slot,key]) {
+        assert.equal(key,'strategy_clock_' + schedule.workflow);
+        assert.equal(slot, time - 45_000);
+        return {rowCount:1};
+      }},
+      request:async (url, options) => {
+        if (options.method === 'POST') posted.push(String(url));
+        return {ok:true,json:async () => ({workflow_runs:runs})};
+      }});
+    await clock.tick();
+    assert.equal(clock.status.state, 'waiting');
+    time += 45_000;
+    await clock.tick();
+    assert.equal(clock.status.state, 'run_observed');
+    runs = [];
+    time += schedule.period;
+    await clock.tick();
+    await clock.tick();
+    assert.equal(posted.length, 1);
+    assert.ok(posted[0].endsWith('/' + schedule.workflow + '.yml/dispatches'));
+  }
+});
