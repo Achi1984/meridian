@@ -157,7 +157,65 @@ function compoundRows(report,previous){
     return details;
   });
 }
-function daytraderRows(report){
+function radarDetails(report, rows){
+  const coverage=report.quarterCoverage;
+  const nodes=[];
+  if(coverage && Number.isSafeInteger(coverage.observed) && Number.isSafeInteger(coverage.expected)){
+    const note=document.createElement('p');
+    note.textContent='15-Minuten-Fenster seit Umstellung · '+coverage.observed+' / '+coverage.expected+' erfasst';
+    if(coverage.observed<coverage.expected)note.textContent+=' · Lücken: '+(coverage.expected-coverage.observed);
+    nodes.push(note);
+  }
+  if(!report.pumpReversal)return nodes;
+  const panel=document.createElement('details');
+  panel.className='pump-radar';
+  panel.open=Boolean(rows?.querySelector('.pump-radar')?.open);
+  const heading=document.createElement('summary');
+  heading.textContent='Pump-Radar · Short-Chancen';
+  panel.append(heading);
+  for(const venue of ['OKX','Binance']){
+    const state=report.pumpReversal[venue];
+    if(!state)continue;
+    const title=document.createElement('strong');
+    title.textContent=venue;
+    const note=document.createElement('p');
+    const active=(state.events??[]).filter(event=>report.asOf-event.start<=86400000 ||
+      ['direct','retest'].some(arm=>event[arm]?.status==='open'));
+    const watch=state.independentWatch;
+    const secondary=Boolean(state.errors?.ranking && watch && !state.errors.independentWatch &&
+      Math.abs(report.asOf-watch.observedAt)<900000);
+    const monitored=secondary?watch.symbols:active.map(e=>e.symbol);
+    const unique=[...new Set(monitored)];
+    const names=unique.slice(0,5);
+    note.textContent=state.errors?.ranking && !secondary?'Rangliste nicht verfügbar':
+      (unique.length?'Beobachtung · '+names.join(', ')+(unique.length>5?' · +'+(unique.length-5):''):'Keine Pump-Kandidaten');
+    if(secondary)note.textContent+=' · CoinGecko';
+    if(state.errors?.ranking)note.textContent+=' · direkter Börsenzugriff gestört';
+    const events=state.events??[];
+    if(!events.some(e=>[e.direct?.status,e.retest?.status].some(status=>status==='open'||status==='closed')))note.textContent+=' · bisher kein Paper-Einstieg';
+    panel.append(title,note);
+    for(const [key,label] of [['direct','Bruch'],['retest','Rücklauf']]){
+      const legs=events.map(e=>e[key]).filter(Boolean);
+      if(!legs.length)continue;
+      const closed=legs.filter(leg=>leg.status==='closed');
+      const priced=closed.filter(leg=>Number.isFinite(leg.net));
+      const metric=document.createElement('small');
+      metric.style.display='block';
+      metric.textContent=label+' · '+legs.filter(leg=>leg.status==='open').length+' offen · '+closed.length+' geschlossen';
+      if(priced.length){
+        const net=priced.reduce((sum,leg)=>sum+leg.net,0);
+        const value=document.createElement('b');
+        value.className=net>0?'paper-gain':net<0?'paper-loss':'';
+        value.textContent=' · '+signedMoney.format(net)+' USDT';
+        metric.append(value);
+      }
+      if(closed.length>priced.length)metric.append(' · Funding ausstehend: '+(closed.length-priced.length));
+      panel.append(metric);
+    }
+  }
+  return [...nodes,panel];
+}
+function daytraderRows(report, rows){
   const bot=report.marketTrend.daytrader;
   const pos=bot.position;
   const signal={neutral:'Neutral',long:'Long',short:'Short',unknown:'Unbekannt'}[bot.signal];
@@ -173,7 +231,7 @@ function daytraderRows(report){
   if(!pos){
     const flat=document.createElement('small');
     flat.textContent='Keine offene Position';
-    return [summary,flat];
+    return [summary,flat,...radarDetails(report,rows)];
   }
   if(!['long','short'].includes(pos.side))throw Error('position side');
   const side=pos.side==='long'?'Long':'Short';
@@ -193,7 +251,7 @@ function daytraderRows(report){
   const levels=document.createElement('small');
   levels.textContent=details;
   open.append(direction,mark,levels);
-  return [summary,open];
+  return [summary,open,...radarDetails(report,rows)];
 }
 
 function gridRows(report){
