@@ -458,7 +458,10 @@ if __name__ == "__main__":
     path = Path("prior.json")
     from pump_reversal import report as pump_report
     previous = json.loads(path.read_text()) if path.exists() else {}
+    from btc_channel_forward import observe as observe_channel
+    channel = observe_channel(previous.get("dailyChannel"), book)
     result = report(previous)
+    result["dailyChannel"] = channel
     trend = result["marketTrend"]
     end = trend["closedAt"]
     start = previous.get("quarterCoverage", {}).get("since", end)
