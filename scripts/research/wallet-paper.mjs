@@ -51,7 +51,7 @@ async function book(coin,received){
   if(!(bid>0 && ask>=bid && +b.ts>=received && +b.ts<=Date.now()+250 && Date.now()-b.ts<3000))throw Error('book timing or spread');
   return {bid,ask,ts:+b.ts,bidSize:+b.bids[0][1]*contract[coin],askSize:+b.asks[0][1]*contract[coin]};
 }
-async function apply(key,target,b,reason){
+async function apply(key,target,b,reason,sourceFill){
   const p=acct.positions[key]??{qty:0,entry:0};
   const delta=target-p.qty;
   if(Math.abs(delta)<1e-10)return;
@@ -66,7 +66,15 @@ async function apply(key,target,b,reason){
     const entry=target*p.qty<=0?price:closed?p.entry:(p.entry*Math.abs(p.qty)+price*Math.abs(delta))/Math.abs(target);
     acct.positions[key]={qty:target,entry};
   }
-  state.events.push({key,at:b.ts,price,delta,pnl,reason});
+  const event={key,at:b.ts,price,delta,pnl,reason};
+  if(sourceFill){
+    event.sourceFill=sourceFill;
+    const sameSide=(delta>0 && sourceFill.side==='B') || (delta<0 && sourceFill.side==='A');
+    if(sameSide && sourceFill.price>0){
+      event.adverseBps=Math.sign(delta)*(price/sourceFill.price-1)*10000;
+    }
+  }
+  state.events.push(event);
   state.events=state.events.slice(-1000);
 }
 async function fill(wallet,f,received){
@@ -95,7 +103,10 @@ async function fill(wallet,f,received){
   const capital=Math.max(0,Math.min(1000,acct.balance));
   const maxQty=Math.min(capital/3,Math.max(0,capital-others))/mid;
   const target=Math.sign(after)*Math.min(Math.abs(after)*capital/modelEquity,maxQty);
-  await apply(key,target,b,'wallet fill');
+  await apply(key,target,b,'wallet fill',{
+    tradeId:f.tid, at:Number(f.time), received, side:f.side,
+    price:Number(f.px)||null, size:Number(f.sz), positionBefore:prior, positionAfter:after
+  });
 }
 async function compare(){
   const r=await json('https://raw.githubusercontent.com/Achi1984/meridian/paper-dashboard-data/short-radar.json');
