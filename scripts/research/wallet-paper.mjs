@@ -110,15 +110,26 @@ async function fill(wallet,f,received){
 }
 async function compare(){
   const r=await json('https://raw.githubusercontent.com/Achi1984/meridian/paper-dashboard-data/short-radar.json');
-  const arm=r.marketTrend.entryComparison.pullback, c=state.confirmation;
+  const study=r.marketTrend.entryComparison;
+  const arm=study.pullback, c=state.confirmation;
+  const entries=new Map((study.journal??[]).filter(row=>row.pullback==='entered')
+    .map(row=>[row.quote?.observedAt,row]));
+  await queue;
   for(const trade of [...(arm.trades??[]),...(arm.position?[arm.position]:[])]){
     if(trade.observedAt<state.start)continue;
     const id=String(trade.observedAt);
     if(!Object.hasOwn(c.decisions,id)){
-      const signal=state.signals.findLast(s=>s.coin==='BTC'&&s.side===trade.side&&
-        s.received<=trade.observedAt&&trade.observedAt-s.received<=900000);
-      const covered=state.windows.some(w=>w.start<=trade.observedAt-900000 && w.end>=trade.observedAt);
-      c.decisions[id]={side:trade.side,accepted:Boolean(signal),coverage:signal?'confirmed':covered?'observed':'incomplete',wallet:signal?.wallet,accounted:0};
+      const row=entries.get(trade.observedAt);
+      const cutoff=row?.decidedAt;
+      const verified=row?.close===trade.signalClose && row?.side===trade.side &&
+        Number.isSafeInteger(cutoff) && cutoff>=trade.signalClose && cutoff<=trade.observedAt;
+      // The next tick seals coverage for a newly published entry.
+      if(verified && window && cutoff>=window.start && cutoff>window.end)continue;
+      const signal=verified && state.signals.findLast(s=>s.coin==='BTC' && s.side===trade.side &&
+        s.received<=cutoff && cutoff-s.received<=900000);
+      const covered=verified && state.windows.some(w=>w.start<=cutoff-900000 && w.end>=cutoff);
+      c.decisions[id]={side:trade.side,accepted:Boolean(signal),coverage:signal?'confirmed':covered?'observed':'incomplete',
+        decisionAt:verified?cutoff:null,signalReceivedAt:signal?.received,wallet:signal?.wallet,accounted:0};
     }
     const decision=c.decisions[id];
     if(!decision.accepted)continue;
