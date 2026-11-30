@@ -194,6 +194,28 @@ function radarDetails(report, rows){
     const events=state.events??[];
     if(!events.some(e=>[e.direct?.status,e.retest?.status].some(status=>status==='open'||status==='closed')))note.textContent+=' · bisher kein Paper-Einstieg';
     panel.append(title,note);
+    if(venue==='OKX' && state.routes){
+      const routes=Object.entries(state.routes);
+      const matched=routes.filter(([,r])=>r.status==='matched').map(([symbol])=>symbol);
+      const mapping=document.createElement('small');
+      mapping.style.display='block';
+      mapping.textContent='Binance-Kandidaten mit OKX-Kontrakt · '+matched.length+' / '+routes.length+
+        (matched.length?' · '+matched.join(', '):'');
+      panel.append(mapping);
+      for(const event of active.filter(e=>e.crossDiscovery)){
+        const line=document.createElement('small');
+        line.style.display='block';
+        const labels={noQuote:'Ausführungskurs fehlt',invalidated:'Stop bereits überschritten',
+          insufficientDepth:'Orderbuch zu dünn',open:'Short offen',closed:'Short geschlossen',
+          expired:'Rücklauf abgelaufen',gap:'Scanlücke'};
+        const reason=event.retest?'Rücklauf · '+(labels[event.retest.status]??'unbekannt'):
+          event.direct?'Bruch · '+(labels[event.direct.status]??'unbekannt')+' · Rücklauf ausstehend':
+          !event.volumeConfirmedAt?'Volumenbestätigung ausstehend':
+          event.failedHigh?'Lokales Tief hält bisher':'Fehlausbruch ausstehend';
+        line.textContent=event.symbol+' · '+reason;
+        panel.append(line);
+      }
+    }
     for(const [key,label] of [['direct','Bruch'],['retest','Rücklauf']]){
       const legs=events.map(e=>e[key]).filter(Boolean);
       if(!legs.length)continue;

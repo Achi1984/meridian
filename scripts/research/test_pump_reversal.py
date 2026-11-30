@@ -30,3 +30,25 @@ class ReversalTest(unittest.TestCase):
         event["failedHigh"] = dict(stop=102,level=96)
         advance(event,bars,4*BAR,None)
         self.assertEqual(event["direct"]["status"],"noQuote")
+
+
+class RoutingTest(unittest.TestCase):
+    def test_route_requires_current_matching_contract_and_price(self):
+        from unittest.mock import patch
+        import pump_reversal as pump
+        clock = 18 * BAR
+        symbols = ["SPACE", "BTW", "OLD"]
+        contracts = [dict(instId=s+"-USDT-SWAP", state="live", ctType="linear",
+                          settleCcy="USDT", ctVal="1", ctValCcy=s) for s in symbols]
+        tickers = [dict(instId=row["instId"], open24h="1", last="1.1", ts=clock)
+                   for row in contracts]
+        discoveries = {s+"USDT":dict(at=clock, price=1.1, source="CoinGecko") for s in symbols+["EVAA"]}
+        discoveries["BTWUSDT"]["price"] = 2
+        discoveries["OLDUSDT"]["at"] -= BAR
+        state = {}
+        with patch.object(pump, "read", side_effect=[contracts,tickers]), patch.object(pump, "now", return_value=clock), patch.object(pump, "candles", side_effect=ValueError("fixture")):
+            pump.venue_scan("OKX",state,clock,discoveries)
+        self.assertEqual([e["symbol"] for e in state["events"]], ["SPACE-USDT-SWAP"])
+        self.assertEqual(state["routes"]["EVAAUSDT"]["status"], "noCurrentMatch")
+        self.assertEqual(state["routes"]["BTWUSDT"]["status"], "priceMismatch")
+        self.assertEqual(state["routes"]["OLDUSDT"]["status"], "staleDiscovery")
