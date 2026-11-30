@@ -97,6 +97,17 @@ function compoundRows(report,previous){
     comparison.textContent='Vergleich mit 5 USDT Fixrisiko · PnL '+signedMoney.format(number(fixed.equity)-1000)+
       ' USDT · max. Drawdown '+percent(number(fixed.drawdown));
     details.append(summary);
+    if(side==='Long' && report.longStopComparison?.arms){
+      const study=report.longStopComparison;
+      const line=document.createElement('p');
+      line.textContent='Stop-Vergleich ab '+localTime.format(study.start)+' Wien · '+
+        [['control','Bisherig'],['protected','Einstand nach 1R']].map(([key,label])=>{
+          const arm=study.arms[key];
+          return label+' '+signedMoney.format(number(arm.compound.equity)-1000)+' USDT ('+
+            count(arm.compound.closed)+' geschlossen'+(arm.position?', offen':'')+')';
+        }).join(' · ');
+      details.append(line);
+    }
     if(Number.isFinite(bot.decision?.closeMs)){
       const stamp=document.createElement('p');
       stamp.textContent='Ausgewerteter Kerzenschluss · '+localTime.format(bot.decision.closeMs)+' Wien';
@@ -550,7 +561,7 @@ export function createOkxOverview(fibonacci){
           'wallet-paper':Object.keys(report.copy?.positions??{}).length || Object.values(report.confirmation?.decisions??{}).some(d=>d.accepted&&!d.closed),
           'short-radar':report.marketTrend?.daytrader?.position || Object.values(report.marketTrend?.entryComparison??{}).some(arm=>arm?.position),
           'btc-scalp-paper':report.position,
-          'btc-compound-paper':Object.values(report.bots??{}).some(bot=>bot.position),
+          'btc-compound-paper':[...Object.values(report.bots??{}),...Object.values(report.longStopComparison?.arms??{})].some(bot=>bot.position),
           'fib-swing-paper':Object.values(report.arms??{}).some(arm=>arm.position),
           'okx-filter-demo':Object.values(report.sessions??{}).some(t=>t.demoFilled && t.state!=='closed'),
           'okx-rejection-paper':report.historyFilter?.open || report.control?.open,

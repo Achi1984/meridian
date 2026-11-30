@@ -102,7 +102,7 @@ def trail(history,t,sign):
             else min(b[2] for b in window[1:])+3*atr)
 
 
-def step(bot, history, t, sign, rate, funding_known=True, observed_at=None):
+def step(bot, history, t, sign, rate, funding_known=True, observed_at=None, protect_gain=False):
     o,h,l,c = history[t]
     p = bot["position"]
     if p:
@@ -124,6 +124,8 @@ def step(bot, history, t, sign, rate, funding_known=True, observed_at=None):
             if min(qty.values())>0:
                 reason = "Position eröffnet"
                 p = bot["position"] = dict(at=t,entry=entry,stop=stop,qty=qty,fundingPerBTC=0.,unverifiedFundingHours=[])
+                if protect_gain:
+                    p["initialDistance"] = sign*(entry-stop)
                 if observed_at is not None:
                     p["entryObservedAt"] = observed_at
     hit = p and (l<=p["stop"] if sign==1 else h>=p["stop"])
@@ -155,6 +157,10 @@ def step(bot, history, t, sign, rate, funding_known=True, observed_at=None):
             bot["position"] = None
         else:
             level = trail(history,t,sign)
+            if protect_gain and sign*(c-p["entry"]) >= p["initialDistance"]:
+                # Install after this close; next bar can gap through the stop.
+                flat = p["entry"]*(1+sign*FEE)/((1-sign*FEE)*(1-sign*SLIP))
+                level = max(level,flat) if sign==1 else min(level,flat)
             p["stop"] = max(p["stop"],level) if sign==1 else min(p["stop"],level)
     bot["decision"] = {"closeMs": t+HOUR, "reason": reason}
 
@@ -185,11 +191,21 @@ def main():
         raise ValueError("invalid funding schedule")
     if observed < due and [observed, due] not in schedules:
         schedules.append([observed, due])
+    if "longStopComparison" not in report:
+        start = (now+HOUR-1)//HOUR*HOUR
+        report["longStopComparison"] = dict(start=start, arms={
+            name: cohort(start)["bots"]["Long"] for name in ("control", "protected")})
+    study = report["longStopComparison"]
     for t in range(first,end,HOUR):
         for side,sign in (("Long",1),("Short",-1)):
             bot = report["bots"][side]
             rate, known = funding_for_hour(t, rates, schedules) if bot["position"] else (0., True)
             step(bot,bars,t,sign,rate,known,observed_at=int(time.time()*1000))
+        if t >= study["start"]:
+            for name, arm in study["arms"].items():
+                rate, known = funding_for_hour(t, rates, schedules) if arm["position"] else (0., True)
+                step(arm, bars, t, 1, rate, known, observed_at=int(time.time()*1000),
+                     protect_gain=name == "protected")
         report["cursor"] = t+HOUR
     report["fundingSchedules"] = [item for item in schedules if item[1] >= report["cursor"]]
     report["asOf"] = int(time.time()*1000)
