@@ -58,6 +58,16 @@ class CompoundTest(unittest.TestCase):
                 self.assertLess(trade["net"]["fixed"],-5)
                 self.assertGreater(bot["fixed"]["drawdown"],0)
 
+    def test_protected_long_installs_cost_adjusted_stop_after_close(self):
+        arm = model.cohort(0)["bots"]["Long"]
+        with patch.object(model, "setup", return_value=(95, "Signal bestätigt")), patch.object(model, "trail", return_value=95):
+            model.step(arm, {0:(100,108,97,106)}, 0, 1, 0, protect_gain=True)
+            self.assertEqual(arm["compound"]["closed"], 0)
+            self.assertGreater(arm["position"]["stop"], 100)
+            model.step(arm, {1:(104,105,99,102)}, 1, 1, 0, protect_gain=True)
+        self.assertAlmostEqual(arm["compound"]["balance"], 1000)
+        self.assertEqual(arm["compound"]["closed"], 1)
+
     def test_announced_settlement_requires_a_receipt_even_for_zero(self):
         schedule = [[10, 80]]
         self.assertEqual(model.funding_for_hour(40, {}, schedule), (0., True))
