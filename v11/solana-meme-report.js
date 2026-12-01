@@ -554,7 +554,7 @@ export function mountLiveScanner(section) {
   const reasons = {shortHistory:'Historie zu kurz', missing30mData:'30-Minuten-Daten lückenhaft',
     quoteUnavailable:'Quote fehlt', roundTripCost:'Rückverkauf zu teuer',
     tradeDataUnavailable:'Handelsdaten fehlen', marketDataUnavailable:'Marktdaten fehlen', outsidePairedTopTen:'Außerhalb der gemeinsamen Top 10'};
-  let latest, pending, timer, failed = false;
+  let latest, pending, failed = false;
   function mint(parent, c) {
     const link = add(parent, 'a', c.symbol || c.mint.slice(0,8));
     link.href = 'https://jup.ag/tokens/' + encodeURIComponent(c.mint);
@@ -564,12 +564,18 @@ export function mountLiveScanner(section) {
   }
   function render() {
     if (!latest) {
+      lamp(failed ? 'warn' : 'unknown', failed ? 'Scan nicht verfügbar' : 'Lade Scan …');
       status.textContent = failed ? 'Noch kein Scanner-Stand abrufbar.' : 'Scanner-Daten werden geladen …';
       return;
     }
     const age = Math.max(0, Math.floor((Date.now()/1000-latest.asOf)/60));
     status.className = age >= 30 || failed || latest.warnings.length ? 'paper-wait' : 'paper-live';
-    lamp(status.className === 'paper-live' ? 'on' : 'warn', status.className === 'paper-live' ? 'Scan aktuell' : 'Stand prüfen');
+    const ageLabel = age === 0 ? 'Scan gerade eben' : 'Scan vor ' + age + ' Min.';
+    const notes = [];
+    if (age >= 30) notes.push('veraltet');
+    if (failed) notes.push('Abruf fehlgeschlagen');
+    if (latest.warnings.length) notes.push('Quelle eingeschränkt');
+    lamp(notes.length ? 'warn' : 'on', [ageLabel, ...notes].join(' · '));
     if (!section.open) return;
     status.textContent = 'Vor ' + age + ' Min. · ' +
       latest.sampled + ' geprüft · ' + latest.qualified + ' in der Vorauswahl' +
@@ -656,11 +662,15 @@ export function mountLiveScanner(section) {
     finally { pending = false; render(); }
   }
   function activate() {
-    clearInterval(timer);
-    if (!section.open || doc.hidden) return;
-    void refresh();
-    timer = setInterval(refresh, 60000);
+    if (doc.hidden) return;
+    if (section.open) void refresh();
+    else if (latest) render();
   }
+  setInterval(() => {
+    if (doc.hidden || !section.getClientRects().length) return;
+    if (section.open) void refresh();
+    else if (latest) render();
+  }, 60000);
   select.addEventListener('change',render);
   section.addEventListener('toggle',activate);
   doc.addEventListener('visibilitychange',activate);
