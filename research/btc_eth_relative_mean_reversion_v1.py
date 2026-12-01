@@ -26,7 +26,7 @@ NOTIONAL_USDT = 100.0
 FEE_BPS_PER_FILL = 5.0
 PROXY_HALF_SPREAD_BPS_PER_FILL = 1.0
 BASE_IMPACT_BPS_PER_FILL = 1.0
-STRESS_INCREMENTAL_IMPACT_BPS_PER_FILL = 20.0
+STRESS_TOTAL_IMPACT_BPS_PER_FILL = 20.0
 CONTROL_SEED = 20261201
 CONTROL_DRAWS = 100
 
@@ -198,27 +198,13 @@ def _fill(asset, at, mid, order_side, quotes):
         spread_cost_per_unit = mid * PROXY_HALF_SPREAD_BPS_PER_FILL / 10_000.0
         quote_status = "proxy_invalid" if quote is None else "proxy_unavailable"
     if quote_status == "observed":
-        base = raw * (1.0 + order_side * BASE_IMPACT_BPS_PER_FILL / 10_000.0)
-        stressed = raw * (
-            1.0 + order_side
-            * (BASE_IMPACT_BPS_PER_FILL + STRESS_INCREMENTAL_IMPACT_BPS_PER_FILL)
-            / 10_000.0
+        base = raw + order_side * reference * BASE_IMPACT_BPS_PER_FILL / 10_000.0
+        stressed = (
+            raw + order_side * reference * STRESS_TOTAL_IMPACT_BPS_PER_FILL / 10_000.0
         )
     else:
-        base = reference * (
-            1.0 + order_side
-            * (PROXY_HALF_SPREAD_BPS_PER_FILL + BASE_IMPACT_BPS_PER_FILL)
-            / 10_000.0
-        )
-        stressed = reference * (
-            1.0 + order_side
-            * (
-                PROXY_HALF_SPREAD_BPS_PER_FILL
-                + BASE_IMPACT_BPS_PER_FILL
-                + STRESS_INCREMENTAL_IMPACT_BPS_PER_FILL
-            )
-            / 10_000.0
-        )
+        base = raw + order_side * reference * BASE_IMPACT_BPS_PER_FILL / 10_000.0
+        stressed = raw + order_side * reference * STRESS_TOTAL_IMPACT_BPS_PER_FILL / 10_000.0
     return {
         "reference": reference,
         "raw": raw,
@@ -259,29 +245,39 @@ def _evaluate_trade(trade_id, entry_index, exit_index, direction, rows, funding,
         fills[asset] = (entry, exit_fill)
 
     gross = fees = stress_fees = spread_cost = base_impact = stress_impact = 0.0
+    base_fill_cashflow = stress_fill_cashflow = 0.0
     quote_statuses = []
     for asset in ASSETS:
         position = positions[asset]
         quantity = quantities[asset]
         entry, exit_fill = fills[asset]
         gross += quantity * position * (exit_fill["reference"] - entry["reference"])
-        fees += quantity * (entry["base"] + exit_fill["base"]) * FEE_BPS_PER_FILL / 10_000.0
-        stress_fees += quantity * (entry["stress"] + exit_fill["stress"]) * FEE_BPS_PER_FILL / 10_000.0
+        base_fee = quantity * (entry["base"] + exit_fill["base"]) * FEE_BPS_PER_FILL / 10_000.0
+        stress_fee = quantity * (entry["stress"] + exit_fill["stress"]) * FEE_BPS_PER_FILL / 10_000.0
+        fees += base_fee
+        stress_fees += stress_fee
+        base_fill_cashflow += quantity * position * (exit_fill["base"] - entry["base"]) - base_fee
+        stress_fill_cashflow += (
+            quantity * position * (exit_fill["stress"] - entry["stress"]) - stress_fee
+        )
         spread_cost += quantity * (entry["spreadCostPerUnit"] + exit_fill["spreadCostPerUnit"])
         base_impact += quantity * (
             entry["baseImpactCostPerUnit"] + exit_fill["baseImpactCostPerUnit"]
         )
         stress_impact += quantity * (
-            abs(entry["stress"] - entry["base"]) + abs(exit_fill["stress"] - exit_fill["base"])
+            abs(entry["stress"] - entry["raw"]) + abs(exit_fill["stress"] - exit_fill["raw"])
         )
         quote_statuses.extend((entry["quoteStatus"], exit_fill["quoteStatus"]))
 
     funding_pnl, funding_error = _funding_result(
         entry_at, exit_at, positions, quantities, funding, coverage
     )
-    base_before_funding = gross - spread_cost - base_impact - fees
-    stress_before_funding = (
-        gross - spread_cost - base_impact - stress_impact - stress_fees
+    stress_incremental_impact = sum(
+        quantities[asset] * (
+            abs(fills[asset][0]["stress"] - fills[asset][0]["base"])
+            + abs(fills[asset][1]["stress"] - fills[asset][1]["base"])
+        )
+        for asset in ASSETS
     )
     complete = funding_error is None
     return {
@@ -299,11 +295,14 @@ def _evaluate_trade(trade_id, entry_index, exit_index, direction, rows, funding,
         "spreadCostUSDT": spread_cost,
         "baseImpactCostUSDT": base_impact,
         "feeCostUSDT": fees,
+        "baseFillCashflowUSDT": base_fill_cashflow,
+        "stressImpactCostUSDT": stress_impact,
+        "stressIncrementalImpactUSDT": stress_incremental_impact,
+        "stressFeeCostUSDT": stress_fees,
+        "stressFillCashflowUSDT": stress_fill_cashflow,
         "fundingPnlUSDT": funding_pnl,
-        "netUSDT": base_before_funding + funding_pnl if complete else None,
-        "stressNetUSDT": stress_before_funding - stress_impact + funding_pnl
-        if complete else None,
-        "stressIncrementalImpactUSDT": stress_impact,
+        "netUSDT": base_fill_cashflow + funding_pnl if complete else None,
+        "stressNetUSDT": stress_fill_cashflow + funding_pnl if complete else None,
         "quoteEvidence": "observed" if all(s == "observed" for s in quote_statuses) else "proxy_or_missing",
         "quoteFallbackFills": sum(s != "observed" for s in quote_statuses),
         "costEvidenceComplete": complete,
@@ -671,10 +670,8 @@ def replay(payload, *, seed=CONTROL_SEED, control_draws=CONTROL_DRAWS):
             "proxy": "synchronized candle open; exact-time bid/ask used when supplied",
             "proxyHalfSpreadBpsPerFill": PROXY_HALF_SPREAD_BPS_PER_FILL,
             "baseImpactBpsPerFill": BASE_IMPACT_BPS_PER_FILL,
-            "stressImpactBpsPerFill": (
-                BASE_IMPACT_BPS_PER_FILL + STRESS_INCREMENTAL_IMPACT_BPS_PER_FILL
-            ),
-            "stressImpactIsIncremental": True,
+            "stressImpactBpsPerFill": STRESS_TOTAL_IMPACT_BPS_PER_FILL,
+            "stressImpactIsTotalPerFill": True,
             "feeBpsPerFill": FEE_BPS_PER_FILL,
             "observedFeesOrExecutionCosts": False,
             "quotesAbsentAre": "explicit candle-open proxy fills, not zero spread or observed quotes",

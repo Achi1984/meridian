@@ -8,6 +8,12 @@ from btc_eth_relative_mean_reversion_v1 import (
     BTC,
     CONTROL_SEED,
     ETH,
+    FEE_BPS_PER_FILL,
+    PROXY_HALF_SPREAD_BPS_PER_FILL,
+    BASE_IMPACT_BPS_PER_FILL,
+    STRESS_TOTAL_IMPACT_BPS_PER_FILL,
+    NOTIONAL_USDT,
+    _evaluate_trade,
     _fill,
     replay,
 )
@@ -91,8 +97,106 @@ class BtcEthRelativeMeanReversionTests(unittest.TestCase):
 
         self.assertAlmostEqual(fill["raw"], 100.01, places=10)
         self.assertAlmostEqual(fill["base"], 100.02, places=10)
-        self.assertAlmostEqual(fill["stress"], 100.22, places=10)
+        self.assertAlmostEqual(fill["stress"], 100.21, places=10)
         self.assertAlmostEqual(fill["baseImpactCostPerUnit"], 0.01, places=10)
+
+    def test_stress_net_is_direct_four_fill_cashflow_for_both_directions(self):
+        rows = [
+            {"time": 0, BTC: {"open": 100.0}, ETH: {"open": 100.0}},
+            {"time": BAR_MS, BTC: {"open": 100.0}, ETH: {"open": 100.0}},
+        ]
+        funding = {BTC: [], ETH: []}
+        coverage = {
+            asset: {"start": 0, "end": BAR_MS}
+            for asset in (BTC, ETH)
+        }
+
+        for quote_mode in ("observed_flat", "observed_spread", "proxy"):
+            observed = quote_mode != "proxy"
+            quotes = {BTC: {}, ETH: {}}
+            if quote_mode == "observed_flat":
+                quotes = {
+                    asset: {0: (100.0, 100.0), BAR_MS: (100.0, 100.0)}
+                    for asset in (BTC, ETH)
+                }
+            elif quote_mode == "observed_spread":
+                quotes = {
+                    asset: {0: (99.99, 100.01), BAR_MS: (99.99, 100.01)}
+                    for asset in (BTC, ETH)
+                }
+            for direction in (-1, 1):
+                with self.subTest(quote_mode=quote_mode, direction=direction):
+                    trade = _evaluate_trade(
+                        "stress-cashflow", 0, 1, direction, rows,
+                        funding, coverage, quotes, "TEST",
+                    )
+                    expected_base = expected_stress = expected_stress_impact = expected_stress_fees = 0.0
+                    positions = {BTC: -direction, ETH: direction}
+                    for asset, position in positions.items():
+                        entry_side, exit_side = position, -position
+                        mid = 100.0
+
+                        def fill_price(side, level):
+                            if observed:
+                                bid, ask = (100.0, 100.0) if quote_mode == "observed_flat" else (99.99, 100.01)
+                                raw = ask if side > 0 else bid
+                            else:
+                                raw = mid * (
+                                    1.0 + side * PROXY_HALF_SPREAD_BPS_PER_FILL / 10_000.0
+                                )
+                            if level == "base":
+                                return raw + side * mid * BASE_IMPACT_BPS_PER_FILL / 10_000.0
+                            if level == "stress":
+                                return raw + side * mid * STRESS_TOTAL_IMPACT_BPS_PER_FILL / 10_000.0
+                            return raw
+
+                        entry_base = fill_price(entry_side, "base")
+                        quantity = NOTIONAL_USDT / entry_base
+                        exit_base = fill_price(exit_side, "base")
+                        entry_stress = fill_price(entry_side, "stress")
+                        exit_stress = fill_price(exit_side, "stress")
+                        expected_base += quantity * position * (exit_base - entry_base)
+                        expected_base -= quantity * (entry_base + exit_base) * FEE_BPS_PER_FILL / 10_000.0
+                        expected_stress += quantity * position * (exit_stress - entry_stress)
+                        expected_stress -= (
+                            quantity * (entry_stress + exit_stress) * FEE_BPS_PER_FILL / 10_000.0
+                        )
+                        expected_stress_fees += (
+                            quantity * (entry_stress + exit_stress) * FEE_BPS_PER_FILL / 10_000.0
+                        )
+                        expected_stress_impact += quantity * (
+                            abs(entry_stress - fill_price(entry_side, "raw"))
+                            + abs(exit_stress - fill_price(exit_side, "raw"))
+                        )
+
+                    self.assertAlmostEqual(trade["baseFillCashflowUSDT"], expected_base, places=10)
+                    self.assertAlmostEqual(trade["stressFillCashflowUSDT"], expected_stress, places=10)
+                    self.assertAlmostEqual(trade["netUSDT"], expected_base, places=10)
+                    self.assertAlmostEqual(trade["stressNetUSDT"], expected_stress, places=10)
+                    self.assertAlmostEqual(
+                        trade["stressImpactCostUSDT"], expected_stress_impact, places=10
+                    )
+                    self.assertAlmostEqual(trade["stressFeeCostUSDT"], expected_stress_fees, places=10)
+                    if quote_mode == "observed_flat":
+                        self.assertAlmostEqual(trade["netUSDT"], -0.2400000024, places=10)
+                        self.assertAlmostEqual(trade["stressNetUSDT"], -1.00000001, places=10)
+                        self.assertAlmostEqual(
+                            trade["stressImpactCostUSDT"], 0.800000008, places=10
+                        )
+                    else:
+                        self.assertAlmostEqual(trade["netUSDT"], -0.2800000112, places=10)
+                        self.assertAlmostEqual(trade["stressNetUSDT"], -1.0400000416, places=10)
+                        self.assertAlmostEqual(
+                            trade["stressImpactCostUSDT"], 0.800000032, places=10
+                        )
+                    if quote_mode == "observed_spread":
+                        self.assertGreater(trade["spreadCostUSDT"], 0)
+                    self.assertAlmostEqual(
+                        trade["stressNetUSDT"],
+                        trade["stressFillCashflowUSDT"] + trade["fundingPnlUSDT"],
+                        places=10,
+                    )
+
     def test_missing_official_funding_is_not_zero(self):
         result = replay(fixture(funding_complete=False), control_draws=1)
         trade = next(trade for trade in result["signalTrades"] if trade["exitAt"] is not None)
