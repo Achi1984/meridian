@@ -258,7 +258,8 @@ def reconcile(keys, trade):
                     (o.get("algoClOrdId")==cid or o.get("algoId") in attached)]
             if len(linked)!=1:
                 return
-            algo=dict(instId=INSTRUMENT,algoClOrdId=cid,state="effective",ordIdList=[linked[0]["ordId"]])
+            algo=dict(instId=INSTRUMENT,algoId=linked[0].get("algoId"),algoClOrdId=cid,
+                      state="effective",ordIdList=[linked[0]["ordId"]])
             venue_trigger_confirmed = False
         trade["venueCheck"]["protection"]="effective"
     if algo["instId"]!=INSTRUMENT or algo["algoClOrdId"]!=trade["id"]+"P":

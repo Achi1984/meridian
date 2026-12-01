@@ -234,7 +234,8 @@ class JournalTraceTests(unittest.TestCase):
                     actualPx="58774", slTriggerPx="95", slTriggerPxType="mark")
         partial = dict(state="partially_filled")
         missing = fib.VenueError(200, "GET", "/order-algo", {"code":"51603","data":[]})
-        linked = dict(instId=fib.INSTRUMENT, state="filled", algoClOrdId="demo1P", ordId="exit1")
+        linked = dict(instId=fib.INSTRUMENT, algoId="algo1", state="filled",
+                      algoClOrdId="demo1P", ordId="exit1")
         fill = dict(ordId="exit1", state="filled", instId=fib.INSTRUMENT, side="sell",
                     accFillSz=str(fib.SIZE), feeCcy="USDC", avgPx="94", pnl="-0.02", fee="-0.01")
         replies = [[algo], [partial], [dict(algo, actualSide="", slTriggerPx=" ")], [partial],
@@ -254,6 +255,28 @@ class JournalTraceTests(unittest.TestCase):
         self.assertEqual(trade["okxExitTrigger"]["triggerTime"], "1500")
         self.assertEqual(trade["okxExitTrigger"]["actualPx"], "58774")
         self.assertEqual(trade["okxExitFill"]["avgPx"], "94")
+
+    def test_linked_fill_conflicting_algo_id_clears_trigger_attribution(self):
+        trade = dict(id="demo1", side="buy", state="filled",
+                     okxExitTrigger={"algoId":"algo1","algoClOrdId":"demo1P","state":"effective",
+                                     "actualSide":"sl","triggerTime":"1500","actualPx":"58774"})
+        entry = dict(ordId="entry", state="filled", accFillSz=str(fib.SIZE),
+                     feeCcy="USDC", fee="-0.01", avgPx="100")
+        missing = fib.VenueError(200, "GET", "/order-algo", {"code":"51603","data":[]})
+        linked = dict(instId=fib.INSTRUMENT, algoId="algo2", state="filled",
+                      algoClOrdId="demo1P", ordId="exit1")
+        fill = dict(ordId="exit1", state="filled", instId=fib.INSTRUMENT, side="sell",
+                    accFillSz=str(fib.SIZE), feeCcy="USDC", avgPx="58774",
+                    pnl="-0.02", fee="-0.01")
+        replies = [[], [], [linked], [fill]]
+        with patch.object(fib, "read_order", return_value=entry), patch.object(
+                fib, "get", side_effect=[missing, *replies]):
+            trade = json.loads(json.dumps(trade))
+            fib.reconcile((), trade)
+
+        self.assertEqual((trade["state"], trade["exit"]), ("closed", "58774"))
+        self.assertNotIn("okxExitTrigger", trade)
+        self.assertEqual(trade["okxExitFill"]["avgPx"], "58774")
 
     def test_conflicting_algo_identity_does_not_merge_trigger_evidence(self):
         trade = dict(id="demo1", side="buy", state="reserved")
