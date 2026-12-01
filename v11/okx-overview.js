@@ -551,7 +551,7 @@ function scalpQuoteCoverage(audit,previous){
     result.textContent='Kein vergleichbares Ergebnis';
   }else if(Number.isFinite(audit.modeledNetUSDT)&&Number.isFinite(audit.quoteBasedNetUSDT)){
     result.textContent='Netto vor Funding · Modell '+signedMoney.format(audit.modeledNetUSDT)+
-      ' USDT · hypothetischer Orderbuchwert '+signedMoney.format(audit.quoteBasedNetUSDT)+' USDT (100 USDT Einsatz)';
+      ' USDT · hypothetischer Orderbuchwert '+signedMoney.format(audit.quoteBasedNetUSDT)+' USDT (gleiche Modellmenge aus 100 USDT · verfügbare Orderbuchmenge unbekannt)';
   }else{
     result.textContent='Vergleichswerte unvollständig';
   }

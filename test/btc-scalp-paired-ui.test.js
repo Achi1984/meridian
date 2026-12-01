@@ -101,5 +101,5 @@ test('scalper quote coverage renders legacy, unpaired and measured timeout resul
     modeledNetUSDT:-0.5,quoteBasedNetUSDT:-0.75});
   const onePairText=text(onePair.children.find(node=>node.dataset.comparison==='scalp-quotes'));
   assert.match(onePairText,/Quote-Paare · 1 von 2 auswertbaren Timeout-Trades/);
-  assert.match(onePairText,/Netto vor Funding · Modell -0,50 USDT · hypothetischer Orderbuchwert -0,75 USDT \(100 USDT Einsatz\)/);
+  assert.match(onePairText,/Netto vor Funding · Modell -0,50 USDT · hypothetischer Orderbuchwert -0,75 USDT \(gleiche Modellmenge aus 100 USDT · verfügbare Orderbuchmenge unbekannt\)/);
 });
