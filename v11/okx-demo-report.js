@@ -22,11 +22,12 @@ export function fibExitEvidence(paperTrade, demoTrades, interval) {
   const configuredLevels=[];
   const triggerDetails=[];
   const trigger=order?.okxExitTrigger;
+  const config=order?.okxExitConfig??trigger;
   const value = raw => typeof raw === 'string' ? raw.trim() :
     Number.isFinite(raw) ? String(raw) : '';
   for (const [label, price, type] of [
-    ['Take-Profit', trigger?.tpTriggerPx, trigger?.tpTriggerPxType],
-    ['Stop-Loss', trigger?.slTriggerPx, trigger?.slTriggerPxType]
+    ['Take-Profit', config?.tpTriggerPx, config?.tpTriggerPxType],
+    ['Stop-Loss', config?.slTriggerPx, config?.slTriggerPxType]
   ]) {
     if (value(price)) configuredLevels.push(label+' '+value(price)+(value(type)?' ('+value(type)+')':''));
   }
