@@ -1,5 +1,7 @@
-import json
 from copy import deepcopy
+import json
+import sys
+from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import patch
 import btc_scalp_paper as bot
@@ -69,3 +71,102 @@ class CoverageTest(TestCase):
         group=state["entryTimingResults"]["unknown"]
         self.assertEqual(group["closed"],1)
         self.assertAlmostEqual(group["pnl"],state["balance"]-999.)
+
+    def test_round_trip_comparison_uses_side_correct_quotes_and_fixed_notional(self):
+        minute=bot.M
+        trades=[
+            dict(at=0,side=1,entry=100,exitBar=5*minute,exit=101,pnl=.4,reason="timeout"),
+            dict(at=20*minute,side=-1,entry=100,exitBar=25*minute,exit=99,pnl=-.2,reason="timeout"),
+        ]
+        def sample(close,side,bid,ask):
+            return dict(signalClose=close,side=side,timely=True,
+                        observedAt=close+750,bid=bid,ask=ask)
+        state=dict(trades=trades,quoteAudit=dict(observations=[
+            sample(0,1,99,101),
+            sample(6*minute,0,102,103),
+            sample(20*minute,-1,99,100),
+            sample(26*minute,0,97,98),
+        ]))
+
+        result=bot.quote_round_trip_comparison(state)
+
+        self.assertEqual(result["status"],"hypothetical_only")
+        self.assertEqual(result["observedExecutions"],0)
+        self.assertEqual((result["eligibleClosedTrades"],result["paired"]),(2,2))
+        self.assertEqual((result["missingEntry"],result["missingExit"]),(0,0))
+        self.assertAlmostEqual(result["modeledNetUSDT"],.2)
+        self.assertAlmostEqual(result["quoteBasedNetUSDT"],1.68)
+        self.assertAlmostEqual(result["differenceUSDT"],1.48)
+
+    def test_round_trip_comparison_excludes_late_missing_and_same_minute_exit_quotes(self):
+        minute=bot.M
+        trade=dict(at=0,side=1,entry=100,exitBar=minute,exit=101,pnl=.4,reason="timeout")
+        def sample(close,observed_at,side=0,timely=True):
+            return dict(signalClose=close,side=side,timely=timely,
+                        observedAt=observed_at,bid=100,ask=101)
+        state=dict(trades=[trade],quoteAudit=dict(observations=[
+            sample(0,10_001,side=1,timely=False),
+            sample(minute,minute+750),
+            sample(2*minute,2*minute+10_001,timely=False),
+        ]))
+
+        result=bot.quote_round_trip_comparison(state)
+
+        self.assertEqual(result["eligibleClosedTrades"],1)
+        self.assertEqual((result["missingEntry"],result["missingExit"],result["paired"]),(1,1,0))
+        self.assertIsNone(result["quoteBasedNetUSDT"])
+        self.assertIsNone(result["differenceUSDT"])
+
+        state["quoteAudit"]["observations"]=[
+            sample(0,750,side=1),
+            sample(minute,minute+750),
+            sample(2*minute,2*minute),
+        ]
+        result=bot.quote_round_trip_comparison(state)
+        self.assertEqual((result["missingExit"],result["paired"]),(1,0))
+        state["quoteAudit"]["observations"][-1]=sample(2*minute,2*minute+1)
+        result=bot.quote_round_trip_comparison(state)
+        self.assertEqual((result["missingExit"],result["paired"]),(0,1))
+
+    def test_round_trip_comparison_resumes_from_serialized_quote_observations(self):
+        minute=bot.M
+        trade=dict(at=0,side=-1,entry=100,exitBar=minute,exit=99,pnl=.3,reason="timeout")
+        entry=dict(signalClose=0,side=-1,timely=True,observedAt=500,bid=99,ask=100)
+        exit_quote=dict(signalClose=2*minute,side=0,timely=True,
+                        observedAt=2*minute+1,bid=98,ask=99)
+        state=dict(trades=[trade],quoteAudit=dict(observations=[entry]))
+        partial=bot.quote_round_trip_comparison(state)
+        self.assertEqual((partial["missingExit"],partial["paired"]),(1,0))
+
+        restored=json.loads(json.dumps(state))
+        restored["quoteAudit"]["observations"].append(exit_quote)
+        result=bot.quote_round_trip_comparison(restored)
+        self.assertEqual((result["eligibleClosedTrades"],result["paired"]),(1,1))
+        self.assertEqual(result["observedExecutions"],0)
+        self.assertEqual(bot.quote_round_trip_comparison(restored),result)
+        restored["trades"].append(dict(trade))
+        duplicate=bot.quote_round_trip_comparison(restored)
+        self.assertEqual((duplicate["eligibleClosedTrades"],duplicate["paired"]),(0,0))
+        self.assertEqual(duplicate["ambiguousClosedTrades"],2)
+
+    def test_observe_quote_retains_timely_zero_signal_minutes_across_restart(self):
+        minute=bot.M
+        close=120*minute
+        clock=[close-500]
+        bars={t:(100,101,99,100,1) for t in range(close-21*minute,close,minute)}
+        book=lambda symbol,minimum:dict(at=close+700,observedAt=close+800,bid=99,ask=101)
+        sleep=lambda seconds:clock.__setitem__(0,clock[0]+int(seconds*1000))
+        state={}
+        with patch.dict(sys.modules,{"short_radar":SimpleNamespace(book=book)}), \
+             patch.object(bot,"candles",return_value=bars), \
+             patch.object(bot.time,"time",side_effect=lambda:clock[0]/1000), \
+             patch.object(bot.time,"sleep",side_effect=sleep):
+            bot.observe_quote(state)
+
+        audit=state["quoteAudit"]
+        self.assertEqual(len(audit["observations"]),1)
+        self.assertEqual(audit["observations"][0]["signalClose"],close)
+        self.assertEqual(audit["observations"][0]["side"],0)
+        self.assertEqual(audit["observations"][0]["observedAt"],close+800)
+        restored=json.loads(json.dumps(state))
+        self.assertEqual(restored["quoteAudit"]["observations"],audit["observations"])
