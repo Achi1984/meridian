@@ -103,7 +103,7 @@ def settle(account, orders, bar, scale, open_buys=None):
     return account["cash"]+account["btc"]*close
 
 
-def simulate(bars):
+def simulate(bars, *, include_accounts=False):
     cut=7*96
     # k-nearest-neighbor training examples: incremental one-bar quote P/L versus holding.
     examples=[]
@@ -146,8 +146,11 @@ def simulate(bars):
         results[name]["drawdownFraction"] = account["drawdownFraction"]
         results[name]["fees"] = round(account["fees"], 6)
         results[name]["vsHold"] = round(account["equity"] - hold_equity, 2)
-    return {"accounts": results, "holdEquity": round(hold_equity, 2),
-            "decisions":decisions,"trainingFills":len(examples),"bars":max(0,len(bars)-cut)}
+    report = {"accounts": results, "holdEquity": round(hold_equity, 2),
+              "decisions":decisions,"trainingFills":len(examples),"bars":max(0,len(bars)-cut)}
+    if include_accounts:
+        report["accountStates"] = {name: dict(account) for name, account in accounts.items()}
+    return report
 
 
 if __name__=="__main__":
