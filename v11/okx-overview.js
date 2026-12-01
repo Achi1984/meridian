@@ -513,14 +513,17 @@ function scalpCostDetails(paired){
 function scalpQuoteCoverage(audit,previous){
   if(!audit||typeof audit!=='object')return null;
   const observed=audit.observedExecutions;
-  const label='Timeout-Quotes · '+
-    (audit.coverageMode==='opportunistic_observation_cadence'?'stichprobenartige Abdeckung':'Abdeckung unbekannt')+
+  const coverage={
+    opportunistic_observation_cadence:'stichprobenartige Abdeckung',
+    opportunistic_entries_with_targeted_timeout_exits:'Einstiege stichprobenartig · Timeout-Quotes gezielt ergänzt'
+  }[audit.coverageMode];
+  const label='Timeout-Quotes · '+(coverage||'Abdeckung unbekannt')+
     ' · '+(observed===0?'0 beobachtete Ausführungen':'Ausführungen unbekannt');
   const details=comparison(label,previous,'scalp-quotes');
 
   const validCount=value=>Number.isSafeInteger(value)&&value>=0;
   const {eligibleClosedTrades,missingEntry,missingExit,paired}=audit;
-  if(audit.status!=='hypothetical_only'||audit.coverageMode!=='opportunistic_observation_cadence'||
+  if(audit.status!=='hypothetical_only'||typeof coverage!=='string'||
       observed!==0||![eligibleClosedTrades,missingEntry,missingExit,paired].every(validCount)||
       paired>eligibleClosedTrades||missingEntry>eligibleClosedTrades||missingExit>eligibleClosedTrades){
     const note=document.createElement('p');

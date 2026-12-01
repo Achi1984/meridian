@@ -1,5 +1,6 @@
 """BTC spot-price long/short paper proxy on BTC-USDT-SWAP one-minute OHLCV."""
 import json
+import os
 import time
 from datetime import datetime, timezone
 from math import fsum, isfinite
@@ -10,6 +11,7 @@ from okx_rejection_paper import read
 
 M = 60_000
 QUOTE_OBSERVATION_LIMIT = 512
+TARGETED_EXIT = "targeted_timeout_exit"
 
 
 def candles(start,end):
@@ -66,6 +68,36 @@ def activity_decision(study, history, observed_at):
                 cohort="qualifying" if fraction >= study["minRangeFraction"] else "skipped")
 
 
+def observed_quote(samples, signal_close, side=None, exit_for=None):
+    for sample in samples:
+        if not isinstance(sample, dict):
+            continue
+        observed_at = sample.get("observedAt")
+        bid, ask = sample.get("bid"), sample.get("ask")
+        if (
+            sample.get("signalClose") != signal_close
+            or sample.get("timely") is not True
+            or not isinstance(observed_at, int)
+            or isinstance(observed_at, bool)
+            or not signal_close <= observed_at <= signal_close + 10_000
+            or (side is not None and sample.get("side") != side)
+            or (exit_for is not None and observed_at <= signal_close)
+            or (sample.get("source") == TARGETED_EXIT and
+                (exit_for is None or sample.get("forSignalClose") != exit_for
+                 or type(sample.get("at")) is not int or not signal_close < sample["at"] <= observed_at))
+            or not isinstance(bid, (int, float))
+            or isinstance(bid, bool)
+            or not isfinite(bid)
+            or not isinstance(ask, (int, float))
+            or isinstance(ask, bool)
+            or not isfinite(ask)
+            or not 0 < bid <= ask
+        ):
+            continue
+        return sample
+    return None
+
+
 def quote_round_trip_comparison(state):
     audit = state.get("quoteAudit", {})
     observations = audit.get("observations", []) if isinstance(audit, dict) else []
@@ -78,31 +110,6 @@ def quote_round_trip_comparison(state):
     observations = observations if isinstance(observations, list) else []
     legacy_signals = legacy_signals if isinstance(legacy_signals, list) else []
     samples = [sample for sample in observations + legacy_signals if isinstance(sample, dict)]
-
-    def quote_at(signal_close, side=None):
-        if not has_admission or signal_close < prospective_start:
-            return None
-        for sample in samples:
-            observed_at = sample.get("observedAt")
-            bid, ask = sample.get("bid"), sample.get("ask")
-            if (
-                sample.get("signalClose") != signal_close
-                or sample.get("timely") is not True
-                or not isinstance(observed_at, int)
-                or isinstance(observed_at, bool)
-                or not signal_close <= observed_at <= signal_close + 10_000
-                or (side is not None and sample.get("side") != side)
-                or not isinstance(bid, (int, float))
-                or isinstance(bid, bool)
-                or not isfinite(bid)
-                or not isinstance(ask, (int, float))
-                or isinstance(ask, bool)
-                or not isfinite(ask)
-                or not 0 < bid <= ask
-            ):
-                continue
-            return sample
-        return None
 
     candidates = {}
     occurrences = {}
@@ -156,11 +163,9 @@ def quote_round_trip_comparison(state):
     missing_entry = missing_exit = 0
     for trade in eligible:
         side, entry, at = trade["side"], trade["entry"], trade["at"]
-        entry_sample = quote_at(at, side)
+        entry_sample = observed_quote(samples, at, side)
         exit_close = trade["exitBar"] + M
-        exit_sample = quote_at(exit_close)
-        if exit_sample is not None and exit_sample["observedAt"] <= exit_close:
-            exit_sample = None
+        exit_sample = observed_quote(samples, exit_close, exit_for=at)
         if entry_sample is None:
             missing_entry += 1
         if exit_sample is None:
@@ -181,7 +186,9 @@ def quote_round_trip_comparison(state):
         "status": "hypothetical_only",
         "basis": "Hypothetical net before funding; identical modeled quantity (100 USDT / modeled entry), with quote notionals varying at observed top-of-book prices",
         "quoteSizeBasis": "Top-of-book bid/ask only; available size is unmeasured",
-        "coverageMode": "opportunistic_observation_cadence",
+        "coverageMode": ("opportunistic_entries_with_targeted_timeout_exits"
+                         if any(s.get("source") == TARGETED_EXIT for s in observations
+                                if isinstance(s, dict)) else "opportunistic_observation_cadence"),
         "prospectiveStart": prospective_start if has_admission else None,
         "observedExecutions": 0,
         "eligibleClosedTrades": len(eligible),
@@ -380,6 +387,7 @@ def observe_quote(state):
     if audit.get("last",{}).get("signalClose")==close:
         audit["roundTripComparison"] = quote_round_trip_comparison(state)
         return
+    fresh_entry = None
     try:
         data=candles(close-21*M,close)
         # The venue can publish the confirmed candle just after the minute turns.
@@ -404,6 +412,7 @@ def observe_quote(state):
         if not any(row.get("signalClose") == close for row in audit["observations"] if isinstance(row, dict)):
             audit["observations"]=(audit["observations"]+[sample])[-QUOTE_OBSERVATION_LIMIT:]
         if side and timely:
+            fresh_entry = sample
             audit["signalsWithQuote"]+=1
             audit["signals"]=(audit["signals"]+[dict(sample,entryQuote=quote["ask"] if side==1 else quote["bid"])])[-100:]
         audit.pop("lastError",None)
@@ -411,11 +420,15 @@ def observe_quote(state):
         audit["errors"]+=1
         audit["lastError"]=dict(signalClose=close,reason=type(exc).__name__)
     audit["roundTripComparison"] = quote_round_trip_comparison(state)
+    return fresh_entry
 
 
 if __name__=="__main__":
     p=Path("prior-scalp.json")
     state=report(json.loads(p.read_text()) if p.exists() else {},int(time.time()*1000))
-    observe_quote(state)
+    fresh_entry = observe_quote(state)
+    receipt_path = os.environ.get("SCALP_ENTRY_RECEIPT")
+    if receipt_path:
+        Path(receipt_path).write_text(json.dumps(fresh_entry, allow_nan=False))
     measure_peaks(state)
     print(json.dumps(state,allow_nan=False))

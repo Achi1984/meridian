@@ -5,7 +5,7 @@ on:
     - cron: '6,21,36,51 * * * *'
   push:
     branches: [main]
-    paths: ['scripts/research/btc_scalp_paper.py', 'scripts/research/publish_btc_scalp.py', 'scripts/research/paper_dashboard_git.py', '.github/workflows/btc-scalp-paper.yml']
+    paths: ['scripts/research/btc_scalp_paper.py', 'scripts/research/sample_scalp_timeout.py', 'scripts/research/publish_btc_scalp.py', 'scripts/research/paper_dashboard_git.py', '.github/workflows/btc-scalp-paper.yml']
 permissions:
   contents: read
 concurrency: btc-scalp-paper
@@ -16,6 +16,10 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Set bounded quote observation window
+        run: |
+          echo "SCALP_EXIT_DEADLINE_MS=$(( ($(date +%s) + 18*60) * 1000 ))" >> "$GITHUB_ENV"
+          echo "SCALP_ENTRY_RECEIPT=$RUNNER_TEMP/scalp-entry-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.json" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -34,3 +38,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python scripts/research/publish_btc_scalp.py publish
+      - name: Observe a timely breakout's prospective timeout
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/research/sample_scalp_timeout.py
