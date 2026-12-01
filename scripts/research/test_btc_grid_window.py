@@ -86,8 +86,9 @@ class FrozenGridTests(unittest.TestCase):
 
     def test_future_bars_cannot_enter_training_or_first_quote_window(self):
         document = fixture(2)
-        for row in document["rows"][:study.TRAIN_BARS]:
-            row.update(high=102, low=98)
+        for i, row in enumerate(document["rows"][:study.TRAIN_BARS]):
+            row.update(high=101 if i % 10 == 0 else 100.4,
+                       low=99 if i % 10 == 0 else 99.6)
         for row in document["rows"][study.TRAIN_BARS:]:
             row.update(open=200, high=210, low=190, close=200)
         training_targets, training_windows, first_windows = [], [], []
@@ -108,7 +109,11 @@ class FrozenGridTests(unittest.TestCase):
         with patch.object(grid, "settle", side_effect=settle), patch.object(grid, "quotes", side_effect=quotes):
             report = study.evaluate(document, study.START + 2 * grid.BAR)
         self.assertEqual(len(training_targets), study.TRAIN_BARS - 16)
-        self.assertTrue(all(bar == (100, 102, 98, 100) for bar in training_targets))
+        self.assertEqual(training_targets, [
+            tuple(row[key] for key in ("open", "high", "low", "close"))
+            for row in document["rows"][16:study.TRAIN_BARS]
+        ])
+        self.assertGreater(report["trainingFills"], 0)
         self.assertTrue(all(bar[3] == 100 for window in training_windows + first_windows for bar in window))
         self.assertEqual(report["anchorPrice"], 100)
         self.assertEqual(report["initialInventory"]["model"]["btc"], 5)
@@ -119,6 +124,17 @@ class FrozenGridTests(unittest.TestCase):
         other = study.evaluate(changed, study.START + 2 * grid.BAR)
         self.assertEqual(report["trainingFills"], other["trainingFills"])
         self.assertEqual(report["initialInventory"], other["initialInventory"])
+
+    def test_nonzero_model_fills_are_distinguished_from_zero_sample(self):
+        document = fixture()
+        for i, row in enumerate(document["rows"]):
+            row.update(high=101 if i % 10 == 0 else 100.4,
+                       low=99 if i % 10 == 0 else 99.6)
+        report = study.evaluate(document, study.END)
+        self.assertEqual(report["modelEvidence"], "fills_observed")
+        self.assertGreater(report["trainingFills"], 0)
+        self.assertGreater(report["arms"]["model"]["fills"], 0)
+        self.assertGreater(report["decisions"]["full"], 0)
 
     def test_collecting_zero_bars_and_end_cap(self):
         boundary = study.evaluate(fixture(0), study.START)
