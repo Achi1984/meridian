@@ -34,10 +34,16 @@ test('comparison exposes reported fills, missing trigger evidence, fees, funding
   const result = reconcileFibReport(evidence);
   const fifteenMinuteBuy = result.matches.find(match =>
     match.frame === '15m' && match.side === 'buy');
+  const fifteenMinuteSell = result.matches.find(match =>
+    match.frame === '15m' && match.side === 'sell');
   const thirtyMinuteBuy = result.matches.find(match => match.frame === '30m');
 
+  assert.ok(Math.abs(fifteenMinuteSell.paper.modelFees - 0.00602134) < 1e-12);
+  assert.ok(Math.abs(fifteenMinuteSell.entryDifference - 96.2) < 1e-8);
+  assert.ok(Math.abs(fifteenMinuteSell.exitDifference + 73.1) < 1e-8);
   assert.equal(fifteenMinuteBuy.paper.exit, '61821.4');
   assert.equal(fifteenMinuteBuy.demo.exitFill, 59592);
+  assert.ok(Math.abs(fifteenMinuteBuy.paper.modelFees - 0.00607107) < 1e-12);
   assert.equal(fifteenMinuteBuy.demo.entryFeeUSDC, '-0.00298275');
   assert.equal(fifteenMinuteBuy.demo.exitFeeUSDC, '-0.0029796');
   assert.equal(fifteenMinuteBuy.demo.fundingUSDC, '0');
@@ -49,6 +55,9 @@ test('comparison exposes reported fills, missing trigger evidence, fees, funding
   assert.ok(fifteenMinuteBuy.demo.normalizedNetPct < 0);
   assert.equal(thirtyMinuteBuy.demo.exitTrigger.state, 'live');
   assert.equal(thirtyMinuteBuy.demo.exitTrigger.actualSz, '0');
+  assert.ok(Math.abs(thirtyMinuteBuy.paper.modelFees - 0.00597955) < 1e-12);
+  assert.ok(Math.abs(thirtyMinuteBuy.entryDifference + 38.3) < 1e-8);
+  assert.ok(Math.abs(thirtyMinuteBuy.exitDifference + 474.4) < 1e-8);
   assert.ok(result.missingEvidence.some(item => item.includes('trigger cause remains unknown')));
 
   const report = renderFibReconciliation(result);
