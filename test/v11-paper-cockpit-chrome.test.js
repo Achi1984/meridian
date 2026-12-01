@@ -254,6 +254,8 @@ test('M11 Paper cockpit demo is responsive and keyboard accessible at five width
         assert.equal(await evaluate("document.querySelector('#overview-okx-filter-demo').contains(document.querySelector('#okx-demo-account'))"),true);
         assert.equal(await evaluate("document.querySelector('#overview-okx-rejection-paper').contains(document.querySelector('#okx-short-study'))"),true);
         assert.match(await evaluate("document.querySelector('#overview-btc-macd-forward').textContent"),/0 \/ 672 Viertelstundenkerzen/);
+        assert.match(await evaluate("document.querySelector('#overview-fib-confirmation-forward').textContent"),/0 von mindestens 50 Signalen/);
+        assert.match(await evaluate("document.querySelector('#overview-btc-macd-trend-paper').textContent"),/0 von mindestens 30 abgeschlossenen Vergleichen/);
         await evaluate("document.querySelector('#overview-btc-compound-paper').open=true");
         const compound=await evaluate(`Array.from(document.querySelectorAll('.compound-bot'),bot=>{
           const summary=bot.querySelector('summary');
