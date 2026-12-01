@@ -32,6 +32,17 @@ test('card separates modeled outcomes, observation count and absent observed PnL
   assert.equal(macd.children[1].className,'paper-loss');
   assert.equal(hold.children[1].className,'paper-gain');
   assert.match(progress.textContent,/2 \/ 672.*0 beobachtete.*Beobachteter PnL offen/);
+  assert.match(hold.children[2].textContent,/MACD minus Buy-and-Hold -0,35 USDT/);
+  assert.doesNotMatch(macd.children[2].textContent,/Realisiert|Ausstiegsgebühr/);
+  Object.assign(strategy,{netPnl:0.36,realizedNetPnl:0.60,unrealizedNetPnl:-0.24,estimatedOpenExitFees:0.08});
+  const [marked,comparison]=macdRows(report);
+  assert.match(marked.children[2].textContent,/Realisiert \+0,60 USDT · Offen -0,24 USDT \(inkl\. geschätzter Ausstiegsgebühr\)/);
+  assert.match(comparison.children[2].textContent,/MACD minus Buy-and-Hold \+0,25 USDT/);
+  const flat={...strategy,openSide:0,netPnl:0.11,realizedNetPnl:0.11,unrealizedNetPnl:0};
+  const [flatRow,tied]=macdRows({...report,comparison:{...report.comparison,modeled:{...report.comparison.modeled,crossover:flat}}});
+  assert.match(flatRow.children[2].textContent,/Realisiert \+0,11 USDT/);
+  assert.doesNotMatch(flatRow.children[2].textContent,/Ausstiegsgebühr/);
+  assert.match(tied.children[2].textContent,/MACD minus Buy-and-Hold 0,00 USDT/);
   strategy.openPosition={side:-1,entryAt:1796127300000,entryFill:61245.9617};
   assert.match(macdRows(report)[0].children[2].textContent,/Einstieg 61.245,96 USDT.*13:15 Wien/);
   strategy.barCount=baseline.barCount=0;

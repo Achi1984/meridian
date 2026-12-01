@@ -743,8 +743,16 @@ export function macdRows(report){
     positionLabel+=' · Einstieg '+money.format(position.entryFill)+' USDT am '+localTime.format(position.entryAt)+' Wien';
   }
   const trades=positionLabel+' · '+count(strategy.longTrades)+' Long · '+count(strategy.shortTrades)+' Short · '+count(strategy.closedTradeCount)+' geschlossen';
-  return [row('MACD · Modell',number(strategy.netPnl),'USDT',trades+' · vor Funding'),
-    row('Buy-and-Hold · Modell',number(baseline.netPnl),'USDT','Gleicher Zeitraum · vor Funding'),note];
+  const strategyNet=number(strategy.netPnl), holdNet=number(baseline.netPnl);
+  let breakdown='';
+  if(Number.isFinite(strategy.realizedNetPnl)&&Number.isFinite(strategy.unrealizedNetPnl)){
+    breakdown=' · Realisiert '+signedMoney.format(strategy.realizedNetPnl)+' USDT';
+    if(strategy.openSide!==0){
+      breakdown+=' · Offen '+signedMoney.format(strategy.unrealizedNetPnl)+' USDT (inkl. geschätzter Ausstiegsgebühr)';
+    }
+  }
+  return [row('MACD · Modell',strategyNet,'USDT',trades+breakdown+' · vor Funding'),
+    row('Buy-and-Hold · Modell',holdNet,'USDT','MACD minus Buy-and-Hold '+signedMoney.format(strategyNet-holdNet)+' USDT · vor Funding'),note];
 }
 
 export function createOkxOverview(fibonacci){
