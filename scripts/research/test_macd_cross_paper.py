@@ -446,6 +446,62 @@ class MacdCrossPaperTest(unittest.TestCase):
             report["comparison"]["modeled"]["crossover"]["netPnl"],
         )
 
+    def test_missed_window_terminal_render_does_not_discover_unobserved_signal(self):
+        start = 2_000_000_000_000 // BAR * BAR
+        data = warmup(start)
+        for index in range(674):
+            price = 100 * 1.001 ** index if index < 670 else 1.0
+            stamp = start + index * BAR
+            data[stamp] = candle(stamp, price, price)
+
+        late_end = start + 671 * BAR
+        gap_end = start + 674 * BAR
+        clock = {"value": start + 1_000}
+
+        def candles(_symbol, _bar, first, end):
+            if end == late_end:
+                clock["value"] = end + BAR + 500
+            return {stamp: row for stamp, row in data.items() if first <= stamp < end}
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "forward.json"
+            with patch.object(
+                    macd_cross_paper.time, "time",
+                    side_effect=lambda: clock["value"] / 1000), \
+                    patch.object(macd_cross_paper, "history", side_effect=candles):
+                for index in range(672):
+                    end = start + index * BAR
+                    clock["value"] = end + 1_000
+                    before_gap = macd_cross_paper.run(path, end)
+
+                before_state = load_state(path)
+                before = before_gap["comparison"]["modeled"]["crossover"]
+                clock["value"] = gap_end + 1_000
+                missed = macd_cross_paper.run(path, gap_end)
+                after = missed["comparison"]["modeled"]["crossover"]
+                state_after_gap = load_state(path)
+                readback = macd_cross_paper.run(path, gap_end)
+                state_after_readback = load_state(path)
+
+        self.assertEqual(before_gap["lastObservationAt"], late_end + BAR + 500)
+        self.assertEqual(before["signalCount"], 2)
+        self.assertIsNone(before["pendingSignal"])
+        self.assertEqual(missed["status"], "missed_observation_window")
+        self.assertEqual(after["signalCount"], before["signalCount"])
+        self.assertEqual(after["longSignals"], before["longSignals"])
+        self.assertEqual(after["shortSignals"], before["shortSignals"])
+        self.assertEqual(after["pendingSignal"], before["pendingSignal"])
+        self.assertEqual(after["trades"], before["trades"])
+        self.assertEqual(after["tradeCount"], before["tradeCount"])
+        self.assertEqual(after["netPnl"], before["netPnl"])
+        self.assertEqual(state_after_gap["signalObservations"], before_state["signalObservations"])
+        self.assertEqual(state_after_gap["lastObservationAt"], before_state["lastObservationAt"])
+        self.assertEqual(readback, missed)
+        self.assertEqual(
+            state_after_readback["terminalReport"],
+            state_after_gap["terminalReport"],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

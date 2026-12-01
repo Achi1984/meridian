@@ -297,6 +297,27 @@ def _comparison(state):
     }
 
 
+def _render(state, status, end_exclusive=None, missing_count=0, first_missing=None):
+    observed_end = state["lastObservedEnd"]
+    return {
+        "mode": "forward",
+        "ordersPlaced": False,
+        "replayResultsIncluded": False,
+        "status": status,
+        "forwardStart": state["forwardStart"],
+        "forwardEnd": state["forwardEnd"],
+        "admittedAt": state["admittedAt"],
+        "lastObservedEnd": observed_end,
+        "lastObservationAt": state["lastObservationAt"],
+        "endExclusive": observed_end if end_exclusive is None else end_exclusive,
+        "processedEndExclusive": state["lastBarAt"] + BAR,
+        "missingBarCount": missing_count,
+        "firstMissingBar": first_missing,
+        "rules": RULES,
+        "comparison": _comparison(state),
+    }
+
+
 def advance(state, rows, end, observed_at=None):
     _validate_state(state)
     if end % BAR or end < state["lastObservedEnd"]:
@@ -339,26 +360,10 @@ def advance(state, rows, end, observed_at=None):
     state["lastAttemptedEnd"] = end
     state["lastObservedEnd"] = end
     state["lastObservationAt"] = actual_observation_at
-    comparison = _comparison(state)
     complete = state["lastBarAt"] + BAR >= state["forwardEnd"]
-    return {
-        "mode": "forward",
-        "ordersPlaced": False,
-        "replayResultsIncluded": False,
-        "status": ("blocked_missing_bar" if blocked_at is not None else
-                   "complete" if complete else "collecting"),
-        "forwardStart": state["forwardStart"],
-        "forwardEnd": state["forwardEnd"],
-        "admittedAt": state["admittedAt"],
-        "lastObservedEnd": state["lastObservedEnd"],
-        "lastObservationAt": state["lastObservationAt"],
-        "endExclusive": end,
-        "processedEndExclusive": state["lastBarAt"] + BAR,
-        "missingBarCount": len(missing),
-        "firstMissingBar": blocked_at,
-        "rules": RULES,
-        "comparison": comparison,
-    }
+    status = ("blocked_missing_bar" if blocked_at is not None else
+              "complete" if complete else "collecting")
+    return _render(state, status, end, len(missing), blocked_at)
 
 
 def load_state(path):
@@ -403,8 +408,8 @@ def run(path, end):
         if end > state["lastObservedEnd"] + BAR:
             state["stoppedStatus"] = "missed_observation_window"
             state["stoppedAt"] = end
-            result = advance(state, {}, state["lastObservedEnd"])
-            result["status"] = state["stoppedStatus"]
+            result = _render(state, state["stoppedStatus"])
+            result["requestedEndExclusive"] = end
             state["terminalReport"] = deepcopy(result)
             save_state(path, state)
             return result
