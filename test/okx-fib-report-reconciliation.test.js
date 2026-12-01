@@ -58,11 +58,12 @@ test('comparison exposes reported fills, missing trigger evidence, fees, funding
   assert.ok(Math.abs(thirtyMinuteBuy.paper.modelFees - 0.00597955) < 1e-12);
   assert.ok(Math.abs(thirtyMinuteBuy.entryDifference + 38.3) < 1e-8);
   assert.ok(Math.abs(thirtyMinuteBuy.exitDifference + 474.4) < 1e-8);
-  assert.ok(result.missingEvidence.some(item => item.includes('trigger cause remains unknown')));
+  assert.ok(result.missingEvidence.some(item => item.includes('confirmed exit is not attributable')));
 
   const report = renderFibReconciliation(result);
   assert.match(report, /Paper only: 1H bar 1796004000000 buy/);
   assert.match(report, /assumes USDC ≈ USD/);
+  assert.match(report, /indicative only because demo size is inferred/);
   assert.match(report, /trigger\/configuration/);
 });
 

@@ -38,6 +38,7 @@ function pairedEvidence(paper, demo, paperSize, paperFeeRate) {
     ? gross / signedMove : null;
   const demoSize = impliedDemoSize > 0 ? impliedDemoSize : null;
   const demoNet = Number(demo.demoNetUSDC ?? demo.afterFees);
+  // Mirrors close_paper(): one fixed size and fee rate applied at entry and exit.
   const paperModelFees = paperEntry !== null && finitePositive(paper.exit) !== null &&
       paperSize !== null && paperFeeRate !== null
     ? (paperEntry + finitePositive(paper.exit)) * paperSize * paperFeeRate : null;
@@ -155,10 +156,11 @@ export function reconcileFibReport(report) {
     }
     if (match.demo.exitTrigger === null) {
       missingEvidence.push(`OKX trigger/configuration and venue exit reason are absent for ${signal}.`);
-    } else if (match.demo.exitTrigger.state !== 'effective' ||
-        !match.demo.exitTrigger.actualSide || !match.demo.exitTrigger.actualPx ||
+    } else if (match.demo.exitTrigger.state !== 'effective') {
+      missingEvidence.push(`Trigger state is ${match.demo.exitTrigger.state ?? 'unknown'} for ${signal}; the confirmed exit is not attributable to an effective trigger from this record.`);
+    } else if (!match.demo.exitTrigger.actualSide || !match.demo.exitTrigger.actualPx ||
         !match.demo.exitTrigger.triggerTime) {
-      missingEvidence.push(`Terminal trigger attribution is incomplete for ${signal}; trigger cause remains unknown.`);
+      missingEvidence.push(`Trigger is marked effective but side, price, or time is missing for ${signal}; exact trigger attribution remains unknown.`);
     }
   }
   if (matches.some(match => match.paper.netUsdEquivalent !== null)) {
@@ -198,7 +200,8 @@ export function renderFibReconciliation(result) {
     `- Report as-of: \`${new Date(result.asOf).toISOString()}\`.`,
     `- Source blob: \`${result.source?.gitBlobSha ?? 'not pinned'}\`; SHA-256: \`${result.source?.sha256 ?? 'not pinned'}\`.`,
     '- Method: closed records only; exact frame + bar + side identity; existing `matchFibDemo()` rejects non-unique demo identities.',
-    '- Normalized net return = reported net / (USD entry price × BTC size) × 100. Paper uses report `valuation.sizeBTC`; demo size is inferred from gross PnL. Comparing the resulting percentages assumes USDC ≈ USD; no FX observation is present.',
+    '- Normalized net return = reported net / (USD entry price × BTC size) × 100; indicative only because demo size is inferred, not venue-reported. Paper uses report `valuation.sizeBTC`. Comparing the resulting percentages assumes USDC ≈ USD; no FX observation is present.',
+    `- Coverage: ${Object.values(result.frames).reduce((sum, frame) => sum + frame.paperClosed, 0)} closed paper, ${Object.values(result.frames).reduce((sum, frame) => sum + frame.demoClosed, 0)} closed demo, ${result.matches.length} unique pairs, ${result.unmatchedPaper.length} unmatched paper, ${result.unmatchedDemo.length} unmatched demo, ${result.ambiguous.length} ambiguous.`,
     '',
     '## Counts by frame',
     '',

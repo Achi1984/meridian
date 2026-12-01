@@ -25,7 +25,7 @@ Paper-only identities are 15m/1796091300000/buy, 30m/1796079600000/buy, 1H/17960
 
 ## Matched outcomes
 
-The percentage column is net PnL divided by USD entry notional. Paper uses the report's `sizeBTC=0.0001`; demo quantity is inferred from gross PnL and entry/exit prices (0.0001 BTC for each pair), not directly reported by the venue. Comparing USD-equivalent paper returns with USDC demo returns assumes `1 USDC ≈ 1 USD`; no FX observation is present.
+The percentage column is net PnL divided by USD entry notional and is **indicative only**. Paper uses the report's `sizeBTC=0.0001`; demo quantity is inferred from gross PnL and entry/exit prices (0.0001 BTC for each pair), not directly reported by the venue. Comparing USD-equivalent paper returns with USDC demo returns assumes `1 USDC ≈ 1 USD`; no FX observation is present.
 
 | Frame / bar (UTC) / side | Paper net (USD-equivalent) | Demo net (USDC) | Paper normalized | Demo normalized |
 |---|---:|---:|---:|---:|
@@ -49,12 +49,12 @@ The percentage column is net PnL divided by USD entry notional. Paper uses the r
 
 - Both records have stop `59248.4` and target `62142.9`. Paper's recorded exit is the stop (`exitReason: stop`); the confirmed demo fill is `58774`, `474.4 USD/BTC` below the stop.
 - Demo entered at `60304.3`, equal to the captured paper quote ask `60304.3` and `38.3 USD/BTC` below the paper entry reference `60342.6`. The better demo entry does not offset the adverse exit. The gross difference is `-0.04361` at the inferred size; paper model fees are `0.005979550` USD-equivalent, demo fees total `0.005953915 USDC`, and funding is `0`.
-- The venue reports a confirmed exit fill/order, but its trigger snapshot is still `live`, with blank `triggerTime`, `actualPx`, and `actualSide`, and `actualSz: 0`. Configured stop/target trigger types are `last`. The reason for the fill and the amount of any trigger/slippage contribution cannot be established from this snapshot.
+- The venue reports a confirmed exit fill/order, but its trigger snapshot is still `live`, with blank `triggerTime`, `actualPx`, and `actualSide`, and `actualSz: 0`. Configured stop/target trigger types are `last`. If `live` means the algo had not fired, this conflicts with the confirmed close and flat-position check; the snapshot cannot establish whether the trigger state is stale or the exit used another path. The reason for the fill and any trigger/slippage contribution remain unknown.
 
 ## Currency, size, and evidence limits
 
 - Prices and notional references are USD-denominated. Demo `grossUSDC`, fees, funding, and net fields explicitly identify USDC. Paper `net` has no currency field; the source calculation multiplies BTC size by USD price changes, so this audit labels it USD-equivalent rather than silently treating it as USDC.
-- Direct per-trade venue fill size is absent. The approximate `0.0001 BTC` demo sizes are arithmetic inferences from reported gross PnL and prices, not venue size receipts. Paper's `0.0001 BTC` size and `0.0005` fee rate come from the shared valuation/model.
+- Direct per-trade venue fill size is absent. The approximate `0.0001 BTC` demo sizes are arithmetic inferences from reported gross PnL and prices, not venue size receipts, so normalized returns are not authoritative size-verified metrics. Paper's `0.0001 BTC` size and `0.0005` fee rate come from the shared valuation/model. The modeled paper fee is `(entry + exit) × size × feeRate`, matching the source's fixed-rate two-fill formula; it is not an exchange fee receipt.
 - Paper per-order fee receipts and a paper funding field are absent. Demo funding is explicitly `0` for all three pairs. No trigger cause is established for either 15m demo close or the 30m close.
 
 **Action:** retain entry/exit fill quantities and fee currencies, per-order fill receipts, and terminal protection trigger attribution in future evidence exports. Until those fields exist, keep the 15m/30m close causes unknown. This is an offline audit only; it changes no strategy, sizing, protection, order, or dashboard behavior.
