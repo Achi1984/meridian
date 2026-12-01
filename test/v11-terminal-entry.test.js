@@ -1569,6 +1569,8 @@ async function browserRun(call,start,width,height,server){
     if(await evaluate(`document.querySelectorAll('#strategy-catalog .strategy-family').length===12`))break;
     await new Promise(resolve=>setTimeout(resolve,20));
   }
+  assert.equal(await evaluate(`document.querySelector('#strategy-archive').open`),false,'archive starts collapsed');
+  await evaluate(`document.querySelector('#strategy-archive > summary').click();true`);
   assert.equal(await evaluate(`document.querySelector('#paper-research-section').open`),false,'research starts collapsed');
   await evaluate(`document.querySelector('#paper-research-section > summary').click();true`);
   assert.equal(await evaluate(`document.querySelector('#paper-research-section').open`),true,'research remains accessible');
