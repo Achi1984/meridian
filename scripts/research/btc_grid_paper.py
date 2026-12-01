@@ -13,17 +13,24 @@ FEE = .001
 SLIP = .0003
 
 
-def candles(now):
+def candles(now, *, include_metadata=False):
     cursor = now
     bars = {}
+    source_rows = {}
     first = START - 7 * 86400000
     while cursor > first:
         batch = read("market/history-candles", instId="BTC-USDT", bar="15m", after=cursor, limit=100)
         if not batch:
             break
         for t, o, h, l, c, *rest in batch:
-            if rest[-1] == "1" and first <= int(t) and int(t)+BAR <= now:
-                bars[int(t)] = tuple(map(float, (o,h,l,c)))
+            timestamp = int(t)
+            if rest[-1] == "1" and first <= timestamp and timestamp+BAR <= now:
+                values = tuple(map(float, (o,h,l,c)))
+                bars[timestamp] = values
+                source_rows[timestamp] = {
+                    "timestamp": timestamp, "open": values[0], "high": values[1],
+                    "low": values[2], "close": values[3], "closed": rest[-1] == "1",
+                }
         older = min(int(row[0]) for row in batch)
         if older >= cursor:
             raise ValueError("pagination")
@@ -31,7 +38,10 @@ def candles(now):
     expected = list(range(first, now//BAR*BAR, BAR))
     if sorted(bars) != expected:
         raise ValueError("Incomplete 15m history")
-    return [bars[t] for t in expected]
+    ordered_bars = [bars[t] for t in expected]
+    if include_metadata:
+        return ordered_bars, [source_rows[t] for t in expected]
+    return ordered_bars
 
 
 def features(window):
@@ -153,9 +163,39 @@ def simulate(bars, *, include_accounts=False):
     return report
 
 
-if __name__=="__main__":
-    now=int(time.time()*1000)
-    report=simulate(candles(now))
+def december_window(now, source_rows):
+    from btc_grid_window import BAR as WINDOW_BAR, END, START as WINDOW_START, TRAIN_START, TRAIN_BARS, evaluate
+
+    scope = {
+        "study": "1831-frozen-btc-spot-grid", "instrument": "BTC-USDT", "market": "spot", "bar": "15m",
+        "startInclusive": WINDOW_START, "endExclusive": END,
+        "barsCovered": 0, "barsExpected": TRAIN_BARS,
+    }
+    if now < WINDOW_START:
+        return {**scope, "phase": "scheduled"}
+    if now < WINDOW_START + WINDOW_BAR:
+        return {**scope, "phase": "waiting"}
+
+    as_of = min(now, END)
+    document = {
+        "instrument": "BTC-USDT", "market": "spot", "bar": "15m",
+        "rows": [row for row in source_rows
+                 if TRAIN_START <= row["timestamp"] < END and row["timestamp"] + WINDOW_BAR <= as_of],
+    }
+    report = evaluate(document, as_of)
+    report["provisional"] = report["phase"] != "final"
+    return report
+
+
+def build_report(now):
+    bars, source_rows = candles(now, include_metadata=True)
+    report = simulate(bars)
     report.update(asOf=now, lastClose=START+report["bars"]*BAR if report["bars"] else None,
                   phase="planned" if now<START else "running")
-    print(json.dumps(report,indent=2))
+    report["decemberWindow"] = december_window(now, source_rows)
+    return report
+
+
+if __name__=="__main__":
+    now=int(time.time()*1000)
+    print(json.dumps(build_report(now),indent=2))
