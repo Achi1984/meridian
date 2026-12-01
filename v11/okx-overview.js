@@ -466,7 +466,7 @@ export function scalpPairSummary(paired){
     signedMoney.format(delta)+' USDT · modelliert vor Funding'+coverage;
 }
 
-function scalpRows(report,previous){
+export function scalpRows(report,previous){
   const side=report.position?.side;
   const status=side===1?'Long offen':side===-1?'Short offen':'Keine Position';
   const rows=[row('BTC · 1 Minute',number(report.balance)-1000,'USDT',status+' · '+count(report.closed)+
