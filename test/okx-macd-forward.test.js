@@ -32,7 +32,13 @@ test('card separates modeled outcomes, observation count and absent observed PnL
   assert.equal(macd.children[1].className,'paper-loss');
   assert.equal(hold.children[1].className,'paper-gain');
   assert.match(progress.textContent,/2 \/ 672.*0 beobachtete.*Beobachteter PnL offen/);
+  strategy.openPosition={side:-1,entryAt:1796127300000,entryFill:61245.9617};
+  assert.match(macdRows(report)[0].children[2].textContent,/Einstieg 61.245,96 USDT.*13:15 Wien/);
   strategy.barCount=baseline.barCount=0;
+  strategy.pendingSignal={side:-1,observedAt:1796126417617,eligibleBarAt:1796127300000};
+  assert.match(macdRows(report)[0].textContent,/Short-Signal erfasst.*13:00.*frühester Modelleinstieg.*13:15 Wien/);
+  report.status='missed_observation_window';
+  assert.doesNotMatch(macdRows(report)[0].textContent,/frühester Modelleinstieg/);
   assert.equal(macdRows(report).length,1);
   assert.equal(macdRows({status:'blocked_warmup_receipt_boundary'}).length,1);
 });
