@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 import hashlib
 import json
+import runpy
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"research"))
@@ -495,6 +497,121 @@ class ProspectiveV2Tests(unittest.TestCase):
         ledger,state=coverage.prepare_ledger(cohort,None,manifest,"push-budget")
         self.assertEqual(ledger["weeks"][0]["attempts"][0]["status"],"LATE")
         self.assertEqual(state["eligibleWeekStarts"],[])
+
+    def test_final_publication_gate_caps_timeout_to_remaining_safe_interval(self):
+        cohort=coverage.load_cohort(
+            ROOT/"research"/"LOW-VOLATILITY-RANK-WEIGHTED-V2-FORWARD-COHORT-20261205.json"
+        )
+        end=cohort["startMs"]+cohort["weekMs"]
+        deadline=end+cohort["canonicalMaxLagMs"]
+        manifest=coverage_manifest(
+            cohort,
+            cutoff=end,
+            collectedAt=end+2*p.HOUR,
+            collectionStatus="COMPLETE",
+        )
+        ledger,_=coverage.prepare_ledger(cohort,None,manifest,"near-deadline")
+
+        gate=coverage.publication_push_gate(
+            ledger,"near-deadline",cohort,now=deadline-5_000
+        )
+        self.assertEqual(gate["publicationGateAt"],deadline-5_000)
+        self.assertEqual(gate["publicationDeadlines"],[deadline])
+        self.assertEqual(gate["pushTimeoutMs"],4_000)
+        with self.assertRaisesRegex(
+            ValueError,"CANONICAL_PUBLICATION_DEADLINE_UNSAFE"
+        ):
+            coverage.publication_push_gate(
+                ledger,"near-deadline",cohort,now=deadline-2_000
+            )
+
+    def test_advanced_publication_clock_blocks_push_and_preserves_remote_ledger(self):
+        cohort=coverage.load_cohort(
+            ROOT/"research"/"LOW-VOLATILITY-RANK-WEIGHTED-V2-FORWARD-COHORT-20261205.json"
+        )
+        start=cohort["startMs"]
+        end=start+cohort["weekMs"]
+        second_end=end+cohort["weekMs"]
+        deadline=second_end+cohort["canonicalMaxLagMs"]
+        with tempfile.TemporaryDirectory() as tmp:
+            bare=Path(tmp,"evidence.git")
+            work=Path(tmp,"work")
+            git(tmp,"init","--bare",str(bare))
+            git(tmp,"init","-b","evidence",str(work))
+            git(work,"config","user.name","LowVol test")
+            git(work,"config","user.email","lowvol-test@example.invalid")
+
+            boundary=coverage_manifest(
+                cohort,cutoff=start,collectedAt=start+p.HOUR,collectionStatus="COMPLETE"
+            )
+            previous,_=coverage.prepare_ledger(cohort,None,boundary,"boundary-run")
+            week1=coverage_manifest(
+                cohort,cutoff=end,collectedAt=end+2*p.HOUR,collectionStatus="COMPLETE"
+            )
+            previous,_=coverage.prepare_ledger(cohort,previous,week1,"week1-run")
+            ledger_path="research/prospective/cohort/weekly-coverage.json"
+            canonical=Path(work,ledger_path)
+            coverage.write_json(canonical,previous)
+            git(work,"add",ledger_path)
+            git(work,"commit","-m","publish valid boundary and week 1")
+            git(work,"remote","add","origin",str(bare))
+            git(work,"push","-u","origin","evidence")
+            remote_before=subprocess.run(
+                ["git","--git-dir",str(bare),"show",f"refs/heads/evidence:{ledger_path}"],
+                check=True,
+                capture_output=True,
+                text=True,
+            ).stdout.strip()
+
+            week2=coverage_manifest(
+                cohort,
+                cutoff=end+cohort["weekMs"],
+                collectedAt=end+cohort["weekMs"]+2*p.HOUR,
+                collectionStatus="COMPLETE",
+            )
+            candidate,_=coverage.prepare_ledger(
+                cohort,previous,week2,"delayed-publication"
+            )
+            self.assertEqual(candidate["eligibleWeekStarts"],[start,start+cohort["weekMs"]])
+            candidate_path=Path(tmp,"candidate-ledger.json")
+            gate_path=Path(tmp,"publication-gate.json")
+            coverage.write_json(candidate_path,candidate)
+            with self.assertRaisesRegex(
+                ValueError,"CANONICAL_PUBLICATION_DEADLINE_UNSAFE"
+            ):
+                with patch.object(
+                    coverage.time,"time",return_value=(deadline+1)/1000
+                ), patch(
+                    "sys.argv",
+                    [
+                        str(ROOT/"scripts"/"lowvol-v2-weekly-coverage.py"),
+                        "--ledger-in",str(candidate_path),
+                        "--run-id","delayed-publication",
+                        "--publication-gate-out",str(gate_path),
+                    ],
+                ):
+                    runpy.run_path(
+                        str(ROOT/"scripts"/"lowvol-v2-weekly-coverage.py"),
+                        run_name="__main__",
+                    )
+
+            gate=json.loads(gate_path.read_text())
+            self.assertEqual(gate["status"],"BLOCKED")
+            self.assertEqual(gate["publicationGateAt"],deadline+1)
+
+            self.assertEqual(
+                subprocess.run(
+                    ["git","--git-dir",str(bare),"show",f"refs/heads/evidence:{ledger_path}"],
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                ).stdout.strip(),
+                remote_before,
+            )
+            self.assertEqual(
+                json.loads(remote_before)["eligibleWeekStarts"],
+                [start],
+            )
 
 
 if __name__=="__main__":

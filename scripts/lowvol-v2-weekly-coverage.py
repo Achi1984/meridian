@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -13,6 +14,7 @@ sys.path.insert(0, str(ROOT / "research"))
 from low_volatility_rank_weighted_v2_coverage import (  # noqa: E402
     load_cohort,
     pin_ledger,
+    publication_push_gate,
     prepare_ledger,
     verify_ledger_pin,
     write_json,
@@ -30,12 +32,32 @@ def main():
     parser.add_argument("--repo", type=Path, default=ROOT)
     parser.add_argument("--branch-ref")
     parser.add_argument("--ledger-path")
+    parser.add_argument("--ledger-in", type=Path)
     parser.add_argument("--pin-in", type=Path)
     parser.add_argument("--pin-out", type=Path)
     parser.add_argument("--previous-out", type=Path)
+    parser.add_argument("--publication-gate-out", type=Path)
     args = parser.parse_args()
 
     cohort = load_cohort(args.cohort)
+    if args.publication_gate_out:
+        if not args.ledger_in or not args.run_id:
+            parser.error("--publication-gate-out requires --ledger-in and --run-id")
+        try:
+            ledger = json.loads(args.ledger_in.read_text())
+            gate = publication_push_gate(ledger, args.run_id, cohort)
+        except (OSError, ValueError) as exc:
+            write_json(args.publication_gate_out, {
+                "status": "BLOCKED",
+                "publicationGateAt": int(time.time() * 1000),
+                "runId": str(args.run_id),
+                "error": str(exc),
+            })
+            raise
+        write_json(args.publication_gate_out, gate)
+        print(json.dumps(gate, sort_keys=True))
+        return
+
     if args.branch_ref:
         if not args.ledger_path:
             parser.error("--branch-ref requires --ledger-path")

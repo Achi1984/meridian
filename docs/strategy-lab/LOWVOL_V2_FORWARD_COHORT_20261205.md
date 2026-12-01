@@ -35,9 +35,13 @@ attempt is idempotent. A week is eligible only when its own
 source collection is complete and the writer finalizes it with at least a
 60-second bounded canonical-push budget remaining before the 36-hour deadline.
 The ledger records collection and writer-finalization timestamps, the deadline,
-and the reserved push budget. The push itself is time-bounded; an evidence-tip
-change or rejected push blocks canonical replacement while artifacts retain the
-diagnostic.
+and the reserved push budget. Immediately before pushing, the writer records a
+timestamped `publication-gate.json` artifact and bounds the push timeout by the
+remaining deadline (with a one-second minimum push window, one-second safety
+margin, and a 30-second maximum).
+If the gate finds insufficient time, it blocks the write; an evidence-tip
+change or rejected push also blocks canonical replacement while artifacts
+retain the diagnostic.
 
 Coverage distinguishes `PENDING`, `COMPLETE`, `INCOMPLETE`, `LATE`, and
 `MISSING`. A missed or late week is never promoted to eligible by a later

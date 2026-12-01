@@ -262,7 +262,13 @@ jobs:
             exit 0
           fi
           git commit -m "LowVol V2 cohort weekly coverage ${GITHUB_RUN_ID}"
-          timeout 30s git push origin "HEAD:${EVIDENCE_BRANCH}"
+          python3 scripts/lowvol-v2-weekly-coverage.py \
+            --ledger-in "${COHORT_DIR}/weekly-coverage.json" \
+            --run-id "${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
+            --publication-gate-out /tmp/meridian-lowvol-v2-coverage/publication-gate.json
+          PUSH_TIMEOUT_MS="$(python3 -c 'import json; from pathlib import Path; print(json.loads(Path("/tmp/meridian-lowvol-v2-coverage/publication-gate.json").read_text())["pushTimeoutMs"])')"
+          timeout --signal=TERM --kill-after=1s "${PUSH_TIMEOUT_MS}ms" \
+            git push origin "HEAD:${EVIDENCE_BRANCH}"
       - name: Record blocked canonical persistence
         if: failure()
         run: |

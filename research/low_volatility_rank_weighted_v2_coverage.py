@@ -4,10 +4,14 @@ from __future__ import annotations
 import hashlib
 import json
 import subprocess
+import time
 from pathlib import Path
 
 HOUR = 60 * 60 * 1000
 CANONICAL_PUSH_BUDGET_MS = 60 * 1000
+CANONICAL_PUSH_MAX_MS = 30 * 1000
+CANONICAL_PUSH_MIN_MS = 1000
+CANONICAL_PUSH_MARGIN_MS = 1000
 COHORT_CONFIG_SHA256 = "28341cabf73decaf7dc273efcef6231467d6b8951d41639787c2b63b59c7b475"
 LEDGER_SCHEMA = "MERIDIAN-LOWVOL-V2-WEEKLY-COVERAGE-1"
 
@@ -176,6 +180,43 @@ def verify_ledger_pin(repo, branch_ref, ledger_path, cohort, pin):
     if current["state"] != pin["state"] or current["blob"] != pin.get("blob"):
         raise ValueError("CANONICAL_LEDGER_CHANGED")
     return current
+
+
+def publication_push_gate(ledger, run_id, cohort, now=None):
+    """Bound a final canonical push by the remaining deadline for this run."""
+    _validate_ledger(ledger, cohort)
+    checked_at = int(time.time() * 1000) if now is None else int(now)
+    attempts = list(ledger.get("boundaryAttempts", []))
+    for week in ledger.get("weeks", []):
+        attempts.extend(week.get("attempts", []))
+    complete = [
+        attempt for attempt in attempts
+        if attempt.get("runId") == str(run_id)
+        and attempt.get("status") == "COMPLETE"
+        and attempt.get("eligible") is True
+    ]
+    deadlines = [
+        int(attempt["publicationDeadline"])
+        for attempt in complete
+    ]
+    if deadlines:
+        remaining_ms = min(deadlines) - checked_at
+        if remaining_ms <= CANONICAL_PUSH_MIN_MS + CANONICAL_PUSH_MARGIN_MS:
+            raise ValueError("CANONICAL_PUBLICATION_DEADLINE_UNSAFE")
+        push_timeout_ms = min(
+            CANONICAL_PUSH_MAX_MS,
+            remaining_ms - CANONICAL_PUSH_MARGIN_MS,
+        )
+    else:
+        push_timeout_ms = CANONICAL_PUSH_MAX_MS
+    return {
+        "status": "AUTHORIZED",
+        "publicationGateAt": checked_at,
+        "runId": str(run_id),
+        "attemptIds": [attempt["attemptId"] for attempt in complete],
+        "publicationDeadlines": deadlines,
+        "pushTimeoutMs": push_timeout_ms,
+    }
 
 
 def _week_status(week, now, max_lag):
