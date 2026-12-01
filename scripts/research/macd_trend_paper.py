@@ -1,4 +1,5 @@
 """Prospective paired eight-week BTC MACD book-quote experiment. No orders."""
+from decimal import Decimal
 import json
 import math
 import os
@@ -43,8 +44,9 @@ def regime(tail, close, side):
     rows = [r for r in tail if end - 4*HOUR <= r[0] < end]
     if [r[0] for r in rows] != list(range(end - 4*HOUR, end, BAR)):
         raise ValueError("incomplete four-hour trend")
-    change = (rows[-1][4] - rows[0][1]) / rows[0][1]
-    return change, side * change > THRESHOLD
+    opening = Decimal(str(rows[0][1]))
+    change = (Decimal(str(rows[-1][4])) - opening) / opening
+    return float(change), side * change > Decimal(str(THRESHOLD))
 
 
 def net(side, entry, exit_quote, impact):
