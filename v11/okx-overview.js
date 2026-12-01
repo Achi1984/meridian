@@ -457,6 +457,12 @@ function scalpRows(report,previous){
   const rows=[row('BTC · 1 Minute',number(report.balance)-1000,'USDT',status+' · '+count(report.closed)+
     ' geschlossen · '+count(report.minutes)+' Minuten ausgewertet · realisiert vor Funding')];
   const research=comparison('Haltedauer, Abdeckung und Orderbuch',previous,'scalp');
+  if(report.entryTimingResults){
+    for(const [key,label] of [['timely','Binnen 2 min erkannt'],['delayed','Später erkannt'],['unknown','Zeitpunkt unbekannt']]){
+      const group=report.entryTimingResults[key];
+      if(group)research.append(row(label,group.pnl,'USDT',count(group.closed)+' geschlossen · Replay vor Funding seit Messbeginn'));
+    }
+  }
   if(report.timeoutComparison){
     const detail=document.createElement('p');
     const arms=report.timeoutComparison.arms;

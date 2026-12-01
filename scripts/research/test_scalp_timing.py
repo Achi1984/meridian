@@ -1,3 +1,4 @@
+import json
 from copy import deepcopy
 from unittest import TestCase
 from unittest.mock import patch
@@ -43,3 +44,28 @@ class CoverageTest(TestCase):
             peak=bot.peak_pnl(trade,{0:(100,100.34,99.66,100,1)})
             self.assertGreater(peak["netLower"],0)
             self.assertEqual(peak["netUpper"],peak["netLower"])
+
+    def test_outcomes_follow_entry_timing_across_saved_runs(self):
+        state=dict(balance=1000.,closed=0,trades=[],nextEntry=0)
+        flat=(100,100,100,100,1)
+        rally=(100,102,100,101,1)
+        for start,timing in [(0,"timely"),(10,"delayed"),(20,"timely")]:
+            bot.step(state,start*bot.M,flat,1,entry_timing=timing)
+            state=json.loads(json.dumps(state))
+            bot.step(state,(start+1)*bot.M,rally,0,entry_timing="delayed")
+        results=state["entryTimingResults"]
+        self.assertEqual(results["timely"]["closed"],2)
+        self.assertEqual(results["delayed"]["closed"],1)
+        for timing in results:
+            expected=sum(t["pnl"] for t in state["trades"] if t["entryTiming"]==timing)
+            self.assertAlmostEqual(results[timing]["pnl"],expected)
+        self.assertAlmostEqual(sum(g["pnl"] for g in results.values()),state["balance"]-1000.)
+
+    def test_preexisting_position_has_unknown_entry_timing(self):
+        state=dict(balance=999.,closed=1,trades=[],nextEntry=0,
+                   position=dict(at=0,entry=100,side=1))
+        bot.step(state,bot.M,(100,102,100,101,1),0,entry_timing="timely")
+        self.assertEqual(set(state["entryTimingResults"]),{"unknown"})
+        group=state["entryTimingResults"]["unknown"]
+        self.assertEqual(group["closed"],1)
+        self.assertAlmostEqual(group["pnl"],state["balance"]-999.)
