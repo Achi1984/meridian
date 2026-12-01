@@ -1,7 +1,7 @@
 # OKX Fib paper/demo closed-trade reconciliation
 
-**Evidence cut:** `2026-12-01T21:01:02.608Z`  
-**Instrument:** `BTC-USD_UM_XPERP-310328`  
+**Evidence cut:** `2026-12-01T21:01:02.608Z`
+**Instrument:** `BTC-USD_UM_XPERP-310328`
 **Source:** public [`fib-demo.json`](https://github.com/Achi1984/meridian/blob/paper-dashboard-data/fib-demo.json), Git blob `ebc47709ee01d41cfd8129ddeebe13d1c2246ff7`; SHA-256 of the full downloaded source: `fc9176df7bcc7fbb290f22e0d8fbcebec27026aefa55f3e9d95572dbe03890be`. The adjacent JSON is a pinned excerpt of every closed paper/demo row and relevant valuation/venue fields.
 
 Reproduce the comparison with:
