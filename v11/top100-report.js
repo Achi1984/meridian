@@ -154,8 +154,8 @@ export function mountTop100(section) {
         lamp('off','Beendet');
         doc.getElementById?.('paper-history-section')?.append(section);
       } else {
-        const reports = doc.getElementById?.('paper-reports-section');
-        if (reports && section.parentElement !== reports.parentElement) reports.before(section);
+        const archive = doc.getElementById?.('strategy-archive');
+        if (archive && section.parentElement !== archive.parentElement) archive.before(section);
       }
       const stage = {initial:'Startbericht', first:'Zwischenbericht', final:'Abschlussbericht'}[report.stage];
       const values = rows.map(a=>[a.name,a.equity === null ? null : a.equity-1000]);

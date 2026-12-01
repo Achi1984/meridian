@@ -129,8 +129,6 @@ export function mountOkxDemo(section) {
   const button = doc.createElement('button');
   button.type = 'button';
   button.textContent = 'Demokonto aktualisieren';
-  const swing = doc.createElement('p');
-  swing.setAttribute('role', 'status');
   const bots = doc.createElement('p');
   bots.setAttribute('role', 'status');
   const lamp = strategyLamp(section);
@@ -139,7 +137,7 @@ export function mountOkxDemo(section) {
   const details = doc.createElement('details');
   const title = doc.createElement('summary');
   title.textContent = 'Handelsverlauf & Berichte';
-  details.append(title, bots, swing, status);
+  details.append(title, bots, status);
   section.append(concise, details, button);
   async function loadBots() {
     try {
@@ -208,32 +206,47 @@ export function mountOkxDemo(section) {
       status.textContent = 'OKX-Demobericht derzeit nicht verfügbar.';
     }
   }
-  async function loadSwing() {
-    try {
-      const response = await fetch(swingSource, {credentials:'omit', cache:'no-store',
-        headers:{Accept:'application/vnd.github.raw+json'}, signal:AbortSignal.timeout(10000)});
-      if (!response.ok) throw Error('unavailable');
-      swing.textContent = swingText(await response.json());
-    } catch {
-      swing.textContent = 'BTC-Swingbot · Strategiebericht derzeit nicht verfügbar.';
-    }
-  }
   async function refresh() {
     if (button.disabled) return;
     button.disabled = true;
     try {
-      await Promise.all([loadBots(), ...(details.open ? [loadSwing(),loadPilot()] : [])]);
+      await Promise.all([loadBots(), ...(details.open ? [loadPilot()] : [])]);
     } finally {
       button.disabled = false;
     }
   }
-  details.addEventListener('toggle', () => { if (details.open) { void loadSwing(); void loadPilot(); } });
+  details.addEventListener('toggle', () => { if (details.open) void loadPilot(); });
   button.addEventListener('click', refresh);
   status.textContent = 'Bericht beim Öffnen laden.';
   section.addEventListener('toggle', () => {
     if (section.open) refresh();
   });
   return refresh;
+}
+
+export function createSwingArchive() {
+  const section=document.createElement('details');
+  section.id='okx-swing-archive';
+  section.className='card';
+  const heading=document.createElement('summary');
+  heading.textContent='BTC-Swingpilot · OKX-Demo';
+  const status=document.createElement('p');
+  status.setAttribute('role','status');
+  section.append(heading,status);
+  let busy=false;
+  section.addEventListener('toggle',async()=>{
+    if(!section.open||busy)return;
+    busy=true;
+    status.textContent='Bericht wird geladen …';
+    try{
+      const response=await fetch(swingSource,{credentials:'omit',cache:'no-store',
+        headers:{Accept:'application/vnd.github.raw+json'},signal:AbortSignal.timeout(10000)});
+      if(!response.ok)throw Error('report');
+      status.textContent=swingText(await response.json());
+    }catch{status.textContent='BTC-Swingbot · Strategiebericht derzeit nicht verfügbar.';}
+    finally{busy=false;}
+  });
+  return section;
 }
 
 export function filterText(report) {
@@ -331,6 +344,7 @@ export function createShortComparison(study) {
 
 export function createGridComparison() {
   const card=document.createElement('details');
+  card.id='grid-arm-comparison';
   const title=document.createElement('summary');
   title.textContent='BTC-Grid · Fest, adaptiv und KI';
   const body=document.createElement('div');

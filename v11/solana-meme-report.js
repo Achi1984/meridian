@@ -237,10 +237,7 @@ export function mountSwingCard(section, add, load = read) {
       status.className = summary.tone;
       body.replaceChildren();
       const models = rows.map(row => [row.key === 'fixed' ? 'Festziel' : 'Teilverkauf', row.realized]);
-      if (state.lastTick-state.start >= 72*3600) {
-        lamp('off','Beendet');
-        section.ownerDocument.getElementById('paper-history-section')?.append(section);
-      }
+      if (state.lastTick-state.start >= 72*3600) lamp('off','Beendet');
       else if (summary.tone) lamp('warn','Stand prüfen');
       else if (summary.note.startsWith('Nachbeobachtung')) lamp('warn','Beobachtet');
       else lamp('on','Aktiv');
