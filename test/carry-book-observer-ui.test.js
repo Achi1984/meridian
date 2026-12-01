@@ -36,11 +36,13 @@ test('optional observer handles publication, activation, coverage and errors ind
   assert.match(await read(),/Aktivierung ausstehend/);
   payload.start=payload.createdAt-300000;
   payload.armedAt=now;assert.match(await read(),/Erste Beobachtung ausstehend/);
-  payload.counts={expectedDecisions:2,validPairs:1,eligibleActions:0,matchedActions:0,partialCoverage:0,unresolvedDecisions:2,unresolvedReferences:2};
+  payload.counts={expectedDecisions:2,missedSlots:1,validPairs:1,eligibleActions:0,matchedActions:0,partialCoverage:0,unresolvedDecisions:2,unresolvedReferences:2};
   payload.slots=[{slot:payload.start},{slot:payload.start+8*3600000}];
   const text=await read();
   assert.match(text,/Gültige Kurspaare 1 \/ 2/);
   assert.match(text,/ohne bestätigte Referenz 2/);
+  assert.match(text,/letzter Termin/);
+  assert.match(text,/Erfassungsfenster verpasst 1/);
   payload.counts.eligibleActions=1;payload.counts.partialCoverage=1;
   payload.counts.unresolvedReferences=1;
   assert.match(await read(),/vollständig abgedeckt 0 · teilweise 1/);
