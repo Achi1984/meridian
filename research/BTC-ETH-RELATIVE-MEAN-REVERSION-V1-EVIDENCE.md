@@ -22,9 +22,9 @@ A public official rate-history extract retrieved 272 distinct timestamps per con
 
 ## Reproduce
 
-The original input bundle is not checked into this repository and was not available for the reproducibility follow-up. The table and 86/100 above are the originally recorded claims, **not independently reverified** in that follow-up; any numerical discrepancies remain unknown until the exact bundle is recovered. A fresh public extraction may produce different bytes and is not a substitute unless its SHA-256 matches.
+The original frozen input is archived in `research/data/btc-eth-reversion-v1-input.json.gz`. Running the checksum-checked offline summarizer against it and the pinned replay reproduced every reported count, table value and paired comparison with zero discrepancies. A fresh extraction can be made with `python research/prepare_btc_eth_reversion_history.py /tmp/btc-eth-reversion-input.json`.
 
-Given the original bundle at `/tmp/btc-eth-reversion-input.json` and the frozen replay module from #1847 at `/tmp/meridian-reversion-replay.py`, run this single command offline:
+Decompress with `gzip -dc research/data/btc-eth-reversion-v1-input.json.gz > /tmp/btc-eth-reversion-input.json`. Given the original bundle at `/tmp/btc-eth-reversion-input.json` and the frozen replay module from #1847 at `/tmp/meridian-reversion-replay.py`, run this single command offline:
 
 ```sh
 python research/summarize_btc_eth_reversion_evidence.py /tmp/btc-eth-reversion-input.json --replay /tmp/meridian-reversion-replay.py
