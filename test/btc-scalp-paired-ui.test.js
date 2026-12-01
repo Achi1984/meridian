@@ -39,4 +39,21 @@ test('scalper card renders the published pair inside timeout details and retains
   const after=details().children.map(node=>node.textContent);
   assert.deepEqual(after.slice(0,2),before);
   assert.match(after[2],/1 gemeinsame Position · 10 min -0,80 USDT · 20 min \+0,20 USDT .*\+1,00 USDT · modelliert vor Funding/);
+
+  const paired=report.timeoutComparison.paired;
+  const arm=(gross,net)=>({matched_model_count:1,unsupported_count:0,mismatch_count:0,
+    usdt:{gross_move:gross,impact_cost:0.1,fees:0.2,net}});
+  paired.cost_attribution={10:arm(-0.5,-0.8),20:arm(0.5,0.2)};
+  const costLines=()=>details().children.slice(3).map(node=>node.textContent);
+  assert.deepEqual(costLines(),[
+    '10 min · Brutto -0,50 · Preiseffekt −0,10 · Gebühren −0,20 · Netto -0,80 USDT',
+    '20 min · Brutto +0,50 · Preiseffekt −0,10 · Gebühren −0,20 · Netto +0,20 USDT'
+  ]);
+  paired.cost_attribution[20].usdt.fees=null;
+  assert.deepEqual(costLines(),[]);
+  paired.cost_attribution[20]=arm(0.5,0.3);
+  assert.deepEqual(costLines(),[]);
+  paired.cost_attribution[20]=arm(0.5,0.2);
+  paired.cost_attribution[10].mismatch_count=1;
+  assert.deepEqual(costLines(),[]);
 });
