@@ -1,5 +1,4 @@
 """Publish one prospective observation and its checkpoint as one GitHub commit."""
-import base64
 import json
 import os
 import subprocess
@@ -8,20 +7,11 @@ import time
 from pathlib import Path
 
 from macd_cross_paper import BAR, load_state, run
+from paper_dashboard_git import BRANCH, api, blob, commit_files
 
-BRANCH = "paper-dashboard-data"
 STATE = "btc-macd-forward-state.json"
 REPORT = "btc-macd-forward.json"
 FILES = (STATE, REPORT)
-
-
-def api(*args, payload=None):
-    cmd = ["gh", "api", *args]
-    if payload is not None:
-        cmd.extend(["--input", "-"])
-    output = subprocess.run(cmd, input=json.dumps(payload) if payload else None,
-                            text=True, capture_output=True, check=True)
-    return json.loads(output.stdout)
 
 
 def snapshot(repo):
@@ -38,24 +28,8 @@ def snapshot(repo):
     return head, {name: item["sha"] for name, item in entries.items()}
 
 
-def blob(repo, sha):
-    result = api(f"repos/{repo}/git/blobs/{sha}")
-    if result["encoding"] != "base64" or result["sha"] != sha:
-        raise ValueError("invalid GitHub blob response")
-    return base64.b64decode(result["content"])
-
-
 def commit(repo, head, contents):
-    mutation = """mutation($input:CreateCommitOnBranchInput!){
-      createCommitOnBranch(input:$input){commit{oid}}}"""
-    additions = [{"path": name, "contents": base64.b64encode(data).decode("ascii")}
-                 for name, data in contents.items()]
-    result = api("graphql", payload={"query": mutation, "variables": {"input": {
-        "branch": {"repositoryNameWithOwner": repo, "branchName": BRANCH},
-        "expectedHeadOid": head, "message": {"headline": "Update BTC MACD forward paper"},
-        "fileChanges": {"additions": additions},
-    }}})
-    return result["data"]["createCommitOnBranch"]["commit"]["oid"]
+    return commit_files(repo, head, contents, "Update BTC MACD forward paper")
 
 
 def publish(repo):

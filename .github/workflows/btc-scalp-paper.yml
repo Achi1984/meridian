@@ -5,7 +5,7 @@ on:
     - cron: '6,21,36,51 * * * *'
   push:
     branches: [main]
-    paths: ['scripts/research/btc_scalp_paper.py', '.github/workflows/btc-scalp-paper.yml']
+    paths: ['scripts/research/btc_scalp_paper.py', 'scripts/research/publish_btc_scalp.py', 'scripts/research/paper_dashboard_git.py', '.github/workflows/btc-scalp-paper.yml']
 permissions:
   contents: read
 concurrency: btc-scalp-paper
@@ -22,14 +22,7 @@ jobs:
       - name: Restore previously published research cohort
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          api="repos/$GITHUB_REPOSITORY/contents"
-          path=btc-scalp-paper.json
-          files=$(gh api "$api?ref=paper-dashboard-data")
-          if jq -e --arg path "$path" 'any(.[]; .name==$path)' <<< "$files" >/dev/null; then
-            gh api -H 'Accept: application/vnd.github.raw+json' "$api/$path?ref=paper-dashboard-data" > prior-scalp.json
-          fi
+        run: python scripts/research/publish_btc_scalp.py restore
       - run: python -m unittest discover -s scripts/research -p test_scalp_timing.py
       - run: python scripts/research/btc_scalp_paper.py > replay.json
       - uses: actions/upload-artifact@v4
@@ -40,12 +33,4 @@ jobs:
         if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          branch=paper-dashboard-data
-          path=btc-scalp-paper.json
-          api="repos/$GITHUB_REPOSITORY/contents"
-          sha=$(gh api "$api?ref=$branch" | jq -r --arg p "$path" '.[] | select(.name==$p) | .sha')
-          jq -n --arg branch "$branch" --arg sha "$sha" --rawfile report replay.json \
-            '{message:"Update BTC scalp paper report",branch:$branch,content:($report|@base64)} + (if $sha=="" then {} else {sha:$sha} end)' \
-            | gh api -X PUT "$api/$path" --input - >/dev/null
+        run: python scripts/research/publish_btc_scalp.py publish
