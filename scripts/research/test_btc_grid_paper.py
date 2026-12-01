@@ -68,8 +68,10 @@ class GridReportTests(unittest.TestCase):
         bars = [tuple(map(float, row[1:5])) for row in reversed(source)]
         legacy = grid.simulate(bars)
         self.assertEqual({key: report[key] for key in legacy}, legacy)
-        self.assertEqual(set(report), set(legacy) | {"asOf", "lastClose", "phase", "decemberWindow"})
+        self.assertEqual(set(report), set(legacy) | {"asOf", "lastClose", "phase", "decemberWindow", "modelPauseComparison"})
         self.assertEqual(report["phase"], "running")
+        self.assertEqual(report["modelPauseComparison"]["pausedBars"], legacy["decisions"]["pause"])
+        self.assertNotIn("modelPauseComparison", window)
 
     def test_gate_counts_partition_bars_including_unfilled_quotes(self):
         wide = (100., 103., 97., 100.)
@@ -97,6 +99,37 @@ class GridReportTests(unittest.TestCase):
                 self.assertEqual(report["accounts"]["model"]["fills"], 2 * filled)
                 self.assertEqual(report["decisions"]["pause"],
                                  gates["insufficientNeighbors"] + gates["nonpositiveScore"])
+
+    def test_independent_paused_quotes_use_same_mark_and_fees(self):
+        # Warmup supplies no penetrations. The model pauses on all three quotes.
+        # Full-size buy and sell target different bars, then neither is touched.
+        training = [(100, 100, 100, 100)] * 672
+        future = [(100, 100, 98, 100), (100, 103, 100, 103), (103, 103, 103, 103)]
+        def quotes(window, account, fixed, anchor):
+            close = window[-1][3]
+            return [(1, close-1, 25), (-1, close+1, 25)]
+        with patch.object(grid, "quotes", quotes):
+            base = grid.simulate(training + future, include_accounts=True)
+            result = grid.simulate(training + future, include_accounts=True, compare_pauses=True)
+        comparison = result.pop("modelPauseComparison")
+        self.assertEqual(base, result)
+        self.assertEqual(comparison["pausedBars"], 3)
+        self.assertEqual(comparison["hypotheticalFillBars"], 2)
+        self.assertEqual([comparison[k] for k in ("positiveBars", "negativeBars", "tiedBars")], [1, 1, 1])
+        self.assertAlmostEqual(comparison["sumExcessUSDT"], 25/99 - 2*25/101 - 2*25*grid.FEE)
+
+    def test_paired_quotes_respect_starting_inventory_and_reset_each_bar(self):
+        account = dict(cash=0, btc=.01, fills=7, fees=1.5)
+        before = account.copy()
+        summary = dict(pausedBars=0, hypotheticalFillBars=0, positiveBars=0, negativeBars=0,
+                       tiedBars=0, sumExcessUSDT=0.)
+        # Only the existing small BTC inventory can sell; no cash can fund the bid.
+        for _ in range(2):
+            grid.compare_paused_quote(summary, account, [(1, 99, 25), (-1, 101, 25)], (100, 105, 95, 100))
+        self.assertEqual(account, before)
+        self.assertEqual(summary["positiveBars"], 2)
+        self.assertEqual(summary["hypotheticalFillBars"], 2)
+        self.assertAlmostEqual(summary["sumExcessUSDT"], 2*(.01-.01*101*grid.FEE))
 
     def test_full_and_post_end_reports_freeze_causally(self):
         final, _, _ = self.report(study.END)
