@@ -623,6 +623,9 @@ class ProspectiveV2Tests(unittest.TestCase):
         end=start+cohort["weekMs"]
         ledger_path="research/prospective/low-volatility-rank-weighted-v2/cohorts/lowvol-v2-2026-12-05/weekly-coverage.json"
 
+        workflow = (ROOT / ".github/workflows/low-volatility-rank-weighted-v2-prospective.yml").read_text()
+        self.assertIn("--pin-out /tmp/meridian-lowvol-v2-coverage/ledger-pin.json", workflow)
+
         def fixture(root, run_id):
             bare=root/"evidence.git"
             seed=root/"seed"

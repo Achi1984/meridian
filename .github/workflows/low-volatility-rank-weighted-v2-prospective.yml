@@ -77,7 +77,7 @@ jobs:
           python3 scripts/lowvol-v2-weekly-coverage.py \
             --branch-ref "refs/remotes/origin/${EVIDENCE_BRANCH}" \
             --ledger-path "${COHORT_DIR}/weekly-coverage.json" \
-            --pin-out /tmp/meridian-lowvol-v2-ledger-pin.json \
+            --pin-out /tmp/meridian-lowvol-v2-coverage/ledger-pin.json \
             --previous-out /tmp/meridian-lowvol-v2-previous-coverage.json
       - name: Collect public prospective source
         id: collect
