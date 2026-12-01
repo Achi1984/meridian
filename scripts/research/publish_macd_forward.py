@@ -14,14 +14,14 @@ REPORT = "btc-macd-forward.json"
 FILES = (STATE, REPORT)
 
 
-def snapshot(repo):
+def snapshot(repo, files=FILES):
     head = api(f"repos/{repo}/git/ref/heads/{BRANCH}")["object"]["sha"]
     tree_sha = api(f"repos/{repo}/git/commits/{head}")["tree"]["sha"]
     tree = api(f"repos/{repo}/git/trees/{tree_sha}")
     if tree.get("truncated") is not False:
         raise ValueError("incomplete dashboard tree")
-    entries = {item["path"]: item for item in tree["tree"] if item["path"] in FILES}
-    if entries and set(entries) != set(FILES):
+    entries = {item["path"]: item for item in tree["tree"] if item["path"] in files}
+    if entries and set(entries) != set(files):
         raise ValueError("incomplete MACD checkpoint/report pair")
     if any(item["mode"] != "100644" or item["type"] != "blob" for item in entries.values()):
         raise ValueError("unexpected MACD file type")
