@@ -405,6 +405,47 @@ class MacdCrossPaperTest(unittest.TestCase):
             )
             self.assertEqual(restarted["comparison"]["modeled"]["crossover"]["tradeCount"], 0)
 
+    def test_completed_run_readback_returns_immutable_terminal_report(self):
+        start = 2_000_000_000_000 // BAR * BAR
+        data = warmup(start)
+        for index in range(FORWARD_BARS + 1):
+            stamp = start + index * BAR
+            price = 100 * 1.001 ** index if index < FORWARD_BARS - 2 else 1.0
+            data[stamp] = candle(stamp, price, price)
+
+        def candles(_symbol, _bar, first, end):
+            return {stamp: row for stamp, row in data.items() if first <= stamp < end}
+
+        terminal_end = start + (FORWARD_BARS + 1) * BAR
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "forward.json"
+            with patch.object(macd_cross_paper, "history", side_effect=candles), \
+                    patch.object(macd_cross_paper.time, "time") as clock:
+                for step in range(FORWARD_BARS + 2):
+                    end = start + step * BAR
+                    clock.return_value = (end + 1_000) / 1000
+                    report = macd_cross_paper.run(path, end)
+                self.assertEqual(end, terminal_end)
+                self.assertEqual(report["status"], "complete")
+
+                persisted_before = path.read_bytes()
+                terminal_before = load_state(path)["terminalReport"]
+                readback = macd_cross_paper.run(path, terminal_end)
+                persisted_after = path.read_bytes()
+                terminal_after = load_state(path)["terminalReport"]
+
+        self.assertEqual(readback, report)
+        self.assertEqual(terminal_after, terminal_before)
+        self.assertEqual(persisted_after, persisted_before)
+        self.assertEqual(
+            readback["comparison"]["modeled"]["crossover"]["tradeCount"],
+            report["comparison"]["modeled"]["crossover"]["tradeCount"],
+        )
+        self.assertEqual(
+            readback["comparison"]["modeled"]["crossover"]["netPnl"],
+            report["comparison"]["modeled"]["crossover"]["netPnl"],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

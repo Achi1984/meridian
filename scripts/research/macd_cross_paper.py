@@ -1,5 +1,6 @@
 """Forward-only BTC 15m MACD crossover paper comparison; places no orders."""
 import argparse
+from copy import deepcopy
 import json
 import os
 import tempfile
@@ -72,6 +73,7 @@ def initialize(warmup_rows, observation_end, admitted_at=None):
         "lastObservationAt": observation_end if admitted_at is None else admitted_at,
         "lastBarAt": observation_end - BAR,
         "signalObservations": [],
+        "terminalReport": None,
         "rules": RULES,
         "bars": [warmup[stamp] for stamp in expected],
     }
@@ -99,6 +101,8 @@ def _validate_state(state):
         raise ValueError("invalid observation time")
     if not isinstance(state.get("signalObservations"), list):
         raise ValueError("invalid signal observations")
+    if state.get("terminalReport") is not None and not isinstance(state["terminalReport"], dict):
+        raise ValueError("invalid terminal report")
     bars = [_candle(row) for row in state["bars"]]
     if len(bars) < WARMUP or bars[0][0] != admission_end - WARMUP * BAR:
         raise ValueError("invalid MACD paper warmup")
@@ -386,12 +390,10 @@ def run(path, end):
         raise ValueError("forward paper requires the current observation boundary; use replay for history")
     if path.exists():
         state = load_state(path)
-        if state.get("stoppedStatus"):
-            result = advance(state, {}, state["lastObservedEnd"])
-            result["status"] = state["stoppedStatus"]
-            return result
+        if state.get("terminalReport") is not None:
+            return deepcopy(state["terminalReport"])
         if state["lastBarAt"] + BAR >= state["forwardEnd"]:
-            return advance(state, {}, state["lastObservedEnd"])
+            raise ValueError("completed MACD state is missing its terminal report")
         if end == state["lastObservedEnd"]:
             result = advance(state, {}, end, observed_at)
             save_state(path, state)
@@ -403,6 +405,7 @@ def run(path, end):
             state["stoppedAt"] = end
             result = advance(state, {}, state["lastObservedEnd"])
             result["status"] = state["stoppedStatus"]
+            state["terminalReport"] = deepcopy(result)
             save_state(path, state)
             return result
         first = state["lastBarAt"] + BAR
@@ -451,6 +454,9 @@ def run(path, end):
     if result["status"] == "blocked_missing_bar":
         state["stoppedStatus"] = "blocked_missing_bar"
         state["stoppedAt"] = end
+        result["status"] = state["stoppedStatus"]
+    if result["status"] in ("complete", "blocked_missing_bar"):
+        state["terminalReport"] = deepcopy(result)
     save_state(path, state)
     return result
 
