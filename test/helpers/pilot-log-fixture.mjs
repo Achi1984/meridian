@@ -38,8 +38,8 @@ export async function servePilotFixture(call, event, payload) {
   if(url === strategyStatusEndpoints[12] || url === strategyStatusEndpoints[13]){
     const asOf=Date.now(), start=asOf-900000;
     payload=url===strategyStatusEndpoints[12]
-      ? {asOf,start,end:start+28*86400000,study:'fib-confirmation-15m-v1',status:'collecting',
-        summary:{candidates:0,confirmed:0,paired:0,unresolved:0,skipped:0,immediateNetUSDC:null,confirmedNetUSDC:null}}
+      ? {asOf,start,end:start+28*86400000,study:'fib-confirmation-15m-v1',currency:'USD',status:'collecting',
+        summary:{candidates:0,confirmed:0,paired:0,unresolved:0,skipped:0,immediateNetUSD:null,confirmedNetUSD:null}}
       : {asOf,start,end:start+56*86400000,study:'btc-macd-4h-trend-v1',phase:'collecting',observedBars:1,
         missedBars:0,completedIntervals:0,acceptedIntervals:0,unresolvedIntervals:0,controlNetBeforeFunding:0,filteredNetBeforeFunding:0};
   }
