@@ -507,7 +507,7 @@ export function gridRows(report,previous){
 function carryValue(value){
   try{return number(value);}catch{return null;}
 }
-function carryMetric(name,pnl,detail,breakdown,benchmarks){
+function carryMetric(name,pnl,detail,breakdown,benchmarks,key,previous){
   const metric=document.createElement('div');
   metric.className='okx-metric';
   const title=document.createElement('strong');
@@ -526,7 +526,14 @@ function carryMetric(name,pnl,detail,breakdown,benchmarks){
     note.textContent=text;
     return note;
   });
-  metric.append(title,value,...notes);
+  const audit=document.createElement('details');
+  audit.className='okx-comparison carry-accounting';
+  audit.dataset.account=key;
+  audit.open=previous?.querySelector('.carry-accounting[data-account="'+key+'"]')?.open===true;
+  const summary=document.createElement('summary');
+  summary.textContent='Funding und Modellkosten';
+  audit.append(summary,notes[1]);
+  metric.append(title,value,notes[0],audit,notes[2]);
   return metric;
 }
 export function carryRows(report,previous){
@@ -569,7 +576,7 @@ export function carryRows(report,previous){
       :cashPnl!==null&&pnl!==null
         ?'Benchmarkvergleich nicht verfügbar · Kontowert, Cash-Benchmark und berichteter PnL nicht konsistent'
         :'Benchmarkvergleich nicht verfügbar · erforderliche Kontowerte fehlen';
-    const metric=carryMetric(name,pnl,detail,accounting,comparison);
+    const metric=carryMetric(name,pnl,detail,accounting,comparison,key,previous);
     (open?active:cash).push(metric);
   }
   if(!active.length || !cash.length)return [...active,...cash];
@@ -978,6 +985,16 @@ export function createOkxOverview(fibonacci){
     #okx-overview details.card>.okx-head>small span{font:inherit}
     #okx-overview .okx-head>small::before{content:'';display:inline-block;width:.55em;height:.55em;background:var(--status-tone,#94a3b8);border-radius:50%;margin-right:.45em}
     #okx-overview .okx-comparison>summary{cursor:pointer;min-height:44px;align-content:center}
+    #okx-overview details.card>summary.okx-head{padding:9px 13px;margin:0;line-height:1.3}
+    #okx-overview>details.card{padding:0;margin-block:6px;border-radius:12px}
+    #okx-overview details.card>.okx-body{border-top:1px solid var(--line);padding:4px 13px 10px}
+    #okx-overview .okx-body>small{display:block;line-height:1.45;margin-block:4px}
+    #okx-overview .okx-metric{grid-template-columns:minmax(0,1fr) auto;align-items:baseline}
+    #okx-overview .carry-accounting{grid-column:1/-1;margin:4px 0}
+    #okx-overview .carry-accounting>small{display:block;padding:0 12px 10px;line-height:1.5}
+    #okx-overview .okx-summary-result{display:block;font-variant-numeric:tabular-nums;transform:none}
+    #okx-overview details.card>.okx-head>small .okx-summary-result{font-weight:650}
+    #okx-overview .okx-body>small+small{margin-top:5px}
     #okx-overview .okx-quality{color:#f3c680}
     @media(max-width:600px){#okx-overview>.card{padding:10px 12px;margin-block:6px}#okx-overview>.card h2{margin-block:4px 8px}#okx-overview .okx-metric{font-size:.94rem}body:has(#nav [data-v="strategies"][aria-current="page"]) #version-toggle{font-size:.75rem;padding:4px 8px;min-height:44px}}
   `;
@@ -1006,6 +1023,7 @@ export function createOkxOverview(fibonacci){
     const status=document.createElement('small');
     status.textContent='Daten werden geladen …';
     const rows=document.createElement('div');
+    rows.className='okx-body';
     head.append(name,status);
     section.append(head,rows);
     root.append(section);
@@ -1073,7 +1091,6 @@ export function createOkxOverview(fibonacci){
           'okx-rejection-paper':report.historyFilter?.open || report.control?.open,
           'btc-funding-carry':Object.values(report.accounts??{}).some(a=>a.quantity>0)
         }[file];
-        if(section.dataset.openPosition===undefined && openPosition)section.open=true;
         section.dataset.openPosition=String(Boolean(openPosition));
         if(swingFocus)rows.querySelector('[data-arm="'+swingFocus+'"] > summary')?.focus({preventScroll:true});
         if(focused)rows.querySelector('[data-side="'+focused+'"] > summary')?.focus({preventScroll:true});
@@ -1090,12 +1107,26 @@ export function createOkxOverview(fibonacci){
         status.title='Bericht '+localTime.format(time)+' Wien';
         const updated=viennaDay.format(time)===viennaDay.format(Date.now())?clock.format(time):localTime.format(time);
         status.textContent=label+(openPosition?' · Position offen':'')+' · '+updated;
+        let result=null,caption='';
         if(render===scalpRows){
-          const net=number(report.balance)-1000;
+          result=number(report.balance)-1000;
+          caption='Realisiert';
+        }else if(render===macdRows && openPosition){
+          const strategy=report.comparison.modeled.crossover;
+          result=number(strategy.netPnl);
+          caption=(strategy.openSide===1?'Long':'Short')+' · Modell-PnL vor Funding';
+        }else if(render===carryRows && openPosition){
+          const active=Object.values(report.accounts).filter(a=>a.quantity>0);
+          if(active.length===1){
+            result=carryValue(active[0].pnl);
+            caption='Spot + Short · Modell-PnL';
+          }
+        }
+        if(result!==null){
           const pnl=document.createElement('span');
-          pnl.className=net<0?'paper-loss':net>0?'paper-gain':'';
-          pnl.style.cssText='display:inline-block;white-space:nowrap;margin-inline-start:.5em';
-          pnl.textContent=signedMoney.format(net)+' USDT realisiert';
+          const tone=result<0?' paper-loss':result>0?' paper-gain':'';
+          pnl.className='okx-summary-result'+tone;
+          pnl.textContent=caption+' '+signedMoney.format(result)+' USDT';
           status.append(pnl);
         }
         if(coverage){const audit=document.createElement('small');audit.textContent=coverage.slice(3);rows.append(audit);}
