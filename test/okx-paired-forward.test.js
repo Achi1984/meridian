@@ -11,15 +11,15 @@ test('prospective studies wait for matched evidence and keep funding scope visib
   globalThis.document={createElement:()=>new Element()};
   t.after(()=>{if(old===undefined)delete globalThis.document;else globalThis.document=old;});
   const window={start:Date.UTC(2026,11,1),end:Date.UTC(2026,11,29)};
-  const summary={candidates:3,confirmed:1,paired:0,skipped:1,unresolved:1,immediateNetUSDC:null,confirmedNetUSDC:null};
-  const fib={...window,missedBars:2,study:'fib-confirmation-15m-v1',summary};
+  const summary={candidates:3,confirmed:1,paired:0,skipped:1,unresolved:1,immediateNetUSD:null,confirmedNetUSD:null};
+  const fib={...window,missedBars:2,study:'fib-confirmation-15m-v1',currency:'USD',summary};
   const [scope,coverage]=fibConfirmationRows(fib);
   assert.match(scope.textContent,/01.12., 01:00 bis 29.12., 01:00 Wien.*3 von mindestens 50.*1 von mindestens 20/);
   assert.match(coverage.textContent,/0 abgeschlossene Vergleiche.*2 verpasste Kerzen/);
   assert.equal(fibConfirmationRows(fib).length,2);
-  Object.assign(summary,{paired:1,immediateNetUSDC:0.25,confirmedNetUSDC:0});
-  assert.match(fibConfirmationRows(fib)[3].children[2].textContent,/-0,25 USDC · vor Funding/);
-  summary.immediateNetUSDC=null;
+  Object.assign(summary,{paired:1,immediateNetUSD:0.25,confirmedNetUSD:0});
+  assert.match(fibConfirmationRows(fib)[3].children[2].textContent,/-0,25 USD · vor Funding/);
+  summary.immediateNetUSD=null;
   assert.throws(()=>fibConfirmationRows(fib),/paired results/);
 
   const macd={...window,study:'btc-macd-4h-trend-v1',observedBars:6,missedBars:2,
