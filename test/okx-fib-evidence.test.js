@@ -56,3 +56,23 @@ test('Fib details omit empty venue fields and label a reported order price separ
   assert.deepEqual(legacy.triggerDetails,[]);
   assert.equal(legacy.fillPrice,'94.6');
 });
+
+test('frozen Fib divergence keeps the 15m demo close separate from the simultaneous 30m paper trade', () => {
+  // Public fib-demo.json at b820f1fdf9bc63dcf5c50fe72fc564fe9b89b8a1.
+  const paper15 = {...signal, state:'closed', entry:'59600', exit:'61821.4'};
+  const paper30 = {...signal, frame:'30m', state:'closed', entry:'59569.5', exit:'61821.4'};
+  const demo = [{...signal, id:'MerFib15m1796079600000', state:'closed',
+    fill:'59655', exit:'59592', exitFillAt:1796083109915}];
+
+  const paired = fibExitEvidence(paper15, demo, frameMs);
+  assert.equal(paired.fillPrice, '59592');
+  assert.equal(paired.fillTime, 1796083109915);
+  assert.equal(paired.paperReason, null);
+  assert.equal(paired.paperCandleAt, null);
+  assert.deepEqual(paired.triggerDetails, []);
+
+  const unpaired = fibExitEvidence(paper30, demo, 2 * frameMs);
+  assert.equal(unpaired.order, null);
+  assert.equal(unpaired.fillPrice, null);
+  assert.equal(unpaired.fillTime, null);
+});
