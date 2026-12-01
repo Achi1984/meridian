@@ -89,3 +89,29 @@ test('open records and invalid identities are excluded from closed reconciliatio
   assert.equal(result.frames['4H'].paperClosed, 1);
   assert.equal(result.frames['15m'].demoClosed, 2);
 });
+
+test('demo after-fee results remain separate until final net and funding are recorded', () => {
+  const snapshot = structuredClone(evidence);
+  const trade = snapshot.demo.find(row => row.frame === '15m' && row.side === 'buy');
+  const pair = () => reconcileFibReport(snapshot).matches.find(row =>
+    row.frame === trade.frame && row.bar === trade.bar).demo;
+  delete trade.demoNetUSDC;
+  delete trade.fundingUSDC;
+  assert.equal(pair().preFundingUSDC, '-0.01226235');
+  assert.equal(pair().netUSDC, null);
+  assert.equal(pair().normalizedNetPct, null);
+
+  trade.demoNetUSDC = null;
+  trade.afterFees = null;
+  trade.fundingUSDC = '0';
+  assert.equal(pair().preFundingUSDC, null);
+  assert.equal(pair().netUSDC, null);
+  assert.equal(pair().normalizedNetPct, null);
+
+  trade.demoNetUSDC = '0';
+  trade.fundingUSDC = null;
+  assert.equal(pair().netUSDC, null);
+  trade.fundingUSDC = 0;
+  assert.equal(pair().netUSDC, '0');
+  assert.equal(pair().normalizedNetPct, 0);
+});

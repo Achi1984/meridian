@@ -16,9 +16,13 @@ function finitePositive(value) {
   return Number.isFinite(number) && number > 0 ? number : null;
 }
 
+function isRecordedAmount(value) {
+  return (typeof value === 'number' || (typeof value === 'string' && value.trim() !== '')) &&
+    Number.isFinite(Number(value));
+}
+
 function normalizedNet(net, entry, size) {
-  if ((typeof net !== 'string' && typeof net !== 'number') ||
-      (typeof net === 'string' && !net.trim())) return null;
+  if (!isRecordedAmount(net)) return null;
   const pnl = Number(net);
   const price = finitePositive(entry);
   const quantity = finitePositive(size);
@@ -37,7 +41,8 @@ function pairedEvidence(paper, demo, paperSize, paperFeeRate) {
   const impliedDemoSize = Number.isFinite(gross) && signedMove !== 0
     ? gross / signedMove : null;
   const demoSize = impliedDemoSize > 0 ? impliedDemoSize : null;
-  const demoNet = Number(demo.demoNetUSDC ?? demo.afterFees);
+  const demoNet = isRecordedAmount(demo.demoNetUSDC) && isRecordedAmount(demo.fundingUSDC)
+    ? demo.demoNetUSDC : null;
   // Mirrors close_paper(): one fixed size and fee rate applied at entry and exit.
   const paperModelFees = paperEntry !== null && finitePositive(paper.exit) !== null &&
       paperSize !== null && paperFeeRate !== null
@@ -75,7 +80,8 @@ function pairedEvidence(paper, demo, paperSize, paperFeeRate) {
       exitFeeUSDC: demo.exitFeeUSDC ?? null,
       grossUSDC: demo.grossUSDC ?? null,
       fundingUSDC: demo.fundingUSDC ?? null,
-      netUSDC: demo.demoNetUSDC ?? demo.afterFees ?? null,
+      preFundingUSDC: isRecordedAmount(demo.afterFees) ? demo.afterFees : null,
+      netUSDC: demoNet,
       normalizedNetPct: normalizedNet(demoNet, demo.fill, demoSize)
     },
     exitDifference: paper.exit && demoExit !== null
@@ -223,12 +229,13 @@ export function renderFibReconciliation(result) {
     lines.push(`| Entry | ${match.paper.entry}${match.paper.entryQuote ? ` (quote bid ${match.paper.entryQuote.bid}, ask ${match.paper.entryQuote.ask})` : ''} | ${match.demo.entryFill} (${match.demo.entryFillAt ?? 'time unknown'}; order ${match.demo.entryOrder ?? 'unknown'}) |`);
     lines.push(`| Stop / target | ${match.paper.stop} / ${match.paper.target} | ${match.demo.stop} / ${match.demo.target} |`);
     lines.push(`| Exit fill | ${match.paper.exit} (${match.paper.exitReason ?? 'reason unknown'}) | ${match.demo.exitFill} (${match.demo.exitFillAt ?? 'time unknown'}) |`);
-    lines.push(`| Net PnL (paper USD-equivalent / demo USDC) | ${match.paper.netUsdEquivalent} | ${match.demo.netUSDC} |`);
-    lines.push(`| Normalized net return | ${fmt(match.paper.normalizedNetPct)}% | ${fmt(match.demo.normalizedNetPct)}% |`);
+    lines.push(`| After fees, before funding (USDC) | — | ${match.demo.preFundingUSDC ?? 'unknown'} |`);
+    lines.push(`| Net PnL (paper USD-equivalent / demo USDC) | ${match.paper.netUsdEquivalent ?? 'unknown'} | ${match.demo.netUSDC ?? 'unknown'} |`);
+    lines.push(`| Normalized net return | ${fmt(match.paper.normalizedNetPct)}% | ${match.demo.normalizedNetPct === null ? 'unknown' : fmt(match.demo.normalizedNetPct) + '%'} |`);
     lines.push(`| Side-adjusted entry difference (demo − paper; positive adverse) | — | ${fmt(match.entryDifference, 4)} USD/BTC |`);
     lines.push(`| Side-adjusted exit difference (demo − paper; negative adverse) | — | ${fmt(match.exitDifference, 4)} USD/BTC |`);
     lines.push(`| Size | ${result.paperSizeBTC ?? 'unknown'} BTC model valuation | ${match.demo.venueReportedSizeBTC ?? `${fmt(match.demo.impliedSizeBTC, 8)} BTC implied; venue size absent`} |`);
-    lines.push(`| Fees / funding | ${match.paper.modelFees === null ? 'not derivable' : `${fmt(match.paper.modelFees, 9)} USD-eq modeled; no per-order paper fee fields`} | entry ${match.demo.entryFeeUSDC} + exit ${match.demo.exitFeeUSDC} USDC; funding ${match.demo.fundingUSDC} USDC |`);
+    lines.push(`| Fees / funding | ${match.paper.modelFees === null ? 'not derivable' : `${fmt(match.paper.modelFees, 9)} USD-eq modeled; no per-order paper fee fields`} | entry ${match.demo.entryFeeUSDC} + exit ${match.demo.exitFeeUSDC} USDC; funding ${match.demo.fundingUSDC ?? 'unknown'} USDC |`);
     lines.push(`| Trigger evidence | ${match.paper.exitReason ?? 'reason unknown'} | ${match.demo.exitTrigger ? `state ${match.demo.exitTrigger.state}; side ${match.demo.exitTrigger.actualSide || 'unknown'}; actualPx ${match.demo.exitTrigger.actualPx || 'unknown'}; time ${match.demo.exitTrigger.triggerTime || 'unknown'}; actualSz ${match.demo.exitTrigger.actualSz ?? 'unknown'}` : 'not recorded'} |`);
     lines.push('');
   }
