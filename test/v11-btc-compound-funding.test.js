@@ -13,30 +13,30 @@ test('BTC Compounder funding label reports provisional PnL and distinct unresolv
   assert.equal(compoundFundingLabel([
     trade([hour,hour+3600000],1.25),
     trade([hour+3600000,hour+7200000],-0.5)
-  ],2),'Vorläufiger PnL +0,75 USDT · 2 betroffene Trades · 3 UTC-Stunden');
+  ],2),'Geschlossene Trades · vorläufig realisierter PnL +0,75 USDT · 2 betroffene Trades · 3 UTC-Stunden');
 });
 
 test('BTC Compounder funding label shows verified empty coverage as zero',()=>{
   assert.equal(compoundFundingLabel([trade([]),trade([])],2),
-    'Funding-Abdeckung vollständig · 0 betroffene Trades · 0 UTC-Stunden');
+    'Geschlossene Trades · Funding-Abdeckung vollständig · 0 betroffene Trades · 0 UTC-Stunden');
 });
 
 test('BTC Compounder funding labels keep Long and Short coverage separate',()=>{
   assert.equal(compoundFundingLabel([trade([hour,hour+3600000])],1),
-    'Vorläufiger PnL 0,00 USDT · 1 betroffener Trade · 2 UTC-Stunden');
+    'Geschlossene Trades · vorläufig realisierter PnL 0,00 USDT · 1 betroffener Trade · 2 UTC-Stunden');
   assert.equal(compoundFundingLabel([trade(Array.from({length:5},(_,index)=>hour+index*3600000))],1),
-    'Vorläufiger PnL 0,00 USDT · 1 betroffener Trade · 5 UTC-Stunden');
+    'Geschlossene Trades · vorläufig realisierter PnL 0,00 USDT · 1 betroffener Trade · 5 UTC-Stunden');
 });
 
 test('BTC Compounder funding label keeps missing and truncated journals unknown',()=>{
   for(const trades of [undefined,null,[],[trade(undefined)],[trade([hour]),trade(undefined)]]){
-    assert.equal(compoundFundingLabel(trades,1),'Funding-Abdeckung unbekannt');
+    assert.equal(compoundFundingLabel(trades,1),'Geschlossene Trades · Funding-Abdeckung unbekannt');
   }
 });
 
 test('BTC Compounder funding label reports known gaps but unknown provisional PnL if journal net is missing',()=>{
   assert.equal(compoundFundingLabel([{unverifiedFundingHours:[hour],funding:{compound:0,fixed:0}}],1),
-    'Vorläufiger PnL unbekannt · 1 betroffener Trade · 1 UTC-Stunde');
+    'Geschlossene Trades · realisierter PnL unbekannt · 1 betroffener Trade · 1 UTC-Stunde');
 });
 
 test('both Compounder cards render when one journal is malformed', t=>{
@@ -55,7 +55,34 @@ test('both Compounder cards render when one journal is malformed', t=>{
     const report={bots:{Long:bot(journal),Short:bot([trade([hour],-2)])}};
     const cards=compoundRows(report,new Element());
     const labels=cards.map(card=>card.children[0].children[0].children.at(-1).textContent);
-    assert.deepEqual(labels,['Funding-Abdeckung unbekannt',
-      'Vorläufiger PnL -2,00 USDT · 1 betroffener Trade · 1 UTC-Stunde']);
+    assert.deepEqual(labels,['Geschlossene Trades · Funding-Abdeckung unbekannt',
+      'Geschlossene Trades · vorläufig realisierter PnL -2,00 USDT · 1 betroffener Trade · 1 UTC-Stunde']);
   }
+});
+
+test('Compounder account PnL and closed journal coverage keep open and legacy scope separate',t=>{
+  class Element {
+    dataset={};
+    children=[];
+    append(...items){this.children.push(...items);}
+    querySelector(){return null;}
+  }
+  const original=globalThis.document;
+  globalThis.document={createElement:()=>new Element()};
+  t.after(()=>{if(original===undefined)delete globalThis.document;else globalThis.document=original;});
+  const account=(closed,equity)=>({equity,balance:1000,closed,drawdown:0});
+  const bot=(closed,equity,position,trades)=>({
+    compound:account(closed,equity),fixed:account(closed,equity),position,trades
+  });
+  const cards=compoundRows({bots:{
+    Long:bot(0,1004,{unverifiedFundingHours:[hour]},[]),
+    Short:bot(1,997,{at:hour},[{fees:{},funding:{},net:{}}])
+  }},new Element());
+  const cardText=node=>[node.textContent??'',...(node.children??[]).map(cardText)].join(' ');
+  assert.match(cardText(cards[0]),/Konto-PnL · offene Position: Funding ungeklärt/);
+  assert.match(cardText(cards[0]),/Geschlossene Trades · Funding-Abdeckung vollständig · 0 betroffene Trades/);
+  assert.match(cardText(cards[0]),/0 Trades geschlossen/);
+  assert.match(cardText(cards[1]),/Konto-PnL · offene Position: Funding-Abdeckung unbekannt/);
+  assert.match(cardText(cards[1]),/Geschlossene Trades · Funding-Abdeckung unbekannt/);
+  assert.match(cardText(cards[1]),/1 Trades geschlossen/);
 });

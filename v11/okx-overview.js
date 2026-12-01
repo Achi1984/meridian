@@ -59,16 +59,23 @@ export function compoundFundingLabel(trades,closed){
       trades.some(trade=>!Array.isArray(trade?.unverifiedFundingHours)||
         !Number.isFinite(trade.funding?.compound)||!Number.isFinite(trade.funding?.fixed)||
         trade.unverifiedFundingHours.some(hour=>!Number.isSafeInteger(hour)||hour%HOUR!==0)))
-    return 'Funding-Abdeckung unbekannt';
+    return 'Geschlossene Trades · Funding-Abdeckung unbekannt';
   const unresolved=new Set(trades.flatMap(trade=>trade.unverifiedFundingHours));
   const affected=trades.filter(trade=>trade.unverifiedFundingHours.length>0).length;
   const counts=affected+' '+(affected===1?'betroffener Trade':'betroffene Trades')+' · '+unresolved.size+(unresolved.size===1?' UTC-Stunde':' UTC-Stunden');
-  if(!unresolved.size)return 'Funding-Abdeckung vollständig · '+counts;
+  if(!unresolved.size)return 'Geschlossene Trades · Funding-Abdeckung vollständig · '+counts;
   if(trades.some(trade=>!Number.isFinite(trade?.net?.compound)))
-    return 'Vorläufiger PnL unbekannt · '+counts;
+    return 'Geschlossene Trades · realisierter PnL unbekannt · '+counts;
   const pnl=trades.reduce((sum,trade)=>sum+trade.net.compound,0);
-  if(!Number.isFinite(pnl))return 'Vorläufiger PnL unbekannt · '+counts;
-  return 'Vorläufiger PnL '+signedMoney.format(pnl)+' USDT · '+counts;
+  if(!Number.isFinite(pnl))return 'Geschlossene Trades · realisierter PnL unbekannt · '+counts;
+  return 'Geschlossene Trades · vorläufig realisierter PnL '+signedMoney.format(pnl)+' USDT · '+counts;
+}
+function compoundAccountPnlLabel(position){
+  if(!position)return 'Konto-PnL';
+  return 'Konto-PnL · offene Position: '+
+    (Array.isArray(position.unverifiedFundingHours)
+      ?position.unverifiedFundingHours.length?'Funding ungeklärt':'Funding-Abdeckung vollständig'
+      :'Funding-Abdeckung unbekannt');
 }
 function reviewProgress(minutes,closed,unit){
   if(!Number.isSafeInteger(minutes)||minutes<0||!Number.isSafeInteger(closed)||closed<0)
@@ -97,7 +104,7 @@ export function compoundRows(report,previous){
       Number.isFinite(report.start) && report.cursor===report.start?'Erste Auswertung nach '+localTime.format(report.start+3600000)+' Wien':'Wartet');
     const pnl=document.createElement('strong');
     const net=number(a.equity)-1000;
-    pnl.textContent='PnL '+signedMoney.format(net)+' USDT';
+    pnl.textContent=compoundAccountPnlLabel(bot.position)+' '+signedMoney.format(net)+' USDT';
     pnl.className=net>0?'paper-gain':net<0?'paper-loss':'';
     const funding=document.createElement('small');
     funding.textContent=compoundFundingLabel(bot.trades,a.closed);
