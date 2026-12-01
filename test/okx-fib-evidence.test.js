@@ -19,7 +19,7 @@ test('Fib demo evidence pairs on frame, signal bar, and side',()=>{
 
 test('15m snapshot signal presents independent paper, OKX trigger, and fill evidence',()=>{
   const paper={...signal,state:'closed',exitCandleAt:signal.bar+frameMs,exitReason:'stop'};
-  const demo={...signal,state:'closed',okxExitTrigger:{slTriggerPx:'95',slTriggerPxType:'mark'},
+  const demo={...signal,state:'closed',okxExitConfig:{slTriggerPx:'95',slTriggerPxType:'mark'},
     okxExitFill:{avgPx:'94.8',fillTime:1796080575000}};
   const evidence=fibExitEvidence(paper,[demo],frameMs);
   assert.equal(evidence.order,demo);
