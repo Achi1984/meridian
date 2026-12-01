@@ -114,7 +114,20 @@ def settle(account, orders, bar, scale, open_buys=None):
     return account["cash"]+account["btc"]*close
 
 
-def simulate(bars, *, include_accounts=False):
+def compare_paused_quote(summary, account, orders, bar):
+    # Reuse pre-bar inventory for each independent one-bar comparison.
+    shadow = account.copy()
+    held = account["cash"] + account["btc"] * bar[3]
+    quoted = settle(shadow, orders, bar, 1)
+    excess = round(quoted - held, 10)  # discard floating-point noise around a tie
+    summary["pausedBars"] += 1
+    summary["hypotheticalFillBars"] += int(shadow["fills"] > account["fills"])
+    outcome = "positiveBars" if excess > 0 else "negativeBars" if excess < 0 else "tiedBars"
+    summary[outcome] += 1
+    summary["sumExcessUSDT"] += excess
+
+
+def simulate(bars, *, include_accounts=False, compare_pauses=False):
     cut=7*96
     # k-nearest-neighbor training examples: incremental one-bar quote P/L versus holding.
     examples=[]
@@ -133,6 +146,11 @@ def simulate(bars, *, include_accounts=False):
               for k in ("fixed","adaptive","model")}
     open_buys = {name: deque() for name in accounts}
     decisions={"full":0,"half":0,"pause":0}
+    pause_comparison = {
+        "basis": "independent_full_size_quote_vs_hold_at_same_bar_close_after_fees",
+        "pausedBars": 0, "hypotheticalFillBars": 0, "positiveBars": 0,
+        "negativeBars": 0, "tiedBars": 0, "sumExcessUSDT": 0.0,
+    }
     permitted_with_fill = 0
     for i in range(cut,len(bars)):
         window=bars[i-16:i]
@@ -146,6 +164,8 @@ def simulate(bars, *, include_accounts=False):
                 score=statistics.mean(g for _,g in near) if len(near)==MODEL_NEIGHBORS else 0
                 scale=1 if score>.02 else .5 if score>0 else 0
                 decisions[{1:"full",.5:"half",0:"pause"}[scale]]+=1
+                if compare_pauses and scale == 0:
+                    compare_paused_quote(pause_comparison, a, orders, bars[i])
             fills_before = a["fills"]
             equity=settle(a,orders,bars[i],scale,open_buys[name])
             if name == "model" and a["fills"] > fills_before:
@@ -174,6 +194,9 @@ def simulate(bars, *, include_accounts=False):
         "permittedWithFill": permitted_with_fill,
         "permittedWithoutFill": decisions["full"] + decisions["half"] - permitted_with_fill,
     }
+    if compare_pauses:
+        pause_comparison["sumExcessUSDT"] = round(pause_comparison["sumExcessUSDT"], 10)
+        report["modelPauseComparison"] = pause_comparison
     if include_accounts:
         report["accountStates"] = {name: dict(account) for name, account in accounts.items()}
     return report
@@ -205,7 +228,7 @@ def december_window(now, source_rows):
 
 def build_report(now):
     bars, source_rows = candles(now, include_metadata=True)
-    report = simulate(bars)
+    report = simulate(bars, compare_pauses=True)
     report.update(asOf=now, lastClose=START+report["bars"]*BAR if report["bars"] else None,
                   phase="planned" if now<START else "running")
     report["decemberWindow"] = december_window(now, source_rows)
