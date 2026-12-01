@@ -1,9 +1,11 @@
 """BTC spot-price long/short paper proxy on BTC-USDT-SWAP one-minute OHLCV."""
 import json
 import time
+from datetime import datetime, timezone
 from math import isfinite
 from pathlib import Path
 from statistics import median
+from compare_btc_scalp_timeouts import compare_report
 from okx_rejection_paper import read
 
 M = 60_000
@@ -126,6 +128,10 @@ def report(old,now):
         state["lastBatch"]=batch
         state["minutes"]+=(end-first)//M
     state.update(cursor=end,asOf=now,phase="running",basis="Minute replay, realized USDT before funding")
+    pair["paired"] = compare_report(
+        state, datetime.fromtimestamp(pair["start"] / 1000, timezone.utc),
+        datetime.fromtimestamp(state["cursor"] / 1000, timezone.utc),
+    )
     return state
 
 
