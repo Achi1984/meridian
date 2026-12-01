@@ -477,7 +477,22 @@ function swingRows(report, previous){
     return card;
   }).concat(element('small','Realisierter PnL nach Modellgebühren · vor Funding'));
 }
-function scalpRows(report,previous){
+export function scalpPairSummary(paired){
+  if(!paired)return null;
+  const n=paired.paired_count;
+  if(!Number.isSafeInteger(n)||n<0)return 'Haltedauervergleich · Daten unvollständig';
+  if(!n)return paired.coverage?.status==='complete'?'Noch keine gemeinsam geschlossenen Einstiege':
+    'Keine Paare im verfügbaren Journal · Abdeckung unklar';
+  const ten=paired.paired_net_usdt?.['10'], twenty=paired.paired_net_usdt?.['20'];
+  const delta=paired.difference_20_minus_10_usdt;
+  if(![ten,twenty,delta].every(Number.isFinite))return 'Haltedauervergleich · Daten unvollständig';
+  const coverage=paired.coverage?.status==='complete'?'':' · Journalabdeckung unvollständig';
+  return n+' gemeinsame '+(n===1?'Position':'Positionen')+' · 10 min '+signedMoney.format(ten)+
+    ' USDT · 20 min '+signedMoney.format(twenty)+' USDT · Differenz (20 − 10 min) '+
+    signedMoney.format(delta)+' USDT · modelliert vor Funding'+coverage;
+}
+
+export function scalpRows(report,previous){
   const side=report.position?.side;
   const status=side===1?'Long offen':side===-1?'Short offen':'Keine Position';
   const rows=[row('BTC · 1 Minute',number(report.balance)-1000,'USDT',status+' · '+count(report.closed)+
@@ -495,6 +510,12 @@ function scalpRows(report,previous){
     detail.textContent='Haltedauer im Minuten-Replay · '+['10','20'].map(n=>
       n+' min: '+signedMoney.format(number(arms[n].balance)-1000)+' USDT ('+count(arms[n].closed)+' geschlossen)').join(' · ');
     research.append(detail);
+    const summary=scalpPairSummary(report.timeoutComparison.paired);
+    if(summary){
+      const paired=document.createElement('p');
+      paired.textContent=summary;
+      research.append(paired);
+    }
   }
   if(report.coverage){
     const stats=report.coverage;
