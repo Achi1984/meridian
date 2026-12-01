@@ -14,7 +14,7 @@ Public OKX `market/history-candles` yielded 15,251 completed BTC four-hour bars 
 | After modeled fees, spread and base impact, before funding | −100.31 | −0.48 | 81 |
 | At 20 bp impact per fill, before funding | −267.03 | −1.25 | 52 |
 
-The sums accumulate fixed-size independent pair outcomes. They do not measure compounded account returns. Each of the 100 control draws matched between 203 and 208 signal entries. For the pre-funding base scenario, 86 draws had a positive median paired signal-minus-control difference, with a median across draw medians of +0.19 USDT. These draws reuse one historical signal set. They do not constitute independent confirmations. The negative outright diagnostic supports deferring a forward rollout of this parameterization.
+The sums accumulate fixed-size independent pair outcomes. They do not measure compounded account returns. Each of the 100 control draws matched between 203 and 208 signal entries; 219 is the number of completed signals, not the number of matches per draw. For the pre-funding base scenario, 86 draws had a positive median paired signal-minus-control difference, with a median across draw medians of +0.19 USDT. These draws reuse one historical signal set. They do not constitute independent confirmations. The negative outright diagnostic supports deferring a forward rollout of this parameterization.
 
 ## Funding limitation
 
@@ -22,11 +22,12 @@ A public official rate-history extract retrieved 272 distinct timestamps per con
 
 ## Reproduce
 
-From the repository root, using Python and public network access:
+The original input bundle is not checked into this repository and was not available for the reproducibility follow-up. The table and 86/100 above are the originally recorded claims, **not independently reverified** in that follow-up; any numerical discrepancies remain unknown until the exact bundle is recovered. A fresh public extraction may produce different bytes and is not a substitute unless its SHA-256 matches.
+
+Given the original bundle at `/tmp/btc-eth-reversion-input.json` and the frozen replay module from #1847 at `/tmp/meridian-reversion-replay.py`, run this single command offline:
 
 ```sh
-python research/prepare_btc_eth_reversion_history.py /tmp/btc-eth-reversion-input.json
-python scripts/research/run_btc_eth_relative_mean_reversion_v1.py /tmp/btc-eth-reversion-input.json > /tmp/btc-eth-reversion-result.json
+python research/summarize_btc_eth_reversion_evidence.py /tmp/btc-eth-reversion-input.json --replay /tmp/meridian-reversion-replay.py
 ```
 
-Recorded deterministic input SHA-256: `9559fb0c5b0a1902bf8235fd5ab56698e4dc3d2abde08e30646af25368f11ac5`. For the table above aggregate `referenceMoveUSDT`, `baseFillCashflowUSDT` and `stressFillCashflowUSDT` from completed `signalTrades`. No venue orders or recurring jobs.
+The pinned module is `research/btc_eth_relative_mean_reversion_v1.py` at commit `4c86de1be9da16702dcf647556ebdefd07fdf21f`; the `--replay` option may point to that file instead. The command checks the input SHA-256 `9559fb0c5b0a1902bf8235fd5ab56698e4dc3d2abde08e30646af25368f11ac5`, the replay module SHA-256 `e2b001773cca676e80cbc1dfe5757eee3f088d1532dc268f50770a5b4f9dca52`, and its exact ruleset before replaying. It lists each draw's match count and median of the individual pre-funding signal-minus-control differences, paired by `matchedSignalId`; unmatched signals are excluded from that draw. It reports discrepancies against the recorded rounded table and claims and exits nonzero if they differ. Missing funding remains explicit and no after-funding inference is made. It makes no network calls, venue orders, or recurring jobs.
