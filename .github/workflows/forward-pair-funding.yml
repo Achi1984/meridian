@@ -1,0 +1,40 @@
+name: Reconcile prospective paper funding
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['scripts/research/forward_pair_funding.py', '.github/workflows/forward-pair-funding.yml']
+  schedule:
+    - cron: '21 0,8,16 * * *'
+permissions:
+  contents: read
+jobs:
+  reconcile:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python -m unittest discover -s scripts/research -p test_forward_pair_funding.py
+      - uses: actions/checkout@v4
+        with:
+          ref: paper-dashboard-data
+          path: paper-inputs
+          persist-credentials: false
+          sparse-checkout: |
+            fib-confirmation-forward.json
+            btc-macd-trend-state.json
+            btc-macd-trend-paper.json
+          sparse-checkout-cone-mode: false
+      - name: Record input revision and after-funding modeled ranges
+        run: |
+          git -C paper-inputs rev-parse HEAD > paper-data-commit.txt
+          python scripts/research/forward_pair_funding.py paper-inputs > funding-ranges.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prospective-paper-funding
+          path: |
+            funding-ranges.json
+            paper-data-commit.txt
