@@ -3,7 +3,9 @@ import json
 import os
 import subprocess
 import time
+from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal as D
+from http.client import HTTPException
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
@@ -32,7 +34,7 @@ def read_public(path, **params):
     return payload["data"]
 
 
-def observe():
+def observe_market():
     contract, = read_public("public/instruments", instType="FUTURES", instId=INSTRUMENT)
     expected = {"instId": INSTRUMENT, "instType": "FUTURES", "state": "live", "settleCcy": "USDC",
                 "ctType": "linear", "ctValCcy": "BTC"}
@@ -64,6 +66,33 @@ def observe():
             and stamp >= bars[-1][0]+BAR and received < bars[-1][0]+2*BAR):
         quote = {"at": stamp, "received": received, "bid": str(bid), "ask": str(ask)}
     return bars, signal(bars,tick), quote, observed
+
+
+def funding_schedule():
+    try:
+        row, = read_public("public/funding-rate", instId=INSTRUMENT)
+        received = now_ms()
+        stamp, upcoming, following = (int(row[k]) for k in ("ts","fundingTime","nextFundingTime"))
+        if row["instId"]==INSTRUMENT and 0 <= received-stamp <= 300_000 and received < upcoming < following:
+            return dict(instrument=INSTRUMENT, venueAt=stamp, receivedAt=received,
+                        fundingTime=upcoming, nextFundingTime=following)
+    except (OSError, HTTPException, ValueError, KeyError, TypeError):
+        pass
+    return None
+
+
+def observe():
+    # Keep the optional public funding lookup off the path to the executable quote.
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        future = pool.submit(funding_schedule)
+        bars, setup, quote, observed = observe_market()
+        if quote is not None and future.done():
+            schedule = future.result()
+            if (schedule and schedule["receivedAt"] <= quote["received"] and
+                    schedule["venueAt"] <= quote["at"] < schedule["fundingTime"] and
+                    quote["received"]-schedule["venueAt"] <= 300_000):
+                quote["fundingSchedule"] = schedule
+        return bars, setup, quote, observed
 
 
 def new_report(observed):

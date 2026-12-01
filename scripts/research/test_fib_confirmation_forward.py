@@ -97,4 +97,12 @@ class Comparison(unittest.TestCase):
             book={"ts":str(close+delta),"bids":[["100","5"]],"asks":[["101","4"]]}
             with patch.object(study,"read_public",side_effect=[[contract],candles,[book],[book],[book]]), \
                  patch.object(study,"now_ms",side_effect=[close+1000]+[close+1200]*3):
-                self.assertEqual(study.observe()[2] is not None,ok)
+                self.assertEqual(study.observe_market()[2] is not None,ok)
+
+    def test_schedule_is_optional_and_constrained(self):
+        row={"instId":study.INSTRUMENT,"ts":"300000","fundingTime":"1000000","nextFundingTime":"2000000"}
+        for received,valid in ((300001,True),(700000,False),(250000,False)):
+            with patch.object(study,"read_public",return_value=[row]), patch.object(study,"now_ms",return_value=received):
+                self.assertEqual(study.funding_schedule() is not None,valid)
+        with patch.object(study,"read_public",side_effect=OSError("unavailable")):
+            self.assertIsNone(study.funding_schedule())
