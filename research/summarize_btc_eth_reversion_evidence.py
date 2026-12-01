@@ -131,6 +131,8 @@ def main():
           f"({summary['funding_complete']}/{summary['completed']} signals, "
           f"{summary['controls_funding_complete']}/{summary['control_count']} controls complete); "
           "all table and paired values are pre-funding.")
+    print("Paired medians are computed from matched trades regardless of funding completeness; "
+          "they are not the replay's funding-complete net comparison.")
     print("| Scenario | Sum USDT | Median USDT | Positive |")
     print("|---|---:|---:|---:|")
     for label, total, middle, positive in summary["table"]:
