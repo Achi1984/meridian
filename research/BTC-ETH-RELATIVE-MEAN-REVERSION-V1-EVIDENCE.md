@@ -24,10 +24,10 @@ A public official rate-history extract retrieved 272 distinct timestamps per con
 
 The original frozen input is archived in `research/data/btc-eth-reversion-v1-input.json.gz`. Running the checksum-checked offline summarizer against it and the pinned replay reproduced every reported count, table value and paired comparison with zero discrepancies. A fresh extraction can be made with `python research/prepare_btc_eth_reversion_history.py /tmp/btc-eth-reversion-input.json`.
 
-Decompress with `gzip -dc research/data/btc-eth-reversion-v1-input.json.gz > /tmp/btc-eth-reversion-input.json`. Given the original bundle at `/tmp/btc-eth-reversion-input.json` and the frozen replay module from #1847 at `/tmp/meridian-reversion-replay.py`, run this single command offline:
+From the repository root, run this single command offline using the archived bundle and pinned replay:
 
 ```sh
-python research/summarize_btc_eth_reversion_evidence.py /tmp/btc-eth-reversion-input.json --replay /tmp/meridian-reversion-replay.py
+gzip -dc research/data/btc-eth-reversion-v1-input.json.gz | python research/summarize_btc_eth_reversion_evidence.py /dev/stdin
 ```
 
 The pinned module is `research/btc_eth_relative_mean_reversion_v1.py` at commit `4c86de1be9da16702dcf647556ebdefd07fdf21f`; the `--replay` option may point to that file instead. The command checks the input SHA-256 `9559fb0c5b0a1902bf8235fd5ab56698e4dc3d2abde08e30646af25368f11ac5`, the replay module SHA-256 `e2b001773cca676e80cbc1dfe5757eee3f088d1532dc268f50770a5b4f9dca52`, and its exact ruleset before replaying. It lists each draw's match count and median of the individual pre-funding signal-minus-control differences, paired by `matchedSignalId`; unmatched signals are excluded from that draw. These diagnostics are derived from matched trade cashflows regardless of funding completeness, and are separate from the replay's funding-complete net comparison, which is unavailable here. It reports discrepancies against the recorded rounded table and claims and exits nonzero if they differ. Missing funding remains explicit and no after-funding inference is made. It makes no network calls, venue orders, or recurring jobs.
