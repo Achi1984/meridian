@@ -41,10 +41,10 @@ class Comparison(unittest.TestCase):
             ledger=c[arm]
             self.assertEqual(ledger["reason"],"deadline")
             expected=study.SIZE*(102-entry)-study.SIZE*study.FEE*(entry+102)
-            self.assertEqual(D(ledger["netUSDC"]),expected)
+            self.assertEqual(D(ledger["netUSD"]),expected)
         summary=self.report["summary"]
         self.assertEqual((summary["paired"],summary["confirmed"]),(1,1))
-        self.assertAlmostEqual(summary["differenceUSDC"],-.0004-.0000002)
+        self.assertAlmostEqual(summary["differenceUSD"],-.0004-.0000002)
 
     def test_skipped_rule_zero_vs_missing_confirmation_quote(self):
         for passed,expected in [(False,"skipped"),(True,"unresolved")]:
@@ -54,7 +54,7 @@ class Comparison(unittest.TestCase):
             self.step(2); self.step(3); self.step(4)
             self.assertEqual(c["confirmed"]["state"],expected)
             self.assertEqual(self.report["summary"]["paired"],int(not passed))
-            self.assertEqual(self.report["summary"]["confirmedNetUSDC"],None if passed else 0)
+            self.assertEqual(self.report["summary"]["confirmedNetUSD"],None if passed else 0)
 
     def test_partial_touch_and_gap_unresolved(self):
         c,=self.step(0,setup=self.setup)
@@ -83,15 +83,16 @@ class Comparison(unittest.TestCase):
         report=study.new_report(self.start-20)
         study.advance(report,[bar(self.start-BAR)],self.setup,None,self.start-20)
         self.assertEqual(report["summary"]["candidates"],0)
-        self.assertIsNone(report["summary"]["differenceUSDC"])
+        self.assertIsNone(report["summary"]["differenceUSD"])
         study.advance(report,[bar(report["end"])],self.setup,None,report["end"]+900)
         self.assertEqual(report["status"],"complete")
         self.assertFalse(report["ordersPlaced"])
+        self.assertEqual(report["currency"],"USD")
 
     def test_fresh_quote_is_after_sighting(self):
         close=self.start
         candles=[[str(close-(i+1)*BAR),"100","103","99","101","0","0","0","1"] for i in range(26)]
-        contract=dict(instId=study.INSTRUMENT,settleCcy="USDC",ctType="linear",ctValCcy="BTC",
+        contract=dict(instId=study.INSTRUMENT,settleCcy="USD",ctType="linear",ctValCcy="BTC",
                       state="live",instType="FUTURES",ctVal="1",minSz=".0001",lotSz=".0001",tickSz="0.1")
         for delta,ok in ((999,False),(1001,True),(1400,False)):
             book={"ts":str(close+delta),"bids":[["100","5"]],"asks":[["101","4"]]}
@@ -106,3 +107,10 @@ class Comparison(unittest.TestCase):
                 self.assertEqual(study.funding_schedule() is not None,valid)
         with patch.object(study,"read_public",side_effect=OSError("unavailable")):
             self.assertIsNone(study.funding_schedule())
+
+    def test_account_specific_currency_cannot_label_public_quotes(self):
+        row={"instId":study.INSTRUMENT,"instType":"FUTURES","state":"live","settleCcy":"USDC",
+             "ctType":"linear","ctValCcy":"BTC","ctVal":"1","minSz":".0001","lotSz":".0001"}
+        with patch.object(study,"read_public",return_value=[row]):
+            with self.assertRaisesRegex(ValueError,"unexpected Fib market"):
+                study.observe_market()
