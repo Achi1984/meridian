@@ -89,6 +89,8 @@ test('scalper quote coverage renders legacy, unpaired and measured timeout resul
   const invalid=withComparison({...comparison,observedExecutions:1});
   assert.match(text(invalid),/Ausführungen unbekannt.*Daten unvollständig/);
   assert.doesNotMatch(text(invalid),/1 beobachtete Ausführungen/);
+  const targeted=withComparison({...comparison,coverageMode:'opportunistic_entries_with_targeted_timeout_exits'});
+  assert.match(text(targeted),/Einstiege stichprobenartig · Timeout-Quotes gezielt ergänzt · 0 beobachtete Ausführungen/);
   const noPairText=text(noPairBlock);
   assert.match(noPairText,/stichprobenartige Abdeckung · 0 beobachtete Ausführungen/);
   assert.match(noPairText,/Quote-Paare · 0 von 2 auswertbaren Timeout-Trades/);
