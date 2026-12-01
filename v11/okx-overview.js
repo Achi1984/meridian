@@ -504,13 +504,72 @@ export function gridRows(report,previous){
   if(report.decemberWindow)rows.push(decemberGridStudy(report.decemberWindow,previous));
   return rows;
 }
-function carryRows(report,previous){
+function carryValue(value){
+  try{return number(value);}catch{return null;}
+}
+function carryMetric(name,pnl,detail,breakdown,benchmarks){
+  const metric=document.createElement('div');
+  metric.className='okx-metric';
+  const title=document.createElement('strong');
+  title.textContent=name;
+  const value=document.createElement('strong');
+  if(pnl===null){
+    value.textContent='PnL nicht verfügbar';
+  }else{
+    value.textContent='PnL '+amount.format(pnl)+' USDT';
+    value.title=amount.format(pnl)+' USDT';
+    value.className=pnl>0?'paper-gain':pnl<0?'paper-loss':'';
+  }
+  const notes=[detail,breakdown,benchmarks].map(text=>{
+    const note=document.createElement('small');
+    note.style.flexBasis='100%';
+    note.textContent=text;
+    return note;
+  });
+  metric.append(title,value,...notes);
+  return metric;
+}
+export function carryRows(report,previous){
   const active=[], cash=[];
   for(const [key,name] of [['always','Durchgehend abgesichert'],['filtered','Mit Funding-Filter']]){
-    const a=report.accounts[key];
-    const open=number(a.quantity)>0;
-    const metric=row(name,number(a.pnl),'USDT',(open?'BTC Spot + Short':'Cash')+
-      ' · Konto '+money.format(number(a.equity))+' USDT · '+count(a.settlementsHeld)+' Funding-Abrechnungen');
+    const a=report.accounts?.[key]??{};
+    const planned=report.phase==='planned';
+    const quantity=planned?null:carryValue(a.quantity),open=quantity===null||quantity>0;
+    const funding=carryValue(a.funding),basis=carryValue(a.basis),costs=carryValue(a.costs);
+    const exitReserve=carryValue(a.exitReserve),pnl=planned?null:carryValue(a.pnl);
+    const equity=planned?null:carryValue(a.equity);
+    const cashBenchmark=carryValue(a.cashBenchmark),holdBenchmark=carryValue(a.holdBenchmark);
+    const components=[funding,basis,costs,exitReserve];
+    const reconciled=components.every(value=>value!==null)?funding+basis-costs-exitReserve:null;
+    const consistent=reconciled!==null&&pnl!==null&&
+      Math.abs(reconciled-pnl)<=1e-12*Math.max(1,Math.abs(reconciled),Math.abs(pnl));
+    const cashPnl=equity!==null&&cashBenchmark!==null?equity-cashBenchmark:null;
+    const benchmarkConsistent=cashPnl!==null&&pnl!==null&&
+      Math.abs(cashPnl-pnl)<=1e-12*Math.max(1,Math.abs(cashPnl),Math.abs(pnl));
+    const missing=[quantity,...components,pnl,equity,cashBenchmark,holdBenchmark].some(value=>value===null);
+    const reasons=[];
+    if(planned)reasons.push('geplant');
+    if(missing)reasons.push('Werte fehlen');
+    if(reconciled!==null&&pnl!==null&&!consistent)reasons.push('Modellabgleich widersprüchlich');
+    if(cashPnl!==null&&pnl!==null&&!benchmarkConsistent)reasons.push('Kontowert/Cash/PnL widersprüchlich');
+    const status=reasons.length?'Abdeckung unvollständig · '+reasons.join(', '):'Abgleich vollständig';
+    const shown=(value,unsigned=false)=>value===null?'nicht verfügbar':
+      (unsigned?amount.format(value).replace(/^\+/,''):amount.format(value))+' USDT';
+    const detail=(quantity===null?'Positionsstatus unbekannt':open?'BTC Spot + Short':'Cash')+
+      ' · Konto '+(equity===null?'nicht verfügbar':money.format(equity)+' USDT')+
+      ' · '+(!planned&&Number.isSafeInteger(a.settlementsHeld)&&a.settlementsHeld>=0?a.settlementsHeld:'unbekannt')+
+      ' Funding-Abrechnungen';
+    const accounting='Kumuliert · Funding '+shown(funding)+' · Basis '+shown(basis)+
+      ' · angefallene Modellkosten '+shown(costs,true)+
+      ' · geschätzte Liquidationskosten auf offenen Beinen '+shown(exitReserve,true)+
+      ' · Abgleich (Funding + Basis − Kosten − Exitreserve) '+shown(reconciled)+
+      ' · berichteter PnL '+shown(pnl)+' · '+status;
+    const comparison=benchmarkConsistent
+      ?'Abstand zum Cash-Benchmark '+shown(cashPnl)+' · zum BTC-Halten '+shown(equity===null||holdBenchmark===null?null:equity-holdBenchmark)
+      :cashPnl!==null&&pnl!==null
+        ?'Benchmarkvergleich nicht verfügbar · Kontowert, Cash-Benchmark und berichteter PnL nicht konsistent'
+        :'Benchmarkvergleich nicht verfügbar · erforderliche Kontowerte fehlen';
+    const metric=carryMetric(name,pnl,detail,accounting,comparison);
     (open?active:cash).push(metric);
   }
   if(!active.length || !cash.length)return [...active,...cash];
