@@ -573,6 +573,46 @@ function shortRows(report){
   });
 }
 
+export function macdStatus(report,now,maxAgeMinutes){
+  if(report.mode!=='forward'||report.ordersPlaced!==false||report.replayResultsIncluded!==false)
+    throw Error('unexpected MACD report');
+  switch(report.status){
+    case 'collecting':
+      if(!Number.isSafeInteger(report.lastObservationAt)||report.lastObservationAt<=0||report.lastObservationAt>now+60000)
+        throw Error('invalid observation time');
+      return now-report.lastObservationAt>maxAgeMinutes*60000?['🟡','Stand veraltet']:['🟢','Sammelt Kerzen'];
+    case 'complete':return ['🔴','Sieben-Tage-Test beendet'];
+    case 'blocked_missing_bar':return ['🟡','Gestoppt · Kerze fehlt'];
+    case 'missed_observation_window':return ['🟡','Gestoppt · Beobachtungsfenster verpasst'];
+    case 'blocked_warmup_receipt_boundary':return ['🟡','Wartet auf vollständigen Startdatensatz'];
+    default:throw Error('unknown MACD status');
+  }
+}
+
+export function macdRows(report){
+  const note=document.createElement('p');
+  if(report.status==='blocked_warmup_receipt_boundary'){
+    note.textContent='Der Sieben-Tage-Vergleich hat noch nicht begonnen.';
+    return [note];
+  }
+  const {modeled,observed}=report.comparison;
+  if(modeled.basis!=='bar_open_proxy_not_observed_execution'||observed.basis!=='quote_observations'||
+      report.rules.funding!=='excluded')throw Error('unknown MACD valuation');
+  const strategy=modeled.crossover, baseline=modeled.baseline;
+  const bars=count(strategy.barCount), total=count(report.rules.forwardBars);
+  if(count(baseline.barCount)!==bars||bars>total||!total)throw Error('invalid MACD coverage');
+  const observations=count(observed.crossover.fillCount);
+  note.textContent=bars+' / '+total+' Viertelstundenkerzen · '+observations+' beobachtete MACD-Ausführungen';
+  if(observed.crossover.netPnl==null)note.textContent+=' · Beobachteter PnL offen';
+  else note.textContent+=' · Beobachteter PnL '+signedMoney.format(number(observed.crossover.netPnl))+' USDT';
+  if(!bars)return [note];
+  const openSide={0:'Flat',1:'Long offen','-1':'Short offen'}[strategy.openSide];
+  if(!openSide)throw Error('invalid MACD position');
+  const trades=openSide+' · '+count(strategy.longTrades)+' Long · '+count(strategy.shortTrades)+' Short · '+count(strategy.closedTradeCount)+' geschlossen';
+  return [row('MACD · Modell',number(strategy.netPnl),'USDT',trades+' · vor Funding'),
+    row('Buy-and-Hold · Modell',number(baseline.netPnl),'USDT','Gleicher Zeitraum · vor Funding'),note];
+}
+
 export function createOkxOverview(fibonacci){
   const root=document.createElement('section');
   root.id='okx-overview';
@@ -583,6 +623,7 @@ export function createOkxOverview(fibonacci){
   const groups=[
     ['Wallet-Trader · Paper','wallet-paper',walletRows,60],
     ['BTC Fib-Swing-Compounder · Paper','fib-swing-paper',swingRows,120],
+    ['BTC MACD · 15 min · Paper','btc-macd-forward',macdRows,30],
     ['BTC Volumen-Scalper · Paper','btc-scalp-paper',scalpRows,45],
     ['BTC Volumen-Daytrader · Paper','short-radar',daytraderRows,45],
     ['BTC Long/Short · Demo','okx-filter-demo',demoRows,90],
@@ -648,12 +689,21 @@ export function createOkxOverview(fibonacci){
         const response=await fetch(source+file+'.json?ref=paper-dashboard-data',{
           credentials:'omit',cache:'no-store',headers:{Accept:'application/vnd.github.raw+json'},signal:AbortSignal.timeout(10000)
         });
+        if(render===macdRows&&response.status===404){
+          delete section.dataset.openPosition;
+          status.textContent='Noch kein Paperbericht';
+          status.style.removeProperty('--status-tone');
+          rows.replaceChildren();
+          return;
+        }
         if(!response.ok)throw Error('response');
         const report=await response.json();
         const time=typeof report.asOf==='number'?report.asOf:Date.parse(report.asOf);
         if(!Number.isFinite(time)||time>Date.now()+60000)throw Error('timestamp');
         let label,light;
-        if(render===daytraderRows){
+        if(render===macdRows){
+          [light,label]=macdStatus(report,Date.now(),maxMinutes);
+        }else if(render===daytraderRows){
           const trend=report.marketTrend;
           if(!Number.isSafeInteger(trend?.closedAt)||trend.closedAt<=0||trend.closedAt>time)throw Error('signal timestamp');
           light='🟢';label='Aktiv';

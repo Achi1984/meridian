@@ -212,8 +212,13 @@ def mark_paper(trade, bars, interval):
             break
 
 
+def reported_fields(row, fields):
+    return {key: row[key] for key in fields if row.get(key) is not None and str(row[key]).strip()}
+
+
 def reconcile(keys, trade):
     trade.pop("venueCheck", None)
+    venue_trigger_confirmed = True
     row = read_order(keys,trade["id"],trade["side"],False)
     if row is None:
         trade["venueCheck"] = {"at":int(time.time()*1000), "entry":"unavailable"}
@@ -253,16 +258,31 @@ def reconcile(keys, trade):
                     (o.get("algoClOrdId")==cid or o.get("algoId") in attached)]
             if len(linked)!=1:
                 return
-            algo=dict(instId=INSTRUMENT,algoClOrdId=cid,state="effective",ordIdList=[linked[0]["ordId"]])
+            algo=dict(instId=INSTRUMENT,algoId=linked[0].get("algoId"),algoClOrdId=cid,
+                      state="effective",ordIdList=[linked[0]["ordId"]])
+            venue_trigger_confirmed = False
         trade["venueCheck"]["protection"]="effective"
     if algo["instId"]!=INSTRUMENT or algo["algoClOrdId"]!=trade["id"]+"P":
         raise ValueError("exit identity mismatch")
+    config_fields = ("tpTriggerPx", "tpTriggerPxType", "slTriggerPx", "slTriggerPxType")
+    previous_trigger = trade.pop("okxExitTrigger", {})
+    configuration = reported_fields(previous_trigger, config_fields)
+    configuration.update(reported_fields(trade.get("okxExitConfig", {}), config_fields))
+    configuration.update(reported_fields(algo, config_fields))
+    if configuration:
+        trade["okxExitConfig"] = configuration
     trigger_fields = ("algoId", "algoClOrdId", "state", "triggerTime", "actualPx",
-                      "actualSide", "actualSz", "actualOrdType", "tpTriggerPx",
-                      "tpTriggerPxType", "slTriggerPx", "slTriggerPxType")
-    trigger = {field: algo[field] for field in trigger_fields if field in algo}
-    if any(field in trigger for field in ("triggerTime", "actualPx", "tpTriggerPx",
-                                          "slTriggerPx")):
+                      "actualSide", "actualSz", "actualOrdType")
+    trigger = {}
+    previous_algo_id = previous_trigger.get("algoId")
+    current_algo_id = algo.get("algoId")
+    if (previous_trigger.get("state") == "effective" and
+            previous_trigger.get("algoClOrdId") == algo["algoClOrdId"] and
+            not (previous_algo_id and current_algo_id and previous_algo_id != current_algo_id)):
+        trigger = reported_fields(previous_trigger, trigger_fields)
+    if venue_trigger_confirmed and algo["state"] == "effective":
+        trigger.update(reported_fields(algo, trigger_fields))
+    if trigger:
         trade["okxExitTrigger"] = trigger
     trade["protection"]=algo["state"]
     if algo["state"]!="effective":
