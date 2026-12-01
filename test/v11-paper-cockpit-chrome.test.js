@@ -571,6 +571,8 @@ test('M11 Paper cockpit demo is responsive and keyboard accessible at five width
           const owner=summary.parentElement;
           if(owner.id.startsWith('overview-')||owner.id==='okx-demo-account'||owner.id==='okx-short-study')return ['#'+owner.id+' > summary'];
           if(owner.dataset.comparison)return ['[data-comparison="'+owner.dataset.comparison+'"] > summary'];
+          if(owner.matches('.carry-cash'))return ['.carry-cash > summary'];
+          if(owner.matches('.carry-accounting'))return ['.carry-accounting[data-account="'+owner.dataset.account+'"] > summary'];
           if(owner.matches('.fib-waiting'))return ['.fib-waiting > summary'];
           if(owner.dataset.frame)return ['#fib-bots [data-frame="'+owner.dataset.frame+'"] > summary'];
           if(owner.matches('.swing-arm'))return ['.swing-arm[data-arm="'+owner.dataset.arm+'"] > summary'];
@@ -581,7 +583,7 @@ test('M11 Paper cockpit demo is responsive and keyboard accessible at five width
         for (const selector of [...overviewControls,'#solana-scanner-live > summary','#solana-meme-paper > summary','#paper-advisor > summary', '.advisor-detail > summary', '[data-key="v4-duel"] > summary', '[data-key="history"] > summary', '[data-key="trades"] > summary', '[data-advisor-live]', '[data-advisor-file]', '#top100-paper > summary','#paper-reports-section > summary']) {
           assert.equal(await evaluate(`document.activeElement===document.querySelector('${selector}')`),
             true, 'live pilot control is reachable in document order: '+selector);
-          if(selector==='.fib-waiting > summary'||selector.startsWith('#overview-')){
+          if(selector==='.fib-waiting > summary'||selector==='.carry-cash > summary'||selector.startsWith('#overview-')){
             if(!await evaluate(`document.querySelector('${selector}').parentElement.open`))await key('Enter','Enter',13);
           }
           await key('Tab','Tab',9);
