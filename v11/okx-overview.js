@@ -510,17 +510,13 @@ function scalpCostDetails(paired){
   return lines;
 }
 
-function scalpQuoteCoverage(audit){
+function scalpQuoteCoverage(audit,previous){
   if(!audit||typeof audit!=='object')return null;
-  const details=document.createElement('details');
-  details.className='okx-comparison';
-  details.dataset.comparison='scalp-quotes';
-  const summary=document.createElement('summary');
   const observed=audit.observedExecutions;
-  summary.textContent='Timeout-Quotes · '+
-    (audit.coverageMode==='opportunistic_observation_cadence'?'opportunistische Deckung':'Abdeckung unbekannt')+
-    ' · '+(Number.isSafeInteger(observed)&&observed>=0?observed+' beobachtete Ausführungen':'Ausführungen unbekannt');
-  details.append(summary);
+  const label='Timeout-Quotes · '+
+    (audit.coverageMode==='opportunistic_observation_cadence'?'stichprobenartige Abdeckung':'Abdeckung unbekannt')+
+    ' · '+(observed===0?'0 beobachtete Ausführungen':'Ausführungen unbekannt');
+  const details=comparison(label,previous,'scalp-quotes');
 
   const validCount=value=>Number.isSafeInteger(value)&&value>=0;
   const {eligibleClosedTrades,missingEntry,missingExit,paired}=audit;
@@ -643,7 +639,7 @@ export function scalpRows(report,previous){
         (bps>0?'schlechter als im Modell':bps<0?'besser als im Modell':'Abweichung');
     }
     research.append(note);
-    const quoteCoverage=scalpQuoteCoverage(audit.roundTripComparison);
+    const quoteCoverage=scalpQuoteCoverage(audit.roundTripComparison,previous);
     if(quoteCoverage)research.append(quoteCoverage);
   }
   if(research.children.length>1)rows.push(research);

@@ -67,7 +67,7 @@ test('scalper quote coverage renders legacy, unpaired and measured timeout resul
   globalThis.document={createElement:tag=>new Element(tag)};
   t.after(()=>{if(old===undefined)delete globalThis.document;else globalThis.document=old;});
 
-  const card=report=>scalpRows(report).find(node=>node.dataset.comparison==='scalp');
+  const card=(report,previous)=>scalpRows(report,previous).find(node=>node.dataset.comparison==='scalp');
   const text=node=>[node.textContent,...node.children.flatMap(child=>[text(child)])].filter(Boolean).join(' ');
   const base={balance:1000,closed:0,minutes:1};
   const legacy=card({...base,quoteAudit:{timely:1,samples:2,matchedEntries:0}});
@@ -79,13 +79,18 @@ test('scalper quote coverage renders legacy, unpaired and measured timeout resul
     prospectiveStart:1764592560000,observedExecutions:0,eligibleClosedTrades:2,
     missingEntry:1,missingExit:2,paired:0,modeledNetUSDT:null,quoteBasedNetUSDT:null
   };
-  const withComparison=roundTripComparison=>card({...base,quoteAudit:{
+  const withComparison=(roundTripComparison,previous)=>card({...base,quoteAudit:{
     timely:0,samples:0,matchedEntries:0,roundTripComparison
-  }});
-  const noPairs=withComparison(comparison);
+  }},previous);
+  const noPairs=withComparison(comparison,{querySelector:selector=>
+    selector==='[data-comparison="scalp-quotes"][open]'?{}:null});
   const noPairBlock=noPairs.children.find(node=>node.dataset.comparison==='scalp-quotes');
+  assert.equal(noPairBlock.open,true);
+  const invalid=withComparison({...comparison,observedExecutions:1});
+  assert.match(text(invalid),/Ausführungen unbekannt.*Daten unvollständig/);
+  assert.doesNotMatch(text(invalid),/1 beobachtete Ausführungen/);
   const noPairText=text(noPairBlock);
-  assert.match(noPairText,/opportunistische Deckung · 0 beobachtete Ausführungen/);
+  assert.match(noPairText,/stichprobenartige Abdeckung · 0 beobachtete Ausführungen/);
   assert.match(noPairText,/Quote-Paare · 0 von 2 auswertbaren Timeout-Trades/);
   assert.match(noPairText,/Einstieg 1 · Ausstieg 2 \(kann sich überschneiden\)/);
   assert.match(noPairText,/Kein vergleichbares Ergebnis/);
