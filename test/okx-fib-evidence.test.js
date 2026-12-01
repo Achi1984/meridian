@@ -1,0 +1,44 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {fibExitEvidence, matchFibDemo} from '../v11/okx-demo-report.js';
+
+const signal = {frame:'15m',bar:1796079600000,side:'buy'};
+const frameMs = 15 * 60000;
+
+test('Fib demo evidence pairs on frame, signal bar, and side',()=>{
+  const expected={...signal,id:'paired'};
+  const demo=[
+    {...expected,side:'sell',id:'opposite-side'},
+    {...expected,frame:'30m',id:'different-frame'},
+    expected
+  ];
+  assert.equal(matchFibDemo(signal,demo),expected);
+  assert.equal(matchFibDemo(signal,demo.slice(0,2)),null);
+  assert.equal(matchFibDemo(signal,[expected,{...expected,id:'duplicate'}]),null);
+});
+
+test('15m snapshot signal presents independent paper, OKX trigger, and fill evidence',()=>{
+  const paper={...signal,state:'closed',exitCandleAt:signal.bar+frameMs,exitReason:'stop'};
+  const demo={...signal,state:'closed',okxExitTrigger:{slTriggerPx:'95',slTriggerPxType:'mark'},
+    okxExitFill:{avgPx:'94.8',fillTime:1796080575000}};
+  const evidence=fibExitEvidence(paper,[demo],frameMs);
+  assert.equal(evidence.order,demo);
+  assert.equal(evidence.paperCandleAt,signal.bar+2*frameMs);
+  assert.equal(evidence.paperReason,'Stopp ausgelöst');
+  assert.deepEqual(evidence.triggerDetails,['Stop-Loss 95 (mark)']);
+  assert.equal(evidence.fillPrice,'94.8');
+  assert.equal(evidence.fillTime,1796080575000);
+});
+
+test('historical Fib rows keep missing paper and trigger evidence unknown',()=>{
+  const legacyPaper={...signal,state:'closed',exit:'95'};
+  const legacyDemo={...signal,state:'closed',exit:'94.8',exitFillAt:1796080575000};
+  const evidence=fibExitEvidence(legacyPaper,[legacyDemo],frameMs);
+  assert.equal(evidence.paperCandleAt,null);
+  assert.equal(evidence.paperReason,null);
+  assert.deepEqual(evidence.triggerDetails,[]);
+  assert.equal(evidence.fillPrice,'94.8');
+  assert.equal(evidence.fillTime,1796080575000);
+  assert.deepEqual(fibExitEvidence(signal,[],frameMs).triggerDetails,[]);
+  assert.equal(fibExitEvidence(signal,[],frameMs).fillPrice,null);
+});

@@ -10,6 +10,39 @@ const actions = new Map([
   ['closed', 'Trade abgeschlossen']
 ]);
 
+export function matchFibDemo(paperTrade, demoTrades) {
+  const matches = demoTrades.filter(trade => trade.frame === paperTrade.frame &&
+    trade.bar === paperTrade.bar && trade.side === paperTrade.side);
+  return matches.length === 1 ? matches[0] : null;
+}
+
+export function fibExitEvidence(paperTrade, demoTrades, interval) {
+  const order=matchFibDemo(paperTrade,demoTrades);
+  const reasons={stop:'Stopp ausgelöst',target:'Ziel erreicht',four_bar_loss:'Verlustausstieg nach vier Kerzen'};
+  const triggerDetails=[];
+  const trigger=order?.okxExitTrigger;
+  if(trigger&&typeof trigger==='object'){
+    if(trigger.tpTriggerPx!=null)triggerDetails.push('Take-Profit '+trigger.tpTriggerPx+
+      (trigger.tpTriggerPxType?' ('+trigger.tpTriggerPxType+')':''));
+    if(trigger.slTriggerPx!=null)triggerDetails.push('Stop-Loss '+trigger.slTriggerPx+
+      (trigger.slTriggerPxType?' ('+trigger.slTriggerPxType+')':''));
+    if(trigger.actualPx!=null)triggerDetails.push('Auslösekurs '+trigger.actualPx);
+    if(trigger.triggerTime!=null)triggerDetails.push('Auslösezeit '+trigger.triggerTime);
+  }
+  const fill=order?.okxExitFill;
+  const fillPrice=fill?.avgPx??order?.exit;
+  const fillTime=fill?.fillTime??order?.exitFillAt;
+  return {
+    order,
+    paperCandleAt:Number.isSafeInteger(paperTrade.exitCandleAt)&&paperTrade.exitCandleAt>0
+      ?paperTrade.exitCandleAt+interval:null,
+    paperReason:reasons[paperTrade.exitReason]||null,
+    triggerDetails,
+    fillPrice:fillPrice==null||fillPrice===''?null:fillPrice,
+    fillTime:Number.isSafeInteger(fillTime)&&fillTime>0?fillTime:null
+  };
+}
+
 export function swingText(report) {
   const {action, asOf, flatStartSignal, positionBTC} = report;
   if (!actions.has(action) || !Number.isFinite(Date.parse(asOf))) throw Error('invalid swing report');
@@ -385,7 +418,8 @@ export function createFibComparison() {
           row.append(label+' · ',strong);
           parent.append(row);
         }
-        const currentOrder=demo.find(order=>order.bar===observation.bar);
+        const currentOrder=matchFibDemo(
+          {frame,bar:observation.bar,side:observation.signal},report.demo);
         if(Number.isSafeInteger(observation.bar)){
           const close=new Date(observation.bar+frameMinutes*60000);
           line('Ausgewerteter Kerzenschluss',close.toLocaleString('de-AT',{timeZone:'Europe/Vienna'})+' Wien');
@@ -414,7 +448,8 @@ export function createFibComparison() {
         if(currentOrder?.exit)line('Bestätigter Ausstieg',currentOrder.exit+' USD');
         const latestSignal=paper.at(-1);
         if(latestSignal){
-          const order=demo.find(item=>item.bar===latestSignal.bar);
+          const evidence=fibExitEvidence(latestSignal,report.demo,interval);
+          const order=evidence.order;
           const stamp=ms=>new Date(ms).toLocaleString('de-AT',{timeZone:'Europe/Vienna'})+' Wien';
           const trace=document.createElement('details');
           const summary=document.createElement('summary');
@@ -432,6 +467,10 @@ export function createFibComparison() {
               ' · '+fmt(Math.abs(adverse),2)+' Basispunkte '+(adverse>0?'ungünstiger':adverse<0?'günstiger':'Abweichung')+' gegenüber Paper-Einstieg');
           }
           for(const event of latestSignal.decisions||[])add('Im Bericht um '+stamp(event.reportedAt)+' · '+event.reason);
+          if(latestSignal.state==='closed'){
+            add('Paper-Ausstieg · '+(evidence.paperCandleAt?stamp(evidence.paperCandleAt):'Kerzenzeit unbekannt')+
+              ' · '+(evidence.paperReason||'Entscheidungsgrund unbekannt'));
+          }else add('Paper-Ausstieg · '+(latestSignal.state==='open'?'noch offen':'Unbekannt'));
           if(!order)add('Keine zugehörige Demoorder im Journal');
           else{
             if(order.reservedAt)add('Order reserviert · '+stamp(order.reservedAt));
@@ -444,6 +483,9 @@ export function createFibComparison() {
             }
             if(!['filled','closed'].includes(order.state))add('Orderstatus · '+(states[order.state]||'Unbekannt'));
           }
+          add('OKX-Triggerbeleg · '+(evidence.triggerDetails.join(' · ')||'Unbekannt'));
+          add('OKX-Ausstiegsfill · '+(evidence.fillPrice!=null?evidence.fillPrice+' USD':'Unbekannt')+
+            ' · '+(evidence.fillTime?stamp(evidence.fillTime):'Zeit unbekannt'));
           trace.dataset.signalBar=String(latestSignal.bar);
           trace.open=expandedSignals.has(frame+'-'+latestSignal.bar);
           trace.append(entries);audit.append(trace);
