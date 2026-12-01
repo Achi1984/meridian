@@ -532,6 +532,26 @@ export function scalpRows(report,previous){
       ' · '+count(stats.signals)+' Signale · '+count(stats.entries)+' modellierte Einstiege';
     research.append(note);
   }
+  if(report.activityFilterComparison){
+    const study=report.activityFilterComparison;
+    const validCount=n=>Number.isSafeInteger(n)&&n>=0;
+    const accepted=study.qualifying?.entries, skipped=study.skipped?.entries;
+    const closed=study.paired?.closed, delayed=study.delayedEntriesExcluded;
+    const note=document.createElement('p');
+    if(study.basis!=='modeled_minute_replay_before_funding'||
+        ![accepted,skipped,closed,delayed].every(validCount)||closed>accepted+skipped){
+      note.textContent='Aktivitätsfilter · Daten unvollständig';
+    }else{
+      note.textContent='Aktivitätsfilter · '+accepted+' zugelassen · '+skipped+' übersprungen · '+delayed+' verspätet';
+      const {baselineNetUSDT,filteredNetUSDT,differenceUSDT}=study.paired;
+      if(!closed)note.textContent+=' · Noch kein abgeschlossener Vergleich';
+      else if([baselineNetUSDT,filteredNetUSDT,differenceUSDT].every(Number.isFinite)){
+        note.textContent+=' · '+closed+' geschlossen · Modell vor Funding: mit Filter '+signedMoney.format(filteredNetUSDT)+
+          ' USDT · ohne Filter '+signedMoney.format(baselineNetUSDT)+' USDT · Differenz '+signedMoney.format(differenceUSDT)+' USDT';
+      }else note.textContent+=' · Ergebnis unvollständig';
+    }
+    research.append(note);
+  }
   if(report.quoteAudit){
     const audit=report.quoteAudit;
     const note=document.createElement('p');
