@@ -146,7 +146,7 @@ def fib_pairs(report):
         def arm(x):
             if x["state"] == "closed":
                 return (side, size, x["entryQuote"]["received"], x["exitQuote"]["received"],
-                        number(x["netUSDC"]), (x["entryQuote"]["at"],x["exitQuote"]["at"]))
+                        number(x["netUSD"]), (x["entryQuote"]["at"],x["exitQuote"]["at"]))
         yield c["signalClose"], arm(a), arm(b)
 
 
@@ -190,7 +190,7 @@ def run(directory):
         return json.loads((directory / (name+".json")).read_text())
     fib = load("fib-confirmation-forward")
     macd, rules = load("btc-macd-trend-state"), load("btc-macd-trend-paper")
-    if (fib["study"] != "fib-confirmation-15m-v1" or fib["instrument"] != "BTC-USD_UM_XPERP-310328" or
+    if (fib["study"] != "fib-confirmation-15m-v1" or fib["instrument"] != "BTC-USD_UM_XPERP-310328" or fib["currency"] != "USD" or
         macd["study"] != "btc-macd-4h-trend-v1" or rules["study"] != macd["study"] or
         any(macd[k] != rules[k] for k in ("asOf","start","end","completedIntervals"))):
         raise ValueError("unexpected study or inconsistent published sources")
@@ -216,7 +216,7 @@ def run(directory):
             records[key]["fundingHistoryUnavailable"] = receipt_error
     return dict(basis="modeled close-to-close results after funding; ranges use realized rate and confirmed assessment-minute mark extrema",
                 coverage="closed matched pairs only; pending quote, unresolved signal, and open positions excluded",
-                units={"fib":"USDC","macd":"USDT"}, reportsAsOf={"fib":fib["asOf"],"macd":rules["asOf"]},
+                units={"fib":"USD","macd":"USDT"}, reportsAsOf={"fib":fib["asOf"],"macd":rules["asOf"]},
                 studies=records)
 
 
