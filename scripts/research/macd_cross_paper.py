@@ -50,43 +50,58 @@ def _rows_by_time(rows):
     return result
 
 
-def initialize(warmup_rows, forward_start):
-    if forward_start % BAR:
-        raise ValueError("forward start must be a 15m boundary")
-    first = forward_start - WARMUP * BAR
+def initialize(warmup_rows, observation_end, admitted_at=None):
+    if observation_end % BAR:
+        raise ValueError("observation end must be a 15m boundary")
+    forward_start = observation_end + BAR
+    first = observation_end - WARMUP * BAR
     warmup = _rows_by_time(warmup_rows)
-    expected = list(range(first, forward_start, BAR))
+    expected = list(range(first, observation_end, BAR))
     missing = [stamp for stamp in expected if stamp not in warmup]
     if missing or len(warmup) != WARMUP:
         raise ValueError("complete contiguous MACD warmup required")
     return {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "mode": "forward",
         "forwardStart": forward_start,
         "forwardEnd": forward_start + FORWARD_BARS * BAR,
-        "lastBarAt": forward_start - BAR,
+        "admissionEnd": observation_end,
+        "admittedAt": observation_end if admitted_at is None else admitted_at,
+        "lastObservedEnd": observation_end,
+        "lastBarAt": observation_end - BAR,
         "rules": RULES,
         "bars": [warmup[stamp] for stamp in expected],
     }
 
 
 def _validate_state(state):
-    if (state.get("schemaVersion") != 1 or state.get("mode") != "forward" or
+    if (state.get("schemaVersion") != 2 or state.get("mode") != "forward" or
             state.get("rules") != RULES or not isinstance(state.get("bars"), list)):
         raise ValueError("unsupported MACD paper state")
     forward_start = state.get("forwardStart")
     if (not isinstance(forward_start, int) or forward_start % BAR or
             state.get("forwardEnd") != forward_start + FORWARD_BARS * BAR):
         raise ValueError("invalid forward start")
+    observation_end = state.get("lastObservedEnd")
+    admission_end = state.get("admissionEnd")
+    if (not isinstance(observation_end, int) or observation_end % BAR or
+            not isinstance(admission_end, int) or admission_end % BAR or
+            forward_start != admission_end + BAR or observation_end < admission_end):
+        raise ValueError("invalid observation boundary")
+    if not isinstance(state.get("admittedAt"), int) or not (
+            admission_end <= state["admittedAt"] < admission_end + BAR):
+        raise ValueError("invalid admission observation time")
     bars = [_candle(row) for row in state["bars"]]
-    if len(bars) < WARMUP or bars[0][0] != forward_start - WARMUP * BAR:
+    if len(bars) < WARMUP or bars[0][0] != admission_end - WARMUP * BAR:
         raise ValueError("invalid MACD paper warmup")
-    if len(bars) > WARMUP + FORWARD_BARS or bars[-1][0] >= state["forwardEnd"]:
+    if len(bars) > WARMUP + FORWARD_BARS + 1 or bars[-1][0] >= state["forwardEnd"]:
         raise ValueError("MACD paper window exceeded")
     if any(current[0] != previous[0] + BAR for previous, current in zip(bars, bars[1:])):
         raise ValueError("non-contiguous MACD paper state")
-    if state.get("lastBarAt") != bars[-1][0] or bars[-1][0] < forward_start - BAR:
+    if state.get("lastBarAt") != bars[-1][0] or bars[-1][0] < admission_end - BAR:
         raise ValueError("MACD paper cursor mismatch")
+    if observation_end < bars[-1][0] + BAR:
+        raise ValueError("observation cursor mismatch")
     state["bars"] = bars
 
 
@@ -125,7 +140,8 @@ def _comparison(state):
         empty = dict(barCount=0, signalCount=0, longSignals=0, shortSignals=0,
                      tradeCount=0, closedTradeCount=0, longTrades=0, shortTrades=0,
                      grossPnl=0.0, impactPnl=0.0, fees=0.0, netPnl=0.0,
-                     realizedNetPnl=0.0, unrealizedNetPnl=0.0, openSide=0)
+                     realizedNetPnl=0.0, unrealizedNetPnl=0.0, openSide=0,
+                     openPosition=None, estimatedOpenExitFees=0.0)
         return dict(crossover=dict(empty), baseline=dict(empty, exposure="long"))
 
     crossings = crossover_signals(all_bars)
@@ -182,8 +198,16 @@ def _comparison(state):
         netPnl=realized["netPnl"] + mark["netPnl"],
         realizedNetPnl=realized["netPnl"],
         unrealizedNetPnl=mark["netPnl"],
-        estimatedOpenExitFees=mark["fees"],
+        estimatedOpenExitFees=(
+            position["quantity"] * DAY_FEE * mark["exitFill"] if position else 0.0
+        ),
         openSide=position["side"] if position else 0,
+        openPosition=(
+            dict(side=position["side"], entryAt=position["entryAt"],
+                 entryFill=position["entryFill"], quantity=position["quantity"],
+                 estimatedExitFill=mark["exitFill"])
+            if position else None
+        ),
         trades=trades,
         pendingSignal=signals.get(forward_end),
     )
@@ -206,8 +230,7 @@ def _comparison(state):
         netPnl=baseline_mark["netPnl"],
         realizedNetPnl=0.0,
         unrealizedNetPnl=baseline_mark["netPnl"],
-        estimatedOpenExitFees=baseline_mark["fees"] - baseline_position["quantity"] *
-        DAY_FEE * baseline_position["entryFill"],
+        estimatedOpenExitFees=baseline_position["quantity"] * DAY_FEE * baseline_mark["exitFill"],
         openSide=1,
         exposure="long",
     )
@@ -216,7 +239,7 @@ def _comparison(state):
 
 def advance(state, rows, end):
     _validate_state(state)
-    if end % BAR or end < state["lastBarAt"] + BAR:
+    if end % BAR or end < state["lastObservedEnd"]:
         raise ValueError("invalid end boundary")
     end = min(end, state["forwardEnd"])
     normalized = _rows_by_time(rows)
@@ -229,6 +252,7 @@ def advance(state, rows, end):
         state["bars"].append(normalized[stamp])
         state["lastBarAt"] = stamp
     state["lastAttemptedEnd"] = end
+    state["lastObservedEnd"] = end
     comparison = _comparison(state)
     complete = state["lastBarAt"] + BAR >= state["forwardEnd"]
     return {
@@ -239,6 +263,8 @@ def advance(state, rows, end):
                    "complete" if complete else "collecting"),
         "forwardStart": state["forwardStart"],
         "forwardEnd": state["forwardEnd"],
+        "admittedAt": state["admittedAt"],
+        "lastObservedEnd": state["lastObservedEnd"],
         "endExclusive": end,
         "processedEndExclusive": state["lastBarAt"] + BAR,
         "missingBarCount": len(missing),
@@ -271,16 +297,40 @@ def save_state(path, state):
 
 
 def run(path, end):
+    observed_at = int(time.time() * 1000)
+    observed_end = observed_at // BAR * BAR
+    if end != observed_end:
+        raise ValueError("forward paper requires the current observation boundary; use replay for history")
     if path.exists():
         state = load_state(path)
+        if state.get("stoppedStatus"):
+            result = advance(state, {}, state["lastObservedEnd"])
+            result["status"] = state["stoppedStatus"]
+            return result
+        if state["lastBarAt"] + BAR >= state["forwardEnd"]:
+            return advance(state, {}, state["lastObservedEnd"])
+        if end == state["lastObservedEnd"]:
+            return advance(state, {}, end)
+        if end < state["lastObservedEnd"]:
+            raise ValueError("observation boundary moved backwards")
+        if end > state["lastObservedEnd"] + BAR:
+            state["stoppedStatus"] = "missed_observation_window"
+            state["stoppedAt"] = end
+            result = advance(state, {}, state["lastObservedEnd"])
+            result["status"] = state["stoppedStatus"]
+            save_state(path, state)
+            return result
         first = state["lastBarAt"] + BAR
         rows = history("BTC", "15m", first, min(end, state["forwardEnd"]))
     else:
         first = end - WARMUP * BAR
         warmup = history("BTC", "15m", first, end)
-        state = initialize(warmup, end)
+        state = initialize(warmup, end, observed_at)
         rows = {}
     result = advance(state, rows, end)
+    if result["status"] == "blocked_missing_bar":
+        state["stoppedStatus"] = "blocked_missing_bar"
+        state["stoppedAt"] = end
     save_state(path, state)
     return result
 

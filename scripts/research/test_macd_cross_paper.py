@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import macd_cross_replay
+import macd_cross_paper
 from macd_cross_paper import (
     BAR, FORWARD_BARS, WARMUP, advance, initialize, load_state, save_state,
 )
@@ -49,6 +50,30 @@ class MacdCrossPaperTest(unittest.TestCase):
                 trade["grossPnl"] + trade["impactPnl"] - trade["fees"],
             )
 
+    def test_open_exit_fee_estimate_excludes_paid_entry_fee_for_both_sides(self):
+        start = 2_000_000_000_000 // BAR * BAR
+        for prices, expected_side in (
+                ([100, 110, 120, 130, 140, 150, 160, 170, 180], 1),
+                ([100, 90, 80, 70, 60, 50, 40, 30, 20], -1)):
+            with self.subTest(side=expected_side):
+                state = initialize(warmup(start), start)
+                rows = {}
+                previous = 100
+                for index, close in enumerate(prices):
+                    stamp = start + index * BAR
+                    rows[stamp] = candle(stamp, previous, close)
+                    previous = close
+
+                result = advance(state, rows, start + len(prices) * BAR)["comparison"]["crossover"]
+                self.assertEqual(result["openSide"], expected_side)
+                open_position = result["openPosition"]
+                self.assertEqual(open_position["side"], expected_side)
+                expected_exit_fee = (
+                    open_position["quantity"] * macd_cross_paper.DAY_FEE *
+                    open_position["estimatedExitFill"]
+                )
+                self.assertAlmostEqual(result["estimatedOpenExitFees"], expected_exit_fee)
+
     def test_restart_and_repeated_bars_are_idempotent(self):
         start = 2_000_000_000_000 // BAR * BAR
         state = initialize(warmup(start), start)
@@ -79,7 +104,7 @@ class MacdCrossPaperTest(unittest.TestCase):
         self.assertEqual(report["firstMissingBar"], start + BAR)
         self.assertEqual(report["missingBarCount"], 1)
         self.assertEqual(report["processedEndExclusive"], start + BAR)
-        self.assertEqual(report["comparison"]["crossover"]["barCount"], 1)
+        self.assertEqual(report["comparison"]["crossover"]["barCount"], 0)
         recovered = advance(
             state,
             {
@@ -101,9 +126,21 @@ class MacdCrossPaperTest(unittest.TestCase):
         }
         report = advance(state, rows, start + 2 * BAR)
         baseline = report["comparison"]["baseline"]
-        self.assertEqual(baseline["barCount"], 2)
+        self.assertEqual(baseline["barCount"], 1)
         self.assertEqual(baseline["exposure"], "long")
         self.assertGreater(baseline["fees"], 0)
+        expected_baseline_exit_fees = (
+            100 / (100 * (1 + macd_cross_paper.IMPACT)) *
+            macd_cross_paper.DAY_FEE *
+            (110 * (1 - macd_cross_paper.IMPACT))
+        )
+        self.assertAlmostEqual(
+            baseline["estimatedOpenExitFees"], expected_baseline_exit_fees
+        )
+        self.assertAlmostEqual(
+            baseline["fees"] - baseline["estimatedOpenExitFees"],
+            100 * macd_cross_paper.DAY_FEE,
+        )
         self.assertAlmostEqual(
             baseline["netPnl"],
             baseline["grossPnl"] + baseline["impactPnl"] - baseline["fees"],
@@ -141,9 +178,49 @@ class MacdCrossPaperTest(unittest.TestCase):
         }
         report = advance(state, rows, end)
         self.assertEqual(report["status"], "complete")
-        self.assertEqual(report["forwardEnd"], start + FORWARD_BARS * BAR)
+        self.assertEqual(report["forwardEnd"], start + (FORWARD_BARS + 1) * BAR)
         self.assertEqual(state["lastBarAt"], report["forwardEnd"] - BAR)
-        self.assertEqual(len(state["bars"]), WARMUP + FORWARD_BARS)
+        self.assertEqual(len(state["bars"]), WARMUP + FORWARD_BARS + 1)
+
+    def test_two_run_forward_observations_do_not_catch_up_after_a_week(self):
+        start = 2_000_000_000_000 // BAR * BAR
+        end = start + 7 * 24 * 4 * BAR
+        rows = warmup(start)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "forward.json"
+            with patch.object(
+                    macd_cross_paper.time, "time",
+                    side_effect=[(start + 1) / 1000, (end + 1) / 1000]), \
+                    patch.object(macd_cross_paper, "history", return_value=rows) as get_history:
+                first = macd_cross_paper.run(path, start)
+                self.assertEqual(first["status"], "collecting")
+                self.assertEqual(first["comparison"]["crossover"]["barCount"], 0)
+                self.assertEqual(first["forwardStart"], start + BAR)
+
+                second = macd_cross_paper.run(path, end)
+                self.assertEqual(second["status"], "missed_observation_window")
+                self.assertFalse(second["replayResultsIncluded"])
+                self.assertEqual(second["comparison"]["crossover"]["barCount"], 0)
+                self.assertNotEqual(second["status"], "complete")
+                self.assertEqual(len(load_state(path)["bars"]), WARMUP)
+                get_history.assert_called_once()
+
+    def test_historical_end_cannot_admit_a_forward_run(self):
+        start = 2_000_000_000_000 // BAR * BAR
+        current = start + 7 * 24 * 4 * BAR
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "forward.json"
+            with patch.object(
+                    macd_cross_paper.time, "time",
+                    side_effect=[(current + 1) / 1000, (current + 1) / 1000]), \
+                    patch.object(macd_cross_paper, "history", return_value=warmup(current)):
+                with self.assertRaisesRegex(ValueError, "current observation boundary"):
+                    macd_cross_paper.run(path, start)
+                report = macd_cross_paper.run(path, current)
+            self.assertEqual(report["status"], "collecting")
+            self.assertEqual(report["forwardStart"], current + BAR)
+            self.assertEqual(report["comparison"]["crossover"]["barCount"], 0)
+            self.assertEqual(len(load_state(path)["bars"]), WARMUP)
 
 
 if __name__ == "__main__":
