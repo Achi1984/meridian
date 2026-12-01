@@ -36,7 +36,7 @@ def read_public(path, **params):
 
 def observe_market():
     contract, = read_public("public/instruments", instType="FUTURES", instId=INSTRUMENT)
-    expected = {"instId": INSTRUMENT, "instType": "FUTURES", "state": "live", "settleCcy": "USDC",
+    expected = {"instId": INSTRUMENT, "instType": "FUTURES", "state": "live", "settleCcy": "USD",
                 "ctType": "linear", "ctValCcy": "BTC"}
     if (any(contract.get(k) != v for k,v in expected.items()) or
             tuple(D(contract[k]) for k in ("ctVal", "minSz", "lotSz")) != (D(1), SIZE, SIZE)):
@@ -97,14 +97,14 @@ def observe():
 
 def new_report(observed):
     start = (observed//BAR+1)*BAR
-    return dict(study=STUDY, instrument=INSTRUMENT, currency="USDC", start=start,
+    return dict(study=STUDY, instrument=INSTRUMENT, currency="USD", start=start,
                 end=start+WINDOW, asOf=observed, lastClose=None, missedBars=0,
                 status="collecting", ordersPlaced=False, candidates=[], rules={
                     "barMs": BAR, "sizeBTC": str(SIZE), "feeRatePerSide": str(FEE),
                     "exit": "First sampled executable quote following a completed-bar stop/2R target trigger or four-bar deadline. Unknown partial-entry-bar touches unresolved.",
                     "funding": "excluded; totals before funding; no profitability verdict",
                     "minimumCandidates": 50, "minimumConfirmedEntries": 20,
-                    "priceBasis": "demo public top of book; modeled full-size executions",
+                    "priceBasis": "public demo-market top of book in USD; modeled full-size executions, distinct from account-specific USDC receipts",
                 })
 
 
@@ -161,7 +161,7 @@ def update_arm(arm, c, bars, quote):
         fee = SIZE*(entry+exit_price)*FEE
         net = (1 if long else -1)*SIZE*(exit_price-entry)-fee
         arm.update(state="closed", reason=reason, exit=str(exit_price), exitQuote=quote,
-                   triggerBarClose=close, feesUSDC=str(fee), netUSDC=str(net))
+                   triggerBarClose=close, feesUSD=str(fee), netUSD=str(net))
         return
     if bars[-1][0]+BAR > deadline:
         unresolved(arm,"missing_exit_bars")
@@ -171,12 +171,12 @@ def summarize(items):
     paired = [c for c in items if c["immediate"]["state"]=="closed"
               and c["confirmed"]["state"] in ("closed","skipped")]
     bad = sum(any(c[k]["state"]=="unresolved" for k in ("immediate","confirmed")) for c in items)
-    a = sum((D(c["immediate"]["netUSDC"]) for c in paired),D(0))
-    b = sum((D(c["confirmed"].get("netUSDC","0")) for c in paired),D(0))
+    a = sum((D(c["immediate"]["netUSD"]) for c in paired),D(0))
+    b = sum((D(c["confirmed"].get("netUSD","0")) for c in paired),D(0))
     return dict(candidates=len(items), confirmed=sum("entryQuote" in c["confirmed"] for c in items),
                 skipped=sum(c["confirmed"]["state"]=="skipped" for c in items),
-                unresolved=bad, paired=len(paired), immediateNetUSDC=float(a) if paired else None,
-                confirmedNetUSDC=float(b) if paired else None, differenceUSDC=float(b-a) if paired else None)
+                unresolved=bad, paired=len(paired), immediateNetUSD=float(a) if paired else None,
+                confirmedNetUSD=float(b) if paired else None, differenceUSD=float(b-a) if paired else None)
 
 
 def advance(report, bars, setup, quote, observed):
