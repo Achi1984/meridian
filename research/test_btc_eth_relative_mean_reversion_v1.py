@@ -380,6 +380,72 @@ class BtcEthRelativeMeanReversionTests(unittest.TestCase):
         self.assertEqual(first["unmatched"], [])
         self.assertEqual(first, second)
 
+    def test_control_duration_follows_its_matched_direction(self):
+        day = 6 * BAR_MS
+        start = int(datetime(2020, 1, 1, tzinfo=timezone.utc).timestamp() * 1000)
+        inputs = control_inputs([start + 2 * day, start + 3 * day], [1, 3])
+        signals = inputs[0]
+        signals[1].update(entryAt=start + day, utcHour=0, directionSign=-1)
+
+        draw = _control_draws(*inputs, seed=1, draw_count=1)[0]
+        actual = {
+            trade["matchedSignalId"]: (trade["direction"], trade["durationBars"])
+            for trade in draw["trades"]
+        }
+        self.assertEqual(actual, {
+            "signal-0": ("SHORT_BTC_LONG_ETH", 1),
+            "signal-1": ("LONG_BTC_SHORT_ETH", 3),
+        })
+
+    def test_unmatched_loss_is_excluded_from_paired_drawdowns(self):
+        data = fixture()
+        for asset in (BTC, ETH):
+            data["candles"][asset][226]["quoteVolume"] = 2500
+        data["candles"][BTC][226]["close"] = 100 * math.exp(-0.02)
+        data["candles"][BTC][227]["close"] = 100
+
+        result = replay(data, control_draws=1)
+        self.assertEqual(result["signalCounts"]["completed"], 2)
+        self.assertEqual(result["controlDraws"][0]["matched"], 1)
+        paired = result["signalMinusControl"]
+        for field in ("maxDrawdownDeltaUSDTByDraw", "stressMaxDrawdownDeltaUSDTByDraw"):
+            with self.subTest(field=field):
+                self.assertEqual(len(paired[field]), 1)
+                self.assertAlmostEqual(paired[field][0], 0, places=10)
+
+    def test_gate_requires_100_mutually_funded_pairs_in_every_draw(self):
+        start = int(datetime(2025, 1, 1, tzinfo=timezone.utc).timestamp() * 1000)
+        data = fixture(start_at=start)
+        first_signal = 220
+        # A shock every third day yields 101 signals; each has daily control candidates.
+        length = first_signal + 101 * 18
+        for asset in (BTC, ETH):
+            candles = []
+            for index in range(length):
+                offset = index - first_signal
+                ratio = 0.001 if index % 2 else -0.001
+                if offset >= 0 and offset % 18 == 0:
+                    ratio = 0.01
+                candles.append({
+                    "openTime": start + index * BAR_MS, "open": 100.0,
+                    "close": 100 * math.exp(ratio) if asset == BTC else 100.0,
+                    "quoteVolume": 2500 if offset >= -6 and offset % 6 == 0 else 1000,
+                    "closed": True,
+                })
+            data["candles"][asset] = candles
+            # The first signal and the preceding day's candidate precede funding coverage.
+            data["fundingCoverage"][asset].update(
+                start=start + (first_signal + 2) * BAR_MS, end=start + length * BAR_MS
+            )
+
+        result = replay(data, seed=6, control_draws=1)
+        draw = result["controlDraws"][0]
+        self.assertEqual(result["signalCounts"]["completedWithCostEvidence"], 100)
+        self.assertEqual(draw["base"]["count"], 100)
+        self.assertTrue(result["gate"]["multipleTimeBlocks"])
+        self.assertFalse(result["gate"]["pass"])
+        self.assertEqual(draw["completePairedCount"], 99)
+
     def test_missing_bundle_fields_are_reported_not_silently_zeroed(self):
         result = replay({})
 
