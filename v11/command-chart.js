@@ -15,7 +15,9 @@ export function mountCommandChart(card,value,note,access,now) {
   const detail=element('p','command-detail');
   const foot=element('small','command-stamp');
   const source=element('p','command-sources','Pionex · Ledger · OKX');
-  canvas.style.height='152px';
+  const chartHeight=180;
+  canvas.style.height=chartHeight+'px';
+  canvas.style.touchAction='pan-y';
   canvas.tabIndex=0;
   canvas.setAttribute('aria-label','Gesamtvermögen in USD. Mit Pfeiltasten Messpunkte auswählen.');
   canvas.setAttribute('role','img');
@@ -67,7 +69,7 @@ export function mountCommandChart(card,value,note,access,now) {
       .filter(part=>!part.startsWith('0 ')).join(' ')||'< 1 min';
     coverage.textContent='Messzeitraum '+duration+' · Auswahl '+(days===1?'24 h':days+' T');
     change.title='Veränderung zwischen den vollständigen Bewertungen vom '+stamp(first[0])+' und '+stamp(end[0])+' Wien';
-    const w=Math.max(1,canvas.clientWidth),h=152,dpr=doc.defaultView.devicePixelRatio||1;
+    const w=Math.max(1,canvas.clientWidth),h=chartHeight,dpr=doc.defaultView.devicePixelRatio||1;
     canvas.width=w*dpr;canvas.height=h*dpr;
     const ctx=canvas.getContext('2d');ctx.scale(dpr,dpr);
     const from=first[0],to=end[0];
@@ -91,46 +93,46 @@ export function mountCommandChart(card,value,note,access,now) {
     ctx.fillStyle='#b9ccdc';ctx.fillText(label(from),left,h-7);
     ctx.textAlign='right';ctx.fillText(label(to),right,h-7);ctx.textAlign='left';
 
-    // Summarize actual measurements in time buckets. No segment crosses a missing archive slot.
-    const bucketMs=Math.max(STEP,Math.ceil(span/Math.max(1,Math.floor((right-left)/6))/STEP)*STEP);
-    let bucket=null,prev=null,gaps=0;
-    function flush(){
-      if(!bucket)return;
-      const xx=x(bucket.last[0]);
-      ctx.strokeStyle='#83cfff';ctx.fillStyle='#9adaff';ctx.lineWidth=2;
-      if(prev){
-        ctx.beginPath();ctx.moveTo(x(prev[0]),y(prev[1]));ctx.lineTo(xx,y(bucket.last[1]));ctx.stroke();
+    // Each run contains consecutive valuation slots. Separate paths keep outages visible.
+    let previous=null,runLength=0,gaps=0;
+    ctx.strokeStyle='#83cfff';ctx.fillStyle='#9adaff';ctx.lineWidth=1.8;
+    ctx.lineJoin='round';
+    function finishRun(){
+      if(runLength>1)ctx.stroke();
+      if(runLength===1){
+        ctx.beginPath();ctx.arc(x(previous[0]),y(previous[1]),1.6,0,Math.PI*2);ctx.fill();
       }
-      if(bucket.high>bucket.low){
-        ctx.strokeStyle='#649ab7';ctx.lineWidth=2.5;
-        ctx.beginPath();ctx.moveTo(xx,y(bucket.low));ctx.lineTo(xx,y(bucket.high));ctx.stroke();
-      }
-      if(!prev || bucket.last===end){ctx.beginPath();ctx.arc(xx,y(bucket.last[1]),2,0,Math.PI*2);ctx.fill();}
-      prev=bucket.last;bucket=null;
+      runLength=0;
     }
-    let previousAt=null;
     for(const point of rows){
       const [at,v]=point;
       if(at<from||at>to)continue;
-      if(v===null || previousAt!==null && Math.floor(at/STEP)-Math.floor(previousAt/STEP)>1){
-        flush();
-        if(prev)gaps++;
-        prev=null;previousAt=null;
+      if(v===null){
+        finishRun();
+        continue;
       }
-      if(v===null)continue;
-      const index=Math.floor((at-from)/bucketMs);
-      if(bucket?.index!==index){flush();bucket={index,low:v,high:v,last:point};}
-      bucket.low=Math.min(bucket.low,v);bucket.high=Math.max(bucket.high,v);
-      bucket.last=point;previousAt=at;
+      if(runLength && Math.floor(at/STEP)-Math.floor(previous[0]/STEP)>1)finishRun();
+      if(runLength)ctx.lineTo(x(at),y(v));
+      else{
+        if(previous)gaps++;
+        ctx.beginPath();ctx.moveTo(x(at),y(v));
+      }
+      previous=point;
+      runLength++;
     }
-    flush();
+    finishRun();
     const focus=visible.find(r=>r[0]===selected);
+    const marker=focus||end;
     if(focus){
-      ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x(focus[0]),y(focus[1]),4,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle='#71859a';ctx.lineWidth=1;
+      ctx.beginPath();ctx.moveTo(x(focus[0]),top);ctx.lineTo(x(focus[0]),bottom);ctx.stroke();
     }
+    ctx.fillStyle=focus?'#fff':'#9adaff';
+    ctx.beginPath();ctx.arc(x(marker[0]),y(marker[1]),3.4,0,Math.PI*2);ctx.fill();
     detail.textContent=focus?stamp(focus[0])+' Wien · '+money.format(focus[1]):
-      (bucketMs>STEP?'Spanne und letzter Wert je '+Math.round(bucketMs/60000)+' min':'Messwerte je 5 min')+
-      (gaps?' · '+gaps+(gaps===1?' Datenlücke':' Datenlücken'):'')+(failed?' · Aktualisierung fehlgeschlagen':'');
+      'Tief '+money.format(min)+' · Hoch '+money.format(max);
+    if(gaps)detail.textContent+=' · '+gaps+(gaps===1?' Datenlücke':' Datenlücken');
+    if(failed)detail.textContent+=' · Aktualisierung fehlgeschlagen';
 
   }
   function inspect(e){
