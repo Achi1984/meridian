@@ -11,6 +11,7 @@ START = 1795881600000  # 28 November 2026 16:00 UTC
 BAR = 900000
 FEE = .001
 SLIP = .0003
+MODEL_NEIGHBORS = 15
 
 
 def candles(now, *, include_metadata=False):
@@ -132,6 +133,7 @@ def simulate(bars, *, include_accounts=False):
               for k in ("fixed","adaptive","model")}
     open_buys = {name: deque() for name in accounts}
     decisions={"full":0,"half":0,"pause":0}
+    permitted_with_fill = 0
     for i in range(cut,len(bars)):
         window=bars[i-16:i]
         for name,a in accounts.items():
@@ -140,11 +142,14 @@ def simulate(bars, *, include_accounts=False):
             if name=="model" and orders:
                 drift,vol,shock=features(window)
                 x=(drift,vol*100,shock/4)
-                near=sorted(examples,key=lambda e:math.dist(x,e[0]))[:15]
-                score=statistics.mean(g for _,g in near) if len(near)==15 else 0
+                near=sorted(examples,key=lambda e:math.dist(x,e[0]))[:MODEL_NEIGHBORS]
+                score=statistics.mean(g for _,g in near) if len(near)==MODEL_NEIGHBORS else 0
                 scale=1 if score>.02 else .5 if score>0 else 0
                 decisions[{1:"full",.5:"half",0:"pause"}[scale]]+=1
+            fills_before = a["fills"]
             equity=settle(a,orders,bars[i],scale,open_buys[name])
+            if name == "model" and a["fills"] > fills_before:
+                permitted_with_fill += 1
             a["equity"]=equity
             a["peak"]=max(a["peak"],equity)
             a["drawdownFraction"]=max(a["drawdownFraction"],(a["peak"]-equity)/a["peak"])
@@ -158,6 +163,17 @@ def simulate(bars, *, include_accounts=False):
         results[name]["vsHold"] = round(account["equity"] - hold_equity, 2)
     report = {"accounts": results, "holdEquity": round(hold_equity, 2),
               "decisions":decisions,"trainingFills":len(examples),"bars":max(0,len(bars)-cut)}
+    # Training examples are frozen for this cohort, so every model decision
+    # sees the same number of available neighbors.
+    insufficient = decisions["pause"] if len(examples) < MODEL_NEIGHBORS else 0
+    report["modelGateBars"] = {
+        "noAdaptiveQuote": report["bars"] - sum(decisions.values()),
+        "insufficientNeighbors": insufficient,
+        "nonpositiveScore": decisions["pause"] - insufficient,
+        "full": decisions["full"], "half": decisions["half"],
+        "permittedWithFill": permitted_with_fill,
+        "permittedWithoutFill": decisions["full"] + decisions["half"] - permitted_with_fill,
+    }
     if include_accounts:
         report["accountStates"] = {name: dict(account) for name, account in accounts.items()}
     return report
