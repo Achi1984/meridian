@@ -78,11 +78,11 @@ test('capture records a fixed cause for a missing component',async t=>{
 test('read keeps legacy causes unknown and does not synthesize absent slots',async()=>{
   const rows=[
     {at_ms:'1000',total:null,causes:null},
-    {at_ms:'3000',total:'125',causes:null},
-    {at_ms:'4000',total:null,causes:['FX_STALE','PRIVATE_VALUE']}
+    {at_ms:'601000',total:'125',causes:null},
+    {at_ms:'901000',total:null,causes:['FX_STALE','PRIVATE_VALUE']}
   ];
   const archive=commandHistory({query:async sql=>sql.startsWith('SELECT')?{rows}:{rows:[]}},async()=>({}));
   const result=await archive.read();
   assert.equal(result.private,true);
-  assert.deepEqual(result.points,[[1000,null,null],[3000,125,null],[4000,null,['FX_STALE']]]);
+  assert.deepEqual(result.points,[[1000,null,null],[601000,125,null],[901000,null,['FX_STALE']]]);
 });
