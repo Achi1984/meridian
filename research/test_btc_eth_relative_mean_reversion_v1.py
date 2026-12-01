@@ -14,6 +14,7 @@ from btc_eth_relative_mean_reversion_v1 import (
     STRESS_TOTAL_IMPACT_BPS_PER_FILL,
     NOTIONAL_USDT,
     _evaluate_trade,
+    _control_draws,
     _fill,
     replay,
 )
@@ -57,6 +58,43 @@ def fixture(*, funding_complete=True, gap_at=None, start_at=None):
         "funding": funding,
         "fundingCoverage": coverage,
     }
+
+
+def control_inputs(control_times, duration_bars):
+    start = int(datetime(2020, 1, 1, tzinfo=timezone.utc).timestamp() * 1000)
+    rows = [
+        {"time": start + i * BAR_MS, BTC: {"open": 100.0}, ETH: {"open": 100.0}}
+        for i in range(32)
+    ]
+    signal_times = (start, start + BAR_MS)
+    signals = []
+    for i, (signal_at, duration) in enumerate(zip(signal_times, duration_bars)):
+        stamp = datetime.fromtimestamp(signal_at / 1000, timezone.utc)
+        signals.append({
+            "id": f"signal-{i}",
+            "entryAt": signal_at,
+            "dateBlock": stamp.strftime("%Y-%m"),
+            "utcHour": stamp.hour,
+            "liquidityStratum": "LOW",
+            "durationBars": duration,
+            "directionSign": 1,
+        })
+    candidates = []
+    for at in control_times:
+        stamp = datetime.fromtimestamp(at / 1000, timezone.utc)
+        candidates.append({
+            "entryAt": at,
+            "dateBlock": stamp.strftime("%Y-%m"),
+            "utcHour": stamp.hour,
+            "liquidityStratum": "LOW",
+        })
+    funding = {BTC: [], ETH: []}
+    coverage = {
+        asset: {"start": start, "end": rows[-1]["time"]}
+        for asset in (BTC, ETH)
+    }
+    quotes = {BTC: {}, ETH: {}}
+    return signals, candidates, rows, funding, coverage, quotes
 
 
 class BtcEthRelativeMeanReversionTests(unittest.TestCase):
@@ -289,6 +327,58 @@ class BtcEthRelativeMeanReversionTests(unittest.TestCase):
         control = first["controlDraws"][0]["trades"][0]
         self.assertEqual(control["durationBars"], signal["durationBars"])
         self.assertEqual(control["direction"], signal["direction"])
+
+    def test_reverse_ordered_disjoint_control_intervals_both_match(self):
+        at = lambda day, hour: int(
+            datetime(2020, 1, day, hour, tzinfo=timezone.utc).timestamp() * 1000
+        )
+        inputs = control_inputs(
+            [at(3, 0), at(2, 4)],
+            [1, 1],
+        )
+
+        draw = _control_draws(*inputs[:6], seed=1, draw_count=1)[0]
+
+        self.assertEqual(draw["matched"], 2)
+        self.assertEqual(draw["unmatched"], [])
+        self.assertEqual(
+            {trade["entryAt"] for trade in draw["trades"]},
+            {at(3, 0), at(2, 4)},
+        )
+
+    def test_overlapping_control_intervals_reject_second_entry(self):
+        at = lambda day, hour: int(
+            datetime(2020, 1, day, hour, tzinfo=timezone.utc).timestamp() * 1000
+        )
+        inputs = control_inputs(
+            [at(2, 0), at(2, 4)],
+            [2, 2],
+        )
+
+        draw = _control_draws(*inputs[:6], seed=1, draw_count=1)[0]
+
+        self.assertEqual(draw["matched"], 1)
+        self.assertEqual(len(draw["unmatched"]), 1)
+        self.assertEqual(
+            draw["unmatched"][0]["reason"],
+            "NO_NONOVERLAPPING_ENTRY_IN_MATCH_STRATUM",
+        )
+
+    def test_adjacent_control_intervals_are_eligible_and_reproducible(self):
+        at = lambda day, hour: int(
+            datetime(2020, 1, day, hour, tzinfo=timezone.utc).timestamp() * 1000
+        )
+        inputs = control_inputs(
+            [at(2, 0), at(2, 4)],
+            [1, 1],
+        )
+
+        first = _control_draws(*inputs[:6], seed=1, draw_count=1)[0]
+        second = _control_draws(*inputs[:6], seed=1, draw_count=1)[0]
+
+        self.assertEqual(first["matched"], 2)
+        self.assertEqual(first["unmatched"], [])
+        self.assertEqual(first, second)
 
     def test_missing_bundle_fields_are_reported_not_silently_zeroed(self):
         result = replay({})

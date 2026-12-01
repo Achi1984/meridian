@@ -385,7 +385,7 @@ def _control_draws(signals, candidates, rows, funding, coverage, quotes, seed, d
             )
             targets.setdefault(key, []).append(signal)
         chosen_times = set()
-        occupied_until = -1
+        accepted_intervals = []
         matched = []
         unmatched = []
         for key in sorted(targets):
@@ -397,13 +397,21 @@ def _control_draws(signals, candidates, rows, funding, coverage, quotes, seed, d
                 for candidate in pools.get(key, []):
                     entry_index = by_time[candidate["entryAt"]]
                     exit_index = entry_index + duration
+                    candidate_exit_at = (
+                        rows[exit_index]["time"] if exit_index < len(rows) else None
+                    )
                     if (
                         candidate["entryAt"] in chosen_times
-                        or candidate["entryAt"] < occupied_until
+                        or candidate_exit_at is None
+                        or any(
+                            candidate["entryAt"] < occupied_exit
+                            and candidate_exit_at > occupied_entry
+                            for occupied_entry, occupied_exit in accepted_intervals
+                        )
                         or exit_index >= len(rows)
-                        or rows[exit_index]["time"] >= EVALUATION_END_MS
-                        or rows[exit_index]["time"] - candidate["entryAt"] > DAY_MS
-                        or _overlaps_excluded(candidate["entryAt"], rows[exit_index]["time"])
+                        or candidate_exit_at >= EVALUATION_END_MS
+                        or candidate_exit_at - candidate["entryAt"] > DAY_MS
+                        or _overlaps_excluded(candidate["entryAt"], candidate_exit_at)
                         or any(
                             rows[i]["time"] - rows[i - 1]["time"] != BAR_MS
                             for i in range(entry_index + 1, exit_index + 1)
@@ -422,7 +430,7 @@ def _control_draws(signals, candidates, rows, funding, coverage, quotes, seed, d
                 entry_index = by_time[candidate["entryAt"]]
                 exit_index = entry_index + duration
                 chosen_times.add(candidate["entryAt"])
-                occupied_until = rows[exit_index]["time"]
+                accepted_intervals.append((candidate["entryAt"], rows[exit_index]["time"]))
                 matched.append(_evaluate_trade(
                     f"control-{draw_index + 1}-{signal['id']}",
                     entry_index, exit_index, signal["directionSign"],
