@@ -390,9 +390,8 @@ def _control_draws(signals, candidates, rows, funding, coverage, quotes, seed, d
         unmatched = []
         for key in sorted(targets):
             group_signals = sorted(targets[key], key=lambda item: item["entryAt"])
-            durations = [item["durationBars"] for item in group_signals if item.get("durationBars")]
-            rng.shuffle(durations)
-            for signal, duration in zip(group_signals, durations):
+            for signal in group_signals:
+                duration = signal["durationBars"]
                 matches = []
                 for candidate in pools.get(key, []):
                     entry_index = by_time[candidate["entryAt"]]
@@ -620,34 +619,22 @@ def replay(payload, *, seed=CONTROL_SEED, control_draws=CONTROL_DRAWS):
     base_drawdown_deltas = []
     stress_drawdown_deltas = []
     for draw in controls:
-        draw_base_deltas = []
-        draw_stress_deltas = []
-        for control in draw["trades"]:
-            signal = signal_by_id[control["matchedSignalId"]]
-            if signal.get("netUSDT") is not None and control.get("netUSDT") is not None:
-                delta = signal["netUSDT"] - control["netUSDT"]
-                base_deltas.append(delta)
-                draw_base_deltas.append(delta)
-            if signal.get("stressNetUSDT") is not None and control.get("stressNetUSDT") is not None:
-                delta = signal["stressNetUSDT"] - control["stressNetUSDT"]
-                stress_deltas.append(delta)
-                draw_stress_deltas.append(delta)
-        if draw_base_deltas:
-            base_drawdown_deltas.append(
-                signal_base["maxDrawdownUSDT"] - draw["base"]["maxDrawdownUSDT"]
-                if signal_base["maxDrawdownUSDT"] is not None
-                and draw["base"]["maxDrawdownUSDT"] is not None else None
-            )
-        if draw_stress_deltas:
-            stress_drawdown_deltas.append(
-                signal_stress["maxDrawdownUSDT"] - draw["stress"]["maxDrawdownUSDT"]
-                if signal_stress["maxDrawdownUSDT"] is not None
-                and draw["stress"]["maxDrawdownUSDT"] is not None else None
-            )
-    controls_sufficient = bool(controls) and all(
-        draw["base"]["count"] >= 100 and draw["stress"]["count"] >= 100
-        for draw in controls
-    )
+        pairs = [(signal_by_id[control["matchedSignalId"]], control)
+                 for control in draw["trades"]
+                 if signal_by_id[control["matchedSignalId"]].get("netUSDT") is not None
+                 and control.get("netUSDT") is not None]
+        draw["completePairedCount"] = len(pairs)
+        if not pairs:
+            continue
+        paired_signals, paired_controls = zip(*pairs)
+        for field, deltas, drawdowns in (
+            ("netUSDT", base_deltas, base_drawdown_deltas),
+            ("stressNetUSDT", stress_deltas, stress_drawdown_deltas),
+        ):
+            deltas.extend(signal[field] - control[field] for signal, control in pairs)
+            drawdowns.append(_distribution(paired_signals, field)["maxDrawdownUSDT"]
+                             - _distribution(paired_controls, field)["maxDrawdownUSDT"])
+    controls_sufficient = bool(controls) and all(draw["completePairedCount"] >= 100 for draw in controls)
     gate = {
         "minimumDistinctCompletedSignalEntries": 100,
         "distinctCompletedSignalEntriesWithCostEvidence": len({
