@@ -839,6 +839,44 @@ export function macdRows(report){
     row('Buy-and-Hold · Modell',holdNet,'USDT','MACD minus Buy-and-Hold '+signedMoney.format(strategyNet-holdNet)+' USDT · vor Funding'),note];
 }
 
+function studyNote(text){
+  const note=document.createElement('p');
+  note.textContent=text;
+  return note;
+}
+
+function studyWindow(report){
+  if(!Number.isSafeInteger(report.start)||!Number.isSafeInteger(report.end)||report.start>=report.end)throw Error('study window');
+  return localTime.format(report.start)+' bis '+localTime.format(report.end)+' Wien';
+}
+
+function pairedModelResults(controlName,challengerName,control,challenger,currency){
+  if(![control,challenger].every(Number.isFinite))throw Error('paired results');
+  return [row(controlName,control,currency,'Modell nach Gebühren · vor Funding'),
+    row(challengerName,challenger,currency,'Differenz zur Kontrolle '+signedMoney.format(challenger-control)+' '+currency+' · vor Funding')];
+}
+
+export function fibConfirmationRows(report){
+  if(report.study!=='fib-confirmation-15m-v1')throw Error('unexpected Fib study');
+  const {candidates,confirmed,paired,unresolved,skipped,immediateNetUSDC,confirmedNetUSDC}=report.summary;
+  [candidates,confirmed,paired,unresolved,skipped].forEach(count);
+  if(confirmed>candidates||paired>candidates)throw Error('Fib sample');
+  const rows=[studyNote(studyWindow(report)+' · '+candidates+' von mindestens 50 Signalen · '+confirmed+' von mindestens 20 bestätigten Einstiegen'),
+    studyNote(paired+' abgeschlossene Vergleiche · '+skipped+' übersprungen · '+unresolved+' ungeklärt')];
+  if(paired)rows.push(...pairedModelResults('Sofortiger Einstieg','Bestätigter Einstieg',immediateNetUSDC,confirmedNetUSDC,'USDC'));
+  return rows;
+}
+
+export function macdTrendRows(report){
+  if(report.study!=='btc-macd-4h-trend-v1')throw Error('unexpected MACD trend study');
+  const n=count(report.completedIntervals), accepted=count(report.acceptedIntervals);
+  if(accepted>n)throw Error('MACD sample');
+  const rows=[studyNote(studyWindow(report)+' · '+count(report.observedBars)+' beobachtete Kerzen · '+count(report.missedBars)+' verpasst'),
+    studyNote(n+' von mindestens 30 abgeschlossenen Vergleichen · '+accepted+' mit Trendfreigabe · '+count(report.unresolvedIntervals)+' ungeklärt')];
+  if(n)rows.push(...pairedModelResults('MACD ohne Filter','MACD mit Trendfilter',report.controlNetBeforeFunding,report.filteredNetBeforeFunding,'USDT'));
+  return rows;
+}
+
 export function createOkxOverview(fibonacci){
   const root=document.createElement('section');
   root.id='okx-overview';
@@ -849,6 +887,8 @@ export function createOkxOverview(fibonacci){
   const groups=[
     ['Wallet-Trader · Paper','wallet-paper',walletRows,60],
     ['BTC Fib-Swing-Compounder · Paper','fib-swing-paper',swingRows,120],
+    ['BTC Fib · Einstiegsbestätigung · Paper','fib-confirmation-forward',fibConfirmationRows,45],
+    ['BTC MACD · Vierstunden-Trendfilter · Paper','btc-macd-trend-paper',macdTrendRows,45],
     ['BTC MACD · 15 min · Paper','btc-macd-forward',macdRows,30],
     ['BTC Volumen-Scalper · Paper','btc-scalp-paper',scalpRows,45],
     ['BTC Volumen-Daytrader · Paper','short-radar',daytraderRows,45],
@@ -915,7 +955,8 @@ export function createOkxOverview(fibonacci){
         const response=await fetch(source+file+'.json?ref=paper-dashboard-data',{
           credentials:'omit',cache:'no-store',headers:{Accept:'application/vnd.github.raw+json'},signal:AbortSignal.timeout(10000)
         });
-        if(render===macdRows&&response.status===404){
+        const pairedStudy=render===fibConfirmationRows||render===macdTrendRows;
+        if((pairedStudy||render===macdRows)&&response.status===404){
           delete section.dataset.openPosition;
           status.textContent='Noch kein Paperbericht';
           status.style.removeProperty('--status-tone');
@@ -927,7 +968,13 @@ export function createOkxOverview(fibonacci){
         const time=typeof report.asOf==='number'?report.asOf:Date.parse(report.asOf);
         if(!Number.isFinite(time)||time>Date.now()+60000)throw Error('timestamp');
         let label,light;
-        if(render===macdRows){
+        if(pairedStudy){
+          const phase=render===fibConfirmationRows?report.status:report.phase;
+          if(phase==='complete'){light='🔴';label='Vergleichszeitraum beendet';}
+          else if(phase!=='collecting')throw Error('study phase');
+          else if(Date.now()-time>maxMinutes*60000){light='🟡';label='Stand veraltet';}
+          else{light='🟢';label='Sammelt Vergleichsdaten';}
+        }else if(render===macdRows){
           [light,label]=macdStatus(report,Date.now(),maxMinutes);
         }else if(render===daytraderRows){
           const trend=report.marketTrend;
