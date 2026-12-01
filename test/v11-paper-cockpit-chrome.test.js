@@ -236,7 +236,21 @@ test('M11 Paper cockpit demo is responsive and keyboard accessible at five width
           await new Promise(resolve=>setTimeout(resolve,20));
         }
         assert.equal(await evaluate("document.querySelector('#okx-demo-account > summary [data-paper-lamp]')?.textContent"),'Aktiv');
-        assert.equal(await evaluate("document.querySelector('#solana-scanner-live > summary [data-paper-lamp]')?.textContent"),'Scan aktuell');
+        assert.equal(await evaluate("document.querySelector('#solana-scanner-live > summary [data-paper-lamp]')?.textContent"),'Scan gerade eben');
+        const agedScanner = await evaluate(`(()=>{
+          const card = document.getElementById('solana-scanner-live');
+          const clock = Date.now;
+          try {
+            Date.now = () => clock() + 90 * 60000;
+            card.querySelector('select').dispatchEvent(new Event('change'));
+            const lamp = card.querySelector('summary [data-paper-lamp]');
+            return [card.open, lamp.dataset.paperLamp, lamp.textContent];
+          } finally {
+            Date.now = clock;
+            card.querySelector('select').dispatchEvent(new Event('change'));
+          }
+        })()`);
+        assert.deepEqual(agedScanner, [false, 'warn', 'Scan vor 90 Min. · veraltet']);
         if(size.mobile){
           // Read resting hit boxes once the view's entrance transform has finished.
           await evaluate(`Promise.all(document.querySelector('#view-strategies').getAnimations().map(a=>a.finished)).then(()=>true)`);
