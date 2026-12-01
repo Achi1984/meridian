@@ -19,6 +19,7 @@ export function matchFibDemo(paperTrade, demoTrades) {
 export function fibExitEvidence(paperTrade, demoTrades, interval) {
   const order=matchFibDemo(paperTrade,demoTrades);
   const reasons={stop:'Stopp ausgelöst',target:'Ziel erreicht',four_bar_loss:'Verlustausstieg nach vier Kerzen'};
+  const configuredLevels=[];
   const triggerDetails=[];
   const trigger=order?.okxExitTrigger;
   const value = raw => typeof raw === 'string' ? raw.trim() :
@@ -27,10 +28,15 @@ export function fibExitEvidence(paperTrade, demoTrades, interval) {
     ['Take-Profit', trigger?.tpTriggerPx, trigger?.tpTriggerPxType],
     ['Stop-Loss', trigger?.slTriggerPx, trigger?.slTriggerPxType]
   ]) {
-    if (value(price)) triggerDetails.push(label+' '+value(price)+(value(type)?' ('+value(type)+')':''));
+    if (value(price)) configuredLevels.push(label+' '+value(price)+(value(type)?' ('+value(type)+')':''));
   }
-  if (value(trigger?.actualPx)) triggerDetails.push('OKX-Orderpreis (actualPx) '+value(trigger.actualPx));
-  if (value(trigger?.triggerTime)) triggerDetails.push('Auslösezeit '+value(trigger.triggerTime));
+  if (trigger?.state === 'effective') {
+    const reportedSide = value(trigger.actualSide);
+    const sideLabel = {tp:'Take-Profit',sl:'Stop-Loss'}[reportedSide];
+    triggerDetails.push(sideLabel || 'Ausgelöst · Ausstiegsgrund unbekannt');
+    if (value(trigger.actualPx)) triggerDetails.push('OKX-Orderpreis (actualPx) '+value(trigger.actualPx));
+    if (Number(trigger.triggerTime)>0) triggerDetails.push('Auslösezeit '+value(trigger.triggerTime));
+  }
   const fill=order?.okxExitFill;
   const fillPrice=value(fill?.avgPx)||value(order?.exit)||null;
   const fillTime=fill?.fillTime??order?.exitFillAt;
@@ -39,6 +45,7 @@ export function fibExitEvidence(paperTrade, demoTrades, interval) {
     paperCandleAt:Number.isSafeInteger(paperTrade.exitCandleAt)&&paperTrade.exitCandleAt>0
       ?paperTrade.exitCandleAt+interval:null,
     paperReason:reasons[paperTrade.exitReason]||null,
+    configuredLevels,
     triggerDetails,
     fillPrice,
     fillTime:Number.isSafeInteger(fillTime)&&fillTime>0?fillTime:null
@@ -485,6 +492,7 @@ export function createFibComparison() {
             }
             if(!['filled','closed'].includes(order.state))add('Orderstatus · '+(states[order.state]||'Unbekannt'));
           }
+          add('Konfigurierte OKX-Schwellen · '+(evidence.configuredLevels.join(' · ')||'Unbekannt'));
           add('OKX-Triggerbeleg · '+(evidence.triggerDetails.join(' · ')||'Unbekannt'));
           add('OKX-Ausstiegsfill · '+(evidence.fillPrice!=null?evidence.fillPrice+' USD':'Unbekannt')+
             ' · '+(evidence.fillTime?stamp(evidence.fillTime):'Zeit unbekannt'));

@@ -25,7 +25,8 @@ test('15m snapshot signal presents independent paper, OKX trigger, and fill evid
   assert.equal(evidence.order,demo);
   assert.equal(evidence.paperCandleAt,signal.bar+2*frameMs);
   assert.equal(evidence.paperReason,'Stopp ausgelöst');
-  assert.deepEqual(evidence.triggerDetails,['Stop-Loss 95 (mark)']);
+  assert.deepEqual(evidence.configuredLevels,['Stop-Loss 95 (mark)']);
+  assert.deepEqual(evidence.triggerDetails,[]);
   assert.equal(evidence.fillPrice,'94.8');
   assert.equal(evidence.fillTime,1796080575000);
 });
@@ -44,11 +45,12 @@ test('historical Fib rows keep missing paper and trigger evidence unknown',()=>{
 });
 
 test('Fib details omit empty venue fields and label a reported order price separately',()=>{
-  const demo={...signal,okxExitTrigger:{tpTriggerPx:' ',tpTriggerPxType:'last',
+  const demo={...signal,okxExitTrigger:{state:'effective',actualSide:'sl',tpTriggerPx:' ',tpTriggerPxType:'last',
     slTriggerPx:' 95 ',slTriggerPxType:' ',actualPx:' 94.8 ',triggerTime:''},
     okxExitFill:{avgPx:'  '}};
   const evidence=fibExitEvidence(signal,[demo],frameMs);
-  assert.deepEqual(evidence.triggerDetails,['Stop-Loss 95','OKX-Orderpreis (actualPx) 94.8']);
+  assert.deepEqual(evidence.configuredLevels,['Stop-Loss 95']);
+  assert.deepEqual(evidence.triggerDetails,['Stop-Loss','OKX-Orderpreis (actualPx) 94.8']);
   assert.equal(evidence.fillPrice,null);
   demo.okxExitTrigger={tpTriggerPx:'',slTriggerPx:' ',actualPx:'',triggerTime:' '};
   demo.exit='94.6';
@@ -75,4 +77,15 @@ test('frozen Fib divergence keeps the 15m demo close separate from the simultane
   assert.equal(unpaired.order, null);
   assert.equal(unpaired.fillPrice, null);
   assert.equal(unpaired.fillTime, null);
+});
+
+test('live protection with both thresholds has no activation evidence', () => {
+  const trigger = {state:'live', tpTriggerPx:'110', slTriggerPx:'95', triggerTime:'0'};
+  const demo = {...signal,okxExitTrigger:trigger};
+  const evidence = fibExitEvidence(signal,[demo],frameMs);
+  assert.deepEqual(evidence.configuredLevels,['Take-Profit 110','Stop-Loss 95']);
+  assert.deepEqual(evidence.triggerDetails,[]);
+  trigger.state = 'effective';
+  assert.deepEqual(fibExitEvidence(signal,[demo],frameMs).triggerDetails,
+    ['Ausgelöst · Ausstiegsgrund unbekannt']);
 });
