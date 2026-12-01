@@ -32,8 +32,12 @@ The October cohort's `snapshots/` and `LATEST` are not touched. One append-only
 coverage event is recorded for each attempted due week; expired weeks without
 an attempt receive an explicit `MISSING` event. Re-running the same workflow
 attempt is idempotent. A week is eligible only when its own
-source collection is complete and published no later than 36 hours after its
-expected Saturday cutoff.
+source collection is complete and the writer finalizes it with at least a
+60-second bounded canonical-push budget remaining before the 36-hour deadline.
+The ledger records collection and writer-finalization timestamps, the deadline,
+and the reserved push budget. The push itself is time-bounded; an evidence-tip
+change or rejected push blocks canonical replacement while artifacts retain the
+diagnostic.
 
 Coverage distinguishes `PENDING`, `COMPLETE`, `INCOMPLETE`, `LATE`, and
 `MISSING`. A missed or late week is never promoted to eligible by a later

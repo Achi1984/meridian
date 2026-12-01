@@ -3,9 +3,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import subprocess
 from pathlib import Path
 
 HOUR = 60 * 60 * 1000
+CANONICAL_PUSH_BUDGET_MS = 60 * 1000
 COHORT_CONFIG_SHA256 = "28341cabf73decaf7dc273efcef6231467d6b8951d41639787c2b63b59c7b475"
 LEDGER_SCHEMA = "MERIDIAN-LOWVOL-V2-WEEKLY-COVERAGE-1"
 
@@ -67,15 +69,102 @@ def _validate_ledger(ledger, cohort):
     ):
         raise ValueError("COVERAGE_LEDGER_COHORT_MISMATCH")
     expected = empty_ledger(cohort)["weeks"]
-    if ledger.get("weeks") != expected and [
-        {k: row.get(k) for k in ("index", "start", "end")}
-        for row in ledger.get("weeks", [])
-    ] != [
-        {k: row[k] for k in ("index", "start", "end")}
-        for row in expected
-    ]:
+    weeks = ledger.get("weeks")
+    if not isinstance(weeks, list) or len(weeks) != len(expected):
         raise ValueError("COVERAGE_LEDGER_WEEK_PLAN_MISMATCH")
+    valid_statuses = {"PENDING", "COMPLETE", "INCOMPLETE", "LATE", "MISSING"}
+    attempt_ids = set()
+
+    def validate_attempts(attempts, expected_at):
+        if not isinstance(attempts, list):
+            raise ValueError("COVERAGE_LEDGER_ATTEMPTS_INVALID")
+        for attempt in attempts:
+            if (
+                not isinstance(attempt, dict)
+                or attempt.get("status") not in valid_statuses
+                or int(attempt.get("expectedAt", -1)) != int(expected_at)
+                or not attempt.get("attemptId")
+                or attempt.get("attemptId") in attempt_ids
+                or attempt.get("eligible") is not (attempt.get("status") == "COMPLETE")
+                or int(attempt.get("recordedAt", -1)) < 0
+                or int(attempt.get("writerFinalizedAt", -1)) < int(attempt.get("recordedAt", -1))
+            ):
+                raise ValueError("COVERAGE_LEDGER_ATTEMPT_INVALID")
+            attempt_ids.add(attempt["attemptId"])
+
+    for row, plan in zip(weeks, expected):
+        if any(row.get(key) != plan[key] for key in ("index", "start", "end")):
+            raise ValueError("COVERAGE_LEDGER_WEEK_PLAN_MISMATCH")
+        if row.get("status") not in valid_statuses:
+            raise ValueError("COVERAGE_LEDGER_WEEK_STATUS_INVALID")
+        validate_attempts(row.get("attempts"), plan["end"])
+    validate_attempts(ledger.get("boundaryAttempts"), int(cohort["startMs"]))
     return ledger
+
+
+def _git(repo, *args):
+    result = subprocess.run(
+        ["git", "-C", str(repo), *args],
+        check=False,
+        capture_output=True,
+    )
+    if result.returncode:
+        raise ValueError(f"GIT_EVIDENCE_READ_FAILED:{args[0]}")
+    return result.stdout
+
+
+def pin_ledger(repo, branch_ref, ledger_path, cohort):
+    """Read a ledger or prove its absence at one exact fetched branch tip."""
+    repo = Path(repo)
+    tip = _git(repo, "rev-parse", "--verify", f"{branch_ref}^{{commit}}").decode().strip()
+    listing = _git(repo, "ls-tree", "-z", tip, "--", ledger_path)
+    if not listing:
+        return {
+            "branchRef": branch_ref,
+            "tip": tip,
+            "path": ledger_path,
+            "state": "ABSENT",
+            "blob": None,
+            "ledger": None,
+        }
+
+    entry = listing.rstrip(b"\0").decode().split("\t", 1)
+    if len(entry) != 2 or entry[1] != ledger_path:
+        raise ValueError("CANONICAL_LEDGER_PATH_READ_FAILED")
+    mode, kind, blob = entry[0].split()
+    if mode != "100644" or kind != "blob":
+        raise ValueError("CANONICAL_LEDGER_NOT_REGULAR_FILE")
+    raw = _git(repo, "cat-file", "blob", blob)
+    try:
+        ledger = json.loads(raw)
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError("CANONICAL_LEDGER_CORRUPT") from exc
+    _validate_ledger(ledger, cohort)
+    return {
+        "branchRef": branch_ref,
+        "tip": tip,
+        "path": ledger_path,
+        "state": "PRESENT",
+        "blob": blob,
+        "ledger": ledger,
+    }
+
+
+def verify_ledger_pin(repo, branch_ref, ledger_path, cohort, pin):
+    """Reject publication unless branch tip and ledger match the initial read."""
+    if (
+        not isinstance(pin, dict)
+        or pin.get("branchRef") != branch_ref
+        or pin.get("path") != ledger_path
+        or pin.get("state") not in ("ABSENT", "PRESENT")
+    ):
+        raise ValueError("CANONICAL_LEDGER_PIN_INVALID")
+    current = pin_ledger(repo, branch_ref, ledger_path, cohort)
+    if current["tip"] != pin.get("tip"):
+        raise ValueError("CANONICAL_BRANCH_TIP_CHANGED")
+    if current["state"] != pin["state"] or current["blob"] != pin.get("blob"):
+        raise ValueError("CANONICAL_LEDGER_CHANGED")
+    return current
 
 
 def _week_status(week, now, max_lag):
@@ -104,12 +193,24 @@ def prepare_ledger(cohort, previous, manifest, run_id):
         raise ValueError("COVERAGE_MANIFEST_COHORT_MISMATCH")
     ledger = empty_ledger(cohort) if previous is None else _validate_ledger(previous, cohort)
     now = int(manifest["collectedAt"])
+    writer_finalized_at = int(manifest.get("writerFinalizedAt", now))
     cutoff = int(manifest["cutoff"])
     start = int(cohort["startMs"])
     max_lag = int(cohort["canonicalMaxLagMs"])
     source_status = str(manifest.get("collectionStatus", "INCOMPLETE"))
     errors = manifest.get("errors", [])
     digest = manifest.get("manifestPayloadSha256")
+
+    def timing_status(expected_at):
+        deadline = int(expected_at) + max_lag
+        if now < int(expected_at) or writer_finalized_at < now:
+            return "LATE"
+        if (
+            now > deadline
+            or writer_finalized_at > deadline - CANONICAL_PUSH_BUDGET_MS
+        ):
+            return "LATE"
+        return None
 
     def append(target, status, expected_at):
         attempt_id = f"{run_id}:{expected_at}"
@@ -119,6 +220,10 @@ def prepare_ledger(cohort, previous, manifest, run_id):
             "attemptId": attempt_id,
             "runId": str(run_id),
             "recordedAt": now,
+            "collectedAt": now,
+            "writerFinalizedAt": writer_finalized_at,
+            "canonicalPushBudgetMs": CANONICAL_PUSH_BUDGET_MS,
+            "publicationDeadline": int(expected_at) + max_lag,
             "expectedAt": int(expected_at),
             "status": status,
             "eligible": status == "COMPLETE",
@@ -128,8 +233,9 @@ def prepare_ledger(cohort, previous, manifest, run_id):
         })
 
     if cutoff == start:
-        if now < start or now > start + max_lag:
-            status = "LATE"
+        late = timing_status(start)
+        if late:
+            status = late
         elif source_status == "COMPLETE":
             status = "COMPLETE"
         else:
@@ -141,8 +247,9 @@ def prepare_ledger(cohort, previous, manifest, run_id):
     for week in ledger["weeks"]:
         end = int(week["end"])
         if cutoff == end:
-            if now < end or now > end + max_lag:
-                status = "LATE"
+            late = timing_status(end)
+            if late:
+                status = late
             elif source_status == "COMPLETE":
                 status = "COMPLETE"
             else:

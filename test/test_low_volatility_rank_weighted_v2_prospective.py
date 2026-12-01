@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 import hashlib
+import json
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -24,6 +27,15 @@ def coverage_manifest(cohort,**values):
         "warmupStart":cohort["warmupStartMs"],
         **values,
     }
+
+
+def git(repo,*args):
+    return subprocess.run(
+        ["git","-C",str(repo),*args],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
 
 
 class ProspectiveV2Tests(unittest.TestCase):
@@ -332,6 +344,157 @@ class ProspectiveV2Tests(unittest.TestCase):
                 ),
                 "wrong-cohort",
             )
+
+    def test_pinned_ledger_supports_first_bootstrap_and_rejects_changed_tip(self):
+        cohort=coverage.load_cohort(
+            ROOT/"research"/"LOW-VOLATILITY-RANK-WEIGHTED-V2-FORWARD-COHORT-20261205.json"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            git(tmp,"init","-b","evidence")
+            git(tmp,"config","user.name","LowVol test")
+            git(tmp,"config","user.email","lowvol-test@example.invalid")
+            Path(tmp,"marker").write_text("initial\n")
+            git(tmp,"add","marker")
+            git(tmp,"commit","-m","initial branch tip")
+
+            ledger_path="research/prospective/cohort/weekly-coverage.json"
+            pin=coverage.pin_ledger(tmp,"refs/heads/evidence",ledger_path,cohort)
+            self.assertEqual(pin["state"],"ABSENT")
+            self.assertEqual(
+                coverage.verify_ledger_pin(
+                    tmp,"refs/heads/evidence",ledger_path,cohort,pin
+                )["state"],
+                "ABSENT",
+            )
+
+            ledger=coverage.empty_ledger(cohort)
+            ledger_path_fs=Path(tmp,ledger_path)
+            coverage.write_json(ledger_path_fs,ledger)
+            git(tmp,"add",ledger_path)
+            git(tmp,"commit","-m","publish initial ledger")
+            with self.assertRaisesRegex(ValueError,"CANONICAL_BRANCH_TIP_CHANGED"):
+                coverage.verify_ledger_pin(
+                    tmp,"refs/heads/evidence",ledger_path,cohort,pin
+                )
+
+    def test_empty_or_corrupt_canonical_ledger_cannot_bootstrap(self):
+        cohort=coverage.load_cohort(
+            ROOT/"research"/"LOW-VOLATILITY-RANK-WEIGHTED-V2-FORWARD-COHORT-20261205.json"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            git(tmp,"init","-b","evidence")
+            git(tmp,"config","user.name","LowVol test")
+            git(tmp,"config","user.email","lowvol-test@example.invalid")
+            ledger_path="research/prospective/cohort/weekly-coverage.json"
+            path=Path(tmp,ledger_path)
+            path.parent.mkdir(parents=True)
+            path.write_text("")
+            git(tmp,"add",ledger_path)
+            git(tmp,"commit","-m","empty corrupt ledger")
+            with self.assertRaisesRegex(ValueError,"CANONICAL_LEDGER_CORRUPT"):
+                coverage.pin_ledger(tmp,"refs/heads/evidence",ledger_path,cohort)
+
+            path.write_text("{not-json}\n")
+            git(tmp,"add",ledger_path)
+            git(tmp,"commit","-m","malformed corrupt ledger")
+            with self.assertRaisesRegex(ValueError,"CANONICAL_LEDGER_CORRUPT"):
+                coverage.pin_ledger(tmp,"refs/heads/evidence",ledger_path,cohort)
+
+    def test_failed_prior_read_then_successful_fetch_cannot_replace_history(self):
+        cohort=coverage.load_cohort(
+            ROOT/"research"/"LOW-VOLATILITY-RANK-WEIGHTED-V2-FORWARD-COHORT-20261205.json"
+        )
+        start=cohort["startMs"]
+        end=start+cohort["weekMs"]
+        with tempfile.TemporaryDirectory() as tmp:
+            git(tmp,"init","-b","evidence")
+            git(tmp,"config","user.name","LowVol test")
+            git(tmp,"config","user.email","lowvol-test@example.invalid")
+            ledger_path="research/prospective/cohort/weekly-coverage.json"
+            boundary=coverage_manifest(
+                cohort,cutoff=start,collectedAt=start+p.HOUR,collectionStatus="COMPLETE"
+            )
+            previous,_=coverage.prepare_ledger(cohort,None,boundary,"boundary-run")
+            week1=coverage_manifest(
+                cohort,cutoff=end,collectedAt=end+2*p.HOUR,collectionStatus="COMPLETE"
+            )
+            previous,_=coverage.prepare_ledger(cohort,previous,week1,"week1-run")
+            path=Path(tmp,ledger_path)
+            coverage.write_json(path,previous)
+            git(tmp,"add",ledger_path)
+            git(tmp,"commit","-m","history: boundary and week 1")
+            original=path.read_bytes()
+
+            with self.assertRaisesRegex(ValueError,"GIT_EVIDENCE_READ_FAILED"):
+                coverage.pin_ledger(
+                    tmp,"refs/remotes/origin/evidence",ledger_path,cohort
+                )
+
+            git(tmp,"update-ref","refs/remotes/origin/evidence","refs/heads/evidence")
+            with self.assertRaisesRegex(ValueError,"CANONICAL_LEDGER_PIN_INVALID"):
+                coverage.verify_ledger_pin(
+                    tmp,
+                    "refs/remotes/origin/evidence",
+                    ledger_path,
+                    cohort,
+                    None,
+                )
+            self.assertEqual(path.read_bytes(),original)
+            preserved=coverage.pin_ledger(
+                tmp,"refs/remotes/origin/evidence",ledger_path,cohort
+            )
+            self.assertEqual(preserved["ledger"]["eligibleWeekStarts"],[start])
+
+            week2=coverage_manifest(
+                cohort,
+                cutoff=end+cohort["weekMs"],
+                collectedAt=end+cohort["weekMs"]+2*p.HOUR,
+                collectionStatus="COMPLETE",
+            )
+            retry,_=coverage.prepare_ledger(
+                cohort,preserved["ledger"],week2,"week2-retry"
+            )
+            self.assertEqual(retry["eligibleWeekStarts"],[start,start+cohort["weekMs"]])
+            self.assertEqual(len(retry["weeks"][0]["attempts"]),1)
+
+    def test_writer_finalization_after_deadline_marks_attempt_late(self):
+        cohort=coverage.load_cohort(
+            ROOT/"research"/"LOW-VOLATILITY-RANK-WEIGHTED-V2-FORWARD-COHORT-20261205.json"
+        )
+        end=cohort["startMs"]+cohort["weekMs"]
+        deadline=end+cohort["canonicalMaxLagMs"]
+        manifest=coverage_manifest(
+            cohort,
+            cutoff=end,
+            collectedAt=deadline-60_000,
+            writerFinalizedAt=deadline+1,
+            collectionStatus="COMPLETE",
+        )
+        ledger,state=coverage.prepare_ledger(cohort,None,manifest,"finalize-late")
+        attempt=ledger["weeks"][0]["attempts"][0]
+        self.assertEqual(attempt["status"],"LATE")
+        self.assertEqual(attempt["collectedAt"],deadline-60_000)
+        self.assertEqual(attempt["writerFinalizedAt"],deadline+1)
+        self.assertEqual(attempt["publicationDeadline"],deadline)
+        self.assertEqual(attempt["canonicalPushBudgetMs"],coverage.CANONICAL_PUSH_BUDGET_MS)
+        self.assertEqual(state["eligibleWeekStarts"],[])
+
+    def test_writer_reserves_time_for_canonical_push_before_deadline(self):
+        cohort=coverage.load_cohort(
+            ROOT/"research"/"LOW-VOLATILITY-RANK-WEIGHTED-V2-FORWARD-COHORT-20261205.json"
+        )
+        end=cohort["startMs"]+cohort["weekMs"]
+        deadline=end+cohort["canonicalMaxLagMs"]
+        manifest=coverage_manifest(
+            cohort,
+            cutoff=end,
+            collectedAt=deadline-90_000,
+            writerFinalizedAt=deadline-30_000,
+            collectionStatus="COMPLETE",
+        )
+        ledger,state=coverage.prepare_ledger(cohort,None,manifest,"push-budget")
+        self.assertEqual(ledger["weeks"][0]["attempts"][0]["status"],"LATE")
+        self.assertEqual(state["eligibleWeekStarts"],[])
 
 
 if __name__=="__main__":

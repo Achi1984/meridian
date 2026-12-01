@@ -57,7 +57,8 @@ if manifest.get("collectionStatus")!="COMPLETE" or manifest.get("errors"):
     raise RuntimeError("prospective source collection is incomplete")
 
 payload_digest=sha256(json.dumps({
-    k:v for k,v in manifest.items() if k!="manifestPayloadSha256"
+    k:v for k,v in manifest.items()
+    if k not in ("manifestPayloadSha256","writerFinalizedAt")
 },sort_keys=True,separators=(",",":")).encode())
 if payload_digest!=str(manifest.get("manifestPayloadSha256","")):
     raise RuntimeError("prospective manifest payload hash mismatch")
