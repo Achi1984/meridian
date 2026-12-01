@@ -1,25 +1,25 @@
 {
   "accounts": {
     "fixed": {
-      "equity": 1007.44,
+      "equity": 1009.24,
       "drawdown": 23.7,
-      "fills": 200,
-      "cycles": 92,
+      "fills": 201,
+      "cycles": 93,
       "drawdownFraction": 0.023476952714030056,
-      "fees": 4.98821,
-      "vsHold": -1.06
+      "fees": 5.01321,
+      "vsHold": -1.81
     },
     "adaptive": {
-      "equity": 1009.67,
+      "equity": 1011.61,
       "drawdown": 22.13,
-      "fills": 61,
+      "fills": 62,
       "cycles": 23,
       "drawdownFraction": 0.021931688278882148,
-      "fees": 1.430044,
-      "vsHold": 1.17
+      "fees": 1.449494,
+      "vsHold": 0.56
     },
     "model": {
-      "equity": 1008.5,
+      "equity": 1011.04,
       "drawdown": 24.05,
       "fills": 0,
       "cycles": 0,
@@ -28,18 +28,18 @@
       "vsHold": 0.0
     }
   },
-  "holdEquity": 1008.5,
+  "holdEquity": 1011.04,
   "decisions": {
     "full": 0,
     "half": 0,
-    "pause": 165
+    "pause": 166
   },
   "trainingFills": 119,
-  "bars": 298,
+  "bars": 299,
   "modelGateBars": {
     "noAdaptiveQuote": 133,
     "insufficientNeighbors": 0,
-    "nonpositiveScore": 165,
+    "nonpositiveScore": 166,
     "full": 0,
     "half": 0,
     "permittedWithFill": 0,
@@ -47,15 +47,15 @@
   },
   "modelPauseComparison": {
     "basis": "independent_full_size_quote_vs_hold_at_same_bar_close_after_fees",
-    "pausedBars": 165,
-    "hypotheticalFillBars": 62,
+    "pausedBars": 166,
+    "hypotheticalFillBars": 63,
     "positiveBars": 19,
-    "negativeBars": 43,
+    "negativeBars": 44,
     "tiedBars": 103,
-    "sumExcessUSDT": -1.9539696582
+    "sumExcessUSDT": -2.0103776221
   },
-  "asOf": 1796150287271,
-  "lastClose": 1796149800000,
+  "asOf": 1796151177151,
+  "lastClose": 1796150700000,
   "phase": "running",
   "decemberWindow": {
     "study": "1831-frozen-btc-spot-grid",
