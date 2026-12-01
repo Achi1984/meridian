@@ -71,6 +71,33 @@ class GridReportTests(unittest.TestCase):
         self.assertEqual(set(report), set(legacy) | {"asOf", "lastClose", "phase", "decemberWindow"})
         self.assertEqual(report["phase"], "running")
 
+    def test_gate_counts_partition_bars_including_unfilled_quotes(self):
+        wide = (100., 103., 97., 100.)
+        narrow = (100., 100., 100., 100.)
+        # A sentinel on the previous bar causes a quote-free decision.
+        sentinel = (100., 999., 97., 100.)
+        for spread, training, reason, filled in (
+            (1., [wide]*672, "full", 1),
+            (.12, [wide]*672, "half", 1),
+            (0., [wide]*672, "nonpositiveScore", 0),
+            (1., [narrow]*671 + [wide], "insufficientNeighbors", 0),
+        ):
+            def quotes(window, account, fixed, anchor):
+                if window[-1][1] == 999.:
+                    return []
+                return [(1, 100.-spread, 25.), (-1, 100.+spread, 25.)]
+
+            with self.subTest(reason=reason), patch.object(grid, "quotes", quotes):
+                report = grid.simulate(training + [sentinel, wide, narrow])
+                gates = report["modelGateBars"]
+                expected = dict(noAdaptiveQuote=1, insufficientNeighbors=0, nonpositiveScore=0,
+                                full=0, half=0, permittedWithFill=filled, permittedWithoutFill=filled)
+                expected[reason] = 2
+                self.assertEqual(gates, expected)
+                self.assertEqual(report["accounts"]["model"]["fills"], 2 * filled)
+                self.assertEqual(report["decisions"]["pause"],
+                                 gates["insufficientNeighbors"] + gates["nonpositiveScore"])
+
     def test_full_and_post_end_reports_freeze_causally(self):
         final, _, _ = self.report(study.END)
         window = final["decemberWindow"]
