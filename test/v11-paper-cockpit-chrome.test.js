@@ -149,6 +149,7 @@ async function interceptGeneratedPaperReport(call,report,localOrigin,beforeLocal
     {urlPattern:'*',requestStage:'Request'}
   ]});
   return {
+    setUsdRound(round){pilot.usdRound=round;},
     count:()=>reads,
     pairedCount:()=>pairedReads,
     pairedSettled:()=>pairedSettled,
@@ -632,6 +633,27 @@ test('M11 Paper cockpit demo is responsive and keyboard accessible at five width
           true,'offline fixture disclosure follows the BTC/EUR refresh affordance');
         await key('Tab','Tab',9);
         const refreshTab=await evaluate(`document.activeElement===document.querySelector('#paper-cockpit-root button')`);
+        if(size.width===390){
+          const at=new Date().toISOString();
+          const account={equityUsd:1000,netUsd:0,closed:0,activeDays:0,maxDrawdownPct:0};
+          const formatted=await evaluate(`Object.fromEntries([1000,0,-2].map(value=>[value,new Intl.NumberFormat('de-AT',{style:'currency',currency:'USD'}).format(value)]))`);
+          for(const [equityUsd,netUsd] of [[null,null],[1000,null],[null,0],[1000,-2]]){
+            intercepted.setUsdRound({schema:'MERIDIAN_USD_ROUND_V1',pair:'BTC/USD',at,start:at,
+              arms:{v3:account,v4:account,cash:account,btcHold:{...account,equityUsd,netUsd}}});
+            await evaluate("document.querySelector('#paper-advisor [data-advisor-live]').click()");
+            let cells;
+            for(let attempt=0;attempt<100&&!cells;attempt++){
+              cells=await evaluate(`(()=>{
+                const row=[...document.querySelectorAll('#paper-advisor tbody tr')]
+                  .find(row=>row.cells[0].textContent==='BTC halten');
+                return row ? [row.cells[1].textContent,row.cells[2].textContent,row.cells[2].className] : null;
+              })()`);
+              if(!cells)await new Promise(resolve=>setTimeout(resolve,10));
+            }
+            assert.deepEqual(cells,[equityUsd===null?'Bewertung fehlt':formatted[equityUsd],
+              netUsd===null?'Bewertung fehlt':formatted[netUsd],netUsd<0?'advisor-loss':'']);
+          }
+        }
         intercepted.assertHealthy();
         await intercepted.close();
         assert.equal(refreshTab,true,'native Tab focuses the manual report read affordance');

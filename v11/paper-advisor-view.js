@@ -80,8 +80,9 @@ function renderUsdRound(root, round) {
   const body = table.createTBody();
   for (const [key, name] of Object.entries({v3:'V3', v4:'V4 · Ausbruch', cash:'USD halten', btcHold:'BTC halten'})) {
     const arm = round.arms[key];
-    const tr = row(body, [name, Number.isFinite(arm.equityUsd) ? usd.format(arm.equityUsd) : '—',
-      Number.isFinite(arm.netUsd) ? usd.format(arm.netUsd) : '—', arm.closed, arm.activeDays,
+    const missingValue = key === 'btcHold' ? 'Bewertung fehlt' : '—';
+    const tr = row(body, [name, Number.isFinite(arm.equityUsd) ? usd.format(arm.equityUsd) : missingValue,
+      Number.isFinite(arm.netUsd) ? usd.format(arm.netUsd) : missingValue, arm.closed, arm.activeDays,
       nonnegative(arm.maxDrawdownPct) ? PERCENT.format(arm.maxDrawdownPct) + ' %' : '—']);
     if (Number.isFinite(arm.netUsd) && Math.round(100 * Math.abs(arm.netUsd)) > 0) {
       tr.cells[2].className = arm.netUsd > 0 ? 'advisor-gain' : 'advisor-loss';
