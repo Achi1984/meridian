@@ -36,6 +36,10 @@ jobs:
           branch=paper-dashboard-data
           python -m unittest discover -s scripts/research -p test_pump_reversal.py
           for sample in 1 2 3 4; do
+            if ! python scripts/research/publish_macd_forward.py; then
+              echo '::warning::BTC MACD forward publication failed; radar continues'
+              touch "$RUNNER_TEMP/macd-publication-failed"
+            fi
             python scripts/research/short_radar.py > report.json
             sha=$(gh api "$api?ref=$branch" --jq '.sha')
             jq -n --arg branch "$branch" --arg sha "$sha" --rawfile report report.json \
@@ -53,3 +57,6 @@ jobs:
         with:
           name: short-radar
           path: report.json
+      - name: Check MACD publications
+        if: always()
+        run: test ! -f "$RUNNER_TEMP/macd-publication-failed"
