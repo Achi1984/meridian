@@ -67,10 +67,10 @@ class FeedIsolation(unittest.TestCase):
         from unittest.mock import patch
         from forward_pair_funding import EvidenceUnavailable,run
         quote=lambda t: {'at':t-1,'received':t,'observedAt':t,'bid':100,'ask':101}
-        fib={'study':'fib-confirmation-15m-v1','instrument':'BTC-USD_UM_XPERP-310328','asOf':3*H,'start':2*H,
+        fib={'study':'fib-confirmation-15m-v1','instrument':'BTC-USD_UM_XPERP-310328','currency':'USD','asOf':3*H,'start':2*H,
              'rules':{'sizeBTC':'0.0001'},'summary':{'paired':1},
              'candidates':[{'signalClose':2*H,'side':'buy','confirmed':{'state':'skipped'},
-                            'immediate':{'state':'closed','netUSDC':'0.01','entryQuote':quote(2*H),'exitQuote':quote(3*H)}}]}
+                            'immediate':{'state':'closed','netUSD':'0.01','entryQuote':quote(2*H),'exitQuote':quote(3*H)}}]}
         macd={'study':'btc-macd-4h-trend-v1','start':2*H,'end':18*H,'asOf':3*H,'completedIntervals':1}
         state=dict(macd,intervals=[dict(entry=quote(2*H),exit=quote(3*H),side=1,accepted=True,signalClose=2*H)])
         rules=dict(macd,exposureUSDT=100,feePerSide=.0008,adverseImpactPerSide=.0005)
