@@ -429,6 +429,31 @@ function decemberGridStudy(study,previous){
   return details;
 }
 
+function gridModelDecisions(report){
+  const note=document.createElement('p');
+  const {noAdaptiveQuote,insufficientNeighbors,nonpositiveScore,full,half,
+    permittedWithFill,permittedWithoutFill}=report.modelGateBars??{};
+  const counts=[noAdaptiveQuote,insufficientNeighbors,nonpositiveScore,full,half,permittedWithFill,permittedWithoutFill];
+  const decisions=report.decisions;
+  if(!counts.every(n=>Number.isSafeInteger(n)&&n>=0)||
+      noAdaptiveQuote+insufficientNeighbors+nonpositiveScore+full+half!==report.bars||
+      permittedWithFill+permittedWithoutFill!==full+half||
+      decisions?.full!==full||decisions.half!==half||decisions.pause!==insufficientNeighbors+nonpositiveScore||
+      permittedWithFill>report.accounts.model.fills||report.accounts.model.fills>2*permittedWithFill){
+    note.textContent='KI-Filter · Entscheidungsdaten unvollständig';
+    return note;
+  }
+  note.textContent='KI-Filter · '+report.bars+' Kerzen · '+noAdaptiveQuote+' ohne adaptive Limits · '+
+    insufficientNeighbors+' pausiert wegen zu weniger Trainingsbeispiele · '+nonpositiveScore+' pausiert bei Modellwertung ≤ 0';
+  if(full+half>0){
+    note.textContent+=' · Freigabe mit voller Größe auf '+full+' Kerzen, mit halber Größe auf '+half+
+      ' · davon '+permittedWithFill+' mit und '+permittedWithoutFill+' ohne modellierte Ausführung';
+  }else{
+    note.textContent+=' · Keine Freigabe';
+  }
+  return note;
+}
+
 export function gridRows(report,previous){
   const rows=[];
   const details=comparison('Risiko, Gebühren und Testfortschritt',previous,'grid');
@@ -448,6 +473,7 @@ export function gridRows(report,previous){
       reviewProgress(Number.isSafeInteger(report.bars)?report.bars*15:null,a.cycles,'Zyklen');
     details.append(note);
   }
+  if(report.modelGateBars!==undefined)details.append(gridModelDecisions(report));
   if(Number.isFinite(report.holdEquity)){
     const reference=document.createElement('p');
     reference.textContent='Halten ab Teststart · 500 USDT in BTC und 500 USDT in Cash · Kontowert '+money.format(report.holdEquity)+' USDT';
