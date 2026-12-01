@@ -1,6 +1,6 @@
 """Prospective public OKX book observations, separate from the frozen carry replay."""
 from concurrent.futures import ThreadPoolExecutor
-from decimal import Decimal
+from decimal import Decimal, localcontext
 import json
 import math
 import time
@@ -193,16 +193,27 @@ def compare(record, reference):
     qty = reference["quantityBtc"]
     spot_side, swap_side = ("asks", "bids") if action == "entry" else ("bids", "asks")
     spot, swap = record["spot"][spot_side], record["swap"][swap_side]
-    covered = min(qty, spot["quantityBtc"], swap["quantityBtc"])
+    spot_depth = Decimal(str(record["books"][0]["raw"][spot_side][0][1]))
+    contracts = Decimal(str(record["books"][1]["raw"][swap_side][0][1]))
+    with localcontext() as context:
+        context.prec = max(context.prec, len(contracts.as_tuple().digits))
+        swap_depth = contracts * Decimal(CONFIG["swapBtcPerContract"])
+    quantity = Decimal(str(qty))
+    joint_depth = min(quantity, spot_depth, swap_depth)
+    covered = (joint_depth // carry.OKX_BTC_STEP) * carry.OKX_BTC_STEP
+    unresolved = quantity - covered
     # Positive differences are adverse to the modeled long-spot/short-swap basket.
     direction = 1 if action == "entry" else -1
     spot_diff = direction * (spot["price"] - reference["spotOpen"])
     swap_diff = -direction * (swap["price"] - reference["swapOpen"])
-    return {"action": action, "quantityBtc": qty, "coveredBtc": covered,
-            "fullCoverage": covered >= qty, "spotSide": spot_side, "swapSide": swap_side,
+    return {"action": action, "quantityBtc": qty, "coveredBtc": float(covered),
+            "unresolvedBtc": float(unresolved),
+            "spotDepthBtc": spot["quantityBtc"], "swapDepthBtc": swap["quantityBtc"],
+            "spotDepthBtcExact": format(spot_depth, "f"), "swapDepthBtcExact": format(swap_depth, "f"),
+            "fullCoverage": unresolved == 0, "spotSide": spot_side, "swapSide": swap_side,
             "spotDifferencePerBtc": spot_diff, "swapDifferencePerBtc": swap_diff,
             "pairDifferencePerBtc": spot_diff + swap_diff,
-            "coveredPairDifferenceUsdt": covered * (spot_diff + swap_diff),
+            "coveredPairDifferenceUsdt": float(covered) * (spot_diff + swap_diff) if covered else None,
             "reference": reference}
 
 
@@ -211,7 +222,8 @@ def report(journal, refs):
     rows = []
     counts = dict(expectedDecisions=len(journal["slots"]), validPairs=0, eligibleActions=0,
                   matchedActions=0, unresolvedDecisions=0, unresolvedReferences=0,
-                  unresolvedQuotes=0, idleDecisions=0, partialMatches=0, missedSlots=0)
+                  unresolvedQuotes=0, idleDecisions=0, partialCoverage=0,
+                  zeroUsableDepth=0, missedSlots=0)
     for record in journal["slots"]:
         row = {"slot": record["slot"], "observation": record["status"]}
         if record["status"] == "eligible":
@@ -238,9 +250,16 @@ def report(journal, refs):
         elif record["status"] == "eligible" and ref:
             try:
                 row["comparison"] = compare(record, ref)
-                counts["matchedActions"] += 1
-                counts["partialMatches"] += not row["comparison"]["fullCoverage"]
-            except (ValueError, KeyError, TypeError):
+                comparison = row["comparison"]
+                if comparison["fullCoverage"]:
+                    counts["matchedActions"] += 1
+                else:
+                    counts["unresolvedDecisions"] += 1
+                    if comparison["coveredBtc"]:
+                        counts["partialCoverage"] += 1
+                    else:
+                        counts["zeroUsableDepth"] += 1
+            except (ValueError, KeyError, TypeError, IndexError, ArithmeticError):
                 counts["unresolvedDecisions"] += 1
         else:
             counts["unresolvedDecisions"] += 1

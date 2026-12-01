@@ -55,6 +55,45 @@ class ObserverTest(unittest.TestCase):
         self.assertEqual(exit_result["pairDifferencePerBtc"], 0)
         self.assertTrue(exit_result["fullCoverage"])
 
+    def test_lot_rounded_depth_and_coverage_counts(self):
+        cases = [
+            ("0.00000001", 0.0, .025, None, (0, 0, 1, 1)),
+            ("0.0000999999999999999999", 0.0, .025, None, (0, 0, 1, 1)),
+            ("0.02009999", .0200, .005, .04, (0, 1, 0, 1)),
+            ("0.02504999", .025, 0.0, .05, (1, 0, 0, 0)),
+        ]
+        for depth, covered, unresolved, difference, expected_counts in cases:
+            with self.subTest(depth=depth):
+                books = (book(obs.SPOT, size=depth), book(obs.SWAP, size="3"),
+                         {"valid": True, "checkedAt": SLOT + 1200})
+                record = obs.capture(SLOT, books)
+                state = journal()
+                state["slots"].append(record)
+                result = obs.report(state, {SLOT: ref()})
+                comparison = result["slots"][0]["comparison"]
+                self.assertEqual(comparison["spotDepthBtc"], float(depth))
+                self.assertEqual(comparison["spotDepthBtcExact"], depth)
+                self.assertEqual(comparison["swapDepthBtc"], .03)
+                self.assertEqual(comparison["coveredBtc"], covered)
+                self.assertEqual(comparison["unresolvedBtc"], unresolved)
+                if difference is None:
+                    self.assertIsNone(comparison["coveredPairDifferenceUsdt"])
+                else:
+                    self.assertAlmostEqual(comparison["coveredPairDifferenceUsdt"], difference)
+                counts = result["counts"]
+                self.assertEqual((counts["matchedActions"], counts["partialCoverage"],
+                                  counts["zeroUsableDepth"], counts["unresolvedDecisions"]),
+                                 expected_counts)
+
+    def test_swap_depth_is_not_rounded_up_to_a_lot(self):
+        contracts = "0.0099999999999999999999999999999999"
+        books = (book(obs.SPOT, size=".03"), book(obs.SWAP, size=contracts),
+                 {"valid": True, "checkedAt": SLOT + 1200})
+        comparison = obs.compare(obs.capture(SLOT, books), ref())
+        self.assertEqual(comparison["swapDepthBtcExact"], "0.000099999999999999999999999999999999")
+        self.assertEqual(comparison["coveredBtc"], 0)
+        self.assertEqual(comparison["unresolvedBtc"], .025)
+
     def test_invalid_pairs(self):
         cases = []
         p = list(pair()); p[0]["raw"]["ts"] = str(SLOT - 1); cases.append(p)
@@ -117,7 +156,7 @@ class ObserverTest(unittest.TestCase):
         state["slots"].append(record)
         counts = obs.report(state, {SLOT: ref()})["counts"]
         self.assertEqual((counts["expectedDecisions"], counts["validPairs"], counts["eligibleActions"],
-                          counts["matchedActions"], counts["partialMatches"]), (1, 1, 1, 1, 1))
+                          counts["matchedActions"], counts["partialCoverage"]), (1, 1, 1, 0, 1))
 
     def test_references_equal_frozen_replay_transitions(self):
         def read(path, after=None, **kwargs):
@@ -190,15 +229,22 @@ class ObserverTest(unittest.TestCase):
         state = journal()
         state["references"] = {}
         advance = obs.advance
+        fetches = []
+        def fetch_pair():
+            fetches.append(True)
+            return pair()
         with patch.object(publisher, "restore", return_value=("h", {}, state)), \
                 patch.object(publisher, "publish", return_value=("h", {})), \
-                patch.object(publisher, "now_ms", side_effect=[SLOT - 1, SLOT + 100, SLOT + 101, SLOT + 102]), \
-                patch.object(obs, "advance", side_effect=lambda state, now: advance(state, now, pair)), \
+                patch.object(publisher, "now_ms", side_effect=[SLOT - 1000, SLOT - 1, SLOT + 100,
+                                                               SLOT + 101, SLOT + 102]), \
+                patch.object(obs, "advance", side_effect=lambda state, now: advance(state, now, fetch_pair)) as advances, \
                 patch.object(obs, "references", side_effect=ValueError("not ready")), \
                 contextlib.redirect_stdout(io.StringIO()):
             publisher.run("owner/repo")
         self.assertEqual(len(state["slots"]), 1)
         self.assertEqual(state["slots"][0]["status"], "eligible")
+        self.assertEqual([call.args[1] for call in advances.call_args_list], [SLOT - 1, SLOT + 101])
+        self.assertEqual(len(fetches), 1)
 
     def test_initial_publication_crosses_start(self):
         state = obs.new_journal(SLOT - 120_001)

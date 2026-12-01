@@ -11,6 +11,8 @@ from okx_rejection_paper import read
 
 JOURNAL = "btc-carry-book-observer-journal.json"
 REPORT = "btc-carry-book-observer-report.json"
+RECOVERY_END = observer.carry.END + 32 * observer.carry.HOUR
+JOB_BUDGET = 24 * 60_000
 
 
 def git_blob(data):
@@ -84,7 +86,15 @@ def now_ms():
 
 
 def run(repo):
+    now = now_ms()
+    if not observer.carry.START - 16 * observer.carry.HOUR <= now < RECOVERY_END - JOB_BUDGET:
+        print("Outside the BTC carry observer and recovery window; no calls made.")
+        return
     head, source, journal = restore(repo)
+    if (journal["slots"] and journal["slots"][-1]["slot"] == observer.carry.END + observer.carry.HOUR
+            and all(str(record["slot"]) in journal.get("references", {}) for record in journal["slots"])):
+        print("BTC carry observer is fully reconciled; no publication or history refresh needed.")
+        return
     # Persist the immutable forward start and tolerances before any collection.
     head, source = publish(repo, head, source, journal)
     if journal["armedAt"] is None:
@@ -102,12 +112,19 @@ def run(repo):
         observer.advance(journal, now_ms())
         head, source = publish(repo, head, source, journal)
     # Quote collection/publication never depends on historical retrieval succeeding.
-    try:
-        refs = observer.references(now_ms(), read)
-    except Exception as exc:
-        print("Reference refresh unavailable; observations already published:", exc)
+    saved = journal.setdefault("references", {})
+    reference_now = now_ms()
+    due = any(record["slot"] + observer.carry.HOUR <= reference_now
+              and str(record["slot"]) not in saved for record in journal["slots"])
+    if due:
+        try:
+            refs = observer.references(reference_now, read)
+        except Exception as exc:
+            print("Reference refresh unavailable; observations already published:", exc)
+            refs = None
     else:
-        saved = journal.setdefault("references", {})
+        refs = None
+    if refs is not None:
         for slot, ref in refs.items():
             if slot < journal["start"] or slot > observer.carry.END + observer.carry.HOUR:
                 continue
@@ -126,5 +143,9 @@ def run(repo):
             file.write("\n```\n")
 
 
-if __name__ == "__main__":
+def main():
     run(os.environ["GITHUB_REPOSITORY"])
+
+
+if __name__ == "__main__":
+    main()
