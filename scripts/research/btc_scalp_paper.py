@@ -2,13 +2,14 @@
 import json
 import time
 from datetime import datetime, timezone
-from math import isfinite
+from math import fsum, isfinite
 from pathlib import Path
 from statistics import median
 from compare_btc_scalp_timeouts import FEE, IMPACT, NOTIONAL_USDT, compare_report
 from okx_rejection_paper import read
 
 M = 60_000
+QUOTE_OBSERVATION_LIMIT = 512
 
 
 def candles(start,end):
@@ -63,6 +64,138 @@ def activity_decision(study, history, observed_at):
     return dict(observedAt=observed_at, high=high, low=low, lastClose=last_close,
                 rangeFraction=fraction, minRangeFraction=study["minRangeFraction"],
                 cohort="qualifying" if fraction >= study["minRangeFraction"] else "skipped")
+
+
+def quote_round_trip_comparison(state):
+    audit = state.get("quoteAudit", {})
+    observations = audit.get("observations", []) if isinstance(audit, dict) else []
+    legacy_signals = audit.get("signals", []) if isinstance(audit, dict) else []
+    prospective_start = audit.get("prospectiveStart") if isinstance(audit, dict) else None
+    has_admission = (
+        isinstance(prospective_start, int)
+        and not isinstance(prospective_start, bool)
+    )
+    observations = observations if isinstance(observations, list) else []
+    legacy_signals = legacy_signals if isinstance(legacy_signals, list) else []
+    samples = [sample for sample in observations + legacy_signals if isinstance(sample, dict)]
+
+    def quote_at(signal_close, side=None):
+        if not has_admission or signal_close < prospective_start:
+            return None
+        for sample in samples:
+            observed_at = sample.get("observedAt")
+            bid, ask = sample.get("bid"), sample.get("ask")
+            if (
+                sample.get("signalClose") != signal_close
+                or sample.get("timely") is not True
+                or not isinstance(observed_at, int)
+                or isinstance(observed_at, bool)
+                or not signal_close <= observed_at <= signal_close + 10_000
+                or (side is not None and sample.get("side") != side)
+                or not isinstance(bid, (int, float))
+                or isinstance(bid, bool)
+                or not isfinite(bid)
+                or not isinstance(ask, (int, float))
+                or isinstance(ask, bool)
+                or not isfinite(ask)
+                or not 0 < bid <= ask
+            ):
+                continue
+            return sample
+        return None
+
+    candidates = {}
+    occurrences = {}
+    opportunities = {}
+    for trade in state.get("trades", []):
+        if not isinstance(trade, dict) or trade.get("reason") != "timeout":
+            continue
+        at, side, entry = trade.get("at"), trade.get("side"), trade.get("entry")
+        exit_bar = trade.get("exitBar")
+        pnl = trade.get("pnl")
+        if (
+            not has_admission
+            or not isinstance(at, int)
+            or isinstance(at, bool)
+            or at < prospective_start
+            or side not in (-1, 1)
+            or isinstance(side, bool)
+            or not isinstance(entry, (int, float))
+            or isinstance(entry, bool)
+            or not isfinite(entry)
+            or entry <= 0
+            or not isinstance(exit_bar, int)
+            or isinstance(exit_bar, bool)
+            or exit_bar < at
+            or not isinstance(trade.get("exit"), (int, float))
+            or isinstance(trade.get("exit"), bool)
+            or not isfinite(trade["exit"])
+            or trade["exit"] <= 0
+            or not isinstance(pnl, (int, float))
+            or isinstance(pnl, bool)
+            or not isfinite(pnl)
+        ):
+            continue
+        key = (at, side, entry)
+        occurrences[key] = occurrences.get(key, 0) + 1
+        opportunities.setdefault((at, side), set()).add(key)
+        if key not in candidates:
+            candidates[key] = trade
+
+    ambiguous_keys = {
+        key
+        for keys in opportunities.values()
+        if len(keys) > 1
+        for key in keys
+    }
+    ambiguous_keys.update(key for key, count in occurrences.items() if count > 1)
+    ambiguous = sum(occurrences[key] for key in ambiguous_keys)
+    eligible = [trade for key, trade in candidates.items() if key not in ambiguous_keys]
+
+    modeled, quoted = [], []
+    missing_entry = missing_exit = 0
+    for trade in eligible:
+        side, entry, at = trade["side"], trade["entry"], trade["at"]
+        entry_sample = quote_at(at, side)
+        exit_close = trade["exitBar"] + M
+        exit_sample = quote_at(exit_close)
+        if exit_sample is not None and exit_sample["observedAt"] <= exit_close:
+            exit_sample = None
+        if entry_sample is None:
+            missing_entry += 1
+        if exit_sample is None:
+            missing_exit += 1
+        if entry_sample is None or exit_sample is None:
+            continue
+        quote_entry = entry_sample["ask"] if side == 1 else entry_sample["bid"]
+        quote_exit = exit_sample["bid"] if side == 1 else exit_sample["ask"]
+        quantity = NOTIONAL_USDT / entry
+        modeled.append(trade["pnl"])
+        quoted.append(quantity * (
+            side * (quote_exit - quote_entry) - FEE * (quote_entry + quote_exit)
+        ))
+
+    modeled_net = fsum(modeled) if modeled else None
+    quote_net = fsum(quoted) if quoted else None
+    return {
+        "status": "hypothetical_only",
+        "basis": "Hypothetical net before funding; identical modeled quantity (100 USDT / modeled entry), with quote notionals varying at observed top-of-book prices",
+        "quoteSizeBasis": "Top-of-book bid/ask only; available size is unmeasured",
+        "coverageMode": "opportunistic_observation_cadence",
+        "prospectiveStart": prospective_start if has_admission else None,
+        "observedExecutions": 0,
+        "eligibleClosedTrades": len(eligible),
+        "missingEntry": missing_entry,
+        "missingExit": missing_exit,
+        "paired": len(modeled),
+        "ambiguousClosedTrades": ambiguous,
+        "coverageScope": "retained baseline timeout trades",
+        "modeledNetUSDT": modeled_net,
+        "quoteBasedNetUSDT": quote_net,
+        "differenceUSDT": quote_net - modeled_net if modeled_net is not None else None,
+        "retainedTradeLimit": 100,
+        "retainedQuoteLimit": QUOTE_OBSERVATION_LIMIT,
+    }
 
 
 def step(state,t,bar,side,hold_minutes=10, entry_timing=None, activity=None):
@@ -130,6 +263,13 @@ def report(old,now):
     state=old or dict(start=end+M,cursor=end,balance=1000.,closed=0,trades=[],nextEntry=end+M,minutes=0)
     if end < state["cursor"]:
         raise ValueError("clock behind published cursor")
+    audit=state.get("quoteAudit")
+    if not isinstance(audit, dict):
+        audit={}
+        state["quoteAudit"]=audit
+    prospective_start=audit.get("prospectiveStart")
+    if not isinstance(prospective_start, int) or isinstance(prospective_start, bool):
+        audit["prospectiveStart"]=now
     stats=state.setdefault("coverage",dict(timely=0,delayed=0,unclassified=state["minutes"],
                                           signals=0,entries=0,blockedOpen=0,blockedCooldown=0))
     if "activityFilterComparison" not in state:
@@ -175,6 +315,8 @@ def report(old,now):
         state, datetime.fromtimestamp(pair["start"] / 1000, timezone.utc),
         datetime.fromtimestamp(state["cursor"] / 1000, timezone.utc),
     )
+    if isinstance(state.get("quoteAudit"), dict):
+        state["quoteAudit"]["roundTripComparison"] = quote_round_trip_comparison(state)
     return state
 
 
@@ -217,6 +359,16 @@ def observe_quote(state):
     from short_radar import book
 
     audit=state.setdefault("quoteAudit",dict(samples=0,timely=0,signalsWithQuote=0,errors=0,signals=[]))
+    for key in ("samples", "timely", "signalsWithQuote", "errors"):
+        audit.setdefault(key, 0)
+    audit.setdefault("signals", [])
+    if not isinstance(audit["signals"], list):
+        audit["signals"] = []
+    audit.setdefault("observations", [])
+    if not isinstance(audit["observations"], list):
+        audit["observations"] = []
+    else:
+        audit["observations"] = audit["observations"][-QUOTE_OBSERVATION_LIMIT:]
     now=int(time.time()*1000)
     close=now//M*M
     # Leave time for the confirmed candle and a post-decision order book.
@@ -226,6 +378,7 @@ def observe_quote(state):
     if wait_ms>0:
         time.sleep(wait_ms/1000)
     if audit.get("last",{}).get("signalClose")==close:
+        audit["roundTripComparison"] = quote_round_trip_comparison(state)
         return
     try:
         data=candles(close-21*M,close)
@@ -248,6 +401,8 @@ def observe_quote(state):
         audit["last"]=sample
         audit["samples"]+=1
         audit["timely"]+=int(timely)
+        if not any(row.get("signalClose") == close for row in audit["observations"] if isinstance(row, dict)):
+            audit["observations"]=(audit["observations"]+[sample])[-QUOTE_OBSERVATION_LIMIT:]
         if side and timely:
             audit["signalsWithQuote"]+=1
             audit["signals"]=(audit["signals"]+[dict(sample,entryQuote=quote["ask"] if side==1 else quote["bid"])])[-100:]
@@ -255,6 +410,7 @@ def observe_quote(state):
     except (KeyError, IndexError, ValueError, OSError, RuntimeError) as exc:
         audit["errors"]+=1
         audit["lastError"]=dict(signalClose=close,reason=type(exc).__name__)
+    audit["roundTripComparison"] = quote_round_trip_comparison(state)
 
 
 if __name__=="__main__":
