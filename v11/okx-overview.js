@@ -510,6 +510,59 @@ function scalpCostDetails(paired){
   return lines;
 }
 
+function scalpQuoteCoverage(audit){
+  if(!audit||typeof audit!=='object')return null;
+  const details=document.createElement('details');
+  details.className='okx-comparison';
+  details.dataset.comparison='scalp-quotes';
+  const summary=document.createElement('summary');
+  const observed=audit.observedExecutions;
+  summary.textContent='Timeout-Quotes · '+
+    (audit.coverageMode==='opportunistic_observation_cadence'?'opportunistische Deckung':'Abdeckung unbekannt')+
+    ' · '+(Number.isSafeInteger(observed)&&observed>=0?observed+' beobachtete Ausführungen':'Ausführungen unbekannt');
+  details.append(summary);
+
+  const validCount=value=>Number.isSafeInteger(value)&&value>=0;
+  const {eligibleClosedTrades,missingEntry,missingExit,paired}=audit;
+  if(audit.status!=='hypothetical_only'||audit.coverageMode!=='opportunistic_observation_cadence'||
+      observed!==0||![eligibleClosedTrades,missingEntry,missingExit,paired].every(validCount)||
+      paired>eligibleClosedTrades||missingEntry>eligibleClosedTrades||missingExit>eligibleClosedTrades){
+    const note=document.createElement('p');
+    note.textContent='Quote-Abgleich · Daten unvollständig';
+    details.append(note);
+    return details;
+  }
+
+  const counts=document.createElement('p');
+  counts.textContent='Quote-Paare · '+paired+' von '+eligibleClosedTrades+' auswertbaren Timeout-Trades';
+  details.append(counts);
+  const missing=document.createElement('p');
+  missing.textContent='Fehlende Quotes · Einstieg '+missingEntry+' · Ausstieg '+missingExit+' (kann sich überschneiden)';
+  details.append(missing);
+
+  const admittedAt=audit.prospectiveStart;
+  if(Number.isSafeInteger(admittedAt)){
+    const date=new Date(admittedAt);
+    if(Number.isFinite(date.getTime())){
+      const admission=document.createElement('small');
+      admission.textContent='Prospektiv zugelassen ab '+date.toISOString();
+      details.append(admission);
+    }
+  }
+
+  const result=document.createElement('p');
+  if(!paired){
+    result.textContent='Kein vergleichbares Ergebnis';
+  }else if(Number.isFinite(audit.modeledNetUSDT)&&Number.isFinite(audit.quoteBasedNetUSDT)){
+    result.textContent='Netto vor Funding · Modell '+signedMoney.format(audit.modeledNetUSDT)+
+      ' USDT · hypothetischer Orderbuchwert '+signedMoney.format(audit.quoteBasedNetUSDT)+' USDT (100 USDT Einsatz)';
+  }else{
+    result.textContent='Vergleichswerte unvollständig';
+  }
+  details.append(result);
+  return details;
+}
+
 export function scalpRows(report,previous){
   const side=report.position?.side;
   const status=side===1?'Long offen':side===-1?'Short offen':'Keine Position';
@@ -590,6 +643,8 @@ export function scalpRows(report,previous){
         (bps>0?'schlechter als im Modell':bps<0?'besser als im Modell':'Abweichung');
     }
     research.append(note);
+    const quoteCoverage=scalpQuoteCoverage(audit.roundTripComparison);
+    if(quoteCoverage)research.append(quoteCoverage);
   }
   if(research.children.length>1)rows.push(research);
   return rows;
