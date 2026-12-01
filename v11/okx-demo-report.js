@@ -642,6 +642,7 @@ export function createFibComparison() {
       const stamp=document.createElement('small');
       stamp.textContent=(Date.now()-report.asOf>35*60000?'Stand veraltet · ':'')+'Letzte Prüfung '+new Date(report.asOf).toLocaleString('de-AT',{timeZone:'Europe/Vienna',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+' Wien';
       const active=body.contains(document.activeElement)?document.activeElement:null;
+      const focusWaiting=active?.parentElement.matches('.fib-waiting');
       const focusFrame=active?.closest('[data-frame]')?.dataset.frame;
       const focusSignal=active?.closest('[data-signal-bar]')?.dataset.signalBar;
       const focusAudit=active?.closest('.fib-audit');
@@ -664,6 +665,9 @@ export function createFibComparison() {
         const trace=row?.querySelector('[data-signal-bar]');
         const owner=focusSignal&&trace?.dataset.signalBar===focusSignal?trace:focusAudit?row?.querySelector('.fib-audit'):row;
         owner?.querySelector('summary')?.focus({preventScroll:true});
+      }else if(focusWaiting){
+        const summary=body.querySelector('.fib-waiting > summary') || rows[0]?.querySelector('summary');
+        summary?.focus({preventScroll:true});
       }
       lastView=fingerprint;
     } catch {lastView='';delete card.dataset.openPosition;card.dispatchEvent(new Event('fib-positions'));body.textContent='Fibonacci-Bericht derzeit nicht abrufbar.';}
