@@ -37,6 +37,7 @@ def main():
     parser.add_argument("--pin-out", type=Path)
     parser.add_argument("--previous-out", type=Path)
     parser.add_argument("--publication-gate-out", type=Path)
+    parser.add_argument("--publication-gate-now-ms", type=int)
     args = parser.parse_args()
 
     cohort = load_cohort(args.cohort)
@@ -45,7 +46,12 @@ def main():
             parser.error("--publication-gate-out requires --ledger-in and --run-id")
         try:
             ledger = json.loads(args.ledger_in.read_text())
-            gate = publication_push_gate(ledger, args.run_id, cohort)
+            gate = publication_push_gate(
+                ledger,
+                args.run_id,
+                cohort,
+                now=args.publication_gate_now_ms,
+            )
         except (OSError, ValueError) as exc:
             write_json(args.publication_gate_out, {
                 "status": "BLOCKED",

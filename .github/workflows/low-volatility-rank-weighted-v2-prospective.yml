@@ -10,6 +10,7 @@ on:
       - "research/low_volatility_rank_weighted_v2_coverage.py"
       - "scripts/collect-low-volatility-rank-weighted-v2-prospective.py"
       - "scripts/lowvol-v2-weekly-coverage.py"
+      - "scripts/persist-lowvol-v2-weekly-coverage.sh"
       - "research/run-low-volatility-rank-weighted-v2-prospective.py"
       - "test/test_low_volatility_rank_weighted_v2_prospective.py"
       - "docs/strategy-lab/LOWVOL_V2_FORWARD_COHORT_20261205.md"
@@ -197,78 +198,7 @@ jobs:
           EVIDENCE_BRANCH: research/low-volatility-rank-weighted-v2-prospective-evidence
           COHORT_DIR: research/prospective/low-volatility-rank-weighted-v2/cohorts/lowvol-v2-2026-12-05
         run: |
-          set -euo pipefail
-          git fetch origin "${EVIDENCE_BRANCH}"
-          python3 scripts/lowvol-v2-weekly-coverage.py \
-            --branch-ref "refs/remotes/origin/${EVIDENCE_BRANCH}" \
-            --ledger-path "${COHORT_DIR}/weekly-coverage.json" \
-            --pin-in /tmp/meridian-lowvol-v2-ledger-pin.json
-          cp /tmp/meridian-lowvol-v2-coverage/weekly-coverage.json /tmp/prospective-weekly-coverage.json
-          SNAPSHOT_READY=false
-          if [ -f /tmp/meridian-lowvol-v2-prospective-output/snapshot-id.txt ]; then
-            SNAPSHOT_ID="$(cat /tmp/meridian-lowvol-v2-prospective-output/snapshot-id.txt)"
-            cp /tmp/meridian-lowvol-v2-prospective-output/snapshot.json /tmp/prospective-snapshot.json
-            cp /tmp/meridian-lowvol-v2-prospective-output/snapshot.md /tmp/prospective-snapshot.md
-            SNAPSHOT_READY=true
-          fi
-
-          git checkout -B "${EVIDENCE_BRANCH}" "refs/remotes/origin/${EVIDENCE_BRANCH}"
-
-          mkdir -p "${COHORT_DIR}"
-          cp /tmp/prospective-weekly-coverage.json "${COHORT_DIR}/weekly-coverage.json"
-          if [ "${SNAPSHOT_READY}" = true ]; then
-            if ! python3 - <<'PY'
-          import json, os, sys
-          from pathlib import Path
-          snapshot = json.loads(Path("/tmp/prospective-snapshot.json").read_text())
-          ledger = json.loads(Path("/tmp/prospective-weekly-coverage.json").read_text())
-          cutoff = int(snapshot["cutoff"])
-          if cutoff == int(ledger["prospectiveStart"]):
-              eligible = ledger.get("boundaryStatus") == "COMPLETE"
-          else:
-              eligible = cutoff - 7 * 24 * 60 * 60 * 1000 in ledger.get("eligibleWeekStarts", [])
-          if not eligible:
-              Path("/tmp/meridian-lowvol-v2-coverage/snapshot-not-canonical.json").write_text(json.dumps({
-                  "status": "SNAPSHOT_NOT_CANONICAL",
-                  "cutoff": cutoff,
-                  "reason": "Final writer-side coverage check did not admit this observation.",
-              }, indent=2) + "\n")
-              sys.exit(3)
-          PY
-            then
-              SNAPSHOT_READY=false
-            fi
-          fi
-          if [ "${SNAPSHOT_READY}" = true ]; then
-            DIR="${COHORT_DIR}/snapshots"
-            mkdir -p "${DIR}"
-            JSON_PATH="${DIR}/${SNAPSHOT_ID}.json"
-            MD_PATH="${DIR}/${SNAPSHOT_ID}.md"
-            if [ -e "${JSON_PATH}" ] || [ -e "${MD_PATH}" ]; then
-              echo "Canonical cohort snapshot ${SNAPSHOT_ID} already exists; immutable first snapshot preserved."
-            else
-              cp /tmp/prospective-snapshot.json "${JSON_PATH}"
-              cp /tmp/prospective-snapshot.md "${MD_PATH}"
-              cp /tmp/prospective-snapshot.json "${COHORT_DIR}/LATEST.json"
-              cp /tmp/prospective-snapshot.md "${COHORT_DIR}/LATEST.md"
-            fi
-          fi
-
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "${COHORT_DIR}"
-          if git diff --cached --quiet; then
-            echo "No new coverage or snapshot records to publish."
-            exit 0
-          fi
-          git commit -m "LowVol V2 cohort weekly coverage ${GITHUB_RUN_ID}"
-          python3 scripts/lowvol-v2-weekly-coverage.py \
-            --ledger-in "${COHORT_DIR}/weekly-coverage.json" \
-            --run-id "${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
-            --publication-gate-out /tmp/meridian-lowvol-v2-coverage/publication-gate.json
-          PUSH_TIMEOUT_MS="$(python3 -c 'import json; from pathlib import Path; print(json.loads(Path("/tmp/meridian-lowvol-v2-coverage/publication-gate.json").read_text())["pushTimeoutMs"])')"
-          timeout --signal=TERM --kill-after=1s "${PUSH_TIMEOUT_MS}ms" \
-            git push origin "HEAD:${EVIDENCE_BRANCH}"
+          bash scripts/persist-lowvol-v2-weekly-coverage.sh
       - name: Record blocked canonical persistence
         if: failure()
         run: |

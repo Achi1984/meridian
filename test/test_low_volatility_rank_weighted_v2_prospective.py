@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 import hashlib
 import json
+import os
 import runpy
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -611,6 +613,159 @@ class ProspectiveV2Tests(unittest.TestCase):
             self.assertEqual(
                 json.loads(remote_before)["eligibleWeekStarts"],
                 [start],
+            )
+
+    def test_persistence_script_pushes_on_time_and_blocks_late_without_writer_code_on_evidence_branch(self):
+        cohort=coverage.load_cohort(
+            ROOT/"research"/"LOW-VOLATILITY-RANK-WEIGHTED-V2-FORWARD-COHORT-20261205.json"
+        )
+        start=cohort["startMs"]
+        end=start+cohort["weekMs"]
+        ledger_path="research/prospective/low-volatility-rank-weighted-v2/cohorts/lowvol-v2-2026-12-05/weekly-coverage.json"
+
+        def fixture(root, run_id):
+            bare=root/"evidence.git"
+            seed=root/"seed"
+            workspace=root/"implementation"
+            coverage_dir=root/"coverage"
+            output_dir=root/"prospective-output"
+            writer_root=root/"preserved-writer"
+            for path in (bare,seed,workspace):
+                path.mkdir()
+            git(root,"init","--bare",str(bare))
+            git(root,"init","-b","evidence",str(seed))
+            git(seed,"config","user.name","LowVol test")
+            git(seed,"config","user.email","lowvol-test@example.invalid")
+            boundary=coverage_manifest(
+                cohort,cutoff=start,collectedAt=start+p.HOUR,collectionStatus="COMPLETE"
+            )
+            previous,_=coverage.prepare_ledger(cohort,None,boundary,"boundary-run")
+            seed_ledger=Path(seed,ledger_path)
+            coverage.write_json(seed_ledger,previous)
+            Path(seed,"evidence-marker.txt").write_text("evidence only\n")
+            git(seed,"add",ledger_path,"evidence-marker.txt")
+            git(seed,"commit","-m","valid initial evidence")
+            git(seed,"remote","add","origin",str(bare))
+            git(seed,"push","origin","evidence")
+
+            git(workspace,"init","-b","implementation")
+            git(workspace,"config","user.name","LowVol test")
+            git(workspace,"config","user.email","lowvol-test@example.invalid")
+            for rel in (
+                "scripts/persist-lowvol-v2-weekly-coverage.sh",
+                "scripts/lowvol-v2-weekly-coverage.py",
+                "research/low_volatility_rank_weighted_v2_coverage.py",
+                "research/LOW-VOLATILITY-RANK-WEIGHTED-V2-FORWARD-COHORT-20261205.json",
+            ):
+                target=Path(workspace,rel)
+                target.parent.mkdir(parents=True,exist_ok=True)
+                shutil.copy2(ROOT/rel,target)
+            Path(workspace,"implementation-marker.txt").write_text("writer tree\n")
+            git(workspace,"add",".")
+            git(workspace,"commit","-m","writer implementation")
+            git(workspace,"remote","add","origin",str(bare))
+            git(workspace,"fetch","origin","evidence")
+
+            pin=coverage.pin_ledger(
+                workspace,"refs/remotes/origin/evidence",ledger_path,cohort
+            )
+            coverage.write_json(
+                coverage_dir/"ledger-pin.json",
+                {key:value for key,value in pin.items() if key!="ledger"},
+            )
+            week1=coverage_manifest(
+                cohort,
+                cutoff=end,
+                collectedAt=end+2*p.HOUR,
+                collectionStatus="COMPLETE",
+            )
+            candidate,_=coverage.prepare_ledger(
+                cohort,previous,week1,f"{run_id}-1"
+            )
+            coverage.write_json(coverage_dir/"weekly-coverage.json",candidate)
+
+            env=os.environ.copy()
+            env.update({
+                "GITHUB_WORKSPACE":str(workspace),
+                "EVIDENCE_BRANCH":"evidence",
+                "COHORT_DIR":str(Path(ledger_path).parent),
+                "GITHUB_RUN_ID":run_id,
+                "GITHUB_RUN_ATTEMPT":"1",
+                "LOWVOL_COVERAGE_DIR":str(coverage_dir),
+                "LOWVOL_PROSPECTIVE_OUTPUT_DIR":str(output_dir),
+                "LOWVOL_WRITER_ROOT":str(writer_root),
+            })
+            return bare,workspace,coverage_dir,env
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            bare,workspace,coverage_dir,env=fixture(root,"persist-on-time")
+            result=subprocess.run(
+                ["bash",str(workspace/"scripts"/"persist-lowvol-v2-weekly-coverage.sh")],
+                env=env,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(result.returncode,0,msg=result.stderr+result.stdout)
+            remote_tree=subprocess.run(
+                ["git","--git-dir",str(bare),"ls-tree","-r","--name-only","refs/heads/evidence"],
+                check=True,capture_output=True,text=True,
+            ).stdout.splitlines()
+            self.assertNotIn("scripts/lowvol-v2-weekly-coverage.py",remote_tree)
+            self.assertNotIn(
+                "research/LOW-VOLATILITY-RANK-WEIGHTED-V2-FORWARD-COHORT-20261205.json",
+                remote_tree,
+            )
+            pushed=subprocess.run(
+                ["git","--git-dir",str(bare),"show",f"refs/heads/evidence:{ledger_path}"],
+                check=True,capture_output=True,text=True,
+            ).stdout
+            self.assertEqual(
+                json.loads(pushed)["eligibleWeekStarts"],
+                [start],
+            )
+            gate=json.loads((coverage_dir/"publication-gate.json").read_text())
+            self.assertEqual(gate["status"],"AUTHORIZED")
+            self.assertGreaterEqual(gate["pushTimeoutMs"],1000)
+            self.assertLessEqual(gate["pushTimeoutMs"],coverage.CANONICAL_PUSH_MAX_MS)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            bare,workspace,coverage_dir,env=fixture(root,"persist-late")
+            prior_tip=subprocess.run(
+                ["git","--git-dir",str(bare),"rev-parse","refs/heads/evidence"],
+                check=True,capture_output=True,text=True,
+            ).stdout.strip()
+            end_deadline=end+cohort["canonicalMaxLagMs"]
+            env["LOWVOL_TEST_PUBLICATION_NOW_MS"]=str(end_deadline+1)
+            result=subprocess.run(
+                ["bash",str(workspace/"scripts"/"persist-lowvol-v2-weekly-coverage.sh")],
+                env=env,
+                capture_output=True,
+                text=True,
+            )
+            self.assertNotEqual(result.returncode,0)
+            gate=json.loads((coverage_dir/"publication-gate.json").read_text())
+            self.assertEqual(gate["status"],"BLOCKED")
+            self.assertEqual(
+                subprocess.run(
+                    ["git","--git-dir",str(bare),"rev-parse","refs/heads/evidence"],
+                    check=True,capture_output=True,text=True,
+                ).stdout.strip(),
+                prior_tip,
+            )
+            remote_tree=subprocess.run(
+                ["git","--git-dir",str(bare),"ls-tree","-r","--name-only","refs/heads/evidence"],
+                check=True,capture_output=True,text=True,
+            ).stdout.splitlines()
+            self.assertNotIn("scripts/lowvol-v2-weekly-coverage.py",remote_tree)
+            preserved=subprocess.run(
+                ["git","--git-dir",str(bare),"show",f"refs/heads/evidence:{ledger_path}"],
+                check=True,capture_output=True,text=True,
+            ).stdout
+            self.assertEqual(
+                json.loads(preserved)["eligibleWeekStarts"],
+                [],
             )
 
 

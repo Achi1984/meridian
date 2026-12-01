@@ -38,7 +38,9 @@ The ledger records collection and writer-finalization timestamps, the deadline,
 and the reserved push budget. Immediately before pushing, the writer records a
 timestamped `publication-gate.json` artifact and bounds the push timeout by the
 remaining deadline (with a one-second minimum push window, one-second safety
-margin, and a 30-second maximum).
+margin, and a 30-second maximum). The implementation's pinned writer CLI is
+preserved before switching to the evidence branch, so the evidence tree does
+not need to contain or execute implementation code.
 If the gate finds insufficient time, it blocks the write; an evidence-tip
 change or rejected push also blocks canonical replacement while artifacts
 retain the diagnostic.
