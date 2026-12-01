@@ -182,6 +182,53 @@ class BtcScalpTimeoutComparisonTests(unittest.TestCase):
         self.assertEqual(recent["evidence"], "paired")
 
 
+    def test_paired_costs_use_fixed_quantity_for_long_short_timeouts_and_gap_stops(self):
+        def modeled(at, side, raw_exit, reason):
+            entry = 100 * (1 + side * .0005)
+            adjusted_exit = raw_exit * (1 - side * .0005)
+            quantity = 100 / entry
+            pnl = quantity * (side * (adjusted_exit - entry) - .0008 * (entry + adjusted_exit))
+            return dict(at=at, side=side, entry=entry, exit=adjusted_exit, pnl=pnl,
+                        reason=reason, exitBar=at+9*60000)
+
+        arms = {}
+        # A long gaps below its stop; the short exits at a different timeout in each arm.
+        for duration, short_exit in [("10", 98), ("20", 97)]:
+            gap = modeled(0, 1, 96, "stop")
+            timeout = modeled(1200000, -1, short_exit, "timeout")
+            timeout["exitBar"] = timeout["at"] + (int(duration)-1)*60000
+            arms[duration] = dict(closed=2, trades=[gap, timeout])
+        report = {"timeoutComparison": {"arms": arms}}
+        bounds = ("1970-01-01T00:00:00Z", "1970-01-01T01:00:00Z")
+        result = REPORT.compare_report(report, *bounds)
+        for duration, short_exit in [("10", 98), ("20", 97)]:
+            arm = result["cost_attribution"][duration]
+            totals = arm["usdt"]
+            self.assertEqual(arm["matched_model_count"], 2)
+            long_qty, short_qty = 100 / 100.05, 100 / 99.95
+            self.assertAlmostEqual(totals["gross_move"], -4*long_qty + (100-short_exit)*short_qty)
+            self.assertAlmostEqual(totals["fees"], .0008 * (
+                long_qty * (100.05 + 96*.9995) + short_qty * (99.95 + short_exit*1.0005)))
+            self.assertAlmostEqual(totals["impact_cost"], .0005 * (
+                long_qty*(100+96) + short_qty*(100+short_exit)))
+            self.assertAlmostEqual(totals["gross_move"]-totals["impact_cost"]-totals["fees"],
+                                   result["paired_net_usdt"][duration])
+            self.assertEqual(totals["net"], result["paired_net_usdt"][duration])
+
+        arms["10"]["trades"][0]["pnl"] += 1
+        arms["20"]["trades"][1]["reason"] = "unknown_model"
+        partial = REPORT.compare_report(report, *bounds)
+        self.assertEqual(partial["paired_count"], 2)
+        self.assertEqual(partial["cost_attribution"]["10"]["mismatch_count"], 1)
+        self.assertEqual(partial["cost_attribution"]["20"]["unsupported_count"], 1)
+        for arm in partial["cost_attribution"].values():
+            self.assertEqual(arm["matched_model_count"], 1)
+            self.assertIsNone(arm["usdt"])
+        arms["20"]["trades"] = []
+        empty = REPORT.compare_report(report, *bounds)
+        self.assertEqual(empty["paired_count"], 0)
+        self.assertTrue(all(arm["usdt"] is None for arm in empty["cost_attribution"].values()))
+
     def test_non_utc_window_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "must use UTC"):
             REPORT.compare_report(
