@@ -81,7 +81,7 @@ class CoverageTest(TestCase):
         def sample(close,side,bid,ask):
             return dict(signalClose=close,side=side,timely=True,
                         observedAt=close+750,bid=bid,ask=ask)
-        state=dict(trades=trades,quoteAudit=dict(observations=[
+        state=dict(trades=trades,quoteAudit=dict(prospectiveStart=0,observations=[
             sample(0,1,99,101),
             sample(6*minute,0,102,103),
             sample(20*minute,-1,99,100),
@@ -104,7 +104,7 @@ class CoverageTest(TestCase):
         def sample(close,observed_at,side=0,timely=True):
             return dict(signalClose=close,side=side,timely=timely,
                         observedAt=observed_at,bid=100,ask=101)
-        state=dict(trades=[trade],quoteAudit=dict(observations=[
+        state=dict(trades=[trade],quoteAudit=dict(prospectiveStart=0,observations=[
             sample(0,10_001,side=1,timely=False),
             sample(minute,minute+750),
             sample(2*minute,2*minute+10_001,timely=False),
@@ -134,7 +134,7 @@ class CoverageTest(TestCase):
         entry=dict(signalClose=0,side=-1,timely=True,observedAt=500,bid=99,ask=100)
         exit_quote=dict(signalClose=2*minute,side=0,timely=True,
                         observedAt=2*minute+1,bid=98,ask=99)
-        state=dict(trades=[trade],quoteAudit=dict(observations=[entry]))
+        state=dict(trades=[trade],quoteAudit=dict(prospectiveStart=0,observations=[entry]))
         partial=bot.quote_round_trip_comparison(state)
         self.assertEqual((partial["missingExit"],partial["paired"]),(1,0))
 
@@ -170,3 +170,60 @@ class CoverageTest(TestCase):
         self.assertEqual(audit["observations"][0]["observedAt"],close+800)
         restored=json.loads(json.dumps(state))
         self.assertEqual(restored["quoteAudit"]["observations"],audit["observations"])
+
+    def test_legacy_report_migration_admits_only_future_trades_and_survives_restart(self):
+        minute=bot.M
+        now=900_000_123
+        legacy_trade=dict(at=minute,side=1,entry=100,exitBar=10*minute,
+                          exit=101,pnl=.4,reason="timeout")
+        def sample(close,side):
+            return dict(signalClose=close,side=side,timely=True,
+                        observedAt=close+750,bid=100,ask=101)
+        state=dict(
+            start=900_000_000,cursor=900_000_000,balance=1000.,closed=1,
+            trades=[legacy_trade],nextEntry=900_000_000,minutes=0,
+            quoteAudit=dict(signals=[sample(minute,1),sample(11*minute,-1)]),
+        )
+
+        migrated=bot.report(state,now)
+        audit=migrated["quoteAudit"]
+        result=audit["roundTripComparison"]
+        self.assertEqual(audit["prospectiveStart"],now)
+        self.assertEqual(result["coverageMode"],"opportunistic_observation_cadence")
+        self.assertEqual((result["eligibleClosedTrades"],result["paired"]),(0,0))
+        self.assertIsNone(result["modeledNetUSDT"])
+        self.assertIsNone(result["quoteBasedNetUSDT"])
+
+        entry_at=900_060_000
+        trade=dict(at=entry_at,side=-1,entry=100,exitBar=entry_at+9*minute,
+                   exit=99,pnl=.3,reason="timeout")
+        audit["observations"]=[
+            sample(entry_at,-1),sample(entry_at+10*minute,0)
+        ]
+        migrated["trades"].append(trade)
+        restarted=bot.report(json.loads(json.dumps(migrated)),now)
+        self.assertEqual(restarted["quoteAudit"]["prospectiveStart"],now)
+        self.assertEqual((restarted["quoteAudit"]["roundTripComparison"]["eligibleClosedTrades"],
+                          restarted["quoteAudit"]["roundTripComparison"]["paired"]),(1,1))
+
+    def test_round_trip_comparison_rolls_with_retained_trade_window(self):
+        minute=bot.M
+        trades=[]
+        observations=[]
+        for index in range(101):
+            at=(index+1)*minute
+            trade=dict(at=at,side=1,entry=100,exitBar=at+9*minute,
+                       exit=101,pnl=.1,reason="timeout")
+            trades.append(trade)
+            observations.extend([
+                dict(signalClose=at,side=1,timely=True,observedAt=at+750,bid=99,ask=100),
+                dict(signalClose=at+10*minute,side=0,timely=True,
+                     observedAt=at+10*minute+750,bid=101,ask=102),
+            ])
+        state=dict(trades=trades[-100:],quoteAudit=dict(prospectiveStart=0,observations=observations))
+
+        result=bot.quote_round_trip_comparison(state)
+
+        self.assertEqual((result["eligibleClosedTrades"],result["paired"]),(100,100))
+        self.assertEqual(result["retainedTradeLimit"],100)
+        self.assertEqual(result["coverageMode"],"opportunistic_observation_cadence")

@@ -70,11 +70,18 @@ def quote_round_trip_comparison(state):
     audit = state.get("quoteAudit", {})
     observations = audit.get("observations", []) if isinstance(audit, dict) else []
     legacy_signals = audit.get("signals", []) if isinstance(audit, dict) else []
+    prospective_start = audit.get("prospectiveStart") if isinstance(audit, dict) else None
+    has_admission = (
+        isinstance(prospective_start, int)
+        and not isinstance(prospective_start, bool)
+    )
     observations = observations if isinstance(observations, list) else []
     legacy_signals = legacy_signals if isinstance(legacy_signals, list) else []
     samples = [sample for sample in observations + legacy_signals if isinstance(sample, dict)]
 
     def quote_at(signal_close, side=None):
+        if not has_admission or signal_close < prospective_start:
+            return None
         for sample in samples:
             observed_at = sample.get("observedAt")
             bid, ask = sample.get("bid"), sample.get("ask")
@@ -107,8 +114,10 @@ def quote_round_trip_comparison(state):
         exit_bar = trade.get("exitBar")
         pnl = trade.get("pnl")
         if (
-            not isinstance(at, int)
+            not has_admission
+            or not isinstance(at, int)
             or isinstance(at, bool)
+            or at < prospective_start
             or side not in (-1, 1)
             or isinstance(side, bool)
             or not isinstance(entry, (int, float))
@@ -171,6 +180,8 @@ def quote_round_trip_comparison(state):
     return {
         "status": "hypothetical_only",
         "basis": "Fixed $100 USDT notional, net before funding; quote-based values use observed bid/ask and fees",
+        "coverageMode": "opportunistic_observation_cadence",
+        "prospectiveStart": prospective_start if has_admission else None,
         "observedExecutions": 0,
         "eligibleClosedTrades": len(eligible),
         "missingEntry": missing_entry,
@@ -251,6 +262,13 @@ def report(old,now):
     state=old or dict(start=end+M,cursor=end,balance=1000.,closed=0,trades=[],nextEntry=end+M,minutes=0)
     if end < state["cursor"]:
         raise ValueError("clock behind published cursor")
+    audit=state.get("quoteAudit")
+    if not isinstance(audit, dict):
+        audit={}
+        state["quoteAudit"]=audit
+    prospective_start=audit.get("prospectiveStart")
+    if not isinstance(prospective_start, int) or isinstance(prospective_start, bool):
+        audit["prospectiveStart"]=now
     stats=state.setdefault("coverage",dict(timely=0,delayed=0,unclassified=state["minutes"],
                                           signals=0,entries=0,blockedOpen=0,blockedCooldown=0))
     if "activityFilterComparison" not in state:
