@@ -1,25 +1,25 @@
 {
   "accounts": {
     "fixed": {
-      "equity": 1009.76,
+      "equity": 1010.47,
       "drawdown": 23.7,
-      "fills": 190,
+      "fills": 191,
       "cycles": 88,
       "drawdownFraction": 0.023476952714030056,
-      "fees": 4.73821,
-      "vsHold": -1.91
+      "fees": 4.76321,
+      "vsHold": -2.42
     },
     "adaptive": {
-      "equity": 1011.71,
+      "equity": 1012.42,
       "drawdown": 22.13,
       "fills": 57,
       "cycles": 23,
       "drawdownFraction": 0.021931688278882148,
       "fees": 1.330044,
-      "vsHold": 0.04
+      "vsHold": -0.48
     },
     "model": {
-      "equity": 1011.67,
+      "equity": 1012.9,
       "drawdown": 24.05,
       "fills": 0,
       "cycles": 0,
@@ -28,25 +28,25 @@
       "vsHold": 0.0
     }
   },
-  "holdEquity": 1011.67,
+  "holdEquity": 1012.9,
   "decisions": {
     "full": 0,
     "half": 0,
-    "pause": 154
+    "pause": 155
   },
   "trainingFills": 119,
-  "bars": 287,
+  "bars": 288,
   "modelGateBars": {
     "noAdaptiveQuote": 133,
     "insufficientNeighbors": 0,
-    "nonpositiveScore": 154,
+    "nonpositiveScore": 155,
     "full": 0,
     "half": 0,
     "permittedWithFill": 0,
     "permittedWithoutFill": 0
   },
-  "asOf": 1796140771905,
-  "lastClose": 1796139900000,
+  "asOf": 1796141287910,
+  "lastClose": 1796140800000,
   "phase": "running",
   "decemberWindow": {
     "study": "1831-frozen-btc-spot-grid",
