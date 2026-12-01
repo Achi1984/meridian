@@ -9,6 +9,10 @@ from urllib.request import Request, urlopen
 
 import btc_funding_carry as carry
 
+# First decision after deployment of the public-book observer. Frozen in UTC.
+FIRST_EXPECTED_SLOT = 1_796_173_200_000  # 2026-12-02 01:00 UTC
+MIN_SETUP_MS = 120_000
+
 SPOT, SWAP = "BTC-USDT", "BTC-USDT-SWAP"
 CONFIG = {
     "version": 1, "periodMs": carry.PERIOD, "offsetMs": carry.HOUR,
@@ -17,19 +21,15 @@ CONFIG = {
 }
 
 
-def new_journal(now):
-    # Leave time to publish the cohort before its first decision.
-    earliest = now + 120_000
-    first = max(carry.START + carry.HOUR,
-                ((earliest - carry.HOUR) // carry.PERIOD + 1) * carry.PERIOD + carry.HOUR)
-    return {"config": CONFIG.copy(), "createdAt": now, "start": first, "armedAt": None, "slots": []}
+def new_journal(now, start=FIRST_EXPECTED_SLOT):
+    return {"config": CONFIG.copy(), "createdAt": now, "start": start, "armedAt": None, "slots": []}
 
 
 def validate(journal):
     if journal.get("config") != CONFIG or type(journal.get("createdAt")) is not int:
         raise ValueError("observer configuration changed")
     start = journal.get("start")
-    if (type(start) is not int or start <= journal["createdAt"]
+    if (type(start) is not int or (start <= journal["createdAt"] and start != FIRST_EXPECTED_SLOT)
             or start < carry.START + carry.HOUR or (start - carry.HOUR) % carry.PERIOD):
         raise ValueError("invalid observer start")
     slots = journal.get("slots")
@@ -130,6 +130,8 @@ def advance(journal, now, fetch_pair=read_pair):
     while slot <= min(now, carry.END + carry.HOUR):
         if slot <= journal["armedAt"]:
             journal["slots"].append({"slot": slot, "status": "missed", "reason": "cohort not armed before slot"})
+        elif slot - journal["createdAt"] < MIN_SETUP_MS:
+            journal["slots"].append({"slot": slot, "status": "missed", "reason": "insufficient setup time before slot"})
         elif now > slot + CONFIG["windowMs"]:
             journal["slots"].append({"slot": slot, "status": "missed", "reason": "observation window elapsed"})
         else:

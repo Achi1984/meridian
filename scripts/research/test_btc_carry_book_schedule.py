@@ -77,7 +77,7 @@ class ScheduleTest(unittest.TestCase):
         self.assertEqual(end, int(datetime.datetime(2026, 12, 31, tzinfo=datetime.timezone.utc)
                                   .timestamp() * 1000))
         final = carry.END + carry.HOUR
-        state = observer.new_journal(final - 120_001)
+        state = observer.new_journal(final - 120_001, start=final)
         state["armedAt"] = state["createdAt"] + 1
         state["slots"] = [{"slot": final, "status": "missed", "reason": "late"}]
         state["references"] = {str(final): reference(final)}
@@ -100,7 +100,7 @@ class ScheduleTest(unittest.TestCase):
 
     def test_waits_for_decision_without_waiting_for_other_cadence(self):
         slot = carry.START + carry.HOUR
-        state = observer.new_journal(slot - 120_001)
+        state = observer.new_journal(slot - 120_001, start=slot)
         state["armedAt"] = state["createdAt"] + 1
         state["references"] = {}
         times = iter((slot - 18 * 60_000, slot - 18 * 60_000,
@@ -120,7 +120,7 @@ class ScheduleTest(unittest.TestCase):
 
     def test_publication_crossing_slot_still_captures_once(self):
         slot = carry.START + carry.HOUR
-        state = observer.new_journal(slot - 120_001)
+        state = observer.new_journal(slot - 120_001, start=slot)
         state["armedAt"] = state["createdAt"] + 1
         state["references"] = {}
         real_advance = observer.advance
@@ -141,7 +141,7 @@ class ScheduleTest(unittest.TestCase):
 
     def test_final_reference_retries_after_late_gap_without_backdating(self):
         final = carry.END + carry.HOUR
-        state = observer.new_journal(final - 2 * carry.PERIOD - 120_001)
+        state = observer.new_journal(final - 2 * carry.PERIOD - 120_001, start=final - 2 * carry.PERIOD)
         state["armedAt"] = state["createdAt"] + 1
         state["references"] = {}
         saved = []
@@ -179,7 +179,7 @@ class ScheduleTest(unittest.TestCase):
 
     def test_final_reference_waits_for_confirmation(self):
         final = carry.END + carry.HOUR
-        state = observer.new_journal(final - 120_001)
+        state = observer.new_journal(final - 120_001, start=final)
         state["armedAt"] = state["createdAt"] + 1
         state["slots"] = [{"slot": final, "status": "missed", "reason": "late"}]
         state["references"] = {}

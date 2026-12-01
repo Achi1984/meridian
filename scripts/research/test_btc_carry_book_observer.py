@@ -31,12 +31,52 @@ def ref(action="entry", qty=.025):
 
 
 def journal():
-    result = obs.new_journal(SLOT - 120_001)
+    result = obs.new_journal(SLOT - 120_001, start=SLOT)
     result["armedAt"] = SLOT - 100_000
     return result
 
 
 class ObserverTest(unittest.TestCase):
+    def test_first_scheduled_decision_is_independent_of_runner_arrival(self):
+        slot = obs.FIRST_EXPECTED_SLOT
+        self.assertEqual(slot, 1_796_173_200_000)
+        for lead, should_collect in [(120_001, True), (120_000, True), (119_999, False), (0, False)]:
+            with self.subTest(lead=lead):
+                state = obs.new_journal(slot - lead)
+                self.assertEqual(state["start"], slot)
+                state["armedAt"] = state["createdAt"] + 1
+                with patch.object(obs, "capture", return_value={"slot": slot, "status": "eligible"}):
+                    calls = []
+                    obs.advance(state, slot + 2, lambda: calls.append(slot))
+                self.assertEqual(calls, [slot] if should_collect else [])
+                self.assertEqual(state["slots"][0]["status"], "eligible" if should_collect else "missed")
+
+    def test_late_initialization_and_restart_preserve_all_due_slots(self):
+        slot = obs.FIRST_EXPECTED_SLOT
+        now = slot + carry.PERIOD + carry.HOUR
+        state = obs.new_journal(now)
+        state["armedAt"] = now
+        def no_backfill():
+            self.fail("no past quote may be fetched")
+        obs.advance(state, now, no_backfill)
+        restored = copy.deepcopy(state)
+        obs.advance(restored, now + 1, no_backfill)
+        self.assertEqual(restored, state)
+        self.assertEqual([r["slot"] for r in state["slots"]], [slot, slot + carry.PERIOD])
+        counts = obs.report(restored, {})["counts"]
+        self.assertEqual((counts["expectedDecisions"], counts["missedSlots"]), (2, 2))
+
+    def test_restore_keeps_existing_journal_start(self):
+        slot = obs.FIRST_EXPECTED_SLOT + carry.PERIOD
+        existing = obs.new_journal(slot - 300_000, start=slot)
+        existing.update(armedAt=slot - 200_000, references={})
+        data = publisher.encode(existing)
+        source = {publisher.JOURNAL: {"blob": publisher.git_blob(data)}}
+        with patch.object(publisher, "snapshot", return_value=("head", source)), \
+                patch.object(publisher, "blob", return_value=data):
+            _, _, restored = publisher.restore("owner/repo")
+        self.assertEqual(restored, existing)
+
     def test_sides_contracts_and_partial_depth(self):
         record = obs.capture(SLOT, pair())
         self.assertEqual(record["status"], "eligible")
@@ -133,7 +173,7 @@ class ObserverTest(unittest.TestCase):
 
     def test_multiple_skipped_slots_and_inclusive_end(self):
         final = carry.END + carry.HOUR
-        state = obs.new_journal(final - 2 * carry.PERIOD - 120_001)
+        state = obs.new_journal(final - 2 * carry.PERIOD - 120_001, start=final - 2 * carry.PERIOD)
         state["armedAt"] = state["createdAt"] + 1
         obs.advance(state, final + obs.CONFIG["windowMs"] + 1,
                     lambda: self.fail("missed slot must not be sampled"))
@@ -247,7 +287,7 @@ class ObserverTest(unittest.TestCase):
         self.assertEqual(len(fetches), 1)
 
     def test_initial_publication_crosses_start(self):
-        state = obs.new_journal(SLOT - 120_001)
+        state = obs.new_journal(SLOT - 120_001, start=SLOT)
         state["armedAt"] = SLOT + 1
         obs.advance(state, SLOT + 1000, lambda: self.fail("cannot collect before declaration"))
         self.assertEqual(state["slots"][0]["status"], "missed")
