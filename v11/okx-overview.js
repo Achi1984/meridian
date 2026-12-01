@@ -454,6 +454,26 @@ function gridModelDecisions(report){
   return note;
 }
 
+function gridPauseComparison(report){
+  const note=document.createElement('p');
+  const {basis,pausedBars,hypotheticalFillBars,positiveBars,negativeBars,tiedBars,sumExcessUSDT}=report.modelPauseComparison??{};
+  const counts=[pausedBars,hypotheticalFillBars,positiveBars,negativeBars,tiedBars];
+  if(basis!=='independent_full_size_quote_vs_hold_at_same_bar_close_after_fees'||
+      !counts.every(value=>Number.isSafeInteger(value)&&value>=0)||pausedBars!==report.decisions?.pause||
+      positiveBars+negativeBars+tiedBars!==pausedBars||hypotheticalFillBars>pausedBars||
+      positiveBars+negativeBars>hypotheticalFillBars||!Number.isFinite(sumExcessUSDT)||
+      (!positiveBars&&!negativeBars&&sumExcessUSDT!==0)){
+    note.textContent='Pausierte Limits · Vergleichsdaten unvollständig';
+  }else if(!pausedBars){
+    note.textContent='Pausierte Limits · Noch keine pausierte Kerze für den Vergleich';
+  }else{
+    note.textContent='Pausierte Limits bei voller Größe · '+hypotheticalFillBars+' von '+pausedBars+' Kerzen mit simulierter Ausführung'+
+      ' · Limitstrategie minus Halten nach Gebühren '+signedMoney.format(sumExcessUSDT)+' USDT'+
+      ' · Summe unabhängiger Vergleiche je Kerze';
+  }
+  return note;
+}
+
 export function gridRows(report,previous){
   const rows=[];
   const details=comparison('Risiko, Gebühren und Testfortschritt',previous,'grid');
@@ -474,6 +494,7 @@ export function gridRows(report,previous){
     details.append(note);
   }
   if(report.modelGateBars!==undefined)details.append(gridModelDecisions(report));
+  if(report.modelPauseComparison!==undefined)details.append(gridPauseComparison(report));
   if(Number.isFinite(report.holdEquity)){
     const reference=document.createElement('p');
     reference.textContent='Halten ab Teststart · 500 USDT in BTC und 500 USDT in Cash · Kontowert '+money.format(report.holdEquity)+' USDT';
