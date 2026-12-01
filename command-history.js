@@ -75,7 +75,7 @@ export function commandHistory(db,load) {
       const at=Date.now();
       const slot=Math.floor(at/interval);
       const sample=evaluation.sample||{causes:evaluation.causes};
-      await db.query("INSERT INTO meridian_command_history VALUES ($1,$2,$3::jsonb) ON CONFLICT (slot) DO UPDATE SET at_ms=EXCLUDED.at_ms,sample=EXCLUDED.sample WHERE COALESCE(meridian_command_history.sample->>'total','')='' AND meridian_command_history.at_ms<=EXCLUDED.at_ms",
+      await db.query("INSERT INTO meridian_command_history VALUES ($1,$2,$3::jsonb) ON CONFLICT (slot) DO UPDATE SET at_ms=EXCLUDED.at_ms,sample=EXCLUDED.sample WHERE COALESCE(meridian_command_history.sample->>'total','')='' AND (EXCLUDED.sample->>'total' IS NOT NULL OR meridian_command_history.at_ms<=EXCLUDED.at_ms)",
         [slot,at,JSON.stringify(sample)]);
       if (evaluation.sample) completedSlot=slot;
       if (prunedSlot !== slot) {
