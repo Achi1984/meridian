@@ -41,6 +41,9 @@ class TrendTest(unittest.TestCase):
         partial[-1][4]=102
         self.assertEqual(m.regime(partial,T+3*B,-1),(-.01,True))
         self.assertFalse(m.regime(partial,T+3*B,1)[1])
+        for price,side in [(100.26,1),(99.74,-1)]:
+            partial[15][4]=price
+            self.assertFalse(m.regime(partial,T+3*B,side)[1])
 
     def test_causal_gaps_reversals_and_forced_end(self):
         s=initial()
