@@ -69,6 +69,17 @@ test('contradictory component totals do not replace reported PnL',t=>{
   assert.match(row.children[3].textContent,/berichteter PnL \+2 USDT · Abdeckung unvollständig · Modellabgleich widersprüchlich/);
 });
 
+test('cash benchmark identity gates unsupported benchmark comparisons',t=>{
+  const account={equity:1010,pnl:-1,funding:0,basis:0,costs:1,exitReserve:0,
+    quantity:0,settlementsHeld:0,cashBenchmark:1000,holdBenchmark:1000};
+  const [row]=render(t,{phase:'running',accounts:{always:account,filtered:account}});
+  assert.equal(row.children[1].textContent,'PnL -1 USDT');
+  assert.match(row.children[3].textContent,/Abgleich .* -1 USDT · berichteter PnL -1 USDT/);
+  assert.match(row.children[3].textContent,/Kontowert\/Cash\/PnL widersprüchlich/);
+  assert.match(row.children[4].textContent,/Benchmarkvergleich nicht verfügbar/);
+  assert.doesNotMatch(row.children[4].textContent,/Cash-Benchmark \+10 USDT|BTC-Halten \+10 USDT/);
+});
+
 test('planned reports always show incomplete coverage',t=>{
   const accounts=structuredClone(frozen.accounts);
   const rows=render(t,{phase:'planned',accounts});

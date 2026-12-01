@@ -543,11 +543,15 @@ export function carryRows(report,previous){
     const reconciled=components.every(value=>value!==null)?funding+basis-costs-exitReserve:null;
     const consistent=reconciled!==null&&pnl!==null&&
       Math.abs(reconciled-pnl)<=1e-12*Math.max(1,Math.abs(reconciled),Math.abs(pnl));
+    const cashPnl=equity!==null&&cashBenchmark!==null?equity-cashBenchmark:null;
+    const benchmarkConsistent=cashPnl!==null&&pnl!==null&&
+      Math.abs(cashPnl-pnl)<=1e-12*Math.max(1,Math.abs(cashPnl),Math.abs(pnl));
     const missing=[quantity,...components,pnl,equity,cashBenchmark,holdBenchmark].some(value=>value===null);
     const reasons=[];
     if(planned)reasons.push('geplant');
     if(missing)reasons.push('Werte fehlen');
     if(reconciled!==null&&pnl!==null&&!consistent)reasons.push('Modellabgleich widersprüchlich');
+    if(cashPnl!==null&&pnl!==null&&!benchmarkConsistent)reasons.push('Kontowert/Cash/PnL widersprüchlich');
     const status=reasons.length?'Abdeckung unvollständig · '+reasons.join(', '):'Abgleich vollständig';
     const shown=(value,unsigned=false)=>value===null?'nicht verfügbar':
       (unsigned?amount.format(value).replace(/^\+/,''):amount.format(value))+' USDT';
@@ -560,8 +564,11 @@ export function carryRows(report,previous){
       ' · geschätzte Liquidationskosten auf offenen Beinen '+shown(exitReserve,true)+
       ' · Abgleich (Funding + Basis − Kosten − Exitreserve) '+shown(reconciled)+
       ' · berichteter PnL '+shown(pnl)+' · '+status;
-    const comparison='Abstand zum Cash-Benchmark '+shown(equity===null||cashBenchmark===null?null:equity-cashBenchmark)+
-      ' · zum BTC-Halten '+shown(equity===null||holdBenchmark===null?null:equity-holdBenchmark);
+    const comparison=benchmarkConsistent
+      ?'Abstand zum Cash-Benchmark '+shown(cashPnl)+' · zum BTC-Halten '+shown(equity===null||holdBenchmark===null?null:equity-holdBenchmark)
+      :cashPnl!==null&&pnl!==null
+        ?'Benchmarkvergleich nicht verfügbar · Kontowert, Cash-Benchmark und berichteter PnL nicht konsistent'
+        :'Benchmarkvergleich nicht verfügbar · erforderliche Kontowerte fehlen';
     const metric=carryMetric(name,pnl,detail,accounting,comparison);
     (open?active:cash).push(metric);
   }
