@@ -32,6 +32,20 @@ test('model grid decisions distinguish candidate, pause and modeled fill bars',t
   report.modelGateBars=null;
   assert.equal(details().at(-1),'KI-Filter · Entscheidungsdaten unvollständig');
   delete report.modelGateBars;
+  const paused={basis:'independent_full_size_quote_vs_hold_at_same_bar_close_after_fees',pausedBars:148,
+    hypotheticalFillBars:4,positiveBars:1,negativeBars:3,tiedBars:144,sumExcessUSDT:-0.67};
+  report.modelPauseComparison=paused;
+  assert.match(details().at(-1),/4 von 148 Kerzen mit simulierter Ausführung.*minus Halten nach Gebühren -0,67 USDT.*unabhängiger Vergleiche je Kerze/);
+  paused.sumExcessUSDT=0.25;
+  assert.match(details().at(-1),/\+0,25 USDT/);
+  Object.assign(paused,{hypotheticalFillBars:0,positiveBars:0,negativeBars:0,tiedBars:148,sumExcessUSDT:0});
+  assert.match(details().at(-1),/0 von 148 Kerzen.*0,00 USDT/);
+  Object.assign(paused,{pausedBars:0,tiedBars:0});
+  report.decisions.pause=0;
+  assert.match(details().at(-1),/Noch keine pausierte Kerze/);
+  paused.positiveBars=1;
+  assert.equal(details().at(-1),'Pausierte Limits · Vergleichsdaten unvollständig');
+  delete report.modelPauseComparison;
   report.accounts.model.fills=0;
   assert.deepEqual(details(),legacy);
 });
