@@ -1,25 +1,25 @@
 {
   "accounts": {
     "fixed": {
-      "equity": 1005.99,
+      "equity": 1006.7,
       "drawdown": 23.7,
-      "fills": 155,
-      "cycles": 72,
+      "fills": 156,
+      "cycles": 73,
       "drawdownFraction": 0.023476952714030056,
-      "fees": 3.875,
-      "vsHold": -0.15
+      "fees": 3.9,
+      "vsHold": -0.23
     },
     "adaptive": {
-      "equity": 1007.19,
+      "equity": 1007.84,
       "drawdown": 22.13,
       "fills": 50,
       "cycles": 23,
       "drawdownFraction": 0.021931688278882148,
       "fees": 1.204704,
-      "vsHold": 1.05
+      "vsHold": 0.9
     },
     "model": {
-      "equity": 1006.14,
+      "equity": 1006.93,
       "drawdown": 24.05,
       "fills": 0,
       "cycles": 0,
@@ -28,15 +28,15 @@
       "vsHold": 0.0
     }
   },
-  "holdEquity": 1006.14,
+  "holdEquity": 1006.93,
   "decisions": {
     "full": 0,
     "half": 0,
-    "pause": 120
+    "pause": 121
   },
   "trainingFills": 119,
-  "bars": 236,
-  "asOf": 1796094477778,
-  "lastClose": 1796094000000,
+  "bars": 237,
+  "asOf": 1796095378160,
+  "lastClose": 1796094900000,
   "phase": "running"
 }
