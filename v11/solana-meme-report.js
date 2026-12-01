@@ -652,7 +652,8 @@ export function mountLiveScanner(section) {
     pending = true;
     try {
       const s = await read(api+'/contents/solana-scanner-live.json?ref=paper-dashboard-data',true);
-      if (s.schema !== 1 || !count(s.asOf) || !count(s.qualified) || !Array.isArray(s.warnings) ||
+      if (s.schema !== 1 || !count(s.asOf) || s.asOf > Math.floor(Date.now()/1000) ||
+          !count(s.qualified) || !Array.isArray(s.warnings) ||
           !Array.isArray(s.candidates) || s.sampled !== s.candidates.length ||
           !s.candidates.every(c => typeof c.mint === 'string' && c.ranks && c.windows &&
             Array.isArray(c.reasons) && Object.keys(c.ranks).every(k => c.windows[k]))) throw Error('format');
