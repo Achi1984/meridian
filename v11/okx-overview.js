@@ -862,7 +862,8 @@ export function fibConfirmationRows(report){
   [candidates,confirmed,paired,unresolved,skipped].forEach(count);
   if(confirmed>candidates||paired>candidates)throw Error('Fib sample');
   const rows=[studyNote(studyWindow(report)+' · '+candidates+' von mindestens 50 Signalen · '+confirmed+' von mindestens 20 bestätigten Einstiegen'),
-    studyNote(paired+' abgeschlossene Vergleiche · '+skipped+' übersprungen · '+unresolved+' ungeklärt')];
+    studyNote(paired+' abgeschlossene Vergleiche · '+skipped+' übersprungen · '+unresolved+' ungeklärt'+
+      (report.missedBars===undefined?'':' · '+count(report.missedBars)+' verpasste Kerzen'))];
   if(paired)rows.push(...pairedModelResults('Sofortiger Einstieg','Bestätigter Einstieg',immediateNetUSDC,confirmedNetUSDC,'USDC'));
   return rows;
 }
@@ -970,9 +971,16 @@ export function createOkxOverview(fibonacci){
         let label,light;
         if(pairedStudy){
           const phase=render===fibConfirmationRows?report.status:report.phase;
-          if(phase==='complete'){light='🔴';label='Vergleichszeitraum beendet';}
+          if(phase==='complete'){
+            light='🔴';label='Vergleichszeitraum beendet';
+            const belowMinimum=render===fibConfirmationRows
+              ? report.summary.candidates<50||report.summary.confirmed<20
+              : report.completedIntervals<30;
+            if(belowMinimum)label+=' · Stichprobe zu klein';
+          }
           else if(phase!=='collecting')throw Error('study phase');
           else if(Date.now()-time>maxMinutes*60000){light='🟡';label='Stand veraltet';}
+          else if(time<report.start){light='🟡';label='Wartet auf erste Beobachtung';}
           else{light='🟢';label='Sammelt Vergleichsdaten';}
         }else if(render===macdRows){
           [light,label]=macdStatus(report,Date.now(),maxMinutes);
