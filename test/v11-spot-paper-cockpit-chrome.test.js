@@ -167,7 +167,10 @@ test(name, {timeout: 180_000}, async () => {
         assert.equal(intercepted.reads(), 0, 'unlock and navigation do not read the report');
         assert.equal(await evaluate(`document.getElementById('paper-history-section').open`), false,
           'previous reports start collapsed');
-        await evaluate(`document.querySelector('#paper-history-section > summary').click()`);
+        await evaluate(`for(const id of ['strategy-archive','paper-reports-section','paper-history-section']){
+          const section=document.getElementById(id);
+          if(!section.open)section.querySelector(':scope > summary').click();
+        }`);
         assert.equal(await evaluate(`document.getElementById('paper-history-section').open &&
           document.querySelector('#spot-paper-cockpit-root button').getBoundingClientRect().height >= 44`), true,
           'opening history exposes a usable manual report control');

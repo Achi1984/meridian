@@ -1,5 +1,5 @@
 import {createOkxOverview} from './okx-overview.js?v=B20-M11-FIX11';
-import {mountOkxDemo, createShortComparison, createGridComparison, createFibComparison} from './okx-demo-report.js?v=B20-M11-FIX11';
+import {mountOkxDemo, createSwingArchive, createShortComparison, createGridComparison, createFibComparison} from './okx-demo-report.js?v=B20-M11-FIX11';
 import {mountTop100} from './top100-report.js?v=B20-M11-FIX11';
 import {ensureSolanaSection, mountLiveScanner} from './solana-meme-report.js?v=B20-M11-FIX11';
 import {createAdvisorSection} from './paper-advisor-view.js?v=B20-M11-FIX11';
@@ -94,9 +94,9 @@ function mountWorkspace(){
   const reports=collapsedSection('paper-reports-section','Berichte und Vergleiche',botReports);
   history.append(host8hRoot);
   reports.append(botReports,pairedReports,history);
-  reports.append(createGridComparison());
   const overview=createOkxOverview(createFibComparison());
   scanner.before(overview);
+  overview.querySelector('#overview-btc-grid-paper').append(createGridComparison());
   overview.querySelector('#overview-okx-filter-demo').append(demoReport);
   overview.querySelector('#overview-okx-rejection-paper').append(shortStudy);
   const commandIntro=document.querySelector('#view-command > div');
@@ -122,6 +122,9 @@ function mountWorkspace(){
   if(catalogStatus)research.append(catalogStatus);
   research.append(catalogRoot);
   if(arenaRoot)research.append(arenaRoot);
+  const archive=overview.querySelector('#strategy-archive');
+  research.after(archive);
+  archive.append(solana,advisor,reports,research,createSwingArchive());
   return true;
 }
 let workspaceObserver = null;
@@ -157,8 +160,25 @@ function requestWorkspaceLoad(){
   }
   mountWhenReady();
 }
+let openedArchiveHash='';
+function followArchiveLink(){
+  const hash=window.location.hash;
+  if(!hash||hash===openedArchiveHash||document.hidden||document.getElementById('app')?.hidden)return;
+  const target=document.getElementById(hash.slice(1));
+  if(!target?.closest('#strategy-archive'))return;
+  openedArchiveHash=hash;
+  const tab=document.querySelector('#nav button[data-v="strategies"]');
+  if(tab && tab.getAttribute('aria-current')!=='page')tab.click();
+  for(let parent=target;parent;parent=parent.parentElement){
+    if(parent.tagName==='DETAILS')parent.open=true;
+  }
+  target.scrollIntoView({block:'start'});
+}
+window.addEventListener('hashchange',()=>{openedArchiveHash='';followArchiveLink();});
+
 function ensureStrategyWorkspace(){
   const mounted = mountWhenReady();
+  if(mounted)followArchiveLink();
   if(document.querySelector('#nav button[data-v="strategies"][aria-current="page"]')){
     requestWorkspaceLoad();
   }
@@ -166,6 +186,7 @@ function ensureStrategyWorkspace(){
 }
 if(typeof window!=='undefined') window.ensureStrategyWorkspace = ensureStrategyWorkspace;
 const mountedInitially = mountWhenReady();
+if(mountedInitially)followArchiveLink();
 if(!mountedInitially){
   workspaceObserver = new MutationObserver(mountWhenReady);
   workspaceObserver.observe(document.documentElement,{childList:true,subtree:true});
