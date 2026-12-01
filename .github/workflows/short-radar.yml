@@ -2,7 +2,7 @@ name: Meridian futures short radar
 on:
   push:
     branches: [main]
-    paths: ['scripts/research/short_radar.py', 'scripts/research/macd_trend_paper.py', 'scripts/research/pump_reversal.py', '.github/workflows/short-radar.yml', 'scripts/research/okx_rejection_paper.py']
+    paths: ['scripts/research/short_radar.py', 'scripts/research/short_radar_comparison.py', 'scripts/research/read_short_radar_state.py', 'scripts/research/test_read_short_radar_state.py', 'scripts/research/test_short_radar_comparison.py', 'scripts/research/macd_trend_paper.py', 'scripts/research/pump_reversal.py', '.github/workflows/short-radar.yml', 'scripts/research/okx_rejection_paper.py']
   schedule:
     - cron: '3,18,33,48 * * * *'
   workflow_dispatch:
@@ -24,9 +24,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          api="repos/$GITHUB_REPOSITORY/contents"
-          found=$(gh api "$api?ref=paper-dashboard-data" --jq '.[] | select(.name=="short-radar.json") | .name')
-          if [[ -n "$found" ]]; then gh api -H 'Accept: application/vnd.github.raw+json' "$api/$found?ref=paper-dashboard-data" > prior.json; fi
+          python scripts/research/read_short_radar_state.py
       - name: Observe consecutive quarter-hour closes and publish each sample
         env:
           GH_TOKEN: ${{ github.token }}
@@ -35,6 +33,43 @@ jobs:
           api="repos/$GITHUB_REPOSITORY/contents/short-radar.json"
           branch=paper-dashboard-data
           python -m unittest discover -s scripts/research -p test_pump_reversal.py
+          python -m unittest discover -s scripts/research -p test_short_radar_comparison.py
+          python -m unittest discover -s scripts/research -p test_read_short_radar_state.py
+          publish() {
+            local expected current response sha published
+            expected=$(cat prior.sha)
+            current=$(gh api "repos/$GITHUB_REPOSITORY/contents?ref=$branch" --jq '.[] | select(.name=="short-radar.json") | .sha')
+            if [[ "$current" != "$expected" ]]; then
+              echo '::error::Radar state changed since it was read; refusing to overwrite it'
+              return 1
+            fi
+            response=$(jq -n --arg branch "$branch" --arg sha "$expected" --rawfile report report.json \
+              '{branch:$branch,message:"Update futures radar",content:($report|@base64)} + (if $sha == "" then {} else {sha:$sha} end)' \
+              | gh api -X PUT "$api" --input -)
+            sha=$(jq -r '.content.sha // empty' <<<"$response")
+            test -n "$sha"
+            printf '%s' "$sha" > prior.sha
+            published=$(jq -r '.commit.committer.date // empty' <<<"$response")
+            test -n "$published"
+            date -u -d "$published" +%s000 > prior-published-ms
+            cp report.json prior.json
+          }
+          wait_for_exits() {
+            local target=$1 finish_when_clear=$2 now wake
+            while :; do
+              now=$(date +%s)
+              ((now < target)) || break
+              wake=$(python scripts/research/short_radar.py --next-exit-wake "$now" "$target")
+              if [[ -z "$wake" ]]; then
+                if [[ "$finish_when_clear" == 1 ]]; then break; fi
+                sleep $((target-now))
+                break
+              fi
+              sleep $((wake-now))
+              SHORT_COMPARISON_PRIOR_PUBLISHED_MS=$(cat prior-published-ms) python scripts/research/short_radar.py --comparison-exits-only > report.json
+              publish
+            done
+          }
           for sample in 1 2 3 4; do
             if ! python scripts/research/publish_macd_forward.py; then
               echo '::warning::BTC MACD forward publication failed; radar continues'
@@ -48,16 +83,14 @@ jobs:
               echo '::warning::Fib confirmation publication failed; radar continues'
               touch "$RUNNER_TEMP/paired-publication-failed"
             fi
-            python scripts/research/short_radar.py > report.json
-            sha=$(gh api "$api?ref=$branch" --jq '.sha')
-            jq -n --arg branch "$branch" --arg sha "$sha" --rawfile report report.json \
-              '{branch:$branch,sha:$sha,message:"Update futures radar",content:($report|@base64)}' \
-              | gh api -X PUT "$api" --input - >/dev/null
-            cp report.json prior.json
+            SHORT_COMPARISON_PRIOR_PUBLISHED_MS=$(cat prior-published-ms) python scripts/research/short_radar.py > report.json
+            publish
             if [[ "$sample" != 4 ]]; then
               close=$(jq '.marketTrend.closedAt / 1000' report.json)
-              delay=$((close + 900 + 15 - $(date +%s)))
-              if ((delay > 0)); then sleep "$delay"; fi
+              wait_for_exits $((close + 900 + 15)) 0
+            else
+              close=$(jq '.marketTrend.closedAt / 1000' report.json)
+              wait_for_exits $((close + 900 + 165)) 1
             fi
           done
       - uses: actions/upload-artifact@v4
