@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "MERIDIAN-LOWVOL-V2-FORWARD-COHORT-1",
+  "cohortId": "lowvol-v2-2026-12-05",
+  "ruleset": "LOW-VOLATILITY-RANK-WEIGHTED-V2-FROZEN",
+  "start": "2026-12-05T00:00:00Z",
+  "startMs": 1796428800000,
+  "warmupStart": "2026-11-06T23:00:00Z",
+  "warmupStartMs": 1794006000000,
+  "expectedWeeks": 12,
+  "weekMs": 604800000,
+  "canonicalMaxLagMs": 129600000,
+  "collectionSchedule": "Sunday 02:15 UTC (with existing 08:15 and 11:15 UTC retry slots)",
+  "evidenceBranch": "research/low-volatility-rank-weighted-v2-prospective-evidence",
+  "writer": "MERIDIAN Low-Volatility V2 Prospective Shadow GitHub Actions workflow (GitHub Actions bot)",
+  "nextDue": "2026-12-06T02:15:00Z",
+  "frozenBeforeStart": true,
+  "executionImpact": false,
+  "paperAuthorized": false,
+  "liveAuthorized": false
+}

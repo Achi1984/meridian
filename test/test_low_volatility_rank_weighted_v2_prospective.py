@@ -8,11 +8,22 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"research"))
 
 import low_volatility_rank_weighted_v2_prospective as p
+import low_volatility_rank_weighted_v2_coverage as coverage
 
 
 def git_blob_sha(path):
     body=Path(path).read_bytes()
     return hashlib.sha1(f"blob {len(body)}\0".encode()+body).hexdigest()
+
+
+def coverage_manifest(cohort,**values):
+    return {
+        "cohortId":cohort["cohortId"],
+        "ruleset":cohort["ruleset"],
+        "prospectiveStart":cohort["startMs"],
+        "warmupStart":cohort["warmupStartMs"],
+        **values,
+    }
 
 
 class ProspectiveV2Tests(unittest.TestCase):
@@ -158,11 +169,169 @@ class ProspectiveV2Tests(unittest.TestCase):
         self.assertIn('/daily/fundingRate/',body)
         self.assertIn('/monthly/klines/',body)
         self.assertIn('/monthly/fundingRate/',body)
-        self.assertIn("PROSPECTIVE_START=1791590400000",body)
-        self.assertIn("WARMUP_START=1789167600000",body)
+        self.assertIn('COHORT_PATH=ROOT/"research"/"LOW-VOLATILITY-RANK-WEIGHTED-V2-FORWARD-COHORT-20261205.json"',body)
+        cohort=coverage.load_cohort(
+            ROOT/"research"/"LOW-VOLATILITY-RANK-WEIGHTED-V2-FORWARD-COHORT-20261205.json"
+        )
+        self.assertEqual(cohort["startMs"],1796428800000)
+        self.assertEqual(cohort["warmupStartMs"],1794006000000)
+        self.assertEqual(cohort["expectedWeeks"],12)
+        self.assertEqual(cohort["nextDue"],"2026-12-06T02:15:00Z")
         self.assertIn('"credentialsUsed":False',body)
         self.assertIn('"ordersPlaced":False',body)
         self.assertEqual(p.CANONICAL_SNAPSHOT_MAX_LAG_MS,36*p.HOUR)
+
+    def test_new_cohort_is_distinct_from_failed_october_cohort(self):
+        cohort=coverage.load_cohort(
+            ROOT/"research"/"LOW-VOLATILITY-RANK-WEIGHTED-V2-FORWARD-COHORT-20261205.json"
+        )
+        self.assertEqual(cohort["cohortId"],"lowvol-v2-2026-12-05")
+        self.assertNotEqual(cohort["startMs"],p.PROSPECTIVE_START)
+        old_auth=(ROOT/"research"/"LOW-VOLATILITY-RANK-WEIGHTED-V2-PROSPECTIVE-START-AUTHORIZATION.md").read_text()
+        self.assertIn("2026-10-10T00:00:00Z",old_auth)
+        self.assertEqual(cohort["writer"],"MERIDIAN Low-Volatility V2 Prospective Shadow GitHub Actions workflow (GitHub Actions bot)")
+
+    def test_weekly_coverage_is_restart_and_duplicate_publication_safe(self):
+        cohort=coverage.load_cohort(
+            ROOT/"research"/"LOW-VOLATILITY-RANK-WEIGHTED-V2-FORWARD-COHORT-20261205.json"
+        )
+        first_end=cohort["startMs"]+cohort["weekMs"]
+        boundary_manifest=coverage_manifest(
+            cohort,
+            cutoff=cohort["startMs"],
+            collectedAt=cohort["startMs"]+p.HOUR,
+            collectionStatus="COMPLETE",
+        )
+        boundary_ledger,_=coverage.prepare_ledger(cohort,None,boundary_manifest,"boundary")
+        manifest=coverage_manifest(
+            cohort,
+            cutoff=first_end,
+            collectedAt=first_end+26*p.HOUR,
+            collectionStatus="COMPLETE",
+            manifestPayloadSha256="a"*64,
+        )
+        ledger,state=coverage.prepare_ledger(cohort,boundary_ledger,manifest,"run-1")
+        self.assertEqual(state["eligibleWeekStarts"],[cohort["startMs"]])
+        self.assertEqual(state["weekStatuses"][0]["status"],"COMPLETE")
+
+        restarted,restarted_state=coverage.prepare_ledger(cohort,ledger,manifest,"run-1")
+        self.assertEqual(restarted,ledger)
+        self.assertEqual(restarted_state["eligibleWeekStarts"],state["eligibleWeekStarts"])
+        self.assertEqual(len(restarted["weeks"][0]["attempts"]),1)
+        changed,restarted_state=coverage.prepare_ledger(
+            cohort,
+            ledger,
+            {**manifest,"collectionStatus":"INCOMPLETE"},
+            "run-1",
+        )
+        self.assertEqual(changed,ledger)
+        self.assertEqual(restarted_state["weekStatuses"][0]["status"],"COMPLETE")
+
+    def test_start_boundary_is_timestamped_without_counting_a_week(self):
+        cohort=coverage.load_cohort(
+            ROOT/"research"/"LOW-VOLATILITY-RANK-WEIGHTED-V2-FORWARD-COHORT-20261205.json"
+        )
+        manifest=coverage_manifest(
+            cohort,
+            cutoff=cohort["startMs"],
+            collectedAt=cohort["startMs"]+26*p.HOUR,
+            collectionStatus="COMPLETE",
+        )
+        ledger,state=coverage.prepare_ledger(cohort,None,manifest,"boundary")
+        self.assertEqual(ledger["boundaryStatus"],"COMPLETE")
+        self.assertEqual(ledger["boundaryAttempts"][0]["recordedAt"],manifest["collectedAt"])
+        self.assertEqual(ledger["eligibleWeekStarts"],[])
+        self.assertTrue(all(w["status"]=="PENDING" for w in ledger["weeks"]))
+
+    def test_missed_week_is_permanent_and_never_backfilled(self):
+        cohort=coverage.load_cohort(
+            ROOT/"research"/"LOW-VOLATILITY-RANK-WEIGHTED-V2-FORWARD-COHORT-20261205.json"
+        )
+        second_end=cohort["startMs"]+2*cohort["weekMs"]
+        manifest=coverage_manifest(
+            cohort,
+            cutoff=second_end,
+            collectedAt=second_end+26*p.HOUR,
+            collectionStatus="COMPLETE",
+            manifestPayloadSha256="b"*64,
+        )
+        ledger,state=coverage.prepare_ledger(cohort,None,manifest,"run-2")
+        self.assertEqual(state["boundaryStatus"],"MISSING")
+        self.assertEqual(state["weekStatuses"][0]["status"],"MISSING")
+        self.assertFalse(ledger["weeks"][0]["attempts"][0]["eligible"])
+        self.assertEqual(state["weekStatuses"][1]["status"],"COMPLETE")
+        self.assertFalse(state["weekStatuses"][1]["eligibleObservation"])
+        self.assertEqual(state["eligibleWeekStarts"],[])
+
+        late=coverage_manifest(
+            cohort,
+            cutoff=cohort["startMs"]+cohort["weekMs"],
+            collectedAt=second_end+26*p.HOUR,
+            collectionStatus="COMPLETE",
+            manifestPayloadSha256="c"*64,
+        )
+        later,later_state=coverage.prepare_ledger(cohort,ledger,late,"late-run")
+        self.assertEqual(later_state["weekStatuses"][0]["status"],"MISSING")
+        self.assertFalse(any(x["eligible"] for x in later["weeks"][0]["attempts"]))
+        self.assertEqual(later_state["eligibleWeekStarts"],[])
+
+    def test_stale_and_incomplete_inputs_do_not_become_eligible(self):
+        cohort=coverage.load_cohort(
+            ROOT/"research"/"LOW-VOLATILITY-RANK-WEIGHTED-V2-FORWARD-COHORT-20261205.json"
+        )
+        end=cohort["startMs"]+cohort["weekMs"]
+        stale=coverage_manifest(
+            cohort,cutoff=end,collectedAt=end+37*p.HOUR,collectionStatus="COMPLETE"
+        )
+        ledger,state=coverage.prepare_ledger(cohort,None,stale,"stale")
+        self.assertEqual(state["weekStatuses"][0]["status"],"LATE")
+        self.assertEqual(state["eligibleWeekStarts"],[])
+
+        incomplete=coverage_manifest(
+            cohort,
+            cutoff=end,
+            collectedAt=end+26*p.HOUR,
+            collectionStatus="INCOMPLETE",
+            errors=["funding archive 404"],
+        )
+        _,state=coverage.prepare_ledger(cohort,None,incomplete,"incomplete")
+        self.assertEqual(state["weekStatuses"][0]["status"],"INCOMPLETE")
+        self.assertEqual(state["eligibleWeekStarts"],[])
+
+    def test_evaluator_uses_only_week_starts_with_timely_coverage(self):
+        cohort=coverage.load_cohort(
+            ROOT/"research"/"LOW-VOLATILITY-RANK-WEIGHTED-V2-FORWARD-COHORT-20261205.json"
+        )
+        end=cohort["startMs"]+cohort["weekMs"]
+        result=p.evaluate(
+            {},
+            end,
+            end+26*p.HOUR,
+            prospective_start=cohort["startMs"],
+            eligible_week_starts=[],
+        )
+        self.assertEqual(result["prospectiveStart"],cohort["startMs"])
+        self.assertEqual(result["completedObservations"],0)
+        self.assertEqual(result["decision"],p.COLLECTING)
+
+    def test_coverage_ledger_rejects_another_cohort(self):
+        cohort=coverage.load_cohort(
+            ROOT/"research"/"LOW-VOLATILITY-RANK-WEIGHTED-V2-FORWARD-COHORT-20261205.json"
+        )
+        old=coverage.empty_ledger(cohort)
+        old["cohortId"]="lowvol-v2-2026-10-10"
+        with self.assertRaisesRegex(ValueError,"COVERAGE_LEDGER_COHORT_MISMATCH"):
+            coverage.prepare_ledger(
+                cohort,
+                old,
+                coverage_manifest(
+                    cohort,
+                    cutoff=cohort["startMs"],
+                    collectedAt=cohort["startMs"],
+                    collectionStatus="COMPLETE",
+                ),
+                "wrong-cohort",
+            )
 
 
 if __name__=="__main__":
