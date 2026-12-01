@@ -603,15 +603,15 @@ function carryBookLines(report){
   ];
   const last=slots.at(-1)?.slot;
   if(!validTime(last)||last<start)throw Error('observation time');
-  const pairs=count(counts.validPairs),actions=count(counts.eligibleActions);
+  const pairs=count(counts.validPairs),actions=count(counts.eligibleActions),missed=count(counts.missedSlots);
   const matched=count(counts.matchedActions),partial=count(counts.partialCoverage);
   const unresolved=count(counts.unresolvedDecisions),references=count(counts.unresolvedReferences);
-  if(pairs>expected||actions>expected||matched+partial>actions||matched+partial>pairs||
+  if(pairs+missed>expected||missed>unresolved||actions>expected||matched+partial>actions||matched+partial>pairs||
       unresolved>expected||references>unresolved)throw Error('observation coverage');
   return [
-    'Gültige Kurspaare '+pairs+' / '+expected+' Termine · zuletzt '+clockLabel(last),
+    'Gültige Kurspaare '+pairs+' / '+expected+' Termine · letzter Termin '+clockLabel(last),
     'Modellaktionen '+actions+' · davon vollständig abgedeckt '+matched+' · teilweise '+partial,
-    'Ungeklärte Termine '+unresolved+' · davon ohne bestätigte Referenz '+references
+    'Ungeklärte Termine '+unresolved+' · ohne bestätigte Referenz '+references+' · Erfassungsfenster verpasst '+missed
   ];
 }
 
