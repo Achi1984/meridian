@@ -1082,7 +1082,21 @@ export function createOkxOverview(fibonacci){
     #okx-overview .okx-research{margin:6px 0}
     #okx-overview .okx-research a{display:flex;align-items:center;min-height:44px}
     #strategy-archive>summary{min-height:48px;cursor:pointer;align-content:center}
+    #strategy-archive>.card>summary{font-size:1rem;letter-spacing:0}
     @media(max-width:600px){
+      #strategy-archive>details.card{padding:0 14px;margin:8px 0}
+      #strategy-archive>details.card[open]{padding-bottom:12px}
+      #strategy-archive>details.card>summary{
+        display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:center;gap:2px 12px;
+        margin-inline:-14px;padding:10px 14px!important;min-height:56px!important
+      }
+      #strategy-archive>details.card>summary::after{
+        content:"";grid-column:2;grid-row:1 / span 2;align-self:center;
+        width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;
+        transform:rotate(45deg);margin:-4px 3px 0 0
+      }
+      #strategy-archive>details.card[open]>summary::after{transform:rotate(225deg);margin-top:4px}
+      #strategy-archive>details.card>summary:focus-visible{outline-offset:-3px}
       #view-strategies>#strategy-archive.card{padding-inline:0;border-inline:0}
       #view-strategies>#strategy-archive.card>summary{margin-inline:0}
     }
