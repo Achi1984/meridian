@@ -588,6 +588,67 @@ export function carryRows(report,previous){
   details.append(summary,...cash);
   return [...active,details];
 }
+function carryBookLines(report){
+  const {config,createdAt,start,armedAt,counts,slots}=report;
+  const validTime=value=>Number.isSafeInteger(value)&&value>0&&value<=8640000000000000;
+  if(config?.version!==1||config.spot!=='BTC-USDT'||config.swap!=='BTC-USDT-SWAP'||
+      !validTime(start)||!validTime(createdAt)||
+      (armedAt!==null&&(!validTime(armedAt)||armedAt<createdAt))||!Array.isArray(slots))throw Error('book report');
+  const expected=count(counts.expectedDecisions);
+  if(slots.length!==expected||(expected>0&&armedAt===null))throw Error('observation count');
+  const clockLabel=at=>localTime.format(at)+' Wien';
+  if(!expected)return [
+    armedAt===null?'Aktivierung ausstehend':'Erste Beobachtung ausstehend',
+    'Geplanter erster Termin '+clockLabel(start)
+  ];
+  const last=slots.at(-1)?.slot;
+  if(!validTime(last)||last<start)throw Error('observation time');
+  const pairs=count(counts.validPairs),actions=count(counts.eligibleActions),missed=count(counts.missedSlots);
+  const matched=count(counts.matchedActions),partial=count(counts.partialCoverage);
+  const unresolved=count(counts.unresolvedDecisions),references=count(counts.unresolvedReferences);
+  if(pairs+missed>expected||missed>unresolved||actions>expected||matched+partial>actions||matched+partial>pairs||
+      unresolved>expected||references>unresolved)throw Error('observation coverage');
+  return [
+    'Gültige Kurspaare '+pairs+' / '+expected+' Termine · letzter Termin '+clockLabel(last),
+    'Modellaktionen '+actions+' · davon vollständig abgedeckt '+matched+' · teilweise '+partial,
+    'Ungeklärte Termine '+unresolved+' · ohne bestätigte Referenz '+references+' · Erfassungsfenster verpasst '+missed
+  ];
+}
+
+export function mountCarryBookObserver(section){
+  const details=document.createElement('details');
+  details.className='okx-comparison carry-books';
+  const heading=document.createElement('summary');
+  heading.textContent='OKX-Orderbuch · Kursbeobachtung';
+  const body=document.createElement('div');
+  body.className='okx-body';
+  details.append(heading,body);
+  section.append(details);
+  let busy=false,nextRead=0;
+  function show(lines){
+    body.replaceChildren(...lines.map(text=>{
+      const line=document.createElement('small');line.textContent=text;return line;
+    }));
+  }
+  async function refresh(){
+    if(!section.open||!details.open||document.hidden||busy||Date.now()<nextRead)return;
+    busy=true;nextRead=Date.now()+60000;
+    try{
+      if(!body.childElementCount)show(['Beobachterbericht wird geladen …']);
+      const response=await fetch(source+'btc-carry-book-observer-report.json?ref=paper-dashboard-data',{
+        credentials:'omit',cache:'no-store',headers:{Accept:'application/vnd.github.raw+json'},signal:AbortSignal.timeout(10000)
+      });
+      if(response.status===404){show(['Noch kein Beobachterbericht veröffentlicht.']);return;}
+      if(!response.ok)throw Error('observer response');
+      show(carryBookLines(await response.json()));
+    }catch{show(['Beobachterbericht derzeit nicht lesbar.']);}
+    finally{busy=false;}
+  }
+  details.addEventListener('toggle',refresh);
+  section.addEventListener('toggle',refresh);
+  return refresh;
+}
+
 function swingRows(report, previous){
   function element(tag, text, className){
     const node=document.createElement(tag);
@@ -995,6 +1056,8 @@ export function createOkxOverview(fibonacci){
     #okx-overview .okx-summary-result{display:block;font-variant-numeric:tabular-nums;transform:none}
     #okx-overview details.card>.okx-head>small .okx-summary-result{font-weight:650}
     #okx-overview .okx-body>small+small{margin-top:5px}
+    #okx-overview .carry-books{margin:4px 12px 10px}
+    #okx-overview .carry-books>.okx-body{padding:0 12px 8px}
     #okx-overview .okx-quality{color:#f3c680}
     @media(max-width:600px){#okx-overview>.card{padding:10px 12px;margin-block:6px}#okx-overview>.card h2{margin-block:4px 8px}#okx-overview .okx-metric{font-size:.94rem}body:has(#nav [data-v="strategies"][aria-current="page"]) #version-toggle{font-size:.75rem;padding:4px 8px;min-height:44px}}
   `;
@@ -1026,9 +1089,11 @@ export function createOkxOverview(fibonacci){
     rows.className='okx-body';
     head.append(name,status);
     section.append(head,rows);
+    const refreshBooks=render===carryRows?mountCarryBookObserver(section):null;
     root.append(section);
     cards.push(section);
     return async()=>{
+      if(refreshBooks)void refreshBooks();
       try{
         const response=await fetch(source+file+'.json?ref=paper-dashboard-data',{
           credentials:'omit',cache:'no-store',headers:{Accept:'application/vnd.github.raw+json'},signal:AbortSignal.timeout(10000)
