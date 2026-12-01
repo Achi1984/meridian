@@ -723,10 +723,23 @@ export function macdRows(report){
   note.textContent=bars+' / '+total+' Viertelstundenkerzen · '+observations+' beobachtete MACD-Ausführungen';
   if(observed.crossover.netPnl==null)note.textContent+=' · Beobachteter PnL offen';
   else note.textContent+=' · Beobachteter PnL '+signedMoney.format(number(observed.crossover.netPnl))+' USDT';
+  const pending=strategy.pendingSignal;
+  if(report.status==='collecting'&&[1,-1].includes(pending?.side)&&
+      Number.isSafeInteger(pending.observedAt)&&pending.observedAt>0&&
+      Number.isSafeInteger(pending.eligibleBarAt)&&pending.eligibleBarAt>pending.observedAt){
+    note.textContent+=' · '+(pending.side===1?'Long':'Short')+'-Signal erfasst '+localTime.format(pending.observedAt)+
+      ' · frühester Modelleinstieg '+localTime.format(pending.eligibleBarAt)+' Wien';
+  }
   if(!bars)return [note];
   const openSide={0:'Flat',1:'Long offen','-1':'Short offen'}[strategy.openSide];
   if(!openSide)throw Error('invalid MACD position');
-  const trades=openSide+' · '+count(strategy.longTrades)+' Long · '+count(strategy.shortTrades)+' Short · '+count(strategy.closedTradeCount)+' geschlossen';
+  const position=strategy.openPosition;
+  let positionLabel=openSide;
+  if(strategy.openSide!==0&&position?.side===strategy.openSide&&Number.isFinite(position.entryFill)&&
+      position.entryFill>0&&Number.isSafeInteger(position.entryAt)&&position.entryAt>0){
+    positionLabel+=' · Einstieg '+money.format(position.entryFill)+' USDT am '+localTime.format(position.entryAt)+' Wien';
+  }
+  const trades=positionLabel+' · '+count(strategy.longTrades)+' Long · '+count(strategy.shortTrades)+' Short · '+count(strategy.closedTradeCount)+' geschlossen';
   return [row('MACD · Modell',number(strategy.netPnl),'USDT',trades+' · vor Funding'),
     row('Buy-and-Hold · Modell',number(baseline.netPnl),'USDT','Gleicher Zeitraum · vor Funding'),note];
 }
@@ -843,6 +856,7 @@ export function createOkxOverview(fibonacci){
         const openPosition={
           'wallet-paper':Object.keys(report.copy?.positions??{}).length || Object.values(report.confirmation?.decisions??{}).some(d=>d.accepted&&!d.closed),
           'short-radar':report.dailyChannel?.position || report.marketTrend?.daytrader?.position || Object.values(report.marketTrend?.entryComparison??{}).some(arm=>arm?.position),
+          'btc-macd-forward':render===macdRows&&light==='🟢'&&[1,-1].includes(report.comparison?.modeled?.crossover?.openSide),
           'btc-scalp-paper':report.position,
           'btc-compound-paper':[...Object.values(report.bots??{}),...Object.values(report.longStopComparison?.arms??{})].some(bot=>bot.position),
           'fib-swing-paper':Object.values(report.arms??{}).some(arm=>arm.position),
