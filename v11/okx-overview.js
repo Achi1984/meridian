@@ -394,7 +394,42 @@ function comparison(label,previous,key){
   details.append(summary);
   return details;
 }
-function gridRows(report,previous){
+function decemberGridStudy(study,previous){
+  const note=document.createElement('p');
+  note.textContent='Dezembervergleich · Daten unvollständig';
+  const {startInclusive,endExclusive,barsCovered,barsExpected,phase}=study;
+  const bar=15*60000;
+  if(study.study!=='1831-frozen-btc-spot-grid'||study.market!=='spot'||study.instrument!=='BTC-USDT'||
+      study.bar!=='15m'||startInclusive!==Date.UTC(2026,11,2)||endExclusive!==Date.UTC(2026,11,9)||
+      barsExpected!==(endExclusive-startInclusive)/bar||!Number.isSafeInteger(barsCovered))return note;
+  const period=localTime.format(startInclusive)+' bis '+localTime.format(endExclusive)+' Wien';
+  if((phase==='scheduled'||phase==='waiting')&&barsCovered===0){
+    note.textContent='Dezembervergleich · '+(phase==='scheduled'?'Geplant':'Wartet auf erste vollständige Kerze')+' · '+period;
+    return note;
+  }
+  const final=phase==='final';
+  if((!final&&phase!=='collecting')||study.provisional!==!final||barsCovered<1||barsCovered>barsExpected||
+      final!==(barsCovered===barsExpected)||study.valuationAt!==startInclusive+barsCovered*bar)return note;
+  const variants=[['fixed','Fest'],['adaptive','Adaptiv'],['model','KI-Filter'],['hold','Halten']];
+  const details=comparison('Dezembervergleich · '+(final?'Endstand':'Vorläufig')+' · '+barsCovered+' / '+barsExpected+' Kerzen',previous,'december-grid');
+  const scope=document.createElement('p');
+  scope.textContent=period+' · Bewertung am '+localTime.format(study.valuationAt)+' Wien · Startwert je 1.000 USDT';
+  details.append(scope);
+  for(const [key,name] of variants){
+    const arm=study.arms?.[key], marked=arm?.markToMarket, sold=arm?.hypotheticalLiquidation;
+    if(![marked?.equity,sold?.equity,marked?.vsHold,sold?.vsHold].every(Number.isFinite)||
+        !Number.isSafeInteger(arm.fills)||arm.fills<0)return note;
+    const element=document.createElement('p');
+    const difference=value=>key==='hold'?'':' ('+signedMoney.format(value)+' USDT ggü. Halten)';
+    element.textContent=name+' · Marktwert '+money.format(marked.equity)+' USDT'+difference(marked.vsHold)+
+      ' · Bei hypothetischem Verkauf '+money.format(sold.equity)+' USDT'+difference(sold.vsHold)+
+      (key==='hold'?'':' · '+arm.fills+' modellierte Ausführungen');
+    details.append(element);
+  }
+  return details;
+}
+
+export function gridRows(report,previous){
   const rows=[];
   const details=comparison('Risiko, Gebühren und Testfortschritt',previous,'grid');
   for(const [key,name] of [['fixed','Fest'],['adaptive','Adaptiv'],['model','KI-Filter']]){
@@ -418,7 +453,9 @@ function gridRows(report,previous){
     reference.textContent='Halten ab Teststart · 500 USDT in BTC und 500 USDT in Cash · Kontowert '+money.format(report.holdEquity)+' USDT';
     details.append(reference);
   }
-  return [...rows,details];
+  rows.push(details);
+  if(report.decemberWindow)rows.push(decemberGridStudy(report.decemberWindow,previous));
+  return rows;
 }
 function carryRows(report,previous){
   const active=[], cash=[];
