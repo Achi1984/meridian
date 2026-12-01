@@ -43,11 +43,13 @@ def signal(history):
     return 0
 
 
-def step(state,t,bar,side,hold_minutes=10):
+def step(state,t,bar,side,hold_minutes=10, entry_timing=None):
     o,h,l,c,_=bar
     if "position" not in state and side and t>=state["nextEntry"]:
         entry=o*(1+side*IMPACT)
         state["position"]=dict(at=t,entry=entry,side=side)
+        if entry_timing is not None:
+            state["position"]["entryTiming"]=entry_timing
         audit=state.get("quoteAudit",{})
         for sample in reversed(audit.get("signals",[])):
             if sample["signalClose"]<t:
@@ -75,6 +77,11 @@ def step(state,t,bar,side,hold_minutes=10):
         return
     exit_price=raw*(1-d*IMPACT)
     pnl=100/entry*(d*(exit_price-entry)-FEE*(entry+exit_price))
+    if entry_timing is not None:
+        timing=pos.get("entryTiming","unknown")
+        totals=state.setdefault("entryTimingResults",{}).setdefault(timing,dict(closed=0,pnl=0.0))
+        totals["closed"]+=1
+        totals["pnl"]+=pnl
     state["balance"]+=pnl
     state["closed"]+=1
     state["trades"]=(state["trades"]+[dict(**pos,exitBar=t,exit=exit_price,reason=reason,pnl=pnl)])[-100:]
@@ -112,7 +119,7 @@ def report(old,now):
                     stats["blockedCooldown"]+=1
                 else:
                     stats["entries"]+=1
-            step(state,t,data[t],side)
+            step(state,t,data[t],side,entry_timing=bucket)
             if t>=pair["start"]:
                 for duration, arm in pair["arms"].items():
                     step(arm,t,data[t],side,int(duration))
