@@ -6,6 +6,7 @@ const localTime=new Intl.DateTimeFormat('de-AT',{day:'2-digit',month:'2-digit',h
 const viennaDay=new Intl.DateTimeFormat('de-AT',{timeZone:'Europe/Vienna',year:'numeric',month:'2-digit',day:'2-digit'});
 const clock=new Intl.DateTimeFormat('de-AT',{timeZone:'Europe/Vienna',hour:'2-digit',minute:'2-digit'});
 const phases={planned:'Geplant',running:'Läuft',final:'Beendet'};
+const HOUR=3600000;
 
 function number(value){
   if((typeof value!=='number' && typeof value!=='string') || String(value).trim()==='' || !Number.isFinite(Number(value)))throw Error('number');
@@ -53,6 +54,22 @@ export function capitalReview(drawdown){
   if(!Number.isFinite(drawdown)||drawdown<0)return 'Verlustgrenze ungeprüft';
   return drawdown>=0.1-Number.EPSILON?'Kapitalfreigabe gesperrt · gemeinsame Prüfung erforderlich':'';
 }
+export function compoundFundingLabel(trades,closed){
+  if(!Array.isArray(trades)||!Number.isSafeInteger(closed)||closed<0||trades.length!==closed||
+      trades.some(trade=>!Array.isArray(trade?.unverifiedFundingHours)||
+        !Number.isFinite(trade.funding?.compound)||!Number.isFinite(trade.funding?.fixed)||
+        trade.unverifiedFundingHours.some(hour=>!Number.isSafeInteger(hour)||hour%HOUR!==0)))
+    return 'Funding-Abdeckung unbekannt';
+  const unresolved=new Set(trades.flatMap(trade=>trade.unverifiedFundingHours));
+  const affected=trades.filter(trade=>trade.unverifiedFundingHours.length>0).length;
+  const counts=affected+' '+(affected===1?'betroffener Trade':'betroffene Trades')+' · '+unresolved.size+' UTC-Stunden';
+  if(!unresolved.size)return 'Funding-Abdeckung vollständig · '+counts;
+  if(trades.some(trade=>!Number.isFinite(trade?.net?.compound)))
+    return 'Vorläufiger PnL unbekannt · '+counts;
+  const pnl=trades.reduce((sum,trade)=>sum+trade.net.compound,0);
+  if(!Number.isFinite(pnl))return 'Vorläufiger PnL unbekannt · '+counts;
+  return 'Vorläufiger PnL '+signedMoney.format(pnl)+' USDT · '+counts;
+}
 function reviewProgress(minutes,closed,unit){
   if(!Number.isSafeInteger(minutes)||minutes<0||!Number.isSafeInteger(closed)||closed<0)
     return 'Bewertungsfortschritt unbekannt';
@@ -82,9 +99,11 @@ function compoundRows(report,previous){
     const net=number(a.equity)-1000;
     pnl.textContent='PnL '+signedMoney.format(net)+' USDT';
     pnl.className=net>0?'paper-gain':net<0?'paper-loss':'';
+    const funding=document.createElement('small');
+    funding.textContent=compoundFundingLabel(bot.trades,a.closed);
     const head=document.createElement('div');
     head.className='compound-head';
-    head.append(title,state,pnl);
+    head.append(title,state,pnl,funding);
     const metrics=document.createElement('div');
     metrics.className='compound-metrics';
     const balance=document.createElement('b'), risk=document.createElement('b');
