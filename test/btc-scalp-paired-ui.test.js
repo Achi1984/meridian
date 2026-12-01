@@ -11,6 +11,7 @@ test('scalper compares modeled exits for identical entries before funding',()=>{
 });
 test('absent comparisons, zero pairs and missing amounts have distinct labels',()=>{
   assert.equal(scalpPairSummary(undefined),null);
-  assert.equal(scalpPairSummary({paired_count:0}),'Noch keine gemeinsam geschlossenen Einstiege');
+  assert.equal(scalpPairSummary({paired_count:0,coverage:{status:'complete'}}),'Noch keine gemeinsam geschlossenen Einstiege');
+  assert.match(scalpPairSummary({paired_count:0,coverage:{status:'ambiguous_truncated_journal'}}),/Abdeckung unklar/);
   assert.match(scalpPairSummary({paired_count:1,paired_net_usdt:{10:null,20:0}}),/Daten unvollständig/);
 });

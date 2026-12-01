@@ -455,7 +455,8 @@ export function scalpPairSummary(paired){
   if(!paired)return null;
   const n=paired.paired_count;
   if(!Number.isSafeInteger(n)||n<0)return 'Haltedauervergleich · Daten unvollständig';
-  if(!n)return 'Noch keine gemeinsam geschlossenen Einstiege';
+  if(!n)return paired.coverage?.status==='complete'?'Noch keine gemeinsam geschlossenen Einstiege':
+    'Keine Paare im verfügbaren Journal · Abdeckung unklar';
   const ten=paired.paired_net_usdt?.['10'], twenty=paired.paired_net_usdt?.['20'];
   const delta=paired.difference_20_minus_10_usdt;
   if(![ten,twenty,delta].every(Number.isFinite))return 'Haltedauervergleich · Daten unvollständig';
