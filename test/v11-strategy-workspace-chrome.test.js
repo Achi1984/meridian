@@ -400,14 +400,24 @@ test('M11 Strategies native shell, synthetic Arena and responsive evidence at fi
           const host=document.getElementById('spot-paper-host8h-root');
           const history=document.getElementById('paper-history-section');
           const research=document.getElementById('paper-research-section');
-          return {reportsClosed:host.closest('#paper-reports-section')?.open===false,
+          const archive=document.getElementById('strategy-archive');
+          const view=document.getElementById('view-strategies');
+          return {archiveClosed:archive.parentElement===view&&!archive.open,
+            archived:['solana-meme-paper','paper-advisor','paper-reports-section','paper-research-section','okx-swing-archive'].every(id=>archive.contains(document.getElementById(id))),
+            active:['solana-scanner-live','okx-demo-account','grid-arm-comparison'].every(id=>!archive.contains(document.getElementById(id))),
+            reportsClosed:host.closest('#paper-reports-section')?.open===false,
             hostArchived:history.contains(host),
             historyClosed:!history.open,researchClosed:!research.open,
             legacyGrouped:!!history.querySelector('#spot-paper-cockpit-root')&&!!history.querySelector('#paper-cockpit-root'),
             researchGrouped:!!research.querySelector('#paper-readiness-root')&&!!research.querySelector('#strategy-catalog')&&!!research.querySelector('#strategy-arena-root')};
         })()`);
-        assert.deepEqual(paperLayout,{reportsClosed:true,hostArchived:true,historyClosed:true,researchClosed:true,legacyGrouped:true,researchGrouped:true});
-        await evaluate(`document.querySelector('#paper-research-section > summary').click()`);
+        assert.deepEqual(paperLayout,{archiveClosed:true,archived:true,active:true,reportsClosed:true,hostArchived:true,historyClosed:true,researchClosed:true,legacyGrouped:true,researchGrouped:true});
+        await evaluate(`new Promise(resolve=>{
+          window.addEventListener('hashchange',resolve,{once:true});
+          window.location.hash='paper-research-section';
+        }).then(()=>true)`);
+        assert.equal(await evaluate(`document.querySelector('#strategy-archive').open &&
+          document.querySelector('#paper-research-section').open`),true,'research fragment exposes its archived content');
         const comparisonMounted=await evaluate(`new Promise(resolve=>{
           const deadline=performance.now()+2500;
           const check=()=>{
