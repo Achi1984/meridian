@@ -1,0 +1,81 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import test from 'node:test';
+import {reconcileFibReport, renderFibReconciliation} from '../scripts/research/compare-okx-fib-report.mjs';
+
+const evidence = JSON.parse(await readFile(
+  new URL('../research/evidence/okx-fib-demo-2026-12-01.json', import.meta.url), 'utf8'));
+
+test('pinned Fib evidence reconciles every unique closed pair by frame, bar, and side', () => {
+  const result = reconcileFibReport(evidence);
+
+  assert.deepEqual(result.frames, {
+    '15m': {paperClosed:3, demoClosed:2, uniquelyMatched:2, paperUnmatched:1, demoUnmatched:0, ambiguous:0},
+    '30m': {paperClosed:2, demoClosed:1, uniquelyMatched:1, paperUnmatched:1, demoUnmatched:0, ambiguous:0},
+    '1H': {paperClosed:2, demoClosed:0, uniquelyMatched:0, paperUnmatched:2, demoUnmatched:0, ambiguous:0},
+    '4H': {paperClosed:1, demoClosed:0, uniquelyMatched:0, paperUnmatched:1, demoUnmatched:0, ambiguous:0}
+  });
+  assert.deepEqual(result.matches.map(({frame, bar, side}) => [frame, bar, side]), [
+    ['15m', 1796001300000, 'sell'],
+    ['15m', 1796079600000, 'buy'],
+    ['30m', 1796090400000, 'buy']
+  ]);
+  assert.deepEqual(result.unmatchedPaper.map(({frame, bar, side}) => [frame, bar, side]), [
+    ['4H', 1795867200000, 'buy'],
+    ['1H', 1796004000000, 'buy'],
+    ['30m', 1796079600000, 'buy'],
+    ['15m', 1796091300000, 'buy'],
+    ['1H', 1796090400000, 'buy']
+  ]);
+  assert.deepEqual(result.unmatchedDemo, []);
+});
+
+test('comparison exposes reported fills, missing trigger evidence, fees, funding, and normalized net', () => {
+  const result = reconcileFibReport(evidence);
+  const fifteenMinuteBuy = result.matches.find(match =>
+    match.frame === '15m' && match.side === 'buy');
+  const thirtyMinuteBuy = result.matches.find(match => match.frame === '30m');
+
+  assert.equal(fifteenMinuteBuy.paper.exit, '61821.4');
+  assert.equal(fifteenMinuteBuy.demo.exitFill, 59592);
+  assert.equal(fifteenMinuteBuy.demo.entryFeeUSDC, '-0.00298275');
+  assert.equal(fifteenMinuteBuy.demo.exitFeeUSDC, '-0.0029796');
+  assert.equal(fifteenMinuteBuy.demo.fundingUSDC, '0');
+  assert.equal(result.pnlCurrency.paper, 'unlabeled model value; USD-equivalent from USD price × BTC size');
+  assert.equal(result.pnlCurrency.demo, 'USDC');
+  assert.equal(fifteenMinuteBuy.demo.venueReportedSizeBTC, null);
+  assert.ok(Math.abs(fifteenMinuteBuy.demo.impliedSizeBTC - 0.0001) < 1e-12);
+  assert.ok(fifteenMinuteBuy.paper.normalizedNetPct > 3.6);
+  assert.ok(fifteenMinuteBuy.demo.normalizedNetPct < 0);
+  assert.equal(thirtyMinuteBuy.demo.exitTrigger.state, 'live');
+  assert.equal(thirtyMinuteBuy.demo.exitTrigger.actualSz, '0');
+  assert.ok(result.missingEvidence.some(item => item.includes('trigger cause remains unknown')));
+
+  const report = renderFibReconciliation(result);
+  assert.match(report, /Paper only: 1H bar 1796004000000 buy/);
+  assert.match(report, /assumes USDC ≈ USD/);
+  assert.match(report, /trigger\/configuration/);
+});
+
+test('duplicate identities are marked ambiguous and never emitted as pairs', () => {
+  const result = reconcileFibReport({
+    ...evidence,
+    demo: [...evidence.demo, {...evidence.demo[0], id: 'duplicate'}]
+  });
+
+  assert.equal(result.matches.length, 2);
+  assert.equal(result.frames['15m'].ambiguous, 3);
+  assert.equal(result.unmatchedDemo.length, 0);
+  assert.match(renderFibReconciliation(result), /Ambiguous demo record: 15m bar 1796001300000 sell/);
+});
+
+test('open records and invalid identities are excluded from closed reconciliation', () => {
+  const result = reconcileFibReport({
+    ...evidence,
+    paper: [...evidence.paper, {...evidence.paper[0], state: 'open'}, {...evidence.paper[0], frame: '2m'}],
+    demo: [...evidence.demo, {...evidence.demo[0], state: 'tracking'}]
+  });
+
+  assert.equal(result.frames['4H'].paperClosed, 1);
+  assert.equal(result.frames['15m'].demoClosed, 2);
+});
