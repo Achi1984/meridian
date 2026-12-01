@@ -222,7 +222,7 @@
       "closedTrades": 33,
       "drawdownPct": 2.44,
       "lastClosedAt": "2026-09-15T13:32:08.385Z",
-      "lastScanAt": "2026-12-01T02:33:30.319Z",
+      "lastScanAt": "2026-12-01T19:53:04.829Z",
       "lifecycle": "RETIRED_NO_EDGE",
       "name": "CHALLENGER V3",
       "openTrades": 0,
@@ -430,11 +430,11 @@
         "periods": 90,
         "positiveShare": 0.9222,
         "reasons": [],
-        "sumFundingRate": 0.00496778
+        "sumFundingRate": 0.00495193
       },
       "estimatedCosts": null,
       "fundingIncome": null,
-      "lastCheckedAt": "2026-12-01T02:31:12.918Z",
+      "lastCheckedAt": "2026-12-01T19:52:30.421Z",
       "lastSettlement": {
         "at": "2026-10-09T16:00:00.000Z",
         "income": 0.14,
@@ -456,7 +456,7 @@
         "reasons": [
           "NET_CARRY_BELOW_HURDLE"
         ],
-        "sumFundingRate": 0.00496778
+        "sumFundingRate": 0.00495193
       },
       "estimatedCosts": null,
       "fundingIncome": null,
@@ -470,27 +470,27 @@
   },
   "engine": {
     "errors": 0,
-    "lastCycleAt": "2026-12-01T02:33:41.919Z",
-    "lastSignalScanAt": "2026-12-01T02:33:31.052Z",
+    "lastCycleAt": "2026-12-01T19:53:30.228Z",
+    "lastSignalScanAt": "2026-12-01T19:53:07.024Z",
     "marketFresh": true,
     "running": true,
     "state": "RUNNING"
   },
   "executionImpact": false,
-  "generatedAt": "2026-12-01T02:34:09.016Z",
+  "generatedAt": "2026-12-01T19:53:46.822Z",
   "publicReadOnly": true,
   "researchR42": [
     {
       "closedTrades": 1,
       "dataHealth": {
-        "collectedAt": 1796092166412,
+        "collectedAt": 1796154597321,
         "dataErrors": [],
         "requestErrors": []
       },
       "id": "momentum",
       "lastClosedAt": "2026-09-19T11:03:27.782Z",
       "lastMarkedAt": null,
-      "lastScanAt": "2026-12-01T02:29:26.416Z",
+      "lastScanAt": "2026-12-01T19:49:57.322Z",
       "lifecycle": "SEALED",
       "openTrades": 0,
       "pnl": -105.39056320242707,
@@ -515,14 +515,14 @@
     {
       "closedTrades": 0,
       "dataHealth": {
-        "collectedAt": 1796092166412,
+        "collectedAt": 1796154597321,
         "dataErrors": [],
         "requestErrors": []
       },
       "id": "pairs",
       "lastClosedAt": null,
       "lastMarkedAt": null,
-      "lastScanAt": "2026-12-01T02:29:26.422Z",
+      "lastScanAt": "2026-12-01T19:49:57.325Z",
       "lifecycle": "SEALED",
       "openTrades": 0,
       "pnl": 0,
@@ -535,14 +535,14 @@
     {
       "closedTrades": 0,
       "dataHealth": {
-        "collectedAt": 1796092166412,
+        "collectedAt": 1796154597321,
         "dataErrors": [],
         "requestErrors": []
       },
       "id": "squeeze",
       "lastClosedAt": null,
       "lastMarkedAt": null,
-      "lastScanAt": "2026-12-01T02:29:26.423Z",
+      "lastScanAt": "2026-12-01T19:49:57.326Z",
       "lifecycle": "WAITING_DATA",
       "openTrades": 0,
       "pnl": 0,
@@ -555,14 +555,14 @@
     {
       "closedTrades": 0,
       "dataHealth": {
-        "collectedAt": 1796092166412,
+        "collectedAt": 1796154597321,
         "dataErrors": [],
         "requestErrors": []
       },
       "id": "carry",
       "lastClosedAt": null,
       "lastMarkedAt": null,
-      "lastScanAt": "2026-12-01T02:29:26.425Z",
+      "lastScanAt": "2026-12-01T19:49:57.328Z",
       "lifecycle": "WAITING_ENTRY",
       "openTrades": 0,
       "pnl": 0,
