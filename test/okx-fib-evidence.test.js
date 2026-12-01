@@ -79,6 +79,19 @@ test('frozen Fib divergence keeps the 15m demo close separate from the simultane
   assert.equal(unpaired.fillTime, null);
 });
 
+test('frozen 30m Fib close keeps confirmed fill and unknown final trigger evidence', () => {
+  const paper = {frame:'30m',bar:1796090400000,side:'buy',state:'closed',exit:'58774'};
+  const demo = [{...paper,id:'MerFib30m1796090400000',
+    okxExitTrigger:{state:'live'},exit:'58774'}];
+  const evidence = fibExitEvidence(paper,demo,30*60000);
+
+  assert.equal(evidence.order,demo[0]);
+  assert.deepEqual(evidence.configuredLevels,[]);
+  assert.deepEqual(evidence.triggerDetails,[]);
+  assert.equal(evidence.fillPrice,'58774');
+  assert.equal(evidence.fillTime,null);
+});
+
 test('live protection with both thresholds has no activation evidence', () => {
   const trigger = {state:'live', tpTriggerPx:'110', slTriggerPx:'95', triggerTime:'0'};
   const demo = {...signal,okxExitTrigger:trigger};

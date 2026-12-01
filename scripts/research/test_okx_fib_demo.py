@@ -206,6 +206,8 @@ class JournalTraceTests(unittest.TestCase):
                          ("closed",1000,2000,"0.97"))
         self.assertEqual(trade["okxExitTrigger"],{
             "algoClOrdId":"demo1P","state":"effective","triggerTime":"1900","actualPx":"109.9",
+        })
+        self.assertEqual(trade["okxExitConfig"],{
             "tpTriggerPx":"110","tpTriggerPxType":"last","slTriggerPx":"95","slTriggerPxType":"mark"
         })
         self.assertEqual(trade["okxExitFill"],{"ordId":"exit1","avgPx":"110","fillTime":2000})
@@ -221,6 +223,57 @@ class JournalTraceTests(unittest.TestCase):
             self.assertEqual(bills.call_count,2)
             self.assertEqual(trade["demoNetUSDC"],"0.94")
             journal.save.assert_called_once()
+
+    def test_two_poll_linked_fill_keeps_config_but_not_stale_trigger_evidence(self):
+        trade = dict(id="demo1", frame="30m", bar=1796090400000, side="buy", state="reserved",
+                     okxExitTrigger={"state":"live","tpTriggerPx":"60000","tpTriggerPxType":"last",
+                                     "slTriggerPx":"58000","slTriggerPxType":"mark"})
+        entry = dict(ordId="entry1",state="filled",accFillSz=str(fib.SIZE),feeCcy="USDC",
+                     avgPx="59000",fee="-0.01",fillTime="1000")
+        live = dict(instId=fib.INSTRUMENT,algoClOrdId="demo1P",state="live",
+                    tpTriggerPx="60000",tpTriggerPxType="last",
+                    slTriggerPx="58000",slTriggerPxType="mark")
+        linked = dict(instId=fib.INSTRUMENT,state="filled",algoClOrdId="demo1P",ordId="exit1")
+        exit_fill = dict(ordId="exit1",state="filled",instId=fib.INSTRUMENT,side="sell",
+                         accFillSz=str(fib.SIZE),feeCcy="USDC",avgPx="58774",
+                         pnl="-0.02",fee="-0.01")
+        polls = 0
+
+        def venue(path, *args, **kwargs):
+            nonlocal polls
+            if path.endswith("/order-algo"):
+                polls += 1
+                if polls == 1:
+                    return [live]
+                raise fib.VenueError(200,"GET",path,{"code":"51603","data":[]})
+            if path.endswith("/positions"):
+                return []
+            if path.endswith("/orders-algo-history"):
+                return []
+            if path.endswith("/orders-history"):
+                return [linked]
+            if path == fib.ORDER:
+                return [exit_fill]
+            if path.endswith("/ticker"):
+                return [dict(instId=fib.INSTRUMENT,last="58774",ts="2000")]
+            self.fail("unexpected venue request: "+path)
+
+        with patch.object(fib,"read_order",return_value=entry), patch.object(fib,"get",side_effect=venue):
+            fib.reconcile((),trade)
+            self.assertEqual(trade["state"],"filled")
+            self.assertNotIn("okxExitTrigger",trade)
+            self.assertEqual(trade["okxExitConfig"],{
+                "tpTriggerPx":"60000","tpTriggerPxType":"last",
+                "slTriggerPx":"58000","slTriggerPxType":"mark"
+            })
+            fib.reconcile((),trade)
+
+        self.assertEqual((trade["state"],trade["exit"],trade["exitOrder"]),("closed","58774","exit1"))
+        self.assertEqual(trade["protection"],"effective")
+        self.assertEqual(trade["okxExitFill"],{"ordId":"exit1","avgPx":"58774","fillTime":None})
+        self.assertNotIn("okxExitTrigger",trade)
+        self.assertEqual(trade["okxExitConfig"]["slTriggerPx"],"58000")
+        self.assertNotIn("exitFillAt",trade)
 
     def test_zero_funding_and_missing_legacy_receipts(self):
         complete=dict(state="closed",entryOrder="1",exitOrder="2",reservedAt=123,afterFees="1.25")
