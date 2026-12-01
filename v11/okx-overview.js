@@ -6,6 +6,7 @@ const localTime=new Intl.DateTimeFormat('de-AT',{day:'2-digit',month:'2-digit',h
 const viennaDay=new Intl.DateTimeFormat('de-AT',{timeZone:'Europe/Vienna',year:'numeric',month:'2-digit',day:'2-digit'});
 const clock=new Intl.DateTimeFormat('de-AT',{timeZone:'Europe/Vienna',hour:'2-digit',minute:'2-digit'});
 const phases={planned:'Geplant',running:'Läuft',final:'Beendet'};
+const HOUR=3600000;
 
 function number(value){
   if((typeof value!=='number' && typeof value!=='string') || String(value).trim()==='' || !Number.isFinite(Number(value)))throw Error('number');
@@ -53,6 +54,29 @@ export function capitalReview(drawdown){
   if(!Number.isFinite(drawdown)||drawdown<0)return 'Verlustgrenze ungeprüft';
   return drawdown>=0.1-Number.EPSILON?'Kapitalfreigabe gesperrt · gemeinsame Prüfung erforderlich':'';
 }
+export function compoundFundingLabel(trades,closed){
+  if(!Array.isArray(trades)||!Number.isSafeInteger(closed)||closed<0||trades.length!==closed||
+      trades.some(trade=>!Array.isArray(trade?.unverifiedFundingHours)||
+        !Number.isFinite(trade.funding?.compound)||!Number.isFinite(trade.funding?.fixed)||
+        trade.unverifiedFundingHours.some(hour=>!Number.isSafeInteger(hour)||hour%HOUR!==0)))
+    return 'Geschlossene Trades · Funding-Abdeckung unbekannt';
+  const unresolved=new Set(trades.flatMap(trade=>trade.unverifiedFundingHours));
+  const affected=trades.filter(trade=>trade.unverifiedFundingHours.length>0).length;
+  const counts=affected+' '+(affected===1?'betroffener Trade':'betroffene Trades')+' · '+unresolved.size+(unresolved.size===1?' UTC-Stunde':' UTC-Stunden');
+  if(!unresolved.size)return 'Geschlossene Trades · Funding-Abdeckung vollständig · '+counts;
+  if(trades.some(trade=>!Number.isFinite(trade?.net?.compound)))
+    return 'Geschlossene Trades · realisierter PnL unbekannt · '+counts;
+  const pnl=trades.reduce((sum,trade)=>sum+trade.net.compound,0);
+  if(!Number.isFinite(pnl))return 'Geschlossene Trades · realisierter PnL unbekannt · '+counts;
+  return 'Geschlossene Trades · vorläufig realisierter PnL '+signedMoney.format(pnl)+' USDT · '+counts;
+}
+function compoundAccountPnlLabel(position){
+  if(!position)return 'Konto-PnL';
+  return 'Konto-PnL · offene Position: '+
+    (Array.isArray(position.unverifiedFundingHours)
+      ?position.unverifiedFundingHours.length?'Funding ungeklärt':'Funding-Abdeckung vollständig'
+      :'Funding-Abdeckung unbekannt');
+}
 function reviewProgress(minutes,closed,unit){
   if(!Number.isSafeInteger(minutes)||minutes<0||!Number.isSafeInteger(closed)||closed<0)
     return 'Bewertungsfortschritt unbekannt';
@@ -64,7 +88,7 @@ function reviewProgress(minutes,closed,unit){
   const missing=[time,trades&&trades+' '+countLabel].filter(Boolean);
   return missing.length?'Bis zur Bewertung · noch '+missing.join(' und '):'Stichprobe für die gemeinsame Bewertung erreicht';
 }
-function compoundRows(report,previous){
+export function compoundRows(report,previous){
   return ['Long','Short'].map(side=>{
     const bot=report.bots[side], a=bot.compound, fixed=bot.fixed;
     const details=document.createElement('details');
@@ -80,11 +104,13 @@ function compoundRows(report,previous){
       Number.isFinite(report.start) && report.cursor===report.start?'Erste Auswertung nach '+localTime.format(report.start+3600000)+' Wien':'Wartet');
     const pnl=document.createElement('strong');
     const net=number(a.equity)-1000;
-    pnl.textContent='PnL '+signedMoney.format(net)+' USDT';
+    pnl.textContent=compoundAccountPnlLabel(bot.position)+' '+signedMoney.format(net)+' USDT';
     pnl.className=net>0?'paper-gain':net<0?'paper-loss':'';
+    const funding=document.createElement('small');
+    funding.textContent=compoundFundingLabel(bot.trades,a.closed);
     const head=document.createElement('div');
     head.className='compound-head';
-    head.append(title,state,pnl);
+    head.append(title,state,pnl,funding);
     const metrics=document.createElement('div');
     metrics.className='compound-metrics';
     const balance=document.createElement('b'), risk=document.createElement('b');
@@ -115,7 +141,8 @@ function compoundRows(report,previous){
       stamp.textContent='Ausgewerteter Kerzenschluss · '+localTime.format(bot.decision.closeMs)+' Wien';
       details.append(stamp);
     }
-    const latest=bot.position||bot.trades?.at(-1);
+    const trades=bot.trades;
+    const latest=bot.position||(Array.isArray(trades)?trades.at(-1):null);
     if(latest){
       const stamp=ms=>localTime.format(ms)+' Wien';
       const entry=latest.at??latest.entryBar;
@@ -136,7 +163,6 @@ function compoundRows(report,previous){
     const difference=document.createElement('p');
     difference.textContent='Kontowert gegenüber Fixrisiko · '+signedMoney.format(number(a.equity)-number(fixed.equity))+' USDT';
     const review=document.createElement('p');
-    const trades=bot.trades;
     const verified=Array.isArray(trades)&&trades.length===a.closed
       ?trades.filter(t=>Array.isArray(t?.unverifiedFundingHours)&&t.unverifiedFundingHours.length===0&&
         Number.isFinite(t.funding?.compound)&&Number.isFinite(t.funding?.fixed)).length:null;
@@ -155,14 +181,14 @@ function compoundRows(report,previous){
     if(a.closed>0){
       const costs=document.createElement('p');
       if(Array.isArray(trades)&&trades.length===a.closed&&trades.every(t=>
-        Number.isFinite(t.fees?.compound)&&Number.isFinite(t.funding?.compound))){
+        Number.isFinite(t?.fees?.compound)&&Number.isFinite(t.funding?.compound))){
         const fees=trades.reduce((sum,t)=>sum+t.fees.compound,0);
         const funding=trades.reduce((sum,t)=>sum+t.funding.compound,0);
         costs.textContent='Geschlossene Compound-Trades · Gebühren '+amount.format(fees)+' USDT · modelliertes Funding '+amount.format(funding)+' USDT';
       }else costs.textContent='Kostenaufschlüsselung für geschlossene Trades unvollständig';
       details.append(costs);
       if(!Array.isArray(trades)||trades.length!==a.closed||trades.some(t=>
-        !Array.isArray(t.unverifiedFundingHours)||t.unverifiedFundingHours.length>0)){
+        !Array.isArray(t?.unverifiedFundingHours)||t.unverifiedFundingHours.length>0)){
         const warning=document.createElement('p');
         warning.textContent='Funding ungeklärt · betroffene Trades von der Rangliste ausgenommen';
         details.append(warning);
@@ -547,6 +573,46 @@ function shortRows(report){
   });
 }
 
+export function macdStatus(report,now,maxAgeMinutes){
+  if(report.mode!=='forward'||report.ordersPlaced!==false||report.replayResultsIncluded!==false)
+    throw Error('unexpected MACD report');
+  switch(report.status){
+    case 'collecting':
+      if(!Number.isSafeInteger(report.lastObservationAt)||report.lastObservationAt<=0||report.lastObservationAt>now+60000)
+        throw Error('invalid observation time');
+      return now-report.lastObservationAt>maxAgeMinutes*60000?['🟡','Stand veraltet']:['🟢','Sammelt Kerzen'];
+    case 'complete':return ['🔴','Sieben-Tage-Test beendet'];
+    case 'blocked_missing_bar':return ['🟡','Gestoppt · Kerze fehlt'];
+    case 'missed_observation_window':return ['🟡','Gestoppt · Beobachtungsfenster verpasst'];
+    case 'blocked_warmup_receipt_boundary':return ['🟡','Wartet auf vollständigen Startdatensatz'];
+    default:throw Error('unknown MACD status');
+  }
+}
+
+export function macdRows(report){
+  const note=document.createElement('p');
+  if(report.status==='blocked_warmup_receipt_boundary'){
+    note.textContent='Der Sieben-Tage-Vergleich hat noch nicht begonnen.';
+    return [note];
+  }
+  const {modeled,observed}=report.comparison;
+  if(modeled.basis!=='bar_open_proxy_not_observed_execution'||observed.basis!=='quote_observations'||
+      report.rules.funding!=='excluded')throw Error('unknown MACD valuation');
+  const strategy=modeled.crossover, baseline=modeled.baseline;
+  const bars=count(strategy.barCount), total=count(report.rules.forwardBars);
+  if(count(baseline.barCount)!==bars||bars>total||!total)throw Error('invalid MACD coverage');
+  const observations=count(observed.crossover.fillCount);
+  note.textContent=bars+' / '+total+' Viertelstundenkerzen · '+observations+' beobachtete MACD-Ausführungen';
+  if(observed.crossover.netPnl==null)note.textContent+=' · Beobachteter PnL offen';
+  else note.textContent+=' · Beobachteter PnL '+signedMoney.format(number(observed.crossover.netPnl))+' USDT';
+  if(!bars)return [note];
+  const openSide={0:'Flat',1:'Long offen','-1':'Short offen'}[strategy.openSide];
+  if(!openSide)throw Error('invalid MACD position');
+  const trades=openSide+' · '+count(strategy.longTrades)+' Long · '+count(strategy.shortTrades)+' Short · '+count(strategy.closedTradeCount)+' geschlossen';
+  return [row('MACD · Modell',number(strategy.netPnl),'USDT',trades+' · vor Funding'),
+    row('Buy-and-Hold · Modell',number(baseline.netPnl),'USDT','Gleicher Zeitraum · vor Funding'),note];
+}
+
 export function createOkxOverview(fibonacci){
   const root=document.createElement('section');
   root.id='okx-overview';
@@ -557,6 +623,7 @@ export function createOkxOverview(fibonacci){
   const groups=[
     ['Wallet-Trader · Paper','wallet-paper',walletRows,60],
     ['BTC Fib-Swing-Compounder · Paper','fib-swing-paper',swingRows,120],
+    ['BTC MACD · 15 min · Paper','btc-macd-forward',macdRows,30],
     ['BTC Volumen-Scalper · Paper','btc-scalp-paper',scalpRows,45],
     ['BTC Volumen-Daytrader · Paper','short-radar',daytraderRows,45],
     ['BTC Long/Short · Demo','okx-filter-demo',demoRows,90],
@@ -622,12 +689,21 @@ export function createOkxOverview(fibonacci){
         const response=await fetch(source+file+'.json?ref=paper-dashboard-data',{
           credentials:'omit',cache:'no-store',headers:{Accept:'application/vnd.github.raw+json'},signal:AbortSignal.timeout(10000)
         });
+        if(render===macdRows&&response.status===404){
+          delete section.dataset.openPosition;
+          status.textContent='Noch kein Paperbericht';
+          status.style.removeProperty('--status-tone');
+          rows.replaceChildren();
+          return;
+        }
         if(!response.ok)throw Error('response');
         const report=await response.json();
         const time=typeof report.asOf==='number'?report.asOf:Date.parse(report.asOf);
         if(!Number.isFinite(time)||time>Date.now()+60000)throw Error('timestamp');
         let label,light;
-        if(render===daytraderRows){
+        if(render===macdRows){
+          [light,label]=macdStatus(report,Date.now(),maxMinutes);
+        }else if(render===daytraderRows){
           const trend=report.marketTrend;
           if(!Number.isSafeInteger(trend?.closedAt)||trend.closedAt<=0||trend.closedAt>time)throw Error('signal timestamp');
           light='🟢';label='Aktiv';
