@@ -91,12 +91,11 @@ def _validate_state(state):
             not isinstance(admission_end, int) or admission_end % BAR or
             forward_start != admission_end + BAR or observation_end < admission_end):
         raise ValueError("invalid observation boundary")
-    if not isinstance(state.get("admittedAt"), int) or not (
-            admission_end <= state["admittedAt"] < admission_end + BAR):
+    if not isinstance(state.get("admittedAt"), int) or state["admittedAt"] < admission_end:
         raise ValueError("invalid admission observation time")
     observation_at = state.get("lastObservationAt")
-    if not isinstance(observation_at, int) or not (
-            observation_end <= observation_at < observation_end + BAR):
+    if (not isinstance(observation_at, int) or observation_at < observation_end or
+            state["admittedAt"] > observation_at):
         raise ValueError("invalid observation time")
     if not isinstance(state.get("signalObservations"), list):
         raise ValueError("invalid signal observations")
@@ -120,7 +119,7 @@ def _validate_state(state):
                 not isinstance(observed_at, int) or not isinstance(eligible_at, int) or
                 close_at < admission_end or close_at > observation_end or
                 observed_at < close_at or observed_at > state["lastObservationAt"] or
-                eligible_at != max(forward_start, (observed_at + BAR - 1) // BAR * BAR) or
+                eligible_at != max(forward_start, (observed_at // BAR + 1) * BAR) or
                 eligible_at >= state["forwardEnd"] or close_at in seen_signals):
             raise ValueError("invalid signal observation")
         seen_signals.add(close_at)
@@ -298,13 +297,10 @@ def advance(state, rows, end, observed_at=None):
     _validate_state(state)
     if end % BAR or end < state["lastObservedEnd"]:
         raise ValueError("invalid end boundary")
-    actual_observation_at = (
-        max(end, state["lastObservationAt"]) if observed_at is None else observed_at
-    )
-    if (not isinstance(actual_observation_at, int) or
-            not end <= actual_observation_at < end + BAR or
+    actual_observation_at = max(end, state["lastObservationAt"]) if observed_at is None else observed_at
+    if (not isinstance(actual_observation_at, int) or actual_observation_at < end or
             actual_observation_at < state["lastObservationAt"]):
-        raise ValueError("observation time must fall within the current bar")
+        raise ValueError("observation time precedes the requested boundary")
     end = min(end, state["forwardEnd"])
     normalized = _rows_by_time(rows)
     expected = list(range(state["lastBarAt"] + BAR, end, BAR))
@@ -326,7 +322,7 @@ def advance(state, rows, end, observed_at=None):
         signal_observed_at = close_at if observed_at is None else actual_observation_at
         eligible_at = max(
             state["forwardStart"],
-            (signal_observed_at + BAR - 1) // BAR * BAR,
+            (signal_observed_at // BAR + 1) * BAR,
         )
         if eligible_at < state["forwardEnd"]:
             state["signalObservations"].append({
@@ -411,12 +407,47 @@ def run(path, end):
             return result
         first = state["lastBarAt"] + BAR
         rows = history("BTC", "15m", first, min(end, state["forwardEnd"]))
+        receipt_at = int(time.time() * 1000)
     else:
-        first = end - WARMUP * BAR
-        warmup = history("BTC", "15m", first, end)
-        state = initialize(warmup, end, observed_at)
+        target_end = end
+        state = None
+        for _ in range(4):
+            first = target_end - WARMUP * BAR
+            warmup = history("BTC", "15m", first, target_end)
+            receipt_at = int(time.time() * 1000)
+            receipt_end = receipt_at // BAR * BAR
+            if receipt_end == target_end:
+                state = initialize(warmup, target_end, receipt_at)
+                end = target_end
+                break
+            if receipt_end < target_end:
+                break
+            target_end = receipt_end
+        if state is None:
+            return {
+                "mode": "forward",
+                "ordersPlaced": False,
+                "replayResultsIncluded": False,
+                "status": "blocked_warmup_receipt_boundary",
+                "requestedEndExclusive": observed_end,
+                "receiptAt": receipt_at,
+                "receiptBoundary": receipt_at // BAR * BAR,
+                "comparison": {
+                    "modeled": {
+                        "basis": "bar_open_proxy_not_observed_execution",
+                        "crossover": {"tradeCount": 0, "netPnl": None},
+                        "baseline": {"tradeCount": 0, "netPnl": None},
+                    },
+                    "observed": {
+                        "basis": "quote_observations",
+                        "quoteCount": 0,
+                        "crossover": {"fillCount": 0, "netPnl": None, "pnlStatus": "unavailable"},
+                        "baseline": {"fillCount": 0, "netPnl": None, "pnlStatus": "unavailable"},
+                    },
+                },
+            }
         rows = {}
-    result = advance(state, rows, end, observed_at)
+    result = advance(state, rows, end, receipt_at)
     if result["status"] == "blocked_missing_bar":
         state["stoppedStatus"] = "blocked_missing_bar"
         state["stoppedAt"] = end

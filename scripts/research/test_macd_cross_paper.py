@@ -42,7 +42,7 @@ class MacdCrossPaperTest(unittest.TestCase):
         self.assertGreater(result["shortSignals"], 0)
         self.assertGreater(result["longTrades"], 0)
         self.assertGreater(result["shortTrades"], 0)
-        self.assertTrue(all(trade["entryAt"] == trade["signalCloseAt"] for trade in result["trades"]))
+        self.assertTrue(all(trade["entryAt"] == trade["signalCloseAt"] + BAR for trade in result["trades"]))
         self.assertTrue(all(trade["entryAt"] < trade["exitAt"] for trade in result["trades"]))
         for trade in result["trades"]:
             self.assertAlmostEqual(
@@ -203,7 +203,9 @@ class MacdCrossPaperTest(unittest.TestCase):
             path = Path(directory) / "forward.json"
             with patch.object(
                     macd_cross_paper.time, "time",
-                    side_effect=[(start + 1) / 1000, (end + 1) / 1000]), \
+                    side_effect=[
+                        (start + 1) / 1000, (start + 1) / 1000, (end + 1) / 1000,
+                    ]), \
                     patch.object(macd_cross_paper, "history", return_value=rows) as get_history:
                 first = macd_cross_paper.run(path, start)
                 self.assertEqual(first["status"], "collecting")
@@ -225,7 +227,10 @@ class MacdCrossPaperTest(unittest.TestCase):
             path = Path(directory) / "forward.json"
             with patch.object(
                     macd_cross_paper.time, "time",
-                    side_effect=[(current + 1) / 1000, (current + 1) / 1000]), \
+                    side_effect=[
+                        (current + 1) / 1000, (current + 1) / 1000,
+                        (current + 1) / 1000,
+                    ]), \
                     patch.object(macd_cross_paper, "history", return_value=warmup(current)):
                 with self.assertRaisesRegex(ValueError, "current observation boundary"):
                     macd_cross_paper.run(path, start)
@@ -310,6 +315,95 @@ class MacdCrossPaperTest(unittest.TestCase):
                 previous = forward_rows[stamp][4]
             else:
                 self.fail("observed signal did not produce its explicitly modeled next-open outcome")
+
+    def test_warmup_fetch_crossing_boundary_refetches_before_admission(self):
+        first_end = 2_000_000_000_000 // BAR * BAR
+        receipt_end = first_end + BAR
+        now = {"value": first_end + BAR - 500}
+        fetched_ends = []
+
+        def candles(_symbol, _bar, first, end):
+            fetched_ends.append(end)
+            now["value"] = end + BAR + 500 if len(fetched_ends) == 1 else end + 1_000
+            return warmup(end)
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "forward.json"
+            with patch.object(
+                    macd_cross_paper.time, "time",
+                    side_effect=lambda: now["value"] / 1000), \
+                    patch.object(macd_cross_paper, "history", side_effect=candles):
+                report = macd_cross_paper.run(path, first_end)
+            state = load_state(path)
+
+        self.assertEqual(fetched_ends, [first_end, receipt_end])
+        self.assertEqual(report["status"], "collecting")
+        self.assertEqual(report["forwardStart"], receipt_end + BAR)
+        self.assertEqual(report["admittedAt"], receipt_end + 1_000)
+        self.assertEqual(state["admissionEnd"], receipt_end)
+        self.assertEqual(state["lastObservationAt"], receipt_end + 1_000)
+        self.assertEqual(report["comparison"]["modeled"]["crossover"]["barCount"], 0)
+
+    def test_signal_fetch_crossing_boundary_defers_and_persists_eligibility(self):
+        end = 2_000_000_000_000 // BAR * BAR
+        admission_end = end - BAR
+        state = initialize(
+            {stamp: candle(stamp, 100, 100)
+             for stamp in range(admission_end - WARMUP * BAR, admission_end, BAR)},
+            admission_end,
+            admission_end + 1_000,
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "forward.json"
+            save_state(path, state)
+            now = {"value": end + BAR - 500}
+
+            def signal_candles(_symbol, _bar, first, stop):
+                now["value"] = end + BAR + 500
+                return {
+                    end - BAR: candle(end - BAR, 100, 90)
+                } if first <= end - BAR < stop else {}
+
+            with patch.object(
+                    macd_cross_paper.time, "time",
+                    side_effect=lambda: now["value"] / 1000), \
+                    patch.object(macd_cross_paper, "history", side_effect=signal_candles):
+                report = macd_cross_paper.run(path, end)
+
+            pending = report["comparison"]["modeled"]["crossover"]["pendingSignal"]
+            self.assertEqual(pending["signalCloseAt"], end)
+            self.assertEqual(pending["observedAt"], end + BAR + 500)
+            self.assertEqual(pending["eligibleBarAt"], end + 2 * BAR)
+            self.assertGreater(pending["eligibleBarAt"], pending["observedAt"])
+            self.assertEqual(report["comparison"]["observed"]["crossover"]["fillCount"], 0)
+            self.assertIsNone(report["comparison"]["observed"]["crossover"]["netPnl"])
+
+            saved = load_state(path)
+            self.assertEqual(saved["signalObservations"][0], pending)
+            next_end = end + BAR
+            now["value"] = next_end + 1_000
+
+            def next_candles(_symbol, _bar, first, stop):
+                return {
+                    next_end - BAR: candle(next_end - BAR, 90, 80)
+                } if first <= next_end - BAR < stop else {}
+
+            with patch.object(
+                    macd_cross_paper.time, "time",
+                    side_effect=lambda: now["value"] / 1000), \
+                    patch.object(macd_cross_paper, "history", side_effect=next_candles):
+                restarted = macd_cross_paper.run(path, next_end)
+            reloaded = load_state(path)
+            persisted_pending = next(
+                item for item in reloaded["signalObservations"]
+                if item["signalCloseAt"] == end
+            )
+            self.assertEqual(persisted_pending, pending)
+            self.assertEqual(
+                restarted["comparison"]["modeled"]["crossover"]["pendingSignal"],
+                pending,
+            )
+            self.assertEqual(restarted["comparison"]["modeled"]["crossover"]["tradeCount"], 0)
 
 
 if __name__ == "__main__":
