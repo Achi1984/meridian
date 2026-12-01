@@ -1,6 +1,5 @@
 """Compare paired BTC scalper timeout exits from a local paper report."""
 import argparse
-from collections import defaultdict
 from datetime import datetime, timezone
 import json
 import math
@@ -9,6 +8,7 @@ from pathlib import Path
 
 UTC_EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
 ARMS = ("10", "20")
+BAR_MS = 60_000
 
 
 def parse_utc(value):
@@ -42,6 +42,7 @@ def _trade_key(trade):
     entry = trade.get("entry")
     side = trade.get("side")
     exit_bar = trade.get("exitBar")
+    exit_at = trade.get("exitAt")
     exit_price = trade.get("exit")
     pnl = trade.get("pnl")
     reason = trade.get("reason")
@@ -53,6 +54,7 @@ def _trade_key(trade):
         or isinstance(side, bool)
         or not _integer_timestamp(exit_bar)
         or exit_bar < at
+        or ("exitAt" in trade and (not _integer_timestamp(exit_at) or exit_at < exit_bar))
         or not _finite_number(exit_price)
         or exit_price <= 0
         or not _finite_number(pnl)
@@ -61,6 +63,35 @@ def _trade_key(trade):
     ):
         return None
     return at, side, entry
+
+
+def _journal_coverage(state, start_us):
+    trades = state["trades"]
+    closed = state.get("closed")
+    retained_times = [
+        trade["at"]
+        for trade in trades
+        if isinstance(trade, dict) and _integer_timestamp(trade.get("at"))
+    ]
+    earliest = min(retained_times) if retained_times else None
+    coverage = {
+        "closed_count": closed if _integer_timestamp(closed) and closed >= 0 else None,
+        "retained_count": len(trades),
+        "truncated_closed_count": None,
+        "earliest_retained_entry_at": earliest,
+        "status": "unknown",
+    }
+    if not _integer_timestamp(closed) or closed < len(trades):
+        return coverage
+    truncated = closed - len(trades)
+    coverage["truncated_closed_count"] = truncated
+    if truncated == 0:
+        coverage["status"] = "complete"
+    elif earliest is not None and start_us >= earliest * 1000:
+        coverage["status"] = "complete"
+    else:
+        coverage["status"] = "ambiguous_truncated_journal"
+    return coverage
 
 
 def _arm_rows(state, start_us, end_us):
@@ -83,7 +114,12 @@ def _arm_rows(state, start_us, end_us):
         if key is None:
             incomplete += 1
             continue
-        if not start_us <= key[0] * 1000 <= end_us or not start_us <= trade["exitBar"] * 1000 <= end_us:
+        exit_at = trade.get("exitAt", trade["exitBar"] + BAR_MS)
+        if exit_at * 1000 > end_us:
+            if trade["exitBar"] * 1000 <= end_us:
+                incomplete += 1
+            continue
+        if not start_us <= key[0] * 1000 <= end_us or not start_us <= exit_at * 1000 <= end_us:
             continue
         rows.setdefault(key, []).append(trade)
 
@@ -93,7 +129,7 @@ def _arm_rows(state, start_us, end_us):
             incomplete += 1
         elif start_us <= position["at"] * 1000 <= end_us:
             incomplete += 1
-    return rows, incomplete
+    return rows, incomplete, _journal_coverage(state, start_us)
 
 
 def compare_report(report, start, end):
@@ -116,8 +152,9 @@ def compare_report(report, start, end):
     start_us, end_us = _epoch_microseconds(start), _epoch_microseconds(end)
     rows = {}
     incomplete = {}
+    coverage = {}
     for name in ARMS:
-        rows[name], incomplete[name] = _arm_rows(arms[name], start_us, end_us)
+        rows[name], incomplete[name], coverage[name] = _arm_rows(arms[name], start_us, end_us)
 
     ambiguous_keys = {
         key
@@ -151,6 +188,21 @@ def compare_report(report, start, end):
     else:
         net = {"10": None, "20": None}
         difference = None
+    coverage_statuses = {arm["status"] for arm in coverage.values()}
+    if "ambiguous_truncated_journal" in coverage_statuses:
+        coverage_status = "ambiguous_truncated_journal"
+    elif "unknown" in coverage_statuses:
+        coverage_status = "unknown"
+    else:
+        coverage_status = "complete"
+    if not paired_keys:
+        evidence = "insufficient_evidence"
+    elif coverage_status == "ambiguous_truncated_journal":
+        evidence = "ambiguous_coverage"
+    elif coverage_status == "unknown":
+        evidence = "coverage_unknown"
+    else:
+        evidence = "paired"
 
     return {
         "window": {
@@ -165,7 +217,8 @@ def compare_report(report, start, end):
         "unmatched_closed": unmatched,
         "incomplete": incomplete,
         "ambiguous": ambiguous,
-        "evidence": "paired" if paired_keys else "insufficient_evidence",
+        "coverage": {"status": coverage_status, "arms": coverage},
+        "evidence": evidence,
     }
 
 

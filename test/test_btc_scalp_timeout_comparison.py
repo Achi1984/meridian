@@ -41,14 +41,14 @@ class BtcScalpTimeoutComparisonTests(unittest.TestCase):
             "pnl": 1,
         }
         report = {"timeoutComparison": {"arms": {
-            "10": {"trades": [trade]},
-            "20": {"trades": [dict(trade)]},
+            "10": {"closed": 1, "trades": [trade]},
+            "20": {"closed": 1, "trades": [dict(trade)]},
         }}}
 
         for bounds, expected_pairs in [
-            (("1970-01-01T00:00:01Z", "1970-01-01T00:00:02Z"), 1),
-            (("1970-01-01T00:00:01.001Z", "1970-01-01T00:00:02Z"), 0),
-            (("1970-01-01T00:00:01Z", "1970-01-01T00:00:01.999Z"), 0),
+            (("1970-01-01T00:00:01Z", "1970-01-01T00:01:01.999Z"), 0),
+            (("1970-01-01T00:00:01Z", "1970-01-01T00:01:02Z"), 1),
+            (("1970-01-01T00:00:01.001Z", "1970-01-01T00:01:02Z"), 0),
         ]:
             with self.subTest(bounds=bounds):
                 result = REPORT.compare_report(report, *bounds)
@@ -57,6 +57,58 @@ class BtcScalpTimeoutComparisonTests(unittest.TestCase):
                     result["evidence"],
                     "paired" if expected_pairs else "insufficient_evidence",
                 )
+
+    def test_exit_bar_must_be_complete_before_the_window_end(self):
+        trade = {
+            "at": 60000,
+            "entry": 10,
+            "side": 1,
+            "exitBar": 120000,
+            "exit": 11,
+            "reason": "timeout",
+            "pnl": 1,
+        }
+        report = {"timeoutComparison": {"arms": {
+            "10": {"closed": 1, "trades": [trade]},
+            "20": {"closed": 1, "trades": [dict(trade)]},
+        }}}
+
+        for end, expected_pairs in [
+            ("1970-01-01T00:02:00Z", 0),
+            ("1970-01-01T00:02:59.999Z", 0),
+            ("1970-01-01T00:03:00Z", 1),
+        ]:
+            with self.subTest(end=end):
+                result = REPORT.compare_report(
+                    report, "1970-01-01T00:01:00Z", end
+                )
+                self.assertEqual(result["paired_count"], expected_pairs)
+                self.assertEqual(
+                    result["incomplete"],
+                    {"10": int(not expected_pairs), "20": int(not expected_pairs)},
+                )
+
+    def test_precise_exit_timestamp_can_be_used_without_waiting_for_bar_close(self):
+        trade = {
+            "at": 60000,
+            "entry": 10,
+            "side": 1,
+            "exitBar": 120000,
+            "exitAt": 121000,
+            "exit": 11,
+            "reason": "stop",
+            "pnl": 1,
+        }
+        report = {"timeoutComparison": {"arms": {
+            "10": {"closed": 1, "trades": [trade]},
+            "20": {"closed": 1, "trades": [dict(trade)]},
+        }}}
+
+        result = REPORT.compare_report(
+            report, "1970-01-01T00:01:00Z", "1970-01-01T00:02:01Z"
+        )
+
+        self.assertEqual(result["paired_count"], 1)
 
     def test_ambiguous_duplicate_entry_is_excluded_from_all_pair_counts(self):
         trade = {
@@ -69,12 +121,12 @@ class BtcScalpTimeoutComparisonTests(unittest.TestCase):
             "pnl": 1,
         }
         report = {"timeoutComparison": {"arms": {
-            "10": {"trades": [trade, dict(trade)]},
-            "20": {"trades": [dict(trade)]},
+            "10": {"closed": 2, "trades": [trade, dict(trade)]},
+            "20": {"closed": 1, "trades": [dict(trade)]},
         }}}
 
         result = REPORT.compare_report(
-            report, "1970-01-01T00:00:01Z", "1970-01-01T00:00:02Z"
+            report, "1970-01-01T00:00:01Z", "1970-01-01T00:01:02Z"
         )
 
         self.assertEqual(result["paired_count"], 0)
@@ -87,8 +139,8 @@ class BtcScalpTimeoutComparisonTests(unittest.TestCase):
     def test_incomplete_closed_and_open_rows_are_identified(self):
         open_position = {"at": 1500, "entry": 10, "side": 1}
         report = {"timeoutComparison": {"arms": {
-            "10": {"trades": [{"at": 1500, "entry": 10}], "position": open_position},
-            "20": {"trades": []},
+            "10": {"closed": 1, "trades": [{"at": 1500, "entry": 10}], "position": open_position},
+            "20": {"closed": 0, "trades": []},
         }}}
 
         result = REPORT.compare_report(
@@ -97,6 +149,38 @@ class BtcScalpTimeoutComparisonTests(unittest.TestCase):
 
         self.assertEqual(result["incomplete"], {"10": 2, "20": 0})
         self.assertEqual(result["evidence"], "insufficient_evidence")
+
+    def test_truncated_journal_is_ambiguous_only_for_windows_before_retained_history(self):
+        retained = [
+            {
+                "at": at,
+                "entry": 10,
+                "side": 1,
+                "exitBar": at + 60000,
+                "exit": 11,
+                "reason": "stop",
+                "pnl": 1,
+            }
+            for at in (120000, 240000)
+        ]
+        report = {"timeoutComparison": {"arms": {
+            "10": {"closed": 3, "trades": retained},
+            "20": {"closed": 2, "trades": [dict(row) for row in retained]},
+        }}}
+
+        older = REPORT.compare_report(
+            report, "1970-01-01T00:01:00Z", "1970-01-01T00:06:00Z"
+        )
+        recent = REPORT.compare_report(
+            report, "1970-01-01T00:02:00Z", "1970-01-01T00:06:00Z"
+        )
+
+        self.assertEqual(older["coverage"]["status"], "ambiguous_truncated_journal")
+        self.assertEqual(older["coverage"]["arms"]["10"]["truncated_closed_count"], 1)
+        self.assertEqual(older["evidence"], "ambiguous_coverage")
+        self.assertEqual(recent["coverage"]["status"], "complete")
+        self.assertEqual(recent["evidence"], "paired")
+
 
     def test_non_utc_window_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "must use UTC"):
