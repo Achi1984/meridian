@@ -512,9 +512,11 @@ export function carryRows(report,previous){
   const active=[], cash=[];
   for(const [key,name] of [['always','Durchgehend abgesichert'],['filtered','Mit Funding-Filter']]){
     const a=report.accounts?.[key]??{};
-    const quantity=carryValue(a.quantity),open=quantity===null||quantity>0;
+    const planned=report.phase==='planned';
+    const quantity=planned?null:carryValue(a.quantity),open=quantity===null||quantity>0;
     const funding=carryValue(a.funding),basis=carryValue(a.basis),costs=carryValue(a.costs);
-    const exitReserve=carryValue(a.exitReserve),pnl=carryValue(a.pnl),equity=carryValue(a.equity);
+    const exitReserve=carryValue(a.exitReserve),pnl=planned?null:carryValue(a.pnl);
+    const equity=planned?null:carryValue(a.equity);
     const cashBenchmark=carryValue(a.cashBenchmark),holdBenchmark=carryValue(a.holdBenchmark);
     const components=[funding,basis,costs,exitReserve];
     const reconciled=components.every(value=>value!==null)?funding+basis-costs-exitReserve:null;
@@ -522,7 +524,7 @@ export function carryRows(report,previous){
       Math.abs(reconciled-pnl)<=1e-12*Math.max(1,Math.abs(reconciled),Math.abs(pnl));
     const missing=[quantity,...components,pnl,equity,cashBenchmark,holdBenchmark].some(value=>value===null);
     const reasons=[];
-    if(report.phase==='planned')reasons.push('geplant');
+    if(planned)reasons.push('geplant');
     if(missing)reasons.push('Werte fehlen');
     if(reconciled!==null&&pnl!==null&&!consistent)reasons.push('Modellabgleich widersprüchlich');
     const status=reasons.length?'Abdeckung unvollständig · '+reasons.join(', '):'Abgleich vollständig';
@@ -530,7 +532,7 @@ export function carryRows(report,previous){
       (unsigned?amount.format(value).replace(/^\+/,''):amount.format(value))+' USDT';
     const detail=(quantity===null?'Positionsstatus unbekannt':open?'BTC Spot + Short':'Cash')+
       ' · Konto '+(equity===null?'nicht verfügbar':money.format(equity)+' USDT')+
-      ' · '+(Number.isSafeInteger(a.settlementsHeld)&&a.settlementsHeld>=0?a.settlementsHeld:'unbekannt')+
+      ' · '+(!planned&&Number.isSafeInteger(a.settlementsHeld)&&a.settlementsHeld>=0?a.settlementsHeld:'unbekannt')+
       ' Funding-Abrechnungen';
     const accounting='Kumuliert · Funding '+shown(funding)+' · Basis '+shown(basis)+
       ' · angefallene Modellkosten '+shown(costs,true)+

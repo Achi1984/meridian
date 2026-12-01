@@ -71,6 +71,11 @@ test('contradictory component totals do not replace reported PnL',t=>{
 
 test('planned reports always show incomplete coverage',t=>{
   const accounts=structuredClone(frozen.accounts);
-  const [row]=render(t,{phase:'planned',accounts});
-  assert.match(row.children[3].textContent,/Abdeckung unvollständig · geplant/);
+  const rows=render(t,{phase:'planned',accounts});
+  assert.equal(rows.length,2);
+  for(const row of rows){
+    assert.equal(row.children[1].textContent,'PnL nicht verfügbar');
+    assert.match(row.children[2].textContent,/Positionsstatus unbekannt · Konto nicht verfügbar · unbekannt Funding-Abrechnungen/);
+    assert.match(row.children[3].textContent,/Abdeckung unvollständig · geplant/);
+  }
 });
