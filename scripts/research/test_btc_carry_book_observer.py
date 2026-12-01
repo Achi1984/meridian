@@ -1,4 +1,7 @@
 import copy
+import contextlib
+import io
+import subprocess
 import unittest
 from unittest.mock import patch
 
@@ -25,6 +28,12 @@ def ref(action="entry", qty=.025):
     return {"slot": SLOT, "action": action, "quantityBtc": qty,
             "spotInstrument": obs.SPOT, "swapInstrument": obs.SWAP,
             "spotOpen": 100, "swapOpen": 101}
+
+
+def journal():
+    result = obs.new_journal(SLOT - 120_001)
+    result["armedAt"] = SLOT - 100_000
+    return result
 
 
 class ObserverTest(unittest.TestCase):
@@ -56,18 +65,20 @@ class ObserverTest(unittest.TestCase):
         p = list(pair()); p[1]["raw"]["ts"] = str(SLOT + 4000); p[1]["observedAt"] = SLOT + 4000; cases.append(p)
         p = list(pair()); p[1]["instrument"] = obs.SPOT; cases.append(p)
         p = list(pair()); p[2]["valid"] = False; cases.append(p)
+        p = list(pair()); p[0]["raw"]["bids"][0][0] = "1e1000"; cases.append(p)
+        p = list(pair()); p[0]["raw"]["bids"][0][1] = "1e-1000"; cases.append(p)
         for value in cases:
             with self.subTest(value=value):
                 self.assertEqual(obs.capture(SLOT, value)["status"], "unresolved")
 
     def test_restart_missed_no_backdating_and_zero_activity(self):
-        journal = obs.new_journal(SLOT - 1)
-        self.assertEqual(journal["start"], SLOT)
-        self.assertEqual(obs.report(journal, {})["counts"]["expectedDecisions"], 0)
-        obs.advance(journal, SLOT + obs.CONFIG["windowMs"] + 1,
+        state = journal()
+        self.assertEqual(state["start"], SLOT)
+        self.assertEqual(obs.report(state, {})["counts"]["expectedDecisions"], 0)
+        obs.advance(state, SLOT + obs.CONFIG["windowMs"] + 1,
                     lambda: self.fail("late observations forbidden"))
-        self.assertEqual(journal["slots"][0]["status"], "missed")
-        restored = copy.deepcopy(journal)
+        self.assertEqual(state["slots"][0]["status"], "missed")
+        restored = copy.deepcopy(state)
         def next_pair():
             return (book(obs.SPOT, stamp=SLOT + carry.PERIOD + 500, observed=SLOT + carry.PERIOD + 700),
                     book(obs.SWAP, stamp=SLOT + carry.PERIOD + 500, observed=SLOT + carry.PERIOD + 700),
@@ -83,14 +94,15 @@ class ObserverTest(unittest.TestCase):
 
     def test_multiple_skipped_slots_and_inclusive_end(self):
         final = carry.END + carry.HOUR
-        journal = obs.new_journal(final - 2 * carry.PERIOD - 1)
-        obs.advance(journal, final + obs.CONFIG["windowMs"] + 1,
+        state = obs.new_journal(final - 2 * carry.PERIOD - 120_001)
+        state["armedAt"] = state["createdAt"] + 1
+        obs.advance(state, final + obs.CONFIG["windowMs"] + 1,
                     lambda: self.fail("missed slot must not be sampled"))
-        self.assertEqual([x["slot"] for x in journal["slots"]],
+        self.assertEqual([x["slot"] for x in state["slots"]],
                          [final - 2 * carry.PERIOD, final - carry.PERIOD, final])
-        self.assertTrue(all(x["status"] == "missed" for x in journal["slots"]))
-        obs.advance(journal, final + 3 * carry.PERIOD, lambda: self.fail("past end"))
-        self.assertEqual(len(journal["slots"]), 3)
+        self.assertTrue(all(x["status"] == "missed" for x in state["slots"]))
+        obs.advance(state, final + 3 * carry.PERIOD, lambda: self.fail("past end"))
+        self.assertEqual(len(state["slots"]), 3)
 
     def test_exact_matching(self):
         record = obs.capture(SLOT, pair())
@@ -101,9 +113,9 @@ class ObserverTest(unittest.TestCase):
             reference[key] = value
             with self.assertRaises(ValueError):
                 obs.compare(record, reference)
-        journal = obs.new_journal(SLOT - 1)
-        journal["slots"].append(record)
-        counts = obs.report(journal, {SLOT: ref()})["counts"]
+        state = journal()
+        state["slots"].append(record)
+        counts = obs.report(state, {SLOT: ref()})["counts"]
         self.assertEqual((counts["expectedDecisions"], counts["validPairs"], counts["eligibleActions"],
                           counts["matchedActions"], counts["partialMatches"]), (1, 1, 1, 1, 1))
 
@@ -159,20 +171,56 @@ class ObserverTest(unittest.TestCase):
         self.assertEqual(obs.capture(SLOT, result)["status"], "unresolved")
 
     def test_publish_refuses_lost_or_changed_journal(self):
-        journal = obs.new_journal(SLOT - 1)
-        journal["references"] = {}
+        state = journal()
+        state["references"] = {}
         source = {publisher.JOURNAL: {"blob": "prior", "revision": "a"},
                   publisher.REPORT: {"blob": "prior-report", "revision": "a"}}
         changed = copy.deepcopy(source)
         changed[publisher.JOURNAL]["revision"] = "b"
         with patch.object(publisher, "snapshot", return_value=("head", changed)):
             with self.assertRaisesRegex(ValueError, "changed"):
-                publisher.publish("owner/repo", "head", source, journal)
+                publisher.publish("owner/repo", "head", source, state)
         tree = {"truncated": False, "tree": []}
         with patch.object(publisher, "api", side_effect=[{"object": {"sha": "h"}}, {"tree": {"sha": "t"}},
                                                         tree, [{"sha": "old"}]]):
             with self.assertRaisesRegex(ValueError, "history lost"):
                 publisher.snapshot("owner/repo")
+
+    def test_publication_crosses_slot_and_rechecks(self):
+        state = journal()
+        state["references"] = {}
+        advance = obs.advance
+        with patch.object(publisher, "restore", return_value=("h", {}, state)), \
+                patch.object(publisher, "publish", return_value=("h", {})), \
+                patch.object(publisher, "now_ms", side_effect=[SLOT - 1, SLOT + 100, SLOT + 101, SLOT + 102]), \
+                patch.object(obs, "advance", side_effect=lambda state, now: advance(state, now, pair)), \
+                patch.object(obs, "references", side_effect=ValueError("not ready")), \
+                contextlib.redirect_stdout(io.StringIO()):
+            publisher.run("owner/repo")
+        self.assertEqual(len(state["slots"]), 1)
+        self.assertEqual(state["slots"][0]["status"], "eligible")
+
+    def test_initial_publication_crosses_start(self):
+        state = obs.new_journal(SLOT - 120_001)
+        state["armedAt"] = SLOT + 1
+        obs.advance(state, SLOT + 1000, lambda: self.fail("cannot collect before declaration"))
+        self.assertEqual(state["slots"][0]["status"], "missed")
+        self.assertEqual(state["slots"][0]["reason"], "cohort not armed before slot")
+
+    def test_unrelated_branch_updates_retry(self):
+        state = journal()
+        state["references"] = {}
+        source = {publisher.JOURNAL: {"blob": "a", "revision": "r"},
+                  publisher.REPORT: {"blob": "b", "revision": "r"}}
+        target = {
+            publisher.JOURNAL: {"blob": publisher.git_blob(publisher.encode(state)), "revision": "new"},
+            publisher.REPORT: {"blob": publisher.git_blob(publisher.encode(obs.report(state, {}))), "revision": "new"},
+        }
+        with patch.object(publisher, "snapshot", side_effect=[("h1", source), ("h2", source), ("h3", target)]), \
+                patch.object(publisher, "commit_files", side_effect=[subprocess.CalledProcessError(1, "gh"), "h3"]) as commit:
+            head, result = publisher.publish("owner/repo", "h0", source, state)
+        self.assertEqual((head, result), ("h3", target))
+        self.assertEqual([call.args[1] for call in commit.call_args_list], ["h1", "h2"])
 
 
 if __name__ == "__main__":

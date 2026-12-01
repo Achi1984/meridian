@@ -87,12 +87,18 @@ def run(repo):
     head, source, journal = restore(repo)
     # Persist the immutable forward start and tolerances before any collection.
     head, source = publish(repo, head, source, journal)
+    if journal["armedAt"] is None:
+        journal["armedAt"] = now_ms()
+        head, source = publish(repo, head, source, journal)
     observer.advance(journal, now_ms())
     head, source = publish(repo, head, source, journal)
     next_slot = journal["start"] + len(journal["slots"]) * observer.carry.PERIOD
     delay = next_slot - now_ms()
     if next_slot <= observer.carry.END + observer.carry.HOUR and 0 < delay <= 20 * 60_000:
         time.sleep(delay / 1000)
+        observer.advance(journal, now_ms())
+        head, source = publish(repo, head, source, journal)
+    elif next_slot <= observer.carry.END + observer.carry.HOUR and delay <= 0:
         observer.advance(journal, now_ms())
         head, source = publish(repo, head, source, journal)
     # Quote collection/publication never depends on historical retrieval succeeding.

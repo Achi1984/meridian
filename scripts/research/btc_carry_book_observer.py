@@ -18,9 +18,11 @@ CONFIG = {
 
 
 def new_journal(now):
+    # Leave time to publish the cohort before its first decision.
+    earliest = now + 120_000
     first = max(carry.START + carry.HOUR,
-                ((now - carry.HOUR) // carry.PERIOD + 1) * carry.PERIOD + carry.HOUR)
-    return {"config": CONFIG.copy(), "createdAt": now, "start": first, "slots": []}
+                ((earliest - carry.HOUR) // carry.PERIOD + 1) * carry.PERIOD + carry.HOUR)
+    return {"config": CONFIG.copy(), "createdAt": now, "start": first, "armedAt": None, "slots": []}
 
 
 def validate(journal):
@@ -33,6 +35,9 @@ def validate(journal):
     slots = journal.get("slots")
     if not isinstance(slots, list):
         raise ValueError("invalid observer slots")
+    armed = journal.get("armedAt")
+    if (armed is not None and (type(armed) is not int or armed < journal["createdAt"])) or (slots and armed is None):
+        raise ValueError("invalid observer arming time")
     for i, record in enumerate(slots):
         if record.get("slot") != start + i * carry.PERIOD or record["slot"] > carry.END + carry.HOUR:
             raise ValueError("invalid observer slot sequence")
@@ -89,8 +94,10 @@ def normalize(book, slot):
         price, quantity = map(Decimal, raw[side][0][:2])
         if not price.is_finite() or not quantity.is_finite() or price <= 0 or quantity <= 0:
             raise ValueError("invalid book level")
-        out[side] = {"price": float(price), "quantityBtc": float(quantity * factor),
-                     "venueQuantity": float(quantity)}
+        price_float, btc_float, venue_float = float(price), float(quantity * factor), float(quantity)
+        if not all(math.isfinite(value) and value > 0 for value in (price_float, btc_float, venue_float)):
+            raise ValueError("unrepresentable book level")
+        out[side] = {"price": price_float, "quantityBtc": btc_float, "venueQuantity": venue_float}
     if out["bids"]["price"] >= out["asks"]["price"]:
         raise ValueError("crossed book")
     return out
@@ -117,9 +124,13 @@ def capture(slot, pair):
 
 def advance(journal, now, fetch_pair=read_pair):
     validate(journal)
+    if journal["armedAt"] is None:
+        raise ValueError("observer must be armed after initial publication")
     slot = journal["start"] + len(journal["slots"]) * carry.PERIOD
     while slot <= min(now, carry.END + carry.HOUR):
-        if now > slot + CONFIG["windowMs"]:
+        if slot <= journal["armedAt"]:
+            journal["slots"].append({"slot": slot, "status": "missed", "reason": "cohort not armed before slot"})
+        elif now > slot + CONFIG["windowMs"]:
             journal["slots"].append({"slot": slot, "status": "missed", "reason": "observation window elapsed"})
         else:
             journal["slots"].append(capture(slot, fetch_pair()))
@@ -235,5 +246,5 @@ def report(journal, refs):
             counts["unresolvedDecisions"] += 1
         rows.append(row)
     return {"label": "Prospective public OKX paper top-of-book observation — not fills or PnL",
-            "config": journal["config"], "createdAt": journal["createdAt"],
+            "config": journal["config"], "createdAt": journal["createdAt"], "armedAt": journal["armedAt"],
             "start": journal["start"], "counts": counts, "slots": rows}
