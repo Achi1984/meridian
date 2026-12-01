@@ -36,8 +36,11 @@ cases. Previously detected alerts are not re-enrolled. The source remains the
 existing dynamic top-loss universe plus WLFI; scanner errors, universe errors,
 missed quarter-hours and its bounded 24-hour backfill make the population
 incomplete and are not zero-signal observations. Coverage records contain scan
-errors and gap boundaries; scanner selection and publication failures can also
-leave unobservable alerts. Alerts first detected after enrollment are excluded.
+errors and gap boundaries. The first regular post-window scan records any
+uncovered tail through the end as a gap, including an entirely missed window;
+it does not assert that a scan occurred at the end. Scanner selection and
+publication failures can also leave unobservable alerts. Alerts first detected
+after enrollment are excluded.
 Events enrolled before the end continue maturing after it.
 
 ## Rules

@@ -184,6 +184,10 @@ def observe(previous, new_alerts, scan_end, scan_errors, book, read, clock=None,
         record = dict(close=scan_end, errors=copy.deepcopy(scan_errors))
         if not coverage or coverage[-1] != record:
             coverage.append(record)
+    elif scan_end is not None and scan_end > PROTOCOL["end"]:
+        last_close = coverage[-1]["close"] if coverage else PROTOCOL["start"]-BAR
+        if last_close < PROTOCOL["end"]:
+            coverage.append(dict(close=PROTOCOL["end"], gapAfter=last_close))
 
     # Exits are processed first, so positions closing at this sample free capacity.
     quotes = {}

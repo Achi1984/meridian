@@ -456,6 +456,51 @@ class ComparisonTest(unittest.TestCase):
         self.assertEqual([row["errors"] for row in self.state["coverage"]],
                          [{"A": "ValueError"}, {}])
 
+    def test_post_window_records_partial_tail_and_matures_open_event(self):
+        end = study.PROTOCOL["end"]
+        self.now = end-4*BAR+1000
+        self.advance([self.alert()])
+        before = copy.deepcopy(self.state["coverage"])
+        self.assertEqual(before[-1], {"close": end-4*BAR, "errors": {}})
+        self.state = json.loads(json.dumps(self.state))
+        self.now = end+BAR+1000
+        self.advance(errors={"A": "ValueError"})
+        self.assertEqual(self.state["coverage"], before + [
+            {"close": end, "gapAfter": end-4*BAR}])
+        self.assertEqual(self.state["events"][0]["immediate"]["status"], "unknown")
+        self.assertEqual(self.state["events"][0]["immediate"]["account"], "entered")
+        self.assertEqual(self.state["events"][0]["retest"]["status"], "waiting")
+        self.now = end+study.PROTOCOL["retestWindowMs"]+1000
+        self.advance()
+        self.assertEqual(self.state["events"][0]["retest"]["status"], "unknown")
+        self.assertEqual(self.state["coverage"], before + [
+            {"close": end, "gapAfter": end-4*BAR}])
+
+    def test_whole_window_outage_and_post_window_restart_are_idempotent(self):
+        end = study.PROTOCOL["end"]
+        self.now = end+BAR+1000
+        self.state = study.observe(self.state, [], None, {}, self.book, self.read,
+                                   lambda: self.now, exits_only=True)
+        self.assertEqual(self.state["coverage"], [])
+        self.advance()
+        expected = [{"close": end, "gapAfter": START-BAR}]
+        self.assertEqual(self.state["coverage"], expected)
+        for offset in (BAR, 2*BAR):
+            self.state = json.loads(json.dumps(self.state))
+            self.now = end+offset+1000
+            self.advance()
+            self.assertEqual(self.state["coverage"], expected)
+
+    def test_post_window_does_not_add_gap_after_observed_end(self):
+        end = study.PROTOCOL["end"]
+        self.now = end+1000
+        self.advance(end=end)
+        before = copy.deepcopy(self.state["coverage"])
+        self.now = end+BAR+1000
+        self.advance()
+        self.assertEqual(self.state["coverage"], before)
+        self.assertEqual(before[-1], {"close": end, "errors": {}})
+
     def test_transient_study_failure_preserves_marker_and_replays_candidate(self):
         self.now = START+1000
         previous = {"shortComparison": self.state, "shortComparisonRegistration": self.marker()}
