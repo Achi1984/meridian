@@ -62,7 +62,7 @@ export function compoundFundingLabel(trades,closed){
     return 'Funding-Abdeckung unbekannt';
   const unresolved=new Set(trades.flatMap(trade=>trade.unverifiedFundingHours));
   const affected=trades.filter(trade=>trade.unverifiedFundingHours.length>0).length;
-  const counts=affected+' '+(affected===1?'betroffener Trade':'betroffene Trades')+' · '+unresolved.size+' UTC-Stunden';
+  const counts=affected+' '+(affected===1?'betroffener Trade':'betroffene Trades')+' · '+unresolved.size+(unresolved.size===1?' UTC-Stunde':' UTC-Stunden');
   if(!unresolved.size)return 'Funding-Abdeckung vollständig · '+counts;
   if(trades.some(trade=>!Number.isFinite(trade?.net?.compound)))
     return 'Vorläufiger PnL unbekannt · '+counts;
@@ -81,7 +81,7 @@ function reviewProgress(minutes,closed,unit){
   const missing=[time,trades&&trades+' '+countLabel].filter(Boolean);
   return missing.length?'Bis zur Bewertung · noch '+missing.join(' und '):'Stichprobe für die gemeinsame Bewertung erreicht';
 }
-function compoundRows(report,previous){
+export function compoundRows(report,previous){
   return ['Long','Short'].map(side=>{
     const bot=report.bots[side], a=bot.compound, fixed=bot.fixed;
     const details=document.createElement('details');
@@ -134,7 +134,8 @@ function compoundRows(report,previous){
       stamp.textContent='Ausgewerteter Kerzenschluss · '+localTime.format(bot.decision.closeMs)+' Wien';
       details.append(stamp);
     }
-    const latest=bot.position||bot.trades?.at(-1);
+    const trades=bot.trades;
+    const latest=bot.position||(Array.isArray(trades)?trades.at(-1):null);
     if(latest){
       const stamp=ms=>localTime.format(ms)+' Wien';
       const entry=latest.at??latest.entryBar;
@@ -155,7 +156,6 @@ function compoundRows(report,previous){
     const difference=document.createElement('p');
     difference.textContent='Kontowert gegenüber Fixrisiko · '+signedMoney.format(number(a.equity)-number(fixed.equity))+' USDT';
     const review=document.createElement('p');
-    const trades=bot.trades;
     const verified=Array.isArray(trades)&&trades.length===a.closed
       ?trades.filter(t=>Array.isArray(t?.unverifiedFundingHours)&&t.unverifiedFundingHours.length===0&&
         Number.isFinite(t.funding?.compound)&&Number.isFinite(t.funding?.fixed)).length:null;
@@ -174,14 +174,14 @@ function compoundRows(report,previous){
     if(a.closed>0){
       const costs=document.createElement('p');
       if(Array.isArray(trades)&&trades.length===a.closed&&trades.every(t=>
-        Number.isFinite(t.fees?.compound)&&Number.isFinite(t.funding?.compound))){
+        Number.isFinite(t?.fees?.compound)&&Number.isFinite(t.funding?.compound))){
         const fees=trades.reduce((sum,t)=>sum+t.fees.compound,0);
         const funding=trades.reduce((sum,t)=>sum+t.funding.compound,0);
         costs.textContent='Geschlossene Compound-Trades · Gebühren '+amount.format(fees)+' USDT · modelliertes Funding '+amount.format(funding)+' USDT';
       }else costs.textContent='Kostenaufschlüsselung für geschlossene Trades unvollständig';
       details.append(costs);
       if(!Array.isArray(trades)||trades.length!==a.closed||trades.some(t=>
-        !Array.isArray(t.unverifiedFundingHours)||t.unverifiedFundingHours.length>0)){
+        !Array.isArray(t?.unverifiedFundingHours)||t.unverifiedFundingHours.length>0)){
         const warning=document.createElement('p');
         warning.textContent='Funding ungeklärt · betroffene Trades von der Rangliste ausgenommen';
         details.append(warning);

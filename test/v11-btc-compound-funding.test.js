@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {compoundFundingLabel} from '../v11/okx-overview.js';
+import {compoundFundingLabel,compoundRows} from '../v11/okx-overview.js';
 
 const hour=Date.UTC(2026,0,1);
 const trade=(unverifiedFundingHours,compound=0)=>({
@@ -36,5 +36,26 @@ test('BTC Compounder funding label keeps missing and truncated journals unknown'
 
 test('BTC Compounder funding label reports known gaps but unknown provisional PnL if journal net is missing',()=>{
   assert.equal(compoundFundingLabel([{unverifiedFundingHours:[hour],funding:{compound:0,fixed:0}}],1),
-    'Vorläufiger PnL unbekannt · 1 betroffener Trade · 1 UTC-Stunden');
+    'Vorläufiger PnL unbekannt · 1 betroffener Trade · 1 UTC-Stunde');
+});
+
+test('both Compounder cards render when one journal is malformed', t=>{
+  class Element {
+    dataset={};
+    children=[];
+    append(...items){this.children.push(...items);}
+    querySelector(){return null;}
+  }
+  const original=globalThis.document;
+  globalThis.document={createElement:()=>new Element()};
+  t.after(()=>{if(original===undefined)delete globalThis.document;else globalThis.document=original;});
+  const account={equity:1000,balance:1000,closed:1,drawdown:0};
+  const bot=trades=>({compound:account,fixed:account,trades});
+  for(const journal of [{},[null],null,undefined,[]]){
+    const report={bots:{Long:bot(journal),Short:bot([trade([hour],-2)])}};
+    const cards=compoundRows(report,new Element());
+    const labels=cards.map(card=>card.children[0].children[0].children.at(-1).textContent);
+    assert.deepEqual(labels,['Funding-Abdeckung unbekannt',
+      'Vorläufiger PnL -2,00 USDT · 1 betroffener Trade · 1 UTC-Stunde']);
+  }
 });
