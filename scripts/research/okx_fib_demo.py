@@ -212,6 +212,10 @@ def mark_paper(trade, bars, interval):
             break
 
 
+def reported_fields(row, fields):
+    return {key: row[key] for key in fields if row.get(key) is not None and str(row[key]).strip()}
+
+
 def reconcile(keys, trade):
     trade.pop("venueCheck", None)
     venue_trigger_confirmed = True
@@ -261,18 +265,21 @@ def reconcile(keys, trade):
         raise ValueError("exit identity mismatch")
     config_fields = ("tpTriggerPx", "tpTriggerPxType", "slTriggerPx", "slTriggerPxType")
     previous_trigger = trade.pop("okxExitTrigger", {})
-    configuration = trade.get("okxExitConfig", {}).copy()
-    configuration.update({field: previous_trigger[field] for field in config_fields
-                          if field in previous_trigger and field not in configuration})
-    configuration.update({field: algo[field] for field in config_fields if field in algo})
+    configuration = reported_fields(previous_trigger, config_fields)
+    configuration.update(reported_fields(trade.get("okxExitConfig", {}), config_fields))
+    configuration.update(reported_fields(algo, config_fields))
     if configuration:
         trade["okxExitConfig"] = configuration
+    trigger_fields = ("algoId", "algoClOrdId", "state", "triggerTime", "actualPx",
+                      "actualSide", "actualSz", "actualOrdType")
+    trigger = {}
+    if (previous_trigger.get("state") == "effective" and
+            previous_trigger.get("algoClOrdId") == algo["algoClOrdId"]):
+        trigger = reported_fields(previous_trigger, trigger_fields)
     if venue_trigger_confirmed and algo["state"] == "effective":
-        trigger_fields = ("algoId", "algoClOrdId", "state", "triggerTime", "actualPx",
-                          "actualSide", "actualSz", "actualOrdType")
-        trigger = {field: algo[field] for field in trigger_fields if field in algo}
-        if trigger:
-            trade["okxExitTrigger"] = trigger
+        trigger.update(reported_fields(algo, trigger_fields))
+    if trigger:
+        trade["okxExitTrigger"] = trigger
     trade["protection"]=algo["state"]
     if algo["state"]!="effective":
         positions=get("/api/v5/account/positions",keys,instId=INSTRUMENT)

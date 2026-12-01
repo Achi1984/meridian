@@ -224,6 +224,32 @@ class JournalTraceTests(unittest.TestCase):
             self.assertEqual(trade["demoNetUSDC"],"0.94")
             journal.save.assert_called_once()
 
+    def test_partial_exit_keeps_venue_evidence_until_linked_fill(self):
+        trade = dict(id="demo1", side="buy", state="reserved")
+        entry = dict(ordId="entry", state="filled", accFillSz=str(fib.SIZE),
+                     feeCcy="USDC", fee="-0.01", avgPx="100")
+        algo = dict(instId=fib.INSTRUMENT, algoClOrdId="demo1P", state="effective",
+                    ordIdList=["exit1"], actualSide="sl", triggerTime="1500",
+                    slTriggerPx="95", slTriggerPxType="mark")
+        partial = dict(state="partially_filled")
+        missing = fib.VenueError(200, "GET", "/order-algo", {"code":"51603","data":[]})
+        linked = dict(instId=fib.INSTRUMENT, state="filled", algoClOrdId="demo1P", ordId="exit1")
+        fill = dict(ordId="exit1", state="filled", instId=fib.INSTRUMENT, side="sell",
+                    accFillSz=str(fib.SIZE), feeCcy="USDC", avgPx="94", pnl="-0.02", fee="-0.01")
+        replies = [[algo], [partial], [dict(algo, actualSide="", slTriggerPx=" ")], [partial],
+                   missing, [], [], [linked], [fill]]
+        with patch.object(fib, "read_order", return_value=entry), patch.object(fib, "get", side_effect=replies):
+            fib.reconcile((), trade)
+            self.assertEqual(trade["state"], "filled")
+            fib.reconcile((), trade)
+            self.assertEqual(trade["okxExitConfig"]["slTriggerPx"], "95")
+            self.assertEqual(trade["okxExitTrigger"]["actualSide"], "sl")
+            fib.reconcile((), trade)
+        self.assertEqual(trade["state"], "closed")
+        self.assertEqual(trade["okxExitTrigger"]["actualSide"], "sl")
+        self.assertEqual(trade["okxExitTrigger"]["triggerTime"], "1500")
+        self.assertEqual(trade["okxExitFill"]["avgPx"], "94")
+
     def test_two_poll_linked_fill_keeps_config_but_not_stale_trigger_evidence(self):
         trade = dict(id="demo1", frame="30m", bar=1796090400000, side="buy", state="reserved",
                      okxExitTrigger={"state":"live","tpTriggerPx":"60000","tpTriggerPxType":"last",
