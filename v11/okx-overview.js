@@ -1028,50 +1028,89 @@ export function createOkxOverview(fibonacci){
   ];
   const positions=document.createElement('h3');
   positions.textContent='Offene Positionen';
+  const focusHeading=document.createElement('h3');
+  focusHeading.textContent='Im Fokus';
+  const research=document.createElement('p');
+  research.className='okx-research';
+  for(const [id,title,url] of [
+    ['focus-lowvol','LowVol V2 · Wochenerfassung','https://github.com/Achi1984/meridian/issues/1867'],
+    ['focus-short-retest','15-Minuten-Short-Retest · neuer Paper-Vergleich','https://github.com/Achi1984/meridian/issues/1868']
+  ]){
+    const link=document.createElement('a');
+    link.id=id;link.href=url;link.textContent=title;
+    research.append(link);
+  }
   const others=document.createElement('h3');
-  others.textContent='Weitere Strategien';
-  positions.hidden=others.hidden=true;
-  root.append(positions,others);
+  others.textContent='Weitere Beobachtungen';
+  const archive=document.createElement('details');
+  archive.id='strategy-archive';
+  archive.className='card';
+  const archiveTitle=document.createElement('summary');
+  archiveTitle.textContent='Strategiearchiv';
+  const archivedModels=document.createElement('div');
+  archivedModels.id='okx-archived-models';
+  archive.append(archiveTitle,archivedModels);
+  root.append(positions,focusHeading,research,others,archive);
+  const parkedFiles=new Set(['wallet-paper','btc-scalp-paper','btc-compound-paper','fib-swing-paper']);
   const css=document.createElement('style');
   css.textContent=`
-    #okx-overview .okx-metric{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:3px 8px;padding:7px 0;border-bottom:1px solid var(--line,#334155)}
-    #okx-overview .okx-metric>strong:nth-child(2){text-align:right;font-variant-numeric:tabular-nums}
-    #okx-overview .okx-metric>small{grid-column:1/-1}
-    #okx-overview details.card>summary.okx-head{display:grid;grid-template-columns:minmax(0,1fr) 1rem;align-content:center;align-items:center;gap:3px 8px;cursor:pointer;min-height:48px;text-transform:none;letter-spacing:normal}
-    #okx-overview details.card>summary.okx-head::after{content:'▾';grid-column:2;grid-row:1/3;color:#aac0d5;font-size:.95rem}
-    #okx-overview details.card[open]>summary.okx-head::after{content:'▴'}
-    #okx-overview .okx-head::-webkit-details-marker{display:none}
-    #okx-overview .okx-head>strong{font-size:1rem}
-    #okx-overview details.card>.okx-head>small{grid-column:1;display:block;font:400 .82rem/1.35 system-ui;color:#b8c7d7}
-    #okx-overview details.card>.okx-head>small span{font:inherit}
-    #okx-overview .okx-head>small::before{content:'';display:inline-block;width:.55em;height:.55em;background:var(--status-tone,#94a3b8);border-radius:50%;margin-right:.45em}
-    #okx-overview .okx-comparison>summary{cursor:pointer;min-height:44px;align-content:center}
-    #okx-overview details.card>summary.okx-head{padding:9px 13px;margin:0;line-height:1.3}
-    #okx-overview>details.card{padding:0;margin-block:6px;border-radius:12px}
-    #okx-overview details.card>.okx-body{border-top:1px solid var(--line);padding:4px 13px 10px}
-    #okx-overview .okx-body>small{display:block;line-height:1.45;margin-block:4px}
-    #okx-overview .okx-metric{grid-template-columns:minmax(0,1fr) auto;align-items:baseline}
-    #okx-overview .carry-accounting{grid-column:1/-1;margin:4px 0}
-    #okx-overview .carry-accounting>small{display:block;padding:0 12px 10px;line-height:1.5}
-    #okx-overview .okx-summary-result{display:block;font-variant-numeric:tabular-nums;transform:none}
-    #okx-overview details.card>.okx-head>small .okx-summary-result{font-weight:650}
-    #okx-overview .okx-body>small+small{margin-top:5px}
-    #okx-overview .carry-books{margin:4px 12px 10px}
-    #okx-overview .carry-books>.okx-body{padding:0 12px 8px}
-    #okx-overview .okx-quality{color:#f3c680}
-    @media(max-width:600px){#okx-overview>.card{padding:10px 12px;margin-block:6px}#okx-overview>.card h2{margin-block:4px 8px}#okx-overview .okx-metric{font-size:.94rem}body:has(#nav [data-v="strategies"][aria-current="page"]) #version-toggle{font-size:.75rem;padding:4px 8px;min-height:44px}}
+    :is(#okx-overview,#okx-archived-models) .okx-metric{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:3px 8px;padding:7px 0;border-bottom:1px solid var(--line,#334155)}
+    :is(#okx-overview,#okx-archived-models) .okx-metric>strong:nth-child(2){text-align:right;font-variant-numeric:tabular-nums}
+    :is(#okx-overview,#okx-archived-models) .okx-metric>small{grid-column:1/-1}
+    :is(#okx-overview,#okx-archived-models) details.card>summary.okx-head{display:grid;grid-template-columns:minmax(0,1fr) 1rem;align-content:center;align-items:center;gap:3px 8px;cursor:pointer;min-height:48px;text-transform:none;letter-spacing:normal}
+    :is(#okx-overview,#okx-archived-models) details.card>summary.okx-head::after{content:'▾';grid-column:2;grid-row:1/3;color:#aac0d5;font-size:.95rem}
+    :is(#okx-overview,#okx-archived-models) details.card[open]>summary.okx-head::after{content:'▴'}
+    :is(#okx-overview,#okx-archived-models) .okx-head::-webkit-details-marker{display:none}
+    :is(#okx-overview,#okx-archived-models) .okx-head>strong{font-size:1rem}
+    :is(#okx-overview,#okx-archived-models) details.card>.okx-head>small{grid-column:1;display:block;font:400 .82rem/1.35 system-ui;color:#b8c7d7}
+    :is(#okx-overview,#okx-archived-models) details.card>.okx-head>small span{font:inherit}
+    :is(#okx-overview,#okx-archived-models) .okx-head>small::before{content:'';display:inline-block;width:.55em;height:.55em;background:var(--status-tone,#94a3b8);border-radius:50%;margin-right:.45em}
+    :is(#okx-overview,#okx-archived-models) .okx-comparison>summary{cursor:pointer;min-height:44px;align-content:center}
+    :is(#okx-overview,#okx-archived-models) details.card>summary.okx-head{padding:9px 13px;margin:0;line-height:1.3}
+    :is(#okx-overview,#okx-archived-models)>details.card{padding:0;margin-block:6px;border-radius:12px}
+    :is(#okx-overview,#okx-archived-models) details.card>.okx-body{border-top:1px solid var(--line);padding:4px 13px 10px}
+    :is(#okx-overview,#okx-archived-models) .okx-body>small{display:block;line-height:1.45;margin-block:4px}
+    :is(#okx-overview,#okx-archived-models) .okx-metric{grid-template-columns:minmax(0,1fr) auto;align-items:baseline}
+    :is(#okx-overview,#okx-archived-models) .carry-accounting{grid-column:1/-1;margin:4px 0}
+    :is(#okx-overview,#okx-archived-models) .carry-accounting>small{display:block;padding:0 12px 10px;line-height:1.5}
+    :is(#okx-overview,#okx-archived-models) .okx-summary-result{display:block;font-variant-numeric:tabular-nums;transform:none}
+    :is(#okx-overview,#okx-archived-models) details.card>.okx-head>small .okx-summary-result{font-weight:650}
+    :is(#okx-overview,#okx-archived-models) .okx-body>small+small{margin-top:5px}
+    :is(#okx-overview,#okx-archived-models) .carry-books{margin:4px 12px 10px}
+    :is(#okx-overview,#okx-archived-models) .carry-books>.okx-body{padding:0 12px 8px}
+    :is(#okx-overview,#okx-archived-models) .okx-quality{color:#f3c680}
+    #okx-overview .okx-research{margin:6px 0}
+    #okx-overview .okx-research a{display:flex;align-items:center;min-height:44px}
+    #strategy-archive>summary{min-height:48px;cursor:pointer;align-content:center}
+    @media(max-width:600px){#okx-overview>.card{padding:10px 12px;margin-block:6px}#okx-overview>.card h2{margin-block:4px 8px}:is(#okx-overview,#okx-archived-models) .okx-metric{font-size:.94rem}body:has(#nav [data-v="strategies"][aria-current="page"]) #version-toggle{font-size:.75rem;padding:4px 8px;min-height:44px}}
   `;
   root.prepend(css);
   const cards=[];
   function prioritize(){
     const all=[fibonacci,...cards];
     const open=all.filter(card=>card.dataset.openPosition==='true');
-    positions.hidden=others.hidden=!open.length;
-    const ordered=[positions,...open,others,...all.filter(card=>!open.includes(card))];
+    positions.hidden=!open.length;
+    const focus=[root.querySelector('#overview-btc-grid-paper'),fibonacci].filter(Boolean);
+    const remaining=all.filter(card=>!open.includes(card));
+    const parked=remaining.filter(card=>card.dataset.parked==='true');
+    const active=remaining.filter(card=>!parked.includes(card)&&!focus.includes(card));
+    const ordered=[positions,...open,focusHeading,...focus.filter(card=>!open.includes(card)),research,others,...active];
+    const focused=document.activeElement;
+    const focusCard=all.find(card=>card.contains(focused));
     let previous=heading;
     for(const card of ordered){
       if(previous.nextElementSibling!==card)previous.after(card);
       previous=card;
+    }
+    let prior=null;
+    for(const card of parked){
+      const next=prior?prior.nextElementSibling:archivedModels.firstElementChild;
+      if(next!==card)archivedModels.insertBefore(card,next);
+      prior=card;
+    }
+    if(focusCard && document.activeElement!==focused){
+      if(archivedModels.contains(focusCard))archive.open=true;
+      focused.focus({preventScroll:true});
     }
   }
   fibonacci.addEventListener('fib-positions',prioritize);
@@ -1079,6 +1118,7 @@ export function createOkxOverview(fibonacci){
     const section=document.createElement('details');
     section.id='overview-'+file;
     section.className='card';
+    if(parkedFiles.has(file))section.dataset.parked='true';
     const head=document.createElement('summary');
     head.className='okx-head';
     const name=document.createElement('strong');
@@ -1196,13 +1236,13 @@ export function createOkxOverview(fibonacci){
         }
         if(coverage){const audit=document.createElement('small');audit.textContent=coverage.slice(3);rows.append(audit);}
       }catch{
-        delete section.dataset.openPosition;
         status.style.removeProperty('--status-tone');
-        status.textContent='Bericht nicht verfügbar';
+        status.textContent=section.dataset.openPosition==='true'?'Bericht nicht verfügbar · zuletzt Position offen':'Bericht nicht verfügbar';
         rows.replaceChildren();
       }
     };
   });
+  prioritize();
   let busy=false;
   async function refresh(){
     if(busy||document.hidden||!root.getClientRects().length)return;
