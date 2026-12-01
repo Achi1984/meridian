@@ -14,8 +14,9 @@ FORWARD_BARS = 7 * 96
 RULES = {
     "bar": "BTC 15m",
     "macd": {"fast": 12, "slow": 26, "signal": 9},
-    "entry": "confirmed close; execute at following bar open",
+    "entry": "confirmed close; model next eligible bar open after observation",
     "baseline": "buy and hold long from first forward bar open",
+    "executionEvidence": "bar-open outcomes modeled only; quote fills not collected",
     "forwardBars": FORWARD_BARS,
     "exposureUSDT": DAY_NOTIONAL,
     "feeRatePerSide": DAY_FEE,
@@ -61,21 +62,23 @@ def initialize(warmup_rows, observation_end, admitted_at=None):
     if missing or len(warmup) != WARMUP:
         raise ValueError("complete contiguous MACD warmup required")
     return {
-        "schemaVersion": 2,
+        "schemaVersion": 3,
         "mode": "forward",
         "forwardStart": forward_start,
         "forwardEnd": forward_start + FORWARD_BARS * BAR,
         "admissionEnd": observation_end,
         "admittedAt": observation_end if admitted_at is None else admitted_at,
         "lastObservedEnd": observation_end,
+        "lastObservationAt": observation_end if admitted_at is None else admitted_at,
         "lastBarAt": observation_end - BAR,
+        "signalObservations": [],
         "rules": RULES,
         "bars": [warmup[stamp] for stamp in expected],
     }
 
 
 def _validate_state(state):
-    if (state.get("schemaVersion") != 2 or state.get("mode") != "forward" or
+    if (state.get("schemaVersion") != 3 or state.get("mode") != "forward" or
             state.get("rules") != RULES or not isinstance(state.get("bars"), list)):
         raise ValueError("unsupported MACD paper state")
     forward_start = state.get("forwardStart")
@@ -91,6 +94,12 @@ def _validate_state(state):
     if not isinstance(state.get("admittedAt"), int) or not (
             admission_end <= state["admittedAt"] < admission_end + BAR):
         raise ValueError("invalid admission observation time")
+    observation_at = state.get("lastObservationAt")
+    if not isinstance(observation_at, int) or not (
+            observation_end <= observation_at < observation_end + BAR):
+        raise ValueError("invalid observation time")
+    if not isinstance(state.get("signalObservations"), list):
+        raise ValueError("invalid signal observations")
     bars = [_candle(row) for row in state["bars"]]
     if len(bars) < WARMUP or bars[0][0] != admission_end - WARMUP * BAR:
         raise ValueError("invalid MACD paper warmup")
@@ -102,6 +111,19 @@ def _validate_state(state):
         raise ValueError("MACD paper cursor mismatch")
     if observation_end < bars[-1][0] + BAR:
         raise ValueError("observation cursor mismatch")
+    seen_signals = set()
+    for event in state["signalObservations"]:
+        close_at = event.get("signalCloseAt")
+        observed_at = event.get("observedAt")
+        eligible_at = event.get("eligibleBarAt")
+        if (event.get("side") not in (-1, 1) or not isinstance(close_at, int) or
+                not isinstance(observed_at, int) or not isinstance(eligible_at, int) or
+                close_at < admission_end or close_at > observation_end or
+                observed_at < close_at or observed_at > state["lastObservationAt"] or
+                eligible_at != max(forward_start, (observed_at + BAR - 1) // BAR * BAR) or
+                eligible_at >= state["forwardEnd"] or close_at in seen_signals):
+            raise ValueError("invalid signal observation")
+        seen_signals.add(close_at)
     state["bars"] = bars
 
 
@@ -136,40 +158,33 @@ def _comparison(state):
     forward_start = state["forwardStart"]
     all_bars = state["bars"]
     forward_bars = [bar for bar in all_bars if bar[0] >= forward_start]
-    if not forward_bars:
-        empty = dict(barCount=0, signalCount=0, longSignals=0, shortSignals=0,
-                     tradeCount=0, closedTradeCount=0, longTrades=0, shortTrades=0,
-                     grossPnl=0.0, impactPnl=0.0, fees=0.0, netPnl=0.0,
-                     realizedNetPnl=0.0, unrealizedNetPnl=0.0, openSide=0,
-                     openPosition=None, estimatedOpenExitFees=0.0)
-        return dict(crossover=dict(empty), baseline=dict(empty, exposure="long"))
-
-    crossings = crossover_signals(all_bars)
-    forward_end = forward_bars[-1][0] + BAR
     signals = {
-        stamp: side for stamp, side in crossings.items()
-        if forward_start <= stamp <= forward_end
+        event["eligibleBarAt"]: event
+        for event in state["signalObservations"]
+        if forward_start <= event["eligibleBarAt"] < state["forwardEnd"]
     }
-    long_signals = sum(side == 1 for side in signals.values())
-    short_signals = sum(side == -1 for side in signals.values())
 
     trades = []
     position = None
     long_trades = short_trades = 0
     for stamp, opening, _, _, _ in forward_bars:
-        side = signals.get(stamp)
+        event = signals.get(stamp)
+        side = event["side"] if event else 0
         if side and (position is None or position["side"] != side):
             if position:
                 valuation = _valuation(position, opening)
                 trades.append(dict(
                     side=position["side"], entryAt=position["entryAt"], exitAt=stamp,
                     signalCloseAt=position["signalCloseAt"],
+                    signalObservedAt=position["signalObservedAt"],
                     reason="crossover", grossPnl=valuation["grossPnl"],
                     impactPnl=valuation["impactPnl"], fees=valuation["fees"],
                     netPnl=valuation["netPnl"],
+                    pnlBasis="modeled_bar_open",
                 ))
             position = _position(side, opening, stamp)
-            position["signalCloseAt"] = stamp
+            position["signalCloseAt"] = event["signalCloseAt"]
+            position["signalObservedAt"] = event["observedAt"]
             if side == 1:
                 long_trades += 1
             else:
@@ -179,15 +194,20 @@ def _comparison(state):
         key: sum(trade[key] for trade in trades)
         for key in ("grossPnl", "impactPnl", "fees", "netPnl")
     }
-    if position:
+    if position and forward_bars:
         mark = _valuation(position, forward_bars[-1][4])
     else:
         mark = dict(grossPnl=0.0, impactPnl=0.0, fees=0.0, netPnl=0.0)
+    pending = [
+        event for event in state["signalObservations"]
+        if event["eligibleBarAt"] > (forward_bars[-1][0] if forward_bars else forward_start - BAR)
+    ]
     crossover = dict(
+        pnlBasis="modeled_bar_open",
         barCount=len(forward_bars),
-        signalCount=long_signals + short_signals,
-        longSignals=long_signals,
-        shortSignals=short_signals,
+        signalCount=len(state["signalObservations"]),
+        longSignals=sum(event["side"] == 1 for event in state["signalObservations"]),
+        shortSignals=sum(event["side"] == -1 for event in state["signalObservations"]),
         tradeCount=long_trades + short_trades,
         closedTradeCount=len(trades),
         longTrades=long_trades,
@@ -204,43 +224,87 @@ def _comparison(state):
         openSide=position["side"] if position else 0,
         openPosition=(
             dict(side=position["side"], entryAt=position["entryAt"],
+                 signalCloseAt=position["signalCloseAt"],
+                 signalObservedAt=position["signalObservedAt"],
                  entryFill=position["entryFill"], quantity=position["quantity"],
-                 estimatedExitFill=mark["exitFill"])
+                 estimatedExitFill=mark["exitFill"], pnlBasis="modeled_bar_open")
             if position else None
         ),
         trades=trades,
-        pendingSignal=signals.get(forward_end),
+        pendingSignal=pending[0] if pending else None,
     )
 
-    first_open = forward_bars[0][1]
-    baseline_position = _position(1, first_open, forward_start)
-    baseline_mark = _valuation(baseline_position, forward_bars[-1][4])
-    baseline = dict(
-        barCount=len(forward_bars),
-        signalCount=0,
-        longSignals=0,
-        shortSignals=0,
-        tradeCount=1,
-        closedTradeCount=0,
-        longTrades=1,
-        shortTrades=0,
-        grossPnl=baseline_mark["grossPnl"],
-        impactPnl=baseline_mark["impactPnl"],
-        fees=baseline_mark["fees"],
-        netPnl=baseline_mark["netPnl"],
-        realizedNetPnl=0.0,
-        unrealizedNetPnl=baseline_mark["netPnl"],
-        estimatedOpenExitFees=baseline_position["quantity"] * DAY_FEE * baseline_mark["exitFill"],
-        openSide=1,
-        exposure="long",
-    )
-    return dict(crossover=crossover, baseline=baseline)
+    if forward_bars:
+        first_open = forward_bars[0][1]
+        baseline_position = _position(1, first_open, forward_start)
+        baseline_mark = _valuation(baseline_position, forward_bars[-1][4])
+        baseline = dict(
+            pnlBasis="modeled_bar_open",
+            barCount=len(forward_bars),
+            signalCount=0,
+            longSignals=0,
+            shortSignals=0,
+            tradeCount=1,
+            closedTradeCount=0,
+            longTrades=1,
+            shortTrades=0,
+            grossPnl=baseline_mark["grossPnl"],
+            impactPnl=baseline_mark["impactPnl"],
+            fees=baseline_mark["fees"],
+            netPnl=baseline_mark["netPnl"],
+            realizedNetPnl=0.0,
+            unrealizedNetPnl=baseline_mark["netPnl"],
+            estimatedOpenExitFees=baseline_position["quantity"] * DAY_FEE * baseline_mark["exitFill"],
+            openSide=1,
+            exposure="long",
+        )
+    else:
+        baseline = dict(
+            pnlBasis="modeled_bar_open",
+            barCount=0,
+            signalCount=0,
+            longSignals=0,
+            shortSignals=0,
+            tradeCount=0,
+            closedTradeCount=0,
+            longTrades=0,
+            shortTrades=0,
+            grossPnl=0.0,
+            impactPnl=0.0,
+            fees=0.0,
+            netPnl=0.0,
+            realizedNetPnl=0.0,
+            unrealizedNetPnl=0.0,
+            estimatedOpenExitFees=0.0,
+            openSide=0,
+            exposure="long",
+        )
+    return {
+        "modeled": {
+            "basis": "bar_open_proxy_not_observed_execution",
+            "crossover": crossover,
+            "baseline": baseline,
+        },
+        "observed": {
+            "basis": "quote_observations",
+            "quoteCount": 0,
+            "crossover": {"fillCount": 0, "netPnl": None, "pnlStatus": "unavailable"},
+            "baseline": {"fillCount": 0, "netPnl": None, "pnlStatus": "unavailable"},
+        },
+    }
 
 
-def advance(state, rows, end):
+def advance(state, rows, end, observed_at=None):
     _validate_state(state)
     if end % BAR or end < state["lastObservedEnd"]:
         raise ValueError("invalid end boundary")
+    actual_observation_at = (
+        max(end, state["lastObservationAt"]) if observed_at is None else observed_at
+    )
+    if (not isinstance(actual_observation_at, int) or
+            not end <= actual_observation_at < end + BAR or
+            actual_observation_at < state["lastObservationAt"]):
+        raise ValueError("observation time must fall within the current bar")
     end = min(end, state["forwardEnd"])
     normalized = _rows_by_time(rows)
     expected = list(range(state["lastBarAt"] + BAR, end, BAR))
@@ -251,8 +315,30 @@ def advance(state, rows, end):
             break
         state["bars"].append(normalized[stamp])
         state["lastBarAt"] = stamp
+    known_signals = {
+        event["signalCloseAt"] for event in state["signalObservations"]
+    }
+    crossings = crossover_signals(state["bars"])
+    for close_at, side in sorted(crossings.items()):
+        if (close_at < state["admissionEnd"] or close_at > end or
+                close_at in known_signals):
+            continue
+        signal_observed_at = close_at if observed_at is None else actual_observation_at
+        eligible_at = max(
+            state["forwardStart"],
+            (signal_observed_at + BAR - 1) // BAR * BAR,
+        )
+        if eligible_at < state["forwardEnd"]:
+            state["signalObservations"].append({
+                "signalCloseAt": close_at,
+                "side": side,
+                "observedAt": signal_observed_at,
+                "eligibleBarAt": eligible_at,
+            })
+            known_signals.add(close_at)
     state["lastAttemptedEnd"] = end
     state["lastObservedEnd"] = end
+    state["lastObservationAt"] = actual_observation_at
     comparison = _comparison(state)
     complete = state["lastBarAt"] + BAR >= state["forwardEnd"]
     return {
@@ -265,6 +351,7 @@ def advance(state, rows, end):
         "forwardEnd": state["forwardEnd"],
         "admittedAt": state["admittedAt"],
         "lastObservedEnd": state["lastObservedEnd"],
+        "lastObservationAt": state["lastObservationAt"],
         "endExclusive": end,
         "processedEndExclusive": state["lastBarAt"] + BAR,
         "missingBarCount": len(missing),
@@ -310,7 +397,9 @@ def run(path, end):
         if state["lastBarAt"] + BAR >= state["forwardEnd"]:
             return advance(state, {}, state["lastObservedEnd"])
         if end == state["lastObservedEnd"]:
-            return advance(state, {}, end)
+            result = advance(state, {}, end, observed_at)
+            save_state(path, state)
+            return result
         if end < state["lastObservedEnd"]:
             raise ValueError("observation boundary moved backwards")
         if end > state["lastObservedEnd"] + BAR:
@@ -327,7 +416,7 @@ def run(path, end):
         warmup = history("BTC", "15m", first, end)
         state = initialize(warmup, end, observed_at)
         rows = {}
-    result = advance(state, rows, end)
+    result = advance(state, rows, end, observed_at)
     if result["status"] == "blocked_missing_bar":
         state["stoppedStatus"] = "blocked_missing_bar"
         state["stoppedAt"] = end

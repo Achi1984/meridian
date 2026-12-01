@@ -37,7 +37,7 @@ class MacdCrossPaperTest(unittest.TestCase):
             previous = close
 
         report = advance(state, rows, start + len(prices) * BAR)
-        result = report["comparison"]["crossover"]
+        result = report["comparison"]["modeled"]["crossover"]
         self.assertGreater(result["longSignals"], 0)
         self.assertGreater(result["shortSignals"], 0)
         self.assertGreater(result["longTrades"], 0)
@@ -64,7 +64,9 @@ class MacdCrossPaperTest(unittest.TestCase):
                     rows[stamp] = candle(stamp, previous, close)
                     previous = close
 
-                result = advance(state, rows, start + len(prices) * BAR)["comparison"]["crossover"]
+                result = advance(state, rows, start + len(prices) * BAR)[
+                    "comparison"
+                ]["modeled"]["crossover"]
                 self.assertEqual(result["openSide"], expected_side)
                 open_position = result["openPosition"]
                 self.assertEqual(open_position["side"], expected_side)
@@ -104,7 +106,7 @@ class MacdCrossPaperTest(unittest.TestCase):
         self.assertEqual(report["firstMissingBar"], start + BAR)
         self.assertEqual(report["missingBarCount"], 1)
         self.assertEqual(report["processedEndExclusive"], start + BAR)
-        self.assertEqual(report["comparison"]["crossover"]["barCount"], 0)
+        self.assertEqual(report["comparison"]["modeled"]["crossover"]["barCount"], 0)
         recovered = advance(
             state,
             {
@@ -125,7 +127,8 @@ class MacdCrossPaperTest(unittest.TestCase):
             start + BAR: candle(start + BAR, 100, 110),
         }
         report = advance(state, rows, start + 2 * BAR)
-        baseline = report["comparison"]["baseline"]
+        comparison = report["comparison"]
+        baseline = comparison["modeled"]["baseline"]
         self.assertEqual(baseline["barCount"], 1)
         self.assertEqual(baseline["exposure"], "long")
         self.assertGreater(baseline["fees"], 0)
@@ -147,6 +150,16 @@ class MacdCrossPaperTest(unittest.TestCase):
         )
         self.assertFalse(report["ordersPlaced"])
         self.assertFalse(report["replayResultsIncluded"])
+        self.assertEqual(
+            comparison["modeled"]["basis"], "bar_open_proxy_not_observed_execution"
+        )
+        self.assertEqual(comparison["observed"]["basis"], "quote_observations")
+        self.assertEqual(comparison["observed"]["crossover"]["fillCount"], 0)
+        self.assertIsNone(comparison["observed"]["crossover"]["netPnl"])
+        self.assertEqual(comparison["observed"]["crossover"]["pnlStatus"], "unavailable")
+        self.assertEqual(comparison["observed"]["baseline"]["fillCount"], 0)
+        self.assertIsNone(comparison["observed"]["baseline"]["netPnl"])
+        self.assertEqual(comparison["observed"]["baseline"]["pnlStatus"], "unavailable")
 
     def test_warmup_must_be_contiguous(self):
         start = 2_000_000_000_000 // BAR * BAR
@@ -194,13 +207,13 @@ class MacdCrossPaperTest(unittest.TestCase):
                     patch.object(macd_cross_paper, "history", return_value=rows) as get_history:
                 first = macd_cross_paper.run(path, start)
                 self.assertEqual(first["status"], "collecting")
-                self.assertEqual(first["comparison"]["crossover"]["barCount"], 0)
+                self.assertEqual(first["comparison"]["modeled"]["crossover"]["barCount"], 0)
                 self.assertEqual(first["forwardStart"], start + BAR)
 
                 second = macd_cross_paper.run(path, end)
                 self.assertEqual(second["status"], "missed_observation_window")
                 self.assertFalse(second["replayResultsIncluded"])
-                self.assertEqual(second["comparison"]["crossover"]["barCount"], 0)
+                self.assertEqual(second["comparison"]["modeled"]["crossover"]["barCount"], 0)
                 self.assertNotEqual(second["status"], "complete")
                 self.assertEqual(len(load_state(path)["bars"]), WARMUP)
                 get_history.assert_called_once()
@@ -219,8 +232,84 @@ class MacdCrossPaperTest(unittest.TestCase):
                 report = macd_cross_paper.run(path, current)
             self.assertEqual(report["status"], "collecting")
             self.assertEqual(report["forwardStart"], current + BAR)
-            self.assertEqual(report["comparison"]["crossover"]["barCount"], 0)
+            self.assertEqual(report["comparison"]["modeled"]["crossover"]["barCount"], 0)
             self.assertEqual(len(load_state(path)["bars"]), WARMUP)
+
+    def test_run_delayed_14_minutes_persists_signal_and_models_future_open(self):
+        start = 2_000_000_000_000 // BAR * BAR
+        prices = [100, 110, 120, 110, 100, 90, 100, 110, 120]
+        forward_rows = {}
+
+        def candles(_symbol, _bar, first, end):
+            return {
+                stamp: row for stamp, row in {**warmup(start), **forward_rows}.items()
+                if first <= stamp < end
+            }
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "forward.json"
+            observations = []
+            with patch.object(macd_cross_paper, "history", side_effect=candles), \
+                    patch.object(macd_cross_paper.time, "time") as clock:
+                clock.return_value = (start + 14 * 60_000) / 1000
+                initial = macd_cross_paper.run(path, start)
+                self.assertEqual(initial["status"], "collecting")
+                self.assertEqual(initial["comparison"]["modeled"]["crossover"]["barCount"], 0)
+
+                previous = 100
+                for index, close in enumerate(prices):
+                    stamp = start + index * BAR
+                    forward_rows[stamp] = candle(stamp, previous, close)
+                    previous = close
+                    end = stamp + BAR
+                    observed_at = end + 14 * 60_000
+                    clock.return_value = observed_at / 1000
+                    report = macd_cross_paper.run(path, end)
+                    observations.append((end, observed_at, report))
+
+            signal_report = next(
+                (end, observed_at, report)
+                for end, observed_at, report in observations
+                if report["comparison"]["modeled"]["crossover"]["pendingSignal"]
+            )
+            signal_end, observed_at, report = signal_report
+            pending = report["comparison"]["modeled"]["crossover"]["pendingSignal"]
+            self.assertEqual(pending["observedAt"], observed_at)
+            self.assertEqual(pending["signalCloseAt"], signal_end)
+            self.assertEqual(pending["eligibleBarAt"], signal_end + BAR)
+
+            persisted = load_state(path)
+            recorded = next(
+                item for item in persisted["signalObservations"]
+                if item["signalCloseAt"] == signal_end
+            )
+            self.assertEqual(recorded["observedAt"], observed_at)
+            self.assertEqual(recorded["eligibleBarAt"], signal_end + BAR)
+            self.assertEqual(report["comparison"]["observed"]["crossover"]["fillCount"], 0)
+            self.assertIsNone(report["comparison"]["observed"]["crossover"]["netPnl"])
+            self.assertEqual(report["comparison"]["observed"]["baseline"]["fillCount"], 0)
+            self.assertIsNone(report["comparison"]["observed"]["baseline"]["netPnl"])
+
+            for index in range(len(prices), len(prices) + 2):
+                stamp = start + index * BAR
+                forward_rows[stamp] = candle(stamp, previous, previous)
+                end = stamp + BAR
+                clock_time = end + 14 * 60_000
+                with patch.object(macd_cross_paper, "history", side_effect=candles), \
+                        patch.object(macd_cross_paper.time, "time", return_value=clock_time / 1000):
+                    report = macd_cross_paper.run(path, end)
+                modeled_trades = report["comparison"]["modeled"]["crossover"]["trades"]
+                matching = [trade for trade in modeled_trades if
+                            trade["signalCloseAt"] == signal_end]
+                if matching:
+                    trade = matching[0]
+                    self.assertEqual(trade["entryAt"], pending["eligibleBarAt"])
+                    self.assertLess(trade["signalObservedAt"], trade["entryAt"])
+                    self.assertEqual(trade["pnlBasis"], "modeled_bar_open")
+                    break
+                previous = forward_rows[stamp][4]
+            else:
+                self.fail("observed signal did not produce its explicitly modeled next-open outcome")
 
 
 if __name__ == "__main__":
