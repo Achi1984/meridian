@@ -857,14 +857,14 @@ function pairedModelResults(controlName,challengerName,control,challenger,curren
 }
 
 export function fibConfirmationRows(report){
-  if(report.study!=='fib-confirmation-15m-v1')throw Error('unexpected Fib study');
-  const {candidates,confirmed,paired,unresolved,skipped,immediateNetUSDC,confirmedNetUSDC}=report.summary;
+  if(report.study!=='fib-confirmation-15m-v1'||report.currency!=='USD')throw Error('unexpected Fib study');
+  const {candidates,confirmed,paired,unresolved,skipped,immediateNetUSD,confirmedNetUSD}=report.summary;
   [candidates,confirmed,paired,unresolved,skipped].forEach(count);
   if(confirmed>candidates||paired>candidates)throw Error('Fib sample');
   const rows=[studyNote(studyWindow(report)+' · '+candidates+' von mindestens 50 Signalen · '+confirmed+' von mindestens 20 bestätigten Einstiegen'),
     studyNote(paired+' abgeschlossene Vergleiche · '+skipped+' übersprungen · '+unresolved+' ungeklärt'+
       (report.missedBars===undefined?'':' · '+count(report.missedBars)+' verpasste Kerzen'))];
-  if(paired)rows.push(...pairedModelResults('Sofortiger Einstieg','Bestätigter Einstieg',immediateNetUSDC,confirmedNetUSDC,'USDC'));
+  if(paired)rows.push(...pairedModelResults('Sofortiger Einstieg','Bestätigter Einstieg',immediateNetUSD,confirmedNetUSD,'USD'));
   return rows;
 }
 
