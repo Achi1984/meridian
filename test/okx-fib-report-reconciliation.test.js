@@ -49,7 +49,7 @@ test('comparison exposes reported fills, missing trigger evidence, fees, funding
   assert.equal(fifteenMinuteBuy.demo.fundingUSDC, '0');
   assert.equal(result.pnlCurrency.paper, 'unlabeled model value; USD-equivalent from USD price × BTC size');
   assert.equal(result.pnlCurrency.demo, 'USDC');
-  assert.equal(fifteenMinuteBuy.demo.venueReportedSizeBTC, null);
+  assert.equal(fifteenMinuteBuy.demo.lastEntryFillContracts, null);
   assert.ok(Math.abs(fifteenMinuteBuy.demo.impliedSizeBTC - 0.0001) < 1e-12);
   assert.ok(fifteenMinuteBuy.paper.normalizedNetPct > 3.6);
   assert.ok(fifteenMinuteBuy.demo.normalizedNetPct < 0);
@@ -114,4 +114,22 @@ test('demo after-fee results remain separate until final net and funding are rec
   trade.fundingUSDC = 0;
   assert.equal(pair().netUSDC, '0');
   assert.equal(pair().normalizedNetPct, 0);
+});
+
+test('reports execution quantities in contracts and keeps order sizes separate', () => {
+  const snapshot = structuredClone(evidence);
+  const trade = snapshot.demo.find(row => row.frame === '15m' && row.side === 'buy');
+  const pair = () => reconcileFibReport(snapshot).matches.find(row =>
+    row.frame === trade.frame && row.bar === trade.bar).demo;
+  trade.okxEntryFill = {sz: '1'};
+  assert.equal(pair().lastEntryFillContracts, null);
+  for (const fillFields of [{fillSz: '1'}, {okxEntryFill: {sz: '8', fillSz: '1'}}]) {
+    const row = {...trade, ...fillFields};
+    const report = reconcileFibReport({...snapshot, demo: [row]});
+    const result = report.matches[0].demo;
+    assert.equal(result.lastEntryFillContracts, '1');
+    assert.ok(Math.abs(result.impliedSizeBTC - 0.0001) < 1e-12);
+    assert.ok(Math.abs(result.normalizedNetPct + 0.20555443801860696) < 1e-10);
+    assert.match(renderFibReconciliation(report), /0[.]00010000 BTC implied; last entry fill [(]contracts[)]: 1/);
+  }
 });

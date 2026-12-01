@@ -73,7 +73,8 @@ function pairedEvidence(paper, demo, paperSize, paperFeeRate) {
       exitFillAt: demo.okxExitFill?.fillTime ?? demo.exitFillAt ?? null,
       exitOrder: demo.okxExitFill?.ordId ?? demo.exitOrder ?? null,
       exitTrigger: demo.okxExitTrigger ?? null,
-      venueReportedSizeBTC: demo.fillSz ?? demo.okxEntryFill?.sz ?? null,
+      // OKX fillSz measures the last execution in venue units. sz is an order size.
+      lastEntryFillContracts: demo.okxEntryFill?.fillSz ?? demo.fillSz ?? null,
       impliedSizeBTC: demoSize,
       sizeDerivation: demoSize === null ? null : 'grossUSDC / side-adjusted (exitFill - entryFill)',
       entryFeeUSDC: demo.entryFeeUSDC ?? null,
@@ -157,8 +158,10 @@ export function reconcileFibReport(report) {
     if (match.paper.exitReason === null) {
       missingEvidence.push(`Paper exit reason is not recorded for ${signal}.`);
     }
-    if (match.demo.venueReportedSizeBTC === null) {
+    if (match.demo.lastEntryFillContracts === null) {
       missingEvidence.push(`Venue-reported filled size is absent for ${signal}; implied size is not a venue receipt.`);
+    } else {
+      missingEvidence.push(`Last entry fill for ${signal} is in contracts; the report supplies no verified conversion to BTC.`);
     }
     if (match.demo.exitTrigger === null) {
       missingEvidence.push(`OKX trigger/configuration and venue exit reason are absent for ${signal}.`);
@@ -234,7 +237,7 @@ export function renderFibReconciliation(result) {
     lines.push(`| Normalized net return | ${fmt(match.paper.normalizedNetPct)}% | ${match.demo.normalizedNetPct === null ? 'unknown' : fmt(match.demo.normalizedNetPct) + '%'} |`);
     lines.push(`| Side-adjusted entry difference (demo − paper; positive adverse) | — | ${fmt(match.entryDifference, 4)} USD/BTC |`);
     lines.push(`| Side-adjusted exit difference (demo − paper; negative adverse) | — | ${fmt(match.exitDifference, 4)} USD/BTC |`);
-    lines.push(`| Size | ${result.paperSizeBTC ?? 'unknown'} BTC model valuation | ${match.demo.venueReportedSizeBTC ?? `${fmt(match.demo.impliedSizeBTC, 8)} BTC implied; venue size absent`} |`);
+    lines.push(`| Size | ${result.paperSizeBTC ?? 'unknown'} BTC model valuation | ${fmt(match.demo.impliedSizeBTC, 8)} BTC implied; ${match.demo.lastEntryFillContracts === null ? 'venue size absent' : `last entry fill (contracts): ${match.demo.lastEntryFillContracts}`} |`);
     lines.push(`| Fees / funding | ${match.paper.modelFees === null ? 'not derivable' : `${fmt(match.paper.modelFees, 9)} USD-eq modeled; no per-order paper fee fields`} | entry ${match.demo.entryFeeUSDC} + exit ${match.demo.exitFeeUSDC} USDC; funding ${match.demo.fundingUSDC ?? 'unknown'} USDC |`);
     lines.push(`| Trigger evidence | ${match.paper.exitReason ?? 'reason unknown'} | ${match.demo.exitTrigger ? `state ${match.demo.exitTrigger.state}; side ${match.demo.exitTrigger.actualSide || 'unknown'}; actualPx ${match.demo.exitTrigger.actualPx || 'unknown'}; time ${match.demo.exitTrigger.triggerTime || 'unknown'}; actualSz ${match.demo.exitTrigger.actualSz ?? 'unknown'}` : 'not recorded'} |`);
     lines.push('');
