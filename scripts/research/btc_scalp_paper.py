@@ -179,7 +179,8 @@ def quote_round_trip_comparison(state):
     quote_net = fsum(quoted) if quoted else None
     return {
         "status": "hypothetical_only",
-        "basis": "Fixed $100 USDT notional, net before funding; quote-based values use observed bid/ask and fees",
+        "basis": "Hypothetical net before funding; identical modeled quantity (100 USDT / modeled entry), with quote notionals varying at observed top-of-book prices",
+        "quoteSizeBasis": "Top-of-book bid/ask only; available size is unmeasured",
         "coverageMode": "opportunistic_observation_cadence",
         "prospectiveStart": prospective_start if has_admission else None,
         "observedExecutions": 0,
@@ -358,6 +359,11 @@ def observe_quote(state):
     from short_radar import book
 
     audit=state.setdefault("quoteAudit",dict(samples=0,timely=0,signalsWithQuote=0,errors=0,signals=[]))
+    for key in ("samples", "timely", "signalsWithQuote", "errors"):
+        audit.setdefault(key, 0)
+    audit.setdefault("signals", [])
+    if not isinstance(audit["signals"], list):
+        audit["signals"] = []
     audit.setdefault("observations", [])
     if not isinstance(audit["observations"], list):
         audit["observations"] = []

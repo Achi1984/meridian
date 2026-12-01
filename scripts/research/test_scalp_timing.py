@@ -171,6 +171,66 @@ class CoverageTest(TestCase):
         restored=json.loads(json.dumps(state))
         self.assertEqual(restored["quoteAudit"]["observations"],audit["observations"])
 
+    def test_report_then_observe_initializes_fresh_audit_before_successful_quote(self):
+        minute=bot.M
+        now=120*minute+500
+        close=now//minute*minute
+        clock=[now]
+        bars={t:(100,101,99,100,1) for t in range(close-21*minute,close,minute)}
+        book=lambda symbol,minimum:dict(at=close+700,observedAt=close+800,bid=99,ask=101)
+        sleep=lambda seconds:clock.__setitem__(0,clock[0]+int(seconds*1000))
+        state=bot.report({},now)
+
+        with patch.dict(sys.modules,{"short_radar":SimpleNamespace(book=book)}), \
+             patch.object(bot,"candles",return_value=bars), \
+             patch.object(bot.time,"time",side_effect=lambda:clock[0]/1000), \
+             patch.object(bot.time,"sleep",side_effect=sleep):
+            bot.observe_quote(state)
+
+        audit=state["quoteAudit"]
+        self.assertEqual((audit["samples"],audit["timely"],audit["signalsWithQuote"],audit["errors"]),
+                         (1,1,0,0))
+        self.assertEqual(len(audit["observations"]),1)
+        self.assertEqual(audit["prospectiveStart"],now)
+
+    def test_report_then_observe_preserves_partial_audit_and_counts_quote_error(self):
+        minute=bot.M
+        now=120*minute+500
+        close=now//minute*minute
+        clock=[now]
+        bars={t:(100,101,99,100,1) for t in range(close-21*minute,close,minute)}
+        prior_signal=dict(signalClose=close-minute,side=1,timely=True,
+                          observedAt=close-minute+750,bid=99,ask=100)
+        prior_observation=dict(signalClose=close-minute,side=0,timely=True,
+                               observedAt=close-minute+750,bid=99,ask=100)
+        existing_last=dict(signalClose=close-minute,side=0,timely=True,
+                           observedAt=close-minute+750,bid=99,ask=100)
+        audit=dict(samples=7,timely=5,signals=[prior_signal],
+                   observations=[prior_observation],last=existing_last,
+                   prospectiveStart=now-minute)
+        old=dict(start=close+minute,cursor=close,balance=1000.,closed=0,trades=[],
+                 nextEntry=close+minute,minutes=0,quoteAudit=audit)
+        state=bot.report(old,now)
+        sleep=lambda seconds:clock.__setitem__(0,clock[0]+int(seconds*1000))
+
+        def fail_book(symbol,minimum):
+            raise ValueError("quote unavailable")
+
+        with patch.dict(sys.modules,{"short_radar":SimpleNamespace(book=fail_book)}), \
+             patch.object(bot,"candles",return_value=bars), \
+             patch.object(bot.time,"time",side_effect=lambda:clock[0]/1000), \
+             patch.object(bot.time,"sleep",side_effect=sleep):
+            bot.observe_quote(state)
+
+        saved=state["quoteAudit"]
+        self.assertEqual((saved["samples"],saved["timely"],saved["signalsWithQuote"],saved["errors"]),
+                         (7,5,0,1))
+        self.assertEqual(saved["signals"],[prior_signal])
+        self.assertEqual(saved["observations"],[prior_observation])
+        self.assertEqual(saved["last"],existing_last)
+        self.assertEqual(saved["prospectiveStart"],now-minute)
+        self.assertEqual(saved["lastError"],dict(signalClose=close,reason="ValueError"))
+
     def test_legacy_report_migration_admits_only_future_trades_and_survives_restart(self):
         minute=bot.M
         now=900_000_123
