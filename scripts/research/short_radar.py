@@ -1,11 +1,17 @@
 """Meridian read-only OKX breakdown radar; report confirmed bars and incomplete coverage."""
 import json
+import os
+import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from statistics import median
 from math import isfinite
 from pathlib import Path
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
 from okx_rejection_paper import read
+from short_radar_comparison import observe as observe_short_comparison
+from short_radar_comparison import next_exit_wake
 
 BAR = 900_000
 
@@ -55,14 +61,27 @@ def scan(symbol, first, end):
     return alerts
 
 
-def book(symbol, minimum):
-    row = read("market/books", instId=symbol, sz=1)[0]
+def book_from_row(row, minimum):
     stamp = int(row["ts"])
     received = int(time.time()*1000)
     bid, ask = float(row["bids"][0][0]), float(row["asks"][0][0])
     if not (minimum <= stamp <= received + 2000 and received-stamp <= 10000 and 0 < bid <= ask):
         raise ValueError("no fresh post-detection book")
     return dict(at=stamp, observedAt=received, bid=bid, ask=ask)
+
+
+def book(symbol, minimum):
+    row = read("market/books", instId=symbol, sz=1)[0]
+    return book_from_row(row, minimum)
+
+
+def short_comparison_book(symbol, minimum):
+    url = "https://www.okx.com/api/v5/market/books?" + urlencode(dict(instId=symbol, sz=1))
+    with urlopen(Request(url, headers={"User-Agent": "Meridian-paper/1"}), timeout=2) as reply:
+        result = json.load(reply)
+    if result["code"] != "0":
+        raise ValueError(result["code"])
+    return book_from_row(result["data"][0], minimum)
 
 
 def measure(symbol, alerts):
@@ -414,6 +433,51 @@ def market_trend(state, end):
     return state
 
 
+def advance_short_comparison(result, previous, new_alerts, end, errors, exits_only=False):
+    result.pop("shortComparisonError", None)
+    result.pop("shortComparisonPending", None)
+    if "shortComparisonRegistration" in previous:
+        result["shortComparisonRegistration"] = previous["shortComparisonRegistration"]
+    pending = {(a["instrument"], a["closedAt"]): a
+               for a in previous.get("shortComparisonPending", [])}
+    for alert in new_alerts:
+        pending.setdefault((alert["instrument"], alert["closedAt"]), alert)
+    try:
+        old_study = previous.get("shortComparison")
+        marker = previous.get("shortComparisonRegistration")
+        if marker is not None and (not old_study or
+                marker != {"registeredAt": old_study.get("registeredAt"),
+                           "protocol": old_study.get("protocol")}):
+            raise ValueError("short radar comparison registration missing or changed")
+        if old_study and old_study.get("status") == "registered" and marker is None:
+            raise ValueError("short radar comparison registration marker missing")
+        if old_study is None and not previous:
+            result["shortComparison"] = {
+                "status": "unregistered", "reason": "previous radar state missing"}
+            result["shortComparisonPending"] = list(pending.values())
+            return
+        published = os.environ.get("SHORT_COMPARISON_PRIOR_PUBLISHED_MS")
+        result["shortComparison"] = observe_short_comparison(
+            old_study, [] if exits_only else list(pending.values()), end, errors,
+            short_comparison_book, read,
+            published_at=int(published) if published else None, exits_only=exits_only)
+        if result["shortComparison"]["status"] == "registered":
+            result["shortComparisonRegistration"] = {
+                "registeredAt": result["shortComparison"]["registeredAt"],
+                "protocol": result["shortComparison"]["protocol"]}
+        if exits_only and "shortComparisonPending" in previous:
+            result["shortComparisonPending"] = previous["shortComparisonPending"]
+        elif result["shortComparison"]["status"] != "registered":
+            result["shortComparisonPending"] = list(pending.values())
+    except Exception as exc:
+        # Preserve the last published study and keep the existing radar operational.
+        if "shortComparison" in previous:
+            result["shortComparison"] = previous["shortComparison"]
+        result["shortComparisonPending"] = (
+            previous.get("shortComparisonPending", []) if exits_only else list(pending.values()))
+        result["shortComparisonError"] = type(exc).__name__
+
+
 def report(previous):
     now = int(time.time()*1000)
     end = now//BAR*BAR
@@ -421,11 +485,14 @@ def report(previous):
     try:
         symbols = universe()
     except Exception as exc:
-        return dict(previous, asOf=now, marketTrend=trend, universeError=type(exc).__name__)
+        result = dict(previous, asOf=now, marketTrend=trend, universeError=type(exc).__name__)
+        advance_short_comparison(result, previous, [], end, {"universe": type(exc).__name__})
+        return result
     cursors = previous.get("cursors", {})
     alerts = {(a["instrument"],a["closedAt"]):a for a in previous.get("alerts", [])
               if a["closedAt"] > end-30*96*BAR}
     errors = {}
+    new_alerts = []
     def check(symbol):
         first = max(end-96*BAR, min(cursors.get(symbol,end-4*BAR),end))
         return scan(symbol,first,end)
@@ -434,7 +501,10 @@ def report(previous):
         for symbol, job in jobs.items():
             try:
                 for a in job.result():
-                    alerts.setdefault((symbol,a["closedAt"]),a)
+                    key = (symbol, a["closedAt"])
+                    if key not in alerts:
+                        alerts[key] = a
+                        new_alerts.append(a)
                 cursors[symbol] = end
             except Exception as exc:
                 errors[symbol] = type(exc).__name__
@@ -450,14 +520,28 @@ def report(previous):
                 job.result()
             except Exception as exc:
                 outcome_errors[symbol] = type(exc).__name__
-    return dict(marketTrend=trend, outcomeUnavailable=outcome_errors, asOf=now, symbols=symbols, cursors={s:cursors[s] for s in symbols if s in cursors},
-                unavailable=errors, alerts=sorted(alerts.values(),key=lambda a:a["closedAt"]))
+    result = dict(marketTrend=trend, outcomeUnavailable=outcome_errors, asOf=now, symbols=symbols, cursors={s:cursors[s] for s in symbols if s in cursors},
+                  unavailable=errors, alerts=sorted(alerts.values(),key=lambda a:a["closedAt"]))
+    advance_short_comparison(result, previous, new_alerts, end, errors)
+    return result
 
 
 if __name__ == "__main__":
     path = Path("prior.json")
-    from pump_reversal import report as pump_report
     previous = json.loads(path.read_text()) if path.exists() else {}
+    if len(sys.argv) == 4 and sys.argv[1] == "--next-exit-wake":
+        wake = next_exit_wake(previous.get("shortComparison", {}),
+                              int(sys.argv[2]), int(sys.argv[3]))
+        print("" if wake is None else wake)
+        sys.exit(0)
+    if sys.argv[1:] == ["--comparison-exits-only"]:
+        result = dict(previous)
+        advance_short_comparison(result, previous, [], None, {}, exits_only=True)
+        print(json.dumps(result, allow_nan=False))
+        sys.exit(0)
+    if sys.argv[1:]:
+        raise SystemExit("unknown arguments")
+    from pump_reversal import report as pump_report
     from btc_channel_forward import observe as observe_channel
     channel = observe_channel(previous.get("dailyChannel"), book)
     result = report(previous)
