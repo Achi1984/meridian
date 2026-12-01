@@ -14,8 +14,9 @@ test('scalper activity comparison distinguishes pending, modeled and unavailable
   const text=()=>scalpRows(report).flatMap(row=>row.children.flatMap(n=>n.textContent||[])).join(' ');
   assert.doesNotMatch(text(),/Aktivitätsfilter/);
   const study={basis:'modeled_minute_replay_before_funding',delayedEntriesExcluded:2,
-    qualifying:{entries:0},skipped:{entries:0},paired:{closed:0}};
+    lookbackMinutes:20,minRangeFraction:0.0026,qualifying:{entries:0},skipped:{entries:0},paired:{closed:0}};
   report.activityFilterComparison=study;
+  assert.match(text(),/20-Minuten-Spanne mindestens 0,26 %/);
   assert.match(text(),/0 zugelassen · 0 übersprungen · 2 verspätet · Noch kein abgeschlossener Vergleich/);
   study.qualifying.entries=study.skipped.entries=1;
   study.paired={closed:2,baselineNetUSDT:-0.8,filteredNetUSDT:-0.2,differenceUSDT:0.6};

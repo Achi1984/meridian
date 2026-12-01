@@ -5,11 +5,10 @@ from datetime import datetime, timezone
 from math import isfinite
 from pathlib import Path
 from statistics import median
-from compare_btc_scalp_timeouts import compare_report
+from compare_btc_scalp_timeouts import FEE, IMPACT, NOTIONAL_USDT, compare_report
 from okx_rejection_paper import read
 
 M = 60_000
-FEE, IMPACT = .0008, .0005
 
 
 def candles(start,end):
@@ -102,7 +101,7 @@ def step(state,t,bar,side,hold_minutes=10, entry_timing=None, activity=None):
     else:
         return
     exit_price=raw*(1-d*IMPACT)
-    pnl=100/entry*(d*(exit_price-entry)-FEE*(entry+exit_price))
+    pnl=NOTIONAL_USDT/entry*(d*(exit_price-entry)-FEE*(entry+exit_price))
     if entry_timing is not None:
         timing=pos.get("entryTiming","unknown")
         totals=state.setdefault("entryTimingResults",{}).setdefault(timing,dict(closed=0,pnl=0.0))
@@ -183,7 +182,7 @@ def peak_pnl(trade, bars):
     entry, side = trade["entry"], trade["side"]
     def net(raw):
         exit_price = raw*(1-side*IMPACT)
-        return 100/entry*(side*(exit_price-entry)-FEE*(entry+exit_price))
+        return NOTIONAL_USDT/entry*(side*(exit_price-entry)-FEE*(entry+exit_price))
 
     best = upper = trade["pnl"]
     for t in range(trade["at"], trade["exitBar"]+M, M):
