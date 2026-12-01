@@ -41,3 +41,15 @@ jobs:
         run: |
           jq -n --arg sha "$PRIOR_SHA" --rawfile data wallet-paper.json '{branch:"paper-dashboard-data",message:"Publish observed wallet paper accounts",content:($data|@base64)} + (if $sha=="" then {} else {sha:$sha} end)' |
             gh api -X PUT "repos/$GITHUB_REPOSITORY/contents/wallet-paper.json" --input - >/dev/null
+  carry-public-books:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Observe prospective carry books independently
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/research/publish_btc_carry_books.py
