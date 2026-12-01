@@ -36,7 +36,18 @@
   },
   "trainingFills": 119,
   "bars": 286,
-  "asOf": 1796139487680,
+  "asOf": 1796139569840,
   "lastClose": 1796139000000,
-  "phase": "running"
+  "phase": "running",
+  "decemberWindow": {
+    "study": "1831-frozen-btc-spot-grid",
+    "instrument": "BTC-USDT",
+    "market": "spot",
+    "bar": "15m",
+    "startInclusive": 1796169600000,
+    "endExclusive": 1796774400000,
+    "barsCovered": 0,
+    "barsExpected": 672,
+    "phase": "scheduled"
+  }
 }
