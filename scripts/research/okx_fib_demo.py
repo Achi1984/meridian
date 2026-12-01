@@ -273,8 +273,11 @@ def reconcile(keys, trade):
     trigger_fields = ("algoId", "algoClOrdId", "state", "triggerTime", "actualPx",
                       "actualSide", "actualSz", "actualOrdType")
     trigger = {}
+    previous_algo_id = previous_trigger.get("algoId")
+    current_algo_id = algo.get("algoId")
     if (previous_trigger.get("state") == "effective" and
-            previous_trigger.get("algoClOrdId") == algo["algoClOrdId"]):
+            previous_trigger.get("algoClOrdId") == algo["algoClOrdId"] and
+            not (previous_algo_id and current_algo_id and previous_algo_id != current_algo_id)):
         trigger = reported_fields(previous_trigger, trigger_fields)
     if venue_trigger_confirmed and algo["state"] == "effective":
         trigger.update(reported_fields(algo, trigger_fields))

@@ -1,3 +1,4 @@
+import json
 import unittest
 from decimal import Decimal as D
 from unittest.mock import Mock, patch
@@ -224,13 +225,13 @@ class JournalTraceTests(unittest.TestCase):
             self.assertEqual(trade["demoNetUSDC"],"0.94")
             journal.save.assert_called_once()
 
-    def test_partial_exit_keeps_venue_evidence_until_linked_fill(self):
+    def test_restart_readback_preserves_trigger_through_sparse_and_linked_fill(self):
         trade = dict(id="demo1", side="buy", state="reserved")
         entry = dict(ordId="entry", state="filled", accFillSz=str(fib.SIZE),
                      feeCcy="USDC", fee="-0.01", avgPx="100")
-        algo = dict(instId=fib.INSTRUMENT, algoClOrdId="demo1P", state="effective",
+        algo = dict(instId=fib.INSTRUMENT, algoId="algo1", algoClOrdId="demo1P", state="effective",
                     ordIdList=["exit1"], actualSide="sl", triggerTime="1500",
-                    slTriggerPx="95", slTriggerPxType="mark")
+                    actualPx="58774", slTriggerPx="95", slTriggerPxType="mark")
         partial = dict(state="partially_filled")
         missing = fib.VenueError(200, "GET", "/order-algo", {"code":"51603","data":[]})
         linked = dict(instId=fib.INSTRUMENT, state="filled", algoClOrdId="demo1P", ordId="exit1")
@@ -241,14 +242,40 @@ class JournalTraceTests(unittest.TestCase):
         with patch.object(fib, "read_order", return_value=entry), patch.object(fib, "get", side_effect=replies):
             fib.reconcile((), trade)
             self.assertEqual(trade["state"], "filled")
+            trade = json.loads(json.dumps(trade))
             fib.reconcile((), trade)
             self.assertEqual(trade["okxExitConfig"]["slTriggerPx"], "95")
             self.assertEqual(trade["okxExitTrigger"]["actualSide"], "sl")
+            self.assertEqual(trade["okxExitTrigger"]["actualPx"], "58774")
+            trade = json.loads(json.dumps(trade))
             fib.reconcile((), trade)
         self.assertEqual(trade["state"], "closed")
         self.assertEqual(trade["okxExitTrigger"]["actualSide"], "sl")
         self.assertEqual(trade["okxExitTrigger"]["triggerTime"], "1500")
+        self.assertEqual(trade["okxExitTrigger"]["actualPx"], "58774")
         self.assertEqual(trade["okxExitFill"]["avgPx"], "94")
+
+    def test_conflicting_algo_identity_does_not_merge_trigger_evidence(self):
+        trade = dict(id="demo1", side="buy", state="reserved")
+        entry = dict(ordId="entry", state="filled", accFillSz=str(fib.SIZE),
+                     feeCcy="USDC", fee="-0.01", avgPx="100")
+        first = dict(instId=fib.INSTRUMENT, algoId="algo1", algoClOrdId="demo1P",
+                     state="effective", ordIdList=["exit1"], actualSide="sl",
+                     triggerTime="1500", actualPx="95")
+        conflicting = dict(instId=fib.INSTRUMENT, algoId="algo2", algoClOrdId="demo1P",
+                           state="effective", ordIdList=["exit1"], actualSide="tp",
+                           triggerTime="2000")
+        partial = dict(state="partially_filled")
+        replies = [[first], [partial], [conflicting], [partial]]
+        with patch.object(fib, "read_order", return_value=entry), patch.object(fib, "get", side_effect=replies):
+            fib.reconcile((), trade)
+            trade = json.loads(json.dumps(trade))
+            fib.reconcile((), trade)
+
+        self.assertEqual(trade["okxExitTrigger"], {
+            "algoId":"algo2", "algoClOrdId":"demo1P", "state":"effective",
+            "actualSide":"tp", "triggerTime":"2000"
+        })
 
     def test_two_poll_linked_fill_keeps_config_but_not_stale_trigger_evidence(self):
         trade = dict(id="demo1", frame="30m", bar=1796090400000, side="buy", state="reserved",
