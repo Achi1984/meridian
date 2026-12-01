@@ -9,6 +9,9 @@ from pathlib import Path
 UTC_EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
 ARMS = ("10", "20")
 BAR_MS = 60_000
+NOTIONAL_USDT = 100
+FEE = 0.0008
+IMPACT = 0.0005
 
 
 def parse_utc(value):
@@ -132,6 +135,39 @@ def _arm_rows(state, start_us, end_us):
     return rows, incomplete, _journal_coverage(state, start_us)
 
 
+def _cost_attribution(trades):
+    """Reverse the scalper's modeled impact on both prices, holding its quantity fixed."""
+    gross_moves, impact_costs, fee_costs, nets = [], [], [], []
+    unsupported = mismatched = 0
+    for trade in trades:
+        if trade["reason"] not in ("stop", "target", "timeout"):
+            unsupported += 1
+            continue
+        entry, exit_price, side = trade["entry"], trade["exit"], trade["side"]
+        quantity = NOTIONAL_USDT / entry
+        raw_entry = entry / (1 + side * IMPACT)
+        raw_exit = exit_price / (1 - side * IMPACT)
+        gross = quantity * side * (raw_exit - raw_entry)
+        impact = quantity * IMPACT * (raw_entry + raw_exit)
+        fee = quantity * FEE * (entry + exit_price)
+        net = trade["pnl"]
+        if not (all(map(math.isfinite, (gross, impact, fee))) and
+                math.isclose(gross - impact - fee, net, abs_tol=1e-9, rel_tol=1e-12)):
+            mismatched += 1
+            continue
+        gross_moves.append(gross)
+        impact_costs.append(impact)
+        fee_costs.append(fee)
+        nets.append(net)
+
+    amounts = None
+    if nets and not (mismatched or unsupported):
+        amounts = {"gross_move": math.fsum(gross_moves), "impact_cost": math.fsum(impact_costs),
+                   "fees": math.fsum(fee_costs), "net": math.fsum(nets)}
+    return {"matched_model_count": len(nets), "unsupported_count": unsupported,
+            "mismatch_count": mismatched, "usdt": amounts}
+
+
 def compare_report(report, start, end):
     """Return a paired comparison for a UTC-inclusive window."""
     start = parse_utc(start) if isinstance(start, str) else start
@@ -213,6 +249,10 @@ def compare_report(report, start, end):
         "basis": "Modeled net PnL after fees and impact, before funding",
         "paired_count": len(paired_keys),
         "paired_net_usdt": net,
+        "cost_attribution": {
+            name: _cost_attribution(unique[name][key] for key in paired_keys)
+            for name in ARMS
+        },
         "difference_20_minus_10_usdt": difference,
         "unmatched_closed": unmatched,
         "incomplete": incomplete,

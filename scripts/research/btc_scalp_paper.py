@@ -5,11 +5,10 @@ from datetime import datetime, timezone
 from math import isfinite
 from pathlib import Path
 from statistics import median
-from compare_btc_scalp_timeouts import compare_report
+from compare_btc_scalp_timeouts import FEE, IMPACT, NOTIONAL_USDT, compare_report
 from okx_rejection_paper import read
 
 M = 60_000
-FEE, IMPACT = .0008, .0005
 
 
 def candles(start,end):
@@ -45,13 +44,37 @@ def signal(history):
     return 0
 
 
-def step(state,t,bar,side,hold_minutes=10, entry_timing=None):
+def new_activity_comparison(start):
+    return dict(start=start, lookbackMinutes=20, minRangeFraction=2*(FEE+IMPACT),
+                basis="modeled_minute_replay_before_funding", delayedEntriesExcluded=0,
+                qualifying=dict(entries=0, closed=0, modeledNetUSDT=0.0),
+                skipped=dict(entries=0, closed=0, modeledNetUSDT=0.0),
+                paired=dict(closed=0, baselineNetUSDT=0.0, filteredNetUSDT=0.0,
+                            differenceUSDT=0.0))
+
+
+def activity_decision(study, history, observed_at):
+    # The signal candle has closed. The entry candle is not part of this window.
+    window = history[-study["lookbackMinutes"]:]
+    high = max(bar[1] for bar in window)
+    low = min(bar[2] for bar in window)
+    last_close = window[-1][3]
+    fraction = (high-low)/last_close
+    return dict(observedAt=observed_at, high=high, low=low, lastClose=last_close,
+                rangeFraction=fraction, minRangeFraction=study["minRangeFraction"],
+                cohort="qualifying" if fraction >= study["minRangeFraction"] else "skipped")
+
+
+def step(state,t,bar,side,hold_minutes=10, entry_timing=None, activity=None):
     o,h,l,c,_=bar
     if "position" not in state and side and t>=state["nextEntry"]:
         entry=o*(1+side*IMPACT)
         state["position"]=dict(at=t,entry=entry,side=side)
         if entry_timing is not None:
             state["position"]["entryTiming"]=entry_timing
+        if activity is not None:
+            state["position"]["activityFilterDecision"] = activity
+            state["activityFilterComparison"][activity["cohort"]]["entries"] += 1
         audit=state.get("quoteAudit",{})
         for sample in reversed(audit.get("signals",[])):
             if sample["signalClose"]<t:
@@ -78,12 +101,23 @@ def step(state,t,bar,side,hold_minutes=10, entry_timing=None):
     else:
         return
     exit_price=raw*(1-d*IMPACT)
-    pnl=100/entry*(d*(exit_price-entry)-FEE*(entry+exit_price))
+    pnl=NOTIONAL_USDT/entry*(d*(exit_price-entry)-FEE*(entry+exit_price))
     if entry_timing is not None:
         timing=pos.get("entryTiming","unknown")
         totals=state.setdefault("entryTimingResults",{}).setdefault(timing,dict(closed=0,pnl=0.0))
         totals["closed"]+=1
         totals["pnl"]+=pnl
+    decision = pos.get("activityFilterDecision")
+    if decision is not None:
+        study = state["activityFilterComparison"]
+        cohort = study[decision["cohort"]]
+        cohort["closed"] += 1
+        cohort["modeledNetUSDT"] += pnl
+        qualifying, skipped = study["qualifying"], study["skipped"]
+        study["paired"] = dict(closed=qualifying["closed"]+skipped["closed"],
+                               baselineNetUSDT=qualifying["modeledNetUSDT"]+skipped["modeledNetUSDT"],
+                               filteredNetUSDT=qualifying["modeledNetUSDT"],
+                               differenceUSDT=-skipped["modeledNetUSDT"])
     state["balance"]+=pnl
     state["closed"]+=1
     state["trades"]=(state["trades"]+[dict(**pos,exitBar=t,exit=exit_price,reason=reason,pnl=pnl)])[-100:]
@@ -98,6 +132,9 @@ def report(old,now):
         raise ValueError("clock behind published cursor")
     stats=state.setdefault("coverage",dict(timely=0,delayed=0,unclassified=state["minutes"],
                                           signals=0,entries=0,blockedOpen=0,blockedCooldown=0))
+    if "activityFilterComparison" not in state:
+        state["activityFilterComparison"] = new_activity_comparison(end+M)
+    study = state["activityFilterComparison"]
     first=max(state["start"],state["cursor"])
     pair=state.setdefault("timeoutComparison",dict(start=end,arms={
         str(n):dict(balance=1000.,closed=0,trades=[],nextEntry=end) for n in (10,20)}))
@@ -113,6 +150,7 @@ def report(old,now):
             bucket="timely" if observed-t <= 2*M else "delayed"
             batch[bucket]+=1
             stats[bucket]+=1
+            activity = None
             if side:
                 stats["signals"]+=1
                 if "position" in state:
@@ -121,7 +159,12 @@ def report(old,now):
                     stats["blockedCooldown"]+=1
                 else:
                     stats["entries"]+=1
-            step(state,t,data[t],side,entry_timing=bucket)
+                    if t >= study["start"]:
+                        if bucket == "timely":
+                            activity = activity_decision(study, history, observed)
+                        else:
+                            study["delayedEntriesExcluded"] += 1
+            step(state,t,data[t],side,entry_timing=bucket,activity=activity)
             if t>=pair["start"]:
                 for duration, arm in pair["arms"].items():
                     step(arm,t,data[t],side,int(duration))
@@ -139,7 +182,7 @@ def peak_pnl(trade, bars):
     entry, side = trade["entry"], trade["side"]
     def net(raw):
         exit_price = raw*(1-side*IMPACT)
-        return 100/entry*(side*(exit_price-entry)-FEE*(entry+exit_price))
+        return NOTIONAL_USDT/entry*(side*(exit_price-entry)-FEE*(entry+exit_price))
 
     best = upper = trade["pnl"]
     for t in range(trade["at"], trade["exitBar"]+M, M):
