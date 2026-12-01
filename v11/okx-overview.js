@@ -1082,6 +1082,10 @@ export function createOkxOverview(fibonacci){
     #okx-overview .okx-research{margin:6px 0}
     #okx-overview .okx-research a{display:flex;align-items:center;min-height:44px}
     #strategy-archive>summary{min-height:48px;cursor:pointer;align-content:center}
+    @media(max-width:600px){
+      #view-strategies>#strategy-archive.card{padding-inline:0;border-inline:0}
+      #view-strategies>#strategy-archive.card>summary{margin-inline:0}
+    }
     @media(max-width:600px){#okx-overview>.card{padding:10px 12px;margin-block:6px}#okx-overview>.card h2{margin-block:4px 8px}:is(#okx-overview,#okx-archived-models) .okx-metric{font-size:.94rem}body:has(#nav [data-v="strategies"][aria-current="page"]) #version-toggle{font-size:.75rem;padding:4px 8px;min-height:44px}}
   `;
   root.prepend(css);
