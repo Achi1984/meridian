@@ -2,7 +2,7 @@ name: Meridian futures short radar
 on:
   push:
     branches: [main]
-    paths: ['scripts/research/short_radar.py', 'scripts/research/pump_reversal.py', '.github/workflows/short-radar.yml', 'scripts/research/okx_rejection_paper.py']
+    paths: ['scripts/research/short_radar.py', 'scripts/research/macd_trend_paper.py', 'scripts/research/pump_reversal.py', '.github/workflows/short-radar.yml', 'scripts/research/okx_rejection_paper.py']
   schedule:
     - cron: '3,18,33,48 * * * *'
   workflow_dispatch:
@@ -36,6 +36,18 @@ jobs:
           branch=paper-dashboard-data
           python -m unittest discover -s scripts/research -p test_pump_reversal.py
           for sample in 1 2 3 4; do
+            if ! python scripts/research/publish_macd_forward.py; then
+              echo '::warning::BTC MACD forward publication failed; radar continues'
+              touch "$RUNNER_TEMP/paired-publication-failed"
+            fi
+            if ! python scripts/research/macd_trend_paper.py; then
+              echo '::warning::BTC MACD trend comparison publication failed; radar continues'
+              touch "$RUNNER_TEMP/paired-publication-failed"
+            fi
+            if ! python scripts/research/fib_confirmation_forward.py; then
+              echo '::warning::Fib confirmation publication failed; radar continues'
+              touch "$RUNNER_TEMP/paired-publication-failed"
+            fi
             python scripts/research/short_radar.py > report.json
             sha=$(gh api "$api?ref=$branch" --jq '.sha')
             jq -n --arg branch "$branch" --arg sha "$sha" --rawfile report report.json \
@@ -53,3 +65,6 @@ jobs:
         with:
           name: short-radar
           path: report.json
+      - name: Check paper publications
+        if: always()
+        run: test ! -f "$RUNNER_TEMP/paired-publication-failed"

@@ -6,6 +6,7 @@ const localTime=new Intl.DateTimeFormat('de-AT',{day:'2-digit',month:'2-digit',h
 const viennaDay=new Intl.DateTimeFormat('de-AT',{timeZone:'Europe/Vienna',year:'numeric',month:'2-digit',day:'2-digit'});
 const clock=new Intl.DateTimeFormat('de-AT',{timeZone:'Europe/Vienna',hour:'2-digit',minute:'2-digit'});
 const phases={planned:'Geplant',running:'Läuft',final:'Beendet'};
+const HOUR=3600000;
 
 function number(value){
   if((typeof value!=='number' && typeof value!=='string') || String(value).trim()==='' || !Number.isFinite(Number(value)))throw Error('number');
@@ -53,6 +54,29 @@ export function capitalReview(drawdown){
   if(!Number.isFinite(drawdown)||drawdown<0)return 'Verlustgrenze ungeprüft';
   return drawdown>=0.1-Number.EPSILON?'Kapitalfreigabe gesperrt · gemeinsame Prüfung erforderlich':'';
 }
+export function compoundFundingLabel(trades,closed){
+  if(!Array.isArray(trades)||!Number.isSafeInteger(closed)||closed<0||trades.length!==closed||
+      trades.some(trade=>!Array.isArray(trade?.unverifiedFundingHours)||
+        !Number.isFinite(trade.funding?.compound)||!Number.isFinite(trade.funding?.fixed)||
+        trade.unverifiedFundingHours.some(hour=>!Number.isSafeInteger(hour)||hour%HOUR!==0)))
+    return 'Geschlossene Trades · Funding-Abdeckung unbekannt';
+  const unresolved=new Set(trades.flatMap(trade=>trade.unverifiedFundingHours));
+  const affected=trades.filter(trade=>trade.unverifiedFundingHours.length>0).length;
+  const counts=affected+' '+(affected===1?'betroffener Trade':'betroffene Trades')+' · '+unresolved.size+(unresolved.size===1?' UTC-Stunde':' UTC-Stunden');
+  if(!unresolved.size)return 'Geschlossene Trades · Funding-Abdeckung vollständig · '+counts;
+  if(trades.some(trade=>!Number.isFinite(trade?.net?.compound)))
+    return 'Geschlossene Trades · realisierter PnL unbekannt · '+counts;
+  const pnl=trades.reduce((sum,trade)=>sum+trade.net.compound,0);
+  if(!Number.isFinite(pnl))return 'Geschlossene Trades · realisierter PnL unbekannt · '+counts;
+  return 'Geschlossene Trades · vorläufig realisierter PnL '+signedMoney.format(pnl)+' USDT · '+counts;
+}
+function compoundAccountPnlLabel(position){
+  if(!position)return 'Konto-PnL';
+  return 'Konto-PnL · offene Position: '+
+    (Array.isArray(position.unverifiedFundingHours)
+      ?position.unverifiedFundingHours.length?'Funding ungeklärt':'Funding-Abdeckung vollständig'
+      :'Funding-Abdeckung unbekannt');
+}
 function reviewProgress(minutes,closed,unit){
   if(!Number.isSafeInteger(minutes)||minutes<0||!Number.isSafeInteger(closed)||closed<0)
     return 'Bewertungsfortschritt unbekannt';
@@ -64,7 +88,7 @@ function reviewProgress(minutes,closed,unit){
   const missing=[time,trades&&trades+' '+countLabel].filter(Boolean);
   return missing.length?'Bis zur Bewertung · noch '+missing.join(' und '):'Stichprobe für die gemeinsame Bewertung erreicht';
 }
-function compoundRows(report,previous){
+export function compoundRows(report,previous){
   return ['Long','Short'].map(side=>{
     const bot=report.bots[side], a=bot.compound, fixed=bot.fixed;
     const details=document.createElement('details');
@@ -80,11 +104,13 @@ function compoundRows(report,previous){
       Number.isFinite(report.start) && report.cursor===report.start?'Erste Auswertung nach '+localTime.format(report.start+3600000)+' Wien':'Wartet');
     const pnl=document.createElement('strong');
     const net=number(a.equity)-1000;
-    pnl.textContent='PnL '+signedMoney.format(net)+' USDT';
+    pnl.textContent=compoundAccountPnlLabel(bot.position)+' '+signedMoney.format(net)+' USDT';
     pnl.className=net>0?'paper-gain':net<0?'paper-loss':'';
+    const funding=document.createElement('small');
+    funding.textContent=compoundFundingLabel(bot.trades,a.closed);
     const head=document.createElement('div');
     head.className='compound-head';
-    head.append(title,state,pnl);
+    head.append(title,state,pnl,funding);
     const metrics=document.createElement('div');
     metrics.className='compound-metrics';
     const balance=document.createElement('b'), risk=document.createElement('b');
@@ -115,7 +141,8 @@ function compoundRows(report,previous){
       stamp.textContent='Ausgewerteter Kerzenschluss · '+localTime.format(bot.decision.closeMs)+' Wien';
       details.append(stamp);
     }
-    const latest=bot.position||bot.trades?.at(-1);
+    const trades=bot.trades;
+    const latest=bot.position||(Array.isArray(trades)?trades.at(-1):null);
     if(latest){
       const stamp=ms=>localTime.format(ms)+' Wien';
       const entry=latest.at??latest.entryBar;
@@ -136,7 +163,6 @@ function compoundRows(report,previous){
     const difference=document.createElement('p');
     difference.textContent='Kontowert gegenüber Fixrisiko · '+signedMoney.format(number(a.equity)-number(fixed.equity))+' USDT';
     const review=document.createElement('p');
-    const trades=bot.trades;
     const verified=Array.isArray(trades)&&trades.length===a.closed
       ?trades.filter(t=>Array.isArray(t?.unverifiedFundingHours)&&t.unverifiedFundingHours.length===0&&
         Number.isFinite(t.funding?.compound)&&Number.isFinite(t.funding?.fixed)).length:null;
@@ -155,14 +181,14 @@ function compoundRows(report,previous){
     if(a.closed>0){
       const costs=document.createElement('p');
       if(Array.isArray(trades)&&trades.length===a.closed&&trades.every(t=>
-        Number.isFinite(t.fees?.compound)&&Number.isFinite(t.funding?.compound))){
+        Number.isFinite(t?.fees?.compound)&&Number.isFinite(t.funding?.compound))){
         const fees=trades.reduce((sum,t)=>sum+t.fees.compound,0);
         const funding=trades.reduce((sum,t)=>sum+t.funding.compound,0);
         costs.textContent='Geschlossene Compound-Trades · Gebühren '+amount.format(fees)+' USDT · modelliertes Funding '+amount.format(funding)+' USDT';
       }else costs.textContent='Kostenaufschlüsselung für geschlossene Trades unvollständig';
       details.append(costs);
       if(!Array.isArray(trades)||trades.length!==a.closed||trades.some(t=>
-        !Array.isArray(t.unverifiedFundingHours)||t.unverifiedFundingHours.length>0)){
+        !Array.isArray(t?.unverifiedFundingHours)||t.unverifiedFundingHours.length>0)){
         const warning=document.createElement('p');
         warning.textContent='Funding ungeklärt · betroffene Trades von der Rangliste ausgenommen';
         details.append(warning);
@@ -368,7 +394,87 @@ function comparison(label,previous,key){
   details.append(summary);
   return details;
 }
-function gridRows(report,previous){
+function decemberGridStudy(study,previous){
+  const note=document.createElement('p');
+  note.textContent='Dezembervergleich · Daten unvollständig';
+  const {startInclusive,endExclusive,barsCovered,barsExpected,phase}=study;
+  const bar=15*60000;
+  if(study.study!=='1831-frozen-btc-spot-grid'||study.market!=='spot'||study.instrument!=='BTC-USDT'||
+      study.bar!=='15m'||startInclusive!==Date.UTC(2026,11,2)||endExclusive!==Date.UTC(2026,11,9)||
+      barsExpected!==(endExclusive-startInclusive)/bar||!Number.isSafeInteger(barsCovered))return note;
+  const period=localTime.format(startInclusive)+' bis '+localTime.format(endExclusive)+' Wien';
+  if((phase==='scheduled'||phase==='waiting')&&barsCovered===0){
+    note.textContent='Dezembervergleich · '+(phase==='scheduled'?'Geplant':'Wartet auf erste vollständige Kerze')+' · '+period;
+    return note;
+  }
+  const final=phase==='final';
+  if((!final&&phase!=='collecting')||study.provisional!==!final||barsCovered<1||barsCovered>barsExpected||
+      final!==(barsCovered===barsExpected)||study.valuationAt!==startInclusive+barsCovered*bar)return note;
+  const variants=[['fixed','Fest'],['adaptive','Adaptiv'],['model','KI-Filter'],['hold','Halten']];
+  const details=comparison('Dezembervergleich · '+(final?'Endstand':'Vorläufig')+' · '+barsCovered+' / '+barsExpected+' Kerzen',previous,'december-grid');
+  const scope=document.createElement('p');
+  scope.textContent=period+' · Bewertung am '+localTime.format(study.valuationAt)+' Wien · Startwert je 1.000 USDT';
+  details.append(scope);
+  for(const [key,name] of variants){
+    const arm=study.arms?.[key], marked=arm?.markToMarket, sold=arm?.hypotheticalLiquidation;
+    if(![marked?.equity,sold?.equity,marked?.vsHold,sold?.vsHold].every(Number.isFinite)||
+        !Number.isSafeInteger(arm.fills)||arm.fills<0)return note;
+    const element=document.createElement('p');
+    const difference=value=>key==='hold'?'':' ('+signedMoney.format(value)+' USDT ggü. Halten)';
+    element.textContent=name+' · Marktwert '+money.format(marked.equity)+' USDT'+difference(marked.vsHold)+
+      ' · Bei hypothetischem Verkauf '+money.format(sold.equity)+' USDT'+difference(sold.vsHold)+
+      (key==='hold'?'':' · '+arm.fills+' modellierte Ausführungen');
+    details.append(element);
+  }
+  return details;
+}
+
+function gridModelDecisions(report){
+  const note=document.createElement('p');
+  const {noAdaptiveQuote,insufficientNeighbors,nonpositiveScore,full,half,
+    permittedWithFill,permittedWithoutFill}=report.modelGateBars??{};
+  const counts=[noAdaptiveQuote,insufficientNeighbors,nonpositiveScore,full,half,permittedWithFill,permittedWithoutFill];
+  const decisions=report.decisions;
+  if(!counts.every(n=>Number.isSafeInteger(n)&&n>=0)||
+      noAdaptiveQuote+insufficientNeighbors+nonpositiveScore+full+half!==report.bars||
+      permittedWithFill+permittedWithoutFill!==full+half||
+      decisions?.full!==full||decisions.half!==half||decisions.pause!==insufficientNeighbors+nonpositiveScore||
+      permittedWithFill>report.accounts.model.fills||report.accounts.model.fills>2*permittedWithFill){
+    note.textContent='KI-Filter · Entscheidungsdaten unvollständig';
+    return note;
+  }
+  note.textContent='KI-Filter · '+report.bars+' Kerzen · '+noAdaptiveQuote+' ohne adaptive Limits · '+
+    insufficientNeighbors+' pausiert wegen zu weniger Trainingsbeispiele · '+nonpositiveScore+' pausiert bei Modellwertung ≤ 0';
+  if(full+half>0){
+    note.textContent+=' · Freigabe mit voller Größe auf '+full+' Kerzen, mit halber Größe auf '+half+
+      ' · davon '+permittedWithFill+' mit und '+permittedWithoutFill+' ohne modellierte Ausführung';
+  }else{
+    note.textContent+=' · Keine Freigabe';
+  }
+  return note;
+}
+
+function gridPauseComparison(report){
+  const note=document.createElement('p');
+  const {basis,pausedBars,hypotheticalFillBars,positiveBars,negativeBars,tiedBars,sumExcessUSDT}=report.modelPauseComparison??{};
+  const counts=[pausedBars,hypotheticalFillBars,positiveBars,negativeBars,tiedBars];
+  if(basis!=='independent_full_size_quote_vs_hold_at_same_bar_close_after_fees'||
+      !counts.every(value=>Number.isSafeInteger(value)&&value>=0)||pausedBars!==report.decisions?.pause||
+      positiveBars+negativeBars+tiedBars!==pausedBars||hypotheticalFillBars>pausedBars||
+      positiveBars+negativeBars>hypotheticalFillBars||!Number.isFinite(sumExcessUSDT)||
+      (!positiveBars&&!negativeBars&&sumExcessUSDT!==0)){
+    note.textContent='Pausierte Limits · Vergleichsdaten unvollständig';
+  }else if(!pausedBars){
+    note.textContent='Pausierte Limits · Noch keine pausierte Kerze für den Vergleich';
+  }else{
+    note.textContent='Pausierte Limits bei voller Größe · '+hypotheticalFillBars+' von '+pausedBars+' Kerzen mit simulierter Ausführung'+
+      ' · Limitstrategie minus Halten nach Gebühren '+signedMoney.format(sumExcessUSDT)+' USDT'+
+      ' · Summe unabhängiger Vergleiche je Kerze';
+  }
+  return note;
+}
+
+export function gridRows(report,previous){
   const rows=[];
   const details=comparison('Risiko, Gebühren und Testfortschritt',previous,'grid');
   for(const [key,name] of [['fixed','Fest'],['adaptive','Adaptiv'],['model','KI-Filter']]){
@@ -387,20 +493,90 @@ function gridRows(report,previous){
       reviewProgress(Number.isSafeInteger(report.bars)?report.bars*15:null,a.cycles,'Zyklen');
     details.append(note);
   }
+  if(report.modelGateBars!==undefined)details.append(gridModelDecisions(report));
+  if(report.modelPauseComparison!==undefined)details.append(gridPauseComparison(report));
   if(Number.isFinite(report.holdEquity)){
     const reference=document.createElement('p');
     reference.textContent='Halten ab Teststart · 500 USDT in BTC und 500 USDT in Cash · Kontowert '+money.format(report.holdEquity)+' USDT';
     details.append(reference);
   }
-  return [...rows,details];
+  rows.push(details);
+  if(report.decemberWindow)rows.push(decemberGridStudy(report.decemberWindow,previous));
+  return rows;
 }
-function carryRows(report,previous){
+function carryValue(value){
+  try{return number(value);}catch{return null;}
+}
+function carryMetric(name,pnl,detail,breakdown,benchmarks,key,previous){
+  const metric=document.createElement('div');
+  metric.className='okx-metric';
+  const title=document.createElement('strong');
+  title.textContent=name;
+  const value=document.createElement('strong');
+  if(pnl===null){
+    value.textContent='PnL nicht verfügbar';
+  }else{
+    value.textContent='PnL '+amount.format(pnl)+' USDT';
+    value.title=amount.format(pnl)+' USDT';
+    value.className=pnl>0?'paper-gain':pnl<0?'paper-loss':'';
+  }
+  const notes=[detail,breakdown,benchmarks].map(text=>{
+    const note=document.createElement('small');
+    note.style.flexBasis='100%';
+    note.textContent=text;
+    return note;
+  });
+  const audit=document.createElement('details');
+  audit.className='okx-comparison carry-accounting';
+  audit.dataset.account=key;
+  audit.open=previous?.querySelector('.carry-accounting[data-account="'+key+'"]')?.open===true;
+  const summary=document.createElement('summary');
+  summary.textContent='Funding und Modellkosten';
+  audit.append(summary,notes[1]);
+  metric.append(title,value,notes[0],audit,notes[2]);
+  return metric;
+}
+export function carryRows(report,previous){
   const active=[], cash=[];
   for(const [key,name] of [['always','Durchgehend abgesichert'],['filtered','Mit Funding-Filter']]){
-    const a=report.accounts[key];
-    const open=number(a.quantity)>0;
-    const metric=row(name,number(a.pnl),'USDT',(open?'BTC Spot + Short':'Cash')+
-      ' · Konto '+money.format(number(a.equity))+' USDT · '+count(a.settlementsHeld)+' Funding-Abrechnungen');
+    const a=report.accounts?.[key]??{};
+    const planned=report.phase==='planned';
+    const quantity=planned?null:carryValue(a.quantity),open=quantity===null||quantity>0;
+    const funding=carryValue(a.funding),basis=carryValue(a.basis),costs=carryValue(a.costs);
+    const exitReserve=carryValue(a.exitReserve),pnl=planned?null:carryValue(a.pnl);
+    const equity=planned?null:carryValue(a.equity);
+    const cashBenchmark=carryValue(a.cashBenchmark),holdBenchmark=carryValue(a.holdBenchmark);
+    const components=[funding,basis,costs,exitReserve];
+    const reconciled=components.every(value=>value!==null)?funding+basis-costs-exitReserve:null;
+    const consistent=reconciled!==null&&pnl!==null&&
+      Math.abs(reconciled-pnl)<=1e-12*Math.max(1,Math.abs(reconciled),Math.abs(pnl));
+    const cashPnl=equity!==null&&cashBenchmark!==null?equity-cashBenchmark:null;
+    const benchmarkConsistent=cashPnl!==null&&pnl!==null&&
+      Math.abs(cashPnl-pnl)<=1e-12*Math.max(1,Math.abs(cashPnl),Math.abs(pnl));
+    const missing=[quantity,...components,pnl,equity,cashBenchmark,holdBenchmark].some(value=>value===null);
+    const reasons=[];
+    if(planned)reasons.push('geplant');
+    if(missing)reasons.push('Werte fehlen');
+    if(reconciled!==null&&pnl!==null&&!consistent)reasons.push('Modellabgleich widersprüchlich');
+    if(cashPnl!==null&&pnl!==null&&!benchmarkConsistent)reasons.push('Kontowert/Cash/PnL widersprüchlich');
+    const status=reasons.length?'Abdeckung unvollständig · '+reasons.join(', '):'Abgleich vollständig';
+    const shown=(value,unsigned=false)=>value===null?'nicht verfügbar':
+      (unsigned?amount.format(value).replace(/^\+/,''):amount.format(value))+' USDT';
+    const detail=(quantity===null?'Positionsstatus unbekannt':open?'BTC Spot + Short':'Cash')+
+      ' · Konto '+(equity===null?'nicht verfügbar':money.format(equity)+' USDT')+
+      ' · '+(!planned&&Number.isSafeInteger(a.settlementsHeld)&&a.settlementsHeld>=0?a.settlementsHeld:'unbekannt')+
+      ' Funding-Abrechnungen';
+    const accounting='Kumuliert · Funding '+shown(funding)+' · Basis '+shown(basis)+
+      ' · angefallene Modellkosten '+shown(costs,true)+
+      ' · geschätzte Liquidationskosten auf offenen Beinen '+shown(exitReserve,true)+
+      ' · Abgleich (Funding + Basis − Kosten − Exitreserve) '+shown(reconciled)+
+      ' · berichteter PnL '+shown(pnl)+' · '+status;
+    const comparison=benchmarkConsistent
+      ?'Abstand zum Cash-Benchmark '+shown(cashPnl)+' · zum BTC-Halten '+shown(equity===null||holdBenchmark===null?null:equity-holdBenchmark)
+      :cashPnl!==null&&pnl!==null
+        ?'Benchmarkvergleich nicht verfügbar · Kontowert, Cash-Benchmark und berichteter PnL nicht konsistent'
+        :'Benchmarkvergleich nicht verfügbar · erforderliche Kontowerte fehlen';
+    const metric=carryMetric(name,pnl,detail,accounting,comparison,key,previous);
     (open?active:cash).push(metric);
   }
   if(!active.length || !cash.length)return [...active,...cash];
@@ -451,18 +627,120 @@ function swingRows(report, previous){
     return card;
   }).concat(element('small','Realisierter PnL nach Modellgebühren · vor Funding'));
 }
-function scalpRows(report,previous){
+export function scalpPairSummary(paired){
+  if(!paired)return null;
+  const n=paired.paired_count;
+  if(!Number.isSafeInteger(n)||n<0)return 'Haltedauervergleich · Daten unvollständig';
+  if(!n)return paired.coverage?.status==='complete'?'Noch keine gemeinsam geschlossenen Einstiege':
+    'Keine Paare im verfügbaren Journal · Abdeckung unklar';
+  const ten=paired.paired_net_usdt?.['10'], twenty=paired.paired_net_usdt?.['20'];
+  const delta=paired.difference_20_minus_10_usdt;
+  if(![ten,twenty,delta].every(Number.isFinite))return 'Haltedauervergleich · Daten unvollständig';
+  const coverage=paired.coverage?.status==='complete'?'':' · Journalabdeckung unvollständig';
+  return n+' gemeinsame '+(n===1?'Position':'Positionen')+' · 10 min '+signedMoney.format(ten)+
+    ' USDT · 20 min '+signedMoney.format(twenty)+' USDT · Differenz (20 − 10 min) '+
+    signedMoney.format(delta)+' USDT · modelliert vor Funding'+coverage;
+}
+
+function scalpCostDetails(paired){
+  if(!Number.isSafeInteger(paired?.paired_count)||paired.paired_count<=0)return [];
+  const lines=[];
+  for(const duration of ['10','20']){
+    const arm=paired.cost_attribution?.[duration];
+    const totals=arm?.usdt;
+    if(arm?.matched_model_count!==paired.paired_count||arm.unsupported_count!==0||
+        arm.mismatch_count!==0||!totals)return [];
+    const {gross_move:gross,impact_cost:impact,fees,net}=totals;
+    const published=paired.paired_net_usdt?.[duration];
+    if(![gross,impact,fees,net,published].every(Number.isFinite)||impact<0||fees<0||
+        Math.abs(net-published)>1e-7||Math.abs(gross-impact-fees-net)>1e-7)return [];
+    lines.push(duration+' min · Brutto '+signedMoney.format(gross)+' · Preiseffekt −'+money.format(impact)+
+      ' · Gebühren −'+money.format(fees)+' · Netto '+signedMoney.format(net)+' USDT');
+  }
+  return lines;
+}
+
+function scalpQuoteCoverage(audit,previous){
+  if(!audit||typeof audit!=='object')return null;
+  const observed=audit.observedExecutions;
+  const coverage={
+    opportunistic_observation_cadence:'stichprobenartige Abdeckung',
+    opportunistic_entries_with_targeted_timeout_exits:'Einstiege stichprobenartig · Timeout-Quotes gezielt ergänzt'
+  }[audit.coverageMode];
+  const label='Timeout-Quotes · '+(coverage||'Abdeckung unbekannt')+
+    ' · '+(observed===0?'0 beobachtete Ausführungen':'Ausführungen unbekannt');
+  const details=comparison(label,previous,'scalp-quotes');
+
+  const validCount=value=>Number.isSafeInteger(value)&&value>=0;
+  const {eligibleClosedTrades,missingEntry,missingExit,paired}=audit;
+  if(audit.status!=='hypothetical_only'||typeof coverage!=='string'||
+      observed!==0||![eligibleClosedTrades,missingEntry,missingExit,paired].every(validCount)||
+      paired>eligibleClosedTrades||missingEntry>eligibleClosedTrades||missingExit>eligibleClosedTrades){
+    const note=document.createElement('p');
+    note.textContent='Quote-Abgleich · Daten unvollständig';
+    details.append(note);
+    return details;
+  }
+
+  const counts=document.createElement('p');
+  counts.textContent='Quote-Paare · '+paired+' von '+eligibleClosedTrades+' auswertbaren Timeout-Trades';
+  details.append(counts);
+  const missing=document.createElement('p');
+  missing.textContent='Fehlende Quotes · Einstieg '+missingEntry+' · Ausstieg '+missingExit+' (kann sich überschneiden)';
+  details.append(missing);
+
+  const admittedAt=audit.prospectiveStart;
+  if(Number.isSafeInteger(admittedAt)){
+    const date=new Date(admittedAt);
+    if(Number.isFinite(date.getTime())){
+      const admission=document.createElement('small');
+      admission.textContent='Prospektiv zugelassen ab '+date.toISOString();
+      details.append(admission);
+    }
+  }
+
+  const result=document.createElement('p');
+  if(!paired){
+    result.textContent='Kein vergleichbares Ergebnis';
+  }else if(Number.isFinite(audit.modeledNetUSDT)&&Number.isFinite(audit.quoteBasedNetUSDT)){
+    result.textContent='Netto vor Funding · Modell '+signedMoney.format(audit.modeledNetUSDT)+
+      ' USDT · hypothetischer Orderbuchwert '+signedMoney.format(audit.quoteBasedNetUSDT)+' USDT (gleiche Modellmenge aus 100 USDT · verfügbare Orderbuchmenge unbekannt)';
+  }else{
+    result.textContent='Vergleichswerte unvollständig';
+  }
+  details.append(result);
+  return details;
+}
+
+export function scalpRows(report,previous){
   const side=report.position?.side;
   const status=side===1?'Long offen':side===-1?'Short offen':'Keine Position';
   const rows=[row('BTC · 1 Minute',number(report.balance)-1000,'USDT',status+' · '+count(report.closed)+
     ' geschlossen · '+count(report.minutes)+' Minuten ausgewertet · realisiert vor Funding')];
   const research=comparison('Haltedauer, Abdeckung und Orderbuch',previous,'scalp');
+  if(report.entryTimingResults){
+    for(const [key,label] of [['timely','Binnen 2 min erkannt'],['delayed','Später erkannt'],['unknown','Zeitpunkt unbekannt']]){
+      const group=report.entryTimingResults[key];
+      if(group)research.append(row(label,group.pnl,'USDT',count(group.closed)+' geschlossen · Replay vor Funding seit Messbeginn'));
+    }
+  }
   if(report.timeoutComparison){
     const detail=document.createElement('p');
     const arms=report.timeoutComparison.arms;
     detail.textContent='Haltedauer im Minuten-Replay · '+['10','20'].map(n=>
       n+' min: '+signedMoney.format(number(arms[n].balance)-1000)+' USDT ('+count(arms[n].closed)+' geschlossen)').join(' · ');
     research.append(detail);
+    const summary=scalpPairSummary(report.timeoutComparison.paired);
+    if(summary){
+      const paired=document.createElement('p');
+      paired.textContent=summary;
+      research.append(paired);
+      for(const line of scalpCostDetails(report.timeoutComparison.paired)){
+        const detail=document.createElement('p');
+        detail.textContent=line;
+        research.append(detail);
+      }
+    }
   }
   if(report.coverage){
     const stats=report.coverage;
@@ -479,6 +757,29 @@ function scalpRows(report,previous){
       ' · '+count(stats.signals)+' Signale · '+count(stats.entries)+' modellierte Einstiege';
     research.append(note);
   }
+  if(report.activityFilterComparison){
+    const study=report.activityFilterComparison;
+    const validCount=n=>Number.isSafeInteger(n)&&n>=0;
+    const accepted=study.qualifying?.entries, skipped=study.skipped?.entries;
+    const closed=study.paired?.closed, delayed=study.delayedEntriesExcluded;
+    const note=document.createElement('p');
+    if(study.basis!=='modeled_minute_replay_before_funding'||
+        !Number.isSafeInteger(study.lookbackMinutes)||study.lookbackMinutes<=0||
+        !Number.isFinite(study.minRangeFraction)||study.minRangeFraction<=0||
+        ![accepted,skipped,closed,delayed].every(validCount)||closed>accepted+skipped){
+      note.textContent='Aktivitätsfilter · Daten unvollständig';
+    }else{
+      const threshold=(100*study.minRangeFraction).toLocaleString('de-AT',{maximumFractionDigits:4});
+      note.textContent='Aktivitätsfilter · '+study.lookbackMinutes+'-Minuten-Spanne mindestens '+threshold+' % · '+accepted+' zugelassen · '+skipped+' übersprungen · '+delayed+' verspätet';
+      const {baselineNetUSDT,filteredNetUSDT,differenceUSDT}=study.paired;
+      if(!closed)note.textContent+=' · Noch kein abgeschlossener Vergleich';
+      else if([baselineNetUSDT,filteredNetUSDT,differenceUSDT].every(Number.isFinite)){
+        note.textContent+=' · '+closed+' geschlossen · Modell vor Funding: mit Filter '+signedMoney.format(filteredNetUSDT)+
+          ' USDT · ohne Filter '+signedMoney.format(baselineNetUSDT)+' USDT · Differenz '+signedMoney.format(differenceUSDT)+' USDT';
+      }else note.textContent+=' · Ergebnis unvollständig';
+    }
+    research.append(note);
+  }
   if(report.quoteAudit){
     const audit=report.quoteAudit;
     const note=document.createElement('p');
@@ -491,6 +792,8 @@ function scalpRows(report,previous){
         (bps>0?'schlechter als im Modell':bps<0?'besser als im Modell':'Abweichung');
     }
     research.append(note);
+    const quoteCoverage=scalpQuoteCoverage(audit.roundTripComparison,previous);
+    if(quoteCoverage)research.append(quoteCoverage);
   }
   if(research.children.length>1)rows.push(research);
   return rows;
@@ -541,6 +844,106 @@ function shortRows(report){
   });
 }
 
+export function macdStatus(report,now,maxAgeMinutes){
+  if(report.mode!=='forward'||report.ordersPlaced!==false||report.replayResultsIncluded!==false)
+    throw Error('unexpected MACD report');
+  switch(report.status){
+    case 'collecting':
+      if(!Number.isSafeInteger(report.lastObservationAt)||report.lastObservationAt<=0||report.lastObservationAt>now+60000)
+        throw Error('invalid observation time');
+      return now-report.lastObservationAt>maxAgeMinutes*60000?['🟡','Stand veraltet']:['🟢','Sammelt Kerzen'];
+    case 'complete':return ['🔴','Sieben-Tage-Test beendet'];
+    case 'blocked_missing_bar':return ['🟡','Gestoppt · Kerze fehlt'];
+    case 'missed_observation_window':return ['🟡','Gestoppt · Beobachtungsfenster verpasst'];
+    case 'blocked_warmup_receipt_boundary':return ['🟡','Wartet auf vollständigen Startdatensatz'];
+    default:throw Error('unknown MACD status');
+  }
+}
+
+export function macdRows(report){
+  const note=document.createElement('p');
+  if(report.status==='blocked_warmup_receipt_boundary'){
+    note.textContent='Der Sieben-Tage-Vergleich hat noch nicht begonnen.';
+    return [note];
+  }
+  const {modeled,observed}=report.comparison;
+  if(modeled.basis!=='bar_open_proxy_not_observed_execution'||observed.basis!=='quote_observations'||
+      report.rules.funding!=='excluded')throw Error('unknown MACD valuation');
+  const strategy=modeled.crossover, baseline=modeled.baseline;
+  const bars=count(strategy.barCount), total=count(report.rules.forwardBars);
+  if(count(baseline.barCount)!==bars||bars>total||!total)throw Error('invalid MACD coverage');
+  const observations=count(observed.crossover.fillCount);
+  note.textContent=bars+' / '+total+' Viertelstundenkerzen · '+observations+' beobachtete MACD-Ausführungen';
+  if(observed.crossover.netPnl==null)note.textContent+=' · Beobachteter PnL offen';
+  else note.textContent+=' · Beobachteter PnL '+signedMoney.format(number(observed.crossover.netPnl))+' USDT';
+  const pending=strategy.pendingSignal;
+  if(report.status==='collecting'&&[1,-1].includes(pending?.side)&&
+      Number.isSafeInteger(pending.observedAt)&&pending.observedAt>0&&
+      Number.isSafeInteger(pending.eligibleBarAt)&&pending.eligibleBarAt>pending.observedAt){
+    note.textContent+=' · '+(pending.side===1?'Long':'Short')+'-Signal erfasst '+localTime.format(pending.observedAt)+
+      ' · frühester Modelleinstieg '+localTime.format(pending.eligibleBarAt)+' Wien';
+  }
+  if(!bars)return [note];
+  const openSide={0:'Flat',1:'Long offen','-1':'Short offen'}[strategy.openSide];
+  if(!openSide)throw Error('invalid MACD position');
+  const position=strategy.openPosition;
+  let positionLabel=openSide;
+  if(strategy.openSide!==0&&position?.side===strategy.openSide&&Number.isFinite(position.entryFill)&&
+      position.entryFill>0&&Number.isSafeInteger(position.entryAt)&&position.entryAt>0){
+    positionLabel+=' · Einstieg '+money.format(position.entryFill)+' USDT am '+localTime.format(position.entryAt)+' Wien';
+  }
+  const trades=positionLabel+' · '+count(strategy.longTrades)+' Long · '+count(strategy.shortTrades)+' Short · '+count(strategy.closedTradeCount)+' geschlossen';
+  const strategyNet=number(strategy.netPnl), holdNet=number(baseline.netPnl);
+  let breakdown='';
+  if(Number.isFinite(strategy.realizedNetPnl)&&Number.isFinite(strategy.unrealizedNetPnl)){
+    breakdown=' · Realisiert '+signedMoney.format(strategy.realizedNetPnl)+' USDT';
+    if(strategy.openSide!==0){
+      breakdown+=' · Offen '+signedMoney.format(strategy.unrealizedNetPnl)+' USDT (inkl. geschätzter Ausstiegsgebühr)';
+    }
+  }
+  return [row('MACD · Modell',strategyNet,'USDT',trades+breakdown+' · vor Funding'),
+    row('Buy-and-Hold · Modell',holdNet,'USDT','MACD minus Buy-and-Hold '+signedMoney.format(strategyNet-holdNet)+' USDT · vor Funding'),note];
+}
+
+function studyNote(text){
+  const note=document.createElement('p');
+  note.textContent=text;
+  return note;
+}
+
+function studyWindow(report){
+  if(!Number.isSafeInteger(report.start)||!Number.isSafeInteger(report.end)||report.start>=report.end)throw Error('study window');
+  return localTime.format(report.start)+' bis '+localTime.format(report.end)+' Wien';
+}
+
+function pairedModelResults(controlName,challengerName,control,challenger,currency){
+  if(![control,challenger].every(Number.isFinite))throw Error('paired results');
+  return [row(controlName,control,currency,'Modell nach Gebühren · vor Funding'),
+    row(challengerName,challenger,currency,'Differenz zur Kontrolle '+signedMoney.format(challenger-control)+' '+currency+' · vor Funding')];
+}
+
+export function fibConfirmationRows(report){
+  if(report.study!=='fib-confirmation-15m-v1'||report.currency!=='USD')throw Error('unexpected Fib study');
+  const {candidates,confirmed,paired,unresolved,skipped,immediateNetUSD,confirmedNetUSD}=report.summary;
+  [candidates,confirmed,paired,unresolved,skipped].forEach(count);
+  if(confirmed>candidates||paired>candidates)throw Error('Fib sample');
+  const rows=[studyNote(studyWindow(report)+' · '+candidates+' von mindestens 50 Signalen · '+confirmed+' von mindestens 20 bestätigten Einstiegen'),
+    studyNote(paired+' abgeschlossene Vergleiche · '+skipped+' übersprungen · '+unresolved+' ungeklärt'+
+      (report.missedBars===undefined?'':' · '+count(report.missedBars)+' verpasste Kerzen'))];
+  if(paired)rows.push(...pairedModelResults('Sofortiger Einstieg','Bestätigter Einstieg',immediateNetUSD,confirmedNetUSD,'USD'));
+  return rows;
+}
+
+export function macdTrendRows(report){
+  if(report.study!=='btc-macd-4h-trend-v1')throw Error('unexpected MACD trend study');
+  const n=count(report.completedIntervals), accepted=count(report.acceptedIntervals);
+  if(accepted>n)throw Error('MACD sample');
+  const rows=[studyNote(studyWindow(report)+' · '+count(report.observedBars)+' beobachtete Kerzen · '+count(report.missedBars)+' verpasst'),
+    studyNote(n+' von mindestens 30 abgeschlossenen Vergleichen · '+accepted+' mit Trendfreigabe · '+count(report.unresolvedIntervals)+' ungeklärt')];
+  if(n)rows.push(...pairedModelResults('MACD ohne Filter','MACD mit Trendfilter',report.controlNetBeforeFunding,report.filteredNetBeforeFunding,'USDT'));
+  return rows;
+}
+
 export function createOkxOverview(fibonacci){
   const root=document.createElement('section');
   root.id='okx-overview';
@@ -551,6 +954,9 @@ export function createOkxOverview(fibonacci){
   const groups=[
     ['Wallet-Trader · Paper','wallet-paper',walletRows,60],
     ['BTC Fib-Swing-Compounder · Paper','fib-swing-paper',swingRows,120],
+    ['BTC Fib · Einstiegsbestätigung · Paper','fib-confirmation-forward',fibConfirmationRows,45],
+    ['BTC MACD · Vierstunden-Trendfilter · Paper','btc-macd-trend-paper',macdTrendRows,45],
+    ['BTC MACD · 15 min · Paper','btc-macd-forward',macdRows,30],
     ['BTC Volumen-Scalper · Paper','btc-scalp-paper',scalpRows,45],
     ['BTC Volumen-Daytrader · Paper','short-radar',daytraderRows,45],
     ['BTC Long/Short · Demo','okx-filter-demo',demoRows,90],
@@ -579,6 +985,16 @@ export function createOkxOverview(fibonacci){
     #okx-overview details.card>.okx-head>small span{font:inherit}
     #okx-overview .okx-head>small::before{content:'';display:inline-block;width:.55em;height:.55em;background:var(--status-tone,#94a3b8);border-radius:50%;margin-right:.45em}
     #okx-overview .okx-comparison>summary{cursor:pointer;min-height:44px;align-content:center}
+    #okx-overview details.card>summary.okx-head{padding:9px 13px;margin:0;line-height:1.3}
+    #okx-overview>details.card{padding:0;margin-block:6px;border-radius:12px}
+    #okx-overview details.card>.okx-body{border-top:1px solid var(--line);padding:4px 13px 10px}
+    #okx-overview .okx-body>small{display:block;line-height:1.45;margin-block:4px}
+    #okx-overview .okx-metric{grid-template-columns:minmax(0,1fr) auto;align-items:baseline}
+    #okx-overview .carry-accounting{grid-column:1/-1;margin:4px 0}
+    #okx-overview .carry-accounting>small{display:block;padding:0 12px 10px;line-height:1.5}
+    #okx-overview .okx-summary-result{display:block;font-variant-numeric:tabular-nums;transform:none}
+    #okx-overview details.card>.okx-head>small .okx-summary-result{font-weight:650}
+    #okx-overview .okx-body>small+small{margin-top:5px}
     #okx-overview .okx-quality{color:#f3c680}
     @media(max-width:600px){#okx-overview>.card{padding:10px 12px;margin-block:6px}#okx-overview>.card h2{margin-block:4px 8px}#okx-overview .okx-metric{font-size:.94rem}body:has(#nav [data-v="strategies"][aria-current="page"]) #version-toggle{font-size:.75rem;padding:4px 8px;min-height:44px}}
   `;
@@ -607,6 +1023,7 @@ export function createOkxOverview(fibonacci){
     const status=document.createElement('small');
     status.textContent='Daten werden geladen …';
     const rows=document.createElement('div');
+    rows.className='okx-body';
     head.append(name,status);
     section.append(head,rows);
     root.append(section);
@@ -616,12 +1033,35 @@ export function createOkxOverview(fibonacci){
         const response=await fetch(source+file+'.json?ref=paper-dashboard-data',{
           credentials:'omit',cache:'no-store',headers:{Accept:'application/vnd.github.raw+json'},signal:AbortSignal.timeout(10000)
         });
+        const pairedStudy=render===fibConfirmationRows||render===macdTrendRows;
+        if((pairedStudy||render===macdRows)&&response.status===404){
+          delete section.dataset.openPosition;
+          status.textContent='Noch kein Paperbericht';
+          status.style.removeProperty('--status-tone');
+          rows.replaceChildren();
+          return;
+        }
         if(!response.ok)throw Error('response');
         const report=await response.json();
         const time=typeof report.asOf==='number'?report.asOf:Date.parse(report.asOf);
         if(!Number.isFinite(time)||time>Date.now()+60000)throw Error('timestamp');
         let label,light;
-        if(render===daytraderRows){
+        if(pairedStudy){
+          const phase=render===fibConfirmationRows?report.status:report.phase;
+          if(phase==='complete'){
+            light='🔴';label='Vergleichszeitraum beendet';
+            const belowMinimum=render===fibConfirmationRows
+              ? report.summary.candidates<50||report.summary.confirmed<20
+              : report.completedIntervals<30;
+            if(belowMinimum)label+=' · Stichprobe zu klein';
+          }
+          else if(phase!=='collecting')throw Error('study phase');
+          else if(Date.now()-time>maxMinutes*60000){light='🟡';label='Stand veraltet';}
+          else if(time<report.start){light='🟡';label='Wartet auf erste Beobachtung';}
+          else{light='🟢';label='Sammelt Vergleichsdaten';}
+        }else if(render===macdRows){
+          [light,label]=macdStatus(report,Date.now(),maxMinutes);
+        }else if(render===daytraderRows){
           const trend=report.marketTrend;
           if(!Number.isSafeInteger(trend?.closedAt)||trend.closedAt<=0||trend.closedAt>time)throw Error('signal timestamp');
           light='🟢';label='Aktiv';
@@ -643,6 +1083,7 @@ export function createOkxOverview(fibonacci){
         const openPosition={
           'wallet-paper':Object.keys(report.copy?.positions??{}).length || Object.values(report.confirmation?.decisions??{}).some(d=>d.accepted&&!d.closed),
           'short-radar':report.dailyChannel?.position || report.marketTrend?.daytrader?.position || Object.values(report.marketTrend?.entryComparison??{}).some(arm=>arm?.position),
+          'btc-macd-forward':render===macdRows&&light==='🟢'&&[1,-1].includes(report.comparison?.modeled?.crossover?.openSide),
           'btc-scalp-paper':report.position,
           'btc-compound-paper':[...Object.values(report.bots??{}),...Object.values(report.longStopComparison?.arms??{})].some(bot=>bot.position),
           'fib-swing-paper':Object.values(report.arms??{}).some(arm=>arm.position),
@@ -650,7 +1091,6 @@ export function createOkxOverview(fibonacci){
           'okx-rejection-paper':report.historyFilter?.open || report.control?.open,
           'btc-funding-carry':Object.values(report.accounts??{}).some(a=>a.quantity>0)
         }[file];
-        if(section.dataset.openPosition===undefined && openPosition)section.open=true;
         section.dataset.openPosition=String(Boolean(openPosition));
         if(swingFocus)rows.querySelector('[data-arm="'+swingFocus+'"] > summary')?.focus({preventScroll:true});
         if(focused)rows.querySelector('[data-side="'+focused+'"] > summary')?.focus({preventScroll:true});
@@ -667,12 +1107,26 @@ export function createOkxOverview(fibonacci){
         status.title='Bericht '+localTime.format(time)+' Wien';
         const updated=viennaDay.format(time)===viennaDay.format(Date.now())?clock.format(time):localTime.format(time);
         status.textContent=label+(openPosition?' · Position offen':'')+' · '+updated;
+        let result=null,caption='';
         if(render===scalpRows){
-          const net=number(report.balance)-1000;
+          result=number(report.balance)-1000;
+          caption='Realisiert';
+        }else if(render===macdRows && openPosition){
+          const strategy=report.comparison.modeled.crossover;
+          result=number(strategy.netPnl);
+          caption=(strategy.openSide===1?'Long':'Short')+' · Modell-PnL vor Funding';
+        }else if(render===carryRows && openPosition){
+          const active=Object.values(report.accounts).filter(a=>a.quantity>0);
+          if(active.length===1){
+            result=carryValue(active[0].pnl);
+            caption='Spot + Short · Modell-PnL';
+          }
+        }
+        if(result!==null){
           const pnl=document.createElement('span');
-          pnl.className=net<0?'paper-loss':net>0?'paper-gain':'';
-          pnl.style.cssText='display:inline-block;white-space:nowrap;margin-inline-start:.5em';
-          pnl.textContent=signedMoney.format(net)+' USDT realisiert';
+          const tone=result<0?' paper-loss':result>0?' paper-gain':'';
+          pnl.className='okx-summary-result'+tone;
+          pnl.textContent=caption+' '+signedMoney.format(result)+' USDT';
           status.append(pnl);
         }
         if(coverage){const audit=document.createElement('small');audit.textContent=coverage.slice(3);rows.append(audit);}

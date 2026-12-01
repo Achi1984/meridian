@@ -45,7 +45,7 @@ function assertNamedTestPassed(output,name){
     'the named browser regression must execute rather than skip');
 }
 
-async function interceptGeneratedPaperReport(call,report,localOrigin){
+async function interceptGeneratedPaperReport(call,report,localOrigin,beforeLocalRequest){
   const body=Buffer.from(JSON.stringify({
     schema:PAPER_REPORT_ENVELOPE_SCHEMA,runId:report.experiment.id,report
   })).toString('base64');
@@ -72,6 +72,7 @@ async function interceptGeneratedPaperReport(call,report,localOrigin){
       if(verificationOwned&&(pionexReadEndpoints.includes(event.request.url)||followupEndpoints.includes(event.request.url)||strategyStatusEndpoints.includes(event.request.url)))return;
       if (await servePilotFixture(call, event, pilot)) return;
       if(new URL(event.request.url).origin===localOrigin){
+        if(beforeLocalRequest)await beforeLocalRequest(event.request);
         await call('Fetch.continueRequest',{requestId:event.requestId});
         return;
       }
@@ -252,6 +253,9 @@ test('M11 Paper cockpit demo is responsive and keyboard accessible at five width
         assert.equal(await evaluate("document.querySelector('#okx-overview').closest('details')"),null);
         assert.equal(await evaluate("document.querySelector('#overview-okx-filter-demo').contains(document.querySelector('#okx-demo-account'))"),true);
         assert.equal(await evaluate("document.querySelector('#overview-okx-rejection-paper').contains(document.querySelector('#okx-short-study'))"),true);
+        assert.match(await evaluate("document.querySelector('#overview-btc-macd-forward').textContent"),/0 \/ 672 Viertelstundenkerzen/);
+        assert.match(await evaluate("document.querySelector('#overview-fib-confirmation-forward').textContent"),/0 von mindestens 50 Signalen/);
+        assert.match(await evaluate("document.querySelector('#overview-btc-macd-trend-paper').textContent"),/0 von mindestens 30 abgeschlossenen Vergleichen/);
         await evaluate("document.querySelector('#overview-btc-compound-paper').open=true");
         const compound=await evaluate(`Array.from(document.querySelectorAll('.compound-bot'),bot=>{
           const summary=bot.querySelector('summary');
@@ -567,6 +571,8 @@ test('M11 Paper cockpit demo is responsive and keyboard accessible at five width
           const owner=summary.parentElement;
           if(owner.id.startsWith('overview-')||owner.id==='okx-demo-account'||owner.id==='okx-short-study')return ['#'+owner.id+' > summary'];
           if(owner.dataset.comparison)return ['[data-comparison="'+owner.dataset.comparison+'"] > summary'];
+          if(owner.matches('.carry-cash'))return ['.carry-cash > summary'];
+          if(owner.matches('.carry-accounting'))return ['.carry-accounting[data-account="'+owner.dataset.account+'"] > summary'];
           if(owner.matches('.fib-waiting'))return ['.fib-waiting > summary'];
           if(owner.dataset.frame)return ['#fib-bots [data-frame="'+owner.dataset.frame+'"] > summary'];
           if(owner.matches('.swing-arm'))return ['.swing-arm[data-arm="'+owner.dataset.arm+'"] > summary'];
@@ -577,7 +583,7 @@ test('M11 Paper cockpit demo is responsive and keyboard accessible at five width
         for (const selector of [...overviewControls,'#solana-scanner-live > summary','#solana-meme-paper > summary','#paper-advisor > summary', '.advisor-detail > summary', '[data-key="v4-duel"] > summary', '[data-key="history"] > summary', '[data-key="trades"] > summary', '[data-advisor-live]', '[data-advisor-file]', '#top100-paper > summary','#paper-reports-section > summary']) {
           assert.equal(await evaluate(`document.activeElement===document.querySelector('${selector}')`),
             true, 'live pilot control is reachable in document order: '+selector);
-          if(selector==='.fib-waiting > summary'||selector.startsWith('#overview-')){
+          if(selector==='.fib-waiting > summary'||selector==='.carry-cash > summary'||selector.startsWith('#overview-')){
             if(!await evaluate(`document.querySelector('${selector}').parentElement.open`))await key('Enter','Enter',13);
           }
           await key('Tab','Tab',9);
@@ -706,16 +712,8 @@ test('early Strategies navigation remains active when its module bootstrap initi
   assert.ok(chrome,'Chrome required; early navigation race cannot be skipped');
   const hosted=await startV11StaticServer();
   try{
-    let resolveEarlyBootstrap;
-    let rejectEarlyBootstrap;
-    const earlyBootstrapPaused=new Promise((resolve,reject)=>{
-      resolveEarlyBootstrap=resolve;
-      rejectEarlyBootstrap=reject;
-    });
+    let intercepted;
     await withMobileChrome(chrome,375,hosted.url,async call=>{
-      await earlyBootstrapPaused;
-      const report=projectOperatorReport(reportFixtures.readOnlyCheckpoint());
-      const intercepted=await interceptGeneratedPaperReport(call,report);
       try{
         const earlyClick=await call('Runtime.evaluate',{expression:'window.__paperCockpitEarlyNavigation===true',
           returnByValue:true});
@@ -746,38 +744,23 @@ test('early Strategies navigation remains active when its module bootstrap initi
         assert.ok(intercepted.host8hCount()>0,'early-navigation host report uses the generated fixture');
       }finally{await intercepted.close();}
     },844,async call=>{
-      let removeListener;
-      removeListener=call.onEvent('Fetch.requestPaused',event=>{
-        void(async()=>{
-          let failure;
-          try{
-            let selected=false;
-            for(let attempt=0;attempt<50&&!selected;attempt++){
-              const clicked=await call('Runtime.evaluate',{expression:`(()=>{
-                const button=document.querySelector('#nav button[data-v="strategies"]');
-                if(!button)return false;
-                button.click();
-                const active=button.getAttribute('aria-current')==='page';
-                if(active)window.__paperCockpitEarlyNavigation=true;
-                return active;
-              })()`,returnByValue:true});
-              selected=clicked.result?.value===true;
-              if(!selected)await new Promise(resolve=>setTimeout(resolve,10));
-            }
-            if(!selected)failure=Error('the core navigation handler did not activate Strategies before bootstrap');
-          }catch(error){failure=error;}
-          try{
-            await call('Fetch.continueRequest',{requestId:event.requestId});
-            await call('Fetch.disable');
-          }catch(error){failure??=error;}
-          removeListener();
-          if(failure)rejectEarlyBootstrap(failure);
-          else resolveEarlyBootstrap();
-        })().catch(rejectEarlyBootstrap);
+      const report=projectOperatorReport(reportFixtures.readOnlyCheckpoint());
+      let selected=false;
+      intercepted=await interceptGeneratedPaperReport(call,report,new URL(hosted.url).origin,async request=>{
+        if(selected||!new URL(request.url).pathname.endsWith('/strategy-workspace-bootstrap.js'))return;
+        for(let attempt=0;attempt<50&&!selected;attempt++){
+          const clicked=await call('Runtime.evaluate',{expression:`(()=>{
+            const button=document.querySelector('#nav button[data-v="strategies"]');
+            if(!button)return false;
+            button.click();
+            const active=button.getAttribute('aria-current')==='page';
+            if(active)window.__paperCockpitEarlyNavigation=true;
+            return active;
+          })()`,returnByValue:true});
+          selected=clicked.result?.value===true;
+          if(!selected)await new Promise(resolve=>setTimeout(resolve,10));
+        }
       });
-      await call('Fetch.enable',{patterns:[{
-        urlPattern:'*strategy-workspace-bootstrap.js*',requestStage:'Request'
-      }]});
     });
   }finally{await hosted.close();}
 });

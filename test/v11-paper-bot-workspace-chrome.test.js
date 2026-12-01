@@ -352,7 +352,7 @@ test('real M11 workspace authenticates both manual sources and renders paired fi
           assert.deepEqual(mounted.overviewControls,
             ['Alle Details öffnen', 'Alle Details schließen']);
           assert.equal(reads, 0, 'unlock and navigation do not read report data');
-          for (let attempt = 0; attempt < 150 && pairedReads === 0; attempt++) {
+          for (let attempt = 0; attempt < 150 && (pairedReads === 0 || progressReads === 0); attempt++) {
             await new Promise(resolve => setTimeout(resolve, 10));
           }
           assert.equal(pairedReads, 1,

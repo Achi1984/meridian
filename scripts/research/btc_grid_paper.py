@@ -11,19 +11,27 @@ START = 1795881600000  # 28 November 2026 16:00 UTC
 BAR = 900000
 FEE = .001
 SLIP = .0003
+MODEL_NEIGHBORS = 15
 
 
-def candles(now):
+def candles(now, *, include_metadata=False):
     cursor = now
     bars = {}
+    source_rows = {}
     first = START - 7 * 86400000
     while cursor > first:
         batch = read("market/history-candles", instId="BTC-USDT", bar="15m", after=cursor, limit=100)
         if not batch:
             break
         for t, o, h, l, c, *rest in batch:
-            if rest[-1] == "1" and first <= int(t) and int(t)+BAR <= now:
-                bars[int(t)] = tuple(map(float, (o,h,l,c)))
+            timestamp = int(t)
+            if rest[-1] == "1" and first <= timestamp and timestamp+BAR <= now:
+                values = tuple(map(float, (o,h,l,c)))
+                bars[timestamp] = values
+                source_rows[timestamp] = {
+                    "timestamp": timestamp, "open": values[0], "high": values[1],
+                    "low": values[2], "close": values[3], "closed": rest[-1] == "1",
+                }
         older = min(int(row[0]) for row in batch)
         if older >= cursor:
             raise ValueError("pagination")
@@ -31,7 +39,10 @@ def candles(now):
     expected = list(range(first, now//BAR*BAR, BAR))
     if sorted(bars) != expected:
         raise ValueError("Incomplete 15m history")
-    return [bars[t] for t in expected]
+    ordered_bars = [bars[t] for t in expected]
+    if include_metadata:
+        return ordered_bars, [source_rows[t] for t in expected]
+    return ordered_bars
 
 
 def features(window):
@@ -103,7 +114,20 @@ def settle(account, orders, bar, scale, open_buys=None):
     return account["cash"]+account["btc"]*close
 
 
-def simulate(bars):
+def compare_paused_quote(summary, account, orders, bar):
+    # Reuse pre-bar inventory for each independent one-bar comparison.
+    shadow = account.copy()
+    held = account["cash"] + account["btc"] * bar[3]
+    quoted = settle(shadow, orders, bar, 1)
+    excess = round(quoted - held, 10)  # discard floating-point noise around a tie
+    summary["pausedBars"] += 1
+    summary["hypotheticalFillBars"] += int(shadow["fills"] > account["fills"])
+    outcome = "positiveBars" if excess > 0 else "negativeBars" if excess < 0 else "tiedBars"
+    summary[outcome] += 1
+    summary["sumExcessUSDT"] += excess
+
+
+def simulate(bars, *, include_accounts=False, compare_pauses=False):
     cut=7*96
     # k-nearest-neighbor training examples: incremental one-bar quote P/L versus holding.
     examples=[]
@@ -122,6 +146,12 @@ def simulate(bars):
               for k in ("fixed","adaptive","model")}
     open_buys = {name: deque() for name in accounts}
     decisions={"full":0,"half":0,"pause":0}
+    pause_comparison = {
+        "basis": "independent_full_size_quote_vs_hold_at_same_bar_close_after_fees",
+        "pausedBars": 0, "hypotheticalFillBars": 0, "positiveBars": 0,
+        "negativeBars": 0, "tiedBars": 0, "sumExcessUSDT": 0.0,
+    }
+    permitted_with_fill = 0
     for i in range(cut,len(bars)):
         window=bars[i-16:i]
         for name,a in accounts.items():
@@ -130,11 +160,16 @@ def simulate(bars):
             if name=="model" and orders:
                 drift,vol,shock=features(window)
                 x=(drift,vol*100,shock/4)
-                near=sorted(examples,key=lambda e:math.dist(x,e[0]))[:15]
-                score=statistics.mean(g for _,g in near) if len(near)==15 else 0
+                near=sorted(examples,key=lambda e:math.dist(x,e[0]))[:MODEL_NEIGHBORS]
+                score=statistics.mean(g for _,g in near) if len(near)==MODEL_NEIGHBORS else 0
                 scale=1 if score>.02 else .5 if score>0 else 0
                 decisions[{1:"full",.5:"half",0:"pause"}[scale]]+=1
+                if compare_pauses and scale == 0:
+                    compare_paused_quote(pause_comparison, a, orders, bars[i])
+            fills_before = a["fills"]
             equity=settle(a,orders,bars[i],scale,open_buys[name])
+            if name == "model" and a["fills"] > fills_before:
+                permitted_with_fill += 1
             a["equity"]=equity
             a["peak"]=max(a["peak"],equity)
             a["drawdownFraction"]=max(a["drawdownFraction"],(a["peak"]-equity)/a["peak"])
@@ -146,13 +181,60 @@ def simulate(bars):
         results[name]["drawdownFraction"] = account["drawdownFraction"]
         results[name]["fees"] = round(account["fees"], 6)
         results[name]["vsHold"] = round(account["equity"] - hold_equity, 2)
-    return {"accounts": results, "holdEquity": round(hold_equity, 2),
-            "decisions":decisions,"trainingFills":len(examples),"bars":max(0,len(bars)-cut)}
+    report = {"accounts": results, "holdEquity": round(hold_equity, 2),
+              "decisions":decisions,"trainingFills":len(examples),"bars":max(0,len(bars)-cut)}
+    # Training examples are frozen for this cohort, so every model decision
+    # sees the same number of available neighbors.
+    insufficient = decisions["pause"] if len(examples) < MODEL_NEIGHBORS else 0
+    report["modelGateBars"] = {
+        "noAdaptiveQuote": report["bars"] - sum(decisions.values()),
+        "insufficientNeighbors": insufficient,
+        "nonpositiveScore": decisions["pause"] - insufficient,
+        "full": decisions["full"], "half": decisions["half"],
+        "permittedWithFill": permitted_with_fill,
+        "permittedWithoutFill": decisions["full"] + decisions["half"] - permitted_with_fill,
+    }
+    if compare_pauses:
+        pause_comparison["sumExcessUSDT"] = round(pause_comparison["sumExcessUSDT"], 10)
+        report["modelPauseComparison"] = pause_comparison
+    if include_accounts:
+        report["accountStates"] = {name: dict(account) for name, account in accounts.items()}
+    return report
+
+
+def december_window(now, source_rows):
+    from btc_grid_window import BAR as WINDOW_BAR, END, START as WINDOW_START, TRAIN_START, TRAIN_BARS, evaluate
+
+    scope = {
+        "study": "1831-frozen-btc-spot-grid", "instrument": "BTC-USDT", "market": "spot", "bar": "15m",
+        "startInclusive": WINDOW_START, "endExclusive": END,
+        "barsCovered": 0, "barsExpected": TRAIN_BARS,
+    }
+    if now < WINDOW_START:
+        return {**scope, "phase": "scheduled"}
+    if now < WINDOW_START + WINDOW_BAR:
+        return {**scope, "phase": "waiting"}
+
+    as_of = min(now, END)
+    document = {
+        "instrument": "BTC-USDT", "market": "spot", "bar": "15m",
+        "rows": [row for row in source_rows
+                 if TRAIN_START <= row["timestamp"] < END and row["timestamp"] + WINDOW_BAR <= as_of],
+    }
+    report = evaluate(document, as_of)
+    report["provisional"] = report["phase"] != "final"
+    return report
+
+
+def build_report(now):
+    bars, source_rows = candles(now, include_metadata=True)
+    report = simulate(bars, compare_pauses=True)
+    report.update(asOf=now, lastClose=START+report["bars"]*BAR if report["bars"] else None,
+                  phase="planned" if now<START else "running")
+    report["decemberWindow"] = december_window(now, source_rows)
+    return report
 
 
 if __name__=="__main__":
     now=int(time.time()*1000)
-    report=simulate(candles(now))
-    report.update(asOf=now, lastClose=START+report["bars"]*BAR if report["bars"] else None,
-                  phase="planned" if now<START else "running")
-    print(json.dumps(report,indent=2))
+    print(json.dumps(build_report(now),indent=2))
