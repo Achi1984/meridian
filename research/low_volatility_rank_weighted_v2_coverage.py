@@ -79,6 +79,7 @@ def _validate_ledger(ledger, cohort):
         if not isinstance(attempts, list):
             raise ValueError("COVERAGE_LEDGER_ATTEMPTS_INVALID")
         for attempt in attempts:
+            expected_deadline = int(expected_at) + int(cohort["canonicalMaxLagMs"])
             if (
                 not isinstance(attempt, dict)
                 or attempt.get("status") not in valid_statuses
@@ -87,9 +88,19 @@ def _validate_ledger(ledger, cohort):
                 or attempt.get("attemptId") in attempt_ids
                 or attempt.get("eligible") is not (attempt.get("status") == "COMPLETE")
                 or int(attempt.get("recordedAt", -1)) < 0
-                or int(attempt.get("writerFinalizedAt", -1)) < int(attempt.get("recordedAt", -1))
+                or int(attempt.get("collectedAt", -1)) != int(attempt.get("recordedAt", -2))
+                or int(attempt.get("writerFinalizedAt", -1)) < int(attempt.get("collectedAt", -1))
+                or int(attempt.get("publicationDeadline", -1)) != expected_deadline
+                or int(attempt.get("canonicalPushBudgetMs", -1)) != CANONICAL_PUSH_BUDGET_MS
             ):
                 raise ValueError("COVERAGE_LEDGER_ATTEMPT_INVALID")
+            if attempt["status"] == "COMPLETE" and (
+                attempt.get("collectionStatus") != "COMPLETE"
+                or int(attempt["collectedAt"]) < int(expected_at)
+                or int(attempt["collectedAt"]) > expected_deadline - CANONICAL_PUSH_BUDGET_MS
+                or int(attempt["writerFinalizedAt"]) > expected_deadline - CANONICAL_PUSH_BUDGET_MS
+            ):
+                raise ValueError("COVERAGE_LEDGER_COMPLETE_TIMING_INVALID")
             attempt_ids.add(attempt["attemptId"])
 
     for row, plan in zip(weeks, expected):
