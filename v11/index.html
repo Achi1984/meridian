@@ -467,7 +467,7 @@
   <style id="dashboard-reading-order">
     .topbar{padding-top:calc(8px + env(safe-area-inset-top,0px));padding-bottom:8px}
     .topbar .brand small{display:none}
-    #view-strategies>.card>summary{font-size:1rem;letter-spacing:0}
+    :is(#view-strategies,#strategy-archive)>.card>summary{font-size:1rem;letter-spacing:0}
     #paper-reports-section>.card{margin:8px 0}
     #solana-meme-paper .strategy-summary{grid-template-columns:repeat(2,minmax(0,1fr))}
     .solana-comparison table{width:100%;border-collapse:collapse;margin:8px 0}
@@ -501,19 +501,19 @@
       .topbar .identity .mark{display:none}
       .topbar .version-toggle,.topbar .app-access-lock{padding-inline:8px}
       .topbar .terminal-entry{margin-top:4px}
-      #view-strategies>details.card{padding:0 14px;margin:8px 0}
-      #view-strategies>details.card[open]{padding-bottom:12px}
-      #view-strategies>details.card>summary{
+      :is(#view-strategies,#strategy-archive)>details.card{padding:0 14px;margin:8px 0}
+      :is(#view-strategies,#strategy-archive)>details.card[open]{padding-bottom:12px}
+      :is(#view-strategies,#strategy-archive)>details.card>summary{
         display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:center;gap:2px 12px;
         margin-inline:-14px;padding:10px 14px!important;min-height:56px!important
       }
-      #view-strategies>details.card>summary::after{
+      :is(#view-strategies,#strategy-archive)>details.card>summary::after{
         content:"";grid-column:2;grid-row:1 / span 2;align-self:center;
         width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;
         transform:rotate(45deg);margin:-4px 3px 0 0
       }
-      #view-strategies>details.card[open]>summary::after{transform:rotate(225deg);margin-top:4px}
-      #view-strategies>details.card>summary:focus-visible{outline-offset:-3px}
+      :is(#view-strategies,#strategy-archive)>details.card[open]>summary::after{transform:rotate(225deg);margin-top:4px}
+      :is(#view-strategies,#strategy-archive)>details.card>summary:focus-visible{outline-offset:-3px}
       #solana-meme-paper>summary>.pilot-status{grid-column:1;grid-row:2}
     }
     @media(max-width:375px){
@@ -551,7 +551,7 @@
       font-size:var(--type-balance);line-height:1.2;font-weight:720;letter-spacing:-.035em;
       font-variant-numeric:tabular-nums;overflow-wrap:anywhere
     }
-    #app .view :is(h2,h3,h4),#app #view-strategies>details.card>summary{
+    #app .view :is(h2,h3,h4),#app :is(#view-strategies,#strategy-archive)>details.card>summary{
       font-size:var(--type-heading);line-height:1.35;letter-spacing:normal
     }
     #app .bot-asset-group>summary,#app .bot-card>summary{letter-spacing:normal}
