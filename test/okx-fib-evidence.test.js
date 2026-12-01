@@ -42,3 +42,17 @@ test('historical Fib rows keep missing paper and trigger evidence unknown',()=>{
   assert.deepEqual(fibExitEvidence(signal,[],frameMs).triggerDetails,[]);
   assert.equal(fibExitEvidence(signal,[],frameMs).fillPrice,null);
 });
+
+test('Fib details omit empty venue fields and label a reported order price separately',()=>{
+  const demo={...signal,okxExitTrigger:{tpTriggerPx:' ',tpTriggerPxType:'last',
+    slTriggerPx:' 95 ',slTriggerPxType:' ',actualPx:' 94.8 ',triggerTime:''},
+    okxExitFill:{avgPx:'  '}};
+  const evidence=fibExitEvidence(signal,[demo],frameMs);
+  assert.deepEqual(evidence.triggerDetails,['Stop-Loss 95','OKX-Orderpreis (actualPx) 94.8']);
+  assert.equal(evidence.fillPrice,null);
+  demo.okxExitTrigger={tpTriggerPx:'',slTriggerPx:' ',actualPx:'',triggerTime:' '};
+  demo.exit='94.6';
+  const legacy=fibExitEvidence(signal,[demo],frameMs);
+  assert.deepEqual(legacy.triggerDetails,[]);
+  assert.equal(legacy.fillPrice,'94.6');
+});

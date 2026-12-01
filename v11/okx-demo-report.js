@@ -21,16 +21,18 @@ export function fibExitEvidence(paperTrade, demoTrades, interval) {
   const reasons={stop:'Stopp ausgelöst',target:'Ziel erreicht',four_bar_loss:'Verlustausstieg nach vier Kerzen'};
   const triggerDetails=[];
   const trigger=order?.okxExitTrigger;
-  if(trigger&&typeof trigger==='object'){
-    if(trigger.tpTriggerPx!=null)triggerDetails.push('Take-Profit '+trigger.tpTriggerPx+
-      (trigger.tpTriggerPxType?' ('+trigger.tpTriggerPxType+')':''));
-    if(trigger.slTriggerPx!=null)triggerDetails.push('Stop-Loss '+trigger.slTriggerPx+
-      (trigger.slTriggerPxType?' ('+trigger.slTriggerPxType+')':''));
-    if(trigger.actualPx!=null)triggerDetails.push('Auslösekurs '+trigger.actualPx);
-    if(trigger.triggerTime!=null)triggerDetails.push('Auslösezeit '+trigger.triggerTime);
+  const value = raw => typeof raw === 'string' ? raw.trim() :
+    Number.isFinite(raw) ? String(raw) : '';
+  for (const [label, price, type] of [
+    ['Take-Profit', trigger?.tpTriggerPx, trigger?.tpTriggerPxType],
+    ['Stop-Loss', trigger?.slTriggerPx, trigger?.slTriggerPxType]
+  ]) {
+    if (value(price)) triggerDetails.push(label+' '+value(price)+(value(type)?' ('+value(type)+')':''));
   }
+  if (value(trigger?.actualPx)) triggerDetails.push('OKX-Orderpreis (actualPx) '+value(trigger.actualPx));
+  if (value(trigger?.triggerTime)) triggerDetails.push('Auslösezeit '+value(trigger.triggerTime));
   const fill=order?.okxExitFill;
-  const fillPrice=fill?.avgPx??order?.exit;
+  const fillPrice=value(fill?.avgPx)||value(order?.exit)||null;
   const fillTime=fill?.fillTime??order?.exitFillAt;
   return {
     order,
@@ -38,7 +40,7 @@ export function fibExitEvidence(paperTrade, demoTrades, interval) {
       ?paperTrade.exitCandleAt+interval:null,
     paperReason:reasons[paperTrade.exitReason]||null,
     triggerDetails,
-    fillPrice:fillPrice==null||fillPrice===''?null:fillPrice,
+    fillPrice,
     fillTime:Number.isSafeInteger(fillTime)&&fillTime>0?fillTime:null
   };
 }
