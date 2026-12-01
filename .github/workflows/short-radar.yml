@@ -38,11 +38,15 @@ jobs:
           for sample in 1 2 3 4; do
             if ! python scripts/research/publish_macd_forward.py; then
               echo '::warning::BTC MACD forward publication failed; radar continues'
-              touch "$RUNNER_TEMP/macd-publication-failed"
+              touch "$RUNNER_TEMP/paired-publication-failed"
             fi
             if ! python scripts/research/macd_trend_paper.py; then
               echo '::warning::BTC MACD trend comparison publication failed; radar continues'
-              touch "$RUNNER_TEMP/macd-publication-failed"
+              touch "$RUNNER_TEMP/paired-publication-failed"
+            fi
+            if ! python scripts/research/fib_confirmation_forward.py; then
+              echo '::warning::Fib confirmation publication failed; radar continues'
+              touch "$RUNNER_TEMP/paired-publication-failed"
             fi
             python scripts/research/short_radar.py > report.json
             sha=$(gh api "$api?ref=$branch" --jq '.sha')
@@ -61,6 +65,6 @@ jobs:
         with:
           name: short-radar
           path: report.json
-      - name: Check MACD publications
+      - name: Check paper publications
         if: always()
-        run: test ! -f "$RUNNER_TEMP/macd-publication-failed"
+        run: test ! -f "$RUNNER_TEMP/paired-publication-failed"
