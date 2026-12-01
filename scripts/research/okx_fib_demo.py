@@ -146,23 +146,25 @@ def paper_exit(side, opening, high, low, stop, target):
     # A gap establishes the first price. For an ambiguous intrabar path use the stop.
     if side == "buy":
         if opening >= target:
-            return target
+            return target, "target"
         if low <= stop:
-            return min(opening, stop)
+            return min(opening, stop), "stop"
         if high >= target:
-            return target
+            return target, "target"
     else:
         if opening <= target:
-            return target
+            return target, "target"
         if high >= stop:
-            return max(opening, stop)
+            return max(opening, stop), "stop"
         if low <= target:
-            return target
+            return target, "target"
 
 
-def close_paper(result, price, entry, sign):
+def close_paper(result, price, entry, sign, candle_at=None, reason=None):
     result.update(state="closed", exit=str(price),
                   net=str(SIZE*((price-entry)*sign-(price+entry)*FEE)))
+    if candle_at is not None and reason is not None:
+        result.update(exitCandleAt=candle_at, exitReason=reason)
 
 
 def mark_paper(trade, bars, interval):
@@ -185,25 +187,28 @@ def mark_paper(trade, bars, interval):
         trade["next"] = t + interval
         if variant and variant["state"] == "open":
             variant_stop = entry if variant["armed"] else stop
-            price = paper_exit(trade["side"], opening, high, low, variant_stop, target)
-            if price is not None:
-                close_paper(variant, price, entry, sign)
+            result = paper_exit(trade["side"], opening, high, low, variant_stop, target)
+            if result is not None:
+                price, reason = result
+                close_paper(variant, price, entry, sign, t, reason)
             elif (close-entry)*sign >= abs(entry-stop):
                 # A confirming close arms the tighter stop for the following bar.
                 variant["armed"] = True
-        price = paper_exit(trade["side"], opening, high, low, stop, target)
+        result = paper_exit(trade["side"], opening, high, low, stop, target)
         if timed and timed["state"] == "open":
             if timed.get("exitPending"):
                 # The exit was decided at the preceding close. Respect a target gap.
                 timed_price = min(opening,target) if sign == 1 else max(opening,target)
-                close_paper(timed, timed_price, entry, sign)
+                close_paper(timed, timed_price, entry, sign, t, "four_bar_loss")
                 timed["early"] = True
-            elif price is not None:
-                close_paper(timed, price, entry, sign)
+            elif result is not None:
+                price, reason = result
+                close_paper(timed, price, entry, sign, t, reason)
             elif t == trade["bar"] + 4*interval and sign*(close-entry) < 0:
                 timed["exitPending"] = True
-        if price is not None:
-            close_paper(trade, price, entry, sign)
+        if result is not None:
+            price, reason = result
+            close_paper(trade, price, entry, sign, t, reason)
             break
 
 
@@ -252,6 +257,13 @@ def reconcile(keys, trade):
         trade["venueCheck"]["protection"]="effective"
     if algo["instId"]!=INSTRUMENT or algo["algoClOrdId"]!=trade["id"]+"P":
         raise ValueError("exit identity mismatch")
+    trigger_fields = ("algoId", "algoClOrdId", "state", "triggerTime", "actualPx",
+                      "actualSide", "actualSz", "actualOrdType", "tpTriggerPx",
+                      "tpTriggerPxType", "slTriggerPx", "slTriggerPxType")
+    trigger = {field: algo[field] for field in trigger_fields if field in algo}
+    if any(field in trigger for field in ("triggerTime", "actualPx", "tpTriggerPx",
+                                          "slTriggerPx")):
+        trade["okxExitTrigger"] = trigger
     trade["protection"]=algo["state"]
     if algo["state"]!="effective":
         positions=get("/api/v5/account/positions",keys,instId=INSTRUMENT)
@@ -277,6 +289,10 @@ def reconcile(keys, trade):
         exit_time = fill_time(close)
         if exit_time is not None:
             trade["exitFillAt"] = exit_time
+        trade["okxExitFill"] = {
+            "ordId": close["ordId"], "avgPx": close["avgPx"],
+            "fillTime": exit_time
+        }
         trade.update(state="closed",exit=close["avgPx"],exitOrder=close["ordId"],
                      entryFeeUSDC=row["fee"],exitFeeUSDC=close["fee"],grossUSDC=close["pnl"],afterFees=str(D(close["pnl"])+D(close["fee"])+D(row["fee"])))
 

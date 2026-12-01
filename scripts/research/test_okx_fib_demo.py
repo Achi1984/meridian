@@ -62,9 +62,19 @@ class FibDemoTests(unittest.TestCase):
         t=dict(state="open",side="buy",entry="100",stop="95",target="110",next=10)
         fib.mark_paper(t,[(10,D(91),D(112),D(90),D(110))],10)
         self.assertEqual((t["state"],t["exit"]),("closed","91"))
+        self.assertEqual((t["exitCandleAt"],t["exitReason"]),(10,"stop"))
         t.update(state="open",next=5)
         fib.mark_paper(t,[(10,1,1,1,1)],10)
         self.assertEqual(t["state"],"data_gap")
+
+    def test_15m_buy_snapshot_bar_persists_paper_exit_evidence(self):
+        bar=1796079600000
+        interval=15*60000
+        trade=dict(frame="15m",bar=bar,side="buy",state="open",entry="100",
+                   stop="95",target="110",next=bar+interval)
+        fib.mark_paper(trade,[(bar+interval,D(100),D(108),D(94),D(102))],interval)
+        self.assertEqual((trade["state"],trade["exit"],trade["exitCandleAt"],trade["exitReason"]),
+                         ("closed","95",bar+interval,"stop"))
 
     def test_break_even_is_paired_and_arms_only_after_a_confirming_close(self):
         for side, sign in [("buy", 1), ("sell", -1)]:
@@ -99,6 +109,7 @@ class FibDemoTests(unittest.TestCase):
             mark([(5,D(100-2*sign),D(103),D(97),D(100))])
             self.assertTrue(timed["early"])
             self.assertEqual(D(timed["exit"]),D(100-2*sign))
+            self.assertEqual((timed["exitCandleAt"],timed["exitReason"]),(5,"four_bar_loss"))
             self.assertEqual(trade["state"],"open")
 
     def test_reserve_before_post_and_reconcile_missing(self):
@@ -184,13 +195,20 @@ class JournalTraceTests(unittest.TestCase):
     def test_closed_demo_records_venue_receipts_and_fees(self):
         trade = dict(id="demo1", side="buy", state="reserved")
         entry = dict(ordId="entry1",state="filled", accFillSz=str(fib.SIZE), feeCcy="USDC", avgPx="100", fee="-0.01", fillTime="1000")
-        protection = dict(instId=fib.INSTRUMENT, algoClOrdId="demo1P", state="effective", ordIdList=["exit1"])
+        protection = dict(instId=fib.INSTRUMENT, algoClOrdId="demo1P", state="effective", ordIdList=["exit1"],
+                          tpTriggerPx="110",tpTriggerPxType="last",slTriggerPx="95",
+                          slTriggerPxType="mark",triggerTime="1900",actualPx="109.9")
         exit_fill = dict(ordId="exit1",state="filled", instId=fib.INSTRUMENT, side="sell", accFillSz=str(fib.SIZE),
                          feeCcy="USDC", avgPx="110", pnl="1", fee="-0.02", fillTime="2000")
         with patch.object(fib,"read_order",return_value=entry), patch.object(fib,"get",side_effect=[[protection],[exit_fill]]):
             fib.reconcile((),trade)
         self.assertEqual((trade["state"],trade["entryFillAt"],trade["exitFillAt"],trade["afterFees"]),
                          ("closed",1000,2000,"0.97"))
+        self.assertEqual(trade["okxExitTrigger"],{
+            "algoClOrdId":"demo1P","state":"effective","triggerTime":"1900","actualPx":"109.9",
+            "tpTriggerPx":"110","tpTriggerPxType":"last","slTriggerPx":"95","slTriggerPxType":"mark"
+        })
+        self.assertEqual(trade["okxExitFill"],{"ordId":"exit1","avgPx":"110","fillTime":2000})
 
         self.assertEqual((trade["entryOrder"], trade["exitOrder"]), ("entry1","exit1"))
         journal = Mock()
