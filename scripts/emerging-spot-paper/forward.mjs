@@ -1,0 +1,509 @@
+import {createHash} from "node:crypto";
+
+export const FORWARD_SCHEMA = "EMERGING_SPOT_PAPER_FORWARD_V1";
+export const SETTLEMENT_CURRENCY = "USDT";
+export const COST_POLICY = Object.freeze({
+  id: "EMERGING_SPOT_MODELED_TAKER_FEE_V1",
+  version: 1,
+  feeBpsPerSide: 20,
+  status: "modeled_unverified",
+  venueComparison: "separate_verified_comparison_required"
+});
+
+const DAY = 86_400_000;
+const INITIAL_CASH = 1_000;
+const ENTRY_BUDGET = 100;
+const EXPOSURE_CAP = 500;
+const MAX_QUOTE_AGE = 15_000;
+const FEE = COST_POLICY.feeBpsPerSide / 10_000;
+const POLICIES = ["hold7", "hold30", "hold90", "trend"];
+const HORIZONS = {hold7: 7, hold30: 30, hold90: 90};
+const EVENT_ID = /^discovery-[a-f0-9]{64}$/;
+const isRecord = value => value !== null && typeof value === "object" && !Array.isArray(value);
+const finitePositive = value => Number.isFinite(value) && value > 0;
+const isoMs = value => {
+  const time = typeof value === "string" ? Date.parse(value) : NaN;
+  return Number.isSafeInteger(time) && time >= 0 ? time : null;
+};
+const digest = value => createHash("sha256").update(JSON.stringify(value)).digest("hex");
+const stable = value => {
+  if (Array.isArray(value)) return value.map(stable);
+  if (!isRecord(value)) return value;
+  return Object.fromEntries(Object.keys(value).sort().map(key => [key, stable(value[key])]));
+};
+const fingerprint = value => digest(stable(value));
+const fail = code => { throw new Error(code); };
+
+function assert(ok, code) {
+  if (!ok) fail(code);
+}
+
+function detectionMetadata(event) {
+  return Object.fromEntries([
+    "version", "eventId", "id", "type", "rank", "band", "detectedAt",
+    "firstObservedAt", "assetFirstObservedAt", "rankObservedAt", "reason",
+    "detectionCriteria", "assetIdentity"
+  ].filter(key => Object.hasOwn(event, key)).map(key => [key, event[key]]));
+}
+
+function validateSnapshot(snapshot) {
+  assert(isRecord(snapshot) && /^[a-f0-9]{40}$/.test(snapshot.generation ?? ""),
+    "INVALID_DISCOVERY_GENERATION");
+  assert(["complete", "partial", "stale", "unavailable"].includes(snapshot.status),
+    "INVALID_DISCOVERY_STATUS");
+  if (snapshot.status === "unavailable") {
+    assert(Number.isSafeInteger(snapshot.readAt), "INVALID_DISCOVERY_READ_TIME");
+    return snapshot.readAt;
+  }
+  const asOf = isoMs(snapshot.observedAt);
+  assert(asOf !== null && (snapshot.status === "stale" || asOf <= snapshot.readAt),
+    "INVALID_DISCOVERY_TIMESTAMP");
+  assert(Array.isArray(snapshot.events), "INVALID_DISCOVERY_EVENTS");
+  const ids = new Set();
+  for (const event of snapshot.events) {
+    assert(isRecord(event) && EVENT_ID.test(event.eventId ?? "") &&
+      typeof event.id === "string" && /^[a-z0-9-]+$/.test(event.id) &&
+      ["new", "reentry", "breakout"].includes(event.type) &&
+      event.version === 1 && (event.rank === null ||
+        Number.isInteger(event.rank) && event.rank >= 1 && event.rank <= 1000) &&
+      typeof event.detectedAt === "string" && isoMs(event.detectedAt) !== null &&
+      isRecord(event.assetIdentity) && event.assetIdentity.provider === "coingecko" &&
+      event.assetIdentity.id === event.id, "INVALID_DISCOVERY_EVENT");
+    assert(!ids.has(event.eventId), "DUPLICATE_DISCOVERY_EVENT");
+    ids.add(event.eventId);
+  }
+  return asOf;
+}
+
+function arm() {
+  return {cash: INITIAL_CASH, grossCash: INITIAL_CASH, positions: [], closed: []};
+}
+
+export function createForwardState() {
+  return {
+    schema: FORWARD_SCHEMA,
+    settlementCurrency: SETTLEMENT_CURRENCY,
+    initialCashPerArm: INITIAL_CASH,
+    entryBudget: ENTRY_BUDGET,
+    exposureCap: EXPOSURE_CAP,
+    quoteFeed: {status: "unavailable", reason: "executable_depth_feed_not_connected"},
+    costPolicy: {...COST_POLICY},
+    generation: null,
+    detections: {},
+    appliedQuoteIds: [],
+    arms: Object.fromEntries(POLICIES.map(policy => [policy, arm()])),
+    journal: [],
+    lastObservation: null
+  };
+}
+
+function validateState(state) {
+  assert(isRecord(state) && state.schema === FORWARD_SCHEMA &&
+    state.settlementCurrency === SETTLEMENT_CURRENCY &&
+    JSON.stringify(state.costPolicy) === JSON.stringify(COST_POLICY) &&
+    isRecord(state.detections) && isRecord(state.arms) &&
+    POLICIES.every(policy => isRecord(state.arms[policy]) &&
+      Array.isArray(state.arms[policy].positions) && Array.isArray(state.arms[policy].closed)) &&
+    Array.isArray(state.appliedQuoteIds) && Array.isArray(state.journal),
+  "INVALID_FORWARD_STATE");
+}
+
+function reasonFor(event) {
+  if (typeof event.rank !== "number" || !Number.isInteger(event.rank) ||
+      typeof event.detectedAt !== "string" || !isRecord(event.detectionCriteria)) {
+    return "detection_metadata_incomplete";
+  }
+  if (event.marketStatus !== "verified" || !isRecord(event.market)) {
+    return "canonical_market_unverified";
+  }
+  if (event.market.exchange !== "binance" || event.market.quote !== SETTLEMENT_CURRENCY ||
+      event.market.identitySource !== "coingecko-binance-ticker") {
+    return "unsupported_market_identity";
+  }
+  return "executable_depth_unavailable";
+}
+
+function stepSizeValid(value, step) {
+  const units = value / step;
+  return Number.isFinite(units) && Math.abs(units - Math.round(units)) < 1e-8;
+}
+
+function consume(levels, quantity, side, tickSize, stepSize) {
+  assert(Array.isArray(levels) && levels.length > 0, `MISSING_${side.toUpperCase()}_DEPTH`);
+  let remaining = quantity;
+  let notional = 0;
+  let previous = null;
+  for (const level of levels) {
+    assert(Array.isArray(level) && level.length === 2 &&
+      finitePositive(level[0]) && finitePositive(level[1]) &&
+      stepSizeValid(level[0], tickSize) && stepSizeValid(level[1], stepSize),
+    "INVALID_DEPTH_LEVEL");
+    assert(previous === null || (side === "asks" ? level[0] > previous : level[0] < previous),
+      "UNORDERED_DEPTH");
+    previous = level[0];
+    const used = Math.min(remaining, level[1]);
+    notional += used * level[0];
+    remaining -= used;
+    if (remaining <= Math.max(1e-12, quantity * 1e-12)) {
+      return {quantity, notional, vwap: notional / quantity};
+    }
+  }
+  return null;
+}
+
+function validatedQuote(event, quote, readAt) {
+  const marketAt = isoMs(event.market?.observedAt);
+  if (!isRecord(quote) || quote.status !== "active" ||
+      quote.canonicalAssetId !== event.id || quote.venue !== "binance" ||
+      quote.quoteCurrency !== SETTLEMENT_CURRENCY ||
+      quote.identitySource !== "coingecko-binance-ticker" ||
+      !isRecord(event.market) || quote.market !== event.market.symbol ||
+      event.market.exchange !== "binance" || event.market.quote !== SETTLEMENT_CURRENCY ||
+      event.market.base !== quote.base || event.market.identitySource !== "coingecko-binance-ticker" ||
+      quote.market !== `${quote.base}${SETTLEMENT_CURRENCY}` ||
+      !Number.isSafeInteger(quote.sourceTime) || !Number.isSafeInteger(quote.receivedAt) ||
+      quote.sourceTime < isoMs(event.detectedAt) || quote.sourceTime > quote.receivedAt ||
+      quote.receivedAt > readAt || quote.receivedAt - quote.sourceTime > MAX_QUOTE_AGE ||
+      marketAt === null || marketAt > quote.receivedAt || quote.receivedAt - marketAt > 72 * 60 * 60_000 ||
+      !finitePositive(quote.tickSize) || !finitePositive(quote.stepSize) ||
+      !finitePositive(quote.minimumQuantity)) return null;
+  return {sourceTime: quote.sourceTime};
+}
+
+function entryExecution(quote) {
+  if (!Array.isArray(quote.bids) || !Array.isArray(quote.asks) ||
+      !finitePositive(quote.bids[0]?.[0]) || !finitePositive(quote.asks[0]?.[0]) ||
+      quote.bids[0][0] >= quote.asks[0][0]) return null;
+  const quantity = ENTRY_BUDGET / (quote.asks?.[0]?.[0] * (1 + FEE));
+  if (!finitePositive(quantity)) return null;
+  const roundedQuantity = Math.floor(quantity / quote.stepSize + 1e-10) * quote.stepSize;
+  if (roundedQuantity < quote.minimumQuantity || !stepSizeValid(roundedQuantity, quote.stepSize)) return null;
+  let buy;
+  let bid;
+  try {
+    buy = consume(quote.asks, roundedQuantity, "asks", quote.tickSize, quote.stepSize);
+    bid = consume(quote.bids, roundedQuantity, "bids", quote.tickSize, quote.stepSize);
+  } catch {
+    return null;
+  }
+  if (!buy || !bid) return null;
+  const cost = buy.notional * (1 + FEE);
+  if (cost > ENTRY_BUDGET + 1e-8) return null;
+  return {quantity: roundedQuantity, buy, bid, cost, sourceTime: quote.sourceTime};
+}
+
+function observationReason(event, quote, readAt) {
+  if (!isRecord(quote)) return "executable_depth_unavailable";
+  if (!Number.isSafeInteger(quote.sourceTime) || !Number.isSafeInteger(quote.receivedAt)) {
+    return "source_time_unavailable";
+  }
+  if (quote.sourceTime < isoMs(event.detectedAt)) return "quote_predates_detection";
+  if (quote.sourceTime > quote.receivedAt || quote.receivedAt > readAt) return "invalid_quote_time";
+  if (quote.receivedAt - quote.sourceTime > MAX_QUOTE_AGE) return "stale_quote";
+  if (quote.venue !== "binance" || quote.quoteCurrency !== SETTLEMENT_CURRENCY ||
+      quote.identitySource !== "coingecko-binance-ticker") return "unverified_quote_identity";
+  if (!Array.isArray(quote.bids) || !Array.isArray(quote.asks)) return "missing_executable_depth";
+  return "insufficient_full_size_depth";
+}
+
+function canEnter(state, cost) {
+  return POLICIES.every(policy => {
+    const account = state.arms[policy];
+    return account.cash + 1e-8 >= cost &&
+      account.positions.reduce((sum, position) => sum + position.cost, 0) + cost <= EXPOSURE_CAP + 1e-8;
+  });
+}
+
+function updatePendingExit(state, policy, position, dueAt, observedAt, reason) {
+  const prior = position.pendingExit;
+  const first = !prior;
+  if (prior && observedAt <= prior.lastObservedAt) return;
+  position.pendingExit = {
+    dueAt,
+    firstObservedAt: prior?.firstObservedAt ?? observedAt,
+    reason,
+    lastObservedAt: Math.max(prior?.lastObservedAt ?? observedAt, observedAt)
+  };
+  state.journal.push({type: first ? "pending_exit" : "pending_exit_update",
+    policy, eventId: position.eventId, assetId: position.assetId,
+    ...position.pendingExit});
+}
+
+function processExit(state, event, quote, validated, sourceTime) {
+  for (const policy of POLICIES) {
+    const account = state.arms[policy];
+    for (const position of [...account.positions]) {
+      if (position.assetId !== event.id) continue;
+      const dueAt = HORIZONS[policy] ? position.enteredAt + HORIZONS[policy] * DAY : null;
+      if (!validated || validated.sourceTime !== sourceTime) {
+        if (dueAt !== null && sourceTime >= dueAt) {
+          updatePendingExit(state, policy, position, dueAt, sourceTime,
+            observationReason(event, quote, sourceTime));
+        }
+        continue;
+      }
+      if (sourceTime <= position.lastQuoteAt) continue;
+      position.lastQuoteAt = sourceTime;
+      let heldQuote;
+      try {
+        heldQuote = consume(quote.bids, position.quantity, "bids", quote.tickSize, quote.stepSize);
+      } catch {
+        heldQuote = null;
+      }
+      if (!heldQuote) {
+        if (dueAt !== null && sourceTime >= dueAt) {
+          updatePendingExit(state, policy, position, dueAt, sourceTime, "insufficient_full_size_bid");
+        }
+        continue;
+      }
+      const trend = policy === "trend" && sourceTime >= position.enteredAt + 7 * DAY &&
+        heldQuote.vwap <= position.peakBid * 0.8;
+      if (!trend && (dueAt === null || sourceTime < dueAt)) {
+        position.peakBid = Math.max(position.peakBid, heldQuote.vwap);
+        position.lastBid = {at: sourceTime, receivedAt: quote.receivedAt,
+          bidVwap: heldQuote.vwap, grossValue: heldQuote.notional,
+          netValue: heldQuote.notional * (1 - FEE)};
+        continue;
+      }
+      const grossProceeds = heldQuote.notional;
+      const netProceeds = grossProceeds * (1 - FEE);
+      const closed = {eventId: position.eventId, assetId: position.assetId,
+        enteredAt: position.enteredAt, exitedAt: sourceTime, quantity: position.quantity,
+        bidVwap: heldQuote.vwap, grossProceeds, netProceeds,
+        netPnl: netProceeds - position.cost, settlementCurrency: SETTLEMENT_CURRENCY};
+      account.cash += netProceeds;
+      account.grossCash += grossProceeds;
+      account.positions.splice(account.positions.indexOf(position), 1);
+      account.closed.push(closed);
+      state.journal.push({type: "paper_exit", policy, ...closed});
+      if (position.pendingExit) {
+        state.journal.push({type: "pending_exit_resolved", policy,
+          ...position.pendingExit, eventId: position.eventId, resolvedAt: sourceTime});
+      }
+    }
+  }
+}
+
+function ingestDetection(state, event) {
+  const metadata = detectionMetadata(event);
+  const metadataHash = fingerprint(metadata);
+  const existing = state.detections[event.eventId];
+  if (existing) {
+    assert(existing.metadataHash === metadataHash, "IMMUTABLE_DETECTION_CHANGED");
+    return existing;
+  }
+  const cohort = event.type === "breakout" ? "older_breakout" : "recent_issue";
+  const record = {
+    eventId: event.eventId,
+    metadata,
+    metadataHash,
+    market: isRecord(event.market) ? structuredClone(event.market) : null,
+    marketStatus: event.marketStatus ?? "unknown",
+    cohort,
+    detectedAt: isoMs(event.detectedAt),
+    status: "awaiting_quote",
+    pending: {reasonCode: reasonFor(event), since: isoMs(event.detectedAt)},
+    entryAt: null,
+    lastQuoteAt: null
+  };
+  state.detections[event.eventId] = record;
+  state.journal.push({type: "detected", eventId: event.eventId,
+    assetId: event.id, detectedAt: record.detectedAt, cohort,
+    reasonCode: record.pending.reasonCode});
+  return record;
+}
+
+function enter(state, event, record, quote, validated, readAt) {
+  if (record.status !== "awaiting_quote") return;
+  const execution = validated && entryExecution(quote);
+  if (!execution) {
+    record.pending = {reasonCode: observationReason(event, quote, readAt),
+      since: record.pending?.since ?? record.detectedAt};
+    return;
+  }
+  if (!canEnter(state, execution.cost)) {
+    record.pending = {reasonCode: "paired_cash_or_exposure_limit",
+      since: record.pending?.since ?? record.detectedAt};
+    return;
+  }
+  for (const policy of POLICIES) {
+    const account = state.arms[policy];
+    account.cash -= execution.cost;
+    account.grossCash -= execution.buy.notional;
+    account.positions.push({
+      eventId: event.eventId, assetId: event.id, market: quote.market,
+      cohort: record.cohort, policy, enteredAt: validated.sourceTime,
+      quantity: execution.quantity, cost: execution.cost,
+      rawEntry: execution.buy.notional, entryAskVwap: execution.buy.vwap,
+      peakBid: execution.bid.vwap, pendingExit: null, lastQuoteAt: validated.sourceTime,
+      lastBid: {at: validated.sourceTime, receivedAt: quote.receivedAt,
+        bidVwap: execution.bid.vwap, grossValue: execution.bid.notional,
+        netValue: execution.bid.notional * (1 - FEE)}
+    });
+  }
+  record.status = "paper_opened";
+  record.pending = null;
+  record.entryAt = validated.sourceTime;
+  record.lastQuoteAt = validated.sourceTime;
+  record.entry = {
+    observationAgeMs: quote.receivedAt - record.detectedAt,
+    timeToEntryMs: validated.sourceTime - record.detectedAt,
+    quoteAt: validated.sourceTime, market: quote.market,
+    verifiedSize: execution.quantity, amountStep: quote.stepSize,
+    askVwap: execution.buy.vwap, bidVwap: execution.bid.vwap,
+    costPolicy: COST_POLICY.id, costPolicyVersion: COST_POLICY.version
+  };
+  state.journal.push({type: "paired_paper_entry", eventId: event.eventId,
+    assetId: event.id, cohort: record.cohort, detectedAt: record.detectedAt,
+    enteredAt: validated.sourceTime,
+    ...record.entry, quantity: execution.quantity, cost: execution.cost,
+    settlementCurrency: SETTLEMENT_CURRENCY});
+}
+
+function status(state, snapshot, generatedAt) {
+  const detections = Object.values(state.detections);
+  const pendingExits = POLICIES.flatMap(policy => state.arms[policy].positions
+    .filter(position => position.pendingExit)
+    .map(position => ({policy, eventId: position.eventId, assetId: position.assetId,
+      ...position.pendingExit})));
+  const observedAt = snapshot ? isoMs(snapshot.observedAt) : null;
+  const rawAge = observedAt === null ? null : generatedAt - observedAt;
+  const ageMs = rawAge === null ? null : Math.max(0, rawAge);
+  const lastObservation = state.lastObservation ? {
+    ...state.lastObservation,
+    ageMs: Math.max(0, generatedAt - state.lastObservation.sourceTime),
+    stale: generatedAt < state.lastObservation.sourceTime ||
+      generatedAt - state.lastObservation.sourceTime > MAX_QUOTE_AGE
+  } : null;
+  const arms = Object.fromEntries(POLICIES.map(policy => {
+    const account = state.arms[policy];
+    let grossEquity = account.grossCash;
+    let netEquity = account.cash;
+    let unavailable = false;
+    const holdings = account.positions.map(position => {
+      const mark = position.lastBid;
+      const markAge = mark ? generatedAt - mark.at : null;
+      const usable = markAge !== null && markAge >= 0 && markAge <= MAX_QUOTE_AGE;
+      if (!usable) unavailable = true;
+      if (usable) {
+        grossEquity += mark.grossValue;
+        netEquity += mark.netValue;
+      }
+      return {eventId: position.eventId, assetId: position.assetId,
+        quantity: position.quantity, lastBidAt: mark?.at ?? null,
+        valuationType: usable ? "full_size_bid" : "unavailable",
+        status: usable ? "valued" : "stale_or_missing_bid"};
+    });
+    return [policy, {
+      cash: account.cash,
+      grossEquity: unavailable ? null : grossEquity,
+      netEquity: unavailable ? null : netEquity,
+      open: account.positions.length,
+      closed: account.closed.length,
+      pendingExit: account.positions.filter(position => position.pendingExit).length,
+      holdings
+    }];
+  }));
+  return {
+    schema: FORWARD_SCHEMA, generatedAt,
+    source: {generation: snapshot?.generation ?? null,
+      observedAt,
+      status: snapshot?.status ?? "unavailable",
+      reason: snapshot?.reason ?? (snapshot ? null : "discovery_feed_unavailable"),
+      ageMs, stale: !snapshot || snapshot.status !== "complete" ||
+        rawAge === null || rawAge < 0 || rawAge > 30 * 60_000},
+    settlementCurrency: SETTLEMENT_CURRENCY,
+    initialCashPerArm: INITIAL_CASH,
+    entryBudget: ENTRY_BUDGET,
+    exposureCap: EXPOSURE_CAP,
+    quoteFeed: {status: "unavailable", reason: "executable_depth_feed_not_connected"},
+    costPolicy: {...COST_POLICY},
+    counts: {
+      detected: detections.length,
+      awaitingQuote: detections.filter(record => record.status === "awaiting_quote").length,
+      paperOpened: detections.filter(record => record.status === "paper_opened").length,
+      pendingExit: pendingExits.length
+    },
+    lastObservation,
+    pendingExits,
+    arms
+  };
+}
+
+export function advanceForwardPaper({state = createForwardState(), snapshot = null,
+  quotes = [], now = Date.now()}) {
+  validateState(state);
+  assert(Number.isSafeInteger(now) && now >= 0 && Array.isArray(quotes), "INVALID_FORWARD_INPUT");
+  const next = structuredClone(state);
+  let sourceSnapshot = snapshot;
+  let snapshotTime = now;
+  if (snapshot) {
+    snapshotTime = validateSnapshot(snapshot);
+    if (snapshot.status !== "unavailable") {
+      for (const event of snapshot.events) {
+        const record = ingestDetection(next, event);
+        record.market = isRecord(event.market) ? structuredClone(event.market) : null;
+        record.marketStatus = event.marketStatus ?? "unknown";
+      }
+      next.generation = snapshot.generation;
+    }
+  }
+  const events = new Map(Object.values(next.detections).map(record =>
+    [record.eventId, record.metadata]));
+  for (const quote of quotes) {
+    assert(isRecord(quote) && EVENT_ID.test(quote.eventId ?? ""), "INVALID_QUOTE_EVENT_ID");
+    const event = events.get(quote.eventId);
+    const record = next.detections[quote.eventId];
+    assert(event && record, "QUOTE_EVENT_NOT_DETECTED");
+    const quoteId = fingerprint(stable(quote));
+    if (next.appliedQuoteIds.includes(quoteId)) continue;
+    next.appliedQuoteIds.push(quoteId);
+    if (next.appliedQuoteIds.length > 20_000) next.appliedQuoteIds.splice(0, 10_000);
+    const observationEvent = {...event, market: record.market, marketStatus: record.marketStatus};
+    const validated = validatedQuote(observationEvent, quote, now);
+    const sourceTime = Number.isSafeInteger(quote.sourceTime) && quote.sourceTime <= now
+      ? quote.sourceTime : now;
+    if (validated && record.lastQuoteAt !== null && validated.sourceTime <= record.lastQuoteAt) continue;
+    processExit(next, observationEvent, quote, validated, sourceTime);
+    enter(next, observationEvent, record, quote, validated, now);
+    if (validated) record.lastQuoteAt = validated.sourceTime;
+    if (validated) {
+      const last = next.lastObservation;
+      if (!last || quote.receivedAt >= last.receivedAt) {
+        next.lastObservation = {eventId: quote.eventId, market: quote.market,
+          sourceTime: validated.sourceTime, receivedAt: quote.receivedAt,
+          verifiedSize: next.detections[quote.eventId].entry?.verifiedSize ?? null,
+          qualified: Boolean(next.detections[quote.eventId].entry),
+          reasonCode: next.detections[quote.eventId].pending?.reasonCode ?? null};
+      }
+    }
+  }
+  if (sourceSnapshot && sourceSnapshot.status === "complete") {
+    for (const event of sourceSnapshot.events) {
+      const record = next.detections[event.eventId];
+      if (record?.status === "awaiting_quote" && record.pending.reasonCode === "executable_depth_unavailable") {
+        record.pending = {reasonCode: reasonFor(event), since: record.pending.since};
+      }
+    }
+    for (const policy of POLICIES) {
+      for (const position of next.arms[policy].positions) {
+        const dueAt = HORIZONS[policy] ? position.enteredAt + HORIZONS[policy] * DAY : null;
+        if (dueAt !== null && snapshotTime >= dueAt) {
+          if (!position.pendingExit) {
+            updatePendingExit(next, policy, position, dueAt, snapshotTime,
+              "executable_depth_unavailable");
+          } else if (position.pendingExit.lastObservedAt < snapshotTime) {
+            updatePendingExit(next, policy, position, dueAt, snapshotTime,
+              position.pendingExit.reason);
+          }
+        }
+      }
+    }
+  } else {
+    sourceSnapshot = sourceSnapshot ?? {status: "unavailable", reason: "discovery_feed_unavailable"};
+  }
+  const report = status(next, sourceSnapshot, now);
+  report.lastSnapshotGeneration = sourceSnapshot?.generation ?? null;
+  report.lastSnapshotAt = snapshotTime;
+  return {state: next, report};
+}
