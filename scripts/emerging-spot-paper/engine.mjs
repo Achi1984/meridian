@@ -31,9 +31,10 @@ function validate(input) {
     assert(Array.isArray(event.signals) && Array.isArray(event.quotes), 'Signals and quotes required');
     const markets = new Set();
     for (const q of event.quotes) {
-      assert(q && hasOnly(q, ['market', 'status', 'bid', 'ask', 'bidSize', 'askSize']) &&
+      assert(q && hasOnly(q, ['market', 'status', 'bid', 'ask', 'bidSize', 'askSize', 'sourceTime']) &&
         typeof q.market === 'string' && q.market.length > 0 && !markets.has(q.market), 'Duplicate or invalid market');
       markets.add(q.market);
+      assert(q.sourceTime === undefined || q.sourceTime === event.at, 'Quote timestamp must match its snapshot');
       assert(['active', 'delisted', 'illiquid'].includes(q.status), 'Invalid market status');
       for (const field of ['bid', 'ask', 'bidSize', 'askSize']) {
         assert(q[field] === null || finitePositive(q[field]), `Invalid ${field}`);
@@ -111,15 +112,23 @@ function updateDrawdown(account, at) {
   account.maxDrawdown = Math.max(account.maxDrawdown, (account.peak - value) / account.peak);
 }
 
-function summary(account, at, entries) {
+function summary(account, at, entries, policy) {
   const m = mark(account, at);
   const closed = account.closed;
   const winner = closed.length ? closed.reduce((a, b) => a.netPnl >= b.netPnl ? a : b) : null;
   const positive = closed.reduce((sum, p) => sum + Math.max(0, p.netPnl), 0);
+  const realizedNetPnl = closed.reduce((sum, p) => sum + p.netPnl, 0);
+  const realizedEntryCost = closed.reduce((sum, p) => sum + p.entryCost, 0);
+  const maturityDays = horizons[policy] ?? 7;
   return {
     cash: round(account.cash), grossEquity: round(m.gross), netEquity: round(m.net),
     grossReturn: m.gross === null ? null : round((m.gross - INITIAL) / INITIAL),
     netReturn: m.net === null ? null : round((m.net - INITIAL) / INITIAL),
+    maturePairedCount: entries.filter(e => at >= e.enteredAt + maturityDays * DAY).length,
+    realizedNetProceeds: round(closed.reduce((sum, p) => sum + p.netProceeds, 0)),
+    realizedNetReturn: realizedEntryCost ? round(realizedNetPnl / realizedEntryCost) : null,
+    openPositions: m.holdings,
+    unpricedCases: m.holdings.filter(p => p.status !== 'valued'),
     sampledMaxDrawdown: round(account.maxDrawdown),
     drawdownCoverage: account.valuationGaps ? 'partial' : 'complete_at_observations',
     valuationGaps: account.valuationGaps, holdings: m.holdings, closed,
@@ -180,7 +189,8 @@ export function replay(input) {
           const value = sale(p.quantity, q.bid);
           const record = {asset: p.asset, cohort: p.cohort, enteredAt: p.enteredAt,
             exitedAt: event.at, grossPnl: round(value.raw - p.rawEntry),
-            netPnl: round(value.proceeds - p.cost)};
+            netPnl: round(value.proceeds - p.cost), entryCost: p.cost,
+            grossProceeds: round(value.raw), netProceeds: round(value.proceeds)};
           account.cash += value.proceeds;
           account.grossCash += value.raw;
           account.positions.splice(account.positions.indexOf(p), 1);
@@ -244,6 +254,16 @@ export function replay(input) {
     for (const account of [...Object.values(accounts), btc]) updateDrawdown(account, event.at);
   }
   const at = input.events.at(-1).at;
+  const excludedEvents = journal.filter(row => row.type === 'entry_rejected' || row.type === 'duplicate_signal')
+    .map(row => ({at: row.at, asset: row.asset, type: row.type,
+      reason: row.reason ?? 'duplicate_signal'}));
+  const historicalEvidence = {
+    status: 'insufficient_evidence',
+    reason: 'synthetic_fixture_is_not_a_point_in_time_historical_archive',
+    horizons: Object.fromEntries([7, 30, 90].map(days => [days, {
+      status: 'insufficient_evidence', reason: 'no_historical_snapshot_and_depth_archive'
+    }]))
+  };
   const comparisons = Object.fromEntries(Object.keys(horizons).map(policy => {
     const trend = new Map(accounts.trend.closed.map(p => [p.asset, p]));
     const pairs = accounts[policy].closed.filter(p => trend.has(p.asset)).map(p => ({
@@ -256,13 +276,14 @@ export function replay(input) {
   }));
   return {
     schema: CONTRACT, source: 'synthetic-fixture', asOf: at, journal, entries,
+    historicalEvidence, excludedEvents,
     costAssumptions: {model: 'synthetic_fixture', quoteBasis: 'gross_bid_ask_not_venue_net',
       feeRatePerSide: FEE, adverseImpactRatePerSide: IMPACT},
     maturity: Object.fromEntries([7, 30, 90].map(days => [days, {
       entered: entries.length, matured: entries.filter(e => at >= e.enteredAt + days * DAY).length,
       closed: accounts[`hold${days}`].closed.length
     }])),
-    arms: Object.fromEntries(policies.map(p => [p, summary(accounts[p], at, entries)])),
+    arms: Object.fromEntries(policies.map(p => [p, summary(accounts[p], at, entries, p)])),
     benchmarks: {cash: {netEquity: INITIAL, netReturn: 0},
       btc: btcAttempted && !btc.positions.length ? {status: 'unavailable'} : summary(btc, at, [])},
     matchedClosedComparisons: comparisons
