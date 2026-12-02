@@ -135,10 +135,15 @@ def study(publications):
     counts = Counter()
     warnings = []
     per_coin = Counter()
+    known = Counter(truePositive=0, falsePositive=0, trueNegative=0, falseNegative=0)
     for key, bar, sha, published, raw, warn in opportunities:
         label = outcome(history[key], bar, published, cutoff)
         counts[label["status"]] += 1
         per_coin[key] += 1
+        if label["status"] == "hit":
+            known["truePositive" if warn else "falseNegative"] += 1
+        elif label["status"] == "miss":
+            known["falsePositive" if warn else "trueNegative"] += 1
         if warn:
             warnings.append(dict(coin=key, commit=sha, availableMs=published,
                                  candleEndMs=bar.end, close=bar.close, **label))
@@ -147,7 +152,7 @@ def study(publications):
                 lastCommit=commits[-1] if commits else None,
                 eligible=len(opportunities), eligiblePerCoin=dict(per_coin), exclusions=dict(skipped),
                 rawMatches=sum(row[4] for row in opportunities), baseline=dict(counts),
-                warnings=warnings)
+                matureWindowCounts=dict(known), warnings=warnings)
 
 
 def archive(repo, revision, limit):
