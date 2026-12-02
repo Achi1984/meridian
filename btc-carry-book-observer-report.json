@@ -13,15 +13,15 @@
   },
   "counts": {
     "eligibleActions": 0,
-    "expectedDecisions": 2,
+    "expectedDecisions": 3,
     "idleDecisions": 2,
     "matchedActions": 0,
     "missedSlots": 1,
     "partialCoverage": 0,
-    "unresolvedDecisions": 1,
+    "unresolvedDecisions": 2,
     "unresolvedQuotes": 1,
-    "unresolvedReferences": 0,
-    "validPairs": 1,
+    "unresolvedReferences": 1,
+    "validPairs": 2,
     "zeroUsableDepth": 0
   },
   "createdAt": 1796200981029,
@@ -36,6 +36,10 @@
       "action": "idle",
       "observation": "eligible",
       "slot": 1796202000000
+    },
+    {
+      "observation": "eligible",
+      "slot": 1796230800000
     }
   ],
   "start": 1796173200000
