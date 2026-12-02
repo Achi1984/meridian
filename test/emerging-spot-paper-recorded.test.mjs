@@ -1,7 +1,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
+import {mkdtemp, readFile, rm} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
+import {tmpdir} from 'node:os';
+import path from 'node:path';
 import {replayRecorded, replayRecordedFile} from '../scripts/emerging-spot-paper/recorded.mjs';
 
 const DAY = 86_400_000;
@@ -18,8 +20,9 @@ function reportPair(index, at, {assets = [], signals = [], signalCount = signals
   discoveryCommitAt = at + 2_000, paperGeneratedAt = at + 3_000,
   paperCommitAt = at + 3_000, counts = {detected: 0, awaitingQuote: 0, paperOpened: 0, pendingExit: 0},
   depthObservations, depthPin} = {}) {
-  const discoverySha = String(index).repeat(40);
-  const paperSha = String(index + 4).repeat(40);
+  const commit = value => value.toString(16).padStart(40, '0').slice(-40);
+  const discoverySha = commit(index);
+  const paperSha = commit(index + 4);
   const discovery = {
     schemaVersion: 1,
     observedAt: new Date(at).toISOString(),
@@ -130,6 +133,21 @@ test('recorded CLI reproduces the pinned real short interval and computes covera
     assert.equal(arm.maturePairedCount, 0);
     assert.equal(arm.realizedNetProceeds, 0);
   }
+
+  const directory = await mkdtemp(path.join(tmpdir(), 'meridian-recorded-details-'));
+  try {
+    const detailsPath = path.join(directory, 'details.jsonl');
+    execFileSync(process.execPath, [
+      'scripts/emerging-spot-paper/run.mjs', '--recorded', ...args,
+      '--details-jsonl', detailsPath
+    ]);
+    const details = (await readFile(detailsPath, 'utf8')).trim().split('\n')
+      .map(line => JSON.parse(line));
+    assert.equal(details.length, 4);
+    assert.ok(details.every(row => row.type === 'coverage'));
+  } finally {
+    await rm(directory, {recursive: true, force: true});
+  }
 });
 
 test('recorded signal without contemporaneous depth remains excluded and survives universe dropout', () => {
@@ -222,6 +240,65 @@ test('recorded hold7 exits on later depth after its signal drops out of the scan
   assert.equal(result.arms.hold30.openPositions.length, 1);
   assert.equal(result.arms.hold90.openPositions.length, 1);
   assert.throws(() => replayRecorded(input([exit])), /INVALID_OR_FUTURE_DEPTH_OBSERVATION/);
+});
+
+test('synthetic accounting reaches genuine 7/30/90-day maturity, not actual returns', () => {
+  const entry = reportPair(1, baseAt, {
+    signals: [event()],
+    depthObservations: [depthObservation()],
+    depthPin: pin(sha('5'), baseAt + 2_000),
+    counts: {detected: 1, awaitingQuote: 0, paperOpened: 1, pendingExit: 0}
+  });
+  for (const arm of Object.values(entry.paper.arms)) arm.open = 1;
+
+  const rows = [entry];
+  for (const [index, day] of [7, 30, 90].entries()) {
+    const at = baseAt + 3_000 + day * DAY;
+    const snapshot = reportPair(index + 2, at, {
+      depthObservations: [depthObservation(at + 1_500)],
+      depthPin: pin(String(index + 6).repeat(40), at + 2_000),
+      counts: {detected: 1, awaitingQuote: 0, paperOpened: 1, pendingExit: 0}
+    });
+    for (const [policy, days] of Object.entries({hold7: 7, hold30: 30, hold90: 90})) {
+      snapshot.paper.arms[policy].open = day < days ? 1 : 0;
+      snapshot.paper.arms[policy].closed = day < days ? 0 : 1;
+    }
+    snapshot.paper.arms.trend.open = 1;
+    rows.push(snapshot);
+  }
+
+  const result = replayRecorded(input(rows));
+  assert.equal(result.source, 'recorded-paper-dashboard-data');
+  assert.equal(result.window.durationMs >= 90 * DAY, true);
+  assert.equal(result.historicalEvidence.status, 'recorded_window');
+  for (const [policy, days] of Object.entries({hold7: 7, hold30: 30, hold90: 90})) {
+    assert.equal(result.arms[policy].maturePairedCount, 1, `${policy} maturity at ${days} days`);
+    assert.equal(result.arms[policy].closedCount, 1, `${policy} production-path exit`);
+    assert.ok(result.arms[policy].realizedNetProceeds > 0);
+    assert.ok(Number.isFinite(result.arms[policy].realizedNetReturn));
+  }
+  assert.equal(result.arms.trend.maturePairedCount, 1);
+  assert.equal(result.arms.trend.closedCount, 0);
+});
+
+test('recorded replay processes a generated full 90-day five-minute window with bounded report details', () => {
+  const slotCount = 90 * 24 * 12 + 1;
+  const snapshots = Array.from({length: slotCount}, (_, index) =>
+    reportPair(index + 1, baseAt + index * 300_000));
+  let streamedCoverage = 0;
+  const result = replayRecorded(input(snapshots), {
+    onCoverage: () => { streamedCoverage += 1; }
+  });
+
+  assert.equal(result.window.snapshots, 25_921);
+  assert.equal(result.window.durationMs, 90 * DAY);
+  assert.equal(result.historicalEvidence.horizons[90].status, 'window_covers_horizon');
+  assert.equal(streamedCoverage, slotCount);
+  assert.equal(result.coverage.length, 0);
+  assert.equal(result.coverageSummary.snapshots, slotCount);
+  assert.equal(result.coverageDetailsOmitted, true);
+  assert.equal(result.excludedEventSummary.count, 0);
+  assert.ok(Buffer.byteLength(JSON.stringify(result)) < 100_000);
 });
 
 test('two later publications of the same scanner slot are counted only once', () => {

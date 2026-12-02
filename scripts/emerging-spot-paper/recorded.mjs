@@ -1,5 +1,5 @@
 import {createHash} from "node:crypto";
-import {lstat, readFile, realpath} from "node:fs/promises";
+import {lstat, readFile, realpath, stat} from "node:fs/promises";
 import path from "node:path";
 import {gunzipSync} from "node:zlib";
 import {advanceForwardPaper, createForwardState, MAX_QUOTE_AGE_MS} from "./forward.mjs";
@@ -10,7 +10,8 @@ const HORIZONS = {hold7: 7, hold30: 30, hold90: 90, trend: 7};
 const SHA1 = /^[a-f0-9]{40}$/;
 const SHA256 = /^[a-f0-9]{64}$/;
 const MAX_PINNED_FILE_BYTES = 8_000_000;
-const MAX_SNAPSHOTS = 2048;
+const MAX_MANIFEST_BYTES = 64_000_000;
+const MAX_REPORT_DETAILS = 2048;
 const isRecord = value => value !== null && typeof value === "object" && !Array.isArray(value);
 const assert = (condition, code) => {
   if (!condition) throw new Error(code);
@@ -146,23 +147,19 @@ function validateSnapshotPair(row, previous, priorDetections) {
     lastPublicationSlot: slot ?? previous?.lastPublicationSlot};
 }
 
-function summarizeArm(state, policy, asOf, entered) {
+function summarizeArm(state, policy, asOf, enteredCount, maturePairedCount, totals) {
   const arm = state.arms[policy];
-  const closed = arm.closed;
-  const entryCost = closed.reduce((sum, item) => sum + item.cost, 0);
-  const netPnl = closed.reduce((sum, item) => sum + item.netPnl, 0);
-  const maturePairedCount = entered.filter(item =>
-    asOf >= item.enteredAt + HORIZONS[policy] * DAY).length;
   const unpriced = position => position.exitDepth?.status !== "observed" ||
     !position.exitDepth.fullSize || !Number.isSafeInteger(position.exitDepth.sourceTime) ||
     position.exitDepth.sourceTime > asOf ||
     asOf - position.exitDepth.sourceTime > MAX_QUOTE_AGE_MS;
   return {
-    pairedEntryCount: entered.length,
+    pairedEntryCount: enteredCount,
     maturePairedCount,
-    closedCount: closed.length,
-    realizedNetProceeds: closed.reduce((sum, item) => sum + item.netProceeds, 0),
-    realizedNetReturn: entryCost ? netPnl / entryCost : null,
+    closedCount: arm.closedCount,
+    realizedNetProceeds: totals[policy].netProceeds,
+    realizedNetReturn: totals[policy].entryCost
+      ? totals[policy].netPnl / totals[policy].entryCost : null,
     openPositions: arm.positions.map(position => ({
       eventId: position.eventId,
       assetId: position.assetId,
@@ -183,25 +180,46 @@ function summarizeArm(state, policy, asOf, entered) {
   };
 }
 
-export function replayRecorded(input) {
-  assert(isRecord(input) && input.schemaVersion === 1 &&
-    input.branch === "paper-dashboard-data" && Array.isArray(input.snapshots) &&
-    input.snapshots.length > 0 && input.snapshots.length <= MAX_SNAPSHOTS,
-  "INVALID_RECORDED_INPUT");
-  let state = createForwardState();
-  const coverage = [];
-  let previousAssets = null;
-  let prior = null;
-  let incompleteSignalHistory = false;
-  let paperStateMismatch = false;
-  for (const row of input.snapshots) {
-    const times = validateSnapshotPair(row, prior, state.detections);
-    const snapshotCoverage = rankedCoverage(row.discovery, previousAssets);
-    previousAssets = new Set(row.discovery.assets.filter(asset => typeof asset.id === "string")
-      .map(asset => asset.id));
-    incompleteSignalHistory ||= !snapshotCoverage.signalHistoryComplete;
-    const paperCounts = row.paper.counts;
-    coverage.push({
+function createReplay(snapshotCount, options = {}) {
+  const keepDetails = snapshotCount <= MAX_REPORT_DETAILS;
+  return {
+    snapshotCount,
+    keepDetails,
+    onCoverage: options.onCoverage,
+    onExcludedEvent: options.onExcludedEvent,
+    state: createForwardState(),
+    coverage: keepDetails ? [] : null,
+    coverageSummary: {
+      snapshots: 0,
+      signals: 0,
+      depthObservations: 0,
+      emergingBandAssets: 0,
+      emergingBandInsufficientHistory: 0,
+      droppedOutAssets: 0,
+      rankCoverageByStatus: {}
+    },
+    totals: Object.fromEntries(POLICIES.map(policy => [policy, {
+      entryCost: 0, netPnl: 0, netProceeds: 0
+    }])),
+    previousAssets: null,
+    prior: null,
+    firstObservedAt: null,
+    lastObservedAt: null,
+    lastCostPolicy: null,
+    incompleteSignalHistory: false,
+    paperStateMismatch: false
+  };
+}
+
+function replaySnapshot(replay, row) {
+  let state = replay.state;
+  const times = validateSnapshotPair(row, replay.prior, state.detections);
+  const snapshotCoverage = rankedCoverage(row.discovery, replay.previousAssets);
+  replay.previousAssets = new Set(row.discovery.assets.filter(asset => typeof asset.id === "string")
+    .map(asset => asset.id));
+  replay.incompleteSignalHistory ||= !snapshotCoverage.signalHistoryComplete;
+  const paperCounts = row.paper.counts;
+  const coverageRow = {
       discoveryCommitSha: row.discoveryPin.commitSha,
       discoveryBlobSha: row.discoveryPin.blobSha,
       paperCommitSha: row.paperPin.commitSha,
@@ -209,65 +227,110 @@ export function replayRecorded(input) {
       observedAt: times.observedAt,
       paperGeneratedAt: times.paperGeneratedAt,
       ...snapshotCoverage,
-      reportedForwardCounts: structuredClone(paperCounts),
+      reportedForwardCounts: replay.keepDetails ? structuredClone(paperCounts) : paperCounts,
       depthObservationCount: row.depthObservations?.length ?? 0,
       depthEvidence: row.depthPin ? "commit_pinned" : "not_archived"
+  };
+  replay.coverageSummary.snapshots += 1;
+  replay.coverageSummary.signals += snapshotCoverage.signalCount;
+  replay.coverageSummary.depthObservations += coverageRow.depthObservationCount;
+  replay.coverageSummary.emergingBandAssets += snapshotCoverage.emergingBandAssets;
+  replay.coverageSummary.emergingBandInsufficientHistory +=
+    snapshotCoverage.emergingBandInsufficientHistory;
+  replay.coverageSummary.droppedOutAssets += snapshotCoverage.droppedOutAssetCount;
+  const rankStatus = ["complete", "partial", "stale", "unavailable", "unknown"]
+    .includes(snapshotCoverage.rankCoverageStatus)
+    ? snapshotCoverage.rankCoverageStatus : "other";
+  replay.coverageSummary.rankCoverageByStatus[rankStatus] =
+    (replay.coverageSummary.rankCoverageByStatus[rankStatus] ?? 0) + 1;
+  if (replay.keepDetails) replay.coverage.push(coverageRow);
+  replay.onCoverage?.(coverageRow);
+  replay.firstObservedAt ??= times.observedAt;
+  replay.lastObservedAt = times.observedAt;
+  replay.lastCostPolicy = row.paper.costPolicy;
+
+  if (snapshotCoverage.signalHistoryComplete) {
+    const advanced = advanceForwardPaper({
+      state,
+      snapshot: {
+        generation: row.discoveryPin.commitSha,
+        status: row.discovery.coverage?.status ?? "partial",
+        observedAt: row.discovery.observedAt,
+        readAt: times.paperGeneratedAt,
+        events: row.discovery.signals
+      },
+      quotes: row.depthObservations ?? [],
+      now: times.paperGeneratedAt
     });
-    const canReplayEvents = snapshotCoverage.signalHistoryComplete;
-    if (canReplayEvents) {
-      const advanced = advanceForwardPaper({
-        state,
-        snapshot: {
-          generation: row.discoveryPin.commitSha,
-          status: row.discovery.coverage?.status ?? "partial",
-          observedAt: row.discovery.observedAt,
-          readAt: times.paperGeneratedAt,
-          events: row.discovery.signals
-        },
-        quotes: row.depthObservations ?? [],
-        now: times.paperGeneratedAt
-      });
-      state = advanced.state;
-    }
-    const replayCountsMatch = paperCounts.detected === state.totalDetected &&
-      paperCounts.awaitingQuote === Object.values(state.detections)
-        .filter(record => record.status === "awaiting_quote").length &&
-      paperCounts.paperOpened === state.paperOpenedCount &&
-      paperCounts.pendingExit === POLICIES.reduce((sum, policy) =>
-        sum + state.arms[policy].positions.filter(position => position.pendingExit).length, 0) &&
-      POLICIES.every(policy => row.paper.arms[policy].open === state.arms[policy].positions.length &&
-        row.paper.arms[policy].closed === state.arms[policy].closedCount);
-    paperStateMismatch ||= !replayCountsMatch;
-    prior = times;
+    state = advanced.state;
+    replay.state = state;
   }
-  const asOf = prior.paperGeneratedAt;
-  const entered = Object.values(state.detections)
-    .filter(record => record.status === "paper_opened")
-    .map(record => ({eventId: record.eventId, enteredAt: record.entryAt}));
-  const lastAt = coverage.at(-1).observedAt;
-  const spanMs = lastAt - coverage[0].observedAt;
-  const historicalStatus = incompleteSignalHistory || paperStateMismatch
+
+  const replayCountsMatch = paperCounts.detected === state.totalDetected &&
+    paperCounts.awaitingQuote === Object.values(state.detections)
+      .filter(record => record.status === "awaiting_quote").length &&
+    paperCounts.paperOpened === state.paperOpenedCount &&
+    paperCounts.pendingExit === POLICIES.reduce((sum, policy) =>
+      sum + state.arms[policy].positions.filter(position => position.pendingExit).length, 0) &&
+    POLICIES.every(policy => row.paper.arms[policy].open === state.arms[policy].positions.length &&
+      row.paper.arms[policy].closed === state.arms[policy].closedCount);
+  replay.paperStateMismatch ||= !replayCountsMatch;
+  for (const policy of POLICIES) {
+    const closed = state.arms[policy].closed;
+    for (const item of closed) {
+      replay.totals[policy].entryCost += item.netProceeds - item.netPnl;
+      replay.totals[policy].netPnl += item.netPnl;
+      replay.totals[policy].netProceeds += item.netProceeds;
+    }
+    state.arms[policy].closed = [];
+  }
+  state.journal = [];
+  replay.prior = times;
+}
+
+function finishReplay(replay) {
+  const {state} = replay;
+  const asOf = replay.prior.paperGeneratedAt;
+  const lastAt = replay.lastObservedAt;
+  const spanMs = lastAt - replay.firstObservedAt;
+  const enteredCount = {total: 0, mature: Object.fromEntries(POLICIES.map(policy => [policy, 0]))};
+  const excludedEvents = replay.keepDetails ? [] : null;
+  const excludedSummary = {count: 0, byReason: {}};
+  for (const record of Object.values(state.detections)) {
+    if (record.status === "paper_opened") {
+      enteredCount.total += 1;
+      for (const policy of POLICIES) {
+        if (asOf >= record.entryAt + HORIZONS[policy] * DAY) {
+          enteredCount.mature[policy] += 1;
+        }
+      }
+    } else {
+      const event = {
+        eventId: record.eventId,
+        assetId: record.metadata.id,
+        detectedAt: record.detectedAt,
+        reason: record.pending?.reasonCode ?? "no_executable_depth_observed"
+      };
+      excludedSummary.count += 1;
+      excludedSummary.byReason[event.reason] = (excludedSummary.byReason[event.reason] ?? 0) + 1;
+      if (replay.keepDetails) excludedEvents.push(event);
+      replay.onExcludedEvent?.(event);
+    }
+  }
+  const historicalStatus = replay.incompleteSignalHistory || replay.paperStateMismatch
     ? "insufficient_evidence" : "recorded_window";
-  const historicalReason = incompleteSignalHistory ? "discovery_signal_history_truncated" :
-    paperStateMismatch ? "paper_report_not_reproduced_from_recorded_events_and_depth" : null;
-  const excludedEvents = Object.values(state.detections)
-    .filter(record => record.status !== "paper_opened")
-    .map(record => ({
-      eventId: record.eventId,
-      assetId: record.metadata.id,
-      detectedAt: record.detectedAt,
-      reason: record.pending?.reasonCode ?? "no_executable_depth_observed"
-    }));
-  return {
+  const historicalReason = replay.incompleteSignalHistory ? "discovery_signal_history_truncated" :
+    replay.paperStateMismatch ? "paper_report_not_reproduced_from_recorded_events_and_depth" : null;
+  const result = {
     schemaVersion: "MERIDIAN-EMERGING-SPOT-RECORDED-REPLAY-1",
     source: "recorded-paper-dashboard-data",
-    branch: input.branch,
+    branch: "paper-dashboard-data",
     window: {
-      from: coverage[0].observedAt,
+      from: replay.firstObservedAt,
       to: lastAt,
       durationMs: spanMs,
       durationHours: spanMs / 3_600_000,
-      snapshots: coverage.length
+      snapshots: replay.snapshotCount
     },
     historicalEvidence: {
       status: historicalStatus,
@@ -279,18 +342,37 @@ export function replayRecorded(input) {
           ? null : historicalReason ?? "recorded_window_shorter_than_horizon"
       }]))
     },
-    coverage,
-    depthEvidence: coverage.some(item => item.depthObservationCount > 0)
+    coverage: replay.coverage ?? [],
+    depthEvidence: replay.coverageSummary.depthObservations > 0
       ? "commit_pinned_depth_observations_present" : "no_depth_archive_no_fills",
     costAssumptions: {
-      ...structuredClone(input.snapshots.at(-1).paper.costPolicy),
+      ...structuredClone(replay.lastCostPolicy),
       source: "existing_forward_paper_report"
     },
     arms: Object.fromEntries(POLICIES.map(policy =>
-      [policy, summarizeArm(state, policy, asOf, entered)])),
-    excludedEvents,
+      [policy, summarizeArm(state, policy, asOf, enteredCount.total,
+        enteredCount.mature[policy], replay.totals)])),
+    excludedEvents: excludedEvents ?? [],
     asOf
   };
+  if (!replay.keepDetails) {
+    result.coverageSummary = replay.coverageSummary;
+    result.excludedEventSummary = excludedSummary;
+    result.coverageDetailsOmitted = true;
+    result.excludedEventDetailsOmitted = true;
+    result.detailsAvailableVia = "--details-jsonl";
+  }
+  return result;
+}
+
+export function replayRecorded(input, options = {}) {
+  assert(isRecord(input) && input.schemaVersion === 1 &&
+    input.branch === "paper-dashboard-data" && Array.isArray(input.snapshots) &&
+    input.snapshots.length > 0,
+  "INVALID_RECORDED_INPUT");
+  const replay = createReplay(input.snapshots.length, options);
+  for (const row of input.snapshots) replaySnapshot(replay, row);
+  return finishReplay(replay);
 }
 
 async function loadPinnedFile(root, pin, label) {
@@ -312,14 +394,24 @@ async function loadPinnedFile(root, pin, label) {
   return JSON.parse(bytes.toString("utf8"));
 }
 
-export async function loadRecordedInput(manifestPath) {
+async function readRecordedManifest(manifestPath) {
   const absolute = path.resolve(manifestPath);
-  const manifest = JSON.parse(await readFile(absolute, "utf8"));
+  const fileInfo = await stat(absolute);
+  assert(fileInfo.isFile() && fileInfo.size <= MAX_MANIFEST_BYTES,
+    "RECORDED_MANIFEST_TOO_LARGE");
+  const manifestBytes = await readFile(absolute);
+  assert(manifestBytes.length <= MAX_MANIFEST_BYTES, "RECORDED_MANIFEST_TOO_LARGE");
+  const manifest = JSON.parse(manifestBytes.toString("utf8"));
   const root = path.dirname(absolute);
   assert(isRecord(manifest) && manifest.schemaVersion === 1 &&
     manifest.branch === "paper-dashboard-data" && Array.isArray(manifest.snapshots) &&
-    manifest.snapshots.length > 0 && manifest.snapshots.length <= MAX_SNAPSHOTS,
+    manifest.snapshots.length > 0,
   "INVALID_RECORDED_MANIFEST");
+  return {absolute, root, manifest};
+}
+
+export async function loadRecordedInput(manifestPath) {
+  const {root, manifest} = await readRecordedManifest(manifestPath);
   const snapshots = [];
   for (const entry of manifest.snapshots) {
     const discovery = await loadPinnedFile(root, entry.discoveryPin, "discovery");
@@ -336,6 +428,20 @@ export async function loadRecordedInput(manifestPath) {
   return {...manifest, snapshots};
 }
 
-export async function replayRecordedFile(manifestPath) {
-  return replayRecorded(await loadRecordedInput(manifestPath));
+export async function replayRecordedFile(manifestPath, options = {}) {
+  const {root, manifest} = await readRecordedManifest(manifestPath);
+  const replay = createReplay(manifest.snapshots.length, options);
+  for (const entry of manifest.snapshots) {
+    const discovery = await loadPinnedFile(root, entry.discoveryPin, "discovery");
+    const paper = await loadPinnedFile(root, entry.paperPin, "paper");
+    const row = {...entry, discovery, paper};
+    if (entry.depthPin) {
+      const depth = await loadPinnedFile(root, entry.depthPin, "depth");
+      assert(isRecord(depth) && depth.schemaVersion === 1 &&
+        Array.isArray(depth.observations), "INVALID_DEPTH_ARCHIVE");
+      row.depthObservations = depth.observations;
+    }
+    replaySnapshot(replay, row);
+  }
+  return finishReplay(replay);
 }

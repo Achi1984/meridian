@@ -3,6 +3,7 @@ Emerging spot paper portfolio — offline synthetic and recorded replay
 Run from the repository root:
   node scripts/emerging-spot-paper/run.mjs scripts/emerging-spot-paper/fixture.json > /tmp/emerging-paper-report.json
   node scripts/emerging-spot-paper/run.mjs --recorded research/data/emerging-spot-recorded/manifest.json > /tmp/emerging-paper-recorded-report.json
+  node scripts/emerging-spot-paper/run.mjs --recorded <manifest.json> --details-jsonl /tmp/emerging-paper-details.jsonl
   node --test test/emerging-spot-paper.test.js
   node --test test/emerging-spot-paper-recorded.test.mjs
 
@@ -15,6 +16,11 @@ research/data/emerging-spot-recorded. It performs no network requests, order
 execution, key access or production state writes. The fixture schema is a
 provisional coordination fixture, NOT the #1875 feed contract. The source
 label is not proof of data provenance.
+Recorded manifests are replayed one pinned snapshot at a time. Reports with
+more than 2,048 snapshots keep aggregate counters and omit per-slot arrays;
+`--details-jsonl` writes each coverage row and excluded event incrementally.
+Synthetic maturity tests exercise the production paper accounting path only;
+their modeled outcomes are not actual returns.
 
 Contract: events have strictly increasing UTC epoch milliseconds; signals carry
 canonical asset and market IDs, firstSignalAt equal to event time, rank 1–1000,
