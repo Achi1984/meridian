@@ -111,6 +111,31 @@ test('read-only snapshot renders ranked assets, provenance, coverage and untrust
   assert.equal(f.section.children[3].role, 'status');
 });
 
+test('daily-history summary uses producer thresholds and actual partial-snapshot rows',async()=>{
+  const data=report();
+  data.coverage.uniqueAssets=999;
+  data.assets=[
+    {persistenceDays:0},
+    {persistenceDays:1},
+    {persistenceDays:2},
+    {persistenceDays:3},
+    {}
+  ];
+  const f=fixture([response(data)]); await f.refresh();
+  assert.match(f.section.textContent,/Tageshistorie \(UTC\) im Snapshot · ≥1 Tag: 3\/5 · ≥3 Tage: 1\/5 · unbekannt: 1\/5/);
+  assert.match(f.section.textContent,/≥3 Tage = messbare Historie, kein Einstieg\/keine Neulistung/);
+});
+
+test('daily-history summary distinguishes empty and legacy snapshots from known zeroes',async()=>{
+  const empty=report(); empty.assets=[];
+  const legacy=report(); legacy.assets=[{id:'one'},{id:'two',persistenceDays:null}];
+  const f=fixture([response(empty),response(legacy)]);
+  await f.refresh();
+  assert.match(f.section.textContent,/Tageshistorie \(UTC\) im Snapshot · ≥1 Tag: 0\/0 · ≥3 Tage: 0\/0 · unbekannt: 0\/0/);
+  await f.refresh();
+  assert.match(f.section.textContent,/Tageshistorie \(UTC\) im Snapshot · ≥1 Tag: 0\/2 · ≥3 Tage: 0\/2 · unbekannt: 2\/2/);
+});
+
 test('missing, malformed and empty reports never imply observed data', async()=>{
   for (const reply of [{status:404,ok:false}, response({schemaVersion:2}), new Error('offline')]) {
     const f = fixture([reply]); await f.refresh();
@@ -135,7 +160,9 @@ test('stale and future snapshots, fetch failure and older responses remain expli
   assert.match(f.section.textContent, /Intervalle bei Snapshot-Erstellung verfügbar: 1 \/ 2/);
   assert.match(f.section.textContent, /Intervallstatus bei Snapshot-Erstellung: available/);
   assert.match(f.section.textContent, /5 Minuten \(Snapshot\): Schluss 43/);
+  const historySummary = f.section.textContent.match(/Tageshistorie \(UTC\) im Snapshot · ≥1 Tag: [^·]+ · ≥3 Tage: [^·]+ · unbekannt: [^·]+/)?.[0];
   await f.refresh(); assert.match(f.section.textContent, /Abruf fehlgeschlagen; letzter Snapshot angezeigt/);
+  assert.ok(historySummary && f.section.textContent.includes(historySummary));
   await f.refresh(); assert.match(f.section.textContent, /2026-11-30T00:00:00Z/);
   assert.match(f.section.textContent, /Abruf fehlgeschlagen/);
   const future = report(); future.observedAt = '2026-12-03T00:00:00Z';

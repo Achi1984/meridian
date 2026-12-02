@@ -193,6 +193,16 @@ export function mountSpotDiscovery(section, {fetchImpl = fetch, now = Date.now,
     add(content, 'p', 'Status: ' + text(coverage.status) + ' · Seiten: ' +
       (Array.isArray(coverage.pages) ? coverage.pages.length : 'nicht verfügbar') +
       ' · Assets: ' + count(coverage.uniqueAssets));
+    const persistenceDays = report.assets.map(asset => asset && typeof asset === 'object' &&
+      Number.isSafeInteger(asset.persistenceDays) && asset.persistenceDays >= 0
+      ? asset.persistenceDays : null);
+    const historyKnown = persistenceDays.filter(days => days !== null);
+    const historyRows = report.assets.length;
+    add(content, 'p', 'Tageshistorie (UTC) im Snapshot · ≥1 Tag: ' +
+      historyKnown.filter(days => days >= 1).length + '/' + historyRows +
+      ' · ≥3 Tage: ' + historyKnown.filter(days => days >= 3).length + '/' + historyRows +
+      ' · unbekannt: ' + (historyRows - historyKnown.length) + '/' + historyRows +
+      ' · ≥3 Tage = messbare Historie, kein Einstieg/keine Neulistung.');
     if (Array.isArray(coverage.pages) && coverage.pages.length) {
       for (const page of coverage.pages) {
         if (!page || typeof page !== 'object') continue;
