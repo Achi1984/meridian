@@ -196,6 +196,7 @@ function trackAsset(input, assetId, entryAt) {
   const rankHistory = [];
   const confirmedDropouts = [];
   const unconfirmedAbsences = [];
+  const identityDataIssues = [];
   let lastRank;
   let previouslyObserved = false;
   let lastPresentAt = null;
@@ -208,10 +209,7 @@ function trackAsset(input, assetId, entryAt) {
     if (observedAt < entryAt) continue;
     const matchingAssets = row.discovery.assets.filter(item => item?.id === assetId);
     if (matchingAssets.length > 1) {
-      if (!unconfirmedAbsent) {
-        unconfirmedAbsences.push({observedAt, reason: "duplicate_canonical_asset_id"});
-      }
-      unconfirmedAbsent = true;
+      identityDataIssues.push({observedAt, reason: "duplicate_canonical_asset_id"});
       presentAtEnd = false;
       continue;
     }
@@ -260,9 +258,11 @@ function trackAsset(input, assetId, entryAt) {
     rankHistory,
     confirmedDropouts,
     unconfirmedAbsences,
+    identityDataIssues,
     trackingStatus: confirmedDropouts.length && !presentAtEnd ? "dropped_out"
       : lastPresentAt === snapshotTime(input.snapshots.at(-1)) ? "present"
-        : unconfirmedAbsences.length ? "absence_unconfirmed" : "not_reobserved",
+        : unconfirmedAbsences.length ? "absence_unconfirmed"
+          : identityDataIssues.length ? "ambiguous_identity_data" : "not_reobserved",
     lastPresentAt
   };
 }
@@ -379,6 +379,7 @@ export function compareBreakoutPeers(input) {
         rankHistory: asset.rankHistory,
         confirmedDropouts: asset.confirmedDropouts,
         unconfirmedAbsences: asset.unconfirmedAbsences,
+        identityDataIssues: asset.identityDataIssues,
         lastPresentAt: asset.lastPresentAt
       }));
       event.horizons = HORIZONS.map(horizon =>

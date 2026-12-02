@@ -51,7 +51,10 @@ returns; the reported difference is signal return minus peer mean in
 percentage points. Missing any member leaves the event incomplete rather than
 quietly shrinking the group. Per-horizon output reports maturity, incomplete
 observations, paired event and peer-pair sample sizes, and mean returns and
-difference. Rank histories follow canonical IDs. Absence is called a confirmed
+difference. `pairedPeerPairCount` counts every (signal, peer) observation pair,
+so it equals `pairedSampleSize × 5`. Rank histories follow canonical IDs.
+Duplicate IDs in later snapshots are recorded as identity-data issues, not
+classified as asset dropouts. Absence is called a confirmed
 dropout only in a complete-coverage snapshot; absence under partial coverage
 remains unconfirmed.
 

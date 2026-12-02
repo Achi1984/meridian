@@ -161,6 +161,32 @@ test("future signals and duplicate canonical assets cannot enter a peer comparis
     row.reason === "duplicate_canonical_asset_id")));
 });
 
+test("duplicate IDs during later tracking are reported as identity issues, not dropouts", () => {
+  const event = breakout("event-signal", "signal", 105, baseAt);
+  const ambiguous = snapshot(2, baseAt + DAY + 2 * 60 * 60_000, {
+    signalPrice: 110, peerPrice: 110, concurrentRank: 120
+  });
+  ambiguous.discovery.assets.push(asset("peer-e", 108, 110, baseAt + DAY + 2 * 60 * 60_000));
+  const result = compareBreakoutPeers({
+    snapshots: [
+      snapshot(1, baseAt, {signals: [event], concurrentRank: 120}),
+      ambiguous,
+      snapshot(3, baseAt + DAY + 5 * 60 * 60_000, {
+        signalPrice: 110, peerPrice: 110, concurrentRank: 120
+      }),
+      snapshot(4, baseAt + DAY + 7 * 60 * 60_000, {
+        signalPrice: 110, peerPrice: 110, concurrentRank: 120
+      })
+    ]
+  });
+  const peer = result.events[0].assetTracking.find(row => row.canonicalAssetId === "peer-e");
+  assert.equal(peer.identityDataIssues.length, 1);
+  assert.deepEqual(peer.unconfirmedAbsences, []);
+  assert.deepEqual(peer.confirmedDropouts, []);
+  assert.equal(peer.trackingStatus, "present");
+  assert.equal(result.events[0].horizons[0].paired, true);
+});
+
 test("the pinned recent window reproduces a truthful zero-event result", () => {
   const reproduced = execFileSync(process.execPath, [
     "research/run-emerging-spot-breakout-peer-comparison.mjs"
