@@ -340,7 +340,8 @@ def run(repo, slot=None):
             raise SourceUnavailable("ranked_source_unavailable: no prior publication")
         raise SourceUnavailable("ranked_source_unavailable: previous publication retained")
     observation_state = state if state is not None else {}
-    observations = intervals(client, rows, observation_state)
+    observations = (intervals(client, rows, observation_state, slot_ms=slot)
+                    if slot is not None else intervals(client, rows, observation_state))
     now = datetime.now(timezone.utc)
     if state and parse(state["updatedAt"]) >= now:
         raise ValueError("state timestamp is not older than this scan")
@@ -398,4 +399,3 @@ if __name__ == "__main__":
         print(run(repo, slot))
     else:
         raise SystemExit("usage: publish_spot_discovery.py [--diagnose]")
-

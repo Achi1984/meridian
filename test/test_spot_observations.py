@@ -206,6 +206,58 @@ class ObservationTests(unittest.TestCase):
         all_candles = [params["symbol"] for _, path, params in provider.calls if path == "/klines"]
         self.assertEqual(all_candles, ["S1USDT", "S101USDT", "S1USDT", "S102USDT"])
 
+    def test_pilot_alternates_mapped_bands_and_does_not_repeat_a_slot(self):
+        state = {"observations": {"markets": {
+            f"coin-{i}": {"checkedAt": iso(NOW), "market": {
+                "exchange": "binance", "symbol": f"S{i}USDT", "base": f"S{i}", "quote": "USDT",
+                "identitySource": "coingecko-binance-ticker", "observedAt": iso(NOW)}}
+            for i in (101, 501)}}}
+        provider = Provider()
+        assets = [row(101), row(501)]
+
+        intervals(provider, assets, state, NOW)
+        first_calls = [params["symbol"] for _, path, params in provider.calls if path == "/klines"]
+        self.assertEqual(first_calls, ["S101USDT"])
+        first_bands = state["observations"]["diagnostics"]["pilot101To1000"]["byBand"]
+        self.assertEqual((first_bands["top500"]["attempted"], first_bands["top1000"]["attempted"]), (1, 0))
+
+        provider.calls.clear()
+        retried = intervals(provider, assets, state, NOW)
+        self.assertFalse(any(path == "/klines" for _, path, _ in provider.calls))
+        self.assertEqual(retried["coin-101"]["reason"], "already_attempted_this_slot")
+
+        provider.calls.clear()
+        second = intervals(provider, assets, state, NOW + timedelta(minutes=5))
+        second_calls = [params["symbol"] for _, path, params in provider.calls if path == "/klines"]
+        self.assertEqual(second_calls, ["S501USDT"])
+        bands = state["observations"]["diagnostics"]["pilot101To1000"]["byBand"]
+        self.assertEqual((bands["top500"]["mapped"], bands["top500"]["eligible"],
+                          bands["top500"]["attempted"], bands["top500"]["observed"]), (1, 1, 0, 0))
+        self.assertEqual((bands["top1000"]["mapped"], bands["top1000"]["eligible"],
+                          bands["top1000"]["attempted"], bands["top1000"]["observed"]), (1, 1, 1, 1))
+        self.assertEqual(second["coin-101"]["reason"], "band_rotation")
+        self.assertEqual(bands["top500"]["reasons"], {"band_rotation": 1})
+
+    def test_pilot_uses_available_band_and_reports_unmapped_band(self):
+        class NoMatch(Provider):
+            def get(self, root, path, params=None):
+                if root == CG and path.endswith("/tickers"):
+                    self.calls.append((root, path, params))
+                    return {"tickers": []}
+                return super().get(root, path, params)
+
+        state = {"observations": {"markets": {
+            "coin-501": {"checkedAt": iso(NOW), "market": {
+                "exchange": "binance", "symbol": "S501USDT", "base": "S501", "quote": "USDT",
+                "identitySource": "coingecko-binance-ticker", "observedAt": iso(NOW)}}}}}
+        found = intervals(NoMatch(), [row(101), row(501)], state, NOW)
+        self.assertEqual(found["coin-501"]["status"], "available")
+        bands = state["observations"]["diagnostics"]["pilot101To1000"]["byBand"]
+        self.assertEqual((bands["top500"]["ranked"], bands["top500"]["mapped"],
+                          bands["top500"]["eligible"], bands["top500"]["empty"]), (1, 0, 0, False))
+        self.assertEqual(bands["top500"]["reasons"], {"no_verified_market": 1})
+        self.assertEqual((bands["top1000"]["attempted"], bands["top1000"]["observed"]), (1, 1))
+
     def test_pilot_prioritizes_watchlist_and_reports_outages_and_ambiguity(self):
         cache = {f"coin-{i}": {"checkedAt": iso(NOW), "market": {
             "exchange": "binance", "symbol": f"S{i}USDT", "base": f"S{i}", "quote": "USDT",
@@ -219,6 +271,19 @@ class ObservationTests(unittest.TestCase):
         self.assertEqual(candle_symbols, ["S102USDT"])
         self.assertEqual(found["coin-101"]["reason"], "watch_priority")
         self.assertEqual(found["coin-102"]["status"], "available")
+
+        cross_band = {"observations": {"markets": {
+            f"coin-{i}": {"checkedAt": iso(NOW), "market": {
+                "exchange": "binance", "symbol": f"S{i}USDT", "base": f"S{i}", "quote": "USDT",
+                "identitySource": "coingecko-binance-ticker", "observedAt": iso(NOW)}}
+            for i in (101, 501)}}, "watchlist": {
+                "coin-501": {"expiresAt": iso(NOW + timedelta(days=1))}}}
+        cross_band_provider = Provider()
+        cross_band_found = intervals(cross_band_provider, [row(101), row(501)], cross_band, NOW)
+        cross_band_calls = [params["symbol"] for _, path, params in cross_band_provider.calls
+                            if path == "/klines"]
+        self.assertEqual(cross_band_calls, ["S501USDT"])
+        self.assertEqual(cross_band_found["coin-101"]["reason"], "watch_priority")
 
         class CandleOutage(Provider):
             def get(self, root, path, params=None):
@@ -241,6 +306,7 @@ class ObservationTests(unittest.TestCase):
         limited.limit = True
         no_market = intervals(limited, [row(101)], {}, NOW)
         self.assertEqual(no_market["coin-101"]["reason"], "no_verified_market")
+        self.assertEqual(no_market["coin-101"]["status"], "unavailable")
 
     def test_signalled_mapping_precedes_lower_cursor_without_displacing_top(self):
         state = {"observations": {"cursor": 2},
@@ -252,8 +318,7 @@ class ObservationTests(unittest.TestCase):
         self.assertEqual(per_coin[:3], ["coin-1", "coin-2", "coin-701"])
         self.assertLessEqual(len(per_coin), 4)
         counts = state["observations"]["diagnostics"]["pilot101To1000"]["byBand"]
-        self.assertEqual(counts, {"top500": {"attempted": 0, "observed": 0},
-                                  "top1000": {"attempted": 1, "observed": 1}})
+        self.assertEqual((counts["top500"]["attempted"], counts["top1000"]["attempted"]), (0, 1))
 
     def test_pilot_reports_venue_quota_when_top_market_consumes_last_attempt(self):
         class Quota(Provider):
@@ -588,6 +653,12 @@ class ObservationTests(unittest.TestCase):
         self.assertEqual(report["coverage"]["observationCollection"]["rank101To1000"]["observed"], 1)
         self.assertEqual(report["coverage"]["observationCollection"]["rank101To1000"]["mode"],
                          "bounded_rotating_sample")
+        bands = report["coverage"]["observationCollection"]["rank101To1000"]["byBand"]
+        self.assertEqual((bands["top500"]["mapped"], bands["top500"]["eligible"],
+                          bands["top500"]["attempted"], bands["top500"]["observed"]), (400, 400, 1, 1))
+        self.assertEqual((bands["top1000"]["mapped"], bands["top1000"]["eligible"],
+                          bands["top1000"]["attempted"], bands["top1000"]["observed"]), (500, 500, 0, 0))
+        self.assertEqual(bands["top1000"]["reasons"], {"band_rotation": 500})
         self.assertEqual(report["coverage"]["observationCollection"]["barCoverageFile"],
                          "spot-discovery-bars.json")
 
@@ -671,13 +742,16 @@ class ObservationTests(unittest.TestCase):
                                             for i in range(200)}}}
         coverage = {"capabilities": {}}
         report = {"schemaVersion": 1, "observedAt": iso(NOW), "coverage": coverage, "assets": []}
+        slot = int(NOW.timestamp() * 1000)
+        slot -= slot % 300_000
         with patch("publish_spot_discovery.snapshot", return_value=("old", None, None)), \
                 patch("publish_spot_discovery.collect", return_value=([row(1)], coverage)), \
-                patch("publish_spot_discovery.intervals", return_value={}), \
+                patch("publish_spot_discovery.intervals", return_value={}) as interval_call, \
                 patch("publish_spot_discovery.build", return_value=(report, state)), \
                 patch("publish_spot_discovery.tree_entries", return_value={}), \
                 patch("publish_spot_discovery.commit_files", return_value="commit") as commit:
-            self.assertEqual(run("owner/repo"), "commit")
+            self.assertEqual(run("owner/repo", slot), "commit")
+            self.assertEqual(interval_call.call_args.kwargs["slot_ms"], slot)
             data = commit.call_args.args[2]
             self.assertIn("spot-discovery-state.json.gz", data)
             self.assertLess(sum(4 * ((len(v) + 2) // 3) for v in data.values()), 8_000_000)
@@ -690,4 +764,3 @@ class ObservationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-

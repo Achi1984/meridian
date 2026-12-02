@@ -41,16 +41,17 @@ explicit missing ranges; outages, time budgets and rate limits can leave gaps.
 The candle collector processes Top-100 markets first, then observes at most one
 verified, unambiguous rank-101–1000 market per scan. Existing neutral watchlist
 entries and recent detections take priority. Only when no signalled lower-rank
-candidate exists does a deterministic cursor rotate through already verified
-mapped assets. `coverage.observationCollection.rank101To1000` records the
+candidate exists does the collector alternate eligible rank bands, using a
+persisted cursor to rotate through verified mapped assets within each band.
+`coverage.observationCollection.rank101To1000` records the
 bounded-rotating-sample mode, ranked/signalled/mapped/eligible counts,
 attempted/observed counts, per-scan capacity and explicit reasons such as
 `no_verified_market`, `pilot_capacity`, `watch_priority`,
-`ambiguous_rank_or_id` and `observation_deadline`. This pilot does not alter
-signal rules or paper execution, and a rotating sample is not continuous
-coverage. It uses the existing 100-second deadline and four per-coin mapping
-lookups; at most one pilot market is added to candle collection after Top-100
-work.
+`band_rotation`, `ambiguous_rank_or_id` and `observation_deadline`. This pilot
+does not alter signal rules or paper execution, and a rotating sample is not
+continuous coverage. It uses the existing 100-second deadline and four
+per-coin mapping lookups; at most one pilot market is added to candle
+collection after Top-100 work.
 The rolling window holds at most 288 bars per asset. `contiguousThrough` is
 the end of the proven contiguous prefix; it never advances past a gap that
 has aged out of the window. `historyTruncated` records an unavailable
@@ -63,7 +64,12 @@ histories cannot be reconstructed. At most 200 raw series are retained,
 including assets dropped from the top 100 for up to 24 hours. A scan may use one
 all-symbol ticker request per venue and collects candles for the top 100 first,
 then at most one rank-101–1000 pilot market, subject to the collector's
-100-second time budget.
+100-second time budget. In otherwise-free scans, the pilot alternates between
+mapped candidates in ranks 101–500 and 501–1000; each band retains its own
+persisted candidate cursor. If only one band has mapped candidates, it remains
+eligible on successive scans. A repeated five-minute publication slot cannot
+consume a second pilot attempt. Recent signals and active watchlist entries
+continue to override band alternation.
 USDT quote amounts are **not** converted to USD. Each interval identifies its
 venue and market; each constituent bar carries its quote currency and candle
 source. Changing
@@ -167,8 +173,17 @@ report before the pilot. With the pilot it makes 104 requests: one additional
 Binance candle request after the 100 Top-100 markets. The primary report
 is 896,259 bytes and the bar detail is 23,997 bytes in the rotating case.
 OKX pagination and provider failures are subject to the existing scan deadline
-and venue limits. The per-band attempted/observed counters in
-`rank101To1000.byBand` separate ranks 101–500 from ranks 501–1000.
+and venue limits. `coverage.observationCollection.rank101To1000.byBand.top500`
+and `.top1000` report each band's `ranked`, `mapped`, `eligible`, `attempted`,
+`observed`, `empty` and `reasons` fields. `empty: true` means the ranked scan
+contained no members of that band; a nonempty band's `no_verified_market`
+reason distinguishes unmapped rows from mapped rows held by `band_rotation`,
+`pilot_capacity` or `watch_priority`. Verify published coverage directly in
+`paper-dashboard-data:spot-discovery.json` at
+`coverage.observationCollection.rank101To1000.byBand`. The persisted
+observation state carries the next band, per-band candidate cursors and the
+last attempted slot; the public `publicationSlotMs` identifies the slot whose
+diagnostics were published.
 
 If a high-coverage snapshot would exceed the limit, the public projection
 omits null listing dates and null optional liquidity/relative-strength metrics.
@@ -254,4 +269,3 @@ geo-blocking, changing APIs, missing
 or unranked coins and GitHub write failures can prevent or degrade coverage.
 Failure of the whole job leaves the previous public snapshot intact; readers
 must show its age, not treat old data as current. Nothing places orders.
-

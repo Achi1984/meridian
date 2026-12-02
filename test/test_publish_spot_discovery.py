@@ -147,11 +147,18 @@ class PublisherTests(unittest.TestCase):
                         "b": {"market": {"exchange": "binance", "observedAt": iso(self.now)}, "fiveMinute": {"endAt": iso(self.now), "bars": [1]},
                               "fifteenMinute": {"bars": [1, 2, 3]}},
                         "c": {"market": {"exchange": "okx"}}}
-        state = {"observations": {"diagnostics": {"okx": {"http403": 1}}}}
+        by_band = {"top500": {"ranked": 1, "mapped": 1, "eligible": 1, "attempted": 1,
+                              "observed": 1, "empty": False, "reasons": {"observed": 1}},
+                   "top1000": {"ranked": 0, "mapped": 0, "eligible": 0, "attempted": 0,
+                               "observed": 0, "empty": True, "reasons": {}}}
+        state = {"observations": {"diagnostics": {
+            "okx": {"http403": 1}, "pilot101To1000": {"byBand": by_band}}}}
         summary = pub.observation_summary(rows, observations, state, self.now)
         self.assertEqual(summary["top100"], {"eligible": 2, "mapped": 2, "attempted": 0, "observed": 0,
                                               "fiveMinute": 1, "fifteenMinute": 1})
-        self.assertEqual(summary["diagnostics"], {"okx": {"http403": 1}})
+        self.assertEqual(summary["diagnostics"], {
+            "okx": {"http403": 1}, "pilot101To1000": {"byBand": by_band}})
+        self.assertEqual(summary["rank101To1000"]["byBand"], by_band)
 
     def test_diagnostic_is_read_only_and_handles_no_ranked_data(self):
         coverage = {"status": "unavailable", "uniqueAssets": 0, "staleAssets": [], "pages": []}
@@ -372,4 +379,3 @@ class PublisherTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-
