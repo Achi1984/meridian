@@ -1,7 +1,7 @@
 const DAY=86400000, STEP=300000;
 const money=new Intl.NumberFormat('de-AT',{style:'currency',currency:'USD',currencyDisplay:'code'});
 const signed=new Intl.NumberFormat('de-AT',{signDisplay:'exceptZero',minimumFractionDigits:2,maximumFractionDigits:2});
-const stamp=t=>new Date(t).toLocaleString('de-AT',{timeZone:'Europe/Vienna',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+const stamp=new Intl.DateTimeFormat('de-AT',{timeZone:'Europe/Vienna',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).format;
 const clock=new Intl.DateTimeFormat('de-AT',{timeZone:'Europe/Vienna',hour:'2-digit',minute:'2-digit'});
 const date=new Intl.DateTimeFormat('de-AT',{timeZone:'Europe/Vienna',day:'2-digit',month:'2-digit'});
 
@@ -18,15 +18,14 @@ function priceScale(min,max){
   return {lo,hi,ticks,format};
 }
 
-function drawTimeAxis(ctx,from,to,left,right,y){
+function timeAxis(ctx,from,to,left,right){
   const short=to-from<2*DAY;
   const format=short?clock:date;
   const first=format.format(from),last=format.format(to);
-  ctx.fillStyle='#beccda';ctx.textAlign='left';
-  ctx.fillText(first,left,y);
+  const labels=[[first,left]];
   const lastStart=right-ctx.measureText(last).width;
-  if(lastStart<=left+ctx.measureText(first).width+8)return;
-  ctx.textAlign='right';ctx.fillText(last,right,y);ctx.textAlign='left';
+  if(lastStart<=left+ctx.measureText(first).width+8)return labels;
+  labels.push([last,lastStart]);
   const span=to-from;
   // Align intraday ticks to whole Vienna hours; collect calendar changes in
   // Vienna so a DST transition never shifts a multi-day tick to the wrong date.
@@ -39,12 +38,13 @@ function drawTimeAxis(ctx,from,to,left,right,y){
     const newDate=localDate!==previousDate;
     previousDate=localDate;
     if(short?Number(clock.format(at).slice(0,2))%stride!==0:!newDate)continue;
-    const label=format.format(at);
+    const label=newDate?localDate:format.format(at);
     if(!short&&(label===first||label===last))continue;
     const width=ctx.measureText(label).width,x=left+(at-from)/span*(right-left);
     if(x-width/2<occupied+10||x+width/2>lastStart-10)continue;
-    ctx.fillText(label,x-width/2,y);occupied=x+width/2;
+    labels.push([label,x-width/2]);occupied=x+width/2;
   }
+  return labels;
 }
 
 const causeLabels=new Map([
@@ -117,7 +117,7 @@ export function mountCommandChart(card,value,note,access,now) {
   card.insertBefore(source,value.nextSibling);
   card.append(change,ranges,coverage,canvas,detail,diagnosis,foot);
   let days=7, points=[], live=null, missing=[], selected=null, controller=null, nextRead=0, failed=false;
-  let visible=[], frame=null, gapSelection=null;
+  let visible=[], frame=null, gapSelection=null, axes=null;
   for(const [n,label] of [[1,'24 h'],[7,'7 T'],[30,'30 T']]){
     const b=element('button','',label);b.type='button';b.dataset.days=String(n);
     b.onclick=()=>{days=n;selected=null;gapSelection=null;draw();};ranges.append(b);
@@ -185,25 +185,35 @@ export function mountCommandChart(card,value,note,access,now) {
     coverage.textContent='Messzeitraum '+duration+' · Auswahl '+(days===1?'24 h':days+' T');
     change.title='Veränderung zwischen den vollständigen Bewertungen vom '+stamp(first[0])+' und '+stamp(end[0])+' Wien';
     const w=Math.max(1,canvas.clientWidth),h=chartHeight,dpr=doc.defaultView.devicePixelRatio||1;
-    canvas.width=w*dpr;canvas.height=h*dpr;
-    const ctx=canvas.getContext('2d');ctx.scale(dpr,dpr);
+    const pixelsWide=Math.round(w*dpr),pixelsHigh=Math.round(h*dpr);
+    if(canvas.width!==pixelsWide)canvas.width=pixelsWide;
+    if(canvas.height!==pixelsHigh)canvas.height=pixelsHigh;
+    const ctx=canvas.getContext('2d');
+    ctx.setTransform(pixelsWide/w,0,0,pixelsHigh/h,0,0);
+    ctx.clearRect(0,0,w,h);
     const from=first[0],to=end[0];
     const vals=visible.map(r=>r[1]),min=Math.min(...vals),max=Math.max(...vals);
-    const {lo,hi,ticks,format}=priceScale(min,max);
     ctx.font='12px system-ui';ctx.textBaseline='middle';
-    const left=Math.ceil(Math.max(ctx.measureText('USD').width,...ticks.map(v=>ctx.measureText(format.format(v)).width)))+9;
     const right=w-6,top=18,bottom=h-27;
+    if(!axes||axes.w!==w||axes.from!==from||axes.to!==to||axes.min!==min||axes.max!==max){
+      const {lo,hi,ticks,format}=priceScale(min,max);
+      const prices=ticks.map(level=>[level,format.format(level)]);
+      const left=Math.ceil(Math.max(ctx.measureText('USD').width,...prices.map(([,label])=>ctx.measureText(label).width)))+9;
+      axes={w,from,to,min,max,lo,hi,left,prices,times:timeAxis(ctx,from,to,left,right)};
+    }
+    const {lo,hi,left,prices,times}=axes;
     if(right<=left)return;
     const x=at=>left+(at-from)/(to-from)*(right-left);
     const y=v=>bottom-(v-lo)/(hi-lo)*(bottom-top);
     frame={from,to,left,right,gaps:[]};
     ctx.fillStyle='#b9ccdc';ctx.fillText('USD',0,6);
-    for(const level of ticks){
+    for(const [level,label] of prices){
       const yy=y(level);
-      ctx.fillStyle='#beccda';ctx.fillText(format.format(level),0,yy);
+      ctx.fillStyle='#beccda';ctx.fillText(label,0,yy);
       ctx.strokeStyle='#34495c';ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(left,yy);ctx.lineTo(right,yy);ctx.stroke();
     }
-    drawTimeAxis(ctx,from,to,left,right,h-9);
+    ctx.fillStyle='#beccda';
+    for(const [label,xx] of times)ctx.fillText(label,xx,h-9);
 
     // Each run contains consecutive valuation slots. Separate paths keep outages visible.
     let previous=null,runStart=null,runLength=0;
@@ -299,7 +309,7 @@ export function mountCommandChart(card,value,note,access,now) {
   }
   function clear(){
     controller?.abort();controller=null;points=[];visible=[];live=null;selected=null;gapSelection=null;frame=null;nextRead=0;failed=false;change.title='';
-    previousArchive=null;previousStart=null;previousEnd=null;
+    previousArchive=null;previousStart=null;previousEnd=null;axes=null;
     diagnosis.open=false;diagnosis.hidden=true;diagnosisTitle.textContent='Lücken im Archiv';diagnosisList.replaceChildren();
     value.textContent='—';change.textContent='';detail.textContent='';coverage.textContent='';foot.textContent='';note.textContent='';canvas.width=1;canvas.hidden=true;
   }
