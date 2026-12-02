@@ -1,5 +1,5 @@
 import unittest
-from btc_funding_carry import CAPITAL, HOUR, PERIOD, START, OKX_BTC_STEP, check_okx_sizes, entry_size, forward, replay
+from btc_funding_carry import CAPITAL, HOUR, PERIOD, START, OKX_BTC_STEP, check_okx_sizes, entry_size, forward, funding_diagnostics, replay
 
 
 def instruments(kind):
@@ -40,6 +40,29 @@ class CarryTest(unittest.TestCase):
             replay([(START,0,100,100,100),(START+2*PERIOD,0,100,100,100)],
                    START, warmup=[0]*20)
 
+    def test_diagnostics_use_exact_settlements_and_exclude_future_rates(self):
+        rates = {START + i*PERIOD: 0. for i in range(-21, 2)}
+        rates[START - 21*PERIOD] = rates[START + PERIOD] = 9.
+        rates[START - 2*PERIOD], rates[START - PERIOD], rates[START] = -.001, .001, .003
+        stats = funding_diagnostics(rates, START)
+        self.assertEqual((stats["firstSettlement"], stats["lastSettlement"], stats["count"]),
+                         (START - 20*PERIOD, START, 21))
+        self.assertEqual((stats["medianRate"], stats["positiveCount"]), (0., 2))
+        self.assertAlmostEqual(stats["positiveShare"], 2/21)
+        self.assertAlmostEqual(stats["largestPositiveShareOfPositiveRates"], .75)
+        self.assertAlmostEqual(stats["meanRate"], .003/21)
+        self.assertAlmostEqual(stats["meanRateExcludingHighest"], 0.)
+
+    def test_nonpositive_or_missing_rates(self):
+        rates = {START - i*PERIOD: -.0001 for i in range(21)}
+        stats = funding_diagnostics(rates, START)
+        self.assertEqual(stats["positiveShare"], 0)
+        self.assertIsNone(stats["largestPositiveShareOfPositiveRates"])
+        for bad in (None, float("nan")):
+            rates[START - PERIOD] = bad
+            with self.assertRaises(ValueError):
+                funding_diagnostics(rates, START)
+
     def test_schedule_and_future_prices(self):
         def read(path, after=None, **kwargs):
             if path == "public/instruments":
@@ -49,8 +72,11 @@ class CarryTest(unittest.TestCase):
                 return [dict(fundingTime=latest-i*PERIOD, realizedRate="0.00001") for i in range(100)]
             latest = (after-1)//HOUR*HOUR
             return [[latest-i*HOUR, "100", "1"] for i in range(100)]
-        self.assertEqual(forward(START+HOUR, read)["phase"], "planned")
+        planned = forward(START+HOUR, read)
+        self.assertEqual(planned["phase"], "planned")
+        self.assertIsNone(planned["fundingDiagnostics"])
         first = forward(START+2*HOUR, read)
+        self.assertEqual(first["fundingDiagnostics"]["meanRate"], first["accounts"]["filtered"]["meanRate"])
         self.assertEqual(first["accounts"]["filtered"]["quantity"], 0)
         self.assertEqual(first["accounts"]["always"]["funding"], 0)
         self.assertGreater(first["accounts"]["always"]["quantity"], 0)
