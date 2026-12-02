@@ -214,7 +214,31 @@ def public_observations(report):
             if interval.get(key) is None:
                 interval.pop(key, None)
     if bars:
-        report["coverage"]["observationCollection"]["barCoverageFile"] = BARS
+        summary = report["coverage"]["observationCollection"]
+        summary["barCoverageFile"] = BARS
+        if len(encoded(report)) > MAX_REPORT_BYTES:
+            # Absent optional evidence and explicit null both mean unknown.
+            for asset in report["assets"]:
+                if asset.get("listingAt") is None:
+                    asset.pop("listingAt", None)
+                    if asset.get("listingStatus") == "unknown":
+                        summary["defaultListingStatus"] = "unknown"
+                        del asset["listingStatus"]
+                metrics = asset.get("metrics", {})
+                for field in ("liquidityUsd", "relativeStrengthPct"):
+                    if metrics.get(field) is None:
+                        metrics.pop(field, None)
+            # Keep all aggregate candles, rank data and events in the main report.
+            # Retain exact constituent bars by asset ID and interval in the same commit.
+            if len(encoded(report)) > MAX_REPORT_BYTES:
+                summary["constituentBarsFile"] = BARS
+                for asset in report["assets"]:
+                    interval = asset.get("intervals", {})
+                    for period in ("fiveMinute", "fifteenMinute"):
+                        candle = interval.get(period)
+                        if isinstance(candle, dict) and "bars" in candle:
+                            detail = bars.setdefault(asset["id"], {}).setdefault("constituentBars", {})
+                            detail[period] = candle.pop("bars")
         return {"schemaVersion": 1, "observedAt": report["observedAt"], "assets": bars}
     return None
 
@@ -255,6 +279,7 @@ def observation_summary(rows, observations, observation_state, now=None):
             "eligible": pilot.get("eligible", 0),
             "attempted": pilot.get("attempted", 0),
             "observed": pilot.get("observed", 0),
+            "byBand": pilot.get("byBand", {}),
             "maxPerScan": pilot.get("maxPerScan", 1),
             "reasons": pilot.get("reasons", {}),
         },
@@ -325,10 +350,10 @@ def run(repo, slot=None):
     coverage["capabilities"]["continuousIntervals"] = "partial"
     coverage["capabilities"]["markets101To1000"] = "partial"
     coverage["observationCollection"] = observation_summary(rows, observations, observation_state, now)
-    bars = public_observations(report)
     if slot is not None:
         state["publicationSlotMs"] = slot
         report["publicationSlotMs"] = slot
+    bars = public_observations(report)
     state["updatedAt"] = now.isoformat().replace("+00:00", "Z")
     public = encoded(report)
     if len(public) > MAX_REPORT_BYTES:
@@ -373,3 +398,4 @@ if __name__ == "__main__":
         print(run(repo, slot))
     else:
         raise SystemExit("usage: publish_spot_discovery.py [--diagnose]")
+

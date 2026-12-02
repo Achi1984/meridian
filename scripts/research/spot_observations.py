@@ -364,7 +364,8 @@ def intervals(client, assets, state, now=None):
     diagnostics["pilot101To1000"] = {
         "ranked": len(pilot_rows), "signalled": len(signalled), "verifiedMapped": 0,
         "eligible": 0, "attempted": 0, "observed": 0, "maxPerScan": PILOT_BAR_BUDGET,
-        "reasons": {},
+        "reasons": {}, "byBand": {band: {"attempted": 0, "observed": 0}
+                                   for band in ("top500", "top1000")},
     }
     diagnostics["top100"]["ranked"] = len(top)
     retained = []
@@ -531,10 +532,12 @@ def intervals(client, assets, state, now=None):
                                    "topCursor", min(2, remaining))
             remaining -= used
         if not limited:
-            lower = [r for r in rows if r["market_cap_rank"] > 100
-                     and not r.get("_ambiguousRankOrId")]
-            lower_order = [r["id"] for r in sorted(lower,
-                           key=lambda row: (row["id"] not in signalled, row["market_cap_rank"]))]
+            priority = [r["id"] for r in pilot_rows if r["id"] in signalled]
+            used, limited = rotate(priority, "priorityMappingCursor", remaining)
+            remaining -= used
+        if not limited and remaining:
+            lower_order = [r["id"] for r in pilot_rows
+                           if r["id"] in pilot_ids and r["id"] not in signalled]
             used, limited = rotate(lower_order, "cursor", remaining)
             remaining -= used
         if not limited and remaining:
@@ -606,6 +609,7 @@ def intervals(client, assets, state, now=None):
             pass
     results = {}
     failures = {"binance": 0, "okx": 0}
+    rate_limited_venues = set()
     valid_ids = sorted(candidates)
     bar_cursor = observations.get("barCursor", 0)
     bar_cursor = bar_cursor if type(bar_cursor) is int and bar_cursor >= 0 else 0
@@ -661,7 +665,14 @@ def intervals(client, assets, state, now=None):
         selected_quality = -1
         for market in choices if ident in top else choices[:1]:
             source = market["exchange"]
-            if time.monotonic() >= deadline or failures[source] >= 3:
+            if time.monotonic() >= deadline:
+                if ident == pilot_selected:
+                    result["reason"] = "observation_deadline"
+                continue
+            if failures[source] >= 3:
+                if ident == pilot_selected:
+                    result["reason"] = ("rate_limited" if source in rate_limited_venues
+                                        else "provider_unavailable")
                 continue
             if ident in top:
                 observations["barCursor"] = (bar_cursor + bar_positions[ident] + 1) % len(valid_ids)
@@ -703,13 +714,19 @@ def intervals(client, assets, state, now=None):
                 if five and fifteen:
                     break
             except RateLimited:
+                rate_limited_venues.add(source)
                 failures[source] = 3
                 if selected is None:
                     result["reason"] = "rate_limited"
             except HTTPError as exc:
-                failures[source] = 3 if exc.code in (418, 429) else failures[source] + 1
+                if exc.code in (418, 429):
+                    rate_limited_venues.add(source)
+                    failures[source] = 3
+                else:
+                    failures[source] += 1
                 if selected is None:
-                    result["reason"] = "provider_unavailable"
+                    result["reason"] = ("rate_limited" if source in rate_limited_venues
+                                        else "provider_unavailable")
             except Exception:
                 failures[source] += 1
                 if selected is None:
@@ -735,11 +752,13 @@ def intervals(client, assets, state, now=None):
             if ident in signalled and ident not in candidates:
                 value["reason"] = "no_verified_market"
             elif signalled and ident not in signalled:
-                value["reason"] = "signalled_candidate_priority"
+                value["reason"] = "watch_priority"
             elif ident in candidates:
                 value["reason"] = "pilot_capacity"
-        elif pilot_attempted == 0:
-            results[ident]["reason"] = "observation_deadline"
+    if pilot_selected is not None:
+        band = "top500" if pilot_ranks[pilot_selected] <= 500 else "top1000"
+        diagnostics["pilot101To1000"]["byBand"][band] = {
+            "attempted": pilot_attempted, "observed": pilot_observed}
     diagnostics["pilot101To1000"]["attempted"] = pilot_attempted
     diagnostics["pilot101To1000"]["observed"] = pilot_observed
     for row in pilot_rows:
@@ -767,3 +786,4 @@ def intervals(client, assets, state, now=None):
                          "barHistory": history})
     diagnostics["deadlineReached"] = time.monotonic() >= deadline
     return results
+

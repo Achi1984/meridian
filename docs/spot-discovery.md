@@ -45,7 +45,7 @@ candidate exists does a deterministic cursor rotate through already verified
 mapped assets. `coverage.observationCollection.rank101To1000` records the
 bounded-rotating-sample mode, ranked/signalled/mapped/eligible counts,
 attempted/observed counts, per-scan capacity and explicit reasons such as
-`no_verified_market`, `pilot_capacity`, `signalled_candidate_priority`,
+`no_verified_market`, `pilot_capacity`, `watch_priority`,
 `ambiguous_rank_or_id` and `observation_deadline`. This pilot does not alter
 signal rules or paper execution, and a rotating sample is not continuous
 coverage. It uses the existing 100-second deadline and four per-coin mapping
@@ -161,15 +161,24 @@ capped at 900,000 bytes; the high-coverage pilot fixture below now fits without
 removing existing interval fields or changing the report schema. No silent
 baseline reset occurs.
 
-The high-coverage synthetic publication test measured 103 requests and a
-900,774-byte report (23,759-byte bar-coverage sidecar) before the pilot; the
-report exceeded the cap by 774 bytes. With the pilot it measured 104
-requests (one additional Binance `/klines` call), an 896,057-byte report and a
-23,997-byte sidecar (920,054 combined bytes). This fixture includes 1,000
-verified mappings, all 100 Top-100 observations and one lower-rank observation;
-it is a bounded test measurement, not a live-provider request or coverage
-claim. OKX pagination and provider failures remain subject to the same scan
-deadline and rate limits.
+The synthetic 1,000-mapping fixture (including publication slot and production
+coverage metadata) makes 103 requests and produces a 900,800-byte primary
+report before the pilot. With the pilot it makes 104 requests: one additional
+Binance candle request after the 100 Top-100 markets. The primary report
+is 896,259 bytes and the bar detail is 23,997 bytes in the rotating case.
+OKX pagination and provider failures are subject to the existing scan deadline
+and venue limits. The per-band attempted/observed counters in
+`rank101To1000.byBand` separate ranks 101–500 from ranks 501–1000.
+
+If a high-coverage snapshot would exceed the limit, the public projection
+omits null listing dates and null optional liquidity/relative-strength metrics.
+A missing listing status then uses `observationCollection.defaultListingStatus`
+when present. If more space is needed, the 5m/15m aggregates remain inline and
+their exact constituent bars move to `assets[id].constituentBars[period]` in
+the same-generation file named by `observationCollection.constituentBarsFile`.
+The same commit publishes both documents. In a mature high-coverage fixture
+with a signalled asset, 50 recorded breakouts and daily rank movement, the primary
+report measures 880,793 bytes and the companion 97,626 bytes.
 
 New/re-entry events are confirmed on complete snapshots; a prior valid partial
 page observation retains its original detection time and rank through
@@ -245,3 +254,4 @@ geo-blocking, changing APIs, missing
 or unranked coins and GitHub write failures can prevent or degrade coverage.
 Failure of the whole job leaves the previous public snapshot intact; readers
 must show its age, not treat old data as current. Nothing places orders.
+
