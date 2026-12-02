@@ -96,6 +96,8 @@ export function createForwardState() {
     totalDetected: 0,
     paperOpenedCount: 0,
     ledgerArchives: [],
+    depthArchives: [],
+    depthArchiveRawBytes: 0,
     appliedQuoteIds: [],
     arms: Object.fromEntries(POLICIES.map(policy => [policy, arm()])),
     journal: [],
@@ -104,6 +106,8 @@ export function createForwardState() {
 }
 
 export function prepareForwardState(state) {
+  if (state?.schema === FORWARD_SCHEMA) state.depthArchives ??= [];
+  if (state?.schema === FORWARD_SCHEMA) state.depthArchiveRawBytes ??= 0;
   if (state?.schema === FORWARD_SCHEMA && state.lastObservation === null &&
       state.quoteFeed?.reason === "executable_depth_feed_not_connected") {
     state.quoteFeed = {status: "idle", reason: "no_quote_requested", source: "okx-eea-public-depth"};
@@ -166,6 +170,8 @@ function validateState(state) {
     Number.isSafeInteger(state.totalDetected) && state.totalDetected >= 0 &&
     Number.isSafeInteger(state.paperOpenedCount) && state.paperOpenedCount >= 0 &&
     Array.isArray(state.ledgerArchives) &&
+    Array.isArray(state.depthArchives) &&
+    Number.isSafeInteger(state.depthArchiveRawBytes) && state.depthArchiveRawBytes >= 0 &&
     Array.isArray(state.appliedQuoteIds) && Array.isArray(state.journal),
   "INVALID_FORWARD_STATE");
 }
@@ -238,6 +244,10 @@ function validatedQuote(event, quote, readAt) {
       quote.feeTreatment?.status !== "modeled_unverified" ||
       quote.feeTreatment?.currency !== SETTLEMENT_CURRENCY) return null;
   return {sourceTime: quote.sourceTime};
+}
+
+export function isUsableForwardQuote(event, quote, readAt) {
+  return Boolean(validatedQuote(event, quote, readAt));
 }
 
 function entryExecution(quote) {

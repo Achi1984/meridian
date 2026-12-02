@@ -4,6 +4,7 @@ import {promisify} from "node:util";
 import {fileURLToPath, pathToFileURL} from "node:url";
 import {gunzipSync, gzipSync} from "node:zlib";
 import {advanceForwardPaper, createForwardState, prepareForwardState} from "./forward.mjs";
+import {encodeRecordedDepthArchive} from "./recorded-replay.mjs";
 
 const API = "https://api.github.com";
 const BRANCH = "paper-dashboard-data";
@@ -19,10 +20,14 @@ const MAX_LEDGER_TOTAL_BYTES = 256_000_000;
 const MAX_LEDGER_TOTAL_RAW_BYTES = 128_000_000;
 const MAX_LEDGER_ARCHIVES = 8192;
 const LEDGER_CHUNK_BYTES = 512 * 1024;
+const MAX_DEPTH_ARCHIVES = 8192;
+const MAX_DEPTH_TOTAL_BYTES = 128_000_000;
+const MAX_DEPTH_TOTAL_RAW_BYTES = 128_000_000;
 const MAX_GRAPHQL_BODY_BYTES = 12 * 1024 * 1024;
 const GIT_SHA = /^[a-f0-9]{40}$/;
 const LEDGER_PREFIX = "emerging-spot-paper-ledger-";
 const LEDGER_SUFFIX = ".json.gz";
+const DEPTH_PREFIX = "emerging-spot-paper-depth-";
 const MAX_QUOTES_PER_RUN = 8;
 const EXEC_FILE = promisify(execFileCallback);
 const OKX_QUOTE_SCRIPT = fileURLToPath(new URL("../research/okx_eea_spot_depth.py", import.meta.url));
@@ -172,7 +177,8 @@ async function readPaperState(repo, generation, token, fetchImpl) {
   const ledgerEntries = tree.tree.filter(item => item.path?.startsWith(LEDGER_PREFIX));
   const entry = tree.tree.find(item => item.path === PAPER_STATE_PATH);
   if (!entry) {
-    if (ledgerEntries.length || tree.tree.some(item => item.path === PAPER_REPORT_PATH)) {
+    if (ledgerEntries.length || tree.tree.some(item =>
+      item.path === PAPER_REPORT_PATH || item.path?.startsWith(DEPTH_PREFIX))) {
       throw new Error("PAPER_STATE_MISSING");
     }
     return {state: createForwardState(), tree: tree.tree};
@@ -304,6 +310,50 @@ function appendPaperLedger(state, existingChunks, rows) {
   }
   state.ledgerArchives = refs;
   return {files, deletions};
+}
+
+function appendDepthArchive(state, tree, archive) {
+  const refs = [...(state.depthArchives ?? [])];
+  if (refs.length > MAX_DEPTH_ARCHIVES) throw new Error("PAPER_DEPTH_INDEX_INVALID");
+  const entries = new Map(tree.filter(item => item.type === "blob" && item.mode === "100644")
+    .map(item => [item.path, item]));
+  let totalBytes = 0;
+  let totalRawBytes = state.depthArchiveRawBytes;
+  for (const name of refs) {
+    if (typeof name !== "string" ||
+        !new RegExp(`^${DEPTH_PREFIX}[a-f0-9]{64}\\.json\\.gz$`).test(name)) {
+      throw new Error("PAPER_DEPTH_REFERENCE_INVALID");
+    }
+    const entry = entries.get(name);
+    if (!entry || !Number.isSafeInteger(entry.size) || entry.size < 0) {
+      throw new Error("PAPER_DEPTH_ARCHIVE_MISSING");
+    }
+    totalBytes += entry.size;
+    if (totalBytes > MAX_DEPTH_TOTAL_BYTES || totalRawBytes > MAX_DEPTH_TOTAL_RAW_BYTES) {
+      throw new Error("PAPER_DEPTH_TOO_LARGE");
+    }
+  }
+  const files = [];
+  if (!refs.includes(archive.name)) {
+    const existing = entries.get(archive.name);
+    if (existing) {
+      if (!Number.isSafeInteger(existing.size) || existing.size !== archive.compressed.length) {
+        throw new Error("PAPER_DEPTH_ARCHIVE_INVALID");
+      }
+    } else {
+      files.push(archive);
+      totalBytes += archive.compressed.length;
+    }
+    totalRawBytes += archive.rawBytes;
+    refs.push(archive.name);
+  }
+  if (refs.length > MAX_DEPTH_ARCHIVES || totalBytes > MAX_DEPTH_TOTAL_BYTES ||
+      totalRawBytes > MAX_DEPTH_TOTAL_RAW_BYTES) {
+    throw new Error("PAPER_DEPTH_CAPACITY_EXCEEDED");
+  }
+  state.depthArchives = refs;
+  state.depthArchiveRawBytes = totalRawBytes;
+  return files;
 }
 
 function ledgerDelta(before, after, journalStart) {
@@ -485,8 +535,16 @@ export async function runHost({repo = process.env.GITHUB_REPOSITORY,
     const {state: next, report} = advanceForwardPaper({
       state, snapshot, quotes, now: quoteReadAt
     });
+    const depthArchive = encodeRecordedDepthArchive({
+      snapshot, now: quoteReadAt,
+      observations: quotes.map(quote => ({
+        event: detectionRecords.get(quote.eventId)?.metadata,
+        quote
+      }))
+    });
     const {files: archives, deletions} = appendPaperLedger(next, ledgerChunks,
       ledgerDelta(priorDetections, next, journalStart));
+    const depthArchives = appendDepthArchive(next, stored.tree, depthArchive);
     if (slot !== null) next.lastScannerSlot = slot;
     next.detections = {};
     next.journal = [];
@@ -494,7 +552,7 @@ export async function runHost({repo = process.env.GITHUB_REPOSITORY,
     if (Buffer.byteLength(JSON.stringify(next)) > MAX_PAPER_BYTES) throw new Error("PAPER_STATE_TOO_LARGE");
     try {
       const oid = await publish(repo, snapshot.generation, next, report,
-        archives, deletions, token, fetchImpl);
+        [...archives, ...depthArchives], deletions, token, fetchImpl);
       return {generation: snapshot.generation, publishedGeneration: oid, report};
     } catch (error) {
       if (error.message !== "PAPER_PUBLICATION_CONFLICT" || attempt === 3) throw error;

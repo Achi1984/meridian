@@ -1,9 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
+import {mkdtemp, rm, writeFile} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
 import {gunzipSync, gzipSync} from "node:zlib";
 import {advanceForwardPaper, createForwardState, prepareForwardState, SETTLEMENT_CURRENCY} from
   "../scripts/emerging-spot-paper/forward.mjs";
+import {decodeRecordedDepthArchive, replayRecordedDepth} from
+  "../scripts/emerging-spot-paper/recorded-replay.mjs";
+import {replayRecordedArchives} from "../scripts/emerging-spot-paper/replay-recorded.mjs";
 import {readDiscoverySnapshot, runHost} from "../scripts/emerging-spot-paper/host.mjs";
 
 const DAY = 86_400_000;
@@ -100,8 +106,9 @@ function hostFetchFixture(event, time, paperState = null, events = [event]) {
       publishedDeletions = request.variables.input.fileChanges.deletions.map(row => row.path);
       published = additions.map(addition => {
         const bytes = Buffer.from(addition.contents, "base64");
-        return {path: addition.path, body: JSON.parse(
-          (addition.path.includes("-ledger-") ? gunzipSync(bytes) : bytes).toString("utf8"))};
+        return {path: addition.path, bytes, body: JSON.parse(
+          (addition.path.includes("-ledger-") || addition.path.includes("-depth-")
+            ? gunzipSync(bytes) : bytes).toString("utf8"))};
       });
       const currentTree = trees.get(commits.get(head).tree.sha).tree;
       const nextTree = [...currentTree];
@@ -110,7 +117,8 @@ function hostFetchFixture(event, time, paperState = null, events = [event]) {
         const sha = blobId(bytes);
         files.set(sha, bytes);
         const existing = nextTree.findIndex(item => item.path === addition.path);
-        const entry = {path: addition.path, type: "blob", mode: "100644", sha};
+        const entry = {path: addition.path, type: "blob", mode: "100644", sha,
+          size: bytes.length};
         if (existing < 0) nextTree.push(entry);
         else nextTree[existing] = entry;
       }
@@ -148,6 +156,13 @@ function hostFetchFixture(event, time, paperState = null, events = [event]) {
     publishedRequestBytes: () => publishedRequestBytes,
     publishedDeletions: () => publishedDeletions,
     currentTree: () => trees.get(commits.get(head).tree.sha).tree,
+    depthArchives: () => {
+      const state = published?.find(row => row.path === "emerging-spot-paper-state.json")?.body;
+      return (state?.depthArchives ?? []).map(path => {
+        const entry = trees.get(commits.get(head).tree.sha).tree.find(row => row.path === path);
+        return {path, bytes: files.get(entry?.sha)};
+      });
+    },
     head: () => head};
 }
 
@@ -515,13 +530,17 @@ test("publisher reloads after a concurrent branch update and commits state/repor
   let head = "a".repeat(40);
   let attempts = 0;
   const expectedHeads = [];
+  const publishedPaths = [];
   const fetchImpl = async (url, options = {}) => {
     const parsed = new URL(url);
     if (parsed.pathname.endsWith("/graphql")) {
       const request = JSON.parse(options.body);
       expectedHeads.push(request.variables.input.expectedHeadOid);
       const paths = request.variables.input.fileChanges.additions.map(row => row.path).sort();
-      assert.deepEqual(paths, ["emerging-spot-paper-state.json", "emerging-spot-paper.json"]);
+      publishedPaths.push(paths);
+      assert.equal(paths.filter(path => path.startsWith("emerging-spot-paper-depth-")).length, 1);
+      assert.ok(paths.includes("emerging-spot-paper-state.json"));
+      assert.ok(paths.includes("emerging-spot-paper.json"));
       attempts++;
       if (attempts === 1) {
         head = "b".repeat(40);
@@ -545,6 +564,10 @@ test("publisher reloads after a concurrent branch update and commits state/repor
   };
   const result = await runHost({repo: "owner/repo", token: "test-token", now: 50_000, fetchImpl});
   assert.deepEqual(expectedHeads, ["a".repeat(40), "b".repeat(40)]);
+  assert.equal(publishedPaths[0].length, 3);
+  assert.equal(publishedPaths[1].length, 3);
+  assert.notEqual(publishedPaths[0].find(path => path.includes("-depth-")),
+    publishedPaths[1].find(path => path.includes("-depth-")));
   assert.equal(result.publishedGeneration, "c".repeat(40));
   assert.equal(result.report.source.status, "unavailable");
   assert.deepEqual(result.report.counts, {detected: 0, awaitingQuote: 0, paperOpened: 0, pendingExit: 0});
@@ -558,6 +581,8 @@ test("scanner completions process each five-minute slot once and initialize the 
   const first = await run(600_200, 600_000);
   assert.equal(first.report.quoteFeed.status, "idle");
   assert.equal(first.report.quoteFeed.reason, "no_quote_requested");
+  assert.equal(mock.published().filter(row => row.path.includes("-depth-")).length, 1);
+  assert.deepEqual(mock.published().find(row => row.path.includes("-depth-")).body.observations, []);
   const head = mock.head();
   assert.equal((await run(655_000, 650_000)).skipped, "scanner_slot_already_processed");
   assert.equal((await run(660_000, 300_000)).skipped, "scanner_slot_already_processed");
@@ -611,10 +636,14 @@ test("host maps a genuine discovery event through mocked OKX I/O into paired USD
   assert.equal(result.report.arms.hold7.open, 1);
   assert.ok(result.report.arms.hold7.cash < 1_000 && result.report.arms.hold7.cash > 900);
   assert.deepEqual(mock.published().map(row => row.path).filter(path =>
-    !path.includes("-ledger-")).sort(),
+    !path.includes("-ledger-") && !path.includes("-depth-")).sort(),
   ["emerging-spot-paper-state.json", "emerging-spot-paper.json"]);
   const persisted = mock.published().find(row => row.path === "emerging-spot-paper-state.json").body;
   assert.equal(persisted.schema, "EMERGING_SPOT_PAPER_FORWARD_V2");
+  assert.equal(persisted.depthArchives.length, 1);
+  const depthArchive = mock.published().find(row => row.path.includes("-depth-")).body;
+  assert.equal(depthArchive.observations[0].status, "usable");
+  assert.equal(depthArchive.observations[0].eventId, generated.eventId);
   const archived = mock.published().find(row => row.path.includes("-ledger-")).body.records;
   assert.equal(archived.filter(row => row.type === "detection").length, 1);
   assert.ok(archived.some(row => row.type === "journal" &&
@@ -632,6 +661,67 @@ test("host maps a genuine discovery event through mocked OKX I/O into paired USD
   assert.equal(mock.currentTree().filter(row => row.path.includes("-ledger-")).length, 1);
 });
 
+test("archived host depth replays the same paired entry and exit from allowlisted observations", async () => {
+  const generated = detection(eventId("b"));
+  const time = 25_000;
+  const mock = hostFetchFixture(generated, time);
+  const result = await runHost({repo: "owner/repo", token: "test-token", now: time + 100,
+    clock: () => time + 200, fetchImpl: mock.fetchImpl,
+    quoteProvider: async () => quote(generated.eventId, time + 50,
+      {providerExtra: "must-not-be-persisted"})});
+  const archived = mock.published().find(row => row.path.includes("-depth-"));
+  const manifest = decodeRecordedDepthArchive(archived.bytes, archived.path);
+  const observation = manifest.observations[0];
+  assert.equal(observation.status, "usable");
+  assert.equal(observation.eventId, generated.eventId);
+  assert.equal(observation.source, "okx-eea-public-depth");
+  assert.equal(observation.sourceTime, time + 50);
+  assert.equal(observation.receivedAt, time + 150);
+  assert.deepEqual(observation.bids, [[9.9, 100]]);
+  assert.deepEqual(observation.asks, [[10, 100]]);
+  assert.equal(observation.marketMapping.instrument, "NEW-USDC");
+  assert.equal(observation.providerExtra, undefined);
+
+  const replayed = replayRecordedDepth(manifest);
+  const forwardEntry = mock.published().find(row => row.path.includes("-ledger-")).body.records
+    .find(row => row.type === "journal" && row.row.type === "paired_paper_entry").row;
+  const replayedEntry = replayed.state.journal.find(row => row.type === "paired_paper_entry");
+  assert.deepEqual(replayedEntry, forwardEntry);
+  assert.equal(replayed.report.arms.hold7.cash, result.report.arms.hold7.cash);
+  assert.equal(replayed.report.arms.hold7.open, result.report.arms.hold7.open);
+  const directory = await mkdtemp(join(tmpdir(), "emerging-depth-replay-"));
+  try {
+    const archivePath = join(directory, archived.path);
+    await writeFile(archivePath, archived.bytes);
+    const cliResult = await replayRecordedArchives([archivePath]);
+    assert.equal(cliResult.report.arms.hold7.cash, result.report.arms.hold7.cash);
+  } finally {
+    await rm(directory, {recursive: true, force: true});
+  }
+
+  const exitTime = time + 200 + 7 * DAY;
+  const exited = await runHost({repo: "owner/repo", token: "test-token", now: exitTime + 100,
+    clock: () => exitTime + 200, fetchImpl: mock.fetchImpl,
+    quoteProvider: async () => quote(generated.eventId, exitTime)});
+  assert.equal(exited.report.arms.hold7.closed, 1);
+  const sequence = mock.depthArchives();
+  assert.equal(sequence.length, 2);
+  const replayDirectory = await mkdtemp(join(tmpdir(), "emerging-depth-sequence-"));
+  try {
+    const paths = [];
+    for (const archive of sequence) {
+      const path = join(replayDirectory, archive.path);
+      await writeFile(path, archive.bytes);
+      paths.push(path);
+    }
+    const replayedExit = await replayRecordedArchives(paths);
+    assert.deepEqual(replayedExit.report.arms.hold7.lastExit,
+      exited.report.arms.hold7.lastExit);
+  } finally {
+    await rm(replayDirectory, {recursive: true, force: true});
+  }
+});
+
 test("host keeps a provider-unmapped signal pending and records no synthetic entry", async () => {
   const generated = detection(eventId("a"));
   const time = 20_000;
@@ -645,10 +735,49 @@ test("host keeps a provider-unmapped signal pending and records no synthetic ent
   assert.deepEqual(result.report.counts, {detected: 1, awaitingQuote: 1, paperOpened: 0, pendingExit: 0});
   assert.equal(result.report.arms.hold7.cash, 1_000);
   assert.equal(result.report.quoteFeed.reason, "no_verified_okx_usdc_market");
+  const depth = mock.published().find(row => row.path.includes("-depth-")).body.observations[0];
+  assert.equal(depth.status, "unavailable");
+  assert.equal(depth.reasonCode, "no_verified_okx_usdc_market");
+  assert.equal(depth.bids, undefined);
   const persisted = mock.published().find(row => row.path === "emerging-spot-paper-state.json").body;
   const archived = mock.published().find(row => row.path.includes("-ledger-")).body.records;
   assert.equal(archived.some(row => row.type === "journal" &&
     row.row.type === "paired_paper_entry"), false);
+});
+
+test("unavailable depth is retried once per new scanner slot and empty slots are archived", async () => {
+  const generated = detection(eventId("c"));
+  const time = 300_000;
+  const mock = hostFetchFixture(generated, time);
+  const first = await runHost({repo: "owner/repo", token: "test-token", now: time + 100,
+    clock: () => time + 100, scannerCreatedAt: at(time), fetchImpl: mock.fetchImpl,
+    quoteProvider: async () => ({status: "unavailable", reasonCode: "stale_or_future_book"})});
+  const unavailable = mock.published().find(row => row.path.includes("-depth-"));
+  assert.equal(unavailable.body.observations[0].status, "unavailable");
+  assert.equal(first.report.counts.paperOpened, 0);
+  const committedHead = mock.head();
+  const duplicate = await runHost({repo: "owner/repo", token: "test-token", now: time + 200,
+    clock: () => time + 200, scannerCreatedAt: at(time), fetchImpl: mock.fetchImpl,
+    quoteProvider: () => assert.fail("duplicate scanner slot must not request depth")});
+  assert.equal(duplicate.skipped, "scanner_slot_already_processed");
+  assert.equal(mock.head(), committedHead);
+
+  const retryTime = time + 300_000;
+  const retried = await runHost({repo: "owner/repo", token: "test-token", now: retryTime + 100,
+    clock: () => retryTime + 200, scannerCreatedAt: at(retryTime), fetchImpl: mock.fetchImpl,
+    quoteProvider: async () => quote(generated.eventId, retryTime + 50)});
+  assert.equal(retried.report.counts.paperOpened, 1);
+  const usable = mock.published().find(row => row.path.includes("-depth-"));
+  assert.equal(usable.body.observations[0].status, "usable");
+  assert.notEqual(usable.path, unavailable.path);
+  assert.equal(mock.currentTree().filter(row => row.path.includes("-depth-")).length, 2);
+
+  const emptyMock = hostFetchFixture(null, retryTime, null, []);
+  await runHost({repo: "owner/repo", token: "test-token", now: retryTime + 500,
+    clock: () => retryTime + 500, fetchImpl: emptyMock.fetchImpl,
+    quoteProvider: () => assert.fail("an empty observation slot must not request depth")});
+  const empty = emptyMock.published().find(row => row.path.includes("-depth-"));
+  assert.deepEqual(empty.body.observations, []);
 });
 
 test("legacy USDT state with prior fills is rejected rather than parity-converted", () => {
@@ -682,11 +811,15 @@ test("host archives long-run detection history and reloads it under bounded GitH
     clock: () => time + 200, fetchImpl: mock.fetchImpl, quoteProvider});
   assert.equal(second.report.counts.detected, events.length);
   assert.equal(second.report.counts.awaitingQuote, events.length);
+  assert.equal(mock.published().filter(row => row.path.includes("-depth-")).length, 1);
   assert.deepEqual(mock.published().map(row => row.path).sort(),
-    ["emerging-spot-paper-state.json", "emerging-spot-paper.json"]);
+    [mock.published().find(row => row.path.includes("-depth-")).path,
+      "emerging-spot-paper-state.json", "emerging-spot-paper.json"].sort());
   assert.deepEqual(mock.published().find(row =>
     row.path === "emerging-spot-paper-state.json").body.ledgerArchives,
   storedState.ledgerArchives);
+  assert.equal(mock.published().find(row =>
+    row.path === "emerging-spot-paper-state.json").body.depthArchives.length, 2);
 });
 
 test("partial exit depth is valued only for its sellable lots; late recovery exposes measured wait", () => {
