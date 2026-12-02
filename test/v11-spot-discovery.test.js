@@ -159,6 +159,48 @@ test('daily-history summary distinguishes empty and legacy snapshots from known 
   assert.match(f.section.textContent,/Tageshistorie \(UTC\) im Snapshot · ≥1 Tag: 0\/2 · ≥3 Tage: 0\/2 · unbekannt: 2\/2/);
 });
 
+test('emerging readiness uses outcomes and present ranks, not history days',async()=>{
+  const data=report();
+  data.coverage.rankCoverage={status:'partial',observedAssets:9};
+  data.assets=[
+    {rank:100,emerging:'not_observed'}, {rank:101,emerging:'insufficient_history',persistenceDays:8},
+    {rank:500,emerging:'not_observed',persistenceDays:0},
+    {rank:501,emerging:'watchlist_liquidity_unknown'}, {rank:502,emerging:'volume_unavailable'},
+    {rank:503}, {rank:504,emerging:'future_status'}, {rank:1000,emerging:'insufficient_history'},
+    {rank:1001,emerging:'not_observed'}, {rank:501.5,emerging:'not_observed'}, null
+  ];
+  const f=fixture([response(data)]); await f.refresh();
+  const result=f.section.textContent;
+  assert.match(result,/Ränge 1–1\.000 unvollständig \(9\/1\.000 Assets\)/);
+  assert.match(result,/Rang 101–500: 1 von 2 vorhandenen Assets klassifiziert/);
+  assert.match(result,/Rang 501–1\.000: 1 von 5 vorhandenen Assets klassifiziert/);
+  assert.match(result,/Rang 101–500 · Kein Breakout: 1 · Watchlist \(Liquidität unbekannt\): 0 · Unzureichende Historie: 1 · Volumen nicht verfügbar: 0 · Outcome unbekannt: 0/);
+  assert.match(result,/Rang 501–1\.000 · Kein Breakout: 0 · Watchlist \(Liquidität unbekannt\): 1 · Unzureichende Historie: 1 · Volumen nicht verfügbar: 1 · Outcome unbekannt: 2/);
+  assert.match(result,/Nur vorhandene Assets; Klassifizierung ist keine Handelsfreigabe/);
+  const nodes = node => [node, ...node.children.flatMap(nodes)];
+  const breakdown=nodes(f.section).find(node=>node.tagName==='details' && node.children[0]?.textContent==='Auswertung nach Ergebnis');
+  assert.ok(breakdown);
+  assert.notEqual(breakdown.open,true);
+});
+
+test('signal totals distinguish zero, truncated, unknown and contradictory lists',async()=>{
+  const cases=[
+    [0, [], /Signale gemeldet: 0 · Signalliste vollständig/],
+    [5, [], /Signale gemeldet: 5 · enthalten: 0 · Signalliste unvollständig/],
+    [5, [{}], /Signale gemeldet: 5 · enthalten: 1 · Signalliste unvollständig/],
+    [undefined, [], /Signalanzahl unbekannt · im Snapshot enthalten: 0/],
+    [null, [{}], /Signalanzahl unbekannt · im Snapshot enthalten: 1/],
+    [0, [{}], /Signalanzahl widersprüchlich · gemeldet: 0 · enthalten: 1/]
+  ];
+  for (const [total, signals, expected] of cases) {
+    const data=report(); data.signalCount=total; data.signals=signals; data.assets=[];
+    const f=fixture([response(data)]); await f.refresh();
+    assert.match(f.section.textContent,expected);
+    assert.match(f.section.textContent,/Rang 101–500: 0 von 0 vorhandenen Assets klassifiziert/);
+    assert.doesNotMatch(f.section.textContent,/Keine Signal-Daten verfügbar/);
+  }
+});
+
 test('missing, malformed and empty reports never imply observed data', async()=>{
   for (const reply of [{status:404,ok:false}, response({schemaVersion:2}), new Error('offline')]) {
     const f = fixture([reply]); await f.refresh();
@@ -172,7 +214,7 @@ test('missing, malformed and empty reports never imply observed data', async()=>
   assert.match(f.section.textContent, /Seitenabdeckung nicht verfügbar/);
   assert.match(f.section.textContent, /Kontinuierliche Intervalle: nicht verfügbar · Märkte Rang 101–1000: nicht verfügbar · Liquidität: nicht verfügbar/);
   assert.match(f.section.textContent, /Keine Asset-Daten verfügbar/);
-  assert.match(f.section.textContent, /Keine Signal-Daten verfügbar/);
+  assert.match(f.section.textContent, /Signalanzahl unbekannt · im Snapshot enthalten: 0/);
 });
 
 test('stale and future snapshots, fetch failure and older responses remain explicit', async()=>{

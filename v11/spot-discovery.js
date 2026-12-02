@@ -14,6 +14,29 @@ function bandCoverage(band) {
   return available + ' von ' + eligible;
 }
 const arrayCount = value => Array.isArray(value) ? String(value.length) : 'nicht verfügbar';
+function emergingCoverage(assets, min, max) {
+  const result = {total:0, noBreakout:0, watchlist:0, history:0, unavailable:0, unknown:0};
+  for (const asset of assets) {
+    if (!Number.isSafeInteger(asset?.rank) || asset.rank < min || asset.rank > max) continue;
+    result.total++;
+    if (asset.emerging === 'not_observed') result.noBreakout++;
+    else if (asset.emerging === 'watchlist_liquidity_unknown') result.watchlist++;
+    else if (asset.emerging === 'insufficient_history') result.history++;
+    else if (asset.emerging === 'volume_unavailable') result.unavailable++;
+    else result.unknown++;
+  }
+  return result;
+}
+function signalSummary(report) {
+  const included = report.signals.length, total = report.signalCount;
+  if (!Number.isSafeInteger(total) || total < 0)
+    return 'Signalanzahl unbekannt · im Snapshot enthalten: ' + included;
+  if (total < included)
+    return 'Signalanzahl widersprüchlich · gemeldet: ' + total + ' · enthalten: ' + included;
+  if (total > included)
+    return 'Signale gemeldet: ' + total + ' · enthalten: ' + included + ' · Signalliste unvollständig';
+  return 'Signale gemeldet: ' + total + ' · Signalliste vollständig';
+}
 const number = value => typeof value === 'number' && Number.isFinite(value)
   ? value.toLocaleString('de-AT', {maximumFractionDigits:8}) : 'nicht verfügbar';
 const availability = value => value && typeof value === 'object'
@@ -210,6 +233,20 @@ export function mountSpotDiscovery(section, {fetchImpl = fetch, now = Date.now,
     add(content, 'p', 'Scanner · ' + rankSummary + ' · Snapshot-Preise: aktuell ' +
       count(priceFreshness?.current) + ' · veraltet ' + count(priceFreshness?.stale) +
       ' · unbekannt ' + count(priceFreshness?.unknown));
+    const bands = [['101–500', emergingCoverage(report.assets, 101, 500)],
+      ['501–1.000', emergingCoverage(report.assets, 501, 1000)]];
+    add(content, 'h4', 'Emerging-Auswertung im Snapshot');
+    for (const [label, band] of bands)
+      add(content, 'p', 'Rang ' + label + ': ' + (band.noBreakout + band.watchlist) +
+        ' von ' + band.total + ' vorhandenen Assets klassifiziert');
+    const emergingDetails = add(content, 'details', '');
+    add(emergingDetails, 'summary', 'Auswertung nach Ergebnis');
+    for (const [label, band] of bands)
+      add(emergingDetails, 'p', 'Rang ' + label + ' · Kein Breakout: ' + band.noBreakout +
+        ' · Watchlist (Liquidität unbekannt): ' + band.watchlist +
+        ' · Unzureichende Historie: ' + band.history + ' · Volumen nicht verfügbar: ' + band.unavailable +
+        ' · Outcome unbekannt: ' + band.unknown);
+    add(emergingDetails, 'p', 'Nur vorhandene Assets; Klassifizierung ist keine Handelsfreigabe.');
     const persistenceDays = report.assets.map(asset => asset && typeof asset === 'object' &&
       Number.isSafeInteger(asset.persistenceDays) && asset.persistenceDays >= 0
       ? asset.persistenceDays : null);
@@ -243,7 +280,7 @@ export function mountSpotDiscovery(section, {fetchImpl = fetch, now = Date.now,
     if (coverage.status !== 'complete') add(content, 'p',
       'Unvollständige oder unbekannte Abdeckung belegt keine Abwesenheit von Assets.');
     add(content, 'h4', 'Signale');
-    if (!report.signals.length) add(content, 'p', 'Keine Signal-Daten verfügbar.');
+    add(content, 'p', signalSummary(report));
     for (const signal of report.signals) {
       if (!signal || typeof signal !== 'object') {
         add(content, 'p', 'Signal nicht verfügbar.');
