@@ -465,7 +465,17 @@
     #command-portfolio[data-state="not_loaded"] .trust-grid{grid-template-columns:1fr}
   </style>
   <style id="dashboard-reading-order">
-    .topbar{padding-top:calc(8px + env(safe-area-inset-top,0px));padding-bottom:8px}
+    .topbar{padding-top:calc(8px + env(safe-area-inset-top,0px));padding-bottom:8px;background:#0b111b}
+    /* Installed iOS can frost text below the reported top inset (WebKit 301994). */
+    @supports (-webkit-touch-callout:none) {
+      @media (display-mode:standalone) and (orientation:portrait) and (max-width:600px),
+             (display-mode:fullscreen) and (orientation:portrait) and (max-width:600px) {
+        #app:not([hidden]){display:flex;flex-direction:column;height:100dvh;min-height:0}
+        .topbar{flex:none;padding-top:calc(env(safe-area-inset-top,0px) + 32px)}
+        .version-panel{max-height:42dvh;overflow-y:auto;overscroll-behavior-y:contain}
+        #app-main{flex:1;min-height:0;width:100%;overflow-y:auto;overscroll-behavior-y:contain}
+      }
+    }
     .topbar .brand small{display:none}
     #view-strategies>.card>summary{font-size:1rem;letter-spacing:0}
     #paper-reports-section>.card{margin:8px 0}
