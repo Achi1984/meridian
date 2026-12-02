@@ -16,7 +16,8 @@ const now = Date.parse('2026-12-02T12:00:00Z');
 const report = () => ({
   schemaVersion: 1, observedAt: '2026-12-02T11:00:00Z',
   coverage: {status:'partial', pages:[{page:1,status:'ok'}, {page:2,status:'failed',error:'timeout'}],
-    uniqueAssets:2, duplicateIds:['z'], staleAssets:['z'], interval:{eligible:2,available:1,unavailable:1}, listings:'unavailable',
+    uniqueAssets:2, duplicateIds:['z'], staleAssets:['z'], rankCoverage:{status:'complete',expectedAssets:1000,observedAssets:1000,uniqueRanks:1000},
+    priceFreshness:{current:1,stale:1,unknown:0}, interval:{eligible:2,available:1,unavailable:1}, listings:'unavailable',
     capabilities:{continuousIntervals:'unavailable',markets101To1000:{status:'unknown',reason:'mapping_pending'},liquidity:'unavailable'}},
   assets: [
     {id:'z', symbol:'ZZ', name:'Second', rank:2, band:'top', reason:'moved', entry:'known',
@@ -84,6 +85,7 @@ test('read-only snapshot renders ranked assets, provenance, coverage and untrust
   assert.match(result, /keine kontinuierliche 5-\/15-Minuten-Überwachung/);
   assert.match(result, /belegen weder Liquidität noch Handelbarkeit/);
   assert.match(result, /Status: partial/);
+  assert.match(result, /Scanner · Ränge 1–1\.000 vollständig · Snapshot-Preise: aktuell 1 · veraltet 1 · unbekannt 0/);
   assert.match(result, /Seite 2: failed · timeout/);
   assert.match(result, /Veraltete Assets: 1/);
   assert.match(result, /Intervalle bei Snapshot-Erstellung verfügbar: 1 \/ 2 · nicht verfügbar: 1/);
@@ -109,6 +111,14 @@ test('read-only snapshot renders ranked assets, provenance, coverage and untrust
   assert.equal(f.calls[0][1].cache, 'no-store');
   assert.equal(f.calls[0][1].headers.Accept, 'application/vnd.github.raw+json');
   assert.equal(f.section.children[3].role, 'status');
+});
+
+test('legacy scanner snapshots keep unknown rank and price coverage explicit',async()=>{
+  const data=report();
+  delete data.coverage.rankCoverage;
+  delete data.coverage.priceFreshness;
+  const f=fixture([response(data)]); await f.refresh();
+  assert.match(f.section.textContent,/Scanner · Rangabdeckung nicht verfügbar · Snapshot-Preise: aktuell nicht verfügbar · veraltet nicht verfügbar · unbekannt nicht verfügbar/);
 });
 
 test('daily-history summary uses producer thresholds and actual partial-snapshot rows',async()=>{

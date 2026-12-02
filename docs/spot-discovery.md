@@ -12,12 +12,15 @@ CoinGecko `/coins/markets` pages (250 each, USD market-cap order). CoinGecko IDs
 are the canonical asset identities, not chain contracts or exchange pairs.
 Wrapped assets remain separate IDs; wrapper relationships are unverified and
 same-symbol IDs are reported, never merged. Rank pages are a sequential,
-non-atomic provider view. Complete means four successful full pages, exactly
-the distinct ranks 1–1000 and IDs, with every provider update no older than
-30 minutes at publication and not in the future. Duplicate ranks/IDs, gaps,
-stale data and failed pages make the whole snapshot partial. Each page has its
-own observation time and error. The initial **complete** snapshot is baseline;
-only subsequent complete snapshots can mark absence, new rank or re-entry.
+non-atomic provider view. `coverage.rankCoverage.status` is complete only for
+four timely successful responses of exactly 250 rows, the distinct ranks
+1–1000 and valid unique IDs, with no page errors or rank/ID ambiguity.
+Individual provider price timestamps are separate: stale or unknown prices
+keep the aggregate snapshot partial and remain invalid for per-asset price
+evidence, but do not invalidate otherwise complete rank membership.
+`coverage.priceFreshness` summarizes current, stale and unknown snapshot prices.
+The initial complete rank-coverage snapshot is baseline; only subsequent
+complete rank-coverage snapshots can mark absence, new rank or re-entry.
 Partial-only first sightings are retained but cannot establish rank membership
 or absence.
 
@@ -89,7 +92,8 @@ evidence; a new rank or a pool creation date is not a new asset listing.
 The public `paper-dashboard-data:spot-discovery.json` uses `schemaVersion: 1`,
 `observedAt` (scan completion or null), `coverage`, `assets` and `signals`.
 Coverage includes page status/count/error/timestamp, duplicate IDs and
-symbols, stale IDs, and interval availability by rank band. Assets include
+symbols, stale IDs, distinct rank coverage, snapshot price-freshness counts,
+and interval availability by rank band. Assets include
 source and page times, rank, band, entry reason, metrics, interval data and
 explicit availability. Public `signals` contains the newest 50; `signalCount`
 is the total. The full state and all signals are **public**, including the

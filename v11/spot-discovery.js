@@ -193,6 +193,15 @@ export function mountSpotDiscovery(section, {fetchImpl = fetch, now = Date.now,
     add(content, 'p', 'Status: ' + text(coverage.status) + ' · Seiten: ' +
       (Array.isArray(coverage.pages) ? coverage.pages.length : 'nicht verfügbar') +
       ' · Assets: ' + count(coverage.uniqueAssets));
+    const rankCoverage = coverage.rankCoverage;
+    const rankSummary = rankCoverage?.status === 'complete' ? 'Ränge 1–1.000 vollständig'
+      : rankCoverage?.status === 'partial'
+        ? 'Ränge 1–1.000 unvollständig (' + count(rankCoverage.observedAssets) + '/1.000 Assets)'
+        : 'Rangabdeckung nicht verfügbar';
+    const priceFreshness = coverage.priceFreshness;
+    add(content, 'p', 'Scanner · ' + rankSummary + ' · Snapshot-Preise: aktuell ' +
+      count(priceFreshness?.current) + ' · veraltet ' + count(priceFreshness?.stale) +
+      ' · unbekannt ' + count(priceFreshness?.unknown));
     const persistenceDays = report.assets.map(asset => asset && typeof asset === 'object' &&
       Number.isSafeInteger(asset.persistenceDays) && asset.persistenceDays >= 0
       ? asset.persistenceDays : null);

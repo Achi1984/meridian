@@ -19,8 +19,22 @@ def row(ident, rank, now, price=10, volume=100, change=1, **extra):
 
 
 def scan(rows, now, state=None, complete=True, observations=None):
+    rows = list(rows)
+    if complete:
+        occupied = {item["market_cap_rank"] for item in rows}
+        free = [rank for rank in range(1, 1001) if rank not in occupied]
+        rows.extend(row(f"fixture-rank-{index}", rank, now)
+                    for index, rank in enumerate(free, 1))
+        for item in rows:
+            item["_page"] = (item["market_cap_rank"] - 1) // 250 + 1
+            item["_pageObservedAt"] = iso(now)
+        pages = [{"page": page, "status": "ok", "expectedCount": 250, "count": 250,
+                  "received": 250, "accepted": 250, "error": None, "schemaDiagnostic": None,
+                  "observedAt": iso(now)} for page in range(1, 5)]
+    else:
+        pages = [{"page": 1, "status": "ok"}]
     coverage = {"status": "complete" if complete else "partial", "staleAssets": [],
-                "pages": [{"page": 1, "status": "ok"}]}
+                "duplicateIds": [], "pages": pages}
     return build(rows, coverage, observations or {}, state, now)
 
 
@@ -47,7 +61,7 @@ class EventTests(unittest.TestCase):
                         price=12 if day == 2 else 10, volume=200 if day == 2 else 100,
                         change=5 if day == 2 else 1)]
             report, state = scan(rows, now, state)
-        candidate = report["assets"][1]
+        candidate = next(asset for asset in report["assets"] if asset["id"] == "candidate")
         self.assertEqual(candidate["classification"], "neutral")
         self.assertEqual(candidate["classificationReason"], "liquidity_unavailable")
         event = report["signals"][0]
@@ -195,7 +209,7 @@ class EventTests(unittest.TestCase):
         self.assertEqual(report["signals"], [])
         self.assertEqual(report["coverage"]["listingReason"], "independent_listing_source_unavailable")
         report, state = scan([new], now, state)
-        self.assertEqual(report["assets"][0]["entry"], "new")
+        self.assertEqual(next(asset for asset in report["assets"] if asset["id"] == "listing")["entry"], "new")
         self.assertEqual([s["type"] for s in report["signals"]], ["new"])
         missing = row("unknown", 351, now, listingEvidence={**evidence, "listedAt": iso(now + timedelta(days=1))})
         report, _ = scan([missing], now, state, complete=False)
