@@ -13,19 +13,24 @@
   },
   "counts": {
     "eligibleActions": 0,
-    "expectedDecisions": 0,
+    "expectedDecisions": 1,
     "idleDecisions": 0,
     "matchedActions": 0,
-    "missedSlots": 0,
+    "missedSlots": 1,
     "partialCoverage": 0,
-    "unresolvedDecisions": 0,
-    "unresolvedQuotes": 0,
-    "unresolvedReferences": 0,
+    "unresolvedDecisions": 1,
+    "unresolvedQuotes": 1,
+    "unresolvedReferences": 1,
     "validPairs": 0,
     "zeroUsableDepth": 0
   },
   "createdAt": 1796200981029,
   "label": "Prospective public OKX paper top-of-book observation \u2014 not fills or PnL",
-  "slots": [],
+  "slots": [
+    {
+      "observation": "missed",
+      "slot": 1796173200000
+    }
+  ],
   "start": 1796173200000
 }
