@@ -433,9 +433,12 @@ def build(rows, coverage, observations, state, now):
         change = row.get("price_change_percentage_24h")
         stamp = parse(row.get("last_updated"))
         fresh = stamp is not None and 0 <= (now - stamp).total_seconds() <= FRESH_SECONDS
-        price_freshness = "unknown" if stamp is None else "current" if fresh else "stale"
+        price = number(row.get("current_price"))
+        price_freshness = "unknown"
+        if price is not None and price > 0 and stamp is not None:
+            price_freshness = "current" if fresh else "stale"
         relative = change - btc if row_usable and type(change) in (int, float) and math.isfinite(change) and btc is not None else None
-        metrics = {"priceUsd": number(row.get("current_price")), "volume24hUsd": number(row.get("total_volume")),
+        metrics = {"priceUsd": price, "volume24hUsd": number(row.get("total_volume")),
                    "marketCapUsd": number(row.get("market_cap")), "liquidityUsd": None,
                    "relativeStrengthPct": relative}
         # Provider timestamps determine daily market evidence. Repeated reads of

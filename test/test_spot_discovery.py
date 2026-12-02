@@ -155,6 +155,9 @@ class DiscoveryTests(unittest.TestCase):
         data = pages()
         data[1][10]["last_updated"] = iso(NOW - timedelta(hours=1))
         data[2][4]["last_updated"] = None
+        del data[0][0]["current_price"]
+        for index, price in enumerate((float("nan"), float("inf"), 0, -1), start=1):
+            data[0][index]["current_price"] = price
         rows, coverage = collect(Pages(data), NOW)
         self.assertEqual(coverage["status"], "partial")
         self.assertEqual(coverage["rankCoverage"]["status"], "complete")
@@ -162,7 +165,9 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(state["baselineAt"], iso(NOW))
         self.assertEqual(report["assets"][0]["entry"], "baseline")
         self.assertEqual(report["coverage"]["priceFreshness"],
-                         {"current": 998, "stale": 1, "unknown": 1})
+                         {"current": 993, "stale": 1, "unknown": 6})
+        for asset in report["assets"][:5]:
+            self.assertEqual(asset["priceFreshness"], "unknown", asset["id"])
         self.assertEqual(next(a for a in report["assets"] if a["id"] == "coin-261")["priceFreshness"],
                          "stale")
         self.assertEqual(next(a for a in report["assets"] if a["id"] == "coin-505")["priceFreshness"],
