@@ -10,7 +10,7 @@ class SpotDepthTest(unittest.TestCase):
                          bids=[["1.90", "1"], ["1.50", "2"]])
         self.identity = dict(instrument="COIN-USDC", asset_id="canonical-coin",
                              numeraire_id="canonical-usdc", asset_decimals=4,
-                             numeraire_decimals=6, eligible=True)
+                             numeraire_decimals=6, eligible=True, account_taker_fee_bps='0')
 
     def simulate(self, budget="7", fee="0", now=10001):
         return rehearse("COIN-USDC", self.spec, self.book, now, budget, fee)
@@ -27,12 +27,12 @@ class SpotDepthTest(unittest.TestCase):
         self.assertEqual(report["buyFeeBase"], "0.006")
         self.assertEqual(report["unsellableBaseDust"], "0.094")
         self.assertEqual(report["finalQuote"], "4.7405")
-        self.assertEqual(comparator_observation(report, **self.identity)["reason"], "partial_round_trip")
+        self.assertEqual(comparator_observation(report, **(self.identity | dict(account_taker_fee_bps=report["feeBpsAssumption"])))["reason"], "partial_round_trip")
 
     def test_residual_cash_is_preserved(self):
         report = self.simulate(budget="2.01")
         self.assertEqual(report["finalQuote"], "1.91")
-        self.assertEqual(comparator_observation(report, **self.identity)["reason"], "partial_round_trip")
+        self.assertEqual(comparator_observation(report, **(self.identity | dict(account_taker_fee_bps=report["feeBpsAssumption"])))["reason"], "partial_round_trip")
 
     def test_shallow_books(self):
         with self.assertRaisesRegex(Unavailable, "insufficient_ask_depth"):
@@ -65,6 +65,9 @@ class SpotDepthTest(unittest.TestCase):
         report = self.simulate()
         for overrides, reason in [(dict(eligible=False), "account_eligibility_unverified"),
                                   (dict(instrument="X-USDC"), "market_identity_unverified"),
+                                  (dict(account_taker_fee_bps=None), "account_fee_unverified"),
+                                  (dict(account_taker_fee_bps="20"), "account_fee_mismatch"),
+                                  (dict(asset_decimals=19), "invalid_precision"),
                                   (dict(numeraire_decimals=0), "subatomic_amount")]:
             result = comparator_observation(report, **(self.identity | overrides))
             self.assertEqual(result["reason"], reason)
