@@ -1,4 +1,5 @@
 import copy
+import gzip
 import json
 import sys
 import unittest
@@ -201,12 +202,13 @@ class DiscoveryTests(unittest.TestCase):
         with patch("publish_spot_discovery.snapshot", return_value=("head", None, None)), \
                 patch("publish_spot_discovery.collect", return_value=(rows, cov)), \
                 patch("publish_spot_discovery.intervals", return_value={}), \
+                patch("publish_spot_discovery.tree_entries", return_value={}), \
                 patch("publish_spot_discovery.commit_files", return_value="commit") as commit:
             self.assertEqual(run("owner/repo"), "commit")
             args = commit.call_args.args
             self.assertEqual(args[1], "head")
-            self.assertEqual(set(args[2]), {"spot-discovery.json", "spot-discovery-state.json"})
-            state = json.loads(args[2]["spot-discovery-state.json"])
+            self.assertEqual(set(args[2]), {"spot-discovery.json", "spot-discovery-state.json.gz"})
+            state = json.loads(gzip.decompress(args[2]["spot-discovery-state.json.gz"]))["state"]
             report = json.loads(args[2]["spot-discovery.json"])
             self.assertEqual(state["schemaVersion"], report["schemaVersion"])
             self.assertEqual(len(report["assets"]), 1000)

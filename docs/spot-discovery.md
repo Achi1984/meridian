@@ -80,16 +80,38 @@ Coverage includes page status/count/error/timestamp, duplicate IDs and
 symbols, stale IDs, and interval availability by rank band. Assets include
 source and page times, rank, band, entry reason, metrics, interval data and
 explicit availability. Public `signals` contains the newest 50; `signalCount`
-is the total. Full versioned state and all signals live in the public branch
-as `spot-discovery-state.json`. Never put credentials or private data in it.
-While the watchlist and per-asset daily history are bounded, retained event
-history, asset identities, first sightings and unconfirmed partial sightings
-can grow over time. Safe archival or a retention policy is not yet implemented;
-pruning them without durable tombstones can lose event and re-entry identity.
-The publisher fails closed before committing if the combined base64-encoded
-state, report and bar files exceed 8,000,000 bytes. Continued durable growth
-can therefore eventually stop publication, leaving the previous snapshot in
-place until a safe archival or storage solution is implemented.
+is the total. The full state and all signals are **public**, including the
+compressed files; never put credentials or private data in them.
+`spot-discovery-state.json.gz` contains a versioned state envelope and an
+ordered list of `spot-discovery-events-<sha256>.json.gz` archives. Archives
+hold up to 2,048 events each; the publisher reconstructs the complete ordered
+history before collection and enrichment, including events whose assets have
+dropped out. A changed event creates a new content-addressed archive; it does
+not mutate an old one. Gzip reduces transport size, not visibility.
+
+The publisher reads legacy `spot-discovery-state.json` unchanged, stages
+archives, and atomically replaces it with the compressed state and report
+(and any bar coverage), deleting the plaintext state in that final commit.
+Archive-only staging commits do not change the published snapshot. Each commit
+uses the expected branch head. The final commit checks that every required
+archive is present and removes unreferenced archives from the current tree.
+Concurrent staging may be collected by another publisher: the affected
+publisher fails closed if its archives disappear and must rerun. A failed
+final commit can leave staged orphans; the next successful publication cleans
+them up. Repeated failures can still grow or truncate the tree and require
+operator intervention. Git history continues to retain old versions.
+
+Every staging and final commit retains the 8,000,000-byte safety limit on
+base64-encoded additions, including the final deletion list. Decoded limits
+are 64 MB for the state envelope (and legacy state), 16 MB per archive, and
+256 MB for aggregate event history. Missing, malformed or digest-mismatched
+archives and oversized input fail closed. These limits and the number of
+archive reads mean growth can eventually stop publication: the publisher
+fetches each distinct referenced archive through the GitHub API on each scan,
+and must finish within the workflow deadline and API quotas. Asset identities,
+first sightings, unconfirmed partial sightings and full events remain
+unbounded in principle; no signals are pruned. Operators must provision a
+different durable store before those limits are reached.
 When bar coverage is available, `coverage.observationCollection.barCoverageFile`
 references `spot-discovery-bars.json`. Its per-asset `missing` entries are
 `[startAt, endAt]` ranges inside the retained window; `historyTruncated`
@@ -147,7 +169,10 @@ observation, not evidence of live feed coverage.
 ## Running and limits
 
 Run focused tests: `node --test test/spot-discovery.test.js` (scanner,
-classification and observation Python suites).
+classification, observation and publisher Python suites). The publisher suite
+includes a synthetic 90-day event stress fixture and 31 sequential daily
+fake-Git publications with 1,000 changing ranked assets and retained bars.
+These are not live-provider or GitHub availability measurements.
 To run the publisher intentionally, set `GITHUB_REPOSITORY` and a `GH_TOKEN`
 authorized to read/write the dashboard branch, then run
 `python3 scripts/research/publish_spot_discovery.py`. This publishes to the

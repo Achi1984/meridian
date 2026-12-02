@@ -1,5 +1,9 @@
 """Collect and atomically publish discovery state and its bounded public view."""
 import json
+import gzip
+import hashlib
+import io
+import copy
 import os
 import subprocess
 from datetime import datetime, timezone
@@ -9,6 +13,12 @@ from spot_discovery import Client, build, collect, parse
 from spot_observations import intervals
 
 STATE = "spot-discovery-state.json"
+STATE_GZ = "spot-discovery-state.json.gz"
+ARCHIVE_PREFIX = "spot-discovery-events-"
+ARCHIVE_EVENTS = 2048
+MAX_STATE_BYTES = 64_000_000
+MAX_ARCHIVE_BYTES = 16_000_000
+MAX_HISTORY_BYTES = 256_000_000
 REPORT = "spot-discovery.json"
 BARS = "spot-discovery-bars.json"
 MAX_REPORT_BYTES = 900_000
@@ -25,32 +35,164 @@ def snapshot(repo):
     tree = api(f"repos/{repo}/git/trees/{tree_id}")
     if tree.get("truncated") is not False:
         raise ValueError("incomplete dashboard tree")
-    entries = {item["path"]: item for item in tree["tree"] if item["path"] in (STATE, REPORT, BARS)}
+    entries = {item["path"]: item for item in tree["tree"]
+               if item["path"] in (STATE, STATE_GZ, REPORT, BARS)
+               or item["path"].startswith(ARCHIVE_PREFIX)}
     for item in entries.values():
         if item["type"] != "blob" or item["mode"] != "100644":
             raise ValueError("invalid discovery file")
-    if (STATE in entries) != (REPORT in entries):
+    if STATE in entries and STATE_GZ in entries:
+        raise ValueError("ambiguous discovery state")
+    state_path = STATE_GZ if STATE_GZ in entries else STATE
+    if (state_path in entries) != (REPORT in entries):
         raise ValueError("discovery state/report mismatch")
-    if STATE not in entries:
+    if state_path not in entries:
         if BARS in entries:
             raise ValueError("discovery bar coverage without state")
-        for path in (STATE, REPORT):
+        for path in (STATE, STATE_GZ, REPORT):
             if api(f"repos/{repo}/commits?sha={head}&path={path}&per_page=1"):
                 raise ValueError("previous discovery publication is missing")
         return head, None, None
-    data = blob(repo, entries[STATE]["sha"])
-    state = json.loads(data)
-    if (state.get("schemaVersion") != 1 or not isinstance(state.get("assets"), dict)
+    data = blob(repo, entries[state_path]["sha"])
+    if state_path == STATE_GZ:
+        envelope = json.loads(decompress_bounded(data, MAX_STATE_BYTES))
+        if (not isinstance(envelope, dict) or envelope.get("format") != 1
+                or not isinstance(envelope.get("archives"), list)
+                or not isinstance(envelope.get("state"), dict)):
+            raise ValueError("invalid discovery state envelope")
+        state = envelope["state"]
+        if "signals" in state:
+            raise ValueError("invalid archived signals")
+        signals = []
+        decoded_archives = {}
+        total = 0
+        for name in envelope["archives"]:
+            if (not isinstance(name, str) or not name.startswith(ARCHIVE_PREFIX)
+                    or len(name) != len(ARCHIVE_PREFIX) + 64 + len(".json.gz")
+                    or not name.endswith(".json.gz")):
+                raise ValueError("invalid discovery archive reference")
+            if name not in entries:
+                raise ValueError("missing discovery archive")
+            if name not in decoded_archives:
+                content = blob(repo, entries[name]["sha"])
+                if name != archive_name(content):
+                    raise ValueError("corrupt discovery archive")
+                raw = decompress_bounded(content, MAX_ARCHIVE_BYTES)
+                chunk = json.loads(raw)
+                if not isinstance(chunk, list) or not chunk or len(chunk) > ARCHIVE_EVENTS:
+                    raise ValueError("invalid discovery archive")
+                decoded_archives[name] = (chunk, len(raw))
+            chunk, size = decoded_archives[name]
+            total += size
+            if total > MAX_HISTORY_BYTES:
+                raise ValueError("discovery history exceeds decoded safety limit")
+            signals.extend(copy.deepcopy(chunk))
+        state["signals"] = signals
+    else:
+        if len(data) > MAX_STATE_BYTES:
+            raise ValueError("discovery state exceeds decoded safety limit")
+        state = json.loads(data)
+    if (not isinstance(state, dict) or state.get("schemaVersion") != 1 or not isinstance(state.get("assets"), dict)
             or not isinstance(state.get("signals"), list) or "baselineAt" not in state
             or parse(state.get("updatedAt")) is None):
         raise ValueError("invalid discovery state")
-    source = (entries[STATE]["sha"], entries[REPORT]["sha"],
+    source = (state_path, entries[state_path]["sha"], entries[REPORT]["sha"],
               entries[BARS]["sha"] if BARS in entries else None)
     return head, source, state
 
 
 def encoded(value):
     return (json.dumps(value, separators=(",", ":"), ensure_ascii=True, allow_nan=False) + "\n").encode()
+
+
+def compressed(value):
+    return gzip.compress(encoded(value), compresslevel=6, mtime=0)
+
+
+def decompress_bounded(data, limit):
+    with gzip.GzipFile(fileobj=io.BytesIO(data)) as stream:
+        decoded = stream.read(limit + 1)
+    if len(decoded) > limit:
+        raise ValueError("discovery gzip exceeds decoded safety limit")
+    return decoded
+
+
+def archive_name(data):
+    return ARCHIVE_PREFIX + hashlib.sha256(data).hexdigest() + ".json.gz"
+
+
+def payload_size(contents):
+    return sum(4 * ((len(value) + 2) // 3) for value in contents.values())
+
+
+def prepare_state(state):
+    """Content-address event chunks so unchanged history is never republished."""
+    signals = state["signals"]
+    archives = {}
+    names = []
+    total = 0
+    for offset in range(0, len(signals), ARCHIVE_EVENTS):
+        chunk = encoded(signals[offset:offset + ARCHIVE_EVENTS])
+        if len(chunk) > MAX_ARCHIVE_BYTES:
+            raise ValueError("discovery archive exceeds decoded safety limit")
+        total += len(chunk)
+        data = gzip.compress(chunk, compresslevel=6, mtime=0)
+        name = archive_name(data)
+        archives[name] = data
+        names.append(name)
+    current = {key: value for key, value in state.items() if key != "signals"}
+    envelope = encoded({"format": 1, "state": current, "archives": names})
+    if len(envelope) > MAX_STATE_BYTES or total > MAX_HISTORY_BYTES:
+        raise ValueError("discovery state exceeds decoded safety limit")
+    return gzip.compress(envelope, compresslevel=6, mtime=0), archives
+
+
+def tree_entries(repo, head):
+    tree_id = api(f"repos/{repo}/git/commits/{head}")["tree"]["sha"]
+    tree = api(f"repos/{repo}/git/trees/{tree_id}")
+    if tree.get("truncated") is not False:
+        raise ValueError("incomplete dashboard tree")
+    return {item["path"]: item for item in tree["tree"]}
+
+
+def existing_archives(repo, head, archives, entries=None):
+    entries = tree_entries(repo, head) if entries is None else entries
+    entries = {name: item for name, item in entries.items() if name in archives}
+    for name, item in entries.items():
+        data = archives[name]
+        git_sha = hashlib.sha1(b"blob " + str(len(data)).encode() + b"\0" + data).hexdigest()
+        if (item["type"] != "blob" or item["mode"] != "100644" or item["sha"] != git_sha):
+            raise ValueError("discovery archive collision")
+    return set(entries)
+
+
+def publish_with_retry(repo, head, source, contents, headline, deletions=(), required_archives=None):
+    for attempt in range(5):
+        delete = list(deletions)
+        if required_archives is not None:
+            entries = tree_entries(repo, head)
+            if existing_archives(repo, head, required_archives, entries) != set(required_archives):
+                raise ValueError("missing staged discovery archive")
+            for name, item in entries.items():
+                if name.startswith(ARCHIVE_PREFIX) and name not in required_archives:
+                    if item["type"] != "blob" or item["mode"] != "100644":
+                        raise ValueError("invalid discovery archive file")
+                    delete.append(name)
+        elif headline == "Stage discovery event archives":
+            existing_archives(repo, head, contents)
+        if payload_size(contents) + len(encoded([{"path": name} for name in delete])) > MAX_COMMIT_INPUT_BYTES:
+            raise ValueError("discovery commit payload exceeds configured safety limit")
+        try:
+            if delete:
+                return commit_files(repo, head, contents, headline, deletions=delete)
+            return commit_files(repo, head, contents, headline)
+        except subprocess.CalledProcessError:
+            latest, current, _ = snapshot(repo)
+            if current != source:
+                raise ValueError("discovery state changed during collection")
+            if latest == head or attempt == 4:
+                raise
+            head = latest
 
 
 def public_observations(report):
@@ -110,24 +252,31 @@ def run(repo):
     public = encoded(report)
     if len(public) > MAX_REPORT_BYTES:
         raise ValueError("public snapshot exceeds safe contents API limit")
-    data = {REPORT: public, STATE: encoded(state)}
+    state_data, archives = prepare_state(state)
+    data = {REPORT: public, STATE_GZ: state_data}
     if bars:
         bar_data = encoded(bars)
         if len(bar_data) > MAX_REPORT_BYTES:
             raise ValueError("bar coverage snapshot exceeds safe contents API limit")
         data[BARS] = bar_data
-    if sum(4 * ((len(value) + 2) // 3) for value in data.values()) > MAX_COMMIT_INPUT_BYTES:
+    if payload_size(data) > MAX_COMMIT_INPUT_BYTES:
         raise ValueError("discovery commit payload exceeds configured safety limit")
-    for attempt in range(5):
-        try:
-            return commit_files(repo, head, data, "Update cross-chain discovery snapshot")
-        except subprocess.CalledProcessError:
-            latest, current, _ = snapshot(repo)
-            if current != source:
-                raise ValueError("discovery state changed during collection")
-            if latest == head or attempt == 4:
-                raise
-            head = latest
+    present = existing_archives(repo, head, archives) if archives else set()
+    batch = {}
+    for name, content in archives.items():
+        if name in present:
+            continue
+        if payload_size({name: content}) > MAX_COMMIT_INPUT_BYTES:
+            raise ValueError("discovery archive exceeds configured safety limit")
+        if batch and payload_size({**batch, name: content}) > MAX_COMMIT_INPUT_BYTES:
+            head = publish_with_retry(repo, head, source, batch, "Stage discovery event archives")
+            batch = {}
+        batch[name] = content
+    if batch:
+        head = publish_with_retry(repo, head, source, batch, "Stage discovery event archives")
+    return publish_with_retry(repo, head, source, data, "Update cross-chain discovery snapshot",
+                              deletions=(STATE,) if source and source[0] == STATE else (),
+                              required_archives=archives)
 
 
 if __name__ == "__main__":

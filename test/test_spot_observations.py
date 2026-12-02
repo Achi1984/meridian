@@ -221,10 +221,11 @@ class ObservationTests(unittest.TestCase):
                 patch("publish_spot_discovery.collect", return_value=([row(1)], coverage)), \
                 patch("publish_spot_discovery.intervals", return_value={}), \
                 patch("publish_spot_discovery.build", return_value=(report, state)), \
+                patch("publish_spot_discovery.tree_entries", return_value={}), \
                 patch("publish_spot_discovery.commit_files", return_value="commit") as commit:
             self.assertEqual(run("owner/repo"), "commit")
             data = commit.call_args.args[2]
-            self.assertGreater(len(data["spot-discovery-state.json"]), 2_000_000)
+            self.assertIn("spot-discovery-state.json.gz", data)
             self.assertLess(sum(4 * ((len(v) + 2) // 3) for v in data.values()), 8_000_000)
             commit.reset_mock()
             with patch("publish_spot_discovery.MAX_COMMIT_INPUT_BYTES", 1000):
