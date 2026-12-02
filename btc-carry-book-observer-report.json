@@ -1,0 +1,31 @@
+{
+  "armedAt": null,
+  "config": {
+    "freshnessMs": 5000,
+    "offsetMs": 3600000,
+    "periodMs": 28800000,
+    "skewMs": 2000,
+    "spot": "BTC-USDT",
+    "swap": "BTC-USDT-SWAP",
+    "swapBtcPerContract": "0.01",
+    "version": 1,
+    "windowMs": 60000
+  },
+  "counts": {
+    "eligibleActions": 0,
+    "expectedDecisions": 0,
+    "idleDecisions": 0,
+    "matchedActions": 0,
+    "missedSlots": 0,
+    "partialCoverage": 0,
+    "unresolvedDecisions": 0,
+    "unresolvedQuotes": 0,
+    "unresolvedReferences": 0,
+    "validPairs": 0,
+    "zeroUsableDepth": 0
+  },
+  "createdAt": 1796200981029,
+  "label": "Prospective public OKX paper top-of-book observation \u2014 not fills or PnL",
+  "slots": [],
+  "start": 1796173200000
+}
