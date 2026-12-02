@@ -59,6 +59,7 @@ class DiscoveryTests(unittest.TestCase):
         rows, cov = collect(Pages(data), NOW)
         self.assertEqual(cov["status"], "partial")
         self.assertEqual(cov["duplicateIds"], ["coin-1"])
+        self.assertEqual(cov["rankCoverage"]["status"], "partial")
         self.assertEqual(cov["duplicateSymbols"]["s1"], ["coin-1", "coin-501"])
         self.assertEqual(len(rows), 999)
         data[1] = OSError("down")
@@ -150,6 +151,51 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(state["assets"]["coin-999"]["history"], missing_record_history)
         self.assertFalse(any(signal["type"] in ("new", "reentry") for signal in report["signals"]))
 
+    def test_stale_prices_do_not_block_verified_rank_membership(self):
+        data = pages()
+        data[1][10]["last_updated"] = iso(NOW - timedelta(hours=1))
+        data[2][4]["last_updated"] = None
+        del data[0][0]["current_price"]
+        for index, price in enumerate((float("nan"), float("inf"), 0, -1), start=1):
+            data[0][index]["current_price"] = price
+        rows, coverage = collect(Pages(data), NOW)
+        self.assertEqual(coverage["status"], "partial")
+        self.assertEqual(coverage["rankCoverage"]["status"], "complete")
+        report, state = build(rows, coverage, {}, None, NOW)
+        self.assertEqual(state["baselineAt"], iso(NOW))
+        self.assertEqual(report["assets"][0]["entry"], "baseline")
+        self.assertEqual(report["coverage"]["priceFreshness"],
+                         {"current": 993, "stale": 1, "unknown": 6})
+
+        incomplete = pages()
+        incomplete[3] = incomplete[3][:-1]
+        rows, coverage = collect(Pages(incomplete), NOW)
+        report, state = build(rows, coverage, {}, state, NOW)
+        self.assertEqual(coverage["rankCoverage"]["status"], "partial")
+        self.assertFalse(state["assets"]["coin-1000"]["absent"])
+        self.assertEqual(report["signals"], [])
+
+        old_page = pages()
+        old_page[3][-1]["id"] = "coin-1001"
+        rows, coverage = collect(Pages(old_page), NOW)
+        report, state = build(rows, coverage, {}, state, NOW + timedelta(minutes=31))
+        self.assertEqual(report["coverage"]["rankCoverage"]["status"], "partial")
+        self.assertFalse(state["assets"]["coin-1000"]["absent"])
+        self.assertEqual(report["signals"], [])
+
+        later = NOW + timedelta(minutes=32)
+        complete = pages(later)
+        complete[3][-1]["id"] = "coin-1001"
+        complete[0][0]["last_updated"] = iso(later - timedelta(hours=1))
+        rows, coverage = collect(Pages(complete), later)
+        report, state = build(rows, coverage, {}, state, later)
+        self.assertEqual(coverage["status"], "partial")
+        self.assertEqual(coverage["rankCoverage"]["status"], "complete")
+        self.assertTrue(state["assets"]["coin-1000"]["absent"])
+        self.assertEqual(next(a for a in report["assets"] if a["id"] == "coin-1001")["entry"], "new")
+        self.assertEqual([(signal["id"], signal["type"]) for signal in report["signals"]],
+                         [("coin-1001", "new")])
+
     def test_malformed_page_shapes_are_explicit_and_bounded(self):
         data = pages()
         data[3] = {"unexpected": "sentinel-payload-value"}
@@ -237,6 +283,7 @@ class DiscoveryTests(unittest.TestCase):
         rows, cov = collect(Pages(pages()), NOW)
         report, state = build(rows, cov, {}, state, NOW + timedelta(minutes=31))
         self.assertEqual(report["coverage"]["status"], "partial")
+        self.assertEqual(report["coverage"]["rankCoverage"]["status"], "partial")
         self.assertEqual(report["coverage"]["pages"][0]["status"], "stale")
 
     def test_multiday_movement_and_bounded_public_payload(self):
