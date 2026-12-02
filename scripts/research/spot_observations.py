@@ -383,11 +383,11 @@ def intervals(client, assets, state, now=None):
             new_venue = (isinstance(checked_venues, list) and bool(set(venues) - set(checked_venues))
                          or checked_venues is None and not cached.get("market") and "okx" in venues)
             migration = (cached.get("mappingVersion") != MAPPING_VERSION and "okx" in venues
-                         and (not cached.get("market") or
+                         and (checked_venues is None or not cached.get("market") or
                               isinstance(checked_venues, list) and "okx" in checked_venues or
                               any(isinstance(m, dict) and m.get("identitySource") == "coingecko-okx-ticker"
                                   for m in choices)))
-            if (checked and timedelta(0) <= now - checked < ttl
+            if (checked and timedelta(0) <= clock() - checked < ttl
                     and not new_venue and not migration
                     and (not cached.get("market") or any(verified(m) for m in choices))):
                 continue

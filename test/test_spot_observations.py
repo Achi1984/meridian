@@ -260,6 +260,31 @@ class ObservationTests(unittest.TestCase):
         found = intervals(OKXProvider(), [row(1)], state, NOW)
         self.assertEqual(found["coin-1"]["market"]["identitySource"], "coingecko-okex-ticker")
 
+    def test_legacy_positive_binance_mapping_is_refreshed_for_okx(self):
+        old = {"exchange": "binance", "symbol": "S1USDT", "base": "S1", "quote": "USDT",
+               "identitySource": "coingecko-binance-ticker", "observedAt": iso(NOW)}
+        state = {"observations": {"markets": {"coin-1": {"checkedAt": iso(NOW), "market": old}}}}
+        provider = DualProvider()
+        intervals(provider, [row(1)], state, NOW)
+        entry = state["observations"]["markets"]["coin-1"]
+        self.assertEqual([m["exchange"] for m in entry["candidates"]], ["binance", "okx"])
+        self.assertEqual(entry["mappingVersion"], 2)
+        self.assertEqual(sum(root == CG for root, _, _ in provider.calls), 1)
+
+    def test_mapping_refreshed_during_scan_is_not_requested_twice(self):
+        class AdvancingDateTime(datetime):
+            ticks = 0
+
+            @classmethod
+            def now(cls, tz=None):
+                cls.ticks += 1
+                return NOW + timedelta(seconds=cls.ticks)
+
+        provider = OKXProvider()
+        with patch("spot_observations.datetime", AdvancingDateTime):
+            intervals(provider, [row(1)], {})
+        self.assertEqual(sum(root == CG for root, _, _ in provider.calls), 1)
+
     def test_fallback_uses_original_history_and_persists_only_winner(self):
         provider = DualProvider()
         end = int(NOW.timestamp() * 1000)
