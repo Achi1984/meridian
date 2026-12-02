@@ -42,6 +42,11 @@ results use the fixture engine's modeled 10 bp fee plus 10 bp adverse impact
 per side; recorded replay reuses the forward engine's modeled 20 bp fee per
 side. Neither cost model is a verified venue fee.
 
+To build the bundle directly from a local data-branch checkout, follow the
+[Scout exporter instructions](../docs/spot-discovery.md#scout-offline-recorded-holding-replay).
+The manifest records the requested interval and the earlier checkpoint history
+needed to reproduce its starting positions.
+
 For a native forward run, download the original
 `emerging-spot-paper-depth-<sha256>.json.gz` from the exact paper-report
 commit. Keep the content-addressed basename. Add a `depthPin` alongside
@@ -52,3 +57,18 @@ Run the same `--recorded <manifest.json>` command above, starting at an
 archive containing the initial checkpoint and supplying subsequent runs in
 order. Unavailable observations and successful runs without a quote are
 included in the comparison.
+
+For a large recorded manifest, write per-slot coverage and excluded events to a
+separate JSONL file while keeping the summary compact:
+
+```sh
+node scripts/emerging-spot-paper/run.mjs --recorded manifest.json --details-jsonl slots.jsonl > summary.json
+```
+
+The details path must be new. It becomes visible after the entire manifest
+validates, so a failed run can be retried with the same output path.
+
+Large summaries count missing five-minute publication slots between the first
+and last timestamped slot. If any snapshot lacks an explicit slot timestamp,
+the missing-slot count is null. Horizon coverage measures elapsed time. Mature
+paired entries and realized exits are reported separately for each strategy.

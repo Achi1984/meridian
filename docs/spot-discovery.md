@@ -280,8 +280,8 @@ export without fetching or changing that checkout:
 node scripts/emerging-spot-paper/export-recorded.mjs \
   --repo /path/to/local/meridian \
   --revision paper-dashboard-data \
-  --start 2026-12-01T00:00:00Z \
-  --end 2026-12-02T23:59:59Z \
+  --start 2026-12-02T20:10:00Z \
+  --end 2026-12-02T20:25:00Z \
   --output /path/outside/source/scout-bundle
 node scripts/emerging-spot-paper/run.mjs --recorded /path/outside/source/scout-bundle/manifest.json
 ```
@@ -313,20 +313,15 @@ how that earlier state arose.
 The exporter streams its history and manifest index and supports more than
 2,048 publications, bounded by individual file sizes and a 64 MB serialized
 incremental replay-state limit; it verifies each native run as it exports.
-The recorded replay in this checkout predates open PR #1918
-(`7364062649a3d911555554f3e68060c946d8e32b`): it loads the entire bundle and
-rejects manifests over 2,048 snapshots. Long-bundle replay depends on that
-separate improvement; do not infer that this checkout can consume it. No network or
-trading calls are made. The source must have all required commits and blobs
+The recorded CLI processes longer bundles incrementally and can stream slot details
+to a separate file with `--details-jsonl <new-file>`. The source must have all required commits and blobs
 locally; shallow or partial histories may not contain the necessary prefix.
-The long-window replay integration must also count repeated discovery slots as
-zero gaps, not as missing scanner slots; verify this in #1918 before using its
-gap metrics on these bundles.
-Repeated matching exports verify existing files and resume incomplete writes;
-different inputs or conflicting files are refused. Concurrent writers are
-rejected by `.export.lock`. After an interrupted process, remove that lock
-**only after confirming no exporter is still using the bundle**, then rerun the
-same command. A completed `manifest.json` is written last.
+A completed export appears as a directory containing `manifest.json`. Its
+`actualWindow.requestedSnapshots` and `prefixSnapshots` distinguish the
+requested publications from the earlier ones needed for replay. Repeating the
+same command verifies the completed bundle. After an interruption, repeat the
+command with the same destination. A force-killed process can leave a temporary
+sibling directory, but that directory is never used as a completed export.
 
 Run focused tests: `node --test test/spot-discovery.test.js` (scanner,
 classification, observation and publisher Python suites). The publisher suite

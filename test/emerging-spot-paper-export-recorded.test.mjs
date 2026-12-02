@@ -1,8 +1,9 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {execFileSync} from "node:child_process";
-import {mkdir, readFile, rm, writeFile} from "node:fs/promises";
+import {mkdir, readFile, readdir, rm, writeFile} from "node:fs/promises";
 import path from "node:path";
+import {pathToFileURL} from "node:url";
 import {createForwardState, advanceForwardPaper} from "../scripts/emerging-spot-paper/forward.mjs";
 import {decodeRecordedDepthArchive, encodeRecordedDepthArchive} from "../scripts/emerging-spot-paper/recorded-replay.mjs";
 
@@ -94,6 +95,8 @@ test("offline Git export keeps a checkpoint prefix, skips retries and unrelated 
   assert.equal(exported.revision, revision);
   assert.equal(exported.checkpointCommit, initialPublication);
   assert.equal(exported.actualWindow.snapshots, 5);
+  assert.equal(exported.actualWindow.requestedSnapshots, 4);
+  assert.equal(exported.actualWindow.prefixSnapshots, 1);
   assert.equal(exported.actualWindow.first.paperGeneratedAt, base + 2000);
   const manifest = JSON.parse(await readFile(path.join(output, "manifest.json")));
   assert.equal(manifest.snapshots[0].paperPin.commitSha, initialPublication);
@@ -124,15 +127,6 @@ test("offline Git export keeps a checkpoint prefix, skips retries and unrelated 
   await mkdir(path.join(output, ".export.lock"));
   assert.throws(() => execFileSync(process.execPath, command, {stdio: "pipe"}), /EXPORT_LOCKED/);
   await rm(path.join(output, ".export.lock"), {recursive: true});
-  const subdir = path.join(repo, "nested");
-  await mkdir(subdir);
-  const inside = path.join(repo, "inside-bundle");
-  const unsafeCommand = command.slice();
-  unsafeCommand[unsafeCommand.indexOf("--repo") + 1] = subdir;
-  unsafeCommand[unsafeCommand.indexOf("--output") + 1] = inside;
-  assert.throws(() => execFileSync(process.execPath, unsafeCommand, {stdio: "pipe"}),
-    /OUTPUT_MUST_BE_OUTSIDE_SOURCE/);
-  await assert.rejects(readFile(path.join(inside, "manifest.json")), {code: "ENOENT"});
   const bare = path.join(root, "bare.git");
   execFileSync("git", ["init", "--bare", "--quiet", bare]);
   execFileSync("git", ["--git-dir", bare, "fetch", "--quiet", "--no-tags",
@@ -157,6 +151,39 @@ test("offline Git export keeps a checkpoint prefix, skips retries and unrelated 
     /OUTPUT_MUST_BE_OUTSIDE_SOURCE/);
   assert.equal(git("status", "--porcelain"), status);
   assert.equal(git("rev-parse", "HEAD"), revision);
+  // A shallow reader has the paper files but cannot reconstruct the first native checkpoint.
+  const shallow = path.join(root, "shallow");
+  execFileSync("git", ["clone", "-q", "--depth=3", pathToFileURL(repo).href, shallow]);
+  const shallowArgs = command.slice();
+  shallowArgs[shallowArgs.indexOf("--repo") + 1] = shallow;
+  shallowArgs[shallowArgs.indexOf("--start") + 1] = new Date(base + 2_600_000).toISOString();
+  shallowArgs[shallowArgs.indexOf("--output") + 1] = path.join(root, "shallow-bundle");
+  assert.throws(() => execFileSync(process.execPath, shallowArgs, {stdio: "pipe"}),
+    /MISSING_INITIAL_CHECKPOINT|MISSING_DEPTH_PREFIX_OR_GAP/);
+  await assert.rejects(readdir(path.join(root, "shallow-bundle")), {code: "ENOENT"});
+
+  // Never claim a pre-existing, unrelated directory as an interrupted bundle.
+  const occupied = path.join(root, "occupied");
+  await mkdir(occupied);
+  await writeFile(path.join(occupied, "keep.txt"), "keep");
+  const occupiedArgs = command.slice();
+  occupiedArgs[occupiedArgs.indexOf("--output") + 1] = occupied;
+  assert.throws(() => execFileSync(process.execPath, occupiedArgs, {stdio: "pipe"}), /OUTPUT_DIRECTORY_NOT_EMPTY/);
+  assert.deepEqual(await readdir(occupied), ["keep.txt"]);
+  assert.equal(await readFile(path.join(occupied, "keep.txt"), "utf8"), "keep");
+
+  const fork = path.join(root, "retry-source");
+  git("worktree", "add", "-q", "--detach", fork, manifest.snapshots.at(-1).paperPin.commitSha);
+  const retryReport = JSON.parse(await readFile(path.join(fork, "emerging-spot-paper.json")));
+  retryReport.counts.detected += 1;
+  await writeFile(path.join(fork, "emerging-spot-paper.json"), JSON.stringify(retryReport));
+  execFileSync("git", ["-C", fork, "commit", "-qam", "conflicting retry"]);
+  const retryArgs = command.slice();
+  retryArgs[retryArgs.indexOf("--repo") + 1] = fork;
+  retryArgs[retryArgs.indexOf("--output") + 1] = path.join(root, "conflicting-bundle");
+  assert.throws(() => execFileSync(process.execPath, retryArgs, {stdio: "pipe"}), /CONFLICTING_RETRY/);
+  await assert.rejects(readdir(path.join(root, "conflicting-bundle")), {code: "ENOENT"});
+
   const failed = command.slice();
   failed[failed.indexOf("--start") + 1] = "2026-01-01";
   assert.throws(() => execFileSync(process.execPath, failed, {stdio: "pipe"}), /START_AND_END_MUST_BE_EXPLICIT_UTC/);
@@ -191,4 +218,27 @@ test("offline Git export keeps a checkpoint prefix, skips retries and unrelated 
   missingCommand[missingCommand.indexOf("--start") + 1] = new Date(at + 3000).toISOString();
   missingCommand[missingCommand.indexOf("--end") + 1] = new Date(at + 3000).toISOString();
   assert.throws(() => execFileSync(process.execPath, missingCommand, {stdio: "pipe"}), /MISSING_EVIDENCE: emerging-spot-paper-depth-/);
+});
+
+test("an exporter invoked from a subdirectory protects the whole source working tree", async t => {
+  const root = path.resolve(`.recorded-export-path-test-${process.pid}`);
+  await mkdir(root);
+  t.after(() => rm(root, {recursive: true, force: true}));
+  const main = path.join(root, "main");
+  execFileSync("git", ["init", "-q", main]);
+  execFileSync("git", ["-C", main, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+    "commit", "-qm", "root", "--allow-empty"]);
+  const linked = path.join(root, "linked");
+  execFileSync("git", ["-C", main, "worktree", "add", "-q", "--detach", linked, "HEAD"]);
+  for (const worktree of [main, linked]) {
+    const subdir = path.join(worktree, "nested");
+    await mkdir(subdir);
+    const original = await readdir(worktree);
+    const target = path.join(worktree, "new-bundle");
+    assert.throws(() => execFileSync(process.execPath,
+      ["scripts/emerging-spot-paper/export-recorded.mjs", "--repo", subdir, "--revision", "HEAD",
+       "--start", "2026-01-01T00:00:00Z", "--end", "2026-01-02T00:00:00Z", "--output", target],
+      {stdio: "pipe"}), /OUTPUT_MUST_BE_OUTSIDE_SOURCE/);
+    assert.deepEqual(await readdir(worktree), original);
+  }
 });

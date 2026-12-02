@@ -1,6 +1,7 @@
 import {execFileSync, spawn} from "node:child_process";
+import {createReadStream} from "node:fs";
 import {createHash} from "node:crypto";
-import {lstat, mkdir, open, readFile, realpath, rename, rmdir, unlink, writeFile} from "node:fs/promises";
+import {lstat, mkdtemp, open, opendir, readFile, realpath, rename, rm, unlink, writeFile} from "node:fs/promises";
 import path from "node:path";
 import {createInterface} from "node:readline";
 import {pathToFileURL} from "node:url";
@@ -17,7 +18,8 @@ const DEPTH = /^emerging-spot-paper-depth-[a-f0-9]{64}\.json\.gz$/;
 const MAX_FILE = 8_000_000;
 const MAX_REPLAY_STATE = 64_000_000;
 const env = {...process.env, GIT_OPTIONAL_LOCKS: "0", GIT_NO_REPLACE_OBJECTS: "1",
-  GIT_NO_LAZY_FETCH: "1", GIT_TERMINAL_PROMPT: "0"};
+  GIT_NO_LAZY_FETCH: "1", GIT_ALLOW_PROTOCOL: "", GIT_TERMINAL_PROMPT: "0"};
+for (const key of ["GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE"]) delete env[key];
 const digest = bytes => createHash("sha256").update(bytes).digest("hex");
 const within = (child, parent) => child === parent || child.startsWith(parent + path.sep);
 const milliseconds = value => {
@@ -25,12 +27,11 @@ const milliseconds = value => {
   return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : null;
 };
 
-function git(repo, ...args) {
-  return execFileSync("git", [...gitLocation(repo), ...args],
-    {env, maxBuffer: MAX_FILE + 1024, stdio: ["ignore", "pipe", "pipe"]});
-}
-
 const gitLocation = repo => repo.bare ? ["--git-dir", repo.path] : ["-C", repo.path];
+
+function git(repo, ...args) {
+  return execFileSync("git", [...gitLocation(repo), ...args], {env, stdio: ["ignore", "pipe", "pipe"], maxBuffer: MAX_FILE + 1024});
+}
 
 function blob(repo, commit, file) {
   const spec = `${commit}:${file}`;
@@ -160,175 +161,221 @@ export async function exportRecorded({repo, revision, start, end, output}) {
   const from = utc(start), to = utc(end);
   if (from > to) throw new Error("START_AFTER_END");
   const source = {path: await realpath(repo), bare: false};
-  let bare;
   try {
-    bare = git(source, "rev-parse", "--is-bare-repository").toString().trim();
+    source.bare = git(source, "rev-parse", "--is-bare-repository").toString().trim() === "true";
   } catch {
+    // When safe.bareRepository=explicit, honor the explicitly supplied Git directory.
     source.bare = true;
-    bare = git(source, "rev-parse", "--is-bare-repository").toString().trim();
-    if (bare !== "true") throw new Error("INVALID_GIT_REPOSITORY");
+    if (git(source, "rev-parse", "--is-bare-repository").toString().trim() !== "true") {
+      throw new Error("INVALID_GIT_REPOSITORY");
+    }
   }
-  if (bare !== "true" && bare !== "false") throw new Error("INVALID_GIT_REPOSITORY");
-  source.bare = bare === "true";
   const resolved = git(source, "rev-parse", "--verify", "--end-of-options", `${revision}^{commit}`).toString().trim();
   if (!SHA.test(resolved)) throw new Error("REVISION_MUST_RESOLVE_TO_SHA1_COMMIT");
-  const worktree = bare === "false"
-    ? await realpath(git(source, "rev-parse", "--show-toplevel").toString().trim())
-    : null;
   const gitDir = await realpath(git(source, "rev-parse", "--absolute-git-dir").toString().trim());
   const commonDir = await realpath(path.resolve(source.path, git(source, "rev-parse", "--git-common-dir").toString().trim()));
   const parent = await realpath(path.dirname(path.resolve(output)));
-  const dest = path.join(parent, path.basename(path.resolve(output)));
-  if ([source.path, worktree, gitDir, commonDir].filter(Boolean)
-    .some(dir => within(dest, dir) || within(dir, dest))) {
+  const target = path.join(parent, path.basename(path.resolve(output)));
+  // Git can be invoked from a subdirectory, a linked checkout or its administrative
+  // directory. Protect every registered worktree as well as the object store.
+  const protectedRoots = [source.path, gitDir, commonDir];
+  const worktrees = git(source, "worktree", "list", "--porcelain", "-z").toString().split("\0");
+  for (const field of worktrees) {
+    if (field.startsWith("worktree ")) {
+      const root = field.slice("worktree ".length);
+      protectedRoots.push(await realpath(root).catch(() => path.resolve(root)));
+    }
+  }
+  if (protectedRoots.some(dir => within(target, dir) || within(dir, target))) {
     throw new Error("OUTPUT_MUST_BE_OUTSIDE_SOURCE");
   }
-
-  await mkdir(dest, {recursive: false}).catch(error => { if (error.code !== "EEXIST") throw error; });
-  if (await realpath(dest) !== dest) throw new Error("OUTPUT_SYMLINK_NOT_ALLOWED");
-  const lock = path.join(dest, ".export.lock");
-  try { await mkdir(lock); } catch (error) {
-    if (error.code === "EEXIST") throw new Error("EXPORT_LOCKED: another export is active or a stale .export.lock requires manual removal");
-    throw error;
-  }
-  try {
   const marker = Buffer.from(JSON.stringify({schemaVersion: 1, revision: resolved, start, end}) + "\n");
-  // A nonempty directory without our marker is never adopted.
-  const {readdir} = await import("node:fs/promises");
-  const names = await readdir(dest);
-  if (!names.includes(".export.json") &&
-      names.some(name => name !== ".export.lock" && name !== ".export.json.part")) {
-    throw new Error("OUTPUT_DIRECTORY_NOT_EMPTY");
-  }
-  await atomicFile(dest, ".export.json", marker);
-
-  const indexPath = path.join(dest, ".commits.jsonl.part");
-  await indexPublications(source, resolved, indexPath);
-  // Find the latest native checkpoint at or before the first requested publication.
-  let checkpoint = null, first = null, previousArchive = null, previousPublication = null;
-  for await (const commit of publications(indexPath)) {
-    const row = publication(source, commit);
-    if (!row || row.paper.generatedAt > to) continue;
-    let depth;
-    try { depth = depthFor(source, row); } catch (error) {
-      if (row.paper.generatedAt >= from) throw error;
-      continue;
+  async function checkTarget() {
+    const info = await lstat(target).catch(error => {
+      if (error.code !== "ENOENT") throw error;
+      return null;
+    });
+    if (!info) return false;
+    if (!info.isDirectory()) throw new Error("OUTPUT_SYMLINK_OR_NON_DIRECTORY");
+    let any = false;
+    let hasMarker = false;
+    for await (const entry of await opendir(target)) {
+      any = true;
+      if (entry.name === ".export.lock") throw new Error("EXPORT_LOCKED");
+      if (entry.name === ".export.json") hasMarker = true;
     }
-    if (depth.name === previousArchive) {
-      if (!isDeepStrictEqual(previousPublication, row.paper)) throw new Error(`CONFLICTING_RETRY: ${commit}`);
-      continue;
-    }
-    previousArchive = depth.name;
-    previousPublication = row.paper;
-    if (depth.archive.checkpoint && depth.archive.previousArchive === null) checkpoint = commit;
-    if (row.paper.generatedAt >= from) { first = commit; break; }
+    if (!any) return false;
+    if (!hasMarker) throw new Error("OUTPUT_DIRECTORY_NOT_EMPTY");
+    const markerFile = path.join(target, ".export.json");
+    const metadata = await lstat(markerFile);
+    if (!metadata.isFile() || metadata.size !== marker.length ||
+        !(await readFile(markerFile)).equals(marker)) throw new Error("OUTPUT_CONFLICT: .export.json");
+    return true;
   }
-  if (!first) throw new Error("NO_PAPER_PUBLICATIONS_IN_REQUESTED_WINDOW");
-  if (!checkpoint) throw new Error(`MISSING_INITIAL_CHECKPOINT: no native checkpoint at or before ${first}`);
-
-  const entries = path.join(dest, ".snapshots.jsonl.part");
-  await unlink(entries).catch(error => { if (error.code !== "ENOENT") throw error; });
-  const stream = await open(entries, "wx");
-  let active = false, previous = null, previousPaper = null;
-  let replayState, priorTimes = null;
-  let count = 0, actualFirst = null, actualLast = null;
+  await checkTarget();
+  // Each writer has private staging. A killed writer can leave temporary files,
+  // but cannot expose a partial bundle or block the next export.
+  const dest = await mkdtemp(path.join(parent, ".recorded-export-"));
   try {
-    for await (const commit of publications(indexPath)) {
-      if (commit === checkpoint) active = true;
-      if (!active) continue;
-      const row = publication(source, commit);
-      if (!row) continue;
-      if (row.paper.generatedAt > to) continue;
-      const depth = depthFor(source, row);
-      if (previous === depth.name) {
-        if (!isDeepStrictEqual(previousPaper, row.paper)) throw new Error(`CONFLICTING_RETRY: ${commit}`);
-        continue;
-      }
-      if (previous === null ? !(depth.archive.checkpoint && depth.archive.previousArchive === null) :
-        depth.archive.previousArchive !== previous || depth.archive.checkpoint !== null) {
-        throw new Error(`MISSING_DEPTH_PREFIX_OR_GAP: ${commit} expected ${previous}, found ${depth.archive.previousArchive}`);
-      }
-      const discoveryCommit = row.paper.source.generation;
-      if (spawnAncestor(source, discoveryCommit, commit) === false) {
-        throw new Error(`DISCOVERY_NOT_ANCESTOR: ${discoveryCommit} ${commit}`);
-      }
-      const discoveryBlob = blob(source, discoveryCommit, DISCOVERY);
-      const discovery = JSON.parse(discoveryBlob.bytes);
-      const observed = milliseconds(discovery.observedAt);
-      const discoveryTime = committedAt(source, discoveryCommit);
-      const paperTime = committedAt(source, commit);
-      if (observed > Date.parse(discoveryTime) + 999 || Date.parse(discoveryTime) > Date.parse(paperTime) ||
-          row.paper.generatedAt < observed || row.paper.generatedAt > Date.parse(paperTime) + 999) {
-        throw new Error(`PUBLICATION_TIME_MISMATCH: ${commit}`);
-      }
-      const discoveryName = `discovery-${discoveryBlob.sha}.json.gz`;
-      const paperName = `paper-${row.paperBlob.sha}.json.gz`;
-      await atomicFile(dest, discoveryName, gzipSync(discoveryBlob.bytes));
-      await atomicFile(dest, paperName, gzipSync(row.paperBlob.bytes));
-      await atomicFile(dest, depth.name, depth.data.bytes);
-      const entry = {
-        discoveryPin: pin(discoveryCommit, discoveryTime, discoveryBlob, discoveryName),
-        paperPin: pin(commit, paperTime, row.paperBlob, paperName),
-        depthPin: pin(commit, paperTime, depth.data, depth.name)
-      };
-      try {
-        priorTimes = validateSnapshotPair({...entry, discovery, paper: row.paper,
-          nativeDepth: depth.archive}, priorTimes, {});
-        replayState = replayRecordedDepth(depth.archive, replayState).state;
-        if (Buffer.byteLength(JSON.stringify(replayState)) > MAX_REPLAY_STATE) {
-          throw new Error("REPLAY_STATE_LIMIT_EXCEEDED");
+    await atomicFile(dest, ".export.json", marker);
+
+    const indexPath = path.join(dest, ".commits.jsonl.part");
+    await indexPublications(source, resolved, indexPath);
+    // Find the latest native checkpoint at or before the first requested publication.
+    let checkpoint = null, checkpointTime = null, first = null;
+    const newestFirst = createReadStream(indexPath);
+    try {
+      for await (const commit of createInterface({input: newestFirst, crlfDelay: Infinity})) {
+        const row = publication(source, commit);
+        if (!row || row.paper.generatedAt > to) continue;
+        if (checkpoint && row.paper.generatedAt < checkpointTime) {
+          if (row.paper.generatedAt >= from) {
+            throw new Error(`MISSING_NATIVE_DEPTH_PREFIX: requested publication ${commit} predates checkpoint ${checkpoint}`);
+          }
+          break;
         }
-      } catch (error) {
-        throw new Error(`REPLAY_INCOMPATIBLE: ${commit}: ${error.message}`);
+        if (!first && row.paper.generatedAt < from) break;
+        const depth = depthFor(source, row);
+        if (row.paper.generatedAt >= from) first = commit;
+        if (depth.archive.checkpoint && depth.archive.previousArchive === null) {
+          // A formatting-only republication can refer to the same checkpoint.
+          // Pin it at the original commit that introduced its immutable archive.
+          checkpoint = git(source, "log", "-1", "--first-parent", "--diff-filter=A",
+            "--format=%H", commit, "--", depth.name).toString().trim();
+          if (!SHA.test(checkpoint)) throw new Error(`MISSING_INITIAL_CHECKPOINT: ${commit}`);
+          checkpointTime = row.paper.generatedAt;
+          if (checkpointTime <= from) break;
+        }
       }
-      await stream.writeFile(JSON.stringify(entry) + "\n");
-      previous = depth.name;
-      previousPaper = row.paper;
-      actualFirst ??= {observedAt: observed, paperGeneratedAt: row.paper.generatedAt, commit};
-      actualLast = {observedAt: observed, paperGeneratedAt: row.paper.generatedAt, commit};
-      count++;
+    } finally { newestFirst.destroy(); }
+    if (!first) throw new Error("NO_PAPER_PUBLICATIONS_IN_REQUESTED_WINDOW");
+    if (!checkpoint) throw new Error(`MISSING_INITIAL_CHECKPOINT: no native checkpoint at or before ${first}`);
+
+    const entries = path.join(dest, ".snapshots.jsonl.part");
+    await unlink(entries).catch(error => { if (error.code !== "ENOENT") throw error; });
+    const stream = await open(entries, "wx");
+    let active = false, previous = null, previousPaper = null;
+    let replayState, priorTimes = null;
+    let count = 0, prefixSnapshots = 0, actualFirst = null, actualLast = null;
+    try {
+      for await (const commit of publications(indexPath)) {
+        if (commit === checkpoint) active = true;
+        if (!active) continue;
+        const row = publication(source, commit);
+        if (!row) continue;
+        if (row.paper.generatedAt > to) continue;
+        const depth = depthFor(source, row);
+        if (previous === depth.name) {
+          if (!isDeepStrictEqual(previousPaper, row.paper)) throw new Error(`CONFLICTING_RETRY: ${commit}`);
+          continue;
+        }
+        if (previous === null ? !(depth.archive.checkpoint && depth.archive.previousArchive === null) :
+          depth.archive.previousArchive !== previous || depth.archive.checkpoint !== null) {
+          throw new Error(`MISSING_DEPTH_PREFIX_OR_GAP: ${commit} expected ${previous}, found ${depth.archive.previousArchive}`);
+        }
+        const discoveryCommit = row.paper.source.generation;
+        if (spawnAncestor(source, discoveryCommit, commit) === false) {
+          throw new Error(`DISCOVERY_NOT_ANCESTOR: ${discoveryCommit} ${commit}`);
+        }
+        const discoveryBlob = blob(source, discoveryCommit, DISCOVERY);
+        const discovery = JSON.parse(discoveryBlob.bytes);
+        const observed = milliseconds(discovery.observedAt);
+        const discoveryTime = committedAt(source, discoveryCommit);
+        const paperTime = committedAt(source, commit);
+        if (observed > Date.parse(discoveryTime) + 999 || Date.parse(discoveryTime) > Date.parse(paperTime) ||
+            row.paper.generatedAt < observed || row.paper.generatedAt > Date.parse(paperTime) + 999) {
+          throw new Error(`PUBLICATION_TIME_MISMATCH: ${commit}`);
+        }
+        const discoveryName = `discovery-${discoveryBlob.sha}.json.gz`;
+        const paperName = `paper-${row.paperBlob.sha}.json.gz`;
+        await atomicFile(dest, discoveryName, gzipSync(discoveryBlob.bytes));
+        await atomicFile(dest, paperName, gzipSync(row.paperBlob.bytes));
+        await atomicFile(dest, depth.name, depth.data.bytes);
+        const entry = {
+          discoveryPin: pin(discoveryCommit, discoveryTime, discoveryBlob, discoveryName),
+          paperPin: pin(commit, paperTime, row.paperBlob, paperName),
+          depthPin: pin(commit, paperTime, depth.data, depth.name)
+        };
+        try {
+          priorTimes = validateSnapshotPair({...entry, discovery, paper: row.paper,
+            nativeDepth: depth.archive}, priorTimes, {});
+          const replayed = replayRecordedDepth(depth.archive, replayState);
+          replayState = replayed.state;
+          for (const key of ["source", "counts", "arms"]) {
+            if (!isDeepStrictEqual(replayed.report[key], row.paper[key])) {
+              throw new Error(`FORWARD_REPORT_MISMATCH: ${key}`);
+            }
+          }
+          if (Buffer.byteLength(JSON.stringify(replayState)) > MAX_REPLAY_STATE) {
+            throw new Error("REPLAY_STATE_LIMIT_EXCEEDED");
+          }
+        } catch (error) {
+          throw new Error(`REPLAY_INCOMPATIBLE: ${commit}: ${error.message}`);
+        }
+        await stream.writeFile(JSON.stringify(entry) + "\n");
+        previous = depth.name;
+        previousPaper = row.paper;
+        actualFirst ??= {observedAt: observed, paperGeneratedAt: row.paper.generatedAt, commit};
+        actualLast = {observedAt: observed, paperGeneratedAt: row.paper.generatedAt, commit};
+        if (row.paper.generatedAt < from) prefixSnapshots++;
+        count++;
+      }
+    } finally { await stream.close(); }
+    if (!count || count === prefixSnapshots) throw new Error("NO_EXPORTABLE_PUBLICATIONS");
+    // Assemble the potentially long manifest by streaming the on-disk index.
+    const manifestPart = path.join(dest, "manifest.json.part");
+    await unlink(manifestPart).catch(error => { if (error.code !== "ENOENT") throw error; });
+    const manifest = await open(manifestPart, "wx");
+    const actualWindow = {first: actualFirst, last: actualLast, snapshots: count,
+      requestedSnapshots: count - prefixSnapshots, prefixSnapshots};
+    try {
+      const metadata = {schemaVersion: 1, branch: "paper-dashboard-data", revision: resolved,
+        requestedWindow: {start, end, basis: "paper.generatedAt", inclusive: true},
+        actualWindow,
+        checkpointCommit: checkpoint,
+        preCheckpointEvidence: "checkpoint_state_only_history_not_archived"};
+      await manifest.writeFile(JSON.stringify(metadata).slice(0, -1) + ',"snapshots":[\n');
+
+      let separator = "";
+      for await (const line of createInterface({input: createReadStream(entries), crlfDelay: Infinity})) {
+        await manifest.writeFile(separator + line);
+        separator = ",\n";
+      }
+      await manifest.writeFile("\n]}\n");
+    } finally { await manifest.close(); }
+    if ((await lstat(manifestPart)).size > 64_000_000) throw new Error("RECORDED_MANIFEST_TOO_LARGE");
+    await rename(manifestPart, path.join(dest, "manifest.json"));
+    await unlink(entries);
+    await unlink(indexPath);
+    async function verifyExisting() {
+      for await (const {name} of await opendir(dest)) {
+        const file = path.join(target, name);
+        const incoming = path.join(dest, name);
+        const info = await lstat(file);
+        if (!info.isFile() || info.size !== (await lstat(incoming)).size ||
+            await fileDigest(file) !== await fileDigest(incoming)) {
+          throw new Error(`OUTPUT_CONFLICT: ${name}`);
+        }
+      }
     }
-  } finally { await stream.close(); }
-  if (!count) throw new Error("NO_EXPORTABLE_PUBLICATIONS");
-  // Assemble the potentially long manifest by streaming the on-disk index.
-  const manifestPart = path.join(dest, "manifest.json.part");
-  await unlink(manifestPart).catch(error => { if (error.code !== "ENOENT") throw error; });
-  const manifest = await open(manifestPart, "wx");
-  try {
-    const metadata = {schemaVersion: 1, branch: "paper-dashboard-data", revision: resolved,
-      requestedWindow: {start, end, basis: "paper.generatedAt", inclusive: true},
-      actualWindow: {first: actualFirst, last: actualLast, snapshots: count},
-      checkpointCommit: checkpoint,
-      preCheckpointEvidence: "checkpoint_state_only_history_not_archived"};
-    await manifest.writeFile(JSON.stringify(metadata).slice(0, -1) + ',"snapshots":[\n');
-    const {createReadStream} = await import("node:fs");
-    let separator = "";
-    for await (const line of createInterface({input: createReadStream(entries), crlfDelay: Infinity})) {
-      await manifest.writeFile(separator + line);
-      separator = ",\n";
+    if (await checkTarget()) {
+      await verifyExisting();
+    } else {
+      try { await rename(dest, target); }
+      catch (error) {
+        if (!["EEXIST", "ENOTEMPTY"].includes(error.code) || !(await checkTarget())) throw error;
+        await verifyExisting();
+      }
     }
-    await manifest.writeFile("\n]}\n");
-  } finally { await manifest.close(); }
-  const manifestTarget = path.join(dest, "manifest.json");
-  // Repeated exports are safe; only identical completed manifests may be reused.
-  try {
-    const {createHash: hash} = await import("node:crypto");
-    const {createReadStream} = await import("node:fs");
-    async function fileDigest(file) {
-      const h = hash("sha256");
-      for await (const chunk of createReadStream(file)) h.update(chunk);
-      return h.digest("hex");
-    }
-    if (await fileDigest(manifestTarget) !== await fileDigest(manifestPart)) throw new Error("OUTPUT_CONFLICT: manifest.json");
-    await unlink(manifestPart);
-  } catch (error) {
-    if (error.code !== "ENOENT") throw error;
-    await rename(manifestPart, manifestTarget);
-  }
-  await unlink(entries);
-  await unlink(indexPath);
-  return {revision: resolved, checkpointCommit: checkpoint, actualWindow: {first: actualFirst, last: actualLast, snapshots: count}};
-  } finally { await rmdir(lock); }
+    return {revision: resolved, checkpointCommit: checkpoint, actualWindow};
+  } finally { await rm(dest, {recursive: true, force: true}); }
+}
+
+async function fileDigest(file) {
+  const hash = createHash("sha256");
+  for await (const chunk of createReadStream(file)) hash.update(chunk);
+  return hash.digest("hex");
+
 }
 
 function spawnAncestor(repo, ancestor, commit) {
