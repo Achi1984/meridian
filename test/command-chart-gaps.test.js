@@ -51,3 +51,45 @@ test('a null-only archive offers a diagnosis and locking clears its private text
   assert.equal(details.children[1].children.length,0);
   assert.equal(details.children[0].textContent,'Lücken im Archiv');
 });
+
+test('mobile chart leaves separate runs unfilled across outages and inspects a gap without quoting a price',async t=>{
+  const {mountCommandChart}=await import('../v11/command-chart.js');
+  const strokes=[],fills=[],labels=[];
+  let path=[];
+  const ctx={
+    scale(){},setLineDash(){},createLinearGradient:()=>({addColorStop(){}}),
+    measureText:text=>({width:String(text).length*6}),
+    fillText:text=>labels.push(text),beginPath(){path=[];},
+    moveTo(x,y){path.push([x,y]);},lineTo(x,y){path.push([x,y]);},
+    closePath(){},arc(){},fill(){fills.push(path.slice());},stroke(){strokes.push(path.slice());}
+  };
+  const doc={hidden:false,defaultView:{devicePixelRatio:3},createElement(){
+    return {ownerDocument:doc,style:{},dataset:{},children:[],clientWidth:320,getContext:()=>ctx,
+      getBoundingClientRect:()=>({left:0}),setPointerCapture(){},setAttribute(){},insertBefore(){},
+      append(...nodes){this.children.push(...nodes);},replaceChildren(...nodes){this.children=nodes;}};
+  }};
+  const start=Date.UTC(2026,11,1,6),end=start+86400000;
+  const rows=[[start,100],[start+step,101],[start+2*step,null],[end-step,104],[end,103]];
+  t.mock.method(globalThis,'fetch',async()=>({ok:true,json:async()=>({private:true,points:rows})}));
+  const observer=globalThis.ResizeObserver;
+  globalThis.ResizeObserver=class{observe(){}disconnect(){}};
+  t.after(()=>{if(observer)globalThis.ResizeObserver=observer;else delete globalThis.ResizeObserver;});
+  const card=doc.createElement();
+  const chart=mountCommandChart(card,doc.createElement(),doc.createElement(),
+    {isUnlocked:()=>true,getToken:()=>'token'},()=>end);
+  t.after(()=>chart.dispose());
+  chart.update(null,[]);await new Promise(resolve=>setImmediate(resolve));
+  const canvas=card.children.find(node=>node.className==='command-trend');
+  const detail=card.children.find(node=>node.className==='command-detail');
+  assert.equal(canvas.width,960);
+  assert.ok(labels.filter(label=>/^\d{2}:\d{2}$/.test(label)).length>=3);
+  assert.equal(fills.filter(points=>points.length===4).length,2);
+  for(const points of fills.filter(points=>points.length===4)){
+    assert.ok(Math.max(...points.map(p=>p[0]))-Math.min(...points.map(p=>p[0]))<10);
+  }
+  canvas.onpointerdown({clientX:160,pointerId:1});
+  assert.match(detail.textContent,/Wien · Datenlücke/);assert.doesNotMatch(detail.textContent,/USD/);
+  canvas.onkeydown({key:'ArrowRight',preventDefault(){}});
+  assert.match(detail.textContent,/06:55 Wien · USD/);
+});
+
