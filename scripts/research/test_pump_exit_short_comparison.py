@@ -66,6 +66,7 @@ class PumpExitShortComparisonTest(unittest.TestCase):
         retest = compare_episode(self.episode("failed-retest"))["arms"]["confirmedShort"]
         self.assertEqual(retest["setup"], "retest")
         self.assertEqual(retest["status"], "CLOSED")
+        self.assertGreater(retest["stop"], self.episode("failed-retest")["candles"][22]["high"])
         early = self.episode()
         early["decisionAt"] += 2 * BAR
         self.assertEqual(compare_episode(early)["arms"]["confirmedShort"]["status"],

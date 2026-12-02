@@ -233,7 +233,7 @@ def _short_arm(episode):
         quote = _quote(episode, "perpBooks", close_at, episode["expiresAt"])
         if not quote:
             return dict(status="UNKNOWN_EXECUTION_EVIDENCE", setup=arm, provisional=True)
-        failed_peak = float(failed_high if arm == "twoCloses" else event["stop"])
+        failed_peak = float(failed_high if arm == "twoCloses" else max(event["stop"], bars[-1][1]))
         stop = failed_peak + float(contract["tickSz"])
         entry = quote["bid"]
         if abs(entry / bars[-1][3] - 1) > 0.05:
