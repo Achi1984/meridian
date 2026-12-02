@@ -70,7 +70,7 @@ test('mobile chart leaves separate runs unfilled across outages and inspects a g
       append(...nodes){this.children.push(...nodes);},replaceChildren(...nodes){this.children=nodes;}};
   }};
   const start=Date.UTC(2026,11,1,6),end=start+86400000;
-  const rows=[[start,100],[start+step,101],[start+2*step,null],[end-step,104],[end,103]];
+  const rows=[[start,100],[start+step,101],[start+2*step,null],[start+12*3600000,null,['LEDGER_PRICE_INCOMPLETE','FX_STALE','private-text']],[start+18*3600000,null],[end-step,104],[end,103]];
   t.mock.method(globalThis,'fetch',async()=>({ok:true,json:async()=>({private:true,points:rows})}));
   const observer=globalThis.ResizeObserver;
   globalThis.ResizeObserver=class{observe(){}disconnect(){}};
@@ -93,7 +93,7 @@ test('mobile chart leaves separate runs unfilled across outages and inspects a g
   let pixelWidth=canvas.width,allocations=0;
   Object.defineProperty(canvas,'width',{get(){return pixelWidth;},set(width){allocations++;pixelWidth=width;}});
   canvas.onpointerdown({clientX:160,pointerId:1});
-  assert.match(detail.textContent,/Wien · Datenlücke/);assert.doesNotMatch(detail.textContent,/USD/);
+  assert.match(detail.textContent,/Wien · Datenlücke · Kein Archiveintrag im 5-Minuten-Intervall/);assert.doesNotMatch(detail.textContent,/USD/);
   canvas.onkeydown({key:'ArrowRight',preventDefault(){}});
   assert.match(detail.textContent,/06:55 Wien · USD/);
   assert.equal(measurements,firstLayout);
@@ -102,5 +102,23 @@ test('mobile chart leaves separate runs unfilled across outages and inspects a g
   chart.update(null,[]);
   assert.ok(measurements>firstLayout);assert.equal(allocations,1);assert.equal(canvas.width,780);
   assert.equal(canvas.height,408);assert.deepEqual(transform,[2,0,0,2,0,0]);
+
+  const plotLeft=strokes.find(path=>path.length===2&&path[0][1]===path[1][1])[0][0];
+  const tap=hours=>canvas.onpointerdown({clientX:plotLeft+(384-plotLeft)*hours/24,pointerId:1});
+  tap(12);
+  assert.match(detail.textContent,/Bewertung unvollständig · Ledger-Kurse unvollständig, Wechselkurs veraltet/);
+  assert.doesNotMatch(detail.textContent,/private-text|USD/);
+  tap(18);
+  assert.match(detail.textContent,/Bewertung unvollständig · Ursache unbekannt/);
+
+  // A live valuation following the last archived row cannot prove absent archive slots.
+  const newerCard=doc.createElement();
+  rows.splice(3);
+  const newerChart=mountCommandChart(newerCard,doc.createElement(),doc.createElement(),
+    {isUnlocked:()=>true,getToken:()=>'token'},()=>end);
+  t.after(()=>newerChart.dispose());
+  newerChart.update(106,[]);await new Promise(resolve=>setImmediate(resolve));
+  newerCard.children.find(node=>node.className==='command-trend').onpointerdown({clientX:160,pointerId:1});
+  assert.match(newerCard.children.find(node=>node.className==='command-detail').textContent,/Wien · Datenlücke$/);
 });
 
