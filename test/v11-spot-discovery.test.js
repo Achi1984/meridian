@@ -242,3 +242,24 @@ test('missing liquidity is unknown and empty legacy records add no exit section'
   assert.match(f.section.textContent,/Verkaufbare Menge unbekannt/);
   assert.doesNotMatch(f.section.textContent,/Netto für die verkaufbare Menge|30 Tage · Verkauf/);
 });
+
+test('mobile ranking pages append in order and survive a snapshot refresh', async () => {
+  const snapshot = report();
+  snapshot.assets = Array.from({length: 53}, (_, i) => ({rank: 53-i, symbol: 'COIN'+(53-i)}));
+  const f = fixture([response(snapshot), response(snapshot)]);
+  const nodes = node => [node, ...node.children.flatMap(nodes)];
+  const rows = () => nodes(f.section).filter(node => node.tagName === 'li');
+  const more = () => nodes(f.section).find(node => node.tagName === 'button' && node.textContent.startsWith('Weitere'));
+  await f.refresh();
+  assert.equal(rows().length, 25);
+  assert.match(rows()[0].textContent, /#1 · COIN1 ·/);
+  more().events.click();
+  assert.equal(rows().length, 50);
+  await f.refresh();
+  assert.equal(rows().length, 50);
+  assert.equal(more().textContent, 'Weitere 3 Coins anzeigen');
+  more().events.click();
+  assert.equal(rows().length, 53);
+  assert.match(rows()[52].textContent, /#53 · COIN53 ·/);
+  assert.equal(more().hidden, true);
+});

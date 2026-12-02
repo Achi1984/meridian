@@ -76,6 +76,8 @@ export function mountSpotDiscovery(section, {fetchImpl = fetch, now = Date.now,
   const content = add(section, 'div', '');
   const button = add(section, 'button', 'Snapshot aktualisieren');
   button.type = 'button';
+  const rankPageSize = 25;
+  let visibleRankLimit = rankPageSize;
   let last = null, failed = false, ageTimer = null;
   let paperReport = null, paperFailed = false, paperTimer = null;
 
@@ -240,6 +242,23 @@ export function mountSpotDiscovery(section, {fetchImpl = fetch, now = Date.now,
       availability(coverage.capabilities?.liquidity));
     if (coverage.status !== 'complete') add(content, 'p',
       'Unvollständige oder unbekannte Abdeckung belegt keine Abwesenheit von Assets.');
+    add(content, 'h4', 'Signale');
+    if (!report.signals.length) add(content, 'p', 'Keine Signal-Daten verfügbar.');
+    for (const signal of report.signals) {
+      if (!signal || typeof signal !== 'object') {
+        add(content, 'p', 'Signal nicht verfügbar.');
+        continue;
+      }
+      add(content, 'p', 'ID: ' + text(signal.id) + ' · ' + text(signal.type) + ' · ' + market(signal.market) + ' · ' +
+        text(signal.reason) + ' · Erstbeobachtung: ' + text(signal.firstObservedAt));
+      add(content, 'p', 'Ereignis: ' + text(signal.eventId) + ' · Erkannt: ' + text(signal.detectedAt) +
+        ' · Rang bei Erkennung: ' + count(signal.rank) + ' · Rang beobachtet: ' + text(signal.rankObservedAt) +
+        ' · Marktstatus: ' + text(signal.marketStatus) + ' · Grund: ' + text(signal.marketReason));
+      add(content, 'p', 'Kursbeobachtung (keine Aussage zu Liquidität oder Handelbarkeit): ' +
+        number(signal.quote?.price) + ' ' + text(signal.quote?.currency) + ' · Quelle: ' +
+        text(signal.quote?.source) + ' · Zeitpunkt: ' + text(signal.quoteAt) +
+        ' · Status: ' + text(signal.quoteStatus) + ' · Grund: ' + text(signal.quoteReason));
+    }
     add(content, 'h4', 'Rangliste und Gründe');
     if (!report.assets.length) add(content, 'p', 'Keine Asset-Daten verfügbar.');
     const list = add(content, 'ol', '');
@@ -248,7 +267,7 @@ export function mountSpotDiscovery(section, {fetchImpl = fetch, now = Date.now,
       .slice().sort((a, b) => (Number.isFinite(a.rank) ? a.rank : Infinity) -
         (Number.isFinite(b.rank) ? b.rank : Infinity));
     if (report.assets.length && !assets.length) add(content, 'p', 'Asset-Daten nicht verfügbar.');
-    for (const asset of assets) {
+    function appendAsset(asset) {
       const item = add(list, 'li', '');
       const detail = add(item, 'details', '');
       add(detail, 'summary', '#' + count(asset.rank) + ' · ' + text(asset.symbol) + ' · ' +
@@ -282,22 +301,24 @@ export function mountSpotDiscovery(section, {fetchImpl = fetch, now = Date.now,
           ' · Zeitraum ' + text(candle?.startAt) + ' – ' + text(candle?.endAt));
       }
     }
-    add(content, 'h4', 'Signale');
-    if (!report.signals.length) add(content, 'p', 'Keine Signal-Daten verfügbar.');
-    for (const signal of report.signals) {
-      if (!signal || typeof signal !== 'object') {
-        add(content, 'p', 'Signal nicht verfügbar.');
-        continue;
+    let shown = 0;
+    function appendUntil(limit) {
+      while (shown < Math.min(limit, assets.length)) appendAsset(assets[shown++]);
+    }
+    appendUntil(visibleRankLimit);
+    if (shown < assets.length) {
+      const more = add(content, 'button', '');
+      more.type = 'button';
+      function updateLabel() {
+        more.textContent = 'Weitere ' + Math.min(rankPageSize, assets.length - shown) + ' Coins anzeigen';
       }
-      add(content, 'p', 'ID: ' + text(signal.id) + ' · ' + text(signal.type) + ' · ' + market(signal.market) + ' · ' +
-        text(signal.reason) + ' · Erstbeobachtung: ' + text(signal.firstObservedAt));
-      add(content, 'p', 'Ereignis: ' + text(signal.eventId) + ' · Erkannt: ' + text(signal.detectedAt) +
-        ' · Rang bei Erkennung: ' + count(signal.rank) + ' · Rang beobachtet: ' + text(signal.rankObservedAt) +
-        ' · Marktstatus: ' + text(signal.marketStatus) + ' · Grund: ' + text(signal.marketReason));
-      add(content, 'p', 'Kursbeobachtung (keine Aussage zu Liquidität oder Handelbarkeit): ' +
-        number(signal.quote?.price) + ' ' + text(signal.quote?.currency) + ' · Quelle: ' +
-        text(signal.quote?.source) + ' · Zeitpunkt: ' + text(signal.quoteAt) +
-        ' · Status: ' + text(signal.quoteStatus) + ' · Grund: ' + text(signal.quoteReason));
+      updateLabel();
+      more.addEventListener('click', () => {
+        visibleRankLimit += rankPageSize;
+        appendUntil(visibleRankLimit);
+        if (shown < assets.length) updateLabel();
+        else more.hidden = true;
+      });
     }
   }
 
