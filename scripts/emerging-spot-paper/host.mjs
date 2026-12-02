@@ -16,7 +16,7 @@ const MAX_FILE_BYTES = 64_000_000;
 const MAX_HISTORY_BYTES = 256_000_000;
 const MAX_PAPER_BYTES = 8 * 1024 * 1024;
 const MAX_LEDGER_TOTAL_BYTES = 256_000_000;
-const MAX_LEDGER_TOTAL_RAW_BYTES = 256_000_000;
+const MAX_LEDGER_TOTAL_RAW_BYTES = 128_000_000;
 const MAX_LEDGER_ARCHIVES = 8192;
 const LEDGER_CHUNK_BYTES = 512 * 1024;
 const MAX_GRAPHQL_BODY_BYTES = 12 * 1024 * 1024;
@@ -214,7 +214,7 @@ async function loadPaperLedger(repo, state, tree, token, fetchImpl) {
     if (archive?.format !== 1 || !Array.isArray(archive.records)) {
       throw new Error("PAPER_LEDGER_ARCHIVE_INVALID");
     }
-    chunks.push({name, records: archive.records, compressed, raw});
+    chunks.push({name, records: archive.records, compressedBytes: compressed.length});
   }
   const detections = state.detections ?? {};
   for (const chunk of chunks) {
@@ -278,6 +278,7 @@ function chunkLedgerRows(rows) {
 function appendPaperLedger(state, existingChunks, rows) {
   const refs = [...(state.ledgerArchives ?? [])];
   const files = [];
+  const deletions = [];
   let replacedBytes = 0;
   if (rows.length) {
     const combined = existingChunks.length
@@ -285,23 +286,24 @@ function appendPaperLedger(state, existingChunks, rows) {
     if (combined && Buffer.byteLength(JSON.stringify({format: 1, records: combined}))
         <= LEDGER_CHUNK_BYTES) {
       const last = encodeLedgerChunk(combined);
+      if (last.name !== refs.at(-1)) deletions.push(refs.at(-1));
       refs[refs.length - 1] = last.name;
       files.push(last);
-      replacedBytes = existingChunks.at(-1).compressed.length;
+      replacedBytes = existingChunks.at(-1).compressedBytes;
     } else {
       const fresh = chunkLedgerRows(rows);
       refs.push(...fresh.map(chunk => chunk.name));
       files.push(...fresh);
     }
   }
-  const referencedBytes = existingChunks.reduce((sum, chunk) => sum + chunk.compressed.length, 0) -
+  const referencedBytes = existingChunks.reduce((sum, chunk) => sum + chunk.compressedBytes, 0) -
     replacedBytes + files.reduce((sum, file) => sum + file.compressed.length, 0);
   if (refs.length > MAX_LEDGER_ARCHIVES ||
       referencedBytes > MAX_LEDGER_TOTAL_BYTES) {
     throw new Error("PAPER_LEDGER_CAPACITY_EXCEEDED");
   }
   state.ledgerArchives = refs;
-  return files;
+  return {files, deletions};
 }
 
 function ledgerDelta(before, after, journalStart) {
@@ -321,7 +323,7 @@ function ledgerDelta(before, after, journalStart) {
   return rows;
 }
 
-async function publish(repo, expectedHead, state, report, archives, token, fetchImpl) {
+async function publish(repo, expectedHead, state, report, archives, deletions, token, fetchImpl) {
   const mutation = `mutation($input:CreateCommitOnBranchInput!){createCommitOnBranch(input:$input){commit{oid}}}`;
   const additions = [
     {path: PAPER_STATE_PATH, contents: jsonBytes(state).toString("base64")},
@@ -332,7 +334,7 @@ async function publish(repo, expectedHead, state, report, archives, token, fetch
   const body = JSON.stringify({query: mutation, variables: {input: {
     branch: {repositoryNameWithOwner: repo, branchName: BRANCH},
     expectedHeadOid: expectedHead, message: {headline: "Update emerging spot paper shadow"},
-    fileChanges: {additions}
+    fileChanges: {additions, deletions: deletions.map(path => ({path}))}
   }}});
   if (Buffer.byteLength(body) > MAX_GRAPHQL_BODY_BYTES) {
     throw new Error("PAPER_GRAPHQL_PAYLOAD_TOO_LARGE");
@@ -466,14 +468,15 @@ export async function runHost({repo = process.env.GITHUB_REPOSITORY,
     const {state: next, report} = advanceForwardPaper({
       state, snapshot, quotes, now: quoteReadAt
     });
-    const archives = appendPaperLedger(next, ledgerChunks,
+    const {files: archives, deletions} = appendPaperLedger(next, ledgerChunks,
       ledgerDelta(priorDetections, next, journalStart));
     next.detections = {};
     next.journal = [];
     for (const account of Object.values(next.arms)) account.closed = [];
     if (Buffer.byteLength(JSON.stringify(next)) > MAX_PAPER_BYTES) throw new Error("PAPER_STATE_TOO_LARGE");
     try {
-      const oid = await publish(repo, snapshot.generation, next, report, archives, token, fetchImpl);
+      const oid = await publish(repo, snapshot.generation, next, report,
+        archives, deletions, token, fetchImpl);
       return {generation: snapshot.generation, publishedGeneration: oid, report};
     } catch (error) {
       if (error.message !== "PAPER_PUBLICATION_CONFLICT" || attempt === 3) throw error;

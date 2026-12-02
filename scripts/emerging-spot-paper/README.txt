@@ -82,6 +82,10 @@ report, compressed state and content-addressed event archives from one pinned
 and read-only `emerging-spot-paper.json` status are committed together with an
 expected-head check; the workflow is serialized, and publication conflicts
 reload state before retrying.
+Detection and journal history is stored in content-addressed compressed ledger
+chunks, with only the active chunk rewritten as new records arrive. The compact
+checkpoint keeps counters and open positions; missing or invalid ledger data
+fails closed instead of resetting the paper history.
 
 Discovery event IDs and detection metadata are retained immutably. Later
 market mappings are mutable enrichment, not a fill or a quote. Discovery events

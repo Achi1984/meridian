@@ -90,12 +90,14 @@ function hostFetchFixture(event, time, paperState = null, events = [event]) {
   const trees = new Map([[treeId, {truncated: false, tree: treeEntries}]]);
   let published;
   let publishedRequestBytes = 0;
+  let publishedDeletions = [];
   const fetchImpl = async (url, options = {}) => {
     const parsed = new URL(url);
     if (parsed.pathname.endsWith("/graphql")) {
       publishedRequestBytes = Buffer.byteLength(options.body);
       const request = JSON.parse(options.body);
       const additions = request.variables.input.fileChanges.additions;
+      publishedDeletions = request.variables.input.fileChanges.deletions.map(row => row.path);
       published = additions.map(addition => {
         const bytes = Buffer.from(addition.contents, "base64");
         return {path: addition.path, body: JSON.parse(
@@ -111,6 +113,10 @@ function hostFetchFixture(event, time, paperState = null, events = [event]) {
         const entry = {path: addition.path, type: "blob", mode: "100644", sha};
         if (existing < 0) nextTree.push(entry);
         else nextTree[existing] = entry;
+      }
+      for (const path of publishedDeletions) {
+        const index = nextTree.findIndex(item => item.path === path);
+        if (index >= 0) nextTree.splice(index, 1);
       }
       const nextTreeId = String(++commitNumber).padStart(40, "0");
       const nextHead = String(commitNumber + 100).padStart(40, "0");
@@ -139,7 +145,10 @@ function hostFetchFixture(event, time, paperState = null, events = [event]) {
     })};
   };
   return {fetchImpl, published: () => published,
-    publishedRequestBytes: () => publishedRequestBytes, head: () => head};
+    publishedRequestBytes: () => publishedRequestBytes,
+    publishedDeletions: () => publishedDeletions,
+    currentTree: () => trees.get(commits.get(head).tree.sha).tree,
+    head: () => head};
 }
 
 test("detection is durable and pending until a later source-timestamped full-size quote", () => {
@@ -564,6 +573,12 @@ test("host maps a genuine discovery event through mocked OKX I/O into paired USD
     row.row.type === "paired_paper_entry"));
   assert.equal(persisted.arms.hold7.positions[0].market, "NEW-USDC");
   assert.equal(persisted.arms.hold7.positions[0].enteredAt, time + 50);
+  const priorArchive = persisted.ledgerArchives[0];
+  await runHost({repo: "owner/repo", token: "test-token", now: time + 400,
+    clock: () => time + 400, fetchImpl: mock.fetchImpl,
+    quoteProvider: async () => quote(generated.eventId, time + 250)});
+  assert.ok(mock.publishedDeletions().includes(priorArchive));
+  assert.equal(mock.currentTree().filter(row => row.path.includes("-ledger-")).length, 1);
 });
 
 test("host keeps a provider-unmapped signal pending and records no synthetic entry", async () => {
