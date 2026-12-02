@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {mountSpotDiscovery, SPOT_DISCOVERY_SOURCE} from '../v11/spot-discovery.js';
+import {mountSpotDiscovery, SPOT_DISCOVERY_SOURCE, FORWARD_PAPER_SOURCE} from '../v11/spot-discovery.js';
 
 class Element {
   constructor(tag, doc) { this.tagName = tag; this.ownerDocument = doc; this.children = []; this.events = {}; this.value = ''; }
@@ -33,12 +33,13 @@ const report = () => ({
     {id:'z',type:'new',market:null,marketStatus:'unknown',marketReason:'no_verified_market',
       quote:null,quoteAt:null,quoteStatus:'unknown',quoteReason:'no_closed_candle'}]
 });
-function fixture(replies) {
+function fixture(replies, paperReplies = []) {
   const doc = {createElement: tag => new Element(tag, doc)};
   const section = new Element('details', doc), calls = [], timers = [];
   let clock = now;
   const refresh = mountSpotDiscovery(section, {now:()=>clock, schedule:(fn,delay)=>{timers.push({fn,delay}); return timers.length;},
     cancel:()=>{}, fetchImpl:async (...args) => {
+    if (args[0] === FORWARD_PAPER_SOURCE) return paperReplies.shift() ?? {status:404,ok:false};
     calls.push(args);
     const reply = replies.shift();
     if (reply instanceof Error) throw reply;
@@ -47,6 +48,34 @@ function fixture(replies) {
   return {section, calls, refresh, timers, setNow:value=>{clock=value;}};
 }
 const response = data => ({ok:true, status:200, json:async()=>data});
+
+const forward = () => ({
+  schema:'EMERGING_SPOT_PAPER_FORWARD_V2', generatedAt:now,
+  source:{generation:'published',status:'partial',stale:true},
+  counts:{detected:2,awaitingQuote:0,paperOpened:1,pendingExit:1},
+  quoteFeed:{source:'okx-eea-public-depth'},lastObservation:{sourceTime:now-60000}
+});
+test('paper counts and Vienna timestamps remain independent of unavailable ranking',async()=>{
+  const f = fixture([{status:404}], [response(forward())]); await f.refresh();
+  assert.match(f.section.textContent,/Paper-DepotsStand · .*13:00 Wien/);
+  assert.match(f.section.textContent,/Erkannte Signale2Warten auf Kaufkurs0Eröffnete Paper-Einstiege1Ausstehende Verkäufe1/);
+  assert.match(f.section.textContent,/OKX Europe · .*12:59 Wien/);
+  f.setNow(now + 30*60000); f.timers[0].fn();
+  assert.match(f.section.textContent,/Letzter Stand · .*veraltet/);
+  await f.refresh();
+  assert.match(f.section.textContent,/Abruf fehlgeschlagen.*Erkannte Signale2/);
+});
+test('missing report or unobserved baseline never renders four observed zeroes',async()=>{
+  const empty = forward();
+  empty.source={status:'unavailable',generation:'commit-with-no-scanner-data'}; empty.lastObservation=null;
+  empty.counts={detected:0,awaitingQuote:0,paperOpened:0,pendingExit:0};
+  const f=fixture([response(report()),response(report())],[{status:404},response(empty)]);
+  await f.refresh();
+  assert.match(f.section.textContent,/Depotbericht derzeit nicht verfügbar/);
+  await f.refresh();
+  assert.match(f.section.textContent,/Noch kein Scannerstand für die Depots/);
+  assert.doesNotMatch(f.section.textContent,/Erkannte Signale0/);
+});
 
 test('read-only snapshot renders ranked assets, provenance, coverage and untrusted strings as text', async()=>{
   const f = fixture([response(report())]); await f.refresh();
