@@ -239,6 +239,7 @@ export function mountSpotDiscovery(section, {fetchImpl = fetch, now = Date.now,
     for (const [label, band] of bands)
       add(content, 'p', 'Rang ' + label + ': ' + (band.noBreakout + band.watchlist) +
         ' von ' + band.total + ' vorhandenen Assets klassifiziert');
+    add(content, 'p', signalSummary(report));
     const emergingDetails = add(content, 'details', '');
     add(emergingDetails, 'summary', 'Auswertung nach Ergebnis');
     for (const [label, band] of bands)
@@ -279,8 +280,7 @@ export function mountSpotDiscovery(section, {fetchImpl = fetch, now = Date.now,
       availability(coverage.capabilities?.liquidity));
     if (coverage.status !== 'complete') add(content, 'p',
       'Unvollständige oder unbekannte Abdeckung belegt keine Abwesenheit von Assets.');
-    add(content, 'h4', 'Signale');
-    add(content, 'p', signalSummary(report));
+    if (report.signals.length) add(content, 'h4', 'Signale');
     for (const signal of report.signals) {
       if (!signal || typeof signal !== 'object') {
         add(content, 'p', 'Signal nicht verfügbar.');
