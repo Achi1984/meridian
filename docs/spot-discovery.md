@@ -176,6 +176,16 @@ CoinGecko pages were unavailable (`URLError`); a direct retry reported DNS
 `gaierror(-5, No address associated with hostname)`. This is a failure
 observation, not evidence of live feed coverage.
 
+**Hosted read-only probe:** [Run 46829497960](https://github.com/Achi1984/meridian/actions/runs/46829497960)
+on 2026-12-02 observed 999 ranked assets, including 100 top-100 assets.
+One had a verified market and both fresh intervals: OKX EEA BTC-USDT, with
+three contiguous 5-minute bars from 06:45 to 07:00 UTC. Binance metadata
+returned HTTP 451 and CoinGecko returned HTTP 429 during mapping; 44 ranked
+assets were stale. The fresh-state probe does not publish to production and
+does not establish sustained coverage. An earlier
+[probe](https://github.com/Achi1984/meridian/actions/runs/46828991710) returned
+zero intervals and an empty examples list.
+
 ## Running and limits
 
 Run focused tests: `node --test test/spot-discovery.test.js` (scanner,
