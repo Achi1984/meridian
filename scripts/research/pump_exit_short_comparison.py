@@ -85,11 +85,6 @@ def _validate_episode(episode):
         raise ValueError("INVALID_BOOKS")
 
 
-def _decision_candle(episode):
-    matches = [row for row in episode["candles"] if row["closeAt"] == episode["decisionAt"]]
-    return matches[-1] if matches else None
-
-
 def _spot_arms(episode):
     spot = episode["spot"]
     quantity = float(spot["quantity"])
@@ -104,8 +99,14 @@ def _spot_arms(episode):
     if quantity <= 0:
         return hold, dict(status="NOT_APPLICABLE_NO_INVENTORY", soldQuantity=0.0,
                           fee=0.0, slippage=0.0, value=None, pnlBeforeCosts=None)
-    candle = _decision_candle(episode)
-    if candle is None or float(candle["close"]) >= episode["breakoutLevel"]:
+    bars = episode["candles"]
+    index = next(i for i, row in enumerate(bars) if row["closeAt"] == episode["decisionAt"])
+    candle = bars[index]
+    level = episode["breakoutLevel"]
+    if index == 0:
+        return hold, dict(status="UNKNOWN_PRIOR_CLOSE", soldQuantity=None, value=None,
+                          fee=None, slippage=None, grossPnlUSDT=None, netPnlUSDT=None)
+    if not (float(bars[index - 1]["close"]) >= level > float(candle["close"])):
         return hold, dict(status="NOT_TRIGGERED", soldQuantity=0.0, fee=0.0,
                           slippage=0.0, value=hold_value,
                           grossPnlUSDT=hold_value - basis, netPnlUSDT=hold_value - basis)
@@ -147,7 +148,7 @@ def _valid_contract(contract, underlying):
             contract.get("quoteCcy") == "USDT" and contract.get("ctValCcy") == underlying and
             contract.get("instId") == f"{underlying}-USDT-SWAP" and
             _finite_positive(contract.get("ctVal")) and _finite_positive(contract.get("minSz")) and
-            _finite_positive(contract.get("lotSz")))
+            _finite_positive(contract.get("lotSz")) and _finite_positive(contract.get("tickSz")))
 
 
 def _quote(episode, key, close_at, deadline):
@@ -204,7 +205,8 @@ def _short_arm(episode):
         quote = _quote(episode, "perpBooks", close_at, episode["expiresAt"])
         if not quote:
             return dict(status="UNKNOWN_EXECUTION_EVIDENCE", setup=arm, provisional=True)
-        stop = float(failed_high if arm == "twoCloses" else event["stop"])
+        failed_peak = float(failed_high if arm == "twoCloses" else event["stop"])
+        stop = failed_peak + contract["tickSz"]
         entry = quote["bid"]
         if abs(entry / bars[-1][3] - 1) > 0.05:
             return dict(status="UNKNOWN_ADVERSE_GAP", setup=arm, provisional=True)
@@ -222,6 +224,8 @@ def _short_arm(episode):
         leg = dict(status="open", entryAt=quote["observedAt"], entryBook=quote,
                    target=max(0, entry - 2 * (stop - entry)))
     if not leg:
+        if episode["candles"][-1]["closeAt"] + BAR <= episode["expiresAt"]:
+            return dict(status="UNKNOWN_INCOMPLETE_CANDLES", provisional=True)
         return dict(status="NO_CONFIRMED_SETUP", provisional=False, directArmIgnored=("direct" in event))
     funding = episode.get("funding")
     closed = leg.get("status") == "closed"
@@ -319,14 +323,14 @@ def _synthetic_episode(name, *, rally=False, inventory=1.0, spot_book=True, dept
                   bidQty=depth, askQty=depth)] if spot_book else [])
     contract = dict(region="OKX", instType="SWAP", state="live", ctType="linear",
                     settleCcy="USDT", quoteCcy="USDT", ctValCcy="ALT",
-                    instId="ALT-USDT-SWAP", ctVal=1, minSz=0.01, lotSz=0.01,
+                    instId="ALT-USDT-SWAP", ctVal=1, minSz=0.01, lotSz=0.01, tickSz=0.01,
                     verified=True)
     if not valid_contract:
         contract = None
     return dict(id=name, evidenceType="synthetic", underlying="ALT", entryReferenceAt=start,
                 decisionAt=decision, expiresAt=start + 40 * BAR,
                 valuationAt=start + 40 * BAR, breakoutLevel=96,
-                valuationPrice=90, spot=dict(entryPrice=100, quantity=inventory),
+                valuationPrice=bars[-1]["close"], spot=dict(entryPrice=100, quantity=inventory),
                 candles=bars, spotBooks=spot, perpBooks=perp, contract=contract, funding=[])
 
 

@@ -125,6 +125,16 @@ class PumpExitShortComparisonTest(unittest.TestCase):
                                (short["entryBid"] - episode["valuationPrice"]) - short["feesUSDT"])
         self.assertIsNone(short["netUSDT"])
 
+    def test_already_below_breakout_is_not_a_new_spot_exit(self):
+        episode = self.episode()
+        episode["candles"][20].update(low=94, close=95)
+        self.assertEqual(compare_episode(episode)["arms"]["partialSpotExit"]["status"], "NOT_TRIGGERED")
+
+    def test_truncated_rally_has_unknown_outcome(self):
+        episode = self.episode("continued-rally")
+        episode["candles"] = episode["candles"][:25]
+        self.assertEqual(compare_episode(episode)["arms"]["confirmedShort"]["status"], "UNKNOWN_INCOMPLETE_CANDLES")
+
     def test_asynchronous_quotes_and_exact_instruments(self):
         episode = self.episode()
         for book in episode["perpBooks"]:
