@@ -108,6 +108,46 @@ class PumpExitShortComparisonTest(unittest.TestCase):
         self.assertEqual(compare_episode(adverse)["arms"]["partialSpotExit"]["status"],
                          "UNKNOWN_ADVERSE_GAP")
 
+    def test_entry_and_valuation_deadlines_are_hard_limits(self):
+        episode = self.episode()
+        episode["decisionAt"] += 2 * BAR
+        self.assertEqual(compare_episode(episode)["arms"]["confirmedShort"]["status"], "NO_CONFIRMED_SETUP")
+        episode = self.episode()
+        episode["expiresAt"] = episode["decisionAt"] + BAR
+        self.assertEqual(compare_episode(episode)["arms"]["confirmedShort"]["status"],
+                         "UNKNOWN_EXECUTION_EVIDENCE")
+        episode["expiresAt"] += 150
+        self.assertEqual(compare_episode(episode)["arms"]["confirmedShort"]["status"], "CLOSED")
+        episode["valuationAt"] = episode["expiresAt"] + BAR
+        short = compare_episode(episode)["arms"]["confirmedShort"]
+        self.assertEqual(short["status"], "OPEN_MARKED_PROVISIONAL")
+        self.assertAlmostEqual(short["markUSDT"], short["qty"] *
+                               (short["entryBid"] - episode["valuationPrice"]) - short["feesUSDT"])
+        self.assertIsNone(short["netUSDT"])
+
+    def test_asynchronous_quotes_and_exact_instruments(self):
+        episode = self.episode()
+        for book in episode["perpBooks"]:
+            book["at"] += 50
+        short = compare_episode(episode)["arms"]["confirmedShort"]
+        self.assertEqual(short["status"], "CLOSED")
+        for book in episode["perpBooks"]:
+            book["region"] = "other"
+        episode["spotBooks"][0]["instId"] = "OTHER-USDT"
+        result = compare_episode(episode)["arms"]
+        for name in ("confirmedShort", "partialSpotExit"):
+            self.assertEqual(result[name]["status"], "UNKNOWN_EXECUTION_EVIDENCE")
+
+    def test_lower_short_bid_and_duplicate_funding(self):
+        episode = self.episode()
+        episode["perpBooks"][22]["bid"] = 80
+        self.assertEqual(compare_episode(episode)["arms"]["confirmedShort"]["status"], "UNKNOWN_ADVERSE_GAP")
+        episode = self.episode()
+        episode["fundingCoverage"] = dict(complete=True, fromAt=episode["decisionAt"],
+                                          throughAt=episode["valuationAt"])
+        episode["funding"] = [dict(at=episode["decisionAt"] + 2 * BAR, mark=100, rate=.01)] * 2
+        self.assertIsNone(compare_episode(episode)["arms"]["confirmedShort"]["netUSDT"])
+
     def test_cli_executes_synthetic_cases_and_labels_them(self):
         process = subprocess.run(
             [sys.executable, "scripts/research/pump_exit_short_comparison.py", "--synthetic"],

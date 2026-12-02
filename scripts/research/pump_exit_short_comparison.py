@@ -23,7 +23,7 @@ def _valid_clock(value):
     return isinstance(value, int) and not isinstance(value, bool) and value >= 0
 
 
-def _book(row, decision_at, *, require_both=True):
+def _book(row, decision_at):
     try:
         at, received = row["at"], row["observedAt"]
         bid, ask = float(row["bid"]), float(row["ask"])
@@ -42,6 +42,8 @@ def _book(row, decision_at, *, require_both=True):
 def _validate_episode(episode):
     if not isinstance(episode, dict) or episode.get("evidenceType") not in ("synthetic", "recorded"):
         raise ValueError("INVALID_EPISODE")
+    if not isinstance(episode.get("underlying"), str) or not episode["underlying"]:
+        raise ValueError("INVALID_UNDERLYING")
     clocks = ("entryReferenceAt", "decisionAt", "expiresAt", "valuationAt")
     if any(not _valid_clock(episode.get(key)) for key in clocks):
         raise ValueError("INVALID_CLOCKS")
@@ -103,15 +105,12 @@ def _spot_arms(episode):
         return hold, dict(status="NOT_APPLICABLE_NO_INVENTORY", soldQuantity=0.0,
                           fee=0.0, slippage=0.0, value=None, pnlBeforeCosts=None)
     candle = _decision_candle(episode)
-    if candle is None or candle["close"] >= episode["breakoutLevel"]:
+    if candle is None or float(candle["close"]) >= episode["breakoutLevel"]:
         return hold, dict(status="NOT_TRIGGERED", soldQuantity=0.0, fee=0.0,
                           slippage=0.0, value=hold_value,
                           grossPnlUSDT=hold_value - basis, netPnlUSDT=hold_value - basis)
-    books = sorted((row for row in episode.get("spotBooks", [])
-                    if isinstance(row, dict) and row.get("at", -1) >= episode["decisionAt"]),
-                   key=lambda row: row.get("at", -1))
-    quote = _book(books[0], episode["decisionAt"]) if books else None
-    if quote is None or quote["observedAt"] - episode["decisionAt"] > MAX_QUOTE_AGE_MS:
+    quote = _quote(episode, "spotBooks", episode["decisionAt"], episode["expiresAt"])
+    if quote is None:
         return hold, dict(status="UNKNOWN_EXECUTION_EVIDENCE", soldQuantity=None,
                           fee=None, slippage=None, value=None,
                           grossPnlUSDT=None, netPnlUSDT=None)
@@ -151,71 +150,79 @@ def _valid_contract(contract, underlying):
             _finite_positive(contract.get("lotSz")))
 
 
+def _quote(episode, key, close_at, deadline):
+    # Books use base-asset quantities (OKX contract sizes converted at ingestion).
+    symbol = episode["underlying"] + ("-USDT-SWAP" if key == "perpBooks" else "-USDT")
+    candidates = []
+    for row in episode.get(key, []):
+        if not isinstance(row, dict) or row.get("instId") != symbol or row.get("region") != "OKX":
+            continue
+        quote = _book(row, close_at)
+        if quote and quote["observedAt"] <= min(deadline, close_at + MAX_QUOTE_AGE_MS):
+            candidates.append(quote)
+    return min(candidates, key=lambda item: (item["observedAt"], item["at"]), default=None)
+
+
 def _short_arm(episode):
     contract = episode.get("contract")
     underlying = episode.get("underlying")
     if not _valid_contract(contract, underlying):
         return dict(status="UNAVAILABLE_UNVERIFIED_CONTRACT", provisional=True)
-    books = {row.get("at"): row for row in episode.get("perpBooks", [])
-             if isinstance(row, dict)}
-    event = dict(start=episode["entryReferenceAt"],
-                 cursor=episode["entryReferenceAt"] + 4 * BAR)
+    event = dict(start=episode["entryReferenceAt"], cursor=episode["entryReferenceAt"] + 4 * BAR)
     bars = []
-    eligible = None
+    leg = None
+    arm = None
     for index, row in enumerate(episode["candles"]):
         close_at = row["closeAt"]
+        if close_at > episode["valuationAt"]:
+            break
         bars.append(tuple(float(row[key]) for key in ("open", "high", "low", "close", "volume")))
         if index < 4:
             continue
-        quote_row = books.get(close_at)
-        quote = _book(quote_row, close_at) if quote_row else None
-        if quote is not None and quote["observedAt"] - close_at > MAX_QUOTE_AGE_MS:
-            quote = None
-        if quote is not None:
-            quote["bidQty"] = float(quote["bidQty"])
-            quote["askQty"] = float(quote["askQty"])
-        advance(event, bars, close_at, quote)
-        if close_at >= episode["expiresAt"]:
+        if leg:
+            quote = _quote(episode, "perpBooks", close_at, episode["valuationAt"])
+            if quote:
+                ask = quote["ask"]
+                reason = ("stop" if ask >= stop else "target" if ask <= leg["target"] else
+                          "timeout" if quote["observedAt"] >= leg["entryAt"] + 16 * BAR else None)
+                if reason and quote["askQty"] >= qty:
+                    leg.update(status="closed", exitAt=quote["observedAt"], exitBook=quote, reason=reason)
+                    break
+            continue
+        if close_at > episode["expiresAt"]:
             break
-        for arm in ("twoCloses", "retest"):
-            leg = event.get(arm, {})
-            if eligible is None and leg.get("status") == "open":
-                eligible = (arm, leg)
-            if eligible is None and leg.get("status") in ("insufficientDepth", "noQuote"):
-                return dict(status=("UNKNOWN_INSUFFICIENT_DEPTH" if
-                                    leg["status"] == "insufficientDepth" else
-                                    "UNKNOWN_EXECUTION_EVIDENCE"),
-                            setup=arm, provisional=True)
-            if eligible is None and leg.get("status") == "invalidated":
-                return dict(status="INVALIDATED_BEFORE_ENTRY", setup=arm, provisional=False)
-            if eligible is None and leg.get("status") == "open":
-                eligible = (arm, leg)
-            if eligible and leg.get("status") == "closed":
-                break
-        if eligible and eligible[1].get("status") == "closed":
-            break
-    if not eligible:
-        return dict(status="NO_CONFIRMED_SETUP", provisional=False,
-                    directArmIgnored=("direct" in event))
-    arm, leg = eligible
-    stop = float(leg["stop"])
-    entry = float(leg["entry"])
-    entry_bar = next((row for row in episode["candles"]
-                      if row["closeAt"] == leg.get("entryBook", {}).get("at")), None)
-    if (entry_bar is None or entry > float(entry_bar["close"]) * 1.05):
-        return dict(status="UNKNOWN_ADVERSE_GAP", setup=arm, provisional=True)
-    contract = episode["contract"]
-    contract_value = float(contract["ctVal"])
-    raw_contracts = min(SHORT_CAP_USDT / (entry * contract_value),
-                        SHORT_RISK_USDT /
-                        (stop - entry + FEE * (entry + stop)) / contract_value)
-    lot = float(contract["lotSz"])
-    contract_qty = math.floor(raw_contracts / lot) * lot
-    qty = contract_qty * contract_value
-    if stop <= entry or contract_qty < float(contract["minSz"]) or qty > float(leg["qty"]) + 1e-12:
-        return dict(status="UNKNOWN_UNEXECUTABLE_SIZE", setup=arm, provisional=True)
-    if qty * entry > SHORT_CAP_USDT + 1e-9:
-        return dict(status="UNKNOWN_RISK_CAP", setup=arm, provisional=True)
+        # The existing forward state machine emits confirmed setups even without an execution quote.
+        prior = set(event)
+        failed_high = (event.get("twoCloseSetup") or {}).get("stop")
+        advance(event, bars, close_at, None)
+        if close_at < episode["decisionAt"]:
+            continue
+        arm = next((name for name in ("twoCloses", "retest")
+                    if name not in prior and event.get(name, {}).get("status") == "noQuote"), None)
+        if not arm:
+            continue
+        quote = _quote(episode, "perpBooks", close_at, episode["expiresAt"])
+        if not quote:
+            return dict(status="UNKNOWN_EXECUTION_EVIDENCE", setup=arm, provisional=True)
+        stop = float(failed_high if arm == "twoCloses" else event["stop"])
+        entry = quote["bid"]
+        if abs(entry / bars[-1][3] - 1) > 0.05:
+            return dict(status="UNKNOWN_ADVERSE_GAP", setup=arm, provisional=True)
+        if entry >= stop or quote["ask"] >= stop:
+            return dict(status="INVALIDATED_BEFORE_ENTRY", setup=arm, provisional=False)
+        contract_value = float(contract["ctVal"])
+        lot = float(contract["lotSz"])
+        raw_qty = min(SHORT_CAP_USDT / entry, SHORT_RISK_USDT / (stop - entry + FEE * (entry + stop)))
+        contract_qty = math.floor(raw_qty / contract_value / lot) * lot
+        qty = contract_qty * contract_value
+        if contract_qty < contract["minSz"]:
+            return dict(status="UNKNOWN_UNEXECUTABLE_SIZE", setup=arm, provisional=True)
+        if qty > quote["bidQty"]:
+            return dict(status="UNKNOWN_INSUFFICIENT_DEPTH", setup=arm, provisional=True)
+        leg = dict(status="open", entryAt=quote["observedAt"], entryBook=quote,
+                   target=max(0, entry - 2 * (stop - entry)))
+    if not leg:
+        return dict(status="NO_CONFIRMED_SETUP", provisional=False, directArmIgnored=("direct" in event))
     funding = episode.get("funding")
     closed = leg.get("status") == "closed"
     funding_end = leg.get("exitAt", episode["valuationAt"])
@@ -226,10 +233,10 @@ def _short_arm(episode):
                         coverage["fromAt"] <= leg["entryAt"] and
                         coverage["throughAt"] >= funding_end and isinstance(funding, list) and
                         all(isinstance(row, dict) and _valid_clock(row.get("at")) and
-                            leg["entryAt"] < row["at"] <= funding_end and
+                            coverage["fromAt"] <= row["at"] <= coverage["throughAt"] and
                             _finite_positive(row.get("mark")) and
                             isinstance(row.get("rate"), (int, float)) and math.isfinite(row["rate"])
-                            for row in funding))
+                            for row in funding) and len({row["at"] for row in funding}) == len(funding))
     funding_usdt = None
     if funding_complete:
         funding_usdt = sum(qty * float(row["mark"]) * float(row["rate"])
@@ -247,7 +254,8 @@ def _short_arm(episode):
         exit_evidence = "EXECUTABLE"
     else:
         exit_price = None
-        gross = qty * (entry - float(episode["valuationPrice"]))
+        entry_mid = (entry + leg["entryBook"]["ask"]) / 2
+        gross = qty * (entry_mid - float(episode["valuationPrice"]))
         fees = qty * entry * FEE
         slippage = qty * ((float(leg["entryBook"]["bid"]) + float(leg["entryBook"]["ask"])) / 2 - entry)
         net_before_funding = None
@@ -259,13 +267,13 @@ def _short_arm(episode):
                 riskCapUSDT=SHORT_RISK_USDT, notionalCapUSDT=SHORT_CAP_USDT,
                 stop=stop, timeoutAt=leg["entryAt"] + 16 * BAR,
                 target=leg["target"], exitAt=leg.get("exitAt"),
-                exitAsk=exit_price, exitEvidence=exit_evidence,
+                exitAsk=exit_price, exitReason=leg.get("reason"), exitEvidence=exit_evidence,
                 grossUSDT=gross, feesUSDT=fees,
                 slippageUSDT=slippage, netBeforeFundingUSDT=net_before_funding,
                 fundingUSDT=funding_usdt, fundingComplete=funding_complete,
                 netUSDT=(net_before_funding + funding_usdt
                          if closed and funding_usdt is not None else None),
-                markUSDT=(net_before_funding if not closed else None),
+                markUSDT=(gross - fees - slippage if not closed else None),
                 provisional=not (closed and funding_complete),
                 valuationAt=episode["valuationAt"])
 
@@ -304,10 +312,10 @@ def _synthetic_episode(name, *, rally=False, inventory=1.0, spot_book=True, dept
         previous = bars[-1]["close"]
         bars.append(dict(closeAt=next_close, open=previous, high=previous + 0.2,
                          low=previous - 0.2, close=previous, volume=200))
-    decision = start + (22 if rally else 22) * BAR
-    perp = [dict(at=row["closeAt"], observedAt=row["closeAt"] + 100,
+    decision = start + 22 * BAR
+    perp = [dict(instId="ALT-USDT-SWAP", region="OKX", at=row["closeAt"], observedAt=row["closeAt"] + 100,
                  bid=94.8, ask=94.9, bidQty=depth, askQty=depth) for row in bars]
-    spot = ([dict(at=decision, observedAt=decision + 100, bid=94.8, ask=94.9,
+    spot = ([dict(instId="ALT-USDT", region="OKX", at=decision, observedAt=decision + 100, bid=94.8, ask=94.9,
                   bidQty=depth, askQty=depth)] if spot_book else [])
     contract = dict(region="OKX", instType="SWAP", state="live", ctType="linear",
                     settleCcy="USDT", quoteCcy="USDT", ctValCcy="ALT",
