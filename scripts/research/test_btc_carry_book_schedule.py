@@ -69,6 +69,7 @@ class ScheduleTest(unittest.TestCase):
         self.assertIn("group: btc-carry-public-books", workflow)
         self.assertNotRegex(workflow, r"(?m)^concurrency:")
         carry_job = workflow.split("  carry-public-books:", 1)[1]
+        self.assertIn("github.ref == 'refs/heads/main'", carry_job)
         self.assertIn("github.event_name == 'workflow_dispatch'", carry_job)
         self.assertIn("os.environ.get(\"GITHUB_EVENT_NAME\")",
                       Path(publisher.__file__).read_text(encoding="utf-8"))
