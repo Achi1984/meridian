@@ -790,14 +790,6 @@ def intervals(client, assets, state, now=None, slot_ms=None):
                               else "no_verified_market"}
         elif row.get("_ambiguousRankOrId"):
             results[ident].update({"market": None, "reason": "ambiguous_rank_or_id"})
-        elif ident != pilot_selected:
-            value = results[ident]
-            if ident in signalled and ident not in candidates:
-                value["reason"] = "no_verified_market"
-            elif signalled and ident not in signalled:
-                value["reason"] = "watch_priority"
-            elif ident in candidates:
-                value["reason"] = "pilot_capacity"
     if pilot_selected is not None:
         band = pilot_selected_band
         if pilot_attempted and not signalled:
@@ -823,13 +815,16 @@ def intervals(client, assets, state, now=None, slot_ms=None):
             reason = "no_verified_market"
         elif already_attempted_this_slot and ident == observations.get("pilotAttemptId"):
             reason = "already_attempted_this_slot"
-            value["reason"] = reason
         elif signalled and ident not in signalled:
             reason = "watch_priority"
         elif not signalled and pilot_selected_band and band != pilot_selected_band:
             reason = "band_rotation"
+        elif ident != pilot_selected:
+            reason = "pilot_capacity"
         else:
             reason = value.get("reason") or "pilot_capacity"
+        if reason != "observed":
+            value["reason"] = reason
         if reason:
             reasons = diagnostics["pilot101To1000"]["reasons"]
             reasons[reason] = reasons.get(reason, 0) + 1

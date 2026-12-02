@@ -227,7 +227,7 @@ class ObservationTests(unittest.TestCase):
         self.assertEqual(retried["coin-101"]["reason"], "already_attempted_this_slot")
 
         provider.calls.clear()
-        intervals(provider, assets, state, NOW + timedelta(minutes=5))
+        second = intervals(provider, assets, state, NOW + timedelta(minutes=5))
         second_calls = [params["symbol"] for _, path, params in provider.calls if path == "/klines"]
         self.assertEqual(second_calls, ["S501USDT"])
         bands = state["observations"]["diagnostics"]["pilot101To1000"]["byBand"]
@@ -235,6 +235,7 @@ class ObservationTests(unittest.TestCase):
                           bands["top500"]["attempted"], bands["top500"]["observed"]), (1, 1, 0, 0))
         self.assertEqual((bands["top1000"]["mapped"], bands["top1000"]["eligible"],
                           bands["top1000"]["attempted"], bands["top1000"]["observed"]), (1, 1, 1, 1))
+        self.assertEqual(second["coin-101"]["reason"], "band_rotation")
         self.assertEqual(bands["top500"]["reasons"], {"band_rotation": 1})
 
     def test_pilot_uses_available_band_and_reports_unmapped_band(self):
