@@ -16,6 +16,23 @@ const market = value => value && typeof value === 'object' && typeof value.excha
   typeof value.symbol === 'string' && typeof value.quote === 'string'
   ? [text(value.exchange), text(value.symbol), text(value.quote)].join(' · ') : availability(value);
 
+const quantityFormat = new Intl.NumberFormat('de-AT', {maximumSignificantDigits:15});
+const proceedsFormat = new Intl.NumberFormat('de-AT', {minimumFractionDigits:2, maximumFractionDigits:6});
+const validAmount = value => typeof value === 'number' && Number.isFinite(value) && value >= 0;
+const clockStamp = value => Number.isSafeInteger(value) && value > 0 && value <= 8640000000000000
+  ? viennaTime.format(value) + ' Wien' : null;
+function elapsed(ms) {
+  if (!Number.isSafeInteger(ms) || ms < 0) return null;
+  if (ms < 1000) return ms + ' ms';
+  const seconds = Math.floor(ms / 1000);
+  if (seconds < 60) return (ms / 1000).toLocaleString('de-AT', {maximumFractionDigits:3}) + ' s';
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return minutes + ' min ' + (seconds % 60) + ' s';
+  const hours = Math.floor(minutes / 60);
+  return hours < 24 ? hours + ' h ' + (minutes % 60) + ' min'
+    : Math.floor(hours / 24) + ' T ' + (hours % 24) + ' h';
+}
+
 function snapshot(value) {
   if (!value || value.schemaVersion !== 1 || !value.coverage ||
       typeof value.coverage !== 'object' || Array.isArray(value.coverage) ||
@@ -88,6 +105,44 @@ export function mountSpotDiscovery(section, {fetchImpl = fetch, now = Date.now,
       const metric = add(stats, 'div', '');
       add(metric, 'dt', label);
       add(metric, 'dd', count(counts[key]));
+    }
+    for (const [policy, label] of [['hold7','7 Tage'], ['hold30','30 Tage'], ['hold90','90 Tage'], ['trend','Trend-Ausstieg']]) {
+      const arm = paperReport.arms?.[policy];
+      if (!arm || arm.currency !== 'USDC') continue;
+      const holdings = Array.isArray(arm.holdings) ? arm.holdings.filter(h => h?.exitDepth) : [];
+      const pending = Array.isArray(paperReport.pendingExits)
+        ? paperReport.pendingExits.filter(p => p?.policy === policy && p.rightCensored === true) : [];
+      if (!holdings.length && !pending.length && !arm.lastExit) continue;
+      const group = add(paper, 'details', '');
+      add(group, 'summary', label + ' · Verkauf');
+      for (const holding of holdings) {
+        const depth = holding.exitDepth;
+        add(group, 'strong', text(holding.assetId));
+        const quoteStamp = clockStamp(depth.sourceTime);
+        if (depth.status === 'observed' && validAmount(depth.sellableQuantity) &&
+            validAmount(depth.heldQuantity) && quoteStamp && depth.sourceTime <= generatedAt) {
+          add(group, 'p', 'Verkaufbar bei Beobachtung: ' + quantityFormat.format(depth.sellableQuantity) +
+            ' von ' + quantityFormat.format(depth.heldQuantity) + ' · ' + quoteStamp);
+          if (validAmount(depth.netProceeds))
+            add(group, 'p', 'Netto für die verkaufbare Menge: ' + proceedsFormat.format(depth.netProceeds) + ' USDC');
+          if (validAmount(depth.lotDust) && depth.lotDust > 0)
+            add(group, 'p', 'Rest unter Losgröße: ' + quantityFormat.format(depth.lotDust));
+        } else add(group, 'p', 'Verkaufbare Menge unbekannt');
+      }
+      for (const item of pending) {
+        const duration = elapsed(item.waitingMs);
+        add(group, 'p', text(item.assetId) + ' · Verkauf ausstehend' + (duration ? ' seit ' + duration : ''));
+      }
+      const exit = arm.lastExit;
+      if (exit) {
+        const stamp = clockStamp(exit.exitedAt);
+        add(group, 'strong', 'Letzter Paper-Verkauf · ' + text(exit.assetId));
+        if (validAmount(exit.netProceeds))
+          add(group, 'p', 'Nettoerlös: ' + proceedsFormat.format(exit.netProceeds) + ' USDC' + (stamp ? ' · ' + stamp : ''));
+        const bidDelay = elapsed(exit.bidDelayMs), fillDelay = elapsed(exit.fillDelayMs);
+        if (bidDelay) add(group, 'p', 'Bis zum ausreichenden Kaufgebot: ' + bidDelay);
+        if (fillDelay) add(group, 'p', 'Bis zum Paper-Verkauf: ' + fillDelay);
+      }
     }
     if (lastObservation?.sourceTime != null && Number.isSafeInteger(lastObservation.sourceTime) &&
         lastObservation.sourceTime > 0 && lastObservation.sourceTime <= generatedAt) {
