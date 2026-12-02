@@ -67,6 +67,55 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(cov["status"], "partial")
         self.assertEqual(len(rows), 750)
 
+    def test_short_page_retains_rows_without_changing_absence_or_evidence(self):
+        baseline_rows, baseline_coverage = collect(Pages(pages()), NOW)
+        _, state = build(baseline_rows, baseline_coverage, {}, None, NOW)
+        baseline_at = state["baselineAt"]
+        missing_record_history = copy.deepcopy(state["assets"]["coin-999"]["history"])
+        original_signals = copy.deepcopy(state["signals"])
+
+        data = pages()
+        data[3] = data[3][:248]
+        rows, coverage = collect(Pages(data), NOW)
+        page = coverage["pages"][3]
+        self.assertEqual((page["status"], page["expectedCount"], page["received"], page["accepted"]),
+                         ("partial", 250, 248, 248))
+        self.assertEqual(page["count"], 248)
+        self.assertEqual(len(rows), 998)
+        self.assertEqual(coverage["status"], "partial")
+
+        report, state = build(rows, coverage, {}, state, NOW)
+        self.assertEqual(report["signals"], original_signals)
+        self.assertEqual(state["baselineAt"], baseline_at)
+        self.assertFalse(state["assets"]["coin-999"]["absent"])
+        self.assertFalse(state["assets"]["coin-1000"]["absent"])
+        self.assertEqual(state["assets"]["coin-999"]["history"], missing_record_history)
+        self.assertFalse(any(signal["type"] in ("new", "reentry") for signal in report["signals"]))
+
+    def test_malformed_page_shapes_are_explicit_and_bounded(self):
+        data = pages()
+        data[3] = {"unexpected": "sentinel-payload-value"}
+        rows, coverage = collect(Pages(data), NOW)
+        page = coverage["pages"][3]
+        self.assertEqual(page["status"], "failed")
+        self.assertEqual((page["received"], page["accepted"]), (0, 0))
+        self.assertEqual(page["error"], "unexpected_payload_shape")
+        self.assertEqual(page["schemaDiagnostic"], {"expected": "array", "received": "dict"})
+        self.assertNotIn("sentinel-payload-value", json.dumps(page))
+        self.assertEqual(len(rows), 750)
+        self.assertEqual(coverage["status"], "partial")
+
+        data = pages()
+        data[0][0] = "not an asset"
+        rows, coverage = collect(Pages(data), NOW)
+        page = coverage["pages"][0]
+        self.assertEqual(page["status"], "failed")
+        self.assertEqual((page["received"], page["accepted"]), (250, 249))
+        self.assertEqual(page["error"], "unexpected_row_shape")
+        self.assertEqual(page["schemaDiagnostic"],
+                         {"expected": "object", "received": "str", "index": 0})
+        self.assertEqual(len(rows), 999)
+
     def test_candles_missing_malformed_and_no_rolling_volume(self):
         bars = [bar(NOW - timedelta(minutes=m)) for m in (15, 10, 5)]
         five, fifteen = candles(bars, NOW)
