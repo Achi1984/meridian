@@ -2,6 +2,50 @@ const DAY=86400000, STEP=300000;
 const money=new Intl.NumberFormat('de-AT',{style:'currency',currency:'USD',currencyDisplay:'code'});
 const signed=new Intl.NumberFormat('de-AT',{signDisplay:'exceptZero',minimumFractionDigits:2,maximumFractionDigits:2});
 const stamp=t=>new Date(t).toLocaleString('de-AT',{timeZone:'Europe/Vienna',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+const clock=new Intl.DateTimeFormat('de-AT',{timeZone:'Europe/Vienna',hour:'2-digit',minute:'2-digit'});
+const date=new Intl.DateTimeFormat('de-AT',{timeZone:'Europe/Vienna',day:'2-digit',month:'2-digit'});
+
+function priceScale(min,max){
+  const padding=Math.max((max-min)*.06,.01,max*Number.EPSILON*32);
+  const lo=Math.max(0,min-padding),hi=Math.min(Number.MAX_VALUE,max+padding);
+  const target=(hi-lo)/4;
+  const unit=10**Math.floor(Math.log10(target));
+  const step=Math.max(.01,([1,2,2.5,5,10].find(n=>n*unit>=target)??10)*unit);
+  const ticks=[];
+  for(let i=Math.ceil(lo/step),last=Math.floor(hi/step);i<=last;i++)ticks.push(i*step);
+  const digits=step<1?Math.min(2,Math.ceil(-Math.log10(step))+1):step%1?1:0;
+  const format=new Intl.NumberFormat('de-AT',{maximumFractionDigits:digits});
+  return {lo,hi,ticks,format};
+}
+
+function drawTimeAxis(ctx,from,to,left,right,y){
+  const short=to-from<2*DAY;
+  const format=short?clock:date;
+  const first=format.format(from),last=format.format(to);
+  ctx.fillStyle='#beccda';ctx.textAlign='left';
+  ctx.fillText(first,left,y);
+  const lastStart=right-ctx.measureText(last).width;
+  if(lastStart<=left+ctx.measureText(first).width+8)return;
+  ctx.textAlign='right';ctx.fillText(last,right,y);ctx.textAlign='left';
+  const span=to-from;
+  // Align intraday ticks to whole Vienna hours; collect calendar changes in
+  // Vienna so a DST transition never shifts a multi-day tick to the wrong date.
+  const hour=3600000;
+  const stride=short?Math.max(1,Math.ceil(span/hour/4)):1;
+  let occupied=left+ctx.measureText(first).width;
+  let previousDate=date.format(from);
+  for(let at=(Math.floor(from/hour)+1)*hour;at<to;at+=hour){
+    const localDate=date.format(at);
+    const newDate=localDate!==previousDate;
+    previousDate=localDate;
+    if(short?Number(clock.format(at).slice(0,2))%stride!==0:!newDate)continue;
+    const label=format.format(at);
+    if(!short&&(label===first||label===last))continue;
+    const width=ctx.measureText(label).width,x=left+(at-from)/span*(right-left);
+    if(x-width/2<occupied+10||x+width/2>lastStart-10)continue;
+    ctx.fillText(label,x-width/2,y);occupied=x+width/2;
+  }
+}
 
 const causeLabels=new Map([
   ['SOURCE_UNAVAILABLE','Datenquelle nicht verfügbar'],
@@ -63,7 +107,7 @@ export function mountCommandChart(card,value,note,access,now) {
   diagnosis.append(diagnosisTitle,diagnosisList,causeNote);
   const foot=element('small','command-stamp');
   const source=element('p','command-sources','Pionex · Ledger · OKX');
-  const chartHeight=180;
+  const chartHeight=204;
   canvas.style.height=chartHeight+'px';
   canvas.style.touchAction='pan-y';
   canvas.tabIndex=0;
@@ -73,10 +117,10 @@ export function mountCommandChart(card,value,note,access,now) {
   card.insertBefore(source,value.nextSibling);
   card.append(change,ranges,coverage,canvas,detail,diagnosis,foot);
   let days=7, points=[], live=null, missing=[], selected=null, controller=null, nextRead=0, failed=false;
-  let visible=[], frame=null;
+  let visible=[], frame=null, gapSelection=null;
   for(const [n,label] of [[1,'24 h'],[7,'7 T'],[30,'30 T']]){
     const b=element('button','',label);b.type='button';b.dataset.days=String(n);
-    b.onclick=()=>{days=n;selected=null;draw();};ranges.append(b);
+    b.onclick=()=>{days=n;selected=null;gapSelection=null;draw();};ranges.append(b);
   }
   // Rebuild on archive refresh or range changes. Pointer inspection only redraws the plot.
   let previousArchive=null,previousStart=null,previousEnd=null;
@@ -145,33 +189,38 @@ export function mountCommandChart(card,value,note,access,now) {
     const ctx=canvas.getContext('2d');ctx.scale(dpr,dpr);
     const from=first[0],to=end[0];
     const vals=visible.map(r=>r[1]),min=Math.min(...vals),max=Math.max(...vals);
-    const pad=Math.max((max-min)*.08,.01),lo=Math.max(0,min-pad),hi=max+pad;
-    const axis=new Intl.NumberFormat('de-AT',{maximumFractionDigits:hi-lo<3?2:0});
-    ctx.font='11px system-ui';ctx.textBaseline='middle';
-    const left=Math.ceil(Math.max(ctx.measureText(axis.format(lo)).width,ctx.measureText(axis.format(hi)).width))+8;
-    const right=w-5,top=16,bottom=h-23;
+    const {lo,hi,ticks,format}=priceScale(min,max);
+    ctx.font='12px system-ui';ctx.textBaseline='middle';
+    const left=Math.ceil(Math.max(ctx.measureText('USD').width,...ticks.map(v=>ctx.measureText(format.format(v)).width)))+9;
+    const right=w-6,top=18,bottom=h-27;
     if(right<=left)return;
     const x=at=>left+(at-from)/(to-from)*(right-left);
     const y=v=>bottom-(v-lo)/(hi-lo)*(bottom-top);
-    frame={from,to,left,right};
+    frame={from,to,left,right,gaps:[]};
     ctx.fillStyle='#b9ccdc';ctx.fillText('USD',0,6);
-    for(const level of [hi,(hi+lo)/2,lo]){
+    for(const level of ticks){
       const yy=y(level);
-      ctx.fillStyle='#b9ccdc';ctx.fillText(axis.format(level),0,yy);
-      ctx.strokeStyle='#304456';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(left,yy);ctx.lineTo(right,yy);ctx.stroke();
+      ctx.fillStyle='#beccda';ctx.fillText(format.format(level),0,yy);
+      ctx.strokeStyle='#34495c';ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(left,yy);ctx.lineTo(right,yy);ctx.stroke();
     }
-    const label=at=>new Date(at).toLocaleString('de-AT',{timeZone:'Europe/Vienna',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
-    ctx.fillStyle='#b9ccdc';ctx.fillText(label(from),left,h-7);
-    ctx.textAlign='right';ctx.fillText(label(to),right,h-7);ctx.textAlign='left';
+    drawTimeAxis(ctx,from,to,left,right,h-9);
 
     // Each run contains consecutive valuation slots. Separate paths keep outages visible.
-    let previous=null,runLength=0,gaps=0;
-    ctx.strokeStyle='#83cfff';ctx.fillStyle='#9adaff';ctx.lineWidth=1.8;
-    ctx.lineJoin='round';
+    let previous=null,runStart=null,runLength=0;
+    const fill=ctx.createLinearGradient(0,top,0,bottom);
+    fill.addColorStop(0,'rgba(100,190,255,.21)');
+    fill.addColorStop(1,'rgba(100,190,255,.015)');
+    ctx.strokeStyle='#8fd5ff';ctx.lineWidth=2;
+    ctx.lineJoin='round';ctx.lineCap='round';
     function finishRun(){
-      if(runLength>1)ctx.stroke();
+      if(runLength>1){
+        ctx.stroke();
+        ctx.lineTo(x(previous[0]),bottom);ctx.lineTo(x(runStart),bottom);
+        ctx.closePath();ctx.fillStyle=fill;ctx.fill();
+      }
       if(runLength===1){
-        ctx.beginPath();ctx.arc(x(previous[0]),y(previous[1]),1.6,0,Math.PI*2);ctx.fill();
+        ctx.fillStyle='#a5dfff';
+        ctx.beginPath();ctx.arc(x(previous[0]),y(previous[1]),2,0,Math.PI*2);ctx.fill();
       }
       runLength=0;
     }
@@ -185,37 +234,49 @@ export function mountCommandChart(card,value,note,access,now) {
       if(runLength && Math.floor(at/STEP)-Math.floor(previous[0]/STEP)>1)finishRun();
       if(runLength)ctx.lineTo(x(at),y(v));
       else{
-        if(previous)gaps++;
-        ctx.beginPath();ctx.moveTo(x(at),y(v));
+        if(previous)frame.gaps.push([previous[0],at]);
+        runStart=at;ctx.beginPath();ctx.moveTo(x(at),y(v));
       }
       previous=point;
       runLength++;
     }
     finishRun();
+    const gaps=frame.gaps.length;
+    const gap=gapSelection!==null&&frame.gaps.some(([a,b])=>a<gapSelection&&gapSelection<b);
     const focus=visible.find(r=>r[0]===selected);
     const marker=focus||end;
-    if(focus){
+    if(focus||gap){
       ctx.strokeStyle='#71859a';ctx.lineWidth=1;
-      ctx.beginPath();ctx.moveTo(x(focus[0]),top);ctx.lineTo(x(focus[0]),bottom);ctx.stroke();
+      const guide=x(gap?gapSelection:focus[0]);
+      ctx.setLineDash([3,3]);ctx.beginPath();ctx.moveTo(guide,top);ctx.lineTo(guide,bottom);ctx.stroke();ctx.setLineDash([]);
     }
-    ctx.fillStyle=focus?'#fff':'#9adaff';
-    ctx.beginPath();ctx.arc(x(marker[0]),y(marker[1]),3.4,0,Math.PI*2);ctx.fill();
-    detail.textContent=focus?stamp(focus[0])+' Wien · '+money.format(focus[1]):
+    ctx.fillStyle=focus?'#fff':'#a5dfff';ctx.strokeStyle='#152438';ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.arc(x(marker[0]),y(marker[1]),4,0,Math.PI*2);ctx.fill();ctx.stroke();
+    detail.textContent=gap?stamp(gapSelection)+' Wien · Datenlücke':
+      focus?stamp(focus[0])+' Wien · '+money.format(focus[1]):
       'Tief '+money.format(min)+' · Hoch '+money.format(max);
-    if(gaps)detail.textContent+=' · '+gaps+(gaps===1?' Datenlücke':' Datenlücken');
+    if(gaps&&!gap)detail.textContent+=' · '+gaps+(gaps===1?' Datenlücke':' Datenlücken');
     if(failed)detail.textContent+=' · Aktualisierung fehlgeschlagen';
 
   }
   function inspect(e){
     if(!frame || !visible.length)return;
     const at=frame.from+(e.clientX-canvas.getBoundingClientRect().left-frame.left)/(frame.right-frame.left)*(frame.to-frame.from);
-    selected=visible.reduce((a,b)=>Math.abs(a[0]-at)<=Math.abs(b[0]-at)?a:b)[0];draw();
+    const tolerance=5*(frame.to-frame.from)/(frame.right-frame.left);
+    gapSelection=frame.gaps.some(([a,b])=>at>a+tolerance&&at<b-tolerance)?Math.round(at):null;
+    selected=gapSelection===null?visible.reduce((a,b)=>Math.abs(a[0]-at)<=Math.abs(b[0]-at)?a:b)[0]:null;
+    draw();
   }
   canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);inspect(e);};
   canvas.onpointermove=e=>{if(e.buttons)inspect(e);};
   canvas.onkeydown=e=>{
     if(!['ArrowLeft','ArrowRight'].includes(e.key)||!visible.length)return;
-    e.preventDefault();const i=visible.findIndex(r=>r[0]===selected);
+    e.preventDefault();
+    if(gapSelection!==null){
+      const next=e.key==='ArrowRight'?visible.find(r=>r[0]>gapSelection):visible.findLast(r=>r[0]<gapSelection);
+      selected=next?.[0]??null;gapSelection=null;draw();return;
+    }
+    const i=visible.findIndex(r=>r[0]===selected);
     selected=visible[Math.max(0,Math.min(visible.length-1,(i<0?visible.length:i)+(e.key==='ArrowRight'?1:-1)))][0];draw();
   };
   async function load(){
@@ -237,7 +298,7 @@ export function mountCommandChart(card,value,note,access,now) {
     finally{clearTimeout(timer);if(controller===req){controller=null;draw();}}
   }
   function clear(){
-    controller?.abort();controller=null;points=[];visible=[];live=null;selected=null;frame=null;nextRead=0;failed=false;change.title='';
+    controller?.abort();controller=null;points=[];visible=[];live=null;selected=null;gapSelection=null;frame=null;nextRead=0;failed=false;change.title='';
     previousArchive=null;previousStart=null;previousEnd=null;
     diagnosis.open=false;diagnosis.hidden=true;diagnosisTitle.textContent='Lücken im Archiv';diagnosisList.replaceChildren();
     value.textContent='—';change.textContent='';detail.textContent='';coverage.textContent='';foot.textContent='';note.textContent='';canvas.width=1;canvas.hidden=true;
@@ -251,3 +312,4 @@ export function mountCommandChart(card,value,note,access,now) {
     void load();draw();
   },dispose(){clearInterval(timer);observer.disconnect();clear();}};
 }
+
