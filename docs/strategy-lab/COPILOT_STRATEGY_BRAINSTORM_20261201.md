@@ -15,8 +15,12 @@ The position earns the carry while the matched legs reduce directional beta.
 The mechanism is economically credible only if funding survives both legs'
 fees, spread, adverse impact, basis movement, and any unpaired-fill interval.
 
-This is a paper hypothesis, not a new live strategy. It is intentionally
-different from the already-tested multi-asset cross-venue spread families:
+This is a paper-only candidate, not a new runner or live strategy. The
+same-venue 21-settlement filter, matched quantities, and 29 November–29
+December window already belong to the active `btc_funding_carry.py` cohort
+and its public report at the pinned revision below. This memo does not create
+a duplicate cohort. It is intentionally different from the already-tested
+multi-asset cross-venue spread families:
 it is one BTC pair, same-quantity delta neutral, and uses a settlement-average
 filter rather than a venue-spread direction rule.
 
@@ -28,7 +32,14 @@ important omissions (intraday liquidation, lot rounding in the original
 replay, exchange failure, and unpaired fills), so these figures do not
 demonstrate future profitability.
 
-## Frozen paper protocol
+## Running forward protocol
+
+The following protocol is preserved from the existing running cohort and is
+not retroactively frozen by this memo. Its entry/exit, matched-size, venue
+schedule, and window were originally predeclared by the cohort; the published
+observations remain historical evidence. Paired quotes, loss limits, and the
+minimum-sample rule below are newly proposed checks for future reporting only,
+not claims about observations already published.
 
 | Item | Predeclared rule |
 | --- | --- |
@@ -48,23 +59,56 @@ paired fills, marks, fees, funding, basis, gaps, and an append-only ledger.
 Historical replay is diagnostic only; the forward result must be frozen before
 reading outcomes. No result authorizes Paper deployment or live trading.
 
-## Deprioritize: BTC directional/grid variants
+## 2 December 2026 review addendum
+
+The independent Claude review does not change the candidate or authorize a
+new run. The same completed 21-settlement sample may report the **median
+funding rate** and **fraction of settlements with positive funding** as
+descriptive diagnostics only; neither is an expectancy estimate, a gate, or
+evidence independent of the existing cohort. The 2026 replay's filtered result
+was **+2.90 USDT**, but only **+1.21 USDT** under its double-cost scenario
+([published report](../../research/BTC-FUNDING-CARRY.md)); that small stressed
+surplus warrants caution, not promotion.
+
+The status boundary is therefore:
+
+- **Historical evidence:** the published Binance replay, including its
+  filtered and double-cost results and stated omissions.
+- **Originally predeclared:** the 21-settlement `>= 0.008%` entry filter,
+  `<= 0` exit, matched BTC quantities, hourly post-settlement observations,
+  40%-per-leg sizing, OKX lot sizing, and 2026-11-29 through 2026-12-29
+  window in the existing cohort.
+- **Newly proposed checks:** paired-quote completeness, the 2% daily/10%
+  high-water loss pauses, the 10-entry/20-interval minimum, and the
+  median/fraction-positive diagnostics. These cannot be described as
+  prospectively frozen for already published observations.
+
+For avoidance of doubt, exits in the separate emerging spot portfolio use the
+actual held size after its 100-USDC paper entry, including failed entries or
+exits. That accounting is unrelated to BTC carry's per-leg notional and must
+not be combined with this memo's results.
+
+## Deprioritize: tested BTC directional/grid variant family
 
 Stop spending research budget on parameter tweaks to the BTC grid/directional
 family. The pinned dynamic-grid report
 [`research/DYNAMIC-GRID-PROXY-V1-RESULT.md`](../../research/DYNAMIC-GRID-PROXY-V1-RESULT.md)
 measured **-8.07%** net return, **-18.50%** under stress, and **32.97%**
-maximum drawdown for its best predeclared candidate; both tested intrabar path
-modes remained negative. That is stronger evidence against the family than a
-single bad recent month, and the BTC carry report provides a more directly
-matched, lower-beta alternative.
+maximum drawdown for its best predeclared `GEO_0p02_H5` candidate; both tested
+intrabar path modes remained negative. This deprioritization applies to that
+tested dynamic-grid parameter family, not every possible grid hypothesis.
+The near-zero drawdown of idle cash is only a benchmark diagnostic, not a
+practical risk threshold or evidence that the grid's 32.97% drawdown is
+acceptable. The BTC carry report provides a more directly matched, lower-beta
+alternative.
 
 **Reverse condition.** Reopen this deprioritization only after a separately
-frozen, untouched forward study records at least 20 completed trades, positive
-net return in each of two chronological windows, positive stress return in
-each, profit factor `>= 1.10`, and no worse drawdown than the zero-cash
-benchmark. A lower fee assumption, a removed losing asset/month, or a favorable
-OHLC path is not reversal evidence.
+frozen, untouched forward study of the same tested variant family records at
+least 20 completed trades, positive net return in each of two chronological
+windows, positive stress return in each, profit factor `>= 1.10`, and
+drawdown within its predeclared practical risk limit. A lower fee assumption,
+a removed losing asset/month, a retroactive rule change, or a favorable OHLC
+path is not reversal evidence.
 
 ## Pinned code and public references
 
