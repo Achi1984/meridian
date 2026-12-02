@@ -58,8 +58,9 @@ already-mapped asset.
 Do not enable the experiment in production before the separate Scout baseline
 decision. For an isolated comparison, set the variable to `1` and compare
 published slot diagnostics; rollback by unsetting it. The default path resumes
-page-1-only behavior and discards experiment page state, so page 1 may need to
-warm again.
+page-1-only behavior, retaining the first page with its original observation
+time and respecting the most recent bulk request's 30-minute cooldown. Page 2
+is discarded.
 
 The candle collector processes Top-100 markets first, then observes at most one
 verified, unambiguous rank-101–1000 market per scan. Existing neutral watchlist
