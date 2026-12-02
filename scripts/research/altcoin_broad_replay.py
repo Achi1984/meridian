@@ -29,7 +29,7 @@ CLASSIFIER_COMMIT = "98f3b8cd3e36131eca033b3232ca37e74e6f0ea4"
 COUNT_KEYS = (
     "rows", "policyExcluded", "taxonomyUnclassified", "invalidIdentity",
     "previouslySeenAbsent", "ambiguousIdentity", "unavailableObservation",
-    "ambiguousPublicationRank", "staleObservation",
+    "ambiguousPublicationRank", "unavailableRank", "staleObservation",
     "verifiedObservations", "duplicateBar", "conflictingBar", "unavailableHistory",
     "eligible", "rawMatches", "warnings", "falseAlarms", "warningsUnscored",
     "events", "warnedEvents", "missedEvents", "lateOrUncreditedWarnings",
@@ -77,18 +77,29 @@ def rank_band(rank):
     return "1-100" if rank <= 100 else "101-500" if rank <= 500 else "501-1000"
 
 
-def extract(asset, observed, publication):
+def valid_rank(asset, observed, publication):
     try:
-        ident, symbol, rank = asset["id"], asset["symbol"].upper(), asset["rank"]
+        rank = asset["rank"]
+        timestamp = millis(asset["rankObservedAt"])
+        return (type(rank) is int and 1 <= rank <= 1000
+                and timestamp <= observed <= publication
+                and 0 <= publication - timestamp <= RANK_TTL)
+    except (AttributeError, KeyError, TypeError, ValueError, OverflowError):
+        return False
+
+
+def extract(asset, observed, publication, require_rank=True):
+    try:
+        ident, symbol = asset["id"], asset["symbol"].upper()
         interval = asset["intervals"]
         market, candle = interval["market"], interval["fiveMinute"]
         venue, pair = market["exchange"], market["symbol"]
         start, end = (millis(candle[k]) for k in ("startAt", "endAt"))
-        times = [millis(asset["observedAt"]), millis(asset["rankObservedAt"]),
-                 millis(interval["observedAt"]), millis(market["observedAt"]), observed]
+        times = [millis(asset["observedAt"]), millis(interval["observedAt"]),
+                 millis(market["observedAt"]), observed]
         valid = (
             isinstance(ident, str) and bool(ident) and bool(symbol)
-            and type(rank) is int and 1 <= rank <= 1000
+            and (not require_rank or valid_rank(asset, observed, publication))
             and interval["status"] == "available" and market["base"] == symbol
             and market["quote"] == candle["quoteCurrency"] == "USDT"
             and (venue, market["identitySource"]) in SOURCES
@@ -98,9 +109,8 @@ def extract(asset, observed, publication):
             and end % STEP == 0 and end - start == STEP and end <= observed
             and 0 <= publication - end <= 2 * STEP
             and all(t <= observed for t in times) and observed <= publication
-            and 0 <= publication - times[1] <= RANK_TTL
-            and 0 <= publication - times[3] < MAPPING_TTL
-            and 0 <= publication - times[2] <= 2 * STEP
+            and 0 <= publication - times[2] < MAPPING_TTL
+            and 0 <= publication - times[1] <= 2 * STEP
             and end <= millis(interval["observedAt"]) <= observed)
         values = [candle[k] for k in ("openQuote", "closeQuote", "volumeQuote")]
         if valid and all(type(x) in (float, int) and math.isfinite(x) and x > 0 for x in values):
@@ -140,16 +150,18 @@ def study(publications):
         commits.append(sha)
         observed = millis(report["observedAt"])
         coverage = report.get("coverage")
-        rank_ambiguous = (not isinstance(coverage, dict)
-                          or not isinstance(coverage.get("duplicateIds"), list)
-                          or bool(coverage["duplicateIds"])
-                          or not isinstance(coverage.get("staleAssets"), list)
-                          or not all(isinstance(x, str) for x in coverage["staleAssets"])
-                          or not isinstance(coverage.get("duplicateSymbols"), dict)
-                          or not all(isinstance(k, str) and isinstance(v, list)
-                                     for k, v in coverage["duplicateSymbols"].items()))
-        stale_ids = set(coverage["staleAssets"]) if not rank_ambiguous else set()
-        duplicate_symbols = coverage["duplicateSymbols"] if not rank_ambiguous else {}
+        coverage_valid = (isinstance(coverage, dict)
+                          and isinstance(coverage.get("duplicateIds"), list)
+                          and all(isinstance(x, str) for x in coverage["duplicateIds"])
+                          and isinstance(coverage.get("staleAssets"), list)
+                          and all(isinstance(x, str) for x in coverage["staleAssets"])
+                          and isinstance(coverage.get("duplicateSymbols"), dict)
+                          and all(isinstance(k, str) and isinstance(v, list)
+                                  for k, v in coverage["duplicateSymbols"].items()))
+        rank_ambiguous = not coverage_valid or bool(coverage["duplicateIds"])
+        duplicate_ids = set(coverage["duplicateIds"]) if coverage_valid else set()
+        stale_ids = set(coverage["staleAssets"]) if coverage_valid else set()
+        duplicate_symbols = coverage["duplicateSymbols"] if coverage_valid else {}
         rows = defaultdict(list)
         for asset in report["assets"]:
             ident = asset.get("id")
@@ -171,8 +183,8 @@ def study(publications):
         for ident, entries in rows.items():
             asset = entries[0]
             rank = asset.get("rank")
-            band = (rank_band(rank) if not rank_ambiguous and type(rank) is int
-                    and 1 <= rank <= 1000 else "unknown")
+            rank_valid = valid_rank(asset, observed, publication)
+            band = rank_band(rank) if not rank_ambiguous and rank_valid else "unknown"
             c = counts[band]
             c["rows"] += 1
             if ident in EXCLUDED_IDS:
@@ -181,17 +193,20 @@ def study(publications):
             c["taxonomyUnclassified"] += 1
             if rank_ambiguous:
                 c["ambiguousPublicationRank"] += 1
+            elif not rank_valid:
+                c["unavailableRank"] += 1
+            if not coverage_valid:
                 continue
             if asset.get("fresh") is not True or ident in stale_ids:
                 c["staleObservation"] += 1
                 continue
-            if len(entries) != 1:
+            if ident in duplicate_ids or len(entries) != 1:
                 c["ambiguousIdentity"] += 1
                 continue
             if str(asset.get("symbol", "")).lower() in duplicate_symbols:
                 c["ambiguousIdentity"] += 1
                 continue
-            bar = extract(asset, observed, publication)
+            bar = extract(asset, observed, publication, require_rank=False)
             if bar is None:
                 c["unavailableObservation"] += 1
                 continue
@@ -209,6 +224,8 @@ def study(publications):
                     c["duplicateBar"] += 1
                 continue
             bars[bar.end] = bar
+            if rank_ambiguous or not rank_valid:
+                continue
             raw = classify([bars.get(bar.end - i * STEP) for i in range(12, -1, -1)])
             if raw is None:
                 c["unavailableHistory"] += 1

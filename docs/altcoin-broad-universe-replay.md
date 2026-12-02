@@ -46,12 +46,22 @@ by the publisher and routes claimed by multiple IDs are rejected. Because the
 publisher can drop a duplicate rank while retaining an affected row without
 identifying it, a nonempty `coverage.duplicateIds` makes the whole
 publication's rank evidence unscored (`ambiguousPublicationRank`, unknown
-band); missing or malformed required coverage metadata is handled likewise.
+band). Its independently verified, unambiguous route candles still enter
+history and can support later clean-ranked decisions and outcomes. IDs named
+in `duplicateIds` are rejected as potentially affected; duplicate symbols and
+routes remain rejected. Publisher `duplicateSymbols` covers retained rows only:
+the symbol and market of a discarded ID are not exposed, so hidden collisions
+with it cannot be ruled out from this publication. Accepted routes rely on
+the publisher's independent ID/spot-market attestation, not a proof that every
+discarded row had a distinct symbol. Missing or malformed required coverage
+metadata prevents both decisions and candle use.
 Rank observations must be at most one hour old at publication; mapping
 attestations must be less than 72 hours old (the publisher's `MAPPING_TTL`).
-These fixed limits are not tuned to outcomes. Asset, rank, mapping and interval
-observations must not postdate the report, and the report must not postdate the
-Git committer time. The interval observation and five-minute closed bar must be
+These fixed limits are not tuned to outcomes. An invalid, stale or future rank
+is unscored (`unavailableRank`), but does not disqualify an independently
+verified candle. Asset, mapping and interval observations must not postdate
+the report, and the report must not postdate the Git committer time. The
+interval observation and five-minute closed bar must be
 at most ten minutes old at publication; the interval cannot predate its close.
 The bar must have finite positive open, close and quote volume. Each bar is
 first-seen in its own publication; later retained bar arrays are never used as
@@ -62,7 +72,8 @@ Bands are publication-time rank 1–100, 101–500 and 501–1000, plus unknown.
 `previouslySeenAbsent` counts each previously observed ID absent on each later
 publication and has unknown rank. `unavailableObservation`,
 `ambiguousIdentity`, `unavailableHistory`, `duplicateBar` and
-`conflictingBar` are separate coverage counts, not negatives. `eligible`
+`conflictingBar` are coverage counts, not negatives. Rank uncertainty counts
+overlap the candle-quality counts and must not be added to them. `eligible`
 is the decision-time count requiring the current bar plus 12 immediately
 preceding first-seen bars on the same route. If a later publication contradicts
 a decision's reference or baseline bar, the already-emitted warning remains
@@ -117,22 +128,56 @@ is from the unmerged #1929 pilot.
 
 | Publication-time rank | Rows | Policy excluded | Ambiguous identity | Stale | Unavailable observation | Verified observations | Eligible |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| 1–100 | 10,500 | 1,365 | 105 | 0 | 4,289 | 4,741 | 0 |
-| 101–500 | 42,000 | 210 | 1,785 | 1,770 | 38,199 | 36 | 0 |
-| 501–1000 | 52,386 | 0 | 2,063 | 2,979 | 47,338 | 6 | 0 |
-| Unknown | 47,629 | 720 | 0 | 0 | 0 | 0 | 0 |
+| 1–100 | 10,300 | 1,339 | 103 | 0 | 4,117 | 4,741 | 3,410 |
+| 101–500 | 41,200 | 206 | 1,751 | 1,737 | 37,470 | 36 | 0 |
+| 501–1000 | 51,388 | 0 | 2,025 | 2,923 | 46,434 | 6 | 0 |
+| Unknown | 49,627 | 750 | 1,869 | 2,233 | 42,625 | 2,150 | 0 |
 
 The unknown-band rows include 46,909 candidates from publications with
-unattributable rank ambiguity; 2,360 previously seen absent ID-publication
-counts are separate and do not belong in the row total. Overall there are
+unattributable rank ambiguity and 1,968 with unavailable rank. The 2,360
+previously seen absent ID-publication counts are separate and do not belong
+in the row total. Overall there are
 152,515 rows, 2,295 policy exclusions and 150,220 taxonomy-unclassified
-candidates. All 4,783 verified observations lacked the required consecutive
-classifier history. Their diagnostic outcomes comprise 4,296 unavailable
-and 487 immature windows, with no scored or unscored positive windows.
-There were zero eligible or mature windows, warnings, false alarms or missed
-events. These zeros reflect insufficient evidence, **not** absence of pumps
-or an estimate of sensitivity. Publisher-reported duplicate IDs or ranks prevent
-attributing the affected survivor, so those publications cannot supply
-ranked decision evidence. This slice cannot validate the classifier across
-the non-peg universe; retained-history-only labels remain a separate diagnostic.
-No delivered warnings, paper/live fills or trading results are inferred.
+candidates. There are 6,933 verified observations, including 2,150 with
+unknown rank, and 1,373 clean-ranked observations with insufficient history.
+Among 3,410 eligible windows, 2,810 have complete mature negative outcomes,
+175 have unavailable outcomes and 425 are immature; none is positive.
+There are 147 raw matches and 98 cooldown-deduplicated warnings: 71 mature
+false alarms and 27 unscored. No positive events, missed events or lead times
+can be measured in these comparable windows. The earlier report of zero
+eligible windows was incorrect and is superseded by this run.
+
+The 41 overlapping historical positive windows in #1931 are retained-history
+diagnostics, not established decision-time warnings or scoreable missed
+events. This slice cannot establish sensitivity or validate the classifier
+across the non-peg universe. No delivered warnings, paper/live fills or trading
+results are inferred.
+
+### Same-publication six-coin comparison
+
+On the last 79 of the same publications, from
+[433e09d1](https://github.com/Achi1984/meridian/commit/433e09d123d9bea056bac929f80b686bfc9dd210)
+at 14:27:04 UTC through 7002f8fb, the frozen #1929 pilot reports 474
+published bars, 402 eligible decisions (67 per coin), 330 mature negatives
+and 72 immature outcomes. Its 12 raw matches produce eight warnings: six
+mature false alarms and two immature.
+
+Restricting the corrected broad replay to ETH, XRP, SOL, DOGE, LINK and ADA
+on those identical publications, while retaining the original coverage
+metadata, gives 474 verified candles, 294 eligible decisions (49 per coin),
+234 mature negatives and 60 immature outcomes. There are five raw matches and
+four warnings: two mature false alarms and two immature. All 20 rank-ambiguous
+publications contain candles for all six; 18 fall after the 12-bar warm-up,
+accounting for the 108 fewer ranked decisions. No six-coin route was claimed
+by another asset in these publications. Warning differences also reflect
+cooldown state: the pilot can emit warnings at rank-ambiguous publications,
+whereas the broad replay cannot. Neither result has a comparable positive
+event; neither measures recall.
+
+For reproduction, extract the pinned pilot source into `/tmp` with
+`git show 98f3b8cd3e36131eca033b3232ca37e74e6f0ea4:scripts/research/altcoin_early_warning.py`
+and load the same 79 records through the broad replay's `archive` function.
+Run the pilot `study` on the unmodified records; for the broad `study`, filter
+each report's `assets` to its six IDs while retaining the original `coverage`.
+The comparison above independently checked all original rows for route
+collisions before filtering.

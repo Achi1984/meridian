@@ -154,7 +154,6 @@ class BroadReplayTest(unittest.TestCase):
         for mutation, counter in (
                 (lambda r: r["assets"][0].update(fresh=False), "staleObservation"),
                 (lambda r: r["coverage"]["staleAssets"].append("example"), "staleObservation"),
-                (lambda r: r["coverage"]["duplicateIds"].append("discarded"), "ambiguousPublicationRank"),
                 (lambda r: r["coverage"]["duplicateSymbols"].update(abc=["example", "other"]),
                  "ambiguousIdentity"),
                 (lambda r: r["assets"][0]["intervals"]["fiveMinute"].update(source="binance-klines"),
@@ -165,6 +164,125 @@ class BroadReplayTest(unittest.TestCase):
                 result = replay.study(records)
                 self.assertEqual(result["totals"][counter], 1)
                 self.assertEqual(result["totals"]["verifiedObservations"], 0)
+
+    def test_unrelated_duplicate_rank_preserves_lookback_and_outcome(self):
+        records = list(publications(warning=True, pump=True))
+        for index in (6, 14):
+            records[index][2]["coverage"]["duplicateIds"].append("discarded")
+        result = replay.study(records)
+        self.assertEqual(result["totals"]["ambiguousPublicationRank"], 2)
+        self.assertEqual(result["totals"]["verifiedObservations"], len(records))
+        self.assertEqual(result["rankBands"]["1-100"]["eligible"], 19)
+        self.assertEqual(result["rankBands"]["unknown"]["eligible"], 0)
+        self.assertEqual(result["warnings"][0]["commit"], "12")
+        self.assertEqual(result["warnings"][0]["status"], "hit")
+        self.assertEqual(result["events"][0]["warningCommit"], "12")
+
+    def test_ambiguous_decision_never_scored_or_backfilled(self):
+        records = list(publications(warning=True, pump=True))
+        records[12][2]["coverage"]["duplicateIds"].append("discarded")
+        result = replay.study(records)
+        self.assertEqual(result["totals"]["ambiguousPublicationRank"], 1)
+        self.assertEqual(result["totals"]["verifiedObservations"], len(records))
+        self.assertEqual(result["warnings"], [])
+        self.assertEqual(result["totals"]["rawMatches"], 0)
+        self.assertEqual(result["events"][0]["warningCommit"], None)
+        self.assertEqual(result["totals"]["unavailableHistory"], 12)
+
+    def test_bad_rank_does_not_discard_independent_candles(self):
+        def missing_rank(row):
+            del row["rank"]
+
+        def missing_rank_time(row):
+            del row["rankObservedAt"]
+
+        for mutation in (missing_rank, missing_rank_time,
+                         lambda row: row.update(rank=0),
+                         lambda row: row.update(rankObservedAt=iso(-replay.HOUR)),
+                         lambda row: row.update(rankObservedAt=iso(100 * replay.HOUR))):
+            with self.subTest(mutation=mutation):
+                records = list(publications(warning=True, pump=True))
+                for index in (6, 14):
+                    mutation(records[index][2]["assets"][0])
+                result = replay.study(records)
+                self.assertEqual(result["totals"]["unavailableRank"], 2)
+                self.assertEqual(result["totals"]["verifiedObservations"], len(records))
+                self.assertEqual(result["warnings"][0]["commit"], "12")
+                self.assertEqual(result["warnings"][0]["status"], "hit")
+                self.assertEqual(result["events"][0]["warningCommit"], "12")
+
+                records = list(publications(warning=True, pump=True))
+                mutation(records[12][2]["assets"][0])
+                result = replay.study(records)
+                self.assertEqual(result["totals"]["unavailableRank"], 1)
+                self.assertEqual(result["warnings"], [])
+                self.assertEqual(result["totals"]["rawMatches"], 0)
+                self.assertEqual(result["totals"]["unavailableHistory"], 12)
+
+    def test_ambiguous_rank_still_rejects_affected_and_untrusted_candles(self):
+        def duplicate_row(report):
+            report["assets"].append(copy.deepcopy(report["assets"][0]))
+
+        def conflicting_route(report):
+            other = copy.deepcopy(report["assets"][0])
+            other["id"] = "other"
+            report["assets"].append(other)
+
+        def future_candle(report):
+            candle = report["assets"][0]["intervals"]["fiveMinute"]
+            candle["startAt"] = iso(15 * replay.STEP)
+            candle["endAt"] = iso(16 * replay.STEP)
+
+        for mutation, counter in (
+                (lambda r: r["coverage"]["duplicateIds"].append("example"), "ambiguousIdentity"),
+                (duplicate_row, "ambiguousIdentity"),
+                (conflicting_route, "ambiguousIdentity"),
+                (lambda r: r["coverage"]["duplicateSymbols"].update(abc=["example", "other"]),
+                 "ambiguousIdentity"),
+                (lambda r: r["coverage"]["staleAssets"].append("example"), "staleObservation"),
+                (lambda r: r["assets"][0].update(fresh=False), "staleObservation"),
+                (lambda r: r["assets"][0]["intervals"]["fiveMinute"].update(source="binance-klines"),
+                 "unavailableObservation"),
+                (future_candle, "unavailableObservation")):
+            with self.subTest(counter=counter, mutation=mutation):
+                records = list(publications(warning=True, pump=True))
+                report = records[14][2]
+                report["coverage"]["duplicateIds"].append("discarded")
+                mutation(report)
+                result = replay.study(records)
+                self.assertGreater(result["totals"][counter], 0)
+                self.assertEqual(result["warnings"][0]["status"], "unavailable")
+
+    def test_ambiguous_future_candle_cannot_complete_decision_history(self):
+        records = list(publications(warning=True, pump=True))
+        report = records[11][2]
+        report["coverage"]["duplicateIds"].append("discarded")
+        candle = report["assets"][0]["intervals"]["fiveMinute"]
+        candle["startAt"] = iso(12 * replay.STEP)
+        candle["endAt"] = iso(13 * replay.STEP)
+        result = replay.study(records)
+        self.assertEqual(result["totals"]["unavailableObservation"], 1)
+        self.assertEqual(result["warnings"], [])
+        self.assertGreater(result["totals"]["unavailableHistory"], 12)
+
+    def test_malformed_duplicate_metadata_fails_closed(self):
+        for value in (None, [None], "discarded"):
+            with self.subTest(value=value):
+                records = list(publications(warning=True, pump=True))
+                records[14][2]["coverage"]["duplicateIds"] = value
+                result = replay.study(records)
+                self.assertEqual(result["totals"]["ambiguousPublicationRank"], 1)
+                self.assertEqual(result["warnings"][0]["status"], "unavailable")
+
+    def test_ambiguous_publication_conflicting_bar_invalidates_prior_decision(self):
+        records = list(publications(warning=True, pump=True))
+        duplicate = copy.deepcopy(records[12])
+        duplicate[2]["coverage"]["duplicateIds"].append("discarded")
+        duplicate[2]["assets"][0]["intervals"]["fiveMinute"]["closeQuote"] = 103
+        records.insert(13, ("conflict", records[12][1] + 1, duplicate[2]))
+        result = replay.study(records)
+        self.assertEqual(result["totals"]["conflictingBar"], 1)
+        self.assertEqual(result["warnings"][0]["status"], "conflicted")
 
     def test_classifier_thresholds_and_route(self):
         bars = [replay.Bar(i * replay.STEP, 100, 100, 10, ("okx", "ABC-USDT"))
