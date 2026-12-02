@@ -16,16 +16,22 @@ const now = Date.parse('2026-12-02T12:00:00Z');
 const report = () => ({
   schemaVersion: 1, observedAt: '2026-12-02T11:00:00Z',
   coverage: {status:'partial', pages:[{page:1,status:'ok'}, {page:2,status:'failed',error:'timeout'}],
-    uniqueAssets:2, duplicateIds:['z'], staleAssets:['z'], interval:{eligible:2,available:1,unavailable:1}, listings:'unavailable'},
+    uniqueAssets:2, duplicateIds:['z'], staleAssets:['z'], interval:{eligible:2,available:1,unavailable:1}, listings:'unavailable',
+    capabilities:{continuousIntervals:'unavailable',markets101To1000:{status:'unknown',reason:'mapping_pending'},liquidity:'unavailable'}},
   assets: [
-    {id:'z', symbol:'ZZ', name:'Second', rank:2, band:'top', reason:'moved', entry:'known', intervals:{status:'unavailable'}},
+    {id:'z', symbol:'ZZ', name:'Second', rank:2, band:'top', reason:'moved', entry:'known',
+      intervals:{status:'unavailable',market:{status:'unknown',reason:'mapping_pending'}}},
     {id:'a', symbol:'<img src=x onerror=alert(1)>', name:'First', rank:1, band:'top', reason:'<script>bad</script>', entry:'new',
       metrics:{priceUsd:42,volume24hUsd:1200,marketCapUsd:5000,relativeStrengthPct:3,liquidityUsd:null},
       history:[{date:'2026-12-01',rank:4}], rankMovement:3, fresh:true, observedAt:'2026-12-02T10:59:00Z',
       intervals:{status:'available',market:{exchange:'binance',symbol:'BTCUSDT',quote:'USDT'},
         fiveMinute:{closeQuote:43,volumeQuote:250,startAt:'start',endAt:'end'}}}
   ],
-  signals:[{id:'a',type:'new',market:{exchange:'binance',symbol:'BTCUSDT',quote:'USDT'},reason:'observed',firstObservedAt:'2026-12-02T11:00:00Z'}]
+  signals:[{id:'a',type:'new',market:{exchange:'binance',symbol:'BTCUSDT',quote:'USDT'},reason:'observed',firstObservedAt:'2026-12-02T11:00:00Z',
+    eventId:'event-1',detectedAt:'2026-12-02T11:00:00Z',rank:350,rankObservedAt:'2026-12-02T10:59:00Z',
+    marketStatus:'verified',quote:{price:42,currency:'USDT',source:'ticker'},quoteAt:'2026-12-02T11:30:00Z',quoteStatus:'observed'},
+    {id:'z',type:'new',market:null,marketStatus:'unknown',marketReason:'no_verified_market',
+      quote:null,quoteAt:null,quoteStatus:'unknown',quoteReason:'no_closed_candle'}]
 });
 function fixture(replies) {
   const doc = {createElement: tag => new Element(tag, doc)};
@@ -47,21 +53,28 @@ test('read-only snapshot renders ranked assets, provenance, coverage and untrust
   const result = f.section.textContent;
   assert.match(result, /2026-12-02T11:00:00Z/);
   assert.match(result, /keine kontinuierliche 5-\/15-Minuten-Überwachung/);
-  assert.match(result, /Marktzuordnung nur für Top 100/);
-  assert.match(result, /Liquidität wird nicht erfasst/);
+  assert.match(result, /belegen weder Liquidität noch Handelbarkeit/);
   assert.match(result, /Status: partial/);
   assert.match(result, /Seite 2: failed · timeout/);
   assert.match(result, /Veraltete Assets: 1/);
-  assert.match(result, /Intervalle verfügbar: 1 \/ 2 · nicht verfügbar: 1/);
+  assert.match(result, /Intervalle bei Snapshot-Erstellung verfügbar: 1 \/ 2 · nicht verfügbar: 1/);
+  assert.match(result, /Märkte Rang 101–1000: unknown · Grund: mapping_pending/);
+  assert.match(result, /Markt: unknown · Grund: mapping_pending/);
+  assert.match(result, /Intervallstatus bei Snapshot-Erstellung: available/);
+  assert.match(result, /Kandidatenstatus bei Snapshot-Erstellung \(keine Handelsfreigabe\)/);
   assert.match(result, /belegt keine Abwesenheit/);
   assert.ok(result.indexOf('#1') < result.indexOf('#2'));
   assert.match(result, /<img src=x onerror=alert\(1\)>/);
   assert.match(result, /<script>bad<\/script>/);
   assert.match(result, /new · binance · BTCUSDT · USDT · observed/);
+  assert.match(result, /Ereignis: event-1 · Erkannt: 2026-12-02T11:00:00Z · Rang bei Erkennung: 350 · Rang beobachtet: 2026-12-02T10:59:00Z/);
+  assert.match(result, /Kursbeobachtung \(keine Aussage zu Liquidität oder Handelbarkeit\): 42 USDT · Quelle: ticker · Zeitpunkt: 2026-12-02T11:30:00Z/);
+  assert.match(result, /Marktstatus: unknown · Grund: no_verified_market/);
+  assert.match(result, /Status: unknown · Grund: no_closed_candle/);
   assert.match(result, /Preis: 42 USD · 24h-Volumen: 1[\s.]200 USD/);
   assert.match(result, /Rangänderung seit 2026-12-01: \+3 Plätze/);
-  assert.match(result, /5 Minuten: Schluss 43 · Volumen 250 USDT/);
-  assert.match(result, /15 Minuten: Schluss nicht verfügbar/);
+  assert.match(result, /5 Minuten \(Snapshot\): Schluss 43 · Volumen 250 USDT/);
+  assert.match(result, /15 Minuten \(Snapshot\): Schluss nicht verfügbar/);
   assert.equal(f.calls[0][0], SPOT_DISCOVERY_SOURCE);
   assert.equal(f.calls[0][1].credentials, 'omit');
   assert.equal(f.calls[0][1].cache, 'no-store');
@@ -80,6 +93,7 @@ test('missing, malformed and empty reports never imply observed data', async()=>
   const f = fixture([response(empty)]); await f.refresh();
   assert.match(f.section.textContent, /Datenstand nicht verfügbar/);
   assert.match(f.section.textContent, /Seitenabdeckung nicht verfügbar/);
+  assert.match(f.section.textContent, /Kontinuierliche Intervalle: nicht verfügbar · Märkte Rang 101–1000: nicht verfügbar · Liquidität: nicht verfügbar/);
   assert.match(f.section.textContent, /Keine Asset-Daten verfügbar/);
   assert.match(f.section.textContent, /Keine Signal-Daten verfügbar/);
 });
@@ -89,6 +103,9 @@ test('stale and future snapshots, fetch failure and older responses remain expli
   const old = report(); old.observedAt = '2026-11-29T00:00:00Z';
   const f = fixture([response(stale), new Error('offline'), response(old)]);
   await f.refresh(); assert.match(f.section.textContent, /Veraltet \(mindestens 2 Stunden alt\)/);
+  assert.match(f.section.textContent, /Intervalle bei Snapshot-Erstellung verfügbar: 1 \/ 2/);
+  assert.match(f.section.textContent, /Intervallstatus bei Snapshot-Erstellung: available/);
+  assert.match(f.section.textContent, /5 Minuten \(Snapshot\): Schluss 43/);
   await f.refresh(); assert.match(f.section.textContent, /Abruf fehlgeschlagen; letzter Snapshot angezeigt/);
   await f.refresh(); assert.match(f.section.textContent, /2026-11-30T00:00:00Z/);
   assert.match(f.section.textContent, /Abruf fehlgeschlagen/);

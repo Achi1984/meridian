@@ -5,8 +5,11 @@ const count = value => Number.isSafeInteger(value) && value >= 0 ? String(value)
 const arrayCount = value => Array.isArray(value) ? String(value.length) : 'nicht verfügbar';
 const number = value => typeof value === 'number' && Number.isFinite(value)
   ? value.toLocaleString('de-AT', {maximumFractionDigits:8}) : 'nicht verfügbar';
-const market = value => value && typeof value === 'object'
-  ? [text(value.exchange), text(value.symbol), text(value.quote)].join(' · ') : 'nicht verfügbar';
+const availability = value => value && typeof value === 'object'
+  ? text(value.status) + (value.reason ? ' · Grund: ' + text(value.reason) : '') : text(value);
+const market = value => value && typeof value === 'object' && typeof value.exchange === 'string' &&
+  typeof value.symbol === 'string' && typeof value.quote === 'string'
+  ? [text(value.exchange), text(value.symbol), text(value.quote)].join(' · ') : availability(value);
 
 function snapshot(value) {
   if (!value || value.schemaVersion !== 1 || !value.coverage ||
@@ -32,9 +35,9 @@ export function mountSpotDiscovery(section, {fetchImpl = fetch, now = Date.now,
     '#spot-discovery-section .spot-discovery-list p{margin:4px 0}' +
     '#spot-discovery-section button{min-height:44px;max-width:100%}');
   add(section, 'p', 'Marktbeobachtung · nur lesend, keine Handelsfreigabe.');
-  add(section, 'p', 'Geplante stündliche Snapshots sind keine kontinuierliche 5-/15-Minuten-Überwachung. ' +
-    'Marktzuordnung nur für Top 100; Ränge 101–1000 ohne Paper-Kandidatenfreigabe. ' +
-    'Liquidität wird nicht erfasst; Abdeckung ist nicht für operative Nutzung bestätigt.');
+  add(section, 'p', 'Snapshot-Daten belegen keine kontinuierliche 5-/15-Minuten-Überwachung ' +
+    'oder Handelsfreigabe. Marktzuordnung und Volumen belegen weder Liquidität noch Handelbarkeit; ' +
+    'Abdeckung ist nicht für operative Nutzung bestätigt.');
   const status = add(section, 'p', 'Noch kein Snapshot abgerufen.');
   status.setAttribute('role', 'status');
   const content = add(section, 'div', '');
@@ -74,9 +77,13 @@ export function mountSpotDiscovery(section, {fetchImpl = fetch, now = Date.now,
     add(content, 'p', 'Veraltete Assets: ' + arrayCount(coverage.staleAssets) +
       ' · Duplikate: ' + arrayCount(coverage.duplicateIds));
     const interval = coverage.interval;
-    add(content, 'p', 'Intervalle verfügbar: ' + count(interval?.available) +
+    add(content, 'p', 'Intervalle bei Snapshot-Erstellung verfügbar: ' + count(interval?.available) +
       ' / ' + count(interval?.eligible) + ' · nicht verfügbar: ' + count(interval?.unavailable) +
-      ' · Listings: ' + text(coverage.listings));
+      ' · Listings: ' + availability(coverage.listings));
+    add(content, 'p', 'Fähigkeiten laut Snapshot · Kontinuierliche Intervalle: ' +
+      availability(coverage.capabilities?.continuousIntervals) + ' · Märkte Rang 101–1000: ' +
+      availability(coverage.capabilities?.markets101To1000) + ' · Liquidität: ' +
+      availability(coverage.capabilities?.liquidity));
     if (coverage.status !== 'complete') add(content, 'p',
       'Unvollständige oder unbekannte Abdeckung belegt keine Abwesenheit von Assets.');
     add(content, 'h4', 'Rangliste und Gründe');
@@ -99,7 +106,7 @@ export function mountSpotDiscovery(section, {fetchImpl = fetch, now = Date.now,
         number(asset.metrics?.volume24hUsd) + ' USD · Marktkapitalisierung: ' + number(asset.metrics?.marketCapUsd) + ' USD');
       add(detail, 'p', 'Relative Stärke zu BTC (24h): ' + number(asset.metrics?.relativeStrengthPct) +
         ' Prozentpunkte · Liquidität: ' + number(asset.metrics?.liquidityUsd) + ' USD');
-      add(detail, 'p', 'Kandidatenstatus: ' + text(asset.candidateStatus) + ' · Wrapper-Identität: ' +
+      add(detail, 'p', 'Kandidatenstatus bei Snapshot-Erstellung (keine Handelsfreigabe): ' + availability(asset.candidateStatus) + ' · Wrapper-Identität: ' +
         text(asset.wrapperIdentity) + ' · Emerging: ' + text(asset.emerging) +
         ' · Erneute Stärke: ' + text(asset.renewedStrength));
       const previous = Array.isArray(asset.history) ? asset.history.filter(h => h &&
@@ -112,11 +119,11 @@ export function mountSpotDiscovery(section, {fetchImpl = fetch, now = Date.now,
           : previous ? ' seit ' + previous.date : ' zum vorherigen Tagessnapshot') +
           ': ' + (movement > 0 ? '+' : '') + movement + ' Plätze (positiv = aufgestiegen)'
         : 'Rangänderung: nicht verfügbar');
-      add(detail, 'p', 'Intervallstatus: ' + text(asset.intervals?.status) +
+      add(detail, 'p', 'Intervallstatus bei Snapshot-Erstellung: ' + text(asset.intervals?.status) +
         ' · Grund: ' + text(asset.intervals?.reason) + ' · Markt: ' + market(asset.intervals?.market) +
         ' · Intervall beobachtet: ' + text(asset.intervals?.observedAt));
       for (const [label, candle] of [['5 Minuten', asset.intervals?.fiveMinute], ['15 Minuten', asset.intervals?.fifteenMinute]]) {
-        add(detail, 'p', label + ': Schluss ' + number(candle?.closeQuote) +
+        add(detail, 'p', label + ' (Snapshot): Schluss ' + number(candle?.closeQuote) +
           ' · Volumen ' + number(candle?.volumeQuote) + ' ' + text(asset.intervals?.market?.quote) +
           ' · Zeitraum ' + text(candle?.startAt) + ' – ' + text(candle?.endAt));
       }
@@ -130,6 +137,13 @@ export function mountSpotDiscovery(section, {fetchImpl = fetch, now = Date.now,
       }
       add(content, 'p', 'ID: ' + text(signal.id) + ' · ' + text(signal.type) + ' · ' + market(signal.market) + ' · ' +
         text(signal.reason) + ' · Erstbeobachtung: ' + text(signal.firstObservedAt));
+      add(content, 'p', 'Ereignis: ' + text(signal.eventId) + ' · Erkannt: ' + text(signal.detectedAt) +
+        ' · Rang bei Erkennung: ' + count(signal.rank) + ' · Rang beobachtet: ' + text(signal.rankObservedAt) +
+        ' · Marktstatus: ' + text(signal.marketStatus) + ' · Grund: ' + text(signal.marketReason));
+      add(content, 'p', 'Kursbeobachtung (keine Aussage zu Liquidität oder Handelbarkeit): ' +
+        number(signal.quote?.price) + ' ' + text(signal.quote?.currency) + ' · Quelle: ' +
+        text(signal.quote?.source) + ' · Zeitpunkt: ' + text(signal.quoteAt) +
+        ' · Status: ' + text(signal.quoteStatus) + ' · Grund: ' + text(signal.quoteReason));
     }
   }
 

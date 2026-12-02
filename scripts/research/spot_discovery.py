@@ -1,5 +1,6 @@
 """Read-only, cross-chain ranked discovery; no order or execution endpoints."""
 import json
+import hashlib
 import math
 import re
 import time
@@ -13,6 +14,9 @@ BINANCE = "https://api.binance.com/api/v3"
 PAGE_SIZE = 250
 PAGES = 4
 FRESH_SECONDS = 1800
+MARKET_FRESH_SECONDS = 72 * 3600
+WATCHLIST_DAYS = 7
+WATCHLIST_LIMIT = 100
 
 
 def iso(dt):
@@ -192,11 +196,100 @@ def intervals(client, assets, now=None):
     return results
 
 
+def event_id(ident, kind, detected_at, sequence):
+    payload = json.dumps([ident, kind, detected_at, sequence], separators=(",", ":"), ensure_ascii=True)
+    return "discovery-" + hashlib.sha256(payload.encode()).hexdigest()
+
+
+def attach_market(event, observation, now):
+    """Attach actual later observations without changing the discovery evidence."""
+    if not isinstance(observation, dict):
+        return
+    market = observation.get("market")
+    market_at = parse(market.get("observedAt")) if isinstance(market, dict) else None
+    if market_at is None or not 0 <= (now - market_at).total_seconds() <= MARKET_FRESH_SECONDS:
+        return
+    previous_market = event.get("market") or {}
+    previous_market_at = parse(previous_market.get("observedAt"))
+    identity = lambda value: (value.get("exchange"), value.get("symbol"), value.get("quote"))
+    if previous_market_at is not None and market_at < previous_market_at and identity(previous_market) != identity(market):
+        return
+    if previous_market_at is None or market_at >= previous_market_at:
+        if previous_market and identity(previous_market) != identity(market):
+            event.update({"quote": None, "quoteAt": None, "quoteStatus": "unknown",
+                          "quoteReason": "market_changed"})
+        event["market"] = market
+        event["marketStatus"] = "verified"
+        event["marketReason"] = None
+    ticker = observation.get("quote")
+    detected = parse(event.get("detectedAt"))
+    if isinstance(ticker, dict):
+        observed = parse(ticker.get("observedAt"))
+        price = number(ticker.get("price"))
+        previous = parse(event.get("quoteAt"))
+        if (detected is not None and observed is not None and observed >= detected
+                and 0 <= (now - observed).total_seconds() <= FRESH_SECONDS
+                and price is not None and price > 0 and ticker.get("currency") == market.get("quote")
+                and isinstance(ticker.get("source"), str) and ticker["source"]
+                and (previous is None or observed > previous)):
+            event["quote"] = {"price": price, "currency": ticker["currency"], "source": ticker["source"]}
+            event["quoteAt"] = iso(observed)
+            event["quoteStatus"] = "observed"
+            event["quoteReason"] = None
+    bar = observation.get("fiveMinute")
+    if not isinstance(bar, dict):
+        return
+    quote_at = parse(bar.get("endAt"))
+    quote = number(bar.get("closeQuote"))
+    previous = parse(event.get("quoteAt"))
+    if (detected is not None and quote_at is not None and quote_at >= detected
+            and 0 <= (now - quote_at).total_seconds() <= 600
+            and quote is not None and quote > 0 and (previous is None or quote_at > previous)):
+        event["quote"] = {"price": quote, "currency": market.get("quote"), "source": "binance_closed_5m"}
+        event["quoteAt"] = iso(quote_at)
+        event["quoteStatus"] = "observed"
+        event["quoteReason"] = None
+
+
 def build(rows, coverage, observations, state, now):
     if state and state.get("schemaVersion") != 1:
         raise ValueError("unsupported discovery state")
     state = state or {"schemaVersion": 1, "baselineAt": None, "assets": {}, "signals": [], "firstSeen": {}}
     first_seen = state.setdefault("firstSeen", {})
+    pending_entries = state.setdefault("pendingEntries", {})
+    watchlist = state.setdefault("watchlist", {})
+    for ident in list(watchlist):
+        expires = parse(watchlist[ident].get("expiresAt"))
+        if expires is None or expires <= now:
+            del watchlist[ident]
+    # Legacy pending events did not retain the detection rank; never invent it.
+    for ident, rec in state["assets"].items():
+        pending = rec.pop("pending", None)
+        if pending:
+            sequence = rec.get("eventSequence", 0) + 1
+            rec["eventSequence"] = sequence
+            detected = pending["detectedAt"]
+            state["signals"].append({
+                "version": 1, "eventId": event_id(ident, pending["type"], detected, sequence),
+                "id": ident, "type": pending["type"], "rank": None, "band": None,
+                "detectedAt": detected, "firstObservedAt": detected,
+                "assetFirstObservedAt": first_seen.get(ident), "rankObservedAt": None,
+                "reason": "Legacy pending event; original rank unavailable",
+                "detectionCriteria": {"entry": pending["type"], "rankReason": "legacy_rank_not_recorded"},
+                "market": None, "marketStatus": "unknown", "marketReason": "no_verified_market",
+                "quote": None, "quoteAt": None, "quoteStatus": "unknown", "quoteReason": "no_closed_candle",
+                "assetIdentity": {"provider": "coingecko", "id": ident}})
+    for index, event in enumerate(state["signals"]):
+        if not event.get("eventId"):
+            event["eventId"] = event_id(event["id"], event["type"], event["detectedAt"], "legacy-" + str(index))
+        event.setdefault("market", None)
+        event.setdefault("marketStatus", "verified" if event["market"] else "unknown")
+        event.setdefault("marketReason", None if event["market"] else "no_verified_market")
+        event.setdefault("quote", None)
+        event.setdefault("quoteAt", None)
+        event.setdefault("quoteStatus", "unknown")
+        event.setdefault("quoteReason", "no_closed_candle")
+
     # Recheck source age at publication after the potentially long ticker sweep.
     for row in rows:
         updated = parse(row.get("last_updated"))
@@ -208,13 +301,17 @@ def build(rows, coverage, observations, state, now):
                     page["status"] = "stale"
     if coverage["staleAssets"] and coverage["status"] == "complete":
         coverage["status"] = "partial"
+    coverage["listingReason"] = "independent_listing_source_unavailable"
     complete = coverage["status"] == "complete"
     records = state["assets"]
     baseline = state["baselineAt"] is None
     seen = set()
     btc_row = next((r for r in rows if r["id"] == "bitcoin"), None)
     btc_time = parse(btc_row.get("last_updated")) if btc_row else None
-    btc = btc_row.get("price_change_percentage_24h") if btc_time and 0 <= (now - btc_time).total_seconds() <= FRESH_SECONDS else None
+    btc_page = next((p for p in coverage["pages"] if btc_row and p["page"] == btc_row["_page"]), None)
+    btc = (btc_row.get("price_change_percentage_24h")
+           if btc_time and btc_page and btc_page["status"] == "ok"
+           and 0 <= (now - btc_time).total_seconds() <= FRESH_SECONDS else None)
     if type(btc) not in (int, float) or not math.isfinite(btc):
         btc = None
     output = []
@@ -233,6 +330,13 @@ def build(rows, coverage, observations, state, now):
             entry = "reentry"
         else:
             entry = "known"
+        if not complete and entry == "unknown":
+            page = next((p for p in coverage["pages"] if p["page"] == row["_page"]), None)
+            if page and page["status"] == "ok" and row["id"] not in coverage["staleAssets"]:
+                pending_entries.setdefault(ident, {"rank": rank, "rankObservedAt": row["_pageObservedAt"],
+                                                   "detectedAt": row["_pageObservedAt"]})
+        elif complete and entry in ("baseline", "known"):
+            pending_entries.pop(ident, None)
         if rec is None:
             rec = {"absent": False, "history": []}
             # Partial-only identities are not established as baseline or known.
@@ -240,8 +344,6 @@ def build(rows, coverage, observations, state, now):
                 records[ident] = rec
         if complete:
             rec["absent"] = False
-            if entry in ("new", "reentry"):
-                rec["pending"] = {"type": entry, "detectedAt": iso(now)}
         change = row.get("price_change_percentage_24h")
         stamp = parse(row.get("last_updated"))
         fresh = stamp is not None and 0 <= (now - stamp).total_seconds() <= FRESH_SECONDS
@@ -260,7 +362,7 @@ def build(rows, coverage, observations, state, now):
                                              "reason": "no_verified_market_or_candles"})
         if interval["market"]:
             verified = parse(interval["market"].get("observedAt"))
-            if verified is None or not 0 <= (now - verified).total_seconds() <= FRESH_SECONDS:
+            if verified is None or not 0 <= (now - verified).total_seconds() <= MARKET_FRESH_SECONDS:
                 interval = {**interval, "status": "unavailable", "reason": "stale_market_identity"}
         if interval["fiveMinute"]:
             end = parse(interval["fiveMinute"]["endAt"])
@@ -273,44 +375,83 @@ def build(rows, coverage, observations, state, now):
                   "unknown": "Partial coverage; entry status unknown"}[entry]
         emerging = "insufficient_history"
         renewed = "insufficient_history"
-        if len(history) >= 3 and earlier and rank_movement is not None and relative is not None:
+        breakout = False
+        prior_history = [h for h in history if h["date"] < iso(now)[:10]]
+        if len(prior_history) >= 2 and earlier and rank_movement is not None and relative is not None:
             previous_price = earlier.get("priceUsd")
             renewed = ("renewed_strength" if rank_movement > 0 and relative > 0 and previous_price is not None
                        and metrics["priceUsd"] is not None and metrics["priceUsd"] > previous_price else "not_observed")
-            previous_volumes = [h["volume24hUsd"] for h in history[:-1] if h.get("volume24hUsd") is not None]
+            previous_volumes = [h["volume24hUsd"] for h in prior_history if h.get("volume24hUsd") is not None]
             if previous_volumes and metrics["volume24hUsd"] is not None:
-                emerging = ("blocked_liquidity_unavailable" if renewed == "renewed_strength" and
-                            metrics["volume24hUsd"] > sum(previous_volumes)/len(previous_volumes)
-                            else "not_observed")
+                breakout = renewed == "renewed_strength" and metrics["volume24hUsd"] > sum(previous_volumes)/len(previous_volumes)
+                emerging = "watchlist_liquidity_unknown" if breakout else "not_observed"
             else:
                 emerging = "volume_unavailable"
+        kinds = []
+        if complete and entry in ("new", "reentry"):
+            kinds.append((entry, {"entry": entry}))
+        page = next((p for p in coverage["pages"] if p["page"] == row["_page"]), None)
+        if fresh and page and page["status"] == "ok" and ident in records:
+            if breakout and not rec.get("breakoutActive"):
+                kinds.append(("breakout", {"rankMovement": rank_movement, "relativeStrengthPct": relative,
+                                            "priceUsd": metrics["priceUsd"],
+                                            "volume24hUsd": metrics["volume24hUsd"],
+                                            "referenceRank": earlier["rank"],
+                                            "referencePriceUsd": earlier["priceUsd"],
+                                            "referenceRankObservedAt": earlier["rankObservedAt"],
+                                            "priorMeanVolume24hUsd": sum(previous_volumes) / len(previous_volumes),
+                                            "liquidity": "unknown"}))
+            if emerging != "insufficient_history" and emerging != "volume_unavailable":
+                rec["breakoutActive"] = breakout
+        for kind, criteria in kinds:
+            sequence = rec.get("eventSequence", 0) + 1
+            rec["eventSequence"] = sequence
+            pending = pending_entries.pop(ident, None) if kind in ("new", "reentry") else None
+            detected = pending["detectedAt"] if pending else iso(now)
+            detection_rank = pending["rank"] if pending else rank
+            rank_at = pending["rankObservedAt"] if pending else row["_pageObservedAt"]
+            detection_band = "top100" if detection_rank <= 100 else "top500" if detection_rank <= 500 else "top1000"
+            if pending:
+                criteria = {**criteria, "confirmedAt": iso(now)}
+            signal = {"version": 1, "eventId": event_id(ident, kind, detected, sequence),
+                      "id": ident, "type": kind, "rank": detection_rank, "band": detection_band,
+                      "detectedAt": detected, "firstObservedAt": detected,
+                      "assetFirstObservedAt": first_seen[ident], "rankObservedAt": rank_at,
+                      "reason": {"new": "New to complete ranked universe",
+                                 "reentry": "Returned after complete-snapshot absence",
+                                 "breakout": "Multi-day renewed strength and volume"}[kind],
+                      "detectionCriteria": criteria, "market": None, "marketStatus": "unknown",
+                      "marketReason": "no_verified_market", "quote": None, "quoteAt": None,
+                      "quoteStatus": "unknown", "quoteReason": "no_closed_candle",
+                      "assetIdentity": {"provider": "coingecko", "id": ident}}
+            state["signals"].append(signal)
+            previous = watchlist.get(ident, {})
+            watchlist[ident] = {"id": ident, "addedAt": previous.get("addedAt", detected),
+                                "lastDetectedAt": detected, "expiresAt": iso(now + timedelta(days=WATCHLIST_DAYS)),
+                                "rank": rank, "eventId": signal["eventId"], "classification": "neutral"}
         output.append({"id": ident, "symbol": row.get("symbol"), "name": row.get("name"), "rank": rank,
                        "band": band, "reason": reason, "entry": entry, "observedAt": row.get("last_updated"),
                        "rankObservedAt": row["_pageObservedAt"],
-                       "listingAt": None, "listingStatus": "unavailable", "metrics": metrics, "intervals": interval,
+                       "listingAt": None, "listingStatus": "unknown", "metrics": metrics, "intervals": interval,
                        "persistenceDays": len(history), "fresh": fresh,
                        "wrapperIdentity": "unverified", "rankMovement": rank_movement,
                        "rankMovementReferenceAt": earlier.get("rankObservedAt") if earlier else None,
                        "emerging": emerging, "renewedStrength": renewed,
+                       **({"classification": "neutral", "classificationReason": "liquidity_unavailable"} if breakout else {}),
                        "candidateStatus": "market_verified" if interval["status"] == "available" else "paper_unavailable"})
-        pending = rec.get("pending")
-        if complete and pending and interval["market"] and interval["status"] == "available":
-            # Keep each event, including later re-entries, with its original observation.
-            kind = pending["type"]
-            state["signals"].append({"version": 1, "id": ident, "type": kind, "rank": rank, "band": band,
-                                     "detectedAt": pending["detectedAt"], "firstObservedAt": iso(now),
-                                     "assetFirstObservedAt": first_seen[ident],
-                                     "rankObservedAt": row["_pageObservedAt"],
-                                     "reason": "New to complete ranked universe" if kind == "new" else "Returned after complete-snapshot absence",
-                                     "market": interval["market"], "assetIdentity": {"provider": "coingecko", "id": ident}})
-            del rec["pending"]
     if complete:
         for ident, rec in records.items():
             if ident not in seen:
                 rec["absent"] = True
-                rec.pop("pending", None)
+        for ident in set(pending_entries) - seen:
+            del pending_entries[ident]
         if baseline:
             state["baselineAt"] = iso(now)
+    for event in state["signals"]:
+        attach_market(event, observations.get(event["id"]), now)
+    if len(watchlist) > WATCHLIST_LIMIT:
+        keep = sorted(watchlist, key=lambda ident: (watchlist[ident]["lastDetectedAt"], ident), reverse=True)[:WATCHLIST_LIMIT]
+        state["watchlist"] = {ident: watchlist[ident] for ident in keep}
     top = [a for a in output if a["rank"] <= 100]
     available = sum(a["intervals"]["status"] == "available" for a in top)
     by_band = {}

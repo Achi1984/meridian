@@ -97,18 +97,28 @@ class DiscoveryTests(unittest.TestCase):
         report, state = build(rows, cov, {}, state, NOW)
         self.assertEqual(report["assets"][0]["entry"], "new")
         self.assertTrue(state["assets"]["coin-1"]["absent"])
-        self.assertEqual(report["signals"], [])
+        self.assertEqual(len(report["signals"]), 1)
+        new_signal = copy.deepcopy(report["signals"][0])
+        self.assertEqual((new_signal["id"], new_signal["type"], new_signal["rank"]), ("coin-1001", "new", 1))
+        self.assertIsNone(new_signal["market"])
+        self.assertEqual((new_signal["marketStatus"], new_signal["marketReason"]),
+                         ("unknown", "no_verified_market"))
+        self.assertIsNone(new_signal["quote"])
+        self.assertEqual(new_signal["quoteStatus"], "unknown")
         rows, cov = collect(Pages(pages()), NOW)
         report, state = build(rows, cov, {"coin-1": observation()}, state, NOW)
         self.assertEqual(report["assets"][0]["entry"], "reentry")
-        self.assertEqual(report["signals"][0]["rank"], 1)
-        self.assertEqual(report["signals"][0]["market"]["symbol"], "S1USDT")
-        original_signal = copy.deepcopy(report["signals"][0])
+        self.assertEqual(len(report["signals"]), 2)
+        self.assertEqual(report["signals"][0], new_signal)
+        reentry = report["signals"][1]
+        self.assertEqual((reentry["id"], reentry["type"], reentry["rank"]), ("coin-1", "reentry", 1))
+        self.assertNotEqual(reentry["eventId"], new_signal["eventId"])
+        self.assertEqual(reentry["market"]["symbol"], "S1USDT")
+        original_signals = copy.deepcopy(report["signals"])
         state = json.loads(encoded(state))
         rows, cov = collect(Pages(pages()), NOW)
         report, state = build(rows, cov, {"coin-1": observation()}, state, NOW)
-        self.assertEqual(len(report["signals"]), 1)
-        self.assertEqual(report["signals"][0], original_signal)
+        self.assertEqual(report["signals"], original_signals)
 
     def test_stale_after_collection_and_missing_intervals(self):
         rows, cov = collect(Pages(pages()), NOW)
@@ -141,7 +151,7 @@ class DiscoveryTests(unittest.TestCase):
         self.assertLess(len(encoded(report)), MAX_REPORT_BYTES)
         json.loads(encoded(state))
 
-    def test_multiday_renewal_is_blocked_without_liquidity(self):
+    def test_multiday_renewal_is_neutral_without_liquidity(self):
         state = None
         for day in range(3):
             current = NOW + timedelta(days=day)
@@ -162,7 +172,14 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(asset["rankMovement"], 1)
         self.assertEqual(asset["rankMovementReferenceAt"], iso(NOW + timedelta(days=1)))
         self.assertEqual(asset["renewedStrength"], "renewed_strength")
-        self.assertEqual(asset["emerging"], "blocked_liquidity_unavailable")
+        self.assertEqual(asset["emerging"], "watchlist_liquidity_unknown")
+        self.assertIsNone(asset["metrics"]["liquidityUsd"])
+        self.assertEqual((asset["classification"], asset["classificationReason"]),
+                         ("neutral", "liquidity_unavailable"))
+        event = next(signal for signal in report["signals"] if signal["id"] == "coin-2")
+        self.assertEqual(event["type"], "breakout")
+        self.assertIsNone(event["market"])
+        self.assertEqual(event["marketStatus"], "unknown")
 
     def test_corrupt_or_missing_prior_state_fails_closed(self):
         def fake_api(path):
