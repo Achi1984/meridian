@@ -68,7 +68,7 @@ class OKXProvider(Provider):
             self.calls.append((root, path, params))
             number = path.split("/")[2].split("-")[1]
             return {"tickers": self.tickers if self.tickers is not None else [
-                {"base": f"S{number}", "target": "USDT", "market": {"identifier": "okx"},
+                {"base": f"S{number}", "target": "USDT", "market": {"identifier": "okex"},
                  "is_stale": False, "is_anomaly": False}]}
         if root == OKX:
             self.calls.append((root, path, params))
@@ -101,7 +101,7 @@ class DualProvider(OKXProvider):
             num = path.split("/")[2].split("-")[1]
             return {"tickers": [{"base": f"S{num}", "target": "USDT",
                     "market": {"identifier": venue}, "is_stale": False, "is_anomaly": False}
-                    for venue in ("binance", "okx")]}
+                    for venue in ("binance", "okex")]}
         return super().get(root, path, params)
 
 
@@ -110,7 +110,9 @@ class ObservationTests(unittest.TestCase):
         provider, state = OKXProvider(), {}
         found = intervals(provider, [row(1)], state, NOW)
         result = found["coin-1"]
-        self.assertEqual(result["market"]["identitySource"], "coingecko-okx-ticker")
+        self.assertEqual(result["market"]["identitySource"], "coingecko-okex-ticker")
+        cg_call = next(params for root, path, params in provider.calls if root == CG and path.endswith("/tickers"))
+        self.assertEqual(cg_call["exchange_ids"], "binance,okex")
         self.assertEqual(result["quote"], {"price": 9, "currency": "USDT",
                                           "observedAt": iso(NOW), "source": "okx-eea-tickers"})
         self.assertEqual(result["status"], "available")
@@ -131,10 +133,12 @@ class ObservationTests(unittest.TestCase):
         for ticker in (
             {"base": "S1", "target": "USDT", "market": {"identifier": "other"},
              "is_stale": False, "is_anomaly": False},
-            {"base": "S99", "target": "USDT", "market": {"identifier": "okx"},
+            {"base": "S99", "target": "USDT", "market": {"identifier": "okex"},
              "is_stale": False, "is_anomaly": False},
-            {"base": "S1", "target": "USDT", "market": {"identifier": "okx"},
+            {"base": "S1", "target": "USDT", "market": {"identifier": "okex"},
              "is_stale": True, "is_anomaly": False},
+            {"base": "S1", "target": "USDT", "market": {"identifier": "okx"},
+             "is_stale": False, "is_anomaly": False},
         ):
             provider = OKXProvider()
             provider.tickers = [ticker]
@@ -232,10 +236,29 @@ class ObservationTests(unittest.TestCase):
 
     def test_legacy_negative_mapping_is_refreshed_for_okx(self):
         provider = OKXProvider()
-        state = {"observations": {"markets": {"coin-1": {"checkedAt": iso(NOW), "market": None}}}}
-        found = intervals(provider, [row(1)], state, NOW)
-        self.assertEqual(found["coin-1"]["market"]["exchange"], "okx")
-        self.assertEqual(sum(root == CG for root, _, _ in provider.calls), 1)
+        for entry in ({"checkedAt": iso(NOW), "market": None},
+                      {"checkedAt": iso(NOW), "market": None, "candidates": [], "venues": ["okx"]}):
+            provider.calls.clear()
+            state = {"observations": {"markets": {"coin-1": entry}}}
+            found = intervals(provider, [row(1)], state, NOW)
+            self.assertEqual(found["coin-1"]["market"]["exchange"], "okx")
+            self.assertEqual(state["observations"]["markets"]["coin-1"]["mappingVersion"], 2)
+            self.assertEqual(sum(root == CG for root, _, _ in provider.calls), 1)
+
+    def test_old_okx_identity_is_not_trusted_when_refresh_is_rate_limited(self):
+        class Limited(OKXProvider):
+            def get(self, root, path, params=None):
+                if root == CG:
+                    raise RateLimited("limited")
+                return super().get(root, path, params)
+        old = {"exchange": "okx", "symbol": "S1-USDT", "base": "S1", "quote": "USDT",
+               "identitySource": "coingecko-okx-ticker", "observedAt": iso(NOW)}
+        state = {"observations": {"markets": {"coin-1": {
+            "checkedAt": iso(NOW), "market": old, "candidates": [old], "venues": ["okx"]}}}}
+        self.assertEqual(intervals(Limited(), [row(1)], state, NOW), {})
+        self.assertEqual(state["observations"]["diagnostics"]["sources"]["coingecko"]["quota"], 1)
+        found = intervals(OKXProvider(), [row(1)], state, NOW)
+        self.assertEqual(found["coin-1"]["market"]["identitySource"], "coingecko-okex-ticker")
 
     def test_fallback_uses_original_history_and_persists_only_winner(self):
         provider = DualProvider()

@@ -13,6 +13,7 @@ STEP = 300_000
 HORIZON = 288
 MAPPING_TTL = timedelta(hours=72)
 MAPPING_BUDGET = 4
+MAPPING_VERSION = 2
 TIME_BUDGET = 100
 
 
@@ -61,11 +62,11 @@ def _okx_market(data, markets, now):
             continue
         symbol = base + "-" + quote
         spec = markets.get(symbol)
-        if (ticker["market"].get("identifier") == "okx" and ticker.get("is_stale") is False
+        if (ticker["market"].get("identifier") == "okex" and ticker.get("is_stale") is False
                 and ticker.get("is_anomaly") is False and spec
                 and spec.get("baseCcy") == base and spec.get("quoteCcy") == quote):
             return {"exchange": "okx", "symbol": symbol, "base": base, "quote": quote,
-                    "identitySource": "coingecko-okx-ticker", "observedAt": iso(now)}
+                    "identitySource": "coingecko-okex-ticker", "observedAt": iso(now)}
     return None
 
 
@@ -362,7 +363,7 @@ def intervals(client, assets, state, now=None):
             return (market.get("identitySource") == "coingecko-binance-ticker"
                     and market.get("quote") == "USDT" and market.get("base") == spec.get("baseAsset")
                     and symbol == market.get("base") + "USDT")
-        return (venue == "okx" and market.get("identitySource") == "coingecko-okx-ticker"
+        return (venue == "okx" and market.get("identitySource") == "coingecko-okex-ticker"
                 and market.get("quote") == "USDT" and market.get("base") == spec.get("baseCcy")
                 and symbol == market.get("base") + "-USDT")
 
@@ -381,13 +382,19 @@ def intervals(client, assets, state, now=None):
             checked_venues = cached.get("venues")
             new_venue = (isinstance(checked_venues, list) and bool(set(venues) - set(checked_venues))
                          or checked_venues is None and not cached.get("market") and "okx" in venues)
+            migration = (cached.get("mappingVersion") != MAPPING_VERSION and "okx" in venues
+                         and (not cached.get("market") or
+                              isinstance(checked_venues, list) and "okx" in checked_venues or
+                              any(isinstance(m, dict) and m.get("identitySource") == "coingecko-okx-ticker"
+                                  for m in choices)))
             if (checked and timedelta(0) <= now - checked < ttl
-                    and not new_venue and (not cached.get("market") or any(verified(m) for m in choices))):
+                    and not new_venue and not migration
+                    and (not cached.get("market") or any(verified(m) for m in choices))):
                 continue
             attempts += 1
             try:
                 data = client.get(CG, "/coins/" + ident + "/tickers",
-                                  {"exchange_ids": "binance,okx", "order": "volume_desc"})
+                                  {"exchange_ids": "binance,okex", "order": "volume_desc"})
                 observed = clock()
                 choices = []
                 for venue, mapper in (("binance", _market), ("okx", _okx_market)):
@@ -399,7 +406,8 @@ def intervals(client, assets, state, now=None):
                     else:
                         diagnostics["sources"][venue]["mappingMissing"] += 1
                 cache[ident] = {"checkedAt": iso(observed), "market": choices[0] if choices else None,
-                                "candidates": choices, "venues": sorted(venues)}
+                                "candidates": choices, "venues": sorted(venues),
+                                "mappingVersion": MAPPING_VERSION}
             except RateLimited:
                 limited = True
                 break
