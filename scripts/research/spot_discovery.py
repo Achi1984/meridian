@@ -103,7 +103,9 @@ def collect(client, now=None):
     pages, assets, ids, ranks, duplicates, stale = [], [], set(), set(), [], []
     limited = False
     for page in range(1, PAGES + 1):
-        detail = {"page": page, "status": "ok", "count": 0, "error": None, "httpStatus": None, "observedAt": None}
+        detail = {"page": page, "status": "ok", "expectedCount": PAGE_SIZE, "count": 0,
+                  "received": 0, "accepted": 0, "error": None, "schemaDiagnostic": None,
+                  "httpStatus": None, "observedAt": None}
         try:
             if limited:
                 raise ValueError("provider rate limited")
@@ -111,25 +113,46 @@ def collect(client, now=None):
                               "per_page": PAGE_SIZE, "page": page, "sparkline": "false"})
             sampled_at = now or datetime.now(timezone.utc)
             detail["observedAt"] = iso(sampled_at)
-            if not isinstance(rows, list) or len(rows) != PAGE_SIZE:
-                raise ValueError("unexpected page length")
+            if not isinstance(rows, list):
+                detail["status"] = "failed"
+                detail["error"] = "unexpected_payload_shape"
+                detail["schemaDiagnostic"] = {"expected": "array", "received": type(rows).__name__}
+                pages.append(detail)
+                continue
             detail["count"] = len(rows)
-            for row in rows:
+            detail["received"] = len(rows)
+            if len(rows) < PAGE_SIZE:
+                detail["status"] = "partial"
+            elif len(rows) > PAGE_SIZE:
+                detail["status"] = "failed"
+                detail["error"] = "unexpected_page_length"
+            for index, row in enumerate(rows[:PAGE_SIZE]):
+                if not isinstance(row, dict):
+                    detail["status"] = "failed"
+                    detail["error"] = "unexpected_row_shape"
+                    if detail["schemaDiagnostic"] is None:
+                        detail["schemaDiagnostic"] = {
+                            "expected": "object", "received": type(row).__name__, "index": index}
+                    continue
                 ident, rank = row.get("id"), row.get("market_cap_rank")
                 if not isinstance(ident, str) or not re.fullmatch(r"[a-z0-9-]+", ident) or type(rank) is not int or not 1 <= rank <= 1000:
-                    detail["status"] = "stale"
+                    if detail["status"] == "ok":
+                        detail["status"] = "stale"
                     continue
                 if ident in ids or rank in ranks:
                     duplicates.append(ident)
-                    detail["status"] = "stale"
+                    if detail["status"] == "ok":
+                        detail["status"] = "stale"
                     continue
                 ids.add(ident)
                 ranks.add(rank)
                 updated = parse(row.get("last_updated"))
                 if updated is None or not 0 <= (sampled_at - updated).total_seconds() <= FRESH_SECONDS:
                     stale.append(ident)
-                    detail["status"] = "stale"
+                    if detail["status"] == "ok":
+                        detail["status"] = "stale"
                 assets.append({**row, "_page": page, "_pageObservedAt": iso(sampled_at)})
+                detail["accepted"] += 1
         except Exception as exc:
             detail["status"] = "failed"
             code = exc.code if isinstance(exc, (HTTPError, RateLimited)) else None
