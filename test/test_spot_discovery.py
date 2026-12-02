@@ -232,11 +232,15 @@ class DiscoveryTests(unittest.TestCase):
         error = HTTPError(CG, 429, "rate limited", {}, None)
         with patch("spot_discovery.urlopen", side_effect=error) as request, patch("spot_discovery.time.sleep"):
             client = Client()
-            with self.assertRaises(RateLimited):
+            with self.assertRaises(RateLimited) as initial:
                 client.get(CG, "/coins/markets")
-            with self.assertRaises(RateLimited):
+            with self.assertRaises(RateLimited) as blocked:
                 client.get(CG, "/coins/markets")
+            self.assertEqual(initial.exception.code, 429)
+            self.assertIsNone(blocked.exception.code)
             self.assertEqual(request.call_count, 1)
+        _, coverage = collect(Pages([HTTPError(CG, 403, "forbidden", {}, None)] * 4), NOW)
+        self.assertEqual(coverage["pages"][0]["httpStatus"], 403)
 
 
 if __name__ == "__main__":

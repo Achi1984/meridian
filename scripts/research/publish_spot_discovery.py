@@ -6,6 +6,7 @@ import io
 import copy
 import os
 import subprocess
+import sys
 from datetime import datetime, timezone
 
 from paper_dashboard_git import BRANCH, api, blob, commit_files
@@ -204,9 +205,6 @@ def public_observations(report):
                 asset.pop(key, None)
         interval = asset.get("intervals", {})
         interval.pop("quote", None)  # Quotes are retained on events, not duplicated on every asset.
-        market = interval.get("market")
-        if isinstance(market, dict) and market.get("identitySource") == "coingecko-binance-ticker":
-            interval["market"] = {key: value for key, value in market.items() if key != "identitySource"}
         coverage = interval.pop("barCoverage", None)
         if coverage is not None:
             bars[asset["id"]] = {**coverage,
@@ -219,6 +217,53 @@ def public_observations(report):
         report["coverage"]["observationCollection"]["barCoverageFile"] = BARS
         return {"schemaVersion": 1, "observedAt": report["observedAt"], "assets": bars}
     return None
+
+
+def observation_summary(rows, observations, observation_state, now=None):
+    now = now or datetime.now(timezone.utc)
+    top = [row for row in rows if row.get("market_cap_rank", 1001) <= 100]
+    top_observations = [observations.get(row["id"], {}) for row in top]
+    def fresh(value, key, limit):
+        timestamp = parse(value.get(key)) if isinstance(value, dict) else None
+        return timestamp is not None and 0 <= (now - timestamp).total_seconds() <= limit
+    def valid_five(value):
+        return (fresh(value.get("market"), "observedAt", 72 * 3600)
+                and fresh(value.get("fiveMinute"), "endAt", 600))
+    return {
+        "mapped": sum(bool(value.get("market")) for value in observations.values()),
+        "withBarCoverage": sum("barCoverage" in value for value in observations.values()),
+        "top100": {
+            "eligible": len(top),
+            "mapped": sum(fresh(value.get("market"), "observedAt", 72 * 3600) for value in top_observations),
+            "fiveMinute": sum(valid_five(value) for value in top_observations),
+            "fifteenMinute": sum(valid_five(value) and bool(value.get("fifteenMinute"))
+                                 for value in top_observations),
+        },
+        "marketRefreshBudget": 4,
+        "marketMaxAgeHours": 72,
+        "barWindowHours": 24,
+        "diagnostics": observation_state.get("observations", {}).get("diagnostics", {}),
+    }
+
+
+def diagnose():
+    """Run a fresh read-only observation, without reading or publishing dashboard state."""
+    client = Client()
+    rows, coverage = collect(client)
+    state = {}
+    observations = intervals(client, rows, state) if rows else {}
+    examples = []
+    for row in sorted(rows, key=lambda value: value["market_cap_rank"]):
+        value = observations.get(row["id"], {})
+        if row["market_cap_rank"] <= 100 and value.get("fiveMinute") and value.get("fifteenMinute"):
+            examples.append({"id": row["id"], "rank": row["market_cap_rank"],
+                             "market": value["market"], "fiveMinute": value["fiveMinute"],
+                             "fifteenMinute": value["fifteenMinute"]})
+        if len(examples) == 3:
+            break
+    return {"ranked": {"status": coverage["status"], "uniqueAssets": coverage["uniqueAssets"],
+                       "staleAssets": len(coverage["staleAssets"]), "pages": coverage["pages"]},
+            "observationCollection": observation_summary(rows, observations, state), "examples": examples}
 
 
 def run(repo):
@@ -239,14 +284,7 @@ def run(repo):
         state["observations"] = observation_state["observations"]
     coverage["capabilities"]["continuousIntervals"] = "partial"
     coverage["capabilities"]["markets101To1000"] = "partial"
-    coverage["observationCollection"] = {
-        "mapped": sum(bool(value.get("market")) for value in observations.values()),
-        "withBarCoverage": sum("barCoverage" in value for value in observations.values()),
-        "marketRefreshBudget": 4,
-        "marketMaxAgeHours": 72,
-        "marketIdentitySource": "coingecko-binance-ticker",
-        "barWindowHours": 24,
-    }
+    coverage["observationCollection"] = observation_summary(rows, observations, observation_state, now)
     bars = public_observations(report)
     state["updatedAt"] = now.isoformat().replace("+00:00", "Z")
     public = encoded(report)
@@ -280,4 +318,9 @@ def run(repo):
 
 
 if __name__ == "__main__":
-    print(run(os.environ["GITHUB_REPOSITORY"]))
+    if sys.argv[1:] == ["--diagnose"]:
+        print(json.dumps(diagnose(), separators=(",", ":"), allow_nan=False))
+    elif not sys.argv[1:]:
+        print(run(os.environ["GITHUB_REPOSITORY"]))
+    else:
+        raise SystemExit("usage: publish_spot_discovery.py [--diagnose]")

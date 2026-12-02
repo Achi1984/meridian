@@ -4,9 +4,11 @@ import re
 import time
 from datetime import datetime, timedelta, timezone
 from urllib.error import HTTPError
+from urllib.error import URLError
 
 from spot_discovery import BINANCE, CG, RateLimited, candles, iso, parse
 
+OKX = "https://eea.okx.com/api/v5"
 STEP = 300_000
 HORIZON = 288
 MAPPING_TTL = timedelta(hours=72)
@@ -23,13 +25,60 @@ def _market(data, markets, now):
             continue
         base = ticker.get("base")
         symbol = base + "USDT" if isinstance(base, str) else None
-        if (ticker.get("market", {}).get("identifier") == "binance"
+        if (isinstance(ticker.get("market"), dict) and ticker["market"].get("identifier") == "binance"
                 and ticker.get("target") == "USDT" and symbol in markets
                 and markets[symbol].get("baseAsset") == base
                 and ticker.get("is_stale") is False and ticker.get("is_anomaly") is False):
             return {"exchange": "binance", "symbol": symbol, "base": base, "quote": "USDT",
                     "identitySource": "coingecko-binance-ticker", "observedAt": iso(now)}
     return None
+
+
+class _OKXError(Exception):
+    def __init__(self, code):
+        self.code = code if code in ("50011", "50040", "50061") else "other"
+
+
+def _okx_data(data):
+    if not isinstance(data, dict):
+        raise ValueError("invalid OKX response")
+    if data.get("code") != "0":
+        raise _OKXError(data.get("code"))
+    if not isinstance(data.get("data"), list):
+        raise ValueError("invalid OKX response")
+    return data["data"]
+
+
+def _okx_market(data, markets, now):
+    tickers = data.get("tickers") if isinstance(data, dict) else None
+    if not isinstance(tickers, list):
+        raise ValueError("invalid tickers")
+    for ticker in tickers:
+        if not isinstance(ticker, dict) or not isinstance(ticker.get("market"), dict):
+            continue
+        base, quote = ticker.get("base"), ticker.get("target")
+        if not isinstance(base, str) or quote != "USDT":
+            continue
+        symbol = base + "-" + quote
+        spec = markets.get(symbol)
+        if (ticker["market"].get("identifier") == "okx" and ticker.get("is_stale") is False
+                and ticker.get("is_anomaly") is False and spec
+                and spec.get("baseCcy") == base and spec.get("quoteCcy") == quote):
+            return {"exchange": "okx", "symbol": symbol, "base": base, "quote": quote,
+                    "identitySource": "coingecko-okx-ticker", "observedAt": iso(now)}
+    return None
+
+
+def _okx_bar(row, end_ms):
+    try:
+        if not isinstance(row, list) or len(row) < 9 or row[8] != "1":
+            return None
+        if not isinstance(row[0], str) or not row[0].isdigit():
+            return None
+        start = int(row[0])
+        return _bar([start, row[1], 0, 0, row[4], 0, start + STEP - 1, row[7]], end_ms)
+    except (ValueError, OverflowError):
+        return None
 
 
 def _bar(row, end_ms):
@@ -63,10 +112,12 @@ def _date(ms):
     return iso(datetime.fromtimestamp(ms / 1000, timezone.utc))
 
 
-def _series(client, symbol, previous, now):
+def _series(client, symbol, previous, now, exchange="binance", quote="USDT"):
     end = int(now.timestamp() * 1000) // STEP * STEP
     start = end - HORIZON * STEP
-    old = previous if isinstance(previous, dict) and previous.get("symbol") == symbol else {}
+    old = previous if (isinstance(previous, dict) and previous.get("symbol") == symbol
+                       and previous.get("exchange", "binance") == exchange
+                       and previous.get("quote", "USDT") == quote) else {}
     old_watermark = old.get("watermark")
     if type(old_watermark) is not int or old_watermark % STEP or old_watermark > end:
         old_watermark = start
@@ -114,14 +165,29 @@ def _series(client, symbol, previous, now):
             existing[b[0]] = b
     missing = _missing(list(existing.values()), start, end)
     if missing:
-        rows = client.get(BINANCE, "/klines", {"symbol": symbol, "interval": "5m",
-                          "startTime": missing[0][0], "endTime": end - 1, "limit": HORIZON})
-        if not isinstance(rows, list):
-            raise ValueError("invalid kline response")
+        if exchange == "binance":
+            rows = client.get(BINANCE, "/klines", {"symbol": symbol, "interval": "5m",
+                              "startTime": missing[0][0], "endTime": end - 1, "limit": HORIZON})
+            if not isinstance(rows, list):
+                raise ValueError("invalid kline response")
+            convert = _bar
+        else:
+            rows = []
+            after = end
+            for _ in range(3):
+                page = _okx_data(client.get(OKX, "/market/history-candles",
+                                           {"instId": symbol, "bar": "5m", "after": str(after), "limit": "100"}))
+                rows.extend(page)
+                stamps = [int(r[0]) for r in page if isinstance(r, list) and r
+                          and isinstance(r[0], str) and r[0].isdigit()]
+                if not stamps or min(stamps) <= missing[0][0] or min(stamps) >= after:
+                    break
+                after = min(stamps)
+            convert = _okx_bar
         received = {}
         conflicts = set()
         for row in rows:
-            b = _bar(row, end)
+            b = convert(row, end)
             if b is None or not start <= b[0] < end:
                 continue
             if b[0] in received and received[b[0]] != b or b[0] in existing and existing[b[0]] != b:
@@ -141,12 +207,19 @@ def _series(client, symbol, previous, now):
     present = {b[0] for b in bars}
     while watermark >= start and watermark < end and watermark in present:
         watermark += STEP
-    result = {"symbol": symbol, "bars": bars, "watermark": watermark,
+    result = {"symbol": symbol, "exchange": exchange, "quote": quote, "bars": bars, "watermark": watermark,
               "windowStart": start, "windowEnd": end, "windowMissing": missing,
               "truncatedStart": truncated_start, "truncatedEnd": truncated_end,
               "agedOutMissing": merged, "agedOutMissingTruncated": aged_truncated}
     wire = [[b[0], b[1], 0, 0, b[2], 0, b[0] + STEP - 1, b[3]] for b in bars]
     five, fifteen = candles(wire, now)
+    provenance = {"exchange": exchange, "symbol": symbol, "quoteCurrency": quote,
+                  "source": "binance-klines" if exchange == "binance" else "okx-eea-history-candles"}
+    for interval in (five, fifteen):
+        if interval:
+            interval.update(provenance)
+            for bar in interval["bars"]:
+                bar.update({"source": provenance["source"], "quoteCurrency": quote})
     metadata = {"windowStartAt": _date(start), "windowEndAt": _date(end),
                 "contiguousThrough": _date(watermark),
                 "missing": [{"startAt": _date(a), "endAt": _date(b)} for a, b in missing],
@@ -165,6 +238,60 @@ def intervals(client, assets, state, now=None):
     now = clock()
     deadline = time.monotonic() + TIME_BUDGET
     observations = state.setdefault("observations", {})
+    diagnostics = {"sources": {name: {"requests": 0, "http": {}, "application": {}, "transport": 0,
+                                     "quota": 0, "invalid": 0, "mappingMissing": 0,
+                                     "freshness": 0, "warmup": 0, "eligible": 0, "observed": 0}
+                               for name in ("coingecko", "binance", "okx")},
+                   "top100": {"ranked": 0, "eligible": 0, "observed": 0},
+                   "mappingCollisions": 0, "deadlineReached": False}
+    observations["diagnostics"] = diagnostics
+
+    upstream = client
+    class MeasuredClient:
+        def get(self, root, path, params=None):
+            source = {CG: "coingecko", BINANCE: "binance", OKX: "okx"}[root]
+            stats = diagnostics["sources"][source]
+            if time.monotonic() >= deadline:
+                raise TimeoutError("observation deadline")
+            stats["requests"] += 1
+            try:
+                data = upstream.get(root, path, params)
+                if root == OKX:
+                    _okx_data(data)
+                elif path == "/exchangeInfo" and (not isinstance(data, dict) or not isinstance(data.get("symbols"), list)):
+                    raise ValueError("invalid exchange info")
+                elif path.endswith("/tickers") and root == CG and (
+                        not isinstance(data, dict) or not isinstance(data.get("tickers"), list)):
+                    raise ValueError("invalid tickers")
+                return data
+            except RateLimited as exc:
+                stats["quota"] += 1
+                code = getattr(exc, "code", None)
+                if type(code) is int and 100 <= code <= 599:
+                    key = str(code)
+                    stats["http"][key] = stats["http"].get(key, 0) + 1
+                raise
+            except _OKXError as exc:
+                stats["application"][exc.code] = stats["application"].get(exc.code, 0) + 1
+                if exc.code != "other":
+                    stats["quota"] += 1
+                    raise RateLimited("provider rate limited") from exc
+                stats["invalid"] += 1
+                raise
+            except HTTPError as exc:
+                code = str(exc.code) if type(exc.code) is int and 100 <= exc.code <= 599 else "other"
+                stats["http"][code] = stats["http"].get(code, 0) + 1
+                if exc.code in (418, 429):
+                    stats["quota"] += 1
+                raise
+            except (URLError, TimeoutError, OSError):
+                stats["transport"] += 1
+                raise
+            except Exception:
+                stats["invalid"] += 1
+                raise
+
+    client = MeasuredClient()
     cache = observations.get("markets")
     cache = cache if isinstance(cache, dict) else {}
     series = observations.get("series")
@@ -172,8 +299,9 @@ def intervals(client, assets, state, now=None):
     history = observations.get("barHistory")
     history = history if isinstance(history, dict) else {}
     history = dict(list(history.items())[-1000:])
-    rows = sorted((r for r in assets if isinstance(r.get("id"), str)
-                   and type(r.get("market_cap_rank")) is int),
+    rows = sorted((r for r in assets if isinstance(r, dict) and isinstance(r.get("id"), str)
+                   and re.fullmatch(r"[a-z0-9-]+", r["id"])
+                   and type(r.get("market_cap_rank")) is int and 1 <= r["market_cap_rank"] <= 1000),
                   key=lambda r: r["market_cap_rank"])
     ids = {row["id"] for row in rows}
     # Pending detections can be enriched even if absent from the current ranked pages.
@@ -182,7 +310,7 @@ def intervals(client, assets, state, now=None):
                 and re.fullmatch(r"[a-z0-9-]+", event["id"])
                 and (not event.get("market") or not event.get("quote"))):
             ids.add(event["id"])
-    ranked = {r["id"] for r in rows[:1000]}
+    ranked = {r["id"] for r in rows}
     pending = sorted(ids - ranked)
     retained_cache = [(ident, value) for ident, value in cache.items()
                       if isinstance(ident, str) and re.fullmatch(r"[a-z0-9-]+", ident)
@@ -190,6 +318,7 @@ def intervals(client, assets, state, now=None):
     retained_cache.sort(key=lambda item: (item[0] in ids, item[1].get("checkedAt", "")), reverse=True)
     cache = dict(retained_cache[:1100])
     top = {r["id"] for r in rows if r["market_cap_rank"] <= 100}
+    diagnostics["top100"]["ranked"] = len(top)
     retained = []
     for ident, value in series.items():
         if not isinstance(value, dict):
@@ -199,18 +328,43 @@ def intervals(client, assets, state, now=None):
             retained.append((ident, value))
     retained.sort(key=lambda item: (item[0] in top, item[1].get("lastTopAt", "")), reverse=True)
     series = dict(retained[:200])
+    venues = {}
     try:
         info = client.get(BINANCE, "/exchangeInfo")
         markets = {s["symbol"]: s for s in info["symbols"] if s.get("status") == "TRADING"
                    and s.get("quoteAsset") == "USDT" and s.get("isSpotTradingAllowed") is True}
+        venues["binance"] = markets
     except Exception:
-        cache_items = list(cache.items())
-        cache_items.sort(key=lambda item: (item[0] in ids, item[1].get("checkedAt", "")), reverse=True)
-        series_items = list(series.items())
-        series_items.sort(key=lambda item: (item[0] in top, item[1].get("lastTopAt", "")), reverse=True)
-        observations.update({"markets": dict(cache_items[:1100]), "series": dict(series_items[:200]),
-                             "barHistory": history})
-        return {}
+        pass
+    try:
+        specs = _okx_data(client.get(OKX, "/public/instruments", {"instType": "SPOT"}))
+        venues["okx"] = {s["instId"]: s for s in specs if isinstance(s, dict)
+                          and s.get("instType") == "SPOT" and s.get("state") == "live"
+                          and s.get("quoteCcy") == "USDT"
+                          and s.get("ruleType", "normal") == "normal" and isinstance(s.get("instId"), str)}
+    except Exception:
+        pass
+
+    def verified(market):
+        if not isinstance(market, dict):
+            return False
+        venue = market.get("exchange")
+        symbol = market.get("symbol")
+        if not isinstance(symbol, str):
+            return False
+        spec = venues.get(venue, {}).get(symbol)
+        observed = parse(market.get("observedAt"))
+        if not spec or not observed or not timedelta(0) <= clock() - observed < MAPPING_TTL:
+            return False
+        if not isinstance(market.get("base"), str):
+            return False
+        if venue == "binance":
+            return (market.get("identitySource") == "coingecko-binance-ticker"
+                    and market.get("quote") == "USDT" and market.get("base") == spec.get("baseAsset")
+                    and symbol == market.get("base") + "USDT")
+        return (venue == "okx" and market.get("identitySource") == "coingecko-okx-ticker"
+                and market.get("quote") == "USDT" and market.get("base") == spec.get("baseCcy")
+                and symbol == market.get("base") + "-USDT")
 
     def rotate(ordered, cursor_key, limit):
         cursor = observations.get(cursor_key, 0)
@@ -223,15 +377,29 @@ def intervals(client, assets, state, now=None):
             cached = cache.get(ident, {})
             checked = parse(cached.get("checkedAt"))
             ttl = MAPPING_TTL if cached.get("market") else timedelta(hours=12)
-            if checked and timedelta(0) <= now - checked < ttl:
+            choices = cached.get("candidates") if isinstance(cached.get("candidates"), list) else [cached.get("market")]
+            checked_venues = cached.get("venues")
+            new_venue = (isinstance(checked_venues, list) and bool(set(venues) - set(checked_venues))
+                         or checked_venues is None and not cached.get("market") and "okx" in venues)
+            if (checked and timedelta(0) <= now - checked < ttl
+                    and not new_venue and (not cached.get("market") or any(verified(m) for m in choices))):
                 continue
             attempts += 1
             try:
                 data = client.get(CG, "/coins/" + ident + "/tickers",
-                                  {"exchange_ids": "binance", "order": "volume_desc"})
+                                  {"exchange_ids": "binance,okx", "order": "volume_desc"})
                 observed = clock()
-                market = _market(data, markets, observed)
-                cache[ident] = {"checkedAt": iso(observed), "market": market}
+                choices = []
+                for venue, mapper in (("binance", _market), ("okx", _okx_market)):
+                    if venue not in venues:
+                        continue
+                    market = mapper(data, venues[venue], observed)
+                    if market:
+                        choices.append(market)
+                    else:
+                        diagnostics["sources"][venue]["mappingMissing"] += 1
+                cache[ident] = {"checkedAt": iso(observed), "market": choices[0] if choices else None,
+                                "candidates": choices, "venues": sorted(venues)}
             except RateLimited:
                 limited = True
                 break
@@ -245,25 +413,41 @@ def intervals(client, assets, state, now=None):
             observations[cursor_key] = (cursor + scanned) % len(ordered)
         return attempts, limited
 
-    pending_attempts, limited = rotate(pending, "pendingCursor", 1)
-    if not limited:
-        rotate([r["id"] for r in rows[:1000]], "cursor", MAPPING_BUDGET - pending_attempts)
-    valid = {}
+    if venues:
+        pending_attempts, limited = rotate(pending, "pendingCursor", 1)
+        remaining = MAPPING_BUDGET - pending_attempts
+        if not limited:
+            used, limited = rotate([r["id"] for r in rows if r["market_cap_rank"] <= 100],
+                                   "topCursor", min(2, remaining))
+            remaining -= used
+        if not limited:
+            used, limited = rotate([r["id"] for r in rows if r["market_cap_rank"] > 100],
+                                   "cursor", remaining)
+            remaining -= used
+        if not limited and remaining:
+            rotate([r["id"] for r in rows if r["market_cap_rank"] <= 100], "topCursor", remaining)
+    candidates = {}
     for ident, entry in cache.items():
-        market = entry.get("market")
-        verified = parse(market.get("observedAt")) if isinstance(market, dict) else None
-        symbol = market.get("symbol") if isinstance(market, dict) else None
-        if (verified and timedelta(0) <= clock() - verified < MAPPING_TTL and symbol in markets
-                and market.get("base") == markets[symbol].get("baseAsset")
-                and market.get("quote") == "USDT"):
-            valid[ident] = market
+        choices = entry.get("candidates") if isinstance(entry.get("candidates"), list) else [entry.get("market")]
+        candidates[ident] = []
+        for market in choices:
+            if verified(market) and all((m["exchange"], m["symbol"]) != (market["exchange"], market["symbol"])
+                                        for m in candidates[ident]):
+                candidates[ident].append(market)
+        if not candidates[ident]:
+            market = entry.get("market")
+            if isinstance(market, dict) and market.get("exchange") in diagnostics["sources"]:
+                diagnostics["sources"][market["exchange"]]["freshness"] += 1
     owners = {}
-    for ident, market in valid.items():
-        owners.setdefault(market["symbol"], []).append(ident)
-    valid = {ident: market for ident, market in valid.items() if len(owners[market["symbol"]]) == 1}
+    for ident, choices in candidates.items():
+        for market in choices:
+            owners.setdefault((market["exchange"], market["symbol"]), []).append(ident)
+    diagnostics["mappingCollisions"] = sum(len(matches) for matches in owners.values() if len(matches) > 1)
+    candidates = {ident: [m for m in choices if len(owners[(m["exchange"], m["symbol"])]) == 1]
+                  for ident, choices in candidates.items()}
+    candidates = {ident: choices for ident, choices in candidates.items() if choices}
     quotes = {}
-    quote_at = None
-    if valid and time.monotonic() < deadline:
+    if any(m["exchange"] == "binance" for choices in candidates.values() for m in choices) and time.monotonic() < deadline:
         try:
             data = client.get(BINANCE, "/ticker/price")
             quote_at = clock()
@@ -274,14 +458,34 @@ def intervals(client, assets, state, now=None):
                     try:
                         price = float(item.get("price"))
                         if math.isfinite(price) and price > 0 and isinstance(item.get("symbol"), str):
-                            quotes[item["symbol"]] = price
+                            quotes[("binance", item["symbol"])] = (price, quote_at)
                     except (TypeError, ValueError, OverflowError):
                         continue
         except Exception:
             pass
+    if any(m["exchange"] == "okx" for choices in candidates.values() for m in choices) and time.monotonic() < deadline:
+        try:
+            data = _okx_data(client.get(OKX, "/market/tickers", {"instType": "SPOT"}))
+            quote_at = clock()
+            for item in data:
+                if not isinstance(item, dict):
+                    continue
+                try:
+                    price = float(item.get("last"))
+                    stamp = int(item.get("ts"))
+                    age = int(quote_at.timestamp() * 1000) - stamp
+                    if (math.isfinite(price) and price > 0 and isinstance(item.get("instId"), str)
+                            and 0 <= age <= 600_000):
+                        quotes[("okx", item["instId"])] = (price, datetime.fromtimestamp(stamp / 1000, timezone.utc))
+                    else:
+                        diagnostics["sources"]["okx"]["freshness"] += 1
+                except (TypeError, ValueError, OverflowError):
+                    continue
+        except Exception:
+            pass
     results = {}
-    failures = 0
-    valid_ids = sorted(valid)
+    failures = {"binance": 0, "okx": 0}
+    valid_ids = sorted(candidates)
     bar_cursor = observations.get("barCursor", 0)
     bar_cursor = bar_cursor if type(bar_cursor) is int and bar_cursor >= 0 else 0
     if valid_ids:
@@ -289,38 +493,76 @@ def intervals(client, assets, state, now=None):
         valid_ids = valid_ids[bar_cursor:] + valid_ids[:bar_cursor]
         observations["barCursor"] = (bar_cursor + 1) % len(valid_ids)
     for position, ident in enumerate(valid_ids):
-        market = valid[ident]
+        original = series.get(ident) or history.get(ident)
+        choices = candidates[ident]
+        if isinstance(original, dict):
+            previous_key = (original.get("exchange", "binance"), original.get("symbol"),
+                            original.get("quote", "USDT"))
+            choices = sorted(choices, key=lambda m: (m["exchange"], m["symbol"], m["quote"]) != previous_key)
+        market = choices[0]
+        source = market["exchange"]
+        if ident in top:
+            diagnostics["top100"]["eligible"] += 1
+            for venue in {m["exchange"] for m in candidates[ident]}:
+                diagnostics["sources"][venue]["eligible"] += 1
         result = {"market": market, "fiveMinute": None, "fifteenMinute": None,
                   "observedAt": None, "status": "unavailable", "reason": "candles_not_collected"}
-        if market["symbol"] in quotes:
-            result["quote"] = {"price": quotes[market["symbol"]], "currency": "USDT",
-                               "observedAt": iso(quote_at), "source": "binance-ticker-price"}
-        if ident in top and time.monotonic() < deadline and failures < 3:
+        selected = None
+        selected_quality = -1
+        for market in choices if ident in top else []:
+            source = market["exchange"]
+            if time.monotonic() >= deadline or failures[source] >= 3:
+                continue
             observations["barCursor"] = (bar_cursor + position + 1) % len(valid_ids)
             try:
                 candle_at = clock()
-                previous = series.get(ident) or history.get(ident)
-                saved, five, fifteen, meta = _series(client, market["symbol"], previous, candle_at)
+                saved, five, fifteen, meta = _series(client, market["symbol"], original, candle_at,
+                                                     source, market["quote"])
                 saved["lastTopAt"] = iso(candle_at)
-                series[ident] = saved
-                history.pop(ident, None)
-                history[ident] = {key: value for key, value in saved.items() if key != "bars"}
-                while len(history) > 1000:
-                    del history[next(iter(history))]
-                result.update({"fiveMinute": five, "fifteenMinute": fifteen, "barCoverage": meta,
-                               "observedAt": iso(clock()), "status": "available" if five and fifteen
-                               else "partial" if five else "unavailable"})
-                result["reason"] = None if five and fifteen else "missing_or_stale_bars"
-                failures = 0
+                quality = 2 if five and fifteen else 1 if five else 0
+                if quality > selected_quality:
+                    selected_quality = quality
+                    selected = saved
+                    result.update({"market": market, "fiveMinute": five, "fifteenMinute": fifteen,
+                                   "barCoverage": meta, "observedAt": iso(clock()),
+                                   "status": "available" if quality == 2 else "partial" if quality == 1
+                                   else "unavailable",
+                                   "reason": None if quality == 2 else "missing_or_stale_bars"})
+                if five and fifteen:
+                    diagnostics["top100"]["observed"] += 1
+                    diagnostics["sources"][source]["observed"] += 1
+                elif not five and saved["bars"]:
+                    diagnostics["sources"][source]["freshness"] += 1
+                else:
+                    diagnostics["sources"][source]["warmup"] += 1
+                failures[source] = 0
+                if five and fifteen:
+                    break
             except RateLimited:
-                failures = 3
-                result["reason"] = "rate_limited"
+                failures[source] = 3
+                if selected is None:
+                    result["reason"] = "rate_limited"
             except HTTPError as exc:
-                failures = 3 if exc.code in (418, 429) else failures + 1
-                result["reason"] = "provider_unavailable"
+                failures[source] = 3 if exc.code in (418, 429) else failures[source] + 1
+                if selected is None:
+                    result["reason"] = "provider_unavailable"
             except Exception:
-                failures += 1
-                result["reason"] = "provider_unavailable"
+                failures[source] += 1
+                if selected is None:
+                    result["reason"] = "provider_unavailable"
+        if selected is not None:
+            series[ident] = selected
+            history.pop(ident, None)
+            history[ident] = {key: value for key, value in selected.items() if key != "bars"}
+            while len(history) > 1000:
+                del history[next(iter(history))]
+        market = result["market"]
+        source = market["exchange"]
+        quote_value = quotes.get((source, market["symbol"]))
+        if quote_value:
+            result["quote"] = {"price": quote_value[0], "currency": market["quote"],
+                               "observedAt": iso(quote_value[1]),
+                               "source": "binance-ticker-price" if source == "binance" else "okx-eea-tickers"}
         results[ident] = result
     cache_items = list(cache.items())
     cache_items.sort(key=lambda item: (item[0] in ranked, item[0] in ids, item[1].get("checkedAt", "")), reverse=True)
@@ -328,4 +570,5 @@ def intervals(client, assets, state, now=None):
     series_items.sort(key=lambda item: (item[0] in top, item[1].get("lastTopAt", "")), reverse=True)
     observations.update({"markets": dict(cache_items[:1100]), "series": dict(series_items[:200]),
                          "barHistory": history})
+    diagnostics["deadlineReached"] = time.monotonic() >= deadline
     return results
