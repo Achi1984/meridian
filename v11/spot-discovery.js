@@ -1,4 +1,9 @@
 export const SPOT_DISCOVERY_SOURCE = 'https://api.github.com/repos/Achi1984/meridian/contents/spot-discovery.json?ref=paper-dashboard-data';
+export const FORWARD_PAPER_SOURCE = 'https://api.github.com/repos/Achi1984/meridian/contents/emerging-spot-paper.json?ref=paper-dashboard-data';
+const PAPER_STALE_MS = 30 * 60 * 1000;
+const viennaTime = new Intl.DateTimeFormat('de-AT', {
+  timeZone: 'Europe/Vienna', day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'
+});
 const STALE_AFTER_MS = 2 * 60 * 60 * 1000;
 const text = value => typeof value === 'string' && value.trim() ? value : 'nicht verfügbar';
 const count = value => Number.isSafeInteger(value) && value >= 0 ? String(value) : 'nicht verfügbar';
@@ -33,6 +38,9 @@ export function mountSpotDiscovery(section, {fetchImpl = fetch, now = Date.now,
     '#spot-discovery-section .spot-discovery-list{list-style:none;padding:0;margin:0}' +
     '#spot-discovery-section .spot-discovery-list li{border-top:1px solid #34465b;padding:10px 0}' +
     '#spot-discovery-section .spot-discovery-list p{margin:4px 0}' +
+    '#spot-discovery-section .spot-paper-counts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem 1rem;margin:.75rem 0}' +
+    '#spot-discovery-section .spot-paper-counts dt{font-size:.875em}' +
+    '#spot-discovery-section .spot-paper-counts dd{margin:0;font-weight:650;font-variant-numeric:tabular-nums}' +
     '#spot-discovery-section button{min-height:44px;max-width:100%}');
   add(section, 'p', 'Marktbeobachtung · nur lesend, keine Handelsfreigabe.');
   add(section, 'p', 'Snapshot-Daten belegen keine kontinuierliche 5-/15-Minuten-Überwachung ' +
@@ -40,10 +48,73 @@ export function mountSpotDiscovery(section, {fetchImpl = fetch, now = Date.now,
     'Abdeckung ist nicht für operative Nutzung bestätigt.');
   const status = add(section, 'p', 'Noch kein Snapshot abgerufen.');
   status.setAttribute('role', 'status');
+  const paper = add(section, 'section', '');
+  paper.setAttribute('aria-label', 'Paper-Depots');
   const content = add(section, 'div', '');
   const button = add(section, 'button', 'Snapshot aktualisieren');
   button.type = 'button';
   let last = null, failed = false, ageTimer = null;
+  let paperReport = null, paperFailed = false, paperTimer = null;
+
+  function renderPaper() {
+    if (paperTimer !== null) cancel(paperTimer);
+    paperTimer = null;
+    paper.replaceChildren();
+    add(paper, 'h4', 'Paper-Depots');
+    if (!paperReport) {
+      add(paper, 'p', paperFailed ? 'Depotbericht derzeit nicht verfügbar.' : 'Noch kein Depotbericht abgerufen.');
+      return;
+    }
+    const {generatedAt, source, counts, quoteFeed, lastObservation} = paperReport;
+    const age = now() - generatedAt;
+    const stale = paperFailed || age >= PAPER_STALE_MS;
+    const stamp = viennaTime.format(generatedAt) + ' Wien';
+    add(paper, 'p', (stale ? 'Letzter Stand · ' : 'Stand · ') + stamp +
+      (paperFailed ? ' · Abruf fehlgeschlagen' : stale ? ' · veraltet' : ''));
+    if (!stale) paperTimer = schedule(renderPaper, PAPER_STALE_MS - age);
+    const sourceLabel = {partial:'teilweise erfasst', complete:'vollständig erfasst', stale:'veraltet',
+      unavailable:'nicht verfügbar'}[source?.status] || 'nicht verfügbar';
+    add(paper, 'p', 'Scanner · ' + sourceLabel +
+      (source?.status === 'complete' && source.stale === true ? ' · Quelldaten veraltet' : ''));
+    if (!lastObservation && source?.status === 'unavailable' &&
+        !Object.values(counts).some(value => Number.isSafeInteger(value) && value > 0)) {
+      add(paper, 'p', 'Noch kein Scannerstand für die Depots verfügbar.');
+      return;
+    }
+    const stats = add(paper, 'dl', '');
+    stats.className = 'spot-paper-counts';
+    for (const [label, key] of [['Erkannte Signale','detected'],['Warten auf Kaufkurs','awaitingQuote'],
+        ['Eröffnete Paper-Einstiege','paperOpened'],['Ausstehende Verkäufe','pendingExit']]) {
+      const metric = add(stats, 'div', '');
+      add(metric, 'dt', label);
+      add(metric, 'dd', count(counts[key]));
+    }
+    if (lastObservation?.sourceTime != null && Number.isSafeInteger(lastObservation.sourceTime) &&
+        lastObservation.sourceTime > 0 && lastObservation.sourceTime <= generatedAt) {
+      const name = quoteFeed?.source === 'okx-eea-public-depth' ? 'OKX Europe · ' : '';
+      add(paper, 'p', 'Letzter beobachteter Kurs · ' + name + viennaTime.format(lastObservation.sourceTime) + ' Wien');
+    } else add(paper, 'p', 'Noch keine bestätigte Kursbeobachtung.');
+  }
+  renderPaper();
+
+  async function refreshPaper() {
+    try {
+      const response = await fetchImpl(FORWARD_PAPER_SOURCE, {
+        cache:'no-store', credentials:'omit', headers:{Accept:'application/vnd.github.raw+json'},
+        signal:AbortSignal.timeout(10000)
+      });
+      if (!response.ok) throw Error('unavailable paper report');
+      const data = await response.json();
+      if (data?.schema !== 'EMERGING_SPOT_PAPER_FORWARD_V2' ||
+          !Number.isSafeInteger(data.generatedAt) || data.generatedAt <= 0 ||
+          data.generatedAt > now() || (paperReport && data.generatedAt < paperReport.generatedAt) ||
+          !data.source || !data.counts || Array.isArray(data.counts) || typeof data.counts !== 'object')
+        throw Error('invalid paper report');
+      paperReport = data;
+      paperFailed = false;
+    } catch { paperFailed = true; }
+    renderPaper();
+  }
 
   function updateStatus(report) {
     if (ageTimer !== null) cancel(ageTimer);
@@ -150,6 +221,7 @@ export function mountSpotDiscovery(section, {fetchImpl = fetch, now = Date.now,
   async function refresh() {
     if (button.disabled) return;
     button.disabled = true;
+    const paperRequest = refreshPaper();
     try {
       const response = await fetchImpl(SPOT_DISCOVERY_SOURCE, {
         cache: 'no-store', credentials: 'omit',
@@ -169,7 +241,10 @@ export function mountSpotDiscovery(section, {fetchImpl = fetch, now = Date.now,
     } catch {
       if (last) { failed = true; render(last); }
       else status.textContent = 'Snapshot derzeit nicht abrufbar oder ungültig.';
-    } finally { button.disabled = false; }
+    } finally {
+      await paperRequest;
+      button.disabled = false;
+    }
   }
   section.addEventListener('toggle', () => { if (section.open) refresh(); });
   button.addEventListener('click', refresh);
