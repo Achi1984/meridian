@@ -126,6 +126,20 @@ class PublisherTests(unittest.TestCase):
     def setUp(self):
         self.now = datetime.now(timezone.utc).replace(microsecond=0)
 
+    def test_native_fallback_and_retries_share_a_publication_slot(self):
+        created = "2026-12-02T08:05:48Z"
+        slot = pub.publication_slot(created)
+        self.assertEqual(pub.publication_slot(created, str(slot)), slot)
+        self.assertEqual(pub.publication_slot("2026-12-02T08:10:01Z", str(slot)), slot)
+        for invalid in ("oops", str(slot+1), str(slot+300000), str(slot-600000)):
+            with self.assertRaises(ValueError):
+                pub.publication_slot(created, invalid)
+        with patch.object(pub, "snapshot", return_value=("receipt", None, {"publicationSlotMs":slot})), \
+                patch.object(pub, "collect") as collect:
+            self.assertEqual(pub.run("owner/repo", slot), "receipt")
+            self.assertEqual(pub.run("owner/repo", slot - 300000), "receipt")
+            collect.assert_not_called()
+
     def test_summary_distinguishes_eligibility_mapping_and_intervals(self):
         rows = [{"id": "a", "market_cap_rank": 1}, {"id": "b", "market_cap_rank": 100},
                 {"id": "c", "market_cap_rank": 101}]
