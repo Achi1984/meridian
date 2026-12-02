@@ -183,11 +183,12 @@ function stepSizeValid(value, step) {
   return Number.isFinite(units) && Math.abs(units - Math.round(units)) < 1e-8;
 }
 
-function consume(levels, quantity, side, tickSize, stepSize) {
+function consume(levels, quantity, side, tickSize, stepSize, allowPartial = false) {
   assert(stepSizeValid(quantity, stepSize), "UNTRADEABLE_LOT_DUST");
   assert(Array.isArray(levels) && levels.length > 0, `MISSING_${side.toUpperCase()}_DEPTH`);
   let remaining = quantity;
   let notional = 0;
+  let filled = 0;
   let previous = null;
   for (const level of levels) {
     assert(Array.isArray(level) && level.length === 2 &&
@@ -198,13 +199,14 @@ function consume(levels, quantity, side, tickSize, stepSize) {
       "UNORDERED_DEPTH");
     previous = level[0];
     const used = Math.min(remaining, level[1]);
+    filled += used;
     notional += used * level[0];
     remaining -= used;
     if (remaining <= Math.max(1e-12, quantity * 1e-12)) {
       return {quantity, notional, vwap: notional / quantity};
     }
   }
-  return null;
+  return allowPartial && filled > 0 ? {quantity: filled, notional, vwap: notional / filled} : null;
 }
 
 function validatedQuote(event, quote, readAt) {
@@ -311,6 +313,30 @@ function updatePendingExit(state, policy, position, dueAt, observedAt, reason) {
     ...position.pendingExit});
 }
 
+// A fresh partial bid is evidence for its quoted fraction only. Only a
+// full bid satisfying the original lot and minimum rules may mark or close.
+function measureExitBid(position, quote) {
+  const {quantity} = position;
+  const aligned = stepSizeValid(quantity, quote.stepSize);
+  const lotQuantity = aligned ? quantity : Math.floor(quantity / quote.stepSize) * quote.stepSize;
+  const lotDust = quantity - lotQuantity;
+  const result = {status: "observed", sourceTime: quote.sourceTime, receivedAt: quote.receivedAt,
+    heldQuantity: quantity, lotDust, sellableQuantity: 0, grossProceeds: 0,
+    modeledFee: 0, netProceeds: 0, fullSize: false};
+  if (lotQuantity < quote.minimumQuantity) return {...result, reason: "below_minimum_exit"};
+  const depth = consume(quote.bids, lotQuantity, "bids", quote.tickSize, quote.stepSize, true);
+  if (!depth || depth.quantity + quote.stepSize * 1e-8 < quote.minimumQuantity)
+    return {...result, reason: "insufficient_full_size_bid"};
+  const fullSize = aligned && depth.quantity === quantity;
+  return {...result, sellableQuantity: depth.quantity, grossProceeds: depth.notional,
+    modeledFee: depth.notional * FEE, netProceeds: depth.notional * (1 - FEE),
+    fullSize, reason: fullSize ? null : (aligned ? "insufficient_full_size_bid" : "untradeable_lot_dust")};
+}
+
+function unavailableExit(reason, observedAt) {
+  return {status: "unavailable", reason, observedAt};
+}
+
 function processExit(state, event, quote, validated, sourceTime, readAt) {
   const verifiedSizes = [];
   for (const policy of POLICIES) {
@@ -319,40 +345,40 @@ function processExit(state, event, quote, validated, sourceTime, readAt) {
       if (position.assetId !== event.id) continue;
       const dueAt = HORIZONS[policy] ? position.enteredAt + HORIZONS[policy] * DAY : null;
       if (!validated || validated.sourceTime !== sourceTime) {
+        const observedAt = quote.receivedAt;
+        const latestAt = position.exitDepth?.receivedAt ?? position.exitDepth?.observedAt ??
+          position.lastBid?.receivedAt ?? 0;
+        if (Number.isSafeInteger(observedAt) && observedAt >= latestAt && observedAt <= readAt) {
+          position.exitDepth = unavailableExit(observationReason(event, quote, readAt), observedAt);
+        }
         if (dueAt !== null && sourceTime >= dueAt) {
           updatePendingExit(state, policy, position, dueAt, sourceTime,
-            observationReason(event, quote, sourceTime));
+            observationReason(event, quote, readAt));
         }
         continue;
       }
       if (sourceTime <= position.lastQuoteAt) continue;
       if (position.market !== quote.market) {
+        position.exitDepth = unavailableExit("market_identity_changed", readAt);
         if (dueAt !== null && sourceTime >= dueAt) {
           updatePendingExit(state, policy, position, dueAt, sourceTime, "market_identity_changed");
         }
         continue;
       }
       position.lastQuoteAt = sourceTime;
-      let heldQuote;
-      if (position.quantity < quote.minimumQuantity) {
-        if (dueAt !== null && sourceTime >= dueAt) {
-          updatePendingExit(state, policy, position, dueAt, sourceTime, "below_minimum_exit");
-        }
-        continue;
-      }
       try {
-        heldQuote = consume(quote.bids, position.quantity, "bids", quote.tickSize, quote.stepSize);
+        position.exitDepth = measureExitBid(position, quote);
       } catch {
-        heldQuote = null;
+        position.exitDepth = unavailableExit("invalid_bid_depth", readAt);
       }
-      if (!heldQuote) {
+      const depth = position.exitDepth;
+      if (!depth.fullSize) {
         if (dueAt !== null && sourceTime >= dueAt) {
-          updatePendingExit(state, policy, position, dueAt, sourceTime,
-            stepSizeValid(position.quantity, quote.stepSize)
-              ? "insufficient_full_size_bid" : "untradeable_lot_dust");
+          updatePendingExit(state, policy, position, dueAt, sourceTime, depth.reason);
         }
         continue;
       }
+      const heldQuote = {vwap: depth.grossProceeds / position.quantity, notional: depth.grossProceeds};
       verifiedSizes.push({policy, side: "bid", quantity: position.quantity});
       const trend = policy === "trend" && sourceTime >= position.enteredAt + 7 * DAY &&
         heldQuote.vwap <= position.peakBid * 0.8;
@@ -370,6 +396,15 @@ function processExit(state, event, quote, validated, sourceTime, readAt) {
         bidVwap: heldQuote.vwap, grossProceeds, netProceeds,
         netPnl: netProceeds - position.cost, settlementCurrency: SETTLEMENT_CURRENCY,
         costPolicy: COST_POLICY.id, costPolicyVersion: COST_POLICY.version};
+      const exitDueAt = dueAt ?? quote.receivedAt;
+      const exitTiming = {trigger: dueAt === null ? "observed_trend" : "holding_deadline",
+        dueAt: exitDueAt, firstSufficientBidReceivedAt: quote.receivedAt,
+        bidDelayMs: quote.receivedAt - exitDueAt, fillDelayMs: readAt - exitDueAt,
+        previousGapReason: position.pendingExit?.reason ?? null, rightCensored: false};
+      closed.exitTiming = exitTiming;
+      account.lastExit = {eventId: position.eventId, assetId: position.assetId,
+        quantity: position.quantity, netProceeds, modeledFee: depth.modeledFee,
+        quoteAt: sourceTime, exitedAt: readAt, ...exitTiming};
       account.cash += netProceeds;
       account.grossCash += grossProceeds;
       account.positions.splice(account.positions.indexOf(position), 1);
@@ -444,6 +479,10 @@ function enter(state, event, record, quote, validated, execution, readAt) {
       rawEntry: execution.buy.notional, entryAskVwap: execution.buy.vwap,
       peakBid: execution.bid.vwap, pendingExit: null, lastQuoteAt: validated.sourceTime,
       untradeableBaseDust: 0,
+      exitDepth: {status: "observed", sourceTime: validated.sourceTime, receivedAt: quote.receivedAt,
+        heldQuantity: execution.quantity, lotDust: 0, sellableQuantity: execution.quantity,
+        grossProceeds: execution.bid.notional, modeledFee: execution.bid.notional * FEE,
+        netProceeds: execution.bid.notional * (1 - FEE), fullSize: true, reason: null},
       lastBid: {at: validated.sourceTime, receivedAt: quote.receivedAt,
         bidVwap: execution.bid.vwap, grossValue: execution.bid.notional,
         netValue: execution.bid.notional * (1 - FEE)}
@@ -476,7 +515,8 @@ function status(state, snapshot, generatedAt) {
   const pendingExits = POLICIES.flatMap(policy => state.arms[policy].positions
     .filter(position => position.pendingExit)
     .map(position => ({policy, eventId: position.eventId, assetId: position.assetId,
-      ...position.pendingExit})));
+      ...position.pendingExit, rightCensored: true,
+      waitingMs: Math.max(0, generatedAt - position.pendingExit.dueAt)})));
   const observedAt = snapshot ? isoMs(snapshot.observedAt) : null;
   const rawAge = observedAt === null ? null : generatedAt - observedAt;
   const ageMs = rawAge === null ? null : Math.max(0, rawAge);
@@ -498,7 +538,11 @@ function status(state, snapshot, generatedAt) {
     const holdings = account.positions.map(position => {
       const mark = position.lastBid;
       const markAge = mark ? generatedAt - mark.at : null;
-      const usable = markAge !== null && markAge >= 0 && markAge <= MAX_QUOTE_AGE;
+      const observed = position.exitDepth;
+      const freshDepth = observed?.status === "observed" &&
+        generatedAt >= observed.sourceTime && generatedAt - observed.sourceTime <= MAX_QUOTE_AGE;
+      const usable = markAge !== null && markAge >= 0 && markAge <= MAX_QUOTE_AGE &&
+        (!observed || (freshDepth && observed.fullSize));
       if (!usable) unavailable = true;
       if (usable) {
         grossEquity += mark.grossValue;
@@ -507,6 +551,12 @@ function status(state, snapshot, generatedAt) {
       return {eventId: position.eventId, assetId: position.assetId,
         settlementCurrency: SETTLEMENT_CURRENCY,
         quantity: position.quantity, lastBidAt: mark?.at ?? null,
+        exitDepth: freshDepth ? observed : {
+          status: "unavailable", reason: observed?.reason && observed.status === "unavailable"
+            ? observed.reason : (observed ? "stale_quote" : "no_depth_observation"),
+          heldQuantity: position.quantity, sellableQuantity: null, netProceeds: null,
+          lotDust: null, lastObservedAt: observed?.sourceTime ?? observed?.observedAt ?? null
+        },
         valuationType: usable ? "full_size_bid" : "unavailable",
         status: usable ? "valued" : "stale_or_missing_bid"};
     });
@@ -519,7 +569,7 @@ function status(state, snapshot, generatedAt) {
       open: account.positions.length,
       closed: account.closedCount ?? account.closed.length,
       pendingExit: account.positions.filter(position => position.pendingExit).length,
-      holdings
+      holdings, lastExit: account.lastExit ?? null
     }];
   }));
   return {
