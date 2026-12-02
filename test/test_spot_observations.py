@@ -1,0 +1,520 @@
+import copy
+import sys
+import unittest
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from urllib.error import HTTPError, URLError
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "research"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from spot_discovery import BINANCE, CG, RateLimited, iso
+from spot_observations import HORIZON, OKX, STEP, _series, intervals
+from publish_spot_discovery import MAX_REPORT_BYTES, SourceUnavailable, encoded, public_observations, run
+from spot_discovery import build, collect
+from test_spot_discovery import Pages, pages
+
+NOW = datetime(2026, 12, 2, 12, tzinfo=timezone.utc)
+
+
+def row(rank):
+    return {"id": f"coin-{rank}", "market_cap_rank": rank}
+
+
+def candle(start, price=10):
+    return [start, str(price), "12", "9", "11", "0", start + STEP - 1, "50"]
+
+
+class Provider:
+    def __init__(self):
+        self.calls = []
+        self.limit = False
+        self.klines = None
+
+    def get(self, root, path, params=None):
+        self.calls.append((root, path, params))
+        if path == "/exchangeInfo":
+            return {"symbols": [{"symbol": f"S{i}USDT", "baseAsset": f"S{i}",
+                                 "quoteAsset": "USDT", "status": "TRADING",
+                                 "isSpotTradingAllowed": True} for i in range(1, 1001)]}
+        if path.endswith("/tickers"):
+            if self.limit:
+                raise RateLimited("limited")
+            number = path.split("/")[2].split("-")[1]
+            return {"tickers": [{"base": f"S{number}", "target": "USDT",
+                                 "market": {"identifier": "binance"},
+                                 "is_stale": False, "is_anomaly": False}]}
+        if path == "/ticker/price":
+            return [{"symbol": f"S{i}USDT", "price": str(i)} for i in range(1, 1001)]
+        if path == "/klines":
+            if self.klines is not None:
+                return copy.deepcopy(self.klines)
+            return [candle(t) for t in range(params["startTime"], params["endTime"] + 1, STEP)]
+        raise AssertionError(path)
+
+
+class OKXProvider(Provider):
+    def __init__(self):
+        super().__init__()
+        self.fail_binance = True
+        self.tickers = None
+        self.okx_rows = None
+
+    def get(self, root, path, params=None):
+        if root == BINANCE and self.fail_binance:
+            self.calls.append((root, path, params))
+            raise HTTPError("https://example.invalid", 451, "blocked", {}, None)
+        if root == CG and path.endswith("/tickers"):
+            self.calls.append((root, path, params))
+            number = path.split("/")[2].split("-")[1]
+            return {"tickers": self.tickers if self.tickers is not None else [
+                {"base": f"S{number}", "target": "USDT", "market": {"identifier": "okex"},
+                 "is_stale": False, "is_anomaly": False}]}
+        if root == OKX:
+            self.calls.append((root, path, params))
+            if path == "/public/instruments":
+                return {"code": "0", "data": [{"instType": "SPOT", "state": "live",
+                        "instId": f"S{i}-USDT", "baseCcy": f"S{i}", "quoteCcy": "USDT"}
+                        for i in range(1, 101)]}
+            if path == "/market/tickers":
+                return {"code": "0", "data": [{"instId": "S1-USDT", "last": "9",
+                        "ts": str(int(NOW.timestamp() * 1000))}]}
+            if path == "/market/history-candles":
+                end = int(NOW.timestamp() * 1000)
+                bars = self.okx_rows if self.okx_rows is not None else [
+                    [str(t), "10", "12", "9", "11", "2", "3", "50", "1"]
+                    for t in range(end - HORIZON * STEP, end, STEP)]
+                return {"code": "0", "data": sorted(
+                    [r for r in bars if int(r[0]) < int(params["after"])],
+                    key=lambda r: int(r[0]), reverse=True)[:100]}
+        return super().get(root, path, params)
+
+
+class DualProvider(OKXProvider):
+    def __init__(self):
+        super().__init__()
+        self.fail_binance = False
+
+    def get(self, root, path, params=None):
+        if root == CG and path.endswith("/tickers"):
+            self.calls.append((root, path, params))
+            num = path.split("/")[2].split("-")[1]
+            return {"tickers": [{"base": f"S{num}", "target": "USDT",
+                    "market": {"identifier": venue}, "is_stale": False, "is_anomaly": False}
+                    for venue in ("binance", "okex")]}
+        return super().get(root, path, params)
+
+
+class ObservationTests(unittest.TestCase):
+    def test_okx_fallback_closed_bars_quote_and_provenance(self):
+        provider, state = OKXProvider(), {}
+        found = intervals(provider, [row(1)], state, NOW)
+        result = found["coin-1"]
+        self.assertEqual(result["market"]["identitySource"], "coingecko-okex-ticker")
+        cg_call = next(params for root, path, params in provider.calls if root == CG and path.endswith("/tickers"))
+        self.assertEqual(cg_call["exchange_ids"], "binance,okex")
+        self.assertEqual(result["quote"], {"price": 9, "currency": "USDT",
+                                          "observedAt": iso(NOW), "source": "okx-eea-tickers"})
+        self.assertEqual(result["status"], "available")
+        self.assertEqual(result["barCoverage"]["storedBars"], HORIZON)
+        self.assertEqual(result["fifteenMinute"]["volumeQuote"], 150)
+        for key in ("fiveMinute", "fifteenMinute"):
+            interval = result[key]
+            self.assertEqual((interval["exchange"], interval["symbol"], interval["quoteCurrency"], interval["source"]),
+                             ("okx", "S1-USDT", "USDT", "okx-eea-history-candles"))
+            for bar in interval["bars"]:
+                for field in ("quoteCurrency", "source"):
+                    self.assertEqual(bar[field], interval[field])
+        stats = state["observations"]["diagnostics"]
+        self.assertEqual(stats["sources"]["binance"]["http"], {"451": 1})
+        self.assertEqual(stats["top100"], {"ranked": 1, "eligible": 1, "observed": 1})
+
+    def test_okx_identity_and_metadata_are_both_required(self):
+        for ticker in (
+            {"base": "S1", "target": "USDT", "market": {"identifier": "other"},
+             "is_stale": False, "is_anomaly": False},
+            {"base": "S99", "target": "USDT", "market": {"identifier": "okex"},
+             "is_stale": False, "is_anomaly": False},
+            {"base": "S1", "target": "USDT", "market": {"identifier": "okex"},
+             "is_stale": True, "is_anomaly": False},
+            {"base": "S1", "target": "USDT", "market": {"identifier": "okx"},
+             "is_stale": False, "is_anomaly": False},
+        ):
+            provider = OKXProvider()
+            provider.tickers = [ticker]
+            if ticker["base"] == "S99":
+                ticker["base"] = "NOTLISTED"
+            state = {}
+            self.assertEqual(intervals(provider, [row(1)], state, NOW), {})
+            self.assertEqual(state["observations"]["diagnostics"]["sources"]["okx"]["mappingMissing"], 1)
+
+    def test_okx_unconfirmed_gap_stale_and_no_mixed_history(self):
+        provider = OKXProvider()
+        end = int(NOW.timestamp() * 1000)
+        provider.okx_rows = [[str(end - i * STEP), "10", "12", "9", "11", "2", "3", "50",
+                              "0" if i == 2 else "1"] for i in (1, 2, 3)]
+        old = {"symbol": "S1-USDT", "exchange": "binance", "quote": "USDT",
+               "bars": [[end - 2 * STEP, 10, 11, 50]], "watermark": end}
+        saved, five, fifteen, coverage = _series(provider, "S1-USDT", old, NOW, "okx")
+        self.assertEqual(len(saved["bars"]), 2)
+        self.assertIsNotNone(five)
+        self.assertIsNone(fifteen)
+        self.assertTrue(coverage["missing"])
+        provider.okx_rows = [[str(end - 4 * STEP), "10", "12", "9", "11", "2", "3", "50", "1"]]
+        _, five, fifteen, _ = _series(provider, "S1-USDT", {}, NOW, "okx")
+        self.assertIsNone(five)
+        self.assertIsNone(fifteen)
+
+    def test_mapping_rotation_prioritizes_rank_bands_and_does_not_starve(self):
+        provider, state = OKXProvider(), {}
+        assets = [row(i) for i in range(101, 111)] + [row(i) for i in range(1, 5)]
+        intervals(provider, assets, state, NOW)
+        calls = [p.split("/")[2] for root, p, _ in provider.calls if root == CG]
+        self.assertEqual(calls, ["coin-1", "coin-2", "coin-101", "coin-102"])
+        for i in range(1, 6):
+            intervals(provider, assets, state, NOW + timedelta(minutes=5 * i))
+        visited = {p.split("/")[2] for root, p, _ in provider.calls if root == CG}
+        self.assertEqual(visited, {r["id"] for r in assets})
+
+    def test_diagnostics_classify_http_quota_transport_and_warmup(self):
+        class Fail(OKXProvider):
+            def get(self, root, path, params=None):
+                if root == CG:
+                    error = RateLimited("limited")
+                    error.code = 429
+                    raise error
+                if root == BINANCE:
+                    raise URLError("secret must not leak")
+                return super().get(root, path, params)
+        state = {}
+        intervals(Fail(), [row(1)], state, NOW)
+        diag = state["observations"]["diagnostics"]
+        self.assertEqual(diag["sources"]["binance"]["transport"], 1)
+        self.assertEqual(diag["sources"]["coingecko"]["quota"], 1)
+        self.assertEqual(diag["sources"]["coingecko"]["http"], {"429": 1})
+        self.assertNotIn("secret", str(diag))
+        provider, state = OKXProvider(), {}
+        provider.okx_rows = []
+        found = intervals(provider, [row(1)], state, NOW)
+        self.assertEqual(found["coin-1"]["status"], "unavailable")
+        self.assertEqual(state["observations"]["diagnostics"]["sources"]["okx"]["warmup"], 1)
+
+    def test_application_quota_and_invalid_are_counted_without_messages(self):
+        class Error(OKXProvider):
+            def __init__(self, code):
+                super().__init__()
+                self.code = code
+
+            def get(self, root, path, params=None):
+                if root == OKX and path == "/public/instruments":
+                    return {"code": self.code, "msg": "secret diagnostic"}
+                return super().get(root, path, params)
+        for code, bucket, quota in (("50011", "50011", 1), ("12345", "other", 0)):
+            state = {}
+            intervals(Error(code), [row(1)], state, NOW)
+            diag = state["observations"]["diagnostics"]
+            self.assertEqual(diag["sources"]["okx"]["application"], {bucket: 1})
+            self.assertEqual(diag["sources"]["okx"]["quota"], quota)
+            self.assertNotIn("secret", str(diag))
+
+    def test_binance_candle_failure_falls_back_without_starving_okx(self):
+        class Dual(DualProvider):
+            def get(self, root, path, params=None):
+                if root == BINANCE and path == "/klines":
+                    self.calls.append((root, path, params))
+                    raise HTTPError("https://example.invalid", 451, "blocked", {}, None)
+                return super().get(root, path, params)
+        provider, state = Dual(), {}
+        found = intervals(provider, [row(i) for i in range(1, 5)], state, NOW)
+        self.assertEqual(len(found), 4)
+        self.assertTrue(all(value["market"]["exchange"] == "okx" and value["status"] == "available"
+                            for value in found.values()))
+        diag = state["observations"]["diagnostics"]
+        self.assertEqual(diag["sources"]["binance"]["http"], {"451": 3})
+        self.assertEqual(diag["sources"]["okx"]["observed"], 4)
+        self.assertEqual(diag["top100"]["observed"], 4)
+
+    def test_legacy_negative_mapping_is_refreshed_for_okx(self):
+        provider = OKXProvider()
+        for entry in ({"checkedAt": iso(NOW), "market": None},
+                      {"checkedAt": iso(NOW), "market": None, "candidates": [], "venues": ["okx"]}):
+            provider.calls.clear()
+            state = {"observations": {"markets": {"coin-1": entry}}}
+            found = intervals(provider, [row(1)], state, NOW)
+            self.assertEqual(found["coin-1"]["market"]["exchange"], "okx")
+            self.assertEqual(state["observations"]["markets"]["coin-1"]["mappingVersion"], 2)
+            self.assertEqual(sum(root == CG for root, _, _ in provider.calls), 1)
+
+    def test_old_okx_identity_is_not_trusted_when_refresh_is_rate_limited(self):
+        class Limited(OKXProvider):
+            def get(self, root, path, params=None):
+                if root == CG:
+                    raise RateLimited("limited")
+                return super().get(root, path, params)
+        old = {"exchange": "okx", "symbol": "S1-USDT", "base": "S1", "quote": "USDT",
+               "identitySource": "coingecko-okx-ticker", "observedAt": iso(NOW)}
+        state = {"observations": {"markets": {"coin-1": {
+            "checkedAt": iso(NOW), "market": old, "candidates": [old], "venues": ["okx"]}}}}
+        self.assertEqual(intervals(Limited(), [row(1)], state, NOW), {})
+        self.assertEqual(state["observations"]["diagnostics"]["sources"]["coingecko"]["quota"], 1)
+        found = intervals(OKXProvider(), [row(1)], state, NOW)
+        self.assertEqual(found["coin-1"]["market"]["identitySource"], "coingecko-okex-ticker")
+
+    def test_legacy_positive_binance_mapping_is_refreshed_for_okx(self):
+        old = {"exchange": "binance", "symbol": "S1USDT", "base": "S1", "quote": "USDT",
+               "identitySource": "coingecko-binance-ticker", "observedAt": iso(NOW)}
+        state = {"observations": {"markets": {"coin-1": {"checkedAt": iso(NOW), "market": old}}}}
+        provider = DualProvider()
+        intervals(provider, [row(1)], state, NOW)
+        entry = state["observations"]["markets"]["coin-1"]
+        self.assertEqual([m["exchange"] for m in entry["candidates"]], ["binance", "okx"])
+        self.assertEqual(entry["mappingVersion"], 2)
+        self.assertEqual(sum(root == CG for root, _, _ in provider.calls), 1)
+
+    def test_mapping_refreshed_during_scan_is_not_requested_twice(self):
+        class AdvancingDateTime(datetime):
+            ticks = 0
+
+            @classmethod
+            def now(cls, tz=None):
+                cls.ticks += 1
+                return NOW + timedelta(seconds=cls.ticks)
+
+        provider = OKXProvider()
+        with patch("spot_observations.datetime", AdvancingDateTime):
+            intervals(provider, [row(1)], {})
+        self.assertEqual(sum(root == CG for root, _, _ in provider.calls), 1)
+
+    def test_fallback_uses_original_history_and_persists_only_winner(self):
+        provider = DualProvider()
+        end = int(NOW.timestamp() * 1000)
+        provider.klines = [candle(end - STEP)]
+        provider.okx_rows = []
+        bars = [[end - i * STEP, 10, 11, 50] for i in (3, 2, 1)]
+        state = {"observations": {"series": {"coin-1": {
+            "symbol": "S1-USDT", "exchange": "okx", "quote": "USDT",
+            "lastTopAt": iso(NOW), "bars": bars}}}}
+        result = intervals(provider, [row(1)], state, NOW)["coin-1"]
+        self.assertEqual(result["status"], "available")
+        self.assertEqual(result["market"]["exchange"], "okx")
+        saved = state["observations"]["series"]["coin-1"]
+        self.assertEqual(saved["exchange"], "okx")
+        self.assertEqual(saved["bars"], bars)
+        self.assertEqual(state["observations"]["barHistory"]["coin-1"]["exchange"], "okx")
+
+    def test_fallback_preserves_best_partial_and_its_reason(self):
+        end = int(NOW.timestamp() * 1000)
+        for fail in (False, True):
+            class Partial(DualProvider):
+                def get(self, root, path, params=None):
+                    if root == OKX and path == "/market/history-candles" and fail:
+                        raise URLError("unavailable")
+                    return super().get(root, path, params)
+            provider, state = Partial(), {}
+            provider.klines = [candle(end - STEP)]
+            provider.okx_rows = []
+            result = intervals(provider, [row(1)], state, NOW)["coin-1"]
+            self.assertEqual((result["status"], result["reason"], result["market"]["exchange"]),
+                             ("partial", "missing_or_stale_bars", "binance"))
+            self.assertEqual(state["observations"]["series"]["coin-1"]["exchange"], "binance")
+
+    def test_equal_partial_prefers_previous_venue_and_keeps_original_for_each_attempt(self):
+        provider = DualProvider()
+        end = int(NOW.timestamp() * 1000)
+        provider.klines = [candle(end - STEP)]
+        provider.okx_rows = []
+        bars = [[end - STEP, 10, 11, 50]]
+        old = {"symbol": "S1-USDT", "exchange": "okx", "quote": "USDT",
+               "lastTopAt": iso(NOW), "bars": bars}
+        state = {"observations": {"series": {"coin-1": old}}}
+        with patch("spot_observations._series", wraps=_series) as collect_series:
+            result = intervals(provider, [row(1)], state, NOW)["coin-1"]
+        self.assertEqual(result["status"], "partial")
+        self.assertEqual(result["market"]["exchange"], "okx")
+        self.assertEqual(collect_series.call_count, 2)
+        self.assertTrue(all(call.args[2] is old for call in collect_series.call_args_list))
+        self.assertEqual(state["observations"]["series"]["coin-1"]["bars"], bars)
+
+    def test_rotation_covers_1000_with_bounded_budget_and_real_quote(self):
+        state = {}
+        rows = [row(i) for i in range(1, 1001)]
+        provider = Provider()
+        for i in range(250):
+            provider.calls.clear()
+            found = intervals(provider, rows, state, NOW + timedelta(minutes=5 * i))
+            self.assertLessEqual(sum(path.endswith("/tickers") for _, path, _ in provider.calls), 4)
+        self.assertEqual(len(state["observations"]["markets"]), 1000)
+        self.assertEqual(found["coin-1000"]["market"]["symbol"], "S1000USDT")
+        self.assertEqual(found["coin-1000"]["quote"]["price"], 1000)
+        self.assertIsNone(found["coin-1000"]["fiveMinute"])
+        self.assertLessEqual(len(state["observations"]["series"]), 100)
+
+    def test_watermark_missing_backfill_and_duplicates(self):
+        provider = Provider()
+        end = int(NOW.timestamp() * 1000)
+        start = end - HORIZON * STEP
+        gap = start + 10 * STEP
+        provider.klines = [candle(t) for t in range(start, end, STEP) if t != gap]
+        provider.klines.append(copy.deepcopy(provider.klines[-1]))
+        saved, five, fifteen, coverage = _series(provider, "S1USDT", {}, NOW)
+        self.assertEqual(len(saved["bars"]), HORIZON - 1)
+        self.assertEqual(coverage["contiguousThrough"], iso(datetime.fromtimestamp(gap / 1000, timezone.utc)))
+        self.assertEqual(len(coverage["missing"]), 1)
+        self.assertEqual(len(fifteen["bars"]), 3)
+        self.assertEqual(five["volumeQuote"], 50)
+        provider.klines = [candle(gap), candle(gap)]
+        saved, _, _, coverage = _series(provider, "S1USDT", saved, NOW)
+        self.assertEqual(provider.calls[-1][2]["startTime"], gap)
+        self.assertEqual(len(saved["bars"]), HORIZON)
+        self.assertEqual(coverage["missing"], [])
+        self.assertEqual(coverage["contiguousThrough"], iso(NOW))
+
+    def test_conflicting_duplicates_are_not_evidence(self):
+        provider = Provider()
+        end = int(NOW.timestamp() * 1000)
+        provider.klines = [candle(end - STEP), candle(end - STEP, 20)]
+        saved, five, _, coverage = _series(provider, "S1USDT", {}, NOW)
+        self.assertEqual(saved["bars"], [])
+        self.assertIsNone(five)
+        self.assertEqual(coverage["storedBars"], 0)
+
+    def test_conflicting_previously_saved_bar_rewinds_watermark(self):
+        provider = Provider()
+        end = int(NOW.timestamp() * 1000)
+        start = end - HORIZON * STEP
+        gap = end - STEP
+        conflict = start + STEP
+        provider.klines = [candle(t) for t in range(start, end, STEP) if t != gap]
+        saved, _, _, coverage = _series(provider, "S1USDT", {}, NOW)
+        self.assertEqual(coverage["contiguousThrough"], iso(NOW - timedelta(minutes=5)))
+        provider.klines = [candle(conflict, 20), candle(gap)]
+        saved, _, _, coverage = _series(provider, "S1USDT", saved, NOW)
+        self.assertEqual(coverage["contiguousThrough"], iso(datetime.fromtimestamp(conflict / 1000, timezone.utc)))
+        self.assertEqual(coverage["missing"], [{
+            "startAt": iso(datetime.fromtimestamp(conflict / 1000, timezone.utc)),
+            "endAt": iso(datetime.fromtimestamp((conflict + STEP) / 1000, timezone.utc))}])
+        self.assertIsNone(coverage["historyTruncated"])
+
+    def test_long_outage_and_rank_dropout_preserve_original_watermark(self):
+        provider, state = Provider(), {}
+        first = intervals(provider, [row(1)], state, NOW)
+        self.assertEqual(first["coin-1"]["barCoverage"]["contiguousThrough"], iso(NOW))
+        intervals(provider, [{"id": "coin-1", "market_cap_rank": 101}], state, NOW + timedelta(hours=25))
+        self.assertNotIn("coin-1", state["observations"]["series"])
+        self.assertIn("coin-1", state["observations"]["barHistory"])
+        restored = intervals(provider, [row(1)], state, NOW + timedelta(hours=30))
+        coverage = restored["coin-1"]["barCoverage"]
+        self.assertEqual(coverage["contiguousThrough"], iso(NOW))
+        self.assertEqual(coverage["historyTruncated"],
+                         {"startAt": iso(NOW), "endAt": iso(NOW + timedelta(hours=6))})
+        again = intervals(provider, [row(1)], state, NOW + timedelta(hours=31))
+        self.assertEqual(again["coin-1"]["barCoverage"]["contiguousThrough"], iso(NOW))
+        self.assertEqual(again["coin-1"]["barCoverage"]["historyTruncated"]["endAt"],
+                         iso(NOW + timedelta(hours=6)))
+
+    def test_aged_gap_does_not_expand_over_later_observed_bars(self):
+        provider = Provider()
+        end = int(NOW.timestamp() * 1000)
+        start = end - HORIZON * STEP
+        provider.klines = [candle(t) for t in range(start, end, STEP) if t != start]
+        saved, _, _, _ = _series(provider, "S1USDT", {}, NOW)
+        provider.klines = None
+        saved, _, _, coverage = _series(provider, "S1USDT", saved, NOW + timedelta(minutes=5))
+        lost = {"startAt": iso(datetime.fromtimestamp(start / 1000, timezone.utc)),
+                "endAt": iso(datetime.fromtimestamp((start + STEP) / 1000, timezone.utc))}
+        self.assertEqual(coverage["historyTruncated"], lost)
+        self.assertEqual(coverage["agedOutMissing"], [lost])
+        self.assertFalse(coverage["agedOutMissingTruncated"])
+        for i in range(2, 290):
+            saved, _, _, coverage = _series(provider, "S1USDT", saved, NOW + timedelta(minutes=5 * i))
+        self.assertEqual(coverage["historyTruncated"], lost)
+        self.assertEqual(coverage["agedOutMissing"], [lost])
+        self.assertEqual(coverage["contiguousThrough"], lost["startAt"])
+
+    def test_pending_rotation_does_not_starve_later_ids(self):
+        class NoMatch(Provider):
+            def get(self, root, path, params=None):
+                if path.endswith("/tickers"):
+                    self.calls.append((root, path, params))
+                    return {"tickers": []}
+                return super().get(root, path, params)
+        provider = NoMatch()
+        state = {"signals": [{"id": f"coin-{i}", "market": None, "quote": None}
+                             for i in range(1, 106)]}
+        for i in range(105):
+            intervals(provider, [], state, NOW + timedelta(minutes=5 * i))
+        visited = {path.split("/")[2] for _, path, _ in provider.calls if path.endswith("/tickers")}
+        self.assertEqual(visited, {f"coin-{i}" for i in range(1, 106)})
+        self.assertLessEqual(len(state["observations"]["markets"]), 1100)
+
+    def test_full_mapped_report_and_gap_detail_fit_public_limit(self):
+        rows, cov = collect(Pages(pages()), NOW)
+        cache = {f"coin-{i}": {"checkedAt": iso(NOW), "market": {
+            "exchange": "binance", "symbol": f"S{i}USDT", "base": f"S{i}", "quote": "USDT",
+            "identitySource": "coingecko-binance-ticker", "observedAt": iso(NOW)}}
+            for i in range(1, 1001)}
+        state = {"observations": {"markets": cache}}
+        found = intervals(Provider(), rows, state, NOW)
+        report, _ = build(rows, cov, found, None, NOW)
+        report["coverage"]["observationCollection"] = {"marketIdentitySource": "coingecko-binance-ticker"}
+        bars = public_observations(report)
+        self.assertLess(len(encoded(report)), MAX_REPORT_BYTES)
+        self.assertLess(len(encoded(bars)), MAX_REPORT_BYTES)
+        self.assertEqual(len(bars["assets"]), 100)
+        self.assertEqual(report["coverage"]["observationCollection"]["barCoverageFile"],
+                         "spot-discovery-bars.json")
+
+    def test_collision_and_rate_limit_never_infer_mapping(self):
+        provider = Provider()
+        market = {"exchange": "binance", "symbol": "S1USDT", "base": "S1", "quote": "USDT",
+                  "identitySource": "coingecko-binance-ticker", "observedAt": iso(NOW)}
+        state = {"observations": {"markets": {
+            "coin-1": {"checkedAt": iso(NOW), "market": market},
+            "coin-2": {"checkedAt": iso(NOW), "market": market}}}}
+        self.assertEqual(intervals(provider, [row(1), row(2)], state, NOW), {})
+        provider.limit = True
+        state = {}
+        found = intervals(provider, [row(i) for i in range(1, 10)], state, NOW)
+        self.assertEqual(found, {})
+        self.assertEqual(sum(p.endswith("/tickers") for _, p, _ in provider.calls), 1)
+
+    def test_outage_retains_last_publication(self):
+        with patch("publish_spot_discovery.snapshot", return_value=("old", ("s", "r"), {"updatedAt": iso(NOW)})), \
+                patch("publish_spot_discovery.collect", return_value=([], {"status": "unavailable"})), \
+                patch("publish_spot_discovery.commit_files") as commit:
+            with self.assertRaisesRegex(SourceUnavailable, "previous publication retained"):
+                run("owner/repo")
+            commit.assert_not_called()
+        with patch("publish_spot_discovery.snapshot", return_value=("old", None, None)), \
+                patch("publish_spot_discovery.collect", return_value=([], {"status": "unavailable"})), \
+                self.assertRaisesRegex(SourceUnavailable, "no prior publication"):
+            run("owner/repo")
+
+    def test_large_bounded_state_commits_or_fails_before_publication(self):
+        end = int(NOW.timestamp() * 1000)
+        bars = [[end - i * STEP, 100000.123456, 100001.123456, 99999999.123456]
+                for i in range(1, HORIZON + 1)]
+        state = {"schemaVersion": 1, "assets": {}, "signals": [], "baselineAt": None,
+                 "observations": {"series": {f"coin-{i}": {"symbol": f"S{i}USDT", "bars": bars}
+                                            for i in range(200)}}}
+        coverage = {"capabilities": {}}
+        report = {"schemaVersion": 1, "observedAt": iso(NOW), "coverage": coverage, "assets": []}
+        with patch("publish_spot_discovery.snapshot", return_value=("old", None, None)), \
+                patch("publish_spot_discovery.collect", return_value=([row(1)], coverage)), \
+                patch("publish_spot_discovery.intervals", return_value={}), \
+                patch("publish_spot_discovery.build", return_value=(report, state)), \
+                patch("publish_spot_discovery.tree_entries", return_value={}), \
+                patch("publish_spot_discovery.commit_files", return_value="commit") as commit:
+            self.assertEqual(run("owner/repo"), "commit")
+            data = commit.call_args.args[2]
+            self.assertIn("spot-discovery-state.json.gz", data)
+            self.assertLess(sum(4 * ((len(v) + 2) // 3) for v in data.values()), 8_000_000)
+            commit.reset_mock()
+            with patch("publish_spot_discovery.MAX_COMMIT_INPUT_BYTES", 1000):
+                with self.assertRaisesRegex(ValueError, "commit payload"):
+                    run("owner/repo")
+            commit.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -221,13 +221,14 @@ function validatedQuote(event, quote, readAt) {
       !Number.isSafeInteger(quote.sourceTime) || !Number.isSafeInteger(quote.receivedAt) ||
       quote.sourceTime < isoMs(event.detectedAt) || quote.sourceTime > quote.receivedAt ||
       quote.receivedAt > readAt || quote.receivedAt - quote.sourceTime > MAX_QUOTE_AGE ||
-      readAt - quote.receivedAt < 0 || readAt - quote.receivedAt > MAX_QUOTE_AGE ||
+      readAt - quote.receivedAt < 0 || readAt - quote.sourceTime > MAX_QUOTE_AGE ||
       marketAt === null || marketAt > quote.receivedAt ||
       quote.receivedAt - marketAt > MAX_QUOTE_AGE ||
       !finitePositive(quote.tickSize) || !finitePositive(quote.stepSize) ||
       !finitePositive(quote.minimumQuantity) ||
       quote.feeTreatment?.policy !== COST_POLICY.id ||
       quote.feeTreatment?.version !== COST_POLICY.version ||
+      quote.feeTreatment?.feeBpsPerSide !== COST_POLICY.feeBpsPerSide ||
       quote.feeTreatment?.status !== "modeled_unverified" ||
       quote.feeTreatment?.currency !== SETTLEMENT_CURRENCY) return null;
   return {sourceTime: quote.sourceTime};
@@ -271,7 +272,7 @@ function observationReason(event, quote, readAt) {
   if (quote.sourceTime < isoMs(event.detectedAt)) return "quote_predates_detection";
   if (quote.sourceTime > quote.receivedAt || quote.receivedAt > readAt) return "invalid_quote_time";
   if (quote.receivedAt - quote.sourceTime > MAX_QUOTE_AGE ||
-      readAt - quote.receivedAt > MAX_QUOTE_AGE) return "stale_quote";
+      readAt - quote.sourceTime > MAX_QUOTE_AGE) return "stale_quote";
   if (quote.venue !== "okx-eea" || quote.quoteCurrency !== SETTLEMENT_CURRENCY ||
       quote.identitySource !== "coingecko-okx-ticker") return "unverified_quote_identity";
   if (!Array.isArray(quote.bids) || !Array.isArray(quote.asks)) return "missing_executable_depth";
@@ -306,7 +307,7 @@ function updatePendingExit(state, policy, position, dueAt, observedAt, reason) {
     ...position.pendingExit});
 }
 
-function processExit(state, event, quote, validated, sourceTime) {
+function processExit(state, event, quote, validated, sourceTime, readAt) {
   const verifiedSizes = [];
   for (const policy of POLICIES) {
     const account = state.arms[policy];
@@ -361,7 +362,7 @@ function processExit(state, event, quote, validated, sourceTime) {
       const grossProceeds = heldQuote.notional;
       const netProceeds = grossProceeds * (1 - FEE);
       const closed = {eventId: position.eventId, assetId: position.assetId,
-        enteredAt: position.enteredAt, exitedAt: sourceTime, quantity: position.quantity,
+        enteredAt: position.enteredAt, exitedAt: readAt, quoteAt: sourceTime, quantity: position.quantity,
         bidVwap: heldQuote.vwap, grossProceeds, netProceeds,
         netPnl: netProceeds - position.cost, settlementCurrency: SETTLEMENT_CURRENCY,
         costPolicy: COST_POLICY.id, costPolicyVersion: COST_POLICY.version};
@@ -374,7 +375,7 @@ function processExit(state, event, quote, validated, sourceTime) {
         cashAfter: account.cash, untradeableBaseDust: account.untradeableBaseDust});
       if (position.pendingExit) {
         state.journal.push({type: "pending_exit_resolved", policy,
-          ...position.pendingExit, eventId: position.eventId, resolvedAt: sourceTime});
+          ...position.pendingExit, eventId: position.eventId, resolvedAt: readAt});
       }
     }
   }
@@ -434,7 +435,7 @@ function enter(state, event, record, quote, validated, execution, readAt) {
     account.grossCash -= execution.buy.notional;
     account.positions.push({
       eventId: event.eventId, assetId: event.id, market: quote.market,
-      cohort: record.cohort, policy, enteredAt: validated.sourceTime,
+      cohort: record.cohort, policy, enteredAt: readAt,
       quantity: execution.quantity, cost: execution.cost,
       rawEntry: execution.buy.notional, entryAskVwap: execution.buy.vwap,
       peakBid: execution.bid.vwap, pendingExit: null, lastQuoteAt: validated.sourceTime,
@@ -447,11 +448,11 @@ function enter(state, event, record, quote, validated, execution, readAt) {
   record.status = "paper_opened";
   state.paperOpenedCount = (state.paperOpenedCount ?? 0) + 1;
   record.pending = null;
-  record.entryAt = validated.sourceTime;
+  record.entryAt = readAt;
   record.lastQuoteAt = validated.sourceTime;
   record.entry = {
     observationAgeMs: quote.receivedAt - record.detectedAt,
-    timeToEntryMs: validated.sourceTime - record.detectedAt,
+    timeToEntryMs: readAt - record.detectedAt,
     observationDelayMs: quote.receivedAt - validated.sourceTime,
     quoteAt: validated.sourceTime, market: quote.market,
     verifiedSize: execution.quantity, amountStep: quote.stepSize,
@@ -460,7 +461,7 @@ function enter(state, event, record, quote, validated, execution, readAt) {
   };
   state.journal.push({type: "paired_paper_entry", eventId: event.eventId,
     assetId: event.id, cohort: record.cohort, detectedAt: record.detectedAt,
-    enteredAt: validated.sourceTime,
+    enteredAt: readAt,
     ...record.entry, quantity: execution.quantity, cost: execution.cost,
     settlementCurrency: SETTLEMENT_CURRENCY,
     cashAfter: state.arms.hold7.cash, untradeableBaseDust: 0});
@@ -578,7 +579,7 @@ export function advanceForwardPaper({state = createForwardState(), snapshot = nu
     if (validated && record.lastQuoteAt !== null && validated.sourceTime <= record.lastQuoteAt) continue;
     const execution = validated && record.status === "awaiting_quote"
       ? entryExecution(quote) : null;
-    const verifiedSizes = processExit(next, observationEvent, quote, validated, sourceTime);
+    const verifiedSizes = processExit(next, observationEvent, quote, validated, sourceTime, now);
     enter(next, observationEvent, record, quote, validated, execution, now);
     if (validated) {
       record.lastQuoteAt = validated.sourceTime;

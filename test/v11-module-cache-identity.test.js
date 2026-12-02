@@ -24,7 +24,7 @@ const expectedModules=[
   'depot-read-client.js','depot-read-model.js','depot-read-view.js',
   'holder-comparison.js','ledger-manual-client.js','ledger-manual-model.js','ledger-manual-view.js','ledger-review-client.js','ledger-review-model.js','ledger-review-view.js','okx-demo-report.js','okx-overview.js','paper-advisor-view.js','paper-bot-report-bootstrap.js','paper-cockpit-controller.js','paper-cockpit-model.js','paper-cockpit-view.js','paper-group-pnl.js','paper-readiness-view.js','paper-readiness.js','paper-report-connector.js','paper-run-clock.js','paper-status.js','pionex-history-model.js','release-update.js','research-evidence.js',
   'solana-eight-hour.js','solana-meme-report.js',
-  'spot-paper-bot-overview-controller.js','spot-paper-bot-overview-model.js','spot-paper-bot-overview-view.js',
+  'spot-discovery.js','spot-paper-bot-overview-controller.js','spot-paper-bot-overview-model.js','spot-paper-bot-overview-view.js',
   'spot-paper-cockpit-controller.js','spot-paper-cockpit-model.js','spot-paper-cockpit-view.js',
   'spot-paper-host8h-controller.js','spot-paper-host8h-model.js','spot-paper-host8h-view.js',
   'spot-paper-paired-controller.js','spot-paper-paired-model.js','spot-paper-paired-progress-config.js','spot-paper-paired-progress-connector.js','spot-paper-paired-report-connector.js','spot-paper-paired-view.js','spot-paper-report-connector.js','spot-paper-three-way-controller.js','spot-paper-three-way-model.js','spot-paper-three-way-reader.js','spot-paper-three-way-view.js',

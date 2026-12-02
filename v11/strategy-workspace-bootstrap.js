@@ -11,6 +11,7 @@ import {mountSpotPaperHost8hDashboard} from './spot-paper-host8h-controller.js?v
 import {renderPaperReadiness} from './paper-readiness-view.js?v=B20-M11-FIX11';
 import {mountPaperBotReportWorkspace} from './paper-bot-report-bootstrap.js?v=B20-M11-FIX11';
 import {mountSpotPaperThreeWayResearch} from './spot-paper-three-way-controller.js?v=B20-M11-FIX11';
+import {mountSpotDiscovery} from './spot-discovery.js?v=B20-M11-FIX11';
 
 let catalogRoot = document.getElementById('strategy-catalog');
 let catalogStatus = document.getElementById('strategy-load-status');
@@ -47,6 +48,7 @@ function mountWorkspace(){
   if(!catalogRoot?.parentNode || document.getElementById('paper-research-section')) return false;
   arena = createStrategyArenaView(arenaRoot);
   const botReports=collapsedSection('paper-bot-overview-section','Paper-Bot-Übersicht');
+  mountSpotDiscovery(collapsedSection('spot-discovery-section','Spot-Discovery · Marktbeobachtung',botReports));
 
   const botOverviewRoot=document.createElement('section');
   botOverviewRoot.id='paper-bot-overview-root';

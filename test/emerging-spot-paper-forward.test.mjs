@@ -35,7 +35,7 @@ const quote = (id, sourceTime, options = {}) => ({
   sourceTime, receivedAt: sourceTime + 100, tickSize: 0.01,
   stepSize: 0.01, minimumQuantity: 0.01,
   feeTreatment: {policy: "EMERGING_SPOT_MODELED_TAKER_FEE_V1",
-    version: 1, status: "modeled_unverified", currency: "USDC"},
+    version: 1, feeBpsPerSide: 20, status: "modeled_unverified", currency: "USDC"},
   bids: [[9.9, 100]], asks: [[10, 100]], ...options
 });
 const applyQuote = (state, event, time, options = {}) => advanceForwardPaper({
@@ -169,9 +169,10 @@ test("detection is durable and pending until a later source-timestamped full-siz
   assert.equal(opened.report.quoteFeed.status, "available");
   const fill = opened.state.journal.find(row => row.type === "paired_paper_entry");
   assert.equal(fill.detectedAt, 1_000);
-  assert.equal(fill.enteredAt, 2_100);
+  assert.equal(fill.enteredAt, 2_300);
+  assert.equal(fill.quoteAt, 2_100);
   assert.equal(fill.observationAgeMs, 1_200);
-  assert.equal(fill.timeToEntryMs, 1_100);
+  assert.equal(fill.timeToEntryMs, 1_300);
   assert.equal(fill.observationDelayMs, 100);
   assert.equal(fill.cohort, "unknown_listing_age");
   assert.equal(fill.costPolicy, "EMERGING_SPOT_MODELED_TAKER_FEE_V1");
@@ -189,6 +190,16 @@ test("decision-time stale quotes cannot create backdated paper entries", () => {
   });
   assert.equal(result.report.counts.paperOpened, 0);
   assert.equal(result.state.arms.hold7.positions.length, 0);
+  assert.equal(result.state.detections[found.eventId].pending.reasonCode, "stale_quote");
+});
+
+test("total book age includes both delivery and decision latency", () => {
+  const found = detection();
+  const result = advanceForwardPaper({
+    snapshot: snapshot("1", 1_000, [found]), now: 22_000,
+    quotes: [quote(found.eventId, 2_000, {receivedAt: 12_000})]
+  });
+  assert.equal(result.report.counts.paperOpened, 0);
   assert.equal(result.state.detections[found.eventId].pending.reasonCode, "stale_quote");
 });
 
@@ -352,7 +363,7 @@ test("an asset remains managed after rank dropout; each horizon waits for and cl
       row.type === "pending_exit_update" && row.policy === `hold${days}`).length, 1);
     const closed = applyQuote(updated.state, refreshed, due + 2_000);
     assert.equal(closed.state.arms[`hold${days}`].positions.length, 0);
-    assert.equal(closed.state.arms[`hold${days}`].closed[0].exitedAt, due + 2_000);
+    assert.equal(closed.state.arms[`hold${days}`].closed[0].exitedAt, due + 2_200);
     assert.equal(closed.report.counts.pendingExit, 0);
     assert.equal(closed.state.journal.filter(row =>
       row.type === "pending_exit_resolved" && row.policy === `hold${days}`).length, 1);
@@ -375,7 +386,7 @@ test("trend arm exits only after seven days at an observed actionable 20% drawdo
   const exit = applyQuote(noExit.state, detection(found.eventId), exitAt,
     {bids: [[7.9, 100]], asks: [[8, 100]]});
   assert.equal(exit.state.arms.trend.positions.length, 0);
-  assert.equal(exit.state.arms.trend.closed[0].exitedAt, exitAt);
+  assert.equal(exit.state.arms.trend.closed[0].exitedAt, exitAt + 200);
   assert.equal(exit.state.arms.trend.closed.length, 1);
 });
 
@@ -572,7 +583,7 @@ test("host maps a genuine discovery event through mocked OKX I/O into paired USD
   assert.ok(archived.some(row => row.type === "journal" &&
     row.row.type === "paired_paper_entry"));
   assert.equal(persisted.arms.hold7.positions[0].market, "NEW-USDC");
-  assert.equal(persisted.arms.hold7.positions[0].enteredAt, time + 50);
+  assert.equal(persisted.arms.hold7.positions[0].enteredAt, time + 200);
   const priorArchive = persisted.ledgerArchives[0];
   await runHost({repo: "owner/repo", token: "test-token", now: time + 400,
     clock: () => time + 400, fetchImpl: mock.fetchImpl,
