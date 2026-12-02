@@ -1,0 +1,117 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {mountSpotDiscovery, SPOT_DISCOVERY_SOURCE} from '../v11/spot-discovery.js';
+
+class Element {
+  constructor(tag, doc) { this.tagName = tag; this.ownerDocument = doc; this.children = []; this.events = {}; this.value = ''; }
+  set textContent(value) { this.value = value; this.children = []; }
+  get textContent() { return this.value + this.children.map(node => node.textContent).join(''); }
+  append(...nodes) { this.children.push(...nodes); }
+  replaceChildren(...nodes) { this.value = ''; this.children = nodes; }
+  setAttribute(name, value) { this[name] = value; }
+  addEventListener(name, fn) { this.events[name] = fn; }
+}
+const now = Date.parse('2026-12-02T12:00:00Z');
+const report = () => ({
+  schemaVersion: 1, observedAt: '2026-12-02T11:00:00Z',
+  coverage: {status:'partial', pages:[{page:1,status:'ok'}, {page:2,status:'failed',error:'timeout'}],
+    uniqueAssets:2, duplicateIds:['z'], staleAssets:['z'], interval:{eligible:2,available:1,unavailable:1}, listings:'unavailable'},
+  assets: [
+    {id:'z', symbol:'ZZ', name:'Second', rank:2, band:'top', reason:'moved', entry:'known', intervals:{status:'unavailable'}},
+    {id:'a', symbol:'<img src=x onerror=alert(1)>', name:'First', rank:1, band:'top', reason:'<script>bad</script>', entry:'new',
+      metrics:{priceUsd:42,volume24hUsd:1200,marketCapUsd:5000,relativeStrengthPct:3,liquidityUsd:null},
+      history:[{date:'2026-12-01',rank:4}], rankMovement:3, fresh:true, observedAt:'2026-12-02T10:59:00Z',
+      intervals:{status:'available',market:{exchange:'binance',symbol:'BTCUSDT',quote:'USDT'},
+        fiveMinute:{closeQuote:43,volumeQuote:250,startAt:'start',endAt:'end'}}}
+  ],
+  signals:[{id:'a',type:'new',market:{exchange:'binance',symbol:'BTCUSDT',quote:'USDT'},reason:'observed',firstObservedAt:'2026-12-02T11:00:00Z'}]
+});
+function fixture(replies) {
+  const doc = {createElement: tag => new Element(tag, doc)};
+  const section = new Element('details', doc), calls = [], timers = [];
+  let clock = now;
+  const refresh = mountSpotDiscovery(section, {now:()=>clock, schedule:(fn,delay)=>{timers.push({fn,delay}); return timers.length;},
+    cancel:()=>{}, fetchImpl:async (...args) => {
+    calls.push(args);
+    const reply = replies.shift();
+    if (reply instanceof Error) throw reply;
+    return reply;
+  }});
+  return {section, calls, refresh, timers, setNow:value=>{clock=value;}};
+}
+const response = data => ({ok:true, status:200, json:async()=>data});
+
+test('read-only snapshot renders ranked assets, provenance, coverage and untrusted strings as text', async()=>{
+  const f = fixture([response(report())]); await f.refresh();
+  const result = f.section.textContent;
+  assert.match(result, /2026-12-02T11:00:00Z/);
+  assert.match(result, /keine kontinuierliche 5-\/15-Minuten-Überwachung/);
+  assert.match(result, /Marktzuordnung nur für Top 100/);
+  assert.match(result, /Liquidität wird nicht erfasst/);
+  assert.match(result, /Status: partial/);
+  assert.match(result, /Seite 2: failed · timeout/);
+  assert.match(result, /Veraltete Assets: 1/);
+  assert.match(result, /Intervalle verfügbar: 1 \/ 2 · nicht verfügbar: 1/);
+  assert.match(result, /belegt keine Abwesenheit/);
+  assert.ok(result.indexOf('#1') < result.indexOf('#2'));
+  assert.match(result, /<img src=x onerror=alert\(1\)>/);
+  assert.match(result, /<script>bad<\/script>/);
+  assert.match(result, /new · binance · BTCUSDT · USDT · observed/);
+  assert.match(result, /Preis: 42 USD · 24h-Volumen: 1[\s.]200 USD/);
+  assert.match(result, /Rangänderung seit 2026-12-01: \+3 Plätze/);
+  assert.match(result, /5 Minuten: Schluss 43 · Volumen 250 USDT/);
+  assert.match(result, /15 Minuten: Schluss nicht verfügbar/);
+  assert.equal(f.calls[0][0], SPOT_DISCOVERY_SOURCE);
+  assert.equal(f.calls[0][1].credentials, 'omit');
+  assert.equal(f.calls[0][1].cache, 'no-store');
+  assert.equal(f.calls[0][1].headers.Accept, 'application/vnd.github.raw+json');
+  assert.equal(f.section.children[3].role, 'status');
+});
+
+test('missing, malformed and empty reports never imply observed data', async()=>{
+  for (const reply of [{status:404,ok:false}, response({schemaVersion:2}), new Error('offline')]) {
+    const f = fixture([reply]); await f.refresh();
+    assert.match(f.section.textContent, /nicht verfügbar|nicht abrufbar/);
+    assert.doesNotMatch(f.section.textContent, /#1/);
+  }
+  const empty = report(); empty.observedAt = null; empty.coverage = {status:'unavailable'};
+  empty.assets = []; empty.signals = [];
+  const f = fixture([response(empty)]); await f.refresh();
+  assert.match(f.section.textContent, /Datenstand nicht verfügbar/);
+  assert.match(f.section.textContent, /Seitenabdeckung nicht verfügbar/);
+  assert.match(f.section.textContent, /Keine Asset-Daten verfügbar/);
+  assert.match(f.section.textContent, /Keine Signal-Daten verfügbar/);
+});
+
+test('stale and future snapshots, fetch failure and older responses remain explicit', async()=>{
+  const stale = report(); stale.observedAt = '2026-11-30T00:00:00Z';
+  const old = report(); old.observedAt = '2026-11-29T00:00:00Z';
+  const f = fixture([response(stale), new Error('offline'), response(old)]);
+  await f.refresh(); assert.match(f.section.textContent, /Veraltet \(mindestens 2 Stunden alt\)/);
+  await f.refresh(); assert.match(f.section.textContent, /Abruf fehlgeschlagen; letzter Snapshot angezeigt/);
+  await f.refresh(); assert.match(f.section.textContent, /2026-11-30T00:00:00Z/);
+  assert.match(f.section.textContent, /Abruf fehlgeschlagen/);
+  const future = report(); future.observedAt = '2026-12-03T00:00:00Z';
+  const g = fixture([response(future)]); await g.refresh();
+  assert.match(g.section.textContent, /liegt in der Zukunft/);
+});
+
+test('a loaded snapshot ages out without another network request',async()=>{
+  const f = fixture([response(report())]);
+  await f.refresh();
+  assert.match(f.section.textContent, /Datenstand jünger als 2 Stunden/);
+  assert.equal(f.timers[0].delay, 60 * 60 * 1000);
+  f.setNow(now + 60 * 60 * 1000); f.timers[0].fn();
+  assert.match(f.section.textContent, /Veraltet \(mindestens 2 Stunden alt\)/);
+  assert.equal(f.calls.length, 1);
+});
+
+test('strategy workspace mounts the lazy, mobile-friendly discovery card outside PnL',()=>{
+  const bootstrap = readFileSync(new URL('../v11/strategy-workspace-bootstrap.js',import.meta.url),'utf8');
+  const source = readFileSync(new URL('../v11/spot-discovery.js',import.meta.url),'utf8');
+  assert.match(bootstrap, /mountSpotDiscovery\(collapsedSection\('spot-discovery-section'/);
+  assert.match(source, /#spot-discovery-section\{min-width:0;overflow-wrap:anywhere\}/);
+  assert.match(source, /section\.addEventListener\('toggle'/);
+  assert.doesNotMatch(source, /innerHTML|paperGroupPnl/);
+});

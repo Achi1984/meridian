@@ -1,0 +1,163 @@
+export const SPOT_DISCOVERY_SOURCE = 'https://api.github.com/repos/Achi1984/meridian/contents/spot-discovery.json?ref=paper-dashboard-data';
+const STALE_AFTER_MS = 2 * 60 * 60 * 1000;
+const text = value => typeof value === 'string' && value.trim() ? value : 'nicht verfügbar';
+const count = value => Number.isSafeInteger(value) && value >= 0 ? String(value) : 'nicht verfügbar';
+const arrayCount = value => Array.isArray(value) ? String(value.length) : 'nicht verfügbar';
+const number = value => typeof value === 'number' && Number.isFinite(value)
+  ? value.toLocaleString('de-AT', {maximumFractionDigits:8}) : 'nicht verfügbar';
+const market = value => value && typeof value === 'object'
+  ? [text(value.exchange), text(value.symbol), text(value.quote)].join(' · ') : 'nicht verfügbar';
+
+function snapshot(value) {
+  if (!value || value.schemaVersion !== 1 || !value.coverage ||
+      typeof value.coverage !== 'object' || Array.isArray(value.coverage) ||
+      !Array.isArray(value.assets) || !Array.isArray(value.signals) ||
+      !(value.observedAt === null || (typeof value.observedAt === 'string' &&
+        Number.isFinite(Date.parse(value.observedAt))))) throw Error('snapshot');
+  return value;
+}
+
+export function mountSpotDiscovery(section, {fetchImpl = fetch, now = Date.now,
+  schedule = setTimeout, cancel = clearTimeout} = {}) {
+  const doc = section.ownerDocument;
+  const add = (parent, tag, value) => {
+    const node = doc.createElement(tag);
+    node.textContent = value;
+    parent.append(node);
+    return node;
+  };
+  add(section, 'style', '#spot-discovery-section{min-width:0;overflow-wrap:anywhere}' +
+    '#spot-discovery-section .spot-discovery-list{list-style:none;padding:0;margin:0}' +
+    '#spot-discovery-section .spot-discovery-list li{border-top:1px solid #34465b;padding:10px 0}' +
+    '#spot-discovery-section .spot-discovery-list p{margin:4px 0}' +
+    '#spot-discovery-section button{min-height:44px;max-width:100%}');
+  add(section, 'p', 'Marktbeobachtung · nur lesend, keine Handelsfreigabe.');
+  add(section, 'p', 'Geplante stündliche Snapshots sind keine kontinuierliche 5-/15-Minuten-Überwachung. ' +
+    'Marktzuordnung nur für Top 100; Ränge 101–1000 ohne Paper-Kandidatenfreigabe. ' +
+    'Liquidität wird nicht erfasst; Abdeckung ist nicht für operative Nutzung bestätigt.');
+  const status = add(section, 'p', 'Noch kein Snapshot abgerufen.');
+  status.setAttribute('role', 'status');
+  const content = add(section, 'div', '');
+  const button = add(section, 'button', 'Snapshot aktualisieren');
+  button.type = 'button';
+  let last = null, failed = false, ageTimer = null;
+
+  function updateStatus(report) {
+    if (ageTimer !== null) cancel(ageTimer);
+    ageTimer = null;
+    const timestamp = report.observedAt === null ? null : Date.parse(report.observedAt);
+    const age = timestamp === null ? null : now() - timestamp;
+    const freshness = age === null ? 'Datenstand nicht verfügbar'
+      : age < 0 ? 'Datenstand liegt in der Zukunft; Uhrzeit prüfen'
+      : age >= STALE_AFTER_MS ? 'Veraltet (mindestens 2 Stunden alt)' : 'Datenstand jünger als 2 Stunden';
+    const observed = timestamp === null ? 'nicht verfügbar' : report.observedAt;
+    status.textContent = 'Beobachtet: ' + observed + ' · ' + freshness +
+      (failed ? ' · Abruf fehlgeschlagen; letzter Snapshot angezeigt' : '');
+    if (age !== null && age >= 0 && age < STALE_AFTER_MS)
+      ageTimer = schedule(() => updateStatus(report), STALE_AFTER_MS - age);
+  }
+  function render(report) {
+    updateStatus(report);
+    content.replaceChildren();
+    const coverage = report.coverage;
+    add(content, 'h4', 'Abdeckung');
+    add(content, 'p', 'Status: ' + text(coverage.status) + ' · Seiten: ' +
+      (Array.isArray(coverage.pages) ? coverage.pages.length : 'nicht verfügbar') +
+      ' · Assets: ' + count(coverage.uniqueAssets));
+    if (Array.isArray(coverage.pages) && coverage.pages.length) {
+      for (const page of coverage.pages) {
+        if (!page || typeof page !== 'object') continue;
+        if (page.status !== 'ok') add(content, 'p', 'Seite ' + count(page.page) + ': ' +
+          text(page.status) + ' · ' + text(page.error));
+      }
+    } else add(content, 'p', 'Seitenabdeckung nicht verfügbar.');
+    add(content, 'p', 'Veraltete Assets: ' + arrayCount(coverage.staleAssets) +
+      ' · Duplikate: ' + arrayCount(coverage.duplicateIds));
+    const interval = coverage.interval;
+    add(content, 'p', 'Intervalle verfügbar: ' + count(interval?.available) +
+      ' / ' + count(interval?.eligible) + ' · nicht verfügbar: ' + count(interval?.unavailable) +
+      ' · Listings: ' + text(coverage.listings));
+    if (coverage.status !== 'complete') add(content, 'p',
+      'Unvollständige oder unbekannte Abdeckung belegt keine Abwesenheit von Assets.');
+    add(content, 'h4', 'Rangliste und Gründe');
+    if (!report.assets.length) add(content, 'p', 'Keine Asset-Daten verfügbar.');
+    const list = add(content, 'ol', '');
+    list.className = 'spot-discovery-list';
+    const assets = report.assets.filter(asset => asset && typeof asset === 'object')
+      .slice().sort((a, b) => (Number.isFinite(a.rank) ? a.rank : Infinity) -
+        (Number.isFinite(b.rank) ? b.rank : Infinity));
+    if (report.assets.length && !assets.length) add(content, 'p', 'Asset-Daten nicht verfügbar.');
+    for (const asset of assets) {
+      const item = add(list, 'li', '');
+      const detail = add(item, 'details', '');
+      add(detail, 'summary', '#' + count(asset.rank) + ' · ' + text(asset.symbol) + ' · ' +
+        text(asset.name) + ' · ' + text(asset.reason));
+      add(detail, 'p', 'ID: ' + text(asset.id) + ' · Band: ' + text(asset.band) + ' · Eintritt: ' + text(asset.entry));
+      add(detail, 'p', 'Beobachtet: ' + text(asset.observedAt) + ' · Quellenfrische: ' +
+        (asset.fresh === true ? 'bei Scan aktuell' : asset.fresh === false ? 'veraltet oder unbekannt' : 'nicht verfügbar'));
+      add(detail, 'p', 'Preis: ' + number(asset.metrics?.priceUsd) + ' USD · 24h-Volumen: ' +
+        number(asset.metrics?.volume24hUsd) + ' USD · Marktkapitalisierung: ' + number(asset.metrics?.marketCapUsd) + ' USD');
+      add(detail, 'p', 'Relative Stärke zu BTC (24h): ' + number(asset.metrics?.relativeStrengthPct) +
+        ' Prozentpunkte · Liquidität: ' + number(asset.metrics?.liquidityUsd) + ' USD');
+      add(detail, 'p', 'Kandidatenstatus: ' + text(asset.candidateStatus) + ' · Wrapper-Identität: ' +
+        text(asset.wrapperIdentity) + ' · Emerging: ' + text(asset.emerging) +
+        ' · Erneute Stärke: ' + text(asset.renewedStrength));
+      const previous = Array.isArray(asset.history) ? asset.history.filter(h => h &&
+        typeof h.date === 'string' && h.date < (report.observedAt || '').slice(0, 10) &&
+        Number.isSafeInteger(h.rank) && h.rank > 0).sort((a,b) => b.date.localeCompare(a.date))[0] : null;
+      const movement = Number.isSafeInteger(asset.rankMovement) ? asset.rankMovement
+        : previous && Number.isSafeInteger(asset.rank) && asset.rank > 0 ? previous.rank - asset.rank : null;
+      add(detail, 'p', movement !== null
+        ? 'Rangänderung' + (asset.rankMovementReferenceAt ? ' seit ' + text(asset.rankMovementReferenceAt)
+          : previous ? ' seit ' + previous.date : ' zum vorherigen Tagessnapshot') +
+          ': ' + (movement > 0 ? '+' : '') + movement + ' Plätze (positiv = aufgestiegen)'
+        : 'Rangänderung: nicht verfügbar');
+      add(detail, 'p', 'Intervallstatus: ' + text(asset.intervals?.status) +
+        ' · Grund: ' + text(asset.intervals?.reason) + ' · Markt: ' + market(asset.intervals?.market) +
+        ' · Intervall beobachtet: ' + text(asset.intervals?.observedAt));
+      for (const [label, candle] of [['5 Minuten', asset.intervals?.fiveMinute], ['15 Minuten', asset.intervals?.fifteenMinute]]) {
+        add(detail, 'p', label + ': Schluss ' + number(candle?.closeQuote) +
+          ' · Volumen ' + number(candle?.volumeQuote) + ' ' + text(asset.intervals?.market?.quote) +
+          ' · Zeitraum ' + text(candle?.startAt) + ' – ' + text(candle?.endAt));
+      }
+    }
+    add(content, 'h4', 'Signale');
+    if (!report.signals.length) add(content, 'p', 'Keine Signal-Daten verfügbar.');
+    for (const signal of report.signals) {
+      if (!signal || typeof signal !== 'object') {
+        add(content, 'p', 'Signal nicht verfügbar.');
+        continue;
+      }
+      add(content, 'p', 'ID: ' + text(signal.id) + ' · ' + text(signal.type) + ' · ' + market(signal.market) + ' · ' +
+        text(signal.reason) + ' · Erstbeobachtung: ' + text(signal.firstObservedAt));
+    }
+  }
+
+  async function refresh() {
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+      const response = await fetchImpl(SPOT_DISCOVERY_SOURCE, {
+        cache: 'no-store', credentials: 'omit',
+        headers: {Accept: 'application/vnd.github.raw+json'}, signal: AbortSignal.timeout(10000)
+      });
+      if (response.status === 404 && !last) {
+        status.textContent = 'Snapshot noch nicht verfügbar.';
+        return;
+      }
+      if (!response.ok) throw Error('fetch');
+      const report = snapshot(await response.json());
+      if (last?.observedAt && report.observedAt &&
+          Date.parse(report.observedAt) < Date.parse(last.observedAt)) throw Error('older snapshot');
+      last = report;
+      failed = false;
+      render(report);
+    } catch {
+      if (last) { failed = true; render(last); }
+      else status.textContent = 'Snapshot derzeit nicht abrufbar oder ungültig.';
+    } finally { button.disabled = false; }
+  }
+  section.addEventListener('toggle', () => { if (section.open) refresh(); });
+  button.addEventListener('click', refresh);
+  return refresh;
+}
