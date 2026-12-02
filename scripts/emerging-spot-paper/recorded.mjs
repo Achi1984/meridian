@@ -64,7 +64,7 @@ function rankedCoverage(discovery, previousAssets) {
   };
 }
 
-function validateSnapshotPair(row, previous) {
+function validateSnapshotPair(row, previous, priorDetections) {
   assert(isRecord(row) && isRecord(row.discovery) && isRecord(row.paper),
     "INVALID_RECORDED_SNAPSHOT");
   const {discovery, paper} = row;
@@ -122,9 +122,10 @@ function validateSnapshotPair(row, previous) {
   const signalTimes = new Map(discovery.signals.map(event =>
     [event.eventId, milliseconds(event.detectedAt)]));
   for (const quote of depthObservations) {
-    assert(isRecord(quote) && signalTimes.has(quote.eventId) &&
+    const detectedAt = priorDetections[quote?.eventId]?.detectedAt ?? signalTimes.get(quote?.eventId);
+    assert(isRecord(quote) && Number.isSafeInteger(detectedAt) &&
       Number.isSafeInteger(quote.sourceTime) && Number.isSafeInteger(quote.receivedAt) &&
-      quote.sourceTime >= signalTimes.get(quote.eventId) &&
+      quote.sourceTime >= detectedAt &&
       quote.sourceTime <= quote.receivedAt && quote.receivedAt <= paperGeneratedAt,
     "INVALID_OR_FUTURE_DEPTH_OBSERVATION");
   }
@@ -187,7 +188,7 @@ export function replayRecorded(input) {
   let incompleteSignalHistory = false;
   let paperStateMismatch = false;
   for (const row of input.snapshots) {
-    const times = validateSnapshotPair(row, prior);
+    const times = validateSnapshotPair(row, prior, state.detections);
     const snapshotCoverage = rankedCoverage(row.discovery, previousAssets);
     previousAssets = new Set(row.discovery.assets.filter(asset => typeof asset.id === "string")
       .map(asset => asset.id));

@@ -205,3 +205,21 @@ test('recorded mode rejects unpinned depth and mismatched or nonchronological co
   });
   assert.throws(() => replayRecorded(input([futureCommit])), /RECORDED_COMMIT_TIME_MISMATCH/);
 });
+
+test('recorded hold7 exits on later depth after its signal drops out of the scan', () => {
+  const entry = reportPair(1, baseAt, {
+    signals: [event()], depthObservations: [depthObservation()],
+    depthPin: pin(sha('5'), baseAt + 2_000)
+  });
+  const exitAt = baseAt + 8 * DAY;
+  const exit = reportPair(2, exitAt, {
+    depthObservations: [depthObservation(exitAt + 1_500)],
+    depthPin: pin(sha('6'), exitAt + 2_000)
+  });
+  const result = replayRecorded(input([entry, exit]));
+  assert.equal(result.arms.hold7.closedCount, 1);
+  assert.ok(result.arms.hold7.realizedNetProceeds > 0);
+  assert.equal(result.arms.hold30.openPositions.length, 1);
+  assert.equal(result.arms.hold90.openPositions.length, 1);
+  assert.throws(() => replayRecorded(input([exit])), /INVALID_OR_FUTURE_DEPTH_OBSERVATION/);
+});
