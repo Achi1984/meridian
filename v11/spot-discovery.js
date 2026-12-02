@@ -14,6 +14,34 @@ function bandCoverage(band) {
   return available + ' von ' + eligible;
 }
 const arrayCount = value => Array.isArray(value) ? String(value.length) : 'nicht verfügbar';
+function emergingCoverage(assets, min, max) {
+  const result = {total:0, noBreakout:0, watchlist:0, history:0, unavailable:0, unknown:0};
+  for (const asset of assets) {
+    if (!Number.isSafeInteger(asset?.rank) || asset.rank < min || asset.rank > max) continue;
+    result.total++;
+    if (asset.emerging === 'not_observed') result.noBreakout++;
+    else if (asset.emerging === 'watchlist_liquidity_unknown') result.watchlist++;
+    else if (asset.emerging === 'insufficient_history') result.history++;
+    else if (asset.emerging === 'volume_unavailable') result.unavailable++;
+    else result.unknown++;
+  }
+  return result;
+}
+function signalSummary(report) {
+  const included = report.signals.length, total = report.signalCount;
+  const invalid = report.signals.filter(signal => !signal || typeof signal !== 'object' ||
+    Array.isArray(signal) || typeof signal.id !== 'string' || !signal.id.trim() ||
+    typeof signal.type !== 'string' || !signal.type.trim()).length;
+  const dataStatus = invalid ? ' · Einträge unvollständig oder ungültig: ' + invalid : '';
+  const scope = 'Signalhistorie (alle Typen und Ränge) · ';
+  if (!Number.isSafeInteger(total) || total < 0)
+    return scope + 'Signalanzahl unbekannt · im Snapshot enthalten: ' + included + dataStatus;
+  if (total < included)
+    return scope + 'Signalanzahl widersprüchlich · gemeldet: ' + total + ' · enthalten: ' + included + dataStatus;
+  if (total > included)
+    return scope + 'Signale gemeldet: ' + total + ' · enthalten: ' + included + ' · Signalliste unvollständig' + dataStatus;
+  return scope + 'Signale gemeldet: ' + total + ' · Anzahl vollständig' + dataStatus;
+}
 const number = value => typeof value === 'number' && Number.isFinite(value)
   ? value.toLocaleString('de-AT', {maximumFractionDigits:8}) : 'nicht verfügbar';
 const availability = value => value && typeof value === 'object'
@@ -64,6 +92,8 @@ export function mountSpotDiscovery(section, {fetchImpl = fetch, now = Date.now,
     '#spot-discovery-section .spot-paper-counts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem 1rem;margin:.75rem 0}' +
     '#spot-discovery-section .spot-paper-counts dt{font-size:.875em}' +
     '#spot-discovery-section .spot-paper-counts dd{margin:0;font-weight:650;font-variant-numeric:tabular-nums}' +
+    '#spot-discovery-section .spot-band-readiness{display:grid;grid-template-columns:auto 1fr;gap:.35rem .75rem;margin:.5rem 0}' +
+    '#spot-discovery-section .spot-band-readiness dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}' +
     '#spot-discovery-section button{min-height:44px;max-width:100%}');
   add(section, 'p', 'Marktbeobachtung · nur lesend, keine Handelsfreigabe.');
   add(section, 'p', 'Snapshot-Daten belegen keine kontinuierliche 5-/15-Minuten-Überwachung ' +
@@ -78,6 +108,7 @@ export function mountSpotDiscovery(section, {fetchImpl = fetch, now = Date.now,
   button.type = 'button';
   const rankPageSize = 25;
   let visibleRankLimit = rankPageSize;
+  let emergingDetails;
   let last = null, failed = false, ageTimer = null;
   let paperReport = null, paperFailed = false, paperTimer = null;
 
@@ -195,6 +226,7 @@ export function mountSpotDiscovery(section, {fetchImpl = fetch, now = Date.now,
   }
   function render(report) {
     updateStatus(report);
+    const readinessOpen = emergingDetails?.open === true;
     content.replaceChildren();
     const coverage = report.coverage;
     add(content, 'h4', 'Abdeckung');
@@ -210,6 +242,29 @@ export function mountSpotDiscovery(section, {fetchImpl = fetch, now = Date.now,
     add(content, 'p', 'Scanner · ' + rankSummary + ' · Snapshot-Preise: aktuell ' +
       count(priceFreshness?.current) + ' · veraltet ' + count(priceFreshness?.stale) +
       ' · unbekannt ' + count(priceFreshness?.unknown));
+    const bands = [['101–500', emergingCoverage(report.assets, 101, 500)],
+      ['501–1.000', emergingCoverage(report.assets, 501, 1000)]];
+    add(content, 'h4', 'Breakout-Auswertung');
+    const readiness = add(content, 'dl', '');
+    readiness.className = 'spot-band-readiness';
+    for (const [label, band] of bands) {
+      add(readiness, 'dt', 'Rang ' + label);
+      add(readiness, 'dd', band.total
+        ? (band.noBreakout + band.watchlist) + ' von ' + band.total + ' auswertbar'
+        : 'Keine Coins erfasst');
+    }
+    const shortHistory = bands.reduce((sum, [, band]) => sum + band.history, 0);
+    if (shortHistory) add(content, 'p', 'Tageshistorie zu kurz: ' + shortHistory +
+      (shortHistory === 1 ? ' Coin' : ' Coins'));
+    add(content, 'p', signalSummary(report));
+    emergingDetails = add(content, 'details', '');
+    emergingDetails.open = readinessOpen;
+    add(emergingDetails, 'summary', 'Auswertung nach Ergebnis');
+    for (const [label, band] of bands)
+      add(emergingDetails, 'p', 'Rang ' + label + ' · Kein Breakout: ' + band.noBreakout +
+        ' · Watchlist (Liquidität unbekannt): ' + band.watchlist +
+        ' · Unzureichende Historie: ' + band.history + ' · Volumen nicht verfügbar: ' + band.unavailable +
+        ' · Ergebnis unbekannt: ' + band.unknown);
     const persistenceDays = report.assets.map(asset => asset && typeof asset === 'object' &&
       Number.isSafeInteger(asset.persistenceDays) && asset.persistenceDays >= 0
       ? asset.persistenceDays : null);
@@ -242,8 +297,7 @@ export function mountSpotDiscovery(section, {fetchImpl = fetch, now = Date.now,
       availability(coverage.capabilities?.liquidity));
     if (coverage.status !== 'complete') add(content, 'p',
       'Unvollständige oder unbekannte Abdeckung belegt keine Abwesenheit von Assets.');
-    add(content, 'h4', 'Signale');
-    if (!report.signals.length) add(content, 'p', 'Keine Signal-Daten verfügbar.');
+    if (report.signals.length) add(content, 'h4', 'Signale');
     for (const signal of report.signals) {
       if (!signal || typeof signal !== 'object') {
         add(content, 'p', 'Signal nicht verfügbar.');
