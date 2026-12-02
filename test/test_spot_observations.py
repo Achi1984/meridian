@@ -64,6 +64,9 @@ class OKXProvider(Provider):
         if root == BINANCE and self.fail_binance:
             self.calls.append((root, path, params))
             raise HTTPError("https://example.invalid", 451, "blocked", {}, None)
+        if root == CG and path == "/exchanges/okex/tickers":
+            self.calls.append((root, path, params))
+            return {"tickers": getattr(self, "bulk", [])}
         if root == CG and path.endswith("/tickers"):
             self.calls.append((root, path, params))
             number = path.split("/")[2].split("-")[1]
@@ -96,6 +99,9 @@ class DualProvider(OKXProvider):
         self.fail_binance = False
 
     def get(self, root, path, params=None):
+        if root == CG and path == "/exchanges/okex/tickers":
+            self.calls.append((root, path, params))
+            return {"tickers": getattr(self, "bulk", [])}
         if root == CG and path.endswith("/tickers"):
             self.calls.append((root, path, params))
             num = path.split("/")[2].split("-")[1]
@@ -170,11 +176,35 @@ class ObservationTests(unittest.TestCase):
         assets = [row(i) for i in range(101, 111)] + [row(i) for i in range(1, 5)]
         intervals(provider, assets, state, NOW)
         calls = [p.split("/")[2] for root, p, _ in provider.calls if root == CG]
-        self.assertEqual(calls, ["coin-1", "coin-2", "coin-101", "coin-102"])
+        self.assertEqual(calls, ["okex", "coin-1", "coin-2", "coin-101"])
         for i in range(1, 6):
             intervals(provider, assets, state, NOW + timedelta(minutes=5 * i))
-        visited = {p.split("/")[2] for root, p, _ in provider.calls if root == CG}
+        visited = {p.split("/")[2] for root, p, _ in provider.calls if root == CG and p.startswith("/coins/")}
         self.assertEqual(visited, {r["id"] for r in assets})
+
+    def test_bounded_bulk_identity_cache_and_ambiguous_external_owners(self):
+        provider = OKXProvider()
+        def ticker(n, **overrides):
+            return {"coin_id": f"coin-{n}", "base": f"S{n}", "market": {"identifier": "okex"},
+                    "target": "USDT", "target_coin_id": "tether", "is_stale": False,
+                    "is_anomaly": False, "last_fetch_at": iso(NOW), **overrides}
+        provider.bulk = [ticker(n) for n in range(1, 13)] + [
+            ticker(8, coin_id="outside-ranking"), ticker(13, target_coin_id="wrong-stablecoin"),
+            ticker(14, last_fetch_at=iso(NOW - timedelta(days=1))), ticker(15, is_anomaly=True),
+            ticker(16, market={"identifier": "other"}), ticker(17, base="S9000"),
+            ticker(18, coin_id="coin-9")]
+        provider.tickers = []
+        assets, state = [row(i) for i in range(1, 19)], {}
+        first = intervals(provider, assets, state, NOW)
+        self.assertEqual(set(first), {f"coin-{i}" for i in range(1, 13) if i not in (8, 9)})
+        self.assertTrue(all(v["status"] == "available" for v in first.values()))
+        self.assertEqual(first["coin-1"]["market"]["identitySource"], "coingecko-okex-bulk")
+        self.assertLessEqual(sum(root == CG for root, _, _ in provider.calls), 4)
+        later = intervals(provider, assets, state, NOW + timedelta(minutes=5))
+        self.assertEqual(later["coin-1"]["market"]["observedAt"], iso(NOW))
+        self.assertEqual(sum(p == "/exchanges/okex/tickers" for _, p, _ in provider.calls), 1)
+        provider.bulk = []
+        self.assertEqual(intervals(provider, assets, state, NOW + timedelta(days=4)), {})
 
     def test_diagnostics_classify_http_quota_transport_and_warmup(self):
         class Fail(OKXProvider):
