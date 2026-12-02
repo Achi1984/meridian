@@ -519,10 +519,17 @@ def intervals(client, assets, state, now=None, slot_ms=None, okx_page_experiment
         requested_page = None
     else:
         bulk = legacy_bulk
-        checked = parse(bulk.get("checkedAt"))
-        observations.pop("okxBulkPages", None)
+        saved_pages = observations.pop("okxBulkPages", None)
+        last_request = observations.pop("okxBulkSlotAt", None)
         observations.pop("okxBulkNextPage", None)
-        observations.pop("okxBulkSlotAt", None)
+        if isinstance(saved_pages, dict):
+            first_page = saved_pages.get("1")
+            if isinstance(first_page, dict):
+                bulk = dict(first_page)
+            if parse(last_request) is not None:
+                bulk["checkedAt"] = last_request
+            observations["okxBulkPage"] = bulk
+        checked = parse(bulk.get("checkedAt"))
     used_bulk = 0
     bulk_limited = False
     if (venues.get("okx") and len(ids) > MAPPING_BUDGET and

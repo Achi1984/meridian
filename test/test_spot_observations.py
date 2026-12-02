@@ -516,14 +516,31 @@ class ObservationTests(unittest.TestCase):
         self.assertIn("okxBulkPage", state["observations"])
         self.assertNotIn("okxBulkPages", state["observations"])
         self.assertNotIn("okxPageExperiment", state["observations"]["diagnostics"])
+
         state = {"observations": {"okxBulkPages": {"1": {}, "2": {}},
                                   "okxBulkNextPage": 2, "okxBulkSlotAt": iso(NOW)}}
         provider = PagedOKXProvider({1: [], 2: []})
         intervals(provider, [row(i) for i in range(101, 106)], state, NOW)
         self.assertIn("okxBulkPage", state["observations"])
         self.assertNotIn("okxBulkPages", state["observations"])
-        self.assertEqual([params["page"] for root, path, params in provider.calls
-                          if root == CG and path == "/exchanges/okex/tickers"], [1])
+        self.assertFalse(any(path == "/exchanges/okex/tickers" for _, path, _ in provider.calls))
+
+    def test_disabling_two_pages_keeps_page_one_age_and_request_cadence(self):
+        cached_at = iso(NOW - timedelta(hours=1))
+        state = {"observations": {"okxBulkPages": {
+            "1": {"observedAt": cached_at, "pairs": [["coin-101", "S101"]]},
+            "2": {"observedAt": iso(NOW), "pairs": [["coin-111", "S111"]]}},
+            "okxBulkNextPage": 1, "okxBulkSlotAt": iso(NOW)}}
+        provider = PagedOKXProvider({1: [], 2: []})
+        assets = [row(i) for i in (101, 111, 112, 113, 114)]
+        found = intervals(provider, assets, state, NOW + timedelta(minutes=5))
+        self.assertEqual(found["coin-101"]["market"]["observedAt"], cached_at)
+        self.assertIsNone(found["coin-111"]["market"])
+        self.assertNotIn("okxBulkPages", state["observations"])
+        self.assertFalse(any(path == "/exchanges/okex/tickers" for _, path, _ in provider.calls))
+        intervals(provider, assets, state, NOW + timedelta(minutes=30))
+        self.assertEqual([params["page"] for _, path, params in provider.calls
+                          if path == "/exchanges/okex/tickers"], [1])
 
     def test_page_experiment_environment_flag_requires_exact_opt_in(self):
         with patch.dict("os.environ", {}, clear=True):
