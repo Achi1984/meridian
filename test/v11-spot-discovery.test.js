@@ -161,3 +161,34 @@ test('strategy workspace mounts the lazy, mobile-friendly discovery card outside
   assert.match(source, /section\.addEventListener\('toggle'/);
   assert.doesNotMatch(source, /innerHTML|paperGroupPnl/);
 });
+
+test('paper liquidity shows per-arm dated, partial net proceeds and elapsed waits',async()=>{
+  const data = forward();
+  data.arms = {
+    hold7: {currency:'USDC',holdings:[{assetId:'example',exitDepth:{status:'observed',
+      heldQuantity:12.123456789, sellableQuantity:6, lotDust:0.000000001,
+      netProceeds:22.401002, sourceTime:now-60000}}]},
+    trend: {currency:'USDC',holdings:[],lastExit:{assetId:'example',netProceeds:96.25,
+      exitedAt:now, bidDelayMs:4500,fillDelayMs:62000}},
+    hold30:{currency:'USDC',holdings:[]}
+  };
+  data.pendingExits=[{policy:'hold7',assetId:'example',rightCensored:true,waitingMs:120000}];
+  const f=fixture([response(report())],[response(data)]); await f.refresh();
+  assert.match(f.section.textContent,/Verkaufbar bei Beobachtung: 6 von 12,123456789 · .*12:59 Wien/);
+  assert.match(f.section.textContent,/Netto für die verkaufbare Menge: 22,401002 USDC/);
+  assert.match(f.section.textContent,/Rest unter Losgröße: 0,000000001/);
+  assert.match(f.section.textContent,/Verkauf ausstehend seit 2 min 0 s/);
+  assert.match(f.section.textContent,/Nettoerlös: 96,25 USDC/);
+  assert.match(f.section.textContent,/ausreichenden Kaufgebot: 4 s/);
+  assert.match(f.section.textContent,/Bis zum Paper-Verkauf: 1 min 2 s/);
+  assert.doesNotMatch(f.section.textContent,/30 Tage · Verkauf/);
+});
+
+test('missing liquidity is unknown and empty legacy records add no exit section',async()=>{
+  const data=forward();
+  data.arms={hold7:{currency:'USDC',holdings:[{assetId:'example',exitDepth:{status:'unavailable',
+    sellableQuantity:null,netProceeds:null}}]},hold30:{currency:'USDC',holdings:[{assetId:'legacy'}]}};
+  const f=fixture([response(report())],[response(data)]); await f.refresh();
+  assert.match(f.section.textContent,/Verkaufbare Menge unbekannt/);
+  assert.doesNotMatch(f.section.textContent,/Netto für die verkaufbare Menge|30 Tage · Verkauf/);
+});
