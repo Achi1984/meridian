@@ -47,6 +47,8 @@ class RadarTest(unittest.TestCase):
                          ("12", "hit", 540_000))
         self.assertEqual(result["exclusions"]["duplicateBar"], 28)
         self.assertEqual(result["eligible"], 16)
+        self.assertEqual(result["matureWindowCounts"]["truePositive"], 1)
+        self.assertGreater(result["matureWindowCounts"]["falseNegative"], 0)
 
     def test_missing_and_immature_unscored(self):
         self.assertEqual(radar.study(replay(17))["warnings"][0]["status"], "immature")
