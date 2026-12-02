@@ -1339,8 +1339,10 @@ test('M11 Strategies native shell, synthetic Arena and responsive evidence at fi
         assert.equal(fetchFailure,null,fetchFailure?.message);
         assert.equal(pairedReads,2,'returning to active Strategies reads the paired report once');
         assert.equal(progressReads,2,'returning to active Strategies reads progress once');
-        for(let attempt=0;attempt<100&&(pairedSettled<2||progressSettled<2);attempt++){
-          await new Promise(resolve=>setTimeout(resolve,10));
+        for(let attempt=0;attempt<100;attempt++){
+          if(pairedSettled===2 && progressSettled===2 &&
+            await evaluate(`document.querySelector('#paired-paper-report-root')?.textContent.includes('Checkpoint nicht verfügbar — NOT_FOUND')`))break;
+          await new Promise(resolve=>setTimeout(resolve,25));
         }
         assert.equal(pairedSettled,2,'return-entry paired report response settles');
         assert.equal(progressSettled,2,'return-entry progress response settles');
