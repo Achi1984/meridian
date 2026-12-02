@@ -56,9 +56,12 @@ an indicative mark, identified by valuationType and lastBidAt, never an
 executable quote. At or after a fixed holding deadline, a missing or unusable
 current bid creates a pending exit with its dueAt and reason; repeated
 observations update it. pendingExits in each arm shows unresolved exits, even
-when an indicative mark remains available. The journal records observations,
+when an indicative mark remains available. Its reason is the latest observed
+failure; the initial pending_exit journal record preserves the first reason.
+The journal records observations,
 pending_exit, pending_exit_update and pending_exit_resolved with the actual
-fresh full-size fill and resolvedAt. A deadline between observations is first
+fresh full-size fill and resolvedAt; the resolution's reason is the last
+failure before that fill. A deadline between observations is first
 reported on the next event, with its original dueAt; no events are invented.
 Trend exits require an observable full-size bid to trigger and cannot be
 inferred from a missing or partial bid. Closed-only winner

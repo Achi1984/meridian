@@ -140,6 +140,8 @@ test('pending exit reports changing reasons and resolves exactly once on a full-
   const issues = pending.journal.filter(x => x.type === 'observation_issue' && x.policy === 'hold7');
   assert.deepEqual(issues.map(x => x.reason),
     ['missing_quote', 'missing_quote', 'illiquid', 'delisted', 'missing_bid']);
+  const initial = pending.journal.find(x => x.type === 'pending_exit' && x.policy === 'hold7');
+  assert.equal(initial.reason, 'missing_quote');
   const r = run([...events, event(7 * DAY + 5, [], [quote('a', 8, 8), btc()]),
     event(7 * DAY + 6, [], [quote('a', 7, 7), btc()])]);
   assert.deepEqual(r.arms.hold7.pendingExits, []);
