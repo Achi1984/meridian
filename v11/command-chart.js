@@ -59,7 +59,7 @@ const causeLabels=new Map([
   ['VALUATION_INCOMPLETE','Gesamtbewertung unvollständig']
 ]);
 
-export function archiveGapSummary(points,start,end){
+function archiveSlots(points,start,end){
   const slots=new Map();
   for(const [at,total,codes] of points){
     if(at<start||at>end)continue;
@@ -75,6 +75,10 @@ export function archiveGapSummary(points,start,end){
     }
     slots.set(slot,reasons);
   }
+  return slots;
+}
+
+function summarizeSlots(slots){
   let missing=0,incomplete=0,unknown=0,previous=null;
   const counts=new Map();
   for(const [slot,reasons] of slots){
@@ -86,6 +90,22 @@ export function archiveGapSummary(points,start,end){
     for(const code of reasons)counts.set(code,(counts.get(code)??0)+1);
   }
   return {missing,incomplete,unknown,counts};
+}
+
+export function archiveGapSummary(points,start,end){
+  return summarizeSlots(archiveSlots(points,start,end));
+}
+
+function describeGap(at,slots,start,end){
+  const slot=Math.floor(at/STEP);
+  const title=stamp(at)+' Wien · Datenlücke';
+  const reasons=slots.get(slot);
+  if(reasons===null)return title;
+  if(reasons===undefined){
+    return at>start&&at<end?title+' · Kein Archiveintrag im 5-Minuten-Intervall':title;
+  }
+  const labels=[...reasons].map(code=>causeLabels.get(code));
+  return title+' · Bewertung unvollständig · '+(labels.join(', ')||'Ursache unbekannt');
 }
 
 export function mountCommandChart(card,value,note,access,now) {
@@ -123,11 +143,12 @@ export function mountCommandChart(card,value,note,access,now) {
     b.onclick=()=>{days=n;selected=null;gapSelection=null;draw();};ranges.append(b);
   }
   // Rebuild on archive refresh or range changes. Pointer inspection only redraws the plot.
-  let previousArchive=null,previousStart=null,previousEnd=null;
+  let previousArchive=null,previousStart=null,previousEnd=null,slots=new Map();
   function showDiagnosis(start,end){
     if(previousArchive===points && previousStart===start && previousEnd===end)return;
     previousArchive=points;previousStart=start;previousEnd=end;
-    const {missing,incomplete,unknown,counts}=archiveGapSummary(points,start,end);
+    slots=archiveSlots(points,start,end);
+    const {missing,incomplete,unknown,counts}=summarizeSlots(slots);
     diagnosis.hidden=!(missing||incomplete);
     if(diagnosis.hidden)diagnosis.open=false;
     const lines=[];
@@ -262,7 +283,7 @@ export function mountCommandChart(card,value,note,access,now) {
     }
     ctx.fillStyle=focus?'#fff':'#a5dfff';ctx.strokeStyle='#152438';ctx.lineWidth=1.5;
     ctx.beginPath();ctx.arc(x(marker[0]),y(marker[1]),4,0,Math.PI*2);ctx.fill();ctx.stroke();
-    detail.textContent=gap?stamp(gapSelection)+' Wien · Datenlücke':
+    detail.textContent=gap?describeGap(gapSelection,slots,previousStart,previousEnd):
       focus?stamp(focus[0])+' Wien · '+money.format(focus[1]):
       'Tief '+money.format(min)+' · Hoch '+money.format(max);
     if(gaps&&!gap)detail.textContent+=' · '+gaps+(gaps===1?' Datenlücke':' Datenlücken');
@@ -309,7 +330,7 @@ export function mountCommandChart(card,value,note,access,now) {
   }
   function clear(){
     controller?.abort();controller=null;points=[];visible=[];live=null;selected=null;gapSelection=null;frame=null;nextRead=0;failed=false;change.title='';
-    previousArchive=null;previousStart=null;previousEnd=null;axes=null;
+    previousArchive=null;previousStart=null;previousEnd=null;slots.clear();axes=null;
     diagnosis.open=false;diagnosis.hidden=true;diagnosisTitle.textContent='Lücken im Archiv';diagnosisList.replaceChildren();
     value.textContent='—';change.textContent='';detail.textContent='';coverage.textContent='';foot.textContent='';note.textContent='';canvas.width=1;canvas.hidden=true;
   }
