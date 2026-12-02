@@ -166,6 +166,19 @@ class BroadReplayTest(unittest.TestCase):
                 self.assertEqual(result["totals"][counter], 1)
                 self.assertEqual(result["totals"]["verifiedObservations"], 0)
 
+    def test_independent_candles_survive_unrelated_rank_ambiguity(self):
+        records = list(publications(warning=True, pump=True))
+        for index in (6, 16):
+            records[index][2]["coverage"]["duplicateIds"] = ["unrelated"]
+        result = replay.study(records)
+        self.assertEqual(result["rankBands"]["unknown"]["rankAmbiguousHistoryBars"], 2)
+        self.assertEqual(result["rankBands"]["unknown"]["eligible"], 0)
+        self.assertEqual([(w["commit"], w["status"]) for w in result["warnings"]], [("12", "hit")])
+        for coverage in ({"duplicateIds": ["example"]}, {"duplicateIds": [None]}):
+            with self.subTest(coverage=coverage):
+                records[6][2]["coverage"].update(coverage)
+                self.assertFalse(replay.study(records)["warnings"])
+
     def test_classifier_thresholds_and_route(self):
         bars = [replay.Bar(i * replay.STEP, 100, 100, 10, ("okx", "ABC-USDT"))
                 for i in range(1, 13)]

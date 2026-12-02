@@ -30,7 +30,7 @@ COUNT_KEYS = (
     "rows", "policyExcluded", "taxonomyUnclassified", "invalidIdentity",
     "previouslySeenAbsent", "ambiguousIdentity", "unavailableObservation",
     "ambiguousPublicationRank", "staleObservation",
-    "verifiedObservations", "duplicateBar", "conflictingBar", "unavailableHistory",
+    "verifiedObservations", "rankAmbiguousHistoryBars", "duplicateBar", "conflictingBar", "unavailableHistory",
     "eligible", "rawMatches", "warnings", "falseAlarms", "warningsUnscored",
     "events", "warnedEvents", "missedEvents", "lateOrUncreditedWarnings",
     "outcome_hit", "outcome_miss", "outcome_immature", "outcome_unavailable",
@@ -127,6 +127,7 @@ def outcome(bars, current, publication, cutoff):
 def study(publications):
     history = defaultdict(dict)
     conflicts = defaultdict(set)
+    ranked_decisions = defaultdict(set)
     last_warning = {}
     seen = set()
     opportunities = []
@@ -140,16 +141,18 @@ def study(publications):
         commits.append(sha)
         observed = millis(report["observedAt"])
         coverage = report.get("coverage")
-        rank_ambiguous = (not isinstance(coverage, dict)
+        invalid_coverage = (not isinstance(coverage, dict)
                           or not isinstance(coverage.get("duplicateIds"), list)
-                          or bool(coverage["duplicateIds"])
+                          or not all(isinstance(x, str) for x in coverage["duplicateIds"])
                           or not isinstance(coverage.get("staleAssets"), list)
                           or not all(isinstance(x, str) for x in coverage["staleAssets"])
                           or not isinstance(coverage.get("duplicateSymbols"), dict)
                           or not all(isinstance(k, str) and isinstance(v, list)
                                      for k, v in coverage["duplicateSymbols"].items()))
-        stale_ids = set(coverage["staleAssets"]) if not rank_ambiguous else set()
-        duplicate_symbols = coverage["duplicateSymbols"] if not rank_ambiguous else {}
+        duplicate_ids = set(coverage["duplicateIds"]) if not invalid_coverage else set()
+        rank_ambiguous = invalid_coverage or bool(duplicate_ids)
+        stale_ids = set(coverage["staleAssets"]) if not invalid_coverage else set()
+        duplicate_symbols = coverage["duplicateSymbols"] if not invalid_coverage else {}
         rows = defaultdict(list)
         for asset in report["assets"]:
             ident = asset.get("id")
@@ -181,11 +184,12 @@ def study(publications):
             c["taxonomyUnclassified"] += 1
             if rank_ambiguous:
                 c["ambiguousPublicationRank"] += 1
+            if invalid_coverage:
                 continue
             if asset.get("fresh") is not True or ident in stale_ids:
                 c["staleObservation"] += 1
                 continue
-            if len(entries) != 1:
+            if len(entries) != 1 or ident in duplicate_ids:
                 c["ambiguousIdentity"] += 1
                 continue
             if str(asset.get("symbol", "")).lower() in duplicate_symbols:
@@ -198,17 +202,24 @@ def study(publications):
             if len(routes[bar.market[:2]]) != 1:
                 c["ambiguousIdentity"] += 1
                 continue
-            c["verifiedObservations"] += 1
+            if not rank_ambiguous:
+                c["verifiedObservations"] += 1
             bars = history[ident]
             if bar.end in bars:
                 if bars[bar.end] != bar:
                     bars[bar.end] = None
                     conflicts[ident].add(bar.end)
                     c["conflictingBar"] += 1
-                else:
-                    c["duplicateBar"] += 1
-                continue
-            bars[bar.end] = bar
+                    continue
+                c["duplicateBar"] += 1
+                if rank_ambiguous or bar.end in ranked_decisions[ident]:
+                    continue
+            else:
+                bars[bar.end] = bar
+                if rank_ambiguous:
+                    c["rankAmbiguousHistoryBars"] += 1
+                    continue
+            ranked_decisions[ident].add(bar.end)
             raw = classify([bars.get(bar.end - i * STEP) for i in range(12, -1, -1)])
             if raw is None:
                 c["unavailableHistory"] += 1
