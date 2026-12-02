@@ -52,3 +52,18 @@ Run the same `--recorded <manifest.json>` command above, starting at an
 archive containing the initial checkpoint and supplying subsequent runs in
 order. Unavailable observations and successful runs without a quote are
 included in the comparison.
+
+For a large recorded manifest, write per-slot coverage and excluded events to a
+separate JSONL file while keeping the summary compact:
+
+```sh
+node scripts/emerging-spot-paper/run.mjs --recorded manifest.json --details-jsonl slots.jsonl > summary.json
+```
+
+The details path must be new. It becomes visible after the entire manifest
+validates, so a failed run can be retried with the same output path.
+
+Large summaries count missing five-minute publication slots between the first
+and last timestamped slot. If any snapshot lacks an explicit slot timestamp,
+the missing-slot count is null. Horizon coverage measures elapsed time. Mature
+paired entries and realized exits are reported separately for each strategy.
