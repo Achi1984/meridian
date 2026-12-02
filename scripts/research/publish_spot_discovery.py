@@ -214,7 +214,31 @@ def public_observations(report):
             if interval.get(key) is None:
                 interval.pop(key, None)
     if bars:
-        report["coverage"]["observationCollection"]["barCoverageFile"] = BARS
+        summary = report["coverage"]["observationCollection"]
+        summary["barCoverageFile"] = BARS
+        if len(encoded(report)) > MAX_REPORT_BYTES:
+            # Absent optional evidence and explicit null both mean unknown.
+            for asset in report["assets"]:
+                if asset.get("listingAt") is None:
+                    asset.pop("listingAt", None)
+                    if asset.get("listingStatus") == "unknown":
+                        summary["defaultListingStatus"] = "unknown"
+                        del asset["listingStatus"]
+                metrics = asset.get("metrics", {})
+                for field in ("liquidityUsd", "relativeStrengthPct"):
+                    if metrics.get(field) is None:
+                        metrics.pop(field, None)
+            # Keep all aggregate candles, rank data and events in the main report.
+            # Retain exact constituent bars by asset ID and interval in the same commit.
+            if len(encoded(report)) > MAX_REPORT_BYTES:
+                summary["constituentBarsFile"] = BARS
+                for asset in report["assets"]:
+                    interval = asset.get("intervals", {})
+                    for period in ("fiveMinute", "fifteenMinute"):
+                        candle = interval.get(period)
+                        if isinstance(candle, dict) and "bars" in candle:
+                            detail = bars.setdefault(asset["id"], {}).setdefault("constituentBars", {})
+                            detail[period] = candle.pop("bars")
         return {"schemaVersion": 1, "observedAt": report["observedAt"], "assets": bars}
     return None
 
@@ -229,20 +253,40 @@ def observation_summary(rows, observations, observation_state, now=None):
     def valid_five(value):
         return (fresh(value.get("market"), "observedAt", 72 * 3600)
                 and fresh(value.get("fiveMinute"), "endAt", 600))
+    diagnostics = observation_state.get("observations", {}).get("diagnostics", {})
+    diagnostics = diagnostics if isinstance(diagnostics, dict) else {}
+    top_diagnostics = diagnostics.get("top100", {})
+    top_diagnostics = top_diagnostics if isinstance(top_diagnostics, dict) else {}
+    pilot = diagnostics.get("pilot101To1000", {})
+    pilot = pilot if isinstance(pilot, dict) else {}
     return {
         "mapped": sum(bool(value.get("market")) for value in observations.values()),
         "withBarCoverage": sum("barCoverage" in value for value in observations.values()),
         "top100": {
             "eligible": len(top),
             "mapped": sum(fresh(value.get("market"), "observedAt", 72 * 3600) for value in top_observations),
+            "attempted": top_diagnostics.get("attempted", 0),
+            "observed": top_diagnostics.get("observed", 0),
             "fiveMinute": sum(valid_five(value) for value in top_observations),
             "fifteenMinute": sum(valid_five(value) and bool(value.get("fifteenMinute"))
                                  for value in top_observations),
         },
+        "rank101To1000": {
+            "mode": "bounded_rotating_sample",
+            "ranked": pilot.get("ranked", sum(101 <= row.get("market_cap_rank", 0) <= 1000 for row in rows)),
+            "signalled": pilot.get("signalled", 0),
+            "verifiedMapped": pilot.get("verifiedMapped", 0),
+            "eligible": pilot.get("eligible", 0),
+            "attempted": pilot.get("attempted", 0),
+            "observed": pilot.get("observed", 0),
+            "byBand": pilot.get("byBand", {}),
+            "maxPerScan": pilot.get("maxPerScan", 1),
+            "reasons": pilot.get("reasons", {}),
+        },
         "marketRefreshBudget": 4,
         "marketMaxAgeHours": 72,
         "barWindowHours": 24,
-        "diagnostics": observation_state.get("observations", {}).get("diagnostics", {}),
+        "diagnostics": diagnostics,
     }
 
 
@@ -306,10 +350,10 @@ def run(repo, slot=None):
     coverage["capabilities"]["continuousIntervals"] = "partial"
     coverage["capabilities"]["markets101To1000"] = "partial"
     coverage["observationCollection"] = observation_summary(rows, observations, observation_state, now)
-    bars = public_observations(report)
     if slot is not None:
         state["publicationSlotMs"] = slot
         report["publicationSlotMs"] = slot
+    bars = public_observations(report)
     state["updatedAt"] = now.isoformat().replace("+00:00", "Z")
     public = encoded(report)
     if len(public) > MAX_REPORT_BYTES:
@@ -354,3 +398,4 @@ if __name__ == "__main__":
         print(run(repo, slot))
     else:
         raise SystemExit("usage: publish_spot_discovery.py [--diagnose]")
+

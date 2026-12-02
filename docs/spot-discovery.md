@@ -38,6 +38,19 @@ mapped. For matched top-100 markets, closed five-minute candles provide open, cl
 quote-volume per bar; the 15-minute window requires three contiguous actual
 bars. Up to 24 hours of real bars are recovered with a contiguous watermark and
 explicit missing ranges; outages, time budgets and rate limits can leave gaps.
+The candle collector processes Top-100 markets first, then observes at most one
+verified, unambiguous rank-101–1000 market per scan. Existing neutral watchlist
+entries and recent detections take priority. Only when no signalled lower-rank
+candidate exists does a deterministic cursor rotate through already verified
+mapped assets. `coverage.observationCollection.rank101To1000` records the
+bounded-rotating-sample mode, ranked/signalled/mapped/eligible counts,
+attempted/observed counts, per-scan capacity and explicit reasons such as
+`no_verified_market`, `pilot_capacity`, `watch_priority`,
+`ambiguous_rank_or_id` and `observation_deadline`. This pilot does not alter
+signal rules or paper execution, and a rotating sample is not continuous
+coverage. It uses the existing 100-second deadline and four per-coin mapping
+lookups; at most one pilot market is added to candle collection after Top-100
+work.
 The rolling window holds at most 288 bars per asset. `contiguousThrough` is
 the end of the proven contiguous prefix; it never advances past a gap that
 has aged out of the window. `historyTruncated` records an unavailable
@@ -48,8 +61,9 @@ unknown ranges; `agedOutMissingTruncated` indicates when older ranges were
 omitted. Headers are bounded to the latest 1,000 IDs, so older evicted
 histories cannot be reconstructed. At most 200 raw series are retained,
 including assets dropped from the top 100 for up to 24 hours. A scan may use one
-all-symbol ticker request per venue and collects candles only for top-100
-markets, subject to the collector's 100-second time budget.
+all-symbol ticker request per venue and collects candles for the top 100 first,
+then at most one rank-101–1000 pilot market, subject to the collector's
+100-second time budget.
 USDT quote amounts are **not** converted to USD. Each interval identifies its
 venue and market; each constituent bar carries its quote currency and candle
 source. Changing
@@ -142,9 +156,29 @@ than permanent unavailability. Publication of state, report and any bar coverage
 is one expected-head Git commit using the
 existing dashboard transport. Missing, corrupt, incompatible, or independently
 changed prior state fails closed; concurrent unrelated branch changes are
-retried, not silently allowed to overwrite newer state. A report exceeding
-900,000 bytes fails publication to protect GitHub's contents API direct-read
-limit. No silent baseline reset occurs.
+retried, not silently allowed to overwrite newer state. The report remains
+capped at 900,000 bytes; the high-coverage pilot fixture below now fits without
+removing existing interval fields or changing the report schema. No silent
+baseline reset occurs.
+
+The synthetic 1,000-mapping fixture (including publication slot and production
+coverage metadata) makes 103 requests and produces a 900,800-byte primary
+report before the pilot. With the pilot it makes 104 requests: one additional
+Binance candle request after the 100 Top-100 markets. The primary report
+is 896,259 bytes and the bar detail is 23,997 bytes in the rotating case.
+OKX pagination and provider failures are subject to the existing scan deadline
+and venue limits. The per-band attempted/observed counters in
+`rank101To1000.byBand` separate ranks 101–500 from ranks 501–1000.
+
+If a high-coverage snapshot would exceed the limit, the public projection
+omits null listing dates and null optional liquidity/relative-strength metrics.
+A missing listing status then uses `observationCollection.defaultListingStatus`
+when present. If more space is needed, the 5m/15m aggregates remain inline and
+their exact constituent bars move to `assets[id].constituentBars[period]` in
+the same-generation file named by `observationCollection.constituentBarsFile`.
+The same commit publishes both documents. In a mature high-coverage fixture
+with a signalled asset, 50 recorded breakouts and daily rank movement, the primary
+report measures 880,793 bytes and the companion 97,626 bytes.
 
 New/re-entry events are confirmed on complete snapshots; a prior valid partial
 page observation retains its original detection time and rank through
@@ -220,3 +254,4 @@ geo-blocking, changing APIs, missing
 or unranked coins and GitHub write failures can prevent or degrade coverage.
 Failure of the whole job leaves the previous public snapshot intact; readers
 must show its age, not treat old data as current. Nothing places orders.
+
