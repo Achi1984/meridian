@@ -1,7 +1,8 @@
 import {createHash} from "node:crypto";
 
-export const FORWARD_SCHEMA = "EMERGING_SPOT_PAPER_FORWARD_V1";
-export const SETTLEMENT_CURRENCY = "USDT";
+export const FORWARD_SCHEMA = "EMERGING_SPOT_PAPER_FORWARD_V2";
+const LEGACY_FORWARD_SCHEMA = "EMERGING_SPOT_PAPER_FORWARD_V1";
+export const SETTLEMENT_CURRENCY = "USDC";
 export const COST_POLICY = Object.freeze({
   id: "EMERGING_SPOT_MODELED_TAKER_FEE_V1",
   version: 1,
@@ -76,13 +77,15 @@ function validateSnapshot(snapshot) {
 }
 
 function arm() {
-  return {cash: INITIAL_CASH, grossCash: INITIAL_CASH, positions: [], closed: []};
+  return {cash: INITIAL_CASH, grossCash: INITIAL_CASH, untradeableBaseDust: 0,
+    positions: [], closed: []};
 }
 
 export function createForwardState() {
   return {
     schema: FORWARD_SCHEMA,
     settlementCurrency: SETTLEMENT_CURRENCY,
+    cashCurrency: SETTLEMENT_CURRENCY,
     initialCashPerArm: INITIAL_CASH,
     entryBudget: ENTRY_BUDGET,
     exposureCap: EXPOSURE_CAP,
@@ -97,9 +100,44 @@ export function createForwardState() {
   };
 }
 
+export function prepareForwardState(state) {
+  if (state?.schema !== LEGACY_FORWARD_SCHEMA || state.settlementCurrency !== "USDT") {
+    return state;
+  }
+  assert(state.cashCurrency === undefined &&
+    state.initialCashPerArm === INITIAL_CASH && state.entryBudget === ENTRY_BUDGET &&
+    state.exposureCap === EXPOSURE_CAP && JSON.stringify(state.costPolicy) === JSON.stringify(COST_POLICY) &&
+    isRecord(state.detections) && isRecord(state.arms) &&
+    POLICIES.every(policy => isRecord(state.arms[policy]) &&
+      state.arms[policy].cash === INITIAL_CASH &&
+      state.arms[policy].grossCash === INITIAL_CASH &&
+      Array.isArray(state.arms[policy].positions) && state.arms[policy].positions.length === 0 &&
+      Array.isArray(state.arms[policy].closed) && state.arms[policy].closed.length === 0) &&
+    Array.isArray(state.appliedQuoteIds) && state.appliedQuoteIds.length === 0 &&
+    Array.isArray(state.journal) && state.journal.every(row => row.type === "detected") &&
+    state.lastObservation === null, "LEGACY_FORWARD_STATE_NOT_MIGRATABLE");
+  const migrated = createForwardState();
+  migrated.generation = state.generation;
+  migrated.detections = structuredClone(state.detections);
+  for (const [eventId, record] of Object.entries(migrated.detections)) {
+    assert(record.eventId === eventId && record.status === "awaiting_quote" &&
+      record.entryAt === null && record.lastQuoteAt === null,
+    "LEGACY_FORWARD_STATE_NOT_MIGRATABLE");
+    record.market = null;
+    record.marketStatus = "unknown";
+    record.pending = {reasonCode: "no_verified_okx_usdc_market",
+      since: record.pending?.since ?? record.detectedAt};
+  }
+  migrated.journal = structuredClone(state.journal);
+  migrated.journal.push({type: "paper_account_reset", fromCurrency: "USDT",
+    toCurrency: SETTLEMENT_CURRENCY, reason: "new_simulated_account_no_parity_conversion"});
+  return migrated;
+}
+
 function validateState(state) {
   assert(isRecord(state) && state.schema === FORWARD_SCHEMA &&
     state.settlementCurrency === SETTLEMENT_CURRENCY &&
+    state.cashCurrency === SETTLEMENT_CURRENCY &&
     JSON.stringify(state.costPolicy) === JSON.stringify(COST_POLICY) &&
     isRecord(state.detections) && isRecord(state.arms) &&
     POLICIES.every(policy => isRecord(state.arms[policy]) &&
@@ -113,14 +151,7 @@ function reasonFor(event) {
       typeof event.detectedAt !== "string" || !isRecord(event.detectionCriteria)) {
     return "detection_metadata_incomplete";
   }
-  if (event.marketStatus !== "verified" || !isRecord(event.market)) {
-    return "canonical_market_unverified";
-  }
-  if (event.market.exchange !== "binance" || event.market.quote !== SETTLEMENT_CURRENCY ||
-      event.market.identitySource !== "coingecko-binance-ticker") {
-    return "unsupported_market_identity";
-  }
-  return "executable_depth_unavailable";
+  return "no_verified_okx_usdc_market";
 }
 
 function stepSizeValid(value, step) {
@@ -129,6 +160,7 @@ function stepSizeValid(value, step) {
 }
 
 function consume(levels, quantity, side, tickSize, stepSize) {
+  assert(stepSizeValid(quantity, stepSize), "UNTRADEABLE_LOT_DUST");
   assert(Array.isArray(levels) && levels.length > 0, `MISSING_${side.toUpperCase()}_DEPTH`);
   let remaining = quantity;
   let notional = 0;
@@ -152,21 +184,31 @@ function consume(levels, quantity, side, tickSize, stepSize) {
 }
 
 function validatedQuote(event, quote, readAt) {
-  const marketAt = isoMs(event.market?.observedAt);
+  const mapping = quote?.marketMapping;
+  const marketAt = Number.isSafeInteger(mapping?.observedAt) ? mapping.observedAt : null;
   if (!isRecord(quote) || quote.status !== "active" ||
-      quote.canonicalAssetId !== event.id || quote.venue !== "binance" ||
+      quote.canonicalAssetId !== event.id || quote.venue !== "okx-eea" ||
       quote.quoteCurrency !== SETTLEMENT_CURRENCY ||
-      quote.identitySource !== "coingecko-binance-ticker" ||
-      !isRecord(event.market) || quote.market !== event.market.symbol ||
-      event.market.exchange !== "binance" || event.market.quote !== SETTLEMENT_CURRENCY ||
-      event.market.base !== quote.base || event.market.identitySource !== "coingecko-binance-ticker" ||
-      quote.market !== `${quote.base}${SETTLEMENT_CURRENCY}` ||
+      quote.identitySource !== "coingecko-okx-ticker" ||
+      !isRecord(mapping) || mapping.provider !== "coingecko" ||
+      mapping.canonicalAssetId !== event.id || mapping.venue !== "okx-eea" ||
+      mapping.instrument !== quote.market || mapping.base !== quote.base ||
+      mapping.quoteCurrency !== SETTLEMENT_CURRENCY ||
+      mapping.identitySource !== "coingecko-okx-ticker" ||
+      mapping.regionalAvailability !== "public_eea_instrument_live" ||
+      mapping.accountEligibility !== "unverified" ||
+      quote.market !== `${quote.base}-${SETTLEMENT_CURRENCY}` ||
       !Number.isSafeInteger(quote.sourceTime) || !Number.isSafeInteger(quote.receivedAt) ||
       quote.sourceTime < isoMs(event.detectedAt) || quote.sourceTime > quote.receivedAt ||
       quote.receivedAt > readAt || quote.receivedAt - quote.sourceTime > MAX_QUOTE_AGE ||
-      marketAt === null || marketAt > quote.receivedAt || quote.receivedAt - marketAt > 72 * 60 * 60_000 ||
+      marketAt === null || marketAt > quote.receivedAt ||
+      quote.receivedAt - marketAt > 72 * 60 * 60_000 ||
       !finitePositive(quote.tickSize) || !finitePositive(quote.stepSize) ||
-      !finitePositive(quote.minimumQuantity)) return null;
+      !finitePositive(quote.minimumQuantity) ||
+      quote.feeTreatment?.policy !== COST_POLICY.id ||
+      quote.feeTreatment?.version !== COST_POLICY.version ||
+      quote.feeTreatment?.status !== "modeled_unverified" ||
+      quote.feeTreatment?.currency !== SETTLEMENT_CURRENCY) return null;
   return {sourceTime: quote.sourceTime};
 }
 
@@ -194,14 +236,22 @@ function entryExecution(quote) {
 
 function observationReason(event, quote, readAt) {
   if (!isRecord(quote)) return "executable_depth_unavailable";
+  if (quote.status === "unavailable") {
+    return ["no_verified_okx_usdc_market", "ambiguous_provider_market_mapping",
+      "regional_instrument_unavailable", "stale_or_future_book", "missing_executable_depth",
+      "instrument_identity_mismatch", "market_depth_unavailable",
+      "canonical_asset_not_found", "provider_rate_limited", "provider_http_error",
+      "public_data_unavailable"].includes(quote.reasonCode)
+      ? quote.reasonCode : "executable_depth_unavailable";
+  }
   if (!Number.isSafeInteger(quote.sourceTime) || !Number.isSafeInteger(quote.receivedAt)) {
     return "source_time_unavailable";
   }
   if (quote.sourceTime < isoMs(event.detectedAt)) return "quote_predates_detection";
   if (quote.sourceTime > quote.receivedAt || quote.receivedAt > readAt) return "invalid_quote_time";
   if (quote.receivedAt - quote.sourceTime > MAX_QUOTE_AGE) return "stale_quote";
-  if (quote.venue !== "binance" || quote.quoteCurrency !== SETTLEMENT_CURRENCY ||
-      quote.identitySource !== "coingecko-binance-ticker") return "unverified_quote_identity";
+  if (quote.venue !== "okx-eea" || quote.quoteCurrency !== SETTLEMENT_CURRENCY ||
+      quote.identitySource !== "coingecko-okx-ticker") return "unverified_quote_identity";
   if (!Array.isArray(quote.bids) || !Array.isArray(quote.asks)) return "missing_executable_depth";
   return "insufficient_full_size_depth";
 }
@@ -230,6 +280,7 @@ function updatePendingExit(state, policy, position, dueAt, observedAt, reason) {
 }
 
 function processExit(state, event, quote, validated, sourceTime) {
+  const verifiedSizes = [];
   for (const policy of POLICIES) {
     const account = state.arms[policy];
     for (const position of [...account.positions]) {
@@ -245,6 +296,12 @@ function processExit(state, event, quote, validated, sourceTime) {
       if (sourceTime <= position.lastQuoteAt) continue;
       position.lastQuoteAt = sourceTime;
       let heldQuote;
+      if (position.quantity < quote.minimumQuantity) {
+        if (dueAt !== null && sourceTime >= dueAt) {
+          updatePendingExit(state, policy, position, dueAt, sourceTime, "below_minimum_exit");
+        }
+        continue;
+      }
       try {
         heldQuote = consume(quote.bids, position.quantity, "bids", quote.tickSize, quote.stepSize);
       } catch {
@@ -252,10 +309,13 @@ function processExit(state, event, quote, validated, sourceTime) {
       }
       if (!heldQuote) {
         if (dueAt !== null && sourceTime >= dueAt) {
-          updatePendingExit(state, policy, position, dueAt, sourceTime, "insufficient_full_size_bid");
+          updatePendingExit(state, policy, position, dueAt, sourceTime,
+            stepSizeValid(position.quantity, quote.stepSize)
+              ? "insufficient_full_size_bid" : "untradeable_lot_dust");
         }
         continue;
       }
+      verifiedSizes.push({policy, side: "bid", quantity: position.quantity});
       const trend = policy === "trend" && sourceTime >= position.enteredAt + 7 * DAY &&
         heldQuote.vwap <= position.peakBid * 0.8;
       if (!trend && (dueAt === null || sourceTime < dueAt)) {
@@ -270,18 +330,21 @@ function processExit(state, event, quote, validated, sourceTime) {
       const closed = {eventId: position.eventId, assetId: position.assetId,
         enteredAt: position.enteredAt, exitedAt: sourceTime, quantity: position.quantity,
         bidVwap: heldQuote.vwap, grossProceeds, netProceeds,
-        netPnl: netProceeds - position.cost, settlementCurrency: SETTLEMENT_CURRENCY};
+        netPnl: netProceeds - position.cost, settlementCurrency: SETTLEMENT_CURRENCY,
+        costPolicy: COST_POLICY.id, costPolicyVersion: COST_POLICY.version};
       account.cash += netProceeds;
       account.grossCash += grossProceeds;
       account.positions.splice(account.positions.indexOf(position), 1);
       account.closed.push(closed);
-      state.journal.push({type: "paper_exit", policy, ...closed});
+      state.journal.push({type: "paper_exit", policy, ...closed,
+        cashAfter: account.cash, untradeableBaseDust: account.untradeableBaseDust});
       if (position.pendingExit) {
         state.journal.push({type: "pending_exit_resolved", policy,
           ...position.pendingExit, eventId: position.eventId, resolvedAt: sourceTime});
       }
     }
   }
+  return verifiedSizes;
 }
 
 function ingestDetection(state, event) {
@@ -297,8 +360,8 @@ function ingestDetection(state, event) {
     eventId: event.eventId,
     metadata,
     metadataHash,
-    market: isRecord(event.market) ? structuredClone(event.market) : null,
-    marketStatus: event.marketStatus ?? "unknown",
+    market: null,
+    marketStatus: "unknown",
     cohort,
     detectedAt: isoMs(event.detectedAt),
     status: "awaiting_quote",
@@ -313,9 +376,8 @@ function ingestDetection(state, event) {
   return record;
 }
 
-function enter(state, event, record, quote, validated, readAt) {
+function enter(state, event, record, quote, validated, execution, readAt) {
   if (record.status !== "awaiting_quote") return;
-  const execution = validated && entryExecution(quote);
   if (!execution) {
     record.pending = {reasonCode: observationReason(event, quote, readAt),
       since: record.pending?.since ?? record.detectedAt};
@@ -336,6 +398,7 @@ function enter(state, event, record, quote, validated, readAt) {
       quantity: execution.quantity, cost: execution.cost,
       rawEntry: execution.buy.notional, entryAskVwap: execution.buy.vwap,
       peakBid: execution.bid.vwap, pendingExit: null, lastQuoteAt: validated.sourceTime,
+      untradeableBaseDust: 0,
       lastBid: {at: validated.sourceTime, receivedAt: quote.receivedAt,
         bidVwap: execution.bid.vwap, grossValue: execution.bid.notional,
         netValue: execution.bid.notional * (1 - FEE)}
@@ -357,7 +420,8 @@ function enter(state, event, record, quote, validated, readAt) {
     assetId: event.id, cohort: record.cohort, detectedAt: record.detectedAt,
     enteredAt: validated.sourceTime,
     ...record.entry, quantity: execution.quantity, cost: execution.cost,
-    settlementCurrency: SETTLEMENT_CURRENCY});
+    settlementCurrency: SETTLEMENT_CURRENCY,
+    cashAfter: state.arms.hold7.cash, untradeableBaseDust: 0});
 }
 
 function status(state, snapshot, generatedAt) {
@@ -375,6 +439,10 @@ function status(state, snapshot, generatedAt) {
     stale: generatedAt < state.lastObservation.sourceTime ||
       generatedAt - state.lastObservation.sourceTime > MAX_QUOTE_AGE
   } : null;
+  const quoteFeed = {...state.quoteFeed,
+    stale: !state.lastObservation ||
+      generatedAt < state.lastObservation.sourceTime ||
+      generatedAt - state.lastObservation.sourceTime > MAX_QUOTE_AGE};
   const arms = Object.fromEntries(POLICIES.map(policy => {
     const account = state.arms[policy];
     let grossEquity = account.grossCash;
@@ -390,12 +458,15 @@ function status(state, snapshot, generatedAt) {
         netEquity += mark.netValue;
       }
       return {eventId: position.eventId, assetId: position.assetId,
+        settlementCurrency: SETTLEMENT_CURRENCY,
         quantity: position.quantity, lastBidAt: mark?.at ?? null,
         valuationType: usable ? "full_size_bid" : "unavailable",
         status: usable ? "valued" : "stale_or_missing_bid"};
     });
     return [policy, {
+      currency: SETTLEMENT_CURRENCY,
       cash: account.cash,
+      untradeableBaseDust: account.untradeableBaseDust,
       grossEquity: unavailable ? null : grossEquity,
       netEquity: unavailable ? null : netEquity,
       open: account.positions.length,
@@ -416,7 +487,7 @@ function status(state, snapshot, generatedAt) {
     initialCashPerArm: INITIAL_CASH,
     entryBudget: ENTRY_BUDGET,
     exposureCap: EXPOSURE_CAP,
-    quoteFeed: {status: "unavailable", reason: "executable_depth_feed_not_connected"},
+    quoteFeed,
     costPolicy: {...COST_POLICY},
     counts: {
       detected: detections.length,
@@ -441,9 +512,7 @@ export function advanceForwardPaper({state = createForwardState(), snapshot = nu
     snapshotTime = validateSnapshot(snapshot);
     if (snapshot.status !== "unavailable") {
       for (const event of snapshot.events) {
-        const record = ingestDetection(next, event);
-        record.market = isRecord(event.market) ? structuredClone(event.market) : null;
-        record.marketStatus = event.marketStatus ?? "unknown";
+        ingestDetection(next, event);
       }
       next.generation = snapshot.generation;
     }
@@ -464,27 +533,36 @@ export function advanceForwardPaper({state = createForwardState(), snapshot = nu
     const sourceTime = Number.isSafeInteger(quote.sourceTime) && quote.sourceTime <= now
       ? quote.sourceTime : now;
     if (validated && record.lastQuoteAt !== null && validated.sourceTime <= record.lastQuoteAt) continue;
-    processExit(next, observationEvent, quote, validated, sourceTime);
-    enter(next, observationEvent, record, quote, validated, now);
-    if (validated) record.lastQuoteAt = validated.sourceTime;
+    const execution = validated && record.status === "awaiting_quote"
+      ? entryExecution(quote) : null;
+    const verifiedSizes = processExit(next, observationEvent, quote, validated, sourceTime);
+    enter(next, observationEvent, record, quote, validated, execution, now);
+    if (validated) {
+      record.lastQuoteAt = validated.sourceTime;
+      record.market = structuredClone(quote.marketMapping);
+      record.marketStatus = "verified";
+      next.quoteFeed = {status: "available", source: "okx-eea-public-depth",
+        regionalAvailability: quote.marketMapping.regionalAvailability,
+        accountEligibility: quote.marketMapping.accountEligibility,
+        feePolicy: COST_POLICY.id, feePolicyVersion: COST_POLICY.version};
+    } else if (quote.status === "unavailable") {
+      next.quoteFeed = {status: "unavailable", reason: quote.reasonCode,
+        source: "okx-eea-public-depth", accountEligibility: "unverified"};
+    }
     if (validated) {
       const last = next.lastObservation;
       if (!last || quote.receivedAt >= last.receivedAt) {
         next.lastObservation = {eventId: quote.eventId, market: quote.market,
           sourceTime: validated.sourceTime, receivedAt: quote.receivedAt,
-          verifiedSize: next.detections[quote.eventId].entry?.verifiedSize ?? null,
-          qualified: Boolean(next.detections[quote.eventId].entry),
+          quoteCurrency: SETTLEMENT_CURRENCY,
+          entrySizeVerified: Boolean(execution),
+          heldSizesVerified: verifiedSizes.length > 0,
+          verifiedSizes,
           reasonCode: next.detections[quote.eventId].pending?.reasonCode ?? null};
       }
     }
   }
   if (sourceSnapshot && sourceSnapshot.status === "complete") {
-    for (const event of sourceSnapshot.events) {
-      const record = next.detections[event.eventId];
-      if (record?.status === "awaiting_quote" && record.pending.reasonCode === "executable_depth_unavailable") {
-        record.pending = {reasonCode: reasonFor(event), since: record.pending.since};
-      }
-    }
     for (const policy of POLICIES) {
       for (const position of next.arms[policy].positions) {
         const dueAt = HORIZONS[policy] ? position.enteredAt + HORIZONS[policy] * DAY : null;

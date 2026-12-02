@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
 import {gzipSync} from "node:zlib";
-import {advanceForwardPaper, createForwardState, SETTLEMENT_CURRENCY} from
+import {advanceForwardPaper, createForwardState, prepareForwardState, SETTLEMENT_CURRENCY} from
   "../scripts/emerging-spot-paper/forward.mjs";
 import {readDiscoverySnapshot, runHost} from "../scripts/emerging-spot-paper/host.mjs";
 
@@ -10,8 +10,10 @@ const DAY = 86_400_000;
 const eventId = suffix => `discovery-${suffix.padStart(64, "0")}`;
 const at = value => new Date(value).toISOString();
 const market = observedAt => ({
-  exchange: "binance", symbol: "NEWUSDT", base: "NEW", quote: "USDT",
-  identitySource: "coingecko-binance-ticker", observedAt: at(observedAt)
+  provider: "coingecko", canonicalAssetId: "new-asset",
+  venue: "okx-eea", instrument: "NEW-USDC", base: "NEW", quoteCurrency: "USDC",
+  identitySource: "coingecko-okx-ticker", observedAt,
+  regionalAvailability: "public_eea_instrument_live", accountEligibility: "unverified"
 });
 const detection = (id = eventId("1"), options = {}) => ({
   version: 1, eventId: id, id: "new-asset", type: "new", rank: 350, band: "top500",
@@ -19,18 +21,21 @@ const detection = (id = eventId("1"), options = {}) => ({
   rankObservedAt: at(1_000), reason: "New to complete ranked universe",
   detectionCriteria: {entry: "new"},
   assetIdentity: {provider: "coingecko", id: "new-asset"},
-  market: market(1_000), marketStatus: "verified", ...options
+  ...options
 });
 const snapshot = (generation, observedAt, events, readAt = observedAt + 1) => ({
   generation: generation.padStart(40, "0"), observedAt: at(observedAt),
   readAt, status: "complete", events
 });
 const quote = (id, sourceTime, options = {}) => ({
-  eventId: id, canonicalAssetId: "new-asset", venue: "binance",
-  identitySource: "coingecko-binance-ticker", market: "NEWUSDT", base: "NEW",
+  eventId: id, canonicalAssetId: "new-asset", venue: "okx-eea",
+  identitySource: "coingecko-okx-ticker", market: "NEW-USDC", base: "NEW",
   quoteCurrency: SETTLEMENT_CURRENCY, status: "active",
+  marketMapping: market(sourceTime - 100),
   sourceTime, receivedAt: sourceTime + 100, tickSize: 0.01,
   stepSize: 0.01, minimumQuantity: 0.01,
+  feeTreatment: {policy: "EMERGING_SPOT_MODELED_TAKER_FEE_V1",
+    version: 1, status: "modeled_unverified", currency: "USDC"},
   bids: [[9.9, 100]], asks: [[10, 100]], ...options
 });
 const applyQuote = (state, event, time, options = {}) => advanceForwardPaper({
@@ -38,20 +43,93 @@ const applyQuote = (state, event, time, options = {}) => advanceForwardPaper({
   quotes: [quote(event.eventId, time, options)], now: time + 200
 });
 
+function legacyUsdtState(event, time) {
+  const state = advanceForwardPaper({
+    state: createForwardState(), snapshot: snapshot("a", time, [event]), now: time + 1
+  }).state;
+  state.schema = "EMERGING_SPOT_PAPER_FORWARD_V1";
+  state.settlementCurrency = "USDT";
+  delete state.cashCurrency;
+  state.generation = "a".repeat(40);
+  for (const account of Object.values(state.arms)) delete account.untradeableBaseDust;
+  const record = state.detections[event.eventId];
+  record.market = {exchange: "binance", symbol: "NEWUSDT"};
+  record.marketStatus = "verified";
+  record.pending.reasonCode = "canonical_market_unverified";
+  return state;
+}
+
+function hostFetchFixture(event, time, paperState = null) {
+  const generation = "a".repeat(40);
+  const treeId = "b".repeat(40);
+  const reportBytes = Buffer.from(JSON.stringify({
+    schemaVersion: 1, observedAt: at(time), coverage: {status: "complete"},
+    signalCount: 1, signals: [event]
+  }));
+  const stateBytes = Buffer.from(JSON.stringify({
+    schemaVersion: 1, updatedAt: at(time), baselineAt: at(time),
+    assets: {}, signals: [event]
+  }));
+  const blobId = bytes => createHash("sha1")
+    .update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
+  const files = new Map([[blobId(reportBytes), reportBytes], [blobId(stateBytes), stateBytes]]);
+  const treeEntries = [
+    {path: "spot-discovery.json", type: "blob", mode: "100644", sha: blobId(reportBytes)},
+    {path: "spot-discovery-state.json", type: "blob", mode: "100644", sha: blobId(stateBytes)}
+  ];
+  if (paperState) {
+    const bytes = Buffer.from(JSON.stringify(paperState));
+    const sha = blobId(bytes);
+    files.set(sha, bytes);
+    treeEntries.push({path: "emerging-spot-paper-state.json",
+      type: "blob", mode: "100644", sha});
+  }
+  const refs = {
+    "git/ref/heads/paper-dashboard-data": {object: {sha: generation}},
+    [`git/commits/${generation}`]: {tree: {sha: treeId}},
+    [`git/trees/${treeId}`]: {truncated: false, tree: treeEntries}
+  };
+  let published;
+  const fetchImpl = async (url, options = {}) => {
+    const parsed = new URL(url);
+    if (parsed.pathname.endsWith("/graphql")) {
+      const request = JSON.parse(options.body);
+      published = request.variables.input.fileChanges.additions.map(addition => ({
+        path: addition.path,
+        body: JSON.parse(Buffer.from(addition.contents, "base64").toString("utf8"))
+      }));
+      return {ok: true, json: async () => ({
+        data: {createCommitOnBranch: {commit: {oid: "c".repeat(40)}}}
+      })};
+    }
+    const path = parsed.pathname.replace(/^\/repos\/owner\/repo\//, "");
+    if (refs[path]) return {ok: true, json: async () => refs[path]};
+    const blob = files.get(path.split("/").at(-1));
+    if (!blob) return {ok: false, status: 404};
+    return {ok: true, json: async () => ({
+      sha: path.split("/").at(-1), encoding: "base64", size: blob.length,
+      content: blob.toString("base64")
+    })};
+  };
+  return {fetchImpl, published: () => published};
+}
+
 test("detection is durable and pending until a later source-timestamped full-size quote", () => {
   const found = detection(eventId("1"), {market: null, marketStatus: "unknown"});
   const first = advanceForwardPaper({
     state: createForwardState(), snapshot: snapshot("1", 1_000, [found]), now: 1_200
   });
   assert.deepEqual(first.report.counts, {detected: 1, awaitingQuote: 1, paperOpened: 0, pendingExit: 0});
-  assert.equal(first.state.detections[found.eventId].pending.reasonCode, "canonical_market_unverified");
+  assert.equal(first.state.detections[found.eventId].pending.reasonCode, "no_verified_okx_usdc_market");
   assert.equal(first.report.arms.hold7.cash, 1_000);
 
-  const mapped = detection(found.eventId, {market: market(2_000)});
-  const opened = applyQuote(first.state, mapped, 2_100);
+  const mapped = detection(found.eventId);
+  const opened = applyQuote(first.state, mapped, 2_100, {
+    marketMapping: market(2_150)
+  });
   assert.deepEqual(opened.report.counts, {detected: 1, awaitingQuote: 0, paperOpened: 1, pendingExit: 0});
-  assert.equal(opened.report.settlementCurrency, "USDT");
-  assert.equal(opened.report.quoteFeed.status, "unavailable");
+  assert.equal(opened.report.settlementCurrency, "USDC");
+  assert.equal(opened.report.quoteFeed.status, "available");
   const fill = opened.state.journal.find(row => row.type === "paired_paper_entry");
   assert.equal(fill.detectedAt, 1_000);
   assert.equal(fill.enteredAt, 2_100);
@@ -158,7 +236,7 @@ test("an asset remains managed after rank dropout; each horizon waits for and cl
     assert.equal(dropout.state.arms[`hold${days}`].positions[0].pendingExit.reason,
       "executable_depth_unavailable");
     assert.equal(dropout.report.arms[`hold${days}`].netEquity, null);
-    const refreshed = detection(found.eventId, {market: market(due + 10)});
+    const refreshed = detection(found.eventId);
     const retried = advanceForwardPaper({
       state: dropout.state, snapshot: snapshot("2", due, []), now: due + 200
     });
@@ -187,16 +265,13 @@ test("trend arm exits only after seven days at an observed actionable 20% drawdo
   });
   const enteredAt = opened.state.arms.trend.positions[0].enteredAt;
   const beforeMaturityAt = enteredAt + 7 * DAY - 1;
-  const noExit = applyQuote(opened.state, detection(found.eventId, {
-    market: market(beforeMaturityAt)
-  }), beforeMaturityAt, {
+  const noExit = applyQuote(opened.state, detection(found.eventId), beforeMaturityAt, {
     bids: [[7.9, 100]], asks: [[8, 100]]
   });
   assert.equal(noExit.state.arms.trend.positions.length, 1);
   const exitAt = enteredAt + 7 * DAY;
-  const exit = applyQuote(noExit.state, detection(found.eventId, {
-    market: market(exitAt)
-  }), exitAt, {bids: [[7.9, 100]], asks: [[8, 100]]});
+  const exit = applyQuote(noExit.state, detection(found.eventId), exitAt,
+    {bids: [[7.9, 100]], asks: [[8, 100]]});
   assert.equal(exit.state.arms.trend.positions.length, 0);
   assert.equal(exit.state.arms.trend.closed[0].exitedAt, exitAt);
   assert.equal(exit.state.arms.trend.closed.length, 1);
@@ -231,9 +306,7 @@ test("older unavailable exit observations cannot replace a newer pending-exit re
   });
   const outOfOrder = advanceForwardPaper({
     state: pending.state,
-    snapshot: snapshot("3", due + 200, [detection(found.eventId, {
-      market: market(due + 20)
-    })]),
+    snapshot: snapshot("3", due + 200, [detection(found.eventId)]),
     quotes: [staleQuote], now: due + 400
   });
   assert.equal(outOfOrder.state.arms.hold7.positions[0].pendingExit.reason,
@@ -326,4 +399,58 @@ test("publisher reloads after a concurrent branch update and commits state/repor
   assert.equal(result.publishedGeneration, "c".repeat(40));
   assert.equal(result.report.source.status, "unavailable");
   assert.deepEqual(result.report.counts, {detected: 0, awaitingQuote: 0, paperOpened: 0, pendingExit: 0});
+});
+
+test("host maps a genuine discovery event through mocked OKX I/O into paired USDC paper entries", async () => {
+  const generated = detection(eventId("9"));
+  const time = 10_000;
+  const mock = hostFetchFixture(generated, time, legacyUsdtState(generated, time));
+  const calls = [];
+  const result = await runHost({
+    repo: "owner/repo", token: "test-token", now: time + 100, fetchImpl: mock.fetchImpl,
+    clock: () => time + 200,
+    quoteProvider: async (assetId, options) => {
+      calls.push({assetId, options});
+      return quote(generated.eventId, time + 50);
+    }
+  });
+  assert.deepEqual(calls, [{assetId: "new-asset", options: {now: time + 100, quoteCurrency: "USDC"}}]);
+  assert.deepEqual(result.report.counts, {detected: 1, awaitingQuote: 0, paperOpened: 1, pendingExit: 0});
+  assert.equal(result.report.settlementCurrency, "USDC");
+  assert.equal(result.report.quoteFeed.regionalAvailability, "public_eea_instrument_live");
+  assert.equal(result.report.quoteFeed.accountEligibility, "unverified");
+  assert.equal(result.report.arms.hold7.open, 1);
+  assert.ok(result.report.arms.hold7.cash < 1_000 && result.report.arms.hold7.cash > 900);
+  assert.deepEqual(mock.published().map(row => row.path).sort(),
+    ["emerging-spot-paper-state.json", "emerging-spot-paper.json"]);
+  const persisted = mock.published().find(row => row.path === "emerging-spot-paper-state.json").body;
+  assert.equal(persisted.schema, "EMERGING_SPOT_PAPER_FORWARD_V2");
+  assert.ok(persisted.journal.some(row => row.type === "paper_account_reset" &&
+    row.fromCurrency === "USDT" && row.toCurrency === "USDC"));
+  assert.equal(persisted.journal.filter(row => row.type === "detected").length, 1);
+  assert.equal(persisted.arms.hold7.positions[0].market, "NEW-USDC");
+  assert.equal(persisted.arms.hold7.positions[0].enteredAt, time + 50);
+});
+
+test("host keeps a provider-unmapped signal pending and records no synthetic entry", async () => {
+  const generated = detection(eventId("a"));
+  const time = 20_000;
+  const mock = hostFetchFixture(generated, time);
+  const result = await runHost({
+    repo: "owner/repo", token: "test-token", now: time + 100, fetchImpl: mock.fetchImpl,
+    clock: () => time + 100,
+    quoteProvider: async () => ({status: "unavailable",
+      reasonCode: "no_verified_okx_usdc_market"})
+  });
+  assert.deepEqual(result.report.counts, {detected: 1, awaitingQuote: 1, paperOpened: 0, pendingExit: 0});
+  assert.equal(result.report.arms.hold7.cash, 1_000);
+  assert.equal(result.report.quoteFeed.reason, "no_verified_okx_usdc_market");
+  const persisted = mock.published().find(row => row.path === "emerging-spot-paper-state.json").body;
+  assert.equal(persisted.journal.some(row => row.type === "paired_paper_entry"), false);
+});
+
+test("legacy USDT state with prior fills is rejected rather than parity-converted", () => {
+  const state = legacyUsdtState(detection(), 30_000);
+  state.arms.hold7.positions.push({eventId: eventId("b")});
+  assert.throws(() => prepareForwardState(state), /LEGACY_FORWARD_STATE_NOT_MIGRATABLE/);
 });

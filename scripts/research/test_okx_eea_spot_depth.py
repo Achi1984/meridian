@@ -1,4 +1,6 @@
 import unittest
+from unittest.mock import patch
+import okx_eea_spot_depth as depth
 from okx_eea_spot_depth import Unavailable, comparator_observation, rehearse
 
 
@@ -71,6 +73,66 @@ class SpotDepthTest(unittest.TestCase):
                                   (dict(numeraire_decimals=0), "subatomic_amount")]:
             result = comparator_observation(report, **(self.identity | overrides))
             self.assertEqual(result["reason"], reason)
+
+    def test_canonical_coin_id_requires_provider_attested_okx_usdc_market(self):
+        ticker_response = {"tickers": [{
+            "market": {"identifier": "okx"}, "base": "BONK", "target": "USDC",
+            "is_stale": False, "is_anomaly": False
+        }]}
+        spec = dict(instType="SPOT", state="live", instId="BONK-USDC",
+                    baseCcy="BONK", quoteCcy="USDC", lotSz="1",
+                    tickSz="0.00000001", minSz="1")
+        book_time = depth.time.time_ns() // 1_000_000 - 10
+        book = {"ts": str(book_time), "asks": [["0.00001", "10000000"]],
+                "bids": [["0.0000099", "10000000"]]}
+        with patch.object(depth, "public_json", return_value=ticker_response) as ticker, \
+                patch.object(depth, "public_row", side_effect=[spec, book]) as rows:
+            quote = depth.canonical_market_quote("bonk")
+        self.assertEqual(ticker.call_args.args[0],
+                         depth.COINGECKO + "/coins/bonk/tickers?exchange_ids=okx&order=volume_desc")
+        self.assertEqual([call.args[0] for call in rows.call_args_list],
+                         ["public/instruments", "market/books"])
+        self.assertEqual(quote["marketMapping"]["canonicalAssetId"], "bonk")
+        self.assertEqual(quote["marketMapping"]["instrument"], "BONK-USDC")
+        self.assertEqual(quote["quoteCurrency"], "USDC")
+        self.assertEqual(quote["regionalAvailability"], "public_eea_instrument_live")
+        self.assertEqual(quote["accountEligibility"], "unverified")
+        self.assertEqual(quote["feeTreatment"]["status"], "modeled_unverified")
+        self.assertEqual(quote["sourceTime"], book_time)
+
+    def test_missing_or_usdt_only_route_stays_unavailable(self):
+        for ticker_response in (
+            {"tickers": []},
+            {"tickers": [{"market": {"identifier": "okx"}, "base": "SOL", "target": "USDT",
+                          "is_stale": False, "is_anomaly": False}]},
+            {"tickers": [{"market": {"identifier": "other"}, "base": "SOL", "target": "USDC",
+                          "is_stale": False, "is_anomaly": False}]}
+        ):
+            with self.subTest(ticker_response=ticker_response), \
+                    patch.object(depth, "public_json", return_value=ticker_response), \
+                    patch.object(depth, "public_row") as rows:
+                with self.assertRaisesRegex(Unavailable, "no_verified_okx_usdc_market"):
+                    depth.canonical_market_quote("missing-asset")
+                rows.assert_not_called()
+
+    def test_ambiguous_route_and_non_live_instrument_are_unavailable(self):
+        tickers = {"tickers": [
+            {"market": {"identifier": "okx"}, "base": "ONE", "target": "USDC",
+             "is_stale": False, "is_anomaly": False},
+            {"market": {"identifier": "okx"}, "base": "TWO", "target": "USDC",
+             "is_stale": False, "is_anomaly": False}
+        ]}
+        with patch.object(depth, "public_json", return_value=tickers):
+            with self.assertRaisesRegex(Unavailable, "ambiguous_provider_market_mapping"):
+                depth.canonical_market_quote("canonical-asset")
+        with patch.object(depth, "public_json", return_value={"tickers": [
+                {"market": {"identifier": "okx"}, "base": "ONE", "target": "USDC",
+                 "is_stale": False, "is_anomaly": False}]}), \
+                patch.object(depth, "public_row", return_value={
+                    "instType": "SPOT", "state": "suspend", "instId": "ONE-USDC",
+                    "baseCcy": "ONE", "quoteCcy": "USDC"}):
+            with self.assertRaisesRegex(Unavailable, "regional_instrument_unavailable"):
+                depth.canonical_market_quote("canonical-asset")
 
 
 if __name__ == "__main__":

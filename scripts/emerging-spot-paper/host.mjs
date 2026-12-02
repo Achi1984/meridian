@@ -1,7 +1,9 @@
+import {execFile as execFileCallback} from "node:child_process";
 import {createHash} from "node:crypto";
-import {pathToFileURL} from "node:url";
+import {promisify} from "node:util";
+import {fileURLToPath, pathToFileURL} from "node:url";
 import {gunzipSync} from "node:zlib";
-import {advanceForwardPaper, createForwardState} from "./forward.mjs";
+import {advanceForwardPaper, createForwardState, prepareForwardState} from "./forward.mjs";
 
 const API = "https://api.github.com";
 const BRANCH = "paper-dashboard-data";
@@ -14,6 +16,9 @@ const MAX_FILE_BYTES = 64_000_000;
 const MAX_HISTORY_BYTES = 256_000_000;
 const MAX_PAPER_BYTES = 16_000_000;
 const GIT_SHA = /^[a-f0-9]{40}$/;
+const MAX_QUOTES_PER_RUN = 8;
+const EXEC_FILE = promisify(execFileCallback);
+const OKX_QUOTE_SCRIPT = fileURLToPath(new URL("../research/okx_eea_spot_depth.py", import.meta.url));
 
 const jsonBytes = value => Buffer.from(JSON.stringify(value) + "\n", "utf8");
 const validTime = value => typeof value === "string" && Number.isFinite(Date.parse(value));
@@ -137,7 +142,7 @@ async function readPaperState(repo, generation, token, fetchImpl) {
   const entry = tree.tree.find(item => item.path === PAPER_STATE_PATH);
   if (!entry) return createForwardState();
   if (entry.type !== "blob" || entry.mode !== "100644") throw new Error("INVALID_PAPER_STATE_FILE");
-  return decodeJson(await readBlob(repo, entry.sha, token, fetchImpl));
+  return prepareForwardState(decodeJson(await readBlob(repo, entry.sha, token, fetchImpl)));
 }
 
 async function publish(repo, expectedHead, state, report, token, fetchImpl) {
@@ -164,15 +169,113 @@ async function publish(repo, expectedHead, state, report, token, fetchImpl) {
   return oid;
 }
 
+export async function fetchOkxEeaQuote(canonicalAssetId) {
+  try {
+    const {stdout} = await EXEC_FILE("python3", [
+      OKX_QUOTE_SCRIPT, "--canonical-asset-id", canonicalAssetId,
+      "--quote-budget", "100", "--assumed-taker-fee-bps", "20"
+    ], {timeout: 30_000, maxBuffer: 1_000_000});
+    return JSON.parse(stdout);
+  } catch (error) {
+    try {
+      return JSON.parse(error.stdout);
+    } catch {
+      return {status: "unavailable", reasonCode: "public_data_unavailable"};
+    }
+  }
+}
+
+function normalizeOkxQuote(observation) {
+  if (!observation || typeof observation !== "object") {
+    return {status: "unavailable", reasonCode: "public_data_unavailable"};
+  }
+  if (observation.status !== "active") {
+    return {...observation, status: "unavailable",
+      reasonCode: observation.reasonCode ?? observation.reason ?? "public_data_unavailable"};
+  }
+  const number = value => {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+  };
+  const bids = Array.isArray(observation.bids)
+    ? observation.bids.map(level => [number(level?.[0]), number(level?.[1])]) : null;
+  const asks = Array.isArray(observation.asks)
+    ? observation.asks.map(level => [number(level?.[0]), number(level?.[1])]) : null;
+  if (!bids?.length || !asks?.length || bids.some(level => level.some(value => value === null)) ||
+      asks.some(level => level.some(value => value === null))) {
+    return {status: "unavailable", reasonCode: "missing_executable_depth",
+      receivedAt: observation.receivedAt};
+  }
+  const tickSize = number(observation.tickSize);
+  const stepSize = number(observation.stepSize);
+  const minimumQuantity = number(observation.minimumQuantity);
+  if (!tickSize || !stepSize || !minimumQuantity) {
+    return {status: "unavailable", reasonCode: "instrument_identity_mismatch",
+      receivedAt: observation.receivedAt};
+  }
+  return {...observation, tickSize, stepSize, minimumQuantity, bids, asks};
+}
+
 export async function runHost({repo = process.env.GITHUB_REPOSITORY,
-  token = process.env.GH_TOKEN, now = Date.now(), fetchImpl = fetch} = {}) {
+  token = process.env.GH_TOKEN, now = Date.now(), fetchImpl = fetch,
+  quoteProvider = fetchOkxEeaQuote, clock = Date.now} = {}) {
   if (typeof repo !== "string" || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo) ||
-      typeof token !== "string" || !token) throw new Error("PAPER_HOST_CONFIGURATION_REQUIRED");
+      typeof token !== "string" || !token || typeof clock !== "function") {
+    throw new Error("PAPER_HOST_CONFIGURATION_REQUIRED");
+  }
   for (let attempt = 0; attempt < 4; attempt++) {
     const snapshot = await readDiscoverySnapshot({repo, token, now, fetchImpl});
     const state = await readPaperState(repo, snapshot.generation, token, fetchImpl);
+    const detectionRecords = new Map(Object.values(state.detections ?? {})
+      .map(record => [record.eventId, record]));
+    if (snapshot.status === "complete") {
+      for (const event of snapshot.events) {
+        if (!detectionRecords.has(event.eventId)) {
+          detectionRecords.set(event.eventId, {eventId: event.eventId,
+            metadata: event, status: "awaiting_quote"});
+        }
+      }
+    }
+    const recordsToQuote = [...detectionRecords.values()].filter(record =>
+      record.status === "awaiting_quote" ||
+      Object.values(state.arms ?? {}).some(arm => arm.positions?.some(position =>
+        position.eventId === record.eventId)));
+    const needed = [...new Set(recordsToQuote
+      .map(record => record.metadata?.id)
+      .filter(id => typeof id === "string"))];
+    const cursor = Number.isSafeInteger(state.quoteCursor) && state.quoteCursor >= 0
+      ? state.quoteCursor : 0;
+    const start = needed.length ? cursor % needed.length : 0;
+    const selected = needed.length
+      ? Array.from({length: Math.min(MAX_QUOTES_PER_RUN, needed.length)}, (_, index) =>
+        needed[(start + index) % needed.length])
+      : [];
+    if (needed.length) state.quoteCursor = (start + selected.length) % needed.length;
+    const observedByAsset = new Map();
+    for (const assetId of selected) {
+      try {
+        observedByAsset.set(assetId, normalizeOkxQuote(
+          await quoteProvider(assetId, {now, quoteCurrency: "USDC"})));
+      } catch {
+        observedByAsset.set(assetId, {status: "unavailable",
+          reasonCode: "public_data_unavailable"});
+      }
+    }
+    const quotes = [];
+    for (const record of recordsToQuote) {
+      const assetId = record.metadata?.id;
+      if (!observedByAsset.has(assetId)) continue;
+      const observation = observedByAsset.get(assetId);
+      if (!observation || typeof observation !== "object") continue;
+      quotes.push({...observation, eventId: record.eventId,
+        ...(observation.status === "unavailable" ? {
+          reasonCode: observation.reasonCode ?? observation.reason ?? "public_data_unavailable",
+          receivedAt: observation.receivedAt ?? now
+        } : {})});
+    }
+    const quoteReadAt = Math.max(now, clock());
     const {state: next, report} = advanceForwardPaper({
-      state, snapshot, quotes: [], now
+        state, snapshot, quotes, now: quoteReadAt
     });
     if (Buffer.byteLength(JSON.stringify(next)) > MAX_PAPER_BYTES) throw new Error("PAPER_STATE_TOO_LARGE");
     try {

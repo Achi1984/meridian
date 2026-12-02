@@ -86,21 +86,27 @@ reload state before retrying.
 Discovery event IDs and detection metadata are retained immutably. Later
 market mappings are mutable enrichment, not a fill or a quote. `new` and
 `reentry` events form the `recent_issue` cohort; `breakout` events form
-`older_breakout`. Four paired arms use 1,000 USDT each, a 100 USDT entry budget,
-and a 500 USDT exposure cap. The explicitly versioned 20 bp per-side cost is a
+`older_breakout`. Four paired arms use 1,000 USDC each, a 100 USDC entry budget,
+and a 500 USDC exposure cap. The explicitly versioned 20 bp per-side cost is a
 modeled fee only; it is not a verified Binance fee or a venue comparison.
 No USD/USDT parity conversion is made.
 
-The current discovery producer supplies rankings, provider-attested market
-identity, candles and ticker prices, but not source-timestamped executable
-depth. Those are discovery evidence only. The forward host therefore exposes
-zero counts when the discovery snapshot is missing, preserves detected events
-as pending, and does not create paper entries until a separately validated
-source-time bid/ask and full-size depth observation is supplied. Stale or
-partial generations preserve validated archived detections but do not count as
-current observations. Held positions remain in paper state and pending exits
-after rank dropout; closure requires a later actionable full-size bid.
+The discovery producer's Binance/USDT mappings, candles and ticker prices are
+not used as USDC quotes. The forward host resolves each CoinGecko canonical ID
+through its OKX ticker listing for USDC, cross-checks the exact public EEA SPOT
+instrument, then reads source-timestamped OKX depth. Regional public
+availability is not account eligibility. A missing route remains pending;
+Jupiter evidence is not substituted. Stale or partial generations preserve
+validated archived detections but do not count as current observations. Held
+positions remain in paper state and pending exits after rank dropout; closure
+requires a later actionable full-size bid.
 `emerging-spot-paper.json` always reports detected,
 awaiting-quote, paper-opened and pending-exit counts, including zeros, source
 freshness, and the latest accepted source-timestamped quote observation. No
 transaction or production trade path exists.
+
+Read-only public smoke (does not inject a signal or publish a fill):
+`python3 scripts/research/okx_eea_spot_depth.py --canonical-asset-id bonk --quote-budget 100 --assumed-taker-fee-bps 20`.
+To verify a negative unmapped route, use a nonexistent CoinGecko asset ID; the
+provider returns an explicit unavailable reason and the paper account is not
+changed.
