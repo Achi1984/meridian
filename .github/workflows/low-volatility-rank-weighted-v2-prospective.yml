@@ -5,10 +5,15 @@ on:
     paths:
       - "research/LOW-VOLATILITY-RANK-WEIGHTED-V2-PROSPECTIVE-REVIEW-PREREGISTRATION.md"
       - "research/LOW-VOLATILITY-RANK-WEIGHTED-V2-PROSPECTIVE-SHADOW-IMPLEMENTATION.md"
+      - "research/LOW-VOLATILITY-RANK-WEIGHTED-V2-FORWARD-COHORT-20261205.json"
       - "research/low_volatility_rank_weighted_v2_prospective.py"
+      - "research/low_volatility_rank_weighted_v2_coverage.py"
       - "scripts/collect-low-volatility-rank-weighted-v2-prospective.py"
+      - "scripts/lowvol-v2-weekly-coverage.py"
+      - "scripts/persist-lowvol-v2-weekly-coverage.sh"
       - "research/run-low-volatility-rank-weighted-v2-prospective.py"
       - "test/test_low_volatility_rank_weighted_v2_prospective.py"
+      - "docs/strategy-lab/LOWVOL_V2_FORWARD_COHORT_20261205.md"
       - "scripts/frozen-research-guard.mjs"
       - ".github/workflows/low-volatility-rank-weighted-v2-prospective.yml"
   push:
@@ -39,13 +44,15 @@ jobs:
       - name: Compile prospective shadow implementation
         run: |
           python3 -m py_compile research/low_volatility_rank_weighted_v2_prospective.py
+          python3 -m py_compile research/low_volatility_rank_weighted_v2_coverage.py
           python3 -m py_compile scripts/collect-low-volatility-rank-weighted-v2-prospective.py
+          python3 -m py_compile scripts/lowvol-v2-weekly-coverage.py
           python3 -m py_compile research/run-low-volatility-rank-weighted-v2-prospective.py
       - name: Run prospective synthetic and lineage invariants
         run: python3 test/test_low_volatility_rank_weighted_v2_prospective.py
 
   snapshot:
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: invariants
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -57,53 +64,156 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Load and pin prior cohort coverage
+        id: load
+        continue-on-error: true
+        env:
+          EVIDENCE_BRANCH: research/low-volatility-rank-weighted-v2-prospective-evidence
+          COHORT_DIR: research/prospective/low-volatility-rank-weighted-v2/cohorts/lowvol-v2-2026-12-05
+        run: |
+          set -euo pipefail
+          git fetch origin "${EVIDENCE_BRANCH}"
+          COHORT_DIR="research/prospective/low-volatility-rank-weighted-v2/cohorts/lowvol-v2-2026-12-05"
+          python3 scripts/lowvol-v2-weekly-coverage.py \
+            --branch-ref "refs/remotes/origin/${EVIDENCE_BRANCH}" \
+            --ledger-path "${COHORT_DIR}/weekly-coverage.json" \
+            --pin-out /tmp/meridian-lowvol-v2-coverage/ledger-pin.json \
+            --previous-out /tmp/meridian-lowvol-v2-previous-coverage.json
       - name: Collect public prospective source
-        run: python3 scripts/collect-low-volatility-rank-weighted-v2-prospective.py
+        id: collect
+        continue-on-error: true
+        run: timeout 17m python3 scripts/collect-low-volatility-rank-weighted-v2-prospective.py
+      - name: Prepare prospective eligibility
+        if: always()
+        env:
+          LOAD_OUTCOME: ${{ steps.load.outcome }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/meridian-lowvol-v2-coverage
+          if [ "${{ steps.load.outcome }}" != "success" ]; then
+            python3 - <<'PY'
+          import json, os, time
+          from pathlib import Path
+          report = {
+              "status": "CANONICAL_WRITE_BLOCKED",
+              "error": "Evidence branch tip could not be fetched and its prior ledger could not be pinned; no canonical bootstrap or replacement was attempted.",
+              "recordedAt": int(time.time() * 1000),
+              "loadOutcome": os.environ.get("LOAD_OUTCOME"),
+          }
+          Path("/tmp/meridian-lowvol-v2-coverage/canonical-write-blocked.json").write_text(json.dumps(report, indent=2) + "\n")
+          PY
+            exit 0
+          fi
+          if [ ! -f /tmp/meridian-lowvol-v2-prospective/manifest.json ]; then
+            PYTHONPATH=research python3 - <<'PY'
+          import json, time
+          from pathlib import Path
+          from low_volatility_rank_weighted_v2_coverage import load_cohort
+          from low_volatility_rank_weighted_v2_prospective import saturday_cutoff
+          cohort = load_cohort("research/LOW-VOLATILITY-RANK-WEIGHTED-V2-FORWARD-COHORT-20261205.json")
+          now = int(time.time() * 1000)
+          cutoff = saturday_cutoff(now)
+          if now - cutoff < 24 * 60 * 60 * 1000:
+              cutoff -= 7 * 24 * 60 * 60 * 1000
+          Path("/tmp/meridian-lowvol-v2-prospective").mkdir(parents=True, exist_ok=True)
+          Path("/tmp/meridian-lowvol-v2-prospective/manifest.json").write_text(json.dumps({
+              "cohortId": cohort["cohortId"],
+              "ruleset": cohort["ruleset"],
+              "prospectiveStart": cohort["startMs"],
+              "warmupStart": cohort["warmupStartMs"],
+              "collectedAt": now,
+              "cutoff": cutoff,
+              "collectionStatus": "INCOMPLETE",
+              "errors": [{"error": "collector exited before writing source manifest"}],
+          }))
+          PY
+          fi
+          python3 - <<'PY'
+          import json, time
+          from pathlib import Path
+          path = Path("/tmp/meridian-lowvol-v2-prospective/manifest.json")
+          manifest = json.loads(path.read_text())
+          manifest["writerFinalizedAt"] = int(time.time() * 1000)
+          path.write_text(json.dumps(manifest))
+          PY
+          python3 scripts/lowvol-v2-weekly-coverage.py \
+            --manifest /tmp/meridian-lowvol-v2-prospective/manifest.json \
+            --previous /tmp/meridian-lowvol-v2-previous-coverage.json \
+            --run-id "${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
+            --ledger-out /tmp/meridian-lowvol-v2-coverage/preview-ledger.json \
+            --state-out /tmp/meridian-lowvol-v2-coverage/preview-state.json
       - name: Build immutable prospective snapshot
+        id: snapshot
+        if: steps.load.outcome == 'success' && steps.collect.outcome == 'success'
+        env:
+          LOWVOL_V2_COVERAGE_STATE: /tmp/meridian-lowvol-v2-coverage/preview-state.json
         run: python3 research/run-low-volatility-rank-weighted-v2-prospective.py
       - name: Upload exact prospective source
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: lowvol-v2-prospective-source-${{ github.run_id }}
           path: /tmp/meridian-lowvol-v2-prospective
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 90
       - name: Upload prospective snapshot
+        if: steps.snapshot.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: lowvol-v2-prospective-snapshot-${{ github.run_id }}
           path: /tmp/meridian-lowvol-v2-prospective-output
           if-no-files-found: error
           retention-days: 90
-      - name: Persist first canonical snapshot for cutoff
+      - name: Finalize canonical weekly coverage
+        if: always() && steps.load.outcome == 'success'
         env:
-          EVIDENCE_BRANCH: research/low-volatility-rank-weighted-v2-prospective-evidence
+          COLLECT_OUTCOME: ${{ steps.collect.outcome }}
+          SNAPSHOT_OUTCOME: ${{ steps.snapshot.outcome }}
         run: |
           set -euo pipefail
-          SNAPSHOT_ID="$(cat /tmp/meridian-lowvol-v2-prospective-output/snapshot-id.txt)"
-          cp /tmp/meridian-lowvol-v2-prospective-output/snapshot.json /tmp/prospective-snapshot.json
-          cp /tmp/meridian-lowvol-v2-prospective-output/snapshot.md /tmp/prospective-snapshot.md
-
-          git fetch origin "${EVIDENCE_BRANCH}:refs/remotes/origin/${EVIDENCE_BRANCH}"
-          git checkout -B "${EVIDENCE_BRANCH}" "refs/remotes/origin/${EVIDENCE_BRANCH}"
-
-          DIR="research/prospective/low-volatility-rank-weighted-v2/snapshots"
-          mkdir -p "${DIR}"
-          JSON_PATH="${DIR}/${SNAPSHOT_ID}.json"
-          MD_PATH="${DIR}/${SNAPSHOT_ID}.md"
-
-          if [ -e "${JSON_PATH}" ] || [ -e "${MD_PATH}" ]; then
-            echo "Canonical snapshot ${SNAPSHOT_ID} already exists; immutable first snapshot preserved."
-            exit 0
-          fi
-
-          cp /tmp/prospective-snapshot.json "${JSON_PATH}"
-          cp /tmp/prospective-snapshot.md "${MD_PATH}"
-          cp /tmp/prospective-snapshot.json "research/prospective/low-volatility-rank-weighted-v2/LATEST.json"
-          cp /tmp/prospective-snapshot.md "research/prospective/low-volatility-rank-weighted-v2/LATEST.md"
-
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add research/prospective/low-volatility-rank-weighted-v2
-          git commit -m "Prospective V2 shadow snapshot ${SNAPSHOT_ID}"
-          git push origin "HEAD:${EVIDENCE_BRANCH}"
+          python3 - <<'PY'
+          import json
+          import os
+          import time
+          from pathlib import Path
+          source = Path("/tmp/meridian-lowvol-v2-prospective/manifest.json")
+          manifest = json.loads(source.read_text())
+          manifest["writerFinalizedAt"] = int(time.time() * 1000)
+          if os.environ["COLLECT_OUTCOME"] != "success" or os.environ["SNAPSHOT_OUTCOME"] != "success":
+              manifest["collectionStatus"] = "INCOMPLETE"
+              errors = list(manifest.get("errors", []))
+              errors.append({"error": "collector or snapshot validation did not complete successfully"})
+              manifest["errors"] = errors
+          Path("/tmp/meridian-lowvol-v2-coverage/coverage-manifest.json").write_text(json.dumps(manifest))
+          PY
+          python3 scripts/lowvol-v2-weekly-coverage.py \
+            --manifest /tmp/meridian-lowvol-v2-coverage/coverage-manifest.json \
+            --previous /tmp/meridian-lowvol-v2-previous-coverage.json \
+            --run-id "${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
+            --ledger-out /tmp/meridian-lowvol-v2-coverage/weekly-coverage.json \
+            --state-out /tmp/meridian-lowvol-v2-coverage/state.json
+      - name: Persist weekly coverage and immutable snapshot
+        if: always() && steps.load.outcome == 'success'
+        env:
+          EVIDENCE_BRANCH: research/low-volatility-rank-weighted-v2-prospective-evidence
+          COHORT_DIR: research/prospective/low-volatility-rank-weighted-v2/cohorts/lowvol-v2-2026-12-05
+        run: |
+          bash scripts/persist-lowvol-v2-weekly-coverage.sh
+      - name: Record blocked canonical persistence
+        if: failure()
+        run: |
+          mkdir -p /tmp/meridian-lowvol-v2-coverage
+          printf '{"status":"CANONICAL_PERSISTENCE_FAILED","recordedAt":%s,"reason":"Pinned evidence tip changed or canonical push failed; no replacement was forced."}\n' "$(date +%s%3N)" \
+            > /tmp/meridian-lowvol-v2-coverage/canonical-persistence-failed.json
+      - name: Report blocked canonical write
+        if: always() && steps.load.outcome != 'success'
+        run: |
+          echo "Canonical write was blocked because prior evidence could not be fetched and pinned. Run artifacts retain the failure report; canonical history was not replaced."
+      - name: Upload timestamped weekly coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lowvol-v2-weekly-coverage-${{ github.run_id }}
+          path: /tmp/meridian-lowvol-v2-coverage
+          if-no-files-found: warn
+          retention-days: 90

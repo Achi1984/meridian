@@ -149,6 +149,7 @@ async function interceptGeneratedPaperReport(call,report,localOrigin,beforeLocal
     {urlPattern:'*',requestStage:'Request'}
   ]});
   return {
+    setUsdRound(round){pilot.usdRound=round;},
     count:()=>reads,
     pairedCount:()=>pairedReads,
     pairedSettled:()=>pairedSettled,
@@ -225,7 +226,7 @@ test('M11 Paper cockpit demo is responsive and keyboard accessible at five width
           await new Promise(resolve=>setTimeout(resolve,10));
         }
         assert.deepEqual(await evaluate(`Array.from(document.querySelectorAll('#view-strategies > details'), el=>[el.id,el.open])`),
-          [['solana-scanner-live',false],['solana-meme-paper',false],['paper-advisor',false],['top100-paper',false],['paper-reports-section',false],['paper-research-section',false]]);
+          [['spot-discovery-section',false],['solana-scanner-live',false],['top100-paper',false],['strategy-archive',false]]);
         for(let i=0;i<100;i++){
           if(await evaluate(`document.querySelector('#solana-meme-paper .pilot-status')?.textContent==='Pilot 5 · Läuft'`))break;
           await new Promise(resolve=>setTimeout(resolve,20));
@@ -236,7 +237,21 @@ test('M11 Paper cockpit demo is responsive and keyboard accessible at five width
           await new Promise(resolve=>setTimeout(resolve,20));
         }
         assert.equal(await evaluate("document.querySelector('#okx-demo-account > summary [data-paper-lamp]')?.textContent"),'Aktiv');
-        assert.equal(await evaluate("document.querySelector('#solana-scanner-live > summary [data-paper-lamp]')?.textContent"),'Scan aktuell');
+        assert.equal(await evaluate("document.querySelector('#solana-scanner-live > summary [data-paper-lamp]')?.textContent"),'Scan gerade eben');
+        const agedScanner = await evaluate(`(()=>{
+          const card = document.getElementById('solana-scanner-live');
+          const clock = Date.now;
+          try {
+            Date.now = () => clock() + 90 * 60000;
+            card.querySelector('select').dispatchEvent(new Event('change'));
+            const lamp = card.querySelector('summary [data-paper-lamp]');
+            return [card.open, lamp.dataset.paperLamp, lamp.textContent];
+          } finally {
+            Date.now = clock;
+            card.querySelector('select').dispatchEvent(new Event('change'));
+          }
+        })()`);
+        assert.deepEqual(agedScanner, [false, 'warn', 'Scan vor 90 Min. · veraltet']);
         if(size.mobile){
           // Read resting hit boxes once the view's entrance transform has finished.
           await evaluate(`Promise.all(document.querySelector('#view-strategies').getAnimations().map(a=>a.finished)).then(()=>true)`);
@@ -254,7 +269,23 @@ test('M11 Paper cockpit demo is responsive and keyboard accessible at five width
         assert.equal(await evaluate("document.querySelector('#overview-okx-filter-demo').contains(document.querySelector('#okx-demo-account'))"),true);
         assert.equal(await evaluate("document.querySelector('#overview-okx-rejection-paper').contains(document.querySelector('#okx-short-study'))"),true);
         assert.match(await evaluate("document.querySelector('#overview-btc-macd-forward').textContent"),/0 \/ 672 Viertelstundenkerzen/);
-        await evaluate("document.querySelector('#overview-btc-compound-paper').open=true");
+        assert.match(await evaluate("document.querySelector('#overview-fib-confirmation-forward').textContent"),/0 von mindestens 50 Signalen/);
+        assert.match(await evaluate("document.querySelector('#overview-btc-macd-trend-paper').textContent"),/0 von mindestens 30 abgeschlossenen Vergleichen/);
+        const archiveTransition=await evaluate(`(()=>{
+          const card=document.querySelector('#overview-btc-compound-paper');
+          const archive=document.getElementById('okx-archived-models');
+          const overview=document.getElementById('okx-overview');
+          const fib=document.getElementById('fib-bots');
+          const initial=archive.contains(card);
+          card.dataset.openPosition='true';
+          fib.dispatchEvent(new Event('fib-positions'));
+          const visible=card.parentElement===overview;
+          card.dataset.openPosition='false';
+          fib.dispatchEvent(new Event('fib-positions'));
+          return [initial,visible,archive.contains(card),document.querySelectorAll('#overview-btc-compound-paper').length];
+        })()`);
+        assert.deepEqual(archiveTransition,[true,true,true,1],'parked positions surface and return to the archive using one card');
+        await evaluate("document.querySelector('#strategy-archive').open=true;document.querySelector('#overview-btc-compound-paper').open=true");
         const compound=await evaluate(`Array.from(document.querySelectorAll('.compound-bot'),bot=>{
           const summary=bot.querySelector('summary');
           return {label:summary.innerText,hidden:!bot.open,fits:summary.scrollWidth<=summary.clientWidth+1,
@@ -267,14 +298,14 @@ test('M11 Paper cockpit demo is responsive and keyboard accessible at five width
           assert.match(bot.label,/Risiko 5,00 USDT/);
           assert.ok(bot.hidden && bot.fits,'compact summary at '+size.width);
         }
-        await evaluate("document.querySelector('#overview-btc-compound-paper').open=false");
+        await evaluate("document.querySelector('#overview-btc-compound-paper').open=false;document.querySelector('#strategy-archive').open=false");
         const overviewEvidence=evidence || process.env.V11_A2_EVIDENCE_DIR;
         if (overviewEvidence && size.width===390) {
           mkdirSync(overviewEvidence,{recursive:true});
           const image=await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
           writeFileSync(join(overviewEvidence,'strategies-overview-390.png'),Buffer.from(image.data,'base64'));
         }
-        await evaluate(`document.querySelector('#paper-advisor').open=true;document.querySelector('#paper-reports-section').open=true`);
+        await evaluate(`document.querySelector('#strategy-archive').open=true;document.querySelector('#paper-advisor').open=true;document.querySelector('#paper-reports-section').open=true`);
         const tile = await evaluate(`(()=>{
           const root=document.querySelector('#paper-advisor');
           return {overflow:root.scrollWidth>root.clientWidth+1, title:root.querySelector('.advisor-headline h3')?.textContent,
@@ -559,27 +590,32 @@ test('M11 Paper cockpit demo is responsive and keyboard accessible at five width
         assert.equal(before.longReason,true);
 
         await evaluate(`document.querySelector('#paper-bot-overview-section').open=true`);
+        await evaluate("document.getElementById('strategy-archive').open=false");
         const focus=await evaluate(`(()=>{
           document.getElementById('app-main').focus();
           return document.activeElement===document.getElementById('app-main');
         })()`);
         assert.equal(focus,true);
         await key('Tab','Tab',9);
-        const overviewControls=await evaluate(`[...document.querySelectorAll('#okx-overview summary')].flatMap(summary=>{
+        const overviewControls=await evaluate(`(()=>{const controls=root=>[...root.querySelectorAll('summary,.okx-research a')].flatMap(summary=>{
+          if(summary.matches('.okx-research a'))return ['#'+summary.id];
           const owner=summary.parentElement;
-          if(owner.id.startsWith('overview-')||owner.id==='okx-demo-account'||owner.id==='okx-short-study')return ['#'+owner.id+' > summary'];
+          if(owner.id.startsWith('overview-')||owner.id==='okx-demo-account'||owner.id==='okx-short-study'||owner.id==='grid-arm-comparison')return ['#'+owner.id+' > summary'];
           if(owner.dataset.comparison)return ['[data-comparison="'+owner.dataset.comparison+'"] > summary'];
+          if(owner.matches('.carry-books'))return ['.carry-books > summary'];
+          if(owner.matches('.carry-cash'))return ['.carry-cash > summary'];
+          if(owner.matches('.carry-accounting'))return ['.carry-accounting[data-account="'+owner.dataset.account+'"] > summary'];
           if(owner.matches('.fib-waiting'))return ['.fib-waiting > summary'];
           if(owner.dataset.frame)return ['#fib-bots [data-frame="'+owner.dataset.frame+'"] > summary'];
           if(owner.matches('.swing-arm'))return ['.swing-arm[data-arm="'+owner.dataset.arm+'"] > summary'];
           if(owner.matches('.compound-bot'))return ['.compound-bot[data-side="'+owner.dataset.side+'"] > summary'];
           return [];
-        })`);
-        assert.equal(overviewControls.filter(selector=>selector.includes('data-frame')).length,4);
-        for (const selector of [...overviewControls,'#solana-scanner-live > summary','#solana-meme-paper > summary','#paper-advisor > summary', '.advisor-detail > summary', '[data-key="v4-duel"] > summary', '[data-key="history"] > summary', '[data-key="trades"] > summary', '[data-advisor-live]', '[data-advisor-file]', '#top100-paper > summary','#paper-reports-section > summary']) {
+        });return {active:controls(document.getElementById('okx-overview')),parked:controls(document.getElementById('okx-archived-models'))};})()`);
+        assert.equal(overviewControls.active.filter(selector=>selector.includes('data-frame')).length,4);
+        for (const selector of ['#spot-discovery-section > summary',...overviewControls.active,'#solana-scanner-live > summary','#top100-paper > summary','#strategy-archive > summary',...overviewControls.parked,'#solana-meme-paper > summary','#paper-advisor > summary', '.advisor-detail > summary', '[data-key="v4-duel"] > summary', '[data-key="history"] > summary', '[data-key="trades"] > summary', '[data-advisor-live]', '[data-advisor-file]', '#paper-reports-section > summary']) {
           assert.equal(await evaluate(`document.activeElement===document.querySelector('${selector}')`),
             true, 'live pilot control is reachable in document order: '+selector);
-          if(selector==='.fib-waiting > summary'||selector.startsWith('#overview-')){
+          if(selector==='#strategy-archive > summary'||selector==='.fib-waiting > summary'||selector==='.carry-cash > summary'||selector.startsWith('#overview-')){
             if(!await evaluate(`document.querySelector('${selector}').parentElement.open`))await key('Enter','Enter',13);
           }
           await key('Tab','Tab',9);
@@ -613,6 +649,27 @@ test('M11 Paper cockpit demo is responsive and keyboard accessible at five width
           true,'offline fixture disclosure follows the BTC/EUR refresh affordance');
         await key('Tab','Tab',9);
         const refreshTab=await evaluate(`document.activeElement===document.querySelector('#paper-cockpit-root button')`);
+        if(size.width===390){
+          const at=new Date().toISOString();
+          const account={equityUsd:1000,netUsd:0,closed:0,activeDays:0,maxDrawdownPct:0};
+          const formatted=await evaluate(`Object.fromEntries([1000,0,-2].map(value=>[value,new Intl.NumberFormat('de-AT',{style:'currency',currency:'USD'}).format(value)]))`);
+          for(const [equityUsd,netUsd] of [[null,null],[1000,null],[null,0],[1000,-2]]){
+            intercepted.setUsdRound({schema:'MERIDIAN_USD_ROUND_V1',pair:'BTC/USD',at,start:at,
+              arms:{v3:account,v4:account,cash:account,btcHold:{...account,equityUsd,netUsd}}});
+            await evaluate("document.querySelector('#paper-advisor [data-advisor-live]').click()");
+            let cells;
+            for(let attempt=0;attempt<100&&!cells;attempt++){
+              cells=await evaluate(`(()=>{
+                const row=[...document.querySelectorAll('#paper-advisor tbody tr')]
+                  .find(row=>row.cells[0].textContent==='BTC halten');
+                return row ? [row.cells[1].textContent,row.cells[2].textContent,row.cells[2].className] : null;
+              })()`);
+              if(!cells)await new Promise(resolve=>setTimeout(resolve,10));
+            }
+            assert.deepEqual(cells,[equityUsd===null?'Bewertung fehlt':formatted[equityUsd],
+              netUsd===null?'Bewertung fehlt':formatted[netUsd],netUsd<0?'advisor-loss':'']);
+          }
+        }
         intercepted.assertHealthy();
         await intercepted.close();
         assert.equal(refreshTab,true,'native Tab focuses the manual report read affordance');

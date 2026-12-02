@@ -12,6 +12,7 @@ import hashlib
 import io
 import json
 import os
+import sys
 import time
 import urllib.error
 import urllib.request
@@ -19,14 +20,21 @@ import zipfile
 from datetime import datetime,timezone,timedelta
 from pathlib import Path
 
+ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT/"research"))
+from low_volatility_rank_weighted_v2_coverage import load_cohort
+
 BASE="https://data.binance.vision/data/futures/um"
 ASSETS=["BTC","ETH","BNB","SOL","XRP","ADA","DOGE","LINK","DOT","LTC","BCH","AVAX"]
 UA="ACHI-MERIDIAN-LOWVOL-V2-PROSPECTIVE-VISION/1"
 HOUR=60*60*1000
 DAY=24*HOUR
 WEEK=7*DAY
-PROSPECTIVE_START=1791590400000       # 2026-10-10T00:00:00Z
-WARMUP_START=1789167600000            # 2026-09-11T23:00:00Z
+COHORT_PATH=ROOT/"research"/"LOW-VOLATILITY-RANK-WEIGHTED-V2-FORWARD-COHORT-20261205.json"
+COHORT=load_cohort(COHORT_PATH)
+COHORT_ID=COHORT["cohortId"]
+PROSPECTIVE_START=int(COHORT["startMs"])
+WARMUP_START=int(COHORT["warmupStartMs"])
 ARCHIVE_COMPLETION_LAG_MS=24*HOUR
 OUT=Path(os.environ.get("LOWVOL_V2_PROSPECTIVE_DATA_DIR","/tmp/meridian-lowvol-v2-prospective"))
 
@@ -193,8 +201,8 @@ def validate_latest_week_funding(symbol,rows,start_ms,end_ms):
 
 
 OUT.mkdir(parents=True,exist_ok=True)
-collected_at=int(datetime.now(timezone.utc).timestamp()*1000)
-cutoff=saturday_cutoff(collected_at)
+collection_started_at=int(datetime.now(timezone.utc).timestamp()*1000)
+cutoff=saturday_cutoff(collection_started_at)
 if cutoff<WARMUP_START:
     raise RuntimeError("current archive-safe cutoff predates prospective warmup")
 
@@ -202,9 +210,11 @@ manifest={
     "schemaVersion":"MERIDIAN-LOWVOL-RANK-WEIGHTED-V2-PROSPECTIVE-SOURCE-1",
     "source":"Binance Vision official public USD-M monthly+daily archives",
     "stage":"PROSPECTIVE_PAPER_SHADOW_SOURCE",
+    "cohortId":COHORT_ID,
+    "ruleset":COHORT["ruleset"],
     "ruleset":"LOW-VOLATILITY-RANK-WEIGHTED-V2-FROZEN",
-    "serverTime":collected_at,
-    "collectedAt":collected_at,
+    "collectionStartedAt":collection_started_at,
+    "collectedAt":collection_started_at,
     "cutoff":cutoff,
     "prospectiveStart":PROSPECTIVE_START,
     "warmupStart":WARMUP_START,
@@ -216,44 +226,52 @@ manifest={
     "exchangeMutation":False,
     "syntheticBackfill":False,
     "files":{},
+    "errors":[],
 }
 
 for asset in ASSETS:
     symbol=asset+"USDT"
-    hourly,k_receipts=load_rows(symbol,WARMUP_START,cutoff,"kline")
-    expected=((cutoff-WARMUP_START)//HOUR)+1
-    if len(hourly)!=expected:
-        raise RuntimeError(f"{symbol}:hourly rows {len(hourly)} != {expected}")
-    for i,row in enumerate(hourly):
-        if int(row[0])!=WARMUP_START+i*HOUR:
-            raise RuntimeError(f"{symbol}:non-contiguous hourly source at {i}")
+    try:
+        hourly,k_receipts=load_rows(symbol,WARMUP_START,cutoff,"kline")
+        expected=((cutoff-WARMUP_START)//HOUR)+1
+        if len(hourly)!=expected:
+            raise RuntimeError(f"{symbol}:hourly rows {len(hourly)} != {expected}")
+        for i,row in enumerate(hourly):
+            if int(row[0])!=WARMUP_START+i*HOUR:
+                raise RuntimeError(f"{symbol}:non-contiguous hourly source at {i}")
 
-    if cutoff>PROSPECTIVE_START:
-        funding,f_receipts=load_rows(symbol,PROSPECTIVE_START,cutoff,"funding")
-        validate_latest_week_funding(symbol,funding,PROSPECTIVE_START,cutoff)
-    else:
-        funding=[];f_receipts=[]
+        if cutoff>PROSPECTIVE_START:
+            funding,f_receipts=load_rows(symbol,PROSPECTIVE_START,cutoff,"funding")
+            validate_latest_week_funding(symbol,funding,PROSPECTIVE_START,cutoff)
+        else:
+            funding=[];f_receipts=[]
 
-    payload={
-        "asset":asset,
-        "symbol":symbol,
-        "hourly":hourly,
-        "funding":funding,
-        "sourceReceipts":{"klines":k_receipts,"funding":f_receipts},
-    }
-    p=OUT/(asset+".json")
-    p.write_text(json.dumps(payload,separators=(",",":"))+"\n")
-    manifest["files"][asset]={
-        "path":p.name,
-        "jsonSha256":sha256(p.read_bytes()),
-        "hourlyRows":len(hourly),
-        "fundingRows":len(funding),
-        "firstHourly":hourly[0][0],
-        "lastHourly":hourly[-1][0],
-        "klineArchiveCount":len(k_receipts),
-        "fundingArchiveCount":len(f_receipts),
-    }
+        payload={
+            "asset":asset,
+            "symbol":symbol,
+            "hourly":hourly,
+            "funding":funding,
+            "sourceReceipts":{"klines":k_receipts,"funding":f_receipts},
+        }
+        p=OUT/(asset+".json")
+        p.write_text(json.dumps(payload,separators=(",",":"))+"\n")
+        manifest["files"][asset]={
+            "path":p.name,
+            "jsonSha256":sha256(p.read_bytes()),
+            "hourlyRows":len(hourly),
+            "fundingRows":len(funding),
+            "firstHourly":hourly[0][0],
+            "lastHourly":hourly[-1][0],
+            "klineArchiveCount":len(k_receipts),
+            "fundingArchiveCount":len(f_receipts),
+        }
+    except Exception as exc:
+        manifest["errors"].append({"asset":asset,"error":str(exc)})
 
+collection_finished_at=int(datetime.now(timezone.utc).timestamp()*1000)
+manifest["collectionFinishedAt"]=collection_finished_at
+manifest["collectedAt"]=collection_finished_at
+manifest["collectionStatus"]="COMPLETE" if not manifest["errors"] else "INCOMPLETE"
 manifest["manifestPayloadSha256"]=sha256(canonical_json_bytes({
     k:v for k,v in manifest.items() if k!="manifestPayloadSha256"
 }))
@@ -265,5 +283,9 @@ print(json.dumps({
     "cutoff":cutoff,
     "prospectiveStart":PROSPECTIVE_START,
     "completedObservationCapacity":max(0,(cutoff-PROSPECTIVE_START)//WEEK),
+    "collectionStatus":manifest["collectionStatus"],
+    "errors":manifest["errors"],
     "files":manifest["files"],
 },sort_keys=True))
+if manifest["errors"]:
+    sys.exit(1)

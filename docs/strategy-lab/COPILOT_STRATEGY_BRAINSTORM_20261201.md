@@ -34,30 +34,23 @@ demonstrate future profitability.
 
 ## Running forward protocol
 
-The following protocol is preserved from the existing running cohort and is
-not retroactively frozen by this memo. Its entry/exit, matched-size, venue
-schedule, and window were originally predeclared by the cohort; the published
-observations remain historical evidence. Paired quotes, loss limits, and the
-minimum-sample rule below are newly proposed checks for future reporting only,
-not claims about observations already published.
+The cohort's [original report](https://github.com/Achi1984/meridian/blob/3eb4117b92ddbfc7d44c97ffeb8c499255f41dc3/research/BTC-FUNDING-CARRY.md) defines these operating rules.
 
-| Item | Predeclared rule |
+| Item | Original cohort rule |
 | --- | --- |
-| Observable inputs | Confirmed BTC spot/perpetual prices, the official settlement timestamps, and the last 21 completed funding settlements. No current or future settlement may enter the signal. Missing, stale, duplicated, or unexpected-schedule data rejects the decision. |
-| Entry | At the first eligible hourly observation after a settlement, enter only when the 21-settlement arithmetic mean is `>= 0.008%` per settlement and both legs have an executable quote. Buy spot and short the same BTC amount. No leverage multiplier, averaging, or discretionary direction. |
-| Exit | Close both legs when the latest 21-settlement mean is `<= 0`, at the first valid post-settlement decision; also close at the end of the window. An unpaired leg or missing close quote is `UNRESOLVED`, not a zero-price exit. |
-| Size | Start with 1,000 USDT paper equity; each leg's initial notional is at most 40% of equity. Use the already fixed OKX increment of `0.0001 BTC`, round down to the common executable amount, and skip below the paired minimum. Do not resize after observing results. |
-| Costs | Charge spot fee **10 bp** and perpetual fee **5 bp** per fill as conservative placeholders until venue/account schedules are independently verified; otherwise reject the run. Model **3 bp adverse spread/impact per leg per fill**, separately from fees, and publish the observed quote spread and modeled impact. Funding is the signed official settlement cashflow on the short leg only while both legs are paired; no funding is imputed during an unpaired interval. |
-| Benchmark | Compare the same window and starting equity against (a) zero-cash and (b) BTC spot buy-and-hold, with identical valuation timestamps. Report net PnL, return, drawdown, turnover, fees, spread, impact, funding, basis, unpaired time, and unresolved marks. |
-| Forward window | Frozen UTC window: **2026-11-29 16:00 through 2026-12-29 16:00**, inclusive of settlements. The window is not extended, moved, or relabeled if activity is low. |
-| Minimum sample | At least **10 completed paired entries** and **20 active settlement intervals**. Fewer is `INSUFFICIENT_ACTIVITY`, not a pass and not a reason to lower the threshold. |
-| Loss limits | Pause new entries at a 2% one-day net-equity loss or 10% drawdown from the lifetime high-water mark, whichever occurs first. Preserve the pause; do not auto-restart or force-close solely because a limit was reached. These are paper risk controls, not guaranteed maximum losses. |
-| Rejection | Reject the hypothesis if net return is not positive after all costs, stress costs, and unresolved/unpaired accounting; if it does not beat zero-cash; or if either benchmark comparison and the minimum sample cannot be reported. A positive result with incomplete execution evidence is also rejected as evidence. |
+| Decision | Calculate the arithmetic mean of the last 21 completed settlements available at the decision. Enter at a mean of at least 0.008% per settlement and exit at a mean of zero or below. The model uses hourly opens one hour after settlement. |
+| Size | Start with 1,000 USDT paper equity. Each leg starts at no more than 40% of equity. Round down at the more expensive leg in 0.0001 BTC increments and use the same BTC quantity on both legs. Skip quantities below the paired minimum. |
+| Costs and valuation | Apply 13 bp to spot and 8 bp to the swap per fill, including 3 bp modeled slippage on each. Reserve estimated exit costs. Funding accrues only for a position already open through settlement. |
+| Window and benchmarks | Use OKX BTC-USDT spot and BTC-USDT-SWAP from 29 November 16:00 UTC through 29 December 16:00 UTC, inclusive of settlement times. Compare cash and BTC spot buy-and-hold at matching timestamps. |
 
-The paper must retain raw quotes, settlement receipts, signal timestamps,
-paired fills, marks, fees, funding, basis, gaps, and an append-only ledger.
-Historical replay is diagnostic only; the forward result must be frozen before
-reading outcomes. No result authorizes Paper deployment or live trading.
+### Proposed checks for a future evaluation
+
+The original cohort continues under the rules above. Register any new evaluation criteria before applying them to a future sample.
+
+- Record source-timestamped full-size quotes for both legs and the elapsed time between paired executions. Retain missing quotes, unmatched legs and unresolved marks explicitly. Model results and observed execution evidence have separate records.
+- Report at least 10 completed paired entries and 20 active settlement intervals before evaluating the proposed activity threshold. A smaller sample is `INSUFFICIENT_ACTIVITY`.
+- Proposed loss limits for a new paper cohort would pause entries after a 2% one-day net-equity loss or a 10% drawdown from peak equity. An evaluation of the existing cohort may describe these breaches retrospectively.
+- Evaluate net USDT return, drawdown, turnover, fees, funding, basis and unmatched exposure against cash, BTC spot and a doubled-cost scenario. Positive results with missing evidence remain inconclusive.
 
 ## 2 December 2026 review addendum
 

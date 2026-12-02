@@ -1,0 +1,212 @@
+# Cross-chain discovery (read-only)
+
+This is a discovery feed, not a paper engine or trading authorization. It is not
+active until the workflow is merged into `main` and allowed to run. A
+read-only pull-request diagnostic is not a production publication.
+Issue #1875 is **not fully implemented**: scheduling and network access do not
+guarantee continuous bars, independent listing dates and liquidity are not
+collected, and the paired paper engine does not accept this live feed.
+
+The five-minute `Cross-chain spot discovery` workflow reads four
+CoinGecko `/coins/markets` pages (250 each, USD market-cap order). CoinGecko IDs
+are the canonical asset identities, not chain contracts or exchange pairs.
+Wrapped assets remain separate IDs; wrapper relationships are unverified and
+same-symbol IDs are reported, never merged. Rank pages are a sequential,
+non-atomic provider view. Complete means four successful full pages, exactly
+the distinct ranks 1–1000 and IDs, with every provider update no older than
+30 minutes at publication and not in the future. Duplicate ranks/IDs, gaps,
+stale data and failed pages make the whole snapshot partial. Each page has its
+own observation time and error. The initial **complete** snapshot is baseline;
+only subsequent complete snapshots can mark absence, new rank or re-entry.
+Partial-only first sightings are retained but cannot establish rank membership
+or absence.
+
+For a CoinGecko ID, its ticker response must explicitly identify a
+non-stale, non-anomalous USDT spot market that also exists in current Binance
+exchange information or OKX EEA live spot instrument metadata. OKX EEA public
+candles are a fallback; a matching ticker symbol alone never identifies an asset.
+Collisions are rejected, not assigned by symbol.
+This is provider-attested mapping, not independent on-chain contract proof.
+At most four mapping requests are made per scan. On cold start and then at most once per 30 minutes one slot may fetch CoinGecko's first OKX exchange ticker page (up to 100 rows). This path requires the canonical coin ID, `target_coin_id=tether`, `target=USDT`, OKX market identifier `okex`, non-anomalous fresh source data and matching live OKX EEA SPOT metadata. Ambiguous symbols and asset IDs are excluded. This is a market-data mapping; it does not establish account eligibility. Individual lookups retain capacity for other ranked and dropped assets. The limited candle collection tries the least recently attempted markets first, rotating ties. Mappings use a 72-hour TTL and
+active exchange information checked each scan. The rotation prioritizes the
+top 100 while reserving capacity for lower ranks and unresolved dropped-out
+events when present. This is a bounded rotation, not a guarantee every asset is
+mapped. For matched top-100 markets, closed five-minute candles provide open, close and
+quote-volume per bar; the 15-minute window requires three contiguous actual
+bars. Up to 24 hours of real bars are recovered with a contiguous watermark and
+explicit missing ranges; outages, time budgets and rate limits can leave gaps.
+The rolling window holds at most 288 bars per asset. `contiguousThrough` is
+the end of the proven contiguous prefix; it never advances past a gap that
+has aged out of the window. `historyTruncated` records an unavailable
+historical range envelope, not a claim that every bar within it was missing;
+it can begin before `windowStartAt` and is not silently erased as the window
+advances. `agedOutMissing` retains up to the latest 32 aged-out missing or
+unknown ranges; `agedOutMissingTruncated` indicates when older ranges were
+omitted. Headers are bounded to the latest 1,000 IDs, so older evicted
+histories cannot be reconstructed. At most 200 raw series are retained,
+including assets dropped from the top 100 for up to 24 hours. A scan may use one
+all-symbol ticker request per venue and collects candles only for top-100
+markets, subject to the collector's 100-second time budget.
+USDT quote amounts are **not** converted to USD. Each interval identifies its
+venue and market; each constituent bar carries its quote currency and candle
+source. Changing
+venue or market resets the retained series rather than combining histories.
+Each market lookup and
+candle fetch has its own timestamp; bars older than ten minutes at report
+creation are unavailable. Missing, unmatched, malformed, stale or rate-limited
+data is unavailable, not zero or synthesized. A market mapping is not a
+tradeability or liquidity claim.
+
+`metrics.volume24hUsd` is CoinGecko's rolling 24-hour volume and is **never**
+an interval volume. There is no independent liquidity/order-book depth feed:
+`liquidityUsd` is null, and emerging candidates satisfying the other gates
+are labelled `watchlist_liquidity_unknown` and neutral. The implementation makes no
+liquidity claim from volume; future depth collection must budget Binance
+request weight and establish its own freshness. Relative strength is the
+provider's 24-hour percentage change minus Bitcoin's in the same scan, only
+when both values are fresh. Every complete scan retains the latest observation
+per UTC day for 30 days. `persistenceDays` counts observed days, not consecutive
+days. `rankMovement` compares the latest observation from a prior UTC day to
+the current rank; `rankMovementReferenceAt` and `rankObservedAt` expose the
+actual comparison times. Renewed strength needs three observed days, improved
+rank and price, and positive relative strength. Emerging additionally needs
+current 24h volume above the mean of prior observed daily snapshots. Missing
+inputs remain unavailable. Neither state represents an executable strategy.
+
+There is no independently dated asset listing source in this version. `listingAt`
+is null, `listingStatus` is `unknown`, and `coverage.listingReason` explains
+the unavailable source. Arbitrary input claims are not accepted as listing
+evidence; a new rank or a pool creation date is not a new asset listing.
+
+## Snapshot and persistence
+
+The public `paper-dashboard-data:spot-discovery.json` uses `schemaVersion: 1`,
+`observedAt` (scan completion or null), `coverage`, `assets` and `signals`.
+Coverage includes page status/count/error/timestamp, duplicate IDs and
+symbols, stale IDs, and interval availability by rank band. Assets include
+source and page times, rank, band, entry reason, metrics, interval data and
+explicit availability. Public `signals` contains the newest 50; `signalCount`
+is the total. The full state and all signals are **public**, including the
+compressed files; never put credentials or private data in them.
+`spot-discovery-state.json.gz` contains a versioned state envelope and an
+ordered list of `spot-discovery-events-<sha256>.json.gz` archives. Archives
+hold up to 2,048 events each; the publisher reconstructs the complete ordered
+history before collection and enrichment, including events whose assets have
+dropped out. A changed event creates a new content-addressed archive; it does
+not mutate an old one. Gzip reduces transport size, not visibility.
+
+The publisher reads legacy `spot-discovery-state.json` unchanged, stages
+archives, and atomically replaces it with the compressed state and report
+(and any bar coverage), deleting the plaintext state in that final commit.
+Archive-only staging commits do not change the published snapshot. Each commit
+uses the expected branch head. The final commit checks that every required
+archive is present and removes unreferenced archives from the current tree.
+Concurrent staging may be collected by another publisher: the affected
+publisher fails closed if its archives disappear and must rerun. A failed
+final commit can leave staged orphans; the next successful publication cleans
+them up. Repeated failures can still grow or truncate the tree and require
+operator intervention. Git history continues to retain old versions.
+
+Every staging and final commit retains the 8,000,000-byte safety limit on
+base64-encoded additions, including the final deletion list. Decoded limits
+are 64 MB for the state envelope (and legacy state), 16 MB per archive, and
+256 MB for aggregate event history. Missing, malformed or digest-mismatched
+archives and oversized input fail closed. These limits and the number of
+archive reads mean growth can eventually stop publication: the publisher
+fetches each distinct referenced archive through the GitHub API on each scan,
+and must finish within the workflow deadline and API quotas. Asset identities,
+first sightings, unconfirmed partial sightings and full events remain
+unbounded in principle; no signals are pruned. Operators must provision a
+different durable store before those limits are reached.
+When bar coverage is available, `coverage.observationCollection.barCoverageFile`
+references `spot-discovery-bars.json`. Its per-asset `missing` entries are
+`[startAt, endAt]` ranges inside the retained window; `historyTruncated`
+separately records the unavailable historical envelope. Missing interval fields in the
+main report are unavailable, not zero. Market identity provenance is retained
+on each market; event quotes are not duplicated on every asset. Coverage
+separates ranked eligibility, verified markets and actual five- and fifteen-minute
+observations. Bounded source counters report request failures and collection
+reasons without URLs, response bodies, or credentials. A fresh diagnostic has
+no persisted mapping cache, so low initial counts may reflect warm-up rather
+than permanent unavailability. Publication of state, report and any bar coverage
+is one expected-head Git commit using the
+existing dashboard transport. Missing, corrupt, incompatible, or independently
+changed prior state fails closed; concurrent unrelated branch changes are
+retried, not silently allowed to overwrite newer state. A report exceeding
+900,000 bytes fails publication to protect GitHub's contents API direct-read
+limit. No silent baseline reset occurs.
+
+New/re-entry events are confirmed on complete snapshots; a prior valid partial
+page observation retains its original detection time and rank through
+dropouts. Established breakout events need two previous observed daily
+snapshots plus fresh current rank, price, relative strength and volume; they
+can be detected on a valid partial page. Each distinct event has a stable
+`eventId`, immutable detection rank/time and `detectionCriteria`, and is emitted
+without requiring a market or quote. Later observations can enrich it even
+after rank dropout. `marketStatus`/`marketReason` and
+`quoteStatus`/`quoteReason` distinguish unknown from observed; `quoteAt` is
+the actual ticker or closed-candle observation time, never the detection time
+by assumption. Quotes observed before detection are not attached.
+Quotes are not bid/ask depth or proof of tradeability.
+The persistent neutral `watchlist` holds at most 100 IDs for seven days from
+their latest detection; full events remain in state. Legacy pending events
+without a recorded detection rank keep that rank unknown.
+
+### Paired paper contract
+
+The #1877 engine pinned at `ccba49a0bd231f6be474bdef6279e482a719ad1a`
+accepts only synthetic `EMERGING_SPOT_PAPER_FIXTURE_V1` envelopes. Signals
+require an asset, nonempty market, `recent_issue` or `older_breakout` cohort,
+rank and `firstSignalAt` equal to the enclosing event time. Quotes require
+contemporaneous USD bid/ask and full-size depth. A rejected first signal still
+consumes that asset's signal; a later retry is a duplicate.
+
+The versioned fixture in `test/fixtures/discovery-paper-contract-v1.json`
+contains actual `build()` output plus a separate hypothetical synthetic
+consumer control. Raw producer events cannot honestly fill unknown market or
+cohort, asynchronously observed quotes, or USDT candle prices as simultaneous
+USD bid/ask depth. No live adapter is enabled. Run
+`node --test test/discovery-paper-contract.test.js` for the local validator;
+with the pinned commit available locally, run
+`VERIFY_PINNED_CONSUMER=1 node --test test/discovery-paper-contract.test.js`
+to check the actual pinned engine as well.
+
+**Public feed observation:** On 2026-12-02 at 05:25:47 UTC, all four
+CoinGecko pages were unavailable (`URLError`); a direct retry reported DNS
+`gaierror(-5, No address associated with hostname)`. This is a failure
+observation, not evidence of live feed coverage.
+
+**Hosted read-only probe:** [Run 46829497960](https://github.com/Achi1984/meridian/actions/runs/46829497960)
+on 2026-12-02 observed 999 ranked assets, including 100 top-100 assets.
+One had a verified market and both fresh intervals: OKX EEA BTC-USDT, with
+three contiguous 5-minute bars from 06:45 to 07:00 UTC. Binance metadata
+returned HTTP 451 and CoinGecko returned HTTP 429 during mapping; 44 ranked
+assets were stale. The fresh-state probe does not publish to production and
+does not establish sustained coverage. An earlier
+[probe](https://github.com/Achi1984/meridian/actions/runs/46828991710) returned
+zero intervals and an empty examples list.
+
+## Running and limits
+
+Run focused tests: `node --test test/spot-discovery.test.js` (scanner,
+classification, observation and publisher Python suites). The publisher suite
+includes a synthetic 90-day event stress fixture and 31 sequential daily
+fake-Git publications with 1,000 changing ranked assets and retained bars.
+These are not live-provider or GitHub availability measurements.
+For a non-publishing fresh-state diagnostic, run
+`python3 scripts/research/publish_spot_discovery.py --diagnose`. Pull requests
+touching the collector run the same read-only probe on a GitHub-hosted runner;
+it has no dashboard credentials and does not update production state.
+To run the publisher intentionally, set `GITHUB_REPOSITORY` and a `GH_TOKEN`
+authorized to read/write the dashboard branch, then run
+`python3 scripts/research/publish_spot_discovery.py`. This publishes to the
+shared branch; do not run it as a local dry run. The collector uses only public
+read endpoints, Python's standard library and `gh`; there are no new packages.
+Requests are sequential, at least five seconds apart for CoinGecko and 0.25
+seconds for each venue, with a 15-second timeout. Each scan requests four ranked
+pages and at most four ticker mappings; 429/418 stops the relevant sweep
+without retries. The workflow has a four-minute hard limit. Provider quotas,
+geo-blocking, changing APIs, missing
+or unranked coins and GitHub write failures can prevent or degrade coverage.
+Failure of the whole job leaves the previous public snapshot intact; readers
+must show its age, not treat old data as current. Nothing places orders.

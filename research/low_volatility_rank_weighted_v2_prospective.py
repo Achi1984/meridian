@@ -91,12 +91,13 @@ def saturday_cutoff(now_ms):
     return midnight-days_since_saturday*day
 
 
-def completed_anchors(cutoff_ms):
+def completed_anchors(cutoff_ms, prospective_start=PROSPECTIVE_START):
     cutoff=int(cutoff_ms)
-    if cutoff<=PROSPECTIVE_START:
+    start=int(prospective_start)
+    if cutoff<=start:
         return []
-    n=(cutoff-PROSPECTIVE_START)//WEEK
-    return [PROSPECTIVE_START+i*WEEK for i in range(int(n))]
+    n=(cutoff-start)//WEEK
+    return [start+i*WEEK for i in range(int(n))]
 
 
 def _summarize(weeks):
@@ -240,19 +241,21 @@ def performance_gate(base,stress):
     }
 
 
-def evaluate(raw_by_asset,cutoff_ms,collected_at_ms):
+def evaluate(raw_by_asset,cutoff_ms,collected_at_ms,prospective_start=PROSPECTIVE_START,eligible_week_starts=None):
     try:
         holdout=verify_frozen_lineage()
+        start=int(prospective_start)
+        gate_end=start+MIN_ELAPSED_MS
         cutoff=saturday_cutoff(cutoff_ms)
         if cutoff>int(cutoff_ms):
             raise ValueError("CUTOFF_IN_FUTURE")
         collected=int(collected_at_ms)
         timely=(collected>=cutoff and collected-cutoff<=CANONICAL_SNAPSHOT_MAX_LAG_MS)
 
-        if cutoff<PROSPECTIVE_START:
+        if cutoff<start:
             return {
                 "ruleset":RULESET,"stage":STAGE,"decision":WAITING,
-                "prospectiveStart":PROSPECTIVE_START,"gateEnd":GATE_END,
+                "prospectiveStart":start,"gateEnd":gate_end,
                 "cutoff":cutoff,"collectedAt":collected,"timely":timely,
                 "completedObservations":0,"eligibleGateObservations":0,
                 "researchOnly":True,"executionImpact":False,
@@ -261,11 +264,14 @@ def evaluate(raw_by_asset,cutoff_ms,collected_at_ms):
                 "monitoring":None,"gateSample":None,"gate":None,
             }
 
-        anchors=completed_anchors(cutoff)
+        anchors=completed_anchors(cutoff,start)
+        if eligible_week_starts is not None:
+            eligible={int(x) for x in eligible_week_starts}
+            anchors=[anchor for anchor in anchors if anchor in eligible]
         if not anchors:
             return {
                 "ruleset":RULESET,"stage":STAGE,"decision":COLLECTING,
-                "prospectiveStart":PROSPECTIVE_START,"gateEnd":GATE_END,
+                "prospectiveStart":start,"gateEnd":gate_end,
                 "cutoff":cutoff,"collectedAt":collected,"timely":timely,
                 "completedObservations":0,"eligibleGateObservations":0,
                 "researchOnly":True,"executionImpact":False,
@@ -280,7 +286,7 @@ def evaluate(raw_by_asset,cutoff_ms,collected_at_ms):
 
         result={
             "ruleset":RULESET,"stage":STAGE,
-            "prospectiveStart":PROSPECTIVE_START,"gateEnd":GATE_END,
+            "prospectiveStart":start,"gateEnd":gate_end,
             "cutoff":cutoff,"collectedAt":collected,"timely":timely,
             "completedObservations":len(anchors),
             "eligibleGateObservations":min(len(anchors),MIN_COMPLETED_OBSERVATIONS),
@@ -291,7 +297,20 @@ def evaluate(raw_by_asset,cutoff_ms,collected_at_ms):
             "gateSample":None,"gate":None,
         }
 
-        if len(anchors)<MIN_COMPLETED_OBSERVATIONS or cutoff<GATE_END:
+        expected_gate_anchors=[
+            start+i*WEEK for i in range(MIN_COMPLETED_OBSERVATIONS)
+        ]
+        if (
+            eligible_week_starts is not None
+            and cutoff>=gate_end
+            and anchors[:MIN_COMPLETED_OBSERVATIONS]!=expected_gate_anchors
+        ):
+            result["decision"]=FAIL
+            result["dataIntegrityFailure"]=True
+            result["error"]="COHORT_WEEKLY_COVERAGE_GAP"
+            return result
+
+        if len(anchors)<MIN_COMPLETED_OBSERVATIONS or cutoff<gate_end:
             result["decision"]=COLLECTING
             return result
 

@@ -9,7 +9,7 @@ export const followupEndpoints = [
   'https://api.github.com/repos/Achi1984/meridian/actions/runs?branch=paper%2Ftop100-confirmation-20261127&event=push&per_page=20',
   'https://api.github.com/repos/Achi1984/meridian/contents/top100-followup-46069348362.json?ref=paper-dashboard-data'
 ];
-export const strategyStatusEndpoints = ['solana-scanner-live', 'okx-filter-demo', 'okx-rejection-paper', 'fib-demo', 'btc-grid-paper', 'btc-compound-paper', 'btc-funding-carry', 'short-radar', 'fib-swing-paper', 'btc-scalp-paper', 'wallet-paper', 'btc-macd-forward'].map(name =>
+export const strategyStatusEndpoints = ['solana-scanner-live', 'okx-filter-demo', 'okx-rejection-paper', 'fib-demo', 'btc-grid-paper', 'btc-compound-paper', 'btc-funding-carry', 'short-radar', 'fib-swing-paper', 'btc-scalp-paper', 'wallet-paper', 'btc-macd-forward', 'fib-confirmation-forward', 'btc-macd-trend-paper'].map(name =>
   'https://api.github.com/repos/Achi1984/meridian/contents/' + name + '.json?ref=paper-dashboard-data');
 export const swingCheckpointEndpoint = 'https://api.github.com/repos/Achi1984/meridian/contents/studies/swing48/45624335706/state.json?ref=paper%2Fsecond-wave-48h-data';
 
@@ -35,6 +35,14 @@ export async function servePilotFixture(call, event, payload) {
     ? {schema:1,asOf:Math.floor(Date.now()/1000),qualified:0,warnings:[],candidates:[],sampled:0}
     : {instrument:'BTC-USD_UM_XPERP-310328',asOf:new Date().toISOString(),sessions:{test:{state:'tracking',signal:'LONG',demoFilled:false}},
        observation:{flatStartSignal:'FLAT',decisionTs:Date.now()-1000}};
+  if(url === strategyStatusEndpoints[12] || url === strategyStatusEndpoints[13]){
+    const asOf=Date.now(), start=asOf-900000;
+    payload=url===strategyStatusEndpoints[12]
+      ? {asOf,start,end:start+28*86400000,study:'fib-confirmation-15m-v1',currency:'USD',status:'collecting',
+        summary:{candidates:0,confirmed:0,paired:0,unresolved:0,skipped:0,immediateNetUSD:null,confirmedNetUSD:null}}
+      : {asOf,start,end:start+56*86400000,study:'btc-macd-4h-trend-v1',phase:'collecting',observedBars:1,
+        missedBars:0,completedIntervals:0,acceptedIntervals:0,unresolvedIntervals:0,controlNetBeforeFunding:0,filteredNetBeforeFunding:0};
+  }
   if(url === strategyStatusEndpoints[11]){
     const asOf=Date.now();
     payload={asOf,lastObservationAt:asOf,mode:'forward',ordersPlaced:false,replayResultsIncluded:false,

@@ -1,0 +1,296 @@
+import copy
+import gzip
+import json
+import sys
+import unittest
+from unittest.mock import patch
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from urllib.error import HTTPError
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "research"))
+from spot_discovery import build, candles, collect, intervals, iso, Client, RateLimited, CG
+from publish_spot_discovery import MAX_REPORT_BYTES, encoded
+from publish_spot_discovery import snapshot
+from publish_spot_discovery import run
+
+NOW = datetime(2026, 12, 2, 12, tzinfo=timezone.utc)
+
+
+def row(rank, now=NOW):
+    return {"id": f"coin-{rank}", "symbol": f"s{rank}", "name": f"Coin {rank}",
+            "market_cap_rank": rank, "last_updated": iso(now), "current_price": 10,
+            "total_volume": 1000, "market_cap": 10000, "price_change_percentage_24h": 1}
+
+
+class Pages:
+    def __init__(self, pages):
+        self.pages = pages
+
+    def get(self, root, path, params=None):
+        result = self.pages[params["page"] - 1]
+        if isinstance(result, Exception):
+            raise result
+        return copy.deepcopy(result)
+
+
+def pages(now=NOW):
+    return [[row(i, now) for i in range(start, start + 250)] for start in (1, 251, 501, 751)]
+
+
+def bar(start, opening=10, close=11, volume=50):
+    ms = int(start.timestamp() * 1000)
+    return [ms, str(opening), "12", "9", str(close), "0", ms + 299999, str(volume)]
+
+
+def observation(now=NOW):
+    rows = [bar(now - timedelta(minutes=m)) for m in (15, 10, 5)]
+    five, fifteen = candles(rows, now)
+    return {"market": {"exchange": "binance", "symbol": "S1USDT", "base": "S1", "quote": "USDT",
+                       "identitySource": "coingecko-binance-ticker", "observedAt": iso(now)},
+            "fiveMinute": five, "fifteenMinute": fifteen, "observedAt": iso(now), "status": "available"}
+
+
+class DiscoveryTests(unittest.TestCase):
+    def test_pagination_failures_duplicates_and_wrappers(self):
+        data = pages()
+        data[1][0] = copy.deepcopy(data[0][0])
+        data[2][0]["symbol"] = data[0][0]["symbol"]
+        rows, cov = collect(Pages(data), NOW)
+        self.assertEqual(cov["status"], "partial")
+        self.assertEqual(cov["duplicateIds"], ["coin-1"])
+        self.assertEqual(cov["duplicateSymbols"]["s1"], ["coin-1", "coin-501"])
+        self.assertEqual(len(rows), 999)
+        data[1] = OSError("down")
+        rows, cov = collect(Pages(data), NOW)
+        self.assertEqual(cov["pages"][1]["status"], "failed")
+        self.assertEqual(cov["status"], "partial")
+        self.assertEqual(len(rows), 750)
+
+    def test_short_page_retains_rows_without_changing_absence_or_evidence(self):
+        baseline_rows, baseline_coverage = collect(Pages(pages()), NOW)
+        _, state = build(baseline_rows, baseline_coverage, {}, None, NOW)
+        baseline_at = state["baselineAt"]
+        missing_record_history = copy.deepcopy(state["assets"]["coin-999"]["history"])
+        original_signals = copy.deepcopy(state["signals"])
+
+        data = pages()
+        data[3] = data[3][:248]
+        rows, coverage = collect(Pages(data), NOW)
+        page = coverage["pages"][3]
+        self.assertEqual((page["status"], page["expectedCount"], page["received"], page["accepted"]),
+                         ("partial", 250, 248, 248))
+        self.assertEqual(page["count"], 248)
+        self.assertEqual(len(rows), 998)
+        self.assertEqual(coverage["status"], "partial")
+
+        report, state = build(rows, coverage, {}, state, NOW)
+        self.assertEqual(report["signals"], original_signals)
+        self.assertEqual(state["baselineAt"], baseline_at)
+        self.assertFalse(state["assets"]["coin-999"]["absent"])
+        self.assertFalse(state["assets"]["coin-1000"]["absent"])
+        self.assertEqual(state["assets"]["coin-999"]["history"], missing_record_history)
+        self.assertFalse(any(signal["type"] in ("new", "reentry") for signal in report["signals"]))
+
+    def test_malformed_page_shapes_are_explicit_and_bounded(self):
+        data = pages()
+        data[3] = {"unexpected": "sentinel-payload-value"}
+        rows, coverage = collect(Pages(data), NOW)
+        page = coverage["pages"][3]
+        self.assertEqual(page["status"], "failed")
+        self.assertEqual((page["received"], page["accepted"]), (0, 0))
+        self.assertEqual(page["error"], "unexpected_payload_shape")
+        self.assertEqual(page["schemaDiagnostic"], {"expected": "array", "received": "dict"})
+        self.assertNotIn("sentinel-payload-value", json.dumps(page))
+        self.assertEqual(len(rows), 750)
+        self.assertEqual(coverage["status"], "partial")
+
+        data = pages()
+        data[0][0] = "not an asset"
+        rows, coverage = collect(Pages(data), NOW)
+        page = coverage["pages"][0]
+        self.assertEqual(page["status"], "failed")
+        self.assertEqual((page["received"], page["accepted"]), (250, 249))
+        self.assertEqual(page["error"], "unexpected_row_shape")
+        self.assertEqual(page["schemaDiagnostic"],
+                         {"expected": "object", "received": "str", "index": 0})
+        self.assertEqual(len(rows), 999)
+
+    def test_candles_missing_malformed_and_no_rolling_volume(self):
+        bars = [bar(NOW - timedelta(minutes=m)) for m in (15, 10, 5)]
+        five, fifteen = candles(bars, NOW)
+        self.assertEqual(five["volumeQuote"], 50)
+        self.assertEqual(fifteen["volumeQuote"], 150)
+        self.assertEqual(len(fifteen["bars"]), 3)
+        self.assertEqual(fifteen["openQuote"], 10)
+        self.assertIsNone(candles([bars[0], bars[2]], NOW)[1])
+        self.assertEqual(candles([bars[0], bars[0], bars[2]], NOW), (None, None))
+        invalid = copy.deepcopy(bars)
+        invalid[0][6] += 1
+        self.assertEqual(candles(invalid, NOW), (None, None))
+        self.assertEqual(candles(bars, NOW + timedelta(minutes=11)), (None, None))
+
+    def test_baseline_partial_absence_new_reentry_and_signal(self):
+        data = pages()
+        rows, cov = collect(Pages(data), NOW)
+        report, state = build(rows, cov, {}, None, NOW)
+        self.assertEqual(report["assets"][0]["entry"], "baseline")
+        data[0][0] = row(1001)
+        data[0][0]["market_cap_rank"] = 1
+        partial = copy.deepcopy(data)
+        partial[1] = OSError("offline")
+        rows, cov = collect(Pages(partial), NOW)
+        report, state = build(rows, cov, {}, state, NOW)
+        self.assertEqual(report["assets"][0]["entry"], "unknown")
+        self.assertFalse(state["assets"]["coin-1"]["absent"])
+        rows, cov = collect(Pages(data), NOW)
+        report, state = build(rows, cov, {}, state, NOW)
+        self.assertEqual(report["assets"][0]["entry"], "new")
+        self.assertTrue(state["assets"]["coin-1"]["absent"])
+        self.assertEqual(len(report["signals"]), 1)
+        new_signal = copy.deepcopy(report["signals"][0])
+        self.assertEqual((new_signal["id"], new_signal["type"], new_signal["rank"]), ("coin-1001", "new", 1))
+        self.assertIsNone(new_signal["market"])
+        self.assertEqual((new_signal["marketStatus"], new_signal["marketReason"]),
+                         ("unknown", "no_verified_market"))
+        self.assertIsNone(new_signal["quote"])
+        self.assertEqual(new_signal["quoteStatus"], "unknown")
+        rows, cov = collect(Pages(pages()), NOW)
+        report, state = build(rows, cov, {"coin-1": observation()}, state, NOW)
+        self.assertEqual(report["assets"][0]["entry"], "reentry")
+        self.assertEqual(len(report["signals"]), 2)
+        self.assertEqual(report["signals"][0], new_signal)
+        reentry = report["signals"][1]
+        self.assertEqual((reentry["id"], reentry["type"], reentry["rank"]), ("coin-1", "reentry", 1))
+        self.assertNotEqual(reentry["eventId"], new_signal["eventId"])
+        self.assertEqual(reentry["market"]["symbol"], "S1USDT")
+        original_signals = copy.deepcopy(report["signals"])
+        state = json.loads(encoded(state))
+        rows, cov = collect(Pages(pages()), NOW)
+        report, state = build(rows, cov, {"coin-1": observation()}, state, NOW)
+        self.assertEqual(report["signals"], original_signals)
+
+    def test_stale_after_collection_and_missing_intervals(self):
+        rows, cov = collect(Pages(pages()), NOW)
+        report, state = build(rows, cov, {"coin-1": observation()}, None, NOW + timedelta(minutes=11))
+        self.assertEqual(report["assets"][0]["intervals"]["status"], "unavailable")
+        self.assertEqual(report["assets"][0]["intervals"]["reason"], "stale_candles")
+        self.assertEqual(report["assets"][1]["candidateStatus"], "paper_unavailable")
+        rows, cov = collect(Pages(pages()), NOW)
+        report, state = build(rows, cov, {}, state, NOW + timedelta(minutes=31))
+        self.assertEqual(report["coverage"]["status"], "partial")
+        self.assertEqual(report["coverage"]["pages"][0]["status"], "stale")
+
+    def test_multiday_movement_and_bounded_public_payload(self):
+        state = None
+        for day in range(3):
+            current = NOW + timedelta(days=day)
+            data = pages(current)
+            if day == 2:
+                data[0][0]["total_volume"] = 2000
+                data[0][0]["price_change_percentage_24h"] = 5
+                data[0][1]["id"] = "bitcoin"
+                data[0][1]["price_change_percentage_24h"] = 0
+            rows, cov = collect(Pages(data), current)
+            report, state = build(rows, cov, {}, state, current)
+        asset = report["assets"][0]
+        self.assertEqual(asset["persistenceDays"], 3)
+        self.assertEqual(asset["rankMovement"], 0)
+        self.assertIsNone(asset["metrics"]["liquidityUsd"])
+        self.assertNotIn("history", asset)
+        self.assertLess(len(encoded(report)), MAX_REPORT_BYTES)
+        json.loads(encoded(state))
+
+    def test_multiday_renewal_is_neutral_without_liquidity(self):
+        state = None
+        for day in range(3):
+            current = NOW + timedelta(days=day)
+            data = pages(current)
+            data[0][2]["id"] = "bitcoin"
+            data[0][2]["price_change_percentage_24h"] = 0
+            if day == 2:
+                data[0][0], data[0][1] = data[0][1], data[0][0]
+                data[0][0]["market_cap_rank"] = 1
+                data[0][1]["market_cap_rank"] = 2
+                data[0][0]["total_volume"] = 2000
+                data[0][0]["current_price"] = 12
+                data[0][0]["price_change_percentage_24h"] = 5
+            rows, cov = collect(Pages(data), current)
+            report, state = build(rows, cov, {}, state, current)
+        asset = report["assets"][0]
+        self.assertEqual(asset["id"], "coin-2")
+        self.assertEqual(asset["rankMovement"], 1)
+        self.assertEqual(asset["rankMovementReferenceAt"], iso(NOW + timedelta(days=1)))
+        self.assertEqual(asset["renewedStrength"], "renewed_strength")
+        self.assertEqual(asset["emerging"], "watchlist_liquidity_unknown")
+        self.assertIsNone(asset["metrics"]["liquidityUsd"])
+        self.assertEqual((asset["classification"], asset["classificationReason"]),
+                         ("neutral", "liquidity_unavailable"))
+        event = next(signal for signal in report["signals"] if signal["id"] == "coin-2")
+        self.assertEqual(event["type"], "breakout")
+        self.assertIsNone(event["market"])
+        self.assertEqual(event["marketStatus"], "unknown")
+
+    def test_corrupt_or_missing_prior_state_fails_closed(self):
+        def fake_api(path):
+            if "/git/ref/" in path:
+                return {"object": {"sha": "head"}}
+            if "/git/commits/" in path:
+                return {"tree": {"sha": "tree"}}
+            if "/git/trees/" in path:
+                return {"truncated": False, "tree": [{"path": "spot-discovery.json",
+                                                       "type": "blob", "mode": "100644", "sha": "s"}]}
+            raise AssertionError(path)
+        with patch("publish_spot_discovery.api", side_effect=fake_api):
+            with self.assertRaisesRegex(ValueError, "mismatch"):
+                snapshot("owner/repo")
+
+    def test_publisher_commits_state_and_report_atomically(self):
+        data = pages()
+        rows, cov = collect(Pages(data), NOW)
+        with patch("publish_spot_discovery.snapshot", return_value=("head", None, None)), \
+                patch("publish_spot_discovery.collect", return_value=(rows, cov)), \
+                patch("publish_spot_discovery.intervals", return_value={}), \
+                patch("publish_spot_discovery.tree_entries", return_value={}), \
+                patch("publish_spot_discovery.commit_files", return_value="commit") as commit:
+            self.assertEqual(run("owner/repo"), "commit")
+            args = commit.call_args.args
+            self.assertEqual(args[1], "head")
+            self.assertEqual(set(args[2]), {"spot-discovery.json", "spot-discovery-state.json.gz"})
+            state = json.loads(gzip.decompress(args[2]["spot-discovery-state.json.gz"]))["state"]
+            report = json.loads(args[2]["spot-discovery.json"])
+            self.assertEqual(state["schemaVersion"], report["schemaVersion"])
+            self.assertEqual(len(report["assets"]), 1000)
+
+    def test_market_resolution_requires_coingecko_identity(self):
+        class Fake:
+            def get(self, root, path, params=None):
+                if path == "/exchangeInfo":
+                    return {"symbols": [{"symbol": "S1USDT", "baseAsset": "S1", "quoteAsset": "USDT",
+                                         "status": "TRADING", "isSpotTradingAllowed": True}]}
+                if path.endswith("/tickers"):
+                    return {"tickers": [{"base": "S1", "target": "USDT", "market": {"identifier": "binance"},
+                                         "is_stale": False, "is_anomaly": False}]}
+                return [bar(NOW - timedelta(minutes=m)) for m in (15, 10, 5)]
+        found = intervals(Fake(), [row(1)], NOW)
+        self.assertEqual(found["coin-1"]["status"], "available")
+        self.assertEqual(found["coin-1"]["market"]["quote"], "USDT")
+        self.assertEqual(intervals(Fake(), [row(1), row(2)], NOW), {})
+
+    def test_rate_limit_stops_further_provider_requests(self):
+        error = HTTPError(CG, 429, "rate limited", {}, None)
+        with patch("spot_discovery.urlopen", side_effect=error) as request, patch("spot_discovery.time.sleep"):
+            client = Client()
+            with self.assertRaises(RateLimited) as initial:
+                client.get(CG, "/coins/markets")
+            with self.assertRaises(RateLimited) as blocked:
+                client.get(CG, "/coins/markets")
+            self.assertEqual(initial.exception.code, 429)
+            self.assertIsNone(blocked.exception.code)
+            self.assertEqual(request.call_count, 1)
+        _, coverage = collect(Pages([HTTPError(CG, 403, "forbidden", {}, None)] * 4), NOW)
+        self.assertEqual(coverage["pages"][0]["httpStatus"], 403)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -3,6 +3,7 @@ const minute = 60_000;
 const workflows = 'https://api.github.com/repos/Achi1984/meridian/actions/workflows/';
 const fibonacci = {workflow: 'okx-fib-demo', key: 'okx_fib_clock', period: quarter, offset: 0};
 export const companionSchedules = [
+  ['spot-discovery', 5, 0],
   ['wallet-paper', 20, 2],
   ['btc-grid-paper', 15, 7],
   ['btc-compound-paper', 60, 8],
@@ -16,6 +17,7 @@ export function createFibClock({db, token, enabled = true, now = Date.now, reque
   const status = {state: enabled ? (db && token ? 'waiting' : 'unconfigured') : 'disabled', closeMs: null};
   let busy = false;
   let handled = -1;
+  const discovery = schedule.workflow === 'spot-discovery';
 
   async function tick() {
     if (!enabled || !db || !token || busy) return;
@@ -37,7 +39,9 @@ export function createFibClock({db, token, enabled = true, now = Date.now, reque
           return;
         }
         const {workflow_runs} = await recent.json();
-        if (workflow_runs.some(run => run.status !== 'completed' || run.conclusion === 'success')) {
+        const eligibleRuns = discovery ? workflow_runs.filter(run =>
+          run.head_branch === 'main' && ['schedule', 'workflow_dispatch'].includes(run.event)) : workflow_runs;
+        if (eligibleRuns.some(run => run.status !== 'completed' || run.conclusion === 'success')) {
           status.state = 'run_observed';
           status.closeMs = handled = slot;
           return;
@@ -60,7 +64,7 @@ export function createFibClock({db, token, enabled = true, now = Date.now, reque
         method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10_000),
         headers: {Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json',
           'Content-Type': 'application/json', 'X-GitHub-Api-Version': '2022-11-28'},
-        body: JSON.stringify({ref: 'main'})
+        body: JSON.stringify(discovery ? {ref: 'main', inputs: {slot_ms: String(slot)}} : {ref: 'main'})
       });
       status.state = response.ok ? 'accepted' : 'github_http_' + response.status;
     } catch {

@@ -22,7 +22,7 @@ def blob(repo, sha):
     return base64.b64decode(result["content"])
 
 
-def commit_files(repo, head, contents, headline):
+def commit_files(repo, head, contents, headline, deletions=()):
     mutation = """mutation($input:CreateCommitOnBranchInput!){
       createCommitOnBranch(input:$input){commit{oid}}}"""
     additions = [{"path": name, "contents": base64.b64encode(data).decode("ascii")}
@@ -30,6 +30,7 @@ def commit_files(repo, head, contents, headline):
     result = api("graphql", payload={"query": mutation, "variables": {"input": {
         "branch": {"repositoryNameWithOwner": repo, "branchName": BRANCH},
         "expectedHeadOid": head, "message": {"headline": headline},
-        "fileChanges": {"additions": additions},
+        "fileChanges": {"additions": additions, **({"deletions": [
+            {"path": name} for name in deletions]} if deletions else {})},
     }}})
     return result["data"]["createCommitOnBranch"]["commit"]["oid"]

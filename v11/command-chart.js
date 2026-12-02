@@ -3,6 +3,47 @@ const money=new Intl.NumberFormat('de-AT',{style:'currency',currency:'USD',curre
 const signed=new Intl.NumberFormat('de-AT',{signDisplay:'exceptZero',minimumFractionDigits:2,maximumFractionDigits:2});
 const stamp=t=>new Date(t).toLocaleString('de-AT',{timeZone:'Europe/Vienna',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
 
+const causeLabels=new Map([
+  ['SOURCE_UNAVAILABLE','Datenquelle nicht verfügbar'],
+  ['MARKET_DATA_UNAVAILABLE','Marktdaten nicht verfügbar'],
+  ['PIONEX_INCOMPLETE','Pionex-Bewertung unvollständig'],
+  ['LEDGER_INCOMPLETE','Ledger-Bestand unvollständig'],
+  ['LEDGER_PRICE_INCOMPLETE','Ledger-Kurse unvollständig'],
+  ['OKX_INCOMPLETE','OKX-Bewertung unvollständig'],
+  ['FX_INVALID','Wechselkurs ungültig'],
+  ['FX_STALE','Wechselkurs veraltet'],
+  ['VALUATION_INCOMPLETE','Gesamtbewertung unvollständig']
+]);
+
+export function archiveGapSummary(points,start,end){
+  const slots=new Map();
+  for(const [at,total,codes] of points){
+    if(at<start||at>end)continue;
+    const slot=Math.floor(at/STEP);
+    if(total!==null){
+      slots.set(slot,null);
+      continue;
+    }
+    if(slots.get(slot)===null)continue;
+    const reasons=slots.get(slot)??new Set();
+    if(Array.isArray(codes)){
+      for(const code of codes)if(causeLabels.has(code))reasons.add(code);
+    }
+    slots.set(slot,reasons);
+  }
+  let missing=0,incomplete=0,unknown=0,previous=null;
+  const counts=new Map();
+  for(const [slot,reasons] of slots){
+    if(previous!==null)missing+=slot-previous-1;
+    previous=slot;
+    if(reasons===null)continue;
+    incomplete++;
+    if(!reasons.size)unknown++;
+    for(const code of reasons)counts.set(code,(counts.get(code)??0)+1);
+  }
+  return {missing,incomplete,unknown,counts};
+}
+
 export function mountCommandChart(card,value,note,access,now) {
   const doc=card.ownerDocument;
   function element(tag,cls,text=''){
@@ -13,24 +54,56 @@ export function mountCommandChart(card,value,note,access,now) {
   const coverage=element('small','command-coverage');
   const canvas=element('canvas','command-trend');
   const detail=element('p','command-detail');
+  const diagnosis=element('details','command-gap-diagnosis');
+  const diagnosisTitle=element('summary','','Lücken im Archiv');
+  const causeNote=element('small','','Je Intervall können mehrere Ursachen vorliegen.');
+  const diagnosisList=element('ul','');
+  diagnosisList.style.cssText='padding:0 1rem 1rem 2rem;line-height:1.55';
+  diagnosis.hidden=true;
+  diagnosis.append(diagnosisTitle,diagnosisList,causeNote);
   const foot=element('small','command-stamp');
   const source=element('p','command-sources','Pionex · Ledger · OKX');
-  canvas.style.height='152px';
+  const chartHeight=180;
+  canvas.style.height=chartHeight+'px';
+  canvas.style.touchAction='pan-y';
   canvas.tabIndex=0;
   canvas.setAttribute('aria-label','Gesamtvermögen in USD. Mit Pfeiltasten Messpunkte auswählen.');
   canvas.setAttribute('role','img');
   detail.setAttribute('aria-live','polite');
   card.insertBefore(source,value.nextSibling);
-  card.append(change,ranges,coverage,canvas,detail,foot);
+  card.append(change,ranges,coverage,canvas,detail,diagnosis,foot);
   let days=7, points=[], live=null, missing=[], selected=null, controller=null, nextRead=0, failed=false;
   let visible=[], frame=null;
   for(const [n,label] of [[1,'24 h'],[7,'7 T'],[30,'30 T']]){
     const b=element('button','',label);b.type='button';b.dataset.days=String(n);
     b.onclick=()=>{days=n;selected=null;draw();};ranges.append(b);
   }
+  // Rebuild on archive refresh or range changes. Pointer inspection only redraws the plot.
+  let previousArchive=null,previousStart=null,previousEnd=null;
+  function showDiagnosis(start,end){
+    if(previousArchive===points && previousStart===start && previousEnd===end)return;
+    previousArchive=points;previousStart=start;previousEnd=end;
+    const {missing,incomplete,unknown,counts}=archiveGapSummary(points,start,end);
+    diagnosis.hidden=!(missing||incomplete);
+    if(diagnosis.hidden)diagnosis.open=false;
+    const lines=[];
+    if(missing)lines.push('Ohne Archiveintrag: '+missing);
+    causeNote.hidden=[...counts.values()].reduce((sum,n)=>sum+n,0)<=incomplete-unknown;
+    if(incomplete)lines.push('Bewertung unvollständig: '+incomplete);
+    for(const [code,label] of causeLabels){
+      if(counts.has(code))lines.push(label+': '+counts.get(code));
+    }
+    if(unknown)lines.push('Ursache unbekannt: '+unknown);
+    diagnosisTitle.textContent='Lücken im Archiv · '+(missing+incomplete)+' × 5 min';
+    diagnosisList.replaceChildren(...lines.map(text=>element('li','',text)));
+  }
   function draw(){
     if(!access.isUnlocked())return;
     const t=now(), start=t-days*DAY;
+    // Slot counts are limited to archived measurements inside the selected window.
+    const firstArchive=points.find(row=>row[0]>=start);
+    const lastArchive=points.findLast(row=>row[0]<=t);
+    showDiagnosis(firstArchive?.[0]??Infinity,lastArchive?.[0]??-Infinity);
     const archived=points.findLast(row=>row[1]!==null);
     const last=live && (!archived || live[0]>=archived[0]) ? live : archived;
     let rows=points;
@@ -67,7 +140,7 @@ export function mountCommandChart(card,value,note,access,now) {
       .filter(part=>!part.startsWith('0 ')).join(' ')||'< 1 min';
     coverage.textContent='Messzeitraum '+duration+' · Auswahl '+(days===1?'24 h':days+' T');
     change.title='Veränderung zwischen den vollständigen Bewertungen vom '+stamp(first[0])+' und '+stamp(end[0])+' Wien';
-    const w=Math.max(1,canvas.clientWidth),h=152,dpr=doc.defaultView.devicePixelRatio||1;
+    const w=Math.max(1,canvas.clientWidth),h=chartHeight,dpr=doc.defaultView.devicePixelRatio||1;
     canvas.width=w*dpr;canvas.height=h*dpr;
     const ctx=canvas.getContext('2d');ctx.scale(dpr,dpr);
     const from=first[0],to=end[0];
@@ -91,46 +164,46 @@ export function mountCommandChart(card,value,note,access,now) {
     ctx.fillStyle='#b9ccdc';ctx.fillText(label(from),left,h-7);
     ctx.textAlign='right';ctx.fillText(label(to),right,h-7);ctx.textAlign='left';
 
-    // Summarize actual measurements in time buckets. No segment crosses a missing archive slot.
-    const bucketMs=Math.max(STEP,Math.ceil(span/Math.max(1,Math.floor((right-left)/6))/STEP)*STEP);
-    let bucket=null,prev=null,gaps=0;
-    function flush(){
-      if(!bucket)return;
-      const xx=x(bucket.last[0]);
-      ctx.strokeStyle='#83cfff';ctx.fillStyle='#9adaff';ctx.lineWidth=2;
-      if(prev){
-        ctx.beginPath();ctx.moveTo(x(prev[0]),y(prev[1]));ctx.lineTo(xx,y(bucket.last[1]));ctx.stroke();
+    // Each run contains consecutive valuation slots. Separate paths keep outages visible.
+    let previous=null,runLength=0,gaps=0;
+    ctx.strokeStyle='#83cfff';ctx.fillStyle='#9adaff';ctx.lineWidth=1.8;
+    ctx.lineJoin='round';
+    function finishRun(){
+      if(runLength>1)ctx.stroke();
+      if(runLength===1){
+        ctx.beginPath();ctx.arc(x(previous[0]),y(previous[1]),1.6,0,Math.PI*2);ctx.fill();
       }
-      if(bucket.high>bucket.low){
-        ctx.strokeStyle='#649ab7';ctx.lineWidth=2.5;
-        ctx.beginPath();ctx.moveTo(xx,y(bucket.low));ctx.lineTo(xx,y(bucket.high));ctx.stroke();
-      }
-      if(!prev || bucket.last===end){ctx.beginPath();ctx.arc(xx,y(bucket.last[1]),2,0,Math.PI*2);ctx.fill();}
-      prev=bucket.last;bucket=null;
+      runLength=0;
     }
-    let previousAt=null;
     for(const point of rows){
       const [at,v]=point;
       if(at<from||at>to)continue;
-      if(v===null || previousAt!==null && Math.floor(at/STEP)-Math.floor(previousAt/STEP)>1){
-        flush();
-        if(prev)gaps++;
-        prev=null;previousAt=null;
+      if(v===null){
+        finishRun();
+        continue;
       }
-      if(v===null)continue;
-      const index=Math.floor((at-from)/bucketMs);
-      if(bucket?.index!==index){flush();bucket={index,low:v,high:v,last:point};}
-      bucket.low=Math.min(bucket.low,v);bucket.high=Math.max(bucket.high,v);
-      bucket.last=point;previousAt=at;
+      if(runLength && Math.floor(at/STEP)-Math.floor(previous[0]/STEP)>1)finishRun();
+      if(runLength)ctx.lineTo(x(at),y(v));
+      else{
+        if(previous)gaps++;
+        ctx.beginPath();ctx.moveTo(x(at),y(v));
+      }
+      previous=point;
+      runLength++;
     }
-    flush();
+    finishRun();
     const focus=visible.find(r=>r[0]===selected);
+    const marker=focus||end;
     if(focus){
-      ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x(focus[0]),y(focus[1]),4,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle='#71859a';ctx.lineWidth=1;
+      ctx.beginPath();ctx.moveTo(x(focus[0]),top);ctx.lineTo(x(focus[0]),bottom);ctx.stroke();
     }
+    ctx.fillStyle=focus?'#fff':'#9adaff';
+    ctx.beginPath();ctx.arc(x(marker[0]),y(marker[1]),3.4,0,Math.PI*2);ctx.fill();
     detail.textContent=focus?stamp(focus[0])+' Wien · '+money.format(focus[1]):
-      (bucketMs>STEP?'Spanne und letzter Wert je '+Math.round(bucketMs/60000)+' min':'Messwerte je 5 min')+
-      (gaps?' · '+gaps+(gaps===1?' Datenlücke':' Datenlücken'):'')+(failed?' · Aktualisierung fehlgeschlagen':'');
+      'Tief '+money.format(min)+' · Hoch '+money.format(max);
+    if(gaps)detail.textContent+=' · '+gaps+(gaps===1?' Datenlücke':' Datenlücken');
+    if(failed)detail.textContent+=' · Aktualisierung fehlgeschlagen';
 
   }
   function inspect(e){
@@ -165,6 +238,8 @@ export function mountCommandChart(card,value,note,access,now) {
   }
   function clear(){
     controller?.abort();controller=null;points=[];visible=[];live=null;selected=null;frame=null;nextRead=0;failed=false;change.title='';
+    previousArchive=null;previousStart=null;previousEnd=null;
+    diagnosis.open=false;diagnosis.hidden=true;diagnosisTitle.textContent='Lücken im Archiv';diagnosisList.replaceChildren();
     value.textContent='—';change.textContent='';detail.textContent='';coverage.textContent='';foot.textContent='';note.textContent='';canvas.width=1;canvas.hidden=true;
   }
   const observer=new ResizeObserver(()=>draw());observer.observe(card);

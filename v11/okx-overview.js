@@ -504,13 +504,79 @@ export function gridRows(report,previous){
   if(report.decemberWindow)rows.push(decemberGridStudy(report.decemberWindow,previous));
   return rows;
 }
-function carryRows(report,previous){
+function carryValue(value){
+  try{return number(value);}catch{return null;}
+}
+function carryMetric(name,pnl,detail,breakdown,benchmarks,key,previous){
+  const metric=document.createElement('div');
+  metric.className='okx-metric';
+  const title=document.createElement('strong');
+  title.textContent=name;
+  const value=document.createElement('strong');
+  if(pnl===null){
+    value.textContent='PnL nicht verfügbar';
+  }else{
+    value.textContent='PnL '+amount.format(pnl)+' USDT';
+    value.title=amount.format(pnl)+' USDT';
+    value.className=pnl>0?'paper-gain':pnl<0?'paper-loss':'';
+  }
+  const notes=[detail,breakdown,benchmarks].map(text=>{
+    const note=document.createElement('small');
+    note.style.flexBasis='100%';
+    note.textContent=text;
+    return note;
+  });
+  const audit=document.createElement('details');
+  audit.className='okx-comparison carry-accounting';
+  audit.dataset.account=key;
+  audit.open=previous?.querySelector('.carry-accounting[data-account="'+key+'"]')?.open===true;
+  const summary=document.createElement('summary');
+  summary.textContent='Funding und Modellkosten';
+  audit.append(summary,notes[1]);
+  metric.append(title,value,notes[0],audit,notes[2]);
+  return metric;
+}
+export function carryRows(report,previous){
   const active=[], cash=[];
   for(const [key,name] of [['always','Durchgehend abgesichert'],['filtered','Mit Funding-Filter']]){
-    const a=report.accounts[key];
-    const open=number(a.quantity)>0;
-    const metric=row(name,number(a.pnl),'USDT',(open?'BTC Spot + Short':'Cash')+
-      ' · Konto '+money.format(number(a.equity))+' USDT · '+count(a.settlementsHeld)+' Funding-Abrechnungen');
+    const a=report.accounts?.[key]??{};
+    const planned=report.phase==='planned';
+    const quantity=planned?null:carryValue(a.quantity),open=quantity===null||quantity>0;
+    const funding=carryValue(a.funding),basis=carryValue(a.basis),costs=carryValue(a.costs);
+    const exitReserve=carryValue(a.exitReserve),pnl=planned?null:carryValue(a.pnl);
+    const equity=planned?null:carryValue(a.equity);
+    const cashBenchmark=carryValue(a.cashBenchmark),holdBenchmark=carryValue(a.holdBenchmark);
+    const components=[funding,basis,costs,exitReserve];
+    const reconciled=components.every(value=>value!==null)?funding+basis-costs-exitReserve:null;
+    const consistent=reconciled!==null&&pnl!==null&&
+      Math.abs(reconciled-pnl)<=1e-12*Math.max(1,Math.abs(reconciled),Math.abs(pnl));
+    const cashPnl=equity!==null&&cashBenchmark!==null?equity-cashBenchmark:null;
+    const benchmarkConsistent=cashPnl!==null&&pnl!==null&&
+      Math.abs(cashPnl-pnl)<=1e-12*Math.max(1,Math.abs(cashPnl),Math.abs(pnl));
+    const missing=[quantity,...components,pnl,equity,cashBenchmark,holdBenchmark].some(value=>value===null);
+    const reasons=[];
+    if(planned)reasons.push('geplant');
+    if(missing)reasons.push('Werte fehlen');
+    if(reconciled!==null&&pnl!==null&&!consistent)reasons.push('Modellabgleich widersprüchlich');
+    if(cashPnl!==null&&pnl!==null&&!benchmarkConsistent)reasons.push('Kontowert/Cash/PnL widersprüchlich');
+    const status=reasons.length?'Abdeckung unvollständig · '+reasons.join(', '):'Abgleich vollständig';
+    const shown=(value,unsigned=false)=>value===null?'nicht verfügbar':
+      (unsigned?amount.format(value).replace(/^\+/,''):amount.format(value))+' USDT';
+    const detail=(quantity===null?'Positionsstatus unbekannt':open?'BTC Spot + Short':'Cash')+
+      ' · Konto '+(equity===null?'nicht verfügbar':money.format(equity)+' USDT')+
+      ' · '+(!planned&&Number.isSafeInteger(a.settlementsHeld)&&a.settlementsHeld>=0?a.settlementsHeld:'unbekannt')+
+      ' Funding-Abrechnungen';
+    const accounting='Kumuliert · Funding '+shown(funding)+' · Basis '+shown(basis)+
+      ' · angefallene Modellkosten '+shown(costs,true)+
+      ' · geschätzte Liquidationskosten auf offenen Beinen '+shown(exitReserve,true)+
+      ' · Abgleich (Funding + Basis − Kosten − Exitreserve) '+shown(reconciled)+
+      ' · berichteter PnL '+shown(pnl)+' · '+status;
+    const comparison=benchmarkConsistent
+      ?'Abstand zum Cash-Benchmark '+shown(cashPnl)+' · zum BTC-Halten '+shown(equity===null||holdBenchmark===null?null:equity-holdBenchmark)
+      :cashPnl!==null&&pnl!==null
+        ?'Benchmarkvergleich nicht verfügbar · Kontowert, Cash-Benchmark und berichteter PnL nicht konsistent'
+        :'Benchmarkvergleich nicht verfügbar · erforderliche Kontowerte fehlen';
+    const metric=carryMetric(name,pnl,detail,accounting,comparison,key,previous);
     (open?active:cash).push(metric);
   }
   if(!active.length || !cash.length)return [...active,...cash];
@@ -522,6 +588,67 @@ function carryRows(report,previous){
   details.append(summary,...cash);
   return [...active,details];
 }
+function carryBookLines(report){
+  const {config,createdAt,start,armedAt,counts,slots}=report;
+  const validTime=value=>Number.isSafeInteger(value)&&value>0&&value<=8640000000000000;
+  if(config?.version!==1||config.spot!=='BTC-USDT'||config.swap!=='BTC-USDT-SWAP'||
+      !validTime(start)||!validTime(createdAt)||
+      (armedAt!==null&&(!validTime(armedAt)||armedAt<createdAt))||!Array.isArray(slots))throw Error('book report');
+  const expected=count(counts.expectedDecisions);
+  if(slots.length!==expected||(expected>0&&armedAt===null))throw Error('observation count');
+  const clockLabel=at=>localTime.format(at)+' Wien';
+  if(!expected)return [
+    armedAt===null?'Aktivierung ausstehend':'Erste Beobachtung ausstehend',
+    'Geplanter erster Termin '+clockLabel(start)
+  ];
+  const last=slots.at(-1)?.slot;
+  if(!validTime(last)||last<start)throw Error('observation time');
+  const pairs=count(counts.validPairs),actions=count(counts.eligibleActions),missed=count(counts.missedSlots);
+  const matched=count(counts.matchedActions),partial=count(counts.partialCoverage);
+  const unresolved=count(counts.unresolvedDecisions),references=count(counts.unresolvedReferences);
+  if(pairs+missed>expected||missed>unresolved||actions>expected||matched+partial>actions||matched+partial>pairs||
+      unresolved>expected||references>unresolved)throw Error('observation coverage');
+  return [
+    'Gültige Kurspaare '+pairs+' / '+expected+' Termine · letzter Termin '+clockLabel(last),
+    'Modellaktionen '+actions+' · davon vollständig abgedeckt '+matched+' · teilweise '+partial,
+    'Ungeklärte Termine '+unresolved+' · ohne bestätigte Referenz '+references+' · Erfassungsfenster verpasst '+missed
+  ];
+}
+
+export function mountCarryBookObserver(section){
+  const details=document.createElement('details');
+  details.className='okx-comparison carry-books';
+  const heading=document.createElement('summary');
+  heading.textContent='OKX-Orderbuch · Kursbeobachtung';
+  const body=document.createElement('div');
+  body.className='okx-body';
+  details.append(heading,body);
+  section.append(details);
+  let busy=false,nextRead=0;
+  function show(lines){
+    body.replaceChildren(...lines.map(text=>{
+      const line=document.createElement('small');line.textContent=text;return line;
+    }));
+  }
+  async function refresh(){
+    if(!section.open||!details.open||document.hidden||busy||Date.now()<nextRead)return;
+    busy=true;nextRead=Date.now()+60000;
+    try{
+      if(!body.childElementCount)show(['Beobachterbericht wird geladen …']);
+      const response=await fetch(source+'btc-carry-book-observer-report.json?ref=paper-dashboard-data',{
+        credentials:'omit',cache:'no-store',headers:{Accept:'application/vnd.github.raw+json'},signal:AbortSignal.timeout(10000)
+      });
+      if(response.status===404){show(['Noch kein Beobachterbericht veröffentlicht.']);return;}
+      if(!response.ok)throw Error('observer response');
+      show(carryBookLines(await response.json()));
+    }catch{show(['Beobachterbericht derzeit nicht lesbar.']);}
+    finally{busy=false;}
+  }
+  details.addEventListener('toggle',refresh);
+  section.addEventListener('toggle',refresh);
+  return refresh;
+}
+
 function swingRows(report, previous){
   function element(tag, text, className){
     const node=document.createElement(tag);
@@ -839,6 +966,45 @@ export function macdRows(report){
     row('Buy-and-Hold · Modell',holdNet,'USDT','MACD minus Buy-and-Hold '+signedMoney.format(strategyNet-holdNet)+' USDT · vor Funding'),note];
 }
 
+function studyNote(text){
+  const note=document.createElement('p');
+  note.textContent=text;
+  return note;
+}
+
+function studyWindow(report){
+  if(!Number.isSafeInteger(report.start)||!Number.isSafeInteger(report.end)||report.start>=report.end)throw Error('study window');
+  return localTime.format(report.start)+' bis '+localTime.format(report.end)+' Wien';
+}
+
+function pairedModelResults(controlName,challengerName,control,challenger,currency){
+  if(![control,challenger].every(Number.isFinite))throw Error('paired results');
+  return [row(controlName,control,currency,'Modell nach Gebühren · vor Funding'),
+    row(challengerName,challenger,currency,'Differenz zur Kontrolle '+signedMoney.format(challenger-control)+' '+currency+' · vor Funding')];
+}
+
+export function fibConfirmationRows(report){
+  if(report.study!=='fib-confirmation-15m-v1'||report.currency!=='USD')throw Error('unexpected Fib study');
+  const {candidates,confirmed,paired,unresolved,skipped,immediateNetUSD,confirmedNetUSD}=report.summary;
+  [candidates,confirmed,paired,unresolved,skipped].forEach(count);
+  if(confirmed>candidates||paired>candidates)throw Error('Fib sample');
+  const rows=[studyNote(studyWindow(report)+' · '+candidates+' von mindestens 50 Signalen · '+confirmed+' von mindestens 20 bestätigten Einstiegen'),
+    studyNote(paired+' abgeschlossene Vergleiche · '+skipped+' übersprungen · '+unresolved+' ungeklärt'+
+      (report.missedBars===undefined?'':' · '+count(report.missedBars)+' verpasste Kerzen'))];
+  if(paired)rows.push(...pairedModelResults('Sofortiger Einstieg','Bestätigter Einstieg',immediateNetUSD,confirmedNetUSD,'USD'));
+  return rows;
+}
+
+export function macdTrendRows(report){
+  if(report.study!=='btc-macd-4h-trend-v1')throw Error('unexpected MACD trend study');
+  const n=count(report.completedIntervals), accepted=count(report.acceptedIntervals);
+  if(accepted>n)throw Error('MACD sample');
+  const rows=[studyNote(studyWindow(report)+' · '+count(report.observedBars)+' beobachtete Kerzen · '+count(report.missedBars)+' verpasst'),
+    studyNote(n+' von mindestens 30 abgeschlossenen Vergleichen · '+accepted+' mit Trendfreigabe · '+count(report.unresolvedIntervals)+' ungeklärt')];
+  if(n)rows.push(...pairedModelResults('MACD ohne Filter','MACD mit Trendfilter',report.controlNetBeforeFunding,report.filteredNetBeforeFunding,'USDT'));
+  return rows;
+}
+
 export function createOkxOverview(fibonacci){
   const root=document.createElement('section');
   root.id='okx-overview';
@@ -849,6 +1015,8 @@ export function createOkxOverview(fibonacci){
   const groups=[
     ['Wallet-Trader · Paper','wallet-paper',walletRows,60],
     ['BTC Fib-Swing-Compounder · Paper','fib-swing-paper',swingRows,120],
+    ['BTC Fib · Einstiegsbestätigung · Paper','fib-confirmation-forward',fibConfirmationRows,45],
+    ['BTC MACD · Vierstunden-Trendfilter · Paper','btc-macd-trend-paper',macdTrendRows,45],
     ['BTC MACD · 15 min · Paper','btc-macd-forward',macdRows,30],
     ['BTC Volumen-Scalper · Paper','btc-scalp-paper',scalpRows,45],
     ['BTC Volumen-Daytrader · Paper','short-radar',daytraderRows,45],
@@ -860,38 +1028,107 @@ export function createOkxOverview(fibonacci){
   ];
   const positions=document.createElement('h3');
   positions.textContent='Offene Positionen';
+  const focusHeading=document.createElement('h3');
+  focusHeading.textContent='Im Fokus';
+  const research=document.createElement('p');
+  research.className='okx-research';
+  for(const [id,title,url] of [
+    ['focus-lowvol','LowVol V2 · Wochenerfassung','https://github.com/Achi1984/meridian/issues/1867'],
+    ['focus-short-retest','15-Minuten-Short-Retest · neuer Paper-Vergleich','https://github.com/Achi1984/meridian/issues/1868']
+  ]){
+    const link=document.createElement('a');
+    link.id=id;link.href=url;link.textContent=title;
+    research.append(link);
+  }
   const others=document.createElement('h3');
-  others.textContent='Weitere Strategien';
-  positions.hidden=others.hidden=true;
-  root.append(positions,others);
+  others.textContent='Weitere Beobachtungen';
+  const archive=document.createElement('details');
+  archive.id='strategy-archive';
+  archive.className='card';
+  const archiveTitle=document.createElement('summary');
+  archiveTitle.textContent='Strategiearchiv';
+  const archivedModels=document.createElement('div');
+  archivedModels.id='okx-archived-models';
+  archive.append(archiveTitle,archivedModels);
+  root.append(positions,focusHeading,research,others,archive);
+  const parkedFiles=new Set(['wallet-paper','btc-scalp-paper','btc-compound-paper','fib-swing-paper']);
   const css=document.createElement('style');
   css.textContent=`
-    #okx-overview .okx-metric{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:3px 8px;padding:7px 0;border-bottom:1px solid var(--line,#334155)}
-    #okx-overview .okx-metric>strong:nth-child(2){text-align:right;font-variant-numeric:tabular-nums}
-    #okx-overview .okx-metric>small{grid-column:1/-1}
-    #okx-overview details.card>summary.okx-head{display:grid;grid-template-columns:minmax(0,1fr) 1rem;align-content:center;align-items:center;gap:3px 8px;cursor:pointer;min-height:48px;text-transform:none;letter-spacing:normal}
-    #okx-overview details.card>summary.okx-head::after{content:'▾';grid-column:2;grid-row:1/3;color:#aac0d5;font-size:.95rem}
-    #okx-overview details.card[open]>summary.okx-head::after{content:'▴'}
-    #okx-overview .okx-head::-webkit-details-marker{display:none}
-    #okx-overview .okx-head>strong{font-size:1rem}
-    #okx-overview details.card>.okx-head>small{grid-column:1;display:block;font:400 .82rem/1.35 system-ui;color:#b8c7d7}
-    #okx-overview details.card>.okx-head>small span{font:inherit}
-    #okx-overview .okx-head>small::before{content:'';display:inline-block;width:.55em;height:.55em;background:var(--status-tone,#94a3b8);border-radius:50%;margin-right:.45em}
-    #okx-overview .okx-comparison>summary{cursor:pointer;min-height:44px;align-content:center}
-    #okx-overview .okx-quality{color:#f3c680}
-    @media(max-width:600px){#okx-overview>.card{padding:10px 12px;margin-block:6px}#okx-overview>.card h2{margin-block:4px 8px}#okx-overview .okx-metric{font-size:.94rem}body:has(#nav [data-v="strategies"][aria-current="page"]) #version-toggle{font-size:.75rem;padding:4px 8px;min-height:44px}}
+    :is(#okx-overview,#okx-archived-models) .okx-metric{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:3px 8px;padding:7px 0;border-bottom:1px solid var(--line,#334155)}
+    :is(#okx-overview,#okx-archived-models) .okx-metric>strong:nth-child(2){text-align:right;font-variant-numeric:tabular-nums}
+    :is(#okx-overview,#okx-archived-models) .okx-metric>small{grid-column:1/-1}
+    :is(#okx-overview,#okx-archived-models) details.card>summary.okx-head{display:grid;grid-template-columns:minmax(0,1fr) 1rem;align-content:center;align-items:center;gap:3px 8px;cursor:pointer;min-height:48px;text-transform:none;letter-spacing:normal}
+    :is(#okx-overview,#okx-archived-models) details.card>summary.okx-head::after{content:'▾';grid-column:2;grid-row:1/3;color:#aac0d5;font-size:.95rem}
+    :is(#okx-overview,#okx-archived-models) details.card[open]>summary.okx-head::after{content:'▴'}
+    :is(#okx-overview,#okx-archived-models) .okx-head::-webkit-details-marker{display:none}
+    :is(#okx-overview,#okx-archived-models) .okx-head>strong{font-size:1rem}
+    :is(#okx-overview,#okx-archived-models) details.card>.okx-head>small{grid-column:1;display:block;font:400 .82rem/1.35 system-ui;color:#b8c7d7}
+    :is(#okx-overview,#okx-archived-models) details.card>.okx-head>small span{font:inherit}
+    :is(#okx-overview,#okx-archived-models) .okx-head>small::before{content:'';display:inline-block;width:.55em;height:.55em;background:var(--status-tone,#94a3b8);border-radius:50%;margin-right:.45em}
+    :is(#okx-overview,#okx-archived-models) .okx-comparison>summary{cursor:pointer;min-height:44px;align-content:center}
+    :is(#okx-overview,#okx-archived-models) details.card>summary.okx-head{padding:9px 13px;margin:0;line-height:1.3}
+    :is(#okx-overview,#okx-archived-models)>details.card{padding:0;margin-block:6px;border-radius:12px}
+    :is(#okx-overview,#okx-archived-models) details.card>.okx-body{border-top:1px solid var(--line);padding:4px 13px 10px}
+    :is(#okx-overview,#okx-archived-models) .okx-body>small{display:block;line-height:1.45;margin-block:4px}
+    :is(#okx-overview,#okx-archived-models) .okx-metric{grid-template-columns:minmax(0,1fr) auto;align-items:baseline}
+    :is(#okx-overview,#okx-archived-models) .carry-accounting{grid-column:1/-1;margin:4px 0}
+    :is(#okx-overview,#okx-archived-models) .carry-accounting>small{display:block;padding:0 12px 10px;line-height:1.5}
+    :is(#okx-overview,#okx-archived-models) .okx-summary-result{display:block;font-variant-numeric:tabular-nums;transform:none}
+    :is(#okx-overview,#okx-archived-models) details.card>.okx-head>small .okx-summary-result{font-weight:650}
+    :is(#okx-overview,#okx-archived-models) .okx-body>small+small{margin-top:5px}
+    :is(#okx-overview,#okx-archived-models) .carry-books{margin:4px 12px 10px}
+    :is(#okx-overview,#okx-archived-models) .carry-books>.okx-body{padding:0 12px 8px}
+    :is(#okx-overview,#okx-archived-models) .okx-quality{color:#f3c680}
+    #okx-overview .okx-research{margin:6px 0}
+    #okx-overview .okx-research a{display:flex;align-items:center;min-height:44px}
+    #strategy-archive>summary{min-height:48px;cursor:pointer;align-content:center}
+    #strategy-archive>.card>summary{font-size:1rem;letter-spacing:0}
+    @media(max-width:600px){
+      #strategy-archive>details.card{padding:0 14px;margin:8px 0}
+      #strategy-archive>details.card[open]{padding-bottom:12px}
+      #strategy-archive>details.card>summary{
+        display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:center;gap:2px 12px;
+        margin-inline:-14px;padding:10px 14px!important;min-height:56px!important
+      }
+      #strategy-archive>details.card>summary::after{
+        content:"";grid-column:2;grid-row:1 / span 2;align-self:center;
+        width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;
+        transform:rotate(45deg);margin:-4px 3px 0 0
+      }
+      #strategy-archive>details.card[open]>summary::after{transform:rotate(225deg);margin-top:4px}
+      #strategy-archive>details.card>summary:focus-visible{outline-offset:-3px}
+      #view-strategies>#strategy-archive.card{padding-inline:0;border-inline:0}
+      #view-strategies>#strategy-archive.card>summary{margin-inline:0}
+    }
+    @media(max-width:600px){#okx-overview>.card{padding:10px 12px;margin-block:6px}#okx-overview>.card h2{margin-block:4px 8px}:is(#okx-overview,#okx-archived-models) .okx-metric{font-size:.94rem}body:has(#nav [data-v="strategies"][aria-current="page"]) #version-toggle{font-size:.75rem;padding:4px 8px;min-height:44px}}
   `;
   root.prepend(css);
   const cards=[];
   function prioritize(){
     const all=[fibonacci,...cards];
     const open=all.filter(card=>card.dataset.openPosition==='true');
-    positions.hidden=others.hidden=!open.length;
-    const ordered=[positions,...open,others,...all.filter(card=>!open.includes(card))];
+    positions.hidden=!open.length;
+    const focus=[root.querySelector('#overview-btc-grid-paper'),fibonacci].filter(Boolean);
+    const remaining=all.filter(card=>!open.includes(card));
+    const parked=remaining.filter(card=>card.dataset.parked==='true');
+    const active=remaining.filter(card=>!parked.includes(card)&&!focus.includes(card));
+    const ordered=[positions,...open,focusHeading,...focus.filter(card=>!open.includes(card)),research,others,...active];
+    const focused=document.activeElement;
+    const focusCard=all.find(card=>card.contains(focused));
     let previous=heading;
     for(const card of ordered){
       if(previous.nextElementSibling!==card)previous.after(card);
       previous=card;
+    }
+    let prior=null;
+    for(const card of parked){
+      const next=prior?prior.nextElementSibling:archivedModels.firstElementChild;
+      if(next!==card)archivedModels.insertBefore(card,next);
+      prior=card;
+    }
+    if(focusCard && document.activeElement!==focused){
+      if(archivedModels.contains(focusCard))archive.open=true;
+      focused.focus({preventScroll:true});
     }
   }
   fibonacci.addEventListener('fib-positions',prioritize);
@@ -899,6 +1136,7 @@ export function createOkxOverview(fibonacci){
     const section=document.createElement('details');
     section.id='overview-'+file;
     section.className='card';
+    if(parkedFiles.has(file))section.dataset.parked='true';
     const head=document.createElement('summary');
     head.className='okx-head';
     const name=document.createElement('strong');
@@ -906,16 +1144,20 @@ export function createOkxOverview(fibonacci){
     const status=document.createElement('small');
     status.textContent='Daten werden geladen …';
     const rows=document.createElement('div');
+    rows.className='okx-body';
     head.append(name,status);
     section.append(head,rows);
+    const refreshBooks=render===carryRows?mountCarryBookObserver(section):null;
     root.append(section);
     cards.push(section);
     return async()=>{
+      if(refreshBooks)void refreshBooks();
       try{
         const response=await fetch(source+file+'.json?ref=paper-dashboard-data',{
           credentials:'omit',cache:'no-store',headers:{Accept:'application/vnd.github.raw+json'},signal:AbortSignal.timeout(10000)
         });
-        if(render===macdRows&&response.status===404){
+        const pairedStudy=render===fibConfirmationRows||render===macdTrendRows;
+        if((pairedStudy||render===macdRows)&&response.status===404){
           delete section.dataset.openPosition;
           status.textContent='Noch kein Paperbericht';
           status.style.removeProperty('--status-tone');
@@ -927,7 +1169,20 @@ export function createOkxOverview(fibonacci){
         const time=typeof report.asOf==='number'?report.asOf:Date.parse(report.asOf);
         if(!Number.isFinite(time)||time>Date.now()+60000)throw Error('timestamp');
         let label,light;
-        if(render===macdRows){
+        if(pairedStudy){
+          const phase=render===fibConfirmationRows?report.status:report.phase;
+          if(phase==='complete'){
+            light='🔴';label='Vergleichszeitraum beendet';
+            const belowMinimum=render===fibConfirmationRows
+              ? report.summary.candidates<50||report.summary.confirmed<20
+              : report.completedIntervals<30;
+            if(belowMinimum)label+=' · Stichprobe zu klein';
+          }
+          else if(phase!=='collecting')throw Error('study phase');
+          else if(Date.now()-time>maxMinutes*60000){light='🟡';label='Stand veraltet';}
+          else if(time<report.start){light='🟡';label='Wartet auf erste Beobachtung';}
+          else{light='🟢';label='Sammelt Vergleichsdaten';}
+        }else if(render===macdRows){
           [light,label]=macdStatus(report,Date.now(),maxMinutes);
         }else if(render===daytraderRows){
           const trend=report.marketTrend;
@@ -959,7 +1214,6 @@ export function createOkxOverview(fibonacci){
           'okx-rejection-paper':report.historyFilter?.open || report.control?.open,
           'btc-funding-carry':Object.values(report.accounts??{}).some(a=>a.quantity>0)
         }[file];
-        if(section.dataset.openPosition===undefined && openPosition)section.open=true;
         section.dataset.openPosition=String(Boolean(openPosition));
         if(swingFocus)rows.querySelector('[data-arm="'+swingFocus+'"] > summary')?.focus({preventScroll:true});
         if(focused)rows.querySelector('[data-side="'+focused+'"] > summary')?.focus({preventScroll:true});
@@ -976,23 +1230,37 @@ export function createOkxOverview(fibonacci){
         status.title='Bericht '+localTime.format(time)+' Wien';
         const updated=viennaDay.format(time)===viennaDay.format(Date.now())?clock.format(time):localTime.format(time);
         status.textContent=label+(openPosition?' · Position offen':'')+' · '+updated;
+        let result=null,caption='';
         if(render===scalpRows){
-          const net=number(report.balance)-1000;
+          result=number(report.balance)-1000;
+          caption='Realisiert';
+        }else if(render===macdRows && openPosition){
+          const strategy=report.comparison.modeled.crossover;
+          result=number(strategy.netPnl);
+          caption=(strategy.openSide===1?'Long':'Short')+' · Modell-PnL vor Funding';
+        }else if(render===carryRows && openPosition){
+          const active=Object.values(report.accounts).filter(a=>a.quantity>0);
+          if(active.length===1){
+            result=carryValue(active[0].pnl);
+            caption='Spot + Short · Modell-PnL';
+          }
+        }
+        if(result!==null){
           const pnl=document.createElement('span');
-          pnl.className=net<0?'paper-loss':net>0?'paper-gain':'';
-          pnl.style.cssText='display:inline-block;white-space:nowrap;margin-inline-start:.5em';
-          pnl.textContent=signedMoney.format(net)+' USDT realisiert';
+          const tone=result<0?' paper-loss':result>0?' paper-gain':'';
+          pnl.className='okx-summary-result'+tone;
+          pnl.textContent=caption+' '+signedMoney.format(result)+' USDT';
           status.append(pnl);
         }
         if(coverage){const audit=document.createElement('small');audit.textContent=coverage.slice(3);rows.append(audit);}
       }catch{
-        delete section.dataset.openPosition;
         status.style.removeProperty('--status-tone');
-        status.textContent='Bericht nicht verfügbar';
+        status.textContent=section.dataset.openPosition==='true'?'Bericht nicht verfügbar · zuletzt Position offen':'Bericht nicht verfügbar';
         rows.replaceChildren();
       }
     };
   });
+  prioritize();
   let busy=false;
   async function refresh(){
     if(busy||document.hidden||!root.getClientRects().length)return;
