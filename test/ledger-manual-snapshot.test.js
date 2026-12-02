@@ -50,6 +50,22 @@ test('USDT is valued directly in its own unit without an exchange quote',()=>{
   assert.equal(buildLedgerManualModel(account,{now}).total,12.34);
 });
 const response=(data,status=200)=>new Response(JSON.stringify(data),{status});
+test('client uses the unpriced Ledger total when all positive holdings are USDT',async()=>{
+  const states=[],requests=[];
+  const client=createLedgerManualClient({getToken:()=>'read-fixture',now:()=>now,onChange:s=>states.push(s),
+    fetchImpl:async url=>{requests.push(url);return response({},503);}});
+  const holdings=[{symbol:'USDT',quantity:'10'},{symbol:'BTC',quantity:'0'}];
+  const payload={private:true,data:{privateRevision:1,portfolio:{ledgerManualSnapshot:{...snapshot(),holdings}}}};
+  await client.load(payload);
+  assert.equal(requests.length,0);
+  assert.equal(states.at(-1).model.total,10);
+  assert.equal(states.at(-1).model.priceExpiresAt,null);
+  holdings[1].quantity='1';
+  await client.load(payload);
+  assert.equal(requests.length,1);
+  assert.equal(states.at(-1).model.total,null);
+  client.dispose();
+});
 test('public quote request carries no credential; private save needs explicit separate key and fresh revision',async()=>{
   const calls=[],states=[];const c=createLedgerManualClient({getToken:()=> 'read-fixture',now:()=>now,onChange:s=>states.push(s),fetchImpl:async(url,opts)=>{
     calls.push({url,...opts});if(url.includes('ticker')){assert.equal(opts.headers.authorization,undefined);return response([{symbol:'BTCUSDT',price:'100'}]);}
@@ -84,7 +100,11 @@ test('Ledger UI separates quantities and prices, only explicit submit writes, lo
   emit({status:'unavailable'});assert.match(root.textContent,/konnte nicht geladen oder geprüft/);assert.doesNotMatch(root.textContent,/Noch kein manueller/);
   emit({status:'ready',model:buildLedgerManualModel(snapshot(),{tickers:[{symbol:'BTCUSDT',price:'100'}],pricesAt:now,now})});
   assert.match(root.textContent,/20,00 USDT/);assert.match(root.textContent,/kein Gesamtvermögen/);
+  emit({status:'ready',model:buildLedgerManualModel({...snapshot(),holdings:[{symbol:'USDT',quantity:'10'}]},{now})});
+  assert.match(root.textContent,/kein Coin-Kurs erforderlich/);
+  assert.doesNotMatch(root.textContent,/Keine frischen vollständigen Bewertungskurse/);
   qty.value='BTC;0.2';date.value='2026-01-01T01:00';key.value='write-fixture';form.events.submit({preventDefault(){}});
   assert.equal(saves,1);assert.equal(key.value,'');qty.value='BTC;0.3';key.value='secret-fixture';clear();
   assert.equal(qty.value,'');assert.equal(key.value,'');assert.equal(date.value,'');assert.doesNotMatch(root.textContent,/20,00 USDT/);view.dispose();
 });
+

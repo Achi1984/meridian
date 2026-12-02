@@ -42,6 +42,42 @@ test('capture retries an incomplete slot and skips a completed slot',async t=>{
   assert.equal(JSON.parse(attempts[1][2]).total,300);
 });
 
+test('cash-only Ledger capture skips coin tickers but still requires current USD conversion',async t=>{
+  const now=1800000010000;
+  t.mock.method(Date,'now',()=>now);
+  const stamp=new Date(now).toISOString();
+  const holdings=[{symbol:'USDT',quantity:'10'},{symbol:'BTC',quantity:'0'}];
+  const data={portfolio:{ledgerManualSnapshot:{source:'USER_MANUAL_SNAPSHOT',observedAt:stamp,holdings},
+    manualVenueBalances:[{venue:'OKX',source:'OKX_READ_API_ASSET_VALUATION',valueUsd:4,updatedAt:stamp}]},
+    pionexAccountSync:{status:'OK'},pionexAccount:{walletStatus:'OK',updatedAt:stamp,wallet:{totalInUsdt:100}}};
+  let fxTime=stamp, tickerRequests=0, fxRequests=0;
+  t.mock.method(globalThis,'fetch',async url=>{
+    if(url.includes('coinbase')){
+      fxRequests++;
+      return {ok:true,json:async()=>({price:'0.5',time:fxTime})};
+    }
+    tickerRequests++;
+    throw Error('ticker unavailable');
+  });
+  async function capture(){
+    let inserted;
+    const archive=commandHistory({query:async(sql,args)=>{
+      if(sql.startsWith('INSERT'))inserted=JSON.parse(args[2]);
+    }},async()=>data);
+    await archive.capture();
+    return inserted;
+  }
+  assert.equal((await capture()).total,59);
+  fxTime=new Date(now-180000).toISOString();
+  assert.deepEqual(await capture(),{causes:['FX_STALE']});
+  assert.equal(tickerRequests,0);
+  fxTime=stamp;
+  holdings[1].quantity='0.000000000000000001';
+  assert.deepEqual(await capture(),{causes:['MARKET_DATA_UNAVAILABLE']});
+  assert.equal(tickerRequests,1);
+  assert.equal(fxRequests,3);
+});
+
 test('capture records a stale FX cause without persisting component values',async t=>{
   const now=1800000010000;
   t.mock.method(Date,'now',()=>now);
@@ -86,3 +122,4 @@ test('read keeps legacy causes unknown and does not synthesize absent slots',asy
   assert.equal(result.private,true);
   assert.deepEqual(result.points,[[1000,null,null],[601000,125,null],[901000,null,['FX_STALE']]]);
 });
+
