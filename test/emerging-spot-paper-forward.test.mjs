@@ -253,8 +253,10 @@ test("reads every committed discovery event from one validated pinned generation
   const stateBytes = gzipSync(Buffer.from(JSON.stringify({
     format: 1, state: {schemaVersion: 1, updatedAt: timestamp}, archives: [archiveName]
   })));
+  const blobId = bytes => createHash("sha1")
+    .update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
   const blobIds = {
-    report: "1".repeat(40), state: "2".repeat(40), archive: "3".repeat(40)
+    report: blobId(reportBytes), state: blobId(stateBytes), archive: blobId(archive)
   };
   const files = new Map([
     [blobIds.report, reportBytes], [blobIds.state, stateBytes], [blobIds.archive, archive]

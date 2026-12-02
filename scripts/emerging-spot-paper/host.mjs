@@ -33,7 +33,14 @@ async function readBlob(repo, sha, token, fetchImpl) {
   if (blob.sha !== sha || blob.encoding !== "base64" ||
       !Number.isSafeInteger(blob.size) || blob.size < 0 || blob.size > MAX_FILE_BYTES ||
       typeof blob.content !== "string") throw new Error("INVALID_DISCOVERY_BLOB");
-  return Buffer.from(blob.content.replace(/\s/g, ""), "base64");
+  const encoded = blob.content.replace(/\s/g, "");
+  if (!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(encoded)) {
+    throw new Error("INVALID_DISCOVERY_BLOB_ENCODING");
+  }
+  const content = Buffer.from(encoded, "base64");
+  const actual = createHash("sha1").update(`blob ${content.length}\0`).update(content).digest("hex");
+  if (content.length !== blob.size || actual !== sha) throw new Error("DISCOVERY_BLOB_HASH_MISMATCH");
+  return content;
 }
 
 function decodeJson(bytes, limit = MAX_FILE_BYTES) {
