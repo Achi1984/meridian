@@ -27,7 +27,7 @@ exchange information or OKX EEA live spot instrument metadata. OKX EEA public
 candles are a fallback; a matching ticker symbol alone never identifies an asset.
 Collisions are rejected, not assigned by symbol.
 This is provider-attested mapping, not independent on-chain contract proof.
-Up to four mappings are refreshed per scan, with a 72-hour mapping TTL and
+At most four mapping requests are made per scan. On cold start and then at most once per 30 minutes one slot may fetch CoinGecko's first OKX exchange ticker page (up to 100 rows). This path requires the canonical coin ID, `target_coin_id=tether`, `target=USDT`, OKX market identifier `okex`, non-anomalous fresh source data and matching live OKX EEA SPOT metadata. Ambiguous symbols and asset IDs are excluded. This is a market-data mapping; it does not establish account eligibility. Individual lookups retain capacity for other ranked and dropped assets. The limited candle collection tries the least recently attempted markets first, rotating ties. Mappings use a 72-hour TTL and
 active exchange information checked each scan. The rotation prioritizes the
 top 100 while reserving capacity for lower ranks and unresolved dropped-out
 events when present. This is a bounded rotation, not a guarantee every asset is

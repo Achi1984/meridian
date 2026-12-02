@@ -3,6 +3,11 @@ on:
   schedule:
     - cron: '*/5 * * * *'
   workflow_dispatch:
+    inputs:
+      slot_ms:
+        description: Optional UTC five-minute slot from the gateway
+        required: false
+        type: string
   pull_request:
     paths:
       - 'scripts/research/spot_discovery.py'
@@ -32,6 +37,7 @@ jobs:
     timeout-minutes: 4
     permissions:
       contents: write
+      actions: read
     steps:
       - uses: actions/checkout@v4
         with:
@@ -39,4 +45,5 @@ jobs:
       - name: Collect and publish read-only discovery
         env:
           GH_TOKEN: ${{ github.token }}
+          DISCOVERY_REQUESTED_SLOT: ${{ inputs.slot_ms }}
         run: python3 scripts/research/publish_spot_discovery.py

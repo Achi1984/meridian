@@ -47,7 +47,7 @@ test('companion fallback respects UTC offsets, existing runs and separate claims
   const {companionSchedules} = await import('../okx-fib-clock.mjs');
   for (const schedule of companionSchedules) {
     let time = schedule.period + schedule.offset;
-    let runs = [{status:'completed', conclusion:'success'}];
+    let runs = [{status:'completed', conclusion:'success', event:'schedule', head_branch:'main'}];
     const posted = [];
     const clock = createFibClock({schedule, token:'test', now:() => time,
       db:{async query(sql, [slot,key]) {
@@ -71,4 +71,26 @@ test('companion fallback respects UTC offsets, existing runs and separate claims
     assert.equal(posted.length, 1);
     assert.ok(posted[0].endsWith('/' + schedule.workflow + '.yml/dispatches'));
   }
+});
+
+
+test('spot discovery fallback ignores PR diagnostics and binds the publication slot', async () => {
+  const {companionSchedules} = await import('../okx-fib-clock.mjs');
+  const schedule = companionSchedules.find(item => item.workflow === 'spot-discovery');
+  assert.equal(schedule.period, 300_000);
+  assert.equal(schedule.offset, 0);
+  const claims = [];
+  const posts = [];
+  const clock = createFibClock({schedule, token:'test', now: () => 645_000,
+    db:{async query(sql, values) { claims.push(values); return {rowCount:1}; }},
+    request:async (url, options) => {
+      if (options.method === 'POST') posts.push(JSON.parse(options.body));
+      return {ok:true, json:async () => ({workflow_runs:[
+        {event:'pull_request', head_branch:'main', status:'completed', conclusion:'success'},
+        {event:'workflow_dispatch', head_branch:'feature', status:'queued'}]})};
+    }});
+  await clock.tick();
+  await clock.tick();
+  assert.deepEqual(claims, [[600_000, 'strategy_clock_spot-discovery']]);
+  assert.deepEqual(posts, [{ref:'main', inputs:{slot_ms:'600000'}}]);
 });

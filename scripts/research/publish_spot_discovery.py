@@ -266,8 +266,29 @@ def diagnose():
             "observationCollection": observation_summary(rows, observations, state), "examples": examples}
 
 
-def run(repo):
+SLOT_MS = 300_000
+
+
+def publication_slot(created_at, requested=""):
+    created = parse(created_at)
+    if created is None or created.tzinfo is None:
+        raise ValueError("invalid workflow creation time")
+    created_ms = int(created.timestamp() * 1000)
+    if not requested:
+        return created_ms - created_ms % SLOT_MS
+    if not requested.isascii() or not requested.isdecimal() or len(requested) > 16:
+        raise ValueError("invalid requested slot")
+    slot = int(requested)
+    if slot % SLOT_MS or not 0 <= created_ms - slot < 2 * SLOT_MS:
+        raise ValueError("requested slot outside dispatch window")
+    return slot
+
+
+def run(repo, slot=None):
     head, source, state = snapshot(repo)
+    if slot is not None and state is not None and state.get("publicationSlotMs", -1) >= slot:
+        print("Discovery already published for this slot or a later slot", file=sys.stderr)
+        return head
     client = Client()
     rows, coverage = collect(client)
     if not rows:
@@ -286,6 +307,9 @@ def run(repo):
     coverage["capabilities"]["markets101To1000"] = "partial"
     coverage["observationCollection"] = observation_summary(rows, observations, observation_state, now)
     bars = public_observations(report)
+    if slot is not None:
+        state["publicationSlotMs"] = slot
+        report["publicationSlotMs"] = slot
     state["updatedAt"] = now.isoformat().replace("+00:00", "Z")
     public = encoded(report)
     if len(public) > MAX_REPORT_BYTES:
@@ -321,6 +345,12 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["--diagnose"]:
         print(json.dumps(diagnose(), separators=(",", ":"), allow_nan=False))
     elif not sys.argv[1:]:
-        print(run(os.environ["GITHUB_REPOSITORY"]))
+        repo = os.environ["GITHUB_REPOSITORY"]
+        run_id = os.environ.get("GITHUB_RUN_ID")
+        slot = None
+        if run_id:
+            created_at = api(f"repos/{repo}/actions/runs/{int(run_id)}")["created_at"]
+            slot = publication_slot(created_at, os.environ.get("DISCOVERY_REQUESTED_SLOT", ""))
+        print(run(repo, slot))
     else:
         raise SystemExit("usage: publish_spot_discovery.py [--diagnose]")

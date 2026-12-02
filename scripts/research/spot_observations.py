@@ -70,6 +70,28 @@ def _okx_market(data, markets, now):
     return None
 
 
+def _bulk_okx(data, now):
+    """Retain identity evidence for at most one 100-row CoinGecko exchange page."""
+    tickers = data.get("tickers") if isinstance(data, dict) else None
+    if not isinstance(tickers, list) or len(tickers) > 100:
+        raise ValueError("invalid bulk ticker page")
+    pairs = set()
+    for ticker in tickers:
+        if not isinstance(ticker, dict):
+            continue
+        ident, base = ticker.get("coin_id"), ticker.get("base")
+        fetched = parse(ticker.get("last_fetch_at"))
+        if (not isinstance(ident, str) or not re.fullmatch(r"[a-z0-9-]{1,200}", ident)
+                or not isinstance(base, str) or not re.fullmatch(r"[A-Z0-9]{1,32}", base)
+                or ticker.get("target") != "USDT" or ticker.get("target_coin_id") != "tether"
+                or not isinstance(ticker.get("market"), dict) or ticker["market"].get("identifier") != "okex"
+                or ticker.get("is_stale") is not False or ticker.get("is_anomaly") is not False
+                or fetched is None or not timedelta(0) <= now - fetched <= timedelta(hours=2)):
+            continue
+        pairs.add((ident, base))
+    return sorted(pairs)
+
+
 def _okx_bar(row, end_ms):
     try:
         if not isinstance(row, list) or len(row) < 9 or row[8] != "1":
@@ -375,6 +397,8 @@ def intervals(client, assets, state, now=None):
         while ordered and scanned < len(ordered) and attempts < limit and time.monotonic() < deadline:
             ident = ordered[(cursor + scanned) % len(ordered)]
             scanned += 1
+            if ident in bulk_markets:
+                continue
             cached = cache.get(ident, {})
             checked = parse(cached.get("checkedAt"))
             ttl = MAPPING_TTL if cached.get("market") else timedelta(hours=12)
@@ -421,9 +445,59 @@ def intervals(client, assets, state, now=None):
             observations[cursor_key] = (cursor + scanned) % len(ordered)
         return attempts, limited
 
-    if venues:
+    # The bulk lookup consumes one existing mapping slot. The cold page can
+    # identify dozens of ranked assets while per-coin lookups retain long-tail coverage.
+    bulk = observations.get("okxBulkPage")
+    bulk = bulk if isinstance(bulk, dict) else {}
+    checked = parse(bulk.get("checkedAt"))
+    used_bulk = 0
+    bulk_limited = False
+    if (venues.get("okx") and len(ids) > MAPPING_BUDGET and
+            (checked is None or not timedelta(0) <= now - checked < timedelta(minutes=30))):
+        used_bulk = 1
+        bulk["checkedAt"] = iso(now)
+        try:
+            page = client.get(CG, "/exchanges/okex/tickers", {"order": "volume_desc", "page": 1})
+            observed = clock()
+            pairs = _bulk_okx(page, observed)
+            bulk.update({"observedAt": iso(observed), "pairs": pairs})
+        except RateLimited:
+            bulk_limited = True
+        except HTTPError as exc:
+            bulk_limited = exc.code in (418, 429)
+        except (KeyError, ValueError, OSError, TimeoutError):
+            pass
+        observations["okxBulkPage"] = bulk
+    bulk_at = parse(bulk.get("observedAt"))
+    pairs = bulk.get("pairs", [])
+    bulk_markets = {}
+    bulk_blocked = set()
+    attested_owners = {}
+    if (bulk_at and timedelta(0) <= clock() - bulk_at < MAPPING_TTL
+            and isinstance(pairs, list) and len(pairs) <= 100):
+        bases, owners = {}, {}
+        for pair in pairs:
+            if not isinstance(pair, (list, tuple)) or len(pair) != 2 or not all(isinstance(v, str) for v in pair):
+                continue
+            ident, base = pair
+            bases.setdefault(ident, set()).add(base)
+            owners.setdefault(base, set()).add(ident)
+        for ident, matches in bases.items():
+            for base in matches:
+                symbol = base + "-USDT"
+                if len(matches) != 1 or len(owners[base]) != 1:
+                    bulk_blocked.add(symbol)
+                    continue
+                attested_owners[symbol] = ident
+                spec = venues.get("okx", {}).get(symbol)
+                if ident in ids and spec and spec.get("baseCcy") == base and spec.get("quoteCcy") == "USDT":
+                    bulk_markets[ident] = {"exchange": "okx", "symbol": symbol, "base": base, "quote": "USDT",
+                                           "identitySource": "coingecko-okex-bulk", "observedAt": iso(bulk_at)}
+    diagnostics["bulkOKX"] = {"attempted": bool(used_bulk), "mapped": len(bulk_markets),
+                              "ambiguousSymbols": len(bulk_blocked)}
+    if venues and not bulk_limited:
         pending_attempts, limited = rotate(pending, "pendingCursor", 1)
-        remaining = MAPPING_BUDGET - pending_attempts
+        remaining = MAPPING_BUDGET - used_bulk - pending_attempts
         if not limited:
             used, limited = rotate([r["id"] for r in rows if r["market_cap_rank"] <= 100],
                                    "topCursor", min(2, remaining))
@@ -446,12 +520,18 @@ def intervals(client, assets, state, now=None):
             market = entry.get("market")
             if isinstance(market, dict) and market.get("exchange") in diagnostics["sources"]:
                 diagnostics["sources"][market["exchange"]]["freshness"] += 1
+    for ident, market in bulk_markets.items():
+        choices = candidates.setdefault(ident, [])
+        if not any((m["exchange"], m["symbol"]) == ("okx", market["symbol"]) for m in choices):
+            choices.append(market)
     owners = {}
     for ident, choices in candidates.items():
         for market in choices:
             owners.setdefault((market["exchange"], market["symbol"]), []).append(ident)
     diagnostics["mappingCollisions"] = sum(len(matches) for matches in owners.values() if len(matches) > 1)
-    candidates = {ident: [m for m in choices if len(owners[(m["exchange"], m["symbol"])]) == 1]
+    candidates = {ident: [m for m in choices if len(owners[(m["exchange"], m["symbol"])]) == 1
+                        and not (m["exchange"] == "okx" and (m["symbol"] in bulk_blocked
+                                 or attested_owners.get(m["symbol"], ident) != ident))]
                   for ident, choices in candidates.items()}
     candidates = {ident: choices for ident, choices in candidates.items() if choices}
     quotes = {}
@@ -500,6 +580,13 @@ def intervals(client, assets, state, now=None):
         bar_cursor %= len(valid_ids)
         valid_ids = valid_ids[bar_cursor:] + valid_ids[:bar_cursor]
         observations["barCursor"] = (bar_cursor + 1) % len(valid_ids)
+    # Oldest attempt first, including assets without intervals. Use the existing
+    # rotating order for ties; one failed market cannot monopolize the deadline.
+    last_attempt = observations.get("barAttempts")
+    last_attempt = last_attempt if isinstance(last_attempt, dict) else {}
+    last_attempt = {i: t for i, t in last_attempt.items() if i in top and isinstance(t, str)}
+    observations["barAttempts"] = last_attempt
+    valid_ids.sort(key=lambda i: last_attempt.get(i, ""))
     for position, ident in enumerate(valid_ids):
         original = series.get(ident) or history.get(ident)
         choices = candidates[ident]
@@ -524,6 +611,7 @@ def intervals(client, assets, state, now=None):
             observations["barCursor"] = (bar_cursor + position + 1) % len(valid_ids)
             try:
                 candle_at = clock()
+                last_attempt[ident] = iso(candle_at)
                 saved, five, fifteen, meta = _series(client, market["symbol"], original, candle_at,
                                                      source, market["quote"])
                 saved["lastTopAt"] = iso(candle_at)
