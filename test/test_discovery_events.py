@@ -25,6 +25,19 @@ def scan(rows, now, state=None, complete=True, observations=None):
 
 
 class EventTests(unittest.TestCase):
+    def test_closed_bar_quote_uses_observed_venue(self):
+        _, state = scan([row("old", 1, NOW)], NOW)
+        detected = NOW + timedelta(minutes=5)
+        _, state = scan([row("new", 1, detected)], detected, state)
+        observed = detected + timedelta(minutes=5)
+        observation = {"market": {"exchange": "okx", "symbol": "N-USDT", "quote": "USDT",
+                                  "observedAt": iso(observed)},
+                       "fiveMinute": {"endAt": iso(observed), "closeQuote": 4.5}}
+        report, _ = scan([], observed, state, complete=False, observations={"new": observation})
+        self.assertEqual(report["signals"][0]["quote"],
+                         {"price": 4.5, "currency": "USDT", "source": "okx_closed_5m"})
+        self.assertEqual(report["signals"][0]["detectedAt"], iso(detected))
+
     def test_established_rank_350_breakout_is_neutral_and_deduplicated(self):
         state = None
         for day in range(3):

@@ -1,8 +1,8 @@
 # Cross-chain discovery (read-only)
 
 This is a discovery feed, not a paper engine or trading authorization. It is not
-active until the workflow is merged into `main` and allowed to run. No live
-coverage or venue access has been established by this implementation.
+active until the workflow is merged into `main` and allowed to run. A
+read-only pull-request diagnostic is not a production publication.
 Issue #1875 is **not fully implemented**: scheduling and network access do not
 guarantee continuous bars, independent listing dates and liquidity are not
 collected, and the paired paper engine does not accept this live feed.
@@ -21,15 +21,17 @@ only subsequent complete snapshots can mark absence, new rank or re-entry.
 Partial-only first sightings are retained but cannot establish rank membership
 or absence.
 
-For a CoinGecko ID, a Binance ticker response must explicitly
-identify a non-stale, non-anomalous USDT spot market which also exists in
-Binance exchange information. Collisions are rejected, not assigned by symbol.
+For a CoinGecko ID, its ticker response must explicitly identify a
+non-stale, non-anomalous USDT spot market that also exists in current Binance
+exchange information or OKX EEA live spot instrument metadata. OKX EEA public
+candles are a fallback; a matching ticker symbol alone never identifies an asset.
+Collisions are rejected, not assigned by symbol.
 This is provider-attested mapping, not independent on-chain contract proof.
 Up to four mappings are refreshed per scan, with a 72-hour mapping TTL and
-active exchange information checked each scan. One mapping lookup is reserved
-for rotating unresolved dropped-out events when present. This is a bounded
-rotation, not a guarantee every asset is mapped. For matched top-100 markets,
-Binance closed five-minute klines provide open, close and
+active exchange information checked each scan. The rotation prioritizes the
+top 100 while reserving capacity for lower ranks and unresolved dropped-out
+events when present. This is a bounded rotation, not a guarantee every asset is
+mapped. For matched top-100 markets, closed five-minute candles provide open, close and
 quote-volume per bar; the 15-minute window requires three contiguous actual
 bars. Up to 24 hours of real bars are recovered with a contiguous watermark and
 explicit missing ranges; outages, time budgets and rate limits can leave gaps.
@@ -42,10 +44,14 @@ advances. `agedOutMissing` retains up to the latest 32 aged-out missing or
 unknown ranges; `agedOutMissingTruncated` indicates when older ranges were
 omitted. Headers are bounded to the latest 1,000 IDs, so older evicted
 histories cannot be reconstructed. At most 200 raw series are retained,
-including assets dropped from the top 100 for up to 24 hours. A scan uses one
-all-symbol Binance ticker-price request and at most
-100 top-100 candle requests within the collector's 100-second time budget.
-USDT quote amounts are **not** converted to USD. Each market lookup and
+including assets dropped from the top 100 for up to 24 hours. A scan may use one
+all-symbol ticker request per venue and collects candles only for top-100
+markets, subject to the collector's 100-second time budget.
+USDT quote amounts are **not** converted to USD. Each interval identifies its
+venue and market; each constituent bar carries its quote currency and candle
+source. Changing
+venue or market resets the retained series rather than combining histories.
+Each market lookup and
 candle fetch has its own timestamp; bars older than ten minutes at report
 creation are unavailable. Missing, unmatched, malformed, stale or rate-limited
 data is unavailable, not zero or synthesized. A market mapping is not a
@@ -116,9 +122,13 @@ When bar coverage is available, `coverage.observationCollection.barCoverageFile`
 references `spot-discovery-bars.json`. Its per-asset `missing` entries are
 `[startAt, endAt]` ranges inside the retained window; `historyTruncated`
 separately records the unavailable historical envelope. Missing interval fields in the
-main report are unavailable, not zero. Market identity provenance is shared
-at `coverage.observationCollection.marketIdentitySource`; event quotes are not
-duplicated on every asset. Publication of state, report and any bar coverage
+main report are unavailable, not zero. Market identity provenance is retained
+on each market; event quotes are not duplicated on every asset. Coverage
+separates ranked eligibility, verified markets and actual five- and fifteen-minute
+observations. Bounded source counters report request failures and collection
+reasons without URLs, response bodies, or credentials. A fresh diagnostic has
+no persisted mapping cache, so low initial counts may reflect warm-up rather
+than permanent unavailability. Publication of state, report and any bar coverage
 is one expected-head Git commit using the
 existing dashboard transport. Missing, corrupt, incompatible, or independently
 changed prior state fails closed; concurrent unrelated branch changes are
@@ -166,6 +176,16 @@ CoinGecko pages were unavailable (`URLError`); a direct retry reported DNS
 `gaierror(-5, No address associated with hostname)`. This is a failure
 observation, not evidence of live feed coverage.
 
+**Hosted read-only probe:** [Run 46829497960](https://github.com/Achi1984/meridian/actions/runs/46829497960)
+on 2026-12-02 observed 999 ranked assets, including 100 top-100 assets.
+One had a verified market and both fresh intervals: OKX EEA BTC-USDT, with
+three contiguous 5-minute bars from 06:45 to 07:00 UTC. Binance metadata
+returned HTTP 451 and CoinGecko returned HTTP 429 during mapping; 44 ranked
+assets were stale. The fresh-state probe does not publish to production and
+does not establish sustained coverage. An earlier
+[probe](https://github.com/Achi1984/meridian/actions/runs/46828991710) returned
+zero intervals and an empty examples list.
+
 ## Running and limits
 
 Run focused tests: `node --test test/spot-discovery.test.js` (scanner,
@@ -173,13 +193,17 @@ classification, observation and publisher Python suites). The publisher suite
 includes a synthetic 90-day event stress fixture and 31 sequential daily
 fake-Git publications with 1,000 changing ranked assets and retained bars.
 These are not live-provider or GitHub availability measurements.
+For a non-publishing fresh-state diagnostic, run
+`python3 scripts/research/publish_spot_discovery.py --diagnose`. Pull requests
+touching the collector run the same read-only probe on a GitHub-hosted runner;
+it has no dashboard credentials and does not update production state.
 To run the publisher intentionally, set `GITHUB_REPOSITORY` and a `GH_TOKEN`
 authorized to read/write the dashboard branch, then run
 `python3 scripts/research/publish_spot_discovery.py`. This publishes to the
 shared branch; do not run it as a local dry run. The collector uses only public
 read endpoints, Python's standard library and `gh`; there are no new packages.
 Requests are sequential, at least five seconds apart for CoinGecko and 0.25
-seconds for Binance, with a 15-second timeout. Each scan requests four ranked
+seconds for each venue, with a 15-second timeout. Each scan requests four ranked
 pages and at most four ticker mappings; 429/418 stops the relevant sweep
 without retries. The workflow has a four-minute hard limit. Provider quotas,
 geo-blocking, changing APIs, missing

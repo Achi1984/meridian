@@ -3,13 +3,31 @@ on:
   schedule:
     - cron: '*/5 * * * *'
   workflow_dispatch:
+  pull_request:
+    paths:
+      - 'scripts/research/spot_discovery.py'
+      - 'scripts/research/spot_observations.py'
+      - 'scripts/research/publish_spot_discovery.py'
+      - '.github/workflows/spot-discovery.yml'
 permissions: {}
 concurrency:
-  group: spot-discovery
+  group: ${{ github.event_name == 'pull_request' && format('spot-discovery-pr-{0}', github.event.pull_request.number) || 'spot-discovery' }}
   cancel-in-progress: false
 jobs:
+  diagnostic:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Observe public sources without publishing
+        run: python3 scripts/research/publish_spot_discovery.py --diagnose
   scan:
-    if: github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 4
     permissions:

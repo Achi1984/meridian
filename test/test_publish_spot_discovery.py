@@ -126,6 +126,39 @@ class PublisherTests(unittest.TestCase):
     def setUp(self):
         self.now = datetime.now(timezone.utc).replace(microsecond=0)
 
+    def test_summary_distinguishes_eligibility_mapping_and_intervals(self):
+        rows = [{"id": "a", "market_cap_rank": 1}, {"id": "b", "market_cap_rank": 100},
+                {"id": "c", "market_cap_rank": 101}]
+        observations = {"a": {"market": {"exchange": "okx", "observedAt": iso(self.now)}, "fiveMinute": {}, "fifteenMinute": None},
+                        "b": {"market": {"exchange": "binance", "observedAt": iso(self.now)}, "fiveMinute": {"endAt": iso(self.now), "bars": [1]},
+                              "fifteenMinute": {"bars": [1, 2, 3]}},
+                        "c": {"market": {"exchange": "okx"}}}
+        state = {"observations": {"diagnostics": {"okx": {"http403": 1}}}}
+        summary = pub.observation_summary(rows, observations, state, self.now)
+        self.assertEqual(summary["top100"], {"eligible": 2, "mapped": 2,
+                                              "fiveMinute": 1, "fifteenMinute": 1})
+        self.assertEqual(summary["diagnostics"], {"okx": {"http403": 1}})
+
+    def test_diagnostic_is_read_only_and_handles_no_ranked_data(self):
+        coverage = {"status": "unavailable", "uniqueAssets": 0, "staleAssets": [], "pages": []}
+        with patch.object(pub, "collect", return_value=([], coverage)), \
+                patch.object(pub, "intervals") as intervals, patch.object(pub, "snapshot") as snapshot:
+            result = pub.diagnose()
+        intervals.assert_not_called()
+        snapshot.assert_not_called()
+        self.assertEqual(result["observationCollection"]["top100"]["eligible"], 0)
+        self.assertEqual(result["examples"], [])
+
+    def test_diagnostic_examples_are_bounded(self):
+        rows = [{"id": f"coin-{i}", "market_cap_rank": i} for i in range(1, 6)]
+        coverage = {"status": "partial", "uniqueAssets": 5, "staleAssets": [], "pages": []}
+        observations = {row["id"]: {"market": {}, "fiveMinute": {"bars": [1]},
+                                     "fifteenMinute": {"bars": [1, 2, 3]}} for row in rows}
+        with patch.object(pub, "collect", return_value=(rows, coverage)), \
+                patch.object(pub, "intervals", return_value=observations):
+            result = pub.diagnose()
+        self.assertEqual([example["rank"] for example in result["examples"]], [1, 2, 3])
+
     def patches(self, git):
         return patch.multiple(pub, api=git.api, blob=git.blob, commit_files=git.commit)
 

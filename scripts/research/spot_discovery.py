@@ -54,12 +54,14 @@ class Client:
         except HTTPError as exc:
             if exc.code in (418, 429):
                 self.blocked.add(root)
-                raise RateLimited("provider rate limited") from exc
+                raise RateLimited("provider rate limited", code=exc.code) from exc
             raise
 
 
 class RateLimited(Exception):
-    pass
+    def __init__(self, message, code=None):
+        super().__init__(message)
+        self.code = code
 
 
 def candles(rows, now):
@@ -101,7 +103,7 @@ def collect(client, now=None):
     pages, assets, ids, ranks, duplicates, stale = [], [], set(), set(), [], []
     limited = False
     for page in range(1, PAGES + 1):
-        detail = {"page": page, "status": "ok", "count": 0, "error": None, "observedAt": None}
+        detail = {"page": page, "status": "ok", "count": 0, "error": None, "httpStatus": None, "observedAt": None}
         try:
             if limited:
                 raise ValueError("provider rate limited")
@@ -130,6 +132,9 @@ def collect(client, now=None):
                 assets.append({**row, "_page": page, "_pageObservedAt": iso(sampled_at)})
         except Exception as exc:
             detail["status"] = "failed"
+            code = exc.code if isinstance(exc, (HTTPError, RateLimited)) else None
+            if type(code) is int and 100 <= code <= 599:
+                detail["httpStatus"] = code
             if isinstance(exc, RateLimited) or isinstance(exc, HTTPError) and exc.code in (418, 429):
                 limited = True
             detail["error"] = "rate_limited" if limited else type(exc).__name__
@@ -245,7 +250,8 @@ def attach_market(event, observation, now):
     if (detected is not None and quote_at is not None and quote_at >= detected
             and 0 <= (now - quote_at).total_seconds() <= 600
             and quote is not None and quote > 0 and (previous is None or quote_at > previous)):
-        event["quote"] = {"price": quote, "currency": market.get("quote"), "source": "binance_closed_5m"}
+        event["quote"] = {"price": quote, "currency": market.get("quote"),
+                          "source": f"{market.get('exchange')}_closed_5m"}
         event["quoteAt"] = iso(quote_at)
         event["quoteStatus"] = "observed"
         event["quoteReason"] = None
