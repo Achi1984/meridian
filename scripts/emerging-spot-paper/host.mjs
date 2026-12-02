@@ -4,6 +4,7 @@ import {promisify} from "node:util";
 import {fileURLToPath, pathToFileURL} from "node:url";
 import {gunzipSync, gzipSync} from "node:zlib";
 import {advanceForwardPaper, createForwardState, prepareForwardState} from "./forward.mjs";
+import {encodeRecordedDepthArchive} from "./recorded-replay.mjs";
 
 const API = "https://api.github.com";
 const BRANCH = "paper-dashboard-data";
@@ -19,10 +20,14 @@ const MAX_LEDGER_TOTAL_BYTES = 256_000_000;
 const MAX_LEDGER_TOTAL_RAW_BYTES = 128_000_000;
 const MAX_LEDGER_ARCHIVES = 8192;
 const LEDGER_CHUNK_BYTES = 512 * 1024;
+const MAX_DEPTH_ARCHIVES = 8192;
+const MAX_DEPTH_TOTAL_BYTES = 128_000_000;
+const MAX_DEPTH_TOTAL_RAW_BYTES = 128_000_000;
 const MAX_GRAPHQL_BODY_BYTES = 12 * 1024 * 1024;
 const GIT_SHA = /^[a-f0-9]{40}$/;
 const LEDGER_PREFIX = "emerging-spot-paper-ledger-";
 const LEDGER_SUFFIX = ".json.gz";
+const DEPTH_PREFIX = "emerging-spot-paper-depth-";
 const MAX_QUOTES_PER_RUN = 8;
 const EXEC_FILE = promisify(execFileCallback);
 const OKX_QUOTE_SCRIPT = fileURLToPath(new URL("../research/okx_eea_spot_depth.py", import.meta.url));
@@ -172,7 +177,8 @@ async function readPaperState(repo, generation, token, fetchImpl) {
   const ledgerEntries = tree.tree.filter(item => item.path?.startsWith(LEDGER_PREFIX));
   const entry = tree.tree.find(item => item.path === PAPER_STATE_PATH);
   if (!entry) {
-    if (ledgerEntries.length || tree.tree.some(item => item.path === PAPER_REPORT_PATH)) {
+    if (ledgerEntries.length || tree.tree.some(item =>
+      item.path === PAPER_REPORT_PATH || item.path?.startsWith(DEPTH_PREFIX))) {
       throw new Error("PAPER_STATE_MISSING");
     }
     return {state: createForwardState(), tree: tree.tree};
@@ -306,6 +312,55 @@ function appendPaperLedger(state, existingChunks, rows) {
   return {files, deletions};
 }
 
+const DEPTH_PAGE_LIMITS = {
+  count: 256, compressedBytes: MAX_DEPTH_TOTAL_BYTES, rawBytes: MAX_DEPTH_TOTAL_RAW_BYTES
+};
+
+function appendDepthArchive(state, tree, archive, generation, limits = DEPTH_PAGE_LIMITS) {
+  const refs = state.depthArchives ?? [];
+  if (refs.length > MAX_DEPTH_ARCHIVES || new Set(refs).size !== refs.length ||
+      (state.depthArchivePreviousGeneration != null && !GIT_SHA.test(state.depthArchivePreviousGeneration))) {
+    throw new Error("PAPER_DEPTH_INDEX_INVALID");
+  }
+  for (const [field, maximum] of Object.entries(DEPTH_PAGE_LIMITS)) {
+    if (!Number.isSafeInteger(limits[field]) || limits[field] < 1 || limits[field] > maximum) {
+      throw new Error("PAPER_DEPTH_PAGE_LIMIT_INVALID");
+    }
+  }
+  const entries = new Map(tree.filter(item => item.type === "blob" && item.mode === "100644")
+    .map(item => [item.path, item]));
+  let compressedBytes = 0;
+  for (const name of refs) {
+    if (typeof name !== "string" ||
+        !new RegExp(`^${DEPTH_PREFIX}[a-f0-9]{64}\\.json\\.gz$`).test(name)) {
+      throw new Error("PAPER_DEPTH_REFERENCE_INVALID");
+    }
+    const entry = entries.get(name);
+    if (!entry || !Number.isSafeInteger(entry.size) || entry.size < 0) {
+      throw new Error("PAPER_DEPTH_ARCHIVE_MISSING");
+    }
+    compressedBytes += entry.size;
+  }
+  const existing = entries.get(archive.name);
+  if (existing && existing.size !== archive.compressed.length) throw new Error("PAPER_DEPTH_ARCHIVE_INVALID");
+  if (refs.includes(archive.name)) return {files: [], deletions: []};
+  if (archive.compressed.length > limits.compressedBytes || archive.rawBytes > limits.rawBytes) {
+    throw new Error("PAPER_DEPTH_ARCHIVE_TOO_LARGE");
+  }
+  const rollover = refs.length >= limits.count ||
+    compressedBytes + archive.compressed.length > limits.compressedBytes ||
+    state.depthArchiveRawBytes + archive.rawBytes > limits.rawBytes;
+  if (rollover) {
+    // The parent commit still contains every file on this page and its previous-page pointer.
+    state.depthArchivePreviousGeneration = generation;
+    state.depthArchives = [];
+    state.depthArchiveRawBytes = 0;
+  }
+  state.depthArchives = [...state.depthArchives, archive.name];
+  state.depthArchiveRawBytes += archive.rawBytes;
+  return {files: existing ? [] : [archive], deletions: rollover ? refs : []};
+}
+
 function ledgerDelta(before, after, journalStart) {
   const rows = [];
   for (const [eventId, record] of Object.entries(after.detections)) {
@@ -402,7 +457,7 @@ function normalizeOkxQuote(observation) {
 
 export async function runHost({repo = process.env.GITHUB_REPOSITORY,
   token = process.env.GH_TOKEN, now = Date.now(), fetchImpl = fetch,
-  quoteProvider = fetchOkxEeaQuote, clock = Date.now,
+  quoteProvider = fetchOkxEeaQuote, clock = Date.now, depthPageLimits = DEPTH_PAGE_LIMITS,
   scannerCreatedAt = process.env.PAPER_SCANNER_CREATED_AT || null} = {}) {
   if (typeof repo !== "string" || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo) ||
       typeof token !== "string" || !token || typeof clock !== "function") {
@@ -485,8 +540,16 @@ export async function runHost({repo = process.env.GITHUB_REPOSITORY,
     const {state: next, report} = advanceForwardPaper({
       state, snapshot, quotes, now: quoteReadAt
     });
+    const depthArchive = encodeRecordedDepthArchive({
+      snapshot, now: quoteReadAt, priorState: state,
+      observations: quotes.map(quote => ({
+        event: detectionRecords.get(quote.eventId)?.metadata,
+        quote
+      }))
+    });
     const {files: archives, deletions} = appendPaperLedger(next, ledgerChunks,
       ledgerDelta(priorDetections, next, journalStart));
+    const depthPage = appendDepthArchive(next, stored.tree, depthArchive, snapshot.generation, depthPageLimits);
     if (slot !== null) next.lastScannerSlot = slot;
     next.detections = {};
     next.journal = [];
@@ -494,7 +557,7 @@ export async function runHost({repo = process.env.GITHUB_REPOSITORY,
     if (Buffer.byteLength(JSON.stringify(next)) > MAX_PAPER_BYTES) throw new Error("PAPER_STATE_TOO_LARGE");
     try {
       const oid = await publish(repo, snapshot.generation, next, report,
-        archives, deletions, token, fetchImpl);
+        [...archives, ...depthPage.files], [...deletions, ...depthPage.deletions], token, fetchImpl);
       return {generation: snapshot.generation, publishedGeneration: oid, report};
     } catch (error) {
       if (error.message !== "PAPER_PUBLICATION_CONFLICT" || attempt === 3) throw error;

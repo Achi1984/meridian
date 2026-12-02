@@ -41,3 +41,14 @@ open/unpriced positions, and excluded events are reported per arm. Synthetic
 results use the fixture engine's modeled 10 bp fee plus 10 bp adverse impact
 per side; recorded replay reuses the forward engine's modeled 20 bp fee per
 side. Neither cost model is a verified venue fee.
+
+For a native forward run, download the original
+`emerging-spot-paper-depth-<sha256>.json.gz` from the exact paper-report
+commit. Keep the content-addressed basename. Add a `depthPin` alongside
+the discovery and paper pins with that paper commit's SHA and timestamp,
+the Git blob SHA of the gzip file, and the SHA-256 of those same compressed
+bytes. Discovery and paper pins still identify the original JSON bytes.
+Run the same `--recorded <manifest.json>` command above, starting at an
+archive containing the initial checkpoint and supplying subsequent runs in
+order. Unavailable observations and successful runs without a quote are
+included in the comparison.

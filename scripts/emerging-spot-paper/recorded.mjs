@@ -1,6 +1,8 @@
 import {createHash} from "node:crypto";
 import {lstat, readFile, realpath} from "node:fs/promises";
 import path from "node:path";
+import {isDeepStrictEqual} from "node:util";
+import {decodeRecordedDepthArchive, RECORDED_DEPTH_PREFIX, replayRecordedDepth} from "./recorded-replay.mjs";
 import {gunzipSync} from "node:zlib";
 import {advanceForwardPaper, createForwardState, MAX_QUOTE_AGE_MS} from "./forward.mjs";
 
@@ -194,12 +196,14 @@ export function replayRecorded(input) {
   let prior = null;
   let incompleteSignalHistory = false;
   let paperStateMismatch = false;
+  let nativeSequence = false;
   for (const row of input.snapshots) {
     const times = validateSnapshotPair(row, prior, state.detections);
     const snapshotCoverage = rankedCoverage(row.discovery, previousAssets);
     previousAssets = new Set(row.discovery.assets.filter(asset => typeof asset.id === "string")
       .map(asset => asset.id));
-    incompleteSignalHistory ||= !snapshotCoverage.signalHistoryComplete;
+    const nativeDepth = row.nativeDepth;
+    incompleteSignalHistory ||= !nativeDepth && !snapshotCoverage.signalHistoryComplete;
     const paperCounts = row.paper.counts;
     coverage.push({
       discoveryCommitSha: row.discoveryPin.commitSha,
@@ -210,11 +214,30 @@ export function replayRecorded(input) {
       paperGeneratedAt: times.paperGeneratedAt,
       ...snapshotCoverage,
       reportedForwardCounts: structuredClone(paperCounts),
-      depthObservationCount: row.depthObservations?.length ?? 0,
+      depthObservationCount: nativeDepth?.observations.length ?? row.depthObservations?.length ?? 0,
+      ...(nativeDepth ? {
+        usableDepthCount: nativeDepth.observations.filter(item => item.status === "usable").length,
+        unavailableDepthCount: nativeDepth.observations.filter(item => item.status === "unavailable").length,
+        rejectedDepthCount: nativeDepth.observations.filter(item => item.status === "unusable").length
+      } : {}),
       depthEvidence: row.depthPin ? "commit_pinned" : "not_archived"
     });
-    const canReplayEvents = snapshotCoverage.signalHistoryComplete;
-    if (canReplayEvents) {
+    if (nativeDepth) {
+      const run = nativeDepth.run;
+      assert(row.depthPin?.commitSha === row.paperPin.commitSha &&
+        run.snapshotGeneration === row.discoveryPin.commitSha &&
+        milliseconds(run.snapshotObservedAt) === times.observedAt &&
+        run.snapshotStatus === row.paper.source.status && run.now === times.paperGeneratedAt,
+      "NATIVE_DEPTH_PAPER_PAIR_MISMATCH");
+      assert(nativeSequence || nativeDepth.checkpoint, "MISSING_NATIVE_REPLAY_CHECKPOINT");
+      const advanced = replayRecordedDepth(nativeDepth, nativeSequence ? state : undefined);
+      state = advanced.state;
+      nativeSequence = true;
+      paperStateMismatch ||= !isDeepStrictEqual(advanced.report.arms, row.paper.arms) ||
+        !isDeepStrictEqual(advanced.report.source, row.paper.source);
+    } else if (nativeSequence) {
+      throw new Error("MISSING_NATIVE_DEPTH_RUN");
+    } else if (snapshotCoverage.signalHistoryComplete) {
       const advanced = advanceForwardPaper({
         state,
         snapshot: {
@@ -280,8 +303,9 @@ export function replayRecorded(input) {
       }]))
     },
     coverage,
-    depthEvidence: coverage.some(item => item.depthObservationCount > 0)
-      ? "commit_pinned_depth_observations_present" : "no_depth_archive_no_fills",
+    depthEvidence: coverage.some(item => (item.usableDepthCount ?? item.depthObservationCount) > 0)
+      ? "commit_pinned_depth_observations_present"
+      : nativeSequence ? "archived_without_usable_depth" : "no_depth_archive_no_fills",
     costAssumptions: {
       ...structuredClone(input.snapshots.at(-1).paper.costPolicy),
       source: "existing_forward_paper_report"
@@ -305,10 +329,13 @@ async function loadPinnedFile(root, pin, label) {
     "RECORDED_PATH_OUTSIDE_INPUT");
   assert(fileInfo.size <= MAX_PINNED_FILE_BYTES, "RECORDED_FILE_TOO_LARGE");
   const compressed = await readFile(absolute);
-  const bytes = gunzipSync(compressed, {maxOutputLength: 8_000_000});
+  const nativeDepth = label === "depth" && path.basename(pin.file).startsWith(RECORDED_DEPTH_PREFIX);
+  // Discovery/report pins identify JSON Git blobs; the host stores native depth as a gzip Git blob.
+  const bytes = nativeDepth ? compressed : gunzipSync(compressed, {maxOutputLength: 8_000_000});
   assert(gitBlobSha(bytes) === pin.blobSha &&
     createHash("sha256").update(bytes).digest("hex") === pin.sha256,
   `RECORDED_${label.toUpperCase()}_HASH_MISMATCH`);
+  if (nativeDepth) return decodeRecordedDepthArchive(bytes, path.basename(pin.file));
   return JSON.parse(bytes.toString("utf8"));
 }
 
@@ -327,9 +354,13 @@ export async function loadRecordedInput(manifestPath) {
     const row = {...entry, discovery, paper};
     if (entry.depthPin) {
       const depth = await loadPinnedFile(root, entry.depthPin, "depth");
-      assert(isRecord(depth) && depth.schemaVersion === 1 &&
-        Array.isArray(depth.observations), "INVALID_DEPTH_ARCHIVE");
-      row.depthObservations = depth.observations;
+      if (path.basename(entry.depthPin.file).startsWith(RECORDED_DEPTH_PREFIX)) {
+        row.nativeDepth = depth;
+      } else {
+        assert(isRecord(depth) && depth.schemaVersion === 1 &&
+          Array.isArray(depth.observations), "INVALID_DEPTH_ARCHIVE");
+        row.depthObservations = depth.observations;
+      }
     }
     snapshots.push(row);
   }

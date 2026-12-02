@@ -91,6 +91,47 @@ chunks, with only the active chunk rewritten as new records arrive. The compact
 checkpoint keeps counters and open positions; missing or invalid ledger data
 fails closed instead of resetting the paper history.
 
+Each successful host publication also commits an
+`emerging-spot-paper-depth-<sha256>.json.gz` recorded-replay manifest in the
+same expected-head commit as the paper report and state. Its allowlisted
+observations retain the event identity, verified market mapping, source and
+receive times, instrument rules, fee policy and the exact normalized bid/ask
+price and size levels used by the forward rules (up to 400 levels per side).
+The host makes at most eight quote requests per run; each archive is limited to
+1 MB compressed / 64 MB uncompressed, and the active page holds up to 256 archives
+and up to 128 MB each of compressed and uncompressed data. When the next
+archive exceeds a page boundary, the same commit starts a fresh page and
+records its parent in depthArchivePreviousGeneration. That immutable parent
+retains the complete prior page, even after its files leave the branch tip. An observation
+with `status: usable` contains depth. `status: unavailable` has a stable
+`reasonCode` and is never turned into synthetic levels. Inputs with levels that
+fail forward quote validation are marked `unusable` and replayed as rejected
+inputs. An empty
+`observations` array records a successful run with no quote request. Duplicate
+scanner slots are skipped; a publication conflict reloads paper state and
+retries, and only the successful attempt's report and evidence are committed.
+
+Pin the paper-dashboard-data head as REF and read emerging-spot-paper-state.json
+at that commit. Follow depthArchivePreviousGeneration to prior state files,
+until the oldest state has no pointer. Read pages oldest first. Within each
+page, depthArchives lists its files in chronological order. Fetch each file
+at its own page commit. The first archive with a usable observation contains
+the first executable book. Example for one page:
+
+  gh api "repos/Achi1984/meridian/contents/emerging-spot-paper-state.json?ref=$REF" --jq .content | base64 --decode > /tmp/emerging-spot-paper-state.json
+  # Set ARCHIVE to a name from depthArchives, then:
+  gh api "repos/Achi1984/meridian/contents/$ARCHIVE?ref=$REF" --jq .content | base64 --decode > "/tmp/$ARCHIVE"
+  gzip -dc "/tmp/$ARCHIVE"
+
+Recorded archives use the existing `advanceForwardPaper` rules. Replay an
+ordered sequence of local archive files (including the earlier entries needed
+to reconstruct positions) with:
+
+  node scripts/emerging-spot-paper/replay-recorded.mjs /tmp/emerging-spot-paper-depth-<sha256>.json.gz [...]
+
+The reader verifies the content-addressed filename before replay. These are
+public-data paper observations only; archived depth is not an order or a fill.
+
 Discovery event IDs and detection metadata are retained immutably. Later
 market mappings are mutable enrichment, not a fill or a quote. Discovery events
 do not establish listing or project age, so live forward records use
