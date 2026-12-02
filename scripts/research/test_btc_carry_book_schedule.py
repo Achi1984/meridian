@@ -69,7 +69,47 @@ class ScheduleTest(unittest.TestCase):
         self.assertIn("group: btc-carry-public-books", workflow)
         self.assertNotRegex(workflow, r"(?m)^concurrency:")
         carry_job = workflow.split("  carry-public-books:", 1)[1]
+        self.assertIn("github.ref == 'refs/heads/main'", carry_job)
+        self.assertIn("github.event_name == 'workflow_dispatch'", carry_job)
+        self.assertIn("os.environ.get(\"GITHUB_EVENT_NAME\")",
+                      Path(publisher.__file__).read_text(encoding="utf-8"))
         self.assertIn(f"timeout-minutes: {publisher.JOB_BUDGET // 60_000}", carry_job)
+
+    def test_workflow_dispatch_is_limited_to_cron_aligned_windows(self):
+        def instant(value):
+            return int(datetime.datetime.fromisoformat(value).replace(
+                tzinfo=datetime.timezone.utc).timestamp() * 1000)
+
+        for value in ("2026-11-29T00:42:00", "2026-12-02T00:51:59",
+                      "2026-12-02T02:02:00", "2026-12-30T18:11:59"):
+            with self.subTest(value=value):
+                self.assertTrue(publisher.dispatch_window_open(instant(value)))
+        for value in ("2026-11-29T00:41:59", "2026-12-02T00:52:00",
+                      "2026-12-02T02:12:00", "2026-12-31T02:02:00",
+                      "2026-12-02T01:42:00"):
+            with self.subTest(value=value):
+                self.assertFalse(publisher.dispatch_window_open(instant(value)))
+        with patch.object(publisher, "now_ms", return_value=instant("2026-12-02T00:52:00")), \
+                patch.object(publisher, "restore") as restore, \
+                contextlib.redirect_stdout(io.StringIO()):
+            publisher.run("owner/repo", "workflow_dispatch")
+        restore.assert_not_called()
+
+    def test_dispatch_after_first_deadline_persists_missed_slot_once(self):
+        instant = int(datetime.datetime(2026, 12, 2, 2, 2, tzinfo=datetime.timezone.utc).timestamp() * 1000)
+        state = observer.new_journal(instant)
+        state["references"] = {}
+        with patch.object(publisher, "restore", return_value=("head", {}, state)), \
+                patch.object(publisher, "publish", return_value=("head", {})), \
+                patch.object(publisher, "now_ms", return_value=instant), \
+                patch.object(observer, "references", return_value={}), \
+                contextlib.redirect_stdout(io.StringIO()):
+            publisher.run("owner/repo", "workflow_dispatch")
+            publisher.run("owner/repo", "workflow_dispatch")
+        self.assertEqual(len(state["slots"]), 1)
+        self.assertEqual(state["slots"][0]["slot"], observer.FIRST_EXPECTED_SLOT)
+        self.assertEqual(state["slots"][0]["status"], "missed")
+        self.assertEqual(state["slots"][0]["reason"], "cohort not armed before slot")
 
     def test_absolute_runtime_guard_blocks_later_annual_triggers(self):
         begin = carry.START - 16 * carry.HOUR

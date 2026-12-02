@@ -55,11 +55,13 @@ jobs:
             gh api -X PUT "repos/$GITHUB_REPOSITORY/contents/wallet-paper.json" --input - >/dev/null
   carry-public-books:
     if: >-
-      github.ref == 'refs/heads/main' && github.event_name == 'schedule' &&
-      (github.event.schedule == '42 0,8,16 29-30 11 *' ||
-       github.event.schedule == '42 0,8,16 1-30 12 *' ||
-       github.event.schedule == '2 2,10,18 29-30 11 *' ||
-       github.event.schedule == '2 2,10,18 1-30 12 *')
+      github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'schedule' &&
+        (github.event.schedule == '42 0,8,16 29-30 11 *' ||
+         github.event.schedule == '42 0,8,16 1-30 12 *' ||
+         github.event.schedule == '2 2,10,18 29-30 11 *' ||
+         github.event.schedule == '2 2,10,18 1-30 12 *')) ||
+       github.event_name == 'workflow_dispatch')
     concurrency:
       group: btc-carry-public-books
       cancel-in-progress: false
