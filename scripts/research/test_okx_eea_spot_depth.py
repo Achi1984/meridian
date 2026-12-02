@@ -76,7 +76,7 @@ class SpotDepthTest(unittest.TestCase):
 
     def test_canonical_coin_id_requires_provider_attested_okx_usdc_market(self):
         ticker_response = {"tickers": [{
-            "market": {"identifier": "okx"}, "base": "BONK", "target": "USDC",
+            "market": {"identifier": "okex"}, "coin_id": "bonk", "base": "BONK", "target": "USDC",
             "is_stale": False, "is_anomaly": False
         }]}
         spec = dict(instType="SPOT", state="live", instId="BONK-USDC",
@@ -89,12 +89,15 @@ class SpotDepthTest(unittest.TestCase):
                 patch.object(depth, "public_row", side_effect=[spec, book]) as rows:
             quote = depth.canonical_market_quote("bonk")
         self.assertEqual(ticker.call_args.args[0],
-                         depth.COINGECKO + "/coins/bonk/tickers?exchange_ids=okx&order=volume_desc")
+                         depth.COINGECKO + "/coins/bonk/tickers?exchange_ids=okex&order=volume_desc")
         self.assertEqual([call.args[0] for call in rows.call_args_list],
                          ["public/instruments", "market/books"])
         self.assertEqual(quote["marketMapping"]["canonicalAssetId"], "bonk")
         self.assertEqual(quote["marketMapping"]["instrument"], "BONK-USDC")
         self.assertEqual(quote["quoteCurrency"], "USDC")
+        self.assertEqual(quote["tickSize"], "0.00000001")
+        self.assertEqual(quote["bids"], [["0.0000099", "10000000"]])
+        self.assertEqual(quote["asks"], [["0.00001", "10000000"]])
         self.assertEqual(quote["regionalAvailability"], "public_eea_instrument_live")
         self.assertEqual(quote["accountEligibility"], "unverified")
         self.assertEqual(quote["feeTreatment"]["status"], "modeled_unverified")
@@ -103,7 +106,9 @@ class SpotDepthTest(unittest.TestCase):
     def test_missing_or_usdt_only_route_stays_unavailable(self):
         for ticker_response in (
             {"tickers": []},
-            {"tickers": [{"market": {"identifier": "okx"}, "base": "SOL", "target": "USDT",
+            {"tickers": [{"market": {"identifier": "okex"}, "coin_id": "other-asset",
+                          "base": "SOL", "target": "USDC", "is_stale": False, "is_anomaly": False}]},
+            {"tickers": [{"market": {"identifier": "okex"}, "base": "SOL", "target": "USDT",
                           "is_stale": False, "is_anomaly": False}]},
             {"tickers": [{"market": {"identifier": "other"}, "base": "SOL", "target": "USDC",
                           "is_stale": False, "is_anomaly": False}]}
@@ -117,16 +122,16 @@ class SpotDepthTest(unittest.TestCase):
 
     def test_ambiguous_route_and_non_live_instrument_are_unavailable(self):
         tickers = {"tickers": [
-            {"market": {"identifier": "okx"}, "base": "ONE", "target": "USDC",
+            {"market": {"identifier": "okex"}, "coin_id": "canonical-asset", "base": "ONE", "target": "USDC",
              "is_stale": False, "is_anomaly": False},
-            {"market": {"identifier": "okx"}, "base": "TWO", "target": "USDC",
+            {"market": {"identifier": "okex"}, "coin_id": "canonical-asset", "base": "TWO", "target": "USDC",
              "is_stale": False, "is_anomaly": False}
         ]}
         with patch.object(depth, "public_json", return_value=tickers):
             with self.assertRaisesRegex(Unavailable, "ambiguous_provider_market_mapping"):
                 depth.canonical_market_quote("canonical-asset")
         with patch.object(depth, "public_json", return_value={"tickers": [
-                {"market": {"identifier": "okx"}, "base": "ONE", "target": "USDC",
+                {"market": {"identifier": "okex"}, "coin_id": "canonical-asset", "base": "ONE", "target": "USDC",
                  "is_stale": False, "is_anomaly": False}]}), \
                 patch.object(depth, "public_row", return_value={
                     "instType": "SPOT", "state": "suspend", "instId": "ONE-USDC",

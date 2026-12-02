@@ -209,7 +209,7 @@ def canonical_market_quote(asset_id, now_ms=None):
     if type(now_ms) is not int or now_ms < 0:
         raise Unavailable("invalid_clock")
     ticker_url = (COINGECKO + "/coins/" + asset_id + "/tickers?" +
-                  urlencode({"exchange_ids": "okx", "order": "volume_desc"}))
+                  urlencode({"exchange_ids": "okex", "order": "volume_desc"}))
     ticker_data = public_json(ticker_url)
     tickers = ticker_data.get("tickers") if isinstance(ticker_data, dict) else None
     if not isinstance(tickers, list):
@@ -221,7 +221,7 @@ def canonical_market_quote(asset_id, now_ms=None):
             continue
         venue = ticker.get("market")
         base, target = ticker.get("base"), ticker.get("target")
-        if (isinstance(venue, dict) and venue.get("identifier") == "okx"
+        if (isinstance(venue, dict) and venue.get("identifier") == "okex" and ticker.get("coin_id") == asset_id
                 and target == "USDC" and isinstance(base, str)
                 and re.fullmatch(r"[A-Z0-9]{1,24}", base)
                 and ticker.get("is_stale") is False and ticker.get("is_anomaly") is False):
@@ -276,11 +276,11 @@ def canonical_market_quote(asset_id, now_ms=None):
         "marketMapping": mapping,
         "sourceTime": timestamp,
         "receivedAt": received_at,
-        "tickSize": str(tick),
-        "stepSize": str(lot),
+        "tickSize": display(tick),
+        "stepSize": display(lot),
         "minimumQuantity": specification["minSz"],
-        "bids": [[str(price), str(size)] for price, size in bids],
-        "asks": [[str(price), str(size)] for price, size in asks],
+        "bids": [[display(price), display(size)] for price, size in bids],
+        "asks": [[display(price), display(size)] for price, size in asks],
         "bookAgeMs": quoted_at - timestamp,
         "feeTreatment": {
             "policy": "EMERGING_SPOT_MODELED_TAKER_FEE_V1",
