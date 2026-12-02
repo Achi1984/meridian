@@ -4,7 +4,7 @@ import math
 import sys
 from pathlib import Path
 
-from pump_reversal import BAR, FEE, advance
+from pump_reversal import BAR, DAY, FEE, advance
 
 MAX_EPISODES = 100
 MAX_BARS = 500
@@ -15,8 +15,17 @@ SHORT_RISK_USDT = 1.0
 SHORT_CAP_USDT = 100.0
 
 
+def _finite_number(value):
+    if isinstance(value, bool):
+        return False
+    try:
+        return math.isfinite(float(value))
+    except (TypeError, ValueError, OverflowError):
+        return False
+
+
 def _finite_positive(value):
-    return isinstance(value, (int, float)) and math.isfinite(value) and value > 0
+    return _finite_number(value) and float(value) > 0
 
 
 def _valid_clock(value):
@@ -26,9 +35,11 @@ def _valid_clock(value):
 def _book(row, decision_at):
     try:
         at, received = row["at"], row["observedAt"]
+        if any(isinstance(row[key], bool) for key in ("bid", "ask", "bidQty", "askQty")):
+            return None
         bid, ask = float(row["bid"]), float(row["ask"])
         bid_qty, ask_qty = float(row["bidQty"]), float(row["askQty"])
-    except (KeyError, TypeError, ValueError):
+    except (KeyError, TypeError, ValueError, OverflowError):
         return None
     if (not _valid_clock(at) or not _valid_clock(received) or
             at < decision_at or received < at or received - at > MAX_QUOTE_AGE_MS or
@@ -50,14 +61,17 @@ def _validate_episode(episode):
     if not (episode["entryReferenceAt"] < episode["decisionAt"] <=
             episode["expiresAt"] <= episode["valuationAt"]):
         raise ValueError("INVALID_CLOCK_ORDER")
+    if episode["expiresAt"] > episode["entryReferenceAt"] + DAY:
+        raise ValueError("EXPIRY_EXCEEDS_REVERSAL_WINDOW")
     if not _finite_positive(episode.get("breakoutLevel")):
         raise ValueError("INVALID_BREAKOUT_LEVEL")
     spot = episode.get("spot")
-    if (not isinstance(spot, dict) or not _finite_positive(spot.get("entryPrice")) or
-            not isinstance(spot.get("quantity"), (int, float)) or
-            not math.isfinite(spot["quantity"]) or spot["quantity"] < 0):
+    if (not isinstance(spot, dict) or spot.get("underlying") != episode["underlying"] or
+            not _finite_positive(spot.get("entryPrice")) or
+            not _finite_number(spot.get("quantity")) or float(spot["quantity"]) < 0):
         raise ValueError("INVALID_SPOT_POSITION")
-    if not _finite_positive(episode.get("valuationPrice")):
+    if (not _finite_positive(episode.get("valuationPrice")) or
+            episode.get("valuationPriceAt") != episode["valuationAt"]):
         raise ValueError("INVALID_VALUATION_PRICE")
     bars = episode.get("candles")
     if not isinstance(bars, list) or not 21 <= len(bars) <= MAX_BARS:
@@ -67,8 +81,10 @@ def _validate_episode(episode):
         if not isinstance(row, dict) or not _valid_clock(row.get("closeAt")):
             raise ValueError("INVALID_CANDLE")
         try:
+            if any(isinstance(row[key], bool) for key in ("open", "high", "low", "close", "volume")):
+                raise ValueError
             values = [float(row[key]) for key in ("open", "high", "low", "close", "volume")]
-        except (KeyError, TypeError, ValueError):
+        except (KeyError, TypeError, ValueError, OverflowError):
             raise ValueError("INVALID_CANDLE") from None
         o, high, low, close, volume = values
         if (not all(math.isfinite(value) for value in values) or
@@ -81,8 +97,13 @@ def _validate_episode(episode):
         raise ValueError("INVALID_FIRST_CANDLE_TIME")
     if episode["decisionAt"] not in {row["closeAt"] for row in bars}:
         raise ValueError("DECISION_CANDLE_MISSING")
-    if not isinstance(episode.get("spotBooks", []), list) or not isinstance(episode.get("perpBooks", []), list):
+    spot_books, perp_books = episode.get("spotBooks", []), episode.get("perpBooks", [])
+    if (not isinstance(spot_books, list) or not isinstance(perp_books, list) or
+            len(spot_books) > MAX_BARS * 2 or len(perp_books) > MAX_BARS * 2):
         raise ValueError("INVALID_BOOKS")
+    if any(not isinstance(row, dict) or not _valid_clock(row.get("at"))
+           for row in spot_books + perp_books):
+        raise ValueError("INVALID_BOOK_TIMESTAMP")
 
 
 def _spot_arms(episode):
@@ -98,7 +119,8 @@ def _spot_arms(episode):
                 fees=0.0, slippage=0.0)
     if quantity <= 0:
         return hold, dict(status="NOT_APPLICABLE_NO_INVENTORY", soldQuantity=0.0,
-                          fee=0.0, slippage=0.0, value=None, pnlBeforeCosts=None)
+                          fee=0.0, slippage=0.0, value=None,
+                          grossPnlUSDT=None, netPnlUSDT=None)
     bars = episode["candles"]
     index = next(i for i, row in enumerate(bars) if row["closeAt"] == episode["decisionAt"])
     candle = bars[index]
@@ -106,7 +128,7 @@ def _spot_arms(episode):
     if index == 0:
         return hold, dict(status="UNKNOWN_PRIOR_CLOSE", soldQuantity=None, value=None,
                           fee=None, slippage=None, grossPnlUSDT=None, netPnlUSDT=None)
-    if not (float(bars[index - 1]["close"]) >= level > float(candle["close"])):
+    if not (float(bars[index - 1]["close"]) >= float(level) > float(candle["close"])):
         return hold, dict(status="NOT_TRIGGERED", soldQuantity=0.0, fee=0.0,
                           slippage=0.0, value=hold_value,
                           grossPnlUSDT=hold_value - basis, netPnlUSDT=hold_value - basis)
@@ -129,12 +151,14 @@ def _spot_arms(episode):
     proceeds = sold * fill
     fee = proceeds * SPOT_FEE
     slippage = sold * (quote["bid"] - fill)
-    gross_value = sold * quote["bid"] + (quantity - sold) * mark
-    value = gross_value - fee - slippage
+    gross_value = sold * fill + (quantity - sold) * mark
+    value = gross_value - fee
     return hold, dict(status="EXECUTED", decisionAt=episode["decisionAt"],
-                      fillAt=quote["observedAt"], soldQuantity=sold, bid=quote["bid"],
+                      bookAt=quote["at"], fillAt=quote["observedAt"],
+                      soldQuantity=sold, bid=quote["bid"],
                       fillPrice=fill, fee=fee, slippage=slippage, value=value,
                       grossPnlUSDT=gross_value - basis, netPnlUSDT=value - basis,
+                      slippageIncludedInGross=True,
                       valuationAt=episode["valuationAt"],
                       remainingQuantity=quantity - sold,
                       differenceVsHold=value - hold_value)
@@ -186,8 +210,12 @@ def _short_arm(episode):
                 ask = quote["ask"]
                 reason = ("stop" if ask >= stop else "target" if ask <= leg["target"] else
                           "timeout" if quote["observedAt"] >= leg["entryAt"] + 16 * BAR else None)
-                if reason and quote["askQty"] >= qty:
-                    leg.update(status="closed", exitAt=quote["observedAt"], exitBook=quote, reason=reason)
+                if reason:
+                    if quote["askQty"] < qty:
+                        return dict(status="UNKNOWN_INSUFFICIENT_EXIT_DEPTH",
+                                    setup=arm, exitReason=reason, provisional=True)
+                    leg.update(status="closed", exitAt=quote["observedAt"],
+                               exitBook=quote, reason=reason)
                     break
             continue
         if close_at > episode["expiresAt"]:
@@ -206,7 +234,7 @@ def _short_arm(episode):
         if not quote:
             return dict(status="UNKNOWN_EXECUTION_EVIDENCE", setup=arm, provisional=True)
         failed_peak = float(failed_high if arm == "twoCloses" else event["stop"])
-        stop = failed_peak + contract["tickSz"]
+        stop = failed_peak + float(contract["tickSz"])
         entry = quote["bid"]
         if abs(entry / bars[-1][3] - 1) > 0.05:
             return dict(status="UNKNOWN_ADVERSE_GAP", setup=arm, provisional=True)
@@ -217,11 +245,12 @@ def _short_arm(episode):
         raw_qty = min(SHORT_CAP_USDT / entry, SHORT_RISK_USDT / (stop - entry + FEE * (entry + stop)))
         contract_qty = math.floor(raw_qty / contract_value / lot) * lot
         qty = contract_qty * contract_value
-        if contract_qty < contract["minSz"]:
+        if contract_qty < float(contract["minSz"]):
             return dict(status="UNKNOWN_UNEXECUTABLE_SIZE", setup=arm, provisional=True)
         if qty > quote["bidQty"]:
             return dict(status="UNKNOWN_INSUFFICIENT_DEPTH", setup=arm, provisional=True)
         leg = dict(status="open", entryAt=quote["observedAt"], entryBook=quote,
+                   failedHigh=failed_peak, stop=stop, qty=qty,
                    target=max(0, entry - 2 * (stop - entry)))
     if not leg:
         if episode["candles"][-1]["closeAt"] + BAR <= episode["expiresAt"]:
@@ -239,7 +268,7 @@ def _short_arm(episode):
                         all(isinstance(row, dict) and _valid_clock(row.get("at")) and
                             coverage["fromAt"] <= row["at"] <= coverage["throughAt"] and
                             _finite_positive(row.get("mark")) and
-                            isinstance(row.get("rate"), (int, float)) and math.isfinite(row["rate"])
+                            _finite_number(row.get("rate"))
                             for row in funding) and len({row["at"] for row in funding}) == len(funding))
     funding_usdt = None
     if funding_complete:
@@ -256,6 +285,9 @@ def _short_arm(episode):
         slippage = qty * ((entry_mid - entry) + (exit_price - exit_mid))
         net_before_funding = gross - fees - slippage
         exit_evidence = "EXECUTABLE"
+        expected_net = qty * (entry - exit_price - FEE * (entry + exit_price))
+        if not math.isclose(net_before_funding, expected_net, rel_tol=1e-12, abs_tol=1e-12):
+            return dict(status="UNKNOWN_ACCOUNTING_MISMATCH", setup=arm, provisional=True)
     else:
         exit_price = None
         entry_mid = (entry + leg["entryBook"]["ask"]) / 2
@@ -263,21 +295,27 @@ def _short_arm(episode):
         fees = qty * entry * FEE
         slippage = qty * ((float(leg["entryBook"]["bid"]) + float(leg["entryBook"]["ask"])) / 2 - entry)
         net_before_funding = None
+        mark_usdt = gross - fees - slippage + (funding_usdt or 0)
         exit_evidence = "UNAVAILABLE_OR_NOT_EXECUTED"
     return dict(status="CLOSED" if closed else "OPEN_MARKED_PROVISIONAL",
                 setup=arm, entryAt=leg["entryAt"], entryBid=entry,
+                entryBookAt=leg["entryBook"]["at"],
                 contractQty=contract_qty, qty=qty,
                 notionalUSDT=qty * entry, riskAtStopUSDT=qty * (stop - entry + FEE * (entry + stop)),
                 riskCapUSDT=SHORT_RISK_USDT, notionalCapUSDT=SHORT_CAP_USDT,
-                stop=stop, timeoutAt=leg["entryAt"] + 16 * BAR,
+                stop=stop, failedHigh=leg["failedHigh"],
+                timeoutAt=leg["entryAt"] + 16 * BAR,
                 target=leg["target"], exitAt=leg.get("exitAt"),
-                exitAsk=exit_price, exitReason=leg.get("reason"), exitEvidence=exit_evidence,
+                exitAsk=exit_price, exitBookAt=exit_book.get("at"),
+                exitReason=leg.get("reason"), exitEvidence=exit_evidence,
                 grossUSDT=gross, feesUSDT=fees,
                 slippageUSDT=slippage, netBeforeFundingUSDT=net_before_funding,
                 fundingUSDT=funding_usdt, fundingComplete=funding_complete,
+                fundingConvention="positive_rate_credits_short",
                 netUSDT=(net_before_funding + funding_usdt
                          if closed and funding_usdt is not None else None),
-                markUSDT=(gross - fees - slippage if not closed else None),
+                markUSDT=(mark_usdt if not closed else None),
+                markIncludesExitCosts=False,
                 provisional=not (closed and funding_complete),
                 valuationAt=episode["valuationAt"])
 
@@ -289,13 +327,14 @@ def compare_episode(episode):
                 evidenceType=episode["evidenceType"], episodeId=episode.get("id"),
                 clocks={key: episode[key] for key in
                         ("entryReferenceAt", "decisionAt", "expiresAt", "valuationAt")},
-                commonValuationPrice=episode["valuationPrice"],
+                commonValuationPrice=float(episode["valuationPrice"]),
                 arms=dict(hold=hold, partialSpotExit=partial, confirmedShort=_short_arm(episode)),
                 ordersPlaced=False, borrowing=False, accountIntegration=False)
 
 
-def _synthetic_episode(name, *, rally=False, inventory=1.0, spot_book=True, depth=10.0,
-                       valid_contract=True):
+def _synthetic_episode(name, *, rally=False, retest=False, inventory=1.0,
+                       spot_book=True, depth=10.0, valid_contract=True,
+                       missing_side=None):
     start = 1_800_000_000_000
     bars = [dict(closeAt=start + (index + 1) * BAR, open=98, high=100, low=96,
                  close=99, volume=200) for index in range(20)]
@@ -308,7 +347,8 @@ def _synthetic_episode(name, *, rally=False, inventory=1.0, spot_book=True, dept
         bars.extend([
             dict(closeAt=start + 21 * BAR, open=101, high=102, low=97, close=99, volume=500),
             dict(closeAt=start + 22 * BAR, open=98, high=99, low=94, close=95, volume=500),
-            dict(closeAt=start + 23 * BAR, open=96, high=97, low=94, close=95, volume=500),
+            dict(closeAt=start + 23 * BAR, open=100 if retest else 96,
+                 high=104 if retest else 97, low=94, close=95, volume=500),
             dict(closeAt=start + 24 * BAR, open=96, high=97, low=94, close=95, volume=500),
         ])
     while bars[-1]["closeAt"] < start + 40 * BAR:
@@ -317,10 +357,16 @@ def _synthetic_episode(name, *, rally=False, inventory=1.0, spot_book=True, dept
         bars.append(dict(closeAt=next_close, open=previous, high=previous + 0.2,
                          low=previous - 0.2, close=previous, volume=200))
     decision = start + 22 * BAR
-    perp = [dict(instId="ALT-USDT-SWAP", region="OKX", at=row["closeAt"], observedAt=row["closeAt"] + 100,
-                 bid=94.8, ask=94.9, bidQty=depth, askQty=depth) for row in bars]
-    spot = ([dict(instId="ALT-USDT", region="OKX", at=decision, observedAt=decision + 100, bid=94.8, ask=94.9,
+    perp = [dict(instId="ALT-USDT-SWAP", region="OKX", at=row["closeAt"],
+                 observedAt=row["closeAt"] + 100, bid=94.8, ask=94.9,
+                 bidQty=depth, askQty=depth) for row in bars]
+    spot = ([dict(instId="ALT-USDT", region="OKX", at=decision,
+                  observedAt=decision + 100, bid=94.8, ask=94.9,
                   bidQty=depth, askQty=depth)] if spot_book else [])
+    if missing_side:
+        if spot:
+            spot[0].pop(missing_side)
+        next(row for row in perp if row["at"] == start + 23 * BAR).pop(missing_side)
     contract = dict(region="OKX", instType="SWAP", state="live", ctType="linear",
                     settleCcy="USDT", quoteCcy="USDT", ctValCcy="ALT",
                     instId="ALT-USDT-SWAP", ctVal=1, minSz=0.01, lotSz=0.01, tickSz=0.01,
@@ -329,8 +375,9 @@ def _synthetic_episode(name, *, rally=False, inventory=1.0, spot_book=True, dept
         contract = None
     return dict(id=name, evidenceType="synthetic", underlying="ALT", entryReferenceAt=start,
                 decisionAt=decision, expiresAt=start + 40 * BAR,
-                valuationAt=start + 40 * BAR, breakoutLevel=96,
-                valuationPrice=bars[-1]["close"], spot=dict(entryPrice=100, quantity=inventory),
+                valuationAt=start + 40 * BAR, valuationPriceAt=start + 40 * BAR,
+                breakoutLevel=96, valuationPrice=bars[-1]["close"],
+                spot=dict(underlying="ALT", entryPrice=100, quantity=inventory),
                 candles=bars, spotBooks=spot, perpBooks=perp, contract=contract, funding=[])
 
 
@@ -338,8 +385,11 @@ def synthetic_episodes():
     return [
         _synthetic_episode("continued-rally", rally=True),
         _synthetic_episode("genuine-failed-breakout"),
+        _synthetic_episode("failed-retest", retest=True),
         _synthetic_episode("empty-spot-position", inventory=0),
         _synthetic_episode("missing-spot-book", spot_book=False),
+        _synthetic_episode("missing-bid-side", missing_side="bid"),
+        _synthetic_episode("missing-ask-side", missing_side="ask"),
         _synthetic_episode("insufficient-perp-size", depth=0.00001),
         _synthetic_episode("missing-perp-contract", valid_contract=False),
     ]
@@ -358,7 +408,8 @@ def main(argv=None):
         raise ValueError("USAGE: pump_exit_short_comparison.py --synthetic | <episodes.json>")
     if not isinstance(episodes, list) or not 1 <= len(episodes) <= MAX_EPISODES:
         raise ValueError("INVALID_EPISODE_COUNT")
-    print(json.dumps([compare_episode(episode) for episode in episodes], indent=2))
+    print(json.dumps([compare_episode(episode) for episode in episodes],
+                     indent=2, allow_nan=False))
 
 
 if __name__ == "__main__":

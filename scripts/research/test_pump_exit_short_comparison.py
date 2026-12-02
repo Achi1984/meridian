@@ -25,14 +25,22 @@ class PumpExitShortComparisonTest(unittest.TestCase):
         self.assertEqual(exit_arm["remainingQuantity"], 0.5)
         self.assertGreater(exit_arm["fee"], 0)
         self.assertGreater(exit_arm["slippage"], 0)
+        self.assertTrue(exit_arm["slippageIncludedInGross"])
+        self.assertAlmostEqual(exit_arm["netPnlUSDT"],
+                               exit_arm["grossPnlUSDT"] - exit_arm["fee"])
         self.assertEqual(short["setup"], "twoCloses")
         self.assertEqual(short["status"], "CLOSED")
         self.assertEqual(short["entryAt"], self.episode()["entryReferenceAt"] + 23 * BAR + 100)
-        self.assertGreater(short["stop"], short["entryBid"])
+        self.assertGreater(short["stop"], short["failedHigh"])
         self.assertLessEqual(short["qty"] * short["entryBid"], 100)
         self.assertLessEqual(short["riskAtStopUSDT"], short["riskCapUSDT"])
         self.assertEqual(short["exitEvidence"], "EXECUTABLE")
         self.assertEqual(short["exitAt"], short["timeoutAt"])
+        self.assertAlmostEqual(short["netBeforeFundingUSDT"],
+                               short["grossUSDT"] - short["feesUSDT"] - short["slippageUSDT"])
+        self.assertAlmostEqual(short["netBeforeFundingUSDT"],
+                               short["qty"] * (short["entryBid"] - short["exitAsk"]
+                                               - 0.0008 * (short["entryBid"] + short["exitAsk"])))
         self.assertFalse(short["fundingComplete"])
         self.assertTrue(short["provisional"])
         self.assertFalse(result["ordersPlaced"])
@@ -42,13 +50,37 @@ class PumpExitShortComparisonTest(unittest.TestCase):
         entry_at = episode["entryReferenceAt"] + 23 * BAR + 100
         exit_at = entry_at + 16 * BAR
         episode["fundingCoverage"] = dict(complete=True, fromAt=entry_at, throughAt=exit_at)
-        episode["funding"] = [dict(at=entry_at + 8 * BAR, mark=94, rate=0.001)]
+        episode["funding"] = [dict(at=entry_at + 8 * BAR, mark="94", rate="0.001")]
+        episode["spot"].update(entryPrice="100", quantity="1")
+        episode["contract"].update(ctVal="1", minSz="0.01", lotSz="0.01")
+        episode["breakoutLevel"] = "96"
+        episode["valuationPrice"] = "90"
         short = compare_episode(episode)["arms"]["confirmedShort"]
         self.assertTrue(short["fundingComplete"])
         self.assertAlmostEqual(short["fundingUSDT"], short["qty"] * 94 * 0.001)
         self.assertAlmostEqual(short["netUSDT"],
                                short["netBeforeFundingUSDT"] + short["fundingUSDT"])
         self.assertFalse(short["provisional"])
+
+    def test_confirmed_retest_is_separate_and_predecision_setup_is_not_backfilled(self):
+        retest = compare_episode(self.episode("failed-retest"))["arms"]["confirmedShort"]
+        self.assertEqual(retest["setup"], "retest")
+        self.assertEqual(retest["status"], "CLOSED")
+        early = self.episode()
+        early["decisionAt"] += 2 * BAR
+        self.assertEqual(compare_episode(early)["arms"]["confirmedShort"]["status"],
+                         "NO_CONFIRMED_SETUP")
+
+    def test_open_short_mark_is_explicitly_provisional(self):
+        episode = self.episode()
+        episode["expiresAt"] = episode["entryReferenceAt"] + 30 * BAR
+        episode["valuationAt"] = episode["expiresAt"]
+        episode["valuationPriceAt"] = episode["valuationAt"]
+        short = compare_episode(episode)["arms"]["confirmedShort"]
+        self.assertEqual(short["status"], "OPEN_MARKED_PROVISIONAL")
+        self.assertIsNotNone(short["markUSDT"])
+        self.assertFalse(short["markIncludesExitCosts"])
+        self.assertTrue(short["provisional"])
 
     def test_rally_and_spike_without_failure_do_not_trigger_exit_or_short(self):
         episode = self.episode("continued-rally")
@@ -94,6 +126,18 @@ class PumpExitShortComparisonTest(unittest.TestCase):
         stale["spotBooks"][0]["observedAt"] += 20_000
         self.assertEqual(compare_episode(stale)["arms"]["partialSpotExit"]["status"],
                          "UNKNOWN_EXECUTION_EVIDENCE")
+        stale = self.episode()
+        entry_book = next(row for row in stale["perpBooks"]
+                          if row["at"] == stale["entryReferenceAt"] + 23 * BAR)
+        entry_book["observedAt"] += 20_000
+        self.assertEqual(compare_episode(stale)["arms"]["confirmedShort"]["status"],
+                         "UNKNOWN_EXECUTION_EVIDENCE")
+        thin_exit = self.episode()
+        timeout_at = thin_exit["entryReferenceAt"] + 39 * BAR
+        timeout_book = next(row for row in thin_exit["perpBooks"] if row["at"] == timeout_at)
+        timeout_book["askQty"] = 0.00001
+        self.assertEqual(compare_episode(thin_exit)["arms"]["confirmedShort"]["status"],
+                         "UNKNOWN_INSUFFICIENT_EXIT_DEPTH")
 
     def test_gaps_contract_identity_and_adverse_gap_are_not_fills(self):
         episode = self.episode()
@@ -107,6 +151,10 @@ class PumpExitShortComparisonTest(unittest.TestCase):
         adverse["spotBooks"][0]["bid"] = 80
         self.assertEqual(compare_episode(adverse)["arms"]["partialSpotExit"]["status"],
                          "UNKNOWN_ADVERSE_GAP")
+        mismatched_spot = self.episode()
+        mismatched_spot["spot"]["underlying"] = "OTHER"
+        with self.assertRaisesRegex(ValueError, "INVALID_SPOT_POSITION"):
+            compare_episode(mismatched_spot)
 
     def test_entry_and_valuation_deadlines_are_hard_limits(self):
         episode = self.episode()
@@ -119,6 +167,7 @@ class PumpExitShortComparisonTest(unittest.TestCase):
         episode["expiresAt"] += 150
         self.assertEqual(compare_episode(episode)["arms"]["confirmedShort"]["status"], "CLOSED")
         episode["valuationAt"] = episode["expiresAt"] + BAR
+        episode["valuationPriceAt"] = episode["valuationAt"]
         short = compare_episode(episode)["arms"]["confirmedShort"]
         self.assertEqual(short["status"], "OPEN_MARKED_PROVISIONAL")
         self.assertAlmostEqual(short["markUSDT"], short["qty"] *
@@ -164,9 +213,15 @@ class PumpExitShortComparisonTest(unittest.TestCase):
             check=True, capture_output=True, text=True,
         )
         report = json.loads(process.stdout)
-        self.assertGreaterEqual(len(report), 6)
+        self.assertGreaterEqual(len(report), 8)
         self.assertTrue(all(item["evidenceType"] == "synthetic" for item in report))
         self.assertTrue(all(item["ordersPlaced"] is False for item in report))
+        cases = {item["episodeId"]: item["arms"] for item in report}
+        for side in ("bid", "ask"):
+            self.assertEqual(cases[f"missing-{side}-side"]["partialSpotExit"]["status"],
+                             "UNKNOWN_EXECUTION_EVIDENCE")
+            self.assertEqual(cases[f"missing-{side}-side"]["confirmedShort"]["status"],
+                             "UNKNOWN_EXECUTION_EVIDENCE")
 
 
 if __name__ == "__main__":
