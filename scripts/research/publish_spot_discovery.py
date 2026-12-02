@@ -26,6 +26,10 @@ MAX_REPORT_BYTES = 900_000
 MAX_COMMIT_INPUT_BYTES = 8_000_000
 
 
+def okx_page_experiment_enabled():
+    return os.environ.get("SPOT_DISCOVERY_OKX_PAGE_EXPERIMENT") == "1"
+
+
 class SourceUnavailable(RuntimeError):
     """The provider failed completely; do not replace the previous report."""
 
@@ -295,7 +299,8 @@ def diagnose():
     client = Client()
     rows, coverage = collect(client)
     state = {}
-    observations = intervals(client, rows, state) if rows else {}
+    observations = (intervals(client, rows, state,
+                              okx_page_experiment=okx_page_experiment_enabled()) if rows else {})
     examples = []
     for row in sorted(rows, key=lambda value: value["market_cap_rank"]):
         value = observations.get(row["id"], {})
@@ -340,8 +345,11 @@ def run(repo, slot=None):
             raise SourceUnavailable("ranked_source_unavailable: no prior publication")
         raise SourceUnavailable("ranked_source_unavailable: previous publication retained")
     observation_state = state if state is not None else {}
-    observations = (intervals(client, rows, observation_state, slot_ms=slot)
-                    if slot is not None else intervals(client, rows, observation_state))
+    experiment = okx_page_experiment_enabled()
+    observations = (intervals(client, rows, observation_state, slot_ms=slot,
+                              okx_page_experiment=experiment)
+                    if slot is not None else intervals(client, rows, observation_state,
+                                                       okx_page_experiment=experiment))
     now = datetime.now(timezone.utc)
     if state and parse(state["updatedAt"]) >= now:
         raise ValueError("state timestamp is not older than this scan")

@@ -30,7 +30,7 @@ exchange information or OKX EEA live spot instrument metadata. OKX EEA public
 candles are a fallback; a matching ticker symbol alone never identifies an asset.
 Collisions are rejected, not assigned by symbol.
 This is provider-attested mapping, not independent on-chain contract proof.
-At most four mapping requests are made per scan. On cold start and then at most once per 30 minutes one slot may fetch CoinGecko's first OKX exchange ticker page (up to 100 rows). This path requires the canonical coin ID, `target_coin_id=tether`, `target=USDT`, OKX market identifier `okex`, non-anomalous fresh source data and matching live OKX EEA SPOT metadata. Ambiguous symbols and asset IDs are excluded. This is a market-data mapping; it does not establish account eligibility. Individual lookups retain capacity for other ranked and dropped assets. The limited candle collection tries the least recently attempted markets first, rotating ties. Mappings use a 72-hour TTL and
+At most four mapping requests are made per scan. By default, on cold start and then at most once per 30 minutes, one slot may fetch CoinGecko's first OKX exchange ticker page (up to 100 rows). This path requires the canonical coin ID, `target_coin_id=tether`, `target=USDT`, OKX market identifier `okex`, non-anomalous fresh source data and matching live OKX EEA SPOT metadata. Ambiguous symbols and asset IDs are excluded. This is a market-data mapping; it does not establish account eligibility. Individual lookups retain capacity for other ranked and dropped assets. The limited candle collection tries the least recently attempted markets first, rotating ties. Mappings use a 72-hour TTL and
 active exchange information checked each scan. The rotation prioritizes the
 top 100 while reserving capacity for lower ranks and unresolved dropped-out
 events when present. This is a bounded rotation, not a guarantee every asset is
@@ -38,6 +38,29 @@ mapped. For matched top-100 markets, closed five-minute candles provide open, cl
 quote-volume per bar; the 15-minute window requires three contiguous actual
 bars. Up to 24 hours of real bars are recovered with a contiguous watermark and
 explicit missing ranges; outages, time budgets and rate limits can leave gaps.
+
+The second-page OKX mapping experiment is off unless
+`SPOT_DISCOVERY_OKX_PAGE_EXPERIMENT=1` is set for the collector process.
+When enabled, the existing 30-minute bulk slot alternates pages 1 and 2; it
+does not add a mapping request. The bounded `okxBulkPages` state retains at
+most 100 identity/base pairs per page and migrates legacy `okxBulkPage` data
+into page 1. Each page keeps its own observation time; a failed refresh retains
+its previous data only until that page's 72-hour expiry. Both pages participate
+in collision checks, including identities outside the ranked set, and only
+live OKX EEA SPOT instruments are counted. The compact public comparison is at
+`coverage.observationCollection.diagnostics.okxPageExperiment.incrementalVerifiedByBand`.
+Each band reports page-2 verified mappings and the incremental subset after
+deduplicating against page 1 and existing verified per-coin mappings. The
+deterministic fixture in `test/test_spot_observations.py` reports 1 incremental
+verified mapping in each band after excluding one page-1 duplicate and one
+already-mapped asset.
+
+Do not enable the experiment in production before the separate Scout baseline
+decision. For an isolated comparison, set the variable to `1` and compare
+published slot diagnostics; rollback by unsetting it. The default path resumes
+page-1-only behavior and discards experiment page state, so page 1 may need to
+warm again.
+
 The candle collector processes Top-100 markets first, then observes at most one
 verified, unambiguous rank-101–1000 market per scan. Existing neutral watchlist
 entries and recent detections take priority. Only when no signalled lower-rank

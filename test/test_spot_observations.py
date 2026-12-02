@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from spot_discovery import BINANCE, CG, RateLimited, iso
 from spot_observations import HORIZON, OKX, STEP, _series, intervals
 from publish_spot_discovery import (MAX_REPORT_BYTES, SourceUnavailable, encoded, observation_summary,
-                                    public_observations, run)
+                                    okx_page_experiment_enabled, public_observations, run)
 from spot_discovery import build, collect
 from test_spot_discovery import Pages, pages
 
@@ -109,6 +109,35 @@ class DualProvider(OKXProvider):
             return {"tickers": [{"base": f"S{num}", "target": "USDT",
                     "market": {"identifier": venue}, "is_stale": False, "is_anomaly": False}
                     for venue in ("binance", "okex")]}
+        return super().get(root, path, params)
+
+
+class PagedOKXProvider(OKXProvider):
+    def __init__(self, pages):
+        super().__init__()
+        self.bulk_pages = pages
+        self.tickers = []
+        self.fail_bulk_page = None
+        self.fail_instruments = False
+
+    def get(self, root, path, params=None):
+        if root == CG and path == "/exchanges/okex/tickers":
+            self.calls.append((root, path, params))
+            page = params["page"]
+            if self.fail_bulk_page == page:
+                raise HTTPError("https://example.invalid", 429, "quota", {}, None)
+            return {"tickers": [
+                {"coin_id": ident, "base": base, "target": "USDT",
+                 "target_coin_id": "tether", "market": {"identifier": "okex"},
+                 "is_stale": False, "is_anomaly": False, "last_fetch_at": iso(NOW)}
+                for ident, base in self.bulk_pages.get(page, [])]}
+        if root == OKX and path == "/public/instruments":
+            self.calls.append((root, path, params))
+            if self.fail_instruments:
+                raise HTTPError("https://example.invalid", 403, "blocked", {}, None)
+            return {"code": "0", "data": [
+                {"instType": "SPOT", "state": "live", "instId": f"S{i}-USDT",
+                 "baseCcy": f"S{i}", "quoteCcy": "USDT"} for i in range(1, 1001)]}
         return super().get(root, path, params)
 
 
@@ -354,6 +383,155 @@ class ObservationTests(unittest.TestCase):
         self.assertEqual(sum(p == "/exchanges/okex/tickers" for _, p, _ in provider.calls), 1)
         provider.bulk = []
         self.assertEqual(intervals(provider, assets, state, NOW + timedelta(days=4)), {})
+
+    def test_bulk_page_experiment_cold_start_and_legacy_migration(self):
+        assets = [row(i) for i in range(101, 106)]
+        provider, state = PagedOKXProvider({1: [("coin-101", "S101")], 2: []}), {}
+        intervals(provider, assets, state, NOW, okx_page_experiment=True)
+        bulk_calls = [params for root, path, params in provider.calls
+                      if root == CG and path == "/exchanges/okex/tickers"]
+        self.assertEqual([call["page"] for call in bulk_calls], [1])
+        intervals(provider, assets, state, NOW + timedelta(minutes=10), okx_page_experiment=True)
+        self.assertEqual(len([p for r, p, _ in provider.calls if p == "/exchanges/okex/tickers"]), 1)
+        page1_at = state["observations"]["okxBulkPages"]["1"]["observedAt"]
+        intervals(provider, assets, state, NOW + timedelta(minutes=31), okx_page_experiment=True)
+        bulk_calls = [params for root, path, params in provider.calls
+                      if root == CG and path == "/exchanges/okex/tickers"]
+        self.assertEqual([call["page"] for call in bulk_calls], [1, 2])
+        pages = state["observations"]["okxBulkPages"]
+        self.assertEqual(pages["1"]["observedAt"], page1_at)
+        self.assertEqual(set(pages), {"1", "2"})
+
+        legacy = {"checkedAt": iso(NOW), "observedAt": iso(NOW),
+                  "pairs": [["coin-101", "S101"]]}
+        state = {"observations": {"okxBulkPage": legacy}}
+        provider = PagedOKXProvider({1: [], 2: []})
+        intervals(provider, assets, state, NOW + timedelta(minutes=10), okx_page_experiment=True)
+        observations = state["observations"]
+        self.assertNotIn("okxBulkPage", observations)
+        self.assertEqual(observations["okxBulkPages"]["1"]["pairs"], [("coin-101", "S101")])
+        self.assertEqual(observations["okxBulkNextPage"], 2)
+        self.assertEqual(observations["okxBulkPages"]["1"]["observedAt"], iso(NOW))
+        intervals(provider, assets, state, NOW + timedelta(minutes=31), okx_page_experiment=True)
+        self.assertEqual([params["page"] for root, path, params in provider.calls
+                          if root == CG and path == "/exchanges/okex/tickers"], [2])
+        self.assertEqual(observations["okxBulkPages"]["1"]["observedAt"], iso(NOW))
+
+    def test_page_two_verified_increment_is_deduplicated_and_published(self):
+        pages = {
+            "1": {"checkedAt": iso(NOW - timedelta(minutes=10)),
+                  "observedAt": iso(NOW - timedelta(minutes=10)),
+                  "pairs": [["coin-101", "S101"]]},
+            "2": {"checkedAt": iso(NOW - timedelta(minutes=10)),
+                  "observedAt": iso(NOW - timedelta(minutes=10)),
+                  "pairs": [["coin-101", "S101"], ["coin-111", "S111"],
+                            ["coin-576", "S576"], ["coin-577", "S577"]]},
+        }
+        existing = {"exchange": "okx", "symbol": "S577-USDT", "base": "S577",
+                    "quote": "USDT", "identitySource": "coingecko-okex-ticker",
+                    "observedAt": iso(NOW - timedelta(minutes=5))}
+        state = {"observations": {"okxBulkPages": pages, "okxBulkSlotAt": iso(NOW - timedelta(minutes=10)),
+                                  "okxBulkNextPage": 1, "markets": {"coin-577": {
+                                      "checkedAt": iso(NOW - timedelta(minutes=5)), "market": existing,
+                                      "candidates": [existing], "venues": ["okx"], "mappingVersion": 2}}}}
+        assets = [row(i) for i in (101, 111, 576, 577, 578)]
+        found = intervals(PagedOKXProvider({}), assets, state, NOW, okx_page_experiment=True)
+        self.assertEqual(found["coin-111"]["market"]["symbol"], "S111-USDT")
+        self.assertEqual(found["coin-576"]["market"]["symbol"], "S576-USDT")
+        diag = state["observations"]["diagnostics"]["okxPageExperiment"]
+        self.assertEqual(diag["page2Verified"], 4)
+        self.assertEqual(diag["incrementalVerified"], 2)
+        self.assertEqual(diag["incrementalVerifiedByBand"], {
+            "top500": {"page2Verified": 2, "incrementalVerified": 1},
+            "top1000": {"page2Verified": 2, "incrementalVerified": 1}})
+        summary = observation_summary(assets, found, state, NOW)
+        self.assertEqual(summary["diagnostics"]["okxPageExperiment"], diag)
+        self.assertLess(len(encoded(summary)), MAX_REPORT_BYTES)
+
+    def test_page_collisions_include_external_owners_and_duplicates_are_safe(self):
+        assets = [row(i) for i in (101, 111, 112, 113, 114)]
+        cached_pages = {
+            "1": {"observedAt": iso(NOW), "pairs": [["coin-101", "S101"]]},
+            "2": {"observedAt": iso(NOW),
+                  "pairs": [["coin-101", "S101"], ["coin-111", "S111"]]},
+        }
+        state = {"observations": {"okxBulkPages": cached_pages,
+                                  "okxBulkSlotAt": iso(NOW), "okxBulkNextPage": 1}}
+        found = intervals(PagedOKXProvider({}), assets, state, NOW, okx_page_experiment=True)
+        self.assertEqual(found["coin-101"]["market"]["symbol"], "S101-USDT")
+        self.assertEqual(found["coin-111"]["market"]["symbol"], "S111-USDT")
+        self.assertEqual(state["observations"]["diagnostics"]["bulkOKX"]["ambiguousSymbols"], 0)
+
+        cached_pages["1"]["pairs"].append(["outside-ranking", "S111"])
+        state = {"observations": {"okxBulkPages": cached_pages,
+                                  "okxBulkSlotAt": iso(NOW), "okxBulkNextPage": 1}}
+        found = intervals(PagedOKXProvider({}), assets, state, NOW, okx_page_experiment=True)
+        self.assertIsNone(found["coin-111"]["market"])
+        self.assertEqual(state["observations"]["diagnostics"]["bulkOKX"]["ambiguousSymbols"], 1)
+        self.assertEqual(state["observations"]["diagnostics"]["okxPageExperiment"]["page2Verified"], 1)
+
+    def test_page_experiment_requires_live_instruments_and_retains_then_expires_429_data(self):
+        assets = [row(i) for i in (101, 111, 576, 577, 578)]
+        fresh_pages = {
+            "1": {"checkedAt": iso(NOW - timedelta(minutes=31)), "observedAt": iso(NOW),
+                  "pairs": [["coin-101", "S101"]]},
+            "2": {"checkedAt": iso(NOW - timedelta(minutes=31)), "observedAt": iso(NOW - timedelta(hours=1)),
+                  "pairs": [["coin-576", "S576"]]},
+        }
+        state = {"observations": {"okxBulkPages": copy.deepcopy(fresh_pages),
+                                  "okxBulkSlotAt": iso(NOW - timedelta(minutes=31)),
+                                  "okxBulkNextPage": 2}}
+        provider = PagedOKXProvider({})
+        provider.fail_bulk_page = 2
+        found = intervals(provider, assets, state, NOW, okx_page_experiment=True)
+        self.assertEqual(found["coin-576"]["market"]["symbol"], "S576-USDT")
+        self.assertEqual(state["observations"]["okxBulkPages"]["2"]["observedAt"],
+                         iso(NOW - timedelta(hours=1)))
+        self.assertEqual(state["observations"]["diagnostics"]["bulkOKX"]["page"], 2)
+
+        state["observations"]["okxBulkPages"]["2"]["observedAt"] = iso(NOW - timedelta(days=4))
+        state["observations"]["okxBulkSlotAt"] = iso(NOW - timedelta(minutes=31))
+        state["observations"]["okxBulkNextPage"] = 2
+        found = intervals(provider, assets, state, NOW, okx_page_experiment=True)
+        self.assertIsNone(found["coin-576"]["market"])
+        self.assertEqual(state["observations"]["okxBulkPages"]["2"]["observedAt"],
+                         iso(NOW - timedelta(days=4)))
+
+        blocked = PagedOKXProvider({})
+        blocked.fail_instruments = True
+        state = {"observations": {"okxBulkPages": {
+            "1": {"observedAt": iso(NOW), "pairs": []},
+            "2": {"observedAt": iso(NOW), "pairs": [["coin-576", "S576"]]}},
+            "okxBulkSlotAt": iso(NOW), "okxBulkNextPage": 1}}
+        found = intervals(blocked, assets, state, NOW, okx_page_experiment=True)
+        self.assertIsNone(found["coin-576"]["market"])
+        self.assertEqual(state["observations"]["diagnostics"]["okxPageExperiment"]["page2Verified"], 0)
+
+    def test_page_experiment_is_default_off_and_keeps_page_one_baseline(self):
+        provider, state = PagedOKXProvider({1: [("coin-101", "S101")], 2: []}), {}
+        intervals(provider, [row(i) for i in range(101, 106)], state, NOW)
+        requests = [(params["page"]) for root, path, params in provider.calls
+                    if root == CG and path == "/exchanges/okex/tickers"]
+        self.assertEqual(requests, [1])
+        self.assertIn("okxBulkPage", state["observations"])
+        self.assertNotIn("okxBulkPages", state["observations"])
+        self.assertNotIn("okxPageExperiment", state["observations"]["diagnostics"])
+        state = {"observations": {"okxBulkPages": {"1": {}, "2": {}},
+                                  "okxBulkNextPage": 2, "okxBulkSlotAt": iso(NOW)}}
+        provider = PagedOKXProvider({1: [], 2: []})
+        intervals(provider, [row(i) for i in range(101, 106)], state, NOW)
+        self.assertIn("okxBulkPage", state["observations"])
+        self.assertNotIn("okxBulkPages", state["observations"])
+        self.assertEqual([params["page"] for root, path, params in provider.calls
+                          if root == CG and path == "/exchanges/okex/tickers"], [1])
+
+    def test_page_experiment_environment_flag_requires_exact_opt_in(self):
+        with patch.dict("os.environ", {}, clear=True):
+            self.assertFalse(okx_page_experiment_enabled())
+        with patch.dict("os.environ", {"SPOT_DISCOVERY_OKX_PAGE_EXPERIMENT": "true"}, clear=True):
+            self.assertFalse(okx_page_experiment_enabled())
+        with patch.dict("os.environ", {"SPOT_DISCOVERY_OKX_PAGE_EXPERIMENT": "1"}, clear=True):
+            self.assertTrue(okx_page_experiment_enabled())
 
     def test_diagnostics_classify_http_quota_transport_and_warmup(self):
         class Fail(OKXProvider):

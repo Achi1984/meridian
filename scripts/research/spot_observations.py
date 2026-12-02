@@ -255,7 +255,7 @@ def _series(client, symbol, previous, now, exchange="binance", quote="USDT"):
     return result, five, fifteen, metadata
 
 
-def intervals(client, assets, state, now=None, slot_ms=None):
+def intervals(client, assets, state, now=None, slot_ms=None, okx_page_experiment=False):
     """Return observation map; mutate only the isolated, bounded observation state."""
     fixed_now = now
     clock = lambda: fixed_now or datetime.now(timezone.utc)
@@ -479,56 +479,148 @@ def intervals(client, assets, state, now=None, slot_ms=None):
             observations[cursor_key] = (cursor + scanned) % len(ordered)
         return attempts, limited
 
-    # The bulk lookup consumes one existing mapping slot. The cold page can
-    # identify dozens of ranked assets while per-coin lookups retain long-tail coverage.
-    bulk = observations.get("okxBulkPage")
-    bulk = bulk if isinstance(bulk, dict) else {}
-    checked = parse(bulk.get("checkedAt"))
+    # The bulk lookup consumes one existing mapping slot. The experiment keeps
+    # two independently fresh pages while sharing the same request cadence.
+    legacy_bulk = observations.get("okxBulkPage")
+    legacy_bulk = legacy_bulk if isinstance(legacy_bulk, dict) else {}
+    if okx_page_experiment:
+        saved_pages = observations.get("okxBulkPages")
+        saved_pages = saved_pages if isinstance(saved_pages, dict) else {}
+        pages = {}
+        for page, value in saved_pages.items():
+            if (page not in ("1", "2") or not isinstance(value, dict)
+                    or not isinstance(value.get("pairs"), list) or len(value["pairs"]) > 100):
+                continue
+            pairs = [(ident, base) for pair in value["pairs"]
+                     if isinstance(pair, (list, tuple)) and len(pair) == 2
+                     for ident, base in [pair]
+                     if isinstance(ident, str) and re.fullmatch(r"[a-z0-9-]{1,200}", ident)
+                     and isinstance(base, str) and re.fullmatch(r"[A-Z0-9]{1,32}", base)]
+            pages[page] = {"checkedAt": value.get("checkedAt"),
+                           "observedAt": value.get("observedAt"), "pairs": pairs}
+        legacy_migrated = False
+        if "1" not in pages and legacy_bulk:
+            pairs = legacy_bulk.get("pairs")
+            pairs = pairs if isinstance(pairs, list) and len(pairs) <= 100 else []
+            pairs = [(ident, base) for pair in pairs
+                     if isinstance(pair, (list, tuple)) and len(pair) == 2
+                     for ident, base in [pair]
+                     if isinstance(ident, str) and re.fullmatch(r"[a-z0-9-]{1,200}", ident)
+                     and isinstance(base, str) and re.fullmatch(r"[A-Z0-9]{1,32}", base)]
+            pages["1"] = {"checkedAt": legacy_bulk.get("checkedAt"),
+                          "observedAt": legacy_bulk.get("observedAt"), "pairs": pairs}
+            legacy_migrated = True
+        slot_checked = observations.get("okxBulkSlotAt")
+        if slot_checked is None and legacy_migrated:
+            slot_checked = legacy_bulk.get("checkedAt")
+        checked = parse(slot_checked)
+        next_page = observations.get("okxBulkNextPage", 2 if legacy_migrated else 1)
+        next_page = next_page if type(next_page) is int and next_page in (1, 2) else 1
+        requested_page = None
+    else:
+        bulk = legacy_bulk
+        checked = parse(bulk.get("checkedAt"))
+        observations.pop("okxBulkPages", None)
+        observations.pop("okxBulkNextPage", None)
+        observations.pop("okxBulkSlotAt", None)
     used_bulk = 0
     bulk_limited = False
     if (venues.get("okx") and len(ids) > MAPPING_BUDGET and
             (checked is None or not timedelta(0) <= now - checked < timedelta(minutes=30))):
         used_bulk = 1
-        bulk["checkedAt"] = iso(now)
+        requested_page = next_page if okx_page_experiment else 1
+        if okx_page_experiment:
+            observations["okxBulkSlotAt"] = iso(now)
+            page_cache = pages.setdefault(str(requested_page), {})
+            page_cache["checkedAt"] = iso(now)
+        else:
+            bulk["checkedAt"] = iso(now)
         try:
-            page = client.get(CG, "/exchanges/okex/tickers", {"order": "volume_desc", "page": 1})
+            page = client.get(CG, "/exchanges/okex/tickers",
+                              {"order": "volume_desc", "page": requested_page})
             observed = clock()
             pairs = _bulk_okx(page, observed)
-            bulk.update({"observedAt": iso(observed), "pairs": pairs})
+            if okx_page_experiment:
+                page_cache.update({"observedAt": iso(observed), "pairs": pairs})
+            else:
+                bulk.update({"observedAt": iso(observed), "pairs": pairs})
         except RateLimited:
             bulk_limited = True
         except HTTPError as exc:
             bulk_limited = exc.code in (418, 429)
         except (KeyError, ValueError, OSError, TimeoutError):
             pass
-        observations["okxBulkPage"] = bulk
-    bulk_at = parse(bulk.get("observedAt"))
-    pairs = bulk.get("pairs", [])
+        if okx_page_experiment:
+            observations["okxBulkNextPage"] = 3 - requested_page
+            observations["okxBulkPages"] = pages
+            observations.pop("okxBulkPage", None)
+        else:
+            observations["okxBulkPage"] = bulk
+    elif okx_page_experiment:
+        observations["okxBulkPages"] = pages
+        if legacy_migrated:
+            observations["okxBulkNextPage"] = next_page
+            observations["okxBulkSlotAt"] = iso(checked) if checked else None
+            observations.pop("okxBulkPage", None)
+    if not okx_page_experiment:
+        bulk_pages = {"1": bulk}
+    else:
+        bulk_pages = pages
     bulk_markets = {}
+    bulk_page_markets = {"1": {}, "2": {}}
+    bulk_page_pairs = {"1": set(), "2": set()}
     bulk_blocked = set()
     attested_owners = {}
-    if (bulk_at and timedelta(0) <= clock() - bulk_at < MAPPING_TTL
-            and isinstance(pairs, list) and len(pairs) <= 100):
-        bases, owners = {}, {}
+    valid_page_pairs = {}
+    for page_number, page_cache in bulk_pages.items():
+        bulk_at = parse(page_cache.get("observedAt"))
+        pairs = page_cache.get("pairs", [])
+        if (bulk_at and timedelta(0) <= clock() - bulk_at < MAPPING_TTL
+                and isinstance(pairs, list) and len(pairs) <= 100):
+            valid_page_pairs[page_number] = (bulk_at, pairs)
+    bases, owners = {}, {}
+    for page_number, (_, pairs) in valid_page_pairs.items():
         for pair in pairs:
             if not isinstance(pair, (list, tuple)) or len(pair) != 2 or not all(isinstance(v, str) for v in pair):
                 continue
             ident, base = pair
             bases.setdefault(ident, set()).add(base)
             owners.setdefault(base, set()).add(ident)
-        for ident, matches in bases.items():
-            for base in matches:
-                symbol = base + "-USDT"
-                if len(matches) != 1 or len(owners[base]) != 1:
-                    bulk_blocked.add(symbol)
-                    continue
-                attested_owners[symbol] = ident
-                spec = venues.get("okx", {}).get(symbol)
-                if ident in ids and spec and spec.get("baseCcy") == base and spec.get("quoteCcy") == "USDT":
-                    bulk_markets[ident] = {"exchange": "okx", "symbol": symbol, "base": base, "quote": "USDT",
-                                           "identitySource": "coingecko-okex-bulk", "observedAt": iso(bulk_at)}
+            bulk_page_pairs[page_number].add((ident, base))
+            symbol = base + "-USDT"
+            attested_owners.setdefault(symbol, set()).add(ident)
+    for ident, matches in bases.items():
+        for base in matches:
+            symbol = base + "-USDT"
+            if len(matches) != 1 or len(owners[base]) != 1:
+                bulk_blocked.add(symbol)
+                continue
+            attested_owners[symbol] = ident
+            spec = venues.get("okx", {}).get(symbol)
+            if ident in ids and spec and spec.get("baseCcy") == base and spec.get("quoteCcy") == "USDT":
+                for page_number in valid_page_pairs:
+                    if (ident, base) in bulk_page_pairs[page_number]:
+                        market = {"exchange": "okx", "symbol": symbol, "base": base, "quote": "USDT",
+                                  "identitySource": "coingecko-okex-bulk", "observedAt": iso(
+                                      valid_page_pairs[page_number][0])}
+                        bulk_page_markets[page_number].setdefault(ident, {})[symbol] = market
+                page_market = next((markets.get(ident, {}).get(symbol)
+                                    for markets in bulk_page_markets.values()
+                                    if symbol in markets.get(ident, {})), None)
+                if page_market:
+                    bulk_markets.setdefault(ident, page_market)
+    for symbol, symbol_owners in list(attested_owners.items()):
+        if isinstance(symbol_owners, set):
+            if len(symbol_owners) != 1:
+                bulk_blocked.add(symbol)
+                attested_owners.pop(symbol)
+            else:
+                attested_owners[symbol] = next(iter(symbol_owners))
     diagnostics["bulkOKX"] = {"attempted": bool(used_bulk), "mapped": len(bulk_markets),
                               "ambiguousSymbols": len(bulk_blocked)}
+    if okx_page_experiment:
+        diagnostics["bulkOKX"]["page"] = requested_page
+        diagnostics["bulkOKX"]["freshPages"] = sorted(valid_page_pairs)
     if venues and not bulk_limited:
         pending_attempts, limited = rotate(pending, "pendingCursor", 1)
         remaining = MAPPING_BUDGET - used_bulk - pending_attempts
@@ -575,6 +667,30 @@ def intervals(client, assets, state, now=None, slot_ms=None):
     candidates = {ident: choices for ident, choices in candidates.items() if choices}
     for ident in ambiguous_pilot_ids:
         candidates.pop(ident, None)
+    if okx_page_experiment:
+        ranks = {row["id"]: row["market_cap_rank"] for row in rows}
+        existing_mappings = {ident for ident, entry in cache.items()
+                             if any(verified(m) for m in (
+                                 entry.get("candidates") if isinstance(entry.get("candidates"), list)
+                                 else [entry.get("market")]))}
+        page1_ids = set(bulk_page_markets["1"])
+        page2_verified_ids = {
+            ident for ident, page_markets in bulk_page_markets["2"].items()
+            if any(market["symbol"] in page_markets for market in candidates.get(ident, []))}
+        incremental_ids = page2_verified_ids - page1_ids - existing_mappings
+        by_band = {}
+        for band, lower, upper in (("top500", 101, 500), ("top1000", 501, 1000)):
+            by_band[band] = {
+                "page2Verified": sum(lower <= ranks.get(ident, 0) <= upper
+                                     for ident in page2_verified_ids),
+                "incrementalVerified": sum(lower <= ranks.get(ident, 0) <= upper
+                                           for ident in incremental_ids),
+            }
+        diagnostics["okxPageExperiment"] = {
+            "incrementalVerifiedByBand": by_band,
+            "page2Verified": len(page2_verified_ids),
+            "incrementalVerified": len(incremental_ids),
+        }
     quotes = {}
     if any(m["exchange"] == "binance" for choices in candidates.values() for m in choices) and time.monotonic() < deadline:
         try:
