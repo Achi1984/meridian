@@ -67,6 +67,64 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(cov["status"], "partial")
         self.assertEqual(len(rows), 750)
 
+    def test_three_partial_days_build_history_without_granting_membership(self):
+        state = None
+        for day in range(3):
+            now = NOW + timedelta(days=day)
+            data = pages(now)
+            data[0][0]["id"] = "bitcoin"
+            data[0][1]["last_updated"] = iso(now - timedelta(hours=2))
+            data[3] = data[3][:248]
+            candidate = data[3][150 - day]
+            candidate.update(id="candidate", current_price=10 + day, total_volume=100 + day,
+                             price_change_percentage_24h=4)
+            rows, cov = collect(Pages(data), now)
+            report, state = build(rows, cov, {}, state, now)
+            asset = next(a for a in report["assets"] if a["id"] == "candidate")
+            self.assertEqual((cov["status"], asset["entry"], state["baselineAt"]),
+                             ("partial", "unknown", None))
+            self.assertEqual(asset["persistenceDays"], 1 + day)
+            self.assertEqual(asset["metrics"]["relativeStrengthPct"], 3)
+            self.assertNotIn("coin-2", state["assets"])
+            self.assertEqual([x["type"] for x in report["signals"]], ["breakout"] if day == 2 else [])
+        self.assertEqual(report["signals"][0]["detectedAt"], iso(now))
+        data = pages(now)
+        data[0][0]["id"] = "bitcoin"
+        data[3][148]["id"] = "candidate"
+        rows, cov = collect(Pages(data), now)
+        report, state = build(rows, cov, {}, state, now)
+        self.assertEqual(state["baselineAt"], iso(now))
+        self.assertEqual([x["type"] for x in report["signals"]], ["breakout"])
+        self.assertNotIn("membershipConfirmed", state["assets"]["candidate"])
+
+    def test_conflicting_rank_and_id_reject_all_affected_retained_observations(self):
+        data = pages()
+        data[0][1]["id"] = "bitcoin"
+        data[3][0].update(id="bitcoin", market_cap_rank=3)
+        rows, cov = collect(Pages(data), NOW)
+        report, state = build(rows, cov, {}, None, NOW)
+        self.assertNotIn("bitcoin", state["assets"])
+        self.assertNotIn("coin-3", state["assets"])
+        self.assertTrue(all(a["metrics"]["relativeStrengthPct"] is None for a in report["assets"]))
+        self.assertEqual(state["assets"]["coin-4"]["history"][0]["rank"], 4)
+        self.assertIsNone(state["baselineAt"])
+
+    def test_midnight_and_regressing_source_do_not_fabricate_observation_days(self):
+        source = NOW.replace(hour=23, minute=58)
+        rows, cov = collect(Pages(pages(source)), source)
+        _, state = build(rows, cov, {}, None, source)
+        now = source + timedelta(minutes=5)
+        rows, cov = collect(Pages(pages(source)), now)
+        report, state = build(rows, cov, {}, state, now)
+        self.assertEqual(report["assets"][0]["persistenceDays"], 1)
+        rows, cov = collect(Pages(pages(now)), now)
+        _, state = build(rows, cov, {}, state, now)
+        current_history = copy.deepcopy(state["assets"]["coin-1"]["history"])
+        rows, cov = collect(Pages(pages(source)), now + timedelta(minutes=1))
+        _, state = build(rows, cov, {}, state, now + timedelta(minutes=1))
+        self.assertEqual(state["assets"]["coin-1"]["history"], current_history)
+        self.assertEqual(len(current_history), 2)
+
     def test_short_page_retains_rows_without_changing_absence_or_evidence(self):
         baseline_rows, baseline_coverage = collect(Pages(pages()), NOW)
         _, state = build(baseline_rows, baseline_coverage, {}, None, NOW)
