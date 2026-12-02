@@ -67,7 +67,7 @@ test('paper counts and Vienna timestamps remain independent of unavailable ranki
 });
 test('missing report or unobserved baseline never renders four observed zeroes',async()=>{
   const empty = forward();
-  empty.source={status:'unavailable',generation:null}; empty.lastObservation=null;
+  empty.source={status:'unavailable',generation:'commit-with-no-scanner-data'}; empty.lastObservation=null;
   empty.counts={detected:0,awaitingQuote:0,paperOpened:0,pendingExit:0};
   const f=fixture([response(report()),response(report())],[{status:404},response(empty)]);
   await f.refresh();

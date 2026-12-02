@@ -8,10 +8,9 @@ The JSON output contains an append-ordered decision/fill/observation journal,
 account summaries, matched closed exits and maturity. Save the output to retain
 the journal. Replaying a complete chronological fixture is deterministic; it is
 not a persistent live service. No network, order execution, keys or provider
-adapter exists. The schema is a provisional coordination fixture, NOT the #1875
-feed contract. Real ingestion remains disabled until that feed and its
-point-in-time identity, timestamp, quote and first-signal semantics are jointly
-validated. The source label is not proof of data provenance.
+adapter exists in this fixture replay. The schema is a provisional
+coordination fixture, NOT the #1875 feed contract. The source label is not
+proof of data provenance.
 
 Contract: events have strictly increasing UTC epoch milliseconds; signals carry
 canonical asset and market IDs, firstSignalAt equal to event time, rank 1–1000,
@@ -73,3 +72,46 @@ jointly closed pairs and report signed trend-minus-fixed time.
 The supplied two-day fictional fixture intentionally has zero matured entries
 at 7, 30 and 90 days. Its results are demonstration data, not an actual
 coverage report, strategy performance, or evidence of live readiness.
+
+Forward shadow handoff
+----------------------
+`node scripts/emerging-spot-paper/host.mjs` is scheduled every five minutes by
+`.github/workflows/emerging-spot-paper-forward.yml`. It reads the discovery
+report, compressed state and content-addressed event archives from one pinned
+`paper-dashboard-data` commit. It never writes scanner paths. The paper state
+and read-only `emerging-spot-paper.json` status are committed together with an
+expected-head check; the workflow is serialized, and publication conflicts
+reload state before retrying.
+Detection and journal history is stored in content-addressed compressed ledger
+chunks, with only the active chunk rewritten as new records arrive. The compact
+checkpoint keeps counters and open positions; missing or invalid ledger data
+fails closed instead of resetting the paper history.
+
+Discovery event IDs and detection metadata are retained immutably. Later
+market mappings are mutable enrichment, not a fill or a quote. Discovery events
+do not establish listing or project age, so live forward records use
+`unknown_listing_age` regardless of event type. Four paired arms use 1,000 USDC
+each, a 100 USDC entry budget, and a 500 USDC exposure cap. The explicitly
+versioned 20 bp per-side cost is a modeled fee only; it is not a verified OKX
+fee or a venue comparison.
+No USD/USDT parity conversion is made.
+
+The discovery producer's Binance/USDT mappings, candles and ticker prices are
+not used as USDC quotes. The forward host resolves each CoinGecko canonical ID
+through its OKX ticker listing for USDC, cross-checks the exact public EEA SPOT
+instrument, then reads source-timestamped OKX depth. Regional public
+availability is not account eligibility. A missing route remains pending;
+Jupiter evidence is not substituted. Stale or partial generations preserve
+validated archived detections but do not count as current observations. Held
+positions remain in paper state and pending exits after rank dropout; closure
+requires a later actionable full-size bid.
+`emerging-spot-paper.json` always reports detected,
+awaiting-quote, paper-opened and pending-exit counts, including zeros, source
+freshness, and the latest accepted source-timestamped quote observation. No
+transaction or production trade path exists.
+
+Read-only public smoke (does not inject a signal or publish a fill):
+`python3 scripts/research/okx_eea_spot_depth.py --canonical-asset-id bonk --quote-budget 100 --assumed-taker-fee-bps 20`.
+To verify a negative unmapped route, use a nonexistent CoinGecko asset ID; the
+provider returns an explicit unavailable reason and the paper account is not
+changed.

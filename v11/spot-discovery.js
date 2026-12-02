@@ -72,11 +72,11 @@ export function mountSpotDiscovery(section, {fetchImpl = fetch, now = Date.now,
     add(paper, 'p', (stale ? 'Letzter Stand · ' : 'Stand · ') + stamp +
       (paperFailed ? ' · Abruf fehlgeschlagen' : stale ? ' · veraltet' : ''));
     if (!stale) paperTimer = schedule(renderPaper, PAPER_STALE_MS - age);
-    const sourceLabel = {partial:'teilweise erfasst', complete:'vollständig erfasst',
+    const sourceLabel = {partial:'teilweise erfasst', complete:'vollständig erfasst', stale:'veraltet',
       unavailable:'nicht verfügbar'}[source?.status] || 'nicht verfügbar';
     add(paper, 'p', 'Scanner · ' + sourceLabel +
       (source?.status === 'complete' && source.stale === true ? ' · Quelldaten veraltet' : ''));
-    if (!source?.generation && !lastObservation && source?.status === 'unavailable' &&
+    if (!lastObservation && source?.status === 'unavailable' &&
         !Object.values(counts).some(value => Number.isSafeInteger(value) && value > 0)) {
       add(paper, 'p', 'Noch kein Scannerstand für die Depots verfügbar.');
       return;
