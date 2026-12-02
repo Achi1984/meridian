@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
+import {readFileSync} from 'node:fs';
 import {replay, CONTRACT} from '../scripts/emerging-spot-paper/engine.mjs';
 
 const DAY = 86_400_000;
@@ -22,6 +23,33 @@ test('fixture CLI reports immature cohorts and unavailable valuation without inv
   assert.equal(result.arms.hold7.netEquity, null);
   assert.equal(result.arms.hold7.holdings[1].status, 'illiquid');
   assert.equal(result.journal.filter(x => x.type === 'paired_entry').length, 2);
+  assert.equal(result.historicalEvidence.status, 'insufficient_evidence');
+  assert.equal(result.historicalEvidence.reportedSnapshot.emergingBandAssets, 899);
+  assert.equal(result.historicalEvidence.reportedSnapshot.localArchiveAvailable, false);
+  assert.equal(result.arms.hold7.maturePairedCount, 0);
+  assert.equal(result.arms.hold7.realizedNetProceeds, 0);
+  assert.equal(result.arms.hold7.realizedNetReturn, null);
+  assert.equal(result.arms.hold7.unpricedCases.length, 1);
+});
+
+test('checked-in report reproduces the labeled synthetic input and historical evidence gap', () => {
+  const report = execFileSync(process.execPath, [
+    'research/run-emerging-spot-holding-replay.mjs'
+  ], {encoding: 'utf8'});
+  const saved = readFileSync('research/results/emerging-spot-holding-replay.json', 'utf8');
+  assert.equal(report, saved);
+  const result = JSON.parse(report);
+  assert.equal(result.source, 'synthetic-fixture');
+  assert.equal(result.historicalEvidence.status, 'insufficient_evidence');
+  for (const days of [7, 30, 90]) {
+    assert.equal(result.historicalEvidence.horizons[days].status, 'insufficient_evidence');
+  }
+  for (const arm of Object.values(result.arms)) {
+    assert.equal(arm.pairedEntryCount, 2);
+    assert.equal(arm.maturePairedCount, 0);
+    assert.equal(arm.realizedNetProceeds, 0);
+    assert.equal(arm.realizedNetReturn, null);
+  }
 });
 
 test('paired entries, calendar exits, trend exit and matched timestamps use observed full-size bids', () => {
@@ -38,9 +66,34 @@ test('paired entries, calendar exits, trend exit and matched timestamps use obse
     assert.ok(r.arms[p].closed[0].grossPnl > r.arms[p].closed[0].netPnl);
   }
   assert.equal(r.arms.trend.closed[0].exitedAt, 7 * DAY);
+  assert.equal(r.arms.hold90.maturePairedCount, 1);
+  assert.equal(r.arms.hold90.realizedNetProceeds, r.arms.hold90.closed[0].netProceeds);
+  assert.ok(Math.abs(r.arms.hold90.realizedNetReturn -
+    r.arms.hold90.closed[0].netPnl / r.arms.hold90.closed[0].entryCost) < 1e-8);
   assert.equal(r.matchedClosedComparisons.hold30[0].trendMinusFixedSeconds, -23 * DAY / 1000);
   assert.equal(r.maturity[90].matured, 1);
   assert.equal(r.arms.hold7.netExcludingBest, null);
+});
+
+test('dropout remains managed, missing deadline quote stays pending, and later quote is not backfilled', () => {
+  const r = run([
+    event(0, [signal('dropout', 0)], [quote('dropout'), btc()]),
+    event(DAY, [], [quote('dropout', 11, 11), btc()]),
+    event(7 * DAY, [], [btc()]),
+    event(8 * DAY, [], [quote('dropout', 12, 12), btc()])
+  ]);
+  assert.equal(r.entries.length, 1);
+  assert.equal(r.arms.hold7.maturePairedCount, 1);
+  assert.equal(r.arms.hold7.closed[0].exitedAt, 8 * DAY);
+  assert.equal(r.arms.hold7.pendingExits.length, 0);
+  assert.ok(r.journal.some(x => x.type === 'pending_exit' && x.policy === 'hold7' &&
+    x.at === 7 * DAY && x.reason === 'missing_quote'));
+  assert.ok(r.journal.some(x => x.type === 'pending_exit_resolved' && x.policy === 'hold7' &&
+    x.resolvedAt === 8 * DAY));
+  assert.equal(r.arms.hold30.maturePairedCount, 0);
+  assert.equal(r.arms.hold30.openPositions[0].asset, 'dropout');
+  assert.equal(r.journal.filter(x => x.type === 'paired_entry').length, 1);
+  assert.equal(r.arms.hold7.realizedNetProceeds, r.arms.hold7.closed[0].netProceeds);
 });
 
 test('first signal is final, cap and liquidity are enforced across arms', () => {
@@ -54,6 +107,8 @@ test('first signal is final, cap and liquidity are enforced across arms', () => 
   assert.equal(r.journal.find(x => x.asset === 'a5').reason, 'paired_cash_or_exposure_limit');
   assert.equal(r.journal.find(x => x.asset === 'bad').reason, 'missing_full_size_ask');
   assert.ok(r.journal.some(x => x.type === 'duplicate_signal' && x.asset === 'bad'));
+  assert.ok(r.excludedEvents.some(x => x.asset === 'bad' && x.reason === 'missing_full_size_ask'));
+  assert.ok(r.excludedEvents.some(x => x.asset === 'bad' && x.reason === 'duplicate_signal'));
   for (const p of Object.values(r.arms)) assert.equal(p.cash, 500);
 });
 
@@ -78,6 +133,7 @@ test('rejects future-dated, out-of-order, non-fixture and crossed inputs', () =>
   assert.throws(() => run([event(1), event(1)]), /chronological/);
   assert.throws(() => replay({schema: CONTRACT, source: 'live', events: [event(0)]}), /fixture/);
   assert.throws(() => run([event(0, [], [quote('a', 11, 10)])]), /Crossed/);
+  assert.throws(() => run([event(0, [], [{...quote('a'), sourceTime: 1}])]), /snapshot/);
   assert.throws(() => run([event(0, [{...signal('a', 0), type: 'exit'}])]), /Invalid first signal/);
   assert.throws(() => run([event(0, [signal('a', 0), {...signal('b', 0), market: 'a'}])]), /Market identity/);
   assert.throws(() => run([event(0, [], [quote('a', 1e-100, 1)])]), /Invalid bid/);
