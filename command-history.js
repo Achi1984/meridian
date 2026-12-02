@@ -65,7 +65,11 @@ export function commandHistory(db,load) {
       if (!evaluation) {
         let tickers,fx;
         try {
-          [tickers,fx]=await Promise.all([market('https://data-api.binance.vision/api/v3/ticker/price'),market('https://api.exchange.coinbase.com/products/USDT-USD/ticker')]);
+          const ledgerWithoutPrices = buildLedgerManualModel(data?.portfolio?.ledgerManualSnapshot, {now:Date.now()});
+          const tickerRequest = Number.isFinite(ledgerWithoutPrices?.total)
+            ? undefined
+            : market('https://data-api.binance.vision/api/v3/ticker/price');
+          [tickers,fx]=await Promise.all([tickerRequest,market('https://api.exchange.coinbase.com/products/USDT-USD/ticker')]);
         } catch { evaluation={sample:null,causes:['MARKET_DATA_UNAVAILABLE']}; }
         if (!evaluation) {
           try { evaluation=commandEvaluation(data,tickers,fx,Date.now()); }
@@ -94,3 +98,4 @@ export function commandHistory(db,load) {
     })};
   }};
 }
+

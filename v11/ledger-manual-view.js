@@ -1,6 +1,6 @@
 import {createLedgerManualClient} from './ledger-manual-client.js?v=B20-M11-FIX11';
 import {parseLedgerManualText} from './ledger-manual-model.js?v=B20-M11-FIX11';
-const messages={locked:'App entsperren, um Ledger-Bestände zu laden.',loading:'Ledger-Bestände und öffentliche Kurse werden geladen.',
+const messages={locked:'App entsperren, um Ledger-Bestände zu laden.',loading:'Ledger-Bewertung wird geladen.',
   ready:'Manuell erfasste Mengen; keine automatische Wallet-Abfrage.',saving:'Ledger-Mengen werden gespeichert.',
   saved:'Gespeichert. Ledger neu laden, um den gespeicherten Stand mit aktuellen Kursen anzuzeigen.',
   unavailable:'Ledger-Stand konnte nicht geladen oder geprüft werden. Bitte erneut laden; fehlende Daten bedeuten keinen Nullbestand. Pionex bleibt unabhängig.',conflict:'Depot wurde zwischenzeitlich geändert. Vor erneutem Speichern neu laden.',
@@ -46,7 +46,7 @@ export function mountLedgerManual(root,{access,onValuation,createClient=createLe
     const list=el('ul');for(const row of m.holdings){
       list.append(el('li',row.symbol+': '+row.quantity+' · '+(row.value===null?'Bewertung nicht verfügbar':new Intl.NumberFormat('de-AT',{maximumFractionDigits:2,minimumFractionDigits:2}).format(row.value)+' USDT')));
     }content.append(list,el('p',m.total===null?'Ledger-Gesamtbewertung unvollständig; fehlende Kurse sind nicht null.':'Ledger-Bewertung: '+new Intl.NumberFormat('de-AT',{maximumFractionDigits:2,minimumFractionDigits:2}).format(m.total)+' USDT'));
-    content.append(el('p',m.pricesAt?'Kursquelle: Binance Spot · abgerufen '+new Date(m.pricesAt).toLocaleString('de-AT')+'. Die Quelle liefert keinen eigenen Kurszeitpunkt; nach 3 Minuten wird die Bewertung ausgeblendet.':'Keine frischen vollständigen Bewertungskurse.'));
+    content.append(el('p',m.pricesAt?'Kursquelle: Binance Spot · abgerufen '+new Date(m.pricesAt).toLocaleString('de-AT')+'. Die Quelle liefert keinen eigenen Kurszeitpunkt; nach 3 Minuten wird die Bewertung ausgeblendet.':Number.isFinite(m.total)?'Für diese Bestände ist kein Coin-Kurs erforderlich.':'Keine frischen vollständigen Bewertungskurse.'));
   }});
   const loadHandler=()=>client.load(),saveHandler=event=>{
     event.preventDefault();if(!ready)return;
@@ -62,3 +62,4 @@ export function mountLedgerManual(root,{access,onValuation,createClient=createLe
   load.disabled=!access.isUnlocked();status.textContent=load.disabled?messages.locked:'Ledger laden, bevor Mengen gespeichert werden.';
   return {loadFromDashboard:payload=>client.load(payload),dispose(){tile.remove();client.dispose();disposed=true;unregister();unsubscribe();load.removeEventListener('click',loadHandler);form.removeEventListener('submit',saveHandler);section.remove();}};
 }
+

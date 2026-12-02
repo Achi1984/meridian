@@ -29,9 +29,12 @@ export function createLedgerManualClient({getToken,onChange=()=>{},onLock=()=>{}
       if(dashboard?.private!==true||!Number.isSafeInteger(dashboard.data?.privateRevision))throw Error('shape');
       revision=dashboard.data.privateRevision;owner=credential;
       const snapshot=dashboard.data.portfolio?.ledgerManualSnapshot;
-      const quotes=buildLedgerManualModel(snapshot,{now:now()})?await read(PRICES,{headers:{accept:'application/json'}},ctl).then(data=>({data,at:now()})).catch(()=>null):null;
+      const unpriced=buildLedgerManualModel(snapshot,{now:now()});
+      const quotes=unpriced&&unpriced.total===null
+        ?await read(PRICES,{headers:{accept:'application/json'}},ctl).then(data=>({data,at:now()})).catch(()=>null)
+        :null;
       if(id!==generation||disposed)return;if(token()!==credential){lock();return;}
-      const model=buildLedgerManualModel(snapshot,{tickers:quotes?.data,pricesAt:quotes?.at,now:now()});
+      const model=quotes?buildLedgerManualModel(snapshot,{tickers:quotes.data,pricesAt:quotes.at,now:now()}):unpriced;
       if(snapshot&&!model)throw Error('snapshot');
       emit({status:'ready',model});
       if(model?.priceExpiresAt)expiry=setTimeout(()=>{
@@ -58,3 +61,4 @@ export function createLedgerManualClient({getToken,onChange=()=>{},onLock=()=>{}
   }
   return {load,save,lock,revalidate(){if(!token()||(owner&&owner!==token()))lock();},dispose(){lock();disposed=true;}};
 }
+
