@@ -10,7 +10,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "resear
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from spot_discovery import BINANCE, CG, RateLimited, iso
 from spot_observations import HORIZON, OKX, STEP, _series, intervals
-from publish_spot_discovery import MAX_REPORT_BYTES, SourceUnavailable, encoded, public_observations, run
+from publish_spot_discovery import (MAX_REPORT_BYTES, SourceUnavailable, encoded, observation_summary,
+                                    public_observations, run)
 from spot_discovery import build, collect
 from test_spot_discovery import Pages, pages
 
@@ -133,7 +134,7 @@ class ObservationTests(unittest.TestCase):
                     self.assertEqual(bar[field], interval[field])
         stats = state["observations"]["diagnostics"]
         self.assertEqual(stats["sources"]["binance"]["http"], {"451": 1})
-        self.assertEqual(stats["top100"], {"ranked": 1, "eligible": 1, "observed": 1})
+        self.assertEqual(stats["top100"], {"ranked": 1, "eligible": 1, "attempted": 1, "observed": 1})
 
     def test_okx_identity_and_metadata_are_both_required(self):
         for ticker in (
@@ -181,6 +182,65 @@ class ObservationTests(unittest.TestCase):
             intervals(provider, assets, state, NOW + timedelta(minutes=5 * i))
         visited = {p.split("/")[2] for root, p, _ in provider.calls if root == CG and p.startswith("/coins/")}
         self.assertEqual(visited, {r["id"] for r in assets})
+
+    def test_pilot_preserves_top100_and_rotates_one_verified_lower_rank(self):
+        provider, state = Provider(), {}
+        state["observations"] = {"markets": {
+            f"coin-{i}": {"checkedAt": iso(NOW), "market": {
+                "exchange": "binance", "symbol": f"S{i}USDT", "base": f"S{i}", "quote": "USDT",
+                "identitySource": "coingecko-binance-ticker", "observedAt": iso(NOW)}}
+            for i in (1, 101, 102)}}
+        assets = [row(1), row(101), row(102)]
+        first = intervals(provider, assets, state, NOW)
+        first_candles = [params["symbol"] for _, path, params in provider.calls if path == "/klines"]
+        self.assertEqual(first_candles, ["S1USDT", "S101USDT"])
+        self.assertEqual(first["coin-1"]["status"], "available")
+        self.assertEqual(first["coin-101"]["status"], "available")
+        self.assertEqual(first["coin-102"]["reason"], "pilot_capacity")
+        diag = state["observations"]["diagnostics"]
+        self.assertEqual(diag["top100"]["observed"], 1)
+        self.assertEqual(diag["pilot101To1000"]["attempted"], 1)
+        self.assertEqual(diag["pilot101To1000"]["observed"], 1)
+
+        intervals(provider, assets, state, NOW + timedelta(minutes=5))
+        all_candles = [params["symbol"] for _, path, params in provider.calls if path == "/klines"]
+        self.assertEqual(all_candles, ["S1USDT", "S101USDT", "S1USDT", "S102USDT"])
+
+    def test_pilot_prioritizes_watchlist_and_reports_outages_and_ambiguity(self):
+        cache = {f"coin-{i}": {"checkedAt": iso(NOW), "market": {
+            "exchange": "binance", "symbol": f"S{i}USDT", "base": f"S{i}", "quote": "USDT",
+            "identitySource": "coingecko-binance-ticker", "observedAt": iso(NOW)}}
+            for i in (101, 102)}
+        state = {"observations": {"markets": cache}, "watchlist": {
+            "coin-102": {"expiresAt": iso(NOW + timedelta(days=1))}}}
+        provider = Provider()
+        found = intervals(provider, [row(101), row(102)], state, NOW)
+        candle_symbols = [params["symbol"] for _, path, params in provider.calls if path == "/klines"]
+        self.assertEqual(candle_symbols, ["S102USDT"])
+        self.assertEqual(found["coin-101"]["reason"], "signalled_candidate_priority")
+        self.assertEqual(found["coin-102"]["status"], "available")
+
+        class CandleOutage(Provider):
+            def get(self, root, path, params=None):
+                if path == "/klines":
+                    self.calls.append((root, path, params))
+                    raise HTTPError("https://example.invalid", 503, "unavailable", {}, None)
+                return super().get(root, path, params)
+        outage_state = {"observations": {"markets": {"coin-101": cache["coin-101"]}}}
+        outage = intervals(CandleOutage(), [row(101)], outage_state, NOW)
+        self.assertEqual(outage["coin-101"]["reason"], "provider_unavailable")
+        self.assertEqual(outage_state["observations"]["diagnostics"]["pilot101To1000"]["attempted"], 1)
+        self.assertEqual(outage_state["observations"]["diagnostics"]["pilot101To1000"]["observed"], 0)
+
+        ambiguous_state = {"observations": {"markets": {"coin-101": cache["coin-101"]}}}
+        ambiguous = intervals(Provider(), [{**row(101), "_ambiguousRankOrId": True}], ambiguous_state, NOW)
+        self.assertEqual(ambiguous["coin-101"]["reason"], "ambiguous_rank_or_id")
+        self.assertIsNone(ambiguous["coin-101"]["market"])
+
+        limited = Provider()
+        limited.limit = True
+        no_market = intervals(limited, [row(101)], {}, NOW)
+        self.assertEqual(no_market["coin-101"]["reason"], "no_verified_market")
 
     def test_bounded_bulk_identity_cache_and_ambiguous_external_owners(self):
         provider = OKXProvider()
@@ -377,7 +437,7 @@ class ObservationTests(unittest.TestCase):
         self.assertEqual(found["coin-1000"]["market"]["symbol"], "S1000USDT")
         self.assertEqual(found["coin-1000"]["quote"]["price"], 1000)
         self.assertIsNone(found["coin-1000"]["fiveMinute"])
-        self.assertLessEqual(len(state["observations"]["series"]), 100)
+        self.assertLessEqual(len(state["observations"]["series"]), 200)
 
     def test_watermark_missing_backfill_and_duplicates(self):
         provider = Provider()
@@ -429,7 +489,7 @@ class ObservationTests(unittest.TestCase):
         provider, state = Provider(), {}
         first = intervals(provider, [row(1)], state, NOW)
         self.assertEqual(first["coin-1"]["barCoverage"]["contiguousThrough"], iso(NOW))
-        intervals(provider, [{"id": "coin-1", "market_cap_rank": 101}], state, NOW + timedelta(hours=25))
+        intervals(provider, [], state, NOW + timedelta(hours=25))
         self.assertNotIn("coin-1", state["observations"]["series"])
         self.assertIn("coin-1", state["observations"]["barHistory"])
         restored = intervals(provider, [row(1)], state, NOW + timedelta(hours=30))
@@ -484,13 +544,25 @@ class ObservationTests(unittest.TestCase):
             "identitySource": "coingecko-binance-ticker", "observedAt": iso(NOW)}}
             for i in range(1, 1001)}
         state = {"observations": {"markets": cache}}
-        found = intervals(Provider(), rows, state, NOW)
+        provider = Provider()
+        found = intervals(provider, rows, state, NOW)
         report, _ = build(rows, cov, found, None, NOW)
-        report["coverage"]["observationCollection"] = {"marketIdentitySource": "coingecko-binance-ticker"}
+        report["coverage"]["observationCollection"] = observation_summary(rows, found, state, NOW)
         bars = public_observations(report)
         self.assertLess(len(encoded(report)), MAX_REPORT_BYTES)
         self.assertLess(len(encoded(bars)), MAX_REPORT_BYTES)
-        self.assertEqual(len(bars["assets"]), 100)
+        self.assertEqual(len(provider.calls), 104)
+        self.assertEqual(len(bars["assets"]), 101)
+        self.assertIn("coin-101", bars["assets"])
+        self.assertEqual(report["assets"][100]["intervals"]["status"], "available")
+        self.assertEqual(len(report["assets"][100]["intervals"]["fiveMinute"]["bars"]), 1)
+        self.assertEqual(len(report["assets"][100]["intervals"]["fifteenMinute"]["bars"]), 3)
+        self.assertEqual(report["assets"][100]["intervals"]["fiveMinute"]["closeQuote"],
+                         found["coin-101"]["fiveMinute"]["closeQuote"])
+        self.assertEqual(report["coverage"]["observationCollection"]["rank101To1000"]["attempted"], 1)
+        self.assertEqual(report["coverage"]["observationCollection"]["rank101To1000"]["observed"], 1)
+        self.assertEqual(report["coverage"]["observationCollection"]["rank101To1000"]["mode"],
+                         "bounded_rotating_sample")
         self.assertEqual(report["coverage"]["observationCollection"]["barCoverageFile"],
                          "spot-discovery-bars.json")
 

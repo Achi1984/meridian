@@ -149,7 +149,7 @@ class PublisherTests(unittest.TestCase):
                         "c": {"market": {"exchange": "okx"}}}
         state = {"observations": {"diagnostics": {"okx": {"http403": 1}}}}
         summary = pub.observation_summary(rows, observations, state, self.now)
-        self.assertEqual(summary["top100"], {"eligible": 2, "mapped": 2,
+        self.assertEqual(summary["top100"], {"eligible": 2, "mapped": 2, "attempted": 0, "observed": 0,
                                               "fiveMinute": 1, "fifteenMinute": 1})
         self.assertEqual(summary["diagnostics"], {"okx": {"http403": 1}})
 

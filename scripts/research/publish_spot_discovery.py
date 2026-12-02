@@ -229,20 +229,39 @@ def observation_summary(rows, observations, observation_state, now=None):
     def valid_five(value):
         return (fresh(value.get("market"), "observedAt", 72 * 3600)
                 and fresh(value.get("fiveMinute"), "endAt", 600))
+    diagnostics = observation_state.get("observations", {}).get("diagnostics", {})
+    diagnostics = diagnostics if isinstance(diagnostics, dict) else {}
+    top_diagnostics = diagnostics.get("top100", {})
+    top_diagnostics = top_diagnostics if isinstance(top_diagnostics, dict) else {}
+    pilot = diagnostics.get("pilot101To1000", {})
+    pilot = pilot if isinstance(pilot, dict) else {}
     return {
         "mapped": sum(bool(value.get("market")) for value in observations.values()),
         "withBarCoverage": sum("barCoverage" in value for value in observations.values()),
         "top100": {
             "eligible": len(top),
             "mapped": sum(fresh(value.get("market"), "observedAt", 72 * 3600) for value in top_observations),
+            "attempted": top_diagnostics.get("attempted", 0),
+            "observed": top_diagnostics.get("observed", 0),
             "fiveMinute": sum(valid_five(value) for value in top_observations),
             "fifteenMinute": sum(valid_five(value) and bool(value.get("fifteenMinute"))
                                  for value in top_observations),
         },
+        "rank101To1000": {
+            "mode": "bounded_rotating_sample",
+            "ranked": pilot.get("ranked", sum(101 <= row.get("market_cap_rank", 0) <= 1000 for row in rows)),
+            "signalled": pilot.get("signalled", 0),
+            "verifiedMapped": pilot.get("verifiedMapped", 0),
+            "eligible": pilot.get("eligible", 0),
+            "attempted": pilot.get("attempted", 0),
+            "observed": pilot.get("observed", 0),
+            "maxPerScan": pilot.get("maxPerScan", 1),
+            "reasons": pilot.get("reasons", {}),
+        },
         "marketRefreshBudget": 4,
         "marketMaxAgeHours": 72,
         "barWindowHours": 24,
-        "diagnostics": observation_state.get("observations", {}).get("diagnostics", {}),
+        "diagnostics": diagnostics,
     }
 
 

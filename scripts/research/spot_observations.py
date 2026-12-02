@@ -15,6 +15,7 @@ MAPPING_TTL = timedelta(hours=72)
 MAPPING_BUDGET = 4
 MAPPING_VERSION = 2
 TIME_BUDGET = 100
+PILOT_BAR_BUDGET = 1
 
 
 def _market(data, markets, now):
@@ -265,7 +266,7 @@ def intervals(client, assets, state, now=None):
                                      "quota": 0, "invalid": 0, "mappingMissing": 0,
                                      "freshness": 0, "warmup": 0, "eligible": 0, "observed": 0}
                                for name in ("coingecko", "binance", "okx")},
-                   "top100": {"ranked": 0, "eligible": 0, "observed": 0},
+                   "top100": {"ranked": 0, "eligible": 0, "attempted": 0, "observed": 0},
                    "mappingCollisions": 0, "deadlineReached": False}
     observations["diagnostics"] = diagnostics
 
@@ -341,15 +342,42 @@ def intervals(client, assets, state, now=None):
     retained_cache.sort(key=lambda item: (item[0] in ids, item[1].get("checkedAt", "")), reverse=True)
     cache = dict(retained_cache[:1100])
     top = {r["id"] for r in rows if r["market_cap_rank"] <= 100}
+    pilot_rows = [r for r in rows if 101 <= r["market_cap_rank"] <= 1000]
+    pilot_ids = {r["id"] for r in pilot_rows if not r.get("_ambiguousRankOrId")}
+    ambiguous_pilot_ids = {r["id"] for r in pilot_rows if r.get("_ambiguousRankOrId")}
+    watchlist = state.get("watchlist")
+    watchlist = watchlist if isinstance(watchlist, dict) else {}
+    signalled = set()
+    for ident in pilot_ids:
+        item = watchlist.get(ident)
+        expires = parse(item.get("expiresAt")) if isinstance(item, dict) else None
+        if expires and timedelta(0) <= expires - now:
+            signalled.add(ident)
+    for event in state.get("signals", []):
+        if (not isinstance(event, dict) or not isinstance(event.get("id"), str)
+                or event["id"] not in pilot_ids):
+            continue
+        detected = parse(event.get("detectedAt") or event.get("firstObservedAt"))
+        if (event.get("type") in ("new", "reentry", "breakout") and detected
+                and timedelta(0) <= now - detected <= timedelta(days=7)):
+            signalled.add(event["id"])
+    diagnostics["pilot101To1000"] = {
+        "ranked": len(pilot_rows), "signalled": len(signalled), "verifiedMapped": 0,
+        "eligible": 0, "attempted": 0, "observed": 0, "maxPerScan": PILOT_BAR_BUDGET,
+        "reasons": {},
+    }
     diagnostics["top100"]["ranked"] = len(top)
     retained = []
     for ident, value in series.items():
         if not isinstance(value, dict):
             continue
         last_top = parse(value.get("lastTopAt"))
-        if ident in top or last_top and timedelta(0) <= now - last_top <= timedelta(hours=24):
+        last_pilot = parse(value.get("lastPilotAt"))
+        if (ident in top or last_top and timedelta(0) <= now - last_top <= timedelta(hours=24)
+                or last_pilot and timedelta(0) <= now - last_pilot <= timedelta(hours=24)):
             retained.append((ident, value))
-    retained.sort(key=lambda item: (item[0] in top, item[1].get("lastTopAt", "")), reverse=True)
+    retained.sort(key=lambda item: (item[0] in top, item[1].get("lastTopAt", ""),
+                                    item[1].get("lastPilotAt", "")), reverse=True)
     series = dict(retained[:200])
     venues = {}
     try:
@@ -503,8 +531,11 @@ def intervals(client, assets, state, now=None):
                                    "topCursor", min(2, remaining))
             remaining -= used
         if not limited:
-            used, limited = rotate([r["id"] for r in rows if r["market_cap_rank"] > 100],
-                                   "cursor", remaining)
+            lower = [r for r in rows if r["market_cap_rank"] > 100
+                     and not r.get("_ambiguousRankOrId")]
+            lower_order = [r["id"] for r in sorted(lower,
+                           key=lambda row: (row["id"] not in signalled, row["market_cap_rank"]))]
+            used, limited = rotate(lower_order, "cursor", remaining)
             remaining -= used
         if not limited and remaining:
             rotate([r["id"] for r in rows if r["market_cap_rank"] <= 100], "topCursor", remaining)
@@ -534,6 +565,8 @@ def intervals(client, assets, state, now=None):
                                  or attested_owners.get(m["symbol"], ident) != ident))]
                   for ident, choices in candidates.items()}
     candidates = {ident: choices for ident, choices in candidates.items() if choices}
+    for ident in ambiguous_pilot_ids:
+        candidates.pop(ident, None)
     quotes = {}
     if any(m["exchange"] == "binance" for choices in candidates.values() for m in choices) and time.monotonic() < deadline:
         try:
@@ -580,6 +613,7 @@ def intervals(client, assets, state, now=None):
         bar_cursor %= len(valid_ids)
         valid_ids = valid_ids[bar_cursor:] + valid_ids[:bar_cursor]
         observations["barCursor"] = (bar_cursor + 1) % len(valid_ids)
+    bar_positions = {ident: position for position, ident in enumerate(valid_ids)}
     # Oldest attempt first, including assets without intervals. Use the existing
     # rotating order for ties; one failed market cannot monopolize the deadline.
     last_attempt = observations.get("barAttempts")
@@ -587,7 +621,28 @@ def intervals(client, assets, state, now=None):
     last_attempt = {i: t for i, t in last_attempt.items() if i in top and isinstance(t, str)}
     observations["barAttempts"] = last_attempt
     valid_ids.sort(key=lambda i: last_attempt.get(i, ""))
-    for position, ident in enumerate(valid_ids):
+    pilot_ranks = {r["id"]: r["market_cap_rank"] for r in pilot_rows}
+    pilot_source = sorted(signalled if signalled else pilot_ids, key=pilot_ranks.get)
+    pilot_mapped = [ident for ident in pilot_source if ident in candidates]
+    diagnostics["pilot101To1000"]["verifiedMapped"] = sum(ident in candidates for ident in pilot_ids)
+    diagnostics["pilot101To1000"]["eligible"] = len(pilot_mapped)
+    pilot_cursor = observations.get("pilotCursor", 0)
+    pilot_cursor = pilot_cursor if type(pilot_cursor) is int and pilot_cursor >= 0 else 0
+    pilot_selected = None
+    if pilot_mapped:
+        pilot_index = pilot_cursor % len(pilot_mapped)
+        pilot_selected = pilot_mapped[pilot_index]
+        observations["pilotCursor"] = (pilot_index + 1) % len(pilot_mapped)
+    ordered_ids = [ident for ident in valid_ids if ident in top]
+    if pilot_selected is not None:
+        ordered_ids.append(pilot_selected)
+    for ident, choices in candidates.items():
+        results[ident] = {"market": choices[0], "fiveMinute": None, "fifteenMinute": None,
+                          "observedAt": None, "status": "unavailable",
+                          "reason": "candles_not_collected"}
+    pilot_attempted = pilot_observed = 0
+    top_attempted = set()
+    for ident in ordered_ids:
         original = series.get(ident) or history.get(ident)
         choices = candidates[ident]
         if isinstance(original, dict):
@@ -604,17 +659,27 @@ def intervals(client, assets, state, now=None):
                   "observedAt": None, "status": "unavailable", "reason": "candles_not_collected"}
         selected = None
         selected_quality = -1
-        for market in choices if ident in top else []:
+        for market in choices if ident in top else choices[:1]:
             source = market["exchange"]
             if time.monotonic() >= deadline or failures[source] >= 3:
                 continue
-            observations["barCursor"] = (bar_cursor + position + 1) % len(valid_ids)
+            if ident in top:
+                observations["barCursor"] = (bar_cursor + bar_positions[ident] + 1) % len(valid_ids)
             try:
                 candle_at = clock()
-                last_attempt[ident] = iso(candle_at)
+                if ident in top:
+                    last_attempt[ident] = iso(candle_at)
+                    if ident not in top_attempted:
+                        top_attempted.add(ident)
+                        diagnostics["top100"]["attempted"] += 1
+                else:
+                    pilot_attempted += 1
                 saved, five, fifteen, meta = _series(client, market["symbol"], original, candle_at,
                                                      source, market["quote"])
-                saved["lastTopAt"] = iso(candle_at)
+                if ident in top:
+                    saved["lastTopAt"] = iso(candle_at)
+                else:
+                    saved["lastPilotAt"] = iso(candle_at)
                 quality = 2 if five and fifteen else 1 if five else 0
                 if quality > selected_quality:
                     selected_quality = quality
@@ -625,8 +690,11 @@ def intervals(client, assets, state, now=None):
                                    else "unavailable",
                                    "reason": None if quality == 2 else "missing_or_stale_bars"})
                 if five and fifteen:
-                    diagnostics["top100"]["observed"] += 1
-                    diagnostics["sources"][source]["observed"] += 1
+                    if ident in top:
+                        diagnostics["top100"]["observed"] += 1
+                        diagnostics["sources"][source]["observed"] += 1
+                    else:
+                        pilot_observed += 1
                 elif not five and saved["bars"]:
                     diagnostics["sources"][source]["freshness"] += 1
                 else:
@@ -652,18 +720,49 @@ def intervals(client, assets, state, now=None):
             history[ident] = {key: value for key, value in selected.items() if key != "bars"}
             while len(history) > 1000:
                 del history[next(iter(history))]
-        market = result["market"]
+        results[ident] = result
+    for row in pilot_rows:
+        ident = row["id"]
+        if ident not in results:
+            results[ident] = {"market": None, "fiveMinute": None, "fifteenMinute": None,
+                              "observedAt": None, "status": "unavailable",
+                              "reason": "ambiguous_rank_or_id" if row.get("_ambiguousRankOrId")
+                              else "no_verified_market"}
+        elif row.get("_ambiguousRankOrId"):
+            results[ident].update({"market": None, "reason": "ambiguous_rank_or_id"})
+        elif ident != pilot_selected:
+            value = results[ident]
+            if ident in signalled and ident not in candidates:
+                value["reason"] = "no_verified_market"
+            elif signalled and ident not in signalled:
+                value["reason"] = "signalled_candidate_priority"
+            elif ident in candidates:
+                value["reason"] = "pilot_capacity"
+        elif pilot_attempted == 0:
+            results[ident]["reason"] = "observation_deadline"
+    diagnostics["pilot101To1000"]["attempted"] = pilot_attempted
+    diagnostics["pilot101To1000"]["observed"] = pilot_observed
+    for row in pilot_rows:
+        value = results.get(row["id"], {})
+        reason = "observed" if value.get("fiveMinute") and value.get("fifteenMinute") else value.get("reason")
+        if reason:
+            reasons = diagnostics["pilot101To1000"]["reasons"]
+            reasons[reason] = reasons.get(reason, 0) + 1
+    for result in results.values():
+        market = result.get("market")
+        if not isinstance(market, dict):
+            continue
         source = market["exchange"]
         quote_value = quotes.get((source, market["symbol"]))
         if quote_value:
             result["quote"] = {"price": quote_value[0], "currency": market["quote"],
                                "observedAt": iso(quote_value[1]),
                                "source": "binance-ticker-price" if source == "binance" else "okx-eea-tickers"}
-        results[ident] = result
     cache_items = list(cache.items())
     cache_items.sort(key=lambda item: (item[0] in ranked, item[0] in ids, item[1].get("checkedAt", "")), reverse=True)
     series_items = list(series.items())
-    series_items.sort(key=lambda item: (item[0] in top, item[1].get("lastTopAt", "")), reverse=True)
+    series_items.sort(key=lambda item: (item[0] in top, item[1].get("lastTopAt", ""),
+                                        item[1].get("lastPilotAt", "")), reverse=True)
     observations.update({"markets": dict(cache_items[:1100]), "series": dict(series_items[:200]),
                          "barHistory": history})
     diagnostics["deadlineReached"] = time.monotonic() >= deadline
