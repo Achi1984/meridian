@@ -1,5 +1,6 @@
 import {readFile} from 'node:fs/promises';
-import {closeSync, openSync, writeSync} from 'node:fs';
+import {closeSync, linkSync, mkdtempSync, openSync, rmSync, writeFileSync} from 'node:fs';
+import {dirname, join} from 'node:path';
 import {replay} from './engine.mjs';
 import {replayRecordedFile} from './recorded.mjs';
 
@@ -11,21 +12,34 @@ if (!(args.length === 1 && args[0] !== '--recorded') &&
   process.exitCode = 1;
 } else {
   let detailFile = null;
+  let workDir;
+  let stagedPath;
   try {
-    if (args[2] === '--details-jsonl') detailFile = openSync(args[3], 'wx');
+    if (args[2] === '--details-jsonl') {
+      workDir = mkdtempSync(join(dirname(args[3]), '.replay-'));
+      stagedPath = join(workDir, 'details.jsonl');
+      detailFile = openSync(stagedPath, 'wx');
+    }
     const writeDetail = detailFile === null ? undefined : (type, row) =>
-      writeSync(detailFile, `${JSON.stringify({type, ...row})}\n`);
+      writeFileSync(detailFile, `${JSON.stringify({type, ...row})}\n`);
     const result = args[0] === '--recorded'
       ? await replayRecordedFile(args[1], {
         onCoverage: row => writeDetail?.('coverage', row),
         onExcludedEvent: row => writeDetail?.('excluded_event', row)
       })
       : replay(JSON.parse(await readFile(args[0], 'utf8')));
-    console.log(JSON.stringify(result, null, 2));
+    const summary = JSON.stringify(result, null, 2);
+    if (detailFile !== null) {
+      closeSync(detailFile);
+      detailFile = null;
+      linkSync(stagedPath, args[3]);
+    }
+    console.log(summary);
   } catch (error) {
     console.error(error.message);
     process.exitCode = 1;
   } finally {
     if (detailFile !== null) closeSync(detailFile);
+    if (workDir) rmSync(workDir, {recursive: true, force: true});
   }
 }

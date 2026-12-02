@@ -1,9 +1,13 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp, readFile, rm} from 'node:fs/promises';
-import {execFileSync} from 'node:child_process';
+import {mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
+import {createHash} from 'node:crypto';
+import {gzipSync} from 'node:zlib';
+import {createForwardState, advanceForwardPaper} from '../scripts/emerging-spot-paper/forward.mjs';
+import {encodeRecordedDepthArchive} from '../scripts/emerging-spot-paper/recorded-replay.mjs';
+import {execFileSync} from 'node:child_process';
 import {replayRecorded, replayRecordedFile} from '../scripts/emerging-spot-paper/recorded.mjs';
 
 const DAY = 86_400_000;
@@ -296,6 +300,7 @@ test('recorded replay processes a generated full 90-day five-minute window with 
   assert.equal(streamedCoverage, slotCount);
   assert.equal(result.coverage.length, 0);
   assert.equal(result.coverageSummary.snapshots, slotCount);
+  assert.equal(result.coverageSummary.missingFiveMinuteSlots, null);
   assert.equal(result.coverageDetailsOmitted, true);
   assert.equal(result.excludedEventSummary.count, 0);
   assert.ok(Buffer.byteLength(JSON.stringify(result)) < 100_000);
@@ -310,4 +315,70 @@ test('two later publications of the same scanner slot are counted only once', ()
   const next = reportPair(3, baseAt + 300_000);
   next.discovery.publicationSlotMs = baseAt + 300_000;
   assert.equal(replayRecorded(input([first, next])).window.snapshots, 2);
+});
+
+test('holding CLI consumes the compressed Git depth blob alongside its paper commit', async t => {
+  const root = await mkdtemp(path.join(tmpdir(), 'meridian-native-depth-'));
+  t.after(() => rm(root, {force: true, recursive: true}));
+  async function savePin(metadata, name, bytes, originalBytes = bytes) {
+    await writeFile(path.join(root, name), bytes);
+    return {...metadata, file: name,
+      sha256: createHash('sha256').update(originalBytes).digest('hex'),
+      blobSha: createHash('sha1').update(`blob ${originalBytes.length}\0`).update(originalBytes).digest('hex')};
+  }
+  async function saveReport(metadata, name, value) {
+    const bytes = Buffer.from(JSON.stringify(value));
+    return savePin(metadata, name, gzipSync(bytes), bytes);
+  }
+  const snapshots = [];
+  let priorState = createForwardState();
+  const detected = event();
+  const days = [0, 1, 2, 8];
+  for (const [index, day] of days.entries()) {
+    const at = baseAt + day * DAY;
+    const row = reportPair(index + 1, at, {signals: index === 0 ? [detected] : []});
+    const snapshot = {generation: row.discoveryPin.commitSha,
+      observedAt: row.discovery.observedAt, readAt: at + 2000, status: 'partial',
+      events: row.discovery.signals};
+    const now = at + 3000;
+    const quotes = index === 1 ? [{eventId: signalId, status: 'unavailable',
+      receivedAt: now, reasonCode: 'public_data_unavailable'}] :
+      index === 2 ? [] : [depthObservation(at + 1500)];
+    const {state, report} = advanceForwardPaper({state: priorState, snapshot, now, quotes});
+    const archive = encodeRecordedDepthArchive({snapshot, now, priorState, initialCheckpoint: index === 0,
+      observations: quotes.map(quote => ({event: detected, quote}))});
+    priorState = state;
+    priorState.depthArchives.push(archive.name);
+    snapshots.push({
+      discoveryPin: await saveReport(row.discoveryPin, `discovery-${index}.json.gz`, row.discovery),
+      paperPin: await saveReport(row.paperPin, `paper-${index}.json.gz`, report),
+      depthPin: await savePin(row.paperPin, archive.name, archive.compressed)
+    });
+  }
+  const manifest = path.join(root, 'manifest.json');
+  await writeFile(manifest, JSON.stringify(input(snapshots)));
+  const result = JSON.parse(execFileSync(process.execPath, [
+    'research/run-emerging-spot-holding-replay.mjs', '--recorded', manifest
+  ], {encoding: 'utf8'}));
+  assert.equal(result.historicalEvidence.status, 'recorded_window');
+  assert.equal(result.arms.hold7.pairedEntryCount, 1);
+  assert.equal(result.arms.hold7.closedCount, 1);
+  assert.equal(result.arms.hold30.openPositions.length, 1);
+  assert.deepEqual(result.coverage.map(r => [r.usableDepthCount, r.unavailableDepthCount]),
+    [[1, 0], [0, 1], [0, 0], [1, 0]]);
+  snapshots[0].depthPin.commitSha = sha('e');
+  await writeFile(manifest, JSON.stringify(input(snapshots)));
+  await assert.rejects(replayRecordedFile(manifest), /NATIVE_DEPTH_PAPER_PAIR_MISMATCH/);
+});
+
+test('large summaries count missing intervals between explicit scanner slots', () => {
+  const snapshots = Array.from({length: 2050}, (_, index) => {
+    const at = baseAt + (index + (index >= 10 ? 2 : 0)) * 300_000;
+    const pair = reportPair(index + 1, at);
+    pair.discovery.publicationSlotMs = at;
+    return pair;
+  });
+  const result = replayRecorded(input(snapshots));
+  assert.equal(result.coverageSummary.slotsWithTimestamp, 2050);
+  assert.equal(result.coverageSummary.missingFiveMinuteSlots, 2);
 });

@@ -97,6 +97,8 @@ export function createForwardState() {
     totalDetected: 0,
     paperOpenedCount: 0,
     ledgerArchives: [],
+    depthArchives: [],
+    depthArchiveRawBytes: 0,
     appliedQuoteIds: [],
     arms: Object.fromEntries(POLICIES.map(policy => [policy, arm()])),
     journal: [],
@@ -105,6 +107,8 @@ export function createForwardState() {
 }
 
 export function prepareForwardState(state) {
+  if (state?.schema === FORWARD_SCHEMA) state.depthArchives ??= [];
+  if (state?.schema === FORWARD_SCHEMA) state.depthArchiveRawBytes ??= 0;
   if (state?.schema === FORWARD_SCHEMA && state.lastObservation === null &&
       state.quoteFeed?.reason === "executable_depth_feed_not_connected") {
     state.quoteFeed = {status: "idle", reason: "no_quote_requested", source: "okx-eea-public-depth"};
@@ -167,6 +171,8 @@ function validateState(state) {
     Number.isSafeInteger(state.totalDetected) && state.totalDetected >= 0 &&
     Number.isSafeInteger(state.paperOpenedCount) && state.paperOpenedCount >= 0 &&
     Array.isArray(state.ledgerArchives) &&
+    Array.isArray(state.depthArchives) &&
+    Number.isSafeInteger(state.depthArchiveRawBytes) && state.depthArchiveRawBytes >= 0 &&
     Array.isArray(state.appliedQuoteIds) && Array.isArray(state.journal),
   "INVALID_FORWARD_STATE");
 }
@@ -239,6 +245,10 @@ function validatedQuote(event, quote, readAt) {
       quote.feeTreatment?.status !== "modeled_unverified" ||
       quote.feeTreatment?.currency !== SETTLEMENT_CURRENCY) return null;
   return {sourceTime: quote.sourceTime};
+}
+
+export function isUsableForwardQuote(event, quote, readAt) {
+  return Boolean(validatedQuote(event, quote, readAt));
 }
 
 function entryExecution(quote) {
@@ -600,10 +610,19 @@ function status(state, snapshot, generatedAt) {
   };
 }
 
+export function forwardQuoteFingerprint(quote) {
+  return fingerprint(stable(quote));
+}
+
 export function advanceForwardPaper({state = createForwardState(), snapshot = null,
-  quotes = [], now = Date.now()}) {
+  quotes = [], now = Date.now(), recordedQuoteIds = null}) {
   validateState(state);
   assert(Number.isSafeInteger(now) && now >= 0 && Array.isArray(quotes), "INVALID_FORWARD_INPUT");
+  if (recordedQuoteIds !== null) {
+    assert(Array.isArray(recordedQuoteIds) && recordedQuoteIds.length === quotes.length &&
+      recordedQuoteIds.every(id => id === null || typeof id === "string" && /^[a-f0-9]{64}$/.test(id)),
+    "INVALID_RECORDED_QUOTE_IDS");
+  }
   const next = structuredClone(state);
   let sourceSnapshot = snapshot;
   let snapshotTime = now;
@@ -618,12 +637,12 @@ export function advanceForwardPaper({state = createForwardState(), snapshot = nu
   }
   const events = new Map(Object.values(next.detections).map(record =>
     [record.eventId, record.metadata]));
-  for (const quote of quotes) {
+  for (const [index, quote] of quotes.entries()) {
     assert(isRecord(quote) && EVENT_ID.test(quote.eventId ?? ""), "INVALID_QUOTE_EVENT_ID");
     const event = events.get(quote.eventId);
     const record = next.detections[quote.eventId];
     assert(event && record, "QUOTE_EVENT_NOT_DETECTED");
-    const quoteId = fingerprint(stable(quote));
+    const quoteId = recordedQuoteIds?.[index] ?? forwardQuoteFingerprint(quote);
     if (next.appliedQuoteIds.includes(quoteId)) continue;
     next.appliedQuoteIds.push(quoteId);
     if (next.appliedQuoteIds.length > 20_000) next.appliedQuoteIds.splice(0, 10_000);
