@@ -26,7 +26,7 @@ test('capture retries an incomplete slot and skips a completed slot',async t=>{
     pionexAccountSync:{status:'OK'},pionexAccount:{walletStatus:'OK',updatedAt:stamp,wallet:{totalInUsdt:100}}};
   let healthy=false,loads=0;
   t.mock.method(globalThis,'fetch',async url=>({ok:healthy,json:async()=>url.includes('coinbase')?
-    {price:'1',time:stamp}:[{symbol:'BTCUSDT',price:'200'}]}));
+    {price:'1',time:stamp}:[{symbol:'BTCUSDT',price:'200'},null,{symbol:'DOGEUSDT',price:'1'},{symbol:'DOGEUSDT',price:'2'}]}));
   const attempts=[];
   const archive=commandHistory({query:async(sql,args)=>{
     if(sql.startsWith('INSERT'))attempts.push(args);

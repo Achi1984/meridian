@@ -4,8 +4,13 @@ export function buildLedgerManualModel(snapshot,{tickers,pricesAt,now=Date.now()
   const age=now-pricesAt,priceFresh=Number.isSafeInteger(pricesAt)&&age>=0&&age<=180000;
   const prices=new Map();
   if(priceFresh&&Array.isArray(tickers)&&tickers.length<=10000){
+    const heldPairs = new Set(clean.holdings.map(h => h.symbol + 'USDT'));
     for(const row of tickers){
-      if(typeof row?.symbol!=='string'||prices.has(row.symbol)){prices.clear();break;}
+      if (!heldPairs.has(row?.symbol)) continue;
+      if (prices.has(row.symbol)) {
+        prices.set(row.symbol, null);
+        continue;
+      }
       const price=typeof row.price==='string'&&/^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(row.price)?Number(row.price):NaN;
       prices.set(row.symbol,Number.isFinite(price)&&price>0?price:null);
     }

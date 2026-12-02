@@ -31,6 +31,20 @@ test('valuation uses latest returned public quotes, never screenshot dollars; st
     assert.equal(buildLedgerManualModel(snapshot(),{tickers,pricesAt:now,now}).total,null);
   assert.equal(buildLedgerManualModel(snapshot(),{tickers:[{symbol:'BTCUSDT',price:'100'}],pricesAt:now-180001,now}).total,null);
 });
+test('only ambiguous or invalid held pairs can invalidate a Ledger price',()=>{
+  const btc = {symbol:'BTCUSDT',price:'100'};
+  const eth = {symbol:'ETHUSDT',price:'5'};
+  const data = {...snapshot(),holdings:[...snapshot().holdings,{symbol:'ETH',quantity:'2'}]};
+  const model = tickers => buildLedgerManualModel(data,{tickers,pricesAt:now,now});
+  const unrelated = {symbol:'DOGEUSDT',price:'oops'};
+  assert.equal(model([btc,unrelated,null,eth,{},unrelated]).total,30);
+  for (const ambiguous of [[btc,btc], [btc,{...btc,price:'invalid'},btc]]) {
+    const result = model([...ambiguous,eth]);
+    assert.deepEqual(result.holdings.map(h=>h.value),[null,0,10]);
+    assert.equal(result.total,null);
+  }
+  assert.equal(model(Array(10001).fill(btc)).total,null);
+});
 test('USDT is valued directly in its own unit without an exchange quote',()=>{
   const account={...snapshot(),holdings:[{symbol:'USDT',quantity:'12.34'}]};
   assert.equal(buildLedgerManualModel(account,{now}).total,12.34);
