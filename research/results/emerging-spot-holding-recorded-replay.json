@@ -1,0 +1,204 @@
+{
+  "schemaVersion": "MERIDIAN-EMERGING-SPOT-RECORDED-REPLAY-1",
+  "source": "recorded-paper-dashboard-data",
+  "branch": "paper-dashboard-data",
+  "window": {
+    "from": 1796231208647,
+    "to": 1796236611984,
+    "durationMs": 5403337,
+    "durationHours": 1.5009269444444444,
+    "snapshots": 4
+  },
+  "historicalEvidence": {
+    "status": "recorded_window",
+    "reason": null,
+    "horizons": {
+      "7": {
+        "status": "insufficient_evidence",
+        "reason": "recorded_window_shorter_than_horizon"
+      },
+      "30": {
+        "status": "insufficient_evidence",
+        "reason": "recorded_window_shorter_than_horizon"
+      },
+      "90": {
+        "status": "insufficient_evidence",
+        "reason": "recorded_window_shorter_than_horizon"
+      }
+    }
+  },
+  "coverage": [
+    {
+      "discoveryCommitSha": "bcf1fc762c0f9a2f519e58cc159b0ff6d8d3ec1c",
+      "discoveryBlobSha": "589eab0e80706b87e435602c35fbe29dc23c7a4e",
+      "paperCommitSha": "9d8faaf43d49d99430a03c84191ccd4e88f74cb1",
+      "paperBlobSha": "1fc7813781707a17e16a0ebd6508713e600702d8",
+      "observedAt": 1796231208647,
+      "paperGeneratedAt": 1796231317507,
+      "observedAssets": 999,
+      "emergingBandAssets": 899,
+      "emergingBandByStatus": {
+        "insufficient_history": 899
+      },
+      "emergingBandInsufficientHistory": 899,
+      "rankCoverageStatus": "partial",
+      "signalCount": 0,
+      "signalsIncluded": 0,
+      "signalHistoryComplete": true,
+      "droppedOutAssetCount": 0,
+      "droppedOutAssets": [],
+      "reportedForwardCounts": {
+        "detected": 0,
+        "awaitingQuote": 0,
+        "paperOpened": 0,
+        "pendingExit": 0
+      },
+      "depthObservationCount": 0,
+      "depthEvidence": "not_archived"
+    },
+    {
+      "discoveryCommitSha": "d8cc8af6d867006cfabe407d4550a7a09df33086",
+      "discoveryBlobSha": "1e5a0b95543412b59fc6489a860530c3e449c2e7",
+      "paperCommitSha": "e737f9958a78c354e381cf21b4b86ba387c01940",
+      "paperBlobSha": "ec772d699d8fb93dd5e26e8fdeb11efdabb3af38",
+      "observedAt": 1796232706080,
+      "paperGeneratedAt": 1796232809965,
+      "observedAssets": 999,
+      "emergingBandAssets": 899,
+      "emergingBandByStatus": {
+        "insufficient_history": 899
+      },
+      "emergingBandInsufficientHistory": 899,
+      "rankCoverageStatus": "partial",
+      "signalCount": 0,
+      "signalsIncluded": 0,
+      "signalHistoryComplete": true,
+      "droppedOutAssetCount": 1,
+      "droppedOutAssets": [
+        "qie"
+      ],
+      "reportedForwardCounts": {
+        "detected": 0,
+        "awaitingQuote": 0,
+        "paperOpened": 0,
+        "pendingExit": 0
+      },
+      "depthObservationCount": 0,
+      "depthEvidence": "not_archived"
+    },
+    {
+      "discoveryCommitSha": "a6d6b2bc3806b2c71d622b78790250c1d5018f77",
+      "discoveryBlobSha": "bd79dd6553b14b45ebac3b7f71d6817d9bb9fe9c",
+      "paperCommitSha": "44315b94f2105fa23412e2b987e1475ba97ff822",
+      "paperBlobSha": "7dee6a388f257f046dec93120b1e37cd12c8539a",
+      "observedAt": 1796234815928,
+      "paperGeneratedAt": 1796235007371,
+      "observedAssets": 999,
+      "emergingBandAssets": 899,
+      "emergingBandByStatus": {
+        "insufficient_history": 899
+      },
+      "emergingBandInsufficientHistory": 899,
+      "rankCoverageStatus": "partial",
+      "signalCount": 0,
+      "signalsIncluded": 0,
+      "signalHistoryComplete": true,
+      "droppedOutAssetCount": 1,
+      "droppedOutAssets": [
+        "pact-2"
+      ],
+      "reportedForwardCounts": {
+        "detected": 0,
+        "awaitingQuote": 0,
+        "paperOpened": 0,
+        "pendingExit": 0
+      },
+      "depthObservationCount": 0,
+      "depthEvidence": "not_archived"
+    },
+    {
+      "discoveryCommitSha": "2a4449ea4f753f6b5c36871fb3dc19a33998fa7d",
+      "discoveryBlobSha": "d03ea5b22379cf2e2d5d527ca48afaf1370f3292",
+      "paperCommitSha": "0a86d53735fca036ec98d270112924a2defd09f7",
+      "paperBlobSha": "e83180bb89ddc71ca8595cd45ad6ced55e2c0ef5",
+      "observedAt": 1796236611984,
+      "paperGeneratedAt": 1796236732248,
+      "observedAssets": 999,
+      "emergingBandAssets": 899,
+      "emergingBandByStatus": {
+        "insufficient_history": 899
+      },
+      "emergingBandInsufficientHistory": 899,
+      "rankCoverageStatus": "partial",
+      "signalCount": 0,
+      "signalsIncluded": 0,
+      "signalHistoryComplete": true,
+      "droppedOutAssetCount": 2,
+      "droppedOutAssets": [
+        "nest-alpha-vault",
+        "qie"
+      ],
+      "reportedForwardCounts": {
+        "detected": 0,
+        "awaitingQuote": 0,
+        "paperOpened": 0,
+        "pendingExit": 0
+      },
+      "depthObservationCount": 0,
+      "depthEvidence": "not_archived"
+    }
+  ],
+  "depthEvidence": "no_depth_archive_no_fills",
+  "costAssumptions": {
+    "id": "EMERGING_SPOT_MODELED_TAKER_FEE_V1",
+    "version": 1,
+    "feeBpsPerSide": 20,
+    "status": "modeled_unverified",
+    "venueComparison": "separate_verified_comparison_required",
+    "source": "existing_forward_paper_report"
+  },
+  "arms": {
+    "hold7": {
+      "pairedEntryCount": 0,
+      "maturePairedCount": 0,
+      "closedCount": 0,
+      "realizedNetProceeds": 0,
+      "realizedNetReturn": null,
+      "openPositions": [],
+      "unpricedCases": [],
+      "pendingExits": []
+    },
+    "hold30": {
+      "pairedEntryCount": 0,
+      "maturePairedCount": 0,
+      "closedCount": 0,
+      "realizedNetProceeds": 0,
+      "realizedNetReturn": null,
+      "openPositions": [],
+      "unpricedCases": [],
+      "pendingExits": []
+    },
+    "hold90": {
+      "pairedEntryCount": 0,
+      "maturePairedCount": 0,
+      "closedCount": 0,
+      "realizedNetProceeds": 0,
+      "realizedNetReturn": null,
+      "openPositions": [],
+      "unpricedCases": [],
+      "pendingExits": []
+    },
+    "trend": {
+      "pairedEntryCount": 0,
+      "maturePairedCount": 0,
+      "closedCount": 0,
+      "realizedNetProceeds": 0,
+      "realizedNetReturn": null,
+      "openPositions": [],
+      "unpricedCases": [],
+      "pendingExits": []
+    }
+  },
+  "excludedEvents": [],
+  "asOf": 1796236732248
+}

@@ -1,16 +1,20 @@
-Emerging spot paper portfolio — synthetic fixture only
+Emerging spot paper portfolio — offline synthetic and recorded replay
 
 Run from the repository root:
   node scripts/emerging-spot-paper/run.mjs scripts/emerging-spot-paper/fixture.json > /tmp/emerging-paper-report.json
+  node scripts/emerging-spot-paper/run.mjs --recorded research/data/emerging-spot-recorded/manifest.json > /tmp/emerging-paper-recorded-report.json
   node --test test/emerging-spot-paper.test.js
+  node --test test/emerging-spot-paper-recorded.test.mjs
 
-The JSON output contains an append-ordered decision/fill/observation journal,
-account summaries, matched closed exits and maturity. Save the output to retain
-the journal. Replaying a complete chronological fixture is deterministic; it is
-not a persistent live service. No network, order execution, keys or provider
-adapter exists in this fixture replay. The schema is a provisional
-coordination fixture, NOT the #1875 feed contract. The source label is not
-proof of data provenance.
+The synthetic JSON output contains an append-ordered decision/fill/observation
+journal, account summaries, matched closed exits and maturity. Save the output
+to retain the journal. Replaying a complete chronological fixture is
+deterministic; it is not a persistent live service. The recorded mode reads
+only checked-in, commit-pinned reports from
+research/data/emerging-spot-recorded. It performs no network requests, order
+execution, key access or production state writes. The fixture schema is a
+provisional coordination fixture, NOT the #1875 feed contract. The source
+label is not proof of data provenance.
 
 Contract: events have strictly increasing UTC epoch milliseconds; signals carry
 canonical asset and market IDs, firstSignalAt equal to event time, rank 1–1000,

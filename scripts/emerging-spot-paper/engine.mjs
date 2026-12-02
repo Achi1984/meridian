@@ -260,13 +260,6 @@ export function replay(input) {
   const historicalEvidence = {
     status: 'insufficient_evidence',
     reason: 'synthetic_fixture_is_not_a_point_in_time_historical_archive',
-    reportedSnapshot: {
-      source: 'issue_description',
-      localArchiveAvailable: false,
-      emergingBandAssets: 899,
-      excludedFor: 'insufficient_history',
-      forwardPaperEntries: 0
-    },
     horizons: Object.fromEntries([7, 30, 90].map(days => [days, {
       status: 'insufficient_evidence', reason: 'no_historical_snapshot_and_depth_archive'
     }]))

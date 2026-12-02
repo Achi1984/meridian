@@ -1,33 +1,43 @@
 # Emerging-spot holding replay
 
-Reproduce the checked-in report from the repository's available input:
+Reproduce the synthetic reference report:
 
 ```sh
 node research/run-emerging-spot-holding-replay.mjs > research/results/emerging-spot-holding-replay.json
 ```
 
-The only local input compatible with the existing paired accounting engine is
-`scripts/emerging-spot-paper/fixture.json`. It is a synthetic two-day fixture,
-not a historical discovery or quote/depth archive. Accordingly, the report
-labels its results `synthetic-fixture` and marks the 7-, 30-, and 90-day
-historical comparisons `insufficient_evidence`; its simulated open positions
-and proceeds are not historical performance.
-Per-arm realized proceeds include closed fills only; realized return is their
-aggregate net P&L divided by their aggregate entry cost.
+This is the separate, synthetic two-day reference. It is not historical
+discovery or quote/depth evidence, and its simulated positions are not
+historical performance.
 
-The replay preserves first-signal universe membership and only uses a quote in
-its own chronological snapshot. A disappeared signal is not re-added from a
-current list, a missing quote does not create a fill, and each eligible entry
-is identical across the four arms. The existing synthetic engine's costs are
-10 bp fee plus 10 bp adverse impact per side, in addition to the quoted spread;
-these are modeled assumptions, not venue fees. The report includes per-arm
-mature paired counts, realized net proceeds and return, open/unpriced cases,
-and excluded events with reasons.
+Reproduce the checked-in commit-pinned recorded interval separately:
 
-No historical emerging-spot snapshot/depth archive is present in the checkout.
-The issue description reports 899 emerging-band assets excluded for
-`insufficient_history` and zero forward paper entries at its 19:36 snapshot.
-That count is carried as reported context only; the individual records are not
-locally archived or replayed. Do not treat this fixture report as an estimate
-for that snapshot; a point-in-time archive is required before historical
-results can be computed.
+```sh
+node research/run-emerging-spot-holding-replay.mjs --recorded research/data/emerging-spot-recorded/manifest.json > research/results/emerging-spot-holding-recorded-replay.json
+```
+
+`research/data/emerging-spot-recorded/manifest.json` pins four compressed
+`spot-discovery.json` blobs and their corresponding
+`emerging-spot-paper.json` reports to exact commits on `paper-dashboard-data`.
+Each original Git blob ID and SHA-256 is checked before replay. The recorded
+window spans about 90 minutes on 2026-12-02. Coverage, the emerging-band
+`insufficient_history` count, and universe dropouts are calculated separately
+from each recorded snapshot; the resulting 899 count is data-derived, not
+hard-coded in the replay engine.
+
+All four snapshots contain zero discovery signals and zero archived depth
+observations. The recorded result therefore has zero paired entries and zero
+fills, which is a valid result, not an estimate of returns. Snapshot candles,
+tickers, cached paper status, and quote-feed metadata are not executable depth.
+Optional depth input is accepted only as a separately commit-pinned archive
+with source and receive timestamps no later than its paired paper report.
+Without that evidence the replay never creates fills. The 7-, 30-, and
+90-day horizons are explicitly `insufficient_evidence` because the recorded
+window is shorter than each holding period.
+
+Both replay modes preserve chronological membership and never re-add a dropped
+asset from a current list. Mature paired counts, realized net proceeds/return,
+open/unpriced positions, and excluded events are reported per arm. Synthetic
+results use the fixture engine's modeled 10 bp fee plus 10 bp adverse impact
+per side; recorded replay reuses the forward engine's modeled 20 bp fee per
+side. Neither cost model is a verified venue fee.

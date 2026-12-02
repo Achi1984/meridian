@@ -24,8 +24,7 @@ test('fixture CLI reports immature cohorts and unavailable valuation without inv
   assert.equal(result.arms.hold7.holdings[1].status, 'illiquid');
   assert.equal(result.journal.filter(x => x.type === 'paired_entry').length, 2);
   assert.equal(result.historicalEvidence.status, 'insufficient_evidence');
-  assert.equal(result.historicalEvidence.reportedSnapshot.emergingBandAssets, 899);
-  assert.equal(result.historicalEvidence.reportedSnapshot.localArchiveAvailable, false);
+  assert.equal('reportedSnapshot' in result.historicalEvidence, false);
   assert.equal(result.arms.hold7.maturePairedCount, 0);
   assert.equal(result.arms.hold7.realizedNetProceeds, 0);
   assert.equal(result.arms.hold7.realizedNetReturn, null);
