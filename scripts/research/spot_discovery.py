@@ -4,6 +4,7 @@ import hashlib
 import math
 import re
 import time
+from collections import Counter
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlencode
 from urllib.error import HTTPError
@@ -101,6 +102,7 @@ def candles(rows, now):
 
 def collect(client, now=None):
     pages, assets, ids, ranks, duplicates, stale = [], [], set(), set(), [], []
+    id_counts, rank_counts = Counter(), Counter()
     limited = False
     for page in range(1, PAGES + 1):
         detail = {"page": page, "status": "ok", "expectedCount": PAGE_SIZE, "count": 0,
@@ -135,7 +137,13 @@ def collect(client, now=None):
                             "expected": "object", "received": type(row).__name__, "index": index}
                     continue
                 ident, rank = row.get("id"), row.get("market_cap_rank")
-                if not isinstance(ident, str) or not re.fullmatch(r"[a-z0-9-]+", ident) or type(rank) is not int or not 1 <= rank <= 1000:
+                valid_id = isinstance(ident, str) and re.fullmatch(r"[a-z0-9-]+", ident)
+                valid_rank = type(rank) is int and 1 <= rank <= 1000
+                if valid_id:
+                    id_counts[ident] += 1
+                if valid_rank:
+                    rank_counts[rank] += 1
+                if not valid_id or not valid_rank:
                     if detail["status"] == "ok":
                         detail["status"] = "stale"
                     continue
@@ -165,6 +173,8 @@ def collect(client, now=None):
     complete = len(ids) == 1000 and ranks == set(range(1, 1001)) and all(p["status"] == "ok" for p in pages)
     symbols = {}
     for row in assets:
+        if id_counts[row["id"]] > 1 or rank_counts[row["market_cap_rank"]] > 1:
+            row["_ambiguousRankOrId"] = True
         if isinstance(row.get("symbol"), str):
             symbols.setdefault(row["symbol"].lower(), []).append(row["id"])
     coverage = {"status": "complete" if complete else ("partial" if assets else "unavailable"),
@@ -336,11 +346,18 @@ def build(rows, coverage, observations, state, now):
     baseline = state["baselineAt"] is None
     seen = set()
     btc_row = next((r for r in rows if r["id"] == "bitcoin"), None)
-    btc_time = parse(btc_row.get("last_updated")) if btc_row else None
-    btc_page = next((p for p in coverage["pages"] if btc_row and p["page"] == btc_row["_page"]), None)
-    btc = (btc_row.get("price_change_percentage_24h")
-           if btc_time and btc_page and btc_page["status"] == "ok"
-           and 0 <= (now - btc_time).total_seconds() <= FRESH_SECONDS else None)
+    page_status = {page["page"]: page["status"] for page in coverage["pages"]}
+    stale_ids = set(coverage["staleAssets"])
+
+    def usable(row):
+        # A partial response can establish a present observation for a unique ID.
+        # It cannot establish the absence of another asset.
+        sampled = parse(row["_pageObservedAt"])
+        return (sampled is not None and 0 <= (now - sampled).total_seconds() <= FRESH_SECONDS
+                and page_status.get(row["_page"]) in ("ok", "stale", "partial")
+                and row["id"] not in stale_ids and not row.get("_ambiguousRankOrId"))
+
+    btc = btc_row.get("price_change_percentage_24h") if btc_row and usable(btc_row) else None
     if type(btc) not in (int, float) or not math.isfinite(btc):
         btc = None
     output = []
@@ -349,11 +366,13 @@ def build(rows, coverage, observations, state, now):
         seen.add(ident)
         first_seen.setdefault(ident, row["_pageObservedAt"])
         rec = records.get(ident)
+        confirmed = rec is not None and rec.get("membershipConfirmed", True)
+        row_usable = usable(row)
         if not complete:
-            entry = "unknown" if rec is None or rec.get("absent") else "known"
+            entry = "known" if confirmed and not rec.get("absent") else "unknown"
         elif baseline:
             entry = "baseline"
-        elif rec is None:
+        elif not confirmed:
             entry = "new"
         elif rec.get("absent"):
             entry = "reentry"
@@ -361,31 +380,44 @@ def build(rows, coverage, observations, state, now):
             entry = "known"
         if not complete and entry == "unknown":
             page = next((p for p in coverage["pages"] if p["page"] == row["_page"]), None)
-            if page and page["status"] == "ok" and row["id"] not in coverage["staleAssets"]:
+            if page and page["status"] == "ok" and row_usable:
                 pending_entries.setdefault(ident, {"rank": rank, "rankObservedAt": row["_pageObservedAt"],
                                                    "detectedAt": row["_pageObservedAt"]})
         elif complete and entry in ("baseline", "known"):
             pending_entries.pop(ident, None)
         if rec is None:
             rec = {"absent": False, "history": []}
-            # Partial-only identities are not established as baseline or known.
-            if complete:
+            if complete or row_usable:
                 records[ident] = rec
+                if not complete:
+                    rec["membershipConfirmed"] = False
         if complete:
+            rec.pop("membershipConfirmed", None)
             rec["absent"] = False
         change = row.get("price_change_percentage_24h")
         stamp = parse(row.get("last_updated"))
         fresh = stamp is not None and 0 <= (now - stamp).total_seconds() <= FRESH_SECONDS
-        relative = change - btc if fresh and type(change) in (int, float) and math.isfinite(change) and btc is not None else None
+        relative = change - btc if row_usable and type(change) in (int, float) and math.isfinite(change) and btc is not None else None
         metrics = {"priceUsd": number(row.get("current_price")), "volume24hUsd": number(row.get("total_volume")),
                    "marketCapUsd": number(row.get("market_cap")), "liquidityUsd": None,
                    "relativeStrengthPct": relative}
-        earlier = next((h for h in reversed(rec["history"]) if h["date"] < iso(now)[:10]), None)
-        rank_movement = earlier["rank"] - rank if earlier else None
-        if complete and fresh:
-            daily = {"date": iso(now)[:10], "rankObservedAt": row["_pageObservedAt"], **metrics, "rank": rank}
-            rec["history"] = [h for h in rec["history"] if h["date"] != daily["date"]
-                              and h["date"] >= iso(now - timedelta(days=30))[:10]] + [daily]
+        # Provider timestamps determine daily market evidence. Repeated reads of
+        # yesterday's price around midnight cannot create another observation day.
+        day = iso(stamp)[:10] if stamp else iso(now)[:10]
+        cutoff = iso(now - timedelta(days=30))[:10]
+        history = [h for h in rec["history"] if h["date"] >= cutoff]
+        earlier = next((h for h in reversed(history) if h["date"] < day), None)
+        rank_movement = earlier["rank"] - rank if earlier and row_usable else None
+        if row_usable:
+            latest = history[-1] if history else {}
+            latest_source = parse(latest.get("sourceUpdatedAt"))
+            if latest.get("date", "") > day or (latest_source is not None and stamp < latest_source):
+                row_usable = False
+            else:
+                daily = {"date": day, "rankObservedAt": row["_pageObservedAt"],
+                         "sourceUpdatedAt": iso(stamp), **metrics, "rank": rank}
+                history = [h for h in history if h["date"] < day] + [daily]
+                rec["history"] = history
         interval = observations.get(ident, {"market": None, "fiveMinute": None, "fifteenMinute": None,
                                              "observedAt": None, "status": "unavailable",
                                              "reason": "no_verified_market_or_candles"})
@@ -397,7 +429,6 @@ def build(rows, coverage, observations, state, now):
             end = parse(interval["fiveMinute"]["endAt"])
             if end is None or not 0 <= (now - end).total_seconds() <= 600:
                 interval = {**interval, "status": "unavailable", "reason": "stale_candles"}
-        history = rec["history"]
         band = "top100" if rank <= 100 else "top500" if rank <= 500 else "top1000"
         reason = {"baseline": "Initial complete ranked baseline", "new": "New to complete ranked universe",
                   "reentry": "Returned after complete-snapshot absence", "known": "Previously observed",
@@ -405,8 +436,8 @@ def build(rows, coverage, observations, state, now):
         emerging = "insufficient_history"
         renewed = "insufficient_history"
         breakout = False
-        prior_history = [h for h in history if h["date"] < iso(now)[:10]]
-        if len(prior_history) >= 2 and earlier and rank_movement is not None and relative is not None:
+        prior_history = [h for h in history if h["date"] < day]
+        if row_usable and len(prior_history) >= 2 and earlier and rank_movement is not None and relative is not None:
             previous_price = earlier.get("priceUsd")
             renewed = ("renewed_strength" if rank_movement > 0 and relative > 0 and previous_price is not None
                        and metrics["priceUsd"] is not None and metrics["priceUsd"] > previous_price else "not_observed")
@@ -419,8 +450,7 @@ def build(rows, coverage, observations, state, now):
         kinds = []
         if complete and entry in ("new", "reentry"):
             kinds.append((entry, {"entry": entry}))
-        page = next((p for p in coverage["pages"] if p["page"] == row["_page"]), None)
-        if fresh and page and page["status"] == "ok" and ident in records:
+        if row_usable:
             if breakout and not rec.get("breakoutActive"):
                 kinds.append(("breakout", {"rankMovement": rank_movement, "relativeStrengthPct": relative,
                                             "priceUsd": metrics["priceUsd"],
@@ -470,7 +500,7 @@ def build(rows, coverage, observations, state, now):
                        "candidateStatus": "market_verified" if interval["status"] == "available" else "paper_unavailable"})
     if complete:
         for ident, rec in records.items():
-            if ident not in seen:
+            if ident not in seen and rec.get("membershipConfirmed", True):
                 rec["absent"] = True
         for ident in set(pending_entries) - seen:
             del pending_entries[ident]

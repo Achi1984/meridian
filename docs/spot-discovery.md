@@ -64,8 +64,14 @@ are labelled `watchlist_liquidity_unknown` and neutral. The implementation makes
 liquidity claim from volume; future depth collection must budget Binance
 request weight and establish its own freshness. Relative strength is the
 provider's 24-hour percentage change minus Bitcoin's in the same scan, only
-when both values are fresh. Every complete scan retains the latest observation
-per UTC day for 30 days. `persistenceDays` counts observed days, not consecutive
+when both values are fresh. A complete or partial scan can retain the latest
+observation for each asset per UTC provider-update day for 30 days. The ID
+and rank must be unambiguous in the sampled rows, the page must be parseable,
+and both page and provider observation must be fresh when published. Stale
+neighbors do not invalidate a fresh BTC reference or another unique asset.
+Partial-only records carry unconfirmed membership until a complete scan.
+Only complete scans establish the baseline, ranked entries, re-entries and
+absence; observation history and breakout signals do not imply a listing. `persistenceDays` counts observed days, not consecutive
 days. `rankMovement` compares the latest observation from a prior UTC day to
 the current rank; `rankMovementReferenceAt` and `rankObservedAt` expose the
 actual comparison times. Renewed strength needs three observed days, improved
