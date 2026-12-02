@@ -42,6 +42,11 @@ results use the fixture engine's modeled 10 bp fee plus 10 bp adverse impact
 per side; recorded replay reuses the forward engine's modeled 20 bp fee per
 side. Neither cost model is a verified venue fee.
 
+To build the bundle directly from a local data-branch checkout, follow the
+[Scout exporter instructions](../docs/spot-discovery.md#scout-offline-recorded-holding-replay).
+The manifest records the requested interval and the earlier checkpoint history
+needed to reproduce its starting positions.
+
 For a native forward run, download the original
 `emerging-spot-paper-depth-<sha256>.json.gz` from the exact paper-report
 commit. Keep the content-addressed basename. Add a `depthPin` alongside

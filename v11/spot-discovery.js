@@ -92,6 +92,8 @@ export function mountSpotDiscovery(section, {fetchImpl = fetch, now = Date.now,
     '#spot-discovery-section .spot-paper-counts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem 1rem;margin:.75rem 0}' +
     '#spot-discovery-section .spot-paper-counts dt{font-size:.875em}' +
     '#spot-discovery-section .spot-paper-counts dd{margin:0;font-weight:650;font-variant-numeric:tabular-nums}' +
+    '#spot-discovery-section .spot-band-readiness{display:grid;grid-template-columns:auto 1fr;gap:.35rem .75rem;margin:.5rem 0}' +
+    '#spot-discovery-section .spot-band-readiness dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}' +
     '#spot-discovery-section button{min-height:44px;max-width:100%}');
   add(section, 'p', 'Marktbeobachtung · nur lesend, keine Handelsfreigabe.');
   add(section, 'p', 'Snapshot-Daten belegen keine kontinuierliche 5-/15-Minuten-Überwachung ' +
@@ -106,6 +108,7 @@ export function mountSpotDiscovery(section, {fetchImpl = fetch, now = Date.now,
   button.type = 'button';
   const rankPageSize = 25;
   let visibleRankLimit = rankPageSize;
+  let emergingDetails;
   let last = null, failed = false, ageTimer = null;
   let paperReport = null, paperFailed = false, paperTimer = null;
 
@@ -223,6 +226,7 @@ export function mountSpotDiscovery(section, {fetchImpl = fetch, now = Date.now,
   }
   function render(report) {
     updateStatus(report);
+    const readinessOpen = emergingDetails?.open === true;
     content.replaceChildren();
     const coverage = report.coverage;
     add(content, 'h4', 'Abdeckung');
@@ -240,19 +244,27 @@ export function mountSpotDiscovery(section, {fetchImpl = fetch, now = Date.now,
       ' · unbekannt ' + count(priceFreshness?.unknown));
     const bands = [['101–500', emergingCoverage(report.assets, 101, 500)],
       ['501–1.000', emergingCoverage(report.assets, 501, 1000)]];
-    add(content, 'h4', 'Emerging-Auswertung im Snapshot');
-    for (const [label, band] of bands)
-      add(content, 'p', 'Rang ' + label + ': ' + (band.noBreakout + band.watchlist) +
-        ' von ' + band.total + ' vorhandenen Assets klassifiziert');
+    add(content, 'h4', 'Breakout-Auswertung');
+    const readiness = add(content, 'dl', '');
+    readiness.className = 'spot-band-readiness';
+    for (const [label, band] of bands) {
+      add(readiness, 'dt', 'Rang ' + label);
+      add(readiness, 'dd', band.total
+        ? (band.noBreakout + band.watchlist) + ' von ' + band.total + ' auswertbar'
+        : 'Keine Coins erfasst');
+    }
+    const shortHistory = bands.reduce((sum, [, band]) => sum + band.history, 0);
+    if (shortHistory) add(content, 'p', 'Tageshistorie zu kurz: ' + shortHistory +
+      (shortHistory === 1 ? ' Coin' : ' Coins'));
     add(content, 'p', signalSummary(report));
-    const emergingDetails = add(content, 'details', '');
+    emergingDetails = add(content, 'details', '');
+    emergingDetails.open = readinessOpen;
     add(emergingDetails, 'summary', 'Auswertung nach Ergebnis');
     for (const [label, band] of bands)
       add(emergingDetails, 'p', 'Rang ' + label + ' · Kein Breakout: ' + band.noBreakout +
         ' · Watchlist (Liquidität unbekannt): ' + band.watchlist +
         ' · Unzureichende Historie: ' + band.history + ' · Volumen nicht verfügbar: ' + band.unavailable +
-        ' · Outcome unbekannt: ' + band.unknown);
-    add(emergingDetails, 'p', 'Nur vorhandene Assets; Klassifizierung ist keine Handelsfreigabe.');
+        ' · Ergebnis unbekannt: ' + band.unknown);
     const persistenceDays = report.assets.map(asset => asset && typeof asset === 'object' &&
       Number.isSafeInteger(asset.persistenceDays) && asset.persistenceDays >= 0
       ? asset.persistenceDays : null);

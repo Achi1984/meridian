@@ -169,18 +169,22 @@ test('emerging readiness uses outcomes and present ranks, not history days',asyn
     {rank:503}, {rank:504,emerging:'future_status'}, {rank:1000,emerging:'insufficient_history'},
     {rank:1001,emerging:'not_observed'}, {rank:501.5,emerging:'not_observed'}, null
   ];
-  const f=fixture([response(data)]); await f.refresh();
+  const f=fixture([response(data),response(data)]); await f.refresh();
   const result=f.section.textContent;
   assert.match(result,/Ränge 1–1\.000 unvollständig \(9\/1\.000 Assets\)/);
-  assert.match(result,/Rang 101–500: 1 von 2 vorhandenen Assets klassifiziert/);
-  assert.match(result,/Rang 501–1\.000: 1 von 5 vorhandenen Assets klassifiziert/);
-  assert.match(result,/Rang 101–500 · Kein Breakout: 1 · Watchlist \(Liquidität unbekannt\): 0 · Unzureichende Historie: 1 · Volumen nicht verfügbar: 0 · Outcome unbekannt: 0/);
-  assert.match(result,/Rang 501–1\.000 · Kein Breakout: 0 · Watchlist \(Liquidität unbekannt\): 1 · Unzureichende Historie: 1 · Volumen nicht verfügbar: 1 · Outcome unbekannt: 2/);
-  assert.match(result,/Nur vorhandene Assets; Klassifizierung ist keine Handelsfreigabe/);
+  assert.match(result,/Rang 101–500\s*1 von 2 auswertbar/);
+  assert.match(result,/Rang 501–1\.000\s*1 von 5 auswertbar/);
+  assert.match(result,/Rang 101–500 · Kein Breakout: 1 · Watchlist \(Liquidität unbekannt\): 0 · Unzureichende Historie: 1 · Volumen nicht verfügbar: 0 · Ergebnis unbekannt: 0/);
+  assert.match(result,/Rang 501–1\.000 · Kein Breakout: 0 · Watchlist \(Liquidität unbekannt\): 1 · Unzureichende Historie: 1 · Volumen nicht verfügbar: 1 · Ergebnis unbekannt: 2/);
+  assert.match(result,/Tageshistorie zu kurz: 2 Coins/);
   const nodes = node => [node, ...node.children.flatMap(nodes)];
   const breakdown=nodes(f.section).find(node=>node.tagName==='details' && node.children[0]?.textContent==='Auswertung nach Ergebnis');
   assert.ok(breakdown);
   assert.notEqual(breakdown.open,true);
+  breakdown.open=true;
+  await f.refresh();
+  assert.equal(nodes(f.section).find(node => node.tagName==='details' &&
+    node.children[0]?.textContent==='Auswertung nach Ergebnis').open,true);
 });
 
 test('signal totals distinguish zero, truncated, unknown and contradictory lists',async()=>{
@@ -198,7 +202,7 @@ test('signal totals distinguish zero, truncated, unknown and contradictory lists
     const data=report(); data.signalCount=total; data.signals=signals; data.assets=[];
     const f=fixture([response(data)]); await f.refresh();
     assert.match(f.section.textContent,expected);
-    assert.match(f.section.textContent,/Rang 101–500: 0 von 0 vorhandenen Assets klassifiziert/);
+    assert.match(f.section.textContent,/Rang 101–500\s*Keine Coins erfasst/);
     assert.doesNotMatch(f.section.textContent,/Keine Signal-Daten verfügbar/);
   }
 });
