@@ -1,7 +1,9 @@
 name: Emerging spot forward paper observation
 on:
-  schedule:
-    - cron: '*/5 * * * *'
+  workflow_run:
+    workflows: ["Cross-chain spot discovery"]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
 permissions: {}
 concurrency:
@@ -9,7 +11,12 @@ concurrency:
   cancel-in-progress: false
 jobs:
   observe:
-    if: github.ref == 'refs/heads/main'
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.head_repository.full_name == github.repository &&
+        (github.event.workflow_run.event == 'schedule' ||
+         github.event.workflow_run.event == 'workflow_dispatch')))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -21,5 +28,6 @@ jobs:
       - name: Advance simulated paper state from committed discovery
         env:
           GH_TOKEN: ${{ github.token }}
+          PAPER_SCANNER_CREATED_AT: ${{ github.event.workflow_run.created_at }}
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: node scripts/emerging-spot-paper/host.mjs

@@ -89,7 +89,7 @@ export function createForwardState() {
     initialCashPerArm: INITIAL_CASH,
     entryBudget: ENTRY_BUDGET,
     exposureCap: EXPOSURE_CAP,
-    quoteFeed: {status: "unavailable", reason: "executable_depth_feed_not_connected"},
+    quoteFeed: {status: "idle", reason: "no_quote_requested", source: "okx-eea-public-depth"},
     costPolicy: {...COST_POLICY},
     generation: null,
     detections: {},
@@ -104,6 +104,10 @@ export function createForwardState() {
 }
 
 export function prepareForwardState(state) {
+  if (state?.schema === FORWARD_SCHEMA && state.lastObservation === null &&
+      state.quoteFeed?.reason === "executable_depth_feed_not_connected") {
+    state.quoteFeed = {status: "idle", reason: "no_quote_requested", source: "okx-eea-public-depth"};
+  }
   if (state?.schema === FORWARD_SCHEMA && state.totalDetected === undefined) {
     assert(state.settlementCurrency === SETTLEMENT_CURRENCY &&
       isRecord(state.detections) && isRecord(state.arms),

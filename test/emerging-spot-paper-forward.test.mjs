@@ -550,6 +550,46 @@ test("publisher reloads after a concurrent branch update and commits state/repor
   assert.deepEqual(result.report.counts, {detected: 0, awaitingQuote: 0, paperOpened: 0, pendingExit: 0});
 });
 
+test("scanner completions process each five-minute slot once and initialize the connected feed idle", async () => {
+  const mock = hostFetchFixture(null, 10_000, null, []);
+  const run = (now, started) => runHost({repo: "owner/repo", token: "test-token", now,
+    clock: () => now, scannerCreatedAt: at(started), fetchImpl: mock.fetchImpl,
+    quoteProvider: () => assert.fail("no candidate or holding")});
+  const first = await run(600_200, 600_000);
+  assert.equal(first.report.quoteFeed.status, "idle");
+  assert.equal(first.report.quoteFeed.reason, "no_quote_requested");
+  const head = mock.head();
+  assert.equal((await run(655_000, 650_000)).skipped, "scanner_slot_already_processed");
+  assert.equal((await run(660_000, 300_000)).skipped, "scanner_slot_already_processed");
+  assert.equal(mock.head(), head);
+  assert.equal((await run(900_200, 900_000)).report.counts.detected, 0);
+  assert.notEqual(mock.head(), head);
+});
+
+test("existing holdings receive a fresh book before a long pending-candidate queue", async () => {
+  const backlog = Array.from({length: 24}, (_, i) => {
+    const id = "asset-" + i;
+    return detection(eventId((i + 1).toString(16)), {id, assetIdentity: {provider: "coingecko", id}});
+  });
+  const held = backlog.at(-1);
+  const baseTime = 20_000;
+  const prior = advanceForwardPaper({now: baseTime, snapshot: snapshot("2", 1_000, backlog),
+    quotes: [quote(held.eventId, baseTime - 300, {canonicalAssetId: held.id,
+      marketMapping: {...market(baseTime - 400), canonicalAssetId: held.id}})]}).state;
+  assert.equal(prior.arms.hold7.positions[0].assetId, held.id);
+  const mock = hostFetchFixture(null, baseTime, prior, []);
+  const attempts = [];
+  await runHost({repo: "owner/repo", token: "test-token", now: baseTime + 1_000,
+    clock: () => baseTime + 1_100, fetchImpl: mock.fetchImpl,
+    quoteProvider: id => {
+      attempts.push(id);
+      return {status: "unavailable", reasonCode: "no_verified_okx_usdc_market"};
+    }});
+  assert.equal(attempts[0], held.id);
+  assert.equal(attempts.length, 8);
+  assert.equal(new Set(attempts).size, attempts.length);
+});
+
 test("host maps a genuine discovery event through mocked OKX I/O into paired USDC paper entries", async () => {
   const generated = detection(eventId("9"));
   const time = 10_000;

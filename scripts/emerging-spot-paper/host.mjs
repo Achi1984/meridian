@@ -402,15 +402,27 @@ function normalizeOkxQuote(observation) {
 
 export async function runHost({repo = process.env.GITHUB_REPOSITORY,
   token = process.env.GH_TOKEN, now = Date.now(), fetchImpl = fetch,
-  quoteProvider = fetchOkxEeaQuote, clock = Date.now} = {}) {
+  quoteProvider = fetchOkxEeaQuote, clock = Date.now,
+  scannerCreatedAt = process.env.PAPER_SCANNER_CREATED_AT || null} = {}) {
   if (typeof repo !== "string" || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo) ||
       typeof token !== "string" || !token || typeof clock !== "function") {
     throw new Error("PAPER_HOST_CONFIGURATION_REQUIRED");
+  }
+  let slot = null;
+  if (scannerCreatedAt !== null) {
+    const created = Date.parse(scannerCreatedAt);
+    if (!Number.isSafeInteger(created) || created < 0 || created > now) {
+      throw new Error("INVALID_SCANNER_CREATION_TIME");
+    }
+    slot = created - created % 300_000;
   }
   for (let attempt = 0; attempt < 4; attempt++) {
     const snapshot = await readDiscoverySnapshot({repo, token, now, fetchImpl});
     const stored = await readPaperState(repo, snapshot.generation, token, fetchImpl);
     const state = stored.state;
+    if (slot !== null && Number.isSafeInteger(state.lastScannerSlot) && slot <= state.lastScannerSlot) {
+      return {generation: snapshot.generation, skipped: "scanner_slot_already_processed"};
+    }
     const ledgerChunks = await loadPaperLedger(repo, state, stored.tree, token, fetchImpl);
     const priorDetections = ledgerChunks.length
       ? new Map(Object.entries(state.detections)
@@ -419,7 +431,7 @@ export async function runHost({repo = process.env.GITHUB_REPOSITORY,
     const journalStart = ledgerChunks.length ? state.journal.length : 0;
     const detectionRecords = new Map(Object.values(state.detections ?? {})
       .map(record => [record.eventId, record]));
-    if (snapshot.status === "complete") {
+    if (snapshot.status === "complete" || snapshot.status === "partial") {
       for (const event of snapshot.events) {
         if (!detectionRecords.has(event.eventId)) {
           detectionRecords.set(event.eventId, {eventId: event.eventId,
@@ -431,17 +443,22 @@ export async function runHost({repo = process.env.GITHUB_REPOSITORY,
       record.status === "awaiting_quote" ||
       Object.values(state.arms ?? {}).some(arm => arm.positions?.some(position =>
         position.eventId === record.eventId)));
-    const needed = [...new Set(recordsToQuote
-      .map(record => record.metadata?.id)
-      .filter(id => typeof id === "string"))];
-    const cursor = Number.isSafeInteger(state.quoteCursor) && state.quoteCursor >= 0
-      ? state.quoteCursor : 0;
-    const start = needed.length ? cursor % needed.length : 0;
-    const selected = needed.length
-      ? Array.from({length: Math.min(MAX_QUOTES_PER_RUN, needed.length)}, (_, index) =>
-        needed[(start + index) % needed.length])
-      : [];
-    if (needed.length) state.quoteCursor = (start + selected.length) % needed.length;
+    const held = new Set(Object.values(state.arms).flatMap(arm =>
+      arm.positions.map(position => position.assetId)));
+    const pending = new Set(recordsToQuote.map(record => record.metadata?.id)
+      .filter(id => typeof id === "string" && !held.has(id)));
+    const rotate = (ids, cursorKey, limit) => {
+      const assets = [...ids];
+      if (!assets.length) return [];
+      const cursor = Number.isSafeInteger(state[cursorKey]) && state[cursorKey] >= 0
+        ? state[cursorKey] % assets.length : 0;
+      const count = Math.min(assets.length, limit);
+      const selected = Array.from({length: count}, (_, i) => assets[(cursor + i) % assets.length]);
+      state[cursorKey] = (cursor + count) % assets.length;
+      return selected;
+    };
+    const selected = rotate(held, "heldQuoteCursor", MAX_QUOTES_PER_RUN - (pending.size ? 1 : 0));
+    selected.push(...rotate(pending, "quoteCursor", MAX_QUOTES_PER_RUN - selected.length));
     const observedByAsset = new Map();
     for (const assetId of selected) {
       try {
@@ -470,6 +487,7 @@ export async function runHost({repo = process.env.GITHUB_REPOSITORY,
     });
     const {files: archives, deletions} = appendPaperLedger(next, ledgerChunks,
       ledgerDelta(priorDetections, next, journalStart));
+    if (slot !== null) next.lastScannerSlot = slot;
     next.detections = {};
     next.journal = [];
     for (const account of Object.values(next.arms)) account.closed = [];
@@ -488,7 +506,7 @@ export async function runHost({repo = process.env.GITHUB_REPOSITORY,
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     const result = await runHost();
-    console.log(JSON.stringify(result.report));
+    console.log(JSON.stringify(result.report ?? result));
   } catch (error) {
     console.error(error.message);
     process.exitCode = 1;
