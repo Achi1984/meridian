@@ -98,3 +98,96 @@ test('gross and net cash reconcile with modeled fills and invalid marks recover 
   assert.ok(Math.abs(r.arms.hold7.grossEquity - (1000 + exit.grossPnl)) < 1e-7);
   assert.equal(r.arms.hold7.drawdownCoverage, 'partial');
 });
+
+test('due exit without a quote is pending even with a recent indicative mark', () => {
+  const r = run([
+    event(0, [signal('a', 0)], [quote('a'), btc()]),
+    event(7 * DAY - 60_000, [], [quote('a', 11, 11), btc()]),
+    event(7 * DAY, [], [btc()])
+  ]);
+  assert.deepEqual(r.maturity[7], {entered: 1, matured: 1, closed: 0});
+  assert.equal(r.arms.hold7.holdings[0].lastBidAt, 7 * DAY - 60_000);
+  assert.equal(r.arms.hold7.holdings[0].status, 'valued');
+  assert.equal(r.arms.hold7.holdings[0].valuationType, 'indicative_cached');
+  assert.deepEqual(r.arms.hold7.pendingExits, [{
+    asset: 'a', market: 'a', enteredAt: 0, dueAt: 7 * DAY,
+    firstObservedAt: 7 * DAY, reason: 'missing_quote', lastObservedAt: 7 * DAY
+  }]);
+  assert.ok(r.journal.some(x => x.type === 'observation_issue' && x.policy === 'hold7' &&
+    x.reason === 'missing_quote' && x.at === 7 * DAY));
+  assert.equal(r.journal.filter(x => x.type === 'pending_exit' && x.policy === 'hold7').length, 1);
+  assert.equal(r.arms.hold7.closed.length, 0);
+  assert.equal(r.arms.hold7.valuationGaps, 0);
+  assert.deepEqual(r.arms.hold30.pendingExits, []);
+});
+
+test('pending exit reports changing reasons and resolves exactly once on a full-size current bid', () => {
+  const events = [
+    event(0, [signal('a', 0)], [quote('a'), btc()]),
+    event(7 * DAY - 60_000, [], [quote('a'), btc()]),
+    event(7 * DAY, [], [btc()]),
+    event(7 * DAY + 1, [], [btc()]),
+    event(7 * DAY + 2, [], [quote('a', 10, 10, 'active', 1), btc()]),
+    event(7 * DAY + 3, [], [quote('a', null, null, 'delisted', null, null), btc()]),
+    event(7 * DAY + 4, [], [quote('a', null, 10, 'active', null), btc()])
+  ];
+  const pending = run(events);
+  assert.equal(pending.arms.hold7.pendingExits[0].dueAt, 7 * DAY);
+  assert.equal(pending.arms.hold7.pendingExits[0].firstObservedAt, 7 * DAY);
+  assert.equal(pending.arms.hold7.pendingExits[0].reason, 'missing_bid');
+  assert.equal(pending.arms.hold7.pendingExits[0].lastObservedAt, 7 * DAY + 4);
+  assert.deepEqual(pending.matchedClosedComparisons.hold7, []);
+  const issues = pending.journal.filter(x => x.type === 'observation_issue' && x.policy === 'hold7');
+  assert.deepEqual(issues.map(x => x.reason),
+    ['missing_quote', 'missing_quote', 'illiquid', 'delisted', 'missing_bid']);
+  const r = run([...events, event(7 * DAY + 5, [], [quote('a', 8, 8), btc()]),
+    event(7 * DAY + 6, [], [quote('a', 7, 7), btc()])]);
+  assert.deepEqual(r.arms.hold7.pendingExits, []);
+  assert.equal(r.arms.hold7.closed.length, 1);
+  assert.equal(r.arms.hold7.closed[0].exitedAt, 7 * DAY + 5);
+  const exits = r.journal.filter(x => x.type === 'exit' && x.policy === 'hold7');
+  assert.equal(exits.length, 1);
+  assert.equal(exits[0].bid, 8);
+  const resolutions = r.journal.filter(x => x.type === 'pending_exit_resolved' && x.policy === 'hold7');
+  assert.equal(resolutions.length, 1);
+  assert.equal(resolutions[0].dueAt, 7 * DAY);
+  assert.equal(resolutions[0].reason, 'missing_bid');
+  assert.equal(resolutions[0].resolvedAt, 7 * DAY + 5);
+  assert.equal(resolutions[0].fill.bid, 8);
+  assert.equal(resolutions[0].fill.exitedAt, 7 * DAY + 5);
+  assert.ok(Math.abs(r.arms.hold7.cash - (900 + resolutions[0].fill.netProceeds)) < 1e-7);
+  assert.equal(r.matchedClosedComparisons.hold7.length, 1);
+  assert.equal(r.matchedClosedComparisons.hold7[0].trendMinusFixedSeconds, 0);
+});
+
+test('all fixed horizons retain the original deadline when first observed late', () => {
+  for (const days of [7, 30, 90]) {
+    const r = run([
+      event(0, [signal('a', 0)], [quote('a'), btc()]),
+      event(days * DAY - 1, [], [quote('a'), btc()]),
+      event(days * DAY + 10, [], [btc()])
+    ]);
+    const pending = r.arms[`hold${days}`].pendingExits[0];
+    assert.equal(pending.dueAt, days * DAY);
+    assert.equal(pending.firstObservedAt, days * DAY + 10);
+    assert.equal(pending.reason, 'missing_quote');
+  }
+});
+
+test('a full-size bid on the deadline fills directly without a pending exit', () => {
+  const r = run([event(0, [signal('a', 0)], [quote('a'), btc()]),
+    event(7 * DAY, [], [quote('a', 11, 11), btc()])]);
+  assert.equal(r.arms.hold7.closed.length, 1);
+  assert.deepEqual(r.arms.hold7.pendingExits, []);
+  assert.equal(r.journal.some(x => x.policy === 'hold7' && x.type.startsWith('pending_exit')), false);
+});
+
+test('report declares the synthetic fee and impact assumptions separately from venue net quotes', () => {
+  const r = run([event(0, [], [btc()])]);
+  assert.deepEqual(r.costAssumptions, {
+    model: 'synthetic_fixture',
+    quoteBasis: 'gross_bid_ask_not_venue_net',
+    feeRatePerSide: 0.001,
+    adverseImpactRatePerSide: 0.001
+  });
+});

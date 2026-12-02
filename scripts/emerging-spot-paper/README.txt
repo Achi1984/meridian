@@ -35,9 +35,12 @@ sell at the first full-size active bid at or after their entry-relative calendar
 deadline. Trend exits after at least 7 days at the first observed full-size bid
 at least 20% below the highest observed full-size bid since entry. Quotes are
 sampled, not continuous; missing intervals are never inferred. Sells are
-unlevered, never partial. The assumed fee is 10 bp and adverse impact 10 bp
-per side, in addition to the observed bid/ask spread. Gross equity uses raw
-bid/ask without fees or impact; net equity includes all modeled costs.
+unlevered, never partial. The synthetic fixture assumes a fee of 10 bp (0.1%)
+and adverse impact of 10 bp (0.1%) per side, in addition to the quoted bid/ask
+spread. These are not provider or venue costs, and input bid/ask values are
+gross prices, not venue-net quotes. The report's costAssumptions states this
+model and both rates. Gross equity uses raw bid/ask without fees or impact;
+net equity includes all modeled costs.
 Amounts use floating-point arithmetic and report rounded USD, not exchange
 settlement precision.
 
@@ -48,7 +51,17 @@ full-size liquidation bids and estimated exit costs. Last observed marks are
 usable for at most 24 hours; explicit missing bids, delistings or insufficient
 depth invalidate a mark immediately. Gaps make equity/return unavailable and
 drawdown incomplete; sampled drawdown is not an intraday maximum. Journal
-observation issues and holdings show these failures. Closed-only winner
+observation issues and holdings show these failures. A recent cached bid is
+an indicative mark, identified by valuationType and lastBidAt, never an
+executable quote. At or after a fixed holding deadline, a missing or unusable
+current bid creates a pending exit with its dueAt and reason; repeated
+observations update it. pendingExits in each arm shows unresolved exits, even
+when an indicative mark remains available. The journal records observations,
+pending_exit, pending_exit_update and pending_exit_resolved with the actual
+fresh full-size fill and resolvedAt. A deadline between observations is first
+reported on the next event, with its original dueAt; no events are invented.
+Trend exits require an observable full-size bid to trigger and cannot be
+inferred from a missing or partial bid. Closed-only winner
 concentration is positive winner PnL divided by all positive closed PnL; net
 excluding the best requires at least two closes. Entry-relative maturity is
 elapsed time, not evidence that an exit filled; comparisons include only

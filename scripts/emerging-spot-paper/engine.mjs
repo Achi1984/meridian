@@ -84,12 +84,15 @@ function mark(account, at) {
       at - p.lastBid.at > MAX_AGE ? 'stale_valuation' : null);
     holdings.push({asset: p.asset, market: p.market, cohort: p.cohort,
       enteredAt: p.enteredAt, quantity: round(p.quantity), status: reason || 'valued',
-      lastBidAt: p.lastBid?.at ?? null});
+      lastBidAt: p.lastBid?.at ?? null,
+      valuationType: reason ? 'unavailable' : p.lastBid.at === at ? 'current_quote' : 'indicative_cached'});
     if (reason) return {gross: null, net: null, holdings: account.positions.map(x => ({
       asset: x.asset, market: x.market, cohort: x.cohort, enteredAt: x.enteredAt,
       quantity: round(x.quantity), status: x.problem || (!x.lastBid ? 'missing_bid' :
         at - x.lastBid.at > MAX_AGE ? 'stale_valuation' : 'valued'),
-      lastBidAt: x.lastBid?.at ?? null
+      lastBidAt: x.lastBid?.at ?? null,
+      valuationType: x.problem || !x.lastBid || at - x.lastBid.at > MAX_AGE
+        ? 'unavailable' : x.lastBid.at === at ? 'current_quote' : 'indicative_cached'
     }))};
     const value = sale(p.quantity, p.lastBid.bid);
     gross += value.raw;
@@ -120,6 +123,7 @@ function summary(account, at, entries) {
     sampledMaxDrawdown: round(account.maxDrawdown),
     drawdownCoverage: account.valuationGaps ? 'partial' : 'complete_at_observations',
     valuationGaps: account.valuationGaps, holdings: m.holdings, closed,
+    pendingExits: account.positions.filter(p => p.pendingExit).map(p => ({...p.pendingExit})),
     bestClosed: winner, netExcludingBest: closed.length >= 2
       ? round(closed.reduce((sum, p) => sum + p.netPnl, 0) - winner.netPnl) : null,
     bestWinnerShareOfPositivePnl: positive > 0 ? round(Math.max(0, winner.netPnl) / positive) : null,
@@ -143,20 +147,34 @@ export function replay(input) {
     for (const [policy, account] of Object.entries({...accounts, btc})) {
       for (const p of [...account.positions]) {
         const q = quotes.get(p.market);
+        const dueAt = horizons[policy] ? p.enteredAt + horizons[policy] * DAY : null;
+        const mature = dueAt !== null && event.at >= dueAt;
+        const executionProblem = quoteProblem(q, p.quantity);
         const problem = !q && p.lastBid && event.at - p.lastBid.at > MAX_AGE
-          ? 'stale_valuation' : quoteProblem(q, p.quantity);
+          ? 'stale_valuation' : executionProblem;
         if (q || !p.lastBid || event.at - p.lastBid.at > MAX_AGE) {
           p.problem = problem;
         }
         if (problem) {
           if (q || !p.lastBid || event.at - p.lastBid.at > MAX_AGE)
             journal.push({type: 'observation_issue', at: event.at, policy, asset: p.asset, reason: problem});
+          if (mature) {
+            if (problem !== executionProblem || (!q && p.lastBid && event.at - p.lastBid.at <= MAX_AGE))
+              journal.push({type: 'observation_issue', at: event.at, policy, asset: p.asset, reason: executionProblem});
+            const first = !p.pendingExit;
+            p.pendingExit = {
+              asset: p.asset, market: p.market, enteredAt: p.enteredAt, dueAt,
+              firstObservedAt: p.pendingExit?.firstObservedAt ?? event.at,
+              reason: executionProblem, lastObservedAt: event.at
+            };
+            journal.push({type: first ? 'pending_exit' : 'pending_exit_update',
+              at: event.at, policy, ...p.pendingExit});
+          }
           continue;
         }
         p.problem = null;
         p.lastBid = {at: event.at, bid: q.bid};
         p.peakBid = Math.max(p.peakBid, q.bid);
-        const mature = horizons[policy] && event.at >= p.enteredAt + horizons[policy] * DAY;
         const trendExit = policy === 'trend' && event.at >= p.enteredAt + 7 * DAY && q.bid <= p.peakBid * 0.8;
         if (mature || trendExit) {
           const value = sale(p.quantity, q.bid);
@@ -168,6 +186,11 @@ export function replay(input) {
           account.positions.splice(account.positions.indexOf(p), 1);
           account.closed.push(record);
           journal.push({type: 'exit', at: event.at, policy, ...record, bid: q.bid, quantity: p.quantity});
+          if (p.pendingExit) {
+            journal.push({type: 'pending_exit_resolved', at: event.at, policy, ...p.pendingExit,
+              resolvedAt: event.at, fill: {...record, bid: q.bid, quantity: p.quantity,
+                grossProceeds: value.raw, netProceeds: value.proceeds}});
+          }
         }
       }
     }
@@ -233,6 +256,8 @@ export function replay(input) {
   }));
   return {
     schema: CONTRACT, source: 'synthetic-fixture', asOf: at, journal, entries,
+    costAssumptions: {model: 'synthetic_fixture', quoteBasis: 'gross_bid_ask_not_venue_net',
+      feeRatePerSide: FEE, adverseImpactRatePerSide: IMPACT},
     maturity: Object.fromEntries([7, 30, 90].map(days => [days, {
       entered: entries.length, matured: entries.filter(e => at >= e.enteredAt + days * DAY).length,
       closed: accounts[`hold${days}`].closed.length
