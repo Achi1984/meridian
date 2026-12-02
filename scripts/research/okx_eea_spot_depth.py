@@ -116,7 +116,7 @@ def rehearse(instrument, spec, book, now_ms, budget, fee_bps):
 
 
 def comparator_observation(report, *, instrument, asset_id, numeraire_id, asset_decimals,
-                           numeraire_decimals, eligible):
+                           numeraire_decimals, eligible, account_taker_fee_bps=None):
     """Caller supplies verified account eligibility and canonical market mapping."""
     def unavailable(reason):
         return {"status": "unavailable", "reason": reason}
@@ -124,9 +124,16 @@ def comparator_observation(report, *, instrument, asset_id, numeraire_id, asset_
         return unavailable("account_eligibility_unverified")
     if report.get("status") != "observed":
         return unavailable(report.get("reason", "missing_snapshot"))
+    if account_taker_fee_bps is None:
+        return unavailable("account_fee_unverified")
+    try:
+        if number(report["feeBpsAssumption"], zero=True) != number(account_taker_fee_bps, zero=True):
+            return unavailable("account_fee_mismatch")
+    except Unavailable:
+        return unavailable("account_fee_unverified")
     if report["instrument"] != instrument or not asset_id or not numeraire_id or asset_id == numeraire_id:
         return unavailable("market_identity_unverified")
-    if any(type(n) is not int or not 0 <= n <= 36 for n in (asset_decimals, numeraire_decimals)):
+    if any(type(n) is not int or not 0 <= n <= 18 for n in (asset_decimals, numeraire_decimals)):
         return unavailable("invalid_precision")
     if number(report["unspentQuote"], zero=True) or number(report["unsellableBaseDust"], zero=True):
         return unavailable("partial_round_trip")
