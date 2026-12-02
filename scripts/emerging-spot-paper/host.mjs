@@ -2,7 +2,7 @@ import {execFile as execFileCallback} from "node:child_process";
 import {createHash} from "node:crypto";
 import {promisify} from "node:util";
 import {fileURLToPath, pathToFileURL} from "node:url";
-import {gunzipSync} from "node:zlib";
+import {gunzipSync, gzipSync} from "node:zlib";
 import {advanceForwardPaper, createForwardState, prepareForwardState} from "./forward.mjs";
 
 const API = "https://api.github.com";
@@ -14,8 +14,15 @@ const PAPER_STATE_PATH = "emerging-spot-paper-state.json";
 const PAPER_REPORT_PATH = "emerging-spot-paper.json";
 const MAX_FILE_BYTES = 64_000_000;
 const MAX_HISTORY_BYTES = 256_000_000;
-const MAX_PAPER_BYTES = 16_000_000;
+const MAX_PAPER_BYTES = 8 * 1024 * 1024;
+const MAX_LEDGER_TOTAL_BYTES = 256_000_000;
+const MAX_LEDGER_TOTAL_RAW_BYTES = 256_000_000;
+const MAX_LEDGER_ARCHIVES = 8192;
+const LEDGER_CHUNK_BYTES = 512 * 1024;
+const MAX_GRAPHQL_BODY_BYTES = 12 * 1024 * 1024;
 const GIT_SHA = /^[a-f0-9]{40}$/;
+const LEDGER_PREFIX = "emerging-spot-paper-ledger-";
+const LEDGER_SUFFIX = ".json.gz";
 const MAX_QUOTES_PER_RUN = 8;
 const EXEC_FILE = promisify(execFileCallback);
 const OKX_QUOTE_SCRIPT = fileURLToPath(new URL("../research/okx_eea_spot_depth.py", import.meta.url));
@@ -38,8 +45,31 @@ async function readBlob(repo, sha, token, fetchImpl) {
   if (blob.sha !== sha || blob.encoding !== "base64" ||
       !Number.isSafeInteger(blob.size) || blob.size < 0 || blob.size > MAX_FILE_BYTES ||
       typeof blob.content !== "string") throw new Error("INVALID_DISCOVERY_BLOB");
-  const encoded = blob.content.replace(/\s/g, "");
-  if (!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(encoded)) {
+  const expectedLength = 4 * Math.ceil(blob.size / 3);
+  if (blob.content.length > expectedLength + Math.ceil(expectedLength / 60) * 2 + 2) {
+    throw new Error("INVALID_DISCOVERY_BLOB_ENCODING");
+  }
+  const encodedParts = [];
+  let part = "";
+  for (let index = 0; index < blob.content.length; index++) {
+    const code = blob.content.charCodeAt(index);
+    if (code === 10 || code === 13) continue;
+    if (code !== 43 && code !== 47 && !(code >= 48 && code <= 57) &&
+        !(code >= 65 && code <= 90) && !(code >= 97 && code <= 122) && code !== 61) {
+      throw new Error("INVALID_DISCOVERY_BLOB_ENCODING");
+    }
+    part += blob.content[index];
+    if (part.length === 65536) {
+      encodedParts.push(part);
+      part = "";
+    }
+  }
+  if (part) encodedParts.push(part);
+  const encoded = encodedParts.join("");
+  const padding = encoded.endsWith("==") ? 2 : encoded.endsWith("=") ? 1 : 0;
+  if (encoded.length !== expectedLength || encoded.length % 4 !== 0 ||
+      encoded.slice(0, -padding || undefined).includes("=") ||
+      blob.size !== Math.floor(encoded.length / 4) * 3 - padding) {
     throw new Error("INVALID_DISCOVERY_BLOB_ENCODING");
   }
   const content = Buffer.from(encoded, "base64");
@@ -139,27 +169,179 @@ async function readPaperState(repo, generation, token, fetchImpl) {
   if (!GIT_SHA.test(commit?.tree?.sha ?? "")) throw new Error("INVALID_PAPER_TREE_SHA");
   const tree = await requestJson(`repos/${repo}/git/trees/${commit.tree.sha}`, token, fetchImpl);
   if (tree.truncated !== false || !Array.isArray(tree.tree)) throw new Error("INCOMPLETE_PAPER_TREE");
+  const ledgerEntries = tree.tree.filter(item => item.path?.startsWith(LEDGER_PREFIX));
   const entry = tree.tree.find(item => item.path === PAPER_STATE_PATH);
-  if (!entry) return createForwardState();
+  if (!entry) {
+    if (ledgerEntries.length || tree.tree.some(item => item.path === PAPER_REPORT_PATH)) {
+      throw new Error("PAPER_STATE_MISSING");
+    }
+    return {state: createForwardState(), tree: tree.tree};
+  }
   if (entry.type !== "blob" || entry.mode !== "100644") throw new Error("INVALID_PAPER_STATE_FILE");
-  return prepareForwardState(decodeJson(await readBlob(repo, entry.sha, token, fetchImpl)));
+  return {state: prepareForwardState(decodeJson(await readBlob(repo, entry.sha, token, fetchImpl))),
+    tree: tree.tree};
 }
 
-async function publish(repo, expectedHead, state, report, token, fetchImpl) {
+function archiveName(bytes) {
+  return LEDGER_PREFIX + createHash("sha256").update(bytes).digest("hex") + LEDGER_SUFFIX;
+}
+
+async function loadPaperLedger(repo, state, tree, token, fetchImpl) {
+  const refs = state.ledgerArchives ?? [];
+  if (!Array.isArray(refs) || refs.length > MAX_LEDGER_ARCHIVES) {
+    throw new Error("PAPER_LEDGER_INDEX_INVALID");
+  }
+  const entries = new Map(tree.filter(item => item.type === "blob" && item.mode === "100644")
+    .map(item => [item.path, item]));
+  const chunks = [];
+  let totalBytes = 0;
+  let totalRawBytes = 0;
+  for (const name of refs) {
+    if (typeof name !== "string" ||
+        !new RegExp(`^${LEDGER_PREFIX}[a-f0-9]{64}\\.json\\.gz$`).test(name)) {
+      throw new Error("PAPER_LEDGER_REFERENCE_INVALID");
+    }
+    const entry = entries.get(name);
+    if (!entry) throw new Error("PAPER_LEDGER_ARCHIVE_MISSING");
+    const compressed = await readBlob(repo, entry.sha, token, fetchImpl);
+    if (archiveName(compressed) !== name) throw new Error("PAPER_LEDGER_ARCHIVE_HASH_MISMATCH");
+    totalBytes += compressed.length;
+    if (totalBytes > MAX_LEDGER_TOTAL_BYTES) throw new Error("PAPER_LEDGER_TOO_LARGE");
+    const raw = gunzipSync(compressed, {maxOutputLength: LEDGER_CHUNK_BYTES});
+    totalRawBytes += raw.length;
+    if (totalRawBytes > MAX_LEDGER_TOTAL_RAW_BYTES) throw new Error("PAPER_LEDGER_TOO_LARGE");
+    const archive = decodeJson(raw, LEDGER_CHUNK_BYTES);
+    if (archive?.format !== 1 || !Array.isArray(archive.records)) {
+      throw new Error("PAPER_LEDGER_ARCHIVE_INVALID");
+    }
+    chunks.push({name, records: archive.records, compressed, raw});
+  }
+  const detections = state.detections ?? {};
+  for (const chunk of chunks) {
+    for (const row of chunk.records) {
+      if (row?.type === "detection" && row.record?.eventId) {
+        if (detections[row.record.eventId]) throw new Error("PAPER_LEDGER_DUPLICATE_DETECTION");
+        detections[row.record.eventId] = row.record;
+      } else if (row?.type === "detection_state" && detections[row.eventId]) {
+        Object.assign(detections[row.eventId], row.state);
+      } else if (row?.type === "detection_state") {
+        throw new Error("PAPER_LEDGER_UPDATE_WITHOUT_DETECTION");
+      } else if (row?.type !== "journal") {
+        throw new Error("PAPER_LEDGER_RECORD_INVALID");
+      }
+    }
+  }
+  if (chunks.length &&
+      (state.totalDetected !== Object.keys(detections).length ||
+        state.paperOpenedCount !== Object.values(detections)
+          .filter(record => record.status === "paper_opened").length)) {
+    throw new Error("PAPER_LEDGER_COUNTER_MISMATCH");
+  }
+  state.detections = detections;
+  return chunks;
+}
+
+function mutableDetection(record) {
+  return Object.fromEntries(["status", "pending", "entryAt", "lastQuoteAt", "market",
+    "marketStatus", "entry"].filter(key => Object.hasOwn(record, key)
+      ).map(key => [key, record[key]]));
+}
+
+function encodeLedgerChunk(records) {
+  const raw = Buffer.from(JSON.stringify({format: 1, records}));
+  if (raw.length > LEDGER_CHUNK_BYTES) throw new Error("PAPER_LEDGER_CHUNK_TOO_LARGE");
+  const compressed = gzipSync(raw, {level: 9});
+  return {name: archiveName(compressed), compressed};
+}
+
+function chunkLedgerRows(rows) {
+  const chunks = [];
+  let current = [];
+  let currentBytes = Buffer.byteLength('{"format":1,"records":[]}');
+  for (const row of rows) {
+    const rowBytes = Buffer.byteLength(JSON.stringify(row)) + (current.length ? 1 : 0);
+    if (rowBytes + Buffer.byteLength('{"format":1,"records":[]}') > LEDGER_CHUNK_BYTES) {
+      throw new Error("PAPER_LEDGER_RECORD_TOO_LARGE");
+    }
+    if (current.length && currentBytes + rowBytes > LEDGER_CHUNK_BYTES) {
+      chunks.push(encodeLedgerChunk(current));
+      current = [];
+      currentBytes = Buffer.byteLength('{"format":1,"records":[]}');
+    }
+    current.push(row);
+    currentBytes += rowBytes;
+  }
+  if (current.length) chunks.push(encodeLedgerChunk(current));
+  return chunks;
+}
+
+function appendPaperLedger(state, existingChunks, rows) {
+  const refs = [...(state.ledgerArchives ?? [])];
+  const files = [];
+  let replacedBytes = 0;
+  if (rows.length) {
+    const combined = existingChunks.length
+      ? [...existingChunks.at(-1).records, ...rows] : null;
+    if (combined && Buffer.byteLength(JSON.stringify({format: 1, records: combined}))
+        <= LEDGER_CHUNK_BYTES) {
+      const last = encodeLedgerChunk(combined);
+      refs[refs.length - 1] = last.name;
+      files.push(last);
+      replacedBytes = existingChunks.at(-1).compressed.length;
+    } else {
+      const fresh = chunkLedgerRows(rows);
+      refs.push(...fresh.map(chunk => chunk.name));
+      files.push(...fresh);
+    }
+  }
+  const referencedBytes = existingChunks.reduce((sum, chunk) => sum + chunk.compressed.length, 0) -
+    replacedBytes + files.reduce((sum, file) => sum + file.compressed.length, 0);
+  if (refs.length > MAX_LEDGER_ARCHIVES ||
+      referencedBytes > MAX_LEDGER_TOTAL_BYTES) {
+    throw new Error("PAPER_LEDGER_CAPACITY_EXCEEDED");
+  }
+  state.ledgerArchives = refs;
+  return files;
+}
+
+function ledgerDelta(before, after, journalStart) {
+  const rows = [];
+  for (const [eventId, record] of Object.entries(after.detections)) {
+    const prior = before.get(eventId);
+    if (!prior) {
+      rows.push({type: "detection", record});
+    } else {
+      const currentState = mutableDetection(record);
+      if (JSON.stringify(currentState) !== JSON.stringify(mutableDetection(prior))) {
+        rows.push({type: "detection_state", eventId, state: currentState});
+      }
+    }
+  }
+  for (const row of after.journal.slice(journalStart)) rows.push({type: "journal", row});
+  return rows;
+}
+
+async function publish(repo, expectedHead, state, report, archives, token, fetchImpl) {
   const mutation = `mutation($input:CreateCommitOnBranchInput!){createCommitOnBranch(input:$input){commit{oid}}}`;
   const additions = [
     {path: PAPER_STATE_PATH, contents: jsonBytes(state).toString("base64")},
-    {path: PAPER_REPORT_PATH, contents: jsonBytes(report).toString("base64")}
+    {path: PAPER_REPORT_PATH, contents: jsonBytes(report).toString("base64")},
+    ...archives.map(archive => ({path: archive.name,
+      contents: archive.compressed.toString("base64")}))
   ];
+  const body = JSON.stringify({query: mutation, variables: {input: {
+    branch: {repositoryNameWithOwner: repo, branchName: BRANCH},
+    expectedHeadOid: expectedHead, message: {headline: "Update emerging spot paper shadow"},
+    fileChanges: {additions}
+  }}});
+  if (Buffer.byteLength(body) > MAX_GRAPHQL_BODY_BYTES) {
+    throw new Error("PAPER_GRAPHQL_PAYLOAD_TOO_LARGE");
+  }
   const response = await fetchImpl(`${API}/graphql`, {
     method: "POST",
     headers: {authorization: "Bearer " + token, accept: "application/vnd.github+json",
       "content-type": "application/json"},
-    body: JSON.stringify({query: mutation, variables: {input: {
-      branch: {repositoryNameWithOwner: repo, branchName: BRANCH},
-      expectedHeadOid: expectedHead, message: {headline: "Update emerging spot paper shadow"},
-      fileChanges: {additions}
-    }}})
+    body
   });
   if (!response.ok) throw new Error(`GITHUB_GRAPHQL_${response.status}`);
   const result = await response.json();
@@ -225,7 +407,14 @@ export async function runHost({repo = process.env.GITHUB_REPOSITORY,
   }
   for (let attempt = 0; attempt < 4; attempt++) {
     const snapshot = await readDiscoverySnapshot({repo, token, now, fetchImpl});
-    const state = await readPaperState(repo, snapshot.generation, token, fetchImpl);
+    const stored = await readPaperState(repo, snapshot.generation, token, fetchImpl);
+    const state = stored.state;
+    const ledgerChunks = await loadPaperLedger(repo, state, stored.tree, token, fetchImpl);
+    const priorDetections = ledgerChunks.length
+      ? new Map(Object.entries(state.detections)
+        .map(([eventId, record]) => [eventId, structuredClone(record)]))
+      : new Map();
+    const journalStart = ledgerChunks.length ? state.journal.length : 0;
     const detectionRecords = new Map(Object.values(state.detections ?? {})
       .map(record => [record.eventId, record]));
     if (snapshot.status === "complete") {
@@ -275,11 +464,16 @@ export async function runHost({repo = process.env.GITHUB_REPOSITORY,
     }
     const quoteReadAt = Math.max(now, clock());
     const {state: next, report} = advanceForwardPaper({
-        state, snapshot, quotes, now: quoteReadAt
+      state, snapshot, quotes, now: quoteReadAt
     });
+    const archives = appendPaperLedger(next, ledgerChunks,
+      ledgerDelta(priorDetections, next, journalStart));
+    next.detections = {};
+    next.journal = [];
+    for (const account of Object.values(next.arms)) account.closed = [];
     if (Buffer.byteLength(JSON.stringify(next)) > MAX_PAPER_BYTES) throw new Error("PAPER_STATE_TOO_LARGE");
     try {
-      const oid = await publish(repo, snapshot.generation, next, report, token, fetchImpl);
+      const oid = await publish(repo, snapshot.generation, next, report, archives, token, fetchImpl);
       return {generation: snapshot.generation, publishedGeneration: oid, report};
     } catch (error) {
       if (error.message !== "PAPER_PUBLICATION_CONFLICT" || attempt === 3) throw error;

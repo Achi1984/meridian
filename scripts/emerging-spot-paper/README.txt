@@ -84,11 +84,12 @@ expected-head check; the workflow is serialized, and publication conflicts
 reload state before retrying.
 
 Discovery event IDs and detection metadata are retained immutably. Later
-market mappings are mutable enrichment, not a fill or a quote. `new` and
-`reentry` events form the `recent_issue` cohort; `breakout` events form
-`older_breakout`. Four paired arms use 1,000 USDC each, a 100 USDC entry budget,
-and a 500 USDC exposure cap. The explicitly versioned 20 bp per-side cost is a
-modeled fee only; it is not a verified Binance fee or a venue comparison.
+market mappings are mutable enrichment, not a fill or a quote. Discovery events
+do not establish listing or project age, so live forward records use
+`unknown_listing_age` regardless of event type. Four paired arms use 1,000 USDC
+each, a 100 USDC entry budget, and a 500 USDC exposure cap. The explicitly
+versioned 20 bp per-side cost is a modeled fee only; it is not a verified OKX
+fee or a venue comparison.
 No USD/USDT parity conversion is made.
 
 The discovery producer's Binance/USDT mappings, candles and ticker prices are

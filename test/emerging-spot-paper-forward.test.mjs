@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
-import {gzipSync} from "node:zlib";
+import {gunzipSync, gzipSync} from "node:zlib";
 import {advanceForwardPaper, createForwardState, prepareForwardState, SETTLEMENT_CURRENCY} from
   "../scripts/emerging-spot-paper/forward.mjs";
 import {readDiscoverySnapshot, runHost} from "../scripts/emerging-spot-paper/host.mjs";
@@ -59,16 +59,16 @@ function legacyUsdtState(event, time) {
   return state;
 }
 
-function hostFetchFixture(event, time, paperState = null) {
+function hostFetchFixture(event, time, paperState = null, events = [event]) {
   const generation = "a".repeat(40);
   const treeId = "b".repeat(40);
   const reportBytes = Buffer.from(JSON.stringify({
     schemaVersion: 1, observedAt: at(time), coverage: {status: "complete"},
-    signalCount: 1, signals: [event]
+    signalCount: events.length, signals: events
   }));
   const stateBytes = Buffer.from(JSON.stringify({
     schemaVersion: 1, updatedAt: at(time), baselineAt: at(time),
-    assets: {}, signals: [event]
+    assets: {}, signals: events
   }));
   const blobId = bytes => createHash("sha1")
     .update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
@@ -84,26 +84,53 @@ function hostFetchFixture(event, time, paperState = null) {
     treeEntries.push({path: "emerging-spot-paper-state.json",
       type: "blob", mode: "100644", sha});
   }
-  const refs = {
-    "git/ref/heads/paper-dashboard-data": {object: {sha: generation}},
-    [`git/commits/${generation}`]: {tree: {sha: treeId}},
-    [`git/trees/${treeId}`]: {truncated: false, tree: treeEntries}
-  };
+  let head = generation;
+  let commitNumber = 0;
+  const commits = new Map([[generation, {tree: {sha: treeId}}]]);
+  const trees = new Map([[treeId, {truncated: false, tree: treeEntries}]]);
   let published;
+  let publishedRequestBytes = 0;
   const fetchImpl = async (url, options = {}) => {
     const parsed = new URL(url);
     if (parsed.pathname.endsWith("/graphql")) {
+      publishedRequestBytes = Buffer.byteLength(options.body);
       const request = JSON.parse(options.body);
-      published = request.variables.input.fileChanges.additions.map(addition => ({
-        path: addition.path,
-        body: JSON.parse(Buffer.from(addition.contents, "base64").toString("utf8"))
-      }));
+      const additions = request.variables.input.fileChanges.additions;
+      published = additions.map(addition => {
+        const bytes = Buffer.from(addition.contents, "base64");
+        return {path: addition.path, body: JSON.parse(
+          (addition.path.includes("-ledger-") ? gunzipSync(bytes) : bytes).toString("utf8"))};
+      });
+      const currentTree = trees.get(commits.get(head).tree.sha).tree;
+      const nextTree = [...currentTree];
+      for (const addition of additions) {
+        const bytes = Buffer.from(addition.contents, "base64");
+        const sha = blobId(bytes);
+        files.set(sha, bytes);
+        const existing = nextTree.findIndex(item => item.path === addition.path);
+        const entry = {path: addition.path, type: "blob", mode: "100644", sha};
+        if (existing < 0) nextTree.push(entry);
+        else nextTree[existing] = entry;
+      }
+      const nextTreeId = String(++commitNumber).padStart(40, "0");
+      const nextHead = String(commitNumber + 100).padStart(40, "0");
+      trees.set(nextTreeId, {truncated: false, tree: nextTree});
+      commits.set(nextHead, {tree: {sha: nextTreeId}});
+      head = nextHead;
       return {ok: true, json: async () => ({
-        data: {createCommitOnBranch: {commit: {oid: "c".repeat(40)}}}
+        data: {createCommitOnBranch: {commit: {oid: nextHead}}}
       })};
     }
     const path = parsed.pathname.replace(/^\/repos\/owner\/repo\//, "");
-    if (refs[path]) return {ok: true, json: async () => refs[path]};
+    if (path === "git/ref/heads/paper-dashboard-data") {
+      return {ok: true, json: async () => ({object: {sha: head}})};
+    }
+    if (path.startsWith("git/commits/") && commits.has(path.split("/").at(-1))) {
+      return {ok: true, json: async () => commits.get(path.split("/").at(-1))};
+    }
+    if (path.startsWith("git/trees/") && trees.has(path.split("/").at(-1))) {
+      return {ok: true, json: async () => trees.get(path.split("/").at(-1))};
+    }
     const blob = files.get(path.split("/").at(-1));
     if (!blob) return {ok: false, status: 404};
     return {ok: true, json: async () => ({
@@ -111,7 +138,8 @@ function hostFetchFixture(event, time, paperState = null) {
       content: blob.toString("base64")
     })};
   };
-  return {fetchImpl, published: () => published};
+  return {fetchImpl, published: () => published,
+    publishedRequestBytes: () => publishedRequestBytes, head: () => head};
 }
 
 test("detection is durable and pending until a later source-timestamped full-size quote", () => {
@@ -135,11 +163,24 @@ test("detection is durable and pending until a later source-timestamped full-siz
   assert.equal(fill.enteredAt, 2_100);
   assert.equal(fill.observationAgeMs, 1_200);
   assert.equal(fill.timeToEntryMs, 1_100);
+  assert.equal(fill.observationDelayMs, 100);
+  assert.equal(fill.cohort, "unknown_listing_age");
   assert.equal(fill.costPolicy, "EMERGING_SPOT_MODELED_TAKER_FEE_V1");
   const lotUnits = opened.state.arms.hold7.positions[0].quantity / 0.01;
   assert.ok(Math.abs(lotUnits - Math.round(lotUnits)) < 1e-8);
   assert.equal(opened.report.arms.hold7.holdings[0].valuationType, "full_size_bid");
   assert.notEqual(opened.report.arms.hold7.netEquity, null);
+});
+
+test("decision-time stale quotes cannot create backdated paper entries", () => {
+  const found = detection();
+  const result = advanceForwardPaper({
+    state: createForwardState(), snapshot: snapshot("1", 1_000, [found]),
+    quotes: [quote(found.eventId, 2_000)], now: 200_001
+  });
+  assert.equal(result.report.counts.paperOpened, 0);
+  assert.equal(result.state.arms.hold7.positions.length, 0);
+  assert.equal(result.state.detections[found.eventId].pending.reasonCode, "stale_quote");
 });
 
 test("replay after restart, retries, and concurrent stale copies cannot create duplicate paired entries", () => {
@@ -220,6 +261,58 @@ test("valid event history is preserved from a partial generation without treatin
   assert.equal(result.state.detections[found.eventId].status, "awaiting_quote");
 });
 
+test("matured exits become pending on monotonic evaluation time with a partial source", () => {
+  const found = detection();
+  const initial = advanceForwardPaper({
+    state: createForwardState(), snapshot: snapshot("1", 1_000, [found]),
+    quotes: [quote(found.eventId, 2_000)], now: 2_200
+  });
+  const due = initial.state.arms.hold7.positions[0].enteredAt + 7 * DAY;
+  const result = advanceForwardPaper({
+    state: initial.state,
+    snapshot: {...snapshot("2", due - 1, []), status: "partial"},
+    now: due + 10_000
+  });
+  assert.equal(result.state.arms.hold7.positions.length, 1);
+  assert.equal(result.state.arms.hold7.positions[0].pendingExit.firstObservedAt, due + 10_000);
+  assert.equal(result.report.counts.pendingExit, 1);
+});
+
+test("a remapped market cannot settle a position opened on a different instrument", () => {
+  const found = detection();
+  const opened = advanceForwardPaper({
+    state: createForwardState(), snapshot: snapshot("1", 1_000, [found]),
+    quotes: [quote(found.eventId, 2_000)], now: 2_200
+  });
+  const due = opened.state.arms.hold7.positions[0].enteredAt + 7 * DAY;
+  const changedMarket = quote(found.eventId, due + 100, {
+    market: "OTHER-USDC",
+    base: "OTHER",
+    marketMapping: {...market(due), instrument: "OTHER-USDC", base: "OTHER"}
+  });
+  const result = advanceForwardPaper({
+    state: opened.state, snapshot: snapshot("2", due + 100, []), quotes: [changedMarket],
+    now: due + 200
+  });
+  assert.equal(result.state.arms.hold7.positions.length, 1);
+  assert.equal(result.state.arms.hold7.positions[0].pendingExit.reason,
+    "market_identity_changed");
+  assert.equal(result.state.arms.hold7.closed.length, 0);
+});
+
+test("different discovery events for one canonical asset cannot double-reserve the same depth", () => {
+  const first = detection(eventId("1"));
+  const second = detection(eventId("2"));
+  const result = advanceForwardPaper({
+    state: createForwardState(), snapshot: snapshot("1", 1_000, [first, second]),
+    quotes: [quote(first.eventId, 2_000), quote(second.eventId, 2_100)], now: 2_300
+  });
+  assert.equal(result.report.counts.paperOpened, 1);
+  assert.equal(result.state.arms.hold7.positions.length, 1);
+  assert.equal(result.state.detections[second.eventId].pending.reasonCode,
+    "duplicate_asset_allocation");
+});
+
 test("an asset remains managed after rank dropout; each horizon waits for and closes on a later bid", () => {
   for (const days of [7, 30, 90]) {
     const found = detection();
@@ -245,7 +338,7 @@ test("an asset remains managed after rank dropout; each horizon waits for and cl
     const updated = advanceForwardPaper({
       state: retried.state, snapshot: snapshot("3", due + 1_000, []), now: due + 1_200
     });
-    assert.equal(updated.state.arms[`hold${days}`].positions[0].pendingExit.lastObservedAt, due + 1_000);
+    assert.equal(updated.state.arms[`hold${days}`].positions[0].pendingExit.lastObservedAt, due + 1_200);
     assert.equal(updated.state.journal.filter(row =>
       row.type === "pending_exit_update" && row.policy === `hold${days}`).length, 1);
     const closed = applyQuote(updated.state, refreshed, due + 2_000);
@@ -311,7 +404,7 @@ test("older unavailable exit observations cannot replace a newer pending-exit re
   });
   assert.equal(outOfOrder.state.arms.hold7.positions[0].pendingExit.reason,
     "executable_depth_unavailable");
-  assert.equal(outOfOrder.state.arms.hold7.positions[0].pendingExit.lastObservedAt, due + 200);
+  assert.equal(outOfOrder.state.arms.hold7.positions[0].pendingExit.lastObservedAt, due + 400);
 });
 
 test("reads every committed discovery event from one validated pinned generation", async () => {
@@ -360,6 +453,42 @@ test("reads every committed discovery event from one validated pinned generation
   assert.equal(read.status, "complete");
   assert.equal(read.generation, "a".repeat(40));
   assert.deepEqual(read.events.map(row => row.eventId), [found.eventId]);
+});
+
+test("blob base64 validation handles large allowed inputs without a grouped-regexp overflow", async () => {
+  const generation = "a".repeat(40);
+  const treeId = "b".repeat(40);
+  const blobId = bytes => createHash("sha1")
+    .update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
+  const reportBytes = Buffer.from(JSON.stringify({
+    schemaVersion: 1, observedAt: at(10_000), coverage: {status: "complete"},
+    signalCount: 0, signals: [], padding: "x".repeat(12 * 1024 * 1024)
+  }));
+  const stateBytes = Buffer.from(JSON.stringify({
+    schemaVersion: 1, updatedAt: at(10_000), baselineAt: at(10_000), assets: {}, signals: []
+  }));
+  const files = new Map([[blobId(reportBytes), reportBytes], [blobId(stateBytes), stateBytes]]);
+  const refs = {
+    "git/ref/heads/paper-dashboard-data": {object: {sha: generation}},
+    [`git/commits/${generation}`]: {tree: {sha: treeId}},
+    [`git/trees/${treeId}`]: {truncated: false, tree: [
+      {path: "spot-discovery.json", type: "blob", mode: "100644", sha: blobId(reportBytes)},
+      {path: "spot-discovery-state.json", type: "blob", mode: "100644", sha: blobId(stateBytes)}
+    ]}
+  };
+  const fetchImpl = async url => {
+    const path = new URL(url).pathname.replace(/^\/repos\/owner\/repo\//, "");
+    if (refs[path]) return {ok: true, json: async () => refs[path]};
+    const bytes = files.get(path.split("/").at(-1));
+    if (!bytes) return {ok: false, status: 404};
+    return {ok: true, json: async () => ({sha: path.split("/").at(-1),
+      encoding: "base64", size: bytes.length, content: bytes.toString("base64")})};
+  };
+  const read = await readDiscoverySnapshot({
+    repo: "owner/repo", token: "test-token", now: 10_100, fetchImpl
+  });
+  assert.equal(read.status, "complete");
+  assert.deepEqual(read.events, []);
 });
 
 test("publisher reloads after a concurrent branch update and commits state/report atomically", async () => {
@@ -421,13 +550,18 @@ test("host maps a genuine discovery event through mocked OKX I/O into paired USD
   assert.equal(result.report.quoteFeed.accountEligibility, "unverified");
   assert.equal(result.report.arms.hold7.open, 1);
   assert.ok(result.report.arms.hold7.cash < 1_000 && result.report.arms.hold7.cash > 900);
-  assert.deepEqual(mock.published().map(row => row.path).sort(),
-    ["emerging-spot-paper-state.json", "emerging-spot-paper.json"]);
+  assert.deepEqual(mock.published().map(row => row.path).filter(path =>
+    !path.includes("-ledger-")).sort(),
+  ["emerging-spot-paper-state.json", "emerging-spot-paper.json"]);
   const persisted = mock.published().find(row => row.path === "emerging-spot-paper-state.json").body;
   assert.equal(persisted.schema, "EMERGING_SPOT_PAPER_FORWARD_V2");
-  assert.ok(persisted.journal.some(row => row.type === "paper_account_reset" &&
-    row.fromCurrency === "USDT" && row.toCurrency === "USDC"));
-  assert.equal(persisted.journal.filter(row => row.type === "detected").length, 1);
+  const archived = mock.published().find(row => row.path.includes("-ledger-")).body.records;
+  assert.equal(archived.filter(row => row.type === "detection").length, 1);
+  assert.ok(archived.some(row => row.type === "journal" &&
+    row.row.type === "paper_account_reset" &&
+    row.row.fromCurrency === "USDT" && row.row.toCurrency === "USDC"));
+  assert.ok(archived.some(row => row.type === "journal" &&
+    row.row.type === "paired_paper_entry"));
   assert.equal(persisted.arms.hold7.positions[0].market, "NEW-USDC");
   assert.equal(persisted.arms.hold7.positions[0].enteredAt, time + 50);
 });
@@ -446,11 +580,45 @@ test("host keeps a provider-unmapped signal pending and records no synthetic ent
   assert.equal(result.report.arms.hold7.cash, 1_000);
   assert.equal(result.report.quoteFeed.reason, "no_verified_okx_usdc_market");
   const persisted = mock.published().find(row => row.path === "emerging-spot-paper-state.json").body;
-  assert.equal(persisted.journal.some(row => row.type === "paired_paper_entry"), false);
+  const archived = mock.published().find(row => row.path.includes("-ledger-")).body.records;
+  assert.equal(archived.some(row => row.type === "journal" &&
+    row.row.type === "paired_paper_entry"), false);
 });
 
 test("legacy USDT state with prior fills is rejected rather than parity-converted", () => {
   const state = legacyUsdtState(detection(), 30_000);
   state.arms.hold7.positions.push({eventId: eventId("b")});
   assert.throws(() => prepareForwardState(state), /LEGACY_FORWARD_STATE_NOT_MIGRATABLE/);
+});
+
+test("host archives long-run detection history and reloads it under bounded GitHub payload limits", async () => {
+  const events = Array.from({length: 25_920}, (_, index) =>
+    detection(eventId(String(index))));
+  const time = 1_000;
+  const mock = hostFetchFixture(events[0], time, null, events);
+  const quoteProvider = async () => ({status: "unavailable",
+    reasonCode: "no_verified_okx_usdc_market"});
+  const first = await runHost({repo: "owner/repo", token: "test-token", now: time + 100,
+    clock: () => time + 100, fetchImpl: mock.fetchImpl, quoteProvider});
+  assert.equal(first.report.counts.detected, events.length);
+  assert.equal(first.report.counts.awaitingQuote, events.length);
+  assert.ok(mock.publishedRequestBytes() < 12 * 1024 * 1024);
+  const storedState = mock.published().find(row =>
+    row.path === "emerging-spot-paper-state.json").body;
+  assert.deepEqual(storedState.detections, {});
+  assert.deepEqual(storedState.journal, []);
+  assert.ok(storedState.ledgerArchives.length > 1);
+  assert.equal(mock.published().reduce((sum, row) =>
+    sum + (row.path.includes("-ledger-") ? row.body.records.length : 0), 0),
+  events.length * 2);
+
+  const second = await runHost({repo: "owner/repo", token: "test-token", now: time + 200,
+    clock: () => time + 200, fetchImpl: mock.fetchImpl, quoteProvider});
+  assert.equal(second.report.counts.detected, events.length);
+  assert.equal(second.report.counts.awaitingQuote, events.length);
+  assert.deepEqual(mock.published().map(row => row.path).sort(),
+    ["emerging-spot-paper-state.json", "emerging-spot-paper.json"]);
+  assert.deepEqual(mock.published().find(row =>
+    row.path === "emerging-spot-paper-state.json").body.ledgerArchives,
+  storedState.ledgerArchives);
 });
