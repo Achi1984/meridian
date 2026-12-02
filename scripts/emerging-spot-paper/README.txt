@@ -1,16 +1,20 @@
-Emerging spot paper portfolio — synthetic fixture only
+Emerging spot paper portfolio — offline synthetic and recorded replay
 
 Run from the repository root:
   node scripts/emerging-spot-paper/run.mjs scripts/emerging-spot-paper/fixture.json > /tmp/emerging-paper-report.json
+  node scripts/emerging-spot-paper/run.mjs --recorded research/data/emerging-spot-recorded/manifest.json > /tmp/emerging-paper-recorded-report.json
   node --test test/emerging-spot-paper.test.js
+  node --test test/emerging-spot-paper-recorded.test.mjs
 
-The JSON output contains an append-ordered decision/fill/observation journal,
-account summaries, matched closed exits and maturity. Save the output to retain
-the journal. Replaying a complete chronological fixture is deterministic; it is
-not a persistent live service. No network, order execution, keys or provider
-adapter exists in this fixture replay. The schema is a provisional
-coordination fixture, NOT the #1875 feed contract. The source label is not
-proof of data provenance.
+The synthetic JSON output contains an append-ordered decision/fill/observation
+journal, account summaries, matched closed exits and maturity. Save the output
+to retain the journal. Replaying a complete chronological fixture is
+deterministic; it is not a persistent live service. The recorded mode reads
+only checked-in, commit-pinned reports from
+research/data/emerging-spot-recorded. It performs no network requests, order
+execution, key access or production state writes. The fixture schema is a
+provisional coordination fixture, NOT the #1875 feed contract. The source
+label is not proof of data provenance.
 
 Contract: events have strictly increasing UTC epoch milliseconds; signals carry
 canonical asset and market IDs, firstSignalAt equal to event time, rank 1–1000,
@@ -94,8 +98,11 @@ observations retain the event identity, verified market mapping, source and
 receive times, instrument rules, fee policy and the exact normalized bid/ask
 price and size levels used by the forward rules (up to 400 levels per side).
 The host makes at most eight quote requests per run; each archive is limited to
-1 MB compressed / 64 MB uncompressed, and the state index is bounded to 8,192
-archives / 128 MB compressed and uncompressed total. An observation
+1 MB compressed / 64 MB uncompressed, and the active page holds up to 256 archives
+and up to 128 MB each of compressed and uncompressed data. When the next
+archive exceeds a page boundary, the same commit starts a fresh page and
+records its parent in depthArchivePreviousGeneration. That immutable parent
+retains the complete prior page, even after its files leave the branch tip. An observation
 with `status: usable` contains depth. `status: unavailable` has a stable
 `reasonCode` and is never turned into synthetic levels. Inputs with levels that
 fail forward quote validation are marked `unusable` and replayed as rejected
@@ -104,15 +111,16 @@ inputs. An empty
 scanner slots are skipped; a publication conflict reloads paper state and
 retries, and only the successful attempt's report and evidence are committed.
 
-To locate the first usable archive, read `depthArchives` in
-`emerging-spot-paper-state.json` on the `paper-dashboard-data` branch. The
-array is oldest-first; fetch each named file from the branch root and choose
-the first whose decompressed `observations` contains `status: usable`. For
-example:
+Pin the paper-dashboard-data head as REF and read emerging-spot-paper-state.json
+at that commit. Follow depthArchivePreviousGeneration to prior state files,
+until the oldest state has no pointer. Read pages oldest first. Within each
+page, depthArchives lists its files in chronological order. Fetch each file
+at its own page commit. The first archive with a usable observation contains
+the first executable book. Example for one page:
 
-  gh api 'repos/Achi1984/meridian/contents/emerging-spot-paper-state.json?ref=paper-dashboard-data' --jq .content | base64 --decode > /tmp/emerging-spot-paper-state.json
+  gh api "repos/Achi1984/meridian/contents/emerging-spot-paper-state.json?ref=$REF" --jq .content | base64 --decode > /tmp/emerging-spot-paper-state.json
   # Set ARCHIVE to a name from depthArchives, then:
-  gh api "repos/Achi1984/meridian/contents/$ARCHIVE?ref=paper-dashboard-data" --jq .content | base64 --decode > "/tmp/$ARCHIVE"
+  gh api "repos/Achi1984/meridian/contents/$ARCHIVE?ref=$REF" --jq .content | base64 --decode > "/tmp/$ARCHIVE"
   gzip -dc "/tmp/$ARCHIVE"
 
 Recorded archives use the existing `advanceForwardPaper` rules. Replay an

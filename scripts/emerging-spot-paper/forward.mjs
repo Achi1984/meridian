@@ -15,7 +15,8 @@ const DAY = 86_400_000;
 const INITIAL_CASH = 1_000;
 const ENTRY_BUDGET = 100;
 const EXPOSURE_CAP = 500;
-const MAX_QUOTE_AGE = 15_000;
+export const MAX_QUOTE_AGE_MS = 15_000;
+const MAX_QUOTE_AGE = MAX_QUOTE_AGE_MS;
 const FEE = COST_POLICY.feeBpsPerSide / 10_000;
 const POLICIES = ["hold7", "hold30", "hold90", "trend"];
 const HORIZONS = {hold7: 7, hold30: 30, hold90: 90};
@@ -609,10 +610,19 @@ function status(state, snapshot, generatedAt) {
   };
 }
 
+export function forwardQuoteFingerprint(quote) {
+  return fingerprint(stable(quote));
+}
+
 export function advanceForwardPaper({state = createForwardState(), snapshot = null,
-  quotes = [], now = Date.now()}) {
+  quotes = [], now = Date.now(), recordedQuoteIds = null}) {
   validateState(state);
   assert(Number.isSafeInteger(now) && now >= 0 && Array.isArray(quotes), "INVALID_FORWARD_INPUT");
+  if (recordedQuoteIds !== null) {
+    assert(Array.isArray(recordedQuoteIds) && recordedQuoteIds.length === quotes.length &&
+      recordedQuoteIds.every(id => id === null || typeof id === "string" && /^[a-f0-9]{64}$/.test(id)),
+    "INVALID_RECORDED_QUOTE_IDS");
+  }
   const next = structuredClone(state);
   let sourceSnapshot = snapshot;
   let snapshotTime = now;
@@ -627,12 +637,12 @@ export function advanceForwardPaper({state = createForwardState(), snapshot = nu
   }
   const events = new Map(Object.values(next.detections).map(record =>
     [record.eventId, record.metadata]));
-  for (const quote of quotes) {
+  for (const [index, quote] of quotes.entries()) {
     assert(isRecord(quote) && EVENT_ID.test(quote.eventId ?? ""), "INVALID_QUOTE_EVENT_ID");
     const event = events.get(quote.eventId);
     const record = next.detections[quote.eventId];
     assert(event && record, "QUOTE_EVENT_NOT_DETECTED");
-    const quoteId = fingerprint(stable(quote));
+    const quoteId = recordedQuoteIds?.[index] ?? forwardQuoteFingerprint(quote);
     if (next.appliedQuoteIds.includes(quoteId)) continue;
     next.appliedQuoteIds.push(quoteId);
     if (next.appliedQuoteIds.length > 20_000) next.appliedQuoteIds.splice(0, 10_000);

@@ -6,9 +6,16 @@ export async function replayRecordedArchives(paths) {
   if (!Array.isArray(paths) || !paths.length) throw new Error("RECORDED_DEPTH_ARCHIVES_REQUIRED");
   let state;
   let result;
+  const generations = new Set();
+  let lastRunTime = -1;
   for (const path of paths) {
     const compressed = await readFile(path);
     const manifest = decodeRecordedDepthArchive(compressed, path.split(/[\\/]/).at(-1));
+    const {snapshotGeneration, now} = manifest.run;
+    if (generations.has(snapshotGeneration)) throw new Error("DUPLICATE_RECORDED_GENERATION");
+    if (now < lastRunTime) throw new Error("RECORDED_RUNS_OUT_OF_ORDER");
+    generations.add(snapshotGeneration);
+    lastRunTime = now;
     result = replayRecordedDepth(manifest, state);
     state = result.state;
   }

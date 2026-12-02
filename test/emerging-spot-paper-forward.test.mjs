@@ -615,6 +615,62 @@ test("existing holdings receive a fresh book before a long pending-candidate que
   assert.equal(new Set(attempts).size, attempts.length);
 });
 
+test("archived discovery includes detections outside the eight-asset quote budget", async () => {
+  const events = Array.from({length: 9}, (_, index) => {
+    const id = "band-asset-" + index;
+    return detection(eventId(String(index)), {id, assetIdentity: {id, provider: "coingecko"}});
+  });
+  const mock = hostFetchFixture(null, 30_000, null, events);
+  const run = now => runHost({repo: "owner/repo", token: "test-token", now, clock: () => now,
+    fetchImpl: mock.fetchImpl,
+    quoteProvider: () => ({status: "unavailable", reasonCode: "provider_rate_limited"})});
+  const first = await run(30_100);
+  const [start] = mock.depthArchives();
+  const firstManifest = decodeRecordedDepthArchive(start.bytes, start.path);
+  assert.equal(firstManifest.observations.length, 8);
+  assert.deepEqual(firstManifest.run.events.map(event => event.eventId), events.map(event => event.eventId));
+  const replay = replayRecordedDepth(firstManifest);
+  assert.equal(replay.report.counts.detected, 9);
+  assert.deepEqual(replay.report, first.report);
+
+  const second = await run(35_100);
+  const [, next] = mock.depthArchives();
+  const nextManifest = decodeRecordedDepthArchive(next.bytes, next.path);
+  assert.deepEqual(nextManifest.run.events, []);
+  assert.equal(nextManifest.checkpoint, null);
+  assert.throws(() => replayRecordedDepth(nextManifest), /CHECKPOINT_REQUIRED/);
+  assert.throws(() => replayRecordedDepth(nextManifest, createForwardState()), /SEQUENCE_MISMATCH/);
+  assert.deepEqual(replayRecordedDepth(nextManifest, replay.state).report, second.report);
+});
+
+test("rollout replay restores cash, held and pending events when discovery is unavailable", async () => {
+  const held = detection(eventId("1"));
+  const pending = detection(eventId("2"), {id: "other", assetIdentity: {id: "other", provider: "coingecko"}});
+  const prior = advanceForwardPaper({now: 10_400, snapshot: snapshot("2", 10_000, [held, pending]),
+    quotes: [quote(held.eventId, 10_100)]}).state;
+  const mock = hostFetchFixture(null, 20_000, prior, []);
+  const fetchImpl = async (url, options) => {
+    const response = await mock.fetchImpl(url, options);
+    if (!String(url).includes("/git/trees/")) return response;
+    const tree = await response.json();
+    return {ok: true, json: async () => ({...tree, tree: tree.tree.filter(
+      entry => entry.path !== "spot-discovery.json")})};
+  };
+  const time = 20_100;
+  const result = await runHost({repo: "owner/repo", token: "test-token", now: time,
+    clock: () => time, fetchImpl,
+    quoteProvider: () => ({status: "unavailable", reasonCode: "public_data_unavailable"})});
+  const [start] = mock.depthArchives();
+  const manifest = decodeRecordedDepthArchive(start.bytes, start.path);
+  assert.equal(manifest.run.snapshotReason, "missing_committed_discovery_snapshot");
+  assert.deepEqual(manifest.run.events, []);
+  const replay = replayRecordedDepth(manifest);
+  assert.deepEqual(replay.report, result.report);
+  assert.equal(replay.report.arms.hold7.open, 1);
+  assert.equal(replay.report.arms.hold7.cash, prior.arms.hold7.cash);
+  assert.equal(replay.report.counts.awaitingQuote, 1);
+});
+
 test("host maps a genuine discovery event through mocked OKX I/O into paired USDC paper entries", async () => {
   const generated = detection(eventId("9"));
   const time = 10_000;
@@ -714,6 +770,7 @@ test("archived host depth replays the same paired entry and exit from allowliste
       await writeFile(path, archive.bytes);
       paths.push(path);
     }
+    await assert.rejects(replayRecordedArchives([paths[0], paths[0]]), /DUPLICATE_RECORDED_GENERATION/);
     const replayedExit = await replayRecordedArchives(paths);
     assert.deepEqual(replayedExit.report.arms.hold7.lastExit,
       exited.report.arms.hold7.lastExit);
@@ -871,4 +928,53 @@ test("exit-depth distinguishes dust from missing bids and expires old observatio
   const stale = advanceForwardPaper({state: dust.state, now: 30_000}).report.arms.hold7.holdings[0];
   assert.equal(stale.exitDepth.reason, "stale_quote");
   assert.equal(stale.exitDepth.netProceeds, null);
+});
+
+test("immutable previous depth page survives a rollover, publication retry and duplicate slot", async () => {
+  const generated = detection();
+  const time = 600_000;
+  const mock = hostFetchFixture(generated, time);
+  const options = {repo: "owner/repo", token: "test", fetchImpl: mock.fetchImpl,
+    depthPageLimits: {count: 1, compressedBytes: 128_000_000, rawBytes: 128_000_000}};
+  const first = await runHost({...options, now: time, scannerCreatedAt: at(time),
+    clock: () => time + 200, quoteProvider: async () => quote(generated.eventId, time)});
+  assert.equal(first.report.counts.paperOpened, 1);
+  const priorArchive = mock.depthArchives()[0].path;
+  const exitTime = time + 7 * DAY + 300_000;
+  let conflicts = 0;
+  const nextOptions = {...options, now: exitTime, scannerCreatedAt: at(exitTime),
+    clock: () => exitTime + 200, quoteProvider: async () => quote(generated.eventId, exitTime),
+    fetchImpl: (url, request) => {
+      if (url.endsWith("/graphql") && conflicts++ === 0) {
+        return {ok: true, json: async () => ({errors: [{message: "head changed"}]})};
+      }
+      return mock.fetchImpl(url, request);
+    }};
+  const second = await runHost(nextOptions);
+  assert.equal(second.report.arms.hold7.closed, 1);
+  assert.equal(conflicts, 2);
+  assert.ok(mock.publishedDeletions().includes(priorArchive));
+  assert.equal(mock.depthArchives().length, 1);
+  const api = async path => (await mock.fetchImpl("https://api.github.com/repos/owner/repo/git/" + path)).json();
+  const manifests = [];
+  let generation = second.publishedGeneration;
+  while (generation) {
+    const {tree} = await api("commits/" + generation);
+    const entries = (await api("trees/" + tree.sha)).tree;
+    const bytes = async path => Buffer.from((await api("blobs/" +
+      entries.find(entry => entry.path === path).sha)).content, "base64");
+    const state = JSON.parse(await bytes("emerging-spot-paper-state.json"));
+    assert.equal(state.depthArchives.length, 1);
+    const name = state.depthArchives[0];
+    manifests.unshift(decodeRecordedDepthArchive(await bytes(name), name));
+    if (generation === second.publishedGeneration) {
+      assert.equal(state.depthArchivePreviousGeneration, first.publishedGeneration);
+    }
+    generation = state.depthArchivePreviousGeneration;
+  }
+  assert.equal(manifests.length, 2);
+  const replay = replayRecordedDepth(manifests[1], replayRecordedDepth(manifests[0]).state);
+  assert.deepEqual(replay.report.arms.hold7.lastExit, second.report.arms.hold7.lastExit);
+  assert.equal((await runHost(nextOptions)).skipped, "scanner_slot_already_processed");
+  assert.equal(mock.head(), second.publishedGeneration);
 });
