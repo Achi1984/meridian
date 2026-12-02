@@ -1,0 +1,182 @@
+{
+  "schemaVersion": "MERIDIAN-SPOT-BREAKOUT-PEER-COMPARISON-1",
+  "source": "pinned-spot-discovery-exports",
+  "comparisonType": "gross USD price change; separate from forward-paper PnL",
+  "window": {
+    "from": 1796231208647,
+    "to": 1796236611984,
+    "durationMs": 5403337,
+    "snapshots": 4
+  },
+  "coverage": [
+    {
+      "discoveryCommitSha": "bcf1fc762c0f9a2f519e58cc159b0ff6d8d3ec1c",
+      "discoveryBlobSha": "589eab0e80706b87e435602c35fbe29dc23c7a4e",
+      "discoverySha256": "b827c28a728af11876181939ffca2bcdd4e3a4a36333069f555f3cad61a70e38",
+      "observedAt": 1796231208647,
+      "rankCoverageStatus": "partial",
+      "signalCount": 0,
+      "visibleSignalCount": 0,
+      "visibleBreakoutSignalCount": 0,
+      "signalHistoryComplete": true,
+      "bands": {
+        "101-500": {
+          "rankedAssets": 400,
+          "freshUsdPrices": 383
+        },
+        "501-1000": {
+          "rankedAssets": 499,
+          "freshUsdPrices": 472
+        }
+      }
+    },
+    {
+      "discoveryCommitSha": "d8cc8af6d867006cfabe407d4550a7a09df33086",
+      "discoveryBlobSha": "1e5a0b95543412b59fc6489a860530c3e449c2e7",
+      "discoverySha256": "006fa5846ad97cd7a340b7589a930280b9a55880d3238235b9e18ee0b21e4f93",
+      "observedAt": 1796232706080,
+      "rankCoverageStatus": "partial",
+      "signalCount": 0,
+      "visibleSignalCount": 0,
+      "visibleBreakoutSignalCount": 0,
+      "signalHistoryComplete": true,
+      "bands": {
+        "101-500": {
+          "rankedAssets": 400,
+          "freshUsdPrices": 383
+        },
+        "501-1000": {
+          "rankedAssets": 499,
+          "freshUsdPrices": 472
+        }
+      }
+    },
+    {
+      "discoveryCommitSha": "a6d6b2bc3806b2c71d622b78790250c1d5018f77",
+      "discoveryBlobSha": "bd79dd6553b14b45ebac3b7f71d6817d9bb9fe9c",
+      "discoverySha256": "1b4ee21a3050c107726d6f49440e9be66245da6abc800574ad4baa3734dbec72",
+      "observedAt": 1796234815928,
+      "rankCoverageStatus": "partial",
+      "signalCount": 0,
+      "visibleSignalCount": 0,
+      "visibleBreakoutSignalCount": 0,
+      "signalHistoryComplete": true,
+      "bands": {
+        "101-500": {
+          "rankedAssets": 400,
+          "freshUsdPrices": 383
+        },
+        "501-1000": {
+          "rankedAssets": 499,
+          "freshUsdPrices": 472
+        }
+      }
+    },
+    {
+      "discoveryCommitSha": "2a4449ea4f753f6b5c36871fb3dc19a33998fa7d",
+      "discoveryBlobSha": "d03ea5b22379cf2e2d5d527ca48afaf1370f3292",
+      "discoverySha256": "225284b1bb05f195b95fa9bce5abce17cf344f001869a18c4c13bc209f3d1552",
+      "observedAt": 1796236611984,
+      "rankCoverageStatus": "partial",
+      "signalCount": 0,
+      "visibleSignalCount": 0,
+      "visibleBreakoutSignalCount": 0,
+      "signalHistoryComplete": true,
+      "bands": {
+        "101-500": {
+          "rankedAssets": 400,
+          "freshUsdPrices": 383
+        },
+        "501-1000": {
+          "rankedAssets": 499,
+          "freshUsdPrices": 471
+        }
+      }
+    }
+  ],
+  "selection": {
+    "rankRange": [
+      101,
+      1000
+    ],
+    "rankBands": {
+      "101-500": [
+        101,
+        500
+      ],
+      "501-1000": [
+        501,
+        1000
+      ]
+    },
+    "peerGroupSize": 5,
+    "signalHistoryComplete": true,
+    "rankCoverageRequired": "complete",
+    "priceFreshnessMs": 1800000,
+    "contemporaneousSignalWindowMs": 1800000,
+    "ordering": "absolute rank distance, lower rank, canonical ID (code-point order)",
+    "excludedPeers": [
+      "signal asset",
+      "contemporaneous breakout signals",
+      "duplicate canonical asset IDs"
+    ],
+    "peerReplacement": false
+  },
+  "horizons": [
+    {
+      "days": 1,
+      "toleranceMs": 21600000,
+      "archiveWindowMature": false,
+      "status": "no_events",
+      "selectionIncompleteEventCount": 0,
+      "eventCount": 0,
+      "matureEventCount": 0,
+      "immatureEventCount": 0,
+      "incompleteEventCount": 0,
+      "pairedSampleSize": 0,
+      "pairedPeerPairCount": 0,
+      "meanSignalReturnPct": null,
+      "meanPeerReturnPct": null,
+      "meanDifferencePctPoints": null,
+      "missingObservationCount": 0
+    },
+    {
+      "days": 7,
+      "toleranceMs": 43200000,
+      "archiveWindowMature": false,
+      "status": "no_events",
+      "selectionIncompleteEventCount": 0,
+      "eventCount": 0,
+      "matureEventCount": 0,
+      "immatureEventCount": 0,
+      "incompleteEventCount": 0,
+      "pairedSampleSize": 0,
+      "pairedPeerPairCount": 0,
+      "meanSignalReturnPct": null,
+      "meanPeerReturnPct": null,
+      "meanDifferencePctPoints": null,
+      "missingObservationCount": 0
+    },
+    {
+      "days": 30,
+      "toleranceMs": 86400000,
+      "archiveWindowMature": false,
+      "status": "no_events",
+      "selectionIncompleteEventCount": 0,
+      "eventCount": 0,
+      "matureEventCount": 0,
+      "immatureEventCount": 0,
+      "incompleteEventCount": 0,
+      "pairedSampleSize": 0,
+      "pairedPeerPairCount": 0,
+      "meanSignalReturnPct": null,
+      "meanPeerReturnPct": null,
+      "meanDifferencePctPoints": null,
+      "missingObservationCount": 0
+    }
+  ],
+  "breakoutEventCount": 0,
+  "selectedEventCount": 0,
+  "events": [],
+  "excludedEvents": []
+}
