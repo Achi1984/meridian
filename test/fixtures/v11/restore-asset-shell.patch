@@ -9,7 +9,20 @@
 -    .bot-asset-group>summary::after{content:"⌄";text-align:right}
 -    .bot-asset-group[open]>summary::after{content:"⌃"}
 -    .bot-asset-group .bot-pnl-negative{color:#ff9b9b}.bot-asset-group .bot-pnl-positive{color:#6ee7b7}
-@@ -525,79 +516,0 @@
+@@ -468,11 +460 @@
+-    .topbar{padding-top:calc(8px + env(safe-area-inset-top,0px));padding-bottom:8px;background:#0b111b}
+-    /* Installed iOS can frost text below the reported top inset (WebKit 301994). */
+-    @supports (-webkit-touch-callout:none) {
+-      @media (display-mode:standalone) and (orientation:portrait) and (max-width:600px),
+-             (display-mode:fullscreen) and (orientation:portrait) and (max-width:600px) {
+-        #app:not([hidden]){display:flex;flex-direction:column;height:100dvh;min-height:0}
+-        .topbar{flex:none;padding-top:calc(env(safe-area-inset-top,0px) + 32px)}
+-        .version-panel{max-height:42dvh;overflow-y:auto;overscroll-behavior-y:contain}
+-        #app-main{flex:1;min-height:0;width:100%;overflow-y:auto;overscroll-behavior-y:contain}
+-      }
+-    }
++    .topbar{padding-top:calc(8px + env(safe-area-inset-top,0px));padding-bottom:8px}
+@@ -535,79 +516,0 @@
 -  <style id="dashboard-semantic-colors">
 -    :root{--reading-value:#f1f5fa;--reading-blue:#a4ceff;--reading-positive:#6ee7b7;--reading-negative:#ff9b9b;--reading-alert:#ffd18a;--reading-muted:#afbdcd}
 -    .view .portfolio-value,.view .depot-read-view .depot-total,.view .account-value{color:var(--reading-value)}
@@ -89,26 +102,26 @@
 -    #app .command-ledger[hidden]{display:none}
 -    #app .command-ledger strong{color:var(--reading-blue);font-variant-numeric:tabular-nums}
 -  </style>
-@@ -629 +542 @@
+@@ -639 +542 @@
 -        <button id="version-toggle" type="button" class="preview-pill version-toggle" aria-expanded="false" aria-controls="version-panel">11 · Vorschau B20.11<small>Versionsverlauf ▾</small></button>
 +        <button id="version-toggle" type="button" class="preview-pill version-toggle" aria-expanded="false" aria-controls="version-panel">11 · Vorschau B20<small>Versionsverlauf ▾</small></button>
-@@ -640 +553 @@
+@@ -650 +553 @@
 -        <li><strong>Meridian 11 · B20</strong><span class="version-status">Vorschau</span><p>Command zeigt das Gesamtvermögen von Pionex, Ledger und OKX mit Verlauf für 24 Stunden, 7 und 30 Tage. Kompakte Depotwerte, Paperbot-Timer und P/L je Asset. Quellen und Messdetails lassen sich aufklappen.</p></li>
 +        <li><strong>Meridian 11 · B20</strong><span class="version-status">Vorschau</span><p>Command bündelt Paperbots und Kontostatus. Details lassen sich aufklappen.</p></li>
-@@ -701 +614 @@
+@@ -711 +614 @@
 -          <p>Pionex-Daten werden beim Öffnen der Ansicht aktualisiert. Nur lesend, keine Handlungsempfehlung oder automatische Order. Keine Aussage über Liquidationsgefahr oder Handelsschutz.</p>
 +          <p>Depot- und Botdaten werden getrennt manuell geladen. Nur lesend, keine Handlungsempfehlung oder automatische Order. Keine Aussage über Liquidationsgefahr oder Handelsschutz.</p>
-@@ -708,2 +621,2 @@
+@@ -718,2 +621,2 @@
 -          <p><b>Modus:</b> Öffentliche Entwicklungs-Vorschau mit geschütztem Depot- und Bot-Lesezugang.</p>
 -          <p><b>Daten:</b> Nach dem Entsperren lädt Meridian die Pionex-Daten der geöffneten Ansicht.</p>
 +          <p><b>Modus:</b> Öffentliche Entwicklungs-Vorschau mit optionalem manuellem Depot- und Bot-Lesezugang.</p>
 +          <p><b>Daten:</b> Keine automatischen Abfragen, keine Handelsfreigabe. Bot-Snapshots erst nach ausdrücklicher manueller Abfrage.</p>
-@@ -745 +658 @@
+@@ -755 +658 @@
 -      <section class="card card-muted" aria-labelledby="depot-holdings-heading" hidden>
 +      <section class="card card-muted" aria-labelledby="depot-holdings-heading">
-@@ -755 +668 @@
+@@ -765 +668 @@
 -        <p class="caption">Gebühren, Risikopuffer und Schutzstatus sind nur mit Quelldaten prüfbar.</p>
 +        <p class="caption">Ohne bestätigte Botdaten sind Gebühren, Risikopuffer und Schutzstatus unbekannt. Fehlende Daten sind keine Entwarnung.</p>
-@@ -757 +670 @@
+@@ -767 +670 @@
 -      <p class="caption">Automatisch aktualisiert · nur lesend</p>
 +      <p class="caption">Nur manuelle Leseabfragen. Diese Ansicht steuert keine Bots. Strategieforschung ist von deinen Pionex-Snapshots getrennt.</p>
