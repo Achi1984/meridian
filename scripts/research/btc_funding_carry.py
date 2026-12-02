@@ -1,10 +1,12 @@
 """BTC spot/perpetual paired paper account. No private endpoints or order calls."""
 from collections import deque
 from decimal import Decimal
+from statistics import median
 import math
 
 HOUR = 3_600_000
 PERIOD = 8 * HOUR
+FUNDING_WINDOW = 21
 ENTRY = .00008
 SPOT_COST = .0013  # fee 10 bp and slippage 3 bp
 PERP_COST = .0008  # fee 5 bp and slippage 3 bp
@@ -50,7 +52,7 @@ def replay(events, start, mode="filtered", stress=1., warmup=(), step=None):
     drawdown = qty = funding = costs = basis = 0.
     if mode not in ("filtered", "always") or stress <= 0 or not all(map(math.isfinite, warmup)):
         raise ValueError("invalid model settings")
-    rates = deque(warmup, maxlen=21)
+    rates = deque(warmup, maxlen=FUNDING_WINDOW)
     entered = exited = held = decisions = 0
     previous = None
     first_spot = None
@@ -62,7 +64,7 @@ def replay(events, start, mode="filtered", stress=1., warmup=(), step=None):
         if t >= start:
             if first_spot is None and t != start:
                 raise ValueError("missing first evaluation")
-            if len(rates) != 21:
+            if len(rates) != FUNDING_WINDOW:
                 raise ValueError("missing funding warm-up")
             if first_spot is None:
                 first_spot = spot
@@ -130,10 +132,32 @@ def history(read, endpoint, symbol, first, last, funding=False):
     return values
 
 
+def funding_diagnostics(rates, last):
+    """Describe the frozen signal window using realized rates (decimal fractions)."""
+    start = last - (FUNDING_WINDOW - 1) * PERIOD
+    stamps = range(start, last + 1, PERIOD)
+    window = [rates.get(t) for t in stamps]
+    if any(value is None or not math.isfinite(value) for value in window):
+        raise ValueError("incomplete or non-finite funding diagnostic window")
+    positive = [value for value in window if value > 0]
+    trimmed = sorted(window)[:-1]
+    return {
+        "firstSettlement": start,
+        "lastSettlement": last,
+        "count": len(window),
+        "meanRate": sum(window) / len(window),
+        "medianRate": median(window),
+        "positiveCount": len(positive),
+        "positiveShare": len(positive) / len(window),
+        "largestPositiveShareOfPositiveRates": max(positive) / sum(positive) if positive else None,
+        "meanRateExcludingHighest": sum(trimmed) / len(trimmed),
+    }
+
+
 def forward(now, read):
     check_okx_sizes(read)
     last = min(END, ((now - 2 * HOUR) // PERIOD) * PERIOD)
-    first = min(START, last) - 20 * PERIOD
+    first = min(START, last) - (FUNDING_WINDOW - 1) * PERIOD
     swap = "BTC-USDT-SWAP"
     rates = history(read, "public/funding-rate-history", swap, first, last, True)
     if set(rates) != set(range(first, last + 1, PERIOD)):
@@ -152,7 +176,8 @@ def forward(now, read):
             warmup = [rates[t] for t in range(first, START, PERIOD)]
             accounts[mode] = replay(events, START, mode, warmup=warmup, step=OKX_BTC_STEP)
     phase = "planned" if last < START else "final" if last == END else "running"
-    return dict(asOf=now, start=START, lastObservation=last, btcLot=float(OKX_BTC_STEP), phase=phase, accounts=accounts)
+    diagnostics = funding_diagnostics(rates, last) if last >= START else None
+    return dict(fundingDiagnostics=diagnostics, asOf=now, start=START, lastObservation=last, btcLot=float(OKX_BTC_STEP), phase=phase, accounts=accounts)
 
 
 if __name__ == "__main__":
