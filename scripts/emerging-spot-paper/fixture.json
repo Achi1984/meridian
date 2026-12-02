@@ -1,0 +1,27 @@
+{
+  "schema": "EMERGING_SPOT_PAPER_FIXTURE_V1",
+  "source": "synthetic-fixture",
+  "events": [
+    {
+      "at": 1767225600000,
+      "signals": [
+        {"asset": "example-chain:asset-a", "market": "ASSET-A-USD", "cohort": "recent_issue", "rank": 500, "firstSignalAt": 1767225600000},
+        {"asset": "example-chain:asset-b", "market": "ASSET-B-USD", "cohort": "older_breakout", "rank": 750, "firstSignalAt": 1767225600000}
+      ],
+      "quotes": [
+        {"market": "ASSET-A-USD", "status": "active", "bid": 9.9, "ask": 10, "bidSize": 100, "askSize": 100},
+        {"market": "ASSET-B-USD", "status": "active", "bid": 4.9, "ask": 5, "bidSize": 100, "askSize": 100},
+        {"market": "BTC-USD", "status": "active", "bid": 99900, "ask": 100000, "bidSize": 1, "askSize": 1}
+      ]
+    },
+    {
+      "at": 1767312000000,
+      "signals": [],
+      "quotes": [
+        {"market": "ASSET-A-USD", "status": "active", "bid": 10.9, "ask": 11, "bidSize": 100, "askSize": 100},
+        {"market": "ASSET-B-USD", "status": "illiquid", "bid": null, "ask": null, "bidSize": null, "askSize": null},
+        {"market": "BTC-USD", "status": "active", "bid": 100900, "ask": 101000, "bidSize": 1, "askSize": 1}
+      ]
+    }
+  ]
+}
