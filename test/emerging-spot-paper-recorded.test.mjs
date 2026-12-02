@@ -8,7 +8,7 @@ import {gzipSync} from 'node:zlib';
 import {createForwardState, advanceForwardPaper} from '../scripts/emerging-spot-paper/forward.mjs';
 import {encodeRecordedDepthArchive} from '../scripts/emerging-spot-paper/recorded-replay.mjs';
 import {execFileSync} from 'node:child_process';
-import {replayRecorded, replayRecordedFile} from '../scripts/emerging-spot-paper/recorded.mjs';
+import {loadRecordedInput, replayRecorded, replayRecordedFile} from '../scripts/emerging-spot-paper/recorded.mjs';
 
 const DAY = 86_400_000;
 const sha = char => char.repeat(40);
@@ -193,6 +193,13 @@ test('recorded mode rejects future discovery events and depth', () => {
   assert.throws(() => replayRecorded(input([futureDepth])), /FUTURE_DEPTH_OBSERVATION/);
 });
 
+test('discovery Git commit timestamps allow only the same second of precision', () => {
+  const sameSecond = reportPair(1, baseAt + 999, {discoveryCommitAt: baseAt});
+  assert.equal(replayRecorded(input([sameSecond])).window.snapshots, 1);
+  const nextSecond = reportPair(1, baseAt + 1000, {discoveryCommitAt: baseAt});
+  assert.throws(() => replayRecorded(input([nextSecond])), /RECORDED_COMMIT_TIME_MISMATCH/);
+});
+
 test('recorded mode rejects unpinned depth and mismatched or nonchronological commits', () => {
   const unpinned = reportPair(1, baseAt, {
     signals: [event()],
@@ -256,13 +263,21 @@ test('holding CLI consumes the compressed Git depth blob alongside its paper com
   }
   const snapshots = [];
   let priorState = createForwardState();
+  let firstDiscovery;
   const detected = event();
   const days = [0, 1, 2, 8];
   for (const [index, day] of days.entries()) {
     const at = baseAt + day * DAY;
     const row = reportPair(index + 1, at, {signals: index === 0 ? [detected] : []});
+    if (index === 0) {
+      row.discovery.publicationSlotMs = baseAt;
+      row.discovery.coverage.status = 'complete';
+      firstDiscovery = structuredClone(row.discovery);
+    }
+    if (index === 1 || index === 2) row.discovery = structuredClone(firstDiscovery);
     const snapshot = {generation: row.discoveryPin.commitSha,
-      observedAt: row.discovery.observedAt, readAt: at + 2000, status: 'partial',
+      observedAt: row.discovery.observedAt, readAt: at + 2000,
+      status: index === 0 ? 'complete' : index === 1 || index === 2 ? 'stale' : 'partial',
       events: row.discovery.signals};
     const now = at + 3000;
     const quotes = index === 1 ? [{eventId: signalId, status: 'unavailable',
@@ -288,8 +303,17 @@ test('holding CLI consumes the compressed Git depth blob alongside its paper com
   assert.equal(result.arms.hold7.pairedEntryCount, 1);
   assert.equal(result.arms.hold7.closedCount, 1);
   assert.equal(result.arms.hold30.openPositions.length, 1);
+  assert.deepEqual(result.coverage.map(r => r.observedAt),
+    [baseAt, baseAt, baseAt, baseAt + 8 * DAY]);
   assert.deepEqual(result.coverage.map(r => [r.usableDepthCount, r.unavailableDepthCount]),
     [[1, 0], [0, 1], [0, 0], [1, 0]]);
+  const loaded = await loadRecordedInput(manifest);
+  const originalBlob = loaded.snapshots[1].discoveryPin.blobSha;
+  loaded.snapshots[1].discoveryPin.blobSha = sha('e');
+  assert.throws(() => replayRecorded(loaded), /INVALID_RECORDED_PUBLICATION_SLOT/);
+  loaded.snapshots[1].discoveryPin.blobSha = originalBlob;
+  loaded.snapshots[1].nativeDepth.run.snapshotReadAt = baseAt + 1000;
+  assert.throws(() => replayRecorded(loaded), /RECORDED_COMMIT_TIME_MISMATCH/);
   snapshots[0].depthPin.commitSha = sha('e');
   await writeFile(manifest, JSON.stringify(input(snapshots)));
   await assert.rejects(replayRecordedFile(manifest), /NATIVE_DEPTH_PAPER_PAIR_MISMATCH/);

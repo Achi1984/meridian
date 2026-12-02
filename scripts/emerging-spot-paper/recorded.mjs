@@ -66,7 +66,7 @@ function rankedCoverage(discovery, previousAssets) {
   };
 }
 
-function validateSnapshotPair(row, previous, priorDetections) {
+export function validateSnapshotPair(row, previous, priorDetections) {
   assert(isRecord(row) && isRecord(row.discovery) && isRecord(row.paper),
     "INVALID_RECORDED_SNAPSHOT");
   const {discovery, paper} = row;
@@ -78,6 +78,7 @@ function validateSnapshotPair(row, previous, priorDetections) {
   const paperGeneratedAt = milliseconds(paper.generatedAt);
   const sourceObservedAt = milliseconds(paper.source?.observedAt);
   const discoveryCoverageStatus = discovery.coverage?.status ?? "partial";
+  const native = row.nativeDepth;
   assert(discovery.schemaVersion === 1 && Array.isArray(discovery.assets) &&
     Array.isArray(discovery.signals) && Number.isSafeInteger(discovery.signalCount) &&
     discovery.signalCount >= discovery.signals.length,
@@ -87,25 +88,46 @@ function validateSnapshotPair(row, previous, priorDetections) {
     isRecord(paper.arms) && isRecord(paper.costPolicy) &&
     paper.lastSnapshotGeneration === paper.source.generation,
   "INVALID_PAPER_REPORT");
+  let validStatus = paper.source.status === discoveryCoverageStatus;
+  if (native) {
+    const run = native.run;
+    assert(row.depthPin?.commitSha === row.paperPin.commitSha &&
+      run?.snapshotGeneration === row.discoveryPin.commitSha &&
+      milliseconds(run.snapshotObservedAt) === observedAt &&
+      run.now === paperGeneratedAt && run.snapshotStatus === paper.source.status,
+    "NATIVE_DEPTH_PAPER_PAIR_MISMATCH");
+    const readAt = milliseconds(run?.snapshotReadAt);
+    const age = readAt === null || observedAt === null ? null : readAt - observedAt;
+    const expectedStatus = age === null ? null :
+      discoveryCoverageStatus === "complete" && age >= 0 && age <= 30 * 60_000
+        ? "complete" : age < 0 || age > 30 * 60_000 ? "stale" : "partial";
+    validStatus = readAt !== null && readAt <= paperGeneratedAt &&
+      paper.source.status === expectedStatus;
+  }
   assert(row.discoveryPin.commitSha === paper.source.generation &&
     sourceObservedAt === observedAt && observedAt !== null &&
     paperGeneratedAt !== null && paperGeneratedAt >= observedAt &&
-    paperGeneratedAt <= paperCommittedAt + 999 && observedAt <= discoveryCommittedAt &&
+    paperGeneratedAt <= paperCommittedAt + 999 && observedAt <= discoveryCommittedAt + 999 &&
     discoveryCommittedAt <= paperCommittedAt &&
     ["complete", "partial", "stale", "unavailable"].includes(discoveryCoverageStatus) &&
-    paper.source.status === discoveryCoverageStatus,
+    validStatus,
   "RECORDED_COMMIT_TIME_MISMATCH");
   assert(POLICIES.every(policy => isRecord(paper.arms[policy]) &&
     paper.arms[policy].currency === paper.settlementCurrency),
   "INVALID_RECORDED_PAPER_ARMS");
   const slot = discovery.publicationSlotMs;
+  const repeatedNativeDiscovery = Boolean(native && previous &&
+    row.discoveryPin.blobSha === previous.discoveryBlobSha &&
+    observedAt === previous.observedAt);
   if (slot !== undefined) {
     assert(Number.isSafeInteger(slot) && slot >= 0 && slot % 300_000 === 0 &&
-      slot <= observedAt && slot > (previous?.lastPublicationSlot ?? -1),
+      slot <= observedAt && (slot > (previous?.lastPublicationSlot ?? -1) ||
+        repeatedNativeDiscovery && slot === previous?.lastPublicationSlot),
     "INVALID_RECORDED_PUBLICATION_SLOT");
   }
   if (previous) {
-    assert(observedAt > previous.observedAt && paperGeneratedAt > previous.paperGeneratedAt &&
+    assert((observedAt > previous.observedAt || repeatedNativeDiscovery) &&
+      paperGeneratedAt > previous.paperGeneratedAt &&
       discoveryCommittedAt >= previous.discoveryCommittedAt &&
       paperCommittedAt >= previous.paperCommittedAt,
       "RECORDED_SNAPSHOTS_NOT_CHRONOLOGICAL");
@@ -145,7 +167,8 @@ function validateSnapshotPair(row, previous, priorDetections) {
     assert(depthObservations.length === 0, "UNPINNED_DEPTH_OBSERVATION");
   }
   return {observedAt, paperGeneratedAt, discoveryCommittedAt, paperCommittedAt,
-    lastPublicationSlot: slot ?? previous?.lastPublicationSlot};
+    lastPublicationSlot: slot ?? previous?.lastPublicationSlot,
+    discoveryBlobSha: row.discoveryPin.blobSha};
 }
 
 function summarizeArm(state, policy, asOf, entered) {

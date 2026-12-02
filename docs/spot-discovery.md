@@ -271,6 +271,60 @@ zero intervals and an empty examples list.
 
 ## Running and limits
 
+### Scout: offline recorded holding replay
+
+With the required `paper-dashboard-data` Git history already present locally,
+export without fetching or changing that checkout:
+
+```sh
+node scripts/emerging-spot-paper/export-recorded.mjs \
+  --repo /path/to/local/meridian \
+  --revision paper-dashboard-data \
+  --start 2026-12-01T00:00:00Z \
+  --end 2026-12-02T23:59:59Z \
+  --output /path/outside/source/scout-bundle
+node scripts/emerging-spot-paper/run.mjs --recorded /path/outside/source/scout-bundle/manifest.json
+```
+
+The output parent must already exist and the bundle must be a new or matching
+export directory. The exporter resolves the revision to a SHA-1 commit and
+walks its first-parent local history. Boundaries are inclusive UTC
+`paper.generatedAt` times, not commit times. It includes the latest native
+checkpoint at or before the first requested publication and all intervening
+native runs, so the manifest's `actualWindow` and the replay's observed
+window can begin **before** the requested start. These windows do not claim
+coverage beyond the actual first and last reports. Discovery is pinned to each
+report's source generation; native depth is taken from that paper commit,
+with its original content-addressed filename and compressed bytes. Missing
+checkpoints, missing blobs and broken archive continuity fail with the
+specific missing evidence rather than inventing a baseline. Duplicate retries
+of the same archive and report are skipped; conflicting retries fail.
+Native runs may repeat the same discovery blob and slot: each distinct,
+continuously linked depth archive is replayed, including runs where host
+freshness changes the paper status to stale. The native archive's read time
+must justify that status. A different discovery blob cannot reuse the same
+slot, and non-native inputs retain the stricter no-repeat rule. Snapshots
+dated after the paper run remain rejected even if the host marked them stale,
+to avoid replaying future discovery evidence. The initial checkpoint can
+already contain positions, detections or closed history: these are checkpoint
+state, **not** pre-checkpoint depth archives, and the export does not establish
+how that earlier state arose.
+
+The exporter streams its history and manifest index and supports more than
+2,048 publications, bounded by individual file sizes and a 64 MB serialized
+incremental replay-state limit; it verifies each native run as it exports.
+The recorded replay in this checkout predates open PR #1918
+(`7364062649a3d911555554f3e68060c946d8e32b`): it loads the entire bundle and
+rejects manifests over 2,048 snapshots. Long-bundle replay depends on that
+separate improvement; do not infer that this checkout can consume it. No network or
+trading calls are made. The source must have all required commits and blobs
+locally; shallow or partial histories may not contain the necessary prefix.
+Repeated matching exports verify existing files and resume incomplete writes;
+different inputs or conflicting files are refused. Concurrent writers are
+rejected by `.export.lock`. After an interrupted process, remove that lock
+**only after confirming no exporter is still using the bundle**, then rerun the
+same command. A completed `manifest.json` is written last.
+
 Run focused tests: `node --test test/spot-discovery.test.js` (scanner,
 classification, observation and publisher Python suites). The publisher suite
 includes a synthetic 90-day event stress fixture and 31 sequential daily
