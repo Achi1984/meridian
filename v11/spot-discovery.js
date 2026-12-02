@@ -7,6 +7,12 @@ const viennaTime = new Intl.DateTimeFormat('de-AT', {
 const STALE_AFTER_MS = 2 * 60 * 60 * 1000;
 const text = value => typeof value === 'string' && value.trim() ? value : 'nicht verfügbar';
 const count = value => Number.isSafeInteger(value) && value >= 0 ? String(value) : 'nicht verfügbar';
+function bandCoverage(band) {
+  const available = band?.available, eligible = band?.eligible;
+  if (!Number.isSafeInteger(available) || !Number.isSafeInteger(eligible) ||
+      available < 0 || available > eligible) return 'unbekannt';
+  return available + ' von ' + eligible;
+}
 const arrayCount = value => Array.isArray(value) ? String(value.length) : 'nicht verfügbar';
 const number = value => typeof value === 'number' && Number.isFinite(value)
   ? value.toLocaleString('de-AT', {maximumFractionDigits:8}) : 'nicht verfügbar';
@@ -225,6 +231,9 @@ export function mountSpotDiscovery(section, {fetchImpl = fetch, now = Date.now,
     add(content, 'p', 'Intervalle bei Snapshot-Erstellung verfügbar: ' + count(interval?.available) +
       ' / ' + count(interval?.eligible) + ' · nicht verfügbar: ' + count(interval?.unavailable) +
       ' · Listings: ' + availability(coverage.listings));
+    add(content, 'p', 'Intervall-Stichprobe im Snapshot · Rang 101–500: ' +
+      bandCoverage(interval?.byBand?.top500) + ' · Rang 501–1.000: ' +
+      bandCoverage(interval?.byBand?.top1000));
     add(content, 'p', 'Fähigkeiten laut Snapshot · Kontinuierliche Intervalle: ' +
       availability(coverage.capabilities?.continuousIntervals) + ' · Märkte Rang 101–1000: ' +
       availability(coverage.capabilities?.markets101To1000) + ' · Liquidität: ' +
