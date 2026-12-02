@@ -13,7 +13,7 @@ const time = value => {
   const parsed = typeof value === "string" ? Date.parse(value) : value;
   return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : null;
 };
-const bandFor = rank => rank >= 101 && rank <= 500 ? "101-500"
+const bandFor = rank => !Number.isInteger(rank) ? null : rank >= 101 && rank <= 500 ? "101-500"
   : rank >= 501 && rank <= 1000 ? "501-1000" : null;
 const compareText = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 
@@ -200,7 +200,6 @@ function trackAsset(input, assetId, entryAt) {
   let lastRank;
   let previouslyObserved = false;
   let lastPresentAt = null;
-  let presentAtEnd = false;
   let confirmedAbsent = false;
   let unconfirmedAbsent = false;
 
@@ -210,14 +209,14 @@ function trackAsset(input, assetId, entryAt) {
     const matchingAssets = row.discovery.assets.filter(item => item?.id === assetId);
     if (matchingAssets.length > 1) {
       identityDataIssues.push({observedAt, reason: "duplicate_canonical_asset_id"});
-      presentAtEnd = false;
+      confirmedAbsent = false;
+      unconfirmedAbsent = false;
       continue;
     }
     const asset = matchingAssets[0];
     if (asset && Number.isInteger(asset.rank)) {
       previouslyObserved = true;
       lastPresentAt = observedAt;
-      presentAtEnd = observedAt === snapshotTime(input.snapshots.at(-1));
       confirmedAbsent = false;
       unconfirmedAbsent = false;
       if (asset.rank !== lastRank) {
@@ -242,14 +241,15 @@ function trackAsset(input, assetId, entryAt) {
         if (!confirmedAbsent) {
           confirmedDropouts.push({observedAt, lastPresentAt});
         }
+        lastRank = undefined;
         confirmedAbsent = true;
         unconfirmedAbsent = false;
-        presentAtEnd = false;
       } else {
         if (!unconfirmedAbsent) {
           unconfirmedAbsences.push({observedAt, reason: "partial_rank_coverage"});
         }
         unconfirmedAbsent = true;
+        confirmedAbsent = false;
       }
     }
   }
@@ -259,9 +259,9 @@ function trackAsset(input, assetId, entryAt) {
     confirmedDropouts,
     unconfirmedAbsences,
     identityDataIssues,
-    trackingStatus: confirmedDropouts.length && !presentAtEnd ? "dropped_out"
+    trackingStatus: confirmedAbsent ? "dropped_out"
       : lastPresentAt === snapshotTime(input.snapshots.at(-1)) ? "present"
-        : unconfirmedAbsences.length ? "absence_unconfirmed"
+        : unconfirmedAbsent ? "absence_unconfirmed"
           : identityDataIssues.length ? "ambiguous_identity_data" : "not_reobserved",
     lastPresentAt
   };
@@ -287,7 +287,8 @@ function horizonResult(event, horizon, lastAt, tracks) {
 
   for (const asset of tracks) {
     const matched = asset.observations
-      .filter(observation => Math.abs(observation.priceAt - targetAt) <= horizon.toleranceMs)
+      .filter(observation => observation.snapshotAt <= targetAt + horizon.toleranceMs &&
+        Math.abs(observation.priceAt - targetAt) <= horizon.toleranceMs)
       .sort((a, b) => Math.abs(a.priceAt - targetAt) - Math.abs(b.priceAt - targetAt) ||
         a.priceAt - b.priceAt || a.snapshotAt - b.snapshotAt)[0];
     if (!matched) {
@@ -295,7 +296,9 @@ function horizonResult(event, horizon, lastAt, tracks) {
       result.observations.push({
         id: asset.id,
         role: asset.role,
-        status: asset.confirmedDropouts.some(dropout => dropout.observedAt <= targetAt + horizon.toleranceMs)
+        status: asset.confirmedDropouts.some(dropout => dropout.observedAt <= targetAt + horizon.toleranceMs &&
+          !asset.rankHistory.some(item => item.observedAt > dropout.observedAt &&
+            item.observedAt <= targetAt + horizon.toleranceMs))
           ? "dropped_out_without_horizon_price" : "no_fresh_price_within_tolerance",
         trackingStatus: asset.trackingStatus
       });

@@ -206,3 +206,19 @@ test("the pinned recent window reproduces a truthful zero-event result", () => {
     assert.ok(report.coverage.every(row => row.bands["101-500"].freshUsdPrices > 0));
   });
 });
+
+test("horizon excludes prices published after its cutoff and a re-entry ends an older dropout", () => {
+  const opening = snapshot(1, baseAt, {signals: [breakout("s", "signal", 105, baseAt)], concurrentRank: 120});
+  const cutoff = baseAt + DAY + 6 * 3_600_000;
+  const late = snapshot(5, cutoff + 60_000, {concurrentRank: 120});
+  for (const asset of late.discovery.assets) asset.observedAt = new Date(cutoff).toISOString();
+  const snapshots = [opening, snapshot(2, baseAt + 3_600_000, {includePeerE: false}),
+    snapshot(3, baseAt + 2 * 3_600_000), late,
+    snapshot(6, cutoff + 120_000, {includePeerE: false, complete: false})];
+  const event = compareBreakoutPeers({snapshots}).events[0];
+  const observed = event.horizons[0].observations.find(asset => asset.id === "peer-e");
+  assert.equal(observed.status, "no_fresh_price_within_tolerance");
+  assert.equal(event.assetTracking.find(asset => asset.canonicalAssetId === "peer-e").trackingStatus,
+    "absence_unconfirmed");
+  assert.equal(event.horizons[0].paired, false);
+});

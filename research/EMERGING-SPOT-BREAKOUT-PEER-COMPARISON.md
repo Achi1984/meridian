@@ -41,7 +41,8 @@ For each fixed signal/peer asset ID, measure gross percentage price change at
 fresh at its own snapshot and fall within, respectively, ±6 hours, ±12 hours,
 or ±24 hours of the target. Among eligible observations the one closest to the
 target is used; equal distances prefer the earlier source timestamp and then
-the earlier snapshot. An outcome is mature only when the recorded window
+the earlier snapshot. Only snapshots available by the end of the tolerance
+interval can supply a price. Re-entry ends a prior confirmed dropout. An outcome is mature only when the recorded window
 extends through the end of the full tolerance interval. No interpolation or
 future cohort selection is used.
 
