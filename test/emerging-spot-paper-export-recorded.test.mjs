@@ -124,6 +124,37 @@ test("offline Git export keeps a checkpoint prefix, skips retries and unrelated 
   await mkdir(path.join(output, ".export.lock"));
   assert.throws(() => execFileSync(process.execPath, command, {stdio: "pipe"}), /EXPORT_LOCKED/);
   await rm(path.join(output, ".export.lock"), {recursive: true});
+  const subdir = path.join(repo, "nested");
+  await mkdir(subdir);
+  const inside = path.join(repo, "inside-bundle");
+  const unsafeCommand = command.slice();
+  unsafeCommand[unsafeCommand.indexOf("--repo") + 1] = subdir;
+  unsafeCommand[unsafeCommand.indexOf("--output") + 1] = inside;
+  assert.throws(() => execFileSync(process.execPath, unsafeCommand, {stdio: "pipe"}),
+    /OUTPUT_MUST_BE_OUTSIDE_SOURCE/);
+  await assert.rejects(readFile(path.join(inside, "manifest.json")), {code: "ENOENT"});
+  const bare = path.join(root, "bare.git");
+  execFileSync("git", ["init", "--bare", "--quiet", bare]);
+  execFileSync("git", ["--git-dir", bare, "fetch", "--quiet", "--no-tags",
+    "--no-write-fetch-head", repo, "+HEAD:refs/heads/fixture"]);
+  execFileSync("git", ["--git-dir", bare, "symbolic-ref", "HEAD", "refs/heads/fixture"]);
+  const bareCommand = command.slice();
+  bareCommand[bareCommand.indexOf("--repo") + 1] = bare;
+  bareCommand[bareCommand.indexOf("--output") + 1] = path.join(root, "bare-bundle");
+  const bareResult = JSON.parse(execFileSync(process.execPath, bareCommand, {encoding: "utf8"}));
+  assert.equal(bareResult.revision, revision);
+  assert.equal(bareResult.actualWindow.snapshots, 5);
+  const bareUnsafe = bareCommand.slice();
+  bareUnsafe[bareUnsafe.indexOf("--output") + 1] = path.join(bare, "inside-bundle");
+  assert.throws(() => execFileSync(process.execPath, bareUnsafe, {stdio: "pipe"}),
+    /OUTPUT_MUST_BE_OUTSIDE_SOURCE/);
+  const linked = path.join(root, "linked");
+  git("worktree", "add", "--quiet", "--detach", linked, revision);
+  const linkedCommand = command.slice();
+  linkedCommand[linkedCommand.indexOf("--repo") + 1] = linked;
+  linkedCommand[linkedCommand.indexOf("--output") + 1] = path.join(repo, ".git", "inside-bundle");
+  assert.throws(() => execFileSync(process.execPath, linkedCommand, {stdio: "pipe"}),
+    /OUTPUT_MUST_BE_OUTSIDE_SOURCE/);
   assert.equal(git("status", "--porcelain"), status);
   assert.equal(git("rev-parse", "HEAD"), revision);
   const failed = command.slice();

@@ -319,6 +319,9 @@ rejects manifests over 2,048 snapshots. Long-bundle replay depends on that
 separate improvement; do not infer that this checkout can consume it. No network or
 trading calls are made. The source must have all required commits and blobs
 locally; shallow or partial histories may not contain the necessary prefix.
+The long-window replay integration must also count repeated discovery slots as
+zero gaps, not as missing scanner slots; verify this in #1918 before using its
+gap metrics on these bundles.
 Repeated matching exports verify existing files and resume incomplete writes;
 different inputs or conflicting files are refused. Concurrent writers are
 rejected by `.export.lock`. After an interrupted process, remove that lock

@@ -26,8 +26,11 @@ const milliseconds = value => {
 };
 
 function git(repo, ...args) {
-  return execFileSync("git", ["-C", repo, ...args], {env, maxBuffer: MAX_FILE + 1024});
+  return execFileSync("git", [...gitLocation(repo), ...args],
+    {env, maxBuffer: MAX_FILE + 1024, stdio: ["ignore", "pipe", "pipe"]});
 }
+
+const gitLocation = repo => repo.bare ? ["--git-dir", repo.path] : ["-C", repo.path];
 
 function blob(repo, commit, file) {
   const spec = `${commit}:${file}`;
@@ -52,7 +55,7 @@ function committedAt(repo, sha) {
 async function indexPublications(repo, revision, indexPath) {
   await unlink(indexPath).catch(error => { if (error.code !== "ENOENT") throw error; });
   const index = await open(indexPath, "wx");
-  const child = spawn("git", ["-C", repo, "log", "--first-parent",
+  const child = spawn("git", [...gitLocation(repo), "log", "--first-parent",
     "--format=%H", "--diff-filter=AM", revision, "--", REPORT], {env, stdio: ["ignore", "pipe", "pipe"]});
   let stderr = "";
   child.stderr.setEncoding("utf8");
@@ -156,14 +159,28 @@ function pin(commitSha, time, data, file) {
 export async function exportRecorded({repo, revision, start, end, output}) {
   const from = utc(start), to = utc(end);
   if (from > to) throw new Error("START_AFTER_END");
-  const source = await realpath(repo);
+  const source = {path: await realpath(repo), bare: false};
+  let bare;
+  try {
+    bare = git(source, "rev-parse", "--is-bare-repository").toString().trim();
+  } catch {
+    source.bare = true;
+    bare = git(source, "rev-parse", "--is-bare-repository").toString().trim();
+    if (bare !== "true") throw new Error("INVALID_GIT_REPOSITORY");
+  }
+  if (bare !== "true" && bare !== "false") throw new Error("INVALID_GIT_REPOSITORY");
+  source.bare = bare === "true";
   const resolved = git(source, "rev-parse", "--verify", "--end-of-options", `${revision}^{commit}`).toString().trim();
   if (!SHA.test(resolved)) throw new Error("REVISION_MUST_RESOLVE_TO_SHA1_COMMIT");
+  const worktree = bare === "false"
+    ? await realpath(git(source, "rev-parse", "--show-toplevel").toString().trim())
+    : null;
   const gitDir = await realpath(git(source, "rev-parse", "--absolute-git-dir").toString().trim());
-  const commonDir = await realpath(path.resolve(source, git(source, "rev-parse", "--git-common-dir").toString().trim()));
+  const commonDir = await realpath(path.resolve(source.path, git(source, "rev-parse", "--git-common-dir").toString().trim()));
   const parent = await realpath(path.dirname(path.resolve(output)));
   const dest = path.join(parent, path.basename(path.resolve(output)));
-  if ([source, gitDir, commonDir].some(dir => within(dest, dir) || within(dir, dest))) {
+  if ([source.path, worktree, gitDir, commonDir].filter(Boolean)
+    .some(dir => within(dest, dir) || within(dir, dest))) {
     throw new Error("OUTPUT_MUST_BE_OUTSIDE_SOURCE");
   }
 
