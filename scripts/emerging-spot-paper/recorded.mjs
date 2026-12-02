@@ -96,6 +96,12 @@ function validateSnapshotPair(row, previous, priorDetections) {
   assert(POLICIES.every(policy => isRecord(paper.arms[policy]) &&
     paper.arms[policy].currency === paper.settlementCurrency),
   "INVALID_RECORDED_PAPER_ARMS");
+  const slot = discovery.publicationSlotMs;
+  if (slot !== undefined) {
+    assert(Number.isSafeInteger(slot) && slot >= 0 && slot % 300_000 === 0 &&
+      slot <= observedAt && slot > (previous?.lastPublicationSlot ?? -1),
+    "INVALID_RECORDED_PUBLICATION_SLOT");
+  }
   if (previous) {
     assert(observedAt > previous.observedAt && paperGeneratedAt > previous.paperGeneratedAt &&
       discoveryCommittedAt >= previous.discoveryCommittedAt &&
@@ -136,7 +142,8 @@ function validateSnapshotPair(row, previous, priorDetections) {
   } else {
     assert(depthObservations.length === 0, "UNPINNED_DEPTH_OBSERVATION");
   }
-  return {observedAt, paperGeneratedAt, discoveryCommittedAt, paperCommittedAt};
+  return {observedAt, paperGeneratedAt, discoveryCommittedAt, paperCommittedAt,
+    lastPublicationSlot: slot ?? previous?.lastPublicationSlot};
 }
 
 function summarizeArm(state, policy, asOf, entered) {

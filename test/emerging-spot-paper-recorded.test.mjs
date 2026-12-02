@@ -223,3 +223,14 @@ test('recorded hold7 exits on later depth after its signal drops out of the scan
   assert.equal(result.arms.hold90.openPositions.length, 1);
   assert.throws(() => replayRecorded(input([exit])), /INVALID_OR_FUTURE_DEPTH_OBSERVATION/);
 });
+
+test('two later publications of the same scanner slot are counted only once', () => {
+  const first = reportPair(1, baseAt);
+  const retry = reportPair(2, baseAt + 60_000);
+  first.discovery.publicationSlotMs = baseAt;
+  retry.discovery.publicationSlotMs = baseAt;
+  assert.throws(() => replayRecorded(input([first, retry])), /INVALID_RECORDED_PUBLICATION_SLOT/);
+  const next = reportPair(3, baseAt + 300_000);
+  next.discovery.publicationSlotMs = baseAt + 300_000;
+  assert.equal(replayRecorded(input([first, next])).window.snapshots, 2);
+});
