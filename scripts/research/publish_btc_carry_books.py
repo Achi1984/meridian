@@ -1,4 +1,5 @@
 """Publish the separate prospective carry book journal and report with CAS."""
+import datetime
 import hashlib
 import json
 import os
@@ -85,10 +86,28 @@ def now_ms():
     return int(time.time() * 1000)
 
 
-def run(repo):
+def dispatch_window_open(now):
+    if not observer.carry.START - 16 * observer.carry.HOUR <= now < RECOVERY_END - JOB_BUDGET:
+        return False
+    instant = datetime.datetime.fromtimestamp(now / 1000, datetime.timezone.utc)
+    if not ((instant.month == 11 and instant.day >= 29) or
+            (instant.month == 12 and instant.day <= 30)):
+        return False
+    elapsed_ms = instant.minute * 60_000 + instant.second * 1000 + instant.microsecond // 1000
+    return any(
+        instant.hour == hour and start_minute * 60_000 <= elapsed_ms < (start_minute + 10) * 60_000
+        for hours, start_minute in (((0, 8, 16), 42), ((2, 10, 18), 2))
+        for hour in hours
+    )
+
+
+def run(repo, event_name=None):
     now = now_ms()
     if not observer.carry.START - 16 * observer.carry.HOUR <= now < RECOVERY_END - JOB_BUDGET:
         print("Outside the BTC carry observer and recovery window; no calls made.")
+        return
+    if event_name == "workflow_dispatch" and not dispatch_window_open(now):
+        print("Outside the BTC carry dispatcher window; no calls made.")
         return
     head, source, journal = restore(repo)
     if (journal["slots"] and journal["slots"][-1]["slot"] == observer.carry.END + observer.carry.HOUR
@@ -144,7 +163,7 @@ def run(repo):
 
 
 def main():
-    run(os.environ["GITHUB_REPOSITORY"])
+    run(os.environ["GITHUB_REPOSITORY"], os.environ.get("GITHUB_EVENT_NAME"))
 
 
 if __name__ == "__main__":
