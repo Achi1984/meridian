@@ -29,3 +29,22 @@ matches. Each emitted episode records the exact publication and outcome.
 A short archive slice starts with empty history and cooldown state. Include
 the same warm-up for reproducibility. This model emits research observations.
 Rank-band, order-book and sell/short hypotheses require separate evaluations.
+
+## Prospective observation
+
+Each successful discovery run can publish `spot-discovery-early-warning.json`
+on `paper-dashboard-data` in the same commit as the main report. Match its
+`observedAt` to the current report before using it. When publication sizes
+approach the existing limits the core scanner takes priority and an earlier
+sidecar can remain in the tree. Fetch the commit that changed the matching
+sidecar to establish its publication time.
+
+A `candidate` records a rule match and its inclusive acceptable publication
+window. Until its introducing Git commit exists the candidate is provisional.
+On the next scan, `previousStatus: confirmed` records the original evidence
+commit, its actual availability and the closed candle. This confirmation itself
+first becomes public in the commit containing the confirmation. The report
+observation time and candle close describe the data, not notification delivery.
+Cooldown and stale-candidate rejection use the actual Git timestamp. A missing
+receipt, failed scan or cold start can reduce coverage. The sidecar only
+observes; it is independent of trading signals, orders and watchlist state.
