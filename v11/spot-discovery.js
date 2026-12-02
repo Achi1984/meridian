@@ -25,7 +25,7 @@ function elapsed(ms) {
   if (!Number.isSafeInteger(ms) || ms < 0) return null;
   if (ms < 1000) return ms + ' ms';
   const seconds = Math.floor(ms / 1000);
-  if (seconds < 60) return seconds + ' s';
+  if (seconds < 60) return (ms / 1000).toLocaleString('de-AT', {maximumFractionDigits:3}) + ' s';
   const minutes = Math.floor(seconds / 60);
   if (minutes < 60) return minutes + ' min ' + (seconds % 60) + ' s';
   const hours = Math.floor(minutes / 60);
@@ -118,11 +118,11 @@ export function mountSpotDiscovery(section, {fetchImpl = fetch, now = Date.now,
       for (const holding of holdings) {
         const depth = holding.exitDepth;
         add(group, 'strong', text(holding.assetId));
-        const stamp = clockStamp(depth.sourceTime);
+        const quoteStamp = clockStamp(depth.sourceTime);
         if (depth.status === 'observed' && validAmount(depth.sellableQuantity) &&
-            validAmount(depth.heldQuantity) && stamp && depth.sourceTime <= generatedAt) {
+            validAmount(depth.heldQuantity) && quoteStamp && depth.sourceTime <= generatedAt) {
           add(group, 'p', 'Verkaufbar bei Beobachtung: ' + quantityFormat.format(depth.sellableQuantity) +
-            ' von ' + quantityFormat.format(depth.heldQuantity) + ' · ' + stamp);
+            ' von ' + quantityFormat.format(depth.heldQuantity) + ' · ' + quoteStamp);
           if (validAmount(depth.netProceeds))
             add(group, 'p', 'Netto für die verkaufbare Menge: ' + proceedsFormat.format(depth.netProceeds) + ' USDC');
           if (validAmount(depth.lotDust) && depth.lotDust > 0)
