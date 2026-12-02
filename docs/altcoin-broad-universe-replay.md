@@ -64,7 +64,9 @@ the report, and the report must not postdate the Git committer time. The
 interval observation and five-minute closed bar must be
 at most ten minutes old at publication; the interval cannot predate its close.
 The bar must have finite positive open, close and quote volume. Each bar is
-first-seen in its own publication; later retained bar arrays are never used as
+first-seen in its own publication; an identical bar first seen at an unranked
+publication may become a decision at a later fresh, clean-ranked publication,
+at that later publication time only. Later retained bar arrays are never used as
 decision or outcome evidence. Conflicting duplicate bars are invalidated.
 
 Bands are publication-time rank 1–100, 101–500 and 501–1000, plus unknown.
@@ -124,7 +126,7 @@ at 2026-12-02 06:42:52 UTC through
 at 20:57:16 UTC. The local repository reports itself shallow; this describes
 the observed slice, not proof of complete history or population coverage.
 The [frozen classifier](https://github.com/Achi1984/meridian/tree/98f3b8cd3e36131eca033b3232ca37e74e6f0ea4)
-is from the unmerged #1929 pilot.
+is the #1929 pilot rule.
 
 | Publication-time rank | Rows | Policy excluded | Ambiguous identity | Stale | Unavailable observation | Verified observations | Eligible |
 |---|---:|---:|---:|---:|---:|---:|---:|

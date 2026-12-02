@@ -30,7 +30,7 @@ COUNT_KEYS = (
     "rows", "policyExcluded", "taxonomyUnclassified", "invalidIdentity",
     "previouslySeenAbsent", "ambiguousIdentity", "unavailableObservation",
     "ambiguousPublicationRank", "unavailableRank", "staleObservation",
-    "verifiedObservations", "duplicateBar", "conflictingBar", "unavailableHistory",
+    "verifiedObservations", "rankAmbiguousHistoryBars", "duplicateBar", "conflictingBar", "unavailableHistory",
     "eligible", "rawMatches", "warnings", "falseAlarms", "warningsUnscored",
     "events", "warnedEvents", "missedEvents", "lateOrUncreditedWarnings",
     "outcome_hit", "outcome_miss", "outcome_immature", "outcome_unavailable",
@@ -137,6 +137,7 @@ def outcome(bars, current, publication, cutoff):
 def study(publications):
     history = defaultdict(dict)
     conflicts = defaultdict(set)
+    ranked_decisions = defaultdict(set)
     last_warning = {}
     seen = set()
     opportunities = []
@@ -220,12 +221,17 @@ def study(publications):
                     bars[bar.end] = None
                     conflicts[ident].add(bar.end)
                     c["conflictingBar"] += 1
-                else:
-                    c["duplicateBar"] += 1
-                continue
-            bars[bar.end] = bar
-            if rank_ambiguous or not rank_valid:
-                continue
+                    continue
+                c["duplicateBar"] += 1
+                if rank_ambiguous or not rank_valid or bar.end in ranked_decisions[ident]:
+                    continue
+            else:
+                bars[bar.end] = bar
+                if rank_ambiguous:
+                    c["rankAmbiguousHistoryBars"] += 1
+                if rank_ambiguous or not rank_valid:
+                    continue
+            ranked_decisions[ident].add(bar.end)
             raw = classify([bars.get(bar.end - i * STEP) for i in range(12, -1, -1)])
             if raw is None:
                 c["unavailableHistory"] += 1

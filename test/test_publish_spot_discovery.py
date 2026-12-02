@@ -34,7 +34,12 @@ class Git:
         self.trees[head] = tree
         return head
 
-    def api(self, path):
+    def api(self, path, payload=None):
+        if path == "graphql":
+            assert payload["variables"]["path"] == pub.WARNING
+            return {"data": {"repository": {"ref": {"target": {
+                "oid": self.head, "tree": {"oid": self.head}, "history": {"nodes": []}}}}}}
+
         if "/git/ref/" in path:
             return {"object": {"sha": self.head}}
         if "/git/commits/" in path:

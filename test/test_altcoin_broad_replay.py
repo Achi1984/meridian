@@ -284,6 +284,54 @@ class BroadReplayTest(unittest.TestCase):
         self.assertEqual(result["totals"]["conflictingBar"], 1)
         self.assertEqual(result["warnings"][0]["status"], "conflicted")
 
+    def test_independent_candles_survive_unrelated_rank_ambiguity(self):
+        records = list(publications(warning=True, pump=True))
+        for index in (6, 16):
+            records[index][2]["coverage"]["duplicateIds"] = ["unrelated"]
+        result = replay.study(records)
+        self.assertEqual(result["rankBands"]["unknown"]["rankAmbiguousHistoryBars"], 2)
+        self.assertEqual(result["rankBands"]["unknown"]["eligible"], 0)
+        self.assertEqual([(w["commit"], w["status"]) for w in result["warnings"]], [("12", "hit")])
+        for coverage in ({"duplicateIds": ["example"]}, {"duplicateIds": [None]}):
+            with self.subTest(coverage=coverage):
+                records[6][2]["coverage"].update(coverage)
+                self.assertFalse(replay.study(records)["warnings"])
+
+    def test_clean_duplicate_scores_unranked_bar_once_but_not_conflicts(self):
+        for reason in ("ambiguous", "invalid_rank"):
+            for conflict in (False, True):
+                with self.subTest(reason=reason, conflict=conflict):
+                    records = list(publications(warning=True, pump=True))
+                    original = records[12]
+                    clean_report = copy.deepcopy(original[2])
+                    if reason == "ambiguous":
+                        original[2]["coverage"]["duplicateIds"].append("unrelated")
+                    else:
+                        original[2]["assets"][0]["rank"] = None
+                    followups = []
+                    if conflict:
+                        changed = copy.deepcopy(clean_report)
+                        changed["assets"][0]["intervals"]["fiveMinute"]["closeQuote"] = 103
+                        followups.append(("conflict", original[1] + 1, changed))
+                    followups.extend([
+                        ("clean", original[1] + 2, copy.deepcopy(clean_report)),
+                        ("repeat", original[1] + 3, copy.deepcopy(clean_report)),
+                    ])
+                    records[13:13] = followups
+                    result = replay.study(records)
+                    if conflict:
+                        self.assertEqual(result["warnings"], [])
+                        self.assertEqual(result["totals"]["rawMatches"], 0)
+                        self.assertGreater(result["totals"]["conflictingBar"], 0)
+                    else:
+                        self.assertEqual([(w["commit"], w["status"]) for w in result["warnings"]],
+                                         [("clean", "hit")])
+                        self.assertEqual(result["totals"]["eligible"], 20)
+                        self.assertEqual(result["totals"]["rawMatches"], 1)
+                        self.assertEqual(result["totals"]["duplicateBar"], 2)
+                    self.assertEqual(result["totals"]["rankAmbiguousHistoryBars"],
+                                     int(reason == "ambiguous"))
+
     def test_classifier_thresholds_and_route(self):
         bars = [replay.Bar(i * replay.STEP, 100, 100, 10, ("okx", "ABC-USDT"))
                 for i in range(1, 13)]

@@ -22,6 +22,8 @@ MAX_ARCHIVE_BYTES = 16_000_000
 MAX_HISTORY_BYTES = 256_000_000
 REPORT = "spot-discovery.json"
 BARS = "spot-discovery-bars.json"
+WARNING = "spot-discovery-early-warning.json"
+WARNING_STATE = "altcoinEarlyWarning"
 MAX_REPORT_BYTES = 900_000
 MAX_COMMIT_INPUT_BYTES = 8_000_000
 
@@ -34,14 +36,36 @@ class SourceUnavailable(RuntimeError):
     """The provider failed completely; do not replace the previous report."""
 
 
-def snapshot(repo):
-    head = api(f"repos/{repo}/git/ref/heads/{BRANCH}")["object"]["sha"]
-    tree_id = api(f"repos/{repo}/git/commits/{head}")["tree"]["sha"]
+def snapshot(repo, receipt=None):
+    if receipt is not None:
+        # Resolve the current head/tree and the last pilot receipt in one request.
+        # An unrelated dashboard commit cannot move the pilot's historical clock.
+        owner, name = repo.split("/", 1)
+        query = """query($owner:String!,$name:String!,$ref:String!,$path:String!){
+          repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{... on Commit{
+            oid tree{oid} history(first:1,path:$path){nodes{oid committedDate}}
+          }}}}}"""
+        try:
+            target = api("graphql", payload={"query": query, "variables": {
+                "owner": owner, "name": name, "ref": "refs/heads/" + BRANCH, "path": WARNING
+            }})["data"]["repository"]["ref"]["target"]
+            head, tree_id = target["oid"], target["tree"]["oid"]
+            nodes = target["history"]["nodes"]
+            if nodes:
+                stamp = parse(nodes[0]["committedDate"])
+                if stamp is None:
+                    raise ValueError("invalid pilot receipt time")
+                receipt.append((nodes[0]["oid"], int(stamp.timestamp() * 1000)))
+        except (subprocess.CalledProcessError, KeyError, ValueError, TypeError):
+            return snapshot(repo)
+    else:
+        head = api(f"repos/{repo}/git/ref/heads/{BRANCH}")["object"]["sha"]
+        tree_id = api(f"repos/{repo}/git/commits/{head}")["tree"]["sha"]
     tree = api(f"repos/{repo}/git/trees/{tree_id}")
     if tree.get("truncated") is not False:
         raise ValueError("incomplete dashboard tree")
     entries = {item["path"]: item for item in tree["tree"]
-               if item["path"] in (STATE, STATE_GZ, REPORT, BARS)
+               if item["path"] in (STATE, STATE_GZ, REPORT, BARS, WARNING)
                or item["path"].startswith(ARCHIVE_PREFIX)}
     for item in entries.values():
         if item["type"] != "blob" or item["mode"] != "100644":
@@ -102,7 +126,8 @@ def snapshot(repo):
             or parse(state.get("updatedAt")) is None):
         raise ValueError("invalid discovery state")
     source = (state_path, entries[state_path]["sha"], entries[REPORT]["sha"],
-              entries[BARS]["sha"] if BARS in entries else None)
+              entries[BARS]["sha"] if BARS in entries else None,
+              entries[WARNING]["sha"] if WARNING in entries else None)
     return head, source, state
 
 
@@ -130,7 +155,7 @@ def payload_size(contents):
     return sum(4 * ((len(value) + 2) // 3) for value in contents.values())
 
 
-def prepare_state(state):
+def prepare_state(state, *, archive_names=None):
     """Content-address event chunks so unchanged history is never republished."""
     signals = state["signals"]
     archives = {}
@@ -145,11 +170,19 @@ def prepare_state(state):
         name = archive_name(data)
         archives[name] = data
         names.append(name)
+    if total > MAX_HISTORY_BYTES:
+        raise ValueError("discovery state exceeds decoded safety limit")
+    if archive_names is not None:
+        archive_names.extend(names)
+    return encode_envelope(state, names), archives
+
+
+def encode_envelope(state, names):
     current = {key: value for key, value in state.items() if key != "signals"}
     envelope = encoded({"format": 1, "state": current, "archives": names})
-    if len(envelope) > MAX_STATE_BYTES or total > MAX_HISTORY_BYTES:
+    if len(envelope) > MAX_STATE_BYTES:
         raise ValueError("discovery state exceeds decoded safety limit")
-    return gzip.compress(envelope, compresslevel=6, mtime=0), archives
+    return gzip.compress(envelope, compresslevel=6, mtime=0)
 
 
 def tree_entries(repo, head):
@@ -171,7 +204,7 @@ def existing_archives(repo, head, archives, entries=None):
     return set(entries)
 
 
-def publish_with_retry(repo, head, source, contents, headline, deletions=(), required_archives=None):
+def publish_with_retry(repo, head, source, contents, headline, deletions=(), required_archives=None, fallback=None):
     for attempt in range(5):
         delete = list(deletions)
         if required_archives is not None:
@@ -185,7 +218,10 @@ def publish_with_retry(repo, head, source, contents, headline, deletions=(), req
                     delete.append(name)
         elif headline == "Stage discovery event archives":
             existing_archives(repo, head, contents)
-        if payload_size(contents) + len(encoded([{"path": name} for name in delete])) > MAX_COMMIT_INPUT_BYTES:
+        delete_size = len(encoded([{"path": name} for name in delete]))
+        if fallback is not None and payload_size(contents) + delete_size > MAX_COMMIT_INPUT_BYTES:
+            contents = fallback()
+        if payload_size(contents) + delete_size > MAX_COMMIT_INPUT_BYTES:
             raise ValueError("discovery commit payload exceeds configured safety limit")
         try:
             if delete:
@@ -334,7 +370,8 @@ def publication_slot(created_at, requested=""):
 
 
 def run(repo, slot=None):
-    head, source, state = snapshot(repo)
+    receipt = []
+    head, source, state = snapshot(repo, receipt)
     if slot is not None and state is not None and state.get("publicationSlotMs", -1) >= slot:
         print("Discovery already published for this slot or a later slot", file=sys.stderr)
         return head
@@ -362,20 +399,55 @@ def run(repo, slot=None):
     if slot is not None:
         state["publicationSlotMs"] = slot
         report["publicationSlotMs"] = slot
+    prior_warning = state.pop(WARNING_STATE, None)
+    warning = None
+    try:
+        from altcoin_forward_warning import forward
+        warning_state, warning = forward(report, prior_warning, receipt[0] if receipt else None)
+    except Exception as error:
+        # The independent shadow experiment must never block the core snapshot.
+        print("Early warning unavailable:", type(error).__name__, file=sys.stderr)
+        # Drop pending evidence because the next receipt will refer to this failure.
+        # A full hour's hold covers an ambiguous preceding warning after restart.
+        warning_state = {"observedMs": int(now.timestamp() * 1000), "reset": True}
+        warning = {"mode": "observe_only", "observedAt": report["observedAt"], "status": "unavailable"}
     bars = public_observations(report)
     state["updatedAt"] = now.isoformat().replace("+00:00", "Z")
     public = encoded(report)
     if len(public) > MAX_REPORT_BYTES:
         raise ValueError("public snapshot exceeds safe contents API limit")
-    state_data, archives = prepare_state(state)
+    state[WARNING_STATE] = warning_state
+    archive_names = []
+    try:
+        state_data, archives = prepare_state(state, archive_names=archive_names)
+    except ValueError:
+        if WARNING_STATE not in state:
+            raise
+        state.pop(WARNING_STATE)
+        archive_names.clear()
+        state_data, archives = prepare_state(state, archive_names=archive_names)
+        warning = None
     data = {REPORT: public, STATE_GZ: state_data}
     if bars:
         bar_data = encoded(bars)
         if len(bar_data) > MAX_REPORT_BYTES:
             raise ValueError("bar coverage snapshot exceeds safe contents API limit")
         data[BARS] = bar_data
+    if warning:
+        data[WARNING] = encoded(warning)
+
+    def core_only():
+        # Reuse the ordered archive references, including repeated chunk hashes.
+        core = {name: content for name, content in data.items() if name != WARNING}
+        if WARNING_STATE in state:
+            core_state = {key: val for key, val in state.items() if key != WARNING_STATE}
+            core[STATE_GZ] = encode_envelope(core_state, archive_names)
+        return core
+
     if payload_size(data) > MAX_COMMIT_INPUT_BYTES:
-        raise ValueError("discovery commit payload exceeds configured safety limit")
+        data = core_only()
+        if payload_size(data) > MAX_COMMIT_INPUT_BYTES:
+            raise ValueError("discovery commit payload exceeds configured safety limit")
     present = existing_archives(repo, head, archives) if archives else set()
     batch = {}
     for name, content in archives.items():
@@ -391,7 +463,7 @@ def run(repo, slot=None):
         head = publish_with_retry(repo, head, source, batch, "Stage discovery event archives")
     return publish_with_retry(repo, head, source, data, "Update cross-chain discovery snapshot",
                               deletions=(STATE,) if source and source[0] == STATE else (),
-                              required_archives=archives)
+                              required_archives=archives, fallback=core_only)
 
 
 if __name__ == "__main__":
