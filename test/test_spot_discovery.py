@@ -166,12 +166,6 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(report["assets"][0]["entry"], "baseline")
         self.assertEqual(report["coverage"]["priceFreshness"],
                          {"current": 993, "stale": 1, "unknown": 6})
-        for asset in report["assets"][:5]:
-            self.assertEqual(asset["priceFreshness"], "unknown", asset["id"])
-        self.assertEqual(next(a for a in report["assets"] if a["id"] == "coin-261")["priceFreshness"],
-                         "stale")
-        self.assertEqual(next(a for a in report["assets"] if a["id"] == "coin-505")["priceFreshness"],
-                         "unknown")
 
         incomplete = pages()
         incomplete[3] = incomplete[3][:-1]

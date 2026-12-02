@@ -64,9 +64,7 @@ def rank_coverage(rows, coverage, now):
     )
     coverage["rankCoverage"] = {
         "status": "complete" if complete else ("partial" if rows else "unavailable"),
-        "expectedAssets": 1000,
         "observedAssets": len(rows),
-        "uniqueRanks": len(set(rank for rank in ranks if type(rank) is int)),
     }
     return complete
 
@@ -397,6 +395,7 @@ def build(rows, coverage, observations, state, now):
     if type(btc) not in (int, float) or not math.isfinite(btc):
         btc = None
     output = []
+    freshness_counts = Counter()
     for row in sorted(rows, key=lambda r: r["market_cap_rank"]):
         ident, rank = row["id"], row["market_cap_rank"]
         seen.add(ident)
@@ -437,6 +436,7 @@ def build(rows, coverage, observations, state, now):
         price_freshness = "unknown"
         if price is not None and price > 0 and stamp is not None:
             price_freshness = "current" if fresh else "stale"
+        freshness_counts[price_freshness] += 1
         relative = change - btc if row_usable and type(change) in (int, float) and math.isfinite(change) and btc is not None else None
         metrics = {"priceUsd": price, "volume24hUsd": number(row.get("total_volume")),
                    "marketCapUsd": number(row.get("market_cap")), "liquidityUsd": None,
@@ -532,7 +532,7 @@ def build(rows, coverage, observations, state, now):
                        "band": band, "reason": reason, "entry": entry, "observedAt": row.get("last_updated"),
                        "rankObservedAt": row["_pageObservedAt"],
                        "listingAt": None, "listingStatus": "unknown", "metrics": metrics, "intervals": interval,
-                       "persistenceDays": len(history), "fresh": fresh, "priceFreshness": price_freshness,
+                       "persistenceDays": len(history), "fresh": fresh,
                        "wrapperIdentity": "unverified", "rankMovement": rank_movement,
                        "rankMovementReferenceAt": earlier.get("rankObservedAt") if earlier else None,
                        "emerging": emerging, "renewedStrength": renewed,
@@ -560,7 +560,6 @@ def build(rows, coverage, observations, state, now):
         by_band[band] = {"eligible": len(group), "available": count, "unavailable": len(group) - count}
     coverage["interval"] = {"eligible": len(top), "available": available, "unavailable": len(top)-available,
                             "byBand": by_band}
-    freshness_counts = Counter(asset["priceFreshness"] for asset in output)
     coverage["priceFreshness"] = {status: freshness_counts[status]
                                   for status in ("current", "stale", "unknown")}
     report = {"schemaVersion": 1, "observedAt": iso(now) if rows else None,
