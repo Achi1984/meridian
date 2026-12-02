@@ -221,7 +221,7 @@ class PublisherTests(unittest.TestCase):
         git = Git({pub.STATE_GZ: envelope, pub.REPORT: b"{}", **archives})
         day = start
 
-        def fake_intervals(client, rows, current):
+        def fake_intervals(client, rows, current, **kwargs):
             end = int(day.timestamp() * 1000) // 300000 * 300000
             series, markets, observations = {}, {}, {}
             for item in rows[:100]:
