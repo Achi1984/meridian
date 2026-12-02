@@ -179,7 +179,7 @@ test('paper liquidity shows per-arm dated, partial net proceeds and elapsed wait
   assert.match(f.section.textContent,/Rest unter Losgröße: 0,000000001/);
   assert.match(f.section.textContent,/Verkauf ausstehend seit 2 min 0 s/);
   assert.match(f.section.textContent,/Nettoerlös: 96,25 USDC/);
-  assert.match(f.section.textContent,/ausreichenden Kaufgebot: 4 s/);
+  assert.match(f.section.textContent,/ausreichenden Kaufgebot: 4,5 s/);
   assert.match(f.section.textContent,/Bis zum Paper-Verkauf: 1 min 2 s/);
   assert.doesNotMatch(f.section.textContent,/30 Tage · Verkauf/);
 });
