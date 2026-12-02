@@ -121,6 +121,19 @@ test('legacy scanner snapshots keep unknown rank and price coverage explicit',as
   assert.match(f.section.textContent,/Scanner · Rangabdeckung nicht verfügbar · Snapshot-Preise: aktuell nicht verfügbar · veraltet nicht verfügbar · unbekannt nicht verfügbar/);
 });
 
+test('interval sample uses actual band sizes and preserves unknown coverage',async()=>{
+  const partial=report(), legacy=report(), malformed=report();
+  partial.coverage.interval.byBand={top500:{available:0,eligible:387},top1000:{available:3,eligible:499}};
+  malformed.coverage.interval.byBand={top500:{available:4,eligible:2},top1000:{available:0,eligible:0}};
+  const f=fixture([response(partial),response(legacy),response(malformed)]);
+  await f.refresh();
+  assert.match(f.section.textContent,/Intervall-Stichprobe im Snapshot · Rang 101–500: 0 von 387 · Rang 501–1.000: 3 von 499/);
+  await f.refresh();
+  assert.match(f.section.textContent,/Rang 101–500: unbekannt · Rang 501–1.000: unbekannt/);
+  await f.refresh();
+  assert.match(f.section.textContent,/Rang 101–500: unbekannt · Rang 501–1.000: 0 von 0/);
+});
+
 test('daily-history summary uses producer thresholds and actual partial-snapshot rows',async()=>{
   const data=report();
   data.coverage.uniqueAssets=999;
