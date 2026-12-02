@@ -688,3 +688,54 @@ test("host archives long-run detection history and reloads it under bounded GitH
     row.path === "emerging-spot-paper-state.json").body.ledgerArchives,
   storedState.ledgerArchives);
 });
+
+test("partial exit depth is valued only for its sellable lots; late recovery exposes measured wait", () => {
+  const event = detection();
+  const baseline = advanceForwardPaper({snapshot: snapshot("1", 1_000, [event]), now: 1_200});
+  assert.equal(baseline.report.arms.hold7.lastExit, null);
+  assert.deepEqual(baseline.report.arms.hold7.holdings, []);
+  const opened = applyQuote(baseline.state, event, 2_000);
+  const position = opened.state.arms.hold7.positions[0];
+  const due = position.enteredAt + 7 * DAY;
+  const partial = applyQuote(opened.state, event, due, {bids: [[9.9, 2], [9.8, 1]]});
+  const holding = partial.report.arms.hold7.holdings[0];
+  const sale = holding.exitDepth;
+  assert.equal(sale.heldQuantity, position.quantity);
+  assert.equal(sale.sellableQuantity, 3);
+  assert.equal(sale.fullSize, false);
+  assert.equal(sale.reason, "insufficient_full_size_bid");
+  assert.equal(sale.lotDust, 0);
+  assert.equal(sale.netProceeds, (9.9 * 2 + 9.8) * (1 - 0.002));
+  assert.equal(partial.report.arms.hold7.netEquity, null);
+  assert.equal(partial.report.arms.hold7.closed, 0);
+  assert.equal(partial.report.pendingExits[0].rightCensored, true);
+  assert.equal(partial.report.pendingExits[0].waitingMs, 200);
+  const unavailable = applyQuote(partial.state, event, due + 4_000, {
+    status: "unavailable", reasonCode: "no_verified_okx_usdc_market"});
+  assert.equal(unavailable.report.arms.hold7.holdings[0].exitDepth.sellableQuantity, null);
+  assert.equal(unavailable.report.arms.hold7.holdings[0].exitDepth.reason, "no_verified_okx_usdc_market");
+  const recovered = applyQuote(unavailable.state, event, due + 6_000);
+  const exit = recovered.report.arms.hold7.lastExit;
+  assert.equal(exit.firstSufficientBidReceivedAt, due + 6_100);
+  assert.equal(exit.bidDelayMs, 6_100);
+  assert.equal(exit.fillDelayMs, 6_200);
+  assert.equal(exit.previousGapReason, "no_verified_okx_usdc_market");
+  assert.equal(exit.rightCensored, false);
+  assert.equal(recovered.report.arms.hold7.closed, 1);
+  assert.deepEqual(recovered.state.journal.find(x => x.type === "paper_exit").exitTiming.dueAt, due);
+});
+
+test("exit-depth distinguishes dust from missing bids and expires old observations", () => {
+  const event = detection();
+  const initial = advanceForwardPaper({snapshot: snapshot("1", 1_000, [event]), now: 1_100});
+  const opened = applyQuote(initial.state, event, 2_000);
+  const dust = applyQuote(opened.state, event, 2_500, {stepSize: 1, minimumQuantity: 1});
+  const data = dust.report.arms.hold7.holdings[0].exitDepth;
+  assert.equal(data.reason, "untradeable_lot_dust");
+  assert.equal(data.sellableQuantity, Math.floor(data.heldQuantity));
+  assert.equal(data.lotDust, data.heldQuantity - data.sellableQuantity);
+  assert.equal(dust.report.arms.hold7.netEquity, null);
+  const stale = advanceForwardPaper({state: dust.state, now: 30_000}).report.arms.hold7.holdings[0];
+  assert.equal(stale.exitDepth.reason, "stale_quote");
+  assert.equal(stale.exitDepth.netProceeds, null);
+});
