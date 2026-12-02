@@ -14,13 +14,13 @@
   "counts": {
     "eligibleActions": 0,
     "expectedDecisions": 2,
-    "idleDecisions": 0,
+    "idleDecisions": 1,
     "matchedActions": 0,
     "missedSlots": 1,
     "partialCoverage": 0,
     "unresolvedDecisions": 2,
     "unresolvedQuotes": 1,
-    "unresolvedReferences": 2,
+    "unresolvedReferences": 1,
     "validPairs": 1,
     "zeroUsableDepth": 0
   },
@@ -28,6 +28,7 @@
   "label": "Prospective public OKX paper top-of-book observation \u2014 not fills or PnL",
   "slots": [
     {
+      "action": "idle",
       "observation": "missed",
       "slot": 1796173200000
     },
