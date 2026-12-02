@@ -17,6 +17,9 @@ Contract: events have strictly increasing UTC epoch milliseconds; signals carry
 canonical asset and market IDs, firstSignalAt equal to event time, rank 1–1000,
 and cohort recent_issue or older_breakout. These labels must be independently
 established by the discovery feed; the engine does not infer listing dates.
+The signal and quote are assumed jointly observable at the event time, with no
+modeled execution delay. A market ID may map to only one asset in a replay,
+avoiding duplicate use of its quoted depth within one arm.
 Every signal is consumed only once even if rejected. Quotes are event-time
 observations with USD bid/ask and available base-asset bidSize/askSize. Null
 denotes missing data; status is active, illiquid or delisted. No ranked-universe

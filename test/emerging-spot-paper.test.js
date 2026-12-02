@@ -78,4 +78,23 @@ test('rejects future-dated, out-of-order, non-fixture and crossed inputs', () =>
   assert.throws(() => run([event(1), event(1)]), /chronological/);
   assert.throws(() => replay({schema: CONTRACT, source: 'live', events: [event(0)]}), /fixture/);
   assert.throws(() => run([event(0, [], [quote('a', 11, 10)])]), /Crossed/);
+  assert.throws(() => run([event(0, [{...signal('a', 0), type: 'exit'}])]), /Invalid first signal/);
+  assert.throws(() => run([event(0, [signal('a', 0), {...signal('b', 0), market: 'a'}])]), /Market identity/);
+  assert.throws(() => run([event(0, [], [quote('a', 1e-100, 1)])]), /Invalid bid/);
+});
+
+test('gross and net cash reconcile with modeled fills and invalid marks recover only on new bids', () => {
+  const r = run([
+    event(0, [signal('a', 0)], [quote('a'), btc()]),
+    event(DAY, [], [quote('a', null, 10, 'active', null), btc()]),
+    event(2 * DAY, [], [btc()]),
+    event(7 * DAY, [], [quote('a', 12, 12), btc()])
+  ]);
+  const entry = r.journal.find(x => x.type === 'paired_entry');
+  const exit = r.arms.hold7.closed[0];
+  assert.ok(Math.abs(exit.grossPnl - (entry.quantity * 12 - entry.raw)) < 1e-7);
+  assert.ok(Math.abs(exit.netPnl - (entry.quantity * 12 * 0.999 * 0.999 - 100)) < 1e-7);
+  assert.ok(Math.abs(r.arms.hold7.netEquity - (1000 + exit.netPnl)) < 1e-7);
+  assert.ok(Math.abs(r.arms.hold7.grossEquity - (1000 + exit.grossPnl)) < 1e-7);
+  assert.equal(r.arms.hold7.drawdownCoverage, 'partial');
 });
