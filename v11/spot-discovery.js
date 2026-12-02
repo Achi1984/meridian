@@ -29,13 +29,18 @@ function emergingCoverage(assets, min, max) {
 }
 function signalSummary(report) {
   const included = report.signals.length, total = report.signalCount;
+  const invalid = report.signals.filter(signal => !signal || typeof signal !== 'object' ||
+    Array.isArray(signal) || typeof signal.id !== 'string' || !signal.id.trim() ||
+    typeof signal.type !== 'string' || !signal.type.trim()).length;
+  const dataStatus = invalid ? ' · Einträge unvollständig oder ungültig: ' + invalid : '';
+  const scope = 'Signalhistorie (alle Typen und Ränge) · ';
   if (!Number.isSafeInteger(total) || total < 0)
-    return 'Signalanzahl unbekannt · im Snapshot enthalten: ' + included;
+    return scope + 'Signalanzahl unbekannt · im Snapshot enthalten: ' + included + dataStatus;
   if (total < included)
-    return 'Signalanzahl widersprüchlich · gemeldet: ' + total + ' · enthalten: ' + included;
+    return scope + 'Signalanzahl widersprüchlich · gemeldet: ' + total + ' · enthalten: ' + included + dataStatus;
   if (total > included)
-    return 'Signale gemeldet: ' + total + ' · enthalten: ' + included + ' · Signalliste unvollständig';
-  return 'Signale gemeldet: ' + total + ' · Signalliste vollständig';
+    return scope + 'Signale gemeldet: ' + total + ' · enthalten: ' + included + ' · Signalliste unvollständig' + dataStatus;
+  return scope + 'Signale gemeldet: ' + total + ' · Anzahl vollständig' + dataStatus;
 }
 const number = value => typeof value === 'number' && Number.isFinite(value)
   ? value.toLocaleString('de-AT', {maximumFractionDigits:8}) : 'nicht verfügbar';

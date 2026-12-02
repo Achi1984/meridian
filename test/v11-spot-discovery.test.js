@@ -185,9 +185,11 @@ test('emerging readiness uses outcomes and present ranks, not history days',asyn
 
 test('signal totals distinguish zero, truncated, unknown and contradictory lists',async()=>{
   const cases=[
-    [0, [], /Signale gemeldet: 0 · Signalliste vollständig/],
+    [0, [], /Signalhistorie \(alle Typen und Ränge\) · Signale gemeldet: 0 · Anzahl vollständig/],
     [5, [], /Signale gemeldet: 5 · enthalten: 0 · Signalliste unvollständig/],
     [5, [{}], /Signale gemeldet: 5 · enthalten: 1 · Signalliste unvollständig/],
+    [1, [null], /Signale gemeldet: 1 · Anzahl vollständig · Einträge unvollständig oder ungültig: 1/],
+    [1, [{id:'a',type:'breakout'}], /Signale gemeldet: 1 · Anzahl vollständig/],
     [undefined, [], /Signalanzahl unbekannt · im Snapshot enthalten: 0/],
     [null, [{}], /Signalanzahl unbekannt · im Snapshot enthalten: 1/],
     [0, [{}], /Signalanzahl widersprüchlich · gemeldet: 0 · enthalten: 1/]
