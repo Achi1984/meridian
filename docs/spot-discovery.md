@@ -200,6 +200,48 @@ match the main snapshot. Under payload pressure the scanner keeps the core
 publication and resets the optional observer state; details and evidence
 semantics are in `docs/altcoin-early-warning.md`.
 
+### Offline first-sample outcome report
+
+With the required `paper-dashboard-data` history already present locally, run
+the outcome report against an immutable full commit SHA:
+
+```sh
+python3 scripts/research/first_sample_outcomes.py \
+  --repo /path/to/local/meridian \
+  --revision <full-paper-dashboard-data-commit-sha> \
+  --limit 153
+```
+
+The command reads pinned local Git objects. The limit counts scanner report
+commits. A screening and its receipt must come from newly published sidecars
+bound to the state and report in the same commit. Later scanner reports can
+supply direct closes even if the optional sidecar was omitted. The report
+checks identities and rank ambiguities across the full snapshot before
+retaining evidence for the screened assets.
+
+Only receipt-verified controls and confirmed warnings enter the outcome
+cohorts. The original verified close, screening time, introducing commit,
+receipt check and public confirmation are recorded separately. Both hit and
+miss require the twelve subsequent five-minute closes and sixty minutes from
+the original publication. A hit reaches at least 110% of its reference close.
+The outcome and its availability as a member of its cohort have separate
+timestamps. Missing closes, unresolved receipts and overlapping windows
+remain visible in the report. Windows in the same asset and route with
+overlapping horizons share a group.
+
+A later refresh can provide earlier closes from a verified same-route history.
+The separate delayed research result identifies the first publication that
+completes this evidence. Screening and execution times always refer to the
+information available at the time. This report generates no fills or orders.
+
+At frozen dashboard commit `baef127e86ecd57cbde3df2a613816c61b6d69cb`
+(`--limit 5`), five scans produced two confirmed no-match controls in each
+rank band. DASH, rank 102, had insufficient volume evidence. All four
+control windows were immature, with zero verified subsequent closes at the
+cutoff. The first window would mature at 05:51:45 UTC on 3 December 2026.
+There were zero confirmed warnings and zero resolved outcomes. The hit rate
+is undefined at this cutoff.
+
 The synthetic 1,000-mapping fixture (including publication slot and production
 coverage metadata) makes 103 requests and produces a 900,800-byte primary
 report before the pilot. With the pilot it makes 104 requests: one additional
