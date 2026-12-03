@@ -277,3 +277,33 @@ this run has no prospective-validation observations. These are coverage
 limitations, not evidence that either rule misses or underperforms. The full per-row decisions, exclusions and archive pins are in
 [`research/results/altcoin-sustained-momentum-20261203.json.gz`](../research/results/altcoin-sustained-momentum-20261203.json.gz).
 Use `gzip -dc` to read the file, or add `--summary` to the CLI to produce a compact report.
+
+#### GitHub Actions report for Scout
+
+On the default branch, open **Actions → Top-100 breakout vs sustained-momentum
+comparison → Run workflow**. Leave `revision` empty to resolve the current
+`paper-dashboard-data` tip once, or provide a full lowercase 40-character
+commit SHA to reproduce a pinned snapshot. The workflow runs the focused
+regressions, downloads only the bounded public report/state objects, and
+executes the same offline scorer without editing its JSON output. The German
+job summary shows Vienna timestamps and only the independent post-freeze
+cohort; ALGO and the historical unpaired diagnostic are not counted as
+independent evidence. It also distinguishes raw matches, cooldown warnings,
+mature outcomes and unknown outcomes, and flags missing BTC coverage and
+undefined hit rates.
+
+Download the run-scoped `top100-sustained-momentum-<run id>-<attempt>` artifact
+for the machine-readable scorer JSON and Markdown summary (retained for 35
+days). This workflow is manual only, has `contents: read` permission, and makes
+no market-data requests or order calls. For local output generation after
+acquiring the bounded archive with
+[`first_sample_acquire.py`](../scripts/research/first_sample_acquire.py), run:
+
+```sh
+python3 scripts/research/altcoin_sustained_momentum.py \
+  --repo /path/to/bounded-archive --revision <full-data-commit-sha> --limit 153 \
+  > /tmp/top100-sustained-momentum-comparison.json
+python3 scripts/research/altcoin_sustained_momentum_summary.py \
+  --input /tmp/top100-sustained-momentum-comparison.json \
+  --output /tmp/top100-sustained-momentum-summary.md
+```
