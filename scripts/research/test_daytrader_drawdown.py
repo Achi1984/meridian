@@ -1,10 +1,15 @@
 import unittest
 from datetime import datetime
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
 from zoneinfo import ZoneInfo
 
 from daytrader_drawdown import (
-    MAX_SNAPSHOTS, dashboard_report, history_point, publish_dashboard,
-    versioned_history,
+    MAX_SNAPSHOTS, dashboard_report, history_point, input_digest,
+    publish_dashboard, versioned_history,
 )
 
 
@@ -142,7 +147,9 @@ class DaytraderDashboardTests(unittest.TestCase):
         self.assertEqual(result["status"], "unavailable")
         self.assertEqual(result["reason"], "conflicting valuations")
         self.assertIsNone(result["usdt"])
-        self.assertEqual(result["valuationCount"], 1)
+        self.assertEqual(result["valuationCount"], 0)
+        self.assertEqual(result["unvaluedSnapshots"], 2)
+        self.assertEqual(result["sourceRevisions"], ["1" * 40, "2" * 40])
 
     def test_campaign_reset_and_day_change_do_not_mix_drawdown_history(self):
         first = millis("2026-12-03T10:00:10")
@@ -176,8 +183,80 @@ class DaytraderDashboardTests(unittest.TestCase):
         current = snapshot(at + (MAX_SNAPSHOTS + 5) * 60_000)
         bounded = versioned_history(prior, None, current, REVISION)
         self.assertEqual(len(bounded), MAX_SNAPSHOTS)
-        with self.assertRaisesRegex(ValueError, "full lowercase Git SHA"):
+        with self.assertRaisesRegex(ValueError, "lowercase SHA-1 or SHA-256"):
             versioned_history({}, None, current, "main")
+
+    def test_repeat_publications_are_deduplicated_before_history_cap(self):
+        first_at = millis("2026-12-03T10:00:10")
+        last_at = millis("2026-12-03T10:30:10")
+        first = snapshot(first_at, "1", position=open_position(first_at, "0.5"))
+        latest = snapshot(last_at, "1", position=open_position(last_at, "-0.744268"))
+        first_revision = "1" * 40
+        current = {"daytraderHistory": [history_point(first_revision, first)]}
+
+        for _ in range(100):
+            current = publish_dashboard(current, "2" * 40, first)
+        current = publish_dashboard(current, "3" * 40, latest)
+
+        history = current["daytraderHistory"]
+        report = current["daytraderDashboard"]["observedDrawdown"]
+        self.assertEqual(len(history), 2)
+        self.assertEqual(history[0]["revision"], first_revision)
+        self.assertEqual(
+            history[-1]["revision"],
+            current["daytraderProvenance"]["inputDigest"],
+        )
+        self.assertEqual(
+            report["sourceRevisions"],
+            [first_revision, current["daytraderProvenance"]["inputDigest"]],
+        )
+        self.assertEqual((report["status"], report["usdt"]), ("available", "1.244268"))
+        self.assertEqual(report["valuationCount"], 2)
+        self.assertEqual(report["largestGapMs"], 1_800_000)
+
+    def test_publication_digest_excludes_derived_fields_and_pins_prior_revision(self):
+        at = millis("2026-12-03T10:00:10")
+        current = snapshot(at, "1", position=open_position(at, "0.5"))
+        prior_revision = "f" * 40
+        published = publish_dashboard({}, prior_revision, current)
+
+        self.assertEqual(published["daytraderProvenance"]["priorRevision"], prior_revision)
+        self.assertEqual(published["daytraderProvenance"]["inputDigest"], input_digest(current))
+        self.assertEqual(published["daytraderHistory"][0]["revision"], input_digest(current))
+        self.assertEqual(input_digest(published), input_digest(current))
+
+    def test_cli_builds_single_enriched_publication_from_json_fixtures(self):
+        at = millis("2026-12-03T10:00:10")
+        raw = snapshot(at, "1", position=open_position(at, "0.5"))
+        prior = {"asOf": at - 900_000, "marketTrend": raw["marketTrend"]}
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "prior.json").write_text(json.dumps(prior))
+            (root / "raw.json").write_text(json.dumps(raw))
+            output = root / "publication.json"
+            command = [
+                sys.executable, str(Path(__file__).with_name("daytrader_drawdown.py")),
+                "--prior", str(root / "prior.json"), "--prior-revision", "f" * 40,
+                "--snapshot", str(root / "raw.json"), "--output", str(output),
+            ]
+            subprocess.run(command, check=True, capture_output=True, text=True)
+            result = json.loads(output.read_text())
+
+        self.assertEqual(result["daytraderProvenance"]["priorRevision"], "f" * 40)
+        self.assertEqual(result["daytraderProvenance"]["inputDigest"], input_digest(raw))
+        self.assertIn("daytraderDashboard", result)
+        self.assertEqual(len(result["daytraderHistory"]), 2)
+
+    def test_workflow_prepares_pinned_fixture_before_one_atomic_branch_update(self):
+        workflow = (Path(__file__).parents[2] / ".github/workflows/short-radar.yml").read_text()
+        publish = workflow.split("          publish() {", 1)[1].split(
+            "          wait_for_exits() {", 1)[0]
+
+        self.assertEqual(publish.count('gh api -X PUT "$api"'), 1)
+        self.assertLess(publish.index("daytrader_drawdown.py"), publish.index('gh api -X PUT "$api"'))
+        self.assertIn('--prior-revision "$(cat prior-commit-sha)"', publish)
+        self.assertIn("{branch:$branch", publish)
+        self.assertIn("content:($report|@base64)", publish)
 
 
 if __name__ == "__main__":

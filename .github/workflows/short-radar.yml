@@ -45,30 +45,18 @@ jobs:
               echo '::error::Radar state changed since it was read; refusing to overwrite it'
               return 1
             fi
-            response=$(jq -n --arg branch "$branch" --arg sha "$expected" --rawfile report report.json \
-              '{branch:$branch,message:"Update futures radar",content:($report|@base64)} + (if $sha == "" then {} else {sha:$sha} end)' \
-              | gh api -X PUT "$api" --input -)
+            python scripts/research/daytrader_drawdown.py --prior prior.json \
+              --prior-revision "$(cat prior-commit-sha)" --snapshot report.json \
+              --output report.json
+            payload=$(jq -n --arg branch "$branch" --arg sha "$expected" --rawfile report report.json \
+              '{branch:$branch,message:"Update futures radar and Daytrader dashboard",content:($report|@base64)} + (if $sha == "" then {} else {sha:$sha} end)')
+            response=$(gh api -X PUT "$api" --input - <<<"$payload")
             sha=$(jq -r '.content.sha // empty' <<<"$response")
             test -n "$sha"
             revision=$(jq -r '.commit.sha // empty' <<<"$response")
             test -n "$revision"
             published=$(jq -r '.commit.committer.date // empty' <<<"$response")
             test -n "$published"
-            if python scripts/research/daytrader_drawdown.py --prior prior.json \
-              --prior-revision "$(cat prior-commit-sha)" --snapshot report.json \
-              --snapshot-revision "$revision" --output report.json; then
-              response=$(jq -n --arg branch "$branch" --arg sha "$sha" --rawfile report report.json \
-                '{branch:$branch,message:"Publish Daytrader dashboard metrics",content:($report|@base64),sha:$sha}' \
-                | gh api -X PUT "$api" --input -)
-              sha=$(jq -r '.content.sha // empty' <<<"$response")
-              test -n "$sha"
-              revision=$(jq -r '.commit.sha // empty' <<<"$response")
-              test -n "$revision"
-              published=$(jq -r '.commit.committer.date // empty' <<<"$response")
-              test -n "$published"
-            else
-              echo '::warning::Daytrader dashboard metrics unavailable; raw radar snapshot remains published'
-            fi
             printf '%s' "$sha" > prior.sha
             printf '%s' "$revision" > prior-commit-sha
             date -u -d "$published" +%s000 > prior-published-ms

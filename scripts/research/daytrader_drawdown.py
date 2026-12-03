@@ -8,6 +8,7 @@ starting capital and intrabar extremes are outside the journal.
 import argparse
 from datetime import date
 from decimal import Decimal
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -19,7 +20,15 @@ from fib_daytrader_snapshot import (
 
 BAR_MS = 15 * 60 * 1000
 MAX_SNAPSHOTS = 96
-REVISION_RE = re.compile(r"[0-9a-f]{40}\Z")
+EVIDENCE_SHA_RE = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})\Z")
+GIT_SHA_RE = re.compile(r"[0-9a-f]{40}\Z")
+DERIVED_FIELDS = {"daytraderHistory", "daytraderDashboard", "daytraderProvenance"}
+
+
+def input_digest(snapshot):
+    source = {key: value for key, value in snapshot.items() if key not in DERIVED_FIELDS}
+    encoded = json.dumps(source, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+    return hashlib.sha256(encoded).hexdigest()
 
 
 def observation(snapshot):
@@ -139,7 +148,7 @@ def versioned_history(prior, prior_revision, current, current_revision):
     if not isinstance(history, list):
         history = []
         prior_as_of = timestamp(prior.get("asOf")) if isinstance(prior, dict) else None
-        if prior_as_of and REVISION_RE.fullmatch(prior_revision or ""):
+        if prior_as_of and GIT_SHA_RE.fullmatch(prior_revision or ""):
             history.append(history_point(prior_revision, prior))
     else:
         normalized = []
@@ -158,7 +167,7 @@ def versioned_history(prior, prior_revision, current, current_revision):
             closed = item.get("closedCount")
             at = item.get("valuationAt")
             equity = item.get("equityUSDT")
-            if (not isinstance(revision, str) or not REVISION_RE.fullmatch(revision) or
+            if (not isinstance(revision, str) or not EVIDENCE_SHA_RE.fullmatch(revision) or
                     isinstance(closed, bool) or not isinstance(closed, int) or closed < 0 or
                     ((at is None) != (equity is None)) or
                     (at is not None and (timestamp(at) is None or number(equity) is None))):
@@ -166,17 +175,25 @@ def versioned_history(prior, prior_revision, current, current_revision):
                 break
             normalized.append(item)
         history = normalized if valid else []
-    if not REVISION_RE.fullmatch(current_revision or ""):
-        raise ValueError("snapshot revision must be a full lowercase Git SHA")
+    if not EVIDENCE_SHA_RE.fullmatch(current_revision or ""):
+        raise ValueError("observation evidence must be a lowercase SHA-1 or SHA-256 digest")
     history.append(history_point(current_revision, current))
     same_day = []
     for item in history:
-        if not isinstance(item, dict) or not REVISION_RE.fullmatch(item.get("revision", "")):
+        if not isinstance(item, dict) or not EVIDENCE_SHA_RE.fullmatch(item.get("revision", "")):
             continue
         moment = timestamp(item.get("asOf"))
         if moment and moment.date() == current_time.date():
             same_day.append(item)
-    return same_day[-MAX_SNAPSHOTS:]
+    unique = []
+    seen = set()
+    for item in same_day:
+        key = (item["asOf"], item["closedCount"], item["valuationAt"], item["equityUSDT"])
+        if key in seen:
+            continue
+        seen.add(key)
+        unique.append(item)
+    return unique[-MAX_SNAPSHOTS:]
 
 
 def dashboard_report(snapshot, history):
@@ -213,7 +230,7 @@ def dashboard_report(snapshot, history):
         if not isinstance(item, dict):
             continue
         revision = item.get("revision")
-        if not isinstance(revision, str) or not REVISION_RE.fullmatch(revision):
+        if not isinstance(revision, str) or not EVIDENCE_SHA_RE.fullmatch(revision):
             continue
         source_time = timestamp(item.get("asOf"))
         if source_time is None or source_time.date() != day:
@@ -239,17 +256,25 @@ def dashboard_report(snapshot, history):
             campaign_revision = revision
         previous_closed = closed
 
-    unique = {}
-    conflicting = False
+    by_valuation = {}
+    source_revisions = []
     for at, equity, revision in retained:
-        if at in unique and unique[at][0] != equity:
+        observations = by_valuation.setdefault(at, [])
+        observations.append((equity, revision))
+        source_revisions.append(revision)
+    points = []
+    conflicting = False
+    for at, observations in sorted(by_valuation.items()):
+        values = {equity for equity, _ in observations}
+        if len(values) != 1:
             conflicting = True
-        unique[at] = (equity, revision)
-    points = sorted((at, value[0]) for at, value in unique.items())
+            unknown += len(observations)
+            continue
+        points.append((at, observations[0][0]))
     distinct_count = len(points)
     gap = max((b[0] - a[0] for a, b in zip(points, points[1:])), default=None)
     loss, interval = drawdown(points) if points else (Decimal(0), None)
-    drawdown_available = distinct_count >= 2 and not conflicting
+    drawdown_available = distinct_count >= 2
 
     return {
         "day": day.isoformat(),
@@ -257,7 +282,7 @@ def dashboard_report(snapshot, history):
         "openValuation": latest,
         "observedDrawdown": {
             "status": "available" if drawdown_available else "unavailable",
-            "reason": ("conflicting valuations" if conflicting else
+            "reason": ("conflicting valuations" if conflicting and not drawdown_available else
                        "insufficient history" if not drawdown_available else None),
             "usdt": str(loss) if drawdown_available else None,
             "valuationCount": distinct_count,
@@ -266,17 +291,24 @@ def dashboard_report(snapshot, history):
             "from": interval[0] if interval else None,
             "to": interval[1] if interval else None,
             "campaignRevision": campaign_revision,
-            "sourceRevisions": [value[1] for _, value in sorted(unique.items())],
+            "sourceRevisions": source_revisions,
             "snapshotLimit": MAX_SNAPSHOTS,
         },
     }
 
 
-def publish_dashboard(prior, prior_revision, snapshot, snapshot_revision):
-    history = versioned_history(prior, prior_revision, snapshot, snapshot_revision)
+def publish_dashboard(prior, prior_revision, snapshot, snapshot_revision=None):
+    digest = input_digest(snapshot)
+    history = versioned_history(prior, prior_revision, snapshot, snapshot_revision or digest)
     enriched = dict(snapshot)
     enriched["daytraderHistory"] = history
     enriched["daytraderDashboard"] = dashboard_report(snapshot, history)
+    enriched["daytraderProvenance"] = {
+        "priorRevision": prior_revision if GIT_SHA_RE.fullmatch(prior_revision or "") else None,
+        "inputDigest": digest,
+        "digestAlgorithm": "sha256",
+        "derivedFieldsExcluded": sorted(DERIVED_FIELDS),
+    }
     return enriched
 
 
@@ -287,7 +319,6 @@ def main():
     parser.add_argument("--prior", type=Path)
     parser.add_argument("--prior-revision")
     parser.add_argument("--snapshot", type=Path)
-    parser.add_argument("--snapshot-revision")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     if args.snapshot:
@@ -295,8 +326,7 @@ def main():
             parser.error("--output is required with --snapshot")
         prior = json.loads(args.prior.read_text()) if args.prior and args.prior.exists() else {}
         snapshot = json.loads(args.snapshot.read_text())
-        enriched = publish_dashboard(
-            prior, args.prior_revision, snapshot, args.snapshot_revision)
+        enriched = publish_dashboard(prior, args.prior_revision, snapshot)
         args.output.write_text(json.dumps(enriched, allow_nan=False))
         return
     if args.day is None or not args.snapshots:
