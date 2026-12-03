@@ -76,7 +76,7 @@ def quotes(window, account, fixed, anchor):
             (-1,ask,min(sell,max(0,(share-.25)*wealth)))]
 
 
-def settle(account, orders, bar, scale, open_buys=None, *, count_sides=False):
+def settle(account, orders, bar, scale, open_buys=None, *, count_sides=False, fill_counts=None):
     _,high,low,close = bar
     # Require penetration beyond the limit. Reserve both orders from pre-bar inventory.
     cash, btc = account["cash"], account["btc"]
@@ -96,6 +96,8 @@ def settle(account, orders, bar, scale, open_buys=None, *, count_sides=False):
         account["cash"]-=side*qty*limit+fee
         account["fees"]+=fee
         account["fills"]+=1
+        if fill_counts is not None:
+            fill_counts["buyFills" if side == 1 else "sellFills"] += 1
         if count_sides:
             account["buyFills" if side == 1 else "sellFills"] += 1
         if open_buys is not None:
@@ -153,12 +155,23 @@ def simulate(bars, *, include_accounts=False, compare_pauses=False, start=START,
         "pausedBars": 0, "hypotheticalFillBars": 0, "positiveBars": 0,
         "negativeBars": 0, "tiedBars": 0, "sumExcessUSDT": 0.0,
     }
+    archive_fills = {
+        period: {name: {"buyFills": 0, "sellFills": 0} for name in accounts}
+        for period in ("lastBarBeforeCutoff", "sinceCutoff")
+    }
     permitted_with_fill = 0
     for i in range(cut,len(bars)):
         window=bars[i-16:i]
+        opened_at = start + (i-cut)*BAR
+        period = None
+        if archive_at is not None:
+            if opened_at >= archive_at:
+                period = "sinceCutoff"
+            elif opened_at + BAR == archive_at:
+                period = "lastBarBeforeCutoff"
         for name,a in accounts.items():
             orders=quotes(window,a,name=="fixed",anchor)
-            if archive_at is not None and start + (i-cut)*BAR >= archive_at:
+            if period == "sinceCutoff":
                 orders = [order for order in orders if order[0] == -1]
             scale=1
             if name=="model" and orders:
@@ -171,7 +184,11 @@ def simulate(bars, *, include_accounts=False, compare_pauses=False, start=START,
                 if compare_pauses and scale == 0:
                     compare_paused_quote(pause_comparison, a, orders, bars[i])
             fills_before = a["fills"]
-            equity=settle(a,orders,bars[i],scale,open_buys[name])
+            if period:
+                equity = settle(a, orders, bars[i], scale, open_buys[name],
+                                fill_counts=archive_fills[period][name])
+            else:
+                equity = settle(a, orders, bars[i], scale, open_buys[name])
             if name == "model" and a["fills"] > fills_before:
                 permitted_with_fill += 1
             a["equity"]=equity
@@ -201,6 +218,8 @@ def simulate(bars, *, include_accounts=False, compare_pauses=False, start=START,
     if compare_pauses:
         pause_comparison["sumExcessUSDT"] = round(pause_comparison["sumExcessUSDT"], 10)
         report["modelPauseComparison"] = pause_comparison
+    if archive_at is not None:
+        report["archiveFills"] = {"cutoff": archive_at, **archive_fills}
     if include_accounts:
         report["accountStates"] = {name: dict(account) for name, account in accounts.items()}
     return report
