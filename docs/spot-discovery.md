@@ -344,6 +344,44 @@ The persistent neutral `watchlist` holds at most 100 IDs for seven days from
 their latest detection; full events remain in state. Legacy pending events
 without a recorded detection rank keep that rank unknown.
 
+### Retrospective first-sample candle follow-up
+
+The separate **First-sample retrospective candle follow-up** workflow is
+manually dispatched and accepts the same optional full `paper-dashboard-data`
+commit SHA as the offline report. It regenerates and verifies that pinned
+report with the existing archive/scoring helpers, then considers only due
+confirmed-warning or no-match-control windows that remain `incomplete` in both
+the strict result and delayed cached research. It selects at most six distinct
+windows in publication order, alternating fairly between rank bands 101–500
+and 501–1000.
+
+For each selected original verified OKX-USDT spot route, the workflow makes at
+most one EEA public-instrument identity request and one bounded
+`market/history-candles` request (5m, 13–15 bars covering the pinned reference and outcome window); it does not search for another
+market, use another venue or exchange credentials, schedule background runs, or
+send orders. The existing workflow token is used only for contents-read access
+to the pinned GitHub archive. The report cutoff remains the as-of boundary. Only the exact twelve
+expected confirmed closed-bar timestamps at or before that cutoff can resolve a
+retrospective result. Gaps, rate limits and provider failures stay unknown;
+duplicates or disagreements with captured evidence are rejected as conflicts.
+The scorer's strict and cached results are never rewritten. Retrospective hits
+and misses are research observations, not prospective warning performance,
+fills or execution evidence.
+
+Download the `first-sample-retrospective-<run id>-<attempt>` artifact. Its JSON
+contains the pinned report records, bounded raw public responses and request
+provenance, fetched-at timestamps (separate from candle-close and publication
+times), and the labelled offline result. The second JSON file confirms an
+offline replay of the captured responses; it issues no network requests. The
+German summary keeps unknowns explicit. To replay a downloaded evidence bundle
+locally without network access:
+
+```sh
+python3 scripts/research/first_sample_retrospective.py \
+  --replay /path/to/first-sample-retrospective.json \
+  --output /tmp/first-sample-retrospective-replay.json
+```
+
 ### Paired paper contract
 
 The #1877 engine pinned at `ccba49a0bd231f6be474bdef6279e482a719ad1a`
