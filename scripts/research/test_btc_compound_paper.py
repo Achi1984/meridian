@@ -68,6 +68,80 @@ class CompoundTest(unittest.TestCase):
         self.assertAlmostEqual(arm["compound"]["balance"], 1000)
         self.assertEqual(arm["compound"]["closed"], 1)
 
+    def _short_path(self, candles, rates=None, missing=()):
+        bars = {i*model.HOUR: b for i,b in enumerate(candles)}
+        control = model.cohort(0)["bots"]["Short"]
+        paired = model.new_short_exit_study(0)
+        unmodified = model.cohort(0)["bots"]["Short"]
+        with patch.object(model, "setup", side_effect=lambda _, t, sign: (
+                (105, "entry") if t == 0 else (None, "waiting"))), \
+             patch.object(model, "trail", return_value=110):
+            for i, t in enumerate(bars):
+                observed = t + model.HOUR + 10
+                rate = (rates or {}).get(i, 0)
+                model.step(unmodified, bars, t, -1, rate, i not in missing, observed)
+                opened = model.step(control, bars, t, -1, rate, i not in missing, observed)
+                model.compare_short_exit(paired, control, opened, bars, t,
+                                         rate, i not in missing, observed)
+        self.assertEqual(control, unmodified)
+        return paired
+
+    def test_short_partial_then_next_bar_stop_accounts_for_costs_and_actual_exposure(self):
+        candles = [(100, 103, 93, 94), (93, 96, 91, 94), (98, 102, 97, 101),
+                   (106, 108, 104, 106)]
+        study = self._short_path(candles, {1: .001, 2: .002, 3: .003})
+        pair, = study["pairs"]
+        first, rest = pair["legs"]
+        q = pair["qty"]
+        self.assertEqual([x["reason"] for x in pair["legs"]], ["partial_next_open", "stop"])
+        self.assertEqual(first["bar"], model.HOUR)
+        self.assertEqual(first["observedAt"], 2 * model.HOUR + 10)
+        self.assertAlmostEqual(first["qty"], q / 2)
+        self.assertAlmostEqual(rest["qty"], q / 2)
+        self.assertAlmostEqual(first["fill"], 93 * (1 + model.SLIP))
+        self.assertAlmostEqual(rest["net"], rest["funding"])  # fee-adjusted breakeven
+        self.assertAlmostEqual(first["funding"] + rest["funding"], q*(93*.001 + 98*.002/2))
+        self.assertAlmostEqual(pair["control"]["funding"], q*(93*.001 + 98*.002 + 106*.003))
+        for leg in pair["legs"]:
+            self.assertAlmostEqual(leg["fees"], leg["qty"] * model.FEE * (pair["entry"] + leg["fill"]))
+            self.assertAlmostEqual(leg["net"], leg["qty"] * (pair["entry"] - leg["fill"])
+                                   - leg["fees"] + leg["funding"])
+        self.assertAlmostEqual(study["summary"]["verifiedNetDifference"],
+                               first["net"] + rest["net"] - pair["control"]["net"])
+        self.assertEqual(study["summary"]["completedPairs"], 1)
+        self.assertIsNone(study["active"])
+
+    def test_short_gap_through_new_stop_precedes_partial_and_stop_has_intrabar_priority(self):
+        cases = [
+            ([(100, 103, 93, 94), (107, 108, 90, 92)], "gap_stop", 107),
+            ([(100, 107, 93, 94)], "stop", 105),
+        ]
+        for candles, reason, raw in cases:
+            with self.subTest(reason=reason):
+                pair, = self._short_path(candles)["pairs"]
+                leg, = pair["legs"]
+                self.assertEqual(leg["reason"], reason)
+                self.assertAlmostEqual(leg["fill"], raw * (1 + model.SLIP))
+                self.assertAlmostEqual(leg["qty"], pair["qty"])
+                self.assertAlmostEqual(pair["pairedNetDifference"], 0)
+
+    def test_missing_funding_excludes_pair_from_net_and_wick_alone_cannot_trigger(self):
+        study = self._short_path([(100, 103, 88, 98), (106, 107, 104, 106)], missing={1})
+        pair, = study["pairs"]
+        self.assertIsNone(pair["triggerBar"])
+        self.assertIsNone(pair["pairedNetDifference"])
+        self.assertFalse(pair["fundingComplete"])
+        self.assertEqual(study["summary"]["fundingVerifiedPairs"], 0)
+
+    def test_short_comparison_skips_preexisting_positions_and_legacy_catchup(self):
+        study = model.new_short_exit_study(model.HOUR + 1)
+        self.assertEqual(study["start"], 2 * model.HOUR)
+        model.compare_short_exit(study, {}, {"at": 0}, {}, model.HOUR, 0, True, 0)
+        model.compare_short_exit(study, {"position": {"at": 0}}, None, {},
+                                 2 * model.HOUR, 0, True, 0)
+        self.assertIsNone(study["active"])
+        self.assertEqual(study["summary"]["completedPairs"], 0)
+
     def test_announced_settlement_requires_a_receipt_even_for_zero(self):
         schedule = [[10, 80]]
         self.assertEqual(model.funding_for_hour(40, {}, schedule), (0., True))

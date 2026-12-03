@@ -105,6 +105,7 @@ def trail(history,t,sign):
 def step(bot, history, t, sign, rate, funding_known=True, observed_at=None, protect_gain=False):
     o,h,l,c = history[t]
     p = bot["position"]
+    opened = None
     if p:
         reason = "Position gehalten"
         if not funding_known:
@@ -128,6 +129,7 @@ def step(bot, history, t, sign, rate, funding_known=True, observed_at=None, prot
                     p["initialDistance"] = sign*(entry-stop)
                 if observed_at is not None:
                     p["entryObservedAt"] = observed_at
+                opened = dict(p)  # Preserve original risk before the first trailing update.
     hit = p and (l<=p["stop"] if sign==1 else h>=p["stop"])
     if p:
         price = (min(o,p["stop"]) if sign==1 else max(o,p["stop"])) if hit else c
@@ -164,6 +166,108 @@ def step(bot, history, t, sign, rate, funding_known=True, observed_at=None, prot
             p["stop"] = max(p["stop"],level) if sign==1 else min(p["stop"],level)
     bot["decision"] = {"closeMs": t+HOUR, "reason": reason}
 
+    return opened
+
+
+def new_short_exit_study(now):
+    return {"version": 1, "start": ((now + HOUR - 1) // HOUR) * HOUR,
+            "basis": "paired modeled exits at primary short compound quantity",
+            "policy": {"riskMultipleAtClose": 1, "closeFractionAtNextOpen": 0.5,
+                       "remainderStop": "cost-adjusted entry plus existing Chandelier"},
+            "summary": {"completedPairs": 0, "fundingVerifiedPairs": 0,
+                        "verifiedControlNet": 0., "verifiedChallengerNet": 0.,
+                        "verifiedNetDifference": 0.},
+            "active": None, "pairs": []}
+
+
+def short_exit_leg(pair, quantity, raw_price, t, observed, reason):
+    fill = raw_price * (1 + SLIP)
+    entry = pair["entry"]
+    fees = quantity * FEE * (entry + fill)
+    funding_amount = quantity * pair["fundingPerBTC"]
+    net = quantity * (entry - fill) - fees + funding_amount
+    pair["legs"].append({"bar": t, "observedAt": observed, "reason": reason,
+                         "qty": quantity, "fill": fill, "fees": fees, "funding": funding_amount,
+                         "net": net, "fundingComplete": not pair["unverifiedFundingHours"]})
+    pair["remainingQty"] -= quantity
+
+
+def compare_short_exit(study, bot, opened, history, t, rate, known, observed):
+    """Shadow each new primary short at the same size, including same-bar stops."""
+    if t < study["start"]:
+        return
+    pair = study["active"]
+    if opened is not None:
+        if pair is not None:
+            raise ValueError("unclosed short exit comparison")
+        qty = opened["qty"]["compound"]
+        pair = study["active"] = {
+            "entryBar": t, "entryObservedAt": observed, "entry": opened["entry"],
+            "initialStop": opened["stop"], "stop": opened["stop"],
+            "qty": qty, "remainingQty": qty, "fundingPerBTC": 0.,
+            "unverifiedFundingHours": [], "targetClose": 2 * opened["entry"] - opened["stop"],
+            "partialPending": False, "triggerBar": None, "legs": []}
+    if pair is None:
+        return
+    o, high, _, close = history[t]
+    remaining = pair["remainingQty"]
+    if remaining > 0:
+        if t != pair["entryBar"]:
+            pair["fundingPerBTC"] += o * rate
+            if not known:
+                pair["unverifiedFundingHours"].append(t)
+        if o >= pair["stop"]:
+            short_exit_leg(pair, remaining, o, t, observed, "gap_stop")
+        else:
+            if pair["partialPending"]:
+                short_exit_leg(pair, pair["qty"] * 0.5, o, t, observed, "partial_next_open")
+            if high >= pair["stop"]:
+                short_exit_leg(pair, pair["remainingQty"], pair["stop"], t, observed, "stop")
+        pair["partialPending"] = False
+        if pair["remainingQty"] > 0:
+            level = trail(history, t, -1)
+            if pair["triggerBar"] is None and close <= pair["targetClose"]:
+                pair["triggerBar"] = t
+                pair["partialPending"] = True
+                # Applies from the next opening tick, after the triggering bar closes.
+                flat = pair["entry"] * (1 - FEE) / ((1 + FEE) * (1 + SLIP))
+                level = min(level, flat)
+            pair["stop"] = min(pair["stop"], level)
+    # Same modeled exit cost as the primary book. Funding belongs only to the
+    # quantity outstanding when each rate settled.
+    fill = close * (1 + SLIP)
+    pair["challengerRealizedNet"] = sum(leg["net"] for leg in pair["legs"])
+    pair["challengerOpenNet"] = pair["remainingQty"] * (
+        pair["entry"] - fill - FEE * (pair["entry"] + fill) + pair["fundingPerBTC"])
+    if bot["position"] is not None:
+        pair["fundingCompleteSoFar"] = not (pair["unverifiedFundingHours"]
+                                             or bot["position"]["unverifiedFundingHours"])
+        pair["controlOpenNet"] = bot["compound"]["equity"] - bot["compound"]["balance"]
+        return
+    control = bot["trades"][-1]
+    if control["entryBar"] != pair["entryBar"] or pair["remainingQty"] != 0:
+        raise ValueError("unmatched short exit comparison")
+    pair["controlOpenNet"] = 0.
+    pair["control"] = {field: control[field] for field in ("entryBar", "exitBar", "entry", "exit")}
+    pair["control"].update({field: control[field]["compound"] for field in ("fees", "funding", "net")})
+    pair["control"]["unverifiedFundingHours"] = control["unverifiedFundingHours"]
+    complete = not pair["unverifiedFundingHours"] and not control["unverifiedFundingHours"]
+    pair["fundingComplete"] = complete
+    pair["pairedNetDifference"] = (pair["challengerRealizedNet"] - pair["control"]["net"]
+                                   if complete else None)
+    pair["fundingCompleteSoFar"] = complete
+    summary = study["summary"]
+    summary["completedPairs"] += 1
+    if complete:
+        summary["fundingVerifiedPairs"] += 1
+        summary["verifiedControlNet"] += pair["control"]["net"]
+        summary["verifiedChallengerNet"] += pair["challengerRealizedNet"]
+        summary["verifiedNetDifference"] += pair["pairedNetDifference"]
+    study["pairs"].append(pair)
+    # Keep detail size bounded while totals cover the whole prospective cohort.
+    del study["pairs"][:-100]
+    study["active"] = None
+
 
 def main():
     now = int(time.time()*1000)
@@ -195,12 +299,18 @@ def main():
         start = (now+HOUR-1)//HOUR*HOUR
         report["longStopComparison"] = dict(start=start, arms={
             name: cohort(start)["bots"]["Long"] for name in ("control", "protected")})
+    if "shortExitComparison" not in report:
+        report["shortExitComparison"] = new_short_exit_study(now)
     study = report["longStopComparison"]
     for t in range(first,end,HOUR):
         for side,sign in (("Long",1),("Short",-1)):
             bot = report["bots"][side]
             rate, known = funding_for_hour(t, rates, schedules) if bot["position"] else (0., True)
-            step(bot,bars,t,sign,rate,known,observed_at=int(time.time()*1000))
+            observed_at = int(time.time()*1000)
+            opened = step(bot,bars,t,sign,rate,known,observed_at=observed_at)
+            if sign == -1:
+                compare_short_exit(report["shortExitComparison"], bot, opened, bars, t,
+                                   rate, known, observed_at)
         if t >= study["start"]:
             for name, arm in study["arms"].items():
                 rate, known = funding_for_hour(t, rates, schedules) if arm["position"] else (0., True)
