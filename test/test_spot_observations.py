@@ -31,6 +31,7 @@ class Provider:
         self.calls = []
         self.limit = False
         self.klines = None
+        self.now = NOW
 
     def get(self, root, path, params=None):
         self.calls.append((root, path, params))
@@ -42,7 +43,8 @@ class Provider:
             if self.limit:
                 raise RateLimited("limited")
             number = path.split("/")[2].split("-")[1]
-            return {"tickers": [{"base": f"S{number}", "target": "USDT",
+            return {"tickers": [{"coin_id": f"coin-{number}", "target_coin_id": "tether",
+                                 "last_fetch_at": iso(self.now), "base": f"S{number}", "target": "USDT",
                                  "market": {"identifier": "binance"},
                                  "is_stale": False, "is_anomaly": False}]}
         if path == "/ticker/price":
@@ -72,7 +74,8 @@ class OKXProvider(Provider):
             self.calls.append((root, path, params))
             number = path.split("/")[2].split("-")[1]
             return {"tickers": self.tickers if self.tickers is not None else [
-                {"base": f"S{number}", "target": "USDT", "market": {"identifier": "okex"},
+                {"coin_id": f"coin-{number}", "target_coin_id": "tether", "last_fetch_at": iso(NOW),
+                 "base": f"S{number}", "target": "USDT", "market": {"identifier": "okex"},
                  "is_stale": False, "is_anomaly": False}]}
         if root == OKX:
             self.calls.append((root, path, params))
@@ -106,7 +109,8 @@ class DualProvider(OKXProvider):
         if root == CG and path.endswith("/tickers"):
             self.calls.append((root, path, params))
             num = path.split("/")[2].split("-")[1]
-            return {"tickers": [{"base": f"S{num}", "target": "USDT",
+            return {"tickers": [{"coin_id": f"coin-{num}", "target_coin_id": "tether",
+                    "last_fetch_at": iso(NOW), "base": f"S{num}", "target": "USDT",
                     "market": {"identifier": venue}, "is_stale": False, "is_anomaly": False}
                     for venue in ("binance", "okex")]}
         return super().get(root, path, params)
@@ -176,6 +180,7 @@ class ObservationTests(unittest.TestCase):
             {"base": "S1", "target": "USDT", "market": {"identifier": "okx"},
              "is_stale": False, "is_anomaly": False},
         ):
+            ticker.update(coin_id="coin-1", target_coin_id="tether", last_fetch_at=iso(NOW))
             provider = OKXProvider()
             provider.tickers = [ticker]
             if ticker["base"] == "S99":
@@ -217,7 +222,7 @@ class ObservationTests(unittest.TestCase):
         state["observations"] = {"markets": {
             f"coin-{i}": {"checkedAt": iso(NOW), "market": {
                 "exchange": "binance", "symbol": f"S{i}USDT", "base": f"S{i}", "quote": "USDT",
-                "identitySource": "coingecko-binance-ticker", "observedAt": iso(NOW)}}
+                "baseCoinId": f"coin-{i}", "identitySource": "coingecko-binance-ticker", "observedAt": iso(NOW)}}
             for i in (1, 101, 102)}}
         assets = [row(1), row(101), row(102)]
         first = intervals(provider, assets, state, NOW)
@@ -239,7 +244,7 @@ class ObservationTests(unittest.TestCase):
         state = {"observations": {"markets": {
             f"coin-{i}": {"checkedAt": iso(NOW), "market": {
                 "exchange": "binance", "symbol": f"S{i}USDT", "base": f"S{i}", "quote": "USDT",
-                "identitySource": "coingecko-binance-ticker", "observedAt": iso(NOW)}}
+                "baseCoinId": f"coin-{i}", "identitySource": "coingecko-binance-ticker", "observedAt": iso(NOW)}}
             for i in (101, 501)}}}
         provider = Provider()
         assets = [row(101), row(501)]
@@ -278,7 +283,7 @@ class ObservationTests(unittest.TestCase):
         state = {"observations": {"markets": {
             "coin-501": {"checkedAt": iso(NOW), "market": {
                 "exchange": "binance", "symbol": "S501USDT", "base": "S501", "quote": "USDT",
-                "identitySource": "coingecko-binance-ticker", "observedAt": iso(NOW)}}}}}
+                "baseCoinId": "coin-501", "identitySource": "coingecko-binance-ticker", "observedAt": iso(NOW)}}}}}
         found = intervals(NoMatch(), [row(101), row(501)], state, NOW)
         self.assertEqual(found["coin-501"]["status"], "available")
         bands = state["observations"]["diagnostics"]["pilot101To1000"]["byBand"]
@@ -290,7 +295,7 @@ class ObservationTests(unittest.TestCase):
     def test_pilot_prioritizes_watchlist_and_reports_outages_and_ambiguity(self):
         cache = {f"coin-{i}": {"checkedAt": iso(NOW), "market": {
             "exchange": "binance", "symbol": f"S{i}USDT", "base": f"S{i}", "quote": "USDT",
-            "identitySource": "coingecko-binance-ticker", "observedAt": iso(NOW)}}
+            "baseCoinId": f"coin-{i}", "identitySource": "coingecko-binance-ticker", "observedAt": iso(NOW)}}
             for i in (101, 102)}
         state = {"observations": {"markets": cache}, "watchlist": {
             "coin-102": {"expiresAt": iso(NOW + timedelta(days=1))}}}
@@ -304,7 +309,7 @@ class ObservationTests(unittest.TestCase):
         cross_band = {"observations": {"markets": {
             f"coin-{i}": {"checkedAt": iso(NOW), "market": {
                 "exchange": "binance", "symbol": f"S{i}USDT", "base": f"S{i}", "quote": "USDT",
-                "identitySource": "coingecko-binance-ticker", "observedAt": iso(NOW)}}
+                "baseCoinId": f"coin-{i}", "identitySource": "coingecko-binance-ticker", "observedAt": iso(NOW)}}
             for i in (101, 501)}}, "watchlist": {
                 "coin-501": {"expiresAt": iso(NOW + timedelta(days=1))}}}
         cross_band_provider = Provider()
@@ -430,7 +435,7 @@ class ObservationTests(unittest.TestCase):
         }
         existing = {"exchange": "okx", "symbol": "S577-USDT", "base": "S577",
                     "quote": "USDT", "identitySource": "coingecko-okex-ticker",
-                    "observedAt": iso(NOW - timedelta(minutes=5))}
+                    "baseCoinId": "coin-577", "observedAt": iso(NOW - timedelta(minutes=5))}
         state = {"observations": {"okxBulkPages": pages, "okxBulkSlotAt": iso(NOW - timedelta(minutes=10)),
                                   "okxBulkNextPage": 1, "markets": {"coin-577": {
                                       "checkedAt": iso(NOW - timedelta(minutes=5)), "market": existing,
@@ -716,7 +721,8 @@ class ObservationTests(unittest.TestCase):
         provider = Provider()
         for i in range(250):
             provider.calls.clear()
-            found = intervals(provider, rows, state, NOW + timedelta(minutes=5 * i))
+            provider.now = NOW + timedelta(minutes=5 * i)
+            found = intervals(provider, rows, state, provider.now)
             self.assertLessEqual(sum(path.endswith("/tickers") for _, path, _ in provider.calls), 4)
         self.assertEqual(len(state["observations"]["markets"]), 1000)
         self.assertEqual(found["coin-1000"]["market"]["symbol"], "S1000USDT")
@@ -826,7 +832,7 @@ class ObservationTests(unittest.TestCase):
         rows, cov = collect(Pages(pages()), NOW)
         cache = {f"coin-{i}": {"checkedAt": iso(NOW), "market": {
             "exchange": "binance", "symbol": f"S{i}USDT", "base": f"S{i}", "quote": "USDT",
-            "identitySource": "coingecko-binance-ticker", "observedAt": iso(NOW)}}
+            "baseCoinId": f"coin-{i}", "identitySource": "coingecko-binance-ticker", "observedAt": iso(NOW)}}
             for i in range(1, 1001)}
         state = {"observations": {"markets": cache}}
         provider = Provider()
@@ -864,7 +870,7 @@ class ObservationTests(unittest.TestCase):
         cache = {a["id"]: {"checkedAt": iso(NOW), "market": {
             "exchange": "binance", "symbol": f"S{a['market_cap_rank']}USDT",
             "base": f"S{a['market_cap_rank']}", "quote": "USDT",
-            "identitySource": "coingecko-binance-ticker", "observedAt": iso(NOW)}} for a in rows}
+            "baseCoinId": a["id"], "identitySource": "coingecko-binance-ticker", "observedAt": iso(NOW)}} for a in rows}
         state = {"observations": {"markets": cache},
                  "watchlist": {"coin-101": {"expiresAt": iso(NOW + timedelta(days=1))}}}
         found = intervals(Provider(), rows, state, NOW)
@@ -907,8 +913,8 @@ class ObservationTests(unittest.TestCase):
         market = {"exchange": "binance", "symbol": "S1USDT", "base": "S1", "quote": "USDT",
                   "identitySource": "coingecko-binance-ticker", "observedAt": iso(NOW)}
         state = {"observations": {"markets": {
-            "coin-1": {"checkedAt": iso(NOW), "market": market},
-            "coin-2": {"checkedAt": iso(NOW), "market": market}}}}
+            "coin-1": {"checkedAt": iso(NOW), "market": {**market, "baseCoinId": "coin-1"}},
+            "coin-2": {"checkedAt": iso(NOW), "market": {**market, "baseCoinId": "coin-2"}}}}}
         self.assertEqual(intervals(provider, [row(1), row(2)], state, NOW), {})
         provider.limit = True
         state = {}
