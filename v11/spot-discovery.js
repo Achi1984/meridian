@@ -1,4 +1,4 @@
-import {appAccess} from './app-access.js?v=B20-M11-FIX12';
+import {appAccess} from './app-access.js?v=B20-M11-FIX11';
 
 export const SPOT_DISCOVERY_SOURCE = 'https://api.github.com/repos/Achi1984/meridian/contents/spot-discovery.json?ref=paper-dashboard-data';
 export const FORWARD_PAPER_SOURCE = 'https://api.github.com/repos/Achi1984/meridian/contents/emerging-spot-paper.json?ref=paper-dashboard-data';

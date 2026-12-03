@@ -1,6 +1,6 @@
-import {paperGroupPnl, strategyLamp} from './paper-group-pnl.js?v=B20-M11-FIX12';
-import {updateRunClock} from './paper-run-clock.js?v=B20-M11-FIX12';
-import {appAccess} from './app-access.js?v=B20-M11-FIX12';
+import {paperGroupPnl, strategyLamp} from './paper-group-pnl.js?v=B20-M11-FIX11';
+import {updateRunClock} from './paper-run-clock.js?v=B20-M11-FIX11';
+import {appAccess} from './app-access.js?v=B20-M11-FIX11';
 
 const NUMBER = new Intl.NumberFormat('de-AT', {maximumFractionDigits: 8});
 const PERCENT = new Intl.NumberFormat('de-AT', {maximumFractionDigits: 2});

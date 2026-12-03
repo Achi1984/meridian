@@ -1,6 +1,6 @@
-import {renderSpotPaperPaired} from './spot-paper-paired-view.js?v=B20-M11-FIX12';
+import {renderSpotPaperPaired} from './spot-paper-paired-view.js?v=B20-M11-FIX11';
 import {presentSpotPaperPairedComparison} from
-  './spot-paper-paired-model.js?v=B20-M11-FIX12';
+  './spot-paper-paired-model.js?v=B20-M11-FIX11';
 
 export function mountSpotPaperPairedPanel(root, {
   dto = null,

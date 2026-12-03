@@ -210,6 +210,56 @@ main snapshot. The dashboard does not request the offline outcome report.
 
 ### Offline first-sample outcome report
 
+#### GitHub Actions
+
+After this workflow is available on the default branch, open **Actions →
+First-sample outcome report → Run workflow**. Leave `revision` empty to resolve
+the current `paper-dashboard-data` tip once, or enter a full lowercase
+40-character commit SHA to reproduce a particular data snapshot. The job
+summary is in German and uses Europe/Vienna time. Download the
+`first-sample-outcomes-<run id>-<attempt>` artifact for the scorer JSON with
+acquisition metadata and the Markdown summary. Artifacts are retained for 35 days.
+
+The workflow has contents-read permission only. It acquires a bounded local
+archive, with at most 153 report commits and a maximum Git history depth of
+8,192; it downloads only the report, state and first-sample sidecar blobs
+needed by the offline replay. If the history budget or a required blob is
+unavailable, the job fails instead of reporting invented zero counts. The
+summary records the data SHA, cutoff and archive boundaries. A bounded archive
+can omit older screenings or their receipts, so its counts are not lifetime totals.
+The scorer's `limitReached` flag counts publications it actually yielded, not
+every report commit selected from history; `false` alone does not establish
+complete historical coverage.
+
+To reproduce the acquisition locally from the repository root with a
+contents-read GitHub token:
+
+```sh
+set -eu
+export GITHUB_REPOSITORY=Achi1984/meridian
+export GH_TOKEN="$(gh auth token)"
+revision=$(python3 scripts/research/first_sample_acquire.py \
+  --repo /tmp/meridian-first-sample-archive \
+  --revision "$DATA_SHA" --metadata /tmp/first-sample-acquisition.json)
+python3 scripts/research/first_sample_outcomes.py \
+  --repo /tmp/meridian-first-sample-archive --revision "$revision" --limit 153 \
+  > /tmp/first-sample-outcomes.json
+python3 scripts/research/first_sample_acquire.py \
+  --metadata /tmp/first-sample-acquisition.json \
+  --attach-to-report /tmp/first-sample-outcomes.json
+python3 scripts/research/first_sample_summary.py \
+  --input /tmp/first-sample-outcomes.json --output /tmp/first-sample-summary.md
+```
+
+Set `DATA_SHA` to the desired full commit SHA before running the commands.
+The archive path must not already exist. Omit `--revision "$DATA_SHA"` to
+resolve the current tip once, and retain the reported SHA to reproduce the
+same input.
+Neither path fetches venue data, publishes to the data branch, or places
+orders.
+
+#### Existing local archive
+
 With the required `paper-dashboard-data` history already present locally, run
 the outcome report against an immutable full commit SHA:
 
