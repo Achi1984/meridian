@@ -4,6 +4,7 @@ import hashlib
 import json
 import subprocess
 import sys
+from types import SimpleNamespace
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -23,6 +24,7 @@ class Git:
         self.commits = []
         self.head = self.save(files)
         self.conflict = None
+        self.sampled_receipt = None
 
     def save(self, files):
         tree = {}
@@ -36,9 +38,14 @@ class Git:
 
     def api(self, path, payload=None):
         if path == "graphql":
-            assert payload["variables"]["path"] == pub.WARNING
+            assert payload["variables"]["warningPath"] == pub.WARNING
+            assert payload["variables"]["sampledPath"] == pub.SAMPLED_ASSESSMENT
             return {"data": {"repository": {"ref": {"target": {
-                "oid": self.head, "tree": {"oid": self.head}, "history": {"nodes": []}}}}}}
+                "oid": self.head, "tree": {"oid": self.head},
+                "warningHistory": {"nodes": []},
+                "sampledHistory": {"nodes": ([{"oid": self.sampled_receipt[0],
+                                                "committedDate": self.sampled_receipt[1]}]
+                                              if self.sampled_receipt else [])}}}}}}
 
         if "/git/ref/" in path:
             return {"object": {"sha": self.head}}
@@ -325,6 +332,69 @@ class PublisherTests(unittest.TestCase):
                 else:
                     pub.publish_with_retry("owner/repo", head, source, {"out": b"x"}, "test")
                     self.assertEqual(len(git.commits), 1)
+
+    def test_sampled_assessment_receipt_and_snapshot_publish_are_atomic(self):
+        observed = self.now - timedelta(minutes=5)
+        stamp = iso(observed)
+        sampled = {"protocol": "sampled-first-sample-v1", "observedMs": int(observed.timestamp() * 1000),
+                   "seen": [], "cooldowns": {}, "pending": None}
+        state = {"schemaVersion": 1, "baselineAt": None, "assets": {}, "signals": [],
+                 "updatedAt": stamp, pub.SAMPLED_ASSESSMENT_STATE: sampled}
+        artifact = {"protocol": "sampled-first-sample-v1", "mode": "observe_only",
+                    "observedAt": stamp, "assessment": {"status": "no_sample"}}
+        envelope, _ = pub.prepare_state(state)
+        git = Git({pub.STATE_GZ: envelope, pub.REPORT: b"{}",
+                   pub.SAMPLED_ASSESSMENT: pub.encoded(artifact)})
+        git.sampled_receipt = ("a" * 40, stamp)
+        with self.patches(git):
+            receipt = []
+            head, source, loaded = pub.snapshot("owner/repo", [], receipt)
+            self.assertEqual(receipt, [("a" * 40, int(observed.timestamp() * 1000))])
+            self.assertEqual(loaded[pub.SAMPLED_ASSESSMENT_STATE], sampled)
+            self.assertEqual(source[-1], hashlib.sha1(
+                b"blob " + str(len(pub.encoded(artifact))).encode() + b"\0"
+                + pub.encoded(artifact)).hexdigest())
+
+            next_state = dict(state, updatedAt=iso(self.now))
+            next_artifact = dict(artifact, observedAt=iso(self.now))
+            next_state[pub.SAMPLED_ASSESSMENT_STATE] = dict(
+                sampled, observedMs=int(self.now.timestamp() * 1000))
+            next_envelope, _ = pub.prepare_state(next_state)
+            contents = {pub.REPORT: b'{"generation":2}', pub.STATE_GZ: next_envelope,
+                        pub.SAMPLED_ASSESSMENT: pub.encoded(next_artifact)}
+            git.conflict = lambda repository: repository.modify({"unrelated": b"change"})
+            pub.publish_with_retry("owner/repo", head, source, contents, "publish")
+        self.assertEqual(len(git.commits), 1)
+        self.assertEqual(set(git.commits[0][1]), set(contents))
+
+    def test_sampled_observer_errors_do_not_block_core_publication(self):
+        state = {"schemaVersion": 1, "baselineAt": None, "assets": {}, "signals": [],
+                 "updatedAt": iso(self.now - timedelta(minutes=5))}
+        git = Git({pub.STATE: pub.encoded(state), pub.REPORT: b"{}"})
+        coverage = {"capabilities": {}, "duplicateIds": [], "duplicateSymbols": {},
+                    "staleAssets": [], "pages": []}
+        report = {"observedAt": None, "assets": [], "coverage": coverage,
+                  "signals": [], "signalCount": 0}
+
+        def build_report(rows, current_coverage, observations, previous, now):
+            report["observedAt"] = iso(now)
+            return report, copy.deepcopy(previous)
+
+        def fail_observer(*args, **kwargs):
+            raise RuntimeError("optional observer failed")
+
+        with self.patches(git), \
+                patch.object(pub, "collect", return_value=([{"id": "coin", "market_cap_rank": 1}], coverage)), \
+                patch.object(pub, "intervals", side_effect=lambda client, rows, current, **kwargs: {}), \
+                patch.object(pub, "build", side_effect=build_report), \
+                patch.dict(sys.modules, {"altcoin_sampled_forward":
+                                         SimpleNamespace(forward=fail_observer)}):
+            pub.run("owner/repo")
+        committed = git.trees[git.head]
+        self.assertIn(pub.REPORT, committed)
+        self.assertIn(pub.STATE_GZ, committed)
+        artifact = json.loads(git.blobs[committed[pub.SAMPLED_ASSESSMENT]])
+        self.assertEqual(artifact["assessment"]["status"], "unavailable")
 
     def test_repeated_enrichment_collects_superseded_and_competing_stages(self):
         state = {"schemaVersion": 1, "baselineAt": None, "assets": {}, "updatedAt": iso(self.now),

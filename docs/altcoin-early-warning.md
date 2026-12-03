@@ -49,6 +49,33 @@ Cooldown and stale-candidate rejection use the actual Git timestamp. A missing
 receipt, failed scan or cold start can reduce coverage. The sidecar only
 observes; it is independent of trading signals, orders and watchlist state.
 
+## Prospective rotating-sample assessment
+
+The scanner can publish `spot-discovery-first-sample.json` alongside
+`spot-discovery.json` and `spot-discovery-state.json.gz` in one expected-head
+commit. It observes only the regular scanner's same-slot sample in ranks
+101–500 or 501–1,000. It makes no extra market or quote requests and does not
+change rotation, priorities or orders.
+
+The decision uses the latest closed candle in that publication and its 12
+immediately preceding, consecutive verified five-minute candles from the
+same route already in that publication's state. It reuses the frozen
+13-candle classifier and a bounded per-ID one-hour cooldown. The compact
+`assessment` reports identity, rank evidence and band, route, bar end, and an
+evidence status such as `no_sample`, `unknown_rank`, `gaps`,
+`ambiguous_identity`, `cooldown`, `no_match` or `provisional`.
+
+A `provisional` match is first-available evidence, not a confirmed warning:
+the introducing commit timestamp is not known while the artifact is being
+built. A later artifact's `previousAssessment` records `firstAvailable`
+with that commit's actual SHA and timestamp, then marks the candidate
+`confirmed` or `suppressed` against the receipt and candle window. Missing or
+late receipts never become confirmations. Reports distinguish the original
+evidence time from later confirmation time; neither is a retrospective paper
+fill, trade, outcome, or profit claim. Match the artifact's `observedAt` with
+the scanner snapshot before interpreting it. If optional payload limits
+prevent publishing the observer, the core scanner publication takes priority.
+
 ## Offline sampled-history comparison (#1933)
 
 `scripts/research/altcoin_sampled_history.py` is an **offline research replay**,

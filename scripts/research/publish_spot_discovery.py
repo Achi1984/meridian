@@ -24,8 +24,11 @@ REPORT = "spot-discovery.json"
 BARS = "spot-discovery-bars.json"
 WARNING = "spot-discovery-early-warning.json"
 WARNING_STATE = "altcoinEarlyWarning"
+SAMPLED_ASSESSMENT = "spot-discovery-first-sample.json"
+SAMPLED_ASSESSMENT_STATE = "altcoinSampledFirstSample"
 MAX_REPORT_BYTES = 900_000
 MAX_COMMIT_INPUT_BYTES = 8_000_000
+MAX_SAMPLED_ASSESSMENT_BYTES = 64_000
 
 
 def okx_page_experiment_enabled():
@@ -36,26 +39,34 @@ class SourceUnavailable(RuntimeError):
     """The provider failed completely; do not replace the previous report."""
 
 
-def snapshot(repo, receipt=None):
+def snapshot(repo, receipt=None, sampled_receipt=None):
     if receipt is not None:
-        # Resolve the current head/tree and the last pilot receipt in one request.
-        # An unrelated dashboard commit cannot move the pilot's historical clock.
+        # Resolve the current head/tree and both sidecar receipts in one request.
         owner, name = repo.split("/", 1)
-        query = """query($owner:String!,$name:String!,$ref:String!,$path:String!){
+        query = """query($owner:String!,$name:String!,$ref:String!,$warningPath:String!,$sampledPath:String!){
           repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{... on Commit{
-            oid tree{oid} history(first:1,path:$path){nodes{oid committedDate}}
+            oid tree{oid}
+            warningHistory:history(first:1,path:$warningPath){nodes{oid committedDate}}
+            sampledHistory:history(first:1,path:$sampledPath){nodes{oid committedDate}}
           }}}}}"""
         try:
             target = api("graphql", payload={"query": query, "variables": {
-                "owner": owner, "name": name, "ref": "refs/heads/" + BRANCH, "path": WARNING
+                "owner": owner, "name": name, "ref": "refs/heads/" + BRANCH,
+                "warningPath": WARNING, "sampledPath": SAMPLED_ASSESSMENT
             }})["data"]["repository"]["ref"]["target"]
             head, tree_id = target["oid"], target["tree"]["oid"]
-            nodes = target["history"]["nodes"]
-            if nodes:
-                stamp = parse(nodes[0]["committedDate"])
+            warning_nodes = target["warningHistory"]["nodes"]
+            if warning_nodes:
+                stamp = parse(warning_nodes[0]["committedDate"])
                 if stamp is None:
                     raise ValueError("invalid pilot receipt time")
-                receipt.append((nodes[0]["oid"], int(stamp.timestamp() * 1000)))
+                receipt.append((warning_nodes[0]["oid"], int(stamp.timestamp() * 1000)))
+            sampled_nodes = target["sampledHistory"]["nodes"]
+            if sampled_receipt is not None and sampled_nodes:
+                stamp = parse(sampled_nodes[0]["committedDate"])
+                if stamp is None:
+                    raise ValueError("invalid sampled assessment receipt time")
+                sampled_receipt.append((sampled_nodes[0]["oid"], int(stamp.timestamp() * 1000)))
         except (subprocess.CalledProcessError, KeyError, ValueError, TypeError):
             return snapshot(repo)
     else:
@@ -65,7 +76,7 @@ def snapshot(repo, receipt=None):
     if tree.get("truncated") is not False:
         raise ValueError("incomplete dashboard tree")
     entries = {item["path"]: item for item in tree["tree"]
-               if item["path"] in (STATE, STATE_GZ, REPORT, BARS, WARNING)
+               if item["path"] in (STATE, STATE_GZ, REPORT, BARS, WARNING, SAMPLED_ASSESSMENT)
                or item["path"].startswith(ARCHIVE_PREFIX)}
     for item in entries.values():
         if item["type"] != "blob" or item["mode"] != "100644":
@@ -76,7 +87,7 @@ def snapshot(repo, receipt=None):
     if (state_path in entries) != (REPORT in entries):
         raise ValueError("discovery state/report mismatch")
     if state_path not in entries:
-        if BARS in entries:
+        if BARS in entries or SAMPLED_ASSESSMENT in entries:
             raise ValueError("discovery bar coverage without state")
         for path in (STATE, STATE_GZ, REPORT):
             if api(f"repos/{repo}/commits?sha={head}&path={path}&per_page=1"):
@@ -125,9 +136,34 @@ def snapshot(repo, receipt=None):
             or not isinstance(state.get("signals"), list) or "baselineAt" not in state
             or parse(state.get("updatedAt")) is None):
         raise ValueError("invalid discovery state")
+    if sampled_receipt is not None:
+        valid_sampled_receipt = False
+        try:
+            if SAMPLED_ASSESSMENT in entries:
+                entry = entries[SAMPLED_ASSESSMENT]
+                if entry.get("size", MAX_SAMPLED_ASSESSMENT_BYTES) <= MAX_SAMPLED_ASSESSMENT_BYTES:
+                    data = blob(repo, entry["sha"])
+                    if len(data) <= MAX_SAMPLED_ASSESSMENT_BYTES:
+                        artifact = json.loads(data)
+                        sampled_state = state.get("altcoinSampledFirstSample")
+                        artifact_at = parse(artifact.get("observedAt")) if isinstance(artifact, dict) else None
+                        valid_sampled_receipt = (
+                            isinstance(artifact, dict)
+                            and artifact.get("protocol") == "sampled-first-sample-v1"
+                            and artifact.get("mode") == "observe_only"
+                            and isinstance(artifact.get("assessment"), dict)
+                            and artifact_at is not None
+                            and artifact_at == parse(state.get("updatedAt"))
+                            and isinstance(sampled_state, dict)
+                            and sampled_state.get("observedMs") == int(artifact_at.timestamp() * 1000))
+        except (subprocess.CalledProcessError, OSError, ValueError, TypeError):
+            pass
+        if not valid_sampled_receipt:
+            sampled_receipt.clear()
     source = (state_path, entries[state_path]["sha"], entries[REPORT]["sha"],
               entries[BARS]["sha"] if BARS in entries else None,
-              entries[WARNING]["sha"] if WARNING in entries else None)
+              entries[WARNING]["sha"] if WARNING in entries else None,
+              entries[SAMPLED_ASSESSMENT]["sha"] if SAMPLED_ASSESSMENT in entries else None)
     return head, source, state
 
 
@@ -370,8 +406,8 @@ def publication_slot(created_at, requested=""):
 
 
 def run(repo, slot=None):
-    receipt = []
-    head, source, state = snapshot(repo, receipt)
+    receipt, sampled_receipt = [], []
+    head, source, state = snapshot(repo, receipt, sampled_receipt)
     if slot is not None and state is not None and state.get("publicationSlotMs", -1) >= slot:
         print("Discovery already published for this slot or a later slot", file=sys.stderr)
         return head
@@ -411,6 +447,32 @@ def run(repo, slot=None):
         # A full hour's hold covers an ambiguous preceding warning after restart.
         warning_state = {"observedMs": int(now.timestamp() * 1000), "reset": True}
         warning = {"mode": "observe_only", "observedAt": report["observedAt"], "status": "unavailable"}
+    try:
+        from altcoin_sampled_forward import forward as sampled_forward
+        sampled_state, sampled_assessment = sampled_forward(
+            report, state.get(SAMPLED_ASSESSMENT_STATE),
+            sampled_receipt[0] if sampled_receipt else None, source_state=state)
+        state[SAMPLED_ASSESSMENT_STATE] = sampled_state
+    except Exception as error:
+        print("Sampled first-sample assessment unavailable:", type(error).__name__, file=sys.stderr)
+        observed_ms = int(now.timestamp() * 1000)
+        state[SAMPLED_ASSESSMENT_STATE] = {
+            "protocol": "sampled-first-sample-v1", "observedMs": observed_ms,
+            "seen": [], "cooldowns": {}, "unknownCooldownUntilMs": observed_ms + 3_600_000,
+            "pending": None, "reset": True,
+        }
+        sampled_assessment = {
+            "protocol": "sampled-first-sample-v1", "mode": "observe_only",
+            "observedAt": report["observedAt"],
+            "availabilityClock": "introducing_git_commit_committedDate",
+            "previousAssessment": None,
+            "assessment": {"status": "unavailable",
+                           "evidenceStatus": "Optional assessment unavailable.",
+                           "assetIdentity": {"id": None, "symbol": None},
+                           "rank": None, "rankObservedAt": None, "rankBand": "unknown",
+                           "route": None, "barEndMs": None,
+                           "decision": {"status": "observer_error", "rawMatch": None}},
+        }
     bars = public_observations(report)
     state["updatedAt"] = now.isoformat().replace("+00:00", "Z")
     public = encoded(report)
@@ -435,13 +497,22 @@ def run(repo, slot=None):
         data[BARS] = bar_data
     if warning:
         data[WARNING] = encoded(warning)
+    if sampled_assessment:
+        data[SAMPLED_ASSESSMENT] = encoded(sampled_assessment)
 
     def core_only():
-        # Reuse the ordered archive references, including repeated chunk hashes.
-        core = {name: content for name, content in data.items() if name != WARNING}
-        if WARNING_STATE in state:
-            core_state = {key: val for key, val in state.items() if key != WARNING_STATE}
-            core[STATE_GZ] = encode_envelope(core_state, archive_names)
+        core = {name: content for name, content in data.items()
+                if name not in (WARNING, SAMPLED_ASSESSMENT)}
+        core_state = {key: val for key, val in state.items()
+                      if key not in (WARNING_STATE, SAMPLED_ASSESSMENT_STATE)}
+        core_state[SAMPLED_ASSESSMENT_STATE] = {
+            "protocol": "sampled-first-sample-v1",
+            "observedMs": int(now.timestamp() * 1000),
+            "seen": [], "cooldowns": {},
+            "unknownCooldownUntilMs": int(now.timestamp() * 1000) + 3_600_000,
+            "pending": None, "reset": True,
+        }
+        core[STATE_GZ] = encode_envelope(core_state, archive_names)
         return core
 
     if payload_size(data) > MAX_COMMIT_INPUT_BYTES:
