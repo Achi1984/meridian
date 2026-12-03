@@ -44,7 +44,7 @@ function row(name,pnl,currency,detail){
   div.append(title,value,note);
   return div;
 }
-function reportMetric(name,value,currency,detail){
+function reportMetric(name,value,currency,detail,prefix='PnL '){
   const div=document.createElement('div');
   div.className='okx-metric';
   const title=document.createElement('strong');
@@ -55,7 +55,7 @@ function reportMetric(name,value,currency,detail){
   }else{
     const parsed=number(value);
     const formatted=name==='Beobachteter Drawdown'?money.format(parsed):signedMoney.format(parsed);
-    amount.textContent=(name==='Beobachteter Drawdown'?'':'PnL ')+formatted+' '+currency;
+    amount.textContent=(name==='Beobachteter Drawdown'?'':prefix)+formatted+' '+currency;
     amount.title=amountFormat.format(parsed)+' '+currency;
     amount.className=parsed>0?'paper-gain':parsed<0?'paper-loss':'';
   }
@@ -63,6 +63,38 @@ function reportMetric(name,value,currency,detail){
   note.textContent=detail;
   div.append(title,amount,note);
   return div;
+}
+function tp1Metric(comparison){
+  const title='TP1-Vorwärtsvergleich';
+  const empty=()=>reportMetric(title,null,'USDT','Noch keine verwertbare Vergleichsauswertung');
+  if(!comparison||comparison.status==='unavailable')return empty();
+  const status={
+    no_journal_yet:'Noch kein Kursjournal',open_trades:'Position offen',
+    no_completed_forward_trade:'Noch kein abgeschlossener Trade mit Kursjournal',
+    invalid_journal:'Ungültiges Kursjournal',insufficient_forward_evidence:'Kursbelege unvollständig',
+    completed_trades_and_open_trade:'Abgeschlossene und offene Positionen',completed_trades:'Abgeschlossene Positionen'
+  }[comparison.status];
+  const {pairsBySide:pairs,openUnresolved:pending,sampleSpan}=comparison;
+  const counts=[comparison.paired,pairs?.long,pairs?.short,comparison.tp1ChangedExitPairs,
+    pending?.openPositions,pending?.excludedTrades];
+  if(!status||!counts.every(n=>Number.isSafeInteger(n)&&n>=0)||
+    pairs.long+pairs.short!==comparison.paired||comparison.tp1ChangedExitPairs>comparison.paired)return empty();
+  const details=[status,'Paare: '+pairs.long+' Long / '+pairs.short+' Short',
+    'Abweichender Ausstieg bei TP1: '+comparison.tp1ChangedExitPairs];
+  if(pending.openPositions)details.push('Offen: '+pending.openPositions);
+  if(pending.excludedTrades){
+    // Detailed exclusion codes remain available in the published comparison data.
+    details.push('Ausgeschlossen: '+pending.excludedTrades);
+  }
+  const span=[sampleSpan?.from,sampleSpan?.to];
+  if(span.every(t=>Number.isSafeInteger(t)&&Number.isFinite(new Date(t).getTime()))){
+    details.push(localTime.format(span[0])+'–'+localTime.format(span[1])+' Wien');
+  }
+  if(comparison.paired)details.push('Vollausstieg bei TP1 minus gestaffelter Ausstieg, vor Funding');
+  const raw=comparison.differenceUSDT;
+  const difference=comparison.paired&&(typeof raw==='number'||typeof raw==='string'&&raw.trim())&&
+    Number.isFinite(Number(raw))?Number(raw):null;
+  return reportMetric(title,difference,'USDT',details.join(' · '),'Differenz ');
 }
 function demoRows(report){
   const sessions=Object.values(report.sessions);
@@ -413,6 +445,7 @@ export function daytraderRows(report, rows){
     (drawdown.status==='available'?' · beobachtet vor Funding':' · Historie nicht verfügbar');
   dashboardRows.push(reportMetric('Beobachteter Drawdown',
     drawdown.status==='available'?drawdown.usdt:null,'USDT',drawdownDetail));
+  dashboardRows.push(tp1Metric(dashboard.tp1ForwardComparison));
   if(!pos){
     const flat=document.createElement('small');
     flat.textContent='Basisstrategie · keine offene Position';

@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 import re
 
-from btc_daytrader_exit_replay import build_report as replay_report
+from btc_daytrader_exit_replay import calculate_report as replay_report
 from btc_daytrader_exit_replay import decimal, timestamp
 
 
@@ -301,6 +301,13 @@ def _merge_reports(target, source, original_index):
 def build_report(document, revision, input_sha256=None):
     if not isinstance(revision, str) or not re.fullmatch(r"[0-9a-f]{40}", revision):
         raise ValueError("revision must be a full lowercase 40-character Git SHA")
+    report = calculate_report(document)
+    report.update(revision=revision, inputSha256=input_sha256)
+    return report
+
+
+def calculate_report(document):
+    """Calculate results directly from captured data, before archive publication."""
     if not isinstance(document, dict):
         raise ValueError("archive input must be a JSON object")
     market = document.get("marketTrend")
@@ -327,7 +334,7 @@ def build_report(document, revision, input_sha256=None):
             "entryComparison": {"journal": []},
         },
     }
-    report = replay_report(empty_document, revision, input_sha256)
+    report = replay_report(empty_document)
     report["counts"].update({
         "decisionEvidenceExcluded": 0,
         "decisionEvidenceExclusions": {},
@@ -388,7 +395,7 @@ def build_report(document, revision, input_sha256=None):
                 "entryComparison": {"journal": journal_rows},
             },
         }
-        source = replay_report(scoped, revision, input_sha256)
+        source = replay_report(scoped)
         _merge_reports(report, source, index)
         case = report["cases"][-1]
         if case.get("status") == "paired":

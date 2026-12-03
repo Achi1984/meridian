@@ -16,6 +16,7 @@ import re
 from fib_daytrader_snapshot import (
     number, position_valuation, report_daytrader, timestamp, display_timestamp,
 )
+from btc_daytrader_decision_quote_replay import calculate_report as decision_quote_report
 
 
 BAR_MS = 15 * 60 * 1000
@@ -301,12 +302,53 @@ def dashboard_report(snapshot, history):
     }
 
 
+def tp1_forward_comparison(snapshot):
+    try:
+        report = decision_quote_report(snapshot)
+    except (ValueError, KeyError, TypeError, ArithmeticError, OSError) as exc:
+        # Legacy or malformed optional evidence must not prevent the radar update.
+        return {"status": "unavailable", "reason": type(exc).__name__}
+    paired = report["pairedExitSummary"]["paired"]
+    counts = report["counts"]
+    excluded_trades = 0
+    exclusions = {}
+    for sides in report["byTradingDay"].values():
+        for summary in sides.values():
+            excluded_trades += summary["excluded"]
+            for reason, count in summary["exclusions"].items():
+                exclusions[reason] = exclusions.get(reason, 0) + count
+    return {
+        "status": report["forwardStatus"]["state"],
+        "message": report["forwardStatus"]["message"],
+        "pairsBySide": {
+            side: report["bySide"][side]["paired"] for side in ("long", "short")
+        },
+        "openUnresolved": {
+            "openPositions": counts["openPositionNotCompared"],
+            "excludedTrades": excluded_trades,
+        },
+        "tp1ChangedExitPairs": report["pairedExitSummary"]["genuinelyDifferentExitPairs"],
+        "paired": paired,
+        "differenceUSDT": (
+            report["pairedRealizedUSDTBeforeFunding"]["difference"] if paired else None
+        ),
+        "differenceLabel": "full-at-TP1 variant minus reference",
+        "pnlBasis": "realized before funding",
+        "exclusions": exclusions,
+        "sampleSpan": {
+            "from": report["quoteObservationsFrom"],
+            "to": report["quoteObservationsTo"],
+        },
+    }
+
+
 def publish_dashboard(prior, prior_revision, snapshot, snapshot_revision=None):
     digest = input_digest(snapshot)
     history = versioned_history(prior, prior_revision, snapshot, snapshot_revision or digest)
     enriched = dict(snapshot)
     enriched["daytraderHistory"] = history
     enriched["daytraderDashboard"] = dashboard_report(snapshot, history)
+    enriched["daytraderDashboard"]["tp1ForwardComparison"] = tp1_forward_comparison(snapshot)
     enriched["daytraderProvenance"] = {
         "priorRevision": prior_revision if GIT_SHA_RE.fullmatch(prior_revision or "") else None,
         "inputDigest": digest,
