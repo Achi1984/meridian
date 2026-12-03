@@ -480,6 +480,13 @@ def run(repo, slot=None):
         }
         sampled_bytes = encoded(sampled_assessment)
     public = encoded(report)
+    if len(public) > MAX_REPORT_BYTES and "conflictManifest" in report["coverage"]:
+        # Prefer an explicit incomplete proof to losing the entire scanner publication.
+        report["coverage"]["conflictManifest"] = {
+            "format": "meridian-spot-rank-conflicts-v1", "schemaVersion": 1,
+            "complete": False, "reason": "snapshot_byte_limit",
+        }
+        public = encoded(report)
     if len(public) > MAX_REPORT_BYTES:
         raise ValueError("public snapshot exceeds safe contents API limit")
     state[WARNING_STATE] = warning_state

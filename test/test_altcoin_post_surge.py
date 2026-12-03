@@ -248,6 +248,16 @@ class PostSurgePathTest(unittest.TestCase):
         self.assertEqual(event["commit"], rows[-1][0])
         self.assertEqual([v["commit"] for v in event["qualifyingEvidence"]], [r[0] for r in rows])
 
+    def test_scoped_rank_certification_requires_complete_manifest(self):
+        from test_altcoin_sustained_momentum import add_rank_conflict_manifest, make_publication
+        row = add_rank_conflict_manifest(make_publication())
+        xyz = next(a for a in row[2]["assets"] if a["id"] == "xyz")
+        xyz["intervals"]["fiveMinute"]["closeQuote"] = 111
+        row[3]["observations"]["series"]["xyz"]["bars"][-1][2] = 111
+        self.assertEqual(module.study([row])["events"][0]["rankStatus"], "certified")
+        row[2]["coverage"]["conflictManifest"]["complete"] = False
+        self.assertEqual(module.study([row])["events"][0]["rankStatus"], "reported_uncertified")
+
 
 if __name__ == "__main__":
     unittest.main()

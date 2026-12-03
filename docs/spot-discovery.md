@@ -146,6 +146,17 @@ source and page times, rank, band, entry reason, metrics, interval data and
 explicit availability. Public `signals` contains the newest 50; `signalCount`
 is the total. The full state and all signals are **public**, including the
 compressed files; never put credentials or private data in them.
+`coverage.conflictManifest` is a bounded, versioned record (at most 1,000
+conflicted raw rows and 16 KiB) of ID, rank and symbol collisions across the four market
+pages. It includes both the retained first row and later discarded rows, plus
+an explicit `complete` flag. Explicitly unranked rows and positive ranks above 1000 are recorded separately. Their named IDs and symbols are excluded from paired assessment. Completeness is false when a page or row cannot
+support a full input audit; consumers must not infer missing conflicts from
+retained assets. The #1946 paired sustained-momentum scorer validates this
+manifest against page counts, legacy diagnostics and retained assets before
+excluding only implicated rows. Missing or inconsistent proof keeps its
+previous conservative global-rank handling. Other study protocols do not use
+this manifest. Its eligible denominator counts real, verified archived rows;
+it does not assert or estimate a hypothetical 223-row ceiling.
 `spot-discovery-state.json.gz` contains a versioned state envelope and an
 ordered list of `spot-discovery-events-<sha256>.json.gz` archives. Archives
 hold up to 2,048 events each; the publisher reconstructs the complete ordered

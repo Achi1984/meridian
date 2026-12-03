@@ -5,6 +5,7 @@ from fractions import Fraction
 import json
 
 import altcoin_sampled_history as frozen
+from altcoin_sustained_momentum import _validate_rank_conflict_manifest, _manifest_affects
 
 HOUR = 60 * 60_000
 FOUR_HOURS = 4 * HOUR
@@ -50,7 +51,8 @@ def _publication_samples(report, state, published):
                           if isinstance(asset, dict) and type(asset.get("rank")) is int)
     rank_ambiguous = (bool(coverage["duplicateIds"]) or bool(coverage.get("duplicateRanks"))
                       or any(count > 1 for count in rank_counts.values()))
-    if rank_ambiguous:
+    proof = _validate_rank_conflict_manifest(report, coverage, assets)
+    if rank_ambiguous and proof is None:
         counts["unknown_ambiguous_publication"] += len(top_rows)
     rows_by_id = defaultdict(list)
     route_owners = defaultdict(set)
@@ -106,7 +108,9 @@ def _publication_samples(report, state, published):
             "rank": asset.get("rank"),
             "rankObservedAt": asset.get("rankObservedAt"),
             "reportedTop100": fresh_top,
-            "rankCertified": fresh_top and not rank_ambiguous,
+            "rankCertified": fresh_top and not (
+                _manifest_affects(proof, ident, asset["rank"], asset.get("symbol"))
+                if proof is not None else rank_ambiguous),
             "route": current.market,
             "bar": current,
             "history": history,
