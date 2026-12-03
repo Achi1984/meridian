@@ -30,6 +30,24 @@ Code supporting the cost and accounting interpretations: [`btc_scalp_paper.py`](
 
 **Measurement boundary — Scalper.** The source explicitly labels every modeled fill a replay, including timely observations ([`btc_scalp_paper.py`](https://github.com/Achi1984/meridian/blob/dca5302a145bf3028890ab125a3c8264fad18aeb/scripts/research/btc_scalp_paper.py#L98-L100)). The high delayed-bar fraction and sparse signal-with-quote records mean its −$17.50 is a historical replay result, not a verified executable forward return. This is a limitation of what the evidence establishes, not by itself a code defect.
 
+### Offline scalper loss attribution
+
+The offline `scripts/research/attribute_btc_scalp.py` CLI accepts one or more local full `btc-scalp-paper.json` snapshots, in chronological order. It reports the baseline and, when present, each timeout arm separately; these are not pooled or assumed to be paired. For each original closed trade it fixes quantity at `100 / modeled entry`, reverses 5 bp impact from both modeled prices, and computes raw price movement minus adverse impact minus the 8 bp per-side fees on modeled notionals. It checks each recorded net and the balance transitions, and reports counts and amounts by exit reason, side (`1` long, `-1` short), and entry timing. No funding is included. `peak` annotations may change without changing the trade.
+
+The journal retains at most 100 trades per snapshot. `fully_recovered_lifetime` requires the recovered count to equal the lifetime closed count and the net to reconcile to the initial 1,000 USDT balance. Otherwise `retained_sample` describes only the recovered trades; `missing_count` and `unexplained_lifetime_net_usdt` disclose the unknown prior history, not invented trades. The tool rejects missing intervening closes or unreconciled balance changes between snapshots, changed campaign/config, inconsistent copies and impossible timestamps. The first truncated snapshot cannot independently reconcile its unobserved lifetime history. Snapshot inputs must be from the same run and the fixed model; archived reports without explicit configuration cannot independently prove which code version produced them.
+
+Reproduce the example from the pinned public snapshot (fetch that commit if it is not already in the local repository):
+
+```sh
+git fetch origin b820f1fdf9bc63dcf5c50fe72fc564fe9b89b8a1
+git show b820f1fdf9bc63dcf5c50fe72fc564fe9b89b8a1:btc-scalp-paper.json > /tmp/btc-scalp-b820.json
+python scripts/research/attribute_btc_scalp.py /tmp/btc-scalp-b820.json
+```
+
+The baseline has all 67 lifetime closes: raw movement −0.080966 USDT, impact 6.700661, fees 10.721058, and recorded net −17.502686 (residual approximately −7.1e−13). Stops: 14, net −7.840992; timeouts: 53, net −9.661694; targets: 0. Longs: 29, net −7.367172; shorts: 38, net −10.135514. The 10- and 20-minute arms have 17 and 14 lifetime closes respectively and are separate samples.
+
+This is an algebraic decomposition on the **unchanged original trigger path**, not a zero-cost strategy rerun. A zero-cost rerun would have different modeled entry prices and therefore different stop/target trigger levels and potentially different exits and subsequent entries. The source's 1,973 delayed and 75 timely bars are replay coverage, not forward executions; its separate 74 quote samples (72 timely, 7 signals with quotes) are not used in this attribution. Even timely replay trades are not forward quote fills.
+
 **Incomplete input — Compounder.** The published completed trades explicitly retain unverified funding hours ([`btc_compound_paper.py`](https://github.com/Achi1984/meridian/blob/dca5302a145bf3028890ab125a3c8264fad18aeb/scripts/research/btc_compound_paper.py#L105-L112)). Until those hours are resolved or the result is bounded conservatively, net PnL is not fully verified. This is disclosed by the report, not evidence that the funding code silently fabricated a rate.
 
 **Strategy evidence remains weak.** Grid’s adaptive advantage over its reported hold is only $0.54 over 245 bars; the model never traded. Carry has no closed basket. Fib Swing and rejection short have zero trades. OKX Long/Short has no signal this observation. These are low/zero-sample hypotheses, not evidence of profitability or a defective executor. Other than the Fib Demo reconciliation divergence, this snapshot does not establish an execution defect.
