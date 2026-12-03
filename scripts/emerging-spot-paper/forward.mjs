@@ -615,7 +615,7 @@ export function forwardQuoteFingerprint(quote) {
 }
 
 export function advanceForwardPaper({state = createForwardState(), snapshot = null,
-  quotes = [], now = Date.now(), recordedQuoteIds = null}) {
+  quotes = [], now = Date.now(), recordedQuoteIds = null, allowEntries = true}) {
   validateState(state);
   assert(Number.isSafeInteger(now) && now >= 0 && Array.isArray(quotes), "INVALID_FORWARD_INPUT");
   if (recordedQuoteIds !== null) {
@@ -651,10 +651,10 @@ export function advanceForwardPaper({state = createForwardState(), snapshot = nu
     const sourceTime = Number.isSafeInteger(quote.sourceTime) && quote.sourceTime <= now
       ? quote.sourceTime : now;
     if (validated && record.lastQuoteAt !== null && validated.sourceTime <= record.lastQuoteAt) continue;
-    const execution = validated && record.status === "awaiting_quote"
+    const execution = allowEntries && validated && record.status === "awaiting_quote"
       ? entryExecution(quote) : null;
     const verifiedSizes = processExit(next, observationEvent, quote, validated, sourceTime, now);
-    enter(next, observationEvent, record, quote, validated, execution, now);
+    if (allowEntries) enter(next, observationEvent, record, quote, validated, execution, now);
     if (validated) {
       record.lastQuoteAt = validated.sourceTime;
       record.market = structuredClone(quote.marketMapping);

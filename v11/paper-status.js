@@ -1,10 +1,4 @@
 const api = 'https://api.github.com/repos/Achi1984/meridian';
-const workflows = [
-  ['Solana · Memecoin-Pilot', 'main', 'solana-meme-paper-bot.yml'],
-  ['Solana · Ausstiege A–F', 'paper/overnight-staged-exits', 'newcomer-eight-hour.yml'],
-  ['Solana · Haltertest', 'paper/holder-token2022-forward', 'holder-concentration.yml'],
-  ['Top 100 · Ausbruch und Rücktest', 'paper/top100-confirmation-20261127', 'top100-breakout.yml']
-];
 const raw = name => api + '/contents/' + name + '?ref=paper-dashboard-data';
 const uncertain = ['unknown', 'Unbekannt', 'Laufdaten fehlen'];
 
@@ -49,12 +43,6 @@ function reportStatus(stamp, interval, state){
   if(state[0]!=='off' && Date.now()-stamp>interval*60000)return ['warn','Stand veraltet','Letzter Bericht',stamp];
   return [...state,stamp];
 }
-const phaseSources=[
-  ['BTC Volumen-Scalper','btc-scalp-paper',45],
-  ['BTC Fib-Swing-Compounder','fib-swing-paper',120],
-  ['BTC-Compounder','btc-compound-paper',90],['BTC Funding-Carry','btc-funding-carry',720],
-  ['BTC-Grid','btc-grid-paper',45],['Short nach Fehlausbruch','okx-rejection-paper',360]
-];
 const sources = [
   ['BTC Volumen-Daytrader',async()=>{
     const trend=(await read(raw('short-radar.json'),true)).marketTrend;
@@ -64,31 +52,20 @@ const sources = [
     return reportStatus(trend.closedAt,45,signal==='unknown'?['warn','Prüfen',signals[signal]]:
       ['on','Aktiv',signals[signal]]);
   }],
-  ['Fibonacci-Bots · OKX-Demo',async()=>{
+  ['BTC Short-Compounder',async()=>{
+    const r=await read(raw('btc-compound-paper.json'),true);
+    if(!r.bots?.Short?.compound||!r.bots.Short.fixed)return uncertain;
+    const phase={running:['on','Aktiv',r.bots.Short.position?'Shortposition offen':'Wartet auf Einstieg'],
+      planned:['warn','Geplant','Start ausstehend'],final:['off','Beendet','Paperlauf abgeschlossen']}[r.phase];
+    return phase?reportStatus(typeof r.asOf==='number'?r.asOf:Date.parse(r.asOf),90,phase):uncertain;
+  }],
+  ['OKX Fib 15 min · Demo und Paper',async()=>{
     const r=await read(raw('fib-demo.json'),true);
-    if(!r.frames||!Object.keys(r.frames).length)return uncertain;
-    return reportStatus(r.asOf,45,['on','Aktiv','Zeitfenster im Strategievergleich']);
-  }],
-  ...phaseSources.map(([name,file,interval])=>[name,async()=>{
-    const r=await read(raw(file+'.json'),true);
-    const phase={running:['on','Aktiv','Paperlauf läuft'],planned:['warn','Geplant','Start ausstehend'],final:['off','Beendet','Paperlauf abgeschlossen']}[r.phase];
-    return phase?reportStatus(typeof r.asOf==='number'?r.asOf:Date.parse(r.asOf),interval,phase):uncertain;
-  }]),
-  ['OKX · BTC Long/Short', async () => okxStatus(await read(raw('okx-filter-demo.json'),true))],
-  ['OKX · BTC-Swingpilot', async () => {
-    const r=await read(raw('okx-swing-demo.json'),true);
-    const stamp=Date.parse(r.asOf);
-    if (!Number.isFinite(stamp)) return uncertain;
-    if (['pilot superseded','closed','entry window ended','entry unfilled'].includes(r.action))
-      return ['off','Beendet',r.action==='pilot superseded'?'An Long/Short übergeben':'Pilot abgeschlossen',stamp];
-    return ['warn','Stand prüfen','Letzter Pilotbericht',stamp];
-  }],
-  ...workflows.map(([name,branch,file]) => [name, async () => {
-    const url = branch==='main' ? api+'/actions/workflows/'+file+'/runs?branch=main&per_page=1' :
-      api+'/actions/runs?branch='+encodeURIComponent(branch)+'&per_page=30';
-    const feed=await read(url);
-    return runStatus(feed.workflow_runs.find(r=>r.path==='.github/workflows/'+file && r.head_branch===branch));
-  }])
+    const frame=r.frames?.['15m'];
+    const signal={wait:'Wartet auf Signal',buy:'Long-Signal',sell:'Short-Signal'}[frame?.signal];
+    if(!signal||!Number.isSafeInteger(frame.bar))return uncertain;
+    return reportStatus(frame.bar+900000,45,['on','Aktiv',signal]);
+  }]
 ];
 
 export function mountPaperStatus(panel) {
@@ -148,7 +125,7 @@ if (typeof document !== 'undefined') {
     const panel=document.createElement('details');
     panel.className='card';
     panel.id='paper-status-panel';
-    panel.innerHTML='<summary>Paperbots · Laufstatus <output aria-live="polite">Status wird geladen …</output></summary><div data-status-rows></div><button type="button">Status aktualisieren</button>';
+    panel.innerHTML='<summary>Fokusstrategien · Laufstatus <output aria-live="polite">Status wird geladen …</output></summary><div data-status-rows></div><button type="button">Status aktualisieren</button>';
     card.before(panel);
     mountPaperStatus(panel);
   }

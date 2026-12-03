@@ -153,8 +153,8 @@ function reviewProgress(minutes,closed,unit){
   const missing=[time,trades&&trades+' '+countLabel].filter(Boolean);
   return missing.length?'Bis zur Bewertung · noch '+missing.join(' und '):'Stichprobe für die gemeinsame Bewertung erreicht';
 }
-export function compoundRows(report,previous){
-  return ['Long','Short'].map(side=>{
+export function compoundRows(report,previous,sides=['Long','Short']){
+  return sides.map(side=>{
     const bot=report.bots[side], a=bot.compound, fixed=bot.fixed;
     const details=document.createElement('details');
     details.className='compound-bot';
@@ -395,7 +395,7 @@ function radarDetails(report, rows){
   }
   return [...nodes,panel];
 }
-export function daytraderRows(report, rows){
+function radarArchiveRows(report, rows){
   const channel=report.dailyChannel;
   const channelRows=[];
   if(channel){
@@ -411,6 +411,9 @@ export function daytraderRows(report, rows){
       channelRows.push(fill);
     }
   }
+  return [...channelRows,...radarDetails(report,rows)];
+}
+export function daytraderRows(report, rows){
   const bot=report.marketTrend.daytrader;
   const pos=bot.position;
   const signal={neutral:'Neutral',long:'Long',short:'Short',unknown:'Unbekannt'}[bot.signal];
@@ -449,7 +452,7 @@ export function daytraderRows(report, rows){
   if(!pos){
     const flat=document.createElement('small');
     flat.textContent='Basisstrategie · keine offene Position';
-    return [...channelRows,...radarDetails(report,rows),summary,...dashboardRows,flat];
+    return [summary,...dashboardRows,flat];
   }
   if(!['long','short'].includes(pos.side))throw Error('position side');
   const side=pos.side==='long'?'Long':'Short';
@@ -462,7 +465,7 @@ export function daytraderRows(report, rows){
   const levels=document.createElement('small');
   levels.textContent=details;
   open.append(direction,levels);
-  return [...channelRows,summary,...dashboardRows,open,...radarDetails(report,rows)];
+  return [summary,...dashboardRows,open];
 }
 
 function comparison(label,previous,key){
@@ -1086,13 +1089,13 @@ export function macdTrendRows(report){
   return rows;
 }
 
-export function createOkxOverview(fibonacci){
+export function createOkxOverview(fibonacci,archivedFib){
   const root=document.createElement('section');
   root.id='okx-overview';
   root.setAttribute('aria-label','OKX-Tradingübersicht');
   const heading=document.createElement('h2');
-  heading.textContent='OKX-Tradingübersicht';
-  root.append(heading,fibonacci);
+  heading.textContent='Strategien im Fokus';
+  root.append(heading);
   const groups=[
     ['Wallet-Trader · Paper','wallet-paper',walletRows,60],
     ['BTC Fib-Swing-Compounder · Paper','fib-swing-paper',swingRows,120],
@@ -1102,15 +1105,15 @@ export function createOkxOverview(fibonacci){
     ['BTC Volumen-Scalper · Paper','btc-scalp-paper',scalpRows,45],
     ['BTC Volumen-Daytrader · Paper','short-radar',daytraderRows,45],
     ['BTC Long/Short · Demo','okx-filter-demo',demoRows,90],
-    ['BTC-Compounder · Futures-Paper','btc-compound-paper',compoundRows,90],
+    ['BTC Short-Compounder · Futures-Paper','btc-compound-paper',compoundRows,90],
     ['BTC Funding-Carry · Paper','btc-funding-carry',carryRows,720],
     ['BTC-Grid · Paper','btc-grid-paper',gridRows,45],
     ['Short nach Fehlausbruch · Paper','okx-rejection-paper',shortRows,360]
   ];
   const positions=document.createElement('h3');
   positions.textContent='Offene Positionen';
-  const focusHeading=document.createElement('h3');
-  focusHeading.textContent='Im Fokus';
+  const riskList=document.createElement('ul');
+  riskList.id='okx-open-risk';
   const research=document.createElement('p');
   research.className='okx-research';
   for(const [id,title,url] of [
@@ -1121,8 +1124,6 @@ export function createOkxOverview(fibonacci){
     link.id=id;link.href=url;link.textContent=title;
     research.append(link);
   }
-  const others=document.createElement('h3');
-  others.textContent='Weitere Beobachtungen';
   const archive=document.createElement('details');
   archive.id='strategy-archive';
   archive.className='card';
@@ -1131,8 +1132,8 @@ export function createOkxOverview(fibonacci){
   const archivedModels=document.createElement('div');
   archivedModels.id='okx-archived-models';
   archive.append(archiveTitle,archivedModels);
-  root.append(positions,focusHeading,research,others,archive);
-  const parkedFiles=new Set(['wallet-paper','btc-scalp-paper','btc-compound-paper','fib-swing-paper']);
+  archivedModels.append(archivedFib);
+  root.append(positions,riskList,archive);
   const css=document.createElement('style');
   css.textContent=`
     :is(#okx-overview,#okx-archived-models) .okx-metric{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:3px 8px;padding:7px 0;border-bottom:1px solid var(--line,#334155)}
@@ -1184,40 +1185,43 @@ export function createOkxOverview(fibonacci){
     @media(max-width:600px){#okx-overview>.card{padding:10px 12px;margin-block:6px}#okx-overview>.card h2{margin-block:4px 8px}:is(#okx-overview,#okx-archived-models) .okx-metric{font-size:.94rem}body:has(#nav [data-v="strategies"][aria-current="page"]) #version-toggle{font-size:.75rem;padding:4px 8px;min-height:44px}}
   `;
   root.prepend(css);
-  const cards=[];
-  function prioritize(){
-    const all=[fibonacci,...cards];
-    const open=all.filter(card=>card.dataset.openPosition==='true');
-    positions.hidden=!open.length;
-    const focus=[root.querySelector('#overview-btc-grid-paper'),fibonacci].filter(Boolean);
-    const remaining=all.filter(card=>!open.includes(card));
-    const parked=remaining.filter(card=>card.dataset.parked==='true');
-    const active=remaining.filter(card=>!parked.includes(card)&&!focus.includes(card));
-    const ordered=[positions,...open,focusHeading,...focus.filter(card=>!open.includes(card)),research,others,...active];
-    const focused=document.activeElement;
-    const focusCard=all.find(card=>card.contains(focused));
-    let previous=heading;
-    for(const card of ordered){
-      if(previous.nextElementSibling!==card)previous.after(card);
-      previous=card;
-    }
-    let prior=null;
-    for(const card of parked){
-      const next=prior?prior.nextElementSibling:archivedModels.firstElementChild;
-      if(next!==card)archivedModels.insertBefore(card,next);
-      prior=card;
-    }
-    if(focusCard && document.activeElement!==focused){
-      if(archivedModels.contains(focusCard))archive.open=true;
-      focused.focus({preventScroll:true});
-    }
+  const riskCards=[fibonacci,archivedFib];
+  function updateRisk(){
+    const items=riskCards.filter(card=>card.dataset.openPosition==='true').map(card=>{
+      const item=document.createElement('li');
+      item.textContent=card.dataset.riskLabel+(card.dataset.riskStale==='true'?' · letzter bekannter Stand':'');
+      return item;
+    });
+    positions.hidden=riskList.hidden=!items.length;
+    riskList.replaceChildren(...items);
   }
-  fibonacci.addEventListener('fib-positions',prioritize);
+  fibonacci.addEventListener('fib-positions',updateRisk);
   const updates=groups.map(([title,file,render,maxMinutes])=>{
     const section=document.createElement('details');
     section.id='overview-'+file;
     section.className='card';
-    if(parkedFiles.has(file))section.dataset.parked='true';
+    section.dataset.riskLabel=title;
+    riskCards.push(section);
+    const inFocus=render===daytraderRows||render===compoundRows;
+    if(inFocus)positions.before(section);
+    else archivedModels.append(section);
+    let sibling, siblingRows;
+    if(inFocus){
+      sibling=document.createElement('details');
+      sibling.className='card';
+      sibling.id='overview-'+file+'-archive';
+      const summary=document.createElement('summary');
+      summary.className='okx-head';
+      const label=document.createElement('strong');
+      label.textContent=render===compoundRows?'BTC Long-Compounder · Paper':'BTC Tagesausbruch und Short-Radar · Paper';
+      summary.append(label);
+      sibling.dataset.riskLabel=label.textContent;
+      siblingRows=document.createElement('div');
+      siblingRows.className='okx-body';
+      sibling.append(summary,siblingRows);
+      archivedModels.append(sibling);
+      riskCards.push(sibling);
+    }
     const head=document.createElement('summary');
     head.className='okx-head';
     const name=document.createElement('strong');
@@ -1229,8 +1233,7 @@ export function createOkxOverview(fibonacci){
     head.append(name,status);
     section.append(head,rows);
     const refreshBooks=render===carryRows?mountCarryBookObserver(section):null;
-    root.append(section);
-    cards.push(section);
+
     return async()=>{
       if(refreshBooks)void refreshBooks();
       try{
@@ -1283,19 +1286,37 @@ export function createOkxOverview(fibonacci){
         }
         const swingFocus=rows.contains(document.activeElement)?document.activeElement.closest('.swing-arm')?.dataset.arm:null;
         const focused=rows.contains(document.activeElement)?document.activeElement.closest('.compound-bot')?.dataset.side:null;
-        rows.replaceChildren(...render(report,rows));
+        if(render===compoundRows){
+          rows.replaceChildren(...compoundRows(report,rows,['Short']));
+          siblingRows.replaceChildren(...compoundRows(report,siblingRows,['Long']));
+        }else{
+          rows.replaceChildren(...render(report,rows));
+          if(render===daytraderRows)siblingRows.replaceChildren(...radarArchiveRows(report,siblingRows));
+        }
+        if(sibling){
+          sibling.dataset.openPosition=String(Boolean(render===compoundRows
+            ?report.bots?.Long?.position||Object.values(report.longStopComparison?.arms??{}).some(arm=>arm.position)
+            :report.dailyChannel?.position||report.marketTrend?.position||
+              Object.values(report.marketTrend?.entryComparison??{}).some(arm=>arm?.position)||
+              report.shortComparison?.events?.some(event=>event.immediate?.status==='open'||event.retest?.status==='open')||
+              Object.values(report.pumpReversal??{}).some(venue=>venue?.events?.some(event=>
+                ['direct','retest','twoCloses'].some(arm=>event[arm]?.status==='open')))));
+          sibling.dataset.riskStale=String(Date.now()-time>maxMinutes*60000);
+        }
         const openPosition={
           'wallet-paper':Object.keys(report.copy?.positions??{}).length || Object.values(report.confirmation?.decisions??{}).some(d=>d.accepted&&!d.closed),
-          'short-radar':report.dailyChannel?.position || report.marketTrend?.daytrader?.position || Object.values(report.marketTrend?.entryComparison??{}).some(arm=>arm?.position),
-          'btc-macd-forward':render===macdRows&&light==='🟢'&&[1,-1].includes(report.comparison?.modeled?.crossover?.openSide),
+          'short-radar':report.marketTrend?.daytrader?.position,
+          'btc-macd-forward':render===macdRows&&[1,-1].includes(report.comparison?.modeled?.crossover?.openSide),
           'btc-scalp-paper':report.position,
-          'btc-compound-paper':[...Object.values(report.bots??{}),...Object.values(report.longStopComparison?.arms??{})].some(bot=>bot.position),
+          'btc-compound-paper':report.bots?.Short?.position,
           'fib-swing-paper':Object.values(report.arms??{}).some(arm=>arm.position),
           'okx-filter-demo':Object.values(report.sessions??{}).some(t=>t.demoFilled && t.state!=='closed'),
           'okx-rejection-paper':report.historyFilter?.open || report.control?.open,
+          'btc-grid-paper':Object.values(report.accounts??{}).some(account=>account.btc>0),
           'btc-funding-carry':Object.values(report.accounts??{}).some(a=>a.quantity>0)
         }[file];
         section.dataset.openPosition=String(Boolean(openPosition));
+        section.dataset.riskStale=String(Date.now()-time>maxMinutes*60000);
         if(swingFocus)rows.querySelector('[data-arm="'+swingFocus+'"] > summary')?.focus({preventScroll:true});
         if(focused)rows.querySelector('[data-side="'+focused+'"] > summary')?.focus({preventScroll:true});
         let coverage='';
@@ -1335,18 +1356,25 @@ export function createOkxOverview(fibonacci){
         }
         if(coverage){const audit=document.createElement('small');audit.textContent=coverage.slice(3);rows.append(audit);}
       }catch{
+        section.dataset.riskStale='true';
+        if(sibling){
+          sibling.dataset.riskStale='true';
+          siblingRows.textContent='Bericht nicht verfügbar';
+        }
         status.style.removeProperty('--status-tone');
         status.textContent=section.dataset.openPosition==='true'?'Bericht nicht verfügbar · zuletzt Position offen':'Bericht nicht verfügbar';
         rows.replaceChildren();
       }
     };
   });
-  prioritize();
+  positions.before(fibonacci);
+  archivedModels.append(research);
+  updateRisk();
   let busy=false;
   async function refresh(){
     if(busy||document.hidden||!root.getClientRects().length)return;
     busy=true;
-    try{await Promise.all(updates.map(update=>update()));prioritize();}finally{busy=false;}
+    try{await Promise.all(updates.map(update=>update()));updateRisk();}finally{busy=false;}
   }
   new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting))void refresh();}).observe(root);
   setInterval(refresh,60000);

@@ -283,7 +283,7 @@ test('M11 Paper cockpit demo is responsive and keyboard accessible at five width
           await new Promise(resolve=>setTimeout(resolve,10));
         }
         assert.deepEqual(await evaluate(`Array.from(document.querySelectorAll('#view-strategies > details'), el=>[el.id,el.open])`),
-          [['spot-discovery-section',false],['solana-scanner-live',false],['top100-paper',false],['strategy-archive',false]]);
+          [['spot-discovery-section',false],['solana-scanner-live',false],['strategy-archive',false]]);
         for(let i=0;i<100;i++){
           if(await evaluate(`document.querySelector('#solana-meme-paper .pilot-status')?.textContent==='Pilot 5 · Läuft'`))break;
           await new Promise(resolve=>setTimeout(resolve,20));
@@ -328,21 +328,21 @@ test('M11 Paper cockpit demo is responsive and keyboard accessible at five width
         assert.match(await evaluate("document.querySelector('#overview-btc-macd-forward').textContent"),/0 \/ 672 Viertelstundenkerzen/);
         assert.match(await evaluate("document.querySelector('#overview-fib-confirmation-forward').textContent"),/0 von mindestens 50 Signalen/);
         assert.match(await evaluate("document.querySelector('#overview-btc-macd-trend-paper').textContent"),/0 von mindestens 30 abgeschlossenen Vergleichen/);
-        const archiveTransition=await evaluate(`(()=>{
-          const card=document.querySelector('#overview-btc-compound-paper');
-          const archive=document.getElementById('okx-archived-models');
+        const selection=await evaluate(`(()=>{
           const overview=document.getElementById('okx-overview');
-          const fib=document.getElementById('fib-bots');
-          const initial=archive.contains(card);
-          card.dataset.openPosition='true';
-          fib.dispatchEvent(new Event('fib-positions'));
-          const visible=card.parentElement===overview;
-          card.dataset.openPosition='false';
-          fib.dispatchEvent(new Event('fib-positions'));
-          return [initial,visible,archive.contains(card),document.querySelectorAll('#overview-btc-compound-paper').length];
+          const archive=document.getElementById('okx-archived-models');
+          const focus=[...overview.children].filter(card=>card.classList.contains('card')).map(card=>card.id);
+          const wallet=document.getElementById('overview-wallet-paper');
+          wallet.dataset.openPosition='true';
+          document.getElementById('fib-bots').dispatchEvent(new Event('fib-positions'));
+          const visible=document.getElementById('okx-open-risk').textContent.includes('Wallet-Trader');
+          wallet.dataset.openPosition='false';
+          document.getElementById('fib-bots').dispatchEvent(new Event('fib-positions'));
+          return {focus,visible,archived:archive.contains(wallet),cleared:!document.getElementById('okx-open-risk').textContent.includes('Wallet-Trader')};
         })()`);
-        assert.deepEqual(archiveTransition,[true,true,true,1],'parked positions surface and return to the archive using one card');
-        await evaluate("document.querySelector('#strategy-archive').open=true;document.querySelector('#overview-btc-compound-paper').open=true");
+        assert.deepEqual(selection,{focus:['overview-short-radar','overview-btc-compound-paper','fib-bots'],
+          visible:true,archived:true,cleared:true});
+        await evaluate("document.querySelector('#strategy-archive').open=true;document.querySelector('#overview-btc-compound-paper-archive').open=true;document.querySelector('#overview-btc-compound-paper').open=true");
         const compound=await evaluate(`Array.from(document.querySelectorAll('.compound-bot'),bot=>{
           const summary=bot.querySelector('summary');
           return {label:summary.innerText,hidden:!bot.open,fits:summary.scrollWidth<=summary.clientWidth+1,
@@ -355,7 +355,7 @@ test('M11 Paper cockpit demo is responsive and keyboard accessible at five width
           assert.match(bot.label,/Risiko 5,00 USDT/);
           assert.ok(bot.hidden && bot.fits,'compact summary at '+size.width);
         }
-        await evaluate("document.querySelector('#overview-btc-compound-paper').open=false;document.querySelector('#strategy-archive').open=false");
+        await evaluate("document.querySelector('#overview-btc-compound-paper-archive').open=false;document.querySelector('#overview-btc-compound-paper').open=false;document.querySelector('#strategy-archive').open=false");
         const overviewEvidence=evidence || process.env.V11_A2_EVIDENCE_DIR;
         if (overviewEvidence && size.width===390) {
           mkdirSync(overviewEvidence,{recursive:true});
@@ -663,13 +663,13 @@ test('M11 Paper cockpit demo is responsive and keyboard accessible at five width
           if(owner.matches('.carry-cash'))return ['.carry-cash > summary'];
           if(owner.matches('.carry-accounting'))return ['.carry-accounting[data-account="'+owner.dataset.account+'"] > summary'];
           if(owner.matches('.fib-waiting'))return ['.fib-waiting > summary'];
-          if(owner.dataset.frame)return ['#fib-bots [data-frame="'+owner.dataset.frame+'"] > summary'];
+          if(owner.dataset.frame)return ['[data-frame="'+owner.dataset.frame+'"] > summary'];
           if(owner.matches('.swing-arm'))return ['.swing-arm[data-arm="'+owner.dataset.arm+'"] > summary'];
           if(owner.matches('.compound-bot'))return ['.compound-bot[data-side="'+owner.dataset.side+'"] > summary'];
           return [];
         });return {active:controls(document.getElementById('okx-overview')),parked:controls(document.getElementById('okx-archived-models'))};})()`);
-        assert.equal(overviewControls.active.filter(selector=>selector.includes('data-frame')).length,4);
-        for (const selector of ['#spot-discovery-section > summary',...overviewControls.active,'#solana-scanner-live > summary','#top100-paper > summary','#strategy-archive > summary',...overviewControls.parked,'#solana-meme-paper > summary','#paper-advisor > summary', '.advisor-detail > summary', '[data-key="v4-duel"] > summary', '[data-key="history"] > summary', '[data-key="trades"] > summary', '[data-advisor-live]', '[data-advisor-file]', '#paper-reports-section > summary']) {
+        assert.equal(overviewControls.active.filter(selector=>selector.includes('data-frame')).length,1);
+        for (const selector of ['#spot-discovery-section > summary',...overviewControls.active,'#solana-scanner-live > summary','#strategy-archive > summary',...overviewControls.parked,'#top100-paper > summary','#solana-meme-paper > summary','#paper-advisor > summary', '.advisor-detail > summary', '[data-key="v4-duel"] > summary', '[data-key="history"] > summary', '[data-key="trades"] > summary', '[data-advisor-live]', '[data-advisor-file]', '#paper-reports-section > summary']) {
           assert.equal(await evaluate(`document.activeElement===document.querySelector('${selector}')`),
             true, 'live pilot control is reachable in document order: '+selector);
           if(selector==='#strategy-archive > summary'||selector==='.fib-waiting > summary'||selector==='.carry-cash > summary'||selector.startsWith('#overview-')){

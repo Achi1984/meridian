@@ -179,7 +179,7 @@ def summarize(items):
                 confirmedNetUSD=float(b) if paired else None, differenceUSD=float(b-a) if paired else None)
 
 
-def advance(report, bars, setup, quote, observed):
+def advance(report, bars, setup, quote, observed, *, allow_entries=True):
     close = bars[-1][0]+BAR
     if report["study"] != STUDY:
         raise ValueError("unexpected report")
@@ -195,7 +195,9 @@ def advance(report, bars, setup, quote, observed):
     for c in report["candidates"]:
         b = c["confirmed"]
         if b["state"]=="waiting":
-            if close != c["signalClose"]+BAR:
+            if not allow_entries:
+                unresolved(b,"archived_before_confirmation")
+            elif close != c["signalClose"]+BAR:
                 unresolved(b,"missed_confirmation")
             else:
                 level = D(c["signalHigh"] if c["side"]=="buy" else c["signalLow"])
@@ -206,7 +208,7 @@ def advance(report, bars, setup, quote, observed):
                     b.update(state="skipped",reason="no_confirmation")
         for key in ("immediate","confirmed"):
             update_arm(c[key],c,bars,quote)
-    if setup and start <= close <= end-4*BAR:
+    if allow_entries and setup and start <= close <= end-4*BAR:
         c = dict(signalClose=close, observedAt=observed, side=setup["side"], stop=setup["stop"],
                  signalHigh=str(bars[-1][2]), signalLow=str(bars[-1][3]), deadline=close+4*BAR,
                  immediate=pending(), confirmed=pending())
@@ -218,14 +220,21 @@ def advance(report, bars, setup, quote, observed):
 
 def run():
     repo = os.environ["GITHUB_REPOSITORY"]
-    bars, setup, quote, observed = observe()
+    observation = None
     for attempt in range(5):
         head = api(f"repos/{repo}/git/ref/heads/{BRANCH}")["object"]["sha"]
         files = api(f"repos/{repo}/git/trees/{head}")["tree"]
         sha = next((f["sha"] for f in files if f["path"]==FILE),None)
         prior = blob(repo,sha) if sha else b""
-        report = json.loads(prior) if prior else new_report(observed)
-        advance(report,bars,setup,quote,observed)
+        if not prior:
+            return
+        report = json.loads(prior)
+        if not any(c[k]["state"] in ("waiting", "open") for c in report["candidates"]
+                   for k in ("immediate", "confirmed")):
+            return
+        if observation is None:
+            observation = observe()
+        advance(report, *observation, allow_entries=False)
         data = (json.dumps(report,sort_keys=True,separators=(",",":"))+"\n").encode()
         if data==prior:
             return

@@ -978,3 +978,14 @@ test("immutable previous depth page survives a rollover, publication retry and d
   assert.equal((await runHost(nextOptions)).skipped, "scanner_slot_already_processed");
   assert.equal(mock.head(), second.publishedGeneration);
 });
+
+test("archived forward paper skips a pending entry when a full book arrives", () => {
+  const found = detection(eventId("1"));
+  const first = advanceForwardPaper({
+    state: createForwardState(), snapshot: snapshot("1", 1_000, [found]), now: 1_200
+  });
+  const result = advanceForwardPaper({state: first.state, snapshot: snapshot("2", 2_100, [found]),
+    quotes: [quote(found.eventId, 2_100)], now: 2_300, allowEntries: false});
+  assert.equal(result.report.counts.paperOpened, 0);
+  assert.equal(result.report.arms.hold7.cash, 1_000);
+});

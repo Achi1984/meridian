@@ -1,6 +1,7 @@
 """Forward paper cohort, 28 Nov to 12 Dec UTC. Uses only public OKX data."""
 import json
 import time
+from pathlib import Path
 from datetime import datetime, timezone
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -46,7 +47,7 @@ def history(symbol, now):
     return candles
 
 
-def evaluate(series, rates, filtered, now):
+def evaluate(series, rates, filtered, now, *, entry_cutoff=None):
     cash = 1000.0
     positions, pending = {}, {}
     closed = 0
@@ -63,7 +64,7 @@ def evaluate(series, rates, filtered, now):
                 for stamp, rate in rates[sym]:
                     if stamp == t:
                         cash += qty * o * rate
-            if sym in pending:
+            if sym in pending and (entry_cutoff is None or t+BAR <= entry_cutoff):
                 stop = pending.pop(sym)
                 entry = o * (1 - SLIP)
                 if entry < stop and len(positions) < 5:
@@ -86,6 +87,8 @@ def evaluate(series, rates, filtered, now):
                     closed += 1
                     del positions[sym]
                 continue
+            if entry_cutoff is not None and t+2*BAR > entry_cutoff:
+                continue
             prior = [bars.get(t-i*BAR) for i in range(360, 0, -1)]
             if any(v is None for v in prior):
                 continue
@@ -104,6 +107,12 @@ def evaluate(series, rates, filtered, now):
 
 
 def main():
+    prior = json.loads(Path("previous.json").read_text())
+    cutoff_text = prior.get("entryCutoff", prior["asOf"])
+    cutoff = int(datetime.fromisoformat(cutoff_text).timestamp()*1000)
+    if not any(prior[k]["open"] for k in ("control", "historyFilter")):
+        print(json.dumps(dict(prior, phase="archived", entryCutoff=cutoff_text), indent=2))
+        return
     now = min(int(time.time()*1000), END)
     series, rates = {}, {}
     for coin in COINS:
@@ -123,10 +132,11 @@ def main():
         if not funding or min(int(r["fundingTime"]) for r in funding) > START:
             raise ValueError(symbol + " funding history incomplete")
         rates[symbol] = [(int(r["fundingTime"]),float(r["realizedRate"])) for r in funding]
-    phase = "planned" if now < START else "final" if now >= END else "running"
+    arms = {name: evaluate(series, rates, filtered, now, entry_cutoff=cutoff)
+            for name, filtered in (("historyFilter", True), ("control", False))}
+    phase = "exit_only" if any(arm["open"] for arm in arms.values()) else "archived"
     print(json.dumps({"phase":phase,"asOf":datetime.fromtimestamp(now/1000,timezone.utc).isoformat(),
-                      "historyFilter":evaluate(series,rates,True,now),
-                      "control":evaluate(series,rates,False,now)}, indent=2))
+                      "entryCutoff":cutoff_text, **arms}, indent=2))
 
 
 if __name__ == "__main__":

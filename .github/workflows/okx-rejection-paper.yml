@@ -19,8 +19,13 @@ jobs:
         with:
           persist-credentials: false
       - name: Evaluate fixed paper cohort
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if [ "$(date -u +%s)" -gt 1797696000 ]; then exit 0; fi
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY/contents/okx-rejection-paper.json?ref=paper-dashboard-data"
+          gh api -H 'Accept: application/vnd.github.raw+json' "$api" > previous.json
+          if jq -e '.phase == "archived"' previous.json >/dev/null; then exit 0; fi
           python scripts/research/okx_rejection_paper.py > report.json
           cat report.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
@@ -37,12 +42,6 @@ jobs:
           branch=paper-dashboard-data
           path=okx-rejection-paper.json
           api="repos/$GITHUB_REPOSITORY/contents"
-          sha=$(gh api "$api?ref=$branch" | jq -r --arg p "$path" '.[] | select(.name==$p) | .sha')
-          args=()
-          if [[ -n "$sha" ]]; then
-            gh api -H 'Accept: application/vnd.github.raw+json' "$api/$path?ref=$branch" > previous.json
-            if jq -e --slurpfile next report.json '.asOf >= $next[0].asOf' previous.json >/dev/null; then exit 0; fi
-            args+=(-f "sha=$sha")
-          fi
+          sha=$(git hash-object previous.json)
           gh api -X PUT "$api/$path" -f branch="$branch" -f message="Update short comparison" \
-            -f content="$(base64 -w0 report.json)" "${args[@]}" >/dev/null
+            -f content="$(base64 -w0 report.json)" -f "sha=$sha" >/dev/null

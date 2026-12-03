@@ -65,7 +65,8 @@ function mountWorkspace(){
   refreshDemo = mountOkxDemo(demoReport);
   const shortStudy=collapsedSection('okx-short-study','Details zum Fehlausbruch-Test',botReports);
   refreshShortStudy=createShortComparison(shortStudy);
-  refreshTop100=mountTop100(collapsedSection('top100-paper','Top 100 · Ausbruch und Rücktest',botReports));
+  const top100=collapsedSection('top100-paper','Top 100 · Ausbruch und Rücktest',botReports);
+  refreshTop100=mountTop100(top100);
   const pairedReports=collapsedSection('paired-paper-report-section','Gepaarter Paper-Vergleich');
   const pairedSourceStatus=document.createElement('p');
   pairedSourceStatus.id='paired-paper-source-status';
@@ -96,7 +97,8 @@ function mountWorkspace(){
   const reports=collapsedSection('paper-reports-section','Berichte und Vergleiche',botReports);
   history.append(host8hRoot);
   reports.append(botReports,pairedReports,history);
-  const overview=createOkxOverview(createFibComparison());
+  const archivedFib=document.createElement('section');
+  const overview=createOkxOverview(createFibComparison(archivedFib),archivedFib);
   scanner.before(overview);
   overview.querySelector('#overview-btc-grid-paper').append(createGridComparison());
   overview.querySelector('#overview-okx-filter-demo').append(demoReport);
@@ -105,7 +107,7 @@ function mountWorkspace(){
   if(commandIntro){
     const shortcut=document.createElement('button');
     shortcut.type='button';
-    shortcut.textContent='OKX-Paperbots ansehen';
+    shortcut.textContent='Fokusstrategien ansehen';
     shortcut.addEventListener('click',()=>{
       document.querySelector('#nav button[data-v="strategies"]')?.click();
       overview.scrollIntoView({block:'start'});
@@ -126,7 +128,7 @@ function mountWorkspace(){
   if(arenaRoot)research.append(arenaRoot);
   const archive=overview.querySelector('#strategy-archive');
   research.after(archive);
-  archive.append(solana,advisor,reports,research,createSwingArchive());
+  archive.append(top100,solana,advisor,reports,research,createSwingArchive());
   return true;
 }
 let workspaceObserver = null;
