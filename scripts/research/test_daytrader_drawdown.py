@@ -86,6 +86,40 @@ class DaytraderDashboardTests(unittest.TestCase):
         self.assertEqual(drawdown["valuationCount"], 1)
         self.assertIsNone(drawdown["largestGapMs"])
 
+    def test_first_publication_starts_with_one_versioned_observation(self):
+        at = millis("2026-12-03T10:00:10")
+        current = snapshot(at, "1", position=open_position(at, "0.5"))
+        result = publish_dashboard({}, "", current, REVISION)
+
+        self.assertEqual(len(result["daytraderHistory"]), 1)
+        self.assertEqual(result["daytraderHistory"][0]["revision"], REVISION)
+        self.assertEqual(result["daytraderDashboard"]["observedDrawdown"]["status"], "unavailable")
+
+    def test_malformed_same_day_history_restarts_unavailable(self):
+        at = millis("2026-12-03T10:00:10")
+        current = snapshot(at, "1", position=open_position(at, "0.5"))
+        prior = {"daytraderHistory": [{
+            "revision": "b" * 40, "asOf": at, "closedCount": None,
+            "valuationAt": at, "equityUSDT": "1.5",
+        }]}
+        result = publish_dashboard(prior, None, current, REVISION)
+
+        self.assertEqual(len(result["daytraderHistory"]), 1)
+        self.assertEqual(result["daytraderDashboard"]["observedDrawdown"]["status"], "unavailable")
+
+    def test_incomplete_or_untimed_closes_withhold_daily_total(self):
+        at = millis("2026-12-03T10:00:10")
+        known_fill = {"at": at, "fraction": 1, "pnlBeforeFundingUSDT": "1"}
+        incomplete = snapshot(at, "1", closed=2, fills=[known_fill])
+        incomplete["marketTrend"]["daytrader"]["trades"].append(
+            {"remaining": 0, "fills": []})
+        untimed = snapshot(at, "1", closed=2, fills=[
+            known_fill, {"at": None, "fraction": 1, "pnlBeforeFundingUSDT": "1"},
+        ])
+
+        self.assertIsNone(dashboard_report(incomplete, [])["realizedBeforeFundingUSDT"])
+        self.assertIsNone(dashboard_report(untimed, [])["realizedBeforeFundingUSDT"])
+
     def test_truncated_fill_journal_does_not_claim_complete_daily_pnl(self):
         at = millis("2026-12-03T10:00:10")
         current = snapshot(at, "2", closed=101, fills=[

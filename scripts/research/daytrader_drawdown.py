@@ -142,19 +142,30 @@ def versioned_history(prior, prior_revision, current, current_revision):
         if prior_as_of and REVISION_RE.fullmatch(prior_revision or ""):
             history.append(history_point(prior_revision, prior))
     else:
-        history = [
-            item if isinstance(item, dict) and "valuationAt" in item else
-            history_point(item["revision"], item["snapshot"])
-            for item in history
-            if isinstance(item, dict) and (
-                "valuationAt" in item or (
-                    isinstance(item.get("snapshot"), dict) and
-                    isinstance(item.get("revision"), str) and
-                    REVISION_RE.fullmatch(item["revision"]) and
-                    timestamp(item["snapshot"].get("asOf")) is not None
-                )
-            )
-        ]
+        normalized = []
+        valid = True
+        for item in history:
+            if not isinstance(item, dict):
+                valid = False
+                break
+            source_time = timestamp(item.get("asOf"))
+            if source_time is None:
+                valid = False
+                break
+            if source_time.date() != current_time.date():
+                continue
+            revision = item.get("revision")
+            closed = item.get("closedCount")
+            at = item.get("valuationAt")
+            equity = item.get("equityUSDT")
+            if (not isinstance(revision, str) or not REVISION_RE.fullmatch(revision) or
+                    isinstance(closed, bool) or not isinstance(closed, int) or closed < 0 or
+                    ((at is None) != (equity is None)) or
+                    (at is not None and (timestamp(at) is None or number(equity) is None))):
+                valid = False
+                break
+            normalized.append(item)
+        history = normalized if valid else []
     if not REVISION_RE.fullmatch(current_revision or ""):
         raise ValueError("snapshot revision must be a full lowercase Git SHA")
     history.append(history_point(current_revision, current))
@@ -177,7 +188,10 @@ def dashboard_report(snapshot, history):
     coverage = realized_report["coverage"]
     daily = realized_report["daily"].get(day.isoformat())
     realized = None
-    if daily is not None and daily["unknownNet"] == 0 and coverage["journalTruncated"] is False:
+    if (daily is not None and daily["unknownNet"] == 0 and
+            coverage["journalTruncated"] is False and
+            coverage["closedTradesNotFullyRecorded"] == 0 and
+            coverage["fillsWithoutTime"] == 0):
         realized = daily["net"]
     elif coverage["confirmedNoExits"]:
         realized = Decimal(0)

@@ -58,10 +58,12 @@ async function interceptGeneratedPaperReport(call,report,localOrigin,beforeLocal
   const daytrader={
     asOf:daytraderAsOf,
     marketTrend:{closedAt:daytraderClosedAt,daytrader:{
-      signal:'neutral',closedCount:1,realizedBeforeFundingUSDT:1.75,trades:[]
+      signal:'long',closedCount:1,realizedBeforeFundingUSDT:1.75,trades:[],
+      position:{side:'long',entry:100,stop:95,remaining:.5}
     }},
     daytraderDashboard:{
-      day:'2026-12-03',realizedBeforeFundingUSDT:'1.25',openValuation:null,
+      day:'2026-12-03',realizedBeforeFundingUSDT:'1.25',
+      openValuation:{at:daytraderClosedAt,pnlBeforeFundingUSDT:'0.4'},
       observedDrawdown:{status:'available',usdt:'0.65',valuationCount:4,
         unvaluedSnapshots:0,largestGapMs:1800000}
     }
@@ -253,7 +255,7 @@ test('M11 Paper cockpit demo is responsive and keyboard accessible at five width
         assert.match(await evaluate(`document.querySelector('#overview-short-radar').textContent`),
           /Beobachteter Drawdown.*0,65 USDT.*4 Bewertungen · größte Lücke 30 min/);
         assert.match(await evaluate(`document.querySelector('#overview-short-radar').textContent`),
-          /Letzte offene Bewertung.*nicht verfügbar/);
+          /Letzte offene Bewertung.*PnL \+0,40 USDT.*vor Funding · Stand .*Wien/);
         const daytraderGeometry=await evaluate(`(()=>{
           const card=document.querySelector('#overview-short-radar');
           const body=card.querySelector('.okx-body'), metrics=[...body.querySelectorAll('.okx-metric')];
