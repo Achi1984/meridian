@@ -129,7 +129,7 @@ def _trigger(history):
 
 def _outcome(event, observations, conflicts, cutoff, horizon):
     published = event["availableAtMs"]
-    horizon_end = event["detectionCloseEndMs"] + horizon
+    horizon_end = published + horizon
     first_end = (published // frozen.STEP + 1) * frozen.STEP
     last_end = horizon_end // frozen.STEP * frozen.STEP
     expected = list(range(first_end, last_end + 1, frozen.STEP))
@@ -340,7 +340,7 @@ def study(publications):
 
     return {
         "protocol": "top100-altcoin-post-surge-path-v1",
-        "source": "immutable first-parent spot-discovery publications with matching state",
+        "source": "immutable first-parent spot-discovery reports and validated same-publication state when available",
         "publicationCount": len(commits),
         "firstCommit": commits[0],
         "lastCommit": commits[-1],
@@ -352,7 +352,7 @@ def study(publications):
             "firstPublicationOnly": True,
             "rearm": "12 consecutive verified five-minute observations below the trigger",
             "outcomeHorizonsMs": [HOUR, FOUR_HOURS],
-            "futureWindow": "first five-minute close strictly after publication through the horizon",
+            "futureWindow": "next 12 or 48 grid closes strictly after first publication and at or before publication plus horizon",
             "firstTouchThresholdsPct": {"continuation": 5, "reversal": -5},
             "developmentExampleSeparated": sorted(DEVELOPMENT_EXCLUSIONS),
         },

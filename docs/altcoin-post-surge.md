@@ -3,14 +3,13 @@
 The offline study records the first publication that shows a close at least 10% above a prior close within one hour. The two closes must be on the same verified spot market with positive-volume, consecutive five-minute evidence between them. The lowest qualifying baseline wins, with ties going to the earliest close. Another episode requires twelve consecutive five-minute observations proving the full trailing-hour test below threshold. An uncertain published rank consumes the price episode and is reported outside the certified independent cohort. A later eligible print during the same rally does not become a new detection.
 This is a descriptive archive replay, not an alert, order, execution, classifier or scanner-scheduling change. Fixed peg/wrapper exclusions are not a complete point-in-time altcoin taxonomy.
 
-The one- and four-hour horizons end relative to the detection candle close. Their grid starts at the first five-minute close strictly after publication; delayed publication can therefore leave fewer than 12 or 48 closes in the horizon. Returns and close-based excursions use the detection close as reference. Only direct, independently published observations of the original asset and route supply future closes, even if its rank changes. A first touch observed along a gap-free prefix may be shown before maturity. Cohort first-touch totals use complete horizons only. The publication timestamp, observed close timestamps and evidence commits are included in the JSON.
+The one- and four-hour clocks start at the first valid publication. The next 12 or 48 aligned five-minute closes strictly after publication form the required path, including when publication is delayed. The JSON also records the detection-close-relative end time for comparison. Returns and close-based excursions use the detection close as reference. Only direct, independently published observations of the original asset and route supply future closes, even if its rank changes. A first touch observed along a gap-free prefix may be shown before maturity. Cohort first-touch totals use complete horizons only. The publication timestamp, observed close timestamps and evidence commits are included in the JSON.
 
 ## Pinned development example
 
 From the repository root, with the data-branch objects available locally, run:
 
 ```sh
-git fetch --no-tags origin paper-dashboard-data
 PYTHONDONTWRITEBYTECODE=1 python scripts/research/altcoin_post_surge.py --repo . \
   --revision a915c68dc556a99f841bbfec3d6f08e6fdd7890b --limit 153
 PYTHONDONTWRITEBYTECODE=1 python -m unittest discover -s test \

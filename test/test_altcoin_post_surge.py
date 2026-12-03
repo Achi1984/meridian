@@ -213,13 +213,14 @@ class PostSurgePathTest(unittest.TestCase):
         first = rows[0]
         rows = [(first[0], first[1] + STEP, *first[2:]), *rows[2:]]
         event, = module.study(rows)["events"]
-        self.assertEqual(event["oneHour"]["expectedCloses"], 11)
-        self.assertEqual(event["fourHours"]["expectedCloses"], 47)
+        self.assertEqual(event["oneHour"]["expectedCloses"], 12)
+        self.assertEqual(event["fourHours"]["expectedCloses"], 48)
         self.assertEqual(event["oneHour"]["detectionCloseHorizonEndMs"],
                          event["detectionCloseEndMs"] + STEP * 12)
         self.assertEqual(event["fourHours"]["status"], "complete")
         self.assertEqual(event["oneHour"]["availability"][0]["commit"], rows[1][0])
-        self.assertEqual(event["fourHours"]["completeAvailableCommit"], rows[-2][0])
+        self.assertEqual(event["fourHours"]["completeAvailableCommit"], rows[-1][0])
+        self.assertEqual(event["fourHours"]["windowEndMs"], rows[0][1] + STEP * 48)
 
     def test_later_contradiction_retains_point_in_time_detection(self):
         closes = {index: 100 for index in range(26)}
