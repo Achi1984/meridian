@@ -191,6 +191,18 @@ class BtcDaytraderExitReplayTests(unittest.TestCase):
         self.assertEqual(report["counts"]["conflictingFillQuotes"], 1)
         self.assertEqual(report["bySide"]["long"]["paired"], 0)
 
+    def test_conflicting_intermediate_quote_excludes_both_orders(self):
+        decisions = [quote(START + BAR_MS, "100", "100.1"),
+                     quote(START + BAR_MS, "98.8", "98.9")]
+        position = trade(fills=[{"at": START + 2 * BAR_MS, "price": "98.9",
+                                 "fraction": "1", "reason": "stop",
+                                 "pnlBeforeFundingUSDT": "-1.25912"}])
+        for order in (decisions, decisions[::-1]):
+            quotes = [quote(START + 50, "99.9", "100"), *order,
+                      quote(START + 2 * BAR_MS, "98.9", "99")]
+            report = build_report(archive(quotes, position), REVISION)
+            self.assertEqual(report["bySide"]["long"]["paired"], 0)
+
     def test_closed_trade_requires_complete_archived_fill_fractions(self):
         quotes = [quote(START + 50, "99.9", "100")]
         for fills in ([], [{
