@@ -384,35 +384,43 @@ export function createGridComparison() {
   return card;
 }
 
-export function createFibComparison() {
+export function createFibComparison(archiveCard) {
   const card=document.createElement('section');
   card.className='card';
   card.id='fib-bots';
   const title=document.createElement('h2');
-  title.textContent='Fibonacci-Bots · OKX-Demo und Paper';
+  title.textContent=archiveCard?'OKX Fib 15 min · Demo und Paper':'Fibonacci-Bots · OKX-Demo und Paper';
+  const archiveBody=document.createElement('div');
+  if(archiveCard){
+    archiveCard.id='archived-fib-bots';
+    archiveCard.className='card';
+    const archivedTitle=document.createElement('h3');
+    archivedTitle.textContent='OKX Fib · 30 min, 1 h und 4 h';
+    archiveCard.append(archivedTitle,archiveBody);
+  }
   const body=document.createElement('div');
   const style=document.createElement('style');
   style.textContent=`
-    #fib-bots details[data-frame]{margin:6px 0;padding:0;border:1px solid #304054;background:#111a28;border-radius:12px;overflow:hidden}
-    #fib-bots summary{cursor:pointer}
-    #fib-bots .fib-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 10px;padding:10px 12px;min-height:44px;text-transform:none;letter-spacing:normal}
-    #fib-bots .fib-head::-webkit-details-marker{display:none}
-    #fib-bots .fib-frame{display:flex;align-items:center;gap:7px;color:#edf3fa;font-size:1rem}
-    #fib-bots .fib-frame::before{content:'▸';color:#91a3bb;font-size:.8rem}
-    #fib-bots [data-frame][open]>.fib-head .fib-frame::before{content:'▾'}
-    #fib-bots .fib-signal{justify-self:start;font-size:.78rem;font-weight:650;padding:2px 8px;border-radius:5px;color:#c2cedd;background:#243144}
-    #fib-bots .fib-signal[data-side=buy]{color:#a6d9ff;background:#183650}
-    #fib-bots .fib-signal[data-side=sell]{color:#dec3ff;background:#362746}
-    #fib-bots .fib-pl{grid-column:2;grid-row:1 / 3;text-align:right;color:#d5e0ed;font-variant-numeric:tabular-nums;font-weight:650}
-    #fib-bots .fib-pl small{display:block;font-weight:400;color:#acbbce}
-    #fib-bots .paper-gain{color:#86edbc} #fib-bots .paper-loss{color:#ffadad}
-    #fib-bots .fib-note{grid-column:1 / -1;color:#bfdaef;font-size:.85rem}
-    #fib-bots .fib-alert{color:#ffd18b}
-    #fib-bots .fib-info{padding:0 12px 10px}
-    #fib-bots .fib-info p{margin:0;padding:5px 0;font-size:.86rem;line-height:1.35;color:#afbed1}
-    #fib-bots .fib-info strong:not([class]){color:#e1eaf4}
-    #fib-bots .fib-audit{margin:5px 0 0;border:none;border-top:1px solid #304054;border-radius:0;background:transparent}
-    #fib-bots .fib-audit>summary{padding:10px 0;font-size:.86rem;color:#abc9e6}
+    :is(#fib-bots,#archived-fib-bots) details[data-frame]{margin:6px 0;padding:0;border:1px solid #304054;background:#111a28;border-radius:12px;overflow:hidden}
+    :is(#fib-bots,#archived-fib-bots) summary{cursor:pointer}
+    :is(#fib-bots,#archived-fib-bots) .fib-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 10px;padding:10px 12px;min-height:44px;text-transform:none;letter-spacing:normal}
+    :is(#fib-bots,#archived-fib-bots) .fib-head::-webkit-details-marker{display:none}
+    :is(#fib-bots,#archived-fib-bots) .fib-frame{display:flex;align-items:center;gap:7px;color:#edf3fa;font-size:1rem}
+    :is(#fib-bots,#archived-fib-bots) .fib-frame::before{content:'▸';color:#91a3bb;font-size:.8rem}
+    :is(#fib-bots,#archived-fib-bots) [data-frame][open]>.fib-head .fib-frame::before{content:'▾'}
+    :is(#fib-bots,#archived-fib-bots) .fib-signal{justify-self:start;font-size:.78rem;font-weight:650;padding:2px 8px;border-radius:5px;color:#c2cedd;background:#243144}
+    :is(#fib-bots,#archived-fib-bots) .fib-signal[data-side=buy]{color:#a6d9ff;background:#183650}
+    :is(#fib-bots,#archived-fib-bots) .fib-signal[data-side=sell]{color:#dec3ff;background:#362746}
+    :is(#fib-bots,#archived-fib-bots) .fib-pl{grid-column:2;grid-row:1 / 3;text-align:right;color:#d5e0ed;font-variant-numeric:tabular-nums;font-weight:650}
+    :is(#fib-bots,#archived-fib-bots) .fib-pl small{display:block;font-weight:400;color:#acbbce}
+    :is(#fib-bots,#archived-fib-bots) .paper-gain{color:#86edbc} :is(#fib-bots,#archived-fib-bots) .paper-loss{color:#ffadad}
+    :is(#fib-bots,#archived-fib-bots) .fib-note{grid-column:1 / -1;color:#bfdaef;font-size:.85rem}
+    :is(#fib-bots,#archived-fib-bots) .fib-alert{color:#ffd18b}
+    :is(#fib-bots,#archived-fib-bots) .fib-info{padding:0 12px 10px}
+    :is(#fib-bots,#archived-fib-bots) .fib-info p{margin:0;padding:5px 0;font-size:.86rem;line-height:1.35;color:#afbed1}
+    :is(#fib-bots,#archived-fib-bots) .fib-info strong:not([class]){color:#e1eaf4}
+    :is(#fib-bots,#archived-fib-bots) .fib-audit{margin:5px 0 0;border:none;border-top:1px solid #304054;border-radius:0;background:transparent}
+    :is(#fib-bots,#archived-fib-bots) .fib-audit>summary{padding:10px 0;font-size:.86rem;color:#abc9e6}
   `;
   card.append(style,title,body);
   let loading=false;
@@ -438,9 +446,10 @@ export function createFibComparison() {
       const states={filled:'Einstieg bestätigt',closed:'Geschlossen',reserved:'Bestätigung ausständig',
         rejected:'Abgelehnt',unfilled:'Ohne Ausführung'};
       const mark=report.valuation;
-      const expanded=new Set([...body.querySelectorAll('details[data-frame][open]')].map(item=>item.dataset.frame));
-      const expandedAudits=new Set([...body.querySelectorAll('.fib-audit[open]')].map(item=>item.closest('[data-frame]').dataset.frame));
-      const expandedSignals=new Set([...body.querySelectorAll('details[data-signal-bar][open]')].map(item=>
+      const previous=selector=>[...body.querySelectorAll(selector),...archiveBody.querySelectorAll(selector)];
+      const expanded=new Set(previous('details[data-frame][open]').map(item=>item.dataset.frame));
+      const expandedAudits=new Set(previous('.fib-audit[open]').map(item=>item.closest('[data-frame]').dataset.frame));
+      const expandedSignals=new Set(previous('details[data-signal-bar][open]').map(item=>
         item.closest('[data-frame]').dataset.frame+'-'+item.dataset.signalBar));
       const rows=['15m','30m','1H','4H'].map(frame=>{
         const card=document.createElement('details');
@@ -641,36 +650,42 @@ export function createFibComparison() {
       });
       const stamp=document.createElement('small');
       stamp.textContent=(Date.now()-report.asOf>35*60000?'Stand veraltet · ':'')+'Letzte Prüfung '+new Date(report.asOf).toLocaleString('de-AT',{timeZone:'Europe/Vienna',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+' Wien';
-      const active=body.contains(document.activeElement)?document.activeElement:null;
-      const focusWaiting=active?.parentElement.matches('.fib-waiting');
+      const active=(body.contains(document.activeElement)||archiveBody.contains(document.activeElement))?document.activeElement:null;
       const focusFrame=active?.closest('[data-frame]')?.dataset.frame;
       const focusSignal=active?.closest('[data-signal-bar]')?.dataset.signalBar;
       const focusAudit=active?.closest('.fib-audit');
-      const waiting=rows.filter(item=>item.dataset.waiting==='true');
-      const visible=rows.filter(item=>item.dataset.waiting!=='true');
-      if(waiting.length){
-        const group=document.createElement('details');
-        group.className='fib-waiting';
-        group.open=Boolean(body.querySelector('.fib-waiting[open]')) || waiting.some(item=>item.open);
-        const label=document.createElement('summary');
-        label.textContent='Warten auf Signal · '+waiting.map(item=>item.dataset.frame).join(' / ');
-        group.append(label,...waiting);
-        visible.push(group);
+      if(archiveCard){
+        body.replaceChildren(rows[0],stamp);
+        archiveBody.replaceChildren(...rows.slice(1));
+      }else{
+        body.replaceChildren(...rows,stamp);
       }
-      body.replaceChildren(...visible,stamp);
-      card.dataset.openPosition=String(report.demo.some(t=>t.state==='filled')||report.paper.some(t=>t.state==='open'));
+      const openFrames=new Set([...report.demo.filter(t=>t.state==='filled'),
+        ...report.paper.filter(t=>t.state==='open')].map(t=>t.frame));
+      card.dataset.openPosition=String(archiveCard?openFrames.has('15m'):openFrames.size>0);
+      card.dataset.riskLabel=title.textContent;
+      card.dataset.riskStale=String(Date.now()-report.asOf>35*60000);
+      if(archiveCard){
+        const open=[...openFrames].filter(frame=>frame!=='15m');
+        archiveCard.dataset.openPosition=String(open.length>0);
+        archiveCard.dataset.riskLabel='OKX Fib · '+open.join(', ')+' · Demo/Paper';
+        archiveCard.dataset.riskStale=card.dataset.riskStale;
+      }
       card.dispatchEvent(new Event('fib-positions'));
       if(focusFrame){
         const row=rows.find(item=>item.dataset.frame===focusFrame);
         const trace=row?.querySelector('[data-signal-bar]');
         const owner=focusSignal&&trace?.dataset.signalBar===focusSignal?trace:focusAudit?row?.querySelector('.fib-audit'):row;
         owner?.querySelector('summary')?.focus({preventScroll:true});
-      }else if(focusWaiting){
-        const summary=body.querySelector('.fib-waiting > summary') || rows[0]?.querySelector('summary');
-        summary?.focus({preventScroll:true});
       }
       lastView=fingerprint;
-    } catch {lastView='';delete card.dataset.openPosition;card.dispatchEvent(new Event('fib-positions'));body.textContent='Fibonacci-Bericht derzeit nicht abrufbar.';}
+    } catch {
+      lastView='';
+      card.dataset.riskStale='true';
+      if(archiveCard)archiveCard.dataset.riskStale='true';
+      body.textContent=archiveBody.textContent='Fibonacci-Bericht derzeit nicht abrufbar.';
+      card.dispatchEvent(new Event('fib-positions'));
+    }
     finally {loading=false;}
   }
   new IntersectionObserver(entries=>{if(entries.some(item=>item.isIntersecting))void refresh();}).observe(card);

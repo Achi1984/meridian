@@ -403,8 +403,8 @@ test('M11 Strategies native shell, synthetic Arena and responsive evidence at fi
           const archive=document.getElementById('strategy-archive');
           const view=document.getElementById('view-strategies');
           return {archiveClosed:archive.parentElement===view&&!archive.open,
-            archived:['solana-meme-paper','paper-advisor','paper-reports-section','paper-research-section','okx-swing-archive'].every(id=>archive.contains(document.getElementById(id))),
-            active:['solana-scanner-live','okx-demo-account','grid-arm-comparison'].every(id=>!archive.contains(document.getElementById(id))),
+            archived:['solana-meme-paper','paper-advisor','paper-reports-section','paper-research-section','okx-swing-archive','okx-demo-account','grid-arm-comparison','top100-paper'].every(id=>archive.contains(document.getElementById(id))),
+            active:['solana-scanner-live','overview-short-radar','overview-btc-compound-paper','fib-bots'].every(id=>!archive.contains(document.getElementById(id))),
             reportsClosed:host.closest('#paper-reports-section')?.open===false,
             hostArchived:history.contains(host),
             historyClosed:!history.open,researchClosed:!research.open,
