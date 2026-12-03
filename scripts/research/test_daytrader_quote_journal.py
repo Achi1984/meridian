@@ -109,6 +109,27 @@ class DaytraderQuoteJournalTest(unittest.TestCase):
         self.assertNotIn("ask", record)
         self.assertIsNone(record["positionId"])
 
+    def test_corrupt_counters_recover_the_total_and_dropped_invariant(self):
+        for invalid_key, invalid_value, valid_key, valid_value, expected in (
+                ("totalRecords", "bad", "droppedRecords", 7, (9, 7)),
+                ("droppedRecords", "bad", "totalRecords", 10, (11, 9))):
+            with self.subTest(invalid_key=invalid_key):
+                bot = {}
+                with patch.object(radar, "book", side_effect=[
+                        quote(BASE, 100.0, 100.08), quote(BASE, 100.0, 100.08)]):
+                    radar.daytrader(bot, "long", BASE)
+                    journal = bot["decisionQuoteJournal"]
+                    journal[invalid_key] = invalid_value
+                    journal[valid_key] = valid_value
+                    journal["retentionLimit"] = 100_000
+                    radar.daytrader(bot, "long", BASE)
+
+                journal = bot["decisionQuoteJournal"]
+                self.assertEqual((journal["totalRecords"], journal["droppedRecords"]), expected)
+                self.assertEqual(journal["totalRecords"]-len(journal["records"]),
+                                 journal["droppedRecords"])
+                self.assertEqual(journal["retentionLimit"], radar.DAY_QUOTE_JOURNAL_LIMIT)
+
 
 if __name__ == "__main__":
     unittest.main()

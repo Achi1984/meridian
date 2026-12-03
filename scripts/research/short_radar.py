@@ -226,17 +226,32 @@ def daytrader_quote_journal(bot, end, quote, decision, position_id=None, reason=
         bot["decisionQuoteJournalError"] = "invalid_records"
         return
     journal.setdefault("retentionLimit", DAY_QUOTE_JOURNAL_LIMIT)
-    counters = {}
-    for key, default in (("totalRecords", len(records)), ("droppedRecords", 0),
-                         ("duplicateObservations", 0), ("retries", 0)):
-        value = journal.get(key, default)
+    total = journal.get("totalRecords")
+    dropped = journal.get("droppedRecords")
+    valid_total = isinstance(total, int) and not isinstance(total, bool) and total >= 0
+    valid_dropped = isinstance(dropped, int) and not isinstance(dropped, bool) and dropped >= 0
+    if valid_total:
+        total = max(total, len(records))
+        dropped = total-len(records)
+    elif valid_dropped:
+        total = len(records)+dropped
+    else:
+        total, dropped = len(records), 0
+    counters = dict(totalRecords=total, droppedRecords=dropped)
+    for key in ("duplicateObservations", "retries"):
+        value = journal.get(key, 0)
         if not isinstance(value, int) or isinstance(value, bool) or value < 0:
-            value = default
-        counters[key] = journal[key] = value
+            value = 0
+        counters[key] = value
+    journal.update(counters)
     previous_bar = journal.get("lastDecisionBar")
-    if not isinstance(previous_bar, int) or isinstance(previous_bar, bool):
+    if (not isinstance(previous_bar, int) or isinstance(previous_bar, bool)
+            or previous_bar < 0):
         previous_bar = next((row.get("decisionBar") for row in reversed(records)
-                             if isinstance(row, dict) and isinstance(row.get("decisionBar"), int)), None)
+                             if isinstance(row, dict)
+                             and isinstance(row.get("decisionBar"), int)
+                             and not isinstance(row.get("decisionBar"), bool)
+                             and row.get("decisionBar") >= 0), None)
     prior_attempts = [row for row in records if isinstance(row, dict)
                       and row.get("decisionBar") == end]
     attempt = len(prior_attempts) + 1
@@ -270,7 +285,8 @@ def daytrader_quote_journal(bot, end, quote, decision, position_id=None, reason=
     limit = journal["retentionLimit"]
     if not isinstance(limit, int) or isinstance(limit, bool) or limit < 1:
         limit = DAY_QUOTE_JOURNAL_LIMIT
-        journal["retentionLimit"] = limit
+    limit = min(limit, DAY_QUOTE_JOURNAL_LIMIT)
+    journal["retentionLimit"] = limit
     removed = max(0, len(records)-limit)
     if removed:
         del records[:removed]

@@ -22,6 +22,8 @@ The journal retains the newest 512 rows. `totalRecords`, `droppedRecords`,
 rows are not a complete history after truncation. Existing Daytrader state
 without a journal is migrated on its next quote decision. The migration starts
 with an empty journal and does not reconstruct historical quotes or decisions.
+After truncation, `retryOf` may refer to a row no longer retained; treat such a
+dangling reference as a retention gap, not as evidence to reconstruct that row.
 
 For forward replay, first select a journal row by exact `instrument` and
 `decisionBar`, then use that row's exact `(exchangeAt, observedAt, bid, ask)`
