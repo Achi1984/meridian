@@ -1,5 +1,5 @@
-import {strategyLamp} from './paper-group-pnl.js?v=B20-M11-FIX11';
-import {okxStatus} from './paper-status.js?v=B20-M11-FIX11';
+import {strategyLamp} from './paper-group-pnl.js?v=B20-M11-FIX12';
+import {okxStatus} from './paper-status.js?v=B20-M11-FIX12';
 const source = 'https://api.github.com/repos/Achi1984/meridian/contents/okx-demo-pilot.json?ref=paper-dashboard-data';
 const amount = number => number.toLocaleString('de-AT', {maximumFractionDigits: 8});
 

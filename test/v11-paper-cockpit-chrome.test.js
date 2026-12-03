@@ -527,8 +527,8 @@ test('M11 Paper cockpit demo is responsive and keyboard accessible at five width
         assert.equal(intercepted.progressCount(),3);
         assert.equal(intercepted.progressSettled(),3);
         await evaluate(`(async()=>{
-          const model=await import('./paper-cockpit-model.js?v=B20-M11-FIX11');
-          const view=await import('./paper-cockpit-view.js?v=B20-M11-FIX11');
+          const model=await import('./paper-cockpit-model.js?v=B20-M11-FIX12');
+          const view=await import('./paper-cockpit-view.js?v=B20-M11-FIX12');
           const report=model.getDemoPaperCockpitReport();
           const demoReport=model.getDemoPaperCockpitReport();
           report.experiment.id='run-'+('R'.repeat(220));

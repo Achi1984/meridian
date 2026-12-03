@@ -1,4 +1,4 @@
-import {appAccess} from './app-access.js?v=B20-M11-FIX11';
+import {appAccess} from './app-access.js?v=B20-M11-FIX12';
 
 export const SPOT_DISCOVERY_SOURCE = 'https://api.github.com/repos/Achi1984/meridian/contents/spot-discovery.json?ref=paper-dashboard-data';
 export const FORWARD_PAPER_SOURCE = 'https://api.github.com/repos/Achi1984/meridian/contents/emerging-spot-paper.json?ref=paper-dashboard-data';
@@ -209,7 +209,7 @@ export function mountSpotDiscovery(section, {fetchImpl = fetch, now = Date.now,
             previous?.decision?.status === 'candidate' && previous.decision.rawMatch === true &&
             clockStamp(available) && Number.isSafeInteger(priorObserved) &&
             priorObserved > 0 && priorObserved <= available && available <= observed) {
-          message += ' · Bestätigte Warnung zuvor: ' + previousSymbol + ' · Veröffentlicht: ' + clockStamp(available);
+          message += ' · Bestätigte Warnung zuvor: ' + previousSymbol + ' · Erstveröffentlichung des Kandidaten: ' + clockStamp(available);
         }
         message += ' · Keine Handelsanweisung.';
         line.textContent = message;

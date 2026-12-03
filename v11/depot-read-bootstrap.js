@@ -1,9 +1,9 @@
-import {mountCommandChart} from './command-chart.js?v=B20-M11-FIX11';
-import {appAccess,refreshOnOpen} from './app-access.js?v=B20-M11-FIX11';
-import {createDepotReadClient} from './depot-read-client.js?v=B20-M11-FIX11';
-import {createDepotReadView} from './depot-read-view.js?v=B20-M11-FIX11';
-import {mountLedgerReview} from './ledger-review-view.js?v=B20-M11-FIX11';
-import {mountLedgerManual} from './ledger-manual-view.js?v=B20-M11-FIX11';
+import {mountCommandChart} from './command-chart.js?v=B20-M11-FIX12';
+import {appAccess,refreshOnOpen} from './app-access.js?v=B20-M11-FIX12';
+import {createDepotReadClient} from './depot-read-client.js?v=B20-M11-FIX12';
+import {createDepotReadView} from './depot-read-view.js?v=B20-M11-FIX12';
+import {mountLedgerReview} from './ledger-review-view.js?v=B20-M11-FIX12';
+import {mountLedgerManual} from './ledger-manual-view.js?v=B20-M11-FIX12';
 
 export function displayedPositionSize(row){
   const leg=row.side==='LONG'?row.sizeLong:row.sizeShort;

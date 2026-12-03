@@ -1,4 +1,4 @@
-import {paperGroupPnl, strategyLamp} from './paper-group-pnl.js?v=B20-M11-FIX11';
+import {paperGroupPnl, strategyLamp} from './paper-group-pnl.js?v=B20-M11-FIX12';
 const runId = 45678525838;
 const repo = 'Achi1984/meridian';
 const source = 'https://api.github.com/repos/' + repo + '/contents/top100-' + runId + '.json?ref=paper-dashboard-data';

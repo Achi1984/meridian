@@ -35,15 +35,17 @@ test('release identity requires exactly five coherent approved local entries',()
 });
 
 test('served index is recognized without a second manually maintained version manifest',()=>{
-  assert.equal(readReleaseHtml(readFileSync(new URL('../v11/index.html',import.meta.url),'utf8')),'B20-M11-FIX11');
+  assert.equal(readReleaseHtml(readFileSync(new URL('../v11/index.html',import.meta.url),'utf8')),'B20-M11-FIX12');
 });
 
-test('a cached B20.6 page upgrades to the Command chart',async()=>{
+test('cached B20.6 and B20.11 pages upgrade to the served release',async()=>{
   const index=readFileSync(new URL('../v11/index.html',import.meta.url),'utf8');
-  const f=fixture({currentRelease:'B20-M11-FIX6',
-    fetchImpl:async()=>new Response(index,{headers:{'content-type':'text/html; charset=utf-8'}})});
-  await f.update.check();
-  assert.deepEqual(f.navigation,['https://example.test/meridian/v11/?view=bots&m11build=B20-M11-FIX11#view-bots']);
+  for(const currentRelease of ['B20-M11-FIX6','B20-M11-FIX11']){
+    const f=fixture({currentRelease,
+      fetchImpl:async()=>new Response(index,{headers:{'content-type':'text/html; charset=utf-8'}})});
+    await f.update.check();
+    assert.deepEqual(f.navigation,['https://example.test/meridian/v11/?view=bots&m11build=B20-M11-FIX12#view-bots']);
+  }
 });
 
 test('locked safe tab checks only public HTML without credentials and reloads a newer release once',async()=>{

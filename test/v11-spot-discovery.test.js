@@ -81,7 +81,7 @@ const sampleResponse = data => privateResponse({private:true,firstSample:data});
 test('authenticated first assessment separates current candidate and prior confirmation',async()=>{
   const access=unlocked(), f=fixture([response(report())],[],[sampleResponse(sample())],access);
   await f.refresh();
-  assert.match(f.section.textContent,/Radar · XYZ · #300 · Beobachtet: .*12:00 Wien · Vorläufiger Kandidat · Bestätigte Warnung zuvor: ABC · Veröffentlicht: .*Wien · Keine Handelsanweisung/);
+  assert.match(f.section.textContent,/Radar · XYZ · #300 · Beobachtet: .*12:00 Wien · Vorläufiger Kandidat · Bestätigte Warnung zuvor: ABC · Erstveröffentlichung des Kandidaten: .*11:01 Wien · Keine Handelsanweisung/);
   assert.match(f.section.textContent,/Aktuell · ID: xyz · Route: okx \/ XYZ-USDT/);
   assert.match(f.section.textContent,/Zuvor · ID: earlier · Route: okx \/ ABC-USDT/);
   const call=f.calls.find(call=>call[0]===FIRST_SAMPLE_SOURCE);

@@ -1,4 +1,4 @@
-import {renderSpotPaperBotOverview} from './spot-paper-bot-overview-view.js?v=B20-M11-FIX11';
+import {renderSpotPaperBotOverview} from './spot-paper-bot-overview-view.js?v=B20-M11-FIX12';
 
 export function mountSpotPaperBotOverview(root, {
   adapters = [],
