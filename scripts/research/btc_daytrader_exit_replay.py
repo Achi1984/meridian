@@ -3,6 +3,7 @@
 
 import argparse
 from decimal import Decimal, InvalidOperation, ROUND_HALF_EVEN
+from datetime import datetime, timezone
 import hashlib
 import json
 from pathlib import Path
@@ -45,7 +46,7 @@ def _quotes_and_misses(document):
     if not isinstance(journal, list):
         raise ValueError("marketTrend.entryComparison.journal must be an array")
 
-    quotes, invalid_quotes, misses = [], 0, []
+    quotes, invalid_quotes, misses, conflicts = [], 0, [], set()
     for row in journal:
         if not isinstance(row, dict):
             continue
@@ -65,44 +66,68 @@ def _quotes_and_misses(document):
                 or bid is None or ask is None or bid <= 0 or ask < bid):
             invalid_quotes += 1
             continue
-        quotes.append({"at": exchange_at, "observedAt": observed_at, "bid": bid, "ask": ask})
+        slot = timestamp(row.get("close"))
+        if slot is None or slot % BAR_MS:
+            slot = observed_at // BAR_MS * BAR_MS
+        quotes.append({"at": exchange_at, "observedAt": observed_at, "slot": slot,
+                       "bid": bid, "ask": ask})
     quotes.sort(key=lambda quote: (quote["observedAt"], quote["at"]))
     deduplicated = []
     for quote in quotes:
         if deduplicated and quote["observedAt"] == deduplicated[-1]["observedAt"]:
             if quote != deduplicated[-1]:
                 invalid_quotes += 1
+                conflicts.add(quote["observedAt"])
             continue
         deduplicated.append(quote)
-    return market, deduplicated, invalid_quotes, misses, len(journal)
+    return market, deduplicated, invalid_quotes, misses, conflicts, len(journal)
 
 
-def _entry_quote(quotes, observed_at):
+def _entry_quote(quotes, observed_at, conflicts):
     candidates = [quote for quote in quotes
                   if 0 <= observed_at - quote["observedAt"] <= QUOTE_MATCH_MS]
-    return max(candidates, key=lambda quote: quote["observedAt"]) if candidates else None
+    if not candidates or any(quote["observedAt"] in conflicts for quote in candidates):
+        return None
+    return max(candidates, key=lambda quote: quote["observedAt"])
 
 
-def _fill_quote(quotes, fill_at):
-    candidates = [quote for quote in quotes
-                  if 0 <= fill_at - quote["observedAt"] <= QUOTE_MATCH_MS]
-    return max(candidates, key=lambda quote: quote["observedAt"]) if candidates else None
+def _exit_evidence(quotes, fill_at, side, expected_price, conflicts):
+    nearby = [quote for quote in quotes
+              if abs(fill_at - quote["observedAt"]) <= QUOTE_MATCH_MS]
+    if any(quote["observedAt"] in conflicts for quote in nearby):
+        return None, "conflicting"
+    causal = [quote for quote in nearby if quote["observedAt"] <= fill_at]
+    future = [quote for quote in nearby if quote["observedAt"] > fill_at]
+    if not causal:
+        return None, "future" if future else "missing"
+    quote = max(causal, key=lambda candidate: candidate["observedAt"])
+    side_price = quote["bid"] if side == "long" else quote["ask"]
+    if side_price != expected_price:
+        if any((candidate["bid"] if side == "long" else candidate["ask"]) == expected_price
+               for candidate in future):
+            return None, "future"
+        return quote, "wrong_side"
+    return quote, None
 
 
 def _quote_gaps(quotes, start, end, misses):
     relevant = [quote for quote in quotes if start <= quote["observedAt"] <= end]
-    gaps, unexplained, missed = 0, 0, 0
-    for first, last in misses:
-        if first <= end and last >= start:
-            missed += 1
+    gaps = unexplained = missed = uncovered_slots = 0
     for previous, current in zip(relevant, relevant[1:]):
-        if current["observedAt"] - previous["observedAt"] <= GAP_THRESHOLD_MS:
-            continue
-        gaps += 1
-        if not any(first <= current["observedAt"] and last >= previous["observedAt"]
-                   for first, last in misses):
+        is_gap = current["observedAt"] - previous["observedAt"] > GAP_THRESHOLD_MS
+        if is_gap:
+            gaps += 1
+        first_slot = previous["slot"] + BAR_MS
+        missing_slots = range(first_slot, current["slot"], BAR_MS)
+        covered_slots = [slot for slot in missing_slots
+                         if any(first <= slot <= last for first, last in misses)]
+        missed += len(covered_slots)
+        uncovered = [slot for slot in missing_slots
+                     if not any(first <= slot <= last for first, last in misses)]
+        uncovered_slots += len(uncovered)
+        if uncovered or (is_gap and not covered_slots):
             unexplained += 1
-    return gaps, unexplained, missed
+    return gaps, unexplained, missed, uncovered_slots
 
 
 def _pnl(quantity, fraction, side, entry, price):
@@ -189,9 +214,18 @@ def _valid_trade(trade):
     }
 
 
-def _matches_reference(replayed, recorded, quotes, side):
+def _complete_fills(fills):
+    if not isinstance(fills, list) or not fills:
+        return False
+    fractions = [decimal(fill.get("fraction")) if isinstance(fill, dict) else None
+                 for fill in fills]
+    return (all(fraction is not None and fraction > 0 for fraction in fractions)
+            and abs(sum(fractions, Decimal(0)) - Decimal(1)) <= REMAINING_QUANTUM)
+
+
+def _matches_reference(replayed, recorded, quotes, side, conflicts):
     matches = len(replayed) == len(recorded)
-    side_differences, missing_fill_quotes = 0, 0
+    side_differences = missing_fill_quotes = future_fill_quotes = conflicting_fill_quotes = 0
     for index, expected in enumerate(recorded):
         if not isinstance(expected, dict):
             matches = False
@@ -199,11 +233,16 @@ def _matches_reference(replayed, recorded, quotes, side):
         fill_at = timestamp(expected.get("at"))
         price, fraction = decimal(expected.get("price")), decimal(expected.get("fraction"))
         pnl = decimal(expected.get("pnlBeforeFundingUSDT"))
-        quote = _fill_quote(quotes, fill_at) if fill_at is not None else None
-        if quote is None:
+        quote, evidence_error = (_exit_evidence(quotes, fill_at, side, price, conflicts)
+                                 if fill_at is not None and price is not None
+                                 else (None, "missing"))
+        if evidence_error == "missing":
             missing_fill_quotes += 1
-        side_price = (quote["bid"] if side == "long" else quote["ask"]) if quote else None
-        if quote is not None and price is not None and side_price != price:
+        elif evidence_error == "future":
+            future_fill_quotes += 1
+        elif evidence_error == "conflicting":
+            conflicting_fill_quotes += 1
+        elif evidence_error == "wrong_side":
             side_differences += 1
         if index >= len(replayed):
             matches = False
@@ -215,7 +254,10 @@ def _matches_reference(replayed, recorded, quotes, side):
                 or actual["reason"] != expected.get("reason")
                 or pnl is None or abs(actual["pnlBeforeFundingUSDT"] - pnl) > PNL_TOLERANCE):
             matches = False
-    return matches, side_differences, missing_fill_quotes
+        if evidence_error is not None:
+            matches = False
+    return (matches, side_differences, missing_fill_quotes, future_fill_quotes,
+            conflicting_fill_quotes)
 
 
 def _wire_fill(fill):
@@ -227,12 +269,29 @@ def _decimal_text(value):
     return "0" if value == 0 else format(value.normalize(), "f")
 
 
+def _trading_day(trade):
+    stamp = timestamp(trade.get("signalClose"))
+    if stamp is None:
+        stamp = timestamp(trade.get("observedAt"))
+    if stamp is None:
+        return "unknown"
+    return datetime.fromtimestamp(stamp / 1000, timezone.utc).date().isoformat()
+
+
+def _new_daily_side():
+    return {
+        "archivedClosedTrades": 0, "paired": 0, "excluded": 0, "exclusions": {},
+        "referenceNetUSDT": Decimal(0), "fullAtTP1NetUSDT": Decimal(0),
+        "differenceUSDT": Decimal(0),
+    }
+
+
 def build_report(document, revision, input_sha256=None):
     if not isinstance(revision, str) or not re.fullmatch(r"[0-9a-f]{40}", revision):
         raise ValueError("revision must be a full lowercase 40-character Git SHA")
     if not isinstance(document, dict):
         raise ValueError("archive input must be a JSON object")
-    market, quotes, invalid_quotes, misses, journal_rows = _quotes_and_misses(document)
+    market, quotes, invalid_quotes, misses, conflicts, journal_rows = _quotes_and_misses(document)
     bot = market.get("daytrader")
     if not isinstance(bot, dict) or not isinstance(bot.get("trades", []), list):
         raise ValueError("marketTrend.daytrader.trades must be an array")
@@ -242,42 +301,80 @@ def build_report(document, revision, input_sha256=None):
                  and not isinstance(closed_count, bool) and closed_count >= len(trades)
                  else None)
     sides = {
-        side: {"archivedClosedTrades": 0, "paired": 0, "referenceNetUSDT": Decimal(0),
-               "fullAtTP1NetUSDT": Decimal(0), "differenceUSDT": Decimal(0)}
+        side: _new_daily_side()
         for side in ("long", "short")
     }
     counts = {
         "retainedTrades": len(trades), "malformedOrNotClosed": 0, "missingEntryQuotes": 0,
-        "missingFillQuotes": 0, "entrySideDifferences": 0, "exitSideDifferences": 0,
+        "missingFillQuotes": 0, "futureFillQuotes": 0, "conflictingFillQuotes": 0,
+        "entrySideDifferences": 0, "exitSideDifferences": 0, "incompleteFillPaths": 0,
         "quoteGapIntervals": 0, "unexplainedQuoteGapCases": 0,
-        "explicitMissedIntervalsDuringTrades": 0, "nonReproducibleReferenceCases": 0,
+        "explicitMissedIntervalsDuringTrades": 0, "uncoveredMissingQuoteSlots": 0,
+        "nonReproducibleReferenceCases": 0,
         "openPositionNotCompared": int(isinstance(bot.get("position"), dict)),
         "invalidQuoteRows": invalid_quotes,
     }
+    by_trading_day = {}
     cases = []
+
+    def exclude(index, archived, side, day, status, **details):
+        counter = {
+            "malformed_or_not_closed": "malformedOrNotClosed",
+            "missing_entry_quote": "missingEntryQuotes",
+            "entry_side_or_price_difference": "entrySideDifferences",
+            "incomplete_archived_fill_path": "incompleteFillPaths",
+            "incomplete_replay_fill_path": "incompleteFillPaths",
+            "incomplete_variant_fill_path": "incompleteFillPaths",
+            "non_reproducible_reference": "nonReproducibleReferenceCases",
+        }.get(status)
+        if counter:
+            counts[counter] += 1
+        if day not in by_trading_day:
+            by_trading_day[day] = {key: _new_daily_side() for key in ("long", "short", "unknown")}
+        summary = by_trading_day[day].get(side, by_trading_day[day]["unknown"])
+        summary["excluded"] += 1
+        exclusions = details.get("exclusions", [status])
+        for reason in exclusions:
+            summary["exclusions"][reason] = summary["exclusions"].get(reason, 0) + 1
+        if side in sides:
+            sides[side]["excluded"] += 1
+            for reason in exclusions:
+                sides[side]["exclusions"][reason] = (
+                    sides[side]["exclusions"].get(reason, 0) + 1)
+        case = {"archiveIndex": index, "tradingDay": day, "status": status, **details}
+        if side in ("long", "short"):
+            case["side"] = side
+        if isinstance(archived, dict):
+            entry_at = timestamp(archived.get("observedAt"))
+            signal_close = timestamp(archived.get("signalClose"))
+            case["id"] = str(signal_close or entry_at) if signal_close or entry_at else None
+        cases.append(case)
+
     for index, archived in enumerate(trades):
+        side = archived.get("side") if isinstance(archived, dict) else None
+        side = side if side in ("long", "short") else "unknown"
+        day = _trading_day(archived) if isinstance(archived, dict) else "unknown"
+        if day not in by_trading_day:
+            by_trading_day[day] = {key: _new_daily_side() for key in ("long", "short", "unknown")}
         trade = _valid_trade(archived)
         if trade is None:
-            counts["malformedOrNotClosed"] += 1
-            cases.append({"archiveIndex": index, "status": "malformed_or_not_closed"})
+            exclude(index, archived, side, day, "malformed_or_not_closed")
             continue
         side = trade["side"]
         sides[side]["archivedClosedTrades"] += 1
-        identity = (str(trade["signalClose"]) if trade["signalClose"] is not None
-                    else str(trade["observedAt"]))
-        entry_quote = _entry_quote(quotes, trade["observedAt"])
+        by_trading_day[day][side]["archivedClosedTrades"] += 1
+        if not _complete_fills(trade["fills"]):
+            exclude(index, archived, side, day, "incomplete_archived_fill_path",
+                    archivedFillCount=len(trade["fills"]))
+            continue
+        entry_quote = _entry_quote(quotes, trade["observedAt"], conflicts)
         if entry_quote is None:
-            counts["missingEntryQuotes"] += 1
-            cases.append({"archiveIndex": index, "id": identity, "side": side,
-                          "status": "missing_entry_quote"})
+            exclude(index, archived, side, day, "missing_entry_quote")
             continue
         entry_price = entry_quote["ask"] if side == "long" else entry_quote["bid"]
         if entry_price != trade["entry"]:
-            counts["entrySideDifferences"] += 1
-            cases.append({"archiveIndex": index, "id": identity, "side": side,
-                          "status": "entry_side_or_price_difference",
-                          "recordedEntry": str(trade["entry"]),
-                          "quoteEntry": str(entry_price)})
+            exclude(index, archived, side, day, "entry_side_or_price_difference",
+                    recordedEntry=str(trade["entry"]), quoteEntry=str(entry_price))
             continue
 
         simulated_reference = _simulate(trade, quotes, variant=False)
@@ -288,27 +385,57 @@ def build_report(document, revision, input_sha256=None):
             finish = timestamp(document.get("asOf")) or quotes[-1]["observedAt"]
         else:
             finish = start
-        gap_count, unexplained, missed = _quote_gaps(quotes, start, finish, misses)
+        gap_count, unexplained, missed, uncovered_slots = _quote_gaps(
+            quotes, start, finish, misses)
         counts["quoteGapIntervals"] += gap_count
         counts["explicitMissedIntervalsDuringTrades"] += missed
+        counts["uncoveredMissingQuoteSlots"] += uncovered_slots
         if unexplained:
             counts["unexplainedQuoteGapCases"] += 1
-        matches, exit_sides, missing_fill_quotes = _matches_reference(
-            simulated_reference, trade["fills"], quotes, side)
+        if not _complete_fills(simulated_reference):
+            exclude(index, archived, side, day, "incomplete_replay_fill_path",
+                    archivedFillCount=len(trade["fills"]),
+                    replayedFillCount=len(simulated_reference),
+                    quoteGapIntervals=gap_count, explicitMissedIntervals=missed,
+                    uncoveredMissingQuoteSlots=uncovered_slots)
+            continue
+        (matches, exit_sides, missing_fill_quotes, future_fill_quotes,
+         conflicting_fill_quotes) = _matches_reference(
+            simulated_reference, trade["fills"], quotes, side, conflicts)
         counts["exitSideDifferences"] += exit_sides
         counts["missingFillQuotes"] += missing_fill_quotes
+        counts["futureFillQuotes"] += future_fill_quotes
+        counts["conflictingFillQuotes"] += conflicting_fill_quotes
+        exclusions = []
+        if missing_fill_quotes:
+            exclusions.append("missing_exit_quote")
+        if future_fill_quotes:
+            exclusions.append("future_exit_quote")
+        if conflicting_fill_quotes:
+            exclusions.append("conflicting_exit_quote")
+        if exit_sides:
+            exclusions.append("wrong_side_exit_quote")
         if not matches:
+            exclusions.append("non_reproducible_reference")
             counts["nonReproducibleReferenceCases"] += 1
-        if not matches or unexplained:
-            cases.append({"archiveIndex": index, "id": identity, "side": side,
-                          "status": "non_reproducible_reference" if not matches
-                          else "unexplained_quote_gap",
-                          "referenceFillCount": len(trade["fills"]),
-                          "replayedFillCount": len(simulated_reference),
-                          "quoteGapIntervals": gap_count, "explicitMissedIntervals": missed})
+        if unexplained:
+            exclusions.append("uncovered_missing_quote_slots")
+        if exclusions:
+            exclude(index, archived, side, day, "excluded",
+                    exclusions=exclusions, referenceFillCount=len(trade["fills"]),
+                    replayedFillCount=len(simulated_reference),
+                    quoteGapIntervals=gap_count, explicitMissedIntervals=missed,
+                    uncoveredMissingQuoteSlots=uncovered_slots)
             continue
 
         simulated_variant = _simulate(trade, quotes, variant=True)
+        if not _complete_fills(simulated_variant):
+            exclude(index, archived, side, day, "incomplete_variant_fill_path",
+                    archivedFillCount=len(trade["fills"]),
+                    variantFillCount=len(simulated_variant),
+                    quoteGapIntervals=gap_count, explicitMissedIntervals=missed,
+                    uncoveredMissingQuoteSlots=uncovered_slots)
+            continue
         reference_net = sum((fill["pnlBeforeFundingUSDT"] for fill in simulated_reference),
                             Decimal(0))
         variant_net = sum((fill["pnlBeforeFundingUSDT"] for fill in simulated_variant), Decimal(0))
@@ -317,8 +444,14 @@ def build_report(document, revision, input_sha256=None):
         summary["referenceNetUSDT"] += reference_net
         summary["fullAtTP1NetUSDT"] += variant_net
         summary["differenceUSDT"] += variant_net - reference_net
+        day_summary = by_trading_day[day][side]
+        day_summary["paired"] += 1
+        day_summary["referenceNetUSDT"] += reference_net
+        day_summary["fullAtTP1NetUSDT"] += variant_net
+        day_summary["differenceUSDT"] += variant_net - reference_net
         cases.append({
-            "archiveIndex": index, "id": identity, "side": side, "status": "paired",
+            "archiveIndex": index, "id": str(trade["signalClose"] or trade["observedAt"]),
+            "tradingDay": day, "side": side, "status": "paired",
             "quoteGapIntervals": gap_count, "explicitMissedIntervals": missed,
             "referenceFills": [_wire_fill(fill) for fill in simulated_reference],
             "fullAtTP1Fills": [_wire_fill(fill) for fill in simulated_variant],
@@ -349,8 +482,8 @@ def build_report(document, revision, input_sha256=None):
         "feePerSide": str(FEE),
         "sameEntryQuantity": True,
         "quoteRule": "observedAt must be causal and within 1000 ms before recorded entry/fill",
-        "quoteGapRule": f"gaps over {GAP_THRESHOLD_MS} ms are counted; never interpolated; "
-        "unexplained gaps disqualify a pair",
+        "quoteGapRule": f"gaps over {GAP_THRESHOLD_MS} ms are counted; each missing 15m slot "
+        "must be explicitly covered; never interpolated",
         "referenceRule": "sampled stop first; then 16x15m timeout; then staged TP1 40%, TP2 30%; "
         "breakeven/trailing stop per source",
         "variantRule": "identical entry, quantity, fees and stop/timeout; close all remaining "
@@ -360,6 +493,14 @@ def build_report(document, revision, input_sha256=None):
             side: {key: (_decimal_text(value) if isinstance(value, Decimal) else value)
                    for key, value in summary.items()}
             for side, summary in sides.items()
+        },
+        "byTradingDay": {
+            day: {
+                side: {key: (_decimal_text(value) if isinstance(value, Decimal) else value)
+                       for key, value in summary.items()}
+                for side, summary in day_sides.items()
+            }
+            for day, day_sides in sorted(by_trading_day.items())
         },
         "cases": cases,
     }
