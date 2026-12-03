@@ -453,9 +453,12 @@ def study(publications, rule_published_at=RULE_PUBLISHED_AT):
             "complete" if conflict_proof is not None
             else "untrusted" if isinstance(report.get("coverage"), dict)
             and "conflictManifest" in report["coverage"] else "absent")
+        btc_entries = assets.get("bitcoin", [])
+        btc_rank = btc_entries[0].get("rank") if len(btc_entries) == 1 else None
+        btc_symbol = btc_entries[0].get("symbol") if len(btc_entries) == 1 else None
         btc_rank_ambiguous = (
             rank_ambiguous if conflict_proof is None else
-            _manifest_affects(conflict_proof, "bitcoin", 1, "BTC"))
+            _manifest_affects(conflict_proof, "bitcoin", btc_rank, btc_symbol))
         observed, slot, state_ok, observations = _publication_context(
             report, state, published)
         btc_bars = _btc_history(assets, coverage, btc_rank_ambiguous, observed, published,

@@ -321,6 +321,52 @@ class SustainedMomentumTest(unittest.TestCase):
         self.assertEqual(result["coverage"]["publicationCoverage"][0]
                          ["conflictManifestStatus"], "untrusted")
 
+    def test_conflict_proof_does_not_bypass_btc_identity_or_freshness_checks(self):
+        wrong_btc = add_rank_conflict_manifest(make_publication())
+        next(asset for asset in wrong_btc[2]["assets"]
+             if asset["id"] == "bitcoin")["symbol"] = "NOTBTC"
+        identity_result = module.study([wrong_btc])
+        self.assertEqual(identity_result["coverage"]["pairedEligibleRows"], 0)
+        self.assertFalse(identity_result["coverage"]["publicationCoverage"][0]
+                         ["synchronizedBtcHistory"])
+
+        stale_btc = add_rank_conflict_manifest(make_publication(1))
+        stale_btc[2]["coverage"]["staleAssets"] = ["bitcoin"]
+        freshness_result = module.study([stale_btc])
+        self.assertEqual(freshness_result["coverage"]["pairedEligibleRows"], 0)
+        self.assertFalse(freshness_result["coverage"]["publicationCoverage"][0]
+                         ["synchronizedBtcHistory"])
+
+    def test_conflict_proof_checks_btc_at_its_reported_rank(self):
+        publication = add_rank_conflict_manifest(make_publication())
+        btc = next(asset for asset in publication[2]["assets"]
+                   if asset["id"] == "bitcoin")
+        btc["rank"] = 40
+        manifest = publication[2]["coverage"]["conflictManifest"]
+        manifest["rows"] = [
+            {"page": 1, "index": 40, "id": "bitcoin", "rank": 40,
+             "symbol": "btc", "conflicts": ["rank"], "legacyDuplicate": False},
+            {"page": 1, "index": 41, "id": "btc-copy", "rank": 40,
+             "symbol": "BTX", "conflicts": ["rank"], "legacyDuplicate": True},
+            {"page": 1, "index": 50, "id": "unrelated-a", "rank": 50,
+             "symbol": "AAA", "conflicts": ["rank"], "legacyDuplicate": False},
+            {"page": 1, "index": 51, "id": "unrelated-b", "rank": 50,
+             "symbol": "BBB", "conflicts": ["rank"], "legacyDuplicate": True}
+        ]
+        manifest["duplicateRanks"] = [40, 50]
+        manifest["legacyDuplicateIds"] = ["btc-copy", "unrelated-b"]
+        publication[2]["coverage"].update(
+            duplicateIds=["btc-copy", "unrelated-b"], duplicateRanks=[40, 50])
+        publication[2]["coverage"]["pages"][0]["accepted"] = 248
+
+        result = module.study([publication])
+
+        self.assertEqual(result["coverage"]["publicationCoverage"][0]
+                         ["conflictManifestStatus"], "complete")
+        self.assertFalse(result["coverage"]["publicationCoverage"][0]
+                         ["synchronizedBtcHistory"])
+        self.assertEqual(result["coverage"]["pairedEligibleRows"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()
