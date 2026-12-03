@@ -2,7 +2,7 @@ name: Meridian futures short radar
 on:
   push:
     branches: [main]
-    paths: ['scripts/research/short_radar.py', 'scripts/research/short_radar_comparison.py', 'scripts/research/read_short_radar_state.py', 'scripts/research/test_read_short_radar_state.py', 'scripts/research/test_short_radar_comparison.py', 'scripts/research/macd_trend_paper.py', 'scripts/research/pump_reversal.py', '.github/workflows/short-radar.yml', 'scripts/research/okx_rejection_paper.py']
+    paths: ['scripts/research/short_radar.py', 'scripts/research/short_radar_comparison.py', 'scripts/research/read_short_radar_state.py', 'scripts/research/test_read_short_radar_state.py', 'scripts/research/test_short_radar_comparison.py', 'scripts/research/test_daytrader_quote_journal.py', 'scripts/research/macd_trend_paper.py', 'scripts/research/pump_reversal.py', '.github/workflows/short-radar.yml', 'scripts/research/okx_rejection_paper.py']
   schedule:
     - cron: '3,18,33,48 * * * *'
   workflow_dispatch:
@@ -34,6 +34,7 @@ jobs:
           branch=paper-dashboard-data
           python -m unittest discover -s scripts/research -p test_pump_reversal.py
           python -m unittest discover -s scripts/research -p test_short_radar_comparison.py
+          python -m unittest discover -s scripts/research -p test_daytrader_quote_journal.py
           python -m unittest discover -s scripts/research -p test_read_short_radar_state.py
           publish() {
             local expected current response sha published
