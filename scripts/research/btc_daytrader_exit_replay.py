@@ -307,6 +307,7 @@ def build_report(document, revision, input_sha256=None):
     counts = {
         "retainedTrades": len(trades), "malformedOrNotClosed": 0, "missingEntryQuotes": 0,
         "missingFillQuotes": 0, "futureFillQuotes": 0, "conflictingFillQuotes": 0,
+        "conflictingPathCases": 0,
         "entrySideDifferences": 0, "exitSideDifferences": 0, "incompleteFillPaths": 0,
         "quoteGapIntervals": 0, "unexplainedQuoteGapCases": 0,
         "explicitMissedIntervalsDuringTrades": 0, "uncoveredMissingQuoteSlots": 0,
@@ -385,6 +386,15 @@ def build_report(document, revision, input_sha256=None):
             finish = timestamp(document.get("asOf")) or quotes[-1]["observedAt"]
         else:
             finish = start
+        recorded_times = [at for fill in trade["fills"]
+                          if (at := timestamp(fill.get("at"))) is not None]
+        evidence_end = max([finish, *recorded_times])
+        if any(start <= at <= evidence_end and
+               all(abs(at - fill_at) > QUOTE_MATCH_MS for fill_at in recorded_times)
+               for at in conflicts):
+            counts["conflictingPathCases"] += 1
+            exclude(index, archived, side, day, "conflicting_path_quote")
+            continue
         gap_count, unexplained, missed, uncovered_slots = _quote_gaps(
             quotes, start, finish, misses)
         counts["quoteGapIntervals"] += gap_count
