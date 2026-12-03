@@ -83,6 +83,9 @@ class PostSurgePathTest(unittest.TestCase):
         event, = result["events"]
         self.assertEqual(event["baselineCloseEndMs"], BASE)
         self.assertEqual(event["baselineReturnPct"], 10)
+        self.assertEqual(event["venue"], "okx")
+        self.assertEqual(event["rankObservedAt"], iso(BASE + 12 * STEP - 1000))
+        self.assertEqual(event["baselineAvailability"]["commit"], event["commit"])
         self.assertTrue(event["leftBoundaryAmbiguous"])
         self.assertEqual(event["oneHour"]["status"], "complete")
         self.assertEqual(event["oneHour"]["firstTouch"], "continuation_+5%")
@@ -210,11 +213,13 @@ class PostSurgePathTest(unittest.TestCase):
         first = rows[0]
         rows = [(first[0], first[1] + STEP, *first[2:]), *rows[2:]]
         event, = module.study(rows)["events"]
-        self.assertEqual(event["oneHour"]["expectedCloses"], 12)
-        self.assertEqual(event["fourHours"]["expectedCloses"], 48)
+        self.assertEqual(event["oneHour"]["expectedCloses"], 11)
+        self.assertEqual(event["fourHours"]["expectedCloses"], 47)
+        self.assertEqual(event["oneHour"]["detectionCloseHorizonEndMs"],
+                         event["detectionCloseEndMs"] + STEP * 12)
         self.assertEqual(event["fourHours"]["status"], "complete")
         self.assertEqual(event["oneHour"]["availability"][0]["commit"], rows[1][0])
-        self.assertEqual(event["fourHours"]["completeAvailableCommit"], rows[-1][0])
+        self.assertEqual(event["fourHours"]["completeAvailableCommit"], rows[-2][0])
 
     def test_later_contradiction_retains_point_in_time_detection(self):
         closes = {index: 100 for index in range(26)}

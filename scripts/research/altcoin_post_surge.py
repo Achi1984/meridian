@@ -23,7 +23,12 @@ def _publication_samples(report, state, published):
     top_rows = [asset for asset in assets
                 if isinstance(asset, dict) and type(asset.get("rank")) is int
                 and 1 <= asset["rank"] <= 100]
-    counts = Counter(top100Rows=len(top_rows))
+    counts = Counter(
+        top100Rows=len(top_rows),
+        unrankedAssetRows=sum(
+            not isinstance(asset, dict) or type(asset.get("rank")) is not int
+            for asset in assets),
+    )
     coverage = frozen.coverage(report)
     if coverage is None:
         counts["unknown_invalid_coverage"] += len(top_rows)
@@ -99,6 +104,7 @@ def _publication_samples(report, state, published):
         samples.append({
             "id": ident,
             "rank": asset.get("rank"),
+            "rankObservedAt": asset.get("rankObservedAt"),
             "reportedTop100": fresh_top,
             "rankCertified": fresh_top and not rank_ambiguous,
             "route": current.market,
@@ -123,7 +129,7 @@ def _trigger(history):
 
 def _outcome(event, observations, conflicts, cutoff, horizon):
     published = event["availableAtMs"]
-    horizon_end = published + horizon
+    horizon_end = event["detectionCloseEndMs"] + horizon
     first_end = (published // frozen.STEP + 1) * frozen.STEP
     last_end = horizon_end // frozen.STEP * frozen.STEP
     expected = list(range(first_end, last_end + 1, frozen.STEP))
@@ -287,8 +293,14 @@ def study(publications):
                 "route": list(row["route"]),
                 "baselineCloseEndMs": baseline.end,
                 "baselineClose": baseline.close,
+                "baselineAvailability": {
+                    "commit": row["commit"],
+                    "availableAtMs": row["publishedMs"],
+                },
                 "baselineReturnPct": float(
                     (_fraction(row["bar"].close) / _fraction(baseline.close) - 1) * 100),
+                "venue": row["route"][0],
+                "rankObservedAt": row["rankObservedAt"],
                 "detectionCloseEndMs": row["bar"].end,
                 "detectionClose": row["bar"].close,
                 "commit": row["commit"],
