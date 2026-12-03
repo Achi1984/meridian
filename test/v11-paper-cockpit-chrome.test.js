@@ -18,6 +18,7 @@ import {SPOT_PAPER_PAIRED_REPORT_ENDPOINT} from '../v11/spot-paper-paired-report
 import {SPOT_PAPER_PAIRED_PROGRESS_ENDPOINT} from '../v11/spot-paper-paired-progress-connector.js';
 
 const chrome=[process.env.CHROME_BIN,'/usr/bin/google-chrome','/usr/bin/chromium'].find(path=>path&&existsSync(path));
+const DAYTRADER_ENDPOINT='https://api.github.com/repos/Achi1984/meridian/contents/short-radar.json?ref=paper-dashboard-data';
 const sizes=[
   {width:320,height:568,mobile:true},{width:375,height:667,mobile:true},
   {width:390,height:844,mobile:true},{width:430,height:932,mobile:true},
@@ -52,6 +53,21 @@ async function interceptGeneratedPaperReport(call,report,localOrigin,beforeLocal
   let reads=0,host8hReads=0,pairedReads=0,pairedSettled=0;
   let progressReads=0,progressSettled=0,failure=null,verificationOwned=false;
   const asOf = new Date().toISOString();
+  const daytraderAsOf=Date.now();
+  const daytraderClosedAt=Math.floor(daytraderAsOf/900000)*900000;
+  const daytrader={
+    asOf:daytraderAsOf,
+    marketTrend:{closedAt:daytraderClosedAt,daytrader:{
+      signal:'long',closedCount:1,realizedBeforeFundingUSDT:1.75,trades:[],
+      position:{side:'long',entry:100,stop:95,remaining:.5}
+    }},
+    daytraderDashboard:{
+      day:'2026-12-03',realizedBeforeFundingUSDT:'1.25',
+      openValuation:{at:daytraderClosedAt,pnlBeforeFundingUSDT:'0.4'},
+      observedDrawdown:{status:'available',usdt:'0.65',valuationCount:4,
+        unvaluedSnapshots:0,largestGapMs:1800000}
+    }
+  };
   const cash = {cashEur:1000, btc:0, equityEur:1000, lives:1};
   const pilot = {
     report:{schema:'MERIDIAN_ADVISOR_V1', asOf, model:'test', apiCostEur:null,
@@ -70,6 +86,14 @@ async function interceptGeneratedPaperReport(call,report,localOrigin,beforeLocal
   const off=call.onEvent('Fetch.requestPaused',event=>{
     void (async()=>{
       if(verificationOwned&&(pionexReadEndpoints.includes(event.request.url)||followupEndpoints.includes(event.request.url)||strategyStatusEndpoints.includes(event.request.url)))return;
+      if(event.request.url===DAYTRADER_ENDPOINT){
+        await call('Fetch.fulfillRequest',{requestId:event.requestId,responseCode:200,responseHeaders:[
+          {name:'Access-Control-Allow-Origin',value:'*'},
+          {name:'Content-Type',value:'application/json; charset=utf-8'},
+          {name:'Cache-Control',value:'no-store'}],
+        body:Buffer.from(JSON.stringify(daytrader)).toString('base64')});
+        return;
+      }
       if (await servePilotFixture(call, event, pilot)) return;
       if(new URL(event.request.url).origin===localOrigin){
         if(beforeLocalRequest)await beforeLocalRequest(event.request);
@@ -78,7 +102,7 @@ async function interceptGeneratedPaperReport(call,report,localOrigin,beforeLocal
       }
       if(verificationOwned&&event.request.url===VERIFY_ENDPOINT)return;
       if(![VERIFY_ENDPOINT,PAPER_REPORT_ENDPOINT,SPOT_PAPER_HOST8H_REPORT_ENDPOINT,
-        SPOT_PAPER_PAIRED_REPORT_ENDPOINT,SPOT_PAPER_PAIRED_PROGRESS_ENDPOINT]
+        SPOT_PAPER_PAIRED_REPORT_ENDPOINT,SPOT_PAPER_PAIRED_PROGRESS_ENDPOINT,DAYTRADER_ENDPOINT]
         .includes(event.request.url)){
         failure=new Error('Unexpected external request blocked by Paper cockpit fixture ' + new URL(event.request.url).pathname);
         await call('Fetch.failRequest',{requestId:event.requestId,errorReason:'BlockedByClient'});
@@ -221,6 +245,29 @@ test('M11 Paper cockpit demo is responsive and keyboard accessible at five width
           'authenticated active Strategies entry performs exactly one progress read');
         assert.equal(intercepted.progressSettled(),1,
           'the initial bounded progress response settles through its exact-route fixture');
+        for(let attempt=0;attempt<150;attempt++){
+          if(await evaluate(`document.querySelector('#overview-short-radar')?.textContent.includes('Tagesergebnis')`))break;
+          await new Promise(resolve=>setTimeout(resolve,10));
+        }
+        await evaluate(`document.querySelector('#overview-short-radar').open=true`);
+        assert.match(await evaluate(`document.querySelector('#overview-short-radar').textContent`),
+          /Tagesergebnis.*PnL \+1,25 USDT/);
+        assert.match(await evaluate(`document.querySelector('#overview-short-radar').textContent`),
+          /Beobachteter Drawdown.*0,65 USDT.*4 Bewertungen · größte Lücke 30 min/);
+        assert.match(await evaluate(`document.querySelector('#overview-short-radar').textContent`),
+          /Letzte offene Bewertung.*PnL \+0,40 USDT.*vor Funding · Stand .*Wien/);
+        const daytraderGeometry=await evaluate(`(()=>{
+          const card=document.querySelector('#overview-short-radar');
+          const body=card.querySelector('.okx-body'), metrics=[...body.querySelectorAll('.okx-metric')];
+          return {overflow:card.scrollWidth>card.clientWidth+1,bodyOverflow:body.scrollWidth>body.clientWidth+1,
+            metrics:metrics.map(metric=>({label:metric.firstElementChild.textContent,
+              overflow:metric.scrollWidth>metric.clientWidth+1,
+              right:metric.getBoundingClientRect().right<=card.getBoundingClientRect().right+1}))};
+        })()`);
+        assert.equal(daytraderGeometry.overflow,false,`Daytrader card overflow at ${size.width}px`);
+        assert.equal(daytraderGeometry.bodyOverflow,false,`Daytrader body overflow at ${size.width}px`);
+        assert.ok(daytraderGeometry.metrics.every(metric=>!metric.overflow&&metric.right),
+          `Daytrader metric layout at ${size.width}px: ${JSON.stringify(daytraderGeometry)}`);
         for (let attempt=0;attempt<150;attempt++) {
           if (await evaluate(`Boolean(document.querySelector('#paper-advisor .advisor-headline'))`)) break;
           await new Promise(resolve=>setTimeout(resolve,10));
