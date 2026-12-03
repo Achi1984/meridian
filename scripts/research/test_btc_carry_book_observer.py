@@ -224,6 +224,12 @@ class ObserverTest(unittest.TestCase):
             latest = (after - 1) // carry.HOUR * carry.HOUR
             return [[latest-i*carry.HOUR, "100", "1"] for i in range(100)]
         expected = {
+            "fundingDiagnostics": {
+                "firstSettlement": 1795392000000, "lastSettlement": carry.START,
+                "count": 21, "meanRate": 1e-05, "medianRate": 1e-05,
+                "positiveCount": 21, "positiveShare": 1.0,
+                "largestPositiveShareOfPositiveRates": 0.04761904761904762, "meanRateExcludingHighest": 1e-05,
+            },
             "asOf": 1795975200000, "start": 1795968000000, "lastObservation": 1795968000000,
             "btcLot": .0001, "phase": "running", "accounts": {
                 "always": {"basis": 0.0, "cashBenchmark": 1000.0, "costs": 0.8400000000000001,
