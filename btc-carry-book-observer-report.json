@@ -14,13 +14,13 @@
   "counts": {
     "eligibleActions": 0,
     "expectedDecisions": 6,
-    "idleDecisions": 5,
+    "idleDecisions": 6,
     "matchedActions": 0,
     "missedSlots": 1,
     "partialCoverage": 0,
-    "unresolvedDecisions": 2,
+    "unresolvedDecisions": 1,
     "unresolvedQuotes": 1,
-    "unresolvedReferences": 1,
+    "unresolvedReferences": 0,
     "validPairs": 5,
     "zeroUsableDepth": 0
   },
@@ -53,6 +53,7 @@
       "slot": 1796288400000
     },
     {
+      "action": "idle",
       "observation": "eligible",
       "slot": 1796317200000
     }
