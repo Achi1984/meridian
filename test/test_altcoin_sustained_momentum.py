@@ -156,6 +156,30 @@ class SustainedMomentumTest(unittest.TestCase):
         ]
         self.assertIsNone(module.challenger(alt, other_venue))
 
+    def test_only_exact_btc_endpoints_are_required(self):
+        alt, btc = qualifying_bars()
+        self.assertTrue(module.challenger(alt, [btc[-7], btc[-1]]))
+        self.assertIsNone(module.challenger(alt[:-1] + [None], btc))
+        self.assertIsNone(module.challenger(alt, [btc[-7], btc[-1], btc[-1]]))
+        rec = make_publication()
+        series = rec[3]["observations"]["series"]["bitcoin"]
+        series["bars"] = [series["bars"][-7], series["bars"][-1]]
+        result = module.study([rec], iso(rec[1]))
+        self.assertEqual(result["coverage"]["pairedEligibleRows"], 1)
+        self.assertEqual(result["prospectiveValidation"]["publicationCount"], 0)
+        after = module.study([rec], iso(rec[1]-1))["prospectiveValidation"]
+        self.assertEqual(after["status"], "awaiting_mature_outcomes")
+        self.assertEqual(after["arms"]["sustainedMomentum"]["eligibleDenominator"], 1)
+        self.assertEqual(after["arms"]["sustainedMomentum"]["warningsWithUnknownOutcome"], 1)
+
+    def test_exact_decimal_one_percentage_point(self):
+        alt, btc = qualifying_bars()
+        alt[-1] = frozen.Bar(alt[-1].end, 100, 102.11, 30, alt[-1].market)
+        btc[-1] = frozen.Bar(btc[-1].end, 100, 101.11, 30, btc[-1].market)
+        self.assertTrue(module.challenger(alt, btc))
+        btc[-1] = frozen.Bar(btc[-1].end, 100, 101.110001, 30, btc[-1].market)
+        self.assertFalse(module.challenger(alt, btc))
+
     def test_ambiguous_btc_route_is_not_synchronized_evidence(self):
         publication = make_publication()
         duplicate = copy.deepcopy(publication[2]["assets"][1])
@@ -168,7 +192,7 @@ class SustainedMomentumTest(unittest.TestCase):
 
     def test_paired_arms_share_rows_and_earliest_alert_is_publication(self):
         publication = make_publication()
-        rule_time = iso(publication[1])
+        rule_time = iso(publication[1] - 1)
         result = module.study([publication], rule_time)
         self.assertEqual(result["coverage"]["pairedEligibleRows"], 1)
         self.assertEqual(result["prospectiveValidation"]["publicationCount"], 1)

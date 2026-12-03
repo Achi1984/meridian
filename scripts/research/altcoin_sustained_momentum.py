@@ -1,6 +1,8 @@
 """Offline paired replay of the frozen breakout rule and sustained momentum."""
 import argparse
 from collections import Counter, defaultdict
+from fractions import Fraction
+from statistics import median
 import json
 import math
 import sys
@@ -12,45 +14,49 @@ RULE_PUBLISHED_AT = "2026-12-03T10:13:35Z"
 DEVELOPMENT_EXCLUSIONS = frozenset({"algorand"})
 
 
-def challenger(bars, btc_bars):
-    """Return a match, known negative, or unknown for a synchronized 13-bar row."""
-    if len(bars) != 13 or len(btc_bars) != 13:
+def btc_endpoints(asset_bars, btc_bars):
+    """Get both exact close times on the asset's exchange, without interpolation."""
+    if len(asset_bars) != 13 or any(bar is None for bar in asset_bars):
         return None
-    expected_ends = [bars[-1].end - frozen.STEP * (12 - index) for index in range(13)]
-    if any(bar is None for bar in [*bars, *btc_bars]):
+    start, end = asset_bars[-7].end, asset_bars[-1].end
+    venue = asset_bars[-1].market[0]
+    pair = "BTC-USDT" if venue == "okx" else "BTCUSDT" if venue == "binance" else None
+    route = (venue, pair, "BTC", "USDT")
+    found = {}
+    for bar in btc_bars:
+        if bar is None or bar.end not in (start, end):
+            continue
+        if (bar.end in found or bar.market != route or not math.isfinite(bar.close)
+                or bar.close <= 0):
+            return None
+        found[bar.end] = bar
+    if start not in found or end not in found:
         return None
-    if any(bar.end != end for bar, end in zip(bars, expected_ends)):
-        return None
-    if any(bar.end != end for bar, end in zip(btc_bars, expected_ends)):
-        return None
-    if any(bar.market != bars[-1].market for bar in bars):
-        return None
-    if any(bar.market != btc_bars[-1].market for bar in btc_bars):
-        return None
-    if btc_bars[-1].market[2] != "BTC":
-        return None
-    if any(bar.market[0] != bars[-1].market[0] or bar.market[-1] != "USDT"
-           for bar in btc_bars):
-        return None
-    if any(not all(math.isfinite(value) and value > 0
-                   for value in (bar.open, bar.close))
-           or not math.isfinite(bar.volume) or bar.volume < 0
-           for bar in [*bars, *btc_bars]):
-        return None
+    return found[start], found[end]
 
-    positive_volumes = [bar.volume for bar in bars[:-3] if bar.volume > 0]
-    if len(positive_volumes) < 9:
+
+def challenger(bars, btc_bars):
+    """Evaluate the fixed pattern with exact comparisons on published decimals."""
+    endpoints = btc_endpoints(bars, btc_bars)
+    if endpoints is None:
         return None
-    recent_volume = frozen.median(bar.volume for bar in bars[-3:])
-    prior_volume = frozen.median(positive_volumes[-9:])
-    asset_return = bars[-1].close / bars[-7].close
-    btc_return = btc_bars[-1].close / btc_bars[-7].close
-    positive_transitions = sum(
-        bars[index].close > bars[index - 1].close for index in range(7, 13))
-    return (positive_transitions >= 4
-            and 1.02 <= asset_return <= 1.06
-            and asset_return - btc_return >= 0.01
-            and recent_volume >= 1.3 * prior_volume)
+    current = bars[-1]
+    if any(bar.end != current.end - frozen.STEP * (12 - index)
+           or bar.market != current.market or bar.market[-1] != "USDT"
+           or not all(math.isfinite(value) and value > 0 for value in (bar.open, bar.close))
+           or not math.isfinite(bar.volume) or bar.volume < 0
+           for index, bar in enumerate(bars)):
+        return None
+    volumes = [Fraction(str(bar.volume)) for bar in bars]
+    positive_prior = [volume for volume in volumes[:-3] if volume > 0]
+    if len(positive_prior) < 9:
+        return None
+    asset_ratio = Fraction(str(current.close)) / Fraction(str(bars[-7].close))
+    btc_ratio = Fraction(str(endpoints[1].close)) / Fraction(str(endpoints[0].close))
+    rises = sum(bars[i].close > bars[i - 1].close for i in range(7, 13))
+    return (rises >= 4 and 102 <= 100 * asset_ratio <= 106
+            and 100 * (asset_ratio - btc_ratio) >= 1
+            and 10 * median(volumes[-3:]) >= 13 * median(positive_prior[-9:]))
 
 
 def warning_for(ident, raw_match, published, last_warning):
@@ -147,9 +153,9 @@ def _btc_history(rows, coverage, rank_ambiguous, observed, published,
         return None
     history = frozen.state_bars(
         observations.get("series", {}).get("bitcoin"), bar, observed)
-    if history is None or len(history) < 13:
+    if history is None or len(history) < 2:
         return None
-    return history[-13:]
+    return history
 
 
 def _outcome_counts(rows):
@@ -225,10 +231,14 @@ def _episode(ident, route, rows):
 
 
 def study(publications, rule_published_at=RULE_PUBLISHED_AT):
-    publications = list(publications)
-    if not publications:
-        raise ValueError("no archived publications")
-    frozen_result = frozen.study(publications)
+    # CLI supplies a repeatable factory so compressed snapshots are streamed twice.
+    if callable(publications):
+        replay = publications
+    else:
+        saved = list(publications)
+        replay = lambda: iter(saved)
+    frozen_result = frozen.study(replay())
+    rule_time = frozen.millis(rule_published_at)
     decisions = {_row_key(row): row for row in frozen_result["decisionRecords"]}
     counts = Counter()
     exclusions = Counter()
@@ -238,8 +248,8 @@ def study(publications, rule_published_at=RULE_PUBLISHED_AT):
     prospective = []
     publication_coverage = []
 
-    for sha, published, report, state in publications:
-        if published >= frozen.millis(rule_published_at):
+    for sha, published, report, state in replay():
+        if published > rule_time:
             prospective.append((sha, published))
         coverage = frozen.coverage(report)
         assets = defaultdict(list)
@@ -324,10 +334,8 @@ def study(publications, rule_published_at=RULE_PUBLISHED_AT):
                     row["reason"] = "same_commit_13_bar_history_unavailable"
                 else:
                     asset_bars = asset_bars[-13:]
-                    btc_window = btc_bars[-13:]
-                    if (asset_bars[-1].market[0] != btc_window[-1].market[0]
-                            or [item.end for item in asset_bars] !=
-                            [item.end for item in btc_window]):
+                    btc_window = btc_endpoints(asset_bars, btc_bars)
+                    if btc_window is None:
                         row["reason"] = "btc_route_or_bar_times_not_synchronized"
                     else:
                         matched = challenger(asset_bars, btc_window)
@@ -367,9 +375,27 @@ def study(publications, rule_published_at=RULE_PUBLISHED_AT):
                     "rawMatch": raw
                 })
 
+    if not publication_coverage:
+        raise ValueError("no archived publications")
     arm_results = {}
+    holdout = {}
     counts["pairedEligibleRows"] += 0
     for name, arm_rows in arms.items():
+        holdout_rows = []
+        holdout_cooldown = {}
+        for row in arm_rows:
+            if row["publishedMs"] <= rule_time:
+                continue
+            warn = warning_for(row["id"], row["rawMatch"], row["publishedMs"], holdout_cooldown)
+            decision = "warning" if warn else "cooldown" if row["rawMatch"] else "no_match"
+            holdout_rows.append({**row, "decision": decision})
+        holdout_metrics, _ = _outcome_counts(holdout_rows)
+        episodes_after_freeze = _episodes(holdout_rows)
+        holdout_metrics.update({"eligibleDenominator": len(holdout_rows),
+                                "events": len(episodes_after_freeze),
+                                "warnedEvents": sum(not e["missed"] for e in episodes_after_freeze),
+                                "missedEvents": sum(e["missed"] for e in episodes_after_freeze)})
+        holdout[name] = dict(holdout_metrics)
         metrics, warnings = _outcome_counts(arm_rows)
         episodes = _episodes(arm_rows)
         metrics["eligibleDenominator"] = len(arm_rows)
@@ -402,13 +428,13 @@ def study(publications, rule_published_at=RULE_PUBLISHED_AT):
         "protocol": "top100-sustained-momentum-paired-replay-v1",
         "source": "first-parent spot-discovery publications with copublished state",
         "replayMode": "retrospective_replay_of_real_git_publications",
-        "sourceRevision": publications[-1][0],
+        "sourceRevision": publication_coverage[-1]["commit"],
         "window": {
-            "fromCommit": publications[0][0],
-            "toCommit": publications[-1][0],
-            "firstPublicationMs": publications[0][1],
-            "lastPublicationMs": publications[-1][1],
-            "publicationCount": len(publications)
+            "fromCommit": publication_coverage[0]["commit"],
+            "toCommit": publication_coverage[-1]["commit"],
+            "firstPublicationMs": publication_coverage[0]["publishedMs"],
+            "lastPublicationMs": publication_coverage[-1]["publishedMs"],
+            "publicationCount": len(publication_coverage)
         },
         "rule": {
             "publishedAt": rule_published_at,
@@ -445,12 +471,16 @@ def study(publications, rule_published_at=RULE_PUBLISHED_AT):
             "ALGO is excluded from independent-validation rows and is not evidence of an actual alert."
         ],
         "prospectiveValidation": {
-            "status": "available" if prospective else "no_post_rule_publication_snapshots",
+            "status": ("no_post_rule_publication_snapshots" if not prospective else
+                       "awaiting_comparable_rows" if not holdout["sustainedMomentum"]["eligibleDenominator"] else
+                       "awaiting_mature_outcomes" if not holdout["sustainedMomentum"]["matureOutcomes"] else
+                       "post_rule_offline_outcomes_available"),
+            "arms": holdout,
             "rulePublishedAt": rule_published_at,
             "publicationCount": len(prospective),
             "firstCommit": prospective[0][0] if prospective else None,
             "lastCommit": prospective[-1][0] if prospective else None,
-            "warning": "Prospective validation starts only with publications at or after rule publication."
+            "warning": "Prospective validation starts only with publications strictly after rule publication."
         },
         "coverage": {
             **dict(counts),
@@ -475,10 +505,9 @@ def main():
     parser.add_argument("--repo", required=True)
     parser.add_argument("--revision", required=True)
     parser.add_argument("--limit", type=int, default=153)
-    parser.add_argument("--rule-published-at", default=RULE_PUBLISHED_AT)
+    parser.add_argument("--summary", action="store_true", help="Omit per-row arrays from output")
     args = parser.parse_args()
-    result = study(frozen.archive(args.repo, args.revision, args.limit),
-                   args.rule_published_at)
+    result = study(lambda: frozen.archive(args.repo, args.revision, args.limit))
     result.update(
         archiveRevision=args.revision,
         publicationLimit=args.limit,
@@ -488,6 +517,13 @@ def main():
             env={**frozen.os.environ, "GIT_ALLOW_PROTOCOL": "",
                  "GIT_NO_LAZY_FETCH": "1", "GIT_NO_REPLACE_OBJECTS": "1"}
         ).decode().strip() == "true")
+    if args.summary:
+        del result["rows"]
+        del result["coverage"]["publicationCoverage"]
+        for arm in result["arms"].values():
+            del arm["decisions"]
+        del result["unpairedFrozenDiagnostic"]["rows"]
+        del result["unpairedFrozenDiagnostic"]["warningRows"]
     print(json.dumps(result, indent=2))
 
 

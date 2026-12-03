@@ -222,7 +222,7 @@ comparison and has not been integrated into any production workflow.
 paired replay against the frozen classifier above. It uses only top-100 rows
 with a valid same-commit report/state, rank and 13 consecutive verified
 five-minute bars. Both arms use the intersection of those rows and verified
-BTC/USDT histories on the same exchange with all 13 bar end times aligned.
+BTC/USDT closes on the same exchange at both exact endpoints of the 30-minute return. Intermediate BTC bars are optional.
 Missing or unsynchronized BTC is unknown, never a challenger negative. The
 original classifier and its implementation are unchanged.
 
@@ -250,7 +250,7 @@ every top-100 row as eligible, unknown, or excluded. `algorand` is explicitly
 excluded from both independent-validation arms as the known development
 example; its retrospective coverage is not an alert or validation result.
 Same-commit state is historical publication evidence, not proof of
-prospective operation. Prospective validation starts only at or after the
+prospective operation. Only publications strictly after the freeze can enter the offline temporal holdout. Each arm starts a fresh cooldown there. Its denominator and mature outcomes are reported separately. The freeze is the
 rule's publication timestamp, `2026-12-03T10:13:35Z`.
 
 Reproduce the checked-in run after fetching the pinned data revision:
@@ -274,7 +274,6 @@ alarms, 3,683 mature misses, and 797 unknown outcomes. This diagnostic lacks
 the challenger's BTC eligibility requirement and must not be interpreted as a
 head-to-head result. All 153 publications precede the rule publication, so
 this run has no prospective-validation observations. These are coverage
-limitations, not evidence that either rule misses or underperforms. The
-complete row-level exclusions and publication pins are in
-[`research/results/altcoin-sustained-momentum-20261203.json.gz`](../research/results/altcoin-sustained-momentum-20261203.json.gz);
-decompress with `gzip -dc` to read the JSON.
+limitations, not evidence that either rule misses or underperforms. The full per-row decisions, exclusions and archive pins are in
+[`research/results/altcoin-sustained-momentum-20261203.json.gz`](../research/results/altcoin-sustained-momentum-20261203.json.gz).
+Use `gzip -dc` to read the file, or add `--summary` to the CLI to produce a compact report.
