@@ -465,6 +465,22 @@ export function daytraderRows(report, rows){
   dashboardRows.push(reportMetric('Beobachteter Drawdown',
     drawdown.status==='available'?drawdown.usdt:null,'USDT',drawdownDetail));
   dashboardRows.push(tp1Metric(dashboard.tp1ForwardComparison));
+  const volumeStudy=report.marketTrend.volumeFilterStudy;
+  if(volumeStudy){
+    const detail=comparison('BTC-Volumenfilter · 15-Minuten-Kerzen',rows,'daytrader-volume-filter');
+    const coverage=document.createElement('p');
+    coverage.textContent='Seit '+localTime.format(volumeStudy.startClose)+' Wien · vollständig '+count(volumeStudy.completeBars)+
+      ' · unvollständig '+count(volumeStudy.incompleteBars)+' · ausgelassen '+count(volumeStudy.missedBars);
+    detail.append(coverage);
+    for(const [side,label] of [['long','Long'],['short','Short']]){
+      const arm=volumeStudy[side];
+      const stat=document.createElement('p');
+      stat.textContent=label+' · Bewegung und Marktbreite erfüllt: '+count(arm.eligible)+
+        ' · nur am BTC-Volumen gescheitert: '+count(arm.blocked)+' · davon bei 1,25× bis unter 1,5×: '+count(arm.nearMiss);
+      detail.append(stat);
+    }
+    dashboardRows.push(detail);
+  }
   if(!pos){
     const flat=document.createElement('small');
     flat.textContent='Basisstrategie · keine offene Position';

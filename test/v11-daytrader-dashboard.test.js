@@ -101,3 +101,16 @@ test('legacy snapshot without dashboard history fails closed for new metrics',t=
   assert.match(metric(rows,'Beobachteter Drawdown'),
     /nicht verfügbar.*Beobachtungsfenster nicht verfügbar.*größte Lücke nicht verfügbar/);
 });
+
+test('volume study distinguishes isolated volume blockers from observations near the threshold',t=>{
+  const at=Date.UTC(2026,11,3,20,30);
+  const rows=render(t,{marketTrend:{
+    daytrader:{signal:'neutral',closedCount:0,realizedBeforeFundingUSDT:0},
+    volumeFilterStudy:{startClose:at,completeBars:12,incompleteBars:1,missedBars:2,
+      long:{eligible:5,blocked:3,nearMiss:2},short:{eligible:2,blocked:0,nearMiss:0}}
+  }});
+  const section=rows.find(item=>item.dataset.comparison==='daytrader-volume-filter');
+  assert.match(section.textContent,/vollständig 12 · unvollständig 1 · ausgelassen 2/);
+  assert.match(section.textContent,/Long .*erfüllt: 5 .*gescheitert: 3 .*unter 1,5×: 2/);
+  assert.match(section.textContent,/Short .*erfüllt: 2 .*gescheitert: 0/);
+});
