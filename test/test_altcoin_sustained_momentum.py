@@ -341,6 +341,11 @@ class SustainedMomentumTest(unittest.TestCase):
         self.assertFalse(freshness_result["coverage"]["publicationCoverage"][0]
                          ["synchronizedBtcHistory"])
 
+    def test_contradictory_rank_coverage_keeps_global_gate(self):
+        pub = add_rank_conflict_manifest(make_publication())
+        pub[2]["coverage"]["rankCoverage"] = {"status": "complete", "observedAssets": 1000}
+        self.assertEqual(module.study([pub])["coverage"]["pairedEligibleRows"], 0)
+
     def test_scoped_replay_preserves_all_route_claimants(self):
         pub = add_rank_conflict_manifest(make_publication())
         assets = {asset["id"]: asset for asset in pub[2]["assets"]}

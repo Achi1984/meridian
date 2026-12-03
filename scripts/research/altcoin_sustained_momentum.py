@@ -215,6 +215,13 @@ def _validate_rank_conflict_manifest(report, coverage, assets):
         if (len(assets) != sum(page["accepted"] for page in pages)
                 or coverage.get("uniqueAssets") != len(assets)):
             return None
+        rank_coverage = coverage.get("rankCoverage")
+        if (rank_coverage is not None
+                and (not isinstance(rank_coverage, dict)
+                     or rank_coverage.get("observedAssets") != len(assets)
+                     or rank_coverage.get("status") not in ("complete", "partial")
+                     or (rank_coverage.get("status") == "complete" and len(assets) != 1000))):
+            return None
         retained_symbols = {}
         retained_ids, retained_ranks = set(), set()
         for asset in assets:
