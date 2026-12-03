@@ -2,7 +2,7 @@ import {appAccess} from './app-access.js?v=B20-M11-FIX12';
 
 export const SPOT_DISCOVERY_SOURCE = 'https://api.github.com/repos/Achi1984/meridian/contents/spot-discovery.json?ref=paper-dashboard-data';
 export const FORWARD_PAPER_SOURCE = 'https://api.github.com/repos/Achi1984/meridian/contents/emerging-spot-paper.json?ref=paper-dashboard-data';
-export const FIRST_SAMPLE_SOURCE = 'https://p01--achi-meridian--ttvk44grdlp7.code.run/api/private/spot-discovery-first-sample';
+export const FIRST_SAMPLE_SOURCE = 'https://api.github.com/repos/Achi1984/meridian/contents/spot-discovery-first-sample.json?ref=paper-dashboard-data';
 const PAPER_STALE_MS = 30 * 60 * 1000;
 const viennaTime = new Intl.DateTimeFormat('de-AT', {
   timeZone: 'Europe/Vienna', day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'
@@ -82,7 +82,7 @@ function snapshot(value) {
 async function boundedFirstSample(response, signal) {
   if (!response.ok) throw Error('unavailable');
   const length = response.headers?.get?.('content-length');
-  if (length != null && (!/^\d+$/.test(length) || Number(length) > 65536)) throw Error('size');
+  if (length != null && (!/^\d+$/.test(length) || Number(length) > 64000)) throw Error('size');
   const reader = response.body?.getReader();
   if (!reader) throw Error('body');
   let bytes = 0, data = '';
@@ -94,7 +94,7 @@ async function boundedFirstSample(response, signal) {
       if (signal.aborted) throw Error('aborted');
       if (done) break;
       bytes += value.byteLength;
-      if (bytes > 65536) throw Error('size');
+      if (bytes > 64000) throw Error('size');
       data += decoder.decode(value, {stream:true});
     }
     return JSON.parse(data + decoder.decode());
@@ -108,7 +108,7 @@ const firstSampleText = value => typeof value === 'string' && value.trim() && va
   ? value.trim() : null;
 const firstSampleTime = value => typeof value === 'string' && value.length <= 64 &&
   Number.isFinite(Date.parse(value)) && Date.parse(value) > 0 ? Date.parse(value) : null;
-const sampleLabels = {
+const sampleLabels = Object.freeze({
   no_sample:'Stichprobe nicht belegt',
   unavailable:'Erstbewertung nicht verfügbar',
   no_match:'Kein Regel-Treffer',
@@ -116,12 +116,13 @@ const sampleLabels = {
   cooldown:'Treffer durch Sperrzeit zurückgestellt',
   duplicate:'Bereits beobachtet',
   unknown_rank:'Rang nicht belegt',
+  policy_excluded:'Vom Radar ausgeschlossen',
   gaps:'Unzureichende Daten',
   ambiguous_identity:'Identität nicht eindeutig',
   insufficient_evidence:'Unzureichende Daten',
   conflicting_history:'Widersprüchliche Daten',
   unknown_prior_cooldown:'Frühere Sperrzeit unbekannt'
-};
+});
 
 export function mountSpotDiscovery(section, {fetchImpl = fetch, now = Date.now,
   schedule = setTimeout, cancel = clearTimeout, access = appAccess} = {}) {
@@ -143,16 +144,18 @@ export function mountSpotDiscovery(section, {fetchImpl = fetch, now = Date.now,
     '#spot-discovery-section .spot-band-readiness dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}' +
     '#spot-discovery-section .spot-first-sample{min-width:0;overflow-wrap:anywhere;border-top:1px solid #34465b;padding:.5rem 0}' +
     '#spot-discovery-section .spot-first-sample p{margin:.25rem 0}' +
+    '#spot-discovery-section .spot-first-sample>[role=status]{color:var(--text);font-weight:600;line-height:1.45}' +
+    '#spot-discovery-section .spot-first-sample>p+p{color:var(--muted);font-size:.875rem}' +
     '#spot-discovery-section button{min-height:44px;max-width:100%}');
+  const sample = add(section, 'section', '');
+  sample.className = 'spot-first-sample';
+  sample.setAttribute('aria-label', 'Radar-Erstbewertung');
   add(section, 'p', 'Marktbeobachtung · nur lesend, keine Handelsfreigabe.');
   add(section, 'p', 'Snapshot-Daten belegen keine kontinuierliche 5-/15-Minuten-Überwachung ' +
     'oder Handelsfreigabe. Marktzuordnung und Volumen belegen weder Liquidität noch Handelbarkeit; ' +
     'Abdeckung ist nicht für operative Nutzung bestätigt.');
   const status = add(section, 'p', 'Noch kein Snapshot abgerufen.');
   status.setAttribute('role', 'status');
-  const sample = add(section, 'section', '');
-  sample.className = 'spot-first-sample';
-  sample.setAttribute('aria-label', 'Radar-Erstbewertung');
   const paper = add(section, 'section', '');
   paper.setAttribute('aria-label', 'Paper-Depots');
   const content = add(section, 'div', '');
@@ -169,68 +172,67 @@ export function mountSpotDiscovery(section, {fetchImpl = fetch, now = Date.now,
   function renderFirstSample() {
     if (sampleTimer !== null) cancel(sampleTimer);
     sampleTimer = null;
-    const wasOpen = sample.children[1]?.open === true;
+    const wasOpen = sample.querySelector?.('details')?.open === true;
     sample.replaceChildren();
     const line = add(sample, 'p', '');
     line.setAttribute('role', 'status');
-    let message = 'Radar · ';
-    if (sampleState === 'locked') message += 'Meridian entsperren für die Erstbewertung.';
-    else if (!firstSample) message += sampleState === 'loading' ? 'Erstbewertung wird geladen …' : 'Erstbewertung nicht verfügbar.';
-    else {
-      const observed = firstSampleTime(firstSample.observedAt);
-      const mainObserved = firstSampleTime(last?.observedAt);
-      const age = observed === null ? null : now() - observed;
-      if (observed === null || age < 0) message += 'Zeitpunkt der Erstbewertung unbekannt oder zukünftig.';
-      else if (age >= STALE_AFTER_MS) message += 'Erstbewertung veraltet.';
-      else if (failed || mainObserved === null) message += 'Zugehöriger Snapshot nicht verfügbar.';
-      else if (observed !== mainObserved) message += 'Erstbewertung und Snapshot stimmen nicht überein.';
-      else {
-        sampleTimer = schedule(renderFirstSample, STALE_AFTER_MS - age);
-        const current = firstSample.assessment;
-        const identity = current?.assetIdentity;
-        const symbol = firstSampleText(identity?.symbol);
-        const id = firstSampleText(identity?.id);
-        const rank = Number.isSafeInteger(current?.rank) && current.rank >= 101 && current.rank <= 1000
-          ? '#' + current.rank : 'Rang unbekannt';
-        const outcome = sampleLabels[current?.status];
-        const evaluable = current?.status === 'no_match' || current?.status === 'provisional';
-        const validDecision = current?.status === 'no_match'
-          ? current?.decision?.status === 'no_match' && current.decision.rawMatch === false
-          : current?.decision?.status === 'candidate' && current.decision.rawMatch === true;
-        const label = !outcome || (evaluable && (!symbol || !id || rank === 'Rang unbekannt' || !validDecision))
-          ? 'Unzureichende Daten' : outcome;
-        message += [symbol || id || 'Coin unbekannt', rank, 'Beobachtet: ' + clockStamp(observed), label].join(' · ');
-        const previous = firstSample.previousAssessment;
-        const previousId = firstSampleText(previous?.assetIdentity?.id);
-        const previousSymbol = firstSampleText(previous?.assetIdentity?.symbol);
-        const available = previous?.firstAvailable?.availableAtMs;
-        const priorObserved = previous?.firstAvailable?.observedAtMs;
-        if (previous?.status === 'confirmed' && previousId && previousSymbol &&
-            previous?.decision?.status === 'candidate' && previous.decision.rawMatch === true &&
-            clockStamp(available) && Number.isSafeInteger(priorObserved) &&
-            priorObserved > 0 && priorObserved <= available && available <= observed) {
-          message += ' · Bestätigte Warnung zuvor: ' + previousSymbol + ' · Erstveröffentlichung des Kandidaten: ' + clockStamp(available);
-        }
-        message += ' · Keine Handelsanweisung.';
-        line.textContent = message;
-        const route = current?.route;
-        const routeExchange = firstSampleText(route?.exchange), routeSymbol = firstSampleText(route?.symbol);
-        if (id || routeExchange || routeSymbol || (previous?.status === 'confirmed' && previousId)) {
-          const details = add(sample, 'details', '');
-          details.open = wasOpen;
-          add(details, 'summary', 'Identität und Route');
-          add(details, 'p', 'Aktuell · ID: ' + (id || 'unbekannt') + ' · Route: ' +
-            (routeExchange && routeSymbol ? routeExchange + ' / ' + routeSymbol : 'unbekannt'));
-          if (previous?.status === 'confirmed' && previousId) {
-            const exchange = firstSampleText(previous.route?.exchange), pair = firstSampleText(previous.route?.symbol);
-            add(details, 'p', 'Zuvor · ID: ' + previousId + ' · Route: ' +
-              (exchange && pair ? exchange + ' / ' + pair : 'unbekannt'));
-          }
-        }
-        return;
-      }
+    const setStatus = label => { line.textContent = 'Radar · ' + label; };
+    if (!firstSample) {
+      const states = {locked:'Meridian entsperren für die Erstbewertung.',loading:'Erstbewertung wird geladen …',
+        absent:'Noch keine Erstbewertung veröffentlicht.'};
+      setStatus(states[sampleState] || 'Erstbewertung nicht verfügbar.');
+      return;
     }
-    line.textContent = message;
+    const observed = firstSampleTime(firstSample.observedAt);
+    const age = observed === null ? null : now() - observed;
+    if (age === null || age < 0) { setStatus('Zeitpunkt der Erstbewertung unbekannt oder zukünftig.'); return; }
+    const stale = age >= STALE_AFTER_MS;
+    const mainObserved = firstSampleTime(last?.observedAt);
+    const current = firstSample.assessment;
+    const symbol = firstSampleText(current.assetIdentity?.symbol);
+    const id = firstSampleText(current.assetIdentity?.id);
+    const ranked = Number.isSafeInteger(current.rank) && current.rank >= 101 && current.rank <= 1000;
+    const rank = ranked ? '#' + current.rank : 'Rang unbekannt';
+    const short = name => name.length > 18 ? name.slice(0, 17) + '…' : name;
+    let label = Object.hasOwn(sampleLabels,current.status) ? sampleLabels[current.status] : 'Unzureichende Daten';
+    if (current.status === 'provisional' || current.status === 'no_match') {
+      const candidate = current.status === 'provisional';
+      if (!id || !symbol || !ranked || current.decision?.status !== (candidate ? 'candidate' : 'no_match') ||
+          current.decision?.rawMatch !== candidate) label = 'Unzureichende Daten';
+    }
+    if (stale) label = 'Erstbewertung veraltet';
+    else if (failed || mainObserved === null) label = 'Zugehöriger Snapshot nicht verfügbar';
+    else if (mainObserved !== observed) label = 'Erstbewertung und Snapshot stimmen nicht überein';
+    if (!stale) sampleTimer = schedule(renderFirstSample, STALE_AFTER_MS - age);
+    setStatus([short(symbol || id || 'Coin unbekannt'), rank, clockStamp(observed), label].join(' · '));
+
+    const prior = firstSample.previousAssessment;
+    const origin = prior?.firstAvailable?.observedAtMs, available = prior?.firstAvailable?.availableAtMs;
+    const checked = prior?.receiptCheckedAtMs;
+    const priorSymbol = firstSampleText(prior?.assetIdentity?.symbol), priorId = firstSampleText(prior?.assetIdentity?.id);
+    const confirmed = prior?.status === 'confirmed' && priorId && priorSymbol &&
+      prior.decision?.status === 'candidate' && prior.decision.rawMatch === true &&
+      Number.isSafeInteger(prior.rank) && prior.rank>=101 && prior.rank<=1000 &&
+      prior.rankBand === (prior.rank<=500 ? '101-500' : '501-1000') &&
+      firstSampleText(prior.route?.exchange) && firstSampleText(prior.route?.symbol) &&
+      /^[a-f0-9]{40}$/.test(prior.firstAvailable?.commit || '') &&
+      clockStamp(origin) && clockStamp(available) && clockStamp(checked) &&
+      clockStamp(prior.barEndMs) && prior.barEndMs<=origin &&
+      firstSampleTime(prior.rankObservedAt)!==null && firstSampleTime(prior.rankObservedAt)<=origin &&
+      origin <= available && available <= checked && checked <= observed;
+    if (confirmed) add(sample,'p','Frühere bestätigte Warnung · ' + short(priorSymbol) + ' · ' + clockStamp(available));
+    if (!id && !confirmed) return;
+    const details = add(sample, 'details', '');
+    details.open = wasOpen;
+    add(details, 'summary', 'Identität und Route');
+    const identity = item => {
+      const venue = firstSampleText(item.route?.exchange), pair = firstSampleText(item.route?.symbol);
+      return (firstSampleText(item.assetIdentity?.symbol) || 'Symbol unbekannt') + ' · ID: ' +
+        (firstSampleText(item.assetIdentity?.id) || 'unbekannt') + ' · Route: ' +
+        (venue && pair ? venue + ' / ' + pair : 'unbekannt');
+    };
+    add(details, 'p', 'Aktuell · ' + identity(current));
+    if (confirmed) add(details, 'p', 'Frühere Warnung · ' + identity(prior));
   }
 
   function clearFirstSample() {
@@ -262,18 +264,14 @@ export function mountSpotDiscovery(section, {fetchImpl = fetch, now = Date.now,
     try {
       const response = await fetchImpl(FIRST_SAMPLE_SOURCE, {
         method:'GET', cache:'no-store', credentials:'omit', redirect:'error', referrerPolicy:'no-referrer',
-        headers:{accept:'application/json', authorization:'Bearer ' + token}, signal:controller.signal
+        headers:{accept:'application/vnd.github.raw+json'}, signal:controller.signal
       });
-      if (response.status === 401 || response.status === 403) {
-        if (generation === sampleGeneration && access.getToken() === token) access.lock();
-        return;
-      }
-      const envelope = await boundedFirstSample(response, controller.signal);
       if (generation !== sampleGeneration || access.getToken() !== token || controller.signal.aborted) return;
-      const value = envelope?.firstSample;
-      if (envelope?.private !== true || !value || value.protocol !== 'sampled-first-sample-v1' ||
-          value.mode !== 'observe_only' || !value.assessment || typeof value.assessment !== 'object' ||
-          Array.isArray(value.assessment)) throw Error('invalid');
+      if (response.status === 404) { sampleState = 'absent'; return; }
+      const value = await boundedFirstSample(response, controller.signal);
+      if (generation !== sampleGeneration || access.getToken() !== token || controller.signal.aborted) return;
+      if (!value || value.protocol !== 'sampled-first-sample-v1' || value.mode !== 'observe_only' ||
+          !value.assessment || typeof value.assessment !== 'object' || Array.isArray(value.assessment)) throw Error('invalid');
       firstSample = value;
       sampleState = 'ready';
     } catch {

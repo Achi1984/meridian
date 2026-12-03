@@ -74,22 +74,24 @@ const sample = () => ({
   previousAssessment:{status:'confirmed',assetIdentity:{id:'earlier',symbol:'ABC'},rank:700,
     decision:{status:'candidate',rawMatch:true},
     route:{exchange:'okx',symbol:'ABC-USDT'},
-    firstAvailable:{observedAtMs:now-7200000,availableAtMs:now-7100000}}
+    rankBand:'501-1000',rankObservedAt:new Date(now-7300000).toISOString(),barEndMs:now-7250000,receiptCheckedAtMs:now-3600000,
+    firstAvailable:{commit:'a'.repeat(40),observedAtMs:now-7200000,availableAtMs:now-7100000}}
 });
-const sampleResponse = data => privateResponse({private:true,firstSample:data});
+const sampleResponse = privateResponse;
 
 test('authenticated first assessment separates current candidate and prior confirmation',async()=>{
   const access=unlocked(), f=fixture([response(report())],[],[sampleResponse(sample())],access);
   await f.refresh();
-  assert.match(f.section.textContent,/Radar · XYZ · #300 · Beobachtet: .*12:00 Wien · Vorläufiger Kandidat · Bestätigte Warnung zuvor: ABC · Erstveröffentlichung des Kandidaten: .*11:01 Wien · Keine Handelsanweisung/);
-  assert.match(f.section.textContent,/Aktuell · ID: xyz · Route: okx \/ XYZ-USDT/);
-  assert.match(f.section.textContent,/Zuvor · ID: earlier · Route: okx \/ ABC-USDT/);
+  assert.match(f.section.textContent,/Radar · XYZ · #300 · .*12:00 Wien · Vorläufiger KandidatFrühere bestätigte Warnung · ABC · .*Wien/);
+  assert.match(f.section.textContent,/Aktuell · XYZ · ID: xyz · Route: okx \/ XYZ-USDT/);
+  assert.match(f.section.textContent,/Frühere Warnung · ABC · ID: earlier · Route: okx \/ ABC-USDT/);
   const call=f.calls.find(call=>call[0]===FIRST_SAMPLE_SOURCE);
-  assert.equal(call[1].headers.authorization,'Bearer '+access.getToken());
+  assert.equal(call[1].headers.authorization,undefined);
+  assert.equal(call[1].headers.accept,'application/vnd.github.raw+json');
   assert.equal(call[1].credentials,'omit');
   access.lock();
   assert.match(f.section.textContent,/Meridian entsperren für die Erstbewertung/);
-  assert.doesNotMatch(f.section.textContent,/Bestätigte Warnung zuvor/);
+  assert.doesNotMatch(f.section.textContent,/Frühere bestätigte Warnung/);
 });
 
 test('assessment states, partial data and unverified previous warning stay distinct',async()=>{
@@ -101,7 +103,7 @@ test('assessment states, partial data and unverified previous warning stay disti
     data.previousAssessment.firstAvailable.availableAtMs=now+1;
     const f=fixture([response(report())],[],[sampleResponse(data)],unlocked()); await f.refresh();
     assert.ok(f.section.textContent.includes(label));
-    assert.doesNotMatch(f.section.textContent,/Bestätigte Warnung zuvor/);
+    assert.doesNotMatch(f.section.textContent,/Frühere bestätigte Warnung/);
   }
   const data=sample(); data.assessment.rank=null;
   const f=fixture([response(report())],[],[sampleResponse(data)],unlocked()); await f.refresh();
@@ -123,7 +125,7 @@ test('missing, future, mismatched and stale samples do not claim current observa
     const data=sample(); mutate(data);
     const f=fixture([response(report())],[],[sampleResponse(data)],unlocked()); await f.refresh();
     assert.match(f.section.textContent,label);
-    assert.doesNotMatch(f.section.textContent,/Vorläufiger Kandidat|Bestätigte Warnung zuvor/);
+    assert.doesNotMatch(f.section.textContent,/Vorläufiger Kandidat/);
   }
   for (const reply of [sampleResponse(null),privateResponse({private:false,firstSample:sample()}),
     {status:503,ok:false}]) {
@@ -134,6 +136,7 @@ test('missing, future, mismatched and stale samples do not claim current observa
   f.setNow(now+60*60000);
   for (const timer of f.timers.filter(timer=>timer.delay===60*60000)) timer.fn();
   assert.match(f.section.textContent,/Erstbewertung veraltet/);
+  assert.match(f.section.textContent,/Frühere bestätigte Warnung · ABC/);
 });
 
 test('unlock queues a fresh read when an older main snapshot is still pending',async()=>{
@@ -162,11 +165,25 @@ test('unlock queues a fresh read when an older main snapshot is still pending',a
     await new Promise(resolve=>setImmediate(resolve));
   assert.equal(calls.filter(call=>call[0]===FIRST_SAMPLE_SOURCE).length,2);
   assert.match(section.textContent,/Vorläufiger Kandidat/);
-  assert.equal(calls.filter(call=>call[0]===FIRST_SAMPLE_SOURCE)[1][1].headers.authorization,
-    'Bearer '+access.getToken());
+  assert.equal(calls.filter(call=>call[0]===FIRST_SAMPLE_SOURCE)[1][1].headers.authorization,undefined);
 });
 
-test('bounded private transport rejects oversized data and locks on denied access',async()=>{
+test('404 and expired reads leave the main panel usable without a warning',async()=>{
+  const access=unlocked(), f=fixture([response(report())],[],[{ok:false,status:404}],access);
+  await f.refresh();
+  assert.match(f.section.textContent,/Noch keine Erstbewertung veröffentlicht/);
+  let start,release;const started=new Promise(resolve=>{start=resolve;});
+  const delayed=new Promise(resolve=>{release=resolve;});
+  const reply=sampleResponse(sample());
+  const read=reply.body.getReader();
+  reply.body.getReader=()=>({...read,read:async()=>{start();await delayed;return read.read();}});
+  const g=fixture([response(report())],[],[reply],access);
+  const wait=g.refresh();await started;access.lock();release();await wait;
+  assert.match(g.section.textContent,/Meridian entsperren/);
+  assert.doesNotMatch(g.section.textContent,/Vorläufiger Kandidat|Frühere bestätigte Warnung/);
+});
+
+test('bounded public transport rejects oversized data and isolates a denied source',async()=>{
   const oversized=privateResponse({private:true,firstSample:sample()});
   oversized.headers.get=()=>String(65537);
   const huge=sample(); huge.padding='x'.repeat(65537);
@@ -177,8 +194,8 @@ test('bounded private transport rejects oversized data and locks on denied acces
   }
   const access=unlocked(), f=fixture([response(report())],[],[{status:401,ok:false}],access);
   await f.refresh();
-  assert.equal(access.getToken(),null);
-  assert.match(f.section.textContent,/Meridian entsperren für die Erstbewertung/);
+  assert.equal(access.getToken(),'secret');
+  assert.match(f.section.textContent,/Erstbewertung nicht verfügbar/);
 });
 
 const forward = () => ({
@@ -241,7 +258,7 @@ test('read-only snapshot renders ranked assets, provenance, coverage and untrust
   assert.equal(f.calls[0][1].credentials, 'omit');
   assert.equal(f.calls[0][1].cache, 'no-store');
   assert.equal(f.calls[0][1].headers.Accept, 'application/vnd.github.raw+json');
-  assert.equal(f.section.children[3].role, 'status');
+  assert.ok(f.section.children.some(node => node.role === 'status' && node.textContent.includes('Beobachtet:')));
 });
 
 test('legacy scanner snapshots keep unknown rank and price coverage explicit',async()=>{
