@@ -16,7 +16,7 @@ DEVELOPMENT_EXCLUSIONS = frozenset({"algorand"})
 
 
 def _publication_samples(report, state, published):
-    """Return only same-publication, rank-verified Top-100 histories."""
+    """Collect direct price evidence independently of rank and event eligibility."""
     assets = report.get("assets", [])
     if not isinstance(assets, list):
         return [], Counter(unknown_invalid_assets=1)
@@ -41,16 +41,12 @@ def _publication_samples(report, state, published):
         observed, valid_state = 0, False
     if not valid_state:
         counts["unknown_publication_state"] += len(top_rows)
-        return [], counts
-
     rank_counts = Counter(asset.get("rank") for asset in assets
                           if isinstance(asset, dict) and type(asset.get("rank")) is int)
     rank_ambiguous = (bool(coverage["duplicateIds"]) or bool(coverage.get("duplicateRanks"))
                       or any(count > 1 for count in rank_counts.values()))
     if rank_ambiguous:
         counts["unknown_ambiguous_publication"] += len(top_rows)
-        return [], counts
-
     rows_by_id = defaultdict(list)
     route_owners = defaultdict(set)
     for asset in assets:
@@ -65,20 +61,20 @@ def _publication_samples(report, state, published):
             except (KeyError, TypeError):
                 pass
 
-    observations = state["observations"]
+    observations = state["observations"] if valid_state else {}
     samples = []
-    for asset in top_rows:
+    for asset in assets:
+        if not isinstance(asset, dict):
+            continue
+        top_rank = type(asset.get("rank")) is int and 1 <= asset["rank"] <= 100
         ident = asset.get("id")
         if isinstance(ident, str) and ident in frozen.EXCLUDED_IDS:
-            counts["excluded_fixed_policy"] += 1
+            counts["excluded_fixed_policy"] += int(top_rank)
             continue
         if (not isinstance(ident, str) or len(rows_by_id[ident]) != 1
                 or ident in coverage["duplicateIds"] or ident in coverage["staleAssets"]
                 or str(asset.get("symbol", "")).lower() in coverage["duplicateSymbols"]):
-            counts["unknown_identity"] += 1
-            continue
-        if not frozen.valid_rank(asset, observed, published):
-            counts["unknown_rank"] += 1
+            counts["unknown_identity"] += int(top_rank)
             continue
         current = frozen.extract(asset, observed, published)
         if current is None:
@@ -87,29 +83,35 @@ def _publication_samples(report, state, published):
             except (KeyError, TypeError, ValueError, OverflowError):
                 candle_end = None
             if candle_end is not None and candle_end <= observed and published - candle_end > 2 * frozen.STEP:
-                counts["unknown_late_current_bar"] += 1
+                counts["unknown_late_current_bar"] += int(top_rank)
             else:
-                counts["unknown_current_observation"] += 1
+                counts["unknown_current_observation"] += int(top_rank)
             continue
         if len(route_owners[current.market[:2]]) != 1:
-            counts["unknown_ambiguous_route"] += 1
+            counts["unknown_ambiguous_route"] += int(top_rank)
             continue
         history = frozen.state_bars(
             observations.get("series", {}).get(ident), current, observed)
-        if history is None or len(history) < 13:
-            counts["unknown_same_commit_history"] += 1
-            continue
-        history = history[-13:]
-        if any(bar.end != history[-1].end - frozen.STEP * (12 - index)
-               or bar.market != current.market
-               or not all(value > 0 for value in (bar.open, bar.close))
-               for index, bar in enumerate(history)):
-            counts["unknown_gap_or_invalid_history"] += 1
-            continue
-        counts["verified_histories"] += 1
+        # Only the uninterrupted positive suffix can witness a surge. A shorter
+        # suffix can prove an upward crossing, but cannot prove an hour below it.
+        suffix = []
+        for bar in reversed((history or [])[-13:]):
+            if bar.end != current.end - frozen.STEP * len(suffix) or bar.volume <= 0:
+                break
+            suffix.append(bar)
+        history = suffix[::-1]
+        fresh_top = top_rank and frozen.valid_rank(asset, observed, published)
+        if top_rank and not fresh_top:
+            counts["unknown_rank"] += 1
+        if top_rank and len(history) < 13:
+            counts["unknown_full_hour_history"] += 1
+        if fresh_top and not rank_ambiguous and len(history) == 13:
+            counts["verified_histories"] += 1
         samples.append({
             "id": ident,
-            "rank": asset["rank"],
+            "rank": asset.get("rank"),
+            "reportedTop100": fresh_top,
+            "rankCertified": fresh_top and not rank_ambiguous,
             "route": current.market,
             "bar": current,
             "history": history,
@@ -132,7 +134,7 @@ def _trigger(history):
 
 def _outcome(event, observations, conflicts, cutoff, horizon):
     published = event["availableAtMs"]
-    horizon_end = event["detectionCloseEndMs"] + horizon
+    horizon_end = published + horizon
     first_end = (published // frozen.STEP + 1) * frozen.STEP
     last_end = horizon_end // frozen.STEP * frozen.STEP
     expected = list(range(first_end, last_end + 1, frozen.STEP))
@@ -144,26 +146,27 @@ def _outcome(event, observations, conflicts, cutoff, horizon):
     bars = [keyed[end] for end in expected if end in keyed]
     missing = [end for end in expected if end not in keyed]
     route = tuple(event["route"])
-    conflict = any((event["id"], route, end) in conflicts for end in expected)
+    conflict = any((event["id"], route, end) in conflicts
+                   for end in expected + event["qualifyingCloseEndsMs"])
     complete = not missing and cutoff >= horizon_end
     reference = _fraction(event["detectionClose"])
     closes = [_fraction(row["bar"].close) for row in bars]
-    partial_rise = max((value / reference - 1 for value in closes), default=Fraction(0))
-    partial_fall = min((value / reference - 1 for value in closes), default=Fraction(0))
+    partial_rise = max([Fraction(0)] + [value / reference - 1 for value in closes])
+    partial_fall = min([Fraction(0)] + [value / reference - 1 for value in closes])
     prefix = []
     for end in expected:
         row = keyed.get(end)
         if row is None:
             break
         prefix.append(row)
-    touch = None
+    touch = touch_row = None
     for row in prefix:
         ratio = _fraction(row["bar"].close) / reference
         if ratio >= TOUCH_UP:
-            touch = "continuation_+5%"
+            touch, touch_row = "continuation_+5%", row
             break
         if ratio <= TOUCH_DOWN:
-            touch = "reversal_-5%"
+            touch, touch_row = "reversal_-5%", row
             break
     if touch is not None:
         touch_status = "first_touch_observed"
@@ -177,7 +180,7 @@ def _outcome(event, observations, conflicts, cutoff, horizon):
         "status": status,
         "horizonMs": horizon,
         "publicationAtMs": published,
-        "detectionCloseHorizonEndMs": horizon_end,
+        "detectionCloseHorizonEndMs": event["detectionCloseEndMs"] + horizon,
         "windowStartAfterPublicationMs": first_end,
         "windowEndMs": horizon_end,
         "lastExpectedCloseMs": last_end,
@@ -190,12 +193,18 @@ def _outcome(event, observations, conflicts, cutoff, horizon):
             if complete and not conflict and last_end in keyed else None),
         "maxRisePct": float(partial_rise * 100) if complete and not conflict else None,
         "maxFallPct": float(partial_fall * 100) if complete and not conflict else None,
-        "maxRisePctObservedSoFar": float(partial_rise * 100),
-        "maxFallPctObservedSoFar": float(partial_fall * 100),
+        "maxRisePctObservedSoFar": float(partial_rise * 100) if bars and not conflict else None,
+        "maxFallPctObservedSoFar": float(partial_fall * 100) if bars and not conflict else None,
         "firstTouch": touch if not conflict else None,
+        "firstTouchCloseEndMs": touch_row["bar"].end if touch_row and not conflict else None,
+        "firstTouchAvailableAtMs": touch_row["publishedMs"] if touch_row and not conflict else None,
+        "firstTouchCommit": touch_row["commit"] if touch_row and not conflict else None,
+        "completeAvailableAtMs": max((row["publishedMs"] for row in bars), default=None) if complete and not conflict else None,
+        "completeAvailableCommit": max(bars, key=lambda row: row["publishedMs"])["commit"] if complete and not conflict and bars else None,
         "firstTouchStatus": "conflicted" if conflict else touch_status,
         "availability": [{
             "closeEndMs": row["bar"].end,
+            "close": row["bar"].close,
             "commit": row["commit"],
             "availableAtMs": row["publishedMs"],
         } for row in bars],
@@ -216,25 +225,22 @@ def study(publications):
         for row in rows:
             row["commit"] = commit
             samples.append(row)
-    if not samples or cutoff is None:
+    if cutoff is None:
         raise ValueError("no point-in-time verified Top-100 histories")
 
-    evidence, conflicts, direct = {}, set(), {}
-    for row in samples:
-        key = (row["id"], row["route"])
-        direct.setdefault(key, {})
-        for bar in row["history"]:
-            evidence_key = (row["id"], row["route"], bar.end)
-            if evidence_key in evidence and evidence[evidence_key] != bar:
-                conflicts.add(evidence_key)
-            else:
-                evidence.setdefault(evidence_key, bar)
-        direct[key].setdefault(row["bar"].end, row)
-
+    evidence, conflicts, direct = {}, set(), defaultdict(dict)
     events, last_end, state_by_route = [], {}, {}
     for row in samples:
         key = (row["id"], row["route"])
-        if any((row["id"], row["route"], bar.end) in conflicts for bar in row["history"]):
+        current = row["bar"]
+        direct[key].setdefault(current.end, row)
+        for bar in [*row["history"], current]:
+            evidence_key = (*key, bar.end)
+            if evidence.setdefault(evidence_key, bar) != bar:
+                conflicts.add(evidence_key)
+        if not row["reportedTop100"] or len(row["history"]) < 2:
+            continue
+        if any((*key, bar.end) in conflicts for bar in row["history"]):
             counts["unknown_conflicted_detection_history"] += 1
             continue
         if row["bar"].end in last_end.get(key, set()):
@@ -252,20 +258,25 @@ def study(publications):
                        or row["bar"].end == state["lastEnd"] + frozen.STEP)
         if not consecutive:
             state["belowBars"] = 0
+            state["seen"] = False
         hit, baseline = _trigger(row["history"])
-        if not state["armed"]:
-            if consecutive and not hit:
+        # A first crossing at uncertain rank still consumes its price episode.
+        # A subsequent rank-certified print cannot become the original trigger.
+        if not hit:
+            if len(row["history"]) == 13:
                 state["belowBars"] += 1
                 if state["belowBars"] >= REARM_BARS:
                     state["armed"] = True
-                    state["belowBars"] = 0
+                    state["seen"] = True
             else:
                 state["belowBars"] = 0
-        elif hit:
+        elif state["armed"]:
             events.append({
                 "id": row["id"],
                 "cohort": ("known_development_example" if row["id"] in DEVELOPMENT_EXCLUSIONS
-                           else "independent_assets"),
+                           else "independent_assets" if row["rankCertified"] else "rank_uncertain"),
+                "rankStatus": "certified" if row["rankCertified"] else "reported_uncertified",
+                "qualifyingCloseEndsMs": [bar.end for bar in row["history"] if bar.end >= baseline.end],
                 "rank": row["rank"],
                 "route": list(row["route"]),
                 "baselineCloseEndMs": baseline.end,
@@ -278,20 +289,22 @@ def study(publications):
                 "availableAtMs": row["publishedMs"],
                 "observedAtMs": row["observedAtMs"],
                 "leftBoundaryAmbiguous": not state["seen"],
-                "detectionStatus": "verified",
+                "detectionStatus": "verified_price_crossing",
             })
             state["armed"] = False
             state["belowBars"] = 0
+        if hit:
+            state["belowBars"] = 0
         state["lastEnd"] = row["bar"].end
-        state["seen"] = True
 
     for event in events:
         relevant = direct[(event["id"], tuple(event["route"]))]
-        observations = [row for by_end in relevant.values() for row in [by_end]]
+        observations = relevant.values()
         for horizon, label in ((HOUR, "oneHour"), (FOUR_HOURS, "fourHours")):
             event[label] = _outcome(event, observations, conflicts, cutoff, horizon)
 
     independent = [event for event in events if event["cohort"] == "independent_assets"]
+    uncertain = [event for event in events if event["cohort"] == "rank_uncertain"]
     development = [event for event in events if event["cohort"] == "known_development_example"]
 
     def cohort_summary(rows):
@@ -301,10 +314,10 @@ def study(publications):
             "fourHours": dict(Counter(row["fourHours"]["status"] for row in rows)),
             "firstTouchOneHour": dict(Counter(
                 row["oneHour"]["firstTouch"] for row in rows
-                if row["oneHour"]["firstTouch"] is not None)),
+                if row["oneHour"]["status"] == "complete")),
             "firstTouchFourHours": dict(Counter(
                 row["fourHours"]["firstTouch"] for row in rows
-                if row["fourHours"]["firstTouch"] is not None)),
+                if row["fourHours"]["status"] == "complete")),
         }
 
     return {
@@ -316,7 +329,7 @@ def study(publications):
         "asOfMs": cutoff,
         "rule": {
             "triggerPct": 10,
-            "baseline": "lowest positive close among the 12 immediately preceding consecutive five-minute closes",
+            "baseline": "lowest close in the verified, positive-volume, consecutive five-minute suffix up to one hour before detection",
             "baselineTieBreak": "earliest close end",
             "firstPublicationOnly": True,
             "rearm": "12 consecutive verified five-minute observations below the trigger",
@@ -336,6 +349,7 @@ def study(publications):
         "cohorts": {
             "independentAssets": cohort_summary(independent),
             "developmentExamples": cohort_summary(development),
+            "rankUncertainIndependent": cohort_summary(uncertain),
         },
         "events": events,
     }

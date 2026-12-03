@@ -161,6 +161,53 @@ class PostSurgePathTest(unittest.TestCase):
         event, = module.study([publication(12, closes, ident="algorand")])["events"]
         self.assertEqual(event["cohort"], "known_development_example")
 
+    def test_rank_uncertainty_consumes_first_witness_and_future_needs_only_price(self):
+        closes = {index: 100 for index in range(13)}
+        closes.update({index: 111 for index in range(12, 25)})
+        rows = publications(closes)
+        rows[0][2]["coverage"]["duplicateIds"] = ["unrelated-archived-id"]
+        for _, _, report, _ in rows[2:]:
+            report["assets"][0]["rank"] = 101
+        rows[3] = (*rows[3][:3], None)
+        report = module.study(rows)
+        event, = report["events"]
+        self.assertEqual(event["commit"], rows[0][0])
+        self.assertEqual(event["rankStatus"], "reported_uncertified")
+        self.assertEqual(report["cohorts"]["independentAssets"]["events"], 0)
+        self.assertEqual(event["oneHour"]["observedCloses"], 12)
+        self.assertEqual(event["oneHour"]["status"], "complete")
+
+    def test_delayed_publication_always_requires_twelve_or_forty_eight_future_closes(self):
+        closes = {index: 100 for index in range(62)}
+        closes[12] = 110
+        rows = publications(closes)
+        first = rows[0]
+        rows = [(first[0], first[1] + STEP, *first[2:]), *rows[2:]]
+        event, = module.study(rows)["events"]
+        self.assertEqual(event["oneHour"]["expectedCloses"], 12)
+        self.assertEqual(event["fourHours"]["expectedCloses"], 48)
+        self.assertEqual(event["fourHours"]["status"], "complete")
+        self.assertEqual(event["oneHour"]["availability"][0]["commit"], rows[1][0])
+        self.assertEqual(event["fourHours"]["completeAvailableCommit"], rows[-1][0])
+
+    def test_later_contradiction_retains_point_in_time_detection(self):
+        closes = {index: 100 for index in range(26)}
+        closes[12] = 110
+        rows = publications(closes)
+        rows[1][3]["observations"]["series"]["example-coin"]["bars"][-2][2] = 108
+        event, = module.study(rows)["events"]
+        self.assertEqual(event["commit"], rows[0][0])
+        self.assertEqual(event["oneHour"]["status"], "conflicted")
+        self.assertIsNone(event["oneHour"]["firstTouch"])
+        self.assertIsNone(event["oneHour"]["maxRisePctObservedSoFar"])
+
+    def test_zero_volume_breaks_detection_history(self):
+        closes = {index: 100 for index in range(13)}
+        closes.update({11: 108, 12: 111})
+        origin = publication(12, closes)
+        origin[3]["observations"]["series"]["example-coin"]["bars"][-3][3] = 0
+        self.assertEqual(module.study([origin])["events"], [])
+
 
 if __name__ == "__main__":
     unittest.main()
