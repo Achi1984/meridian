@@ -2,7 +2,12 @@ name: BTC Spot Grid A-B-C
 on:
   push:
     branches: [main, paper/grid-abc]
-    paths: ['scripts/research/btc_grid_paper.py', '.github/workflows/btc-grid-paper.yml', 'scripts/research/okx_rejection_paper.py']
+    paths: ['scripts/research/btc_grid_decline.py', 'scripts/research/btc_grid_paper.py', '.github/workflows/btc-grid-paper.yml', 'scripts/research/okx_rejection_paper.py']
+  pull_request:
+    paths:
+      - 'scripts/research/btc_grid*.py'
+      - 'scripts/research/test_btc_grid*.py'
+      - '.github/workflows/btc-grid-paper.yml'
   schedule:
     - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
@@ -10,7 +15,28 @@ permissions:
   contents: read
 concurrency: btc-grid-paper-${{ github.ref_name }}
 jobs:
+  verify:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test spot grid accounts and gate
+        working-directory: scripts/research
+        run: python -m unittest discover -p 'test_btc_grid*.py'
+      - name: Replay public spot candles
+        run: |
+          python scripts/research/btc_grid_paper.py > report.json
+          jq '.fixedGridBuyPause' report.json > fixed-grid-buy-pause.json
+          cat fixed-grid-buy-pause.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fixed-grid-buy-pause
+          path: fixed-grid-buy-pause.json
   compare:
+    if: github.event_name != 'pull_request'
     permissions:
       contents: write
     runs-on: ubuntu-latest

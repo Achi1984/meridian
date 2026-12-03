@@ -1,0 +1,9 @@
+# Fixed BTC spot grid in a decline
+
+The paper publisher adds `fixedGridBuyPause` to `btc-grid-paper.json`. Both accounts start each period with 500 USDT and 500 USDT of BTC at the last pre-period close. They apply the existing fixed-grid quotes, limits, inventory bounds, accounting and 0.1% fee per fill. Fills require 0.03% penetration. The liquidation estimate charges 0.03% exit impact and the exit fee.
+
+Each decision uses the preceding 16 completed OKX BTC-USDT spot 15-minute bars. Let D be the last close minus the first, and P the sum of absolute close-to-close changes over those 15 intervals. Pause only the fixed-grid bids if D < −0.55 × P. Keep its sell quotes eligible. Resume bids when D ≥ 0 and the latest three closes rise consecutively. A flat window starts no new pause. Classify the first 16 bars after resumption as recovery, ending earlier if buying pauses again. Report the change in marked equity advantage for each phase. Later phases include the effects of earlier inventory differences. Gains or losses during recovery can offset those during the pause.
+
+The December 3 UTC replay is retrospective development evidence. The separate forward cohort starts at 00:00 UTC on December 4 and ends at 00:00 UTC on December 11, 2026. Its initial balances, gate state, lots and peak equity reset. The preceding four hours supply input closes only. Results during an open period are provisional. Bars after the exclusive end are ignored.
+
+The existing adaptive/KNN accounts, December study and historical monthly Regime-Gated Grid V2 use different controls. The new comparison retains the fixed-grid schedule on both accounts. Per-account cash and BTC inventory can diverge after a suppressed fill. A simulated fill describes the candle model; it provides no exchange execution receipt.
