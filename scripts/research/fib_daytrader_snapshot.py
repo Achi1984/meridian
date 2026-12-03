@@ -114,6 +114,31 @@ def report_fib(fib):
     }
 
 
+def position_valuation(position):
+    if not isinstance(position, dict):
+        return None
+    remaining = number(position.get("remaining"))
+    mark = number(position.get("markPrice"))
+    marked_at = timestamp(position.get("markAt"))
+    opened_at = timestamp(position.get("observedAt"))
+    if remaining is None or not 0 < remaining <= 1 or mark is None or mark <= 0:
+        return None
+    if not marked_at or not opened_at or marked_at < opened_at:
+        return None
+    fills = position.get("fills", [])
+    if not isinstance(fills, list):
+        return None
+    for fill in fills:
+        filled_at = timestamp(fill.get("at")) if isinstance(fill, dict) else None
+        if not filled_at or filled_at > marked_at:
+            return None
+    pnl = number(position.get("openPnlBeforeFundingUSDT"))
+    if pnl is None or position.get("side") not in ("long", "short"):
+        return None
+    return {"side": position["side"], "remaining": remaining, "mark": mark,
+            "at": position["markAt"], "pnl": pnl}
+
+
 def report_daytrader(radar):
     market = radar.get("marketTrend")
     bot = market.get("daytrader") if isinstance(market, dict) else None
@@ -189,6 +214,7 @@ def report_daytrader(radar):
     return {
         "currency": "USDT",
         "netBasis": "realized before funding",
+        "positionValuation": position_valuation(position),
         "daily": days,
         "coverage": {
             "asOf": radar.get("asOf"),
@@ -313,6 +339,14 @@ def render(report):
         "sind nicht enthalten.",
         "",
     ]
+    valuation = daytrader["positionValuation"]
+    if valuation:
+        lines.append(f"Letzte Bewertung am {display_timestamp(valuation['at'])}: "
+                     f"{valuation['side'].upper()}, Rest {valuation['remaining']:.2%}, "
+                     f"Bewertungskurs {display_number(valuation['mark'])} USDT, "
+                     f"offene PnL vor Funding {display_number(valuation['pnl'])} USDT.")
+    elif number(coverage["openPositionRemainingFraction"]) != 0:
+        lines.append("Bewertung der Restposition: nicht verfügbar.")
     return "\n".join(lines)
 
 
