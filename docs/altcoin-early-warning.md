@@ -296,7 +296,7 @@ Download the run-scoped `top100-sustained-momentum-<run id>-<attempt>` artifact
 for the machine-readable scorer JSON and Markdown summary (retained for 35
 days). This workflow is manual only, has `contents: read` permission, and makes
 no market-data requests or order calls. For local output generation after
-acquiring the bounded archive with
+acquiring the bounded archive using `--paired-comparison` with
 [`first_sample_acquire.py`](../scripts/research/first_sample_acquire.py), run:
 
 ```sh

@@ -30,7 +30,7 @@ jobs:
         run: |
           set -euo pipefail
           revision=$(python3 scripts/research/first_sample_acquire.py \
-            --repo .top100-sustained-momentum-archive \
+            --paired-comparison --repo .top100-sustained-momentum-archive \
             --revision "$REQUESTED_REVISION" \
             --metadata "$RUNNER_TEMP/top100-acquisition.json")
           python3 scripts/research/altcoin_sustained_momentum.py \

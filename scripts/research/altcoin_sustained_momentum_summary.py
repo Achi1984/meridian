@@ -3,27 +3,15 @@
 
 import argparse
 from datetime import datetime, timezone
-from html import escape
 import json
 from pathlib import Path
+import re
 from zoneinfo import ZoneInfo
 
 
 VIENNA = ZoneInfo("Europe/Vienna")
 ARMS = (("frozenBreakout", "Eingefrorener Breakout"),
         ("sustainedMomentum", "Sustained Momentum"))
-
-
-def mapping(value):
-    return value if isinstance(value, dict) else {}
-
-
-def display(value):
-    if value is None:
-        return "nicht verfügbar"
-    if isinstance(value, bool):
-        return "ja" if value else "nein"
-    return escape(str(value), quote=False).replace("|", "\\|").replace("\n", " ").replace("\r", " ")
 
 
 def timestamp(value):
@@ -36,99 +24,84 @@ def timestamp(value):
         return "nicht verfügbar"
 
 
-def hit_rate(metrics):
-    hits = metrics.get("matureHits", metrics.get("positiveWindows", 0))
-    misses = metrics.get("matureMisses", metrics.get("negativeWindows", 0))
-    if (type(hits) is not int or type(misses) is not int or hits < 0 or misses < 0
-            or hits + misses == 0):
+def hit_rate(hits, misses):
+    if hits + misses == 0:
         return "nicht definiert"
     return f"{100 * hits / (hits + misses):.2f} %".replace(".", ",")
 
 
-def publication_time(coverage, commit):
-    publications = coverage.get("publicationCoverage")
-    if not isinstance(publications, list) or not isinstance(commit, str):
-        return None
-    for publication in publications:
-        if isinstance(publication, dict) and publication.get("commit") == commit:
-            return publication.get("publishedMs")
-    return None
-
-
-def arm_summary(name, metrics):
-    return [
-        f"### {name}",
-        "",
-        f"- Gepaarte Beobachtungen: {display(metrics.get('eligibleDenominator'))}; "
-        f"Roh-Treffer: {display(metrics.get('rawMatches'))}; "
-        f"Warnungen nach 60-Minuten-Abkühlzeit: {display(metrics.get('warnings'))}; "
-        f"durch Abkühlzeit unterdrückt: {display(metrics.get('cooldownSuppressed'))}.",
-        f"- Ausgereifte Treffer: {display(metrics.get('matureHits', metrics.get('positiveWindows')))}; "
-        f"Fehlschläge: {display(metrics.get('matureMisses', metrics.get('negativeWindows')))}; "
-        f"unbekannte/nicht ausgereifte Ergebnisse: {display(metrics.get('unknownOutcomes'))}; "
-        f"Trefferquote unter ausgereiften Ergebnissen: {hit_rate(metrics)}.",
-        f"- Positive Episoden: {display(metrics.get('events'))}; "
-        f"davon gewarnt: {display(metrics.get('warnedEvents'))}; "
-        f"verpasste Ereignisse: {display(metrics.get('missedEvents'))}.",
-        "",
-    ]
-
-
 def render(report):
-    window = mapping(report.get("window"))
-    coverage = mapping(report.get("coverage"))
-    prospective = mapping(report.get("prospectiveValidation"))
-    arms = mapping(prospective.get("arms"))
-    total = coverage.get("publications")
-    btc = coverage.get("btcEvidencePublications")
-    missing_btc = coverage.get("btcEvidenceUnavailablePublications")
-    independent_count = prospective.get("publicationCount")
-    independent_start = publication_time(coverage, prospective.get("firstCommit"))
-    independent_end = publication_time(coverage, prospective.get("lastCommit"))
-    independent_range = (
-        "keine Nach-Freeze-Publikationen"
-        if type(independent_count) is int and independent_count == 0
-        else f"{timestamp(independent_start)} bis {timestamp(independent_end)}"
-    )
-    btc_status = (
-        f"{display(btc)} von {display(total)} Publikationen mit verifizierter "
-        "synchroner BTC/USDT-Referenz"
-    )
-    if btc == 0:
-        btc_status += "; Benchmark fehlt vollständig, daher keine gepaarten Wertungen"
+    revision = report["archiveRevision"]
+    if not isinstance(revision, str) or not re.fullmatch(r"[0-9a-f]{40}", revision):
+        raise ValueError("Gültiger Daten-Commit fehlt")
+    window = report["window"]
+    cohort = report["prospectiveValidation"]
+    freeze = timestamp_ms(report)
+    if freeze is None:
+        raise ValueError("Zeitpunkt der Regelveröffentlichung fehlt")
+    publications = report["coverage"]["publicationCoverage"]
+    later = [item for item in publications if item["publishedMs"] > freeze]
+    if len(later) != cohort["publicationCount"]:
+        raise ValueError("Publikationszahl nach Regelveröffentlichung ist widersprüchlich")
+    holdout_btc = sum(item["synchronizedBtcHistory"] is True for item in later)
+    total_btc = sum(item["synchronizedBtcHistory"] is True for item in publications)
+    times = (f'{timestamp(later[0]["publishedMs"])} bis {timestamp(later[-1]["publishedMs"])}'
+             if later else "keine Publikationen nach Regelveröffentlichung")
     lines = [
-        "# Top-100: Breakout vs. Sustained Momentum",
+        "# Top-100 · Breakout und Sustained Momentum",
         "",
-        f"- Daten-SHA: `{display(report.get('archiveRevision'))}`; "
-        f"Scanner-Publikationen: {display(window.get('publicationCount'))}.",
-        f"- Veröffentlichungsfenster (Wien): {timestamp(window.get('firstPublicationMs'))} "
-        f"bis {timestamp(window.get('lastPublicationMs'))}.",
-        f"- Regel-Freeze (Wien): {timestamp(timestamp_ms(report))}; "
-        f"unabhängige Nach-Freeze-Publikationen: {display(independent_count)} "
-        f"({independent_range}).",
-        f"- Unabhängige Kohorte: nur nach dem Freeze; ALGO, Vor-Freeze-Ergebnisse und die "
-        "historische, ungepaarte Diagnostik sind ausgeschlossen. Dies ist ein Offline-Replay, "
-        "keine Prospektiv- oder Ausführungsevidenz.",
-        f"- BTC-Benchmark: {btc_status}; ohne Benchmark bleiben Zeilen unbekannt, nicht negativ "
-        f"(Publikationen ohne Benchmark: {display(missing_btc)}).",
+        f'Datenstand `{revision}`. '
+        f'{window["publicationCount"]} Publikationen vom {timestamp(window["firstPublicationMs"])} '
+        f'bis {timestamp(window["lastPublicationMs"])} (Wien), '
+        f'begrenzt auf {report["publicationLimit"]} Publikationen.',
         "",
-        "## Unabhängige Kohorte je Arm",
+        f'**Vergleich nach Regelveröffentlichung** am {timestamp(freeze)} (Wien). '
+        f'{len(later)} Publikationen, {times}. ALGO ist als Entwicklungsbeispiel ausgeschlossen. '
+        'Die Warnungen wurden aus archivierten Daten rekonstruiert. '
+        'In derselben Publikation können mehrere Coins eine Warnung auslösen.',
         "",
+        f'Verifizierte synchrone BTC-Referenz in {holdout_btc} von {len(later)} '
+        f'Publikationen nach Regelveröffentlichung und {total_btc} von '
+        f'{len(publications)} im gesamten Archivfenster. '
+        'Publikationen ohne BTC-Referenz erlauben keinen gepaarten Vergleich.',
+        "",
+        "| Regel | Coin-Zeitpunkte | Rohsignale | Warnungen | In Abkühlzeit | Reife Warntreffer | "
+        "Reife Fehlalarme | Warnungen offen | Trefferquote reifer Warnungen |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
+    ]
+    control_lines = [
+        "",
+        "Kontrollen sind gepaarte Coin-Zeitpunkte ohne Rohsignal der jeweiligen Regel. "
+        "Ein positives Fenster erreicht das im Scorer festgelegte Kursziel von +10 % innerhalb einer Stunde.",
+        "",
+        "| Regel | Kontrollen positiv | Kontrollen negativ | Kontrollen offen | "
+        "Positive Episoden | Davon gewarnt | Verpasst |",
+        "|---|---:|---:|---:|---:|---:|---:|",
     ]
     for key, label in ARMS:
-        lines.extend(arm_summary(label, mapping(arms.get(key))))
-    lines.extend([
-        "Kontrollen werden vom Scorer nicht separat ausgewiesen. Verpasste Ereignisse stehen "
-        "oben, sofern vorhanden. Warnungen sind Beobachtungen: Es gibt keine Markt-Abfragen, "
-        "Orders, Fills oder PnL-Berechnung.",
-        "",
-    ])
-    return "\n".join(lines)
+        metrics = cohort["arms"][key]
+        decisions = [row for row in report["arms"][key]["decisions"] if row["publishedMs"] > freeze]
+        if len(decisions) != metrics["eligibleDenominator"]:
+            raise ValueError("Unvollständige Entscheidungsdaten für " + label)
+        hits, misses = metrics.get("warning_hit", 0), metrics.get("warning_miss", 0)
+        lines.append(
+            f'| {label} | {len(decisions)} | {metrics["rawMatches"]} | {metrics["warnings"]} | '
+            f'{metrics["cooldownSuppressed"]} | {hits} | {misses} | '
+            f'{metrics["warningsWithUnknownOutcome"]} | {hit_rate(hits, misses)} |')
+        controls = [row["outcomeStatus"] for row in decisions if row["rawMatch"] is False]
+        positive, negative = controls.count("hit"), controls.count("miss")
+        control_lines.append(
+            f'| {label} | {positive} | {negative} | {len(controls) - positive - negative} | '
+            f'{metrics["events"]} | {metrics["warnedEvents"]} | {metrics["missedEvents"]} |')
+    common = cohort["arms"]["frozenBreakout"]
+    lines += ["", f'Von den gemeinsamen Kursfenstern waren {common["positiveWindows"]} positiv, '
+              f'{common["negativeWindows"]} negativ und {common["unknownOutcomes"]} offen. '
+              f'Anteil positiver reifer Fenster {hit_rate(common["positiveWindows"], common["negativeWindows"])}.']
+    return "\n".join(lines + control_lines) + "\n"
 
 
 def timestamp_ms(report):
-    rule = mapping(report.get("rule"))
-    value = rule.get("publishedAt")
+    value = report["rule"]["publishedAt"]
     if not isinstance(value, str):
         return None
     try:
