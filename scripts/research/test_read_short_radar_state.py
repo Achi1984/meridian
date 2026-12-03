@@ -26,10 +26,11 @@ class RadarSnapshotTest(unittest.TestCase):
     def test_large_raw_snapshot_matches_pinned_git_blob(self):
         raw = json.dumps({"padding": "x"*1_100_000}).encode()
         run, calls = self.fixture(raw)
-        result, sha, stamp = fetch("owner/repo", run)
+        result, sha, stamp, revision = fetch("owner/repo", run)
         self.assertEqual(result, raw)
         self.assertEqual(len(sha), 40)
         self.assertEqual(stamp, "1796158800000")
+        self.assertEqual(revision, "commit123")
         self.assertTrue(all("ref=commit123" in c[-1] for c in calls[-2:]))
 
     def test_mismatched_raw_content_fails_closed(self):
@@ -41,7 +42,7 @@ class RadarSnapshotTest(unittest.TestCase):
             fetch("owner/repo", changed)
 
     def test_missing_remote_and_invalid_json(self):
-        self.assertEqual(fetch("owner/repo", lambda args: b"[]"), (None, "", ""))
+        self.assertEqual(fetch("owner/repo", lambda args: b"[]"), (None, "", "", ""))
         run, _ = self.fixture(b"not json")
         with self.assertRaises(ValueError):
             fetch("owner/repo", run)

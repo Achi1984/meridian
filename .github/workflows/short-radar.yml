@@ -2,7 +2,7 @@ name: Meridian futures short radar
 on:
   push:
     branches: [main]
-    paths: ['scripts/research/short_radar.py', 'scripts/research/short_radar_comparison.py', 'scripts/research/read_short_radar_state.py', 'scripts/research/test_read_short_radar_state.py', 'scripts/research/test_short_radar_comparison.py', 'scripts/research/test_daytrader_quote_journal.py', 'scripts/research/macd_trend_paper.py', 'scripts/research/pump_reversal.py', '.github/workflows/short-radar.yml', 'scripts/research/okx_rejection_paper.py']
+    paths: ['scripts/research/short_radar.py', 'scripts/research/short_radar_comparison.py', 'scripts/research/read_short_radar_state.py', 'scripts/research/test_read_short_radar_state.py', 'scripts/research/test_short_radar_comparison.py', 'scripts/research/test_daytrader_quote_journal.py', 'scripts/research/daytrader_drawdown.py', 'scripts/research/fib_daytrader_snapshot.py', 'scripts/research/test_daytrader_drawdown.py', 'scripts/research/test_fib_daytrader_snapshot.py', 'scripts/research/macd_trend_paper.py', 'scripts/research/pump_reversal.py', '.github/workflows/short-radar.yml', 'scripts/research/okx_rejection_paper.py']
   schedule:
     - cron: '3,18,33,48 * * * *'
   workflow_dispatch:
@@ -36,22 +36,30 @@ jobs:
           python -m unittest discover -s scripts/research -p test_short_radar_comparison.py
           python -m unittest discover -s scripts/research -p test_daytrader_quote_journal.py
           python -m unittest discover -s scripts/research -p test_read_short_radar_state.py
+          python -m unittest discover -s scripts/research -p test_daytrader_drawdown.py
+          python -m unittest discover -s scripts/research -p test_fib_daytrader_snapshot.py
           publish() {
-            local expected current response sha published
+            local expected current response sha published revision
             expected=$(cat prior.sha)
             current=$(gh api "repos/$GITHUB_REPOSITORY/contents?ref=$branch" --jq '.[] | select(.name=="short-radar.json") | .sha')
             if [[ "$current" != "$expected" ]]; then
               echo '::error::Radar state changed since it was read; refusing to overwrite it'
               return 1
             fi
-            response=$(jq -n --arg branch "$branch" --arg sha "$expected" --rawfile report report.json \
-              '{branch:$branch,message:"Update futures radar",content:($report|@base64)} + (if $sha == "" then {} else {sha:$sha} end)' \
-              | gh api -X PUT "$api" --input -)
+            python scripts/research/daytrader_drawdown.py --prior prior.json \
+              --prior-revision "$(cat prior-commit-sha)" --snapshot report.json \
+              --output report.json
+            payload=$(jq -n --arg branch "$branch" --arg sha "$expected" --rawfile report report.json \
+              '{branch:$branch,message:"Update futures radar and Daytrader dashboard",content:($report|@base64)} + (if $sha == "" then {} else {sha:$sha} end)')
+            response=$(gh api -X PUT "$api" --input - <<<"$payload")
             sha=$(jq -r '.content.sha // empty' <<<"$response")
             test -n "$sha"
-            printf '%s' "$sha" > prior.sha
+            revision=$(jq -r '.commit.sha // empty' <<<"$response")
+            test -n "$revision"
             published=$(jq -r '.commit.committer.date // empty' <<<"$response")
             test -n "$published"
+            printf '%s' "$sha" > prior.sha
+            printf '%s' "$revision" > prior-commit-sha
             date -u -d "$published" +%s000 > prior-published-ms
             cp report.json prior.json
           }

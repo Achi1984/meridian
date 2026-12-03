@@ -32,6 +32,26 @@ function row(name,pnl,currency,detail){
   div.append(title,value,note);
   return div;
 }
+function reportMetric(name,value,currency,detail){
+  const div=document.createElement('div');
+  div.className='okx-metric';
+  const title=document.createElement('strong');
+  title.textContent=name;
+  const amount=document.createElement('strong');
+  if(value===null || value===undefined){
+    amount.textContent='nicht verfügbar';
+  }else{
+    const parsed=number(value);
+    const formatted=name==='Beobachteter Drawdown'?money.format(parsed):signedMoney.format(parsed);
+    amount.textContent=(name==='Beobachteter Drawdown'?'':'PnL ')+formatted+' '+currency;
+    amount.title=amountFormat.format(parsed)+' '+currency;
+    amount.className=parsed>0?'paper-gain':parsed<0?'paper-loss':'';
+  }
+  const note=document.createElement('small');
+  note.textContent=detail;
+  div.append(title,amount,note);
+  return div;
+}
 function demoRows(report){
   const sessions=Object.values(report.sessions);
   return ['LONG','SHORT'].map(side=>{
@@ -50,6 +70,7 @@ function demoRows(report){
 }
 const money=new Intl.NumberFormat('de-AT',{minimumFractionDigits:2,maximumFractionDigits:2});
 const signedMoney=new Intl.NumberFormat('de-AT',{minimumFractionDigits:2,maximumFractionDigits:2,signDisplay:'exceptZero'});
+const amountFormat=new Intl.NumberFormat('de-AT',{maximumFractionDigits:6});
 export function capitalReview(drawdown){
   if(!Number.isFinite(drawdown)||drawdown<0)return 'Verlustgrenze ungeprüft';
   return drawdown>=0.1-Number.EPSILON?'Kapitalfreigabe gesperrt · gemeinsame Prüfung erforderlich':'';
@@ -330,7 +351,7 @@ function radarDetails(report, rows){
   }
   return [...nodes,panel];
 }
-function daytraderRows(report, rows){
+export function daytraderRows(report, rows){
   const channel=report.dailyChannel;
   const channelRows=[];
   if(channel){
@@ -351,17 +372,35 @@ function daytraderRows(report, rows){
   const signal={neutral:'Neutral',long:'Long',short:'Short',unknown:'Unbekannt'}[bot.signal];
   if(!signal)throw Error('signal');
   const realized=number(bot.realizedBeforeFundingUSDT);
-  const summary=row('Realisiert',realized,'USDT','Signal '+signal+' · '+count(bot.closedCount)+' Trades geschlossen · vor Funding');
+  const summary=row('Kumuliert realisiert',realized,'USDT','Signal '+signal+' · '+count(bot.closedCount)+' Trades geschlossen · vor Funding');
   const signalLabel=document.createElement('b');
   signalLabel.textContent='Signal '+signal;
   signalLabel.dataset.tradeSide=bot.signal;
   const note=summary.querySelector('small');
   note.textContent=' · '+count(bot.closedCount)+' Trades geschlossen · vor Funding';
   note.prepend(signalLabel);
+  const dashboard=report.daytraderDashboard??{};
+  const dashboardRows=[];
+  const day=typeof dashboard.day==='string'?dashboard.day:'Europe/Vienna';
+  dashboardRows.push(reportMetric('Tagesergebnis',
+    dashboard.realizedBeforeFundingUSDT??null,'USDT',day+' · realisiert vor Funding · Europe/Vienna'));
+  const valuation=dashboard.openValuation;
+  const valuationAt=Number.isSafeInteger(valuation?.at)?localTime.format(valuation.at)+' Wien':'Zeit nicht verfügbar';
+  dashboardRows.push(reportMetric('Letzte offene Bewertung',
+    valuation?.pnlBeforeFundingUSDT??null,'USDT',valuation?'vor Funding · Stand '+valuationAt:'Keine offene Bewertung'));
+  const drawdown=dashboard.observedDrawdown??{};
+  const observationCount=Number.isSafeInteger(drawdown.valuationCount)&&drawdown.valuationCount>=0
+    ?drawdown.valuationCount:'nicht verfügbar';
+  const gap=Number.isFinite(drawdown.largestGapMs)&&drawdown.largestGapMs>=0
+    ?amountFormat.format(drawdown.largestGapMs/60000)+' min':'nicht verfügbar';
+  const drawdownDetail=observationCount+' Bewertungen · größte Lücke '+gap+
+    (drawdown.status==='available'?' · beobachtet vor Funding':' · Historie nicht verfügbar');
+  dashboardRows.push(reportMetric('Beobachteter Drawdown',
+    drawdown.status==='available'?drawdown.usdt:null,'USDT',drawdownDetail));
   if(!pos){
     const flat=document.createElement('small');
     flat.textContent='Basisstrategie · keine offene Position';
-    return [...channelRows,...radarDetails(report,rows),summary,flat];
+    return [...channelRows,...radarDetails(report,rows),summary,...dashboardRows,flat];
   }
   if(!['long','short'].includes(pos.side))throw Error('position side');
   const side=pos.side==='long'?'Long':'Short';
@@ -371,17 +410,10 @@ function daytraderRows(report, rows){
   const direction=document.createElement('strong');
   direction.dataset.tradeSide=pos.side;
   direction.textContent=side+' offen';
-  const mark=document.createElement('p');
-  const freshMark=Number.isSafeInteger(pos.markAt)&&pos.markAt>=report.marketTrend.closedAt&&bot.quoteStatus==='available';
-  if(freshMark && Number.isFinite(pos.openPnlBeforeFundingUSDT)){
-    const value=pos.openPnlBeforeFundingUSDT;
-    mark.textContent='Offener PnL '+signedMoney.format(value)+' USDT';
-    mark.className=value>0?'paper-gain':value<0?'paper-loss':'';
-  }else mark.textContent='Offener PnL · Bewertung ausstehend';
   const levels=document.createElement('small');
   levels.textContent=details;
-  open.append(direction,mark,levels);
-  return [...channelRows,summary,open,...radarDetails(report,rows)];
+  open.append(direction,levels);
+  return [...channelRows,summary,...dashboardRows,open,...radarDetails(report,rows)];
 }
 
 function comparison(label,previous,key){
