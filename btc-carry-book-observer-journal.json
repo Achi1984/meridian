@@ -432,6 +432,98 @@
         "instrument": "BTC-USDT-SWAP",
         "observedAt": 1796288400332
       }
+    },
+    {
+      "books": [
+        {
+          "instrument": "BTC-USDT",
+          "observedAt": 1796317200209,
+          "raw": {
+            "asks": [
+              [
+                "54058",
+                "0.16171",
+                "0",
+                "3"
+              ]
+            ],
+            "bids": [
+              [
+                "54057.9",
+                "0.26484478",
+                "0",
+                "7"
+              ]
+            ],
+            "seqId": 85727045467,
+            "ts": "1796317200155"
+          }
+        },
+        {
+          "instrument": "BTC-USDT-SWAP",
+          "observedAt": 1796317200209,
+          "raw": {
+            "asks": [
+              [
+                "54039.6",
+                "371.84",
+                "0",
+                "19"
+              ]
+            ],
+            "bids": [
+              [
+                "54039.5",
+                "515.33",
+                "0",
+                "25"
+              ]
+            ],
+            "seqId": 360281895825,
+            "ts": "1796317200155"
+          }
+        }
+      ],
+      "exchangeSkewMs": 0,
+      "metadata": {
+        "checkedAt": 1796317200307,
+        "valid": true
+      },
+      "receiptSkewMs": 0,
+      "slot": 1796317200000,
+      "spot": {
+        "asks": {
+          "price": 54058.0,
+          "quantityBtc": 0.16171,
+          "venueQuantity": 0.16171
+        },
+        "bids": {
+          "price": 54057.9,
+          "quantityBtc": 0.26484478,
+          "venueQuantity": 0.26484478
+        },
+        "exchangeAt": 1796317200155,
+        "freshnessMs": 54,
+        "instrument": "BTC-USDT",
+        "observedAt": 1796317200209
+      },
+      "status": "eligible",
+      "swap": {
+        "asks": {
+          "price": 54039.6,
+          "quantityBtc": 3.7184,
+          "venueQuantity": 371.84
+        },
+        "bids": {
+          "price": 54039.5,
+          "quantityBtc": 5.1533,
+          "venueQuantity": 515.33
+        },
+        "exchangeAt": 1796317200155,
+        "freshnessMs": 54,
+        "instrument": "BTC-USDT-SWAP",
+        "observedAt": 1796317200209
+      }
     }
   ],
   "start": 1796173200000
