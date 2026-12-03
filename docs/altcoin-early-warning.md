@@ -103,7 +103,7 @@ publication, but only at that later time.
 
 A mature one-hour outcome requires every subsequent expected five-minute bar
 to have its own **strictly later** publication of the same ID and route;
-retained later backfills do not count. The cutoff is the last data publication,
+the current report candle can settle an earlier decision even if the later report has no new sampling attempt or copublished state. Retained later backfills do not count. The cutoff is the last data publication,
 not wall-clock. Hits are closes at least 10% above the reference; gaps, route
 changes, conflicts and immature horizons are unknown, not misses. Positive
 eligible windows are grouped by their full publication-to-one-hour horizons,
@@ -129,7 +129,15 @@ cooldown-suppressed matches.
 | #1932 publication-only 1–100 | 3,410 | 147 | 98 | 2,810 | 600 | 0 | none |
 | #1932 publication-only 101–1,000 | 0 | 0 | 0 | 0 | 0 | 0 | none |
 | Same-commit history 1–100 | 4,282 | 172 | 111 | 3,147 | 1,135 | 0 | none |
-| Same-commit history 101–1,000 | 7 | 0 | 0 | 0 | 7 | 0 | none |
+| Same-commit history 101–500 | 3 | 0 | 0 | 0 | 3 | 0 | none |
+| Same-commit history 501–1,000 | 4 | 0 | 0 | 0 | 4 | 0 | none |
+
+The JSON exposes the combined 101–1,000 row in `rankBands` and its disjoint
+breakdown in `lowerRankBands`. The latter contains the same counts, including
+coverage and outcome categories, for ranks 101–500 and 501–1,000. The seven
+eligible observations cover six IDs. World Liberty Financial, Celestia and
+Fetch.ai appear in the first lower band; Momentum, Sahara AI (twice) and
+GRVT appear in the second.
 
 For same-commit history, the top-band unknown outcomes comprise 710
 unavailable and 425 immature; the lower band has one unavailable and six
@@ -139,6 +147,11 @@ the lower band has none. Five lower-band samples have insufficient
 The unknown-rank band has 49,861 taxonomy-unclassified rows and 2,140
 verified observations; its separately unscored outcomes include 1,434 mature
 misses, 606 unavailable and 100 immature, and no positive windows.
+Of 153 publications, 20 contain a same-slot sampling-attempt marker. The
+remaining 133 provide no matching marker, so their actual attempts cannot
+be established here. Of the 20 identified attempts, seven lack attributable
+rank, one lacks a verified current observation or route, and five lack a
+usable 13-bar classifier history. The remaining seven are eligible.
 Among rows passing state and identity checks, 83,117 lower-band rows and
 38,835 unknown-band rows with recorded ranks above 100 were not sampled.
 These counts are included in insufficient-evidence counts, not additional
