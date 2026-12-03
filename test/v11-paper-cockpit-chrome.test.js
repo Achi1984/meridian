@@ -65,7 +65,8 @@ async function interceptGeneratedPaperReport(call,report,localOrigin,beforeLocal
       day:'2026-12-03',realizedBeforeFundingUSDT:'1.25',
       openValuation:{at:daytraderClosedAt,pnlBeforeFundingUSDT:'0.4'},
       observedDrawdown:{status:'available',usdt:'0.65',valuationCount:4,
-        unvaluedSnapshots:0,largestGapMs:1800000}
+        unvaluedSnapshots:0,firstValuationAt:daytraderAsOf-40877,
+        lastValuationAt:daytraderAsOf,largestGapMs:40877}
     }
   };
   const cash = {cashEur:1000, btc:0, equityEur:1000, lives:1};
@@ -253,7 +254,7 @@ test('M11 Paper cockpit demo is responsive and keyboard accessible at five width
         assert.match(await evaluate(`document.querySelector('#overview-short-radar').textContent`),
           /Tagesergebnis.*PnL \+1,25 USDT/);
         assert.match(await evaluate(`document.querySelector('#overview-short-radar').textContent`),
-          /Beobachteter Drawdown.*0,65 USDT.*4 Bewertungen · größte Lücke 30 min/);
+          /Beobachteter Drawdown.*0,65 USDT.*beobachtet \d\d:\d\d–\d\d:\d\d · 4 Bewertungen · größte Lücke 41 s/);
         assert.match(await evaluate(`document.querySelector('#overview-short-radar').textContent`),
           /Letzte offene Bewertung.*PnL \+0,40 USDT.*vor Funding · Stand .*Wien/);
         const daytraderGeometry=await evaluate(`(()=>{
