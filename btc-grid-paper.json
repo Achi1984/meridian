@@ -54,9 +54,44 @@
     "tiedBars": 186,
     "sumExcessUSDT": -4.1683474298
   },
-  "asOf": 1796326676499,
+  "accountStates": {
+    "fixed": {
+      "btc": 0.01273119258073905,
+      "cash": 253.30385286265408,
+      "fills": 383,
+      "fees": 9.402251040689846,
+      "cycles": 178,
+      "equity": 907.9557796760948,
+      "peak": 1011.8701372086804,
+      "drawdownFraction": 0.1033010988279081,
+      "drawdown": 104.52729704480282
+    },
+    "adaptive": {
+      "btc": 0.010350519364406256,
+      "cash": 407.27009671380733,
+      "fills": 108,
+      "fees": 2.515277150827629,
+      "cycles": 41,
+      "equity": 939.5051880028778,
+      "peak": 1013.8620854747662,
+      "drawdownFraction": 0.0738018233174668,
+      "drawdown": 74.82487050048712
+    },
+    "model": {
+      "btc": 0.00840395456486004,
+      "cash": 500,
+      "fills": 0,
+      "fees": 0.0,
+      "cycles": 0,
+      "equity": 932.1405880751247,
+      "peak": 1015.4086506946709,
+      "drawdownFraction": 0.08269308281143568,
+      "drawdown": 83.96727163934258
+    }
+  },
+  "asOf": 1796326818797,
   "lastClose": 1796326200000,
-  "phase": "running",
+  "phase": "manage_only",
   "decemberWindow": {
     "study": "1831-frozen-btc-spot-grid",
     "instrument": "BTC-USDT",
@@ -65,7 +100,7 @@
     "trainingStart": 1795564800000,
     "startInclusive": 1796169600000,
     "endExclusive": 1796774400000,
-    "asOf": 1796326676499,
+    "asOf": 1796326818797,
     "phase": "collecting",
     "barsCovered": 174,
     "barsExpected": 672,
@@ -208,7 +243,8 @@
         "drawdownFraction": 0.07346196215747207
       }
     },
-    "provisional": true
+    "provisional": true,
+    "archiveAt": 1796326200000
   },
   "fixedGridBuyPause": {
     "protocol": "btc-fixed-grid-buy-pause-v1",
@@ -283,14 +319,16 @@
         "paused": 19.49815449661594,
         "recovery": 3.9271340983974596
       },
-      "markExcessVsFixedUSDT": 24.523453513100094
+      "markExcessVsFixedUSDT": 24.523453513100094,
+      "archiveAt": 1796326200000
     },
     "forward": {
       "startInclusive": 1796342400000,
       "endExclusive": 1796947200000,
       "barsExpected": 672,
-      "status": "scheduled",
+      "status": "archived",
       "barsCovered": 0
     }
-  }
+  },
+  "archiveAt": 1796326200000
 }
