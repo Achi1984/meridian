@@ -147,9 +147,9 @@ explicit availability. Public `signals` contains the newest 50; `signalCount`
 is the total. The full state and all signals are **public**, including the
 compressed files; never put credentials or private data in them.
 `coverage.conflictManifest` is a bounded, versioned record (at most 1,000
-conflicted raw rows) of ID, rank and symbol collisions across the four market
+conflicted raw rows and 16 KiB) of ID, rank and symbol collisions across the four market
 pages. It includes both the retained first row and later discarded rows, plus
-an explicit `complete` flag. Completeness is false when a page or row cannot
+an explicit `complete` flag. Explicitly unranked rows and positive ranks above 1000 are recorded separately. Their named IDs and symbols are excluded from paired assessment. Completeness is false when a page or row cannot
 support a full input audit; consumers must not infer missing conflicts from
 retained assets. The #1946 paired sustained-momentum scorer validates this
 manifest against page counts, legacy diagnostics and retained assets before

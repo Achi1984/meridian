@@ -94,7 +94,7 @@ def _validate_rank_conflict_manifest(report, coverage, assets):
         if (set(manifest) != {"format", "schemaVersion", "complete", "source",
                               "pageCount", "rawRowCount", "maxRows", "rows",
                               "duplicateIds", "duplicateRanks", "duplicateSymbols",
-                              "legacyDuplicateIds"}
+                              "legacyDuplicateIds", "outOfScope"}
                 or manifest.get("format") != "meridian-spot-rank-conflicts-v1"
                 or type(manifest.get("schemaVersion")) is not int
                 or manifest["schemaVersion"] != 1
@@ -107,10 +107,13 @@ def _validate_rank_conflict_manifest(report, coverage, assets):
                 or not isinstance(manifest.get("rows"), list)
                 or len(manifest["rows"]) > manifest["maxRows"]):
             return None
+        from spot_discovery import CONFLICT_MANIFEST_MAX_BYTES
+        if len(json.dumps(manifest, separators=(",", ":"), ensure_ascii=True)) > CONFLICT_MANIFEST_MAX_BYTES:
+            return None
         pages = coverage.get("pages")
         if not isinstance(pages, list) or len(pages) != 4:
             return None
-        page_rejected = Counter()
+
         for index, page in enumerate(pages):
             if (not isinstance(page, dict) or page.get("page") != index + 1
                     or page.get("expectedCount") != 250 or page.get("count") != 250
@@ -145,6 +148,26 @@ def _validate_rank_conflict_manifest(report, coverage, assets):
             by_id[row["id"]] += 1
             by_rank[row["rank"]] += 1
             by_symbol[row["symbol"].lower()] += 1
+
+        outside = manifest["outOfScope"]
+        if not isinstance(outside, list) or len(outside) + len(rows) > 1000:
+            return None
+        outside_pages, outside_ids, outside_symbols = Counter(), set(), set()
+        for row in outside:
+            if (not isinstance(row, dict) or set(row) != {"page", "index", "id", "rank", "symbol"}
+                    or type(row["page"]) is not int or not 1 <= row["page"] <= 4
+                    or type(row["index"]) is not int or not 0 <= row["index"] < 250
+                    or not isinstance(row["id"], str) or not re.fullmatch(r"[a-z0-9-]+", row["id"])
+                    or not isinstance(row["symbol"], str) or not row["symbol"].strip()
+                    or not (row["rank"] is None or type(row["rank"]) is int and row["rank"] > 1000)):
+                return None
+            coord = (row["page"], row["index"])
+            if coord in positions:
+                return None
+            positions.add(coord)
+            outside_pages[row["page"]] += 1
+            outside_ids.add(row["id"])
+            outside_symbols.add(row["symbol"].lower())
 
         expected_duplicate_ids = sorted(ident for ident, count in by_id.items() if count > 1)
         expected_duplicate_ranks = sorted(rank for rank, count in by_rank.items() if count > 1)
@@ -186,14 +209,19 @@ def _validate_rank_conflict_manifest(report, coverage, assets):
                 or coverage.get("duplicateRanks") != expected_duplicate_ranks):
             return None
         for index, page in enumerate(pages):
-            if page["accepted"] != 250 - rejected_by_page[index + 1]:
+            if page["accepted"] != 250 - rejected_by_page[index + 1] - outside_pages[index + 1]:
                 return None
 
+        if (len(assets) != sum(page["accepted"] for page in pages)
+                or coverage.get("uniqueAssets") != len(assets)):
+            return None
         retained_symbols = {}
         retained_ids, retained_ranks = set(), set()
         for asset in assets:
             if (not isinstance(asset, dict) or not isinstance(asset.get("id"), str)
-                    or not isinstance(asset.get("symbol"), str)):
+                    or re.fullmatch(r"[a-z0-9-]+", asset["id"]) is None
+                    or type(asset.get("rank")) is not int or not 1 <= asset["rank"] <= 1000
+                    or not isinstance(asset.get("symbol"), str) or not asset["symbol"].strip()):
                 return None
             if asset["id"] in retained_ids or asset.get("rank") in retained_ranks:
                 return None
@@ -210,6 +238,20 @@ def _validate_rank_conflict_manifest(report, coverage, assets):
                            for symbol, ids in diagnostic_symbols.items())
                 or {symbol: sorted(ids) for symbol, ids in diagnostic_symbols.items()}
                 != retained_symbols):
+            return None
+
+        retained_tuples = {(a["id"], a["rank"], a["symbol"]) for a in assets}
+        if any((row["id"], row["rank"], row["symbol"]) not in retained_tuples
+               for row in rows if not row["legacyDuplicate"]):
+            return None
+        if any(symbol not in symbol_groups or not set(ids) <= set(symbol_groups[symbol])
+               for symbol, ids in retained_symbols.items()):
+            return None
+        # A dropped row may claim an otherwise unique published symbol.
+        # Reconstruct symbol groups from the retained population plus discarded rows.
+        all_symbols = Counter(asset["symbol"].lower() for asset in assets)
+        all_symbols.update(row["symbol"].lower() for row in rows if row["legacyDuplicate"])
+        if {s for s, n in all_symbols.items() if n > 1} != set(symbol_groups):
             return None
 
         affected_ids = set(manifest["duplicateIds"])
@@ -229,9 +271,9 @@ def _validate_rank_conflict_manifest(report, coverage, assets):
             if affected and (asset["id"], rank, symbol) not in conflict_tuples:
                 return None
         return {
-            "ids": affected_ids,
+            "ids": affected_ids | outside_ids,
             "ranks": affected_ranks,
-            "symbols": affected_symbols,
+            "symbols": affected_symbols | outside_symbols,
             "rows": rows,
         }
     except (AttributeError, KeyError, TypeError, ValueError, OverflowError):
@@ -409,17 +451,15 @@ def study(publications, rule_published_at=RULE_PUBLISHED_AT):
             if proof is None:
                 yield sha, published, report, state
                 continue
-            filtered_assets = [
-                asset for asset in assets
-                if not _manifest_affects(
-                    proof, asset.get("id"), asset.get("rank"), asset.get("symbol"))
-            ]
+            affected_ids = {a["id"] for a in assets
+                            if _manifest_affects(proof, a["id"], a["rank"], a["symbol"])}
             filtered_report = dict(report)
-            filtered_coverage = dict(report["coverage"])
-            filtered_coverage.update(
-                duplicateIds=[], duplicateRanks=[], duplicateSymbols={})
+            filtered_coverage = dict(coverage)
+            # Keep all assets for the unfiltered market-route ownership census.
+            # The frozen reader skips every rejected ID both for decisions and labels.
+            filtered_coverage.update(duplicateIds=[], duplicateRanks=[],
+                                     staleAssets=sorted(set(coverage["staleAssets"]) | affected_ids))
             filtered_report["coverage"] = filtered_coverage
-            filtered_report["assets"] = filtered_assets
             yield sha, published, filtered_report, state
 
     paired_frozen_result = frozen.study(selective_frozen_replay())

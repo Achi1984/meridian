@@ -147,6 +147,26 @@ class DiscoveryTests(unittest.TestCase):
         _, coverage = collect(Pages(malformed), NOW)
         self.assertFalse(coverage["conflictManifest"]["complete"])
 
+    def test_out_of_domain_rank_keeps_id_and_symbol_as_exclusions(self):
+        for other_rank in (1001, None):
+            data = pages()
+            data[1][10].update(id="coin-1", symbol="s2", market_cap_rank=other_rank)
+            _, coverage = collect(Pages(data), NOW)
+            proof = coverage["conflictManifest"]
+            self.assertTrue(proof["complete"])
+            self.assertEqual(proof["outOfScope"], [
+                {"page": 2, "index": 10, "id": "coin-1", "rank": other_rank, "symbol": "s2"}
+            ])
+
+    def test_oversized_manifest_obeys_publisher_byte_budget(self):
+        data = pages()
+        for index, asset in enumerate(data[3]):
+            asset["market_cap_rank"] = index + 1
+        _, coverage = collect(Pages(data), NOW)
+        self.assertEqual(coverage["conflictManifest"]["reason"], "byte_limit")
+        self.assertFalse(coverage["conflictManifest"]["complete"])
+        self.assertEqual(len(coverage["duplicateIds"]), 250)
+
     def test_midnight_and_regressing_source_do_not_fabricate_observation_days(self):
         source = NOW.replace(hour=23, minute=58)
         rows, cov = collect(Pages(pages(source)), source)

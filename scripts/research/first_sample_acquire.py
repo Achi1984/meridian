@@ -164,13 +164,14 @@ class Archive:
         raw = self.git("cat-file", "-p", commit).split(b"\n\n", 1)[0].splitlines()
         return len(parents) == 1 and any(line.startswith(b"parent ") for line in raw)
 
-    def required_blobs(self, commits):
+    def required_blobs(self, commits, *, paired_comparison=False):
         required = {}
+        observation_paths = (STATE,) if paired_comparison else (STATE, ARTIFACT)
         for commit in commits:
             valid_sha(commit)
             if self.is_shallow_boundary(commit):
                 continue
-            entries = self.git("ls-tree", "-z", commit, "--", REPORT, STATE, ARTIFACT)
+            entries = self.git("ls-tree", "-z", commit, "--", REPORT, *observation_paths)
             paths = {}
             for entry in entries.split(b"\0"):
                 if entry:
@@ -179,11 +180,11 @@ class Archive:
                     if kind != "blob" or mode not in ("100644", "100755"):
                         raise AcquisitionError(f"non-blob discovery path in {commit}")
                     paths[name.decode()] = valid_sha(oid)
-            if ARTIFACT not in paths:
+            if not paired_comparison and ARTIFACT not in paths:
                 continue
             changed = set(self.git("diff-tree", "--no-renames", "--root", "--no-commit-id", "--name-only",
                                    "-r", commit).decode().splitlines())
-            needed = {REPORT} | (changed & {ARTIFACT, STATE})
+            needed = {REPORT} | changed.intersection(observation_paths)
             for path in needed:
                 if path not in paths:
                     raise AcquisitionError(f"required {path} missing at {commit}")
@@ -250,6 +251,8 @@ def main():
     parser.add_argument("--repo", help="new local archive directory")
     parser.add_argument("--revision", default="", help="optional full data commit SHA")
     parser.add_argument("--metadata", required=True, help="acquisition metadata JSON path")
+    parser.add_argument("--paired-comparison", action="store_true",
+                        help="include pre-sidecar publications and only the paired scorer's report/state files")
     parser.add_argument("--attach-to-report", help="attach metadata to an existing report instead")
     args = parser.parse_args()
     try:
@@ -264,7 +267,7 @@ def main():
         archive = Archive(args.repo, github, os.environ.get("GITHUB_SERVER_URL", "https://github.com"))
         archive.initialize()
         commits = archive.history(revision)
-        required = archive.required_blobs(commits)
+        required = archive.required_blobs(commits, paired_comparison=args.paired_comparison)
         metadata = {**acquisition_metadata(commits), **archive.bounds(commits, required)}
         archive.materialize(required)
         Path(args.metadata).write_text(json.dumps(metadata, indent=2) + "\n")

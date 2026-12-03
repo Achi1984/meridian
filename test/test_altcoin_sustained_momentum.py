@@ -114,6 +114,10 @@ def add_rank_conflict_manifest(publication):
         "fresh": False, "observedAt": observed, "rankObservedAt": observed,
         "metrics": {}, "intervals": {"status": "unavailable"}
     })
+    for rank in range(1, 1000):
+        if rank not in (1, 30, 50):
+            report["assets"].append({"id": f"filler-{rank}", "symbol": f"s{rank}",
+                                     "rank": rank, "fresh": False, "intervals": {}})
     pages = [{
         "page": page, "expectedCount": 250, "count": 250, "received": 250,
         "accepted": 249 if page == 1 else 250, "error": None,
@@ -126,12 +130,12 @@ def add_rank_conflict_manifest(publication):
          "symbol": "BBB", "conflicts": ["rank"], "legacyDuplicate": True}
     ]
     report["coverage"].update(
-        pages=pages, duplicateIds=["unrelated-b"], duplicateRanks=[50])
+        pages=pages, uniqueAssets=999, duplicateIds=["unrelated-b"], duplicateRanks=[50])
     report["coverage"]["conflictManifest"] = {
         "format": "meridian-spot-rank-conflicts-v1",
         "schemaVersion": 1, "complete": True,
         "source": "coingecko-markets-pages", "pageCount": 4,
-        "rawRowCount": 1000, "maxRows": 1000, "rows": conflict_rows,
+        "rawRowCount": 1000, "maxRows": 1000, "rows": conflict_rows, "outOfScope": [],
         "duplicateIds": [], "duplicateRanks": [50], "duplicateSymbols": {},
         "legacyDuplicateIds": ["unrelated-b"]
     }
@@ -337,10 +341,28 @@ class SustainedMomentumTest(unittest.TestCase):
         self.assertFalse(freshness_result["coverage"]["publicationCoverage"][0]
                          ["synchronizedBtcHistory"])
 
+    def test_scoped_replay_preserves_all_route_claimants(self):
+        pub = add_rank_conflict_manifest(make_publication())
+        assets = {asset["id"]: asset for asset in pub[2]["assets"]}
+        assets["unrelated-a"]["intervals"] = copy.deepcopy(assets["xyz"]["intervals"])
+        result = module.study([pub])
+        self.assertEqual(result["coverage"]["pairedEligibleRows"], 0)
+
+    def test_missing_attested_owner_is_not_a_complete_manifest(self):
+        pub = add_rank_conflict_manifest(make_publication())
+        owner = next(a for a in pub[2]["assets"] if a["id"] == "unrelated-a")
+        owner.update(id="substitute", symbol="SUB", rank=1000)
+        result = module.study([pub])
+        self.assertEqual(result["coverage"]["pairedEligibleRows"], 0)
+        self.assertEqual(result["coverage"]["publicationCoverage"][0]["conflictManifestStatus"], "untrusted")
+
     def test_conflict_proof_checks_btc_at_its_reported_rank(self):
         publication = add_rank_conflict_manifest(make_publication())
         btc = next(asset for asset in publication[2]["assets"]
                    if asset["id"] == "bitcoin")
+        publication[2]["assets"] = [asset for asset in publication[2]["assets"]
+                                      if asset["rank"] != 40]
+        publication[2]["coverage"]["uniqueAssets"] = 998
         btc["rank"] = 40
         manifest = publication[2]["coverage"]["conflictManifest"]
         manifest["rows"] = [

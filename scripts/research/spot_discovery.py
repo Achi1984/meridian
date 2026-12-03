@@ -19,9 +19,10 @@ MARKET_FRESH_SECONDS = 72 * 3600
 WATCHLIST_DAYS = 7
 WATCHLIST_LIMIT = 100
 CONFLICT_MANIFEST_MAX_ROWS = 1000
+CONFLICT_MANIFEST_MAX_BYTES = 16_384
 
 
-def conflict_manifest(rows, pages, complete_input):
+def conflict_manifest(rows, pages, complete_input, outside):
     """Describe every valid raw row implicated by an ID, rank, or symbol collision."""
     id_counts = Counter(row["id"] for row in rows)
     rank_counts = Counter(row["rank"] for row in rows)
@@ -63,7 +64,7 @@ def conflict_manifest(rows, pages, complete_input):
             })
 
     structurally_complete = (
-        complete_input and len(rows) == PAGE_SIZE * PAGES
+        complete_input and len(rows) + len(outside) == PAGE_SIZE * PAGES
         and len(conflicts) <= CONFLICT_MANIFEST_MAX_ROWS
         and len(pages) == PAGES
         and all(page.get("page") == index + 1
@@ -75,13 +76,14 @@ def conflict_manifest(rows, pages, complete_input):
                 and page.get("status") in ("ok", "stale")
                 for index, page in enumerate(pages))
     )
-    return {
+    manifest = {
         "format": "meridian-spot-rank-conflicts-v1",
         "schemaVersion": 1,
         "complete": structurally_complete,
         "source": "coingecko-markets-pages",
         "pageCount": PAGES,
-        "rawRowCount": len(rows),
+        "rawRowCount": len(rows) + len(outside),
+        "outOfScope": outside,
         "maxRows": CONFLICT_MANIFEST_MAX_ROWS,
         "rows": conflicts[:CONFLICT_MANIFEST_MAX_ROWS],
         "duplicateIds": sorted(ident for ident, count in id_counts.items() if count > 1),
@@ -89,6 +91,12 @@ def conflict_manifest(rows, pages, complete_input):
         "duplicateSymbols": duplicate_symbols,
         "legacyDuplicateIds": legacy_duplicates,
     }
+    raw = json.dumps(manifest, separators=(",", ":"), ensure_ascii=True)
+    if len(raw) > CONFLICT_MANIFEST_MAX_BYTES:
+        # Legacy diagnostics remain in report.coverage; a partial proof is unusable.
+        return {"format": manifest["format"], "schemaVersion": 1,
+                "complete": False, "reason": "byte_limit"}
+    return manifest
 
 
 def iso(dt):
@@ -207,7 +215,7 @@ def candles(rows, now):
 def collect(client, now=None):
     pages, assets, ids, ranks, duplicates, stale = [], [], set(), set(), [], []
     id_counts, rank_counts = Counter(), Counter()
-    raw_rows, complete_input = [], True
+    raw_rows, outside, complete_input = [], [], True
     limited = False
     for page in range(1, PAGES + 1):
         detail = {"page": page, "status": "ok", "expectedCount": PAGE_SIZE, "count": 0,
@@ -250,7 +258,14 @@ def collect(client, now=None):
                 valid_rank = type(rank) is int and 1 <= rank <= 1000
                 symbol = row.get("symbol")
                 valid_symbol = isinstance(symbol, str) and bool(symbol.strip())
-                if not valid_id or not valid_rank or not valid_symbol:
+                # Explicit unranked and positive ranks beyond the Top 1000
+                # cannot own a valid rank. Their ID and symbol can still collide.
+                off_list = ("market_cap_rank" in row and (rank is None or
+                            type(rank) is int and rank > 1000))
+                if valid_id and valid_symbol and off_list:
+                    outside.append({"page": page, "index": index, "id": ident,
+                                    "rank": rank, "symbol": symbol})
+                elif not valid_id or not valid_rank or not valid_symbol:
                     complete_input = False
                 if valid_id:
                     id_counts[ident] += 1
@@ -293,10 +308,10 @@ def collect(client, now=None):
             row["_ambiguousRankOrId"] = True
         if isinstance(row.get("symbol"), str):
             symbols.setdefault(row["symbol"].lower(), []).append(row["id"])
-    manifest = conflict_manifest(raw_rows, pages, complete_input)
+    manifest = conflict_manifest(raw_rows, pages, complete_input, outside)
     coverage = {"status": "complete" if complete else ("partial" if assets else "unavailable"),
                 "pages": pages, "uniqueAssets": len(ids), "duplicateIds": duplicates,
-                "duplicateRanks": manifest["duplicateRanks"],
+                "duplicateRanks": sorted(rank for rank, count in rank_counts.items() if count > 1),
                 "duplicateSymbols": {key: value for key, value in symbols.items() if len(value) > 1},
                 "conflictManifest": manifest,
                 "staleAssets": stale, "listings": "unavailable", "wrapperIdentity": "unverified",
