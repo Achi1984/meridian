@@ -51,8 +51,8 @@ def _valid_journal(bot, as_of):
             or len(records) > limit):
         issues.append("invalid_retention_limit")
 
-    valid, prior_by_bar, previous_order = [], {}, None
-    for index, row in enumerate(records):
+    valid, prior_by_bar, previous_order, previous_observed_at = [], {}, None, None
+    for row in records:
         if not isinstance(row, dict):
             issues.append("malformed_journal_row")
             continue
@@ -104,6 +104,9 @@ def _valid_journal(bot, as_of):
                     or bid is None or ask is None or bid <= 0 or ask < bid):
                 issues.append("invalid_decision_quote")
                 continue
+            if previous_observed_at is not None and observed_at < previous_observed_at:
+                issues.append("non_chronological_observed_quotes")
+            previous_observed_at = observed_at
         elif quote_status == "unavailable":
             if row.get("decision") not in ("entry_unavailable", "position_unavailable"):
                 issues.append("invalid_decision_type")
@@ -201,6 +204,7 @@ def _trade_evidence(trade, rows):
         and (row.get("quoteStatus") == "unavailable"
              or row.get("observedAt", last_fill_at + 1) <= last_fill_at)
     ]
+    # Unavailable rows are retained so missing-slot coverage can be checked.
     return {
         "rows": rows_in_trade,
         "positionId": position_id,

@@ -228,6 +228,18 @@ class BtcDaytraderDecisionQuoteReplayTests(unittest.TestCase):
         self.assertIn("non_chronological_journal",
                       result["decisionJournalCoverage"]["issues"])
 
+    def test_observed_quote_timestamps_must_not_move_backwards(self):
+        source = producer_fixture()
+        journal = source["marketTrend"]["daytrader"]["decisionQuoteJournal"]
+        later = next(row for row in journal["records"] if row.get("reason") == "tp2")
+        later["exchangeAt"] = START + BAR + 1_000
+        later["observedAt"] = START + BAR + 1_050
+
+        result = build_report(source, REVISION)
+        self.assertEqual(paired(result, "long"), 0)
+        self.assertIn("non_chronological_observed_quotes",
+                      result["decisionJournalCoverage"]["issues"])
+
     def test_missing_journal_and_open_trade_are_explicit(self):
         no_journal = {"marketTrend": {"daytrader": {"trades": []}}}
         result = build_report(no_journal, REVISION)
