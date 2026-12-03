@@ -10,14 +10,13 @@ import re
 import subprocess
 
 from altcoin_sampled_history import (
-    STEP, classify, coverage, extract, millis, state_bars, valid_rank,
+    CLASSIFIER_COMMIT, EXCLUDED_IDS, STEP, classify, coverage, extract, millis, state_bars, valid_rank,
 )
 
 ARTIFACT = "spot-discovery-first-sample.json"
 REPORT = "spot-discovery.json"
 STATE = "spot-discovery-state.json.gz"
 STATE_KEY = "altcoinSampledFirstSample"
-OPTIONAL_PUBLICATION_FILES = {"spot-discovery-bars.json", "spot-discovery-early-warning.json"}
 HOUR = 12 * STEP
 MAX_STATE_BYTES = 64_000_000
 
@@ -44,30 +43,97 @@ def _unpack_state(raw):
     return envelope["state"]
 
 
+def _compact_input(artifact, report, state, tracked):
+    """Retain evidence for screened IDs after checking full-publication ownership."""
+    screen = artifact.get("assessment") or {}
+    ident = (screen.get("assetIdentity") or {}).get("id")
+    if isinstance(ident, str) and screen.get("status") in ("no_match", "provisional"):
+        tracked.add(ident)
+    assets = report.get("assets", [])
+    routes, ranks = defaultdict(set), Counter()
+    retained = []
+    for asset in assets:
+        if not isinstance(asset, dict):
+            continue
+        market = (asset.get("intervals") or {}).get("market") or {}
+        route = _route_tuple(market)
+        if route:
+            routes[route].add(asset.get("id"))
+        if type(asset.get("rank")) is int:
+            ranks[asset["rank"]] += 1
+        if asset.get("id") in tracked:
+            slim = {k: asset[k] for k in ("id", "symbol", "rank", "fresh", "observedAt", "rankObservedAt")
+                    if k in asset}
+            intervals = asset.get("intervals") or {}
+            slim["intervals"] = {k: intervals[k] for k in ("observedAt", "market", "status", "fiveMinute")
+                                 if k in intervals}
+            if isinstance(slim["intervals"].get("fiveMinute"), dict):
+                slim["intervals"]["fiveMinute"] = {k: v for k, v in intervals["fiveMinute"].items()
+                                                    if k != "bars"}
+            retained.append(slim)
+    c = coverage(report)
+    grouped = {k: c[k] for k in ("duplicateIds", "staleAssets", "duplicateSymbols")} if c else {}
+    if c:
+        grouped["duplicateRanks"] = list(c.get("duplicateRanks", ())) or [r for r, n in ranks.items() if n > 1]
+    result = {"observedAt": report.get("observedAt"), "publicationSlotMs": report.get("publicationSlotMs"),
+              "coverage": grouped, "assets": retained,
+              "_ambiguousRoutes": {route for route, owners in routes.items() if len(owners) != 1}}
+    obs = state.get("observations") or {}
+    selected = obs.get("pilotAttemptId")
+    series_ids = {row["id"] for row in retained if row["intervals"].get("fiveMinute") and
+                  (row["id"] == selected or type(row.get("rank")) is int and row["rank"] <= 100)}
+    series = obs.get("series") or {}
+    compact_state = {"updatedAt": state.get("updatedAt"),
+                     "publicationSlotMs": state.get("publicationSlotMs"),
+                     "observations": {"pilotAttemptId": selected,
+                                      "pilotAttemptSlotMs": obs.get("pilotAttemptSlotMs"),
+                                      "series": {i: series[i] for i in series_ids if i in series}}}
+    return result, compact_state
+
+
 def archive(repo, revision, limit=153):
     """Read immutable, locally available publication commits without network access."""
     if not re.fullmatch(r"[a-fA-F0-9]{40}", revision) or type(limit) is not int or limit < 1:
         raise ValueError("full immutable SHA and positive limit required")
     commits = _git(repo, "log", "--first-parent", "-n", str(limit),
-                   "--format=%H %ct", revision, "--", ARTIFACT).decode().splitlines()
+                   "--format=%H %ct", revision, "--", REPORT).decode().splitlines()
     if not commits:
         raise ValueError("no first-sample publications")
+    # A shallow boundary has a real parent but Git diff-tree --root describes
+    # every inherited file as newly added. Never use it to authenticate origins.
+    tracked = set()
     for line in reversed(commits):
         commit, seconds = line.split()
+        # A scanner publication can omit either optional file under payload
+        # pressure. It still provides direct outcomes after pilot activation.
+        if not _git(repo, "ls-tree", commit, "--", ARTIFACT):
+            continue
         changed = set(_git(repo, "diff-tree", "--root", "--no-commit-id", "--name-only",
                            "-r", commit).decode().splitlines())
-        if (not {ARTIFACT, REPORT, STATE}.issubset(changed)
-                or not changed.issubset({ARTIFACT, REPORT, STATE} | OPTIONAL_PUBLICATION_FILES)):
-            raise ValueError("first-sample publication is not an atomic report/state commit")
-        artifact = _json_at(repo, commit, ARTIFACT)
+        if (len(_git(repo, "rev-list", "--parents", "-1", commit).split()) == 1
+                and any(line.startswith(b"parent ") for line in
+                        _git(repo, "cat-file", "-p", commit).split(b"\n\n", 1)[0].splitlines())):
+            continue
         report = _json_at(repo, commit, REPORT)
-        source_state = _unpack_state(_git(repo, "show", f"{commit}:{STATE}"))
-        sampled_state = source_state.get(STATE_KEY)
-        if (not isinstance(sampled_state, dict)
-                or sampled_state.get("artifactBlob") != _git(
-                    repo, "rev-parse", f"{commit}:{ARTIFACT}").decode().strip()):
-            raise ValueError("first-sample artifact is not bound to its publication state")
-        yield commit, int(seconds) * 1000, artifact, report, source_state
+        state, artifact = {}, {}
+        if STATE in changed:
+            loaded = _unpack_state(_git(repo, "show", f"{commit}:{STATE}"))
+            slot = report.get("publicationSlotMs")
+            if (loaded.get("updatedAt") == report.get("observedAt") and type(slot) is int
+                    and slot == loaded.get("publicationSlotMs") and slot % STEP == 0):
+                state = loaded
+        if ARTIFACT in changed:
+            loaded = _json_at(repo, commit, ARTIFACT)
+            sampled_state = state.get(STATE_KEY) or {}
+            if (loaded.get("mode") == "observe_only"
+                    and loaded.get("protocol") == "sampled-first-sample-v1"
+                    and loaded.get("observedAt") == report.get("observedAt")
+                    and sampled_state.get("observedMs") == millis(loaded["observedAt"])
+                    and sampled_state.get("artifactBlob") ==
+                        _git(repo, "rev-parse", f"{commit}:{ARTIFACT}").decode().strip()):
+                artifact = loaded
+        compact_report, compact_state = _compact_input(artifact, report, state, tracked)
+        yield commit, int(seconds) * 1000, artifact, compact_report, compact_state
 
 
 def _route_tuple(route):
@@ -87,7 +153,8 @@ def _assets_by_id(report):
 
 def _direct_bar(report, publication_ms, ident, route):
     c = coverage(report)
-    if c is None or ident in c["duplicateIds"] or ident in c["staleAssets"]:
+    if (c is None or ident in c["duplicateIds"] or ident in c["staleAssets"]
+            or route in report.get("_ambiguousRoutes", ())):
         return None
     rows = _assets_by_id(report).get(ident, [])
     if len(rows) != 1:
@@ -127,159 +194,196 @@ def _origin_bar(origin):
     if not isinstance(ident, str) or route is None or type(bar_end) is not int:
         return None
     c = coverage(report)
-    if c is None or c.get("duplicateRanks"):
+    if c is None or c["duplicateIds"] or c.get("duplicateRanks") or ident in EXCLUDED_IDS:
         return None
     rows = _assets_by_id(report).get(ident, [])
-    if len(rows) != 1 or rows[0].get("rank") != assessment.get("rank"):
+    if (len(rows) != 1 or rows[0].get("rank") != assessment.get("rank")
+            or rows[0].get("rankObservedAt") != assessment.get("rankObservedAt")
+            or rows[0].get("symbol") != assessment["assetIdentity"].get("symbol")):
         return None
     if not valid_rank(rows[0], observed, published):
         return None
     ranks = [row.get("rank") for row in report.get("assets", []) if isinstance(row, dict)]
-    if ranks.count(assessment.get("rank")) != 1:
+    if any(n > 1 for n in Counter(rank for rank in ranks if type(rank) is int).values()):
         return None
     bar = _direct_bar(report, published, ident, route)
     if bar is None or bar.end != bar_end:
         return None
     observations = source_state.get("observations", {})
-    series = observations.get("series", {}).get(ident) if isinstance(observations, dict) else None
+    slot = report.get("publicationSlotMs")
+    if (artifact.get("mode") != "observe_only" or artifact.get("protocol") != "sampled-first-sample-v1"
+            or type(slot) is not int or slot % STEP or not slot <= observed <= published
+            or source_state.get("updatedAt") != report["observedAt"]
+            or source_state.get("publicationSlotMs") != slot
+            or not isinstance(observations, dict) or observations.get("pilotAttemptSlotMs") != slot
+            or observations.get("pilotAttemptId") != ident):
+        return None
+    series = observations.get("series", {}).get(ident)
     bars = state_bars(series, bar, observed)
-    raw_match = (assessment.get("decision") or {}).get("rawMatch")
-    replayed = classify(bars[-13:]) if bars is not None else None
-    if type(raw_match) is not bool or replayed not in (True, False) or replayed != raw_match:
+    raw = (assessment.get("decision") or {}).get("rawMatch")
+    if type(raw) is not bool or bars is None or classify(bars[-13:]) is not raw:
         return None
     return ident, route, bar
 
 
-def _cached_bars(source_state, ident, route, ends):
-    sampled = source_state.get(STATE_KEY, {})
-    result = {}
-    if not isinstance(sampled, dict):
-        return result
-    for row in sampled.get("barEvidence", []):
-        if not isinstance(row, list) or len(row) != 5:
-            continue
-        asset, exchange, pair, end, values = row
-        if asset != ident or (exchange, pair) != route or type(end) is not int or end not in ends:
-            continue
-        if values is None:
-            result[end] = None
-        elif (isinstance(values, list) and len(values) == 3
-              and all(type(value) in (int, float) and math.isfinite(value) for value in values)
-              and values[0] > 0 and values[1] > 0 and values[2] >= 0):
-            value = (values[0], values[1], values[2])
-            if end in result and result[end] != value:
-                result[end] = None
-            else:
-                result[end] = value
-    return result
+def _cached_bars(source_state, report, ident, current, ends):
+    """Only a matching, freshly verified series authenticates older cached closes."""
+    observations = source_state.get("observations") if isinstance(source_state, dict) else None
+    if current is None or not isinstance(observations, dict):
+        return {}
+    assets = _assets_by_id(report).get(ident, [])
+    if len(assets) != 1:
+        return {}
+    # Rank can change after the decision. Above 100 a real sample is mandatory.
+    rank = assets[0].get("rank")
+    if type(rank) is not int or rank < 1:
+        return {}
+    if rank > 100 and (observations.get("pilotAttemptId") != ident
+                       or type(report.get("publicationSlotMs")) is not int
+                       or observations.get("pilotAttemptSlotMs") != report["publicationSlotMs"]):
+        return {}
+    series = observations.get("series")
+    if not isinstance(series, dict):
+        return {}
+    bars = state_bars(series.get(ident), current, millis(report["observedAt"]))
+    if bars is None:
+        return {}
+    return {bar.end: (bar.open, bar.close, bar.volume) for bar in bars if bar.end in ends}
 
 
 def _outcome(record, publications, cutoff_ms):
-    first = (record["publicationAtMs"] // STEP + 1) * STEP
-    ends = list(range(first, record["publicationAtMs"] + HOUR + 1, STEP))
+    origin = record["publicationAtMs"]
+    horizon = origin + HOUR
+    ends = range((origin // STEP + 1) * STEP, horizon + 1, STEP)
     expected = set(ends)
-    direct, conflicts = {}, set()
-    miss_available_at = conflict_at = None
-    cached_complete = None
-    cached_conflict = False
-    ident, route = record["id"], (record["route"]["exchange"], record["route"]["symbol"])
-    for commit, published, artifact, report, source_state in publications:
-        if published <= record["publicationAtMs"]:
+    baseline_end = record["referenceCandleEndMs"]
+    check_ends = expected | {baseline_end}
+    def baseline_mismatch(value):
+        return (value[1] != record["referenceClose"]
+                or ("referenceOpen" in record and value[0] != record["referenceOpen"])
+                or ("referenceVolume" in record and value[2] != record["referenceVolume"]))
+    ident = record["id"]
+    route = (record["route"]["exchange"], record["route"]["symbol"])
+    direct, direct_commits = {}, {}
+    cached, conflicts, delayed_conflicts = {}, set(), set()
+    complete_direct = first_conflict = complete_cache = None
+    for commit, published, _, report, source_state in publications:
+        if not origin < published <= cutoff_ms:
             continue
         bar = _direct_bar(report, published, ident, route)
-        if bar is not None and bar.end in expected:
-            value = (bar.open, bar.close, bar.volume)
+        if bar is None:
+            continue
+        value = (bar.open, bar.close, bar.volume)
+        if bar.end == baseline_end and baseline_mismatch(value):
+            conflicts.add(bar.end)
+            if first_conflict is None:
+                first_conflict = commit, published
+        if bar.end in expected:
             if bar.end in direct and direct[bar.end] != value:
                 conflicts.add(bar.end)
-                conflict_at = conflict_at or published
+                if first_conflict is None:
+                    first_conflict = (commit, published)
             else:
                 direct[bar.end] = value
-        cache = _cached_bars(source_state, ident, route, expected)
-        if any(value is None for value in cache.values()):
-            cached_conflict = True
-        if cached_complete is None and all(end in cache and cache[end] is not None for end in ends):
-            cached_complete = {
-                "status": ("hit" if any(cache[end][1] / record["referenceClose"] >= 1.10
-                                        for end in ends) else "miss"),
-                "firstCompleteEvidence": {
-                    "commit": commit, "availableAtMs": published,
-                    "windowCloses": len(ends),
-                },
-                "label": "delayed_cached_research_only",
-            }
-        if (miss_available_at is None and published >= record["publicationAtMs"] + HOUR
-                and all(end in direct for end in ends) and not conflicts):
-            miss_available_at = published
+                direct_commits.setdefault(bar.end, commit)
+            if bar.end in cached and cached[bar.end] != value:
+                delayed_conflicts.add(bar.end)
+            if len(direct) == len(ends) and complete_direct is None:
+                complete_direct = commit, published
 
-    conflict = bool(conflicts)
-    hit_end = next((end for end in ends if end in direct and direct[end] is not None
-                    and direct[end][1] / record["referenceClose"] >= 1.10), None)
-    if conflict:
+        history = _cached_bars(source_state, report, ident, bar, check_ends)
+        for end, value in history.items():
+            if end == baseline_end:
+                if baseline_mismatch(value):
+                    delayed_conflicts.add(end)
+                continue
+            if (cached.setdefault(end, value) != value or end in conflicts
+                    or (end in direct and direct[end] != value)):
+                delayed_conflicts.add(end)
+        if (complete_cache is None and len(cached) == len(ends) and not delayed_conflicts
+                and all(value[2] > 0 for value in cached.values())):
+            complete_cache = {"commit": commit, "availableAtMs": published, "windowCloses": len(ends),
+                              "coverageSource": "single_cache" if expected <= history.keys() else "cumulative_caches"}
+
+    mature = cutoff_ms >= horizon
+    def first_hit(values):
+        return next((end for end in ends if values[end][1] / record["referenceClose"] >= 1.10), None)
+
+    hit_end = None
+    available = evidence_commit = None
+    if conflicts:
         status = "conflicted"
-    elif hit_end is not None:
-        status = "hit"
-    elif cutoff_ms < record["publicationAtMs"] + HOUR:
+        evidence_commit, available = first_conflict
+    elif not mature:
         status = "immature"
-    elif any(end not in direct for end in ends):
+    elif complete_direct is None:
         status = "incomplete"
     else:
-        status = "miss"
+        hit_end = first_hit(direct)
+        status = "hit" if hit_end is not None else "miss"
+        evidence_commit, last_required_publication = complete_direct
+        available = max(horizon, last_required_publication)
+
+    if delayed_conflicts:
+        delayed_status = "conflicted"
+    elif not mature:
+        delayed_status = "immature"
+    elif complete_cache is None:
+        delayed_status = "incomplete"
+    else:
+        delayed_status = "hit" if first_hit(cached) is not None else "miss"
     record.update({
         "outcomeStatus": status,
-        "outcomeWindow": {"startsAfterMs": record["publicationAtMs"],
-                          "firstCloseMs": ends[0] if ends else None,
-                          "lastCloseMs": ends[-1] if ends else None,
-                          "expectedStrictFiveMinuteCloses": len(ends)},
+        "outcomeWindow": {"startsAfterMs": origin, "firstCloseMs": ends[0],
+                          "lastCloseMs": ends[-1], "expectedStrictFiveMinuteCloses": len(ends)},
         "directCoverage": {
             "observedCloses": len(set(direct) - conflicts),
             "missingCloses": [end for end in ends if end not in direct],
             "conflictingCloses": sorted(conflicts),
         },
-        "outcomeWindowEndsAtMs": record["publicationAtMs"] + HOUR,
-        "outcomeEvaluationCutoffAtMs": cutoff_ms,
-        "outcomeAvailableAtMs": None,
-        "hitAtMs": hit_end,
-        "delayedResearchEvidence": (cached_complete if cached_complete is not None else {
-            "status": "conflicted" if cached_conflict else "incomplete",
-            "firstCompleteEvidence": None,
-            "label": "delayed_cached_research_only",
-        }),
+        "outcomeWindowEndsAtMs": horizon, "outcomeEvaluationCutoffAtMs": cutoff_ms,
+        "outcomeAvailableAtMs": available, "outcomeEvidenceCommit": evidence_commit,
+        "hitAtMs": hit_end, "hitEvidenceCommit": direct_commits.get(hit_end),
+        "delayedResearchEvidence": {
+            "status": delayed_status, "label": "delayed_cached_research_only",
+            "firstCompleteEvidence": complete_cache,
+            "conflictingCloses": sorted(delayed_conflicts),
+            "outcomeAvailableAtMs": (max(horizon, complete_cache["availableAtMs"])
+                                     if delayed_status in ("hit", "miss") else None),
+        },
     })
-    if status == "conflicted":
-        record["outcomeAvailableAtMs"] = conflict_at
-    elif hit_end is not None:
-        hit_commit = next((commit for commit, published, _, report, _ in publications
-                           if published > record["publicationAtMs"]
-                           and (bar := _direct_bar(report, published, ident, route)) is not None
-                           and bar.end == hit_end and bar.close / record["referenceClose"] >= 1.10), None)
-        record["outcomeAvailableAtMs"] = next(
-            (published for _, published, _, report, _ in publications
-             if published > record["publicationAtMs"]
-             and (bar := _direct_bar(report, published, ident, route)) is not None
-             and bar.end == hit_end and bar.close / record["referenceClose"] >= 1.10), None)
-        record["hitEvidenceCommit"] = hit_commit
-    elif status == "miss":
-        record["outcomeAvailableAtMs"] = miss_available_at
 
 
 def study(publications):
     publications = list(publications)
     if not publications:
         raise ValueError("no first-sample publications")
-    publications.sort(key=lambda item: item[1])
+    if any(a[1] > b[1] for a, b in zip(publications, publications[1:])):
+        raise ValueError("non-monotonic publication timeline")
     origins = {item[0]: item for item in publications}
     cutoff_ms = publications[-1][1]
     records, seen = [], set()
+    screens = {sha: artifact["assessment"] for sha, _, artifact, _, _ in publications
+               if isinstance(artifact.get("assessment"), dict) and artifact["assessment"].get("status")}
+    receipt_status = {}
+    ordered = {item[0]: index for index, item in enumerate(publications)}
     for commit, committed_ms, artifact, report, _ in publications:
         previous = artifact.get("previousAssessment")
-        if not isinstance(previous, dict) or previous.get("status") not in ("no_match", "confirmed"):
+        if not isinstance(previous, dict):
             continue
         available = previous.get("firstAvailable")
         if not isinstance(available, dict):
             continue
         origin_sha = available.get("commit")
         origin = origins.get(origin_sha)
-        if origin is None or origin_sha in seen:
+        if origin is None or origin_sha in seen or ordered[origin_sha] >= ordered[commit]:
+            continue
+        receipt_status.setdefault(origin_sha, "unverified_receipt")
+        if previous.get("status") not in ("no_match", "confirmed"):
+            receipt_status[origin_sha] = "not_scored_" + str(previous.get("status"))
+            continue
+        if (artifact.get("mode") != "observe_only" or artifact.get("protocol") != "sampled-first-sample-v1"
+                or artifact.get("observedAt") != report.get("observedAt")):
             continue
         source_commit, source_published, source_artifact, source_report, _ = origin
         assessment = source_artifact.get("assessment")
@@ -301,7 +405,9 @@ def study(publications):
             bar_end = assessment["barEndMs"]
             checked_at = previous.get("receiptCheckedAtMs")
             previous_decision = previous.get("decision", {})
-            if (available.get("availableAtMs") != source_published
+            if (assessment["decision"].get("status") != ("candidate" if raw else "no_match")
+                    or previous.get("rankObservedAt") != assessment.get("rankObservedAt")
+                    or available.get("availableAtMs") != source_published
                     or available.get("observedAtMs") != screened_ms
                     or type(checked_at) is not int
                     or not source_published <= checked_at <= millis(artifact["observedAt"])
@@ -329,6 +435,7 @@ def study(publications):
         if ident != identity.get("id") or verified_route != route_key or baseline.end != bar_end:
             continue
         seen.add(origin_sha)
+        receipt_status[origin_sha] = kind
         records.append({
             "kind": kind, "id": ident, "rank": rank, "rankBand": band,
             "route": {"exchange": verified_route[0], "symbol": verified_route[1]},
@@ -339,9 +446,20 @@ def study(publications):
             "publicationAtMs": source_published,
             "publicationCommit": source_commit,
             "referenceCandleEndMs": baseline.end, "referenceClose": baseline.close,
+            "referenceOpen": baseline.open, "referenceVolume": baseline.volume,
         })
-    for record in records:
+    groups = {}
+    for record in sorted(records, key=lambda row: row["publicationAtMs"]):
+        key = (record["id"], record["route"]["exchange"], record["route"]["symbol"])
+        prior_commit, prior_end = groups.get(key, (None, 0))
+        start = record["publicationAtMs"]
+        # Windows use (start, end]; two touching windows do not share closes.
+        record["overlapGroup"] = prior_commit if prior_end > start else record["publicationCommit"]
+        groups[key] = (record["overlapGroup"], start + HOUR)
         _outcome(record, publications, cutoff_ms)
+        record["cohortOutcomeAvailableAtMs"] = (
+            max(record["outcomeAvailableAtMs"], record["confirmationPublicationAtMs"])
+            if record["outcomeAvailableAtMs"] is not None else None)
     counters = {}
     for band in ("101-500", "501-1000"):
         rows = [item for item in records if item["rankBand"] == band]
@@ -355,32 +473,53 @@ def study(publications):
             "immature": status_counts["immature"],
             "incomplete": status_counts["incomplete"],
             "conflicted": status_counts["conflicted"],
-            "delayedCachedComplete": sum(
-                item["delayedResearchEvidence"]["firstCompleteEvidence"] is not None
-                for item in rows),
         }
+        band_screens = {sha: item for sha, item in screens.items() if item.get("rankBand") == band}
+        counts["delayedCachedComplete"] = sum(
+            r["delayedResearchEvidence"]["firstCompleteEvidence"] is not None for r in rows)
+        counts["delayedResearchStatusCounts"] = dict(Counter(
+            r["delayedResearchEvidence"]["status"] for r in rows))
+        counts["screenedAssessments"] = len(band_screens)
+        counts["screeningStatusCounts"] = dict(Counter(item["status"] for item in band_screens.values()))
+        counts["unscoredScreenings"] = len(band_screens) - len(rows)
+        counts["strictOutcomesByCohort"] = {
+            kind: dict(Counter(r["outcomeStatus"] for r in rows if r["kind"] == kind))
+            for kind in ("no_match_control", "confirmed_warning")}
+        counts["delayedResearchByCohort"] = {
+            kind: dict(Counter(r["delayedResearchEvidence"]["status"] for r in rows if r["kind"] == kind))
+            for kind in ("no_match_control", "confirmed_warning")}
         counts["resolvedDenominator"] = counts["hitsAtLeast10Pct"] + counts["misses"]
         counts["hitRate"] = (counts["hitsAtLeast10Pct"] / counts["resolvedDenominator"]
                              if counts["resolvedDenominator"] else None)
         counters[band] = counts
     return {
         "protocol": "first-sample-outcomes-v1",
-        "classifierCommit": "98f3b8cd3e36131eca033b3232ca37e74e6f0ea4",
+        "classifierCommit": CLASSIFIER_COMMIT,
         "publications": len(publications),
         "firstPublicationCommit": publications[0][0],
         "lastPublicationCommit": publications[-1][0],
         "outcomeCutoffMs": cutoff_ms,
         "rankBands": counters,
         "coverage": {
-            "pairedPostActivationPublications": len(publications),
-            "screenedAssessments": len(records),
+            "pairedPostActivationPublications": sum(bool(item[2]) for item in publications),
+            "withoutPairedArtifact": sum(not item[2] for item in publications),
+            "screenedAssessments": len(screens),
+            "scoredAssessments": len(records),
+            "windowGroups": len({r["overlapGroup"] for r in records}),
+            "unknownBandScreenings": sum(a.get("rankBand") not in counters for a in screens.values()),
             "unresolved": sum(item["outcomeStatus"] in
                               ("immature", "incomplete", "conflicted") for item in records),
             "overlappingWindowsAreIndependentEvents": False,
-            "outcomeRule": "Any strict subsequent 5-minute close >= 110% of reference close "
-                           "within 60 minutes; otherwise require all 12 closes and maturity.",
+            "outcomeRule": "Require 12 verified subsequent 5-minute closes and 60-minute maturity. "
+                           "A hit reaches at least 110% of the original reference close.",
         },
         "assessments": records,
+        "unscoredScreenings": [
+            {"publicationCommit": sha, "id": (a.get("assetIdentity") or {}).get("id"),
+             "rankBand": a.get("rankBand"), "screeningStatus": a["status"],
+             "reason": receipt_status.get(sha, "awaiting_receipt" if a["status"] in
+                                          ("no_match", "provisional") else a["status"])}
+            for sha, a in screens.items() if sha not in seen],
     }
 
 

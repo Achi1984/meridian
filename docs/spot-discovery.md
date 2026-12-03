@@ -212,27 +212,35 @@ python3 scripts/research/first_sample_outcomes.py \
   --limit 153
 ```
 
-The command reads only the pinned local Git history; it makes no provider or
-venue calls. Each input must be an atomic commit containing the first-sample
-artifact, discovery report and compressed state, with the artifact hash bound
-in that state. It accepts only receipt-finalized `no_match` controls and
-confirmed warnings, and rechecks the original 13-bar classification and
-verified route. Screening time, introducing publication time, receipt
-confirmation time and outcome-availability time are reported separately.
-Outcomes use the 12 strict five-minute closes after the introducing commit,
-through 60 minutes; only complete mature windows can be misses. Immature,
-incomplete and conflicted windows remain unresolved. Later retained same-route
-bar caches are reported separately as delayed research evidence, with the
-first commit that makes that cache complete; they never change a primary
-outcome or establish a fill. Overlapping windows are counted as assessments,
-not independent events.
+The command reads pinned local Git objects. The limit counts scanner report
+commits. A screening and its receipt must come from newly published sidecars
+bound to the state and report in the same commit. Later scanner reports can
+supply direct closes even if the optional sidecar was omitted. The report
+checks identities and rank ambiguities across the full snapshot before
+retaining evidence for the screened assets.
 
-At pinned dashboard revision
-`7fff217059c701b02274e92e94de28767a6cb448`, the report read five
-post-activation publications and four finalized no-match controls (two in
-each rank band). All four windows were immature at the input cutoff; there
-were no confirmed warnings or resolved hit/miss outcomes. This is an early
-coverage snapshot, not evidence of a zero hit rate.
+Only receipt-verified controls and confirmed warnings enter the outcome
+cohorts. The original verified close, screening time, introducing commit,
+receipt check and public confirmation are recorded separately. Both hit and
+miss require the twelve subsequent five-minute closes and sixty minutes from
+the original publication. A hit reaches at least 110% of its reference close.
+The outcome and its availability as a member of its cohort have separate
+timestamps. Missing closes, unresolved receipts and overlapping windows
+remain visible in the report. Windows in the same asset and route with
+overlapping horizons share a group.
+
+A later refresh can provide earlier closes from a verified same-route history.
+The separate delayed research result identifies the first publication that
+completes this evidence. Screening and execution times always refer to the
+information available at the time. This report generates no fills or orders.
+
+At frozen dashboard commit `baef127e86ecd57cbde3df2a613816c61b6d69cb`
+(`--limit 5`), five scans produced two confirmed no-match controls in each
+rank band. DASH, rank 102, had insufficient volume evidence. All four
+control windows were immature, with zero verified subsequent closes at the
+cutoff. The first window would mature at 05:51:45 UTC on 3 December 2026.
+There were zero confirmed warnings and zero resolved outcomes. The hit rate
+is undefined at this cutoff.
 
 The synthetic 1,000-mapping fixture (including publication slot and production
 coverage metadata) makes 103 requests and produces a 900,800-byte primary

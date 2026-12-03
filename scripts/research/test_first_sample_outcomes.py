@@ -37,9 +37,12 @@ def publication(index, close=100.0, route=("okx", "XYZ-USDT"), cached=()):
                            "duplicateSymbols": {}, "staleAssets": []},
               "assets": [asset]}
     series = {"exchange": exchange, "symbol": pair, "quote": "USDT", "bars": bars}
-    state = {"observations": {"series": {"xyz": series}},
+    state = {"updatedAt": iso(observed), "publicationSlotMs": end,
+             "observations": {"pilotAttemptId": "xyz", "pilotAttemptSlotMs": end,
+                              "series": {"xyz": series}},
              outcomes.STATE_KEY: {"barEvidence": copy.deepcopy(list(cached))}}
-    artifact = {"observedAt": iso(observed), "assessment": {}}
+    artifact = {"protocol": "sampled-first-sample-v1", "mode": "observe_only",
+                "observedAt": iso(observed), "assessment": {}}
     return (f"{index + 1:040x}", published, artifact, report, state)
 
 
@@ -54,7 +57,8 @@ def assessment(origin, raw_match):
     artifact["assessment"] = {
         "status": "provisional" if raw_match else "no_match",
         "assetIdentity": {"id": "xyz", "symbol": "xyz"},
-        "rank": 300, "rankBand": "101-500", "route": {"exchange": "okx", "symbol": "XYZ-USDT"},
+        "rank": 300, "rankObservedAt": origin[3]["assets"][0]["rankObservedAt"],
+        "rankBand": "101-500", "route": {"exchange": "okx", "symbol": "XYZ-USDT"},
         "barEndMs": end, "decision": {"status": "candidate" if raw_match else "no_match",
                                       "rawMatch": raw_match},
     }
@@ -64,10 +68,13 @@ def finalize(origin, final_status):
     later = publication(1)
     _, _, artifact, _, _ = later
     origin_assessment = origin[2]["assessment"]
+    later[4]["observations"]["series"]["xyz"]["bars"][-2] = copy.deepcopy(
+        origin[4]["observations"]["series"]["xyz"]["bars"][-1])
     artifact["previousAssessment"] = {
         "status": final_status,
         "assetIdentity": origin_assessment["assetIdentity"],
-        "rank": 300, "rankBand": "101-500", "route": origin_assessment["route"],
+        "rank": 300, "rankObservedAt": origin_assessment["rankObservedAt"],
+        "rankBand": "101-500", "route": origin_assessment["route"],
         "barEndMs": origin_assessment["barEndMs"],
         "firstAvailable": {"commit": origin[0], "availableAtMs": origin[1],
                            "observedAtMs": outcomes.millis(origin[2]["observedAt"])},
@@ -168,11 +175,12 @@ class FirstSampleOutcomesTest(unittest.TestCase):
         origin = publication(0)
         assessment(origin, False)
         finalized = finalize(origin, "no_match")
-        mature = with_publication_time(publication(13), origin[1] + HOUR + 1000)
+        mature = publication(13)
         first = (origin[1] // STEP + 1) * STEP
-        cached = [["xyz", "okx", "XYZ-USDT", first + n * STEP,
-                   [100.0, 112.0 if n == 0 else 100.0, 25.0]] for n in range(12)]
-        mature[4][outcomes.STATE_KEY]["barEvidence"] = cached
+        # These 12 prior closes only become available in this later refresh.
+        rows = mature[4]["observations"]["series"]["xyz"]["bars"]
+        for n in range(12):
+            rows[n] = [first + (n - 1) * STEP, 100.0, 112.0 if n == 1 else 100.0, 25.0]
         row = outcomes.study([origin, finalized, mature])["assessments"][0]
         self.assertEqual(row["outcomeStatus"], "incomplete")
         self.assertEqual(row["delayedResearchEvidence"]["status"], "hit")

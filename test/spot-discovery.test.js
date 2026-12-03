@@ -9,3 +9,9 @@ for (const suite of ['test_spot_discovery.py', 'test_discovery_events.py', 'test
     assert.equal(result.status, 0, result.stderr || result.error?.message);
   });
 }
+
+test('offline first-sample outcome and provenance suites', () => {
+  const result = spawnSync('python3', ['-I', '-B', '-m', 'unittest', 'discover',
+    '-s', 'scripts/research', '-p', 'test_first_sample*.py'], { encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr || result.error?.message);
+});
