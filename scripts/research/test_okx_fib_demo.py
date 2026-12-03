@@ -116,7 +116,7 @@ class FibDemoTests(unittest.TestCase):
     def test_reserve_before_post_and_reconcile_missing(self):
         journal=Mock()
         journal.data={"demo":[]}
-        signal=dict(side="sell",frame="4H",bar=1,target="99",stop="101")
+        signal=dict(side="sell",frame="15m",bar=1,target="99",stop="101")
         def ambiguous(*args):
             journal.save.assert_called_once()
             self.assertEqual(journal.data["demo"][0]["state"],"reserved")
@@ -149,33 +149,55 @@ class FibDemoTests(unittest.TestCase):
 
     def test_recheck_existing_paper_signal_once_even_after_restart(self):
         from contextlib import ExitStack
-        close = 4 * 3600000
-        paper = dict(frame="4H", bar=0, side="buy", entry="100", stop="95",
+        close = fib.QUARTER
+        paper = dict(frame="15m", bar=0, side="buy", entry="100", stop="95",
                      target="120", state="open", next=close)
         journal = Mock()
-        journal.data = dict(frames={"4H": {"bar": 0,"signal": "buy"}}, paper=[paper], demo=[])
-        rows = [[close,"100","103","99","102",0,0,0,"1"],
-                [close+fib.QUARTER,"102","103","101","102",0,0,0,"0"]]
+        journal.data = dict(frames={"15m": {"bar": 0,"signal": "buy"}}, paper=[paper], demo=[])
+        rows = [[close,"100","103","99","102",0,0,0,"0"]]
         def venue(path,*args,**kwargs):
             if path.endswith("/instruments"):
                 return [{"tickSz":"0.1"}]
             return rows if path.endswith("/candles") else []
         def submit(keys, journal, trade, price):
-            journal.data["demo"].append(dict(frame="4H",bar=0,state="unfilled"))
+            journal.data["demo"].append(dict(frame="15m",bar=0,state="unfilled"))
         with ExitStack() as mocks:
-            for name, value in dict(FRAMES={"4H":240}, NAMES=()).items():
+            for name, value in dict(FRAMES={"15m":15}, NAMES=()).items():
                 mocks.enter_context(patch.object(fib,name,value))
             for name, value in dict(Journal=journal,candles=[(0,100,101,99,100)],
-                                    check=None,quote=({"ts": str(close+18*60000)},D(101),D(102))).items():
+                                    check=None,quote=({"ts": str(close+3*60000)},D(101),D(102))).items():
                 mocks.enter_context(patch.object(fib,name,return_value=value))
-            mocks.enter_context(patch.object(fib.time,"time",return_value=close/1000+18*60))
+            mocks.enter_context(patch.object(fib.time,"time",return_value=close/1000+3*60))
             mocks.enter_context(patch.object(fib,"get",side_effect=venue))
             execute=mocks.enter_context(patch.object(fib,"execute",side_effect=submit))
             fib.main()
             fib.main()
             execute.assert_called_once()
-            self.assertEqual(paper["firstEntryQuote"], {"time":close+18*60000,"bid":"101","ask":"102"})
+            self.assertEqual(paper["firstEntryQuote"], {"time":close+3*60000,"bid":"101","ask":"102"})
             self.assertEqual(len(journal.data["paper"]),1)
+
+    def test_retired_frames_mark_paper_and_reconcile_without_creating_entries(self):
+        for frame in ("30m", "1H", "4H"):
+            with self.subTest(frame=frame):
+                minutes = fib.FRAMES[frame]
+                bars = [(i*minutes*60000, D(100), D(102), D(98), D(101)) for i in range(24)]
+                paper = dict(frame=frame, side="buy", entry="100", stop="99", target="103",
+                             bar=bars[-2][0], next=bars[-1][0], state="open")
+                receipt = dict(frame=frame, bar=0, state="reserved")
+                journal = Mock(data=dict(frames={}, paper=[paper], demo=[receipt]))
+                with (patch.object(fib, "FRAMES", {frame: minutes}), patch.object(fib,"candles",return_value=bars),
+                      patch.object(fib,"signal",return_value=dict(side="buy",entry="100",stop="99",target="103")),
+                      patch.object(fib,"get",return_value=[{"tickSz":"0.1"}]) as get,
+                      patch.object(fib,"reconcile") as reconcile, patch.object(fib,"request") as post):
+                    fib.scan((), journal)
+                    self.assertEqual(paper["state"], "closed")
+                    self.assertEqual(journal.data["paper"], [paper])
+                    self.assertEqual(journal.data["frames"][frame]["decision"], fib.ARCHIVED)
+                    reconcile.assert_called_once_with((), receipt)
+                    with self.assertRaises(ValueError):
+                        fib.execute((), journal, paper, D(100))
+                    post.assert_not_called()
+                    get.assert_called_once()
 
 
 class JournalTraceTests(unittest.TestCase):

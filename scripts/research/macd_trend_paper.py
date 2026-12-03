@@ -98,7 +98,11 @@ def window_rows(start, end):
     return [rows[at] for at in sorted(rows)]
 
 
-def update(state, boundary):
+def update(state, boundary, *, allow_entries=True):
+    if not allow_entries and (state is None or not state.get("openInterval")):
+        if state is None or state.get("archiveStatus") == "archived":
+            return None
+        return dict(state, archiveStatus="archived")
     if state is None:
         warmup = window_rows(boundary-WARMUP*BAR, boundary)
         now = clock()
@@ -132,10 +136,12 @@ def update(state, boundary):
         if side or close == state["end"]:
             quote = fresh_quote(decision_at, close+BAR) if timely else None
             settle(state, quote)
-            if side and close < state["end"]:
+            if allow_entries and side and close < state["end"]:
                 change, accepted = regime(state["tail"], close, side)
                 state["openInterval"] = dict(signalClose=close, side=side, trendFraction=change,
                                              accepted=accepted, entry=quote)
+    if not allow_entries:
+        state["archiveStatus"] = "exit_only" if state["openInterval"] else "archived"
     state["cursor"] = until
     state["asOf"] = clock()
     state["phase"] = "complete" if until == state["end"] else "collecting"
@@ -152,7 +158,7 @@ def report(state):
     return result
 
 
-def publish(repo):
+def publish(repo, *, allow_entries=True):
     files = (STATE, REPORT)
     head, hashes = snapshot(repo, files)
     state = None
@@ -163,7 +169,7 @@ def publish(repo):
             raise ValueError("MACD trend report/checkpoint mismatch")
     elif api(f"repos/{repo}/commits?sha={head}&path={STATE}&per_page=1"):
         raise ValueError("missing MACD trend checkpoint")
-    state = update(state, clock()//BAR*BAR)
+    state = update(state, clock()//BAR*BAR, allow_entries=allow_entries)
     if state is None:
         return "already published"
     data = {name:(json.dumps(value, allow_nan=False)+"\n").encode()
@@ -179,4 +185,4 @@ def publish(repo):
 
 
 if __name__ == "__main__":
-    print(publish(os.environ["GITHUB_REPOSITORY"]))
+    print(publish(os.environ["GITHUB_REPOSITORY"], allow_entries=False))

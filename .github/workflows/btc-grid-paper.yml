@@ -2,9 +2,10 @@ name: BTC Spot Grid A-B-C
 on:
   push:
     branches: [main, paper/grid-abc]
-    paths: ['scripts/research/btc_grid_decline.py', 'scripts/research/btc_grid_paper.py', '.github/workflows/btc-grid-paper.yml', 'scripts/research/okx_rejection_paper.py']
+    paths: ['scripts/research/btc_paper_archive.py', 'scripts/research/btc_grid*.py', '.github/workflows/btc-grid-paper.yml', 'scripts/research/okx_rejection_paper.py']
   pull_request:
     paths:
+      - 'scripts/research/btc_paper_archive.py'
       - 'scripts/research/btc_grid*.py'
       - 'scripts/research/test_btc_grid*.py'
       - '.github/workflows/btc-grid-paper.yml'
@@ -26,6 +27,17 @@ jobs:
       - name: Test spot grid accounts and gate
         working-directory: scripts/research
         run: python -m unittest discover -p 'test_btc_grid*.py'
+      - name: Restore last published paper snapshot
+        id: window
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          commit=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/paper-dashboard-data" --jq .object.sha)
+          api="repos/$GITHUB_REPOSITORY/contents/btc-grid-paper.json?ref=$commit"
+          gh api "$api" --jq .sha > prior.sha
+          gh api -H 'Accept: application/vnd.github.raw+json' "$api" > previous.json
+          echo "phase=$(jq -er .phase previous.json)" >> "$GITHUB_OUTPUT"
       - name: Replay public spot candles
         run: |
           python scripts/research/btc_grid_paper.py > report.json
@@ -44,6 +56,17 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Restore last published paper snapshot
+        id: window
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          commit=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/paper-dashboard-data" --jq .object.sha)
+          api="repos/$GITHUB_REPOSITORY/contents/btc-grid-paper.json?ref=$commit"
+          gh api "$api" --jq .sha > prior.sha
+          gh api -H 'Accept: application/vnd.github.raw+json' "$api" > previous.json
+          echo "phase=$(jq -er .phase previous.json)" >> "$GITHUB_OUTPUT"
       - name: Evaluate fixed paper cohort
         run: |
           python scripts/research/btc_grid_paper.py > report.json
@@ -62,12 +85,7 @@ jobs:
           branch=paper-dashboard-data
           path=btc-grid-paper.json
           api="repos/$GITHUB_REPOSITORY/contents"
-          sha=$(gh api "$api?ref=$branch" | jq -r --arg p "$path" '.[] | select(.name==$p) | .sha')
-          args=()
-          if [[ -n "$sha" ]]; then
-            gh api -H 'Accept: application/vnd.github.raw+json' "$api/$path?ref=$branch" > previous.json
-            if jq -e --slurpfile next report.json '.asOf >= $next[0].asOf' previous.json >/dev/null; then exit 0; fi
-            args+=(-f "sha=$sha")
-          fi
+          sha=$(cat prior.sha)
+          if jq -e --slurpfile next report.json '.asOf >= $next[0].asOf' previous.json >/dev/null; then exit 0; fi
           gh api -X PUT "$api/$path" -f branch="$branch" -f message="Update grid comparison" \
-            -f content="$(base64 -w0 report.json)" "${args[@]}" >/dev/null
+            -f content="$(base64 -w0 report.json)" -f "sha=$sha" >/dev/null

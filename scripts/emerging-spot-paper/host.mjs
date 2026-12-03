@@ -458,7 +458,7 @@ function normalizeOkxQuote(observation) {
 export async function runHost({repo = process.env.GITHUB_REPOSITORY,
   token = process.env.GH_TOKEN, now = Date.now(), fetchImpl = fetch,
   quoteProvider = fetchOkxEeaQuote, clock = Date.now, depthPageLimits = DEPTH_PAGE_LIMITS,
-  scannerCreatedAt = process.env.PAPER_SCANNER_CREATED_AT || null} = {}) {
+  allowEntries = true, scannerCreatedAt = process.env.PAPER_SCANNER_CREATED_AT || null} = {}) {
   if (typeof repo !== "string" || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo) ||
       typeof token !== "string" || !token || typeof clock !== "function") {
     throw new Error("PAPER_HOST_CONFIGURATION_REQUIRED");
@@ -475,6 +475,9 @@ export async function runHost({repo = process.env.GITHUB_REPOSITORY,
     const snapshot = await readDiscoverySnapshot({repo, token, now, fetchImpl});
     const stored = await readPaperState(repo, snapshot.generation, token, fetchImpl);
     const state = stored.state;
+    if (!allowEntries && !Object.values(state.arms).some(arm => arm.positions.length)) {
+      return {generation: snapshot.generation, skipped: "archived"};
+    }
     if (slot !== null && Number.isSafeInteger(state.lastScannerSlot) && slot <= state.lastScannerSlot) {
       return {generation: snapshot.generation, skipped: "scanner_slot_already_processed"};
     }
@@ -495,7 +498,7 @@ export async function runHost({repo = process.env.GITHUB_REPOSITORY,
       }
     }
     const recordsToQuote = [...detectionRecords.values()].filter(record =>
-      record.status === "awaiting_quote" ||
+      (allowEntries && record.status === "awaiting_quote") ||
       Object.values(state.arms ?? {}).some(arm => arm.positions?.some(position =>
         position.eventId === record.eventId)));
     const held = new Set(Object.values(state.arms).flatMap(arm =>
@@ -538,7 +541,7 @@ export async function runHost({repo = process.env.GITHUB_REPOSITORY,
     }
     const quoteReadAt = Math.max(now, clock());
     const {state: next, report} = advanceForwardPaper({
-      state, snapshot, quotes, now: quoteReadAt
+      state, snapshot, quotes, now: quoteReadAt, allowEntries
     });
     const depthArchive = encodeRecordedDepthArchive({
       snapshot, now: quoteReadAt, priorState: state,
@@ -568,7 +571,7 @@ export async function runHost({repo = process.env.GITHUB_REPOSITORY,
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
-    const result = await runHost();
+    const result = await runHost({allowEntries: false});
     console.log(JSON.stringify(result.report ?? result));
   } catch (error) {
     console.error(error.message);

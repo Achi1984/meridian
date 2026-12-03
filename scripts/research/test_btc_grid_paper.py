@@ -30,6 +30,32 @@ class GridReportTests(unittest.TestCase):
         )
         return report, source, window.call_args.args[1]
 
+    def test_archive_keeps_inventory_marks_and_sells_but_suppresses_bids(self):
+        warmup = [(100, 103, 97, 100)]*672
+        old = [(100, 103, 97, 100)]*3
+        cutoff = grid.START + len(old)*grid.BAR
+        prior = grid.simulate(warmup+old, include_accounts=True)
+        self.assertEqual(grid.simulate(warmup+old, include_accounts=True, archive_at=cutoff), prior)
+        # New bars first cross only bids, then only asks.
+        prices = [(100, 100, 90, 99), (99, 110, 99, 105)]
+        after_bid = grid.simulate(warmup+old+prices[:1], include_accounts=True, archive_at=cutoff)
+        after_ask = grid.simulate(warmup+old+prices, include_accounts=True, archive_at=cutoff)
+        for arm, before in prior["accountStates"].items():
+            after = after_bid["accountStates"][arm]
+            self.assertEqual((after["btc"], after["cash"]), (before["btc"], before["cash"]))
+            self.assertAlmostEqual(after["equity"], after["cash"]+99*after["btc"])
+            self.assertLessEqual(after_ask["accountStates"][arm]["btc"], before["btc"])
+        self.assertLess(after_ask["accountStates"]["fixed"]["btc"], prior["accountStates"]["fixed"]["btc"])
+
+    def test_archive_does_not_endow_future_grid_cohorts(self):
+        from btc_grid_decline import DISCOVERY, DAY, cohort, report
+        missing = report([], DISCOVERY+DAY, archive_at=DISCOVERY+grid.BAR, prior={})
+        self.assertEqual(missing["retrospective"]["status"], "archived")
+        self.assertNotIn("arms", missing["retrospective"])
+        self.assertEqual(cohort([], DISCOVERY+DAY, DISCOVERY, DISCOVERY+DAY,
+                                archive_at=DISCOVERY)["status"], "archived")
+        self.assertEqual(grid.december_window(study.END, [], archive_at=study.START)["phase"], "archived")
+
     def test_scheduled_and_waiting_have_no_pnl(self):
         scheduled, _, _ = self.report(study.START - grid.BAR)
         window = scheduled["decemberWindow"]

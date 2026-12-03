@@ -1,9 +1,6 @@
 name: OKX Fibonacci demo
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['scripts/research/okx_fib_demo.py', '.github/workflows/okx-fib-demo.yml']
   schedule:
     - cron: '3,18,33,48 * * * *'
 permissions:

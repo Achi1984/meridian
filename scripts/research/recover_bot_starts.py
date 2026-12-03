@@ -5,9 +5,11 @@ import subprocess
 import time
 from datetime import datetime
 
-TARGETS = {"short-radar":15,"btc-grid-paper":15,"btc-compound-paper":60,
-           "solana-scanner-live":10,"okx-short-filter":60,"btc-funding-carry":480,
-           "fib-swing-paper":60,"btc-scalp-paper":15}
+# Fib has its own demo-order schedule. Recovery only dispatches paper producers.
+TARGETS = {
+    "short-radar": 15,
+    "btc-compound-paper": 60,
+}
 
 
 def decision(runs, now, interval):

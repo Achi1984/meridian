@@ -69,9 +69,9 @@ def valuation(cash, btc, price):
     }
 
 
-def evaluate(document, as_of):
+def evaluate(document, as_of, *, archive_at=None):
     bars = validated_bars(document, as_of)
-    simulation = simulate(bars, include_accounts=True)
+    simulation = simulate(bars, include_accounts=True, start=START, archive_at=archive_at)
     # Boundary valuation is the last warmup close, before any evaluation bar.
     anchor = bars[TRAIN_BARS - 1][3]
     initial_btc = 500 / anchor

@@ -4,12 +4,6 @@ on:
   workflow_dispatch:
   schedule:
     - cron: '17 * * * *'
-  push:
-    branches: [main]
-    paths:
-      - scripts/spot-paper-advisor/okx_short_filter.py
-      - .github/workflows/okx-short-filter.yml
-      - scripts/research/okx_filter_demo.py
 concurrency:
   group: okx-btc-single-demo-order
   cancel-in-progress: false

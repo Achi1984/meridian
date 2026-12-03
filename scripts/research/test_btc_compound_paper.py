@@ -150,6 +150,37 @@ class CompoundTest(unittest.TestCase):
             model.funding_for_hour(80, {}, schedule)
         self.assertEqual(model.funding_for_hour(80, {80: 0.}, schedule), (0., True))
 
+    def test_publisher_manages_old_longs_and_only_opens_new_shorts(self):
+        import io
+        import json
+        from contextlib import redirect_stdout
+        report = model.cohort(0)
+        long = report["bots"]["Long"]
+        long["position"] = dict(at=-model.HOUR, entry=100, stop=99, qty={"compound":1, "fixed":1},
+                                fundingPerBTC=0, unverifiedFundingHours=[])
+        report["longStopComparison"] = dict(start=0, arms={
+            name: model.cohort(0)["bots"]["Long"] for name in ("control", "protected")})
+        bars = {t:(100, 103, 95, 98) for t in (0, model.HOUR)}
+        now = 2*model.HOUR
+        with (patch.object(model.Path, "exists", return_value=True),
+              patch.object(model.Path, "read_text", return_value=json.dumps(report)),
+              patch.object(model.time, "time", return_value=now/1000),
+              patch.object(model, "series", return_value=bars), patch.object(model, "funding", return_value={}),
+              patch.object(model, "read", return_value=[dict(ts=now, fundingTime=8*model.HOUR, instId=model.SYMBOL)]),
+              patch.object(model, "setup", return_value=(105, "entry")) as setup,
+              patch.object(model, "trail", return_value=105), redirect_stdout(io.StringIO()) as output):
+            model.main()
+        report = json.loads(output.getvalue())
+        old = report["bots"]["Long"]
+        self.assertIsNone(old["position"])
+        self.assertEqual(len(old["trades"]), 1)
+        self.assertEqual(old["decision"]["reason"], "Archiviert – keine neuen Einstiege")
+        self.assertEqual(set(report["bots"]["Short"]["position"]["qty"]), {"fixed", "compound"})
+        setup.assert_called_once_with(bars, 0, -1)
+        for arm in report["longStopComparison"]["arms"].values():
+            self.assertIsNone(arm["position"])
+            self.assertEqual(arm["decision"]["reason"], old["decision"]["reason"])
+
     def test_legacy_observation_remains_an_upper_bound_across_refreshes(self):
         import io
         import json

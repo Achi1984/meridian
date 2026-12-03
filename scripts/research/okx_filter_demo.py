@@ -1,4 +1,4 @@
-"""Paired BTC flat-start experiment. Only the filtered arm sends OKX demo orders."""
+"""Observe the BTC filter and reconcile existing demo and modeled sessions."""
 import base64
 import json
 import os
@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from decimal import Decimal as D
 
 import okx_swing_demo as pilot
-from okx_demo_preflight import INSTRUMENT, NAMES, PreflightError, check, get, request
+from okx_demo_preflight import INSTRUMENT, NAMES, PreflightError, get, request
 from okx_demo_round_trip import ORDER, SIZE, verify_position
 from okx_short_filter import observation
 
@@ -16,7 +16,6 @@ BRANCH = "paper-dashboard-data"
 FILE = "okx-filter-demo.json"
 API = "repos/Achi1984/meridian/contents"
 FEE = D("0.0005")  # explicit per-side assumption for the modeled arms
-LAST_DAY = "2026-12-07"
 
 
 class Journal:
@@ -70,6 +69,8 @@ def read_order(keys, cid, side, closing):
 
 
 def send(keys, cid, side, closing, price=None):
+    if not closing:
+        raise PreflightError("archived filter pilot only accepts reduce-only exits")
     body = dict(instId=INSTRUMENT, tdMode="cross", sz=str(SIZE), clOrdId=cid, side=side,
                 ordType="market" if closing else "ioc", reduceOnly=closing)
     if price is not None:
@@ -150,29 +151,9 @@ def run(keys, journal):
         if trade["state"] != "closed":
             finish(keys, journal, trade)
     obs = observation(keys)
+    journal.data["entryPolicy"] = "manage_only"
     journal.data["observation"] = obs
     journal.save()
-    day = obs["lastSessionUtc"]
-    signal = obs["flatStartSignal"]
-    if (day in sessions or signal == "FLAT" or obs["status"] != "EVALUATED"
-            or datetime.now(timezone.utc).date().isoformat() > LAST_DAY):
-        return
-    accepted = obs["filteredLong" if signal == "LONG" else "filteredShort"]
-    contract = check(keys)
-    book, bid, ask = quote(keys)
-    side = "buy" if signal == "LONG" else "sell"
-    price = pilot.entry_price(book, D(contract["tickSz"]), side, time.time()*1000)
-    trade = dict(day=day, signal=signal, accepted=accepted, decision=obs, openedMs=int(book["ts"]),
-                 modelEntry=str(ask if side == "buy" else bid), demoFilled=False,
-                 state="reserved" if accepted else "tracking")
-    sessions[day] = trade
-    journal.save()
-    if accepted:
-        # After persisting intent, refresh the price ceiling and verify the quote before submission.
-        book, _, _ = quote(keys)
-        price = pilot.entry_price(book, D(contract["tickSz"]), side, time.time()*1000)
-        send(keys, "MerF"+day.replace("-", "")+"I", side, False, price)
-    finish(keys, journal, trade)
 
 
 def funding_between_orders(keys, trade):

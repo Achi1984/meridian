@@ -9,7 +9,7 @@ FEE = .0005
 WINDOW = 15 * 60_000
 
 
-def apply(state, day, signal, quote, decision):
+def apply(state, day, signal, quote, decision, *, allow_entries=True):
     side, exit_side, atr = signal
     bid, ask = quote["bid"], quote["ask"]
     stamp = quote["observedAt"]
@@ -33,7 +33,7 @@ def apply(state, day, signal, quote, decision):
             state["trades"].append(dict(**pos, exit=mark, exitQuote=quote, pnl=pnl,
                                         reason="stop" if stopped else "channel"))
             del state["position"]
-    if new_day and side and not state.get("position"):
+    if allow_entries and new_day and side and not state.get("position"):
         if stamp-day >= WINDOW:
             state.update(status="entry_window_missed", lastMissedSignal=dict(day=day, side=side, observedAt=stamp))
         elif atr > 0 and state["cash"] > 0:
@@ -48,11 +48,14 @@ def apply(state, day, signal, quote, decision):
     state["openNet"] = net_value(pos, bid if pos["side"] == 1 else ask, FEE, 0) if pos else 0.
 
 
-def observe(old, get_book):
+def observe(old, get_book, *, allow_entries=True):
     now = int(time.time()*1000)
     state = deepcopy(old) if old else dict(start=(now+DAY-1)//DAY*DAY, cash=1000.,
                                            closed=0, trades=[], openNet=0.)
     day = now//DAY*DAY
+    if not allow_entries and not state.get("position"):
+        state.update(status="archived")
+        return state
     if day < state["start"]:
         state.update(status="scheduled", checkedAt=now)
         return state
@@ -73,7 +76,7 @@ def observe(old, get_book):
                 if attempt == 2:
                     raise
                 time.sleep(.3)
-        apply(state, day, state["levels"], quote, decision)
+        apply(state, day, state["levels"], quote, decision, allow_entries=allow_entries)
         return state
     except (ValueError, KeyError, IndexError, RuntimeError, OSError) as exc:
         original.update(status="unavailable", lastAttempt=now, error=type(exc).__name__)

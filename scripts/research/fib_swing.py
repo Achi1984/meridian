@@ -149,7 +149,11 @@ def manage(arm, bar, t, trailing):
                 return
 
 
-def report(old,end):
+def report(old,end, *, allow_entries=True):
+    if not allow_entries and not any(arm.get("position") for arm in old.get("arms", {}).values()):
+        if not old:
+            raise ValueError("missing archived Fib swing checkpoint")
+        return dict(old, phase="archived")
     cursor=old.get("cursor",end)
     state=old or dict(start=end+H,arms={k:dict(balances=dict(compound=1000.,fixed=1000.),
                   closed=0,trades=[]) for k in ("fib","pullback")})
@@ -164,7 +168,7 @@ def report(old,end):
         history=[data[i] for i in range(start,t,H)]
         highs,lows=pivots(history[-40:])
         for kind,arm in state["arms"].items():
-            if not arm.get("position"):
+            if allow_entries and not arm.get("position"):
                 signal=setup(history,kind)
                 if signal:
                     open_trade(arm,signal,data[t][0],t)
@@ -174,7 +178,7 @@ def report(old,end):
             if arm.get("position"):
                 points=lows if arm["position"]["d"]==1 else highs
                 manage(arm,data[t],t,points[-1][1] if points else None)
-    state.update(cursor=end,asOf=int(time.time()*1000),phase="running",
+    state.update(cursor=end,asOf=int(time.time()*1000),phase="running" if allow_entries else "exit_only",
                  instrument="BTC-USDT-SWAP",basis="Realized paper USDT before funding")
     return state
 
@@ -182,4 +186,4 @@ def report(old,end):
 if __name__=="__main__":
     previous=Path("prior-fib.json")
     print(json.dumps(report(json.loads(previous.read_text()) if previous.exists() else {},
-                            int(time.time()*1000)//H*H),allow_nan=False))
+                            int(time.time()*1000)//H*H, allow_entries=False),allow_nan=False))

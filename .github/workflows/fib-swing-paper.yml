@@ -46,6 +46,8 @@ jobs:
           path=fib-swing-paper.json
           api="repos/$GITHUB_REPOSITORY/contents"
           sha=$(gh api "$api?ref=$branch" | jq -r --arg p "$path" '.[] | select(.name==$p) | .sha')
+          if cmp -s prior-fib.json replay.json; then exit 0; fi
+          if [[ -z "$sha" || "$(git hash-object prior-fib.json)" != "$sha" ]]; then exit 1; fi
           jq -n --arg branch "$branch" --arg sha "$sha" --rawfile report replay.json \
-            '{message:"Update volume daytrader replay",branch:$branch,content:($report|@base64)} + (if $sha=="" then {} else {sha:$sha} end)' \
+            '{message:"Update archived Fib swing paper",branch:$branch,content:($report|@base64)} + (if $sha=="" then {} else {sha:$sha} end)' \
             | gh api -X PUT "$api/$path" --input - >/dev/null

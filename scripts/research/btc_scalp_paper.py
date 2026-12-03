@@ -1,6 +1,5 @@
 """BTC spot-price long/short paper proxy on BTC-USDT-SWAP one-minute OHLCV."""
 import json
-import os
 import time
 from datetime import datetime, timezone
 from math import fsum, isfinite
@@ -265,7 +264,12 @@ def step(state,t,bar,side,hold_minutes=10, entry_timing=None, activity=None):
     del state["position"]
 
 
-def report(old,now):
+def report(old,now, *, allow_entries=True):
+    if not allow_entries and not any(arm.get("position") for arm in
+            [old, *old.get("timeoutComparison", {}).get("arms", {}).values()]):
+        if not old:
+            raise ValueError("missing archived scalp checkpoint")
+        return dict(old, phase="archived")
     end=now//M*M
     state=old or dict(start=end+M,cursor=end,balance=1000.,closed=0,trades=[],nextEntry=end+M,minutes=0)
     if end < state["cursor"]:
@@ -293,7 +297,7 @@ def report(old,now):
         batch=dict(firstSignalClose=first,lastSignalClose=end-M,observedAt=observed,timely=0,delayed=0)
         for t in range(first,end,M):
             history=[data[t-i*M] for i in range(21,0,-1)]
-            side=signal(history)
+            side=signal(history) if allow_entries else 0
             bucket="timely" if observed-t <= 2*M else "delayed"
             batch[bucket]+=1
             stats[bucket]+=1
@@ -317,7 +321,7 @@ def report(old,now):
                     step(arm,t,data[t],side,int(duration))
         state["lastBatch"]=batch
         state["minutes"]+=(end-first)//M
-    state.update(cursor=end,asOf=now,phase="running",basis="Minute replay, realized USDT before funding")
+    state.update(cursor=end,asOf=now,phase="running" if allow_entries else "exit_only",basis="Minute replay, realized USDT before funding")
     pair["paired"] = compare_report(
         state, datetime.fromtimestamp(pair["start"] / 1000, timezone.utc),
         datetime.fromtimestamp(state["cursor"] / 1000, timezone.utc),
@@ -425,10 +429,5 @@ def observe_quote(state):
 
 if __name__=="__main__":
     p=Path("prior-scalp.json")
-    state=report(json.loads(p.read_text()) if p.exists() else {},int(time.time()*1000))
-    fresh_entry = observe_quote(state)
-    receipt_path = os.environ.get("SCALP_ENTRY_RECEIPT")
-    if receipt_path:
-        Path(receipt_path).write_text(json.dumps(fresh_entry, allow_nan=False))
-    measure_peaks(state)
+    state=report(json.loads(p.read_text()) if p.exists() else {},int(time.time()*1000), allow_entries=False)
     print(json.dumps(state,allow_nan=False))

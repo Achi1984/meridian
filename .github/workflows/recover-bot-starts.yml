@@ -4,7 +4,7 @@ on:
     - cron: '11,26,41,56 * * * *'
   workflow_dispatch:
   workflow_run:
-    workflows: ['OKX Fibonacci demo', 'Solana scanner dashboard', 'BTC Spot Grid A-B-C']
+    workflows: ['OKX Fibonacci demo']
     types: [completed]
     branches: [main]
   push:
@@ -16,7 +16,7 @@ permissions:
 concurrency: recover-bot-starts-main
 jobs:
   recover:
-    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || (github.event.workflow_run.head_repository.full_name == github.repository && (github.event.workflow_run.name == 'OKX Fibonacci demo' || github.event.workflow_run.event == 'schedule')))
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || (github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

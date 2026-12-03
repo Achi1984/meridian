@@ -429,7 +429,7 @@ class ComparisonTest(unittest.TestCase):
     def marker(self):
         return {"registeredAt": self.state["registeredAt"], "protocol": self.state["protocol"]}
 
-    def test_report_success_keeps_cohort_and_comparison_after_restart(self):
+    def test_archived_comparison_keeps_scanner_and_refuses_new_entries_after_restart(self):
         self.now = START+1000
         original = self.alert()
         old = dict(instrument="OLD", closedAt=START-BAR, complete=True)
@@ -444,10 +444,48 @@ class ComparisonTest(unittest.TestCase):
             result = radar.report(previous)
             self.assertEqual(len(result["alerts"]), 2)
             self.assertEqual(result["alerts"][0], old)
-            self.assertEqual(result["shortComparison"]["events"][0]["id"], "A:"+str(original["closedAt"]))
+            self.assertEqual(result["shortComparison"]["events"], [])
             restarted = radar.report(json.loads(json.dumps(result)))
-        self.assertEqual(len(restarted["shortComparison"]["events"]), 1)
-        self.assertEqual(restarted["shortComparison"]["events"][0]["immediate"]["entryAt"], self.now)
+        self.assertEqual(restarted["shortComparison"]["events"], [])
+        self.assertEqual(restarted["entryPolicy"], result["entryPolicy"])
+
+    def test_radar_archive_keeps_primary_direction_and_manages_open_arms(self):
+        quote = dict(at=START, observedAt=START, bid=101, ask=102)
+        selling = dict(buying=False, selling=True)
+        slow = dict(side="short", entry=100, observedAt=START-BAR, quantity=1,
+                    remaining=1, stop=101, target=97, fills=[])
+        arm = dict(closedCount=0, realizedBeforeFundingUSDT=0, position=slow)
+        state = dict(position={"bid": 100, "observedAt": START-BAR},
+                     entryComparison={name:copy.deepcopy(arm)
+                                      for name in ("breadth", "pullback", "slowShort")})
+        with patch.object(radar, "hour_pressure", return_value=selling), \
+             patch.object(radar, "book", return_value=quote), \
+             patch.object(radar.time, "time", return_value=START/1000):
+            radar.market_trend(state, START)
+            self.assertEqual(state["daytrader"]["position"]["side"], "short")
+            self.assertEqual(state["trades"][-1]["exitReason"], "stop")
+            for name in ("breadth", "pullback", "slowShort"):
+                self.assertEqual(state["entryComparison"][name]["closedCount"], 1)
+            radar.market_trend(state, START+BAR)
+            self.assertNotIn("position", state)
+            self.assertTrue(all("position" not in state["entryComparison"][name]
+                                for name in ("breadth", "pullback", "slowShort")))
+            self.assertEqual(len(state["entryComparison"]["journal"]), 2)
+
+    def test_archived_observations_complete_existing_horizons_without_new_entries(self):
+        rows = [[str(t), "100", "100", "100", "100", "1"]
+                for t in range(START-60_000, START+16*BAR, 60_000)]
+        old = dict(detectedAt=START, direct={"entry":{"observedAt":START,"bid":100}})
+        new = dict(detectedAt=START+16*BAR)
+        with patch.object(radar.time, "time", return_value=(START+16*BAR)/1000), \
+             patch.object(radar, "read", return_value=rows), \
+             patch.object(radar, "book", side_effect=AssertionError):
+            radar.measure("BTC-USDT-SWAP", [old, new])
+        self.assertTrue(old["complete"])
+        self.assertIn("240", old["direct"]["minutes"])
+        self.assertNotIn("retest", old)
+        self.assertNotIn("direct", new)
+
 
     def test_retry_coverage_retains_failed_and_recovered_scan(self):
         self.now = START+1000

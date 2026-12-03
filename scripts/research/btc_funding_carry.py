@@ -46,7 +46,7 @@ def entry_size(equity, price, step):
     return float((budget // (price * step)) * step)
 
 
-def replay(events, start, mode="filtered", stress=1., warmup=(), step=None):
+def replay(events, start, mode="filtered", stress=1., warmup=(), step=None, archive_at=None):
     """Event = settlement ms, realized rate, mark at settlement, spot/perp opens one hour later."""
     equity = peak = CAPITAL
     drawdown = qty = funding = costs = basis = 0.
@@ -78,6 +78,8 @@ def replay(events, start, mode="filtered", stress=1., warmup=(), step=None):
                 held += 1
             mean = sum(rates)/len(rates)
             active = mode=="always" or (mean>0 if qty else mean>=ENTRY)
+            if archive_at is not None and t > archive_at and not qty:
+                active = False
             if active != bool(qty):
                 size = qty or entry_size(equity, max(spot,perp), step)
                 charge = size*(spot*SPOT_COST+perp*PERP_COST)*stress
@@ -154,7 +156,7 @@ def funding_diagnostics(rates, last):
     }
 
 
-def forward(now, read):
+def forward(now, read, archive_at=None):
     check_okx_sizes(read)
     last = min(END, ((now - 2 * HOUR) // PERIOD) * PERIOD)
     first = min(START, last) - (FUNDING_WINDOW - 1) * PERIOD
@@ -174,7 +176,7 @@ def forward(now, read):
             accounts[mode] = dict(equity=CAPITAL, pnl=0, quantity=0, settlementsHeld=0)
         else:
             warmup = [rates[t] for t in range(first, START, PERIOD)]
-            accounts[mode] = replay(events, START, mode, warmup=warmup, step=OKX_BTC_STEP)
+            accounts[mode] = replay(events, START, mode, warmup=warmup, step=OKX_BTC_STEP, archive_at=archive_at)
     phase = "planned" if last < START else "final" if last == END else "running"
     diagnostics = funding_diagnostics(rates, last) if last >= START else None
     return dict(fundingDiagnostics=diagnostics, asOf=now, start=START, lastObservation=last, btcLot=float(OKX_BTC_STEP), phase=phase, accounts=accounts)
@@ -184,4 +186,11 @@ if __name__ == "__main__":
     import json
     import time
     from okx_rejection_paper import read
-    print(json.dumps(forward(int(time.time()*1000), read), allow_nan=False))
+    from pathlib import Path
+    from btc_paper_archive import cutoff_from_snapshot
+    cutoff = cutoff_from_snapshot(json.loads(Path("previous.json").read_text()), "lastObservation", PERIOD)
+    result = forward(int(time.time()*1000), read, cutoff)
+    result["archiveAt"] = cutoff
+    if result["phase"] != "final":
+        result["phase"] = "manage_only" if any(a["quantity"] for a in result["accounts"].values()) else "archived"
+    print(json.dumps(result, allow_nan=False))

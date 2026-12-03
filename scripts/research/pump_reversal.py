@@ -146,7 +146,7 @@ def enter(event, arm, quote, stop):
                       qty=qty, target=max(0,entry-2*(stop-entry)), entryBook=quote)
 
 
-def advance(event, bars, end, quote):
+def advance(event, bars, end, quote, *, allow_entries=True):
     o,h,l,c,v = bars[-1]
     contiguous = end-event["cursor"] == BAR
     event["cursor"] = end
@@ -166,7 +166,7 @@ def advance(event, bars, end, quote):
         if reason and quote["askQty"]>=leg["qty"]:
             leg.update(status="closed", exitAt=quote["observedAt"], exitBook=quote, reason=reason,
                        beforeFunding=leg["qty"]*(leg["entry"]-price-FEE*(leg["entry"]+price)))
-    if end-event["start"]>DAY or end==event["start"]:
+    if not allow_entries or end-event["start"]>DAY or end==event["start"]:
         return
     candidate = event.get("twoCloseSetup")
     if candidate and "twoCloses" not in event:
@@ -202,7 +202,7 @@ def advance(event, bars, end, quote):
             event["twoCloseSetup"] = dict(event["failedHigh"])
 
 
-def venue_scan(venue, prior, end, discoveries=None):
+def venue_scan(venue, prior, end, discoveries=None, *, allow_entries=True):
     state=prior
     errors={}
     events=state.setdefault("events",[])
@@ -261,7 +261,7 @@ def venue_scan(venue, prior, end, discoveries=None):
                 if not q:
                     e["missingBooks"]=e.get("missingBooks",0)+1
                 if "volumeConfirmedAt" in e:
-                    advance(e,bars,end,q)
+                    advance(e,bars,end,q,allow_entries=allow_entries)
                 else:
                     e["cursor"]=end
             for a in ("direct","retest","twoCloses"):
@@ -278,7 +278,7 @@ def venue_scan(venue, prior, end, discoveries=None):
     return state
 
 
-def report(prior,end):
-    binance_state = venue_scan("Binance", prior.get("Binance", {}), end)
-    okx_state = venue_scan("OKX", prior.get("OKX", {}), end, binance_state.get("discoveries"))
+def report(prior,end, *, allow_entries=True):
+    binance_state = venue_scan("Binance", prior.get("Binance", {}), end, allow_entries=allow_entries)
+    okx_state = venue_scan("OKX", prior.get("OKX", {}), end, binance_state.get("discoveries"), allow_entries=allow_entries)
     return {"Binance":binance_state, "OKX":okx_state}
