@@ -259,7 +259,7 @@ Reproduce the checked-in run after fetching the pinned data revision:
 git fetch --no-tags origin paper-dashboard-data
 python3 scripts/research/altcoin_sustained_momentum.py --repo . \
   --revision 28a27f775ae852da20e541644886c4f4dea9284b --limit 153 \
-  > research/results/altcoin-sustained-momentum-20261203.json
+  | gzip -n -9c > research/results/altcoin-sustained-momentum-20261203.json.gz
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s test \
   -p 'test_altcoin_sustained_momentum.py' -v
 ```
@@ -276,4 +276,5 @@ head-to-head result. All 153 publications precede the rule publication, so
 this run has no prospective-validation observations. These are coverage
 limitations, not evidence that either rule misses or underperforms. The
 complete row-level exclusions and publication pins are in
-[`research/results/altcoin-sustained-momentum-20261203.json`](../research/results/altcoin-sustained-momentum-20261203.json).
+[`research/results/altcoin-sustained-momentum-20261203.json.gz`](../research/results/altcoin-sustained-momentum-20261203.json.gz);
+decompress with `gzip -dc` to read the JSON.
