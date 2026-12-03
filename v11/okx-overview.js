@@ -5,6 +5,7 @@ const amount=new Intl.NumberFormat('de-AT',{maximumFractionDigits:6,signDisplay:
 const localTime=new Intl.DateTimeFormat('de-AT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Vienna'});
 const viennaDay=new Intl.DateTimeFormat('de-AT',{timeZone:'Europe/Vienna',year:'numeric',month:'2-digit',day:'2-digit'});
 const clock=new Intl.DateTimeFormat('de-AT',{timeZone:'Europe/Vienna',hour:'2-digit',minute:'2-digit'});
+const gapAmount=new Intl.NumberFormat('de-AT',{maximumFractionDigits:1});
 const phases={planned:'Geplant',running:'Läuft',final:'Beendet'};
 const HOUR=3600000;
 
@@ -15,6 +16,17 @@ function number(value){
 function count(value){
   if(!Number.isSafeInteger(value)||value<0)throw Error('count');
   return value;
+}
+function observedTime(value){
+  if(!Number.isSafeInteger(value))return null;
+  try{return clock.format(value);}catch{return null;}
+}
+function observationGap(value){
+  if(!Number.isFinite(value)||value<0)return 'nicht verfügbar';
+  if(value<1000)return amountFormat.format(value/1000)+' s';
+  if(value<60000)return Math.round(value/1000)+' s';
+  if(value<3600000)return gapAmount.format(value/60000)+' min';
+  return gapAmount.format(value/3600000)+' h';
 }
 function row(name,pnl,currency,detail){
   const div=document.createElement('div');
@@ -391,9 +403,13 @@ export function daytraderRows(report, rows){
   const drawdown=dashboard.observedDrawdown??{};
   const observationCount=Number.isSafeInteger(drawdown.valuationCount)&&drawdown.valuationCount>=0
     ?drawdown.valuationCount:'nicht verfügbar';
-  const gap=Number.isFinite(drawdown.largestGapMs)&&drawdown.largestGapMs>=0
-    ?amountFormat.format(drawdown.largestGapMs/60000)+' min':'nicht verfügbar';
-  const drawdownDetail=observationCount+' Bewertungen · größte Lücke '+gap+
+  const firstAt=observedTime(drawdown.firstValuationAt);
+  const lastAt=observedTime(drawdown.lastValuationAt);
+  const window=firstAt&&lastAt&&drawdown.firstValuationAt<=drawdown.lastValuationAt
+    ?'beobachtet '+firstAt+'–'+lastAt:'Beobachtungsfenster nicht verfügbar';
+  const valuationLabel=observationCount===1?'Bewertung':'Bewertungen';
+  const drawdownDetail=window+' · '+observationCount+' '+valuationLabel+' · größte Lücke '+
+    observationGap(drawdown.largestGapMs)+
     (drawdown.status==='available'?' · beobachtet vor Funding':' · Historie nicht verfügbar');
   dashboardRows.push(reportMetric('Beobachteter Drawdown',
     drawdown.status==='available'?drawdown.usdt:null,'USDT',drawdownDetail));
