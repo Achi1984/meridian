@@ -319,23 +319,37 @@ def reconcile(keys, trade):
                      entryFeeUSDC=row["fee"],exitFeeUSDC=close["fee"],grossUSDC=close["pnl"],afterFees=str(D(close["pnl"])+D(close["fee"])+D(row["fee"])))
 
 
-def execute(keys, journal, trade, price):
+def execute(keys, journal, trade, entry_quote):
     if trade["frame"] != ACTIVE_FRAME:
         raise ValueError(ARCHIVED)
+    price = entry_quote["ask" if trade["side"] == "buy" else "bid"]
+    interval = FRAMES[trade["frame"]] * 60000
+    signal_close = trade["bar"] + interval
+    expires = min(entry_quote["time"] + 5000, signal_close + min(interval, 2 * QUARTER))
     cid="MerFib"+trade["frame"]+str(trade["bar"])
     order=dict(id=cid,frame=trade["frame"],side=trade["side"],state="reserved",bar=trade["bar"],
-               stop=trade["stop"],target=trade["target"],reservedAt=int(time.time()*1000))
+               stop=trade["stop"],target=trade["target"],reservedAt=int(time.time()*1000),
+               entryQuote=dict(entry_quote), limitPrice=price, expiresAt=expires)
     journal.data["demo"].append(order)
     journal.save()
     body=dict(instId=INSTRUMENT,tdMode="cross",clOrdId=cid,side=trade["side"],ordType="ioc",
               sz=str(SIZE),px=str(price),attachAlgoOrds=[dict(attachAlgoClOrdId=cid+"P",
               tpTriggerPx=trade["target"],tpOrdPx="-1",slTriggerPx=trade["stop"],slOrdPx="-1")])
+    checked_at = int(time.time()*1000)
+    if not signal_close <= entry_quote["time"] <= checked_at < expires:
+        # No request was attempted. Release only this reservation, keeping evidence on its paper signal.
+        trade["lastSkippedEntry"] = {"checkedAt": checked_at, "entryQuote": dict(entry_quote),
+                                     "limitPrice": price, "expiresAt": expires}
+        journal.data["demo"].remove(order)
+        journal.data["frames"][trade["frame"]]["decision"] = "Preisangebot oder Einstiegsfenster abgelaufen"
+        journal.save()
+        return
     try:
-        ack,=request("POST",ORDER,keys,json.dumps(body),int(time.time()*1000)+5000)
+        ack,=request("POST",ORDER,keys,json.dumps(body),expires)
     except VenueError as exc:
-        # OKX code 1 is an explicit failure of every operation in the request.
-        if exc.code == "1":
-            order.update(state="rejected", reason=str(exc))
+        # Explicit request rejection or order expiry; other errors leave the reservation ambiguous.
+        if exc.code in ("1", "50036", "50037"):
+            order.update(state="rejected", venueCode=exc.code, reason=str(exc))
             journal.save()
         raise
     if ack.get("clOrdId")!=cid or ack.get("sCode")!="0":
@@ -428,12 +442,13 @@ def scan(keys, journal):
     book,bid,ask=quote(keys)
     for trade in candidates:
         price=ask if trade["side"]=="buy" else bid
+        entry_quote = {"time": int(book["ts"]), "bid": str(bid), "ask": str(ask)}
         if "firstEntryQuote" not in trade:
-            trade["firstEntryQuote"] = {"time": int(book["ts"]), "bid": str(bid), "ask": str(ask)}
+            trade["firstEntryQuote"] = entry_quote
         reason=entry_decision(trade, rows, price, int(time.time()*1000))
         data["frames"][trade["frame"]]["decision"]=reason
         if reason=="Einstieg freigegeben":
-            execute(keys,journal,trade,price)
+            execute(keys,journal,trade,entry_quote)
             break
     journal.save()
 

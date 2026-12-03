@@ -171,6 +171,51 @@ def step(bot, history, t, sign, rate, funding_known=True, observed_at=None, prot
     return opened
 
 
+def short_sizing_comparison(trades):
+    """Compare realized PnL at both sizes on the same recorded fills."""
+    def finite_pair(values):
+        return isinstance(values, dict) and all(
+            type(values.get(arm)) in (int, float) and math.isfinite(values[arm])
+            for arm in ("compound", "fixed")
+        )
+
+    def summarize(pairs):
+        compound = math.fsum(pair["compound"] for pair in pairs)
+        fixed = math.fsum(pair["fixed"] for pair in pairs)
+        winners = [pair for pair in pairs if pair["compound"] > 0]
+        # Stable tie break uses the first recorded close at the highest PnL.
+        best = max(winners, key=lambda pair: pair["compound"], default=None)
+        return {
+            "count": len(pairs),
+            "compoundNetUSDT": compound if pairs else None,
+            "fixedNetUSDT": fixed if pairs else None,
+            "differenceUSDT": compound - fixed if pairs else None,
+            "winningCompoundPairs": len(winners),
+            "largestWinnerCompoundNetUSDT": best["compound"] if best else None,
+            "compoundNetWithoutLargestWinnerUSDT": compound - best["compound"] if best else None,
+            "fixedNetWithoutLargestWinnerUSDT": fixed - best["fixed"] if best else None,
+        }
+
+    paired, verified = [], []
+    unverified = 0
+    for trade in trades:
+        coverage = trade.get("unverifiedFundingHours")
+        funding_complete = coverage == [] and finite_pair(trade.get("funding"))
+        if not funding_complete:
+            unverified += 1
+        net = trade.get("net")
+        if finite_pair(net):
+            paired.append(net)
+            if funding_complete:
+                verified.append(net)
+    return {
+        "allPairs": summarize(paired),
+        "verifiedPairs": summarize(verified),
+        "unpricedPairs": len(trades) - len(paired),
+        "unverifiedFundingPairs": unverified,
+    }
+
+
 def new_short_exit_study(now):
     return {"version": 1, "start": ((now + HOUR - 1) // HOUR) * HOUR,
             "basis": "paired modeled exits at primary short compound quantity",
@@ -319,6 +364,7 @@ def main():
                 step(arm, bars, t, 1, rate, known, observed_at=int(time.time()*1000),
                      protect_gain=name == "protected", allow_entry=False)
         report["cursor"] = t+HOUR
+    report["shortSizingComparison"] = short_sizing_comparison(report["bots"]["Short"]["trades"])
     report["fundingSchedules"] = [item for item in schedules if item[1] >= report["cursor"]]
     report["asOf"] = int(time.time()*1000)
     print(json.dumps(report,allow_nan=False))

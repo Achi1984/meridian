@@ -4,6 +4,38 @@ import btc_compound_paper as model
 
 
 class CompoundTest(unittest.TestCase):
+    def test_short_sizing_pairs_use_shared_fills_and_separate_funding_coverage(self):
+        def trade(compound, fixed, missing):
+            return {"net": {"compound": compound, "fixed": fixed},
+                    "funding": {"compound": 0.1, "fixed": 0.08},
+                    "unverifiedFundingHours": missing}
+        trades = [trade(9, 7, []), trade(-3, -4, [model.HOUR]), trade(2, 4, [])]
+        result = model.short_sizing_comparison(trades)
+        self.assertEqual(result["allPairs"], {
+            "count": 3, "compoundNetUSDT": 8, "fixedNetUSDT": 7, "differenceUSDT": 1,
+            "winningCompoundPairs": 2, "largestWinnerCompoundNetUSDT": 9,
+            "compoundNetWithoutLargestWinnerUSDT": -1, "fixedNetWithoutLargestWinnerUSDT": 0,
+        })
+        self.assertEqual(result["verifiedPairs"]["count"], 2)
+        self.assertEqual(result["verifiedPairs"]["differenceUSDT"], 0)
+        self.assertEqual(result["unverifiedFundingPairs"], 1)
+        self.assertEqual(result["unpricedPairs"], 0)
+        self.assertEqual(model.short_sizing_comparison(trades), result)
+
+    def test_short_sizing_marks_incomplete_legacy_evidence_and_unpriced_pairs(self):
+        rows = [{"net": {"compound": -3, "fixed": -2}},
+                {"unverifiedFundingHours": [], "net": {"compound": 0, "fixed": 0}},
+                {"funding": {"fixed": 0, "compound": 0}, "unverifiedFundingHours": [],
+                 "net": {"compound": 1, "fixed": float("nan")}}]
+        result = model.short_sizing_comparison(rows)
+        self.assertEqual(result["unverifiedFundingPairs"], 2)
+        self.assertEqual(result["unpricedPairs"], 1)
+        self.assertEqual(result["allPairs"]["count"], 2)
+        self.assertIsNone(result["allPairs"]["largestWinnerCompoundNetUSDT"])
+        self.assertEqual(result["verifiedPairs"]["count"], 0)
+        self.assertIsNone(result["verifiedPairs"]["differenceUSDT"])
+        self.assertIsNone(model.short_sizing_comparison([])["allPairs"]["compoundNetUSDT"])
+
     def test_forward_boundary(self):
         state = model.cohort(model.HOUR + 1)
         self.assertEqual(state["cursor"], 2*model.HOUR)

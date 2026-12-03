@@ -116,16 +116,64 @@ class FibDemoTests(unittest.TestCase):
     def test_reserve_before_post_and_reconcile_missing(self):
         journal=Mock()
         journal.data={"demo":[]}
-        signal=dict(side="sell",frame="15m",bar=1,target="99",stop="101")
+        signal=dict(side="sell",frame="15m",bar=0,target="99",stop="101")
+        quote = {"time": fib.QUARTER, "bid": "100", "ask": "100.1"}
         def ambiguous(*args):
             journal.save.assert_called_once()
             self.assertEqual(journal.data["demo"][0]["state"],"reserved")
+            self.assertEqual(args[-1], quote["time"] + 5000)
+            self.assertEqual(json.loads(args[-2])["px"], "100")
+            order = journal.data["demo"][0]
+            self.assertEqual((order["entryQuote"], order["limitPrice"], order["expiresAt"]),
+                             (quote, "100", args[-1]))
             raise TimeoutError
-        with patch.object(fib,"request",side_effect=ambiguous), self.assertRaises(TimeoutError):
-            fib.execute((),journal,signal,D(100))
+        with (patch.object(fib.time,"time",return_value=(fib.QUARTER+1500)/1000),
+              patch.object(fib,"request",side_effect=ambiguous), self.assertRaises(TimeoutError)):
+            fib.execute((),journal,signal,quote)
         with patch.object(fib,"read_order",return_value=None):
             fib.reconcile((),journal.data["demo"][0])
         self.assertEqual(journal.data["demo"][0]["state"],"reserved")
+
+    def test_slow_reservation_suppresses_post_and_releases_only_unsent_order(self):
+        close = fib.QUARTER
+        for quoted_at, checked, expires in [(close, close+5000, close+5000),
+                                             (2*close-1000, 2*close, 2*close),
+                                             (close-1, close+30, close+4999)]:
+            with self.subTest(quoted_at=quoted_at):
+                existing = {"id":"previous", "state":"closed"}
+                trade = dict(side="buy",frame="15m",bar=0,target="105",stop="98")
+                journal = Mock(data={"demo":[existing], "frames":{"15m":{}}})
+                quote = {"time":quoted_at, "bid":"99", "ask":"100"}
+                times = [max(quoted_at, close)/1000, checked/1000]
+                with (patch.object(fib.time,"time",side_effect=times),
+                      patch.object(fib,"request") as post):
+                    fib.execute((),journal,trade,quote)
+                post.assert_not_called()
+                self.assertEqual(journal.data["demo"], [existing])
+                self.assertEqual(journal.save.call_count, 2)
+                self.assertEqual(trade["lastSkippedEntry"], {"checkedAt":checked, "entryQuote":quote,
+                                                            "limitPrice":"100", "expiresAt":expires})
+
+    def test_venue_deadline_rejection_records_terminal_signal_and_prevents_repost(self):
+        quote = {"time":fib.QUARTER, "bid":"99", "ask":"100"}
+        for code, state in [("50036","rejected"), ("50037","rejected"), ("50004","reserved")]:
+            with self.subTest(code=code):
+                trade = dict(side="buy",frame="15m",bar=0,target="105",stop="98",state="open")
+                journal = Mock(data={"frames":{"15m":{"bar":0}}, "demo":[], "paper":[trade]})
+                exc = fib.VenueError(200, "POST", fib.ORDER, {"code":code})
+                with (patch.object(fib.time,"time",return_value=fib.QUARTER/1000),
+                      patch.object(fib, "request",side_effect=exc) as post,
+                      patch.object(fib,"FRAMES",{"15m":15}), patch.object(fib,"mark_paper"),
+                      patch.object(fib,"candles",return_value=[(0,100,101,99,100)]),
+                      patch.object(fib,"get",return_value=[{"tickSz":"0.1"}]),
+                      patch.object(fib,"read_order",return_value=None)):
+                    with self.assertRaises(fib.VenueError):
+                        fib.execute((),journal,trade,quote)
+                    fib.scan((),journal)
+                    post.assert_called_once()
+                order, = journal.data["demo"]
+                self.assertEqual(order["state"], state)
+                self.assertEqual(order.get("venueCode"), code if state=="rejected" else None)
 
     def test_late_entry_requires_fresh_confirmation_and_intact_levels(self):
         close = 4 * 3600000

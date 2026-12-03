@@ -243,6 +243,22 @@ export function compoundRows(report,previous,sides=['Long','Short']){
       }
     }
     details.append(detail,review,comparison,difference);
+    if(side==='Short' && report.shortSizingComparison){
+      const verified=report.shortSizingComparison.verifiedPairs;
+      if(verified?.count>0 && Number.isFinite(verified.differenceUSDT)){
+        const sizing=document.createElement('p');
+        sizing.textContent='Gleiche Einstiege mit geklärtem Funding · '+verified.count+' von '+a.closed+
+          ' Abschlüssen · Wiederanlage gegenüber Fixrisiko '+signedMoney.format(verified.differenceUSDT)+' USDT';
+        details.append(sizing);
+        if(Number.isFinite(verified.largestWinnerCompoundNetUSDT) &&
+           Number.isFinite(verified.compoundNetWithoutLargestWinnerUSDT)){
+          const concentration=document.createElement('p');
+          concentration.textContent='Davon bester Compound-Trade '+signedMoney.format(verified.largestWinnerCompoundNetUSDT)+
+            ' USDT · übrige zusammen '+signedMoney.format(verified.compoundNetWithoutLargestWinnerUSDT)+' USDT';
+          details.append(concentration);
+        }
+      }
+    }
     if(a.closed>0){
       const costs=document.createElement('p');
       if(Array.isArray(trades)&&trades.length===a.closed&&trades.every(t=>
