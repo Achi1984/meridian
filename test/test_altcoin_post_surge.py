@@ -1,0 +1,166 @@
+from datetime import datetime, timezone
+import importlib.util
+from pathlib import Path
+import sys
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+RESEARCH = ROOT / "scripts/research"
+sys.path.insert(0, str(RESEARCH))
+spec = importlib.util.spec_from_file_location(
+    "altcoin_post_surge", RESEARCH / "altcoin_post_surge.py")
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+
+STEP = module.frozen.STEP
+BASE = 1_800_000_000_000
+
+
+def iso(ms):
+    return datetime.fromtimestamp(ms / 1000, timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def publication(index, closes, ident="example-coin", commit=None):
+    end = BASE + index * STEP
+    observed = end + 500
+    published = end + 1000
+    bars = [
+        [BASE + (i - 1) * STEP, closes[i], closes[i], 10]
+        for i in range(index - 12, index + 1)
+    ]
+    symbol, pair = "EXAMPLE", "EXAMPLE-USDT"
+    asset = {
+        "id": ident, "symbol": symbol.lower(), "rank": 42, "fresh": True,
+        "observedAt": iso(end - 1000), "rankObservedAt": iso(end - 1000),
+        "intervals": {
+            "status": "available",
+            "market": {
+                "exchange": "okx", "symbol": pair, "base": symbol,
+                "quote": "USDT", "identitySource": "coingecko-okex-bulk",
+                "observedAt": iso(end - 1000),
+            },
+            "fiveMinute": {
+                "startAt": iso(end - STEP), "endAt": iso(end),
+                "openQuote": closes[index], "closeQuote": closes[index],
+                "volumeQuote": 10, "exchange": "okx", "symbol": pair,
+                "quoteCurrency": "USDT", "source": "okx-eea-history-candles",
+            },
+            "observedAt": iso(observed),
+        },
+    }
+    report = {
+        "observedAt": iso(observed), "publicationSlotMs": end,
+        "coverage": {
+            "duplicateIds": [], "duplicateRanks": [],
+            "duplicateSymbols": {}, "staleAssets": [],
+        },
+        "assets": [asset],
+    }
+    state = {
+        "updatedAt": iso(observed), "publicationSlotMs": end,
+        "observations": {
+            "series": {
+                ident: {"exchange": "okx", "symbol": pair, "quote": "USDT", "bars": bars},
+            },
+        },
+    }
+    return commit or f"{index:040x}", published, report, state
+
+
+def publications(closes, start=12, end=None, missing=()):
+    end = max(closes) if end is None else end
+    return [publication(index, closes) for index in range(start, end + 1)
+            if index not in missing]
+
+
+class PostSurgePathTest(unittest.TestCase):
+    def test_continued_rally_has_complete_positive_path_and_first_touch(self):
+        closes = {index: 100 for index in range(13)}
+        closes[12] = 110
+        closes.update({index: 110 + index - 12 for index in range(13, 25)})
+        result = module.study(publications(closes))
+        event, = result["events"]
+        self.assertEqual(event["baselineCloseEndMs"], BASE)
+        self.assertEqual(event["baselineReturnPct"], 10)
+        self.assertTrue(event["leftBoundaryAmbiguous"])
+        self.assertEqual(event["oneHour"]["status"], "complete")
+        self.assertEqual(event["oneHour"]["firstTouch"], "continuation_+5%")
+        self.assertAlmostEqual(event["oneHour"]["returnPctAtHorizon"], 12 / 110 * 100)
+        self.assertEqual(event["fourHours"]["status"], "immature")
+        self.assertEqual(event["fourHours"]["firstTouch"], "continuation_+5%")
+
+    def test_reversal_is_separate_from_continuation_and_records_availability(self):
+        closes = {index: 100 for index in range(13)}
+        closes[12] = 110
+        closes.update({index: 110 - 2 * (index - 12) for index in range(13, 25)})
+        event, = module.study(publications(closes))["events"]
+        self.assertEqual(event["oneHour"]["firstTouch"], "reversal_-5%")
+        self.assertLess(event["oneHour"]["returnPctAtHorizon"], 0)
+        self.assertEqual(
+            event["oneHour"]["availability"][-1]["availableAtMs"],
+            event["availableAtMs"] + STEP * 12,
+        )
+
+    def test_missing_future_close_stays_incomplete_not_neither(self):
+        closes = {index: 100 for index in range(13)}
+        closes[12] = 110
+        closes.update({index: 110 for index in range(13, 25)})
+        closes[15] = 90
+        result = module.study(publications(closes, missing={14}))
+        event, = result["events"]
+        path = event["oneHour"]
+        self.assertEqual(path["status"], "incomplete")
+        self.assertEqual(path["missingCloseEndsMs"], [BASE + 14 * STEP])
+        self.assertIsNone(path["firstTouch"])
+        self.assertEqual(path["firstTouchStatus"], "unknown_before_first_touch")
+        self.assertIsNone(path["returnPctAtHorizon"])
+
+    def test_duplicate_publication_and_overlapping_baselines_do_not_repeat_event(self):
+        closes = {index: 100 for index in range(13)}
+        closes[12] = 110
+        duplicate = publication(12, closes, commit="f" * 40)
+        rows = [publication(12, closes), duplicate]
+        result = module.study(rows)
+        self.assertEqual(len(result["events"]), 1)
+        self.assertEqual(result["coverage"]["duplicateOrOverlappingBarPublications"], 1)
+
+    def test_rearm_requires_twelve_consecutive_below_trigger_closes(self):
+        closes = {index: 100 for index in range(13)}
+        closes[12] = 110
+        closes.update({index: 100.5 for index in range(13, 25)})
+        closes[25] = 111
+        result = module.study(publications(closes, end=25))
+        self.assertEqual(len(result["events"]), 2)
+        self.assertTrue(result["events"][0]["leftBoundaryAmbiguous"])
+        self.assertFalse(result["events"][1]["leftBoundaryAmbiguous"])
+        self.assertEqual(result["events"][1]["baselineClose"], 100.5)
+
+    def test_eleven_below_trigger_closes_do_not_rearm(self):
+        closes = {index: 100 for index in range(13)}
+        closes[12] = 110
+        closes.update({index: 100.5 for index in range(13, 24)})
+        closes[24] = 111
+        self.assertEqual(len(module.study(publications(closes, end=24))["events"]), 1)
+
+    def test_late_current_candle_is_counted_unknown_not_backdated(self):
+        closes = {index: 100 for index in range(14)}
+        closes[12] = 100
+        closes[13] = 120
+        rows = [publication(12, closes), publication(13, closes)]
+        late = list(rows[-1])
+        late[1] += 3 * STEP
+        rows[-1] = tuple(late)
+        result = module.study(rows)
+        self.assertEqual(result["events"], [])
+        self.assertEqual(result["coverage"]["unknown_late_current_bar"], 1)
+
+    def test_development_example_is_separated_from_independent_assets(self):
+        closes = {index: 100 for index in range(13)}
+        closes[12] = 110
+        event, = module.study([publication(12, closes, ident="algorand")])["events"]
+        self.assertEqual(event["cohort"], "known_development_example")
+
+
+if __name__ == "__main__":
+    unittest.main()
