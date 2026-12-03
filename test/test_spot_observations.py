@@ -9,7 +9,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "research"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from spot_discovery import BINANCE, CG, RateLimited, iso
-from spot_observations import HORIZON, OKX, STEP, _series, intervals
+from spot_observations import HORIZON, OKX, STEP, _bulk_okx, _market, _okx_market, _series, intervals
 from publish_spot_discovery import (MAX_REPORT_BYTES, SourceUnavailable, encoded, observation_summary,
                                     okx_page_experiment_enabled, public_observations, run)
 from spot_discovery import build, collect
@@ -146,6 +146,56 @@ class PagedOKXProvider(OKXProvider):
 
 
 class ObservationTests(unittest.TestCase):
+    def test_base_identity_is_required_for_both_venues_and_bulk(self):
+        btc = {"coin_id": "bitcoin", "base": "BTC", "target": "USDT", "target_coin_id": "tether",
+               "market": {"identifier": "okex"}, "is_stale": False, "is_anomaly": False,
+               "last_fetch_at": iso(NOW)}
+        okx = {"BTC-USDT": {"baseCcy": "BTC", "quoteCcy": "USDT"}}
+        binance = {"BTCUSDT": {"baseAsset": "BTC", "quoteAsset": "USDT"}}
+        self.assertIsNotNone(_okx_market({"tickers": [btc]}, okx, NOW, "bitcoin"))
+        binance_row = {**btc, "market": {"identifier": "binance"}}
+        self.assertIsNotNone(_market({"tickers": [binance_row]}, binance, NOW, "bitcoin"))
+        invalid = [
+            ({**btc}, "tether"),
+            ({**btc, "base": "USDT", "target": "BTC", "coin_id": "tether",
+              "target_coin_id": "bitcoin"}, "tether"),
+            ({**btc, "coin_id": None}, "bitcoin"),
+            ({**btc, "target_coin_id": None}, "bitcoin"),
+            ({**btc, "target_coin_id": "other"}, "bitcoin"),
+            ({**btc, "last_fetch_at": iso(NOW - timedelta(hours=2, seconds=1))}, "bitcoin"),
+            ({**btc, "last_fetch_at": iso(NOW + timedelta(seconds=1))}, "bitcoin"),
+            ({**btc, "is_anomaly": True}, "bitcoin"),
+            ({**btc, "base": "ETH"}, "bitcoin"),
+        ]
+        for ticker, ident in invalid:
+            with self.subTest(ticker=ticker, ident=ident):
+                self.assertIsNone(_okx_market({"tickers": [ticker]}, okx, NOW, ident))
+                self.assertIsNone(_market({"tickers": [{**ticker, "market": {"identifier": "binance"}}]},
+                                          binance, NOW, ident))
+        quote_claim = {**btc, "coin_id": "tether"}
+        self.assertEqual(_bulk_okx({"tickers": [btc, quote_claim]}, NOW), [("bitcoin", "BTC")])
+
+    def test_genuine_base_identity_collision_stays_closed(self):
+        provider = PagedOKXProvider({1: [("bitcoin", "S1"), ("other-bitcoin", "S1")]})
+        found = intervals(provider, [{"id": "bitcoin", "market_cap_rank": 1},
+                                     {"id": "other-bitcoin", "market_cap_rank": 2},
+                                     *[row(i) for i in (101, 501, 502)]], {}, NOW)
+        self.assertNotIn("bitcoin", found)
+        self.assertNotIn("other-bitcoin", found)
+
+    def test_stale_identity_evidence_is_retried_on_next_slot(self):
+        provider, state = OKXProvider(), {}
+        ticker = {"coin_id": "coin-1", "base": "S1", "target": "USDT", "target_coin_id": "tether",
+                  "market": {"identifier": "okex"}, "is_stale": False, "is_anomaly": False,
+                  "last_fetch_at": iso(NOW - timedelta(hours=3))}
+        provider.tickers = [ticker]
+        self.assertEqual(intervals(provider, [row(1)], state, NOW), {})
+        self.assertTrue(state["observations"]["markets"]["coin-1"]["retryStale"])
+        ticker["last_fetch_at"] = iso(NOW + timedelta(minutes=5))
+        found = intervals(provider, [row(1)], state, NOW + timedelta(minutes=5))
+        self.assertEqual(found["coin-1"]["market"]["symbol"], "S1-USDT")
+        self.assertEqual(sum(root == CG for root, _, _ in provider.calls), 2)
+
     def test_okx_fallback_closed_bars_quote_and_provenance(self):
         provider, state = OKXProvider(), {}
         found = intervals(provider, [row(1)], state, NOW)

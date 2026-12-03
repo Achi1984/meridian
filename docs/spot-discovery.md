@@ -24,8 +24,9 @@ complete rank-coverage snapshots can mark absence, new rank or re-entry.
 Partial-only first sightings are retained but cannot establish rank membership
 or absence.
 
-For a CoinGecko ID, its ticker response must explicitly identify a
-non-stale, non-anomalous USDT spot market that also exists in current Binance
+For a CoinGecko ID, its ticker response must explicitly identify that ID as
+the base `coin_id`, with `target_coin_id=tether`, `target=USDT`, and a
+non-stale, non-anomalous ticker fetched within two hours. The spot market must also exist in current Binance
 exchange information or OKX EEA live spot instrument metadata. OKX EEA public
 candles are a fallback; a matching ticker symbol alone never identifies an asset.
 Collisions are rejected, not assigned by symbol.
@@ -34,7 +35,9 @@ At most four mapping requests are made per scan. By default, on cold start and t
 active exchange information checked each scan. The rotation prioritizes the
 top 100 while reserving capacity for lower ranks and unresolved dropped-out
 events when present. This is a bounded rotation, not a guarantee every asset is
-mapped. For matched top-100 markets, closed five-minute candles provide open, close and
+mapped. Legacy individual mappings without base-ID evidence are excluded immediately
+and revalidated within that same rotation; recovery may take multiple scans.
+For matched top-100 markets, closed five-minute candles provide open, close and
 quote-volume per bar; the 15-minute window requires three contiguous actual
 bars. Up to 24 hours of real bars are recovered with a contiguous watermark and
 explicit missing ranges; outages, time budgets and rate limits can leave gaps.

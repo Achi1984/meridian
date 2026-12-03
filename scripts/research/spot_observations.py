@@ -439,7 +439,8 @@ def intervals(client, assets, state, now=None, slot_ms=None, okx_page_experiment
                 continue
             cached = cache.get(ident, {})
             checked = parse(cached.get("checkedAt"))
-            ttl = MAPPING_TTL if cached.get("market") else timedelta(hours=12)
+            ttl = (MAPPING_TTL if cached.get("market") else
+                   timedelta(minutes=5) if cached.get("retryStale") else timedelta(hours=12))
             choices = cached.get("candidates") if isinstance(cached.get("candidates"), list) else [cached.get("market")]
             checked_venues = cached.get("venues")
             new_venue = (isinstance(checked_venues, list) and bool(set(venues) - set(checked_venues))
@@ -467,9 +468,17 @@ def intervals(client, assets, state, now=None, slot_ms=None, okx_page_experiment
                         choices.append(market)
                     else:
                         diagnostics["sources"][venue]["mappingMissing"] += 1
+                stale_rows = [{**ticker, "last_fetch_at": iso(observed)}
+                              for ticker in data["tickers"] if isinstance(ticker, dict)
+                              and not _base_identity(ticker, ident, observed)]
+                retry_stale = not choices and any(
+                    mapper({"tickers": stale_rows}, venues[venue], observed, ident)
+                    for venue, mapper in (("binance", _market), ("okx", _okx_market)) if venue in venues)
                 cache[ident] = {"checkedAt": iso(observed), "market": choices[0] if choices else None,
                                 "candidates": choices, "venues": sorted(venues),
                                 "mappingVersion": MAPPING_VERSION}
+                if retry_stale:
+                    cache[ident]["retryStale"] = True
             except RateLimited:
                 limited = True
                 break

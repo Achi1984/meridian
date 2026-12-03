@@ -13,7 +13,9 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "research"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import publish_spot_discovery as pub
-from spot_discovery import build, collect, iso
+import spot_observations
+from spot_discovery import BINANCE, CG, build, collect, iso
+from spot_observations import OKX, STEP
 from test_spot_discovery import Pages, pages
 
 
@@ -201,6 +203,89 @@ class PublisherTests(unittest.TestCase):
 
     def patches(self, git):
         return patch.multiple(pub, api=git.api, blob=git.blob, commit_files=git.commit)
+
+    def test_publisher_recovers_bitcoin_from_legacy_quote_side_collision(self):
+        now = self.now.replace(second=0)
+        now -= timedelta(minutes=now.minute % 5)
+
+        class Clock(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return cls.current
+
+        Clock.current = now
+
+        class Provider:
+            def __init__(self):
+                self.calls = []
+
+            def get(self, root, path, params=None):
+                self.calls.append((root, path, params))
+                if root == BINANCE:
+                    raise OSError("unavailable")
+                if root == CG and path.endswith("/tickers"):
+                    ticker = {"coin_id": "bitcoin", "base": "BTC", "target": "USDT",
+                              "target_coin_id": "tether", "market": {"identifier": "okex"},
+                              "is_stale": False, "is_anomaly": False, "last_fetch_at": iso(Clock.current)}
+                    reverse = {**ticker, "coin_id": "tether", "base": "USDT",
+                               "target": "BTC", "target_coin_id": "bitcoin"}
+                    return {"tickers": [ticker, reverse]}
+                if root == OKX and path == "/public/instruments":
+                    return {"code": "0", "data": [
+                        {"instType": "SPOT", "state": "live", "instId": f"{base}-USDT",
+                         "baseCcy": base, "quoteCcy": "USDT"} for base in ("BTC", "S101", "S501")]}
+                if root == OKX and path == "/market/tickers":
+                    return {"code": "0", "data": [
+                        {"instId": f"{base}-USDT", "last": "11", "ts": str(int(Clock.current.timestamp() * 1000))}
+                        for base in ("BTC", "S101", "S501")]}
+                if root == OKX and path == "/market/history-candles":
+                    end = int(Clock.current.timestamp() * 1000)
+                    return {"code": "0", "data": [
+                        [str(end - i * STEP), "10", "12", "9", "11", "2", "3", "50", "1"]
+                        for i in (1, 2, 3) if end - i * STEP < int(params["after"])]}
+                raise AssertionError((root, path))
+
+        old = {"exchange": "okx", "symbol": "BTC-USDT", "base": "BTC", "quote": "USDT",
+               "identitySource": "coingecko-okex-ticker", "observedAt": iso(now)}
+        cache = {ident: {"checkedAt": iso(now), "market": dict(old), "candidates": [dict(old)],
+                         "venues": ["okx"], "mappingVersion": 2} for ident in ("bitcoin", "tether")}
+        for rank in (101, 501):
+            ident, base = f"coin-{rank}", f"S{rank}"
+            market = {**old, "symbol": f"{base}-USDT", "base": base, "baseCoinId": ident}
+            cache[ident] = {"checkedAt": iso(now), "market": market, "candidates": [market],
+                            "venues": ["okx"], "mappingVersion": 2}
+        state = {"schemaVersion": 1, "baselineAt": None, "assets": {}, "signals": [],
+                 "updatedAt": iso(now - timedelta(minutes=5)), "observations": {
+                     "markets": cache, "okxBulkPage": {"checkedAt": iso(now), "observedAt": iso(now),
+                                                       "pairs": [["bitcoin", "BTC"], ["tether", "BTC"]]}}}
+        data = pages(now)
+        data[0][0]["id"], data[0][2]["id"] = "bitcoin", "tether"
+        rows, coverage = collect(Pages(data), now)
+        rows = [r for r in rows if r["market_cap_rank"] in (1, 3, 101, 501)]
+        git = Git({pub.STATE: pub.encoded(state), pub.REPORT: b"{}"})
+        provider = Provider()
+        with self.patches(git), patch.object(pub, "Client", return_value=provider), \
+                patch.object(pub, "collect", side_effect=lambda client: (rows, copy.deepcopy(coverage))), \
+                patch.object(pub, "datetime", Clock), patch.object(spot_observations, "datetime", Clock), \
+                patch.object(pub, "okx_page_experiment_enabled", return_value=False):
+            for rank in (101, 501):
+                provider.calls.clear()
+                pub.run("owner/repo")
+                report = json.loads(git.blobs[git.trees[git.head][pub.REPORT]])
+                by_id = {asset["id"]: asset for asset in report["assets"]}
+                btc = by_id["bitcoin"]["intervals"]
+                self.assertEqual((btc["status"], btc["market"]["exchange"], btc["market"]["symbol"]),
+                                 ("available", "okx", "BTC-USDT"))
+                self.assertIsNotNone(btc["fiveMinute"])
+                self.assertIsNone(by_id["tether"]["intervals"]["market"])
+                pilot = report["coverage"]["observationCollection"]["rank101To1000"]
+                self.assertEqual((pilot["attempted"], pilot["observed"]), (1, 1))
+                self.assertEqual(by_id[f"coin-{rank}"]["intervals"]["status"], "available")
+                self.assertLessEqual(sum(root == CG for root, _, _ in provider.calls), 4)
+                self.assertLessEqual(sum(path == "/market/history-candles" and
+                                         params["instId"] != "BTC-USDT"
+                                         for _, path, params in provider.calls), 3)
+                Clock.current += timedelta(minutes=5)
 
     def test_90_day_legacy_migration_publication_and_dropout_enrichment(self):
         state = fixture(self.now)
