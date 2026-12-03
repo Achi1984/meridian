@@ -143,6 +143,9 @@ def measure(symbol, alerts):
                             for arm in (direct, retest))
 
 
+DAY_MOVE_PCT = 1.5
+DAY_VOLUME_MULTIPLE = 1.5
+DAY_MIN_CONFIRMATIONS = 4
 PANEL = ("BTC", "ETH", "SOL", "XRP", "DOGE", "ADA", "AVAX", "LINK")
 
 
@@ -175,8 +178,8 @@ def pressure_from_bars(bars):
     change = (last/start-1)*100
     multiple = sum(volumes[-4:])/baseline
     return dict(changePct=change, volumeMultiple=multiple,
-                buying=change >= 1.5 and multiple >= 1.5,
-                selling=change <= -1.5 and multiple >= 1.5)
+                buying=change >= DAY_MOVE_PCT and multiple >= DAY_VOLUME_MULTIPLE,
+                selling=change <= -DAY_MOVE_PCT and multiple >= DAY_VOLUME_MULTIPLE)
 
 
 # Fractions refer to the original BTC quantity. All triggers use sampled exit quotes.
@@ -416,6 +419,47 @@ def compare_entries(state, end, direction, btc):
             apply_day_quote(arm, position["side"], end, quote)
 
 
+def observe_volume_filter(state, end, panel):
+    """Count complete panel closes. Retries may fill in the most recent incomplete close."""
+    if end % BAR:
+        return
+    study = state.get("volumeFilterStudy")
+    if study is None:
+        study = state["volumeFilterStudy"] = dict(
+            startClose=end, lastClose=end, lastComplete=None, completeBars=0,
+            incompleteBars=1, missedBars=0,
+            long=dict(eligible=0, blocked=0, nearMiss=0),
+            short=dict(eligible=0, blocked=0, nearMiss=0))
+    if end < study["lastClose"] or end == study["lastComplete"]:
+        return
+    if end > study["lastClose"]:
+        study["missedBars"] += (end-study["lastClose"])//BAR - 1
+        study["incompleteBars"] += 1
+        study["lastClose"] = end
+
+    btc = panel.get("BTC", {})
+    change, volume = btc.get("changePct"), btc.get("volumeMultiple")
+    if any(type(value) not in (int, float) or not isfinite(value) for value in (change, volume)):
+        return
+    if volume < 0 or any(type(panel.get(coin, {}).get(flag)) is not bool
+                         for coin in PANEL[1:] for flag in ("selling", "buying")):
+        return
+    study["lastComplete"] = end
+    study["completeBars"] += 1
+    study["incompleteBars"] -= 1
+    if abs(change) < DAY_MOVE_PCT:
+        return
+    side, flag = ("long", "buying") if change > 0 else ("short", "selling")
+    if sum(panel[coin][flag] for coin in PANEL[1:]) < DAY_MIN_CONFIRMATIONS:
+        return
+    counts = study[side]
+    counts["eligible"] += 1
+    if volume < DAY_VOLUME_MULTIPLE:
+        counts["blocked"] += 1
+        if volume >= 1.25:
+            counts["nearMiss"] += 1
+
+
 def market_trend(state, end):
     observations, missing = {}, []
     with ThreadPoolExecutor(max_workers=3) as pool:
@@ -434,14 +478,15 @@ def market_trend(state, end):
             state["lastScanGap"] = dict(after=previous_close, before=end, missed=skipped)
     state.update(closedAt=end, panel=observations, missing=missing)
     active = None if missing else (observations["BTC"]["selling"] and
-        sum(observations[c]["selling"] for c in PANEL[1:]) >= 4)
+        sum(observations[c]["selling"] for c in PANEL[1:]) >= DAY_MIN_CONFIRMATIONS)
     direction = "unknown"
     if not missing:
         direction = "neutral"
         if active:
             direction = "short"
-        elif observations["BTC"]["buying"] and sum(observations[c]["buying"] for c in PANEL[1:]) >= 4:
+        elif observations["BTC"]["buying"] and sum(observations[c]["buying"] for c in PANEL[1:]) >= DAY_MIN_CONFIRMATIONS:
             direction = "long"
+    observe_volume_filter(state, end, observations)
     compare_entries(state, end, direction, observations.get("BTC"))
     daytrader(state.setdefault("daytrader", {}), direction, end)
     state["signal"] = active
