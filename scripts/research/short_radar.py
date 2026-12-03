@@ -192,6 +192,7 @@ def pressure_from_bars(bars):
 # Fractions refer to the original BTC quantity. All triggers use sampled exit quotes.
 DAY_FEE = 0.0008
 DAY_NOTIONAL = 100
+DAY_QUOTE_JOURNAL_LIMIT = 512
 
 
 def day_exit(bot, pos, fraction, price, stamp, reason):
@@ -209,6 +210,94 @@ def day_exit(bot, pos, fraction, price, stamp, reason):
         del bot["position"]
 
 
+def daytrader_quote_journal(bot, end, quote, decision, position_id=None, reason=None,
+                            error_type=None):
+    journal = bot.get("decisionQuoteJournal")
+    if journal is None:
+        journal = dict(version=1, retentionLimit=DAY_QUOTE_JOURNAL_LIMIT, records=[],
+                       totalRecords=0, droppedRecords=0, duplicateObservations=0,
+                       retries=0, migratedFrom="legacy_daytrader_state")
+        bot["decisionQuoteJournal"] = journal
+    if not isinstance(journal, dict) or journal.get("version") != 1:
+        bot["decisionQuoteJournalError"] = "unsupported_version"
+        return
+    records = journal.get("records")
+    if not isinstance(records, list):
+        bot["decisionQuoteJournalError"] = "invalid_records"
+        return
+    journal.setdefault("retentionLimit", DAY_QUOTE_JOURNAL_LIMIT)
+    total = journal.get("totalRecords")
+    dropped = journal.get("droppedRecords")
+    valid_total = isinstance(total, int) and not isinstance(total, bool) and total >= 0
+    valid_dropped = isinstance(dropped, int) and not isinstance(dropped, bool) and dropped >= 0
+    if valid_total:
+        total = max(total, len(records))
+        dropped = total-len(records)
+    elif valid_dropped:
+        total = len(records)+dropped
+    else:
+        total, dropped = len(records), 0
+    counters = dict(totalRecords=total, droppedRecords=dropped)
+    for key in ("duplicateObservations", "retries"):
+        value = journal.get(key, 0)
+        if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+            value = 0
+        counters[key] = value
+    journal.update(counters)
+    previous_bar = journal.get("lastDecisionBar")
+    if (not isinstance(previous_bar, int) or isinstance(previous_bar, bool)
+            or previous_bar < 0):
+        previous_bar = next((row.get("decisionBar") for row in reversed(records)
+                             if isinstance(row, dict)
+                             and isinstance(row.get("decisionBar"), int)
+                             and not isinstance(row.get("decisionBar"), bool)
+                             and row.get("decisionBar") >= 0), None)
+    prior_attempts = [row for row in records if isinstance(row, dict)
+                      and row.get("decisionBar") == end]
+    attempt = len(prior_attempts) + 1
+    retry_of = prior_attempts[-1].get("id") if prior_attempts else None
+    duplicate = None
+    if quote:
+        duplicate = next((row for row in reversed(records) if isinstance(row, dict)
+                          and row.get("quoteStatus") == "available"
+                          and row.get("exchangeAt") == quote["at"]
+                          and row.get("bid") == quote["bid"]
+                          and row.get("ask") == quote["ask"]), None)
+    gap = None
+    if previous_bar is not None and end > previous_bar + BAR:
+        gap = dict(afterDecisionBar=previous_bar, beforeDecisionBar=end,
+                   missedBars=max(0, (end-previous_bar)//BAR-1))
+    total = counters["totalRecords"] + 1
+    row = dict(id="BTC-USDT-SWAP:"+str(end)+":"+str(total),
+               exchange="OKX", instrument="BTC-USDT-SWAP", decisionBar=end,
+               quoteStatus="available" if quote else "unavailable",
+               decision=decision, positionId=position_id, attempt=attempt,
+               retryOf=retry_of, duplicateObservation=duplicate is not None,
+               duplicateOf=duplicate.get("id") if duplicate else None, gapBefore=gap)
+    if quote:
+        row.update(exchangeAt=quote["at"], observedAt=quote["observedAt"],
+                   bid=quote["bid"], ask=quote["ask"])
+    if reason is not None:
+        row["reason"] = reason
+    if error_type is not None:
+        row["errorType"] = error_type
+    records.append(row)
+    limit = journal["retentionLimit"]
+    if not isinstance(limit, int) or isinstance(limit, bool) or limit < 1:
+        limit = DAY_QUOTE_JOURNAL_LIMIT
+    limit = min(limit, DAY_QUOTE_JOURNAL_LIMIT)
+    journal["retentionLimit"] = limit
+    removed = max(0, len(records)-limit)
+    if removed:
+        del records[:removed]
+    journal["totalRecords"] = total
+    journal["droppedRecords"] = counters["droppedRecords"] + removed
+    journal["duplicateObservations"] = counters["duplicateObservations"] + int(duplicate is not None)
+    journal["retries"] = counters["retries"] + int(retry_of is not None)
+    journal["lastDecisionBar"] = end
+    bot.pop("decisionQuoteJournalError", None)
+
+
 def daytrader(bot, direction, end):
     bot.setdefault("realizedBeforeFundingUSDT", 0)
     bot.setdefault("closedCount", 0)
@@ -220,11 +309,35 @@ def daytrader(bot, direction, end):
         return
     try:
         quote = book("BTC-USDT-SWAP", end)
-    except Exception:
+    except Exception as exc:
         bot["quoteStatus"] = "unavailable"
+        position_id = None
+        if pos:
+            position_id = "BTC-USDT-SWAP:"+str(pos["signalClose"])+":"+str(pos["observedAt"])
+        daytrader_quote_journal(
+            bot, end, None, "position_unavailable" if pos else "entry_unavailable",
+            position_id, error_type=type(exc).__name__)
         return
     bot["quoteStatus"] = "available"
+    position_id = ("BTC-USDT-SWAP:"+str(pos["signalClose"])+":"+str(pos["observedAt"])
+                   if pos else None)
+    fills_before = len(pos.get("fills", [])) if pos else 0
     apply_day_quote(bot, direction, end, quote)
+    updated = bot.get("position")
+    if pos is None:
+        if updated:
+            decision = "entry"
+            position_id = "BTC-USDT-SWAP:"+str(updated["signalClose"])+":"+str(updated["observedAt"])
+            reason = "signal"
+        else:
+            decision, reason = "no_entry", "entry_quote_outside_bar"
+    elif len(pos.get("fills", [])) > fills_before:
+        fill = pos["fills"][-1]
+        decision = "exit" if updated is None else "partial_exit"
+        reason = fill["reason"]
+    else:
+        decision, reason = "hold", None
+    daytrader_quote_journal(bot, end, quote, decision, position_id, reason)
 
 
 def mark_day_position(pos, sign, price, stamp):
