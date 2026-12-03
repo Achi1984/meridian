@@ -228,6 +228,32 @@ class ShadowTest(unittest.TestCase):
         self.assertEqual(c["stopEffectiveAt"], decision)
         self.assertEqual(c["stop"], bot["position"]["stop"])
 
+    def test_request_spanning_later_slots_records_gaps_even_on_close_or_failure(self):
+        for unavailable in (False, True):
+            with self.subTest(unavailable=unavailable):
+                bot, c = self.seeded("long")
+                due = c["nextDue"]
+                now = [due+59_000]
+
+                def delayed_book(*_):
+                    now[0] = due+2*shadow.INTERVAL
+                    if unavailable:
+                        raise TimeoutError("offline")
+                    return quote(now[0], 99, 99.1)
+
+                shadow.observe(bot, delayed_book, lambda: now[0])
+                coverage = c["coverage"]
+                self.assertEqual(coverage["expected"], 3)
+                self.assertEqual(coverage["observed"], 0 if unavailable else 1)
+                self.assertEqual(coverage["missed"], 3 if unavailable else 2)
+                self.assertEqual(coverage["records"][0]["missedDuringRequest"], 2)
+                self.assertEqual(c["nextDue"], due+3*shadow.INTERVAL)
+                self.assertEqual(c["status"], "open" if unavailable else "closed")
+                self.assertTrue(c["comparison"]["gapped"])
+                restored = copy.deepcopy(bot)
+                shadow.observe(restored, lambda *_: self.fail("duplicate fetch"), lambda: now[0])
+                self.assertEqual(restored["tp1ShadowStudy"]["cohorts"][0]["coverage"], coverage)
+
     def test_wakes_respect_target_and_workflow_cas(self):
         bot, c = self.seeded("long")
         now = c["nextDue"]//1000-1

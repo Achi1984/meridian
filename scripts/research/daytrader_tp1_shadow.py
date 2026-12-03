@@ -193,5 +193,12 @@ def observe(bot, book, clock=None):
         except Exception as exc:
             record.update(status="missed", decisionAt=clock(), errorType=type(exc).__name__)
             coverage["missed"] += 1
+        decision_at = record["decisionAt"]
+        if decision_at >= c["nextDue"]:
+            elapsed = (decision_at-c["nextDue"])//INTERVAL+1
+            c["nextDue"] += elapsed*INTERVAL
+            coverage["expected"] += elapsed
+            coverage["missed"] += elapsed
+            record["missedDuringRequest"] = elapsed
         coverage["records"].append(record)
         _comparison(c)
