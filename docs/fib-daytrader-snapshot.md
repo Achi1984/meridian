@@ -30,3 +30,16 @@ Snapshot gespeicherten vollständigen Trades und Ausstiege, den kumulativen
 `closedCount`, erkannte Journal-Kürzung und die offene Restmenge. Ein fehlender
 PnL-Wert oder ein Tag ohne gespeichertes Ereignis wird nicht als Null interpretiert.
 Die mit `git show` angegebenen Eingaben müssen beide vom angegebenen Commit stammen.
+
+Das reguläre Meridian-11-Paper-Dashboard veröffentlicht außerdem
+`daytraderDashboard` in den versionierten Daten von `short-radar.json`. Das
+realisierte Tagesergebnis verwendet dasselbe Fill-Journal und ist bei
+unvollständiger Abdeckung nicht verfügbar. Eine offene Position wird getrennt
+mit ihrer Wiener Bewertungszeit angezeigt. Der beobachtete Drawdown verwendet
+höchstens 96 Bewertungen desselben Wiener Tages, jeweils an den vollständigen
+Git-SHA des Quelldatensnapshots gebunden. Bei sinkendem kumulativem
+`closedCount` beginnt eine neue Serie; ein neuer Wiener Tag beginnt ebenfalls
+eine neue Serie. Bei weniger als zwei verschiedenen Bewertungen ist der
+Drawdown ausdrücklich nicht verfügbar. Anzahl der Bewertungen und größte
+Bewertungslücke sind sichtbar; der begrenzte Beobachtungswert wird damit nicht
+als Intrabar- oder Allzeit-Risikomaß dargestellt.

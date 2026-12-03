@@ -11,7 +11,7 @@ def fetch(repo, run):
     api = f"repos/{repo}/contents"
     listing = json.loads(run([api + "?ref=paper-dashboard-data"]))
     if not any(item.get("name") == "short-radar.json" for item in listing):
-        return None, "", ""
+        return None, "", "", ""
     commits = json.loads(run([f"repos/{repo}/commits?sha=paper-dashboard-data"
                               "&path=short-radar.json&per_page=1"]))
     commit = commits[0]
@@ -25,20 +25,21 @@ def fetch(repo, run):
     if not isinstance(json.loads(raw), dict):
         raise ValueError("radar state must be an object")
     stamp = datetime.fromisoformat(commit["commit"]["committer"]["date"].replace("Z", "+00:00"))
-    return raw, sha, str(int(stamp.timestamp() * 1000))
+    return raw, sha, str(int(stamp.timestamp() * 1000)), revision
 
 
 def main():
     def run(args):
         return subprocess.check_output(["gh", "api", *args])
 
-    raw, sha, published = fetch(os.environ["GITHUB_REPOSITORY"], run)
+    raw, sha, published, revision = fetch(os.environ["GITHUB_REPOSITORY"], run)
     if raw is not None:
         Path("prior.json").write_bytes(raw)
     elif Path("prior.json").exists():
         raise ValueError("unexpected local prior without remote radar state")
     Path("prior.sha").write_text(sha)
     Path("prior-published-ms").write_text(published)
+    Path("prior-commit-sha").write_text(revision)
 
 
 if __name__ == "__main__":
