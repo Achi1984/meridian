@@ -34,3 +34,10 @@ class ChannelPaperTest(unittest.TestCase):
         self.tick(DAY+WINDOW, 99., 100.)
         self.assertNotIn("position", self.state)
         self.assertEqual(self.state["status"], "entry_window_missed")
+
+    def test_archived_old_trade_closes_without_same_day_reversal(self):
+        self.tick(DAY+10, 99., 100.)
+        quote = dict(bid=90., ask=91., at=2*DAY+10, observedAt=2*DAY+10)
+        apply(self.state, 2*DAY, (-1, 1, 2.), quote, 2*DAY+9, allow_entries=False)
+        self.assertEqual(self.state["closed"], 1)
+        self.assertNotIn("position", self.state)

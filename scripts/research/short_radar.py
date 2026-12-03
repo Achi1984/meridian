@@ -95,9 +95,6 @@ def measure(symbol, alerts):
     active = [a for a in active if not a.get("complete")]
     if not active:
         return
-    rows = read("market/history-candles", instId=symbol, bar="15m", limit=100)
-    bars = {int(r[0]):tuple(map(float,r[1:5])) for r in rows if r[-1]=="1"}
-    quote = book(symbol,max(a["detectedAt"] for a in active))
     minute = 60_000
     minute_bars = {}
     existing = [arm["entry"]["observedAt"] for a in active for arm in
@@ -113,16 +110,9 @@ def measure(symbol, alerts):
         minute_bars.update({int(r[0]):tuple(map(float,r[1:5])) for r in rows if r[-1]=="1"})
         cursor = oldest
     for a in active:
-        direct = a.setdefault("direct", dict(entry=quote))
-        retest = a.setdefault("retest", {})
-        if "entry" not in retest and not retest.get("missed"):
-            first = (direct["entry"]["observedAt"]+BAR-1)//BAR*BAR
-            deadline = direct["entry"]["observedAt"] + 4*3600000
-            if quote["observedAt"] > deadline:
-                retest.update(missed=True)
-            elif any(t >= first and t+BAR <= quote["at"] and h >= a["brokenLow"] > c
-                     for t, (_,h,_,c) in bars.items()):
-                retest.update(entry=quote)
+        # These legacy horizons still mature for entries sampled before the archive.
+        direct = a.get("direct", {})
+        retest = a.get("retest", {})
         for arm in (direct,retest):
             if "entry" not in arm:
                 continue
@@ -149,8 +139,8 @@ def measure(symbol, alerts):
                     shortMovePct=100*(1-close/price), adversePct=max(0,100*(high/price-1)),
                     entryMinuteAmbiguous=ambiguous, stopped=None if ambiguous else stopped is not None,
                     modelPnlBeforeFundingUSDT=None if ambiguous else size*((price-exit_price)-.0008*(price+exit_price)))
-        a["complete"] = "240" in direct.get("minutes",{}) and (
-            retest.get("missed",False) or "240" in retest.get("minutes",{}))
+        a["complete"] = all("entry" not in arm or "240" in arm.get("minutes", {})
+                            for arm in (direct, retest))
 
 
 PANEL = ("BTC", "ETH", "SOL", "XRP", "DOGE", "ADA", "AVAX", "LINK")
@@ -381,54 +371,25 @@ def apply_day_quote(bot, direction, end, quote):
     mark_day_position(pos, sign, price, stamp)
 
 
-def slow_short(arm, end, btc, quote):
-    previous = arm.get("cursor")
-    if previous is not None and end <= previous:
+def update_open_slow_short(arm, end, quote):
+    if end <= arm.get("cursor", -1):
         return
     arm["cursor"] = end
-    if previous != end-BAR or not btc:
-        arm.pop("rebound", None)
-    pos = arm.get("position")
-    if pos:
-        if not quote:
-            return
-        price, stamp = quote["ask"], quote["observedAt"]
-        reason = ("stop" if price >= pos["stop"] else "target" if price <= pos["target"]
-                  else "timeout" if stamp-pos["observedAt"] >= 16*BAR else None)
-        if reason:
-            day_exit(arm, pos, 1, price, stamp, reason)
-        else:
-            pos.update(markAt=stamp, markPrice=price, openPnlBeforeFundingUSDT=
-                       pos["quantity"]*(pos["entry"]-price-DAY_FEE*(pos["entry"]+price)))
+    if not quote:
         return
-    if not btc or "decliningHighs" not in btc:
-        return
-    setup = arm.get("rebound")
-    if setup and end-setup["at"] > 4*BAR:
-        arm.pop("rebound")
-        setup = None
-    if setup:
-        setup["high"] = max(setup["high"], btc["high"])
-        if setup["high"] >= setup["ceiling"]:
-            arm.pop("rebound")
-            return
-        if btc["close"] < setup["level"]:
-            arm.pop("rebound")
-            if not quote or not end <= quote["observedAt"] < end+BAR:
-                return
-            entry = quote["bid"]
-            stop = setup["high"] + 0.1
-            risk = stop-entry
-            if not 0 < risk < entry/3:
-                return
-            apply_day_quote(arm, "short", end, quote)
-            arm["position"].update(stop=stop, target=entry-3*risk, setup=setup["at"])
-    elif btc["decliningHighs"] and btc["high"] < btc["ceiling"] and btc["close"] > btc["previous"]:
-        arm["rebound"] = dict(at=end, level=btc["priorLow"], high=btc["high"], ceiling=btc["ceiling"])
+    pos = arm["position"]
+    price, stamp = quote["ask"], quote["observedAt"]
+    reason = ("stop" if price >= pos["stop"] else "target" if price <= pos["target"]
+              else "timeout" if stamp-pos["observedAt"] >= 16*BAR else None)
+    if reason:
+        day_exit(arm, pos, 1, price, stamp, reason)
+    else:
+        pos.update(markAt=stamp, markPrice=price, openPnlBeforeFundingUSDT=
+                   pos["quantity"]*(pos["entry"]-price-DAY_FEE*(pos["entry"]+price)))
 
 
 def compare_entries(state, end, direction, btc):
-    """Prospective paired BTC episodes. Observe once per confirmed quarter hour."""
+    """Keep the BTC quote journal and run existing comparison positions to exit."""
     study = state.setdefault("entryComparison", {})
     previous = study.get("cursor")
     if previous is not None and end <= previous:
@@ -436,57 +397,23 @@ def compare_entries(state, end, direction, btc):
     journal = study.setdefault("journal", [])
     if previous is not None and end > previous + BAR:
         journal.append(dict(status="missed", first=previous+BAR, last=end-BAR))
-        study.pop("episode", None)
-        study.pop("lastImpulse", None)
     study["cursor"] = end
     decided = int(time.time()*1000)
     try:
         quote = book("BTC-USDT-SWAP", max(end, decided - 10_000))
     except Exception:
         quote = None
-    slow_short(study.setdefault("slowShort", dict(closedCount=0, realizedBeforeFundingUSDT=0)),
-               end, btc, quote if quote and quote["at"] >= decided else None)
+    slow = study.get("slowShort", {})
+    if slow.get("position"):
+        update_open_slow_short(slow, end, quote if quote and quote["at"] >= decided else None)
     record = dict(close=end, decidedAt=decided, breadth=direction, btc=btc, quote=quote)
     journal.append(record)
     del journal[:-672]
-    impulse = None
-    if btc and btc["volumeMultiple"] >= 1.5 and abs(btc["changePct"]) >= 1.0:
-        impulse = "long" if btc["changePct"] > 0 else "short"
-    episode = study.get("episode")
-    if episode and (end > episode["start"] + 4*BAR or not btc or
-                    (impulse and impulse != episode["side"])):
-        episode = None
-        study.pop("episode")
-    if impulse and impulse != study.get("lastImpulse") and not episode:
-        episode = dict(start=end, side=impulse, pulled=False, attempted=[])
-        study["episode"] = episode
-    study["lastImpulse"] = impulse
-    triggers = []
-    if episode:
-        side = episode["side"]
-        record.update(setup=episode["start"], side=side)
-        if direction == side:
-            triggers.append("breadth")
-        change = (btc["close"] - btc["previous"]) * (1 if side == "long" else -1)
-        if end > episode["start"]:
-            if change < 0:
-                episode["pulled"] = True
-            elif change > 0 and episode["pulled"] and btc["renewedVolume"]:
-                triggers.append("pullback")
     for name in ("breadth", "pullback"):
-        arm = study.setdefault(name, dict(closedCount=0, realizedBeforeFundingUSDT=0))
-        triggered = name in triggers and name not in episode["attempted"]
-        if triggered:
-            episode["attempted"].append(name)
+        arm = study.get(name, {})
         position = arm.get("position")
-        if triggered:
-            record[name] = ("occupied" if position else "noQuote" if not quote else
-                            "late" if quote["observedAt"]-end >= BAR else "entered")
         if quote and position:
             apply_day_quote(arm, position["side"], end, quote)
-        elif triggered and record[name] == "entered":
-            apply_day_quote(arm, episode["side"], end, quote)
-            arm["position"]["setup"] = episode["start"]
 
 
 def market_trend(state, end):
@@ -521,7 +448,7 @@ def market_trend(state, end):
     if active is False:
         state["enteredThisEpisode"] = False
     position = state.get("position")
-    if not position and (not active or state.get("enteredThisEpisode")):
+    if not position:
         return state
     try:
         quote = book("BTC-USDT-SWAP", end)
@@ -530,26 +457,22 @@ def market_trend(state, end):
         return state
     state["quoteStatus"] = "available"
     stamp = quote["observedAt"]
-    if position:
-        entry, ask = position["bid"], quote["ask"]
-        pnl = 100*((entry-ask)-0.0008*(entry+ask))/entry
-        position.update(markAt=stamp, markPnlBeforeFundingUSDT=pnl)
-        reason = None
-        if ask >= entry*1.01:
-            reason = "stop"
-        elif ask <= entry*0.97:
-            reason = "target"
-        elif stamp-position["observedAt"] >= 16*BAR:
-            reason = "timeout"
-        if reason:
-            trade = dict(**position, exitAsk=ask, exitReason=reason)
-            state["trades"] = (state.get("trades", [])+[trade])[-100:]
-            state["closedCount"] = state.get("closedCount", 0)+1
-            state["realizedBeforeFundingUSDT"] = state.get("realizedBeforeFundingUSDT", 0)+pnl
-            state.pop("position")
-    elif stamp-end < BAR:
-        state.update(position=dict(bid=quote["bid"], observedAt=stamp, signalClose=end),
-                     enteredThisEpisode=True)
+    entry, ask = position["bid"], quote["ask"]
+    pnl = 100*((entry-ask)-0.0008*(entry+ask))/entry
+    position.update(markAt=stamp, markPnlBeforeFundingUSDT=pnl)
+    reason = None
+    if ask >= entry*1.01:
+        reason = "stop"
+    elif ask <= entry*0.97:
+        reason = "target"
+    elif stamp-position["observedAt"] >= 16*BAR:
+        reason = "timeout"
+    if reason:
+        trade = dict(**position, exitAsk=ask, exitReason=reason)
+        state["trades"] = (state.get("trades", [])+[trade])[-100:]
+        state["closedCount"] = state.get("closedCount", 0)+1
+        state["realizedBeforeFundingUSDT"] = state.get("realizedBeforeFundingUSDT", 0)+pnl
+        state.pop("position")
     return state
 
 
@@ -602,17 +525,18 @@ def report(previous):
     now = int(time.time()*1000)
     end = now//BAR*BAR
     trend = market_trend(previous.get("marketTrend", {}), end)
+    policy = dict(active=["marketTrend.daytrader"], otherPaperEntries="archived",
+                  since=previous.get("entryPolicy", {}).get("since", now))
     try:
         symbols = universe()
     except Exception as exc:
-        result = dict(previous, asOf=now, marketTrend=trend, universeError=type(exc).__name__)
-        advance_short_comparison(result, previous, [], end, {"universe": type(exc).__name__})
+        result = dict(previous, asOf=now, marketTrend=trend, entryPolicy=policy, universeError=type(exc).__name__)
+        advance_short_comparison(result, previous, [], end, {"universe": type(exc).__name__}, exits_only=True)
         return result
     cursors = previous.get("cursors", {})
     alerts = {(a["instrument"],a["closedAt"]):a for a in previous.get("alerts", [])
               if a["closedAt"] > end-30*96*BAR}
     errors = {}
-    new_alerts = []
     def check(symbol):
         first = max(end-96*BAR, min(cursors.get(symbol,end-4*BAR),end))
         return scan(symbol,first,end)
@@ -624,7 +548,6 @@ def report(previous):
                     key = (symbol, a["closedAt"])
                     if key not in alerts:
                         alerts[key] = a
-                        new_alerts.append(a)
                 cursors[symbol] = end
             except Exception as exc:
                 errors[symbol] = type(exc).__name__
@@ -640,9 +563,9 @@ def report(previous):
                 job.result()
             except Exception as exc:
                 outcome_errors[symbol] = type(exc).__name__
-    result = dict(marketTrend=trend, outcomeUnavailable=outcome_errors, asOf=now, symbols=symbols, cursors={s:cursors[s] for s in symbols if s in cursors},
+    result = dict(marketTrend=trend, entryPolicy=policy, outcomeUnavailable=outcome_errors, asOf=now, symbols=symbols, cursors={s:cursors[s] for s in symbols if s in cursors},
                   unavailable=errors, alerts=sorted(alerts.values(),key=lambda a:a["closedAt"]))
-    advance_short_comparison(result, previous, new_alerts, end, errors)
+    advance_short_comparison(result, previous, [], end, errors, exits_only=True)
     return result
 
 
@@ -663,7 +586,7 @@ if __name__ == "__main__":
         raise SystemExit("unknown arguments")
     from pump_reversal import report as pump_report
     from btc_channel_forward import observe as observe_channel
-    channel = observe_channel(previous.get("dailyChannel"), book)
+    channel = observe_channel(previous.get("dailyChannel"), book, allow_entries=False)
     result = report(previous)
     result["dailyChannel"] = channel
     trend = result["marketTrend"]
@@ -677,5 +600,5 @@ if __name__ == "__main__":
         observed = old["observed"] + int(end > old["last"])
     result["quarterCoverage"] = dict(since=start, last=end, observed=observed,
                                       expected=(end-start)//BAR+1)
-    result["pumpReversal"] = pump_report(previous.get("pumpReversal", {}), result["marketTrend"]["closedAt"])
+    result["pumpReversal"] = pump_report(previous.get("pumpReversal", {}), result["marketTrend"]["closedAt"], allow_entries=False)
     print(json.dumps(result, allow_nan=False))

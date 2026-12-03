@@ -11,6 +11,8 @@ from okx_demo_round_trip import SIZE, ORDER
 from okx_filter_demo import funding_between_orders, quote, read_order
 
 FRAMES = {"4H": 240, "1H": 60, "30m": 30, "15m": 15}
+ACTIVE_FRAME = "15m"
+ARCHIVED = "Archiviert – keine neuen Einstiege"
 FEE = D(".0005")
 RESOURCE = "repos/Achi1984/meridian/contents/fib-demo.json"
 BRANCH = "paper-dashboard-data"
@@ -318,6 +320,8 @@ def reconcile(keys, trade):
 
 
 def execute(keys, journal, trade, price):
+    if trade["frame"] != ACTIVE_FRAME:
+        raise ValueError(ARCHIVED)
     cid="MerFib"+trade["frame"]+str(trade["bar"])
     order=dict(id=cid,frame=trade["frame"],side=trade["side"],state="reserved",bar=trade["bar"],
                stop=trade["stop"],target=trade["target"],reservedAt=int(time.time()*1000))
@@ -371,6 +375,8 @@ def scan(keys, journal):
             data["valuation"] = {"price": str(bars[-1][4]), "closeMs": ts + interval,
                                  "sizeBTC": str(SIZE), "feeRate": str(FEE)}
         if data["frames"].get(frame,{}).get("bar")==ts:
+            if frame != ACTIVE_FRAME:
+                data["frames"][frame]["decision"] = ARCHIVED
             continue
         previous=data["frames"].get(frame,{})
         gap=scan_gap(previous.get("bar"),bars,interval,tick)
@@ -382,18 +388,21 @@ def scan(keys, journal):
         last_gap=gap or previous.get("lastScanGap")
         if last_gap:
             data["frames"][frame]["lastScanGap"]=last_gap
+        if frame != ACTIVE_FRAME:
+            current["decision"] = ARCHIVED
+            continue
         if setup and not any(t["frame"]==frame and t["state"]=="open" for t in data["paper"]):
             trade=dict(**setup,frame=frame,bar=ts,next=ts+interval,state="open",
                        breakEven1R={"state":"open","armed":False})
             trade["higherTrendPass"] = trend_filter_passes(bars, frame, setup["side"])
-            if frame == "30m":
-                trade["fourBarExit"] = {"state":"open"}
             data["paper"].append(trade)
     for trade in data["demo"]:
         if trade["state"] in ("reserved","filled"):
             reconcile(keys,trade)
             journal.save()
     for trade in reversed(data["paper"]):
+        if trade["frame"] != ACTIVE_FRAME:
+            continue
         observation=data["frames"][trade["frame"]]
         if observation["bar"] != trade["bar"] or trade["state"] != "open":
             continue
@@ -417,8 +426,7 @@ def scan(keys, journal):
     check(keys)
     rows=get("/api/v5/market/candles",keys,instId=INSTRUMENT,bar="15m",limit="4")
     book,bid,ask=quote(keys)
-    # Preserve the original longer-frame priority when multiple frames qualify.
-    for trade in sorted(candidates,key=lambda t: -FRAMES[t["frame"]]):
+    for trade in candidates:
         price=ask if trade["side"]=="buy" else bid
         if "firstEntryQuote" not in trade:
             trade["firstEntryQuote"] = {"time": int(book["ts"]), "bid": str(bid), "ask": str(ask)}

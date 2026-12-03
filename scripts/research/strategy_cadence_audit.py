@@ -13,11 +13,9 @@ from urllib.request import Request, urlopen
 ROOT = Path(__file__).resolve().parents[2]
 API = "https://api.github.com/repos/Achi1984/meridian"
 REPORTS = {
-    "btc-grid-paper": "btc-grid-paper",
+    "short-radar": "short-radar",
     "btc-compound-paper": "btc-compound-paper",
     "okx-fib-demo": "fib-demo",
-    "okx-short-filter": "okx-filter-demo",
-    "okx-rejection-paper": "okx-rejection-paper",
 }
 
 
@@ -65,11 +63,9 @@ def expected(name, start, end):
 
 
 STRATEGY_STEPS = {
-    "btc-grid-paper": "Evaluate fixed paper cohort",
+    "short-radar": "Observe consecutive quarter-hour closes and publish each sample",
     "btc-compound-paper": "Advance and publish both paired accounts",
     "okx-fib-demo": "Scan four timeframes and reconcile demo receipts",
-    "okx-short-filter": "Run the paired BTC demo pilot",
-    "okx-rejection-paper": "Evaluate fixed paper cohort",
 }
 
 
@@ -190,6 +186,8 @@ def inspect(name, start, end):
             break
     summary["observedOperation"] = measured_slots(summary["slots"], previous, runs)
     blob = read("/contents/" + REPORTS[name] + ".json", ref="paper-dashboard-data")
+    if blob.get("encoding") == "none":
+        blob = read("/git/blobs/" + blob["sha"])
     data = json.loads(base64.b64decode(blob["content"]))
     summary["latestReport"] = {"asOf": data["asOf"], "blob": blob["sha"],
                              "relativeToWindow": report_window(data["asOf"], start, end)}
@@ -199,8 +197,10 @@ def inspect(name, start, end):
     elif name == "btc-compound-paper":
         summary["latestReport"]["nextBar"] = data["cursor"]
         summary["latestReport"]["decisions"] = {k:v.get("decision") for k,v in data["bots"].items()}
-    elif name == "btc-grid-paper":
-        summary["latestReport"]["evaluatedBars"] = data["bars"]
+    elif name == "short-radar":
+        primary = data["marketTrend"]["daytrader"]
+        summary["latestReport"]["closedTrades"] = primary.get("closedCount")
+        summary["latestReport"]["signal"] = primary.get("signal")
     return summary
 
 

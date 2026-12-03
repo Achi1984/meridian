@@ -9,7 +9,7 @@ class CadenceTests(unittest.TestCase):
     def test_intervals_in_full_day(self):
         start = at("2026-11-28T19:30:00Z")
         end = start + timedelta(days=1)
-        for name, count in [("okx-fib-demo",96),("btc-compound-paper",24),("okx-rejection-paper",6)]:
+        for name, count in [("okx-fib-demo",96),("btc-compound-paper",24),("short-radar",96)]:
             self.assertEqual(len(list(expected(name,start,end))), count)
 
     def test_does_not_credit_a_manual_success_or_double_count_a_slot(self):
@@ -59,15 +59,15 @@ class CadenceTests(unittest.TestCase):
         created="2026-11-28T20:09:44Z"
         rerun=dict(id=12,event="schedule",created_at=created,run_attempt=2,conclusion="success")
         first=dict(status="completed",conclusion="failure",run_started_at=created)
-        step=dict(name=audit.STRATEGY_STEPS["okx-short-filter"],started_at="2026-11-28T20:09:50Z",
+        step=dict(name=audit.STRATEGY_STEPS["short-radar"],started_at="2026-11-28T20:09:50Z",
                   completed_at="2026-11-28T20:09:54Z",conclusion="failure")
         jobs={"jobs":[dict(started_at="2026-11-28T20:09:46Z",steps=[step])]}
         with patch.object(audit,"read",side_effect=[first,jobs]) as read:
-            original=audit.original_schedule("okx-short-filter",rerun)
+            original=audit.original_schedule("short-radar",rerun)
         self.assertEqual(read.call_args_list[1].args[0],"/actions/runs/12/attempts/1/jobs")
         result=classify([at("2026-11-28T19:17:00Z")],[original])
         row=result["slots"][0]["runs"][0]
         self.assertEqual(result["withSuccessfulSchedule"],0)
         self.assertEqual((row["estimatedTriggerSeconds"],row["jobWaitSeconds"],row["strategySeconds"]),(3164,2,4))
         with patch.object(audit,"read",side_effect=OSError("unavailable")):
-            self.assertEqual(audit.original_schedule("okx-short-filter",rerun)["status"],"unknown")
+            self.assertEqual(audit.original_schedule("short-radar",rerun)["status"],"unknown")

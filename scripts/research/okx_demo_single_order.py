@@ -1,10 +1,10 @@
-"""One minimum-size OKX demo order. Subsequent runs only reconcile the same intent."""
+"""Reconcile and, if necessary, cancel the existing single demo order."""
 import json
 import os
 import time
-from decimal import Decimal, ROUND_DOWN
+from decimal import Decimal
 
-from okx_demo_preflight import INSTRUMENT, NAMES, PreflightError, VenueError, check, get, request
+from okx_demo_preflight import INSTRUMENT, NAMES, PreflightError, get, request
 
 CLIENT_ID = "MeridianBTCdemo20261128A"
 SIZE = "0.0001"
@@ -38,43 +38,8 @@ def cancel_and_check(credentials):
     raise PreflightError("terminal order state unconfirmed; reconcile the same client ID")
 
 
-def run(credentials, submit):
-    if submit:
-        try:
-            existing = get(ORDER, credentials, **IDENTITY)
-        except VenueError as error:
-            if error.code != "51603":
-                raise
-        else:
-            if not existing:
-                raise PreflightError("ambiguous lookup before placement")
-            return run(credentials, False)
-        contract = check(credentials)
-        book, = get("/api/v5/market/books", credentials, instId=INSTRUMENT, sz="1")
-        bid = Decimal(book["bids"][0][0])
-        ask = Decimal(book["asks"][0][0])
-        tick = Decimal(contract["tickSz"])
-        if not 0 <= time.time() * 1000 - int(book["ts"]) <= 5000 or not 0 < tick < bid < ask:
-            raise PreflightError("order book stale or invalid")
-        price = (bid * Decimal("0.995") / tick).to_integral_value(rounding=ROUND_DOWN) * tick
-        if not 0 < price < bid:
-            raise PreflightError("invalid passive price")
-        payload = dict(IDENTITY, tdMode="cross", side="buy", ordType="post_only",
-                       sz=SIZE, px=format(price, "f"))
-        print(f"Single demo intent {CLIENT_ID}, size={SIZE}, limit={price}", flush=True)
-        try:
-            order_id = post(ORDER, payload, credentials, int(time.time() * 1000) + 5000)
-            print(f"Demo placement acknowledged: {order_id}", flush=True)
-        except Exception as error:
-            print(f"Demo placement failed: {error}", flush=True)
-            try:
-                cancel_and_check(credentials)
-            finally:
-                check(credentials)
-            raise
-        final = cancel_and_check(credentials)
-    else:
-        final = cancel_and_check(credentials)
+def run(credentials):
+    final = cancel_and_check(credentials)
     positions = get("/api/v5/account/positions", credentials, instId=INSTRUMENT)
     pending = get("/api/v5/trade/orders-pending", credentials, instId=INSTRUMENT)
     balances, = get("/api/v5/account/balance", credentials, ccy="USDC")
@@ -89,6 +54,4 @@ if __name__ == "__main__":
     credentials = tuple(os.environ[name] for name in NAMES)
     if not all(credentials):
         raise SystemExit("demo credentials missing")
-    # Run 4 was rejected. Authorize one retest after the owner updated asset permissions.
-    submit = (os.environ.get("GITHUB_RUN_NUMBER"), os.environ.get("GITHUB_RUN_ATTEMPT")) == ("5", "1")
-    run(credentials, submit)
+    run(credentials)

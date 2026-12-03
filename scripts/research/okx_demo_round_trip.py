@@ -2,7 +2,7 @@
 import json
 import os
 import time
-from decimal import Decimal, ROUND_UP
+from decimal import Decimal
 
 from okx_demo_preflight import INSTRUMENT, NAMES, PreflightError, VenueError, check, get, request
 
@@ -36,6 +36,8 @@ def await_terminal(keys, client_id, side):
 
 
 def submit(keys, client_id, **fields):
+    if fields.get("reduceOnly") is not True or fields.get("side") != "sell":
+        raise PreflightError("archived round trip only accepts reduce-only exits")
     data = dict(instId=INSTRUMENT, clOrdId=client_id, sz=str(SIZE), tdMode="cross", **fields)
     try:
         ack, = request("POST", ORDER, keys, json.dumps(data, separators=(",", ":")),
@@ -68,22 +70,11 @@ def verify_position(keys, expected):
     raise PreflightError(f"position mismatch, expected {expected}, observed {actual}")
 
 
-def run(keys, allow_entry, entry_id=ENTRY, exit_id=EXIT):
+def run(keys, entry_id=ENTRY, exit_id=EXIT):
     entry = lookup(keys, entry_id, "buy")
     close = lookup(keys, exit_id, "sell")
     if entry is None:
-        if not allow_entry or close is not None:
-            raise PreflightError("no recoverable entry")
-        contract = check(keys)
-        book, = get("/api/v5/market/books", keys, instId=INSTRUMENT, sz="1")
-        bid, ask = Decimal(book["bids"][0][0]), Decimal(book["asks"][0][0])
-        if not 0 <= time.time() * 1000 - int(book["ts"]) <= 5000 or not 0 < bid <= ask <= bid * Decimal("1.002"):
-            raise PreflightError("stale or wide demo market")
-        tick = Decimal(contract["tickSz"])
-        limit = (ask * Decimal("1.001") / tick).to_integral_value(rounding=ROUND_UP) * tick
-        if limit * SIZE > 10:
-            raise PreflightError("entry exceeds 10 USD demo notional cap")
-        entry = submit(keys, entry_id, side="buy", ordType="ioc", px=format(limit, "f"))
+        raise PreflightError("archived pilot has no recoverable entry")
     elif entry["state"] not in ("filled", "canceled"):
         entry = await_terminal(keys, entry_id, "buy")
     if Decimal(entry["accFillSz"]) != SIZE:
@@ -116,5 +107,4 @@ def run(keys, allow_entry, entry_id=ENTRY, exit_id=EXIT):
 
 if __name__ == "__main__":
     keys = tuple(os.environ[name] for name in NAMES)
-    allow_entry = (os.environ.get("GITHUB_RUN_NUMBER"), os.environ.get("GITHUB_RUN_ATTEMPT")) == ("1", "1")
-    run(keys, allow_entry)
+    run(keys)

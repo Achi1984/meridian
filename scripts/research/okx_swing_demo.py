@@ -1,22 +1,21 @@
-"""Run one signal-driven BTC X-Perp round trip in the EEA demo account."""
+"""Manage the existing BTC swing campaign in the EEA demo account."""
 import base64
 import json
 import os
 import time
 from datetime import date, datetime, timezone
-from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR
+from decimal import Decimal
 from pathlib import Path
 import sys
 from subprocess import run as run_process
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "spot-paper-advisor"))
 from okx_swing_observation import DAY_MS, SPOT, observe
-from okx_demo_preflight import INSTRUMENT, NAMES, PreflightError, VenueError, check, get, request
-from okx_demo_round_trip import ORDER, SIZE, position, verify_position
+from okx_demo_preflight import INSTRUMENT, NAMES, PreflightError, VenueError, get, request
+from okx_demo_round_trip import ORDER, SIZE, verify_position
 
 ENTRY = "MerSwing20261128In"
 EXIT = "MerSwing20261128Out"
-LAST_ENTRY = date(2026, 12, 1)
 LAST_HOLD = date(2026, 12, 4)
 
 
@@ -40,6 +39,8 @@ def order(keys, client_id):
 
 
 def place(keys, client_id, **fields):
+    if client_id != EXIT or fields.get("reduceOnly") is not True:
+        raise PreflightError("archived swing pilot only accepts its reduce-only exit")
     body = dict(instId=INSTRUMENT, tdMode="cross", sz=str(SIZE), clOrdId=client_id, **fields)
     ack, = request("POST", ORDER, keys, json.dumps(body, separators=(",", ":")),
                    int(time.time() * 1000) + 5000)
@@ -50,29 +51,6 @@ def place(keys, client_id, **fields):
     if row is None:
         raise PreflightError("accepted order unavailable for reconciliation")
     return row
-
-
-def entry_price(book, tick, side, now_ms):
-    bid, ask = (Decimal(book[key][0][0]) for key in ("bids", "asks"))
-    if not 0 <= now_ms - int(book["ts"]) <= 5000 or not 0 < bid <= ask <= bid * Decimal("1.002"):
-        raise PreflightError("stale or wide demo book")
-    if ask * Decimal("1.001") * SIZE > 10:
-        raise PreflightError("minimum contract exceeds pilot budget")
-    price = ask * Decimal("1.001") if side == "buy" else bid * Decimal("0.999")
-    rounding = ROUND_CEILING if side == "buy" else ROUND_FLOOR
-    limit = (price / tick).to_integral_value(rounding=rounding) * tick
-    if max(limit, ask) * SIZE > 10:
-        raise PreflightError("rounded contract exceeds pilot budget")
-    return format(limit, "f")
-
-
-def reserve_entry(signal):
-    # A create-only receipt survives venue history expiry and ambiguous acknowledgements.
-    path = "repos/Achi1984/meridian/contents/okx-swing-demo-20261128-intent.json"
-    content = base64.b64encode(json.dumps(signal).encode()).decode()
-    run_process(["gh", "api", "--silent", "--method", "PUT", path, "-f", "branch=paper-dashboard-data",
-                 "-f", "message=Reserve the single BTC swing demo entry", "-f", "content=" + content],
-                check=True)
 
 
 def run(keys, now, candles):
@@ -87,24 +65,11 @@ def run(keys, now, candles):
         fees = Decimal(entry["fee"]) + Decimal(exit_order["fee"])
         return dict(action="closed", feesUSDC=str(fees),
                     realizedAfterTradingFeesUSDC=str(Decimal(exit_order["pnl"]) + fees))
-    if not entry and os.environ.get('OKX_SWING_MANAGE_ONLY') == '1':
-        return dict(action='pilot superseded')
-    if not entry and today > LAST_ENTRY:
-        verify_position(keys, Decimal(0))
-        return dict(action="entry window ended")
+    if not entry:
+        return dict(action="pilot superseded")
     signal = {}
     if today <= LAST_HOLD:
         signal = observe(candles, int(now.timestamp()) // 86400 * DAY_MS)
-    if not entry:
-        check_contract = check(keys)
-        direction = signal["flatStartSignal"]
-        if direction == "FLAT":
-            return dict(**signal, action="wait")
-        side = "buy" if direction == "LONG" else "sell"
-        book, = get("/api/v5/market/books", keys, instId=INSTRUMENT, sz="1")
-        price = entry_price(book, Decimal(check_contract["tickSz"]), side, time.time() * 1000)
-        reserve_entry(signal)
-        entry = place(keys, ENTRY, side=side, ordType="ioc", px=price)
     if Decimal(entry["accFillSz"]) == 0:
         verify_position(keys, Decimal(0))
         return dict(**signal, action="entry unfilled")

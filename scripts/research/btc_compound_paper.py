@@ -102,7 +102,7 @@ def trail(history,t,sign):
             else min(b[2] for b in window[1:])+3*atr)
 
 
-def step(bot, history, t, sign, rate, funding_known=True, observed_at=None, protect_gain=False):
+def step(bot, history, t, sign, rate, funding_known=True, observed_at=None, protect_gain=False, *, allow_entry=True):
     o,h,l,c = history[t]
     p = bot["position"]
     opened = None
@@ -111,6 +111,8 @@ def step(bot, history, t, sign, rate, funding_known=True, observed_at=None, prot
         if not funding_known:
             p.setdefault("unverifiedFundingHours", []).append(t)
         p["fundingPerBTC"] -= sign*o*rate
+    elif not allow_entry:
+        reason = "Archiviert – keine neuen Einstiege"
     else:
         stop, reason = setup(history,t,sign)
         entry = o*(1+sign*SLIP)
@@ -307,7 +309,7 @@ def main():
             bot = report["bots"][side]
             rate, known = funding_for_hour(t, rates, schedules) if bot["position"] else (0., True)
             observed_at = int(time.time()*1000)
-            opened = step(bot,bars,t,sign,rate,known,observed_at=observed_at)
+            opened = step(bot,bars,t,sign,rate,known,observed_at=observed_at, allow_entry=sign == -1)
             if sign == -1:
                 compare_short_exit(report["shortExitComparison"], bot, opened, bars, t,
                                    rate, known, observed_at)
@@ -315,7 +317,7 @@ def main():
             for name, arm in study["arms"].items():
                 rate, known = funding_for_hour(t, rates, schedules) if arm["position"] else (0., True)
                 step(arm, bars, t, 1, rate, known, observed_at=int(time.time()*1000),
-                     protect_gain=name == "protected")
+                     protect_gain=name == "protected", allow_entry=False)
         report["cursor"] = t+HOUR
     report["fundingSchedules"] = [item for item in schedules if item[1] >= report["cursor"]]
     report["asOf"] = int(time.time()*1000)

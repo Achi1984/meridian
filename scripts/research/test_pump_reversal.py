@@ -32,6 +32,18 @@ class ReversalTest(unittest.TestCase):
         self.assertEqual(event["direct"]["status"],"noQuote")
 
 
+    def test_archived_reversal_closes_open_leg_without_opening_pending_retest(self):
+        bars = [(98,100,96,99,200)]*20 + [(99,100,94,95,500)]
+        quote = dict(observedAt=3*BAR+50, bid=94.8, ask=94.9, bidQty=100, askQty=100)
+        event = dict(start=BAR, cursor=2*BAR, breakAt=2*BAR, stop=110, level=98,
+                     direct=dict(status="open", entry=100, entryAt=2*BAR,
+                                 qty=1, stop=110, target=95))
+        advance(event, bars, 3*BAR, quote, allow_entries=False)
+        self.assertEqual(event["direct"]["reason"], "target")
+        self.assertNotIn("retest", event)
+        self.assertNotIn("twoCloses", event)
+
+
 class RoutingTest(unittest.TestCase):
     def test_route_requires_current_matching_contract_and_price(self):
         from unittest.mock import patch

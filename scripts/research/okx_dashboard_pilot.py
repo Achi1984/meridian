@@ -10,12 +10,10 @@ from okx_demo_round_trip import INSTRUMENT, NAMES, get, run
 
 def main():
     keys = tuple(os.environ[name] for name in NAMES)
-    allow_entry = (os.environ["GITHUB_EVENT_NAME"], os.environ["GITHUB_RUN_NUMBER"],
-                   os.environ["GITHUB_RUN_ATTEMPT"]) == ("push", "1", "1")
     gross = fees = Decimal(0)
     for number in (1, 2):
         prefix = f"MeridianDash2811P{number}"
-        gain, fee = run(keys, allow_entry, prefix + "Buy", prefix + "Sell")
+        gain, fee = run(keys, prefix + "Buy", prefix + "Sell")
         gross += gain
         fees += fee
     balance, = get("/api/v5/account/balance", keys, ccy="USDC")
