@@ -49,6 +49,45 @@ Cooldown and stale-candidate rejection use the actual Git timestamp. A missing
 receipt, failed scan or cold start can reduce coverage. The sidecar only
 observes; it is independent of trading signals, orders and watchlist state.
 
+## Prospective rotating-sample assessment
+
+The scanner can publish `spot-discovery-first-sample.json` alongside
+`spot-discovery.json` and `spot-discovery-state.json.gz` in one expected-head
+commit. It observes only the regular scanner's same-slot sample in ranks
+101–500 or 501–1,000. It makes no extra market or quote requests and does not
+change rotation, priorities or orders.
+
+The decision uses the latest closed candle in that publication and its 12
+immediately preceding, consecutive verified five-minute candles from the
+same route already in that publication's state. It reuses the frozen
+13-candle classifier and a bounded per-ID one-hour cooldown. The compact
+`assessment` reports identity, rank evidence and band, route, bar end, and an
+evidence status such as `no_sample`, `unknown_rank`, `gaps`,
+`ambiguous_identity`, `cooldown`, `no_match` or `provisional`.
+
+The current assessment uses the time of observation. The next publication
+checks each evaluated observation against its originating commit.
+`previousAssessment.firstAvailable` records the origin SHA, commit time and
+original observation time. `receiptCheckedAtMs` is the next scanner's
+observation time. The later artifact's own introducing commit determines when
+that check became public. Only a `confirmed` event is a verified warning.
+A `no_sample` status identifies a missing same-slot attempt marker. The
+evidence text distinguishes a recorded zero attempts from a missing marker.
+
+The receipt must meet the frozen rank, route, interval and candle freshness
+limits, including strict observation-before-publication ordering. A missing
+receipt for a known candidate limits only that asset for its possible
+cooldown window. The observer retains contradictions between overlapping
+sampled histories for the usable 13-candle horizon. A recent move from the
+top 100 into a lower band can leave that asset's prior cooldown unknown.
+The scanner identifies this as `unknown_prior_cooldown` until the window
+expires. No top-100 classifier is run by this companion.
+
+Read the artifact with the scanner snapshot from the same commit, matching
+`observedAt`. Optional payload pressure can leave an older artifact in the
+tree. The sidecar reports observations without implying paper fills, measured
+returns or outcomes.
+
 ## Offline sampled-history comparison (#1933)
 
 `scripts/research/altcoin_sampled_history.py` is an **offline research replay**,

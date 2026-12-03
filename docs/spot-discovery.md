@@ -191,6 +191,15 @@ capped at 900,000 bytes; the high-coverage pilot fixture below now fits without
 removing existing interval fields or changing the report schema. No silent
 baseline reset occurs.
 
+The optional observation-only sampled-history assessment is published at
+`spot-discovery-first-sample.json` with the report and state in that same
+expected-head commit. It uses only the regular scan's selected rank-101–500 or
+rank-501–1,000 asset and the saved five-minute series; it does not request
+additional market data or alter the rotating scanner. Its `observedAt` must
+match the main snapshot. Under payload pressure the scanner keeps the core
+publication and resets the optional observer state; details and evidence
+semantics are in `docs/altcoin-early-warning.md`.
+
 The synthetic 1,000-mapping fixture (including publication slot and production
 coverage metadata) makes 103 requests and produces a 900,800-byte primary
 report before the pilot. With the pilot it makes 104 requests: one additional
