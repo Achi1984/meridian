@@ -357,7 +357,7 @@ and 501–1000.
 
 For each selected original verified OKX-USDT spot route, the workflow makes at
 most one EEA public-instrument identity request and one bounded
-`market/history-candles` request (5m, limit 100); it does not search for another
+`market/history-candles` request (5m, 13–15 bars covering the pinned reference and outcome window); it does not search for another
 market, use another venue or exchange credentials, schedule background runs, or
 send orders. The existing workflow token is used only for contents-read access
 to the pinned GitHub archive. The report cutoff remains the as-of boundary. Only the exact twelve
