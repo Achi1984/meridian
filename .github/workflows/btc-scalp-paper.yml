@@ -5,7 +5,7 @@ on:
     - cron: '6,21,36,51 * * * *'
   push:
     branches: [main]
-    paths: ['scripts/research/btc_scalp_paper.py', 'scripts/research/sample_scalp_timeout.py', 'scripts/research/publish_btc_scalp.py', 'scripts/research/paper_dashboard_git.py', '.github/workflows/btc-scalp-paper.yml']
+    paths: ['scripts/research/btc_scalp_paper.py', 'scripts/research/sample_scalp_timeout.py', 'scripts/research/test_sample_scalp_timeout.py', 'scripts/research/publish_btc_scalp.py', 'scripts/research/paper_dashboard_git.py', 'docs/btc-scalp-forward-observation.md', '.github/workflows/btc-scalp-paper.yml']
 permissions:
   contents: read
 concurrency: btc-scalp-paper
@@ -28,6 +28,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python scripts/research/publish_btc_scalp.py restore
       - run: python -m unittest discover -s scripts/research -p test_scalp_timing.py
+      - run: python -m unittest discover -s scripts/research -p test_sample_scalp_timeout.py
       - run: python scripts/research/btc_scalp_paper.py > replay.json
       - uses: actions/upload-artifact@v4
         with:
