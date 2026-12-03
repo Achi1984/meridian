@@ -16,7 +16,7 @@ import re
 from fib_daytrader_snapshot import (
     number, position_valuation, report_daytrader, timestamp, display_timestamp,
 )
-from btc_daytrader_decision_quote_replay import build_report as decision_quote_report
+from btc_daytrader_decision_quote_replay import calculate_report as decision_quote_report
 
 
 BAR_MS = 15 * 60 * 1000
@@ -289,6 +289,10 @@ def dashboard_report(snapshot, history):
             "valuationCount": distinct_count,
             "unvaluedSnapshots": unknown,
             "largestGapMs": gap,
+            "firstValuationAt": points[0][0] if points else None,
+            "lastValuationAt": points[-1][0] if points else None,
+            "peakAt": interval[0] if interval else None,
+            "troughAt": interval[1] if interval else None,
             "from": interval[0] if interval else None,
             "to": interval[1] if interval else None,
             "campaignRevision": campaign_revision,
@@ -299,8 +303,11 @@ def dashboard_report(snapshot, history):
 
 
 def tp1_forward_comparison(snapshot):
-    digest = input_digest(snapshot)
-    report = decision_quote_report(snapshot, digest[:40], digest)
+    try:
+        report = decision_quote_report(snapshot)
+    except (ValueError, KeyError, TypeError, ArithmeticError, OSError) as exc:
+        # Legacy or malformed optional evidence must not prevent the radar update.
+        return {"status": "unavailable", "reason": type(exc).__name__}
     paired = report["pairedExitSummary"]["paired"]
     counts = report["counts"]
     excluded_trades = 0

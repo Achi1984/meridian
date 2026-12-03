@@ -39,15 +39,33 @@ test('open position shows daily realized PnL, latest valuation time and drawdown
       day:'2026-12-03',realizedBeforeFundingUSDT:'1.25',
       openValuation:{at,pnlBeforeFundingUSDT:'0.4'},
       observedDrawdown:{status:'available',usdt:'0.65',valuationCount:4,
-        largestGapMs:1800000,unvaluedSnapshots:0}
+        firstValuationAt:at-40877,lastValuationAt:at,
+        largestGapMs:40877,unvaluedSnapshots:0}
     }
   };
   const rows=render(t,report);
 
   assert.match(metric(rows,'Tagesergebnis'),/PnL \+1,25 USDT.*realisiert vor Funding/);
   assert.match(metric(rows,'Letzte offene Bewertung'),/PnL \+0,40 USDT.*Stand .*Wien/);
-  assert.match(metric(rows,'Beobachteter Drawdown'),/0,65 USDT.*4 Bewertungen · größte Lücke 30 min/);
+  assert.match(metric(rows,'Beobachteter Drawdown'),
+    /0,65 USDT.*beobachtet 10:14–10:15 · 4 Bewertungen · größte Lücke 41 s/);
   assert.match(metric(rows,'Kumuliert realisiert'),/PnL \+1,75 USDT/);
+});
+
+test('first live publication keeps a genuine zero and shows its Vienna coverage window',t=>{
+  const firstAt=1796323523883,at=1796323564760;
+  const rows=render(t,{
+    marketTrend:{closedAt:at,daytrader:{
+      signal:'neutral',closedCount:5,realizedBeforeFundingUSDT:4.915141562737657
+    }},
+    daytraderDashboard:{day:'2026-12-03',realizedBeforeFundingUSDT:'4.99741580459211176',
+      observedDrawdown:{status:'available',usdt:'0',valuationCount:2,
+        firstValuationAt:firstAt,lastValuationAt:at,largestGapMs:40877}}
+  });
+
+  assert.match(metric(rows,'Tagesergebnis'),/PnL \+5,00 USDT/);
+  assert.match(metric(rows,'Beobachteter Drawdown'),
+    /0,00 USDT.*beobachtet 19:45–19:46 · 2 Bewertungen · größte Lücke 41 s/);
 });
 
 test('closed trade keeps daily result but does not invent an open mark or missing drawdown',t=>{
@@ -59,6 +77,8 @@ test('closed trade keeps daily result but does not invent an open mark or missin
       day:'2026-12-03',realizedBeforeFundingUSDT:'2',
       openValuation:null,
       observedDrawdown:{status:'unavailable',usdt:null,valuationCount:1,
+        firstValuationAt:Date.UTC(2026,11,2,23),
+        lastValuationAt:Date.UTC(2026,11,2,23),
         largestGapMs:null,unvaluedSnapshots:2}
     }
   };
@@ -66,7 +86,8 @@ test('closed trade keeps daily result but does not invent an open mark or missin
 
   assert.match(metric(rows,'Tagesergebnis'),/PnL \+2,00 USDT/);
   assert.match(metric(rows,'Letzte offene Bewertung'),/nicht verfügbar.*Keine offene Bewertung/);
-  assert.match(metric(rows,'Beobachteter Drawdown'),/nicht verfügbar.*1 Bewertungen · größte Lücke nicht verfügbar.*Historie nicht verfügbar/);
+  assert.match(metric(rows,'Beobachteter Drawdown'),
+    /nicht verfügbar.*beobachtet 00:00–00:00 · 1 Bewertung · größte Lücke nicht verfügbar.*Historie nicht verfügbar/);
 });
 
 test('legacy snapshot without dashboard history fails closed for new metrics',t=>{
@@ -77,5 +98,6 @@ test('legacy snapshot without dashboard history fails closed for new metrics',t=
   });
   assert.match(metric(rows,'Tagesergebnis'),/nicht verfügbar/);
   assert.match(metric(rows,'Letzte offene Bewertung'),/nicht verfügbar/);
-  assert.match(metric(rows,'Beobachteter Drawdown'),/nicht verfügbar.*größte Lücke nicht verfügbar/);
+  assert.match(metric(rows,'Beobachteter Drawdown'),
+    /nicht verfügbar.*Beobachtungsfenster nicht verfügbar.*größte Lücke nicht verfügbar/);
 });

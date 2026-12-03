@@ -289,6 +289,13 @@ def _new_daily_side():
 def build_report(document, revision, input_sha256=None):
     if not isinstance(revision, str) or not re.fullmatch(r"[0-9a-f]{40}", revision):
         raise ValueError("revision must be a full lowercase 40-character Git SHA")
+    report = calculate_report(document)
+    report.update(revision=revision, inputSha256=input_sha256)
+    return report
+
+
+def calculate_report(document):
+    """Calculate results directly from captured data, before archive publication."""
     if not isinstance(document, dict):
         raise ValueError("archive input must be a JSON object")
     market, quotes, invalid_quotes, misses, conflicts, journal_rows = _quotes_and_misses(document)
@@ -475,8 +482,6 @@ def build_report(document, revision, input_sha256=None):
     return {
         "study": "btc-daytrader-full-at-tp1-v1",
         "instrument": "OKX BTC-USDT-SWAP",
-        "revision": revision,
-        "inputSha256": input_sha256,
         "asOf": as_of,
         "quoteJournalRows": journal_rows,
         "validQuoteObservations": len(quotes),

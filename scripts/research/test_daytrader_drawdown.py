@@ -121,7 +121,93 @@ class DaytraderDashboardTests(unittest.TestCase):
         self.assertEqual((drawdown["status"], drawdown["usdt"]), ("available", "0.75"))
         self.assertEqual(drawdown["valuationCount"], 2)
         self.assertEqual(drawdown["largestGapMs"], 900_000)
+        self.assertEqual(drawdown["firstValuationAt"], first_at)
+        self.assertEqual(drawdown["lastValuationAt"], latest_at)
+        self.assertEqual(drawdown["peakAt"], first_at)
+        self.assertEqual(drawdown["troughAt"], latest_at)
         self.assertEqual(drawdown["sourceRevisions"], ["1" * 40, "2" * 40])
+
+    def test_first_live_publication_keeps_zero_drawdown_and_40_second_coverage(self):
+        first_at = 1_796_323_523_883
+        latest_at = 1_796_323_564_760
+        trades = [
+            {"remaining": 0, "fills": [
+                {"at": 1_796_013_095_604, "fraction": 1,
+                 "pnlBeforeFundingUSDT": "0.11597565871560729"},
+            ]},
+            {"remaining": 0, "fills": [
+                {"at": 1_796_106_617_041, "fraction": 1,
+                 "pnlBeforeFundingUSDT": "-0.19824990057006256"},
+            ]},
+            {"remaining": 0, "fills": [
+                {"at": 1_796_277_629_233, "fraction": 0.4,
+                 "pnlBeforeFundingUSDT": "0.37399663509601616"},
+                {"at": 1_796_279_425_491, "fraction": 0.6,
+                 "pnlBeforeFundingUSDT": "-0.0766520111048798"},
+            ]},
+            {"remaining": 0, "fills": [
+                {"at": 1_796_292_027_880, "fraction": 0.4,
+                 "pnlBeforeFundingUSDT": "0.7100706093846231"},
+                {"at": 1_796_294_725_734, "fraction": 0.3,
+                 "pnlBeforeFundingUSDT": "0.6213434092914101"},
+                {"at": 1_796_301_024_788, "fraction": 0.3,
+                 "pnlBeforeFundingUSDT": "1.211558366762656"},
+            ]},
+            {"remaining": 0, "fills": [
+                {"at": 1_796_307_324_497, "fraction": 0.4,
+                 "pnlBeforeFundingUSDT": "0.5509522904158127"},
+                {"at": 1_796_311_828_200, "fraction": 0.3,
+                 "pnlBeforeFundingUSDT": "0.7559713776924252"},
+                {"at": 1_796_318_125_348, "fraction": 0.3,
+                 "pnlBeforeFundingUSDT": "0.8501751270540483"},
+            ]},
+        ]
+        first = snapshot(first_at, "4.915141562737657", closed=5)
+        latest = snapshot(latest_at, "4.915141562737657", closed=5)
+        first["marketTrend"]["daytrader"]["trades"] = trades
+        latest["marketTrend"]["daytrader"]["trades"] = trades
+        history = [
+            history_point("473c25c0dbe062509b59f63843a6f5fdbc73e2c7", first),
+            history_point(
+                "2422328f1db6522ffd2766a99d931da32cb3c6798a11f30b18c764086ad00787",
+                latest,
+            ),
+        ]
+
+        result = dashboard_report(latest, history)
+        drawdown = result["observedDrawdown"]
+
+        self.assertEqual(result["realizedBeforeFundingUSDT"], "4.99741580459211176")
+        self.assertEqual((drawdown["status"], drawdown["usdt"]), ("available", "0"))
+        self.assertEqual(drawdown["valuationCount"], 2)
+        self.assertEqual(drawdown["largestGapMs"], 40_877)
+        self.assertEqual(drawdown["firstValuationAt"], first_at)
+        self.assertEqual(drawdown["lastValuationAt"], latest_at)
+
+    def test_full_day_archive_coverage_is_distinct_from_peak_and_trough(self):
+        midnight = millis("2026-12-03T00:00:00")
+        peak_at = millis("2026-12-03T08:00:00")
+        trough_at = millis("2026-12-03T12:00:00")
+        latest_at = millis("2026-12-03T18:30:00")
+        fills = [{"at": midnight, "fraction": 1, "pnlBeforeFundingUSDT": "4.9974"}]
+        samples = [
+            snapshot(midnight, "100", closed=1, fills=fills),
+            snapshot(peak_at, "104", closed=1, fills=fills),
+            snapshot(trough_at, "102.755732", closed=1, fills=fills),
+            snapshot(latest_at, "104.9974", closed=1, fills=fills),
+        ]
+        history = [history_point(f"{index:040x}", sample)
+                   for index, sample in enumerate(samples, 1)]
+
+        result = dashboard_report(samples[-1], history)
+        drawdown = result["observedDrawdown"]
+
+        self.assertEqual(result["realizedBeforeFundingUSDT"], "4.9974")
+        self.assertEqual((drawdown["status"], drawdown["usdt"]), ("available", "1.244268"))
+        self.assertEqual(drawdown["firstValuationAt"], midnight)
+        self.assertEqual(drawdown["lastValuationAt"], latest_at)
+        self.assertEqual((drawdown["peakAt"], drawdown["troughAt"]), (peak_at, trough_at))
+        self.assertEqual((drawdown["from"], drawdown["to"]), (peak_at, trough_at))
 
     def test_closed_trade_daily_realized_pnl_uses_vienna_fill_day(self):
         previous_day = millis("2026-12-02T23:59:50")
@@ -146,6 +232,10 @@ class DaytraderDashboardTests(unittest.TestCase):
         self.assertIsNone(drawdown["usdt"])
         self.assertEqual(drawdown["valuationCount"], 1)
         self.assertIsNone(drawdown["largestGapMs"])
+        self.assertEqual(drawdown["firstValuationAt"], at)
+        self.assertEqual(drawdown["lastValuationAt"], at)
+        self.assertIsNone(drawdown["peakAt"])
+        self.assertIsNone(drawdown["troughAt"])
 
     def test_first_publication_starts_with_one_versioned_observation(self):
         at = millis("2026-12-03T10:00:10")
@@ -318,9 +408,9 @@ class DaytraderDashboardTests(unittest.TestCase):
         self.assertEqual(comparison["sampleSpan"], {"from": None, "to": None})
         self.assertEqual(input_digest(published), input_digest(current))
         rendered = render_with_dashboard(published)
-        self.assertIn("No decision quote journal has been recorded yet.", rendered)
+        self.assertIn("Noch kein Kursjournal", rendered)
         self.assertIn("TP1-Vorwärtsvergleichnicht verfügbar", rendered)
-        self.assertIn("Ausschlüsse: decision_journal_not_recorded 1", rendered)
+        self.assertIn("Ausgeschlossen: 1", rendered)
 
     def test_real_producer_comparison_survives_repeated_publication_and_renders(self):
         current = producer_snapshot()
@@ -341,12 +431,30 @@ class DaytraderDashboardTests(unittest.TestCase):
 
         rendered = render_with_dashboard(second)
         self.assertIn("TP1-Vorwärtsvergleich", rendered)
-        self.assertIn("Long 1 / Short 0 Paare", rendered)
-        self.assertIn("TP1 änderte Exit bei 1 Paaren", rendered)
-        self.assertIn("full-at-TP1 variant minus reference", rendered)
-        self.assertIn("realized before funding", rendered)
-        self.assertIn("Ausschlüsse: keine", rendered)
-        self.assertIn("Stichprobe", rendered)
+        self.assertIn("Paare: 1 Long / 0 Short", rendered)
+        self.assertIn("Abweichender Ausstieg bei TP1: 1", rendered)
+        self.assertIn("Vollausstieg bei TP1 minus gestaffelter Ausstieg", rendered)
+        self.assertIn("vor Funding", rendered)
+        self.assertNotIn("Ausgeschlossen:", rendered)
+        self.assertIn(" Wien", rendered)
+
+    def test_unavailable_optional_evidence_preserves_the_paper_publication(self):
+        current = producer_snapshot()
+        with patch("daytrader_drawdown.decision_quote_report", side_effect=ValueError("bad evidence")):
+            published = publish_dashboard({}, None, current)
+        self.assertEqual(published["daytraderDashboard"]["tp1ForwardComparison"],
+                         {"status": "unavailable", "reason": "ValueError"})
+        self.assertEqual(published["marketTrend"], current["marketTrend"])
+        self.assertEqual(input_digest(published), input_digest(current))
+
+    def test_in_memory_replay_has_no_archive_identity(self):
+        from btc_daytrader_decision_quote_replay import build_report, calculate_report
+        current = producer_snapshot()
+        memory = calculate_report(current)
+        archived = build_report(current, REVISION, "f" * 64)
+        self.assertEqual(archived.pop("revision"), REVISION)
+        self.assertEqual(archived.pop("inputSha256"), "f" * 64)
+        self.assertEqual(archived, memory)
 
     def test_summary_includes_replay_level_exclusions(self):
         current = producer_snapshot()

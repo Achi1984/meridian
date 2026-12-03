@@ -5,6 +5,7 @@ const amount=new Intl.NumberFormat('de-AT',{maximumFractionDigits:6,signDisplay:
 const localTime=new Intl.DateTimeFormat('de-AT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Vienna'});
 const viennaDay=new Intl.DateTimeFormat('de-AT',{timeZone:'Europe/Vienna',year:'numeric',month:'2-digit',day:'2-digit'});
 const clock=new Intl.DateTimeFormat('de-AT',{timeZone:'Europe/Vienna',hour:'2-digit',minute:'2-digit'});
+const gapAmount=new Intl.NumberFormat('de-AT',{maximumFractionDigits:1});
 const phases={planned:'Geplant',running:'Läuft',final:'Beendet'};
 const HOUR=3600000;
 
@@ -15,6 +16,17 @@ function number(value){
 function count(value){
   if(!Number.isSafeInteger(value)||value<0)throw Error('count');
   return value;
+}
+function observedTime(value){
+  if(!Number.isSafeInteger(value))return null;
+  try{return clock.format(value);}catch{return null;}
+}
+function observationGap(value){
+  if(!Number.isFinite(value)||value<0)return 'nicht verfügbar';
+  if(value<1000)return amountFormat.format(value/1000)+' s';
+  if(value<60000)return Math.round(value/1000)+' s';
+  if(value<3600000)return gapAmount.format(value/60000)+' min';
+  return gapAmount.format(value/3600000)+' h';
 }
 function row(name,pnl,currency,detail){
   const div=document.createElement('div');
@@ -32,7 +44,7 @@ function row(name,pnl,currency,detail){
   div.append(title,value,note);
   return div;
 }
-function reportMetric(name,value,currency,detail){
+function reportMetric(name,value,currency,detail,prefix='PnL '){
   const div=document.createElement('div');
   div.className='okx-metric';
   const title=document.createElement('strong');
@@ -43,7 +55,7 @@ function reportMetric(name,value,currency,detail){
   }else{
     const parsed=number(value);
     const formatted=name==='Beobachteter Drawdown'?money.format(parsed):signedMoney.format(parsed);
-    amount.textContent=(name==='Beobachteter Drawdown'?'':'PnL ')+formatted+' '+currency;
+    amount.textContent=(name==='Beobachteter Drawdown'?'':prefix)+formatted+' '+currency;
     amount.title=amountFormat.format(parsed)+' '+currency;
     amount.className=parsed>0?'paper-gain':parsed<0?'paper-loss':'';
   }
@@ -51,6 +63,38 @@ function reportMetric(name,value,currency,detail){
   note.textContent=detail;
   div.append(title,amount,note);
   return div;
+}
+function tp1Metric(comparison){
+  const title='TP1-Vorwärtsvergleich';
+  const empty=()=>reportMetric(title,null,'USDT','Noch keine verwertbare Vergleichsauswertung');
+  if(!comparison||comparison.status==='unavailable')return empty();
+  const status={
+    no_journal_yet:'Noch kein Kursjournal',open_trades:'Position offen',
+    no_completed_forward_trade:'Noch kein abgeschlossener Trade mit Kursjournal',
+    invalid_journal:'Ungültiges Kursjournal',insufficient_forward_evidence:'Kursbelege unvollständig',
+    completed_trades_and_open_trade:'Abgeschlossene und offene Positionen',completed_trades:'Abgeschlossene Positionen'
+  }[comparison.status];
+  const {pairsBySide:pairs,openUnresolved:pending,sampleSpan}=comparison;
+  const counts=[comparison.paired,pairs?.long,pairs?.short,comparison.tp1ChangedExitPairs,
+    pending?.openPositions,pending?.excludedTrades];
+  if(!status||!counts.every(n=>Number.isSafeInteger(n)&&n>=0)||
+    pairs.long+pairs.short!==comparison.paired||comparison.tp1ChangedExitPairs>comparison.paired)return empty();
+  const details=[status,'Paare: '+pairs.long+' Long / '+pairs.short+' Short',
+    'Abweichender Ausstieg bei TP1: '+comparison.tp1ChangedExitPairs];
+  if(pending.openPositions)details.push('Offen: '+pending.openPositions);
+  if(pending.excludedTrades){
+    // Detailed exclusion codes remain available in the published comparison data.
+    details.push('Ausgeschlossen: '+pending.excludedTrades);
+  }
+  const span=[sampleSpan?.from,sampleSpan?.to];
+  if(span.every(t=>Number.isSafeInteger(t)&&Number.isFinite(new Date(t).getTime()))){
+    details.push(localTime.format(span[0])+'–'+localTime.format(span[1])+' Wien');
+  }
+  if(comparison.paired)details.push('Vollausstieg bei TP1 minus gestaffelter Ausstieg, vor Funding');
+  const raw=comparison.differenceUSDT;
+  const difference=comparison.paired&&(typeof raw==='number'||typeof raw==='string'&&raw.trim())&&
+    Number.isFinite(Number(raw))?Number(raw):null;
+  return reportMetric(title,difference,'USDT',details.join(' · '),'Differenz ');
 }
 function demoRows(report){
   const sessions=Object.values(report.sessions);
@@ -391,39 +435,17 @@ export function daytraderRows(report, rows){
   const drawdown=dashboard.observedDrawdown??{};
   const observationCount=Number.isSafeInteger(drawdown.valuationCount)&&drawdown.valuationCount>=0
     ?drawdown.valuationCount:'nicht verfügbar';
-  const gap=Number.isFinite(drawdown.largestGapMs)&&drawdown.largestGapMs>=0
-    ?amountFormat.format(drawdown.largestGapMs/60000)+' min':'nicht verfügbar';
-  const drawdownDetail=observationCount+' Bewertungen · größte Lücke '+gap+
+  const firstAt=observedTime(drawdown.firstValuationAt);
+  const lastAt=observedTime(drawdown.lastValuationAt);
+  const window=firstAt&&lastAt&&drawdown.firstValuationAt<=drawdown.lastValuationAt
+    ?'beobachtet '+firstAt+'–'+lastAt:'Beobachtungsfenster nicht verfügbar';
+  const valuationLabel=observationCount===1?'Bewertung':'Bewertungen';
+  const drawdownDetail=window+' · '+observationCount+' '+valuationLabel+' · größte Lücke '+
+    observationGap(drawdown.largestGapMs)+
     (drawdown.status==='available'?' · beobachtet vor Funding':' · Historie nicht verfügbar');
   dashboardRows.push(reportMetric('Beobachteter Drawdown',
     drawdown.status==='available'?drawdown.usdt:null,'USDT',drawdownDetail));
-  const tp1=dashboard.tp1ForwardComparison??{};
-  const pairs=tp1.pairsBySide??{};
-  const unresolved=tp1.openUnresolved??{};
-  const exclusions=tp1.exclusions??{};
-  const exclusionDetail=Object.entries(exclusions)
-    .filter(([,value])=>Number.isSafeInteger(value)&&value>0)
-    .map(([reason,value])=>reason+' '+value).join(', ')||'keine';
-  const sampleFrom=Number.isSafeInteger(tp1.sampleSpan?.from)
-    ?localTime.format(tp1.sampleSpan.from):'nicht verfügbar';
-  const sampleTo=Number.isSafeInteger(tp1.sampleSpan?.to)
-    ?localTime.format(tp1.sampleSpan.to):'nicht verfügbar';
-  const tp1Detail=(tp1.message||'Vorwärtsvergleich nicht verfügbar')+
-    ' · Long '+(Number.isSafeInteger(pairs.long)?count(pairs.long):'nicht verfügbar')+
-    ' / Short '+(Number.isSafeInteger(pairs.short)?count(pairs.short):'nicht verfügbar')+' Paare'+
-    ' · TP1 änderte Exit bei '+(Number.isSafeInteger(tp1.tp1ChangedExitPairs)
-      ?count(tp1.tp1ChangedExitPairs):'nicht verfügbar')+' Paaren'+
-    ' · offen '+(Number.isSafeInteger(unresolved.openPositions)
-      ?count(unresolved.openPositions):'nicht verfügbar')+
-    ' · ungepaart/ausgeschlossen '+(Number.isSafeInteger(unresolved.excludedTrades)
-      ?count(unresolved.excludedTrades):'nicht verfügbar')+
-    ' · Ausschlüsse: '+exclusionDetail+
-    ' · Stichprobe '+sampleFrom+'–'+sampleTo+
-    ' · '+(tp1.differenceLabel||'Variante minus Referenz')+
-    ' · '+(tp1.pnlBasis||'realisiert vor Funding');
-  dashboardRows.push(reportMetric('TP1-Vorwärtsvergleich',
-    Number.isSafeInteger(tp1.paired)&&tp1.paired>0?tp1.differenceUSDT:null,
-    'USDT',tp1Detail));
+  dashboardRows.push(tp1Metric(dashboard.tp1ForwardComparison));
   if(!pos){
     const flat=document.createElement('small');
     flat.textContent='Basisstrategie · keine offene Position';
