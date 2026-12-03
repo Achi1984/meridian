@@ -119,7 +119,8 @@ def report_daytrader(radar):
     bot = market.get("daytrader") if isinstance(market, dict) else None
     if not isinstance(bot, dict):
         raise ValueError("short-radar.json must contain marketTrend.daytrader")
-    trades = bot.get("trades")
+    # The producer creates the journal only when the first position closes.
+    trades = bot.get("trades", [])
     if not isinstance(trades, list):
         raise ValueError("marketTrend.daytrader.trades must be an array")
 
@@ -195,6 +196,9 @@ def report_daytrader(radar):
             "lifetimeClosedTrades": lifetime_closed,
             "retainedClosedTrades": len(trades),
             "retainedExitFills": retained_fills,
+            "confirmedNoExits": (lifetime_closed == 0 and not trades and not retained_fills
+                                 and not untimed_fills and (remaining == 0 or remaining == 1)
+                                 and number(bot.get("realizedBeforeFundingUSDT")) == 0),
             "journalTruncated": truncation,
             "closedTradesNotFullyRecorded": incomplete_trades,
             "fillsWithoutTime": untimed_fills,
@@ -287,16 +291,23 @@ def render(report):
             f"{'nicht verfügbar' if row['unknownPartialFills'] else row['partialFills']} | "
             f"{display_number(net)} | {row['observedRecords']} |")
     if not daytrader["daily"]:
-        lines.append("| keine datierten Ausstiege | 0 | 0 | nicht verfügbar | 0 |")
+        coverage = daytrader["coverage"]
+        if coverage["confirmedNoExits"]:
+            lines.append("| keine gespeicherten Ausstiege | 0 | 0 | 0,000000 | 0 |")
+        else:
+            lines.append("| keine datierten Ausstiege | nicht verfügbar | nicht verfügbar | nicht verfügbar | 0 |")
     coverage = daytrader["coverage"]
     lines += [
         "",
-        f"- Abdeckung im Snapshot: {coverage['retainedClosedTrades']} vollständig gespeicherte "
+        f"- Abdeckung im Snapshot: {coverage['retainedClosedTrades']} gespeicherte "
         f"Trades von {display_count(coverage['lifetimeClosedTrades'])} kumulativ geschlossenen; "
         f"gespeicherte Trade-Signale {display_timestamp(coverage['retainedHistoryFrom'])} bis "
         f"{display_timestamp(coverage['retainedHistoryTo'])}; "
         f"Journal-Kürzung: {display_status(coverage['journalTruncated'])}; "
         f"{coverage['closedTradesNotFullyRecorded']} unvollständige Trades; "
+        f"{coverage['retainedExitFills']} gespeicherte Ausstiege, "
+        f"{coverage['fillsWithoutTime']} ohne Zeit, "
+        f"{coverage['fillsWithoutKnownPnl']} ohne belegtes Netto; "
         f"offene Restmenge: {coverage['openPositionRemainingFraction'] or 'nicht verfügbar'}.",
         "- Summen enthalten ausschließlich realisierte Fills; Funding und offene Mark-to-Market-PnL "
         "sind nicht enthalten.",

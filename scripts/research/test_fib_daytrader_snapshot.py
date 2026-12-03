@@ -112,6 +112,26 @@ class FibDaytraderSnapshotTests(unittest.TestCase):
         self.assertEqual(result["daytrader"]["daily"]["2026-12-03"]["net"], Decimal("2.84031700942982556"))
         self.assertEqual(result["daytrader"]["coverage"]["openPositionRemainingFraction"], "0")
 
+    def test_first_open_trade_before_journal_creation(self):
+        stamp = millis("2026-12-03T12:00:00")
+        bot = {"closedCount": 0, "position": {"remaining": .6, "fills": [fill(stamp, .4, ".25")]}}
+        radar = {"marketTrend": {"daytrader": bot}}
+        result = build_report({"demo": []}, radar, REVISION)["daytrader"]
+        row = result["daily"]["2026-12-03"]
+        self.assertEqual((row["completeTrades"], row["partialFills"], row["net"]), (0, 1, Decimal(".25")))
+        self.assertFalse(result["coverage"]["journalTruncated"])
+
+    def test_initial_producer_state_with_confirmed_zero(self):
+        bot = {"closedCount": 0, "realizedBeforeFundingUSDT": 0}
+        radar = {"marketTrend": {"daytrader": bot}}
+        result = build_report({"demo": []}, radar, REVISION)
+        self.assertIn("keine gespeicherten Ausstiege | 0 | 0 | 0,000000", render(result))
+
+    def test_only_untimed_exits_do_not_claim_zero_partial_fills(self):
+        result = snapshot(trades=[closed_trade([fill(None, .4, ".25")])], closed_count=1)
+        self.assertIn("keine datierten Ausstiege | nicht verfügbar | nicht verfügbar", render(result))
+        self.assertIn("1 ohne Zeit", render(result))
+
     def test_revision_must_be_a_full_commit_sha(self):
         with self.assertRaisesRegex(ValueError, "full lowercase 40-character"):
             build_report({"demo": []}, {"marketTrend": {"daytrader": {"trades": []}}}, "main")
