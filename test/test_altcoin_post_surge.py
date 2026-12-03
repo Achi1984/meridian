@@ -208,6 +208,14 @@ class PostSurgePathTest(unittest.TestCase):
         origin[3]["observations"]["series"]["example-coin"]["bars"][-3][3] = 0
         self.assertEqual(module.study([origin])["events"], [])
 
+    def test_previously_published_direct_closes_can_prove_rise_without_state_backfill(self):
+        closes = {index: 100 for index in range(25)}
+        closes[14] = 111
+        rows = [(*publication(index, closes)[:3], None) for index in (12, 13, 14)]
+        event, = module.study(rows)["events"]
+        self.assertEqual(event["commit"], rows[-1][0])
+        self.assertEqual([v["commit"] for v in event["qualifyingEvidence"]], [r[0] for r in rows])
+
 
 if __name__ == "__main__":
     unittest.main()

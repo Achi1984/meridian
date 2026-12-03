@@ -92,21 +92,10 @@ def _publication_samples(report, state, published):
             continue
         history = frozen.state_bars(
             observations.get("series", {}).get(ident), current, observed)
-        # Only the uninterrupted positive suffix can witness a surge. A shorter
-        # suffix can prove an upward crossing, but cannot prove an hour below it.
-        suffix = []
-        for bar in reversed((history or [])[-13:]):
-            if bar.end != current.end - frozen.STEP * len(suffix) or bar.volume <= 0:
-                break
-            suffix.append(bar)
-        history = suffix[::-1]
+        history = (history or [])[-13:]
         fresh_top = top_rank and frozen.valid_rank(asset, observed, published)
         if top_rank and not fresh_top:
             counts["unknown_rank"] += 1
-        if top_rank and len(history) < 13:
-            counts["unknown_full_hour_history"] += 1
-        if fresh_top and not rank_ambiguous and len(history) == 13:
-            counts["verified_histories"] += 1
         samples.append({
             "id": ident,
             "rank": asset.get("rank"),
@@ -228,26 +217,39 @@ def study(publications):
     if cutoff is None:
         raise ValueError("no point-in-time verified Top-100 histories")
 
-    evidence, conflicts, direct = {}, set(), defaultdict(dict)
+    evidence, first_available, conflicts, direct = {}, {}, set(), defaultdict(dict)
     events, last_end, state_by_route = [], {}, {}
     for row in samples:
         key = (row["id"], row["route"])
         current = row["bar"]
         direct[key].setdefault(current.end, row)
-        for bar in [*row["history"], current]:
+        for bar in [current, *row["history"]]:
             evidence_key = (*key, bar.end)
             if evidence.setdefault(evidence_key, bar) != bar:
                 conflicts.add(evidence_key)
-        if not row["reportedTop100"] or len(row["history"]) < 2:
+            first_available.setdefault(evidence_key, (row["commit"], row["publishedMs"]))
+        if not row["reportedTop100"]:
             continue
-        if any((*key, bar.end) in conflicts for bar in row["history"]):
-            counts["unknown_conflicted_detection_history"] += 1
+        history = []
+        for end in range(current.end, current.end - 13 * frozen.STEP, -frozen.STEP):
+            bar = evidence.get((*key, end))
+            if bar is None or bar.volume <= 0 or (*key, end) in conflicts:
+                break
+            history.append(bar)
+        history.reverse()
+        if len(history) == 13 and row["rankCertified"]:
+            counts["verified_histories"] += 1
+        elif len(history) < 13:
+            counts["unknown_full_hour_history"] += 1
+        if len(history) < 2:
             continue
+        hit, baseline = _trigger(history)
         if row["bar"].end in last_end.get(key, set()):
             counts["duplicateOrOverlappingBarPublications"] += 1
             continue
         seen = last_end.setdefault(key, set())
-        seen.add(row["bar"].end)
+        if hit or len(history) == 13:
+            seen.add(row["bar"].end)
         state = state_by_route.setdefault(key, {
             "armed": True, "belowBars": 0, "lastEnd": None, "seen": False,
         })
@@ -259,11 +261,10 @@ def study(publications):
         if not consecutive:
             state["belowBars"] = 0
             state["seen"] = False
-        hit, baseline = _trigger(row["history"])
         # A first crossing at uncertain rank still consumes its price episode.
         # A subsequent rank-certified print cannot become the original trigger.
         if not hit:
-            if len(row["history"]) == 13:
+            if len(history) == 13:
                 state["belowBars"] += 1
                 if state["belowBars"] >= REARM_BARS:
                     state["armed"] = True
@@ -276,7 +277,12 @@ def study(publications):
                 "cohort": ("known_development_example" if row["id"] in DEVELOPMENT_EXCLUSIONS
                            else "independent_assets" if row["rankCertified"] else "rank_uncertain"),
                 "rankStatus": "certified" if row["rankCertified"] else "reported_uncertified",
-                "qualifyingCloseEndsMs": [bar.end for bar in row["history"] if bar.end >= baseline.end],
+                "qualifyingCloseEndsMs": [bar.end for bar in history if bar.end >= baseline.end],
+                "qualifyingEvidence": [
+                    {"closeEndMs": bar.end, "close": bar.close,
+                     "commit": first_available[(*key, bar.end)][0],
+                     "availableAtMs": first_available[(*key, bar.end)][1]}
+                    for bar in history if bar.end >= baseline.end],
                 "rank": row["rank"],
                 "route": list(row["route"]),
                 "baselineCloseEndMs": baseline.end,
