@@ -215,3 +215,65 @@ conflicts. A persistent incremental API would need separately designed
 durable publication receipts, deduplication/cooldown and pending-outcome
 state, plus immutable prior decisions; it is not necessary for this offline
 comparison and has not been integrated into any production workflow.
+
+### Sustained-momentum challenger (#1945)
+
+`scripts/research/altcoin_sustained_momentum.py` runs a second, read-only
+paired replay against the frozen classifier above. It uses only top-100 rows
+with a valid same-commit report/state, rank and 13 consecutive verified
+five-minute bars. Both arms use the intersection of those rows and verified
+BTC/USDT closes on the same exchange at both exact endpoints of the 30-minute return. Intermediate BTC bars are optional.
+Missing or unsynchronized BTC is unknown, never a challenger negative. The
+original classifier and its implementation are unchanged.
+
+The one challenger is frozen as follows: at least four of the last six close
+transitions are positive; the close-to-close return over six transitions is
+2% through 6%, inclusive; that return exceeds synchronized BTC/USDT by at
+least one percentage point; and the median quote volume of the current and
+previous two bars is at least 1.3 times the median of the nine most recent
+positive-volume bars in the preceding ten bars. A row is eligible for both
+arms only when both classifiers can be evaluated. Each arm has an independent
+60-minute per-ID cooldown. Earliest alert time is the Git publication time.
+Touching or overlapping positive one-hour windows for the same ID and route
+form one event.
+
+Outcomes require later independently published bars for every expected
+five-minute close in the one-hour window. A hit is a subsequent close at least
+10% above the alert-row close; a complete mature window without a hit is a
+miss. Incomplete, conflicted, or immature follow-through remains unknown.
+Warnings and outcomes are historical observations, not delivered alerts,
+fills, orders, or PnL.
+
+The fixed peg/wrapper ID exclusions are not a complete taxonomy proving that
+all remaining rows are non-pegs. The result marks this limitation and lists
+every top-100 row as eligible, unknown, or excluded. `algorand` is explicitly
+excluded from both independent-validation arms as the known development
+example; its retrospective coverage is not an alert or validation result.
+Same-commit state is historical publication evidence, not proof of
+prospective operation. Only publications strictly after the freeze can enter the offline temporal holdout. Each arm starts a fresh cooldown there. Its denominator and mature outcomes are reported separately. The freeze is the
+rule's publication timestamp, `2026-12-03T10:13:35Z`.
+
+Reproduce the checked-in run after fetching the pinned data revision:
+
+```sh
+git fetch --no-tags origin paper-dashboard-data
+python3 scripts/research/altcoin_sustained_momentum.py --repo . \
+  --revision 28a27f775ae852da20e541644886c4f4dea9284b --limit 153 \
+  | gzip -n -9c > research/results/altcoin-sustained-momentum-20261203.json.gz
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s test \
+  -p 'test_altcoin_sustained_momentum.py' -v
+```
+
+The pinned range contains 153 actual Git publications and 15,300 reported
+top-100 rows, ending before the rule's publication time. None has usable
+synchronized BTC/USDT history, so both paired arms have a denominator of zero;
+there are no qualifying paired rows or alerts. As a separately labeled,
+non-comparable baseline diagnostic, the frozen classifier has 4,480 eligible
+top-100 rows after excluding ALGO, 104 raw matches, 75 warnings, 53 false
+alarms, 3,683 mature misses, and 797 unknown outcomes. This diagnostic lacks
+the challenger's BTC eligibility requirement and must not be interpreted as a
+head-to-head result. All 153 publications precede the rule publication, so
+this run has no prospective-validation observations. These are coverage
+limitations, not evidence that either rule misses or underperforms. The full per-row decisions, exclusions and archive pins are in
+[`research/results/altcoin-sustained-momentum-20261203.json.gz`](../research/results/altcoin-sustained-momentum-20261203.json.gz).
+Use `gzip -dc` to read the file, or add `--summary` to the CLI to produce a compact report.
