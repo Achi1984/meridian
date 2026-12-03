@@ -10,11 +10,16 @@ from datetime import date
 from decimal import Decimal
 import json
 from pathlib import Path
+import re
 
-from fib_daytrader_snapshot import number, position_valuation, timestamp, display_timestamp
+from fib_daytrader_snapshot import (
+    number, position_valuation, report_daytrader, timestamp, display_timestamp,
+)
 
 
 BAR_MS = 15 * 60 * 1000
+MAX_SNAPSHOTS = 96
+REVISION_RE = re.compile(r"[0-9a-f]{40}\Z")
 
 
 def observation(snapshot):
@@ -50,13 +55,28 @@ def observation(snapshot):
 
 
 def analyze(paths, day):
-    points = {}
-    unknown = 0
+    snapshots = []
     for path in paths:
         snapshot = json.loads(path.read_text())
         moment = timestamp(snapshot.get("asOf"))
         if moment is None:
             raise ValueError(f"{path}: missing snapshot time")
+        if moment.date() != day:
+            continue
+        snapshots.append(snapshot)
+    points, unknown = analyze_snapshots(snapshots, day)
+    if len(points) < 2:
+        raise ValueError("at least two distinct valued observations required")
+    return points, unknown, *drawdown(points)
+
+
+def analyze_snapshots(snapshots, day):
+    points = {}
+    unknown = 0
+    for snapshot in snapshots:
+        moment = timestamp(snapshot.get("asOf"))
+        if moment is None:
+            raise ValueError("snapshot has missing time")
         if moment.date() != day:
             continue
         point = observation(snapshot)
@@ -67,28 +87,206 @@ def analyze(paths, day):
         if timestamp(at).date() != day:
             continue
         if at in points and points[at] != equity:
-            raise ValueError(f"{path}: conflicting values at {at}")
+            raise ValueError(f"conflicting values at {at}")
         points[at] = equity
     ordered = sorted(points.items())
-    if len(ordered) < 2:
-        raise ValueError("at least two distinct valued observations required")
-    peak_at, peak = ordered[0]
+    return ordered, unknown
+
+
+def drawdown(points):
+    if not points:
+        return Decimal(0), None
+    peak_at, peak = points[0]
     worst = Decimal(0)
     interval = None
-    for at, equity in ordered:
+    for at, equity in points:
         if equity > peak:
             peak_at, peak = at, equity
         if peak - equity > worst:
             worst = peak - equity
             interval = (peak_at, at)
-    return ordered, unknown, worst, interval
+    return worst, interval
+
+
+def history_point(revision, snapshot):
+    observed_at = timestamp(snapshot.get("asOf"))
+    if observed_at is None:
+        raise ValueError("snapshot has missing time")
+    bot = (snapshot.get("marketTrend") or {}).get("daytrader") or {}
+    closed = bot.get("closedCount")
+    if isinstance(closed, bool) or not isinstance(closed, int) or closed < 0:
+        closed = None
+    point = observation(snapshot)
+    if point is None or timestamp(point[0]).date() != observed_at.date():
+        at, equity = None, None
+    else:
+        at, value = point
+        equity = str(value)
+    return {
+        "revision": revision,
+        "asOf": snapshot["asOf"],
+        "closedCount": closed,
+        "valuationAt": at,
+        "equityUSDT": equity,
+    }
+
+
+def versioned_history(prior, prior_revision, current, current_revision):
+    current_time = timestamp(current.get("asOf")) if isinstance(current, dict) else None
+    if current_time is None:
+        raise ValueError("snapshot has missing time")
+    history = prior.get("daytraderHistory") if isinstance(prior, dict) else None
+    if not isinstance(history, list):
+        history = []
+        prior_as_of = timestamp(prior.get("asOf")) if isinstance(prior, dict) else None
+        if prior_as_of and REVISION_RE.fullmatch(prior_revision or ""):
+            history.append(history_point(prior_revision, prior))
+    else:
+        history = [
+            item if isinstance(item, dict) and "valuationAt" in item else
+            history_point(item["revision"], item["snapshot"])
+            for item in history
+            if isinstance(item, dict) and (
+                "valuationAt" in item or (
+                    isinstance(item.get("snapshot"), dict) and
+                    isinstance(item.get("revision"), str) and
+                    REVISION_RE.fullmatch(item["revision"]) and
+                    timestamp(item["snapshot"].get("asOf")) is not None
+                )
+            )
+        ]
+    if not REVISION_RE.fullmatch(current_revision or ""):
+        raise ValueError("snapshot revision must be a full lowercase Git SHA")
+    history.append(history_point(current_revision, current))
+    same_day = []
+    for item in history:
+        if not isinstance(item, dict) or not REVISION_RE.fullmatch(item.get("revision", "")):
+            continue
+        moment = timestamp(item.get("asOf"))
+        if moment and moment.date() == current_time.date():
+            same_day.append(item)
+    return same_day[-MAX_SNAPSHOTS:]
+
+
+def dashboard_report(snapshot, history):
+    moment = timestamp(snapshot.get("asOf")) if isinstance(snapshot, dict) else None
+    if moment is None:
+        raise ValueError("snapshot has missing time")
+    day = moment.date()
+    realized_report = report_daytrader(snapshot)
+    coverage = realized_report["coverage"]
+    daily = realized_report["daily"].get(day.isoformat())
+    realized = None
+    if daily is not None and daily["unknownNet"] == 0 and coverage["journalTruncated"] is False:
+        realized = daily["net"]
+    elif coverage["confirmedNoExits"]:
+        realized = Decimal(0)
+
+    position = snapshot.get("marketTrend", {}).get("daytrader", {}).get("position")
+    valuation = position_valuation(position)
+    latest = None
+    if valuation:
+        latest = {
+            "at": valuation["at"],
+            "pnlBeforeFundingUSDT": str(valuation["pnl"]),
+        }
+
+    retained = []
+    previous_closed = None
+    campaign_revision = None
+    unknown = 0
+    for item in history[-MAX_SNAPSHOTS:]:
+        if not isinstance(item, dict):
+            continue
+        revision = item.get("revision")
+        if not isinstance(revision, str) or not REVISION_RE.fullmatch(revision):
+            continue
+        source_time = timestamp(item.get("asOf"))
+        if source_time is None or source_time.date() != day:
+            continue
+        closed = item.get("closedCount")
+        if isinstance(closed, bool) or not isinstance(closed, int) or closed < 0:
+            retained = []
+            previous_closed = None
+            campaign_revision = None
+            unknown += 1
+            continue
+        if previous_closed is not None and closed < previous_closed:
+            retained = []
+            campaign_revision = None
+            unknown = 0
+        at = item.get("valuationAt")
+        equity = number(item.get("equityUSDT"))
+        if not timestamp(at) or equity is None or timestamp(at).date() != day:
+            unknown += 1
+        else:
+            retained.append((at, equity, revision))
+        if campaign_revision is None:
+            campaign_revision = revision
+        previous_closed = closed
+
+    unique = {}
+    conflicting = False
+    for at, equity, revision in retained:
+        if at in unique and unique[at][0] != equity:
+            conflicting = True
+        unique[at] = (equity, revision)
+    points = sorted((at, value[0]) for at, value in unique.items())
+    distinct_count = len(points)
+    gap = max((b[0] - a[0] for a, b in zip(points, points[1:])), default=None)
+    loss, interval = drawdown(points) if points else (Decimal(0), None)
+    drawdown_available = distinct_count >= 2 and not conflicting
+
+    return {
+        "day": day.isoformat(),
+        "realizedBeforeFundingUSDT": str(realized) if realized is not None else None,
+        "openValuation": latest,
+        "observedDrawdown": {
+            "status": "available" if drawdown_available else "unavailable",
+            "reason": ("conflicting valuations" if conflicting else
+                       "insufficient history" if not drawdown_available else None),
+            "usdt": str(loss) if drawdown_available else None,
+            "valuationCount": distinct_count,
+            "unvaluedSnapshots": unknown,
+            "largestGapMs": gap,
+            "from": interval[0] if interval else None,
+            "to": interval[1] if interval else None,
+            "campaignRevision": campaign_revision,
+            "sourceRevisions": [value[1] for _, value in sorted(unique.items())],
+            "snapshotLimit": MAX_SNAPSHOTS,
+        },
+    }
+
+
+def publish_dashboard(prior, prior_revision, snapshot, snapshot_revision):
+    history = versioned_history(prior, prior_revision, snapshot, snapshot_revision)
+    enriched = dict(snapshot)
+    enriched["daytraderHistory"] = history
+    enriched["daytraderDashboard"] = dashboard_report(snapshot, history)
+    return enriched
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("day", type=date.fromisoformat)
-    parser.add_argument("snapshots", type=Path, nargs="+")
+    parser.add_argument("day", type=date.fromisoformat, nargs="?")
+    parser.add_argument("snapshots", type=Path, nargs="*")
+    parser.add_argument("--prior", type=Path)
+    parser.add_argument("--prior-revision")
+    parser.add_argument("--snapshot", type=Path)
+    parser.add_argument("--snapshot-revision")
+    parser.add_argument("--output", type=Path)
     args = parser.parse_args()
+    if args.snapshot:
+        if not args.output:
+            parser.error("--output is required with --snapshot")
+        prior = json.loads(args.prior.read_text()) if args.prior and args.prior.exists() else {}
+        snapshot = json.loads(args.snapshot.read_text())
+        enriched = publish_dashboard(
+            prior, args.prior_revision, snapshot, args.snapshot_revision)
+        args.output.write_text(json.dumps(enriched, allow_nan=False))
+        return
+    if args.day is None or not args.snapshots:
+        parser.error("day and snapshot paths are required")
     points, unknown, loss, interval = analyze(args.snapshots, args.day)
     print(f"{len(points)} distinct valuations; {unknown} unvalued snapshots")
     print(f"Coverage: {display_timestamp(points[0][0])} to {display_timestamp(points[-1][0])}")

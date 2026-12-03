@@ -1,0 +1,150 @@
+import unittest
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+from daytrader_drawdown import (
+    MAX_SNAPSHOTS, dashboard_report, history_point, publish_dashboard,
+    versioned_history,
+)
+
+
+REVISION = "a" * 40
+VIENNA = ZoneInfo("Europe/Vienna")
+
+
+def millis(value):
+    return int(datetime.fromisoformat(value).replace(tzinfo=VIENNA).timestamp() * 1000)
+
+
+def snapshot(at, realized="0", closed=0, position=None, fills=None):
+    bar = at // 900_000 * 900_000
+    bot = {
+        "realizedBeforeFundingUSDT": realized,
+        "closedCount": closed,
+        "trades": [],
+    }
+    if fills:
+        bot["trades"] = [{"remaining": 0, "fills": fills}]
+    if position is not None:
+        bot["position"] = position
+    return {
+        "asOf": at,
+        "marketTrend": {"closedAt": bar, "daytrader": bot},
+    }
+
+
+def open_position(at, pnl):
+    return {
+        "side": "long", "remaining": 0.5, "markPrice": "100",
+        "observedAt": at - 60_000, "markAt": at,
+        "openPnlBeforeFundingUSDT": pnl, "fills": [],
+    }
+
+
+class DaytraderDashboardTests(unittest.TestCase):
+    def test_open_valuation_and_observed_drawdown_are_distinct(self):
+        first_at = millis("2026-12-03T10:00:10")
+        latest_at = millis("2026-12-03T10:15:10")
+        first = snapshot(first_at, "1", position=open_position(first_at, "0.5"))
+        latest = snapshot(latest_at, "1", position=open_position(latest_at, "-0.25"))
+        history = [
+            history_point("1" * 40, first),
+            history_point("2" * 40, latest),
+        ]
+        result = dashboard_report(latest, history)
+
+        self.assertEqual(result["openValuation"], {
+            "at": latest_at, "pnlBeforeFundingUSDT": "-0.25",
+        })
+        drawdown = result["observedDrawdown"]
+        self.assertEqual((drawdown["status"], drawdown["usdt"]), ("available", "0.75"))
+        self.assertEqual(drawdown["valuationCount"], 2)
+        self.assertEqual(drawdown["largestGapMs"], 900_000)
+        self.assertEqual(drawdown["sourceRevisions"], ["1" * 40, "2" * 40])
+
+    def test_closed_trade_daily_realized_pnl_uses_vienna_fill_day(self):
+        previous_day = millis("2026-12-02T23:59:50")
+        current_day = millis("2026-12-03T00:00:10")
+        current = snapshot(current_day, "3", closed=1, fills=[
+            {"at": previous_day, "fraction": 0.5, "pnlBeforeFundingUSDT": "1"},
+            {"at": current_day, "fraction": 0.5, "pnlBeforeFundingUSDT": "2"},
+        ])
+        result = dashboard_report(current, [])
+
+        self.assertEqual(result["day"], "2026-12-03")
+        self.assertEqual(result["realizedBeforeFundingUSDT"], "2")
+        self.assertIsNone(result["openValuation"])
+
+    def test_missing_history_is_explicitly_unavailable(self):
+        at = millis("2026-12-03T10:00:10")
+        current = snapshot(at, "0", position=open_position(at, "0.1"))
+        result = publish_dashboard({}, None, current, REVISION)["daytraderDashboard"]
+
+        drawdown = result["observedDrawdown"]
+        self.assertEqual(drawdown["status"], "unavailable")
+        self.assertIsNone(drawdown["usdt"])
+        self.assertEqual(drawdown["valuationCount"], 1)
+        self.assertIsNone(drawdown["largestGapMs"])
+
+    def test_truncated_fill_journal_does_not_claim_complete_daily_pnl(self):
+        at = millis("2026-12-03T10:00:10")
+        current = snapshot(at, "2", closed=101, fills=[
+            {"at": at, "fraction": 1, "pnlBeforeFundingUSDT": "2"},
+        ])
+        result = dashboard_report(current, [])
+
+        self.assertIsNone(result["realizedBeforeFundingUSDT"])
+
+    def test_conflicting_same_time_valuations_are_unavailable(self):
+        first_at = millis("2026-12-03T10:00:10")
+        first = snapshot(first_at, "1", position=open_position(first_at, "0.5"))
+        conflict = snapshot(first_at + 1_000, "3", position=open_position(first_at, "-0.5"))
+        history = [
+            history_point("1" * 40, first),
+            history_point("2" * 40, conflict),
+        ]
+        result = dashboard_report(conflict, history)["observedDrawdown"]
+
+        self.assertEqual(result["status"], "unavailable")
+        self.assertEqual(result["reason"], "conflicting valuations")
+        self.assertIsNone(result["usdt"])
+        self.assertEqual(result["valuationCount"], 1)
+
+    def test_campaign_reset_and_day_change_do_not_mix_drawdown_history(self):
+        first = millis("2026-12-03T10:00:10")
+        second = millis("2026-12-03T10:15:10")
+        after_reset = millis("2026-12-03T10:30:10")
+        first_snapshot = snapshot(first, "10", closed=4, position=open_position(first, "2"))
+        second_snapshot = snapshot(second, "11", closed=5, position=open_position(second, "1"))
+        reset_snapshot = snapshot(after_reset, "0", closed=0, position=open_position(after_reset, "0.25"))
+        history = [
+            history_point("1" * 40, first_snapshot),
+            history_point("2" * 40, second_snapshot),
+            history_point("3" * 40, reset_snapshot),
+        ]
+        result = dashboard_report(reset_snapshot, history)
+        self.assertEqual(result["observedDrawdown"]["status"], "unavailable")
+        self.assertEqual(result["observedDrawdown"]["valuationCount"], 1)
+        self.assertEqual(result["observedDrawdown"]["campaignRevision"], "3" * 40)
+
+        tomorrow = millis("2026-12-04T00:00:10")
+        next_day = snapshot(tomorrow, "0", position=open_position(tomorrow, "0.5"))
+        result = dashboard_report(next_day, history + [history_point("4" * 40, next_day)])
+        self.assertEqual(result["observedDrawdown"]["status"], "unavailable")
+        self.assertEqual(result["observedDrawdown"]["valuationCount"], 1)
+
+    def test_history_is_limited_and_revision_is_required(self):
+        at = millis("2026-12-03T10:00:10")
+        prior = {"daytraderHistory": [
+            history_point(f"{number:040x}", snapshot(at + number * 60_000, closed=0))
+            for number in range(MAX_SNAPSHOTS + 5)
+        ]}
+        current = snapshot(at + (MAX_SNAPSHOTS + 5) * 60_000)
+        bounded = versioned_history(prior, None, current, REVISION)
+        self.assertEqual(len(bounded), MAX_SNAPSHOTS)
+        with self.assertRaisesRegex(ValueError, "full lowercase Git SHA"):
+            versioned_history({}, None, current, "main")
+
+
+if __name__ == "__main__":
+    unittest.main()
