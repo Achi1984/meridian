@@ -264,6 +264,50 @@ class BtcDaytraderDecisionQuoteReplayTests(unittest.TestCase):
         self.assertEqual(result["forwardStatus"]["state"], "no_completed_forward_trade")
         self.assertIn("No completed forward trade", result["forwardStatus"]["message"])
 
+    def test_scan_start_precedes_final_decision_receipt(self):
+        source = producer_fixture()
+        source["asOf"] = source["marketTrend"]["closedAt"] + 500
+        result = build_report(source, REVISION)
+        self.assertEqual(paired(result, "long"), 1)
+        self.assertEqual(result["counts"]["decisionJournalIssues"], [])
+
+    def test_legacy_closed_trade_is_not_a_completed_forward_trade(self):
+        source = producer_fixture()
+        journal = source["marketTrend"]["daytrader"]["decisionQuoteJournal"]
+        journal.update(records=[], totalRecords=0, droppedRecords=0)
+        result = build_report(source, REVISION)
+        self.assertEqual(result["forwardStatus"]["state"], "no_completed_forward_trade")
+        self.assertEqual(result["forwardStatus"]["closedWithRetainedEntry"], 0)
+
+    def test_duplicate_archived_position_cannot_be_paired_twice(self):
+        source = producer_fixture()
+        bot = source["marketTrend"]["daytrader"]
+        bot["trades"].append(dict(bot["trades"][0]))
+        bot["closedCount"] = 2
+        report = build_report(source, REVISION)
+        self.assertEqual(paired(report, "long"), 0)
+        self.assertEqual(report["counts"]["decisionEvidenceExclusions"]
+                         ["duplicate_archived_position_identity"], 2)
+
+    def test_invalid_records_are_reported_without_len_error(self):
+        source = producer_fixture()
+        source["marketTrend"]["daytrader"]["decisionQuoteJournal"]["records"] = None
+        report = build_report(source, REVISION)
+        self.assertIn("invalid_journal_records", report["counts"]["decisionJournalIssues"])
+        self.assertEqual(report["quoteJournalRows"], 0)
+
+    def test_truncated_first_retry_keeps_subsequent_complete_positions(self):
+        source = producer_fixture()
+        journal = source["marketTrend"]["daytrader"]["decisionQuoteJournal"]
+        first = dict(journal["records"][0], id="older-retry",
+                     decisionBar=START-BAR, retryOf="evicted-id", attempt=2,
+                     quoteStatus="unavailable", decision="entry_unavailable",
+                     positionId=None)
+        journal["records"].insert(0, first)
+        journal["totalRecords"] += 2
+        journal["droppedRecords"] = 1
+        self.assertEqual(paired(build_report(source, REVISION), "long"), 1)
+
     def test_revision_requires_a_full_commit_sha(self):
         with self.assertRaisesRegex(ValueError, "full lowercase 40-character"):
             build_report(producer_fixture(), "main")
@@ -271,3 +315,4 @@ class BtcDaytraderDecisionQuoteReplayTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

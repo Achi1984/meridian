@@ -2,6 +2,7 @@
 """Pair BTC Daytrader exits using the exact decision books retained by the producer."""
 
 import argparse
+from collections import Counter
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 import hashlib
@@ -52,7 +53,7 @@ def _valid_journal(bot, as_of):
         issues.append("invalid_retention_limit")
 
     valid, prior_by_bar, previous_order, previous_observed_at = [], {}, None, None
-    for row in records:
+    for index, row in enumerate(records):
         if not isinstance(row, dict):
             issues.append("malformed_journal_row")
             continue
@@ -75,7 +76,10 @@ def _valid_journal(bot, as_of):
         previous_order = order
         prior = prior_by_bar.get(decision_bar)
         expected_attempt = prior["attempt"] + 1 if prior else 1
-        if attempt != expected_attempt or row.get("retryOf") != (prior["id"] if prior else None):
+        truncated_first = (index == 0 and isinstance(dropped, int) and dropped > 0
+                           and attempt > 1 and isinstance(row.get("retryOf"), str))
+        if not truncated_first and (attempt != expected_attempt or
+                                     row.get("retryOf") != (prior["id"] if prior else None)):
             issues.append("broken_retry_chain")
         prior_by_bar[decision_bar] = {"attempt": attempt, "id": row_id}
 
@@ -94,18 +98,21 @@ def _valid_journal(bot, as_of):
 
         quote_status = row.get("quoteStatus")
         if quote_status == "available":
+            # Snapshot asOf is captured before scanning. Quotes collected during
+            # this scan have their own later receipt time, used for fill matching.
             if row.get("decision") not in ("entry", "no_entry", "hold", "partial_exit", "exit"):
                 issues.append("invalid_decision_type")
             exchange_at = timestamp(row.get("exchangeAt"))
             observed_at = timestamp(row.get("observedAt"))
             bid, ask = decimal(row.get("bid")), decimal(row.get("ask"))
+            if (previous_observed_at is not None and observed_at is not None
+                    and observed_at < previous_observed_at):
+                issues.append("non_chronological_observed_quotes")
             if (exchange_at is None or observed_at is None or exchange_at > observed_at
-                    or (as_of is not None and observed_at > as_of)
+                    or exchange_at < decision_bar or observed_at < decision_bar
                     or bid is None or ask is None or bid <= 0 or ask < bid):
                 issues.append("invalid_decision_quote")
                 continue
-            if previous_observed_at is not None and observed_at < previous_observed_at:
-                issues.append("non_chronological_observed_quotes")
             previous_observed_at = observed_at
         elif quote_status == "unavailable":
             if row.get("decision") not in ("entry_unavailable", "position_unavailable"):
@@ -306,6 +313,8 @@ def build_report(document, revision, input_sha256=None):
 
     as_of = timestamp(document.get("asOf"))
     journal, rows, journal_issues = _valid_journal(bot, as_of)
+    journal_rows = journal.get("records") if isinstance(journal, dict) else None
+    retained_rows = len(journal_rows) if isinstance(journal_rows, list) else 0
     available_rows = [row for row in rows if row.get("quoteStatus") == "available"]
     unavailable_count = sum(row.get("quoteStatus") == "unavailable" for row in rows)
     duplicate_count = sum(row.get("duplicateObservation") is True for row in rows)
@@ -329,10 +338,17 @@ def build_report(document, revision, input_sha256=None):
     report["byTradingDay"] = {}
     report["cases"] = []
 
+    trade_ids = Counter(_position_id(trade) for trade in trades if isinstance(trade, dict))
+    observed_entries = {row.get("positionId") for row in rows if row.get("decision") == "entry"}
+    forward_closed_count = sum(count == 1 for key, count in trade_ids.items()
+                               if key is not None and key in observed_entries)
     for index, trade in enumerate(trades):
         if not isinstance(trade, dict):
             _excluded(report, {}, index, "malformed_trade")
             report["counts"]["malformedOrNotClosed"] += 1
+            continue
+        if _position_id(trade) and trade_ids[_position_id(trade)] > 1:
+            _excluded(report, trade, index, "duplicate_archived_position_identity")
             continue
         if journal is None:
             _excluded(report, trade, index, "decision_journal_not_recorded")
@@ -366,7 +382,7 @@ def build_report(document, revision, input_sha256=None):
         for first, last in _gap_ranges(position_rows):
             journal_rows.append({"status": "missed", "first": first, "last": last})
         scoped = {
-            "asOf": min(as_of, last_fill) if as_of is not None else last_fill,
+            "asOf": last_fill,
             "marketTrend": {
                 "daytrader": {"trades": [trade], "closedCount": 1},
                 "entryComparison": {"journal": journal_rows},
@@ -411,7 +427,7 @@ def build_report(document, revision, input_sha256=None):
         if isinstance(bot.get("closedCount"), int) and not isinstance(bot.get("closedCount"), bool)
         and bot.get("closedCount") >= 0
         else None)
-    report["quoteJournalRows"] = len(journal.get("records", [])) if isinstance(journal, dict) else 0
+    report["quoteJournalRows"] = retained_rows
     report["validQuoteObservations"] = len(available_rows)
     report["quoteObservationsFrom"] = min(
         (row["observedAt"] for row in available_rows), default=None)
@@ -474,23 +490,31 @@ def build_report(document, revision, input_sha256=None):
         state = "no_journal_yet"
         message = ("No decision quote journal has been recorded yet."
                    + (" An open trade is also present." if has_open_position else ""))
-    elif not trades and has_open_position:
+    elif trades and journal_issues:
+        state = "invalid_journal"
+        message = "Journal evidence is incomplete or invalid."
+    elif not forward_closed_count and has_open_position:
         state = "open_trades"
         message = "There are open trades, but no completed forward trade to pair yet."
-    elif not trades:
-        state = "no_completed_forward_trade"
-        message = "No completed forward trade has been recorded yet."
+    elif not forward_closed_count:
+        if trades and (dropped_count or any(count > 1 for count in trade_ids.values())):
+            state = "insufficient_forward_evidence"
+            message = "No retained entry could be matched to the archived closed trades."
+        else:
+            state = "no_completed_forward_trade"
+            message = "No completed forward trade has been recorded yet."
     elif has_open_position:
         state = "completed_trades_and_open_trade"
         message = "Completed trades are reported; an open trade remains unpaired."
     else:
         state = "completed_trades"
         message = "Completed forward trades are available for reconciliation."
-    report["forwardStatus"] = {"state": state, "message": message}
+    report["forwardStatus"] = {"state": state, "message": message,
+                               "closedWithRetainedEntry": forward_closed_count}
     report["decisionJournalCoverage"] = {
         "present": isinstance(journal, dict),
         "version": journal.get("version") if isinstance(journal, dict) else None,
-        "retainedRows": len(journal.get("records", [])) if isinstance(journal, dict) else 0,
+        "retainedRows": retained_rows,
         "availableQuotes": len(available_rows),
         "unavailableQuotes": unavailable_count,
         "retries": retry_count,
@@ -550,3 +574,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

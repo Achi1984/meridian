@@ -43,3 +43,9 @@ from one quote. Once PRs #1963 and #1966 are merged, run the focused suite with:
 python3 -m unittest discover -s scripts/research \
   -p 'test_btc_daytrader_decision_quote_replay.py'
 ```
+
+The snapshot `asOf` timestamps the start of the producer scan. Decision
+receipts and fills collected during that scan can follow it. Their recorded
+timestamps define their order and the latest usable evidence for each exit.
+An archived trade predating the decision journal has no forward entry in this
+dataset. Duplicate position identities are excluded from both strategy totals.
