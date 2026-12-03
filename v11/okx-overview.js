@@ -397,6 +397,33 @@ export function daytraderRows(report, rows){
     (drawdown.status==='available'?' · beobachtet vor Funding':' · Historie nicht verfügbar');
   dashboardRows.push(reportMetric('Beobachteter Drawdown',
     drawdown.status==='available'?drawdown.usdt:null,'USDT',drawdownDetail));
+  const tp1=dashboard.tp1ForwardComparison??{};
+  const pairs=tp1.pairsBySide??{};
+  const unresolved=tp1.openUnresolved??{};
+  const exclusions=tp1.exclusions??{};
+  const exclusionDetail=Object.entries(exclusions)
+    .filter(([,value])=>Number.isSafeInteger(value)&&value>0)
+    .map(([reason,value])=>reason+' '+value).join(', ')||'keine';
+  const sampleFrom=Number.isSafeInteger(tp1.sampleSpan?.from)
+    ?localTime.format(tp1.sampleSpan.from):'nicht verfügbar';
+  const sampleTo=Number.isSafeInteger(tp1.sampleSpan?.to)
+    ?localTime.format(tp1.sampleSpan.to):'nicht verfügbar';
+  const tp1Detail=(tp1.message||'Vorwärtsvergleich nicht verfügbar')+
+    ' · Long '+(Number.isSafeInteger(pairs.long)?count(pairs.long):'nicht verfügbar')+
+    ' / Short '+(Number.isSafeInteger(pairs.short)?count(pairs.short):'nicht verfügbar')+' Paare'+
+    ' · TP1 änderte Exit bei '+(Number.isSafeInteger(tp1.tp1ChangedExitPairs)
+      ?count(tp1.tp1ChangedExitPairs):'nicht verfügbar')+' Paaren'+
+    ' · offen '+(Number.isSafeInteger(unresolved.openPositions)
+      ?count(unresolved.openPositions):'nicht verfügbar')+
+    ' · ungepaart/ausgeschlossen '+(Number.isSafeInteger(unresolved.excludedTrades)
+      ?count(unresolved.excludedTrades):'nicht verfügbar')+
+    ' · Ausschlüsse: '+exclusionDetail+
+    ' · Stichprobe '+sampleFrom+'–'+sampleTo+
+    ' · '+(tp1.differenceLabel||'Variante minus Referenz')+
+    ' · '+(tp1.pnlBasis||'realisiert vor Funding');
+  dashboardRows.push(reportMetric('TP1-Vorwärtsvergleich',
+    Number.isSafeInteger(tp1.paired)&&tp1.paired>0?tp1.differenceUSDT:null,
+    'USDT',tp1Detail));
   if(!pos){
     const flat=document.createElement('small');
     flat.textContent='Basisstrategie · keine offene Position';

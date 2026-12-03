@@ -5,8 +5,10 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
+import short_radar as producer
 from daytrader_drawdown import (
     MAX_SNAPSHOTS, dashboard_report, history_point, input_digest,
     publish_dashboard, versioned_history,
@@ -24,6 +26,7 @@ def millis(value):
 def snapshot(at, realized="0", closed=0, position=None, fills=None):
     bar = at // 900_000 * 900_000
     bot = {
+        "signal": "neutral",
         "realizedBeforeFundingUSDT": realized,
         "closedCount": closed,
         "trades": [],
@@ -43,6 +46,59 @@ def open_position(at, pnl):
         "side": "long", "remaining": 0.5, "markPrice": "100",
         "observedAt": at - 60_000, "markAt": at,
         "openPnlBeforeFundingUSDT": pnl, "fills": [],
+    }
+
+
+def render_with_dashboard(report):
+    renderer = r"""
+import {daytraderRows} from './v11/okx-overview.js';
+class Element {
+  constructor(name) { this.name=name; this.children=[]; this.dataset={}; this.style={}; }
+  append(...items) { this.children.push(...items); }
+  prepend(...items) { this.children.unshift(...items); }
+  querySelector(selector) {
+    return selector==='small' ? this.children.find(x=>x instanceof Element&&x.name==='small')??null : null;
+  }
+  set textContent(value) { this._text=String(value); this.children=[]; }
+  get textContent() { return (this._text||'')+this.children.map(x=>x instanceof Element?x.textContent:String(x)).join(''); }
+}
+globalThis.document={createElement:name=>new Element(name)};
+const report=JSON.parse(await new Promise(resolve=>{
+  let value='';process.stdin.setEncoding('utf8');process.stdin.on('data',x=>value+=x);
+  process.stdin.on('end',()=>resolve(value));
+}));
+console.log(daytraderRows(report,{querySelector:()=>null}).map(x=>x.textContent).join('\\n'));
+"""
+    return subprocess.run(
+        ["node", "--input-type=module", "-e", renderer],
+        input=json.dumps(report), text=True, capture_output=True, check=True,
+        cwd=Path(__file__).parents[2],
+    ).stdout
+
+
+def producer_snapshot():
+    start = 1_800_000_000_000
+    bar = producer.BAR
+
+    def quote(stamp, bid, ask):
+        return {"at": stamp + 1_000, "observedAt": stamp + 1_100,
+                "bid": bid, "ask": ask}
+
+    books = [
+        quote(start, 100, 100.08),
+        quote(start + bar, 101.2, 101.28),
+        quote(start + 2 * bar, 102.2, 102.28),
+        quote(start + 3 * bar, 101.1, 101.18),
+    ]
+    bot = {}
+    steps = [("long", start), ("long", start + bar),
+             ("long", start + 2 * bar), ("long", start + 3 * bar)]
+    with patch.object(producer, "book", side_effect=books):
+        for side, stamp in steps:
+            producer.daytrader(bot, side, stamp)
+    return {
+        "asOf": steps[-1][1] + 1_200,
+        "marketTrend": {"closedAt": steps[-1][1], "daytrader": bot},
     }
 
 
@@ -246,6 +302,62 @@ class DaytraderDashboardTests(unittest.TestCase):
         self.assertEqual(result["daytraderProvenance"]["inputDigest"], input_digest(raw))
         self.assertIn("daytraderDashboard", result)
         self.assertEqual(len(result["daytraderHistory"]), 2)
+
+    def test_normal_publication_without_journal_does_not_invent_zero_comparison(self):
+        at = millis("2026-12-03T10:00:10")
+        current = snapshot(at, "0", closed=1, fills=[
+            {"at": at, "fraction": 1, "pnlBeforeFundingUSDT": "0"},
+        ])
+        published = publish_dashboard({}, None, current, REVISION)
+        comparison = published["daytraderDashboard"]["tp1ForwardComparison"]
+
+        self.assertEqual(comparison["status"], "no_journal_yet")
+        self.assertEqual(comparison["pairsBySide"], {"long": 0, "short": 0})
+        self.assertEqual(comparison["openUnresolved"]["excludedTrades"], 1)
+        self.assertIsNone(comparison["differenceUSDT"])
+        self.assertEqual(comparison["sampleSpan"], {"from": None, "to": None})
+        self.assertEqual(input_digest(published), input_digest(current))
+        rendered = render_with_dashboard(published)
+        self.assertIn("No decision quote journal has been recorded yet.", rendered)
+        self.assertIn("TP1-Vorwärtsvergleichnicht verfügbar", rendered)
+        self.assertIn("Ausschlüsse: decision_journal_not_recorded 1", rendered)
+
+    def test_real_producer_comparison_survives_repeated_publication_and_renders(self):
+        current = producer_snapshot()
+        first = publish_dashboard({}, None, current, REVISION)
+        second = publish_dashboard(first, REVISION, current, REVISION)
+        comparison = second["daytraderDashboard"]["tp1ForwardComparison"]
+
+        self.assertEqual(comparison["status"], "completed_trades")
+        self.assertEqual(comparison["pairsBySide"], {"long": 1, "short": 0})
+        self.assertEqual(comparison["tp1ChangedExitPairs"], 1)
+        self.assertEqual(comparison["paired"], 1)
+        self.assertNotEqual(comparison["differenceUSDT"], "0")
+        self.assertEqual(comparison["differenceLabel"], "full-at-TP1 variant minus reference")
+        self.assertIsNotNone(comparison["sampleSpan"]["from"])
+        self.assertIsNotNone(comparison["sampleSpan"]["to"])
+        self.assertEqual(input_digest(first), input_digest(current))
+        self.assertEqual(input_digest(second), input_digest(current))
+
+        rendered = render_with_dashboard(second)
+        self.assertIn("TP1-Vorwärtsvergleich", rendered)
+        self.assertIn("Long 1 / Short 0 Paare", rendered)
+        self.assertIn("TP1 änderte Exit bei 1 Paaren", rendered)
+        self.assertIn("full-at-TP1 variant minus reference", rendered)
+        self.assertIn("realized before funding", rendered)
+        self.assertIn("Ausschlüsse: keine", rendered)
+        self.assertIn("Stichprobe", rendered)
+
+    def test_summary_includes_replay_level_exclusions(self):
+        current = producer_snapshot()
+        current["marketTrend"]["daytrader"]["trades"][0]["fills"] = []
+
+        comparison = publish_dashboard({}, None, current, REVISION)[
+            "daytraderDashboard"]["tp1ForwardComparison"]
+
+        self.assertEqual(comparison["openUnresolved"]["excludedTrades"], 1)
+        self.assertEqual(comparison["exclusions"]["incomplete_archived_fill_path"], 1)
+        self.assertIsNone(comparison["differenceUSDT"])
 
     def test_workflow_prepares_pinned_fixture_before_one_atomic_branch_update(self):
         workflow = (Path(__file__).parents[2] / ".github/workflows/short-radar.yml").read_text()

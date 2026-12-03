@@ -65,7 +65,14 @@ async function interceptGeneratedPaperReport(call,report,localOrigin,beforeLocal
       day:'2026-12-03',realizedBeforeFundingUSDT:'1.25',
       openValuation:{at:daytraderClosedAt,pnlBeforeFundingUSDT:'0.4'},
       observedDrawdown:{status:'available',usdt:'0.65',valuationCount:4,
-        unvaluedSnapshots:0,largestGapMs:1800000}
+        unvaluedSnapshots:0,largestGapMs:1800000},
+      tp1ForwardComparison:{
+        status:'completed_trades',message:'Completed forward trades are available for reconciliation.',
+        pairsBySide:{long:1,short:2},openUnresolved:{openPositions:1,excludedTrades:0},
+        tp1ChangedExitPairs:2,paired:3,differenceUSDT:'0.125',
+        differenceLabel:'full-at-TP1 variant minus reference',pnlBasis:'realized before funding',
+        exclusions:{},sampleSpan:{from:daytraderClosedAt-3600000,to:daytraderClosedAt}
+      }
     }
   };
   const cash = {cashEur:1000, btc:0, equityEur:1000, lives:1};
@@ -256,6 +263,8 @@ test('M11 Paper cockpit demo is responsive and keyboard accessible at five width
           /Beobachteter Drawdown.*0,65 USDT.*4 Bewertungen · größte Lücke 30 min/);
         assert.match(await evaluate(`document.querySelector('#overview-short-radar').textContent`),
           /Letzte offene Bewertung.*PnL \+0,40 USDT.*vor Funding · Stand .*Wien/);
+        assert.match(await evaluate(`document.querySelector('#overview-short-radar').textContent`),
+          /TP1-Vorwärtsvergleich.*PnL \+0,13 USDT.*Long 1 \/ Short 2 Paare.*TP1 änderte Exit bei 2 Paaren/);
         const daytraderGeometry=await evaluate(`(()=>{
           const card=document.querySelector('#overview-short-radar');
           const body=card.querySelector('.okx-body'), metrics=[...body.querySelectorAll('.okx-metric')];
