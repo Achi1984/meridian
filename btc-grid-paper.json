@@ -54,6 +54,37 @@
     "tiedBars": 186,
     "sumExcessUSDT": -4.1683474298
   },
+  "archiveFills": {
+    "cutoff": 1796326200000,
+    "lastBarBeforeCutoff": {
+      "fixed": {
+        "buyFills": 1,
+        "sellFills": 1
+      },
+      "adaptive": {
+        "buyFills": 1,
+        "sellFills": 0
+      },
+      "model": {
+        "buyFills": 0,
+        "sellFills": 0
+      }
+    },
+    "sinceCutoff": {
+      "fixed": {
+        "buyFills": 0,
+        "sellFills": 2
+      },
+      "adaptive": {
+        "buyFills": 0,
+        "sellFills": 0
+      },
+      "model": {
+        "buyFills": 0,
+        "sellFills": 0
+      }
+    }
+  },
   "accountStates": {
     "fixed": {
       "btc": 0.011765215686763097,
@@ -89,7 +120,7 @@
       "drawdown": 83.96727163934258
     }
   },
-  "asOf": 1796328480885,
+  "asOf": 1796328627298,
   "lastClose": 1796328000000,
   "phase": "manage_only",
   "decemberWindow": {
@@ -100,7 +131,7 @@
     "trainingStart": 1795564800000,
     "startInclusive": 1796169600000,
     "endExclusive": 1796774400000,
-    "asOf": 1796328480885,
+    "asOf": 1796328627298,
     "phase": "collecting",
     "barsCovered": 176,
     "barsExpected": 672,
