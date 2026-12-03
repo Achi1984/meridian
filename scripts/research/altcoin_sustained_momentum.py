@@ -5,6 +5,7 @@ from fractions import Fraction
 from statistics import median
 import json
 import math
+import re
 import sys
 
 import altcoin_sampled_history as frozen
@@ -82,6 +83,166 @@ def _publication_context(report, state, published):
         return observed, slot, state_ok, observations
     except (AttributeError, KeyError, TypeError, ValueError, OverflowError):
         return 0, None, False, {}
+
+
+def _validate_rank_conflict_manifest(report, coverage, assets):
+    """Return a proven set of conflicted identities, or fail closed with None."""
+    manifest = coverage.get("conflictManifest") if isinstance(coverage, dict) else None
+    if not isinstance(manifest, dict):
+        return None
+    try:
+        if (set(manifest) != {"format", "schemaVersion", "complete", "source",
+                              "pageCount", "rawRowCount", "maxRows", "rows",
+                              "duplicateIds", "duplicateRanks", "duplicateSymbols",
+                              "legacyDuplicateIds"}
+                or manifest.get("format") != "meridian-spot-rank-conflicts-v1"
+                or type(manifest.get("schemaVersion")) is not int
+                or manifest["schemaVersion"] != 1
+                or manifest.get("complete") is not True
+                or manifest.get("source") != "coingecko-markets-pages"
+                or type(manifest.get("pageCount")) is not int or manifest["pageCount"] != 4
+                or type(manifest.get("rawRowCount")) is not int
+                or manifest["rawRowCount"] != 1000
+                or type(manifest.get("maxRows")) is not int or manifest["maxRows"] != 1000
+                or not isinstance(manifest.get("rows"), list)
+                or len(manifest["rows"]) > manifest["maxRows"]):
+            return None
+        pages = coverage.get("pages")
+        if not isinstance(pages, list) or len(pages) != 4:
+            return None
+        page_rejected = Counter()
+        for index, page in enumerate(pages):
+            if (not isinstance(page, dict) or page.get("page") != index + 1
+                    or page.get("expectedCount") != 250 or page.get("count") != 250
+                    or page.get("received") != 250 or type(page.get("accepted")) is not int
+                    or page.get("error") is not None
+                    or page.get("schemaDiagnostic") is not None
+                    or page.get("status") not in ("ok", "stale")):
+                return None
+
+        rows = manifest["rows"]
+        previous = (0, -1)
+        positions = set()
+        by_id, by_rank, by_symbol = Counter(), Counter(), Counter()
+        for row in rows:
+            if (not isinstance(row, dict)
+                    or set(row) != {"page", "index", "id", "rank", "symbol",
+                                    "conflicts", "legacyDuplicate"}
+                    or type(row.get("page")) is not int or not 1 <= row["page"] <= 4
+                    or type(row.get("index")) is not int or not 0 <= row["index"] < 250
+                    or not isinstance(row.get("id"), str)
+                    or re.fullmatch(r"[a-z0-9-]+", row["id"]) is None
+                    or type(row.get("rank")) is not int or not 1 <= row["rank"] <= 1000
+                    or not isinstance(row.get("symbol"), str) or not row["symbol"].strip()
+                    or not isinstance(row.get("conflicts"), list)
+                    or type(row.get("legacyDuplicate")) is not bool):
+                return None
+            position = (row["page"], row["index"])
+            if position in positions or position <= previous:
+                return None
+            positions.add(position)
+            previous = position
+            by_id[row["id"]] += 1
+            by_rank[row["rank"]] += 1
+            by_symbol[row["symbol"].lower()] += 1
+
+        expected_duplicate_ids = sorted(ident for ident, count in by_id.items() if count > 1)
+        expected_duplicate_ranks = sorted(rank for rank, count in by_rank.items() if count > 1)
+        symbol_groups = {}
+        for row in rows:
+            symbol = row["symbol"].lower()
+            if by_symbol[symbol] > 1:
+                symbol_groups.setdefault(symbol, [])
+                if row["id"] not in symbol_groups[symbol]:
+                    symbol_groups[symbol].append(row["id"])
+        if (manifest.get("duplicateIds") != expected_duplicate_ids
+                or manifest.get("duplicateRanks") != expected_duplicate_ranks
+                or manifest.get("duplicateSymbols") != symbol_groups):
+            return None
+
+        expected_legacy, seen_ids, seen_ranks = [], set(), set()
+        rejected_by_page = Counter()
+        for row in rows:
+            rejected = row["id"] in seen_ids or row["rank"] in seen_ranks
+            if row["legacyDuplicate"] is not rejected:
+                return None
+            if rejected:
+                expected_legacy.append(row["id"])
+                rejected_by_page[row["page"]] += 1
+            else:
+                seen_ids.add(row["id"])
+                seen_ranks.add(row["rank"])
+            conflicts = []
+            if by_id[row["id"]] > 1:
+                conflicts.append("id")
+            if by_rank[row["rank"]] > 1:
+                conflicts.append("rank")
+            if by_symbol[row["symbol"].lower()] > 1:
+                conflicts.append("symbol")
+            if row["conflicts"] != conflicts or not conflicts:
+                return None
+        if (manifest.get("legacyDuplicateIds") != expected_legacy
+                or coverage.get("duplicateIds") != expected_legacy
+                or coverage.get("duplicateRanks") != expected_duplicate_ranks):
+            return None
+        for index, page in enumerate(pages):
+            if page["accepted"] != 250 - rejected_by_page[index + 1]:
+                return None
+
+        retained_symbols = {}
+        retained_ids, retained_ranks = set(), set()
+        for asset in assets:
+            if (not isinstance(asset, dict) or not isinstance(asset.get("id"), str)
+                    or not isinstance(asset.get("symbol"), str)):
+                return None
+            if asset["id"] in retained_ids or asset.get("rank") in retained_ranks:
+                return None
+            retained_ids.add(asset["id"])
+            retained_ranks.add(asset.get("rank"))
+            retained_symbols.setdefault(asset["symbol"].lower(), []).append(asset["id"])
+        retained_symbols = {
+            symbol: sorted(ids) for symbol, ids in retained_symbols.items() if len(ids) > 1
+        }
+        diagnostic_symbols = coverage.get("duplicateSymbols")
+        if (not isinstance(diagnostic_symbols, dict)
+                or not all(isinstance(symbol, str) and isinstance(ids, list)
+                           and all(isinstance(ident, str) for ident in ids)
+                           for symbol, ids in diagnostic_symbols.items())
+                or {symbol: sorted(ids) for symbol, ids in diagnostic_symbols.items()}
+                != retained_symbols):
+            return None
+
+        affected_ids = set(manifest["duplicateIds"])
+        affected_ranks = set(manifest["duplicateRanks"])
+        affected_symbols = set(symbol_groups)
+        manifest_ids = {row["id"] for row in rows}
+        conflict_tuples = {
+            (row["id"], row["rank"], row["symbol"])
+            for row in rows
+        }
+        for asset in assets:
+            rank = asset.get("rank")
+            symbol = asset.get("symbol")
+            affected = (asset["id"] in manifest_ids or asset["id"] in affected_ids
+                        or rank in affected_ranks
+                        or isinstance(symbol, str) and symbol.lower() in affected_symbols)
+            if affected and (asset["id"], rank, symbol) not in conflict_tuples:
+                return None
+        return {
+            "ids": affected_ids,
+            "ranks": affected_ranks,
+            "symbols": affected_symbols,
+            "rows": rows,
+        }
+    except (AttributeError, KeyError, TypeError, ValueError, OverflowError):
+        return None
+
+
+def _manifest_affects(proof, ident, rank, symbol):
+    return bool(proof and (
+        ident in proof["ids"] or rank in proof["ranks"]
+        or isinstance(symbol, str) and symbol.lower() in proof["symbols"]
+    ))
 
 
 def _row_key(record):
@@ -239,7 +400,30 @@ def study(publications, rule_published_at=RULE_PUBLISHED_AT):
         replay = lambda: iter(saved)
     frozen_result = frozen.study(replay())
     rule_time = frozen.millis(rule_published_at)
-    decisions = {_row_key(row): row for row in frozen_result["decisionRecords"]}
+
+    def selective_frozen_replay():
+        for sha, published, report, state in replay():
+            assets = report.get("assets", []) if isinstance(report, dict) else []
+            coverage = frozen.coverage(report)
+            proof = _validate_rank_conflict_manifest(report, coverage, assets)
+            if proof is None:
+                yield sha, published, report, state
+                continue
+            filtered_assets = [
+                asset for asset in assets
+                if not _manifest_affects(
+                    proof, asset.get("id"), asset.get("rank"), asset.get("symbol"))
+            ]
+            filtered_report = dict(report)
+            filtered_coverage = dict(report["coverage"])
+            filtered_coverage.update(
+                duplicateIds=[], duplicateRanks=[], duplicateSymbols={})
+            filtered_report["coverage"] = filtered_coverage
+            filtered_report["assets"] = filtered_assets
+            yield sha, published, filtered_report, state
+
+    paired_frozen_result = frozen.study(selective_frozen_replay())
+    decisions = {_row_key(row): row for row in paired_frozen_result["decisionRecords"]}
     counts = Counter()
     exclusions = Counter()
     rows_out = []
@@ -263,9 +447,18 @@ def study(publications, rule_published_at=RULE_PUBLISHED_AT):
         rank_ambiguous = (coverage is None or bool(coverage["duplicateIds"])
                           or bool(coverage.get("duplicateRanks"))
                           or any(count > 1 for count in rank_counts.values()))
+        conflict_proof = _validate_rank_conflict_manifest(
+            report, coverage, report.get("assets", []))
+        conflict_manifest_status = (
+            "complete" if conflict_proof is not None
+            else "untrusted" if isinstance(report.get("coverage"), dict)
+            and "conflictManifest" in report["coverage"] else "absent")
+        btc_rank_ambiguous = (
+            rank_ambiguous if conflict_proof is None else
+            _manifest_affects(conflict_proof, "bitcoin", 1, "BTC"))
         observed, slot, state_ok, observations = _publication_context(
             report, state, published)
-        btc_bars = _btc_history(assets, coverage, rank_ambiguous, observed, published,
+        btc_bars = _btc_history(assets, coverage, btc_rank_ambiguous, observed, published,
                                 state_ok, observations)
         counts["publications"] += 1
         counts["reportedAssets"] += len(report.get("assets", []))
@@ -289,6 +482,9 @@ def study(publications, rule_published_at=RULE_PUBLISHED_AT):
             "unrankedAssetRows": unknown_ranks,
             "outsideTop100Rows": outside_top100,
             "rankAmbiguous": rank_ambiguous,
+            "conflictManifestStatus": conflict_manifest_status,
+            "affectedConflictRows": (len(conflict_proof["rows"])
+                                     if conflict_proof is not None else None),
             "synchronizedBtcHistory": btc_bars is not None
         })
 
@@ -319,7 +515,9 @@ def study(publications, rule_published_at=RULE_PUBLISHED_AT):
                 row.update(status="excluded", reason="known_development_example")
             elif ident in frozen.EXCLUDED_IDS:
                 row.update(status="excluded", reason="fixed_peg_or_wrapper_exclusion")
-            elif rank_ambiguous or not frozen.valid_rank(entries[0], observed, published):
+            elif ((rank_ambiguous if conflict_proof is None else
+                   _manifest_affects(conflict_proof, ident, rank, entries[0].get("symbol")))
+                  or not frozen.valid_rank(entries[0], observed, published)):
                 row["reason"] = "rank_unverified_or_ambiguous"
             elif baseline is None or not baseline.get("classifierEligible"):
                 row["reason"] = (baseline or {}).get("reason") or "frozen_history_unavailable"
@@ -380,6 +578,8 @@ def study(publications, rule_published_at=RULE_PUBLISHED_AT):
     arm_results = {}
     holdout = {}
     counts["pairedEligibleRows"] += 0
+    if any(len(arm_rows) != counts["pairedEligibleRows"] for arm_rows in arms.values()):
+        raise ValueError("paired arms do not share the eligible denominator")
     for name, arm_rows in arms.items():
         holdout_rows = []
         holdout_cooldown = {}

@@ -106,6 +106,38 @@ def make_publication(index=0):
     return (f"{index:040x}", published, report, state)
 
 
+def add_rank_conflict_manifest(publication):
+    report = publication[2]
+    observed = report["observedAt"]
+    report["assets"].append({
+        "id": "unrelated-a", "symbol": "AAA", "rank": 50,
+        "fresh": False, "observedAt": observed, "rankObservedAt": observed,
+        "metrics": {}, "intervals": {"status": "unavailable"}
+    })
+    pages = [{
+        "page": page, "expectedCount": 250, "count": 250, "received": 250,
+        "accepted": 249 if page == 1 else 250, "error": None,
+        "schemaDiagnostic": None, "status": "stale" if page == 1 else "ok"
+    } for page in range(1, 5)]
+    conflict_rows = [
+        {"page": 1, "index": 50, "id": "unrelated-a", "rank": 50,
+         "symbol": "AAA", "conflicts": ["rank"], "legacyDuplicate": False},
+        {"page": 1, "index": 51, "id": "unrelated-b", "rank": 50,
+         "symbol": "BBB", "conflicts": ["rank"], "legacyDuplicate": True}
+    ]
+    report["coverage"].update(
+        pages=pages, duplicateIds=["unrelated-b"], duplicateRanks=[50])
+    report["coverage"]["conflictManifest"] = {
+        "format": "meridian-spot-rank-conflicts-v1",
+        "schemaVersion": 1, "complete": True,
+        "source": "coingecko-markets-pages", "pageCount": 4,
+        "rawRowCount": 1000, "maxRows": 1000, "rows": conflict_rows,
+        "duplicateIds": [], "duplicateRanks": [50], "duplicateSymbols": {},
+        "legacyDuplicateIds": ["unrelated-b"]
+    }
+    return publication
+
+
 class SustainedMomentumTest(unittest.TestCase):
     def test_fixed_rule_accepts_inclusive_return_and_volume_boundaries(self):
         alt, btc = qualifying_bars()
@@ -248,6 +280,46 @@ class SustainedMomentumTest(unittest.TestCase):
                             for row in result["unpairedFrozenDiagnostic"]["rows"]))
         self.assertTrue(result["noQualifyingRows"])
         self.assertEqual(result["arms"]["sustainedMomentum"]["metrics"]["eligibleDenominator"], 0)
+
+    def test_complete_rank_proof_recovers_only_unaffected_rows_in_the_paired_scorer(self):
+        publication = add_rank_conflict_manifest(make_publication())
+        before = copy.deepcopy(publication)
+        before[2]["coverage"].pop("conflictManifest")
+
+        conservative = module.study([before], iso(publication[1] - 1))
+        recovered = module.study([publication], iso(publication[1] - 1))
+
+        self.assertEqual(conservative["coverage"]["pairedEligibleRows"], 0)
+        self.assertEqual(conservative["coverage"]["publicationCoverage"][0]
+                         ["conflictManifestStatus"], "absent")
+        self.assertEqual(recovered["coverage"]["pairedEligibleRows"], 1)
+        self.assertEqual(recovered["coverage"]["publicationCoverage"][0]
+                         ["conflictManifestStatus"], "complete")
+        self.assertEqual(recovered["coverage"]["publicationCoverage"][0]
+                         ["affectedConflictRows"], 2)
+        xyz = next(row for row in recovered["rows"] if row["id"] == "xyz")
+        self.assertEqual(xyz["status"], "eligible")
+        conflict = next(row for row in recovered["rows"] if row["id"] == "unrelated-a")
+        self.assertEqual(conflict["reason"], "rank_unverified_or_ambiguous")
+        self.assertEqual(recovered["arms"]["frozenBreakout"]["metrics"]["eligibleDenominator"], 1)
+        self.assertEqual(recovered["arms"]["sustainedMomentum"]["metrics"]["eligibleDenominator"], 1)
+        self.assertEqual(recovered["unpairedFrozenDiagnostic"]["eligibleDenominator"], 0)
+
+    def test_truncated_or_retained_data_inconsistent_manifests_fail_closed(self):
+        publication = add_rank_conflict_manifest(make_publication())
+        publication[2]["coverage"]["conflictManifest"]["rows"].pop()
+        truncated = module.study([publication])
+        self.assertEqual(truncated["coverage"]["pairedEligibleRows"], 0)
+        self.assertEqual(truncated["coverage"]["publicationCoverage"][0]
+                         ["conflictManifestStatus"], "untrusted")
+
+        inconsistent = add_rank_conflict_manifest(make_publication(1))
+        next(asset for asset in inconsistent[2]["assets"]
+             if asset["id"] == "unrelated-a")["rank"] = 51
+        result = module.study([inconsistent])
+        self.assertEqual(result["coverage"]["pairedEligibleRows"], 0)
+        self.assertEqual(result["coverage"]["publicationCoverage"][0]
+                         ["conflictManifestStatus"], "untrusted")
 
 
 if __name__ == "__main__":
