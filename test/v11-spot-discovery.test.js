@@ -115,6 +115,16 @@ test('assessment states, partial data and unverified previous warning stay disti
   assert.doesNotMatch(g.section.textContent,/Vorläufiger Kandidat/);
 });
 
+test('unknown rank remains confined to details and ticker is readable in the heading',async()=>{
+  const data=sample();
+  data.assessment={...data.assessment,status:'unknown_rank',rank:109,assetIdentity:{id:'layerzero',symbol:'zro'}};
+  const f=fixture([response(report())],[],[sampleResponse(data)],unlocked()); await f.refresh();
+  const radar=f.section.children.find(node=>node.className==='spot-first-sample');
+  assert.match(radar.children[0].textContent,/Radar · ZRO .*Rang nicht belegt/);
+  assert.doesNotMatch(radar.children[0].textContent,/#109/);
+  assert.match(radar.children.at(-1).textContent,/Gemeldeter Rang \(unbestätigt\): #109/);
+});
+
 test('missing, future, mismatched and stale samples do not claim current observations',async()=>{
   for (const [mutate,label] of [
     [d=>{d.observedAt='2026-12-02T10:59:00Z';},/stimmen nicht überein/],

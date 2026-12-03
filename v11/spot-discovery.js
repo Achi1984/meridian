@@ -204,7 +204,8 @@ export function mountSpotDiscovery(section, {fetchImpl = fetch, now = Date.now,
     else if (failed || mainObserved === null) label = 'Zugehöriger Snapshot nicht verfügbar';
     else if (mainObserved !== observed) label = 'Erstbewertung und Snapshot stimmen nicht überein';
     if (!stale) sampleTimer = schedule(renderFirstSample, STALE_AFTER_MS - age);
-    setStatus([short(symbol || id || 'Coin unbekannt'), rank, clockStamp(observed), label].join(' · '));
+    const rankLabel = current.status === 'unknown_rank' ? null : rank;
+    setStatus([short(symbol?.toUpperCase() || id || 'Coin unbekannt'), rankLabel, clockStamp(observed), label].filter(Boolean).join(' · '));
 
     const prior = firstSample.previousAssessment;
     const origin = prior?.firstAvailable?.observedAtMs, available = prior?.firstAvailable?.availableAtMs;
@@ -220,7 +221,7 @@ export function mountSpotDiscovery(section, {fetchImpl = fetch, now = Date.now,
       clockStamp(prior.barEndMs) && prior.barEndMs<=origin &&
       firstSampleTime(prior.rankObservedAt)!==null && firstSampleTime(prior.rankObservedAt)<=origin &&
       origin <= available && available <= checked && checked <= observed;
-    if (confirmed) add(sample,'p','Frühere bestätigte Warnung · ' + short(priorSymbol) + ' · ' + clockStamp(available));
+    if (confirmed) add(sample,'p','Frühere bestätigte Warnung · ' + short(priorSymbol.toUpperCase()) + ' · ' + clockStamp(available));
     if (!id && !confirmed) return;
     const details = add(sample, 'details', '');
     details.open = wasOpen;
@@ -232,6 +233,9 @@ export function mountSpotDiscovery(section, {fetchImpl = fetch, now = Date.now,
         (venue && pair ? venue + ' / ' + pair : 'unbekannt');
     };
     add(details, 'p', 'Aktuell · ' + identity(current));
+    if (current.status === 'unknown_rank' && Number.isSafeInteger(current.rank) && current.rank > 0) {
+      add(details, 'p', 'Gemeldeter Rang (unbestätigt): #' + current.rank);
+    }
     if (confirmed) add(details, 'p', 'Frühere Warnung · ' + identity(prior));
   }
 
