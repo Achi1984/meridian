@@ -76,7 +76,7 @@ def quotes(window, account, fixed, anchor):
             (-1,ask,min(sell,max(0,(share-.25)*wealth)))]
 
 
-def settle(account, orders, bar, scale, open_buys=None):
+def settle(account, orders, bar, scale, open_buys=None, *, count_sides=False):
     _,high,low,close = bar
     # Require penetration beyond the limit. Reserve both orders from pre-bar inventory.
     cash, btc = account["cash"], account["btc"]
@@ -96,6 +96,8 @@ def settle(account, orders, bar, scale, open_buys=None):
         account["cash"]-=side*qty*limit+fee
         account["fees"]+=fee
         account["fills"]+=1
+        if count_sides:
+            account["buyFills" if side == 1 else "sellFills"] += 1
         if open_buys is not None:
             if side == 1:
                 bought += qty
@@ -232,6 +234,8 @@ def build_report(now):
     report.update(asOf=now, lastClose=START+report["bars"]*BAR if report["bars"] else None,
                   phase="planned" if now<START else "running")
     report["decemberWindow"] = december_window(now, source_rows)
+    from btc_grid_decline import report as decline_report
+    report["fixedGridBuyPause"] = decline_report(source_rows, now)
     return report
 
 

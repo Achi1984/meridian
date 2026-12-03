@@ -68,7 +68,7 @@ class GridReportTests(unittest.TestCase):
         bars = [tuple(map(float, row[1:5])) for row in reversed(source)]
         legacy = grid.simulate(bars)
         self.assertEqual({key: report[key] for key in legacy}, legacy)
-        self.assertEqual(set(report), set(legacy) | {"asOf", "lastClose", "phase", "decemberWindow", "modelPauseComparison"})
+        self.assertEqual(set(report), set(legacy) | {"asOf", "lastClose", "phase", "decemberWindow", "modelPauseComparison", "fixedGridBuyPause"})
         self.assertEqual(report["phase"], "running")
         self.assertEqual(report["modelPauseComparison"]["pausedBars"], legacy["decisions"]["pause"])
         self.assertNotIn("modelPauseComparison", window)
