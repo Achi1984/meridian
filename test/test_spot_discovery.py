@@ -110,6 +110,63 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(state["assets"]["coin-4"]["history"][0]["rank"], 4)
         self.assertIsNone(state["baselineAt"])
 
+    def test_conflict_manifest_covers_retained_and_discarded_rows(self):
+        data = pages()
+        data[0][1].update(id="shared-id", symbol="Mixed")
+        data[0][2].update(market_cap_rank=2, symbol="mixed")
+        data[3][0].update(id="shared-id", symbol="other")
+
+        rows, coverage = collect(Pages(data), NOW)
+        manifest = coverage["conflictManifest"]
+
+        self.assertTrue(manifest["complete"])
+        self.assertEqual(manifest["rawRowCount"], 1000)
+        self.assertEqual(manifest["duplicateIds"], ["shared-id"])
+        self.assertEqual(manifest["duplicateRanks"], [2])
+        self.assertEqual(manifest["duplicateSymbols"], {"mixed": ["shared-id", "coin-3"]})
+        self.assertEqual(manifest["legacyDuplicateIds"], ["coin-3", "shared-id"])
+        self.assertEqual(coverage["duplicateRanks"], [2])
+        self.assertEqual(coverage["duplicateSymbols"], {})
+        self.assertEqual(
+            [(item["page"], item["index"], item["id"], item["rank"], item["symbol"],
+              item["conflicts"]) for item in manifest["rows"]],
+            [(1, 1, "shared-id", 2, "Mixed", ["id", "rank", "symbol"]),
+             (1, 2, "coin-3", 2, "mixed", ["rank", "symbol"]),
+             (4, 0, "shared-id", 751, "other", ["id"])]
+        )
+        self.assertEqual(len(rows), 998)
+
+    def test_conflict_manifest_is_incomplete_for_truncated_or_malformed_pages(self):
+        truncated = pages()
+        truncated[3] = truncated[3][:-1]
+        _, coverage = collect(Pages(truncated), NOW)
+        self.assertFalse(coverage["conflictManifest"]["complete"])
+
+        malformed = pages()
+        malformed[0][0]["symbol"] = None
+        _, coverage = collect(Pages(malformed), NOW)
+        self.assertFalse(coverage["conflictManifest"]["complete"])
+
+    def test_out_of_domain_rank_keeps_id_and_symbol_as_exclusions(self):
+        for other_rank in (1001, None):
+            data = pages()
+            data[1][10].update(id="coin-1", symbol="s2", market_cap_rank=other_rank)
+            _, coverage = collect(Pages(data), NOW)
+            proof = coverage["conflictManifest"]
+            self.assertTrue(proof["complete"])
+            self.assertEqual(proof["outOfScope"], [
+                {"page": 2, "index": 10, "id": "coin-1", "rank": other_rank, "symbol": "s2"}
+            ])
+
+    def test_oversized_manifest_obeys_publisher_byte_budget(self):
+        data = pages()
+        for index, asset in enumerate(data[3]):
+            asset["market_cap_rank"] = index + 1
+        _, coverage = collect(Pages(data), NOW)
+        self.assertEqual(coverage["conflictManifest"]["reason"], "byte_limit")
+        self.assertFalse(coverage["conflictManifest"]["complete"])
+        self.assertEqual(len(coverage["duplicateIds"]), 250)
+
     def test_midnight_and_regressing_source_do_not_fabricate_observation_days(self):
         source = NOW.replace(hour=23, minute=58)
         rows, cov = collect(Pages(pages(source)), source)

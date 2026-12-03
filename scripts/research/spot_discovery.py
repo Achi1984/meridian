@@ -18,6 +18,85 @@ FRESH_SECONDS = 1800
 MARKET_FRESH_SECONDS = 72 * 3600
 WATCHLIST_DAYS = 7
 WATCHLIST_LIMIT = 100
+CONFLICT_MANIFEST_MAX_ROWS = 1000
+CONFLICT_MANIFEST_MAX_BYTES = 16_384
+
+
+def conflict_manifest(rows, pages, complete_input, outside):
+    """Describe every valid raw row implicated by an ID, rank, or symbol collision."""
+    id_counts = Counter(row["id"] for row in rows)
+    rank_counts = Counter(row["rank"] for row in rows)
+    symbol_counts = Counter(row["symbol"].lower() for row in rows
+                            if isinstance(row["symbol"], str) and row["symbol"].strip())
+    symbols = {}
+    for row in rows:
+        symbol = row["symbol"]
+        if isinstance(symbol, str) and symbol.strip():
+            symbols.setdefault(symbol.lower(), []).append(row["id"])
+    duplicate_symbols = {
+        symbol: list(dict.fromkeys(ident for ident in ids))
+        for symbol, ids in sorted(symbols.items()) if symbol_counts[symbol] > 1
+    }
+
+    seen_ids, seen_ranks, legacy_duplicates = set(), set(), []
+    conflicts = []
+    for row in rows:
+        reasons = []
+        if id_counts[row["id"]] > 1:
+            reasons.append("id")
+        if rank_counts[row["rank"]] > 1:
+            reasons.append("rank")
+        symbol = row["symbol"]
+        if (isinstance(symbol, str) and symbol.strip()
+                and symbol_counts[symbol.lower()] > 1):
+            reasons.append("symbol")
+        legacy_duplicate = row["id"] in seen_ids or row["rank"] in seen_ranks
+        if legacy_duplicate:
+            legacy_duplicates.append(row["id"])
+        else:
+            seen_ids.add(row["id"])
+            seen_ranks.add(row["rank"])
+        if reasons:
+            conflicts.append({
+                "page": row["page"], "index": row["index"],
+                "id": row["id"], "rank": row["rank"], "symbol": symbol,
+                "conflicts": reasons, "legacyDuplicate": legacy_duplicate,
+            })
+
+    structurally_complete = (
+        complete_input and len(rows) + len(outside) == PAGE_SIZE * PAGES
+        and len(conflicts) <= CONFLICT_MANIFEST_MAX_ROWS
+        and len(pages) == PAGES
+        and all(page.get("page") == index + 1
+                and page.get("expectedCount") == PAGE_SIZE
+                and page.get("count") == PAGE_SIZE
+                and page.get("received") == PAGE_SIZE
+                and page.get("error") is None
+                and page.get("schemaDiagnostic") is None
+                and page.get("status") in ("ok", "stale")
+                for index, page in enumerate(pages))
+    )
+    manifest = {
+        "format": "meridian-spot-rank-conflicts-v1",
+        "schemaVersion": 1,
+        "complete": structurally_complete,
+        "source": "coingecko-markets-pages",
+        "pageCount": PAGES,
+        "rawRowCount": len(rows) + len(outside),
+        "outOfScope": outside,
+        "maxRows": CONFLICT_MANIFEST_MAX_ROWS,
+        "rows": conflicts[:CONFLICT_MANIFEST_MAX_ROWS],
+        "duplicateIds": sorted(ident for ident, count in id_counts.items() if count > 1),
+        "duplicateRanks": sorted(rank for rank, count in rank_counts.items() if count > 1),
+        "duplicateSymbols": duplicate_symbols,
+        "legacyDuplicateIds": legacy_duplicates,
+    }
+    raw = json.dumps(manifest, separators=(",", ":"), ensure_ascii=True)
+    if len(raw) > CONFLICT_MANIFEST_MAX_BYTES:
+        # Legacy diagnostics remain in report.coverage; a partial proof is unusable.
+        return {"format": manifest["format"], "schemaVersion": 1,
+                "complete": False, "reason": "byte_limit"}
+    return manifest
 
 
 def iso(dt):
@@ -136,6 +215,7 @@ def candles(rows, now):
 def collect(client, now=None):
     pages, assets, ids, ranks, duplicates, stale = [], [], set(), set(), [], []
     id_counts, rank_counts = Counter(), Counter()
+    raw_rows, outside, complete_input = [], [], True
     limited = False
     for page in range(1, PAGES + 1):
         detail = {"page": page, "status": "ok", "expectedCount": PAGE_SIZE, "count": 0,
@@ -149,6 +229,7 @@ def collect(client, now=None):
             sampled_at = now or datetime.now(timezone.utc)
             detail["observedAt"] = iso(sampled_at)
             if not isinstance(rows, list):
+                complete_input = False
                 detail["status"] = "failed"
                 detail["error"] = "unexpected_payload_shape"
                 detail["schemaDiagnostic"] = {"expected": "array", "received": type(rows).__name__}
@@ -157,12 +238,15 @@ def collect(client, now=None):
             detail["count"] = len(rows)
             detail["received"] = len(rows)
             if len(rows) < PAGE_SIZE:
+                complete_input = False
                 detail["status"] = "partial"
             elif len(rows) > PAGE_SIZE:
+                complete_input = False
                 detail["status"] = "failed"
                 detail["error"] = "unexpected_page_length"
             for index, row in enumerate(rows[:PAGE_SIZE]):
                 if not isinstance(row, dict):
+                    complete_input = False
                     detail["status"] = "failed"
                     detail["error"] = "unexpected_row_shape"
                     if detail["schemaDiagnostic"] is None:
@@ -172,6 +256,17 @@ def collect(client, now=None):
                 ident, rank = row.get("id"), row.get("market_cap_rank")
                 valid_id = isinstance(ident, str) and re.fullmatch(r"[a-z0-9-]+", ident)
                 valid_rank = type(rank) is int and 1 <= rank <= 1000
+                symbol = row.get("symbol")
+                valid_symbol = isinstance(symbol, str) and bool(symbol.strip())
+                # Explicit unranked and positive ranks beyond the Top 1000
+                # cannot own a valid rank. Their ID and symbol can still collide.
+                off_list = ("market_cap_rank" in row and (rank is None or
+                            type(rank) is int and rank > 1000))
+                if valid_id and valid_symbol and off_list:
+                    outside.append({"page": page, "index": index, "id": ident,
+                                    "rank": rank, "symbol": symbol})
+                elif not valid_id or not valid_rank or not valid_symbol:
+                    complete_input = False
                 if valid_id:
                     id_counts[ident] += 1
                 if valid_rank:
@@ -180,6 +275,8 @@ def collect(client, now=None):
                     if detail["status"] == "ok":
                         detail["status"] = "stale"
                     continue
+                raw_rows.append({"page": page, "index": index, "id": ident,
+                                 "rank": rank, "symbol": symbol if valid_symbol else None})
                 if ident in ids or rank in ranks:
                     duplicates.append(ident)
                     if detail["status"] == "ok":
@@ -195,6 +292,7 @@ def collect(client, now=None):
                 assets.append({**row, "_page": page, "_pageObservedAt": iso(sampled_at)})
                 detail["accepted"] += 1
         except Exception as exc:
+            complete_input = False
             detail["status"] = "failed"
             code = exc.code if isinstance(exc, (HTTPError, RateLimited)) else None
             if type(code) is int and 100 <= code <= 599:
@@ -210,9 +308,12 @@ def collect(client, now=None):
             row["_ambiguousRankOrId"] = True
         if isinstance(row.get("symbol"), str):
             symbols.setdefault(row["symbol"].lower(), []).append(row["id"])
+    manifest = conflict_manifest(raw_rows, pages, complete_input, outside)
     coverage = {"status": "complete" if complete else ("partial" if assets else "unavailable"),
                 "pages": pages, "uniqueAssets": len(ids), "duplicateIds": duplicates,
+                "duplicateRanks": sorted(rank for rank, count in rank_counts.items() if count > 1),
                 "duplicateSymbols": {key: value for key, value in symbols.items() if len(value) > 1},
+                "conflictManifest": manifest,
                 "staleAssets": stale, "listings": "unavailable", "wrapperIdentity": "unverified",
                 "capabilities": {"continuousIntervals": "unavailable", "markets101To1000": "unavailable",
                                  "liquidity": "unavailable"}}
