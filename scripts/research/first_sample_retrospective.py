@@ -1,5 +1,7 @@
 """Bounded public-candle follow-up for unresolved first-sample windows."""
 import argparse
+import base64
+import hashlib
 from collections import defaultdict
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
@@ -8,7 +10,7 @@ import re
 import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 from pathlib import Path
 
 import first_sample_outcomes as outcomes
@@ -164,6 +166,11 @@ def known_evidence(record, publications, cutoff_ms):
             sorted(conflicts))
 
 
+class _OriginalRouteOnly(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 def _response_record(endpoint, params):
     url = HOST + endpoint + "?" + urlencode(params)
     request_info = {"url": url, "method": "GET", "params": params}
@@ -171,7 +178,7 @@ def _response_record(endpoint, params):
                                     "Accept": "application/json"})
     started_ms = time.time_ns() // 1_000_000
     try:
-        with urlopen(request, timeout=REQUEST_TIMEOUT_SECONDS) as response:
+        with build_opener(_OriginalRouteOnly()).open(request, timeout=REQUEST_TIMEOUT_SECONDS) as response:
             raw = response.read(MAX_RESPONSE_BYTES + 1)
             status = response.status
             headers = {key.lower(): response.headers.get(key) for key in ("Date", "Content-Type")}
@@ -184,10 +191,14 @@ def _response_record(endpoint, params):
                 "fetchedAtMs": time.time_ns() // 1_000_000, "httpStatus": None,
                 "responseHeaders": {}, "rawBody": "", "transportError": type(exc).__name__}
     fetched_ms = time.time_ns() // 1_000_000
+    retained = raw[:MAX_RESPONSE_BYTES]
+    try:
+        body = {"rawBody": retained.decode("utf-8")}
+    except UnicodeDecodeError:
+        body = {"rawBodyBase64": base64.b64encode(retained).decode("ascii")}
     return {"request": request_info, "requestStartedAtMs": started_ms,
             "fetchedAtMs": fetched_ms, "httpStatus": status,
-            "responseHeaders": headers, "rawBody": raw[:MAX_RESPONSE_BYTES].decode(
-                "utf-8", errors="replace"),
+            "responseHeaders": headers, **body, "retainedBodySha256": hashlib.sha256(retained).hexdigest(),
             "oversize": len(raw) > MAX_RESPONSE_BYTES}
 
 
@@ -197,8 +208,15 @@ def _parse_response(capture):
     if (type(capture.get("requestStartedAtMs")) is not int
             or type(capture.get("fetchedAtMs")) is not int
             or capture["fetchedAtMs"] < capture["requestStartedAtMs"]
-            or not isinstance(capture.get("rawBody"), str)
-            or len(capture["rawBody"].encode("utf-8")) > MAX_RESPONSE_BYTES):
+            or not isinstance(capture.get("rawBody", capture.get("rawBodyBase64")), str)):
+        return None, "invalid_response_provenance"
+    try:
+        raw = (capture["rawBody"].encode("utf-8") if "rawBody" in capture
+               else base64.b64decode(capture["rawBodyBase64"], validate=True))
+    except (ValueError, UnicodeError):
+        return None, "invalid_response_provenance"
+    if (len(raw) > MAX_RESPONSE_BYTES or
+            ("retainedBodySha256" in capture and hashlib.sha256(raw).hexdigest() != capture["retainedBodySha256"])):
         return None, "invalid_response_provenance"
     status = capture.get("httpStatus")
     if status in (418, 429):
@@ -210,7 +228,7 @@ def _parse_response(capture):
     if capture.get("oversize"):
         return None, "oversize_response"
     try:
-        data = json.loads(capture.get("rawBody", ""))
+        data = json.loads(raw.decode("utf-8"))
     except (TypeError, ValueError):
         return None, "invalid_json_response"
     if not isinstance(data, dict) or data.get("code") != "0":
@@ -251,9 +269,8 @@ def _market_identity(record, capture):
 def _candle_values(record, capture, known, known_conflicts, cutoff_ms):
     """Validate all twelve exact close times and score only the retrospective result."""
     expected = _expected_closes(record)
-    last_start = expected[-1] - STEP
-    params = {"instId": record["route"]["symbol"], "bar": "5m",
-              "after": str(last_start + STEP), "limit": "100"}
+    baseline = record["referenceCandleEndMs"]
+    params = _candle_params(record)
     if not isinstance(capture, dict) or not _request_matches(
             capture, "/market/history-candles", params):
         return {"status": "unknown", "reason": "request_provenance_mismatch",
@@ -262,7 +279,8 @@ def _candle_values(record, capture, known, known_conflicts, cutoff_ms):
     if error:
         return {"status": "unknown", "reason": error, "observedCloses": 0,
                 "missingCloses": expected, "conflictingCloses": []}
-    if any(close > cutoff_ms for close in expected):
+    if (record["outcomeWindowEndsAtMs"] > cutoff_ms or
+            capture["requestStartedAtMs"] < cutoff_ms or any(close > cutoff_ms for close in expected)):
         return {"status": "unknown", "reason": "after_as_of_cutoff", "observedCloses": 0,
                 "missingCloses": expected, "conflictingCloses": []}
     bars, conflicts, unconfirmed, seen = {}, set(known_conflicts), set(), set()
@@ -272,7 +290,7 @@ def _candle_values(record, capture, known, known_conflicts, cutoff_ms):
             continue
         start = int(row[0])
         close_at = start + STEP
-        if close_at not in expected:
+        if close_at != baseline and close_at not in expected:
             continue
         if close_at in seen:
             conflicts.add(close_at)
@@ -300,16 +318,29 @@ def _candle_values(record, capture, known, known_conflicts, cutoff_ms):
     for close_at, value in bars.items():
         if close_at in known_by_close and known_by_close[close_at] != value:
             conflicts.add(close_at)
+    reference_values = tuple(_decimal(record[key], allow_zero=key == "referenceVolume")
+                             for key in ("referenceOpen", "referenceClose", "referenceVolume"))
+    if baseline in bars and bars[baseline] != reference_values:
+        conflicts.add(baseline)
     missing = [end for end in expected if end not in bars or end in unconfirmed or end in conflicts]
     if conflicts:
         return {"status": "conflicted", "reason": "conflict_with_captured_evidence_or_duplicate",
-                "observedCloses": len(set(bars) - conflicts), "missingCloses": missing,
+                "observedCloses": len(set(expected) & (set(bars) - conflicts)), "missingCloses": missing,
                 "conflictingCloses": sorted(conflicts)}
+    if baseline not in bars or baseline in unconfirmed:
+        return {"status": "unknown", "reason": "unverified_reference_candle",
+                "observedCloses": len(set(expected) & bars.keys()), "missingCloses": missing,
+                "conflictingCloses": []}
     if unconfirmed or missing:
         return {"status": "unknown",
                 "reason": "unconfirmed_candles" if unconfirmed else "missing_candles",
-                "observedCloses": len(bars), "missingCloses": missing,
+                "observedCloses": len(set(expected) & bars.keys()), "missingCloses": missing,
                 "unconfirmedCloses": sorted(unconfirmed), "conflictingCloses": []}
+    zero_ends = [end for end in expected if bars[end][2] == 0]
+    if zero_ends:
+        return {"status": "unknown", "reason": "nonpositive_quote_volume",
+                "observedCloses": 12, "missingCloses": [], "zeroVolumeCloses": zero_ends,
+                "conflictingCloses": []}
     reference = _decimal(record["referenceClose"])
     if reference is None or type(record.get("referenceCandleEndMs")) is not int:
         return {"status": "unknown", "reason": "invalid_reference_close", "observedCloses": 12,
@@ -336,6 +367,11 @@ def evaluate(record, instrument_capture, candles_capture, known, known_conflicts
                       missingCloses=expected, conflictingCloses=[])
     else:
         error = _market_identity(record, instrument_capture)
+        if error is None and (instrument_capture["requestStartedAtMs"] < cutoff_ms
+                              or (isinstance(candles_capture, dict)
+                                  and type(candles_capture.get("requestStartedAtMs")) is int
+                                  and candles_capture["requestStartedAtMs"] < instrument_capture["fetchedAtMs"])):
+            error = "invalid_response_fetch_chronology"
         if error:
             result.update(reason=error, observedCloses=0,
                           missingCloses=expected, conflictingCloses=[])
@@ -352,12 +388,17 @@ def _market_request(record):
         "instType": "SPOT", "instId": record["route"]["symbol"]})
 
 
+def _candle_params(record):
+    last = _expected_closes(record)[-1]
+    count = (last - record["referenceCandleEndMs"]) // STEP + 1
+    if not 13 <= count <= 15:
+        raise ValueError("invalid pinned reference candle window")
+    return {"instId": record["route"]["symbol"], "bar": "5m",
+            "after": str(last), "limit": str(count)}
+
+
 def _candles_request(record):
-    expected = _expected_closes(record)
-    last_start = expected[-1] - STEP
-    return _response_record("/market/history-candles", {
-        "instId": record["route"]["symbol"], "bar": "5m", "after": str(last_start + STEP),
-        "limit": "100"})
+    return _response_record("/market/history-candles", _candle_params(record))
 
 
 def build(report, publications, revision, fetch=True):
@@ -368,59 +409,33 @@ def build(report, publications, revision, fetch=True):
         origin = by_commit.get(source.get("publicationCommit"))
         verified = outcomes._origin_bar(origin) if origin else None
         known, known_conflicts = known_evidence(source, publications, report["outcomeCutoffMs"])
+        reason = None
         if (verified is None or verified[0] != source.get("id")
                 or verified[1] != (source["route"]["exchange"], source["route"]["symbol"])
                 or verified[2].end != source.get("referenceCandleEndMs")):
-            expected = _expected_closes(source)
-            records.append({
-                "source": source, "knownEvidence": known,
-                "knownEvidenceConflicts": known_conflicts,
-                "evidence": {"instrument": {"skippedReason": "origin_evidence_not_verified"},
-                             "candles": {"skippedReason": "origin_evidence_not_verified"}},
-                "result": {"status": "unknown", "label": LABEL,
-                           "reason": "origin_evidence_not_verified", "observedCloses": 0,
-                           "expectedCloseTimesMs": expected, "missingCloses": expected,
-                           "conflictingCloses": []},
-            })
-            continue
-        assessment = origin[2].get("assessment", {})
-        base = assessment.get("assetIdentity", {}).get("symbol")
-        symbol = source["route"]["symbol"]
-        if (not isinstance(base, str) or symbol != base.upper() + "-USDT"
-                or BASE_SYMBOL.fullmatch(base.upper()) is None
-                or source["route"]["exchange"] != "okx"):
-            expected = _expected_closes(source)
-            records.append({
-                "source": source, "knownEvidence": known,
-                "knownEvidenceConflicts": known_conflicts,
-                "evidence": {"instrument": {"skippedReason": "original_market_identity_mismatch"},
-                             "candles": {"skippedReason": "original_market_identity_mismatch"}},
-                "result": {"status": "unknown", "label": LABEL,
-                           "reason": "original_market_identity_mismatch", "observedCloses": 0,
-                           "expectedCloseTimesMs": expected, "missingCloses": expected,
-                           "conflictingCloses": []},
-            })
-            continue
-        if fetch and not known_conflicts:
-            instrument = _market_request(source)
-            if _market_identity(source, instrument) is None:
-                candles = _candles_request(source)
-            else:
-                candles = {"request": None, "requestStartedAtMs": None,
-                           "fetchedAtMs": None, "httpStatus": None, "responseHeaders": {},
-                           "rawBody": "", "skippedReason": "market_identity_unverified"}
+            reason = "origin_evidence_not_verified"
         else:
-            instrument = {"request": None, "requestStartedAtMs": None, "fetchedAtMs": None,
-                          "httpStatus": None, "responseHeaders": {}, "rawBody": ""}
-            reason = "previously_captured_evidence_conflict" if known_conflicts else "offline_only"
-            instrument = {**instrument, "skippedReason": reason}
+            base = origin[2].get("assessment", {}).get("assetIdentity", {}).get("symbol")
+            if (not isinstance(base, str) or source["route"]["symbol"] != base.upper() + "-USDT"
+                    or BASE_SYMBOL.fullmatch(base.upper()) is None or source["route"]["exchange"] != "okx"):
+                reason = "original_market_identity_mismatch"
+        if known_conflicts:
+            reason = "previously_captured_evidence_conflict"
+        if reason is None and not fetch:
+            reason = "offline_only"
+        if reason:
+            instrument = {"skippedReason": reason}
             candles = dict(instrument)
+        else:
+            instrument = _market_request(source)
+            identity_error = _market_identity(source, instrument)
+            candles = {"skippedReason": identity_error} if identity_error else _candles_request(source)
         records.append({
             "source": source, "knownEvidence": known,
             "knownEvidenceConflicts": known_conflicts,
             "evidence": {"instrument": instrument, "candles": candles},
             "result": evaluate(source, instrument, candles, known, known_conflicts,
-                               report["outcomeCutoffMs"]) if fetch else None,
+                               report["outcomeCutoffMs"]),
         })
     return {
         "protocol": PROTOCOL, "label": LABEL,
@@ -445,11 +460,18 @@ def replay(bundle):
     cutoff = bundle.get("sourceReport", {}).get("outcomeCutoffMs")
     if type(cutoff) is not int:
         raise ValueError("missing pinned as-of cutoff")
-    records = []
-    for item in bundle.get("records", []):
+    items = bundle.get("records")
+    if not isinstance(items, list) or len(items) > MAX_WINDOWS:
+        raise ValueError("invalid retrospective record count")
+    records, seen = [], set()
+    for item in items:
         source, evidence = item.get("source"), item.get("evidence")
         if not isinstance(source, dict) or not isinstance(evidence, dict):
             raise ValueError("invalid evidence record")
+        key = (source.get("id"), source.get("publicationAtMs"))
+        if key in seen or not _eligible({"outcomeCutoffMs": cutoff}, source):
+            raise ValueError("invalid or duplicate pinned retrospective window")
+        seen.add(key)
         result = evaluate(source, evidence.get("instrument", {}), evidence.get("candles", {}),
                           item.get("knownEvidence", []), item.get("knownEvidenceConflicts", []),
                           cutoff)
@@ -488,7 +510,7 @@ def _summary(bundle):
 
 
 def _load_publications(repo, revision, report):
-    if not SHA.fullmatch(revision):
+    if not SHA.fullmatch(revision) or report.get("archiveRevision") != revision:
         raise ValueError("revision must be a full lowercase 40-character data SHA")
     publications = list(outcomes.archive(repo, revision, 153))
     generated = outcomes.study(publications)

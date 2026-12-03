@@ -22,7 +22,7 @@ def record(index, band="101-500", strict="incomplete", delayed="incomplete"):
         "outcomeWindow": {"expectedStrictFiveMinuteCloses": 12},
         "outcomeStatus": strict, "directCoverage": {"conflictingCloses": []},
         "delayedResearchEvidence": {"status": delayed, "conflictingCloses": []},
-        "referenceCandleEndMs": start, "referenceClose": 100.0,
+        "referenceCandleEndMs": start, "referenceClose": 100.0, "referenceOpen": 100, "referenceVolume": 25,
     }
 
 
@@ -36,8 +36,8 @@ def capture(data, status=200, endpoint="/public/instruments", params=None):
     url = retrospective.HOST + endpoint + "?" + retrospective.urlencode(params)
     return {"request": {"url": url, "method": "GET", "params": params},
             "httpStatus": status, "rawBody": json.dumps(data),
-            "requestStartedAtMs": 9_000_000_000_000,
-            "fetchedAtMs": 9_000_000_000_001}
+            "requestStartedAtMs": 9_000_000_000_000 + (2 if "candles" in endpoint else 0),
+            "fetchedAtMs": 9_000_000_000_001 + (2 if "candles" in endpoint else 0)}
 
 
 def instrument_response(symbol="XYZ-USDT", base="XYZ", quote="USDT"):
@@ -55,10 +55,9 @@ def candle_response(item, *, omit=(), duplicate=None, confirmed="1", hit=False, 
         bars.append(row)
         if duplicate == close_at:
             bars.append([*row[:4], "113", *row[5:]])
-    last_start = retrospective._expected_closes(item)[-1] - STEP
-    params = {"instId": item["route"]["symbol"], "bar": "5m",
-              "after": str(last_start + STEP), "limit": "100"}
-    return capture({"code": "0", "data": bars}, endpoint="/market/history-candles", params=params)
+    bars.append([str(item["referenceCandleEndMs"] - STEP), "100", "100", "100", "100", "1", "1", "25", "1"])
+    return capture({"code": "0", "data": bars}, endpoint="/market/history-candles",
+                   params=retrospective._candle_params(item))
 
 
 class FirstSampleRetrospectiveTest(unittest.TestCase):
@@ -86,7 +85,7 @@ class FirstSampleRetrospectiveTest(unittest.TestCase):
         result = retrospective.evaluate(item, instrument_response(),
                                         candle_response(item, volume="0"), [], [],
                                         9_000_000_000_000)
-        self.assertEqual(result["status"], "retrospective_miss")
+        self.assertEqual((result["status"], result["reason"]), ("unknown", "nonpositive_quote_volume"))
 
     def test_missing_unconfirmed_or_rate_limited_data_stays_unknown(self):
         item = record(2)
@@ -101,9 +100,7 @@ class FirstSampleRetrospectiveTest(unittest.TestCase):
         limited = retrospective.evaluate(item, instrument_response(),
                                          capture({"code": "50011", "data": []}, status=429,
                                                  endpoint="/market/history-candles",
-                                                 params={"instId": item["route"]["symbol"], "bar": "5m",
-                                                         "after": str(retrospective._expected_closes(item)[-1]),
-                                                         "limit": "100"}), [], [], cutoff)
+                                                 params=retrospective._candle_params(item)), [], [], cutoff)
         self.assertEqual((limited["status"], limited["reason"]), ("unknown", "provider_rate_limited"))
 
     def test_market_mismatch_and_conflicting_duplicate_or_prior_evidence_are_rejected(self):
@@ -128,6 +125,25 @@ class FirstSampleRetrospectiveTest(unittest.TestCase):
         conflict = retrospective.evaluate(item, instrument_response(), candle_response(item), prior, [],
                                           cutoff)
         self.assertEqual(conflict["status"], "conflicted")
+
+    def test_baseline_and_capture_chronology(self):
+        item = record(3)
+        cutoff = item["outcomeEvaluationCutoffAtMs"]
+        instrument, candles = instrument_response(), candle_response(item)
+        rows = json.loads(candles["rawBody"])["data"]
+        baseline = rows.pop()
+        candles["rawBody"] = json.dumps({"code": "0", "data": rows})
+        def evaluate():
+            return retrospective.evaluate(item, instrument, candles, [], [], cutoff)
+        self.assertEqual(evaluate()["reason"], "unverified_reference_candle")
+        baseline[7] = "26"
+        rows.append(baseline)
+        candles["rawBody"] = json.dumps({"code": "0", "data": rows})
+        self.assertEqual(evaluate()["conflictingCloses"], [item["referenceCandleEndMs"]])
+        candles["retainedBodySha256"] = "0" * 64
+        self.assertEqual(evaluate()["reason"], "invalid_response_provenance")
+        candles["requestStartedAtMs"] = cutoff
+        self.assertEqual(evaluate()["reason"], "invalid_response_fetch_chronology")
 
     def test_offline_replay_reproduces_captured_result_without_network(self):
         item = record(4)
