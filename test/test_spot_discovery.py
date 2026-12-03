@@ -362,10 +362,13 @@ class DiscoveryTests(unittest.TestCase):
             args = commit.call_args.args
             self.assertEqual(args[1], "head")
             self.assertEqual(set(args[2]), {"spot-discovery.json", "spot-discovery-state.json.gz",
-                                            "spot-discovery-early-warning.json"})
+                                            "spot-discovery-early-warning.json", "spot-discovery-first-sample.json"})
             sidecar = json.loads(args[2]["spot-discovery-early-warning.json"])
             self.assertEqual(sidecar["mode"], "observe_only")
             self.assertEqual(len(sidecar["coins"]), 6)
+            sampled = json.loads(args[2]["spot-discovery-first-sample.json"])
+            self.assertEqual(sampled["observedAt"], sidecar["observedAt"])
+            self.assertEqual(sampled["assessment"]["status"], "no_sample")
             state = json.loads(gzip.decompress(args[2]["spot-discovery-state.json.gz"]))["state"]
             report = json.loads(args[2]["spot-discovery.json"])
             self.assertEqual(state["schemaVersion"], report["schemaVersion"])
