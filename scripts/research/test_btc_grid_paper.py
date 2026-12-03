@@ -35,12 +35,19 @@ class GridReportTests(unittest.TestCase):
         old = [(100, 103, 97, 100)]*3
         cutoff = grid.START + len(old)*grid.BAR
         prior = grid.simulate(warmup+old, include_accounts=True)
-        self.assertEqual(grid.simulate(warmup+old, include_accounts=True, archive_at=cutoff), prior)
+        boundary = grid.simulate(warmup+old, include_accounts=True, archive_at=cutoff)
+        audit = boundary.pop("archiveFills")
+        self.assertEqual(boundary, prior)
+        self.assertEqual(audit["lastBarBeforeCutoff"]["fixed"], {"buyFills": 1, "sellFills": 1})
+        self.assertEqual(audit["sinceCutoff"]["fixed"], {"buyFills": 0, "sellFills": 0})
         # New bars first cross only bids, then only asks.
         prices = [(100, 100, 90, 99), (99, 110, 99, 105)]
         after_bid = grid.simulate(warmup+old+prices[:1], include_accounts=True, archive_at=cutoff)
         after_ask = grid.simulate(warmup+old+prices, include_accounts=True, archive_at=cutoff)
         for arm, before in prior["accountStates"].items():
+            fills = after_ask["archiveFills"]["sinceCutoff"][arm]
+            self.assertEqual(fills["buyFills"], 0)
+            self.assertEqual(fills["sellFills"], after_ask["accounts"][arm]["fills"] - before["fills"])
             after = after_bid["accountStates"][arm]
             self.assertEqual((after["btc"], after["cash"]), (before["btc"], before["cash"]))
             self.assertAlmostEqual(after["equity"], after["cash"]+99*after["btc"])
