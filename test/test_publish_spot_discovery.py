@@ -25,6 +25,8 @@ class Git:
         self.head = self.save(files)
         self.conflict = None
         self.sampled_receipt = None
+        self.report_receipt = None
+        self.warning_receipt = None
 
     def save(self, files):
         tree = {}
@@ -42,7 +44,12 @@ class Git:
             assert payload["variables"]["sampledPath"] == pub.SAMPLED_ASSESSMENT
             return {"data": {"repository": {"ref": {"target": {
                 "oid": self.head, "tree": {"oid": self.head},
-                "warningHistory": {"nodes": []},
+                "warningHistory": {"nodes": ([{"oid": self.warning_receipt[0],
+                                               "committedDate": self.warning_receipt[1]}]
+                                             if self.warning_receipt else [])},
+                "reportHistory": {"nodes": ([{"oid": self.report_receipt[0],
+                                              "committedDate": self.report_receipt[1]}]
+                                            if self.report_receipt else [])},
                 "sampledHistory": {"nodes": ([{"oid": self.sampled_receipt[0],
                                                 "committedDate": self.sampled_receipt[1]}]
                                               if self.sampled_receipt else [])}}}}}}
@@ -342,10 +349,11 @@ class PublisherTests(unittest.TestCase):
                  "updatedAt": stamp, pub.SAMPLED_ASSESSMENT_STATE: sampled}
         artifact = {"protocol": "sampled-first-sample-v1", "mode": "observe_only",
                     "observedAt": stamp, "assessment": {"status": "no_sample"}}
+        sampled["artifactBlob"] = pub.blob_sha(pub.encoded(artifact))
         envelope, _ = pub.prepare_state(state)
         git = Git({pub.STATE_GZ: envelope, pub.REPORT: b"{}",
                    pub.SAMPLED_ASSESSMENT: pub.encoded(artifact)})
-        git.sampled_receipt = ("a" * 40, stamp)
+        git.sampled_receipt = git.report_receipt = ("a" * 40, stamp)
         with self.patches(git):
             receipt = []
             head, source, loaded = pub.snapshot("owner/repo", [], receipt)
@@ -366,6 +374,59 @@ class PublisherTests(unittest.TestCase):
             pub.publish_with_retry("owner/repo", head, source, contents, "publish")
         self.assertEqual(len(git.commits), 1)
         self.assertEqual(set(git.commits[0][1]), set(contents))
+
+    def test_sampled_receipt_requires_matching_blob_and_introducing_commit(self):
+        stamp = iso(self.now)
+        contents = pub.encoded({"assessment": {"id": "alpha"}, "observedAt": stamp})
+        sampled = {"artifactBlob": pub.blob_sha(contents), "observedMs": int(self.now.timestamp() * 1000)}
+        state = {"schemaVersion": 1, "assets": {}, "baselineAt": None, "signals": [],
+                 "updatedAt": stamp, pub.SAMPLED_ASSESSMENT_STATE: sampled}
+        git = Git({pub.STATE_GZ: pub.prepare_state(state)[0], pub.REPORT: b"{}",
+                   pub.SAMPLED_ASSESSMENT: contents})
+        git.warning_receipt = ("b" * 40, stamp)
+        git.report_receipt = ("a" * 40, stamp)
+        for introducing, actual in [(("c" * 40, stamp), contents),
+                                    (("bad-sha", stamp), contents),
+                                    (("a" * 40, "invalid"), contents),
+                                    (git.report_receipt, pub.encoded({"assessment": {"id": "other"},
+                                                                      "observedAt": stamp}))]:
+            git.sampled_receipt = introducing
+            git.modify({pub.SAMPLED_ASSESSMENT: actual})
+            warning, receipt = [], []
+            with self.patches(git):
+                pub.snapshot("owner/repo", warning, receipt)
+            self.assertEqual(receipt, [])
+            self.assertEqual(warning, [("b" * 40, int(self.now.timestamp() * 1000))])
+
+    def test_sampled_budget_fallback_preserves_the_six_coin_pilot_on_retry(self):
+        now = self.now - timedelta(minutes=5)
+        previous = {"schemaVersion": 1, "baselineAt": None, "assets": {}, "signals": [],
+                    "updatedAt": iso(now)}
+        git = Git({pub.STATE: pub.encoded(previous), pub.REPORT: b"{}"})
+        git.conflict = lambda repo: repo.modify({"unrelated": b"ok"})
+        coverage = {"capabilities": {}, "duplicateIds": [], "duplicateSymbols": {},
+                    "staleAssets": [], "pages": []}
+        def build_report(rows, coverage, observations, previous, now):
+            return {"observedAt": iso(now), "assets": [], "coverage": coverage}, dict(previous)
+        warning = {"status": "active", "watchlist": ["a", "b", "c", "d", "e", "f"]}
+        sampled = {"assessment": {"reason": "x" * 20_000}}
+        with self.patches(git), \
+                patch.object(pub, "collect", return_value=([{"id": "coin", "market_cap_rank": 1}], coverage)), \
+                patch.object(pub, "intervals", return_value={}) as fetch, \
+                patch.object(pub, "build", side_effect=build_report), \
+                patch.object(pub, "MAX_COMMIT_INPUT_BYTES", 8000), \
+                patch.dict(sys.modules, {"altcoin_sampled_forward": SimpleNamespace(
+                    forward=lambda *a, **k: ({}, sampled)), "altcoin_forward_warning": SimpleNamespace(
+                    forward=lambda *a: ({"watchlist": warning["watchlist"]}, warning))}):
+            pub.run("owner/repo")
+            _, _, loaded = pub.snapshot("owner/repo")
+        self.assertEqual(fetch.call_count, 1)
+        self.assertEqual(len(git.commits), 1)
+        files = git.commits[0][1]
+        self.assertEqual(json.loads(files[pub.WARNING]), warning)
+        self.assertEqual(loaded[pub.WARNING_STATE]["watchlist"], warning["watchlist"])
+        self.assertNotIn(pub.SAMPLED_ASSESSMENT, files)
+        self.assertNotIn("artifactBlob", loaded[pub.SAMPLED_ASSESSMENT_STATE])
 
     def test_sampled_observer_errors_do_not_block_core_publication(self):
         state = {"schemaVersion": 1, "baselineAt": None, "assets": {}, "signals": [],

@@ -1,6 +1,7 @@
 import copy
 from datetime import datetime, timezone
 import json
+import os
 from pathlib import Path
 import sys
 import unittest
@@ -71,7 +72,7 @@ class SampledForwardTest(unittest.TestCase):
             assessment = result["assessment"]
             self.assertEqual(assessment["rankBand"], expected_band)
             self.assertEqual(assessment["decision"]["rawMatch"], decision["rawMatch"])
-            self.assertEqual(state["pending"] is not None, decision["rawMatch"] is True)
+            self.assertEqual((state["pending"] or {}).get("rawMatch"), decision["rawMatch"])
             if expected_band == "101-500":
                 _, repeated = forward.forward(report, state, source_state=source)
                 self.assertEqual(repeated["assessment"]["status"], "duplicate")
@@ -122,6 +123,11 @@ class SampledForwardTest(unittest.TestCase):
         self.assertEqual(next_state["cooldowns"]["xyz"], committed)
 
         _, _, later_report, later_source = publication(1)
+        prior_bar = source["observations"]["series"]["xyz"]["bars"][-1]
+        later_source["observations"]["series"]["xyz"]["bars"][-2] = prior_bar
+        # A second breakout still meets the 5% cap.
+        later_source["observations"]["series"]["xyz"]["bars"][-1][2] = 103
+        later_report["assets"][0]["intervals"]["fiveMinute"]["closeQuote"] = 103
         _, later = forward.forward(later_report, next_state, source_state=later_source)
         self.assertEqual(later["assessment"]["status"], "cooldown")
 
@@ -138,13 +144,78 @@ class SampledForwardTest(unittest.TestCase):
         previous, _ = forward.forward(report, None, source_state=source)
         missing_state, missing = forward.forward(report, previous, source_state=source)
         self.assertEqual(missing["previousAssessment"]["status"], "suppressed")
-        self.assertGreater(missing_state["unknownCooldownUntilMs"], report["publicationSlotMs"])
+        self.assertEqual(missing_state["unknownCooldownUntilMs"], 0)
+        self.assertGreater(missing_state["cooldowns"]["xyz"], report["publicationSlotMs"])
 
         first, _ = forward.forward(report, None, source_state=source)
-        duplicate, result = forward.forward(report, first, ("c" * 40, committed),
-                                            source_state=source)
+        repeat_report = copy.deepcopy(report)
+        repeat_report["observedAt"] = iso(committed + 1000)
+        repeat_source = copy.deepcopy(source)
+        repeat_source["updatedAt"] = repeat_report["observedAt"]
+        duplicate, result = forward.forward(repeat_report, first, ("c" * 40, committed),
+                                            source_state=repeat_source)
         self.assertEqual(result["assessment"]["status"], "duplicate")
         self.assertIsNone(duplicate["pending"])
+
+    def test_frozen_receipt_limits_and_global_rank_ambiguity(self):
+        _, _, report, source = publication()
+        observed = replay.millis(report["observedAt"])
+        for field in ("rank", "identity", "clock"):
+            r = copy.deepcopy(report)
+            a = r["assets"][0]
+            if field == "rank":
+                a["rankObservedAt"] = iso(observed - replay.HOUR + 10)
+            elif field == "identity":
+                a["intervals"]["market"]["observedAt"] = iso(observed - 72 * replay.HOUR + 10)
+            pending, _ = forward.forward(r, None, source_state=source)
+            late = observed + 11 if field != "clock" else observed - 1
+            _, resolution = forward.forward(r, pending, ("f" * 40, late), source_state=source)
+            self.assertEqual(resolution["previousAssessment"]["status"], "suppressed", field)
+            self.assertNotEqual(replay.study([("f" * 40, late, r, source)])
+                                ["decisionRecords"][0].get("decisionStatus"), "warning", field)
+        report["assets"].extend([{"id": "x", "rank": 50}, {"id": "y", "rank": 50}])
+        self.assertEqual(forward.forward(report, None, source_state=source)[1]
+                         ["assessment"]["status"], "unknown_rank")
+
+    def test_contradictory_baseline_blocks_a_later_signal(self):
+        _, committed, r, s = publication(candidate=False)
+        prior, _ = forward.forward(r, None, source_state=s)
+        _, _, later, source = publication(1)
+        source["observations"]["series"]["xyz"]["bars"][-2][2] = 100.1
+        _, result = forward.forward(later, prior, ("e" * 40, committed), source_state=source)
+        self.assertEqual(result["assessment"]["status"], "conflicting_history")
+
+    def test_cooldown_uncertainty_is_scoped_to_observed_top_rank_transition(self):
+        _, committed, top, source = publication(rank=90)
+        prior, _ = forward.forward(top, None, source_state=source)
+        _, _, lower, state = publication(1)
+        _, result = forward.forward(lower, prior, ("f" * 40, committed), source_state=state)
+        self.assertEqual(result["assessment"]["status"], "unknown_prior_cooldown")
+        top["assets"][0]["id"] = "another"
+        prior, _ = forward.forward(top, None, source_state=source)
+        _, result = forward.forward(lower, prior, ("f" * 40, committed), source_state=state)
+        self.assertEqual(result["assessment"]["status"], "provisional")
+
+    @unittest.skipUnless(os.environ.get("SAMPLED_ARCHIVE_REPO"),
+                         "pinned scanner archive not present")
+    def test_full_pinned_archive_matches_all_evaluable_lower_observations(self):
+        revision = "bb1820b41c3cd39ce950d868a54d957cead9a381"
+        def publications():
+            return replay.archive(os.environ["SAMPLED_ARCHIVE_REPO"], revision, 153)
+        offline = replay.study(publications())
+        expected = {(r["commit"], r["id"]): (r["rank"], r["candleEndMs"], r["rawMatch"])
+                    for r in offline["decisionRecords"]
+                    if r.get("classifierEligible") and r["rank"] > 100}
+        actual, previous, receipt = {}, None, None
+        for sha, published, report, state in publications():
+            previous, out = forward.forward(report, previous, receipt, source_state=state)
+            receipt = (sha, published)
+            a = out["assessment"]
+            if a["decision"]["rawMatch"] is not None:
+                actual[sha, a["assetIdentity"]["id"]] = (
+                    a["rank"], a["barEndMs"], a["decision"]["rawMatch"])
+        self.assertEqual(len(expected), 7)
+        self.assertEqual(actual, expected)
 
     def test_state_deduplication_and_cooldowns_are_bounded(self):
         previous = {"protocol": forward.PROTOCOL, "observedMs": BASE,

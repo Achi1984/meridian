@@ -65,16 +65,28 @@ same route already in that publication's state. It reuses the frozen
 evidence status such as `no_sample`, `unknown_rank`, `gaps`,
 `ambiguous_identity`, `cooldown`, `no_match` or `provisional`.
 
-A `provisional` match is first-available evidence, not a confirmed warning:
-the introducing commit timestamp is not known while the artifact is being
-built. A later artifact's `previousAssessment` records `firstAvailable`
-with that commit's actual SHA and timestamp, then marks the candidate
-`confirmed` or `suppressed` against the receipt and candle window. Missing or
-late receipts never become confirmations. Reports distinguish the original
-evidence time from later confirmation time; neither is a retrospective paper
-fill, trade, outcome, or profit claim. Match the artifact's `observedAt` with
-the scanner snapshot before interpreting it. If optional payload limits
-prevent publishing the observer, the core scanner publication takes priority.
+The current assessment uses the time of observation. The next publication
+checks each evaluated observation against its originating commit.
+`previousAssessment.firstAvailable` records the origin SHA, commit time and
+original observation time. `receiptCheckedAtMs` is the next scanner's
+observation time. The later artifact's own introducing commit determines when
+that check became public. Only a `confirmed` event is a verified warning.
+A `no_sample` status identifies a missing same-slot attempt marker. The
+evidence text distinguishes a recorded zero attempts from a missing marker.
+
+The receipt must meet the frozen rank, route, interval and candle freshness
+limits, including strict observation-before-publication ordering. A missing
+receipt for a known candidate limits only that asset for its possible
+cooldown window. The observer retains contradictions between overlapping
+sampled histories for the usable 13-candle horizon. A recent move from the
+top 100 into a lower band can leave that asset's prior cooldown unknown.
+The scanner identifies this as `unknown_prior_cooldown` until the window
+expires. No top-100 classifier is run by this companion.
+
+Read the artifact with the scanner snapshot from the same commit, matching
+`observedAt`. Optional payload pressure can leave an older artifact in the
+tree. The sidecar reports observations without implying paper fills, measured
+returns or outcomes.
 
 ## Offline sampled-history comparison (#1933)
 
@@ -130,7 +142,7 @@ publication, but only at that later time.
 
 A mature one-hour outcome requires every subsequent expected five-minute bar
 to have its own **strictly later** publication of the same ID and route;
-retained later backfills do not count. The cutoff is the last data publication,
+the current report candle can settle an earlier decision even if the later report has no new sampling attempt or copublished state. Retained later backfills do not count. The cutoff is the last data publication,
 not wall-clock. Hits are closes at least 10% above the reference; gaps, route
 changes, conflicts and immature horizons are unknown, not misses. Positive
 eligible windows are grouped by their full publication-to-one-hour horizons,
@@ -156,7 +168,15 @@ cooldown-suppressed matches.
 | #1932 publication-only 1–100 | 3,410 | 147 | 98 | 2,810 | 600 | 0 | none |
 | #1932 publication-only 101–1,000 | 0 | 0 | 0 | 0 | 0 | 0 | none |
 | Same-commit history 1–100 | 4,282 | 172 | 111 | 3,147 | 1,135 | 0 | none |
-| Same-commit history 101–1,000 | 7 | 0 | 0 | 0 | 7 | 0 | none |
+| Same-commit history 101–500 | 3 | 0 | 0 | 0 | 3 | 0 | none |
+| Same-commit history 501–1,000 | 4 | 0 | 0 | 0 | 4 | 0 | none |
+
+The JSON exposes the combined 101–1,000 row in `rankBands` and its disjoint
+breakdown in `lowerRankBands`. The latter contains the same counts, including
+coverage and outcome categories, for ranks 101–500 and 501–1,000. The seven
+eligible observations cover six IDs. World Liberty Financial, Celestia and
+Fetch.ai appear in the first lower band; Momentum, Sahara AI (twice) and
+GRVT appear in the second.
 
 For same-commit history, the top-band unknown outcomes comprise 710
 unavailable and 425 immature; the lower band has one unavailable and six
@@ -166,6 +186,11 @@ the lower band has none. Five lower-band samples have insufficient
 The unknown-rank band has 49,861 taxonomy-unclassified rows and 2,140
 verified observations; its separately unscored outcomes include 1,434 mature
 misses, 606 unavailable and 100 immature, and no positive windows.
+Of 153 publications, 20 contain a same-slot sampling-attempt marker. The
+remaining 133 provide no matching marker, so their actual attempts cannot
+be established here. Of the 20 identified attempts, seven lack attributable
+rank, one lacks a verified current observation or route, and five lack a
+usable 13-bar classifier history. The remaining seven are eligible.
 Among rows passing state and identity checks, 83,117 lower-band rows and
 38,835 unknown-band rows with recorded ranks above 100 were not sampled.
 These counts are included in insufficient-evidence counts, not additional

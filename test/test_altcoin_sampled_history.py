@@ -62,6 +62,32 @@ class SampledHistoryTest(unittest.TestCase):
         self.assertEqual(record["state"], sha + ":spot-discovery-state.json.gz")
         self.assertTrue(record["rawMatch"])
 
+    def test_lower_rank_boundaries_and_aggregate(self):
+        for rank, band in ((101, "101-500"), (500, "101-500"),
+                           (501, "501-1000"), (1000, "501-1000")):
+            with self.subTest(rank=rank):
+                result = module.study([publication(rank=rank)])
+                self.assertEqual(result["lowerRankBands"][band]["eligible"], 1)
+                self.assertEqual(result["rankBands"]["101-1000"]["eligible"], 1)
+                self.assertEqual(sum(b["eligible"] for b in result["lowerRankBands"].values()), 1)
+
+    def test_independent_later_reports_can_score_without_another_sampling_attempt(self):
+        first = publication()
+        later = []
+        for index in range(1, 14):
+            sha, published, report, state = publication(index, candidate=False)
+            if index == 1:
+                report["assets"][0]["intervals"]["fiveMinute"]["closeQuote"] = 113
+            if index % 2:
+                state = None
+            else:
+                state["observations"]["pilotAttemptId"] = "elsewhere"
+            later.append((sha, published, report, state))
+        result = module.study([first, *later])
+        self.assertEqual(result["lowerRankBands"]["101-500"]["eligible"], 1)
+        self.assertEqual(result["warnings"][0]["outcomeStatus"], "hit")
+        self.assertEqual(result["events"][0]["onsetEvidenceCommit"], later[0][0])
+
     def test_unsampled_cache_cannot_decide(self):
         sha, pub, r, s = publication()
         s["observations"]["pilotAttemptId"] = "other"

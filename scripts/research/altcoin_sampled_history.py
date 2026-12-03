@@ -146,7 +146,7 @@ def coverage(report):
 
 
 def band_for(rank):
-    return "1-100" if rank <= 100 else "101-1000"
+    return "1-100" if rank <= 100 else "101-500" if rank <= 500 else "501-1000"
 
 
 def study(publications):
@@ -229,10 +229,22 @@ def study(publications):
             counter["taxonomyUnclassified"] += 1
             if not rank_ok:
                 counter["rankUnknown"] += 1
-            if (not state_ok or c is None or len(entries) != 1
+            if (c is None or len(entries) != 1
                     or ident in c["duplicateIds"] or ident in c["staleAssets"]
                     or a.get("fresh") is not True
                     or str(a.get("symbol", "")).lower() in c["duplicateSymbols"]):
+                unavailable("identity_coverage_or_state")
+                continue
+            # A later report's own current candle can settle an earlier
+            # decision even when it lacks a new sample or matching state.
+            bar = extract(a, observed, published)
+            verified = bar is not None and len(routes[bar.market[:2]]) == 1
+            if verified:
+                observations[ident].append((published, sha, bar))
+                key = (ident, bar.market, bar.end)
+                if first_values.setdefault(key, bar) != bar:
+                    conflicts.add(key)
+            if not state_ok:
                 unavailable("identity_coverage_or_state")
                 continue
             # Lower-rank attempts are explicitly recorded; top-100 collection uses
@@ -242,8 +254,7 @@ def study(publications):
                 unavailable("not_sampled")
                 counter["notSampled"] += 1
                 continue
-            bar = extract(a, observed, published)
-            if bar is None or len(routes[bar.market[:2]]) != 1:
+            if not verified:
                 unavailable("current_observation_or_route")
                 continue
             bars = state_bars(obs.get("series", {}).get(ident), bar, observed)
@@ -257,7 +268,6 @@ def study(publications):
             counter["verifiedSamples"] += 1
             # Only current, independently reported bars support outcomes. The
             # retained array is checked for contradictions, never backfilled.
-            observations[ident].append((published, sha, bar))
             for b in bars:
                 key = (ident, b.market, b.end)
                 if key in first_values and first_values[key] != b:
@@ -372,12 +382,16 @@ def study(publications):
                       state=item["commit"] + ":spot-discovery-state.json.gz")
         return result
     records.extend(public(x) for x in decisions)
+    counts["101-1000"] = counts["101-500"] + counts["501-1000"]
+    lower_bands = {band: {key: counts[band][key] for key in keys}
+                   for band in ("101-500", "501-1000")}
     return {"protocol": "sampled-history-1933-v1", "classifierCommit": CLASSIFIER_COMMIT,
             "publications": len(commits), "firstCommit": commits[0] if commits else None,
             "lastCommit": commits[-1] if commits else None, "cutoffMs": cutoff,
             "excludedIds": sorted(EXCLUDED_IDS), "conflictingHistoricalBars": len(conflicts),
             "rankBands": {band: {key: counts[band][key] for key in keys}
                           for band in ("1-100", "101-1000", "unknown")},
+            "lowerRankBands": lower_bands,
             "events": events, "warnings": [public(x) for x in warnings],
             "unscoredPositiveWindows": [public(x) for x in unscored],
             "decisionRecords": records}

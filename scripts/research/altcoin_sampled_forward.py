@@ -81,61 +81,74 @@ def _resolve_pending(previous, receipt, observed):
     if not previous and receipt:
         fresh["unknownCooldownUntilMs"] = max(fresh["unknownCooldownUntilMs"], receipt[1] + HOUR)
 
+    # Only the actual commit that introduced the paired state and sidecar can
+    # settle a first observation. Git commit timestamps have second precision.
     pending = previous.get("pending")
-    if (not isinstance(pending, dict) or not pending.get("candidate")
-            or not isinstance(pending.get("id"), str)
-            or len(pending.get("id", "")) > MAX_KEY_LENGTH
-            or type(pending.get("barEndMs")) is not int
-            or not isinstance(pending.get("assetIdentity"), dict)
-            or not isinstance(pending.get("route"), dict)
-            or any(not isinstance(pending["route"].get(key), str)
-                   or len(pending["route"][key]) > MAX_KEY_LENGTH
-                   for key in ("exchange", "symbol"))):
+    if not isinstance(pending, dict):
         return fresh, None
-    sha, committed = receipt if receipt else (None, None)
-    if receipt and type(previous.get("observedMs")) is int:
-        if (type(committed) is int and committed >= pending.get("barEndMs", 0)
-                and committed <= pending.get("barEndMs", 0) + MAX_AGE
-                and committed + 1000 > previous["observedMs"]):
-            cooldown = fresh["cooldowns"].get(pending.get("id"), 0)
-            if (committed >= fresh["unknownCooldownUntilMs"]
-                    and committed >= cooldown + HOUR):
-                status, reason = "confirmed", "The introducing commit arrived inside the candle window."
-                fresh["cooldowns"][pending["id"]] = committed
-                fresh["cooldowns"] = _bounded_cooldowns(fresh["cooldowns"])
-            else:
-                status, reason = "suppressed", "The actual publication receipt fell inside cooldown."
-            available = {"status": status, "evidenceStatus": reason,
-                          "firstAvailable": {"commit": sha, "availableAtMs": committed,
-                                             "observedAtMs": previous["observedMs"]},
-                          "assetIdentity": pending["assetIdentity"], "rank": pending["rank"],
-                          "rankObservedAt": pending["rankObservedAt"], "rankBand": pending["rankBand"],
-                          "route": pending["route"], "barEndMs": pending["barEndMs"],
-                          "decision": {"status": "candidate", "rawMatch": True}}
-        else:
-            available = {"status": "suppressed", "evidenceStatus":
-                         "The introducing commit arrived outside the candle window.",
-                         "firstAvailable": {"commit": sha, "availableAtMs": committed,
-                                            "observedAtMs": previous.get("observedMs")},
-                         "assetIdentity": pending["assetIdentity"], "rank": pending["rank"],
-                         "rankObservedAt": pending["rankObservedAt"], "rankBand": pending["rankBand"],
-                         "route": pending["route"], "barEndMs": pending["barEndMs"],
-                         "decision": {"status": "candidate", "rawMatch": True}}
+    sha, committed = receipt or (None, None)
+    ident = pending["id"]
+    origin = previous["observedMs"]
+    latest = pending["latestPublicationMs"]
+    raw = pending["rawMatch"]
+    if not receipt:
+        status, reason = "suppressed", "The introducing commit time is unavailable."
+        if raw is True:
+            fresh["cooldowns"][ident] = max(fresh["cooldowns"].get(ident, 0), latest)
+    elif not origin <= committed <= min(latest, observed):
+        fresh["seen"] = [row for row in fresh["seen"]
+                         if (row[0], row[3]) != (ident, pending["barEndMs"])]
+        status, reason = "suppressed", "The introducing commit did not meet the frozen evidence timestamps."
+    elif raw is not True:
+        status, reason = "no_match", "The originating commit verifies the evaluated non-match."
+    elif committed < pending.get("priorTopUntilMs", 0):
+        status, reason = "unknown_prior_cooldown", "Prior top-100 cooldown evidence is unavailable."
+    elif committed < max(fresh["unknownCooldownUntilMs"], fresh["cooldowns"].get(ident, 0) + HOUR):
+        status, reason = "cooldown", "The introducing commit fell inside this asset's cooldown."
     else:
-        latest = pending.get("barEndMs", observed) + MAX_AGE + HOUR
-        fresh["unknownCooldownUntilMs"] = max(fresh["unknownCooldownUntilMs"], latest)
-        available = {"status": "suppressed", "evidenceStatus":
-                     "The introducing commit time is unavailable; this candidate remains unconfirmed.",
-                     "firstAvailable": {"commit": None, "availableAtMs": None,
-                                        "observedAtMs": previous.get("observedMs")},
-                     "assetIdentity": pending["assetIdentity"], "rank": pending["rank"],
-                     "rankObservedAt": pending["rankObservedAt"], "rankBand": pending["rankBand"],
-                     "route": pending["route"], "barEndMs": pending["barEndMs"],
-                     "decision": {"status": "candidate", "rawMatch": True}}
+        status, reason = "confirmed", "The introducing commit verifies the original candidate."
+        fresh["cooldowns"][ident] = committed
+    fresh["cooldowns"] = _bounded_cooldowns(fresh["cooldowns"])
+    available = {key: pending[key] for key in ("assetIdentity", "rank", "rankObservedAt", "rankBand", "route", "barEndMs")}
+    available.update(status=status, evidenceStatus=reason,
+                     firstAvailable={"commit": sha, "availableAtMs": committed, "observedAtMs": origin},
+                     receiptCheckedAtMs=observed,
+                     decision={"status": "candidate" if raw else "no_match", "rawMatch": raw})
     return fresh, available
 
 
-def _unknown_sample(report, observations):
+def _recent_evidence(previous, observed, receipt):
+    # A 13-bar decision can reach at most 14 five-minute steps into the past.
+    # Retain exactly that horizon for the one rotating sample per slot.
+    cutoff = observed - HOUR - MAX_AGE
+    recent = {}
+    for ident, exchange, pair, end, values in previous.get("barEvidence", ()):
+        if end >= cutoff:
+            recent[(ident, exchange, pair, end)] = values
+    staged = previous.get("currentEvidence")
+    if staged and receipt and previous["observedMs"] <= receipt[1] <= staged["latestMs"]:
+        for end, *values in staged["bars"]:
+            key = (*staged["market"], end)
+            if end >= cutoff and recent.setdefault(key, values) != values:
+                recent[key] = None  # Contradictions persist for the decision horizon.
+    return recent
+
+
+def _top_visits(report, previous, observed, receipt):
+    visits = {ident: until for ident, until in previous.get("topUntil", {}).items()
+              if until > observed}
+    if receipt and previous.get("observedMs", observed) <= receipt[1]:
+        for ident in previous.get("currentTop", ()):
+            if receipt[1] + HOUR > observed:
+                visits[ident] = receipt[1] + HOUR
+    current = [asset["id"] for asset in report.get("assets", ()) if
+               isinstance(asset, dict) and isinstance(asset.get("id"), str)
+               and len(asset["id"]) <= MAX_KEY_LENGTH and asset.get("fresh") is True
+               and valid_rank(asset, observed, observed) and asset["rank"] <= 100]
+    return visits, current[:100]
+
+
+def _has_attempt(report, observations):
     slot = report.get("publicationSlotMs")
     return (type(slot) is int and observations.get("pilotAttemptSlotMs") == slot
             and isinstance(observations.get("pilotAttemptId"), str)
@@ -148,7 +161,9 @@ def forward(report, previous, receipt=None, *, source_state=None):
         raise ValueError("unrecognized sampled-assessment state")
     previous = previous or {}
     fresh, previous_assessment = _resolve_pending(previous, receipt, observed)
-    fresh["previousAssessment"] = previous_assessment
+    recent = _recent_evidence(previous, observed, receipt)
+    fresh["barEvidence"] = [[*key, value] for key, value in recent.items()]
+    fresh["topUntil"], fresh["currentTop"] = _top_visits(report, previous, observed, receipt)
     public = {
         "protocol": PROTOCOL,
         "mode": "observe_only",
@@ -158,13 +173,18 @@ def forward(report, previous, receipt=None, *, source_state=None):
     }
     observations = (source_state or {}).get("observations", {})
     observations = observations if isinstance(observations, dict) else {}
-    if not _unknown_sample(report, observations):
-        current = _assessment("no_sample", "No lower-rank asset was sampled in this publication.")
+    if not _has_attempt(report, observations):
+        current = _assessment("no_sample", "No same-slot lower-rank attempt was recorded in the scanner state.")
+        pilot = observations.get("diagnostics", {}).get("pilot101To1000", {})
+        if (isinstance(source_state, dict) and source_state.get("updatedAt") == report["observedAt"]
+                and source_state.get("publicationSlotMs") == report.get("publicationSlotMs")
+                and type(pilot.get("attempted")) is int and pilot["attempted"] == 0):
+            current["evidenceStatus"] = "The scanner recorded zero lower-rank attempts in this publication."
         public["assessment"] = current
         return fresh, public
 
     ident = observations["pilotAttemptId"]
-    current = _assessment("no_sample", "No lower-rank asset was sampled in this publication.",
+    current = _assessment("no_sample", "No same-slot lower-rank attempt was recorded in the scanner state.",
                           ident=ident)
     if len(ident) > MAX_KEY_LENGTH:
         current["status"] = "ambiguous_identity"
@@ -206,7 +226,7 @@ def forward(report, previous, receipt=None, *, source_state=None):
         if type(value) is int:
             rank_counts[value] = rank_counts.get(value, 0) + 1
     rank_ambiguous = (bool(c["duplicateIds"]) or bool(duplicate_ranks)
-                      or rank_counts.get(rank, 0) > 1)
+                      or any(count > 1 for count in rank_counts.values()))
     if not rank_ok or rank_ambiguous or band == "unknown":
         current = _assessment(
             "unknown_rank", "The sampled rank is missing, stale, outside the assessed bands, or ambiguous.",
@@ -255,6 +275,7 @@ def forward(report, previous, receipt=None, *, source_state=None):
     state = source_state if isinstance(source_state, dict) else {}
     slot = report.get("publicationSlotMs")
     if (state.get("updatedAt") != report["observedAt"]
+            or type(slot) is not int or slot % STEP or slot > observed
             or state.get("publicationSlotMs") != slot
             or observations.get("pilotAttemptSlotMs") != slot):
         current = _assessment(
@@ -279,7 +300,26 @@ def forward(report, previous, receipt=None, *, source_state=None):
                 rank_observed_at=asset.get("rankObservedAt"), route=_route(bar), bar_end=bar.end)
         public["assessment"] = current
         return fresh, public
+    latest = min(bar.end + MAX_AGE, millis(asset["rankObservedAt"]) + HOUR,
+                 millis(market["observedAt"]) + 72 * HOUR - 1,
+                 millis(interval["observedAt"]) + MAX_AGE)
     baseline = bars[-13:]
+    fresh["currentEvidence"] = {
+        "market": [ident, *bar.market[:2]], "latestMs": latest,
+        "bars": [[b.end, b.open, b.close, b.volume] for b in baseline],
+    }
+    key = [ident, bar.market[0], bar.market[1], bar.end]
+    seen = fresh["seen"]
+    prior_ends = [entry[3] for entry in seen if entry[0] == ident]
+    if prior_ends and bar.end <= max(prior_ends):
+        current = _assessment("duplicate", "This asset candle was already assessed or is out of order.",
+                              ident=ident, symbol=symbol, rank=rank, band=band,
+                              rank_observed_at=asset.get("rankObservedAt"),
+                              route=_route(bar), bar_end=bar.end, decision="duplicate")
+        public["assessment"] = current
+        return fresh, public
+    seen.append(key)
+    fresh["seen"] = seen[-MAX_SEEN:]
     if (len(baseline) != 13
             or any(item.end != baseline[-1].end - STEP * (12 - index)
                    for index, item in enumerate(baseline))):
@@ -289,19 +329,14 @@ def forward(report, previous, receipt=None, *, source_state=None):
                               route=_route(bar), bar_end=bar.end)
         public["assessment"] = current
         return fresh, public
-    key = [ident, bar.market[0], bar.market[1], bar.end]
-    seen = fresh["seen"]
-    same_id_route = [entry[3] for entry in seen
-                     if entry[:3] == key[:3] and type(entry[3]) is int]
-    if key in seen or (same_id_route and bar.end < max(same_id_route)):
-        current = _assessment("duplicate", "This route candle was already assessed or is out of order.",
-                              ident=ident, symbol=symbol, rank=rank, band=band,
-                              rank_observed_at=asset.get("rankObservedAt"),
-                              route=_route(bar), bar_end=bar.end, decision="duplicate")
-        public["assessment"] = current
+    if any(recent.get((ident, *bar.market[:2], b.end), [b.open, b.close, b.volume])
+           != [b.open, b.close, b.volume] for b in baseline):
+        public["assessment"] = _assessment(
+            "conflicting_history", "Previously verified values disagree for the same route candle.",
+            ident=ident, symbol=symbol, rank=rank, band=band,
+            rank_observed_at=asset.get("rankObservedAt"), route=_route(bar), bar_end=bar.end,
+            decision="insufficient_evidence")
         return fresh, public
-    seen.append(key)
-    fresh["seen"] = seen[-MAX_SEEN:]
     if any(item.volume <= 0 for item in baseline):
         current = _assessment(
             "insufficient_evidence", "At least one required candle has non-positive quote volume.",
@@ -312,48 +347,38 @@ def forward(report, previous, receipt=None, *, source_state=None):
         return fresh, public
     raw = classify(baseline)
     cooldown = fresh["cooldowns"].get(ident, 0)
-    earliest = max(bar.end, fresh["unknownCooldownUntilMs"], cooldown + HOUR)
-    candidate = raw is True and earliest <= bar.end + MAX_AGE
+    top_until = fresh["topUntil"].get(ident, 0)
+    earliest = max(bar.end, top_until, fresh["unknownCooldownUntilMs"], cooldown + HOUR)
+    candidate = raw is True and earliest <= latest
     if raw is None:
         status, evidence, decision = ("insufficient_evidence",
                                       "The 13-bar rule could not be evaluated.",
                                       "insufficient_evidence")
     elif raw is False:
         status, evidence, decision = "no_match", "The 13-bar rule did not match.", "no_match"
+    elif top_until > latest:
+        status, evidence, decision = ("unknown_prior_cooldown",
+            "A recent top-100 publication falls outside this observer's cooldown history.",
+            "insufficient_evidence")
     elif candidate:
         status, evidence, decision = (
             "provisional", "A first available candidate awaits its actual publication receipt.",
             "candidate")
-        fresh["pending"] = {
-            "candidate": True,
-            "id": ident,
-            "assetIdentity": {"id": ident, "symbol": symbol},
-            "rank": rank,
-            "rankObservedAt": asset.get("rankObservedAt"),
-            "rankBand": band,
-            "route": _route(bar),
-            "barEndMs": bar.end,
-            "close": bar.close,
-        }
     else:
         status, evidence, decision = (
             "cooldown", "The candidate is suppressed by the persisted cooldown.", "cooldown")
     current = _assessment(status, evidence, ident=ident, symbol=symbol, rank=rank,
                           band=band, rank_observed_at=asset.get("rankObservedAt"),
                           route=_route(bar), bar_end=bar.end, raw=raw, decision=decision)
+    if raw is not None:
+        fresh["pending"] = {
+            "id": ident, "assetIdentity": current["assetIdentity"], "rank": rank,
+            "rankObservedAt": asset["rankObservedAt"], "rankBand": band, "route": current["route"],
+            "barEndMs": bar.end, "latestPublicationMs": latest, "rawMatch": raw,
+            "priorTopUntilMs": top_until,
+        }
     if raw is True:
         current["earliestPublicationMs"] = earliest
-        current["latestPublicationMs"] = bar.end + MAX_AGE
+        current["latestPublicationMs"] = latest
     public["assessment"] = current
     return fresh, public
-
-
-def unavailable(report, reason="observer_error"):
-    observed = report.get("observedAt")
-    return ({"protocol": PROTOCOL, "observedMs": millis(observed), "seen": [],
-             "cooldowns": {}, "unknownCooldownUntilMs": 0, "pending": None, "reset": True},
-            {"protocol": PROTOCOL, "mode": "observe_only", "observedAt": observed,
-             "availabilityClock": "introducing_git_commit_committedDate",
-             "previousAssessment": None,
-             "assessment": _assessment("unavailable", "Optional assessment unavailable.",
-                                       decision=reason)})

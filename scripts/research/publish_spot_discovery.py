@@ -5,6 +5,7 @@ import hashlib
 import io
 import copy
 import os
+import re
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -39,34 +40,40 @@ class SourceUnavailable(RuntimeError):
     """The provider failed completely; do not replace the previous report."""
 
 
+def path_receipt(target, history):
+    try:
+        node = target[history]["nodes"][0]
+        oid, stamp = node["oid"], parse(node["committedDate"])
+        if isinstance(oid, str) and re.fullmatch(r"[a-f0-9]{40}", oid) and stamp is not None:
+            return oid, int(stamp.timestamp() * 1000)
+    except (AttributeError, IndexError, KeyError, TypeError, ValueError, OverflowError):
+        pass
+    return None
+
+
 def snapshot(repo, receipt=None, sampled_receipt=None):
     if receipt is not None:
         # Resolve the current head/tree and both sidecar receipts in one request.
         owner, name = repo.split("/", 1)
-        query = """query($owner:String!,$name:String!,$ref:String!,$warningPath:String!,$sampledPath:String!){
+        query = """query($owner:String!,$name:String!,$ref:String!,$warningPath:String!,$sampledPath:String!,$reportPath:String!){
           repository(owner:$owner,name:$name){ref(qualifiedName:$ref){target{... on Commit{
             oid tree{oid}
             warningHistory:history(first:1,path:$warningPath){nodes{oid committedDate}}
+            reportHistory:history(first:1,path:$reportPath){nodes{oid committedDate}}
             sampledHistory:history(first:1,path:$sampledPath){nodes{oid committedDate}}
           }}}}}"""
         try:
             target = api("graphql", payload={"query": query, "variables": {
                 "owner": owner, "name": name, "ref": "refs/heads/" + BRANCH,
-                "warningPath": WARNING, "sampledPath": SAMPLED_ASSESSMENT
+                "warningPath": WARNING, "sampledPath": SAMPLED_ASSESSMENT, "reportPath": REPORT
             }})["data"]["repository"]["ref"]["target"]
             head, tree_id = target["oid"], target["tree"]["oid"]
-            warning_nodes = target["warningHistory"]["nodes"]
-            if warning_nodes:
-                stamp = parse(warning_nodes[0]["committedDate"])
-                if stamp is None:
-                    raise ValueError("invalid pilot receipt time")
-                receipt.append((warning_nodes[0]["oid"], int(stamp.timestamp() * 1000)))
-            sampled_nodes = target["sampledHistory"]["nodes"]
-            if sampled_receipt is not None and sampled_nodes:
-                stamp = parse(sampled_nodes[0]["committedDate"])
-                if stamp is None:
-                    raise ValueError("invalid sampled assessment receipt time")
-                sampled_receipt.append((sampled_nodes[0]["oid"], int(stamp.timestamp() * 1000)))
+            warning_time = path_receipt(target, "warningHistory")
+            if warning_time is not None:
+                receipt.append(warning_time)
+            sampled_time = path_receipt(target, "sampledHistory")
+            if sampled_receipt is not None and sampled_time and sampled_time == path_receipt(target, "reportHistory"):
+                sampled_receipt.append(sampled_time)
         except (subprocess.CalledProcessError, KeyError, ValueError, TypeError):
             return snapshot(repo)
     else:
@@ -136,29 +143,12 @@ def snapshot(repo, receipt=None, sampled_receipt=None):
             or not isinstance(state.get("signals"), list) or "baselineAt" not in state
             or parse(state.get("updatedAt")) is None):
         raise ValueError("invalid discovery state")
-    if sampled_receipt is not None:
-        valid_sampled_receipt = False
-        try:
-            if SAMPLED_ASSESSMENT in entries:
-                entry = entries[SAMPLED_ASSESSMENT]
-                if entry.get("size", MAX_SAMPLED_ASSESSMENT_BYTES) <= MAX_SAMPLED_ASSESSMENT_BYTES:
-                    data = blob(repo, entry["sha"])
-                    if len(data) <= MAX_SAMPLED_ASSESSMENT_BYTES:
-                        artifact = json.loads(data)
-                        sampled_state = state.get("altcoinSampledFirstSample")
-                        artifact_at = parse(artifact.get("observedAt")) if isinstance(artifact, dict) else None
-                        valid_sampled_receipt = (
-                            isinstance(artifact, dict)
-                            and artifact.get("protocol") == "sampled-first-sample-v1"
-                            and artifact.get("mode") == "observe_only"
-                            and isinstance(artifact.get("assessment"), dict)
-                            and artifact_at is not None
-                            and artifact_at == parse(state.get("updatedAt"))
-                            and isinstance(sampled_state, dict)
-                            and sampled_state.get("observedMs") == int(artifact_at.timestamp() * 1000))
-        except (subprocess.CalledProcessError, OSError, ValueError, TypeError):
-            pass
-        if not valid_sampled_receipt:
+    if sampled_receipt:
+        sampled_state = state.get(SAMPLED_ASSESSMENT_STATE)
+        entry = entries.get(SAMPLED_ASSESSMENT)
+        if (not entry or not isinstance(sampled_state, dict)
+                or sampled_state.get("artifactBlob") != entry["sha"]
+                or sampled_state.get("observedMs") != int(parse(state["updatedAt"]).timestamp() * 1000)):
             sampled_receipt.clear()
     source = (state_path, entries[state_path]["sha"], entries[REPORT]["sha"],
               entries[BARS]["sha"] if BARS in entries else None,
@@ -169,6 +159,10 @@ def snapshot(repo, receipt=None, sampled_receipt=None):
 
 def encoded(value):
     return (json.dumps(value, separators=(",", ":"), ensure_ascii=True, allow_nan=False) + "\n").encode()
+
+
+def blob_sha(data):
+    return hashlib.sha1(b"blob " + str(len(data)).encode() + b"\0" + data).hexdigest()
 
 
 def compressed(value):
@@ -191,9 +185,8 @@ def payload_size(contents):
     return sum(4 * ((len(value) + 2) // 3) for value in contents.values())
 
 
-def prepare_state(state, *, archive_names=None):
+def prepare_archives(signals):
     """Content-address event chunks so unchanged history is never republished."""
-    signals = state["signals"]
     archives = {}
     names = []
     total = 0
@@ -208,6 +201,11 @@ def prepare_state(state, *, archive_names=None):
         names.append(name)
     if total > MAX_HISTORY_BYTES:
         raise ValueError("discovery state exceeds decoded safety limit")
+    return names, archives
+
+
+def prepare_state(state, *, archive_names=None):
+    names, archives = prepare_archives(state["signals"])
     if archive_names is not None:
         archive_names.extend(names)
     return encode_envelope(state, names), archives
@@ -234,7 +232,7 @@ def existing_archives(repo, head, archives, entries=None):
     entries = {name: item for name, item in entries.items() if name in archives}
     for name, item in entries.items():
         data = archives[name]
-        git_sha = hashlib.sha1(b"blob " + str(len(data)).encode() + b"\0" + data).hexdigest()
+        git_sha = blob_sha(data)
         if (item["type"] != "blob" or item["mode"] != "100644" or item["sha"] != git_sha):
             raise ValueError("discovery archive collision")
     return set(entries)
@@ -256,7 +254,7 @@ def publish_with_retry(repo, head, source, contents, headline, deletions=(), req
             existing_archives(repo, head, contents)
         delete_size = len(encoded([{"path": name} for name in delete]))
         if fallback is not None and payload_size(contents) + delete_size > MAX_COMMIT_INPUT_BYTES:
-            contents = fallback()
+            contents = fallback(MAX_COMMIT_INPUT_BYTES - delete_size)
         if payload_size(contents) + delete_size > MAX_COMMIT_INPUT_BYTES:
             raise ValueError("discovery commit payload exceeds configured safety limit")
         try:
@@ -411,6 +409,10 @@ def run(repo, slot=None):
     if slot is not None and state is not None and state.get("publicationSlotMs", -1) >= slot:
         print("Discovery already published for this slot or a later slot", file=sys.stderr)
         return head
+    previous_sampled = state.get(SAMPLED_ASSESSMENT_STATE) if state else None
+    if previous_sampled is None and source and source[-1]:
+        # A previous sampled publication exists but its private state no longer fits.
+        previous_sampled = {"reset": True, "observedMs": int(parse(state["updatedAt"]).timestamp() * 1000)}
     client = Client()
     rows, coverage = collect(client)
     if not rows:
@@ -447,20 +449,23 @@ def run(repo, slot=None):
         # A full hour's hold covers an ambiguous preceding warning after restart.
         warning_state = {"observedMs": int(now.timestamp() * 1000), "reset": True}
         warning = {"mode": "observe_only", "observedAt": report["observedAt"], "status": "unavailable"}
+    bars = public_observations(report)
+    state["updatedAt"] = now.isoformat().replace("+00:00", "Z")
+    observed_ms = int(now.timestamp() * 1000)
+    reset_sampled = {"protocol": "sampled-first-sample-v1", "observedMs": observed_ms,
+                     "unknownCooldownUntilMs": observed_ms + 3_600_000, "reset": True}
     try:
         from altcoin_sampled_forward import forward as sampled_forward
         sampled_state, sampled_assessment = sampled_forward(
-            report, state.get(SAMPLED_ASSESSMENT_STATE),
+            report, previous_sampled,
             sampled_receipt[0] if sampled_receipt else None, source_state=state)
-        state[SAMPLED_ASSESSMENT_STATE] = sampled_state
+        sampled_bytes = encoded(sampled_assessment)
+        if len(sampled_bytes) > MAX_SAMPLED_ASSESSMENT_BYTES:
+            raise ValueError("sampled assessment exceeds size limit")
+        state[SAMPLED_ASSESSMENT_STATE] = {**sampled_state, "artifactBlob": blob_sha(sampled_bytes)}
     except Exception as error:
         print("Sampled first-sample assessment unavailable:", type(error).__name__, file=sys.stderr)
-        observed_ms = int(now.timestamp() * 1000)
-        state[SAMPLED_ASSESSMENT_STATE] = {
-            "protocol": "sampled-first-sample-v1", "observedMs": observed_ms,
-            "seen": [], "cooldowns": {}, "unknownCooldownUntilMs": observed_ms + 3_600_000,
-            "pending": None, "reset": True,
-        }
+        state[SAMPLED_ASSESSMENT_STATE] = reset_sampled
         sampled_assessment = {
             "protocol": "sampled-first-sample-v1", "mode": "observe_only",
             "observedAt": report["observedAt"],
@@ -473,52 +478,46 @@ def run(repo, slot=None):
                            "route": None, "barEndMs": None,
                            "decision": {"status": "observer_error", "rawMatch": None}},
         }
-    bars = public_observations(report)
-    state["updatedAt"] = now.isoformat().replace("+00:00", "Z")
+        sampled_bytes = encoded(sampled_assessment)
     public = encoded(report)
     if len(public) > MAX_REPORT_BYTES:
         raise ValueError("public snapshot exceeds safe contents API limit")
     state[WARNING_STATE] = warning_state
-    archive_names = []
-    try:
-        state_data, archives = prepare_state(state, archive_names=archive_names)
-    except ValueError:
-        if WARNING_STATE not in state:
-            raise
-        state.pop(WARNING_STATE)
-        archive_names.clear()
-        state_data, archives = prepare_state(state, archive_names=archive_names)
-        warning = None
-    data = {REPORT: public, STATE_GZ: state_data}
+    archive_names, archives = prepare_archives(state["signals"])
+    core_data = {REPORT: public}
     if bars:
         bar_data = encoded(bars)
         if len(bar_data) > MAX_REPORT_BYTES:
             raise ValueError("bar coverage snapshot exceeds safe contents API limit")
-        data[BARS] = bar_data
-    if warning:
-        data[WARNING] = encoded(warning)
-    if sampled_assessment:
-        data[SAMPLED_ASSESSMENT] = encoded(sampled_assessment)
+        core_data[BARS] = bar_data
 
-    def core_only():
-        core = {name: content for name, content in data.items()
-                if name not in (WARNING, SAMPLED_ASSESSMENT)}
-        core_state = {key: val for key, val in state.items()
-                      if key not in (WARNING_STATE, SAMPLED_ASSESSMENT_STATE)}
-        core_state[SAMPLED_ASSESSMENT_STATE] = {
-            "protocol": "sampled-first-sample-v1",
-            "observedMs": int(now.timestamp() * 1000),
-            "seen": [], "cooldowns": {},
-            "unknownCooldownUntilMs": int(now.timestamp() * 1000) + 3_600_000,
-            "pending": None, "reset": True,
-        }
-        core[STATE_GZ] = encode_envelope(core_state, archive_names)
-        return core
+    def fit_publication(budget):
+        # Prefer the full snapshot, then preserve the existing warning pilot and core.
+        # The compact reset is optional when even its bytes would exceed a limit.
+        for sampled, keep_warning in (("full", True), ("reset", True), ("omit", True), ("omit", False)):
+            candidate = dict(core_data)
+            current = state.copy()
+            if sampled == "full":
+                candidate[SAMPLED_ASSESSMENT] = sampled_bytes
+            elif sampled == "reset":
+                current[SAMPLED_ASSESSMENT_STATE] = reset_sampled
+            else:
+                current.pop(SAMPLED_ASSESSMENT_STATE, None)
+            if keep_warning and warning:
+                candidate[WARNING] = encoded(warning)
+            else:
+                current.pop(WARNING_STATE, None)
+            try:
+                candidate[STATE_GZ] = encode_envelope(current, archive_names)
+            except ValueError:
+                if not keep_warning:
+                    raise
+                continue
+            if payload_size(candidate) <= budget:
+                return candidate
+        raise ValueError("discovery commit payload exceeds configured safety limit")
 
-    if payload_size(data) > MAX_COMMIT_INPUT_BYTES:
-        data = core_only()
-        if payload_size(data) > MAX_COMMIT_INPUT_BYTES:
-            raise ValueError("discovery commit payload exceeds configured safety limit")
+    data = fit_publication(MAX_COMMIT_INPUT_BYTES)
     present = existing_archives(repo, head, archives) if archives else set()
     batch = {}
     for name, content in archives.items():
@@ -534,7 +533,7 @@ def run(repo, slot=None):
         head = publish_with_retry(repo, head, source, batch, "Stage discovery event archives")
     return publish_with_retry(repo, head, source, data, "Update cross-chain discovery snapshot",
                               deletions=(STATE,) if source and source[0] == STATE else (),
-                              required_archives=archives, fallback=core_only)
+                              required_archives=archives, fallback=fit_publication)
 
 
 if __name__ == "__main__":
