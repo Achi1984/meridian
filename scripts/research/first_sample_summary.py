@@ -76,6 +76,9 @@ def render(report):
         "",
         f"- Datenstand (fixierter Git-SHA): `{text(report.get('archiveRevision'))}`",
         f"- Klassifikator-SHA: `{text(report.get('classifierCommit'))}`",
+        f"- Tatsächliches Datenfenster (Wien): {timestamp(acquisition.get('firstPublicationMs'))} "
+        f"bis {timestamp(report.get('outcomeCutoffMs'))}. Die Auswahl ist auf höchstens "
+        f"{text(report.get('publicationLimit'))} Scanner-Berichte begrenzt.",
         f"- Auswertungsstichtag: {timestamp(report.get('outcomeCutoffMs'))} (Wien)",
         f"- Publikationen: {text(report.get('publications'))}; "
         f"erste: `{text(report.get('firstPublicationCommit'))}`; "

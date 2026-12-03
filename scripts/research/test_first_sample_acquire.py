@@ -141,6 +141,16 @@ class AcquisitionTest(unittest.TestCase):
             with self.assertRaisesRegex(acquire.AcquisitionError, "total byte limit"):
                 self.archive.materialize({self.report: [f"{self.sha}:{acquire.REPORT}"]})
 
+    def test_bounds_cover_actual_post_activation_reports_only(self):
+        self.archive.git = Mock(side_effect=[b"100", b"210"])
+        needed = {self.report: [f"{self.sha}:{acquire.REPORT}", f"{self.sidecar}:{acquire.REPORT}"]}
+        bounds = self.archive.bounds([self.sidecar, self.sha, self.state], needed)
+        self.assertEqual(bounds["firstPublicationCommit"], self.sha)
+        self.assertEqual(bounds["firstPublicationMs"], 100000)
+        self.assertEqual(bounds["lastPublicationMs"], 210000)
+        with self.assertRaisesRegex(acquire.AcquisitionError, "no post-activation"):
+            self.archive.bounds([self.sha], {})
+
     def test_limit_metadata_tracks_selected_commits_not_yielded(self):
         with patch.object(acquire, "PUBLICATION_LIMIT", 2):
             metadata = acquire.acquisition_metadata([self.sha, self.report])

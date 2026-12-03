@@ -190,6 +190,18 @@ class Archive:
                 required.setdefault(paths[path], []).append(f"{commit}:{path}")
         return required
 
+    def bounds(self, commits, required):
+        reports = {source.split(":", 1)[0] for references in required.values()
+                   for source in references if source.endswith(":" + REPORT)}
+        used = [commit for commit in commits if commit in reports]
+        if not used:
+            raise AcquisitionError("no post-activation scanner publications in the selected history")
+        oldest, newest = used[-1], used[0]
+        def committed_ms(sha):
+            return 1000 * int(self.git("show", "-s", "--format=%ct", valid_sha(sha)).strip())
+        return {"firstPublicationCommit": oldest, "firstPublicationMs": committed_ms(oldest),
+                "lastPublicationCommit": newest, "lastPublicationMs": committed_ms(newest)}
+
     def materialize(self, required):
         total = 0
         for oid, paths in required.items():
@@ -225,6 +237,10 @@ def attach_metadata(report_path, metadata_path):
         raise AcquisitionError("invalid report or acquisition metadata")
     if type(metadata.get("selectionLimitReached")) is not bool:
         raise AcquisitionError("invalid acquisition selection limit")
+    if (metadata.get("firstPublicationCommit") != report.get("firstPublicationCommit")
+            or metadata.get("lastPublicationCommit") != report.get("lastPublicationCommit")
+            or metadata.get("lastPublicationMs") != report.get("outcomeCutoffMs")):
+        raise AcquisitionError("acquisition and scoring publication windows disagree")
     report["acquisition"] = metadata
     report_file.write_text(json.dumps(report, indent=2) + "\n")
 
@@ -248,8 +264,10 @@ def main():
         archive = Archive(args.repo, github, os.environ.get("GITHUB_SERVER_URL", "https://github.com"))
         archive.initialize()
         commits = archive.history(revision)
-        archive.materialize(archive.required_blobs(commits))
-        Path(args.metadata).write_text(json.dumps(acquisition_metadata(commits), indent=2) + "\n")
+        required = archive.required_blobs(commits)
+        metadata = {**acquisition_metadata(commits), **archive.bounds(commits, required)}
+        archive.materialize(required)
+        Path(args.metadata).write_text(json.dumps(metadata, indent=2) + "\n")
         print(revision)
     except (AcquisitionError, KeyError, OSError, ValueError, subprocess.SubprocessError) as exc:
         print(f"first-sample acquisition failed: {exc}", file=sys.stderr)
