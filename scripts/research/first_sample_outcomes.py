@@ -17,6 +17,7 @@ ARTIFACT = "spot-discovery-first-sample.json"
 REPORT = "spot-discovery.json"
 STATE = "spot-discovery-state.json.gz"
 STATE_KEY = "altcoinSampledFirstSample"
+OPTIONAL_PUBLICATION_FILES = {"spot-discovery-bars.json", "spot-discovery-early-warning.json"}
 HOUR = 12 * STEP
 MAX_STATE_BYTES = 64_000_000
 
@@ -55,7 +56,8 @@ def archive(repo, revision, limit=153):
         commit, seconds = line.split()
         changed = set(_git(repo, "diff-tree", "--root", "--no-commit-id", "--name-only",
                            "-r", commit).decode().splitlines())
-        if not {ARTIFACT, REPORT, STATE}.issubset(changed):
+        if (not {ARTIFACT, REPORT, STATE}.issubset(changed)
+                or not changed.issubset({ARTIFACT, REPORT, STATE} | OPTIONAL_PUBLICATION_FILES)):
             raise ValueError("first-sample publication is not an atomic report/state commit")
         artifact = _json_at(repo, commit, ARTIFACT)
         report = _json_at(repo, commit, REPORT)
@@ -141,8 +143,9 @@ def _origin_bar(origin):
     observations = source_state.get("observations", {})
     series = observations.get("series", {}).get(ident) if isinstance(observations, dict) else None
     bars = state_bars(series, bar, observed)
-    if bars is None or classify(bars[-13:]) != (
-            assessment.get("decision") or {}).get("rawMatch"):
+    raw_match = (assessment.get("decision") or {}).get("rawMatch")
+    replayed = classify(bars[-13:]) if bars is not None else None
+    if type(raw_match) is not bool or replayed not in (True, False) or replayed != raw_match:
         return None
     return ident, route, bar
 
@@ -352,6 +355,9 @@ def study(publications):
             "immature": status_counts["immature"],
             "incomplete": status_counts["incomplete"],
             "conflicted": status_counts["conflicted"],
+            "delayedCachedComplete": sum(
+                item["delayedResearchEvidence"]["firstCompleteEvidence"] is not None
+                for item in rows),
         }
         counts["resolvedDenominator"] = counts["hitsAtLeast10Pct"] + counts["misses"]
         counts["hitRate"] = (counts["hitsAtLeast10Pct"] / counts["resolvedDenominator"]
