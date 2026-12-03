@@ -259,7 +259,8 @@ class PublisherTests(unittest.TestCase):
                      "markets": cache, "okxBulkPage": {"checkedAt": iso(now), "observedAt": iso(now),
                                                        "pairs": [["bitcoin", "BTC"], ["tether", "BTC"]]}}}
         data = pages(now)
-        data[0][0]["id"], data[0][2]["id"] = "bitcoin", "tether"
+        data[0][0].update(id="bitcoin", symbol="btc")
+        data[0][2].update(id="tether", symbol="usdt")
         rows, coverage = collect(Pages(data), now)
         rows = [r for r in rows if r["market_cap_rank"] in (1, 3, 101, 501)]
         git = Git({pub.STATE: pub.encoded(state), pub.REPORT: b"{}"})
@@ -278,6 +279,9 @@ class PublisherTests(unittest.TestCase):
                                  ("available", "okx", "BTC-USDT"))
                 self.assertIsNotNone(btc["fiveMinute"])
                 self.assertIsNone(by_id["tether"]["intervals"]["market"])
+                self.assertFalse(any(path == "/coins/tether/tickers" for _, path, _ in provider.calls))
+                saved = json.loads(gzip.decompress(git.blobs[git.trees[git.head][pub.STATE_GZ]]))
+                self.assertNotIn("tether", saved["state"]["observations"]["markets"])
                 pilot = report["coverage"]["observationCollection"]["rank101To1000"]
                 self.assertEqual((pilot["attempted"], pilot["observed"]), (1, 1))
                 self.assertEqual(by_id[f"coin-{rank}"]["intervals"]["status"], "available")

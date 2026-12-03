@@ -172,13 +172,16 @@ class ObservationTests(unittest.TestCase):
                 self.assertIsNone(_okx_market({"tickers": [ticker]}, okx, NOW, ident))
                 self.assertIsNone(_market({"tickers": [{**ticker, "market": {"identifier": "binance"}}]},
                                           binance, NOW, ident))
+        # A live instrument with a matching ID still cannot contradict the ranked base.
+        self.assertIsNone(_okx_market({"tickers": [btc]}, okx, NOW, "bitcoin", "ETH"))
+        self.assertIsNone(_market({"tickers": [binance_row]}, binance, NOW, "bitcoin", "ETH"))
         quote_claim = {**btc, "coin_id": "tether"}
         self.assertEqual(_bulk_okx({"tickers": [btc, quote_claim]}, NOW), [("bitcoin", "BTC")])
 
     def test_genuine_base_identity_collision_stays_closed(self):
         provider = PagedOKXProvider({1: [("bitcoin", "S1"), ("other-bitcoin", "S1")]})
-        found = intervals(provider, [{"id": "bitcoin", "market_cap_rank": 1},
-                                     {"id": "other-bitcoin", "market_cap_rank": 2},
+        found = intervals(provider, [{"id": "bitcoin", "symbol": "s1", "market_cap_rank": 1},
+                                     {"id": "other-bitcoin", "symbol": "s1", "market_cap_rank": 2},
                                      *[row(i) for i in (101, 501, 502)]], {}, NOW)
         self.assertNotIn("bitcoin", found)
         self.assertNotIn("other-bitcoin", found)
