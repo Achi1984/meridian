@@ -86,6 +86,11 @@ class AcquisitionTest(unittest.TestCase):
             with self.assertRaisesRegex(acquire.AcquisitionError, "archive exceeds byte limit"):
                 self.archive.check_archive_size()
 
+    def test_git_object_reads_cannot_use_network_as_fallback(self):
+        self.api.token = "unused-fixture"
+        self.assertEqual(self.archive.git_env()["GIT_ALLOW_PROTOCOL"], "")
+        self.assertNotEqual(self.archive.git_env(authenticated=True).get("GIT_ALLOW_PROTOCOL"), "")
+
     def test_selects_only_paths_scorer_will_read(self):
         entries = (
             f"100644 blob {self.report}\t{acquire.REPORT}\0"

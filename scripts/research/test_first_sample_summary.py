@@ -27,7 +27,7 @@ class FirstSampleSummaryTest(unittest.TestCase):
         self.assertIn(report["classifierCommit"], rendered)
         self.assertIn("Screenings: 1; bewertet", rendered)
         self.assertIn("Kontrollen: 1; bestätigte Warnungen: 0", rendered)
-        self.assertIn("Strikte Trefferquote: 100.00 %; aufgelöster Nenner: 1", rendered)
+        self.assertIn("Strikte Trefferquote: 100,00 %; aufgelöster Nenner: 1", rendered)
         self.assertIn("| Kontrollen | Treffer: 1 | widersprüchlich: 1 |", rendered)
         self.assertIn("beobachtete Schlusskurse: 12 / 12", rendered)
         self.assertIn("Verzögerte Forschung: widersprüchlich", rendered)

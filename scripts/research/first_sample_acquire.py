@@ -95,6 +95,8 @@ class Archive:
 
     def git_env(self, authenticated=False):
         env = self.env.copy()
+        if not authenticated:
+            env["GIT_ALLOW_PROTOCOL"] = ""
         if authenticated:
             credential = base64.b64encode(f"x-access-token:{self.github.token}".encode()).decode()
             env.update(GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="http.extraheader",
@@ -179,7 +181,7 @@ class Archive:
                     paths[name.decode()] = valid_sha(oid)
             if ARTIFACT not in paths:
                 continue
-            changed = set(self.git("diff-tree", "--root", "--no-commit-id", "--name-only",
+            changed = set(self.git("diff-tree", "--no-renames", "--root", "--no-commit-id", "--name-only",
                                    "-r", commit).decode().splitlines())
             needed = {REPORT} | (changed & {ARTIFACT, STATE})
             for path in needed:

@@ -2,6 +2,7 @@
 """Render the first-sample outcome report as a German job summary."""
 
 import argparse
+from html import escape
 from datetime import datetime, timezone
 import json
 from pathlib import Path
@@ -22,7 +23,7 @@ def text(value):
         return MISSING
     if isinstance(value, bool):
         return "ja" if value else "nein"
-    return str(value).replace("\\", "\\\\").replace("|", "\\|").replace("\n", " ").replace("\r", " ")
+    return escape(str(value), quote=False).replace("\\", "\\\\").replace("|", "\\|").replace("\n", " ").replace("\r", " ")
 
 
 def timestamp(value):
@@ -42,7 +43,7 @@ def rate(value):
         return "nicht definiert"
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return MISSING
-    return f"{value * 100:.2f} %"
+    return f"{value * 100:.2f} %".replace(".", ",")
 
 
 def mapping(value):
@@ -86,7 +87,7 @@ def render(report):
          "die Zahl der ausgewählten Report-Commits. „Limit nicht erreicht“ belegt keine "
          "vollständige Historie.",
         "",
-        "## Auswahl der Historie",
+        "<details><summary>Auswahl der Historie</summary>",
         "",
         f"- Ausgewählte Report-Commits: {text(acquisition.get('selectedReportCommits'))}; "
         f"Auswahllimit: {text(acquisition.get('publicationLimit'))}; "
@@ -95,6 +96,8 @@ def render(report):
         f"maximale Historientiefe: {text(acquisition.get('historyDepthCap'))}",
         "- Eine erreichte Auswahlgrenze zeigt nur, dass das Auswahllimit erreicht wurde; "
         "sie beweist nicht, dass weitere Report-Commits existieren.",
+        "",
+        "</details>",
         "",
         "## Abdeckung",
         "",
@@ -107,7 +110,8 @@ def render(report):
         f"- Fenstergruppen: {text(coverage.get('windowGroups'))}; "
         f"überlappende Fenster unabhängige Ereignisse: "
         f"{text(coverage.get('overlappingWindowsAreIndependentEvents'))}",
-        f"- Ergebnisregel (Original): {text(coverage.get('outcomeRule'))}",
+        "- Für eine vollständige Stunde braucht der Bericht zwölf überprüfte 5-Minuten-Schlusskurse. "
+        "Ein Treffer erreicht mindestens 110 % des Ausgangskurses.",
         "",
         "## Rangbänder",
         "",
@@ -146,7 +150,7 @@ def render(report):
             lines.append(f"| {label} | {counts(strict.get(key))} | {counts(delayed.get(key))} |")
         lines.append("")
 
-    lines.extend(["## Einzelne bewertete Assessments", ""])
+    lines.extend(["<details><summary>Einzelne bewertete Beobachtungen und Kurslücken</summary>", ""])
     assessments = report.get("assessments")
     if not isinstance(assessments, list):
         lines.extend([MISSING, ""])
@@ -184,7 +188,7 @@ def render(report):
                 "",
             ])
 
-    lines.extend(["## Nicht bewertete Screenings", ""])
+    lines.extend(["</details>", "", "## Nicht bewertete Screenings", ""])
     unscored = report.get("unscoredScreenings")
     if not isinstance(unscored, list):
         lines.append(MISSING)
