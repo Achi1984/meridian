@@ -108,6 +108,20 @@ const firstSampleText = value => typeof value === 'string' && value.trim() && va
   ? value.trim() : null;
 const firstSampleTime = value => typeof value === 'string' && value.length <= 64 &&
   Number.isFinite(Date.parse(value)) && Date.parse(value) > 0 ? Date.parse(value) : null;
+function currentEvidenceComplete(current, observed, symbol) {
+  const rank = current.rank, venue = firstSampleText(current.route?.exchange);
+  const pair = firstSampleText(current.route?.symbol), ticker = symbol?.toUpperCase();
+  const rankTime = firstSampleTime(current.rankObservedAt);
+  const barEnd = current.barEndMs;
+  return Number.isSafeInteger(rank) && rank >= 101 && rank <= 1000 &&
+    current.rankBand === (rank <= 500 ? '101-500' : '501-1000') &&
+    ticker && ((venue === 'okx' && pair === ticker + '-USDT') ||
+      (venue === 'binance' && pair === ticker + 'USDT')) &&
+    typeof current.rankObservedAt === 'string' && /(?:Z|[+-]\d{2}:\d{2})$/i.test(current.rankObservedAt) &&
+    rankTime !== null && rankTime <= observed && observed - rankTime <= 60 * 60 * 1000 &&
+    Number.isSafeInteger(barEnd) && barEnd > 0 && barEnd % 300000 === 0 &&
+    barEnd <= observed && observed - barEnd <= 10 * 60 * 1000;
+}
 const sampleLabels = Object.freeze({
   no_sample:'Stichprobe nicht belegt',
   unavailable:'Erstbewertung nicht verfügbar',
@@ -198,13 +212,15 @@ export function mountSpotDiscovery(section, {fetchImpl = fetch, now = Date.now,
     if (current.status === 'provisional' || current.status === 'no_match') {
       const candidate = current.status === 'provisional';
       if (!id || !symbol || !ranked || current.decision?.status !== (candidate ? 'candidate' : 'no_match') ||
-          current.decision?.rawMatch !== candidate) label = 'Unzureichende Daten';
+          current.decision?.rawMatch !== candidate || !currentEvidenceComplete(current, observed, symbol))
+        label = 'Unzureichende Daten';
     }
     if (stale) label = 'Erstbewertung veraltet';
     else if (failed || mainObserved === null) label = 'Zugehöriger Snapshot nicht verfügbar';
     else if (mainObserved !== observed) label = 'Erstbewertung und Snapshot stimmen nicht überein';
     if (!stale) sampleTimer = schedule(renderFirstSample, STALE_AFTER_MS - age);
-    const rankLabel = current.status === 'unknown_rank' ? null : rank;
+    const rankUnverified = current.status === 'unknown_rank' || current.status === 'ambiguous_identity';
+    const rankLabel = rankUnverified ? null : rank;
     setStatus([short(symbol?.toUpperCase() || id || 'Coin unbekannt'), rankLabel, clockStamp(observed), label].filter(Boolean).join(' · '));
 
     const prior = firstSample.previousAssessment;
@@ -221,7 +237,8 @@ export function mountSpotDiscovery(section, {fetchImpl = fetch, now = Date.now,
       clockStamp(prior.barEndMs) && prior.barEndMs<=origin &&
       firstSampleTime(prior.rankObservedAt)!==null && firstSampleTime(prior.rankObservedAt)<=origin &&
       origin <= available && available <= checked && checked <= observed;
-    if (confirmed) add(sample,'p','Frühere bestätigte Warnung · ' + short(priorSymbol.toUpperCase()) + ' · ' + clockStamp(available));
+    if (confirmed) add(sample,'p','Frühere bestätigte Warnung · ' + short(priorSymbol.toUpperCase()) +
+      ' · Erstveröffentlichung des Kandidaten: ' + clockStamp(available));
     if (!id && !confirmed) return;
     const details = add(sample, 'details', '');
     details.open = wasOpen;
@@ -233,7 +250,7 @@ export function mountSpotDiscovery(section, {fetchImpl = fetch, now = Date.now,
         (venue && pair ? venue + ' / ' + pair : 'unbekannt');
     };
     add(details, 'p', 'Aktuell · ' + identity(current));
-    if (current.status === 'unknown_rank' && Number.isSafeInteger(current.rank) && current.rank > 0) {
+    if (rankUnverified && Number.isSafeInteger(current.rank) && current.rank > 0) {
       add(details, 'p', 'Gemeldeter Rang (unbestätigt): #' + current.rank);
     }
     if (confirmed) add(details, 'p', 'Frühere Warnung · ' + identity(prior));

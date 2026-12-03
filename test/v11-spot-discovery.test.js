@@ -69,6 +69,7 @@ function unlocked() {
 const sample = () => ({
   protocol:'sampled-first-sample-v1',mode:'observe_only',observedAt:'2026-12-02T11:00:00Z',
   assessment:{status:'provisional',assetIdentity:{id:'xyz',symbol:'XYZ'},rank:300,
+    rankBand:'101-500',rankObservedAt:'2026-12-02T10:59:00Z',barEndMs:now-3600000,
     decision:{status:'candidate',rawMatch:true},
     route:{exchange:'okx',symbol:'XYZ-USDT'}},
   previousAssessment:{status:'confirmed',assetIdentity:{id:'earlier',symbol:'ABC'},rank:700,
@@ -82,7 +83,7 @@ const sampleResponse = privateResponse;
 test('authenticated first assessment separates current candidate and prior confirmation',async()=>{
   const access=unlocked(), f=fixture([response(report())],[],[sampleResponse(sample())],access);
   await f.refresh();
-  assert.match(f.section.textContent,/Radar · XYZ · #300 · .*12:00 Wien · Vorläufiger KandidatFrühere bestätigte Warnung · ABC · .*Wien/);
+  assert.match(f.section.textContent,/Radar · XYZ · #300 · .*12:00 Wien · Vorläufiger KandidatFrühere bestätigte Warnung · ABC · Erstveröffentlichung des Kandidaten: .*11:01 Wien/);
   assert.match(f.section.textContent,/Aktuell · XYZ · ID: xyz · Route: okx \/ XYZ-USDT/);
   assert.match(f.section.textContent,/Frühere Warnung · ABC · ID: earlier · Route: okx \/ ABC-USDT/);
   const call=f.calls.find(call=>call[0]===FIRST_SAMPLE_SOURCE);
@@ -115,14 +116,52 @@ test('assessment states, partial data and unverified previous warning stay disti
   assert.doesNotMatch(g.section.textContent,/Vorläufiger Kandidat/);
 });
 
-test('unknown rank remains confined to details and ticker is readable in the heading',async()=>{
-  const data=sample();
-  data.assessment={...data.assessment,status:'unknown_rank',rank:109,assetIdentity:{id:'layerzero',symbol:'zro'}};
-  const f=fixture([response(report())],[],[sampleResponse(data)],unlocked()); await f.refresh();
-  const radar=f.section.children.find(node=>node.className==='spot-first-sample');
-  assert.match(radar.children[0].textContent,/Radar · ZRO .*Rang nicht belegt/);
-  assert.doesNotMatch(radar.children[0].textContent,/#109/);
-  assert.match(radar.children.at(-1).textContent,/Gemeldeter Rang \(unbestätigt\): #109/);
+test('unverified ranks remain confined to details and ticker is readable in the heading',async()=>{
+  for (const [status,label] of [['unknown_rank','Rang nicht belegt'],['ambiguous_identity','Identität nicht eindeutig']]) {
+    const data=sample();
+    data.assessment={...data.assessment,status,rank:109,assetIdentity:{id:'layerzero',symbol:'zro'}};
+    const f=fixture([response(report())],[],[sampleResponse(data)],unlocked()); await f.refresh();
+    const radar=f.section.children.find(node=>node.className==='spot-first-sample');
+    assert.ok(radar.children[0].textContent.includes(label));
+    assert.match(radar.children[0].textContent,/Radar · ZRO/);
+    assert.doesNotMatch(radar.children[0].textContent,/#109/);
+    assert.match(radar.children.at(-1).textContent,/Gemeldeter Rang \(unbestätigt\): #109/);
+  }
+});
+
+test('evaluated outcomes require coherent route, rank evidence and candle time',async()=>{
+  const observed=Date.parse(sample().observedAt);
+  const mutations=[
+    a=>{delete a.route;}, a=>{a.route={exchange:'okx',symbol:'OTHER-USDT'};},
+    a=>{a.route={exchange:'other',symbol:'XYZ-USDT'};},
+    a=>{delete a.rankBand;}, a=>{a.rankBand='501-1000';},
+    a=>{delete a.rankObservedAt;}, a=>{a.rankObservedAt='2026-12-02T10:59:00';},
+    a=>{a.rankObservedAt=new Date(observed+1).toISOString();},
+    a=>{a.rankObservedAt=new Date(observed-3600001).toISOString();},
+    a=>{delete a.barEndMs;}, a=>{a.barEndMs=observed+300000;},
+    a=>{a.barEndMs=observed-900000;}, a=>{a.barEndMs=observed-1;}
+  ];
+  for (const status of ['provisional','no_match']) {
+    for (const mutate of mutations) {
+      const data=sample(); data.assessment.status=status;
+      if (status==='no_match') data.assessment.decision={status:'no_match',rawMatch:false};
+      mutate(data.assessment);
+      const f=fixture([response(report())],[],[sampleResponse(data)],unlocked()); await f.refresh();
+      const radar=f.section.children.find(node=>node.className==='spot-first-sample');
+      assert.match(radar.children[0].textContent,/Unzureichende Daten/);
+      assert.doesNotMatch(radar.children[0].textContent,/Vorläufiger Kandidat|Kein Regel-Treffer/);
+    }
+    const data=sample(); data.assessment.status=status;
+    if (status==='no_match') data.assessment.decision={status:'no_match',rawMatch:false};
+    data.assessment.rank=700;
+    data.assessment.rankBand='501-1000';
+    data.assessment.rankObservedAt=new Date(observed-3600000).toISOString();
+    data.assessment.barEndMs=observed-600000;
+    data.assessment.route={exchange:'binance',symbol:'XYZUSDT'};
+    const f=fixture([response(report())],[],[sampleResponse(data)],unlocked()); await f.refresh();
+    const radar=f.section.children.find(node=>node.className==='spot-first-sample');
+    assert.match(radar.children[0].textContent,status==='no_match' ? /Kein Regel-Treffer/ : /Vorläufiger Kandidat/);
+  }
 });
 
 test('missing, future, mismatched and stale samples do not claim current observations',async()=>{
