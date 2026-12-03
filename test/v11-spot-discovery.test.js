@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {mountSpotDiscovery, SPOT_DISCOVERY_SOURCE, FORWARD_PAPER_SOURCE} from '../v11/spot-discovery.js';
+import {mountSpotDiscovery, SPOT_DISCOVERY_SOURCE, FORWARD_PAPER_SOURCE, FIRST_SAMPLE_SOURCE} from '../v11/spot-discovery.js';
 
 class Element {
   constructor(tag, doc) { this.tagName = tag; this.ownerDocument = doc; this.children = []; this.events = {}; this.value = ''; }
@@ -34,13 +34,17 @@ const report = () => ({
     {id:'z',type:'new',market:null,marketStatus:'unknown',marketReason:'no_verified_market',
       quote:null,quoteAt:null,quoteStatus:'unknown',quoteReason:'no_closed_candle'}]
 });
-function fixture(replies, paperReplies = []) {
+function fixture(replies, paperReplies = [], sampleReplies = [], access) {
   const doc = {createElement: tag => new Element(tag, doc)};
   const section = new Element('details', doc), calls = [], timers = [];
   let clock = now;
-  const refresh = mountSpotDiscovery(section, {now:()=>clock, schedule:(fn,delay)=>{timers.push({fn,delay}); return timers.length;},
+  const refresh = mountSpotDiscovery(section, {access, now:()=>clock, schedule:(fn,delay)=>{timers.push({fn,delay}); return timers.length;},
     cancel:()=>{}, fetchImpl:async (...args) => {
     if (args[0] === FORWARD_PAPER_SOURCE) return paperReplies.shift() ?? {status:404,ok:false};
+    if (args[0] === FIRST_SAMPLE_SOURCE) {
+      calls.push(args);
+      return sampleReplies.shift() ?? {status:404,ok:false};
+    }
     calls.push(args);
     const reply = replies.shift();
     if (reply instanceof Error) throw reply;
@@ -49,6 +53,199 @@ function fixture(replies, paperReplies = []) {
   return {section, calls, refresh, timers, setNow:value=>{clock=value;}};
 }
 const response = data => ({ok:true, status:200, json:async()=>data});
+const privateResponse = data => {
+  const bytes = new TextEncoder().encode(JSON.stringify(data));
+  let sent = false;
+  return {ok:true,status:200,headers:{get:()=>null},body:{getReader:()=>({
+    read:async()=>sent ? {done:true} : (sent=true,{done:false,value:bytes}),
+    cancel:async()=>{},releaseLock:()=>{}
+  })}};
+};
+function unlocked() {
+  let token = 'secret', clear, revalidate;
+  return {getToken:()=>token, registerReader:(fn,retry)=>{clear=fn;revalidate=retry;},
+    lock:()=>{token=null;clear();}, unlock:()=>{token='new-token';revalidate();}};
+}
+const sample = () => ({
+  protocol:'sampled-first-sample-v1',mode:'observe_only',observedAt:'2026-12-02T11:00:00Z',
+  assessment:{status:'provisional',assetIdentity:{id:'xyz',symbol:'XYZ'},rank:300,
+    rankBand:'101-500',rankObservedAt:'2026-12-02T10:59:00Z',barEndMs:now-3600000,
+    decision:{status:'candidate',rawMatch:true},
+    route:{exchange:'okx',symbol:'XYZ-USDT'}},
+  previousAssessment:{status:'confirmed',assetIdentity:{id:'earlier',symbol:'ABC'},rank:700,
+    decision:{status:'candidate',rawMatch:true},
+    route:{exchange:'okx',symbol:'ABC-USDT'},
+    rankBand:'501-1000',rankObservedAt:new Date(now-7300000).toISOString(),barEndMs:now-7250000,receiptCheckedAtMs:now-3600000,
+    firstAvailable:{commit:'a'.repeat(40),observedAtMs:now-7200000,availableAtMs:now-7100000}}
+});
+const sampleResponse = privateResponse;
+
+test('authenticated first assessment separates current candidate and prior confirmation',async()=>{
+  const access=unlocked(), f=fixture([response(report())],[],[sampleResponse(sample())],access);
+  await f.refresh();
+  assert.match(f.section.textContent,/Radar · XYZ · #300 · .*12:00 Wien · Vorläufiger KandidatFrühere bestätigte Warnung · ABC · Erstveröffentlichung des Kandidaten: .*11:01 Wien/);
+  assert.match(f.section.textContent,/Aktuell · XYZ · ID: xyz · Route: okx \/ XYZ-USDT/);
+  assert.match(f.section.textContent,/Frühere Warnung · ABC · ID: earlier · Route: okx \/ ABC-USDT/);
+  const call=f.calls.find(call=>call[0]===FIRST_SAMPLE_SOURCE);
+  assert.equal(call[1].headers.authorization,undefined);
+  assert.equal(call[1].headers.accept,'application/vnd.github.raw+json');
+  assert.equal(call[1].credentials,'omit');
+  access.lock();
+  assert.match(f.section.textContent,/Meridian entsperren für die Erstbewertung/);
+  assert.doesNotMatch(f.section.textContent,/Frühere bestätigte Warnung/);
+});
+
+test('assessment states, partial data and unverified previous warning stay distinct',async()=>{
+  for (const [status,label] of [['no_match','Kein Regel-Treffer'],['gaps','Unzureichende Daten'],
+    ['no_sample','Stichprobe nicht belegt'],['unavailable','Erstbewertung nicht verfügbar'],['cooldown','Sperrzeit zurückgestellt'],
+    ['unknown_rank','Rang nicht belegt'],['future_status','Unzureichende Daten']]) {
+    const data=sample(); data.assessment.status=status;
+    if (status==='no_match') data.assessment.decision={status:'no_match',rawMatch:false};
+    data.previousAssessment.firstAvailable.availableAtMs=now+1;
+    const f=fixture([response(report())],[],[sampleResponse(data)],unlocked()); await f.refresh();
+    assert.ok(f.section.textContent.includes(label));
+    assert.doesNotMatch(f.section.textContent,/Frühere bestätigte Warnung/);
+  }
+  const data=sample(); data.assessment.rank=null;
+  const f=fixture([response(report())],[],[sampleResponse(data)],unlocked()); await f.refresh();
+  assert.match(f.section.textContent,/Rang unbekannt.*Unzureichende Daten/);
+  assert.doesNotMatch(f.section.textContent,/Vorläufiger Kandidat/);
+  const partial=sample(); delete partial.assessment.decision;
+  const g=fixture([response(report())],[],[sampleResponse(partial)],unlocked()); await g.refresh();
+  assert.match(g.section.textContent,/Unzureichende Daten/);
+  assert.doesNotMatch(g.section.textContent,/Vorläufiger Kandidat/);
+});
+
+test('unverified ranks remain confined to details and ticker is readable in the heading',async()=>{
+  for (const [status,label] of [['unknown_rank','Rang nicht belegt'],['ambiguous_identity','Identität nicht eindeutig']]) {
+    const data=sample();
+    data.assessment={...data.assessment,status,rank:109,assetIdentity:{id:'layerzero',symbol:'zro'}};
+    const f=fixture([response(report())],[],[sampleResponse(data)],unlocked()); await f.refresh();
+    const radar=f.section.children.find(node=>node.className==='spot-first-sample');
+    assert.ok(radar.children[0].textContent.includes(label));
+    assert.match(radar.children[0].textContent,/Radar · ZRO/);
+    assert.doesNotMatch(radar.children[0].textContent,/#109/);
+    assert.match(radar.children.at(-1).textContent,/Gemeldeter Rang \(unbestätigt\): #109/);
+  }
+});
+
+test('evaluated outcomes require coherent route, rank evidence and candle time',async()=>{
+  const observed=Date.parse(sample().observedAt);
+  const mutations=[
+    a=>{delete a.route;}, a=>{a.route={exchange:'okx',symbol:'OTHER-USDT'};},
+    a=>{a.route={exchange:'other',symbol:'XYZ-USDT'};},
+    a=>{delete a.rankBand;}, a=>{a.rankBand='501-1000';},
+    a=>{delete a.rankObservedAt;}, a=>{a.rankObservedAt='2026-12-02T10:59:00';},
+    a=>{a.rankObservedAt=new Date(observed+1).toISOString();},
+    a=>{a.rankObservedAt=new Date(observed-3600001).toISOString();},
+    a=>{delete a.barEndMs;}, a=>{a.barEndMs=observed+300000;},
+    a=>{a.barEndMs=observed-900000;}, a=>{a.barEndMs=observed-1;}
+  ];
+  for (const status of ['provisional','no_match']) {
+    for (const mutate of mutations) {
+      const data=sample(); data.assessment.status=status;
+      if (status==='no_match') data.assessment.decision={status:'no_match',rawMatch:false};
+      mutate(data.assessment);
+      const f=fixture([response(report())],[],[sampleResponse(data)],unlocked()); await f.refresh();
+      const radar=f.section.children.find(node=>node.className==='spot-first-sample');
+      assert.match(radar.children[0].textContent,/Unzureichende Daten/);
+      assert.doesNotMatch(radar.children[0].textContent,/Vorläufiger Kandidat|Kein Regel-Treffer/);
+    }
+    const data=sample(); data.assessment.status=status;
+    if (status==='no_match') data.assessment.decision={status:'no_match',rawMatch:false};
+    data.assessment.rank=700;
+    data.assessment.rankBand='501-1000';
+    data.assessment.rankObservedAt=new Date(observed-3600000).toISOString();
+    data.assessment.barEndMs=observed-600000;
+    data.assessment.route={exchange:'binance',symbol:'XYZUSDT'};
+    const f=fixture([response(report())],[],[sampleResponse(data)],unlocked()); await f.refresh();
+    const radar=f.section.children.find(node=>node.className==='spot-first-sample');
+    assert.match(radar.children[0].textContent,status==='no_match' ? /Kein Regel-Treffer/ : /Vorläufiger Kandidat/);
+  }
+});
+
+test('missing, future, mismatched and stale samples do not claim current observations',async()=>{
+  for (const [mutate,label] of [
+    [d=>{d.observedAt='2026-12-02T10:59:00Z';},/stimmen nicht überein/],
+    [d=>{d.observedAt='2026-12-03T11:00:00Z';},/zukünftig/],
+    [d=>{d.observedAt=null;},/Zeitpunkt.*unbekannt/],
+    [d=>{d.observedAt='2026-12-01T11:00:00Z';},/veraltet/]
+  ]) {
+    const data=sample(); mutate(data);
+    const f=fixture([response(report())],[],[sampleResponse(data)],unlocked()); await f.refresh();
+    assert.match(f.section.textContent,label);
+    assert.doesNotMatch(f.section.textContent,/Vorläufiger Kandidat/);
+  }
+  for (const reply of [sampleResponse(null),privateResponse({private:false,firstSample:sample()}),
+    {status:503,ok:false}]) {
+    const f=fixture([response(report())],[],[reply],unlocked()); await f.refresh();
+    assert.match(f.section.textContent,/Erstbewertung nicht verfügbar/);
+  }
+  const f=fixture([response(report())],[],[sampleResponse(sample())],unlocked()); await f.refresh();
+  f.setNow(now+60*60000);
+  for (const timer of f.timers.filter(timer=>timer.delay===60*60000)) timer.fn();
+  assert.match(f.section.textContent,/Erstbewertung veraltet/);
+  assert.match(f.section.textContent,/Frühere bestätigte Warnung · ABC/);
+});
+
+test('unlock queues a fresh read when an older main snapshot is still pending',async()=>{
+  const doc = {createElement: tag => new Element(tag, doc)};
+  const section = new Element('details', doc), access=unlocked(), calls=[];
+  section.open=true;
+  let releaseMain;
+  const pendingMain = new Promise(resolve=>{releaseMain=resolve;});
+  let mainCalls=0;
+  const refresh=mountSpotDiscovery(section,{access,now:()=>now,schedule:()=>0,cancel:()=>{},fetchImpl:async (url,options)=>{
+    calls.push([url,options]);
+    if(url===FORWARD_PAPER_SOURCE) return {status:404,ok:false};
+    if(url===FIRST_SAMPLE_SOURCE) return sampleResponse(sample());
+    if(++mainCalls===1) return pendingMain;
+    return response(report());
+  }});
+  const first=refresh();
+  await Promise.resolve();
+  access.lock();
+  access.unlock();
+  releaseMain(response(report()));
+  await first;
+  for(let i=0;i<20 && calls.filter(call=>call[0]===FIRST_SAMPLE_SOURCE).length<2;i++)
+    await new Promise(resolve=>setImmediate(resolve));
+  for(let i=0;i<20 && !section.textContent.includes('Vorläufiger Kandidat');i++)
+    await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(calls.filter(call=>call[0]===FIRST_SAMPLE_SOURCE).length,2);
+  assert.match(section.textContent,/Vorläufiger Kandidat/);
+  assert.equal(calls.filter(call=>call[0]===FIRST_SAMPLE_SOURCE)[1][1].headers.authorization,undefined);
+});
+
+test('404 and expired reads leave the main panel usable without a warning',async()=>{
+  const access=unlocked(), f=fixture([response(report())],[],[{ok:false,status:404}],access);
+  await f.refresh();
+  assert.match(f.section.textContent,/Noch keine Erstbewertung veröffentlicht/);
+  let start,release;const started=new Promise(resolve=>{start=resolve;});
+  const delayed=new Promise(resolve=>{release=resolve;});
+  const reply=sampleResponse(sample());
+  const read=reply.body.getReader();
+  reply.body.getReader=()=>({...read,read:async()=>{start();await delayed;return read.read();}});
+  const g=fixture([response(report())],[],[reply],access);
+  const wait=g.refresh();await started;access.lock();release();await wait;
+  assert.match(g.section.textContent,/Meridian entsperren/);
+  assert.doesNotMatch(g.section.textContent,/Vorläufiger Kandidat|Frühere bestätigte Warnung/);
+});
+
+test('bounded public transport rejects oversized data and isolates a denied source',async()=>{
+  const oversized=privateResponse({private:true,firstSample:sample()});
+  oversized.headers.get=()=>String(65537);
+  const huge=sample(); huge.padding='x'.repeat(65537);
+  for (const reply of [oversized,sampleResponse(huge)]) {
+    const f=fixture([response(report())],[],[reply],unlocked()); await f.refresh();
+    assert.match(f.section.textContent,/Erstbewertung nicht verfügbar/);
+    assert.doesNotMatch(f.section.textContent,/Vorläufiger Kandidat/);
+  }
+  const access=unlocked(), f=fixture([response(report())],[],[{status:401,ok:false}],access);
+  await f.refresh();
+  assert.equal(access.getToken(),'secret');
+  assert.match(f.section.textContent,/Erstbewertung nicht verfügbar/);
+});
 
 const forward = () => ({
   schema:'EMERGING_SPOT_PAPER_FORWARD_V2', generatedAt:now,
@@ -110,7 +307,7 @@ test('read-only snapshot renders ranked assets, provenance, coverage and untrust
   assert.equal(f.calls[0][1].credentials, 'omit');
   assert.equal(f.calls[0][1].cache, 'no-store');
   assert.equal(f.calls[0][1].headers.Accept, 'application/vnd.github.raw+json');
-  assert.equal(f.section.children[3].role, 'status');
+  assert.ok(f.section.children.some(node => node.role === 'status' && node.textContent.includes('Beobachtet:')));
 });
 
 test('legacy scanner snapshots keep unknown rank and price coverage explicit',async()=>{

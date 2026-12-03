@@ -200,6 +200,14 @@ match the main snapshot. Under payload pressure the scanner keeps the core
 publication and resets the optional observer state; details and evidence
 semantics are in `docs/altcoin-early-warning.md`.
 
+The Spot-Discovery dashboard shows the latest first-sample assessment as
+observation only, not a trading instruction. A provisional candidate is not a
+confirmed warning. A confirmed prior sample shows its own coin and original
+publication time in Vienna. After Meridian unlocks, this optional read uses the
+same public dashboard branch as the main snapshot. The GET omits credentials
+and accepts at most 64,000 bytes. Missing, mismatched or stale sidecars do not invalidate the
+main snapshot. The dashboard does not request the offline outcome report.
+
 ### Offline first-sample outcome report
 
 #### GitHub Actions
