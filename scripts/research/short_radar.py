@@ -227,6 +227,12 @@ def daytrader(bot, direction, end):
     apply_day_quote(bot, direction, end, quote)
 
 
+def mark_day_position(pos, sign, price, stamp):
+    entry = pos["entry"]
+    pos.update(markAt=stamp, markPrice=price, openPnlBeforeFundingUSDT=
+               pos["quantity"]*pos["remaining"]*(sign*(price-entry)-DAY_FEE*(entry+price)))
+
+
 def apply_day_quote(bot, direction, end, quote):
     pos = bot.get("position")
     stamp = quote["observedAt"]
@@ -238,6 +244,8 @@ def apply_day_quote(bot, direction, end, quote):
         bot.update(entered=True, position=dict(side=direction, entry=entry,
                    signalClose=end, observedAt=stamp, quantity=DAY_NOTIONAL/entry,
                    remaining=1.0, stop=entry*(1-sign*0.01), fills=[]))
+        exit_price = quote["bid"] if sign == 1 else quote["ask"]
+        mark_day_position(bot["position"], sign, exit_price, stamp)
         return
     sign = 1 if pos["side"] == "long" else -1
     price = quote["bid"] if sign == 1 else quote["ask"]
@@ -257,8 +265,7 @@ def apply_day_quote(bot, direction, end, quote):
         if len(pos["fills"]) == 2:
             stops.append(price*(1-sign*0.01))
         pos["stop"] = max(stops) if sign == 1 else min(stops)
-    pos.update(markAt=stamp, markPrice=price, openPnlBeforeFundingUSDT=
-               pos["quantity"]*pos["remaining"]*(sign*(price-entry)-DAY_FEE*(entry+price)))
+    mark_day_position(pos, sign, price, stamp)
 
 
 def slow_short(arm, end, btc, quote):
