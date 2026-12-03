@@ -14,11 +14,21 @@ HORIZON = 288
 MAPPING_TTL = timedelta(hours=72)
 MAPPING_BUDGET = 4
 MAPPING_VERSION = 2
+QUOTE_COIN_ID = "tether"
 TIME_BUDGET = 100
 PILOT_BAR_BUDGET = 1
 
 
-def _market(data, markets, now):
+def _base_identity(ticker, ident, now, ranked_base=None):
+    fetched = parse(ticker.get("last_fetch_at"))
+    return (ticker.get("coin_id") == ident and ticker.get("target_coin_id") == QUOTE_COIN_ID
+            and ident != ticker.get("target_coin_id")
+            and (ranked_base is None or ticker.get("base") == ranked_base)
+            and ticker.get("is_stale") is False and ticker.get("is_anomaly") is False
+            and fetched is not None and timedelta(0) <= now - fetched <= timedelta(hours=2))
+
+
+def _market(data, markets, now, ident, ranked_base=None):
     tickers = data.get("tickers") if isinstance(data, dict) else None
     if not isinstance(tickers, list):
         raise ValueError("invalid tickers")
@@ -30,9 +40,9 @@ def _market(data, markets, now):
         if (isinstance(ticker.get("market"), dict) and ticker["market"].get("identifier") == "binance"
                 and ticker.get("target") == "USDT" and symbol in markets
                 and markets[symbol].get("baseAsset") == base
-                and ticker.get("is_stale") is False and ticker.get("is_anomaly") is False):
+                and _base_identity(ticker, ident, now, ranked_base)):
             return {"exchange": "binance", "symbol": symbol, "base": base, "quote": "USDT",
-                    "identitySource": "coingecko-binance-ticker", "observedAt": iso(now)}
+                    "baseCoinId": ident, "identitySource": "coingecko-binance-ticker", "observedAt": iso(now)}
     return None
 
 
@@ -51,7 +61,7 @@ def _okx_data(data):
     return data["data"]
 
 
-def _okx_market(data, markets, now):
+def _okx_market(data, markets, now, ident, ranked_base=None):
     tickers = data.get("tickers") if isinstance(data, dict) else None
     if not isinstance(tickers, list):
         raise ValueError("invalid tickers")
@@ -63,11 +73,10 @@ def _okx_market(data, markets, now):
             continue
         symbol = base + "-" + quote
         spec = markets.get(symbol)
-        if (ticker["market"].get("identifier") == "okex" and ticker.get("is_stale") is False
-                and ticker.get("is_anomaly") is False and spec
+        if (ticker["market"].get("identifier") == "okex" and _base_identity(ticker, ident, now, ranked_base) and spec
                 and spec.get("baseCcy") == base and spec.get("quoteCcy") == quote):
             return {"exchange": "okx", "symbol": symbol, "base": base, "quote": quote,
-                    "identitySource": "coingecko-okex-ticker", "observedAt": iso(now)}
+                    "baseCoinId": ident, "identitySource": "coingecko-okex-ticker", "observedAt": iso(now)}
     return None
 
 
@@ -81,13 +90,10 @@ def _bulk_okx(data, now):
         if not isinstance(ticker, dict):
             continue
         ident, base = ticker.get("coin_id"), ticker.get("base")
-        fetched = parse(ticker.get("last_fetch_at"))
         if (not isinstance(ident, str) or not re.fullmatch(r"[a-z0-9-]{1,200}", ident)
                 or not isinstance(base, str) or not re.fullmatch(r"[A-Z0-9]{1,32}", base)
-                or ticker.get("target") != "USDT" or ticker.get("target_coin_id") != "tether"
-                or not isinstance(ticker.get("market"), dict) or ticker["market"].get("identifier") != "okex"
-                or ticker.get("is_stale") is not False or ticker.get("is_anomaly") is not False
-                or fetched is None or not timedelta(0) <= now - fetched <= timedelta(hours=2)):
+                or ticker.get("target") != "USDT" or not _base_identity(ticker, ident, now)
+                or not isinstance(ticker.get("market"), dict) or ticker["market"].get("identifier") != "okex"):
             continue
         pairs.add((ident, base))
     return sorted(pairs)
@@ -330,6 +336,8 @@ def intervals(client, assets, state, now=None, slot_ms=None, okx_page_experiment
                    and re.fullmatch(r"[a-z0-9-]+", r["id"])
                    and type(r.get("market_cap_rank")) is int and 1 <= r["market_cap_rank"] <= 1000),
                   key=lambda r: r["market_cap_rank"])
+    ranked_bases = {row["id"]: row["symbol"].upper() for row in rows
+                    if isinstance(row.get("symbol"), str) and row["symbol"]}
     ids = {row["id"] for row in rows}
     # Pending detections can be enriched even if absent from the current ranked pages.
     for event in state.get("signals", []):
@@ -341,7 +349,7 @@ def intervals(client, assets, state, now=None, slot_ms=None, okx_page_experiment
     pending = sorted(ids - ranked)
     retained_cache = [(ident, value) for ident, value in cache.items()
                       if isinstance(ident, str) and re.fullmatch(r"[a-z0-9-]+", ident)
-                      and isinstance(value, dict)]
+                      and ident != QUOTE_COIN_ID and isinstance(value, dict)]
     retained_cache.sort(key=lambda item: (item[0] in ids, item[1].get("checkedAt", "")), reverse=True)
     cache = dict(retained_cache[:1100])
     top = {r["id"] for r in rows if r["market_cap_rank"] <= 100}
@@ -402,7 +410,7 @@ def intervals(client, assets, state, now=None, slot_ms=None, okx_page_experiment
     except Exception:
         pass
 
-    def verified(market):
+    def verified(market, ident):
         if not isinstance(market, dict):
             return False
         venue = market.get("exchange")
@@ -413,7 +421,8 @@ def intervals(client, assets, state, now=None, slot_ms=None, okx_page_experiment
         observed = parse(market.get("observedAt"))
         if not spec or not observed or not timedelta(0) <= clock() - observed < MAPPING_TTL:
             return False
-        if not isinstance(market.get("base"), str):
+        if (not isinstance(market.get("base"), str) or market.get("baseCoinId") != ident
+                or ident == QUOTE_COIN_ID or market["base"] != ranked_bases.get(ident, market["base"])):
             return False
         if venue == "binance":
             return (market.get("identitySource") == "coingecko-binance-ticker"
@@ -431,11 +440,12 @@ def intervals(client, assets, state, now=None, slot_ms=None, okx_page_experiment
         while ordered and scanned < len(ordered) and attempts < limit and time.monotonic() < deadline:
             ident = ordered[(cursor + scanned) % len(ordered)]
             scanned += 1
-            if ident in bulk_markets:
+            if ident == QUOTE_COIN_ID or ident in bulk_markets:
                 continue
             cached = cache.get(ident, {})
             checked = parse(cached.get("checkedAt"))
-            ttl = MAPPING_TTL if cached.get("market") else timedelta(hours=12)
+            ttl = (MAPPING_TTL if cached.get("market") else
+                   timedelta(minutes=5) if cached.get("retryStale") else timedelta(hours=12))
             choices = cached.get("candidates") if isinstance(cached.get("candidates"), list) else [cached.get("market")]
             checked_venues = cached.get("venues")
             new_venue = (isinstance(checked_venues, list) and bool(set(venues) - set(checked_venues))
@@ -447,7 +457,7 @@ def intervals(client, assets, state, now=None, slot_ms=None, okx_page_experiment
                                   for m in choices)))
             if (checked and timedelta(0) <= clock() - checked < ttl
                     and not new_venue and not migration
-                    and (not cached.get("market") or any(verified(m) for m in choices))):
+                    and (not cached.get("market") or any(verified(m, ident) for m in choices))):
                 continue
             attempts += 1
             try:
@@ -458,14 +468,24 @@ def intervals(client, assets, state, now=None, slot_ms=None, okx_page_experiment
                 for venue, mapper in (("binance", _market), ("okx", _okx_market)):
                     if venue not in venues:
                         continue
-                    market = mapper(data, venues[venue], observed)
+                    market = mapper(data, venues[venue], observed, ident, ranked_bases.get(ident))
                     if market:
                         choices.append(market)
                     else:
                         diagnostics["sources"][venue]["mappingMissing"] += 1
+                # Recheck at the provider's original timestamp to distinguish
+                # expired identity evidence from a missing or contradictory identity.
+                retry_stale = not choices and any(
+                    mapper({"tickers": [ticker]}, venues[venue], fetched, ident, ranked_bases.get(ident))
+                    for ticker in data["tickers"] if isinstance(ticker, dict)
+                    and (fetched := parse(ticker.get("last_fetch_at"))) is not None
+                    and observed - fetched > timedelta(hours=2)
+                    for venue, mapper in (("binance", _market), ("okx", _okx_market)) if venue in venues)
                 cache[ident] = {"checkedAt": iso(observed), "market": choices[0] if choices else None,
                                 "candidates": choices, "venues": sorted(venues),
                                 "mappingVersion": MAPPING_VERSION}
+                if retry_stale:
+                    cache[ident]["retryStale"] = True
             except RateLimited:
                 limited = True
                 break
@@ -591,6 +611,8 @@ def intervals(client, assets, state, now=None, slot_ms=None, okx_page_experiment
             if not isinstance(pair, (list, tuple)) or len(pair) != 2 or not all(isinstance(v, str) for v in pair):
                 continue
             ident, base = pair
+            if ident == QUOTE_COIN_ID or base != ranked_bases.get(ident, base):
+                continue
             bases.setdefault(ident, set()).add(base)
             owners.setdefault(base, set()).add(ident)
             bulk_page_pairs[page_number].add((ident, base))
@@ -651,9 +673,9 @@ def intervals(client, assets, state, now=None, slot_ms=None, okx_page_experiment
         choices = entry.get("candidates") if isinstance(entry.get("candidates"), list) else [entry.get("market")]
         candidates[ident] = []
         for market in choices:
-            if verified(market) and all((m["exchange"], m["symbol"]) != (market["exchange"], market["symbol"])
+            if verified(market, ident) and all((m["exchange"], m["symbol"]) != (market["exchange"], market["symbol"])
                                         for m in candidates[ident]):
-                candidates[ident].append(market)
+                candidates[ident].append({key: value for key, value in market.items() if key != "baseCoinId"})
         if not candidates[ident]:
             market = entry.get("market")
             if isinstance(market, dict) and market.get("exchange") in diagnostics["sources"]:
@@ -677,7 +699,7 @@ def intervals(client, assets, state, now=None, slot_ms=None, okx_page_experiment
     if okx_page_experiment:
         ranks = {row["id"]: row["market_cap_rank"] for row in rows}
         existing_mappings = {ident for ident, entry in cache.items()
-                             if any(verified(m) for m in (
+                             if any(verified(m, ident) for m in (
                                  entry.get("candidates") if isinstance(entry.get("candidates"), list)
                                  else [entry.get("market")]))}
         page1_ids = set(bulk_page_markets["1"])
