@@ -129,7 +129,7 @@ def compare_paused_quote(summary, account, orders, bar):
     summary["sumExcessUSDT"] += excess
 
 
-def simulate(bars, *, include_accounts=False, compare_pauses=False):
+def simulate(bars, *, include_accounts=False, compare_pauses=False, start=START, archive_at=None):
     cut=7*96
     # k-nearest-neighbor training examples: incremental one-bar quote P/L versus holding.
     examples=[]
@@ -158,6 +158,8 @@ def simulate(bars, *, include_accounts=False, compare_pauses=False):
         window=bars[i-16:i]
         for name,a in accounts.items():
             orders=quotes(window,a,name=="fixed",anchor)
+            if archive_at is not None and start + (i-cut)*BAR >= archive_at:
+                orders = [order for order in orders if order[0] == -1]
             scale=1
             if name=="model" and orders:
                 drift,vol,shock=features(window)
@@ -204,7 +206,7 @@ def simulate(bars, *, include_accounts=False, compare_pauses=False):
     return report
 
 
-def december_window(now, source_rows):
+def december_window(now, source_rows, archive_at=None):
     from btc_grid_window import BAR as WINDOW_BAR, END, START as WINDOW_START, TRAIN_START, TRAIN_BARS, evaluate
 
     scope = {
@@ -212,6 +214,8 @@ def december_window(now, source_rows):
         "startInclusive": WINDOW_START, "endExclusive": END,
         "barsCovered": 0, "barsExpected": TRAIN_BARS,
     }
+    if archive_at is not None and WINDOW_START >= archive_at:
+        return {**scope, "phase": "archived"}
     if now < WINDOW_START:
         return {**scope, "phase": "scheduled"}
     if now < WINDOW_START + WINDOW_BAR:
@@ -223,22 +227,38 @@ def december_window(now, source_rows):
         "rows": [row for row in source_rows
                  if TRAIN_START <= row["timestamp"] < END and row["timestamp"] + WINDOW_BAR <= as_of],
     }
-    report = evaluate(document, as_of)
+    report = evaluate(document, as_of, archive_at=archive_at)
     report["provisional"] = report["phase"] != "final"
     return report
 
 
-def build_report(now):
+def build_report(now, archive_at=None, prior=None):
     bars, source_rows = candles(now, include_metadata=True)
-    report = simulate(bars, compare_pauses=True)
+    report = simulate(bars, compare_pauses=True, archive_at=archive_at, include_accounts=archive_at is not None)
     report.update(asOf=now, lastClose=START+report["bars"]*BAR if report["bars"] else None,
                   phase="planned" if now<START else "running")
-    report["decemberWindow"] = december_window(now, source_rows)
+    window_boundary = archive_at
+    if prior is not None:
+        previous_window = prior.get("decemberWindow", {})
+        window_boundary = min(archive_at, previous_window.get("archiveAt", previous_window.get("valuationAt", 0)))
+    if prior is not None and previous_window.get("phase") == "final":
+        report["decemberWindow"] = previous_window
+    else:
+        report["decemberWindow"] = december_window(now, source_rows, window_boundary)
+        if window_boundary is not None:
+            report["decemberWindow"]["archiveAt"] = window_boundary
     from btc_grid_decline import report as decline_report
-    report["fixedGridBuyPause"] = decline_report(source_rows, now)
+    report["fixedGridBuyPause"] = decline_report(source_rows, now, archive_at,
+                                               prior.get("fixedGridBuyPause", {}) if prior is not None else None)
     return report
 
 
 if __name__=="__main__":
-    now=int(time.time()*1000)
-    print(json.dumps(build_report(now),indent=2))
+    from pathlib import Path
+    from btc_paper_archive import cutoff_from_snapshot
+    now = int(time.time()*1000)
+    prior = json.loads(Path("previous.json").read_text())
+    cutoff = cutoff_from_snapshot(prior, "lastClose", BAR)
+    result = build_report(now, cutoff, prior)
+    result.update(archiveAt=cutoff, phase="manage_only")
+    print(json.dumps(result, indent=2, allow_nan=False))

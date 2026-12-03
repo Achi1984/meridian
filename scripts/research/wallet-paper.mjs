@@ -5,20 +5,22 @@ const leaders = [
   '0x418aa6bf98a2b2bc93779f810330d88cde488888',
   '0x051c2e6d49cf82ebc47f08f9b85800f94fc9693c'
 ];
-const assets = ['BTC','ETH'];
+import { reduceOnlyTarget } from './wallet-paper-archive.mjs';
 const hl = 'https://api.hyperliquid.xyz/info';
 const okx = 'https://www.okx.com/api/v5';
 const fee = 0.0005;
 const file = 'wallet-paper.json';
-const state = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file)) : {
-  start: Date.now(), leaders, copy: {balance:1000, positions:{}, closed:0},
-  confirmation:{balance:1000, closed:0, decisions:{}}, signals:[], events:[], gaps:0, skipped:0
-};
+const state = JSON.parse(fs.readFileSync(file, 'utf8'));
+if (!state.copy?.positions || !state.confirmation?.decisions || !Number.isFinite(state.copy.balance)) {
+  throw Error('missing published wallet account');
+}
 const acct = state.copy;
 const sessionStart = Date.now();
 state.windows??=[];
 let window;
-state.gaps++;
+const openConfirmations = () => Object.values(state.confirmation.decisions).some(d => d.accepted && !d.closed);
+const hasExposure = () => Object.keys(acct.positions).length > 0 || openConfirmations();
+const assets = [...new Set(Object.keys(acct.positions).map(key => key.split(':')[1]))];
 const seen = new Set();
 const contract = {};
 const tracked = new Map(Object.entries(state.leaderPositions??{}));
@@ -26,7 +28,7 @@ const equity = new Map();
 function save(){
   state.leaderPositions=Object.fromEntries(tracked);
   state.asOf=Date.now();
-  state.phase=state.error?'planned':'running';
+  state.phase=hasExposure()?'manage_only':'archived';
   fs.writeFileSync(file+'.tmp', JSON.stringify(state));
   fs.renameSync(file+'.tmp',file);
 }
@@ -53,6 +55,7 @@ async function book(coin,received){
 }
 async function apply(key,target,b,reason,sourceFill){
   const p=acct.positions[key]??{qty:0,entry:0};
+  target=reduceOnlyTarget(p.qty,target);
   const delta=target-p.qty;
   if(Math.abs(delta)<1e-10)return;
   const price=delta>0?b.ask:b.bid;
@@ -83,15 +86,13 @@ async function fill(wallet,f,received){
   if(seen.has(id))return;
   seen.add(id);
   const key=wallet+':'+f.coin,prior=Number(f.startPosition);
+  if(!acct.positions[key])return;
   const after=prior+(f.side==='B'?1:-1)*Number(f.sz);
   if(!Number.isFinite(after)||!Number.isFinite(prior))return;
   if(!tracked.has(key) && prior!==0 && prior*after>=0)return;
   if(tracked.has(key) && Math.abs(tracked.get(key)-prior)>1e-7){
     if(acct.positions[key])await apply(key,0,await book(f.coin,received),'position gap');
     tracked.delete(key);state.skipped++;return;
-  }
-  if(prior===0||prior*after<0||Math.abs(after)>Math.abs(prior)){
-    if(received-f.time<=5000)state.signals.push({wallet,coin:f.coin,side:after>0?'long':'short',received});
   }
   tracked.set(key,after);
   if(received-f.time>5000||Date.now()-received>5000){state.skipped++;return;}
@@ -112,27 +113,12 @@ async function compare(){
   const r=await json('https://raw.githubusercontent.com/Achi1984/meridian/paper-dashboard-data/short-radar.json');
   const study=r.marketTrend.entryComparison;
   const arm=study.pullback, c=state.confirmation;
-  const entries=new Map((study.journal??[]).filter(row=>row.pullback==='entered')
-    .map(row=>[row.quote?.observedAt,row]));
   await queue;
   for(const trade of [...(arm.trades??[]),...(arm.position?[arm.position]:[])]){
     if(trade.observedAt<state.start)continue;
     const id=String(trade.observedAt);
-    if(!Object.hasOwn(c.decisions,id)){
-      const row=entries.get(trade.observedAt);
-      const cutoff=row?.decidedAt;
-      const verified=row?.close===trade.signalClose && row?.side===trade.side &&
-        Number.isSafeInteger(cutoff) && cutoff>=trade.signalClose && cutoff<=trade.observedAt;
-      // The next tick seals coverage for a newly published entry.
-      if(verified && window && cutoff>=window.start && cutoff>window.end)continue;
-      const signal=verified && state.signals.findLast(s=>s.coin==='BTC' && s.side===trade.side &&
-        s.received<=cutoff && cutoff-s.received<=900000);
-      const covered=verified && state.windows.some(w=>w.start<=cutoff-900000 && w.end>=cutoff);
-      c.decisions[id]={side:trade.side,accepted:Boolean(signal),coverage:signal?'confirmed':covered?'observed':'incomplete',
-        decisionAt:verified?cutoff:null,signalReceivedAt:signal?.received,wallet:signal?.wallet,accounted:0};
-    }
     const decision=c.decisions[id];
-    if(!decision.accepted)continue;
+    if(!decision?.accepted || decision.closed)continue;
     for(const part of trade.fills.slice(decision.accounted)){
       if(!Number.isFinite(part.pnlBeforeFundingUSDT))throw Error('invalid reference fill');
       c.balance+=part.pnlBeforeFundingUSDT;
@@ -141,7 +127,27 @@ async function compare(){
     if(trade.remaining===0&&!decision.closed){decision.closed=true;c.closed++;}
   }
 }
+async function markOpenPositions(){
+  const marks={};
+  let unrealized=0;
+  const positions=Object.entries(acct.positions);
+  for(const [key,p] of positions){
+    const coin=key.split(':')[1];
+    const b=await book(coin,Date.now());
+    const price=p.qty>0?b.bid:b.ask;
+    const pnl=p.qty*(price-p.entry);
+    marks[key]={price,at:b.ts,unrealized:pnl};
+    unrealized+=pnl;
+  }
+  delete state.valuationError;
+  acct.valuation={at:Date.now(),positions:marks,equityBeforeExitFees:acct.balance+unrealized};
+}
 let queue=Promise.resolve(), socket;
+if(!hasExposure()){
+  if(state.phase!=='archived'){await markOpenPositions();save();}
+  process.exit(0);
+}
+state.gaps++;
 try{
   for(const coin of assets){
     const inst=await market('/public/instruments?instType=SWAP&',coin);
@@ -186,12 +192,22 @@ try{
     await new Promise(resolve=>setTimeout(resolve,10000));
     if(lost||(!ready&&i>=1))throw Error('wallet stream disconnected');
     if(ready && i%3===0)socket.send(JSON.stringify({method:'ping'}));
-    if(i%6===0){try{await compare();delete state.comparisonError;}catch(e){state.comparisonError=e.message;}}
-    state.signals=state.signals.filter(s=>Date.now()-s.received<86400000);
+    if(i%6===0){
+      await queue;
+      queue=queue.then(markOpenPositions);
+      await queue;
+      if(openConfirmations()){try{await compare();delete state.comparisonError;}catch(e){state.comparisonError=e.message;}}
+    }
+    if(!hasExposure()){await markOpenPositions();break;}
     if(window)window.end=Date.now();
     state.lastObserved=window?.end??state.lastObserved;save();
   }
-  if(!window)throw Error('subscriptions unconfirmed');
+  if(hasExposure() && !window)throw Error('subscriptions unconfirmed');
   delete state.error;
 }catch(e){state.error=e.message;process.exitCode=1;}
-finally{socket?.close();await queue;save();}
+finally{
+  socket?.close();
+  try{await queue;await markOpenPositions();}
+  catch(e){state.valuationError=e.message;process.exitCode=1;}
+  save();
+}

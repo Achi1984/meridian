@@ -2,22 +2,10 @@ name: Wallet copy and confirmation paper study
 on:
   workflow_dispatch:
   schedule:
-    - cron: '2,22,42 1,3-7,9,11-15,17,19-23 * * *'
-    - cron: '2,22 0,8,16 * * *'
-    - cron: '42 0,8,16 29-30 11 *'
-    - cron: '42 0,8,16 1-30 12 *'
-    - cron: '42 0,8,16 1-28 11 *'
-    - cron: '42 0,8,16 31 12 *'
-    - cron: '42 0,8,16 * 1-10 *'
-    - cron: '22,42 2,10,18 * * *'
-    - cron: '2 2,10,18 29-30 11 *'
-    - cron: '2 2,10,18 1-30 12 *'
-    - cron: '2 2,10,18 1-28 11 *'
-    - cron: '2 2,10,18 31 12 *'
-    - cron: '2 2,10,18 * 1-10 *'
+    - cron: '2,22,42 * * * *'
   push:
     branches: [main]
-    paths: ['scripts/research/wallet-paper.mjs', '.github/workflows/wallet-paper.yml']
+    paths: ['scripts/research/wallet-paper*.mjs', '.github/workflows/wallet-paper.yml']
 permissions:
   contents: write
 jobs:
@@ -40,38 +28,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           api="repos/$GITHUB_REPOSITORY/contents"
-          gh api "$api?ref=paper-dashboard-data" > listing.json
-          sha=$(jq -r '.[] | select(.name=="wallet-paper.json") | .sha' listing.json)
+          commit=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/paper-dashboard-data" --jq .object.sha)
+          ref="$api/wallet-paper.json?ref=$commit"
+          sha=$(gh api "$ref" --jq .sha)
+          gh api -H 'Accept: application/vnd.github.raw+json' "$ref" > wallet-paper.json
           echo "PRIOR_SHA=$sha" >> "$GITHUB_ENV"
-          if [[ -n "$sha" ]]; then gh api -H 'Accept: application/vnd.github.raw+json' "$api/wallet-paper.json?ref=paper-dashboard-data" > wallet-paper.json; fi
-      - name: Observe new public wallet fills
+      - name: Manage existing wallet paper positions
         run: node scripts/research/wallet-paper.mjs
       - name: Publish paper accounts
-        if: always() && hashFiles('wallet-paper.json') != ''
+        if: always() && env.PRIOR_SHA != '' && hashFiles('wallet-paper.json') != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          if [[ "$(git hash-object wallet-paper.json)" == "$PRIOR_SHA" ]]; then exit 0; fi
           jq -n --arg sha "$PRIOR_SHA" --rawfile data wallet-paper.json '{branch:"paper-dashboard-data",message:"Publish observed wallet paper accounts",content:($data|@base64)} + (if $sha=="" then {} else {sha:$sha} end)' |
             gh api -X PUT "repos/$GITHUB_REPOSITORY/contents/wallet-paper.json" --input - >/dev/null
-  carry-public-books:
-    if: >-
-      github.ref == 'refs/heads/main' &&
-      ((github.event_name == 'schedule' &&
-        (github.event.schedule == '42 0,8,16 29-30 11 *' ||
-         github.event.schedule == '42 0,8,16 1-30 12 *' ||
-         github.event.schedule == '2 2,10,18 29-30 11 *' ||
-         github.event.schedule == '2 2,10,18 1-30 12 *')) ||
-       github.event_name == 'workflow_dispatch')
-    concurrency:
-      group: btc-carry-public-books
-      cancel-in-progress: false
-    runs-on: ubuntu-latest
-    timeout-minutes: 24
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - name: Observe prospective carry books independently
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python scripts/research/publish_btc_carry_books.py

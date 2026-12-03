@@ -21,9 +21,11 @@ def buy_gate(closes, paused):
     return travel > 0 and displacement < -0.55 * travel
 
 
-def cohort(rows, as_of, start, end):
+def cohort(rows, as_of, start, end, archive_at=None):
     cutoff = min(as_of // BAR * BAR, end)
     scope = {"startInclusive": start, "endExclusive": end, "barsExpected": (end - start) // BAR}
+    if archive_at is not None and start >= archive_at:
+        return {**scope, "status": "archived", "barsCovered": 0}
     if cutoff <= start:
         return {**scope, "status": "scheduled" if as_of < start else "waiting", "barsCovered": 0}
     needed = [row for row in rows if start - LOOKBACK * BAR <= row["timestamp"] < cutoff]
@@ -67,7 +69,7 @@ def cohort(rows, as_of, start, end):
         marks = {}
         for name, account in accounts.items():
             orders = quotes(window, account, True, anchor)
-            if name == "buyPause" and paused:
+            if (name == "buyPause" and paused) or (archive_at is not None and needed[i]["timestamp"] >= archive_at):
                 orders = [order for order in orders if order[0] == -1]
             mark = settle(account, orders, bars[i], 1, lots[name], count_sides=True)
             marks[name] = mark
@@ -92,8 +94,24 @@ def cohort(rows, as_of, start, end):
             "markExcessChangeByPhaseUSDT": excess, "markExcessVsFixedUSDT": previous_gap}
 
 
-def report(rows, now):
+def report(rows, now, archive_at=None, prior=None):
+    def evaluate(name, start, end):
+        boundary = archive_at
+        if prior is not None:
+            snapshot = prior.get(name, {})
+            if snapshot.get("status") in ("final", "unavailable"):
+                return snapshot
+            # A cohort without published inventory must never be endowed during retirement.
+            if not snapshot.get("arms"):
+                return {"startInclusive": start, "endExclusive": end, "barsExpected": (end-start)//BAR,
+                        "status": "archived", "barsCovered": 0}
+            boundary = min(archive_at, snapshot.get("archiveAt", snapshot["valuationAt"]))
+        result = cohort(rows, now, start, end, boundary)
+        if boundary is not None:
+            result["archiveAt"] = boundary
+        return result
+
     return {"protocol": "btc-fixed-grid-buy-pause-v1", "market": "OKX BTC-USDT spot",
             "bar": "15m", "currency": "USDT", "feeRate": FEE, "penetrationRate": SLIP,
-            "retrospective": cohort(rows, now, DISCOVERY, FORWARD),
-            "forward": cohort(rows, now, FORWARD, FORWARD + 7 * DAY)}
+            "retrospective": evaluate("retrospective", DISCOVERY, FORWARD),
+            "forward": evaluate("forward", FORWARD, FORWARD + 7 * DAY)}

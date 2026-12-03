@@ -13,28 +13,6 @@ import publish_btc_carry_books as publisher
 
 
 WORKFLOW = Path(__file__).resolve().parents[2] / ".github/workflows/wallet-paper.yml"
-DECISION_CRONS = {f"42 0,8,16 {day} {month} *" for day, month in
-                  (("29-30", "11"), ("1-30", "12"))}
-REFERENCE_CRONS = {f"2 2,10,18 {day} {month} *" for day, month in
-                   (("29-30", "11"), ("1-30", "12"))}
-
-
-def cron_values(field):
-    values = set()
-    for item in field.split(","):
-        if "-" in item:
-            first, last = map(int, item.split("-"))
-            values.update(range(first, last + 1))
-        else:
-            values.add(int(item))
-    return values
-
-
-def matches(cron, when):
-    fields = cron.split()
-    return all(field == "*" or value in cron_values(field)
-               for field, value in zip(fields[:4],
-                                       (when.minute, when.hour, when.day, when.month)))
 
 
 def reference(slot):
@@ -44,36 +22,11 @@ def reference(slot):
 
 
 class ScheduleTest(unittest.TestCase):
-    def test_wallet_cadence_and_event_specific_carry_jobs(self):
+    def test_archived_observer_and_wallet_cadence(self):
         workflow = WORKFLOW.read_text(encoding="utf-8")
-        schedules = re.findall(r"^    - cron: '([^']+)'$", workflow, re.M)
-        self.assertEqual(len(schedules), 13)
-        start = datetime.datetime(2026, 1, 1)
-        for day in range(730):
-            date = start + datetime.timedelta(days=day)
-            in_calendar = ((date.month == 11 and date.day >= 29)
-                           or (date.month == 12 and date.day <= 30))
-            for hour in range(24):
-                for minute in (2, 22, 42):
-                    when = date.replace(hour=hour, minute=minute)
-                    matched = [cron for cron in schedules if matches(cron, when)]
-                    self.assertEqual(len(matched), 1, when)
-                    self.assertEqual(matched[0] in DECISION_CRONS | REFERENCE_CRONS,
-                                     in_calendar and ((minute == 42 and hour in (0, 8, 16))
-                                                      or (minute == 2 and hour in (2, 10, 18))),
-                                     when)
-        for cron in DECISION_CRONS | REFERENCE_CRONS:
-            self.assertIn("github.event.schedule == '" + cron + "'", workflow)
-        self.assertIn("github.event_name == 'schedule'", workflow)
+        self.assertIn("cron: '2,22,42 * * * *'", workflow)
         self.assertIn("group: wallet-paper-forward", workflow)
-        self.assertIn("group: btc-carry-public-books", workflow)
-        self.assertNotRegex(workflow, r"(?m)^concurrency:")
-        carry_job = workflow.split("  carry-public-books:", 1)[1]
-        self.assertIn("github.ref == 'refs/heads/main'", carry_job)
-        self.assertIn("github.event_name == 'workflow_dispatch'", carry_job)
-        self.assertIn("os.environ.get(\"GITHUB_EVENT_NAME\")",
-                      Path(publisher.__file__).read_text(encoding="utf-8"))
-        self.assertIn(f"timeout-minutes: {publisher.JOB_BUDGET // 60_000}", carry_job)
+        self.assertNotIn("publish_btc_carry_books.py", workflow)
 
     def test_workflow_dispatch_is_limited_to_cron_aligned_windows(self):
         def instant(value):

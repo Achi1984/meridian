@@ -19,6 +19,18 @@ class CarryTest(unittest.TestCase):
         self.assertAlmostEqual(result["funding"], .6)
         self.assertAlmostEqual(result["equity"], CAPITAL+.6-.84-1.26)
 
+    def test_archive_preserves_hedge_until_normal_exit_and_blocks_reentry(self):
+        rates = [.001, .001, -.1] + [.01] * 25
+        rows = [(START+i*PERIOD, rate, 100+i, 100+i, 100+i) for i,rate in enumerate(rates)]
+        archived = replay(rows, START, warmup=[.001]*20, archive_at=START)
+        baseline = replay(rows, START, warmup=[.001]*20)
+        self.assertEqual((archived["entries"], archived["settlementsHeld"], archived["exits"]), (1, 2, 1))
+        self.assertEqual(archived["quantity"], 0)
+        self.assertEqual(baseline["entries"], 2)
+        always = replay(rows, START, mode="always", warmup=[.001]*20, archive_at=START)
+        self.assertGreater(always["quantity"], 0)
+        self.assertEqual(always["settlementsHeld"], len(rows)-1)
+
     def test_paired_lot_and_budget(self):
         self.assertEqual(entry_size(1000, 58739.4, OKX_BTC_STEP), .0068)
         self.assertEqual(entry_size(1000, 62500, OKX_BTC_STEP), .0064)
