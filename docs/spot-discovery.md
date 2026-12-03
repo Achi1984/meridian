@@ -200,6 +200,40 @@ match the main snapshot. Under payload pressure the scanner keeps the core
 publication and resets the optional observer state; details and evidence
 semantics are in `docs/altcoin-early-warning.md`.
 
+### Offline first-sample outcome report
+
+With the required `paper-dashboard-data` history already present locally, run
+the outcome report against an immutable full commit SHA:
+
+```sh
+python3 scripts/research/first_sample_outcomes.py \
+  --repo /path/to/local/meridian \
+  --revision <full-paper-dashboard-data-commit-sha> \
+  --limit 153
+```
+
+The command reads only the pinned local Git history; it makes no provider or
+venue calls. Each input must be an atomic commit containing the first-sample
+artifact, discovery report and compressed state, with the artifact hash bound
+in that state. It accepts only receipt-finalized `no_match` controls and
+confirmed warnings, and rechecks the original 13-bar classification and
+verified route. Screening time, introducing publication time, receipt
+confirmation time and outcome-availability time are reported separately.
+Outcomes use the 12 strict five-minute closes after the introducing commit,
+through 60 minutes; only complete mature windows can be misses. Immature,
+incomplete and conflicted windows remain unresolved. Later retained same-route
+bar caches are reported separately as delayed research evidence, with the
+first commit that makes that cache complete; they never change a primary
+outcome or establish a fill. Overlapping windows are counted as assessments,
+not independent events.
+
+At pinned dashboard revision
+`7fff217059c701b02274e92e94de28767a6cb448`, the report read five
+post-activation publications and four finalized no-match controls (two in
+each rank band). All four windows were immature at the input cutoff; there
+were no confirmed warnings or resolved hit/miss outcomes. This is an early
+coverage snapshot, not evidence of a zero hit rate.
+
 The synthetic 1,000-mapping fixture (including publication slot and production
 coverage metadata) makes 103 requests and produces a 900,800-byte primary
 report before the pilot. With the pilot it makes 104 requests: one additional
