@@ -86,3 +86,24 @@ test('Compounder account PnL and closed journal coverage keep open and legacy sc
   assert.match(cardText(cards[1]),/Geschlossene Trades · Funding-Abdeckung unbekannt/);
   assert.match(cardText(cards[1]),/1 Trades geschlossen/);
 });
+
+test('only the focus short card attributes results to funding-verified pairs',t=>{
+  class Element {
+    dataset={};
+    children=[];
+    append(...items){this.children.push(...items);}
+    querySelector(){return null;}
+  }
+  const original=globalThis.document;
+  globalThis.document={createElement:()=>new Element()};
+  t.after(()=>{if(original===undefined)delete globalThis.document;else globalThis.document=original;});
+  const account={equity:1015,balance:1015,closed:4,drawdown:0};
+  const bot={compound:account,fixed:account,trades:[]};
+  const verifiedPairs={count:3,differenceUSDT:-0.36,largestWinnerCompoundNetUSDT:29.33,
+    compoundNetWithoutLargestWinnerUSDT:-9.88};
+  const cards=compoundRows({bots:{Long:bot,Short:bot},shortSizingComparison:{verifiedPairs}},new Element());
+  const labels=cards.map(card=>card.children.map(row=>row.textContent).join(' '));
+  assert.doesNotMatch(labels[0],/Gleiche Einstiege/);
+  assert.match(labels[1],/3 von 4 Abschlüssen.*-0,36 USDT/);
+  assert.match(labels[1],/bester Compound-Trade \+29,33 USDT · übrige zusammen -9,88 USDT/);
+});

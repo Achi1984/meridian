@@ -38,20 +38,48 @@ async function read(url, isRaw=false) {
   if (!response.ok) throw Error('unavailable');
   return response.json();
 }
-function reportStatus(stamp, interval, state){
-  if(!Number.isSafeInteger(stamp)||stamp<=0||stamp>Date.now()+60000)return uncertain;
-  if(state[0]!=='off' && Date.now()-stamp>interval*60000)return ['warn','Stand veraltet','Letzter Bericht',stamp];
+function reportStatus(stamp, interval, state, now = Date.now()){
+  if(!Number.isSafeInteger(stamp)||stamp<=0||stamp>now+60000)return uncertain;
+  if(state[0]!=='off' && now-stamp>interval*60000)return ['warn','Stand veraltet','Letzter Bericht',stamp];
   return [...state,stamp];
 }
+const breadthCoins = ['ETH','SOL','XRP','DOGE','ADA','AVAX','LINK'];
+const marketNumber = new Intl.NumberFormat('de-AT', { maximumFractionDigits: 2 });
+
+function waitingDetail(panel) {
+  const btc = panel?.BTC;
+  if (!Number.isFinite(btc?.changePct) || !Number.isFinite(btc?.volumeMultiple)) return 'Signal neutral';
+  const short = btc.changePct < 0;
+  const flag = short ? 'selling' : 'buying';
+  if (!breadthCoins.every(coin => typeof panel[coin]?.[flag] === 'boolean')) return 'Signal neutral';
+  const confirmations = breadthCoins.filter(coin => panel[coin][flag]).length;
+  return 'BTC 1h ' + marketNumber.format(btc.changePct) + ' % (ab ' + (short ? '−' : '+') + '1,5 %)' +
+    ' · Volumen ' + marketNumber.format(btc.volumeMultiple) + '× (ab 1,5×)' +
+    ' · ' + (short ? 'Short' : 'Long') + ' ' + confirmations + '/7 Altcoins (ab 4)';
+}
+
+export function daytraderStatus(trend, now = Date.now()) {
+  const bot = trend?.daytrader;
+  const signal = bot?.signal;
+  if (!['long','short','neutral','unknown'].includes(signal)) return uncertain;
+  const status = (tone, label, detail) => reportStatus(trend.closedAt, 45, [tone,label,detail], now);
+  if (bot.position) {
+    if (!['long','short'].includes(bot.position.side)) return uncertain;
+    const position = bot.position.side === 'long' ? 'Longposition offen' : 'Shortposition offen';
+    if (bot.quoteStatus === 'unavailable') return status('warn','Kurs fehlt',position + ' · Ausstiegsprüfung ausstehend');
+    if (signal === 'unknown') return status('warn','Marktdaten fehlen',position);
+    return status('on','Aktiv',position);
+  }
+  if (signal === 'unknown') return status('warn','Prüfen','Marktdaten unvollständig');
+  if (signal === 'neutral') return status('on','Wartet auf Signal',waitingDetail(trend.panel));
+  const direction = signal === 'short' ? 'Short' : 'Long';
+  if (bot.entered) return status('on','Aktiv',direction + '-Signal bereits gehandelt');
+  if (bot.quoteStatus === 'unavailable') return status('warn','Kurs fehlt',direction + '-Signal · Einstiegskurs fehlt');
+  return status('on','Aktiv',direction + '-Signal');
+}
+
 const sources = [
-  ['BTC Volumen-Daytrader',async()=>{
-    const trend=(await read(raw('short-radar.json'),true)).marketTrend;
-    const signals={long:'Signal Long',short:'Signal Short',neutral:'Wartet auf Signal',unknown:'Marktdaten unvollständig'};
-    const signal=trend?.daytrader?.signal;
-    if(!Object.hasOwn(signals,signal))return uncertain;
-    return reportStatus(trend.closedAt,45,signal==='unknown'?['warn','Prüfen',signals[signal]]:
-      ['on','Aktiv',signals[signal]]);
-  }],
+  ['BTC Volumen-Daytrader',async()=>daytraderStatus((await read(raw('short-radar.json'),true)).marketTrend)],
   ['BTC Short-Compounder',async()=>{
     const r=await read(raw('btc-compound-paper.json'),true);
     if(!r.bots?.Short?.compound||!r.bots.Short.fixed)return uncertain;
