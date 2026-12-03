@@ -1,5 +1,8 @@
+import {appAccess} from './app-access.js?v=B20-M11-FIX11';
+
 export const SPOT_DISCOVERY_SOURCE = 'https://api.github.com/repos/Achi1984/meridian/contents/spot-discovery.json?ref=paper-dashboard-data';
 export const FORWARD_PAPER_SOURCE = 'https://api.github.com/repos/Achi1984/meridian/contents/emerging-spot-paper.json?ref=paper-dashboard-data';
+export const FIRST_SAMPLE_SOURCE = 'https://p01--achi-meridian--ttvk44grdlp7.code.run/api/private/spot-discovery-first-sample';
 const PAPER_STALE_MS = 30 * 60 * 1000;
 const viennaTime = new Intl.DateTimeFormat('de-AT', {
   timeZone: 'Europe/Vienna', day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'
@@ -76,8 +79,52 @@ function snapshot(value) {
   return value;
 }
 
+async function boundedFirstSample(response, signal) {
+  if (!response.ok) throw Error('unavailable');
+  const length = response.headers?.get?.('content-length');
+  if (length != null && (!/^\d+$/.test(length) || Number(length) > 65536)) throw Error('size');
+  const reader = response.body?.getReader();
+  if (!reader) throw Error('body');
+  let bytes = 0, data = '';
+  const decoder = new TextDecoder('utf-8', {fatal:true});
+  try {
+    while (true) {
+      if (signal.aborted) throw Error('aborted');
+      const {done, value} = await reader.read();
+      if (signal.aborted) throw Error('aborted');
+      if (done) break;
+      bytes += value.byteLength;
+      if (bytes > 65536) throw Error('size');
+      data += decoder.decode(value, {stream:true});
+    }
+    return JSON.parse(data + decoder.decode());
+  } finally {
+    try { Promise.resolve(reader.cancel()).catch(() => {}); } catch {}
+    reader.releaseLock?.();
+  }
+}
+
+const firstSampleText = value => typeof value === 'string' && value.trim() && value.length <= 256
+  ? value.trim() : null;
+const firstSampleTime = value => typeof value === 'string' && value.length <= 64 &&
+  Number.isFinite(Date.parse(value)) && Date.parse(value) > 0 ? Date.parse(value) : null;
+const sampleLabels = {
+  no_sample:'Stichprobe nicht belegt',
+  unavailable:'Erstbewertung nicht verfügbar',
+  no_match:'Kein Regel-Treffer',
+  provisional:'Vorläufiger Kandidat',
+  cooldown:'Treffer durch Sperrzeit zurückgestellt',
+  duplicate:'Bereits beobachtet',
+  unknown_rank:'Rang nicht belegt',
+  gaps:'Unzureichende Daten',
+  ambiguous_identity:'Identität nicht eindeutig',
+  insufficient_evidence:'Unzureichende Daten',
+  conflicting_history:'Widersprüchliche Daten',
+  unknown_prior_cooldown:'Frühere Sperrzeit unbekannt'
+};
+
 export function mountSpotDiscovery(section, {fetchImpl = fetch, now = Date.now,
-  schedule = setTimeout, cancel = clearTimeout} = {}) {
+  schedule = setTimeout, cancel = clearTimeout, access = appAccess} = {}) {
   const doc = section.ownerDocument;
   const add = (parent, tag, value) => {
     const node = doc.createElement(tag);
@@ -94,6 +141,8 @@ export function mountSpotDiscovery(section, {fetchImpl = fetch, now = Date.now,
     '#spot-discovery-section .spot-paper-counts dd{margin:0;font-weight:650;font-variant-numeric:tabular-nums}' +
     '#spot-discovery-section .spot-band-readiness{display:grid;grid-template-columns:auto 1fr;gap:.35rem .75rem;margin:.5rem 0}' +
     '#spot-discovery-section .spot-band-readiness dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}' +
+    '#spot-discovery-section .spot-first-sample{min-width:0;overflow-wrap:anywhere;border-top:1px solid #34465b;padding:.5rem 0}' +
+    '#spot-discovery-section .spot-first-sample p{margin:.25rem 0}' +
     '#spot-discovery-section button{min-height:44px;max-width:100%}');
   add(section, 'p', 'Marktbeobachtung · nur lesend, keine Handelsfreigabe.');
   add(section, 'p', 'Snapshot-Daten belegen keine kontinuierliche 5-/15-Minuten-Überwachung ' +
@@ -101,6 +150,9 @@ export function mountSpotDiscovery(section, {fetchImpl = fetch, now = Date.now,
     'Abdeckung ist nicht für operative Nutzung bestätigt.');
   const status = add(section, 'p', 'Noch kein Snapshot abgerufen.');
   status.setAttribute('role', 'status');
+  const sample = add(section, 'section', '');
+  sample.className = 'spot-first-sample';
+  sample.setAttribute('aria-label', 'Radar-Erstbewertung');
   const paper = add(section, 'section', '');
   paper.setAttribute('aria-label', 'Paper-Depots');
   const content = add(section, 'div', '');
@@ -111,6 +163,128 @@ export function mountSpotDiscovery(section, {fetchImpl = fetch, now = Date.now,
   let emergingDetails;
   let last = null, failed = false, ageTimer = null;
   let paperReport = null, paperFailed = false, paperTimer = null;
+  let firstSample = null, sampleState = 'locked', sampleRequest = null, sampleGeneration = 0, sampleTimer = null;
+  let refreshQueued = false;
+
+  function renderFirstSample() {
+    if (sampleTimer !== null) cancel(sampleTimer);
+    sampleTimer = null;
+    const wasOpen = sample.children[1]?.open === true;
+    sample.replaceChildren();
+    const line = add(sample, 'p', '');
+    line.setAttribute('role', 'status');
+    let message = 'Radar · ';
+    if (sampleState === 'locked') message += 'Meridian entsperren für die Erstbewertung.';
+    else if (!firstSample) message += sampleState === 'loading' ? 'Erstbewertung wird geladen …' : 'Erstbewertung nicht verfügbar.';
+    else {
+      const observed = firstSampleTime(firstSample.observedAt);
+      const mainObserved = firstSampleTime(last?.observedAt);
+      const age = observed === null ? null : now() - observed;
+      if (observed === null || age < 0) message += 'Zeitpunkt der Erstbewertung unbekannt oder zukünftig.';
+      else if (age >= STALE_AFTER_MS) message += 'Erstbewertung veraltet.';
+      else if (failed || mainObserved === null) message += 'Zugehöriger Snapshot nicht verfügbar.';
+      else if (observed !== mainObserved) message += 'Erstbewertung und Snapshot stimmen nicht überein.';
+      else {
+        sampleTimer = schedule(renderFirstSample, STALE_AFTER_MS - age);
+        const current = firstSample.assessment;
+        const identity = current?.assetIdentity;
+        const symbol = firstSampleText(identity?.symbol);
+        const id = firstSampleText(identity?.id);
+        const rank = Number.isSafeInteger(current?.rank) && current.rank >= 101 && current.rank <= 1000
+          ? '#' + current.rank : 'Rang unbekannt';
+        const outcome = sampleLabels[current?.status];
+        const evaluable = current?.status === 'no_match' || current?.status === 'provisional';
+        const validDecision = current?.status === 'no_match'
+          ? current?.decision?.status === 'no_match' && current.decision.rawMatch === false
+          : current?.decision?.status === 'candidate' && current.decision.rawMatch === true;
+        const label = !outcome || (evaluable && (!symbol || !id || rank === 'Rang unbekannt' || !validDecision))
+          ? 'Unzureichende Daten' : outcome;
+        message += [symbol || id || 'Coin unbekannt', rank, 'Beobachtet: ' + clockStamp(observed), label].join(' · ');
+        const previous = firstSample.previousAssessment;
+        const previousId = firstSampleText(previous?.assetIdentity?.id);
+        const previousSymbol = firstSampleText(previous?.assetIdentity?.symbol);
+        const available = previous?.firstAvailable?.availableAtMs;
+        const priorObserved = previous?.firstAvailable?.observedAtMs;
+        if (previous?.status === 'confirmed' && previousId && previousSymbol &&
+            previous?.decision?.status === 'candidate' && previous.decision.rawMatch === true &&
+            clockStamp(available) && Number.isSafeInteger(priorObserved) &&
+            priorObserved > 0 && priorObserved <= available && available <= observed) {
+          message += ' · Bestätigte Warnung zuvor: ' + previousSymbol + ' · Veröffentlicht: ' + clockStamp(available);
+        }
+        message += ' · Keine Handelsanweisung.';
+        line.textContent = message;
+        const route = current?.route;
+        const routeExchange = firstSampleText(route?.exchange), routeSymbol = firstSampleText(route?.symbol);
+        if (id || routeExchange || routeSymbol || (previous?.status === 'confirmed' && previousId)) {
+          const details = add(sample, 'details', '');
+          details.open = wasOpen;
+          add(details, 'summary', 'Identität und Route');
+          add(details, 'p', 'Aktuell · ID: ' + (id || 'unbekannt') + ' · Route: ' +
+            (routeExchange && routeSymbol ? routeExchange + ' / ' + routeSymbol : 'unbekannt'));
+          if (previous?.status === 'confirmed' && previousId) {
+            const exchange = firstSampleText(previous.route?.exchange), pair = firstSampleText(previous.route?.symbol);
+            add(details, 'p', 'Zuvor · ID: ' + previousId + ' · Route: ' +
+              (exchange && pair ? exchange + ' / ' + pair : 'unbekannt'));
+          }
+        }
+        return;
+      }
+    }
+    line.textContent = message;
+  }
+
+  function clearFirstSample() {
+    sampleGeneration++;
+    sampleRequest?.abort();
+    sampleRequest = null;
+    firstSample = null;
+    refreshQueued = false;
+    sampleState = access.getToken() ? 'unavailable' : 'locked';
+    renderFirstSample();
+  }
+  access.registerReader(clearFirstSample, () => {
+    if (!section.open) return;
+    if (button.disabled) refreshQueued = true;
+    else refresh();
+  });
+  renderFirstSample();
+
+  async function refreshFirstSample() {
+    const token = access.getToken();
+    if (!token) { clearFirstSample(); return; }
+    const generation = ++sampleGeneration;
+    const controller = new AbortController();
+    sampleRequest = controller;
+    const timeout = setTimeout(() => controller.abort(), 10000);
+    firstSample = null;
+    sampleState = 'loading';
+    renderFirstSample();
+    try {
+      const response = await fetchImpl(FIRST_SAMPLE_SOURCE, {
+        method:'GET', cache:'no-store', credentials:'omit', redirect:'error', referrerPolicy:'no-referrer',
+        headers:{accept:'application/json', authorization:'Bearer ' + token}, signal:controller.signal
+      });
+      if (response.status === 401 || response.status === 403) {
+        if (generation === sampleGeneration && access.getToken() === token) access.lock();
+        return;
+      }
+      const envelope = await boundedFirstSample(response, controller.signal);
+      if (generation !== sampleGeneration || access.getToken() !== token || controller.signal.aborted) return;
+      const value = envelope?.firstSample;
+      if (envelope?.private !== true || !value || value.protocol !== 'sampled-first-sample-v1' ||
+          value.mode !== 'observe_only' || !value.assessment || typeof value.assessment !== 'object' ||
+          Array.isArray(value.assessment)) throw Error('invalid');
+      firstSample = value;
+      sampleState = 'ready';
+    } catch {
+      if (generation !== sampleGeneration) return;
+      firstSample = null;
+      sampleState = 'unavailable';
+    } finally {
+      clearTimeout(timeout);
+      if (generation === sampleGeneration) { sampleRequest = null; renderFirstSample(); }
+    }
+  }
 
   function renderPaper() {
     if (paperTimer !== null) cancel(paperTimer);
@@ -226,6 +400,7 @@ export function mountSpotDiscovery(section, {fetchImpl = fetch, now = Date.now,
   }
   function render(report) {
     updateStatus(report);
+    renderFirstSample();
     const readinessOpen = emergingDetails?.open === true;
     content.replaceChildren();
     const coverage = report.coverage;
@@ -380,6 +555,7 @@ export function mountSpotDiscovery(section, {fetchImpl = fetch, now = Date.now,
     if (button.disabled) return;
     button.disabled = true;
     const paperRequest = refreshPaper();
+    const samplePromise = refreshFirstSample();
     try {
       const response = await fetchImpl(SPOT_DISCOVERY_SOURCE, {
         cache: 'no-store', credentials: 'omit',
@@ -401,7 +577,12 @@ export function mountSpotDiscovery(section, {fetchImpl = fetch, now = Date.now,
       else status.textContent = 'Snapshot derzeit nicht abrufbar oder ungültig.';
     } finally {
       await paperRequest;
+      await samplePromise;
       button.disabled = false;
+      if (refreshQueued && section.open && access.getToken()) {
+        refreshQueued = false;
+        refresh();
+      }
     }
   }
   section.addEventListener('toggle', () => { if (section.open) refresh(); });

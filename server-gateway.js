@@ -22,6 +22,7 @@ import { reconcilePortfolioAuthority,portfolioAuthorityReceipt } from "./portfol
 import { confirmReviewedLedger } from "./ledger-reviewed-authority.js";
 import { capturePortfolioHistoryOnce } from "./portfolio-history-runtime.js";
 import { buildPaperExecutionAuditExport } from "./paper-execution-audit-v2-export.js";
+import { readSpotDiscoveryFirstSample } from "./spot-discovery-first-sample-gateway.mjs";
 import {
   attachPrivateReportPoolErrorHandler,
   createPrivatePaperReportPoolOptions,
@@ -744,6 +745,14 @@ const server=http.createServer(async(req,res)=>{
     }
     if(isProtected(u.pathname)&&!authorizedRead(req)){
       return writeJson(res,401,{error:"read_token_required"},origin||"");
+    }
+    if(u.pathname==="/api/private/spot-discovery-first-sample"){
+      if(req.method!=="GET")return writeJson(res,405,{error:"method_not_allowed"},origin||"");
+      if(u.search)return writeJson(res,400,{error:"query_not_supported"},origin||"");
+      try{
+        const firstSample=await readSpotDiscoveryFirstSample();
+        return writeJson(res,200,{private:true,firstSample},origin||"");
+      }catch{return writeJson(res,503,{error:"spot_discovery_first_sample_unavailable"},origin||"");}
     }
     if(req.method==="GET"&&u.pathname==="/api/private/paper-execution-audit-v2"){
       if(!pool())return writeJson(res,503,{error:"paper_audit_database_unavailable"},origin||"");

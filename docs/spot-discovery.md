@@ -200,6 +200,12 @@ match the main snapshot. Under payload pressure the scanner keeps the core
 publication and resets the optional observer state; details and evidence
 semantics are in `docs/altcoin-early-warning.md`.
 
+The Spot-Discovery dashboard shows the latest first-sample assessment as
+observation only, not a trading instruction. A provisional candidate is not a
+confirmed warning: confirmation can refer to the prior sample and its original
+observation time. Missing, mismatched or stale sidecars do not invalidate the
+main snapshot. The dashboard does not request the offline outcome report.
+
 ### Offline first-sample outcome report
 
 With the required `paper-dashboard-data` history already present locally, run
