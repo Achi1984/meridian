@@ -2,7 +2,7 @@ name: Meridian futures short radar
 on:
   push:
     branches: [main]
-    paths: ['scripts/research/short_radar.py', 'scripts/research/short_radar_comparison.py', 'scripts/research/read_short_radar_state.py', 'scripts/research/test_read_short_radar_state.py', 'scripts/research/test_short_radar_comparison.py', 'scripts/research/test_daytrader_quote_journal.py', 'scripts/research/test_daytrader_volume_filter.py', 'scripts/research/daytrader_drawdown.py', 'scripts/research/fib_daytrader_snapshot.py', 'scripts/research/test_daytrader_drawdown.py', 'scripts/research/test_fib_daytrader_snapshot.py', 'scripts/research/macd_trend_paper.py', 'scripts/research/pump_reversal.py', '.github/workflows/short-radar.yml', 'scripts/research/okx_rejection_paper.py']
+    paths: ['scripts/research/short_radar.py', 'scripts/research/short_radar_comparison.py', 'scripts/research/daytrader_tp1_shadow.py', 'scripts/research/test_daytrader_tp1_shadow.py', 'scripts/research/read_short_radar_state.py', 'scripts/research/test_read_short_radar_state.py', 'scripts/research/test_short_radar_comparison.py', 'scripts/research/test_daytrader_quote_journal.py', 'scripts/research/test_daytrader_volume_filter.py', 'scripts/research/daytrader_drawdown.py', 'scripts/research/fib_daytrader_snapshot.py', 'scripts/research/test_daytrader_drawdown.py', 'scripts/research/test_fib_daytrader_snapshot.py', 'scripts/research/macd_trend_paper.py', 'scripts/research/pump_reversal.py', '.github/workflows/short-radar.yml', 'scripts/research/okx_rejection_paper.py']
   schedule:
     - cron: '3,18,33,48 * * * *'
   workflow_dispatch:
@@ -36,6 +36,7 @@ jobs:
           python -m unittest discover -s scripts/research -p test_short_radar_comparison.py
           python -m unittest discover -s scripts/research -p test_daytrader_volume_filter.py
           python -m unittest discover -s scripts/research -p test_daytrader_quote_journal.py
+          python -m unittest discover -s scripts/research -p test_daytrader_tp1_shadow.py
           python -m unittest discover -s scripts/research -p test_read_short_radar_state.py
           python -m unittest discover -s scripts/research -p test_daytrader_drawdown.py
           python -m unittest discover -s scripts/research -p test_fib_daytrader_snapshot.py
@@ -65,19 +66,34 @@ jobs:
             cp report.json prior.json
           }
           wait_for_exits() {
-            local target=$1 finish_when_clear=$2 now wake
+            local target=$1 finish_when_clear=$2 now wake comparison_wake="" shadow_wake=""
             while :; do
               now=$(date +%s)
               ((now < target)) || break
-              wake=$(python scripts/research/short_radar.py --next-exit-wake "$now" "$target")
+              if [[ -z "$comparison_wake" ]]; then
+                comparison_wake=$(python scripts/research/short_radar.py --next-exit-wake "$now" "$target")
+              fi
+              shadow_wake=$(python scripts/research/short_radar.py --next-shadow-wake "$now" "$target")
+              wake=$comparison_wake
+              if [[ -n "$shadow_wake" && ( -z "$wake" || "$shadow_wake" -lt "$wake" ) ]]; then
+                wake=$shadow_wake
+              fi
               if [[ -z "$wake" ]]; then
                 if [[ "$finish_when_clear" == 1 ]]; then break; fi
                 sleep $((target-now))
                 break
               fi
-              sleep $((wake-now))
-              SHORT_COMPARISON_PRIOR_PUBLISHED_MS=$(cat prior-published-ms) python scripts/research/short_radar.py --comparison-exits-only > report.json
-              publish
+              if ((wake > now)); then sleep $((wake-now)); fi
+              now=$(date +%s)
+              if [[ -n "$comparison_wake" ]] && ((now >= comparison_wake)); then
+                SHORT_COMPARISON_PRIOR_PUBLISHED_MS=$(cat prior-published-ms) python scripts/research/short_radar.py --comparison-exits-only > report.json
+                publish
+                comparison_wake=""
+              fi
+              if [[ -n "$shadow_wake" ]] && ((now >= shadow_wake)); then
+                python scripts/research/short_radar.py --shadow-exits-only > report.json
+                publish
+              fi
             done
           }
           for sample in 1 2 3 4; do
