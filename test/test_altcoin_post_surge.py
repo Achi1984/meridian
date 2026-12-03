@@ -102,6 +102,17 @@ class PostSurgePathTest(unittest.TestCase):
             event["availableAtMs"] + STEP * 12,
         )
 
+    def test_complete_flat_path_is_neither(self):
+        closes = {index: 100 for index in range(13)}
+        closes[12] = 110
+        closes.update({index: 110 for index in range(13, 25)})
+        event, = module.study(publications(closes))["events"]
+        path = event["oneHour"]
+        self.assertEqual(path["status"], "complete")
+        self.assertEqual(path["firstTouch"], "neither")
+        self.assertEqual(path["firstTouchStatus"], "complete_without_touch")
+        self.assertEqual(path["returnPctAtHorizon"], 0)
+
     def test_missing_future_close_stays_incomplete_not_neither(self):
         closes = {index: 100 for index in range(13)}
         closes[12] = 110
@@ -115,6 +126,21 @@ class PostSurgePathTest(unittest.TestCase):
         self.assertIsNone(path["firstTouch"])
         self.assertEqual(path["firstTouchStatus"], "unknown_before_first_touch")
         self.assertIsNone(path["returnPctAtHorizon"])
+
+    def test_conflicting_cached_future_close_is_not_scored(self):
+        closes = {index: 100 for index in range(13)}
+        closes[12] = 110
+        closes.update({index: 110 for index in range(13, 25)})
+        rows = publications(closes)
+        later = list(rows[2])
+        state = later[3]
+        state["observations"]["series"]["example-coin"]["bars"][-2][2] = 99
+        later[3] = state
+        rows[2] = tuple(later)
+        event, = module.study(rows)["events"]
+        self.assertEqual(event["oneHour"]["status"], "conflicted")
+        self.assertIsNone(event["oneHour"]["returnPctAtHorizon"])
+        self.assertEqual(event["oneHour"]["firstTouchStatus"], "conflicted")
 
     def test_duplicate_publication_and_overlapping_baselines_do_not_repeat_event(self):
         closes = {index: 100 for index in range(13)}
