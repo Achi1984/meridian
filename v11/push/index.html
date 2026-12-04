@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#111a27">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Liquidationswarnungen · Meridian</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="../../icon-192.png">
+  <style>
+    :root{color-scheme:dark;font:100%/1.5 system-ui,sans-serif;background:#0b111b;color:#f2f6fb}
+    main{max-width:32rem;margin:10vh auto;padding:1.5rem;background:#111a27;border-radius:1rem}
+    a{color:#93caff} h1{font-size:1.6rem;line-height:1.2}
+    label{display:block} input,button{box-sizing:border-box;font:inherit;min-height:44px;padding:.5rem .85rem;margin:.25rem .25rem .25rem 0;border-radius:.5rem;border:1px solid #5b7592}
+    input{max-width:100%} button{cursor:pointer;background:#213b55;color:white} button:disabled{opacity:.55}
+    :focus-visible{outline:3px solid #93caff}
+  </style>
+</head>
+<body><main>
+  <a href="../">Zurück zu Meridian</a>
+  <h1>Liquidationswarnungen</h1>
+  <p>Push auf diesem Gerät erhalten, wenn der Abstand zur Liquidation unter 10 % fällt. Positionswerte bleiben im privaten Dashboard.</p>
+  <p id="install" hidden>Am iPhone ab iOS 16.4: Diese Seite über „Teilen“ zum Home-Bildschirm hinzufügen. Dann das neue Symbol öffnen und Push aktivieren.</p>
+  <form id="login"><label for="password">Meridian-Passwort</label>
+    <input id="password" type="password" autocomplete="current-password" maxlength="4096" required>
+    <button>Entsperren</button>
+  </form>
+  <section id="controls" aria-label="Gerätefreigabe" hidden>
+    <button id="enable" type="button">Push aktivieren</button>
+    <button id="disable" type="button">Push deaktivieren</button>
+    <button id="lock" type="button">Sperren</button>
+  </section>
+  <p id="status" role="status" aria-live="polite"></p>
+</main><script type="module" src="./settings.js"></script></body>
+</html>

@@ -1,3 +1,5 @@
+import {dispatchLiquidationPush} from './pionex-liquidation-push.js';
+import {assessPionexLiquidation} from './pionex-liquidation-risk.js';
 import {syncMultiConfirmations} from './pionex-multi-confirmation.js';
 import {dispatchAssetWatchMirror} from './asset-watch-runtime-dispatch.js';
 import pg from 'pg';
@@ -458,6 +460,7 @@ export function normalizeWalletOverview(data={}){
 }
 
 export async function fetchPionexReadSnapshot({apiKey,apiSecret,fetchImpl=fetch,now=Date.now}={}){
+  const positionsRequestedAt=now();
   const [spot,fut,positions,walletResult]=await Promise.all([
     pionexReadGet('/api/v1/account/balances',{}, {apiKey,apiSecret,fetchImpl,now}),
     pionexReadGet('/uapi/v1/account/balances',{}, {apiKey,apiSecret,fetchImpl,now}),
@@ -465,7 +468,11 @@ export async function fetchPionexReadSnapshot({apiKey,apiSecret,fetchImpl=fetch,
     pionexReadGet('/api/v1/wallet/balancesFull',{}, {apiKey,apiSecret,fetchImpl,now}).then(value=>({ok:true,value}),error=>({ok:false,error:String(error?.message||error)}))
   ]);
   const futures=normalizeFuturesBalances(fut?.data||{});
+  const rawPositions=positions?.data?.positions;
   const normalizedPositions=normalizeFuturesPositions(positions?.data||{});
+  const positionsTimestamp=num(positions?.timestamp) ?? positionsRequestedAt;
+  const positionsObservedAt=new Date(positionsTimestamp);
+
   const wallet=walletResult.ok?normalizeWalletOverview(walletResult.value?.data||{}):null;
   const walletBotProbe=walletResult.ok?await probeWalletBotDetails(wallet?.botEntries||[],{
     apiKey,apiSecret,fetchImpl,now,paginationComplete:wallet.botPaginationComplete,
@@ -500,6 +507,9 @@ export async function fetchPionexReadSnapshot({apiKey,apiSecret,fetchImpl=fetch,
     futuresBalances:futures.balances,
     isolatedBalances:futures.isolates,
     futuresPositions:normalizedPositions,
+    positionsObservedAt:Number.isFinite(positionsObservedAt.getTime()) ? positionsObservedAt.toISOString() : null,
+    futuresPositionsComplete:Array.isArray(rawPositions) && rawPositions.length===normalizedPositions.length,
+    futuresPositionOmittedCount:Array.isArray(rawPositions) ? rawPositions.length-normalizedPositions.length : null,
     wallet,
     walletBotProbe,
     walletBotRisk,
@@ -517,11 +527,37 @@ export function readCredentials(env={}){
   return {apiKey,apiSecret,ok:!!(apiKey&&apiSecret)};
 }
 
-export function mergePionexAccountState(current,{snapshot=null,status,error=null,attemptAt,successAt=null,configured=false}={}){
+function unavailableLiquidationCheck(checkedAt) {
+  return {checkedAt,status:'UNAVAILABLE',thresholdPct:10,coverageComplete:false,
+    alerts:[],assessedKeys:[],unknownCount:null,checkedCount:0};
+}
+
+export function mergeLiquidationCheck(previous, check, attemptAt) {
+  // Two gateway replicas can complete overlapping API reads out of order.
+  if (previous && Date.parse(previous.attemptAt) > Date.parse(attemptAt)) return previous;
+  const {assessedKeys=[],...report}=check;
+  const unresolvedAlerts=[];
+  if (!report.coverageComplete && previous) {
+    const key=row=>row.kind+':'+row.id;
+    const known=new Set([...assessedKeys,...report.alerts.map(key)]);
+    const history=[...(previous.alerts||[]),...(previous.unresolvedAlerts||[])];
+    for (const row of history) {
+      if (known.has(key(row))) continue;
+      unresolvedAlerts.push({...row,lastObservedAt:row.lastObservedAt||previous.checkedAt});
+      known.add(key(row));
+    }
+  }
+  return {...report,attemptAt,unresolvedAlerts};
+}
+
+export function mergePionexAccountState(current,{snapshot=null,liquidationMonitor=null,status,error=null,attemptAt,successAt=null,configured=false}={}){
   const base=current==null?{}:JSON.parse(JSON.stringify(current));
   if(snapshot){
     syncMultiConfirmations(base,snapshot);
     base.pionexAccount=snapshot;
+  }
+  if (liquidationMonitor) {
+    base.pionexLiquidationMonitor=mergeLiquidationCheck(base.pionexLiquidationMonitor,liquidationMonitor,attemptAt);
   }
   base.pionexAccountSync={
     configured:!!configured,
@@ -568,22 +604,44 @@ async function updatePrivateState(env,mutate){
   }finally{client.release()}
 }
 
-export async function runPionexAccountReadOnce({env=process.env,fetchImpl=fetch,now=Date.now}={}){
+export async function runPionexAccountReadOnce({
+  env=process.env,fetchImpl=fetch,now=Date.now,updateState=updatePrivateState,
+  notify=report=>dispatchLiquidationPush(db(env),report)
+}={}){
   if(running)return {ok:false,reason:'already_running'};
   running=true;
   const at=new Date(now()).toISOString(),creds=readCredentials(env);
   try{
     if(!env.DATABASE_URL)return {ok:false,reason:'no_database'};
     if(!creds.ok){
-      await updatePrivateState(env,current=>mergePionexAccountState(current,{
-        status:'DISABLED_MISSING_CREDENTIALS',attemptAt:at,configured:false
+      await updateState(env,current=>mergePionexAccountState(current,{
+        status:'DISABLED_MISSING_CREDENTIALS',attemptAt:at,configured:false,liquidationMonitor:unavailableLiquidationCheck(at)
       }));
       return {ok:false,reason:'missing_credentials'};
     }
     const snapshot=await fetchPionexReadSnapshot({apiKey:creds.apiKey,apiSecret:creds.apiSecret,fetchImpl,now});
-    const applied=await updatePrivateState(env,current=>mergePionexAccountState(current,{
-      snapshot,status:'OK',attemptAt:at,successAt:at,configured:true
-    }));
+    let liquidationMonitor;
+    try {
+      liquidationMonitor=await assessPionexLiquidation(snapshot,{fetchImpl,now});
+    } catch {
+      // A failure in the risk check must not suppress the successful portfolio refresh.
+      liquidationMonitor=unavailableLiquidationCheck(new Date(now()).toISOString());
+    }
+    let committedMonitor;
+    const applied=await updateState(env,current=>{
+      const next=mergePionexAccountState(current,{
+        snapshot,liquidationMonitor,status:'OK',attemptAt:at,successAt:at,configured:true
+      });
+      if (next.pionexLiquidationMonitor.attemptAt===at) committedMonitor=next.pionexLiquidationMonitor;
+      return next;
+    });
+    if (applied && committedMonitor && committedMonitor.status!=='UNAVAILABLE') {
+      try {
+        await notify(liquidationMonitor);
+      } catch {
+        console.warn('[PIONEX_LIQUIDATION] notification delivery unavailable');
+      }
+    }
     const strictLiveReady=applied&&snapshot?.walletBotRisk?.detailsComplete===true;
     const mirrorDispatch=strictLiveReady
       ? await dispatchAssetWatchMirror({env,fetchImpl,now})
@@ -613,8 +671,8 @@ export async function runPionexAccountReadOnce({env=process.env,fetchImpl=fetch,
   }catch(e){
     const msg=String(e?.message||e);
     try{
-      if(env.DATABASE_URL)await updatePrivateState(env,current=>mergePionexAccountState(current,{
-        status:'ERROR',error:msg,attemptAt:at,configured:creds.ok
+      if(env.DATABASE_URL)await updateState(env,current=>mergePionexAccountState(current,{
+        status:'ERROR',error:msg,attemptAt:at,configured:creds.ok,liquidationMonitor:unavailableLiquidationCheck(at)
       }));
     }catch{}
     return {ok:false,reason:msg};
@@ -622,7 +680,8 @@ export async function runPionexAccountReadOnce({env=process.env,fetchImpl=fetch,
 }
 
 export function startPionexAccountReadSync({env=process.env,fetchImpl=fetch}={}){
-  const mins=Math.max(5,Number(env.MERIDIAN_PIONEX_READ_SYNC_MINUTES||5));
+  const configuredMinutes=Number(env.MERIDIAN_PIONEX_READ_SYNC_MINUTES||5);
+  const mins=Number.isFinite(configuredMinutes) ? Math.min(30,Math.max(5,configuredMinutes)) : 5;
   const creds=readCredentials(env);
   if(!env.DATABASE_URL){
     console.log('[PIONEX_ACCOUNT_READ] disabled · missing database');

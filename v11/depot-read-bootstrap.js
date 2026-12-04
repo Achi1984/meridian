@@ -1,3 +1,4 @@
+import {mountPionexLiquidationWarning} from './pionex-liquidation-warning.js?v=B20-M11-FIX11';
 import {mountCommandChart} from './command-chart.js?v=B20-M11-FIX11';
 import {appAccess,refreshOnOpen} from './app-access.js?v=B20-M11-FIX11';
 import {createDepotReadClient} from './depot-read-client.js?v=B20-M11-FIX11';
@@ -114,6 +115,7 @@ function mountAccountPanels(doc,root,access,now,refresh){
   card.append(el('h1','Gesamtvermögen'),value,note);
   command.prepend(card);command.classList.add('accounts-only');
   const chart=mountCommandChart(card,value,note,access,now);
+  const liquidationWarning=mountPionexLiquidationWarning(doc,doc.getElementById('app-main')||command,now);
   const sourceDetails=command.querySelector('.command-source-details');
   const context=command.querySelector('.command-context-details');
   const botOverview=command.querySelector('[aria-labelledby="command-bots-heading"]');
@@ -246,6 +248,7 @@ function mountAccountPanels(doc,root,access,now,refresh){
   function snapshot(payload,personalNotes=null){
     const generation=++snapshotGeneration;
     const data=payload?.private===true?payload.data:null;
+    liquidationWarning.update(data?.pionexLiquidationMonitor);
     const matches=(Array.isArray(data?.portfolio?.manualVenueBalances)?data.portfolio.manualVenueBalances:[])
       .filter(r=>String(r?.venue??r?.name).trim().toUpperCase()==='OKX'&&
         ['OKX_READ_API_ASSET_VALUATION','USER_CONFIRMED_PORTFOLIO_AUTHORITY'].includes(r.source));
@@ -413,7 +416,7 @@ function mountAccountPanels(doc,root,access,now,refresh){
       {value:state.model.totalUsd,currency:state.model.valuationCurrency,until:state.model.expiresAt}:null;
       if(state.status==='locked'){closeEditor();saveStatus.textContent='';clearQuote();resetFills();snapshot(null);ledger=null;okx=null;}
       render();},
-    dispose(){closed=true;closeEditor();chart.dispose();clearQuote();resetFills();clearTimeout(expiry);card.remove();panel.remove();for(const section of [botOverview,context,sourceDetails])if(section)command.append(section);command.classList.remove('accounts-only');}};
+    dispose(){closed=true;closeEditor();liquidationWarning.dispose();chart.dispose();clearQuote();resetFills();clearTimeout(expiry);card.remove();panel.remove();for(const section of [botOverview,context,sourceDetails])if(section)command.append(section);command.classList.remove('accounts-only');}};
 }
 
 // Use the authenticated reader for visible Pionex snapshots.
