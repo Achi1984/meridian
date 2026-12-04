@@ -96,7 +96,8 @@ jobs:
               fi
             done
           }
-          for sample in 1 2 3 4; do
+          last_sample=4
+          for sample in 1 2 3 4 5; do
             if ! python scripts/research/macd_trend_paper.py; then
               echo '::warning::BTC MACD trend comparison publication failed; radar continues'
               touch "$RUNNER_TEMP/paired-publication-failed"
@@ -107,12 +108,19 @@ jobs:
             fi
             SHORT_COMPARISON_PRIOR_PUBLISHED_MS=$(cat prior-published-ms) python scripts/research/short_radar.py > report.json
             publish
-            if [[ "$sample" != 4 ]]; then
-              close=$(jq '.marketTrend.closedAt / 1000' report.json)
+            close=$(jq '.marketTrend.closedAt / 1000' report.json)
+            # Keep sampling across one more quarter while a minute stop is active.
+            if ((sample == 4 && SECONDS < 3600)) && jq -e '
+              any(.marketTrend.daytrader.tp1ShadowStudy.cohorts[]?;
+                  .status == "open" and (.integrityError | not))
+            ' report.json >/dev/null; then
+              last_sample=5
+            fi
+            if ((sample < last_sample)); then
               wait_for_exits $((close + 900 + 15)) 0
             else
-              close=$(jq '.marketTrend.closedAt / 1000' report.json)
               wait_for_exits $((close + 900 + 165)) 1
+              break
             fi
           done
       - uses: actions/upload-artifact@v4
