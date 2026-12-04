@@ -41,11 +41,49 @@ def summarize(snapshot):
                 **result)
 
 
+def compare(previous, current):
+    before = summarize(previous)
+    after = summarize(current)
+    if before["registeredAt"] != after["registeredAt"]:
+        raise ValueError("shadow registration changed")
+    if before["asOf"] > after["asOf"]:
+        raise ValueError("previous snapshot is newer than current snapshot")
+
+    def index(snapshot):
+        return {row["id"]: row for row in
+                snapshot["marketTrend"]["daytrader"]["tp1ShadowStudy"]["cohorts"]}
+
+    old, new = index(previous), index(current)
+    changes = {window: dict(newlyMatched=[], missingCohorts=[], regressedCohorts=[])
+               for window in ("beforeStart", "sinceStart")}
+    for identity in sorted(old.keys() | new.keys()):
+        window = "sinceStart" if int(identity.rsplit(":", 1)[1]) >= T0 else "beforeStart"
+        group = changes[window]
+        if identity not in new:
+            group["missingCohorts"].append(identity)
+            continue
+        row = new[identity]
+        prior = old.get(identity)
+        matched = row["comparison"]["status"] == "matched"
+        was_matched = prior is not None and prior["comparison"]["status"] == "matched"
+        if prior and ((was_matched and not matched) or any(
+                row["coverage"][k] < prior["coverage"][k]
+                for k in ("observed", "expected", "missed"))):
+            group["regressedCohorts"].append(identity)
+        elif matched and not was_matched and not row.get("integrityError"):
+            group["newlyMatched"].append(identity)
+    after["changesSincePrevious"] = changes
+    return after
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("snapshot", type=Path)
+    parser.add_argument("--previous", type=Path, help="earlier snapshot from the same registration")
     args = parser.parse_args()
     try:
-        print(json.dumps(summarize(json.loads(args.snapshot.read_text())), indent=2))
+        current = json.loads(args.snapshot.read_text())
+        result = compare(json.loads(args.previous.read_text()), current) if args.previous else summarize(current)
+        print(json.dumps(result, indent=2))
     except (OSError, KeyError, TypeError, ValueError) as error:
         parser.exit(1, f"Coverage unavailable: {error}\n")
