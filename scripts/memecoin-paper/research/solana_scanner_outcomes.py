@@ -43,7 +43,8 @@ def _valid_payload(publication):
 def _valid_clock(publication):
     snapshot = publication["snapshot"]
     as_of, observed_at = snapshot["asOf"], snapshot.get("observedAt")
-    return type(observed_at) is int and as_of <= observed_at <= publication["publishedAtMs"]
+    return (type(observed_at) is int and as_of <= observed_at
+            and observed_at * 1000 <= publication["publishedAtMs"])
 
 
 def _candidate_is_alert(candidate):
@@ -68,13 +69,25 @@ def analyze(publications, legacy_campaigns=()):
     duplicate_times = 0
     valid_payloads = 0
     duplicate_commits = set()
+    candidate_rows = 0
+    valid_clock_candidate_rows = 0
+    summary_qualified_rows = 0
+    missing_observed_at_snapshots = 0
+    invalid_clock_snapshots = 0
     for publication in publications:
         if not _valid_payload(publication):
             continue
         valid_payloads += 1
-        if not _valid_clock(publication):
-            continue
         snapshot = publication["snapshot"]
+        candidate_rows += len(snapshot["candidates"])
+        if type(snapshot.get("qualified")) is int:
+            summary_qualified_rows += snapshot["qualified"]
+        if not _valid_clock(publication):
+            invalid_clock_snapshots += 1
+            if type(snapshot.get("observedAt")) is not int:
+                missing_observed_at_snapshots += 1
+            continue
+        valid_clock_candidate_rows += len(snapshot["candidates"])
         observation_key = (snapshot["asOf"], snapshot["observedAt"])
         if observation_key in seen_times:
             duplicate_times += 1
@@ -88,6 +101,7 @@ def analyze(publications, legacy_campaigns=()):
     duplicate_mint_times = 0
     seen_mint_times = set()
     uncertain_first_mints = set()
+    qualified_mints_any_clock = set()
     accepted_by_commit = {row["commit"] for row in accepted}
     for publication in publications:
         if not _valid_payload(publication):
@@ -98,6 +112,8 @@ def analyze(publications, legacy_campaigns=()):
         as_of = snapshot["asOf"]
         clock_valid = publication["commit"] in accepted_by_commit
         for candidate in snapshot["candidates"]:
+            if _candidate_is_alert(candidate):
+                qualified_mints_any_clock.add(candidate["mint"])
             key = (candidate["mint"], as_of)
             if key in seen_mint_times:
                 duplicate_mint_times += 1
@@ -133,6 +149,9 @@ def analyze(publications, legacy_campaigns=()):
                 "shortlistMints": shortlist_mints,
                 "comparisonMints": [mint for mint in shortlist_mints
                                     if mint != candidate["mint"]],
+                "shortlist": shortlist,
+                "comparisonCandidates": [row for row in shortlist
+                                         if row.get("mint") != candidate["mint"]],
                 "windows": candidate.get("windows") or {},
                 "netResaleUsdc": candidate.get("netResaleUsdc"),
             }
@@ -198,15 +217,28 @@ def analyze(publications, legacy_campaigns=()):
             "structurallyValidSnapshots": valid_payloads,
             "clockValidUniqueSnapshots": len(accepted),
             "rejectedSnapshots": len(publications) - len(accepted),
+            "invalidClockSnapshots": invalid_clock_snapshots,
+            "missingObservedAtSnapshots": missing_observed_at_snapshots,
+            "candidateRowsAcrossSnapshots": candidate_rows,
+            "candidateRowsInClockValidSnapshots": valid_clock_candidate_rows,
+            "snapshotQualifiedCountSum": summary_qualified_rows,
             "duplicateObservationTimes": duplicate_times,
             "duplicateMintTimes": duplicate_mint_times,
         },
         "firstObservations": {
             "distinctMints": len(first_seen),
+            "clockVerifiedFirstObservations": sum(
+                row["clockVerified"] for row in first_seen.values()),
             "initiallyQualifiedMints": sum(
                 row["alert"] and row["clockVerified"] for row in first_seen.values()),
-            "unqualifiedAtFirstObservation": sum(not row["alert"] for row in first_seen.values()),
+            "unqualifiedAtFirstObservation": sum(
+                not row["alert"] and row["clockVerified"] for row in first_seen.values()),
             "unverifiedFirstObservationMints": len(uncertain_first_mints),
+            "unverifiedQualifiedFirstObservations": sum(
+                row["alert"] and not row["clockVerified"] for row in first_seen.values()),
+            "qualifiedMintsObservedAtAnyClock": len(qualified_mints_any_clock),
+            "qualifiedMintsExcludedForUnverifiedFirstObservation": len(
+                qualified_mints_any_clock & uncertain_first_mints),
         },
         "firstAlerts": {
             "distinctMints": len(alerts),
@@ -228,6 +260,7 @@ def analyze(publications, legacy_campaigns=()):
                 "accounts are a separate cohort and were not joined to scanner alerts."
             ),
             "hypotheticalEntryNotionalUpperBoundUsdc": len(alerts) * SIZE_USDC,
+            "hypotheticalEntryCashAtRiskUpperBoundUsdc": len(alerts) * (SIZE_USDC + FEE_USDC),
             "actualScannerCapitalDeployedUsdc": 0,
             "recommendation": "PARK",
         },

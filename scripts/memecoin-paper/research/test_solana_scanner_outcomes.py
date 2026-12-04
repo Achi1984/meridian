@@ -1,10 +1,17 @@
 """Regression tests for the offline Solana scanner archive audit."""
 import unittest
+import json
+import os
+from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
 
+import solana_scanner_outcomes as outcomes
 from solana_scanner_outcomes import analyze
 
 
 def publication(commit, published, as_of, candidates, observed_at=None):
+    candidates = [dict(row, asOf=as_of) for row in candidates]
     snapshot = {
         "schema": 1,
         "asOf": as_of,
@@ -29,12 +36,12 @@ def candidate(mint, reasons=None, *, change=1.0, net=19.0):
 class ScannerOutcomeTests(unittest.TestCase):
     def test_first_alert_keeps_contemporaneous_shortlist_and_deduplicates_mint_time(self):
         first = publication(
-            "a" * 40, 1_000_020_000,
+            "a" * 40, 1_000_040_000,
             1_000_020,
             [candidate("signal"), candidate("peer")],
         )
         duplicate = publication(
-            "b" * 40, 1_000_020_100,
+            "b" * 40, 1_000_040_100,
             1_000_020,
             [candidate("signal"), candidate("peer")],
         )
@@ -44,25 +51,32 @@ class ScannerOutcomeTests(unittest.TestCase):
         signal = next(row for row in result["firstAlerts"]["rows"] if row["mint"] == "signal")
         self.assertEqual(signal["shortlistMints"], ["signal", "peer"])
         self.assertEqual(signal["comparisonMints"], ["peer"])
+        self.assertEqual([row["mint"] for row in signal["comparisonCandidates"]], ["peer"])
+        self.assertEqual(signal["comparisonCandidates"][0]["netResaleUsdc"], 19.0)
         self.assertEqual(signal["commit"], "a" * 40)
 
     def test_invalid_or_backfilled_clocks_are_rejected_without_using_future_alerts(self):
         missing_clock = publication(
-            "a" * 40, 1_000_020_000, 1_000_020, [candidate("late")],
+            "a" * 40, 1_000_040_000, 1_000_020, [candidate("late")],
             observed_at=None,
         )
         missing_clock["snapshot"]["observedAt"] = None
-        published_before_observed = publication(
-            "b" * 40, 1_000_000_000, 1_000_020, [candidate("future")],
-            observed_at=1_000_020,
+        later = publication(
+            "b" * 40, 1_000_100_000, 1_000_080, [candidate("late")],
+            observed_at=1_000_090,
         )
-        result = analyze([missing_clock, published_before_observed])
+        published_before_observed = publication(
+            "c" * 40, 1_000_150_000, 1_000_140, [candidate("future")],
+            observed_at=1_000_151,
+        )
+        result = analyze([missing_clock, later, published_before_observed])
         self.assertEqual(result["archive"]["rejectedSnapshots"], 2)
+        self.assertEqual(result["archive"]["clockValidUniqueSnapshots"], 1)
         self.assertEqual(result["firstAlerts"]["distinctMints"], 0)
 
     def test_first_alert_and_price_only_measure_are_not_claimed_as_forward_edge(self):
         result = analyze([publication(
-            "a" * 40, 1_000_020_000, 1_000_020,
+            "a" * 40, 1_000_040_000, 1_000_020,
             [candidate("pump", change=25), candidate("peer", reasons=["roundTripCost"])],
         )])
         self.assertEqual(result["firstAlerts"]["priceOnlyWindowChanges"]["5"]["positive"], 1)
@@ -72,9 +86,23 @@ class ScannerOutcomeTests(unittest.TestCase):
         self.assertEqual(result["inference"]["hypotheticalEntryNotionalUpperBoundUsdc"], 20.0)
         self.assertEqual(result["inference"]["actualScannerCapitalDeployedUsdc"], 0)
 
+    def test_later_qualified_snapshot_is_not_backdated_to_first_sighting(self):
+        first = publication(
+            "a" * 40, 1_000_040_000, 1_000_020,
+            [candidate("signal", reasons=["shortHistory"])],
+        )
+        later = publication(
+            "b" * 40, 1_000_100_000, 1_000_080,
+            [candidate("signal")],
+        )
+        result = analyze([first, later])
+        signal, = result["firstAlerts"]["rows"]
+        self.assertEqual(signal["asOf"], 1_000_080)
+        self.assertEqual(result["firstObservations"]["unqualifiedAtFirstObservation"], 1)
+
     def test_legacy_accounts_remain_separate_from_scanner_alerts(self):
         result = analyze(
-            [publication("a" * 40, 1_000_020_000, 1_000_020, [candidate("signal")])],
+            [publication("a" * 40, 1_000_040_000, 1_000_020, [candidate("signal")])],
             [{"runId": 123, "accounts": {
                 "A": {"missingExitQuotes": 2, "openPositions": [{}],
                       "cashIfOpenWorthZeroUsdc": 900, "realizedWithoutBestMintUsdc": -5},
@@ -84,6 +112,38 @@ class ScannerOutcomeTests(unittest.TestCase):
         self.assertFalse(result["legacyCampaigns"]["scannerJoinPerformed"])
         self.assertEqual(result["firstAlerts"]["distinctMints"], 1)
         self.assertEqual(result["legacyCampaigns"]["accountResults"][0]["runId"], 123)
+
+    def test_archive_reader_uses_only_local_first_parent_publications(self):
+        with TemporaryDirectory() as temp:
+            repo = Path(temp)
+            def git(*args, env=None):
+                return subprocess.check_output(
+                    ["git", "-C", str(repo), *args], env=env).decode().strip()
+
+            git("init", "-q")
+            git("config", "user.name", "Test")
+            git("config", "user.email", "test@example.com")
+            path = repo / outcomes.SCANNER_PATH
+            for index in range(2):
+                snapshot = publication(
+                    "x" * 40, 1_000_040_000 + index * 60_000,
+                    1_000_020 + index * 60,
+                    [candidate(f"mint-{index}")],
+                )["snapshot"]
+                path.write_text(json.dumps(snapshot))
+                git("add", outcomes.SCANNER_PATH)
+                seconds = 1_000_040 + index * 60
+                env = {
+                    **os.environ,
+                    "GIT_AUTHOR_DATE": f"@{seconds} +0000",
+                    "GIT_COMMITTER_DATE": f"@{seconds} +0000",
+                }
+                git("commit", "-qm", "publish", env=env)
+            revision = git("rev-parse", "HEAD")
+            rows = outcomes.read_publications(str(repo), revision)
+            self.assertEqual(len(rows), 2)
+            self.assertEqual(
+                [row["snapshot"]["asOf"] for row in rows], [1_000_020, 1_000_080])
 
 
 if __name__ == "__main__":
