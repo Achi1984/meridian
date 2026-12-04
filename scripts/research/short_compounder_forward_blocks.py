@@ -76,7 +76,8 @@ def build_report(report):
     out = {"scope": "Short Compounder closed trades, offline, UTC week of entry",
            "fundingDisclosure": FUNDING_NOTE, "issues": []}
     issues = out["issues"]
-    bot = (report.get("bots") or {}).get("Short") if isinstance(report, dict) else None
+    bots = report.get("bots") if isinstance(report, dict) else None
+    bot = bots.get("Short") if isinstance(bots, dict) else None
     trades = bot.get("trades") if isinstance(bot, dict) else None
     start, cursor = (report.get("start"), report.get("cursor")) if isinstance(report, dict) else (None, None)
     if not isinstance(trades, list) or not _hour(start) or not _hour(cursor) or cursor < start:
@@ -84,7 +85,7 @@ def build_report(report):
         out.update(status="INSUFFICIENT", weeks=[], total=None)
         return out
 
-    valid, seen, last_exit = [], set(), None
+    valid, seen, conflicts, last_exit = [], {}, set(), None
     for raw in trades:
         if not isinstance(raw, dict):
             issues.append("malformed trade ignored")
@@ -99,11 +100,14 @@ def build_report(report):
         if entry < start or exit_ >= cursor:
             issues.append(f"outside frozen window ignored: entryBar={entry} exitBar={exit_}")
             continue
-        key = (entry, exit_, raw.get("entry"), raw.get("exit"))
-        if key in seen:
-            issues.append(f"duplicate ignored: entryBar={entry} exitBar={exit_}")
+        if entry in seen:
+            if seen[entry] != raw:
+                conflicts.add(entry)
+                issues.append(f"conflicting trades excluded: entryBar={entry}")
+            else:
+                issues.append(f"duplicate ignored: entryBar={entry} exitBar={exit_}")
             continue
-        seen.add(key)
+        seen[entry] = raw
         if last_exit is not None and exit_ < last_exit:
             issues.append(f"journal out of chronological order at exitBar={exit_}; sorted")
         last_exit = exit_ if last_exit is None else max(last_exit, exit_)
@@ -111,12 +115,16 @@ def build_report(report):
         valid.append({"entryBar": entry, "exitBar": exit_,
                       "net": {"compound": float(net["compound"]), "fixed": float(net["fixed"])},
                       "unverified": cover != []})
+    valid = [row for row in valid if row["entryBar"] not in conflicts]
     valid.sort(key=lambda t: (t["entryBar"], t["exitBar"]))
 
-    closed = (bot.get("compound") or {}).get("closed")
+    account = bot.get("compound")
+    closed = account.get("closed") if isinstance(account, dict) else None
     truncated = type(closed) is int and closed != len(trades)
     if truncated:
         issues.append(f"possible truncation: closed counter {closed} != journal length {len(trades)}")
+    if type(closed) is not int or closed < 0:
+        issues.append("invalid or absent closed counter; completeness unverified")
     position = bot.get("position")
     last = cursor - 1
     weeks = []
@@ -133,7 +141,7 @@ def build_report(report):
         row.update(_summary(block))
         weeks.append(row)
         w += WEEK
-    out.update(status="TRUNCATED" if truncated else ("EMPTY" if not valid else "OK"),
+    out.update(status="TRUNCATED" if truncated else "PARTIAL" if issues else "EMPTY" if not valid else "OK",
                start=start, cursor=cursor, duplicatesAndInvalid=len(trades) - len(valid),
                weeks=weeks, total=_summary(valid),
                losingWeeks=sum(1 for r in weeks if r["compoundNetUSDT"] < 0),
