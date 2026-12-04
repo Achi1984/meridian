@@ -1,7 +1,7 @@
 import unittest
 from copy import deepcopy
 
-from daytrader_shadow_coverage import T0, compare
+from daytrader_shadow_coverage import T0, compare, summarize
 
 
 def snapshot(rows):
@@ -42,3 +42,10 @@ class ComparisonTests(unittest.TestCase):
         current["marketTrend"]["daytrader"]["tp1ShadowStudy"]["registeredAt"] = 2
         with self.assertRaises(ValueError):
             compare(snapshot([]), current)
+
+    def test_closed_shadow_with_open_primary_and_missing_legacy_status(self):
+        row = dict(cohort(T0, "unmatched"), primaryClosed=False, status="closed")
+        result = summarize(snapshot([row, cohort(T0 + 1, "unmatched")]))["sinceStart"]
+        self.assertEqual(result["primaryRemainders"], dict(open=1, closed=0, unknown=1))
+        self.assertEqual(result["shadowRemainders"], dict(open=0, closed=1, unknown=1))
+        self.assertEqual(result["matched"], 0)

@@ -13,7 +13,9 @@ def summarize(snapshot):
     seen = set()
     for window in ("beforeStart", "sinceStart"):
         result[window] = dict(cohorts=0, matched=0, unmatched=0, integrityErrors=0,
-                              expected=0, observed=0, missed=0, lastDecisionAt=None)
+                              expected=0, observed=0, missed=0, lastDecisionAt=None,
+                              primaryRemainders=dict(open=0, closed=0, unknown=0),
+                              shadowRemainders=dict(open=0, closed=0, unknown=0))
     for cohort in study["cohorts"]:
         identity = cohort["id"]
         instrument, _, entry = identity.split(":")
@@ -32,6 +34,13 @@ def summarize(snapshot):
         if status not in ("matched", "unmatched"):
             raise ValueError(f"invalid comparison: {identity}")
         group[status] += 1
+        primary_closed = cohort.get("primaryClosed")
+        primary = "unknown"
+        if isinstance(primary_closed, bool):
+            primary = "closed" if primary_closed else "open"
+        shadow = cohort.get("status")
+        group["primaryRemainders"][primary] += 1
+        group["shadowRemainders"][shadow if shadow in ("open", "closed") else "unknown"] += 1
         group["integrityErrors"] += bool(cohort.get("integrityError"))
         for key in ("observed", "expected", "missed"):
             group[key] += coverage[key]
