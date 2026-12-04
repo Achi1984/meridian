@@ -269,11 +269,27 @@ def display_status(value):
     return "ja" if value is True else "nein" if value is False else "nicht verfügbar"
 
 
-def render(report):
+def source_clock(as_of, checked_at):
+    recorded = timestamp(as_of)
+    if recorded is None:
+        return "Datenstand und Alter unbekannt"
+    label = recorded.strftime("%d.%m.%Y %H:%M:%S %Z")
+    if checked_at is None:
+        return label
+    age = int((checked_at.timestamp() - recorded.timestamp()))
+    if checked_at.timestamp() < recorded.timestamp():
+        return f"{label} (nach dem Prüfzeitpunkt)"
+    minutes, seconds = divmod(age, 60)
+    return f"{label} (Alter {minutes} min {seconds} s)"
+
+
+def render(report, checked_at=None):
     lines = [
         "# Fib-15m- und Volumen-Daytrader-Auswertung",
         "",
         f"- Datenstand: `{report['revision']}`",
+        f"- OKX Fib Demo: {source_clock(report['fib']['coverage']['asOf'], checked_at)}",
+        f"- Daytrader Paper: {source_clock(report['daytrader']['coverage']['asOf'], checked_at)}",
         f"- Handelstag: Europe/Vienna; Fib netto in USDC inklusive Funding, "
         "Daytrader realisiert in USDT vor Funding.",
         "- Es werden nur tatsächlich gespeicherte Schluss-/Exit-Ereignisse ausgewiesen. "
@@ -363,12 +379,17 @@ def main():
     parser.add_argument("--fib-demo", required=True, help="fib-demo.json from that snapshot")
     parser.add_argument("--short-radar", required=True, help="short-radar.json from that snapshot")
     parser.add_argument("--output", help="Markdown output file (default: stdout)")
+    parser.add_argument("--checked-at", help="ISO 8601 report time with UTC offset for reproducible ages")
     args = parser.parse_args()
     try:
+        checked_at = (datetime.fromisoformat(args.checked_at.replace("Z", "+00:00"))
+                      if args.checked_at else datetime.now(timezone.utc))
+        if checked_at.utcoffset() is None:
+            raise ValueError("--checked-at requires a UTC offset")
         report = build_report(json_file(args.fib_demo), json_file(args.short_radar), args.revision)
     except (ValueError, argparse.ArgumentTypeError) as exc:
         parser.error(str(exc))
-    rendered = render(report)
+    rendered = render(report, checked_at)
     if args.output:
         Path(args.output).write_text(rendered, encoding="utf-8")
     else:
