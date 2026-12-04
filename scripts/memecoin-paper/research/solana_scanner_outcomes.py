@@ -3,6 +3,7 @@ import argparse
 from collections import Counter
 from datetime import datetime, timezone
 import json
+import math
 import os
 import re
 import subprocess
@@ -13,6 +14,7 @@ SCANNER_PATH = "solana-scanner-live.json"
 LEGACY_PREFIX = "solana-abc-"
 SIZE_USDC = 20.0
 FEE_USDC = 0.05
+PHASES = ("New Pairs", "Final Stretch", "Migrated")
 
 
 def _git(repo, *args):
@@ -49,6 +51,36 @@ def _valid_clock(publication):
 
 def _candidate_is_alert(candidate):
     return candidate.get("reasons") == []
+
+
+def _phase_at_observation(candidate, observed_at):
+    evidence = candidate.get("phaseEvidence")
+    if not isinstance(evidence, dict):
+        return "unknown", "phase_not_recorded"
+    source, at, phase = evidence.get("source"), evidence.get("observedAt"), evidence.get("phase")
+    if (not isinstance(source, str) or not source.strip()
+            or type(at) is not int or at != observed_at):
+        return "unknown", "missing_or_noncontemporaneous_source_receipt"
+    if phase not in PHASES:
+        return "unknown", "unsupported_phase"
+    if phase == "Migrated":
+        migrated_at = evidence.get("migrationAt")
+        if type(migrated_at) is not int or migrated_at > at:
+            return "unknown", "migration_not_yet_observed"
+    return phase, None
+
+
+def _liquidity_at_observation(candidate, observed_at):
+    evidence = candidate.get("liquidityEvidence")
+    if not isinstance(evidence, dict):
+        return None
+    amount = evidence.get("liquidityUsd")
+    if (not isinstance(evidence.get("source"), str) or not evidence["source"].strip()
+            or type(evidence.get("observedAt")) is not int
+            or evidence["observedAt"] != observed_at
+            or type(amount) not in (int, float) or not math.isfinite(amount) or amount < 0):
+        return None
+    return amount
 
 
 def _utc_day(timestamp):
@@ -98,6 +130,11 @@ def analyze(publications, legacy_campaigns=()):
 
     first_seen = {}
     first_alerts = {}
+    phase_counts = Counter()
+    comparison_phase_counts = Counter()
+    comparison_rows = 0
+    comparison_rows_with_liquidity = 0
+    alerts_with_liquidity = 0
     duplicate_mint_times = 0
     seen_mint_times = set()
     uncertain_first_mints = set()
@@ -146,6 +183,10 @@ def analyze(publications, legacy_campaigns=()):
                     or not _candidate_is_alert(candidate)
                     or candidate["mint"] in first_alerts):
                 continue
+            phase, phase_reason = _phase_at_observation(
+                candidate, snapshot["observedAt"])
+            liquidity = _liquidity_at_observation(
+                candidate, snapshot["observedAt"])
             first_alerts[candidate["mint"]] = {
                 "mint": candidate["mint"],
                 "symbol": candidate.get("symbol"),
@@ -160,9 +201,23 @@ def analyze(publications, legacy_campaigns=()):
                 "shortlist": shortlist,
                 "comparisonCandidates": [row for row in shortlist
                                          if row.get("mint") != candidate["mint"]],
+                "phase": phase,
+                "phaseEvidenceReason": phase_reason,
+                "liquidityUsd": liquidity,
                 "windows": candidate.get("windows") or {},
                 "netResaleUsdc": candidate.get("netResaleUsdc"),
             }
+            phase_counts[phase] += 1
+            if liquidity is not None:
+                alerts_with_liquidity += 1
+            for peer in shortlist:
+                if peer["mint"] == candidate["mint"]:
+                    continue
+                comparison_rows += 1
+                peer_phase, _ = _phase_at_observation(peer, snapshot["observedAt"])
+                comparison_phase_counts[peer_phase] += 1
+                if _liquidity_at_observation(peer, snapshot["observedAt"]) is not None:
+                    comparison_rows_with_liquidity += 1
 
     alerts = list(first_alerts.values())
     alerts.sort(key=lambda row: (row["asOf"], row["mint"]))
@@ -266,6 +321,22 @@ def analyze(publications, legacy_campaigns=()):
             "priceOnlyWindowChanges": price_only,
             "pointInTimeRoundTrip": quote_summary,
             "rows": alerts,
+            "phaseEvidence": {
+                "alertCounts": {phase: phase_counts[phase] for phase in PHASES},
+                "unknownAlerts": phase_counts["unknown"],
+                "contemporaneousEligibleComparisonRows": comparison_rows,
+                "comparisonRowsByPhase": {
+                    phase: comparison_phase_counts[phase] for phase in PHASES},
+                "comparisonRowsWithUnknownPhase": comparison_phase_counts["unknown"],
+                "visibleUniverseByPhase": {phase: None for phase in PHASES},
+                "visibleUniverseStatus": "unknown_not_archived",
+                "alertsWithContemporaneousLiquidity": alerts_with_liquidity,
+                "alertsWithUnknownLiquidity": len(alerts) - alerts_with_liquidity,
+                "eligibleComparisonRowsWithContemporaneousLiquidity":
+                    comparison_rows_with_liquidity,
+                "phaseAndLiquidityMatchedPairs": 0,
+                "incrementalPhaseAdjustedUtilityEstimable": False,
+            },
         },
         "legacyCampaigns": legacy,
         "inference": {

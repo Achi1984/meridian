@@ -23,14 +23,20 @@ def publication(commit, published, as_of, candidates, observed_at=None):
     return {"commit": commit, "publishedAtMs": published, "snapshot": snapshot}
 
 
-def candidate(mint, reasons=None, *, change=1.0, net=19.0):
-    return {
+def candidate(mint, reasons=None, *, change=1.0, net=19.0,
+              phase_evidence=None, liquidity_evidence=None):
+    row = {
         "mint": mint,
         "symbol": mint.upper(),
         "reasons": [] if reasons is None else reasons,
         "windows": {"5": {"changePct": change}, "30": {"changePct": -2.0}},
         "netResaleUsdc": net,
     }
+    if phase_evidence is not None:
+        row["phaseEvidence"] = phase_evidence
+    if liquidity_evidence is not None:
+        row["liquidityEvidence"] = liquidity_evidence
+    return row
 
 
 class ScannerOutcomeTests(unittest.TestCase):
@@ -92,6 +98,54 @@ class ScannerOutcomeTests(unittest.TestCase):
         result = analyze([first, unverified_alert, later])
         self.assertEqual(result["firstAlerts"]["distinctMints"], 0)
         self.assertEqual(result["firstObservations"]["unverifiedAlertMints"], 1)
+
+    def test_migration_after_first_alert_is_unknown_and_never_backdated(self):
+        first = publication(
+            "a" * 40, 1_000_040_000, 1_000_020,
+            [candidate("signal", phase_evidence={
+                "phase": "Migrated",
+                "source": "public-list-fixture",
+                "observedAt": 1_000_030,
+                "migrationAt": 1_000_040,
+            })],
+        )
+        later = publication(
+            "b" * 40, 1_000_100_000, 1_000_080,
+            [candidate("signal", phase_evidence={
+                "phase": "Migrated",
+                "source": "public-list-fixture",
+                "observedAt": 1_000_090,
+                "migrationAt": 1_000_040,
+            })],
+        )
+        result = analyze([first, later])
+        signal, = result["firstAlerts"]["rows"]
+        self.assertEqual(signal["phase"], "unknown")
+        self.assertEqual(signal["phaseEvidenceReason"], "migration_not_yet_observed")
+        self.assertEqual(result["firstAlerts"]["phaseEvidence"]["alertCounts"]["Migrated"], 0)
+
+    def test_phase_and_liquidity_require_same_observation_receipts(self):
+        observed_at = 1_000_030
+        evidence = {
+            "phase": "New Pairs",
+            "source": "public-list-fixture",
+            "observedAt": observed_at,
+        }
+        stale_liquidity = {
+            "liquidityUsd": 25_000,
+            "source": "pool-fixture",
+            "observedAt": observed_at - 60,
+        }
+        result = analyze([publication(
+            "a" * 40, 1_000_040_000, 1_000_020,
+            [candidate("signal", phase_evidence=evidence,
+                       liquidity_evidence=stale_liquidity)],
+        )])
+        signal, = result["firstAlerts"]["rows"]
+        self.assertEqual(signal["phase"], "New Pairs")
+        self.assertIsNone(signal["liquidityUsd"])
+        self.assertEqual(
+            result["firstAlerts"]["phaseEvidence"]["alertsWithUnknownLiquidity"], 1)
 
     def test_first_alert_and_price_only_measure_are_not_claimed_as_forward_edge(self):
         result = analyze([publication(

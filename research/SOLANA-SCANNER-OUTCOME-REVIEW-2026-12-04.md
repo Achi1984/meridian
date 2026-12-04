@@ -40,7 +40,11 @@ satisfy `asOf <= observedAt <= commit publication time`. Repeated
 deduplicated. A mint whose first appearance has no verifiable clock is not
 later treated as a fresh alert. For every first eligible alert, the output
 retains the complete same-snapshot shortlist and all other eligible
-comparison-candidate rows.
+comparison-candidate rows. A phase label is accepted only with a source and an
+exactly matching scanner-observation timestamp; `Migrated` additionally
+requires `migrationAt <= observedAt`. Later phase observations do not amend a
+first-alert row. Liquidity is retained only with a source and the same exact
+observation timestamp.
 
 The existing first-sample outcome utilities cover a different publication
 schema. `new_pool_watch.py` records prospective quote probes and
@@ -78,6 +82,43 @@ it does not promote later archive data back into an earlier observation.
 Comparisons are the other candidates in
 that exact snapshot's qualified shortlist, not a separately randomized control
 arm.
+
+## Phase evidence and comparable denominator
+
+The requested public-list phases are **New Pairs**, **Final Stretch**, and
+**Migrated**. None can be assigned to any of the 27 first eligible alerts from
+the pinned evidence:
+
+| Phase at first alert | Contemporaneously source-backed Meridian alerts | Other visible tokens in that phase at the same time |
+|---|---:|---:|
+| New Pairs | 0 | Unknown |
+| Final Stretch | 0 | Unknown |
+| Migrated | 0 | Unknown |
+| **Unknown phase** | **27** | **Unknown** |
+
+This is missing evidence, not evidence that the first three phase groups had
+zero visible tokens. The pinned scanner candidates have no phase, source-list
+receipt, or migration timestamp; neither the pinned `solana-meme.json` summary
+nor the 18 versions of `solana-abc-*.json` add phase evidence. The scanner
+snapshot also omits its raw pool liquidity. The public New Pairs, Final
+Stretch, and Migrated lists and their complete same-time membership were not
+archived in `paper-dashboard-data`, so the phase denominators cannot be
+reconstructed from the scanner's sample.
+
+The 27 other eligible shortlist-candidate rows are the only contemporaneous
+comparison records preserved here. All 27 have unknown phase and unknown
+comparable liquidity; none is a phase- and liquidity-matched control. Across
+the 27 alert rows, contemporaneous liquidity is present for **0**, unknown for
+**27**; among the 27 comparison rows it is present for **0**. Thus, phase-only
+list utility and the additional utility of Meridian's selection within phase
+and comparable liquidity are both **not estimable**. Treating the shortlist as
+the phase universe or treating unknown liquidity as zero would be invalid.
+
+The regression test supplies a later `Migrated` receipt with a migration time
+after the first alert and verifies that the first-alert phase remains unknown;
+the later snapshot is not used to rewrite the first one. A source may label a
+token `Migrated` only if its same-observation migration timestamp is no later
+than that observation.
 
 The scanner records rolling price-only changes and a scalar immediate
 round-trip result. At first eligible alert snapshots:
@@ -149,18 +190,27 @@ and matched incremental returns by alert day/mint are therefore
 
 For each new scan tick, append one immutable observation containing the exact
 `asOf` and `observedAt`, first-seen mint/time key, full then-known shortlist,
-and full contemporaneous eligible comparison candidates. Do not reconstruct
-missing history or replace a missing timestamp with a later publication.
+and full contemporaneous eligible comparison candidates. Capture the complete
+paginated membership of each public New Pairs, Final Stretch, and Migrated list
+at that tick—not just shortlisted tokens—with source URL/identity, response
+time, pagination/completeness status, and a content hash. Preserve explicit
+phase transition or migration event times separately from capture time; a
+later migration remains unknown for earlier alerts. Record contemporaneous
+pool liquidity with source and observation time for every alert and visible
+comparison token. Do not reconstruct missing history or replace a missing
+timestamp with a later publication.
 Record a Jupiter 20 USDC buy quote receipt at alert time, including raw input,
 raw output quantity, fee assumption, response time, and source identity. At
 predeclared 5m, 30m, 1h, 4h, and 24h horizons, request a sell quote for that
 exact acquired quantity and retain the same timing and fee fields. Collect the
-same quote observations for the contemporaneous eligible comparison cohort.
-Keep missing quotes explicitly unresolved and publish bounds that treat an
-unquoted position as worth zero; report best-mint exclusion and distinct
-UTC days/mints alongside price-only changes. This is a read-only quote
-observation design: no orders, account mutations, workflow changes, or risk
-changes.
+same quote observations for the complete contemporaneous visible universe.
+Report phase-only outcomes separately from Meridian-alert versus non-alert
+outcomes within each phase, same time window, and preregistered comparable
+liquidity band. Keep disappeared tokens and missing quotes in the denominator,
+explicitly unresolved, and publish bounds that treat an unquoted position as
+worth zero; report best-mint exclusion and distinct UTC days/mints alongside
+price-only changes. This is a read-only quote observation design: no orders,
+account mutations, workflow changes, or risk changes.
 
 **Recommendation (German): Parken / archivieren.** Preserve this audit as
 descriptive evidence, but park any claim of incremental executable upside
