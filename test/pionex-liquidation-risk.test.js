@@ -98,3 +98,22 @@ test('neutral warns for covered bound but remains unresolved if other bound is m
   assert.deepEqual(result.assessedKeys, ['position:p1']);
   assert.deepEqual([result.alerts[0].side,result.alerts[0].distancePct], ['NEUTRAL',3]);
 });
+
+test('legacy inverse alias requires explicit native contract, with linked mark only from that position', async () => {
+  const s = fixture();
+  const data = {positionId:'p1'};
+  s.walletBotProbe.details[0].detail = {base:'USD', quote:'BTC', cateType:'inverse', buOrderData:data};
+  s.futuresPositions = [{...pos, symbol:'USDT_BTC_PERP', markPrice:0.01}];
+  assert.deepEqual((await check(s, [])).assessedKeys, ['bot:grid1','position:p1']);
+  data.positionId = 'different';
+  assert.deepEqual((await check(s, [])).assessedKeys, ['position:p1']);
+  data.contractSymbol = 'USDT_BTC_PERP';
+  data.markPrice = 0.01;
+  data.markPriceUpdateTime = time;
+  assert.equal((await check(s, [])).alerts.find(x => x.kind === 'bot').markPrice, 100);
+  data.markPriceUpdateTime = time - 16*60_000;
+  assert.deepEqual((await check(s, [])).assessedKeys, ['position:p1']);
+  data.markPriceUpdateTime = time;
+  data.symbol = 'BTC_USDT_PERP';
+  assert.deepEqual((await check(s, [])).assessedKeys, ['position:p1']);
+});

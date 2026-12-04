@@ -37,7 +37,7 @@ async function loadMarks(fetchImpl, now) {
   return marks;
 }
 
-function botMark(bot, envelope, marks) {
+function botMark(bot, envelope, marks, positions, checked) {
   const {detail, wallet} = envelope ?? {};
   if (!detail || wallet.buOrderType !== 'futures_grid' ||
       (detail.buOrderId != null && String(detail.buOrderId) !== bot.botOrderId) ||
@@ -49,7 +49,22 @@ function botMark(bot, envelope, marks) {
     [detail.cateType, detail.buOrderData?.cateType, detail.buOrderData?.gridType, wallet.cateType]
       .some(value => String(value).toLowerCase() === 'inverse');
   if (!inverse && (base !== bot.symbol || !['USD', 'USDC', 'USDT'].includes(quote))) return null;
-  const mark = marks.get(base + '_' + quote + '_PERP');
+  const data = detail.buOrderData ?? {};
+  const pair = base + '_' + quote + '_PERP';
+  const positionId = data.positionId ?? detail.positionId;
+  const linked = typeof positionId === 'string' && positionId ? positions.get(positionId) : null;
+  const declared = [data.symbol, detail.symbol, data.contractSymbol, detail.contractSymbol, linked?.symbol]
+    .filter(symbol => typeof symbol === 'string' && /^[A-Z0-9]+_[A-Z0-9]+_PERP$/.test(symbol));
+  const names = new Set(declared);
+  if (names.size > 1) return null;
+  const instrument = declared[0] ?? pair;
+  // Some inverse envelopes use USD as a display unit. Only explicit evidence
+  // on this order (or its own position ID) may identify a USDT contract.
+  const legacyInverse = inverse && base === 'USD' && instrument === 'USDT_' + quote + '_PERP';
+  if (instrument !== pair && !legacyInverse) return null;
+  let mark = marks.get(instrument);
+  if (!mark && linked?.symbol === instrument) mark = positive(linked.markPrice);
+  if (!mark && fresh(data.markPriceUpdateTime, checked)) mark = positive(data.markPrice);
   return mark ? (inverse ? 1 / mark : mark) : null;
 }
 
@@ -101,18 +116,19 @@ export async function assessPionexLiquidation(snapshot, {fetchImpl = fetch, now 
 
   const accountFresh = fresh(snapshot?.snapshotAt, checked);
   const botFresh = accountFresh && fresh(feed?.snapshotAt, checked);
+  const positionsFresh = accountFresh && fresh(snapshot?.positionsObservedAt, checked);
+  const accountMarks = new Map(), positionIds = new Set();
+  for (const row of positions) {
+    const id = row.positionId;
+    accountMarks.set(id, positionsFresh && !positionIds.has(id) ? row : null);
+    positionIds.add(id);
+  }
   for (const bot of bots) {
     const id = bot.botOrderId;
-    assess(bot, 'bot', id, botFresh ? botMark(bot, details.get(id), marks) : null);
+    assess(bot, 'bot', id, botFresh ? botMark(bot, details.get(id), marks, accountMarks, checked) : null);
   }
-  const positionIds = new Set(), duplicateIds = new Set();
-  for (const {positionId} of positions) {
-    if (positionIds.has(positionId)) duplicateIds.add(positionId);
-    positionIds.add(positionId);
-  }
-  const positionsFresh = accountFresh && fresh(snapshot?.positionsObservedAt, checked);
   for (const row of positions) {
-    assess(row, 'position', row.positionId, positionsFresh && !duplicateIds.has(row.positionId) ? positive(row.markPrice) : null);
+    assess(row, 'position', row.positionId, accountMarks.get(row.positionId) ? positive(row.markPrice) : null);
   }
   const emptyFeed = feed?.apiRows === 0 && bots.length === 0;
   const coverageComplete = unknownCount === 0 && botFresh && positionsFresh &&
