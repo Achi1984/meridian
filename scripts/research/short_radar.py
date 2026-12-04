@@ -12,6 +12,7 @@ from urllib.request import Request, urlopen
 from okx_rejection_paper import read
 from short_radar_comparison import observe as observe_short_comparison
 from short_radar_comparison import next_exit_wake
+import daytrader_tp1_shadow as tp1_shadow
 
 BAR = 900_000
 
@@ -183,7 +184,7 @@ def pressure_from_bars(bars):
 
 
 # Fractions refer to the original BTC quantity. All triggers use sampled exit quotes.
-DAY_FEE = 0.0008
+DAY_FEE = tp1_shadow.FEE
 DAY_NOTIONAL = 100
 DAY_QUOTE_JOURNAL_LIMIT = 512
 
@@ -488,7 +489,28 @@ def market_trend(state, end):
             direction = "long"
     observe_volume_filter(state, end, observations)
     compare_entries(state, end, direction, observations.get("BTC"))
-    daytrader(state.setdefault("daytrader", {}), direction, end)
+    bot = state.setdefault("daytrader", {})
+    old_position = bot.get("position")
+    try:
+        shadow_registered = tp1_shadow.register(bot, int(time.time()*1000))
+        bot.pop("tp1ShadowError", None)
+    except Exception as exc:
+        shadow_registered = False
+        bot["tp1ShadowError"] = type(exc).__name__
+    try:
+        daytrader(bot, direction, end)
+    finally:
+        primary_decision_at = int(time.time()*1000)
+        try:
+            if "tp1ShadowError" not in bot:
+                tp1_shadow.miss_overdue(bot, primary_decision_at)
+        except Exception as exc:
+            bot["tp1ShadowError"] = type(exc).__name__
+    try:
+        if "tp1ShadowError" not in bot:
+            tp1_shadow.after_primary(bot, old_position, shadow_registered, primary_decision_at)
+    except Exception as exc:
+        bot["tp1ShadowError"] = type(exc).__name__
     state["signal"] = active
     if active is False:
         state["enteredThisEpisode"] = False
@@ -614,6 +636,14 @@ def report(previous):
     return result
 
 
+def observe_tp1_shadow(result):
+    bot = result.get("marketTrend", {}).get("daytrader", {})
+    try:
+        tp1_shadow.observe(bot, short_comparison_book)
+    except Exception as exc:
+        bot["tp1ShadowError"] = type(exc).__name__
+
+
 if __name__ == "__main__":
     path = Path("prior.json")
     previous = json.loads(path.read_text()) if path.exists() else {}
@@ -621,6 +651,15 @@ if __name__ == "__main__":
         wake = next_exit_wake(previous.get("shortComparison", {}),
                               int(sys.argv[2]), int(sys.argv[3]))
         print("" if wake is None else wake)
+        sys.exit(0)
+    if len(sys.argv) == 4 and sys.argv[1] == "--next-shadow-wake":
+        study = previous.get("marketTrend", {}).get("daytrader", {}).get("tp1ShadowStudy", {})
+        wake = tp1_shadow.next_wake(study, int(sys.argv[2]), int(sys.argv[3]))
+        print("" if wake is None else wake)
+        sys.exit(0)
+    if sys.argv[1:] == ["--shadow-exits-only"]:
+        observe_tp1_shadow(previous)
+        print(json.dumps(previous, allow_nan=False))
         sys.exit(0)
     if sys.argv[1:] == ["--comparison-exits-only"]:
         result = dict(previous)
