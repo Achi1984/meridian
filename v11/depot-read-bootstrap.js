@@ -115,7 +115,7 @@ function mountAccountPanels(doc,root,access,now,refresh){
   card.append(el('h1','Gesamtvermögen'),value,note);
   command.prepend(card);command.classList.add('accounts-only');
   const chart=mountCommandChart(card,value,note,access,now);
-  const liquidationWarning=mountPionexLiquidationWarning(doc,doc.getElementById('app-main')||command,now);
+  const liquidationWarning=mountPionexLiquidationWarning(doc,doc.getElementById('view-bots')||command,now);
   const sourceDetails=command.querySelector('.command-source-details');
   const context=command.querySelector('.command-context-details');
   const botOverview=command.querySelector('[aria-labelledby="command-bots-heading"]');
