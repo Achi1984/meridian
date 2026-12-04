@@ -84,3 +84,27 @@ test('duplicate closed identities are marked ambiguous and excluded from executi
   assert.ok(result.ambiguous.some(row => row.source === 'paper' && row.bar === 1796001300000));
   assert.ok(result.ambiguous.some(row => row.source === 'demo' && row.bar === 1796001300000));
 });
+
+test('a venue-filled entry stays open until a closing receipt exists', () => {
+  const snapshot = structuredClone(evidence);
+  const entry = snapshot.demo.find(row => row.frame === '15m');
+  entry.state = 'filled';
+  const result = reconcileOkxFib15m(snapshot);
+  assert.deepEqual(result.openOrReservedDemos, [{bar: entry.bar, side: entry.side, state: 'filled'}]);
+  assert.equal(result.counts.matchedClosed, 1);
+});
+
+test('each normalized return uses its own PnL and an unknown paper net remains unknown', () => {
+  const snapshot = structuredClone(evidence);
+  const paper = snapshot.paper.find(row => row.frame === '15m');
+  const pair = () => reconcileOkxFib15m(snapshot).matchedClosed.find(row => row.bar === paper.bar);
+  assert.equal(pair().quantityNormalization.paperNormalizedNetPct,
+    Number(paper.net) / (Number(paper.entry) * Number(snapshot.valuation.sizeBTC)) * 100);
+  for (const missing of [null, '', ' ']) {
+    paper.net = missing;
+    const row = pair();
+    assert.equal(row.paper.netBasis, null);
+    assert.equal(row.deltas.totalDeltaUSDC, null);
+    assert.equal(row.quantityNormalization.paperNormalizedNetPct, null);
+  }
+});

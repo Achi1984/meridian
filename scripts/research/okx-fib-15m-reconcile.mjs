@@ -24,16 +24,11 @@ function finitePositive(value) {
   return Number.isFinite(number) && number > 0 ? number : null;
 }
 
-function finiteOrNull(value) {
-  const number = Number(value);
-  return Number.isFinite(number) ? number : null;
-}
-
-function quantityNormalization(paperSizeBtc, paperEntry, demo, demoNet) {
+function quantityNormalization(paperSizeBtc, paperEntry, paperNet, demo, demoNet) {
   const demoSizeBtc = finitePositive(demo.sizeBTC ?? demo.fillSizeBTC ?? demo.filledSizeBTC);
   const entryFill = finitePositive(demo.fill);
-  const paperNorm = paperSizeBtc !== null && finitePositive(paperEntry) !== null && hasRecordedNumber(demoNet)
-    ? Number(demoNet) / (Number(paperEntry) * paperSizeBtc) * 100 : null;
+  const paperNorm = paperSizeBtc !== null && finitePositive(paperEntry) !== null && hasRecordedNumber(paperNet)
+    ? Number(paperNet) / (Number(paperEntry) * paperSizeBtc) * 100 : null;
 
   if (demoSizeBtc === null) {
     const contracts = demo?.okxEntryFill?.fillSz ?? demo.fillSz ?? null;
@@ -77,7 +72,7 @@ function rowForPair(paper, demo, paperSizeBtc) {
   if (entryFill === null) executionEvidenceMissing.push('demo.fill');
   if (exitFill === null) executionEvidenceMissing.push('demo.exit/okxExitFill.avgPx');
 
-  const paperBasis = finiteOrNull(paper.net);
+  const paperBasis = hasRecordedNumber(paper.net) ? Number(paper.net) : null;
   const demoAfterFees = hasRecordedNumber(demo.afterFees) ? Number(demo.afterFees) : null;
   const demoFunding = hasRecordedNumber(demo.fundingUSDC) ? Number(demo.fundingUSDC) : null;
   const demoNet = hasRecordedNumber(demo.demoNetUSDC) ? Number(demo.demoNetUSDC) : null;
@@ -109,7 +104,7 @@ function rowForPair(paper, demo, paperSizeBtc) {
       fundingDeltaUSDC: demoFunding,
       totalDeltaUSDC: paperBasis !== null && demoNet !== null ? demoNet - paperBasis : null
     },
-    quantityNormalization: quantityNormalization(paperSizeBtc, paper.entry, demo, demoNet),
+    quantityNormalization: quantityNormalization(paperSizeBtc, paper.entry, paperBasis, demo, demoNet),
     executionEvidence: {
       status: executionEvidenceMissing.length ? 'missing' : 'present',
       missing: executionEvidenceMissing
@@ -174,7 +169,7 @@ export function reconcileOkxFib15m(report) {
     .filter(trade => trade.state === 'unfilled' || trade.state === 'rejected')
     .map(trade => ({bar: trade.bar, side: trade.side, state: trade.state, venueCode: trade.venueCode ?? null}));
   const openOrReservedDemos = demoSignals
-    .filter(trade => trade.state === 'open' || trade.state === 'reserved')
+    .filter(trade => ['filled', 'open', 'reserved'].includes(trade.state))
     .map(trade => ({bar: trade.bar, side: trade.side, state: trade.state}));
 
   const missingRequiredCostEvidence = matchedClosed
