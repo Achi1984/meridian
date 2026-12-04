@@ -237,17 +237,22 @@ def report_daytrader(radar):
     }
 
 
-def build_report(fib, radar, revision):
+def build_report(fib, radar, revision, compound=None):
     if not isinstance(revision, str) or not re.fullmatch(r"[0-9a-f]{40}", revision):
         raise ValueError("revision must be a full lowercase 40-character Git SHA")
     if not isinstance(fib, dict) or not isinstance(radar, dict):
         raise ValueError("snapshot inputs must be JSON objects")
-    return {
+    report = {
         "revision": revision,
         "timezone": "Europe/Vienna",
         "fib": report_fib(fib),
         "daytrader": report_daytrader(radar),
     }
+    if compound is not None:
+        if not isinstance(compound, dict):
+            raise ValueError("btc-compound-paper.json must be a JSON object")
+        report["compoundClock"] = {"asOf": compound.get("asOf"), "cursor": compound.get("cursor")}
+    return report
 
 
 def display_number(value):
@@ -290,6 +295,12 @@ def render(report, checked_at=None):
         f"- Datenstand: `{report['revision']}`",
         f"- OKX Fib Demo: {source_clock(report['fib']['coverage']['asOf'], checked_at)}",
         f"- Daytrader Paper: {source_clock(report['daytrader']['coverage']['asOf'], checked_at)}",
+    ]
+    if "compoundClock" in report:
+        clock = report["compoundClock"]
+        lines.append(f"- BTC Short Compounder Paper: {source_clock(clock['asOf'], checked_at)}"
+                     f" · zuletzt verarbeitete Kerze {display_timestamp(clock['cursor'])}")
+    lines += [
         f"- Handelstag: Europe/Vienna; Fib netto in USDC inklusive Funding, "
         "Daytrader realisiert in USDT vor Funding.",
         "- Es werden nur tatsächlich gespeicherte Schluss-/Exit-Ereignisse ausgewiesen. "
@@ -378,6 +389,7 @@ def main():
     parser.add_argument("--revision", required=True, help="Full Git commit SHA of the shared snapshot")
     parser.add_argument("--fib-demo", required=True, help="fib-demo.json from that snapshot")
     parser.add_argument("--short-radar", required=True, help="short-radar.json from that snapshot")
+    parser.add_argument("--btc-compound", help="Optional btc-compound-paper.json from the same snapshot")
     parser.add_argument("--output", help="Markdown output file (default: stdout)")
     parser.add_argument("--checked-at", help="ISO 8601 report time with UTC offset for reproducible ages")
     args = parser.parse_args()
@@ -386,7 +398,10 @@ def main():
                       if args.checked_at else datetime.now(timezone.utc))
         if checked_at.utcoffset() is None:
             raise ValueError("--checked-at requires a UTC offset")
-        report = build_report(json_file(args.fib_demo), json_file(args.short_radar), args.revision)
+        compound = json_file(args.btc_compound) if args.btc_compound else None
+        if args.btc_compound and compound is None:
+            raise ValueError("btc-compound-paper.json must be a JSON object")
+        report = build_report(json_file(args.fib_demo), json_file(args.short_radar), args.revision, compound)
     except (ValueError, argparse.ArgumentTypeError) as exc:
         parser.error(str(exc))
     rendered = render(report, checked_at)
