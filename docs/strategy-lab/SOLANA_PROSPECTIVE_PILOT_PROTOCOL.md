@@ -29,6 +29,13 @@ If a documented source for all exact phase lists is not available, stop at the
 coverage gate, save the bounded probe receipt and report the blocker. Do not
 collect alerts, controls, or quotes from a different universe.
 
+The repository's source inventory independently records that token profiles
+are not exhaustive discovery and that the supported pair fields are snapshots,
+not phase membership (`docs/strategy-lab/memecoin-paper/EVIDENCE_SOURCES.md`,
+candidate discovery row; `docs/strategy-lab/memecoin-paper/source-capabilities.md`,
+DexScreener row). The official API reference is
+`https://docs.dexscreener.com/api/reference`.
+
 ## Pairing rule
 
 For each mint, retain only its earliest source-timestamped Meridian alert.
@@ -61,10 +68,19 @@ that threshold, report coverage and missing evidence only.
 
 ## Manual operation and immutable receipts
 
-Run the standalone research script manually. It makes at most one documented
-token-profile request, with a 10-second timeout and 1 MB response limit. The
+Run the standalone research script manually, for example:
+
+```sh
+python3 scripts/research/solana_phase_pilot.py \
+  --output research/solana-phase-pilot/receipts/solana-phase-pilot-first-observation.json
+```
+
+It makes at most one documented token-profile request, with a 10-second timeout and 1 MB response limit. The
 receipt includes the pinned protocol digest, source URL, request and response
 times, response status/digest or sanitized failure class, and an explicit
-coverage decision. Create receipts exclusively (never overwrite); require
-source and observation times to be contemporaneous. No continuous scheduler
-is part of this protocol.
+coverage decision. Store receipts in
+`research/solana-phase-pilot/receipts/`; each has a content-derived ID.
+Receipt creation is exclusive, rejects duplicate IDs, and requires observation
+times to advance beyond prior receipts. Source and observation times are
+recorded separately; a profile response never establishes phase membership.
+No continuous scheduler is part of this protocol.
