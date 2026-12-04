@@ -37,6 +37,20 @@ class ShadowTest(unittest.TestCase):
         primary(bot, side, BASE+radar.BAR, tp1)
         return bot, bot["tp1ShadowStudy"]["cohorts"][0]
 
+    def test_sampled_stop_gap_uses_remaining_quantity_and_direction(self):
+        for side in ("long", "short"):
+            with self.subTest(side=side):
+                bot, _ = self.seeded(side)
+                pos = bot["position"]
+                stop = pos["stop"]
+                size = pos["quantity"] * pos["remaining"]
+                price = stop - 1 if side == "long" else stop + 1
+                primary(bot, side, BASE+2*radar.BAR, quote(BASE+2*radar.BAR, price, price))
+                tp1, exit_fill = bot["trades"][-1]["fills"]
+                self.assertNotIn("grossStopGapUSDT", tp1)
+                self.assertEqual(exit_fill["activeStopPrice"], stop)
+                self.assertAlmostEqual(exit_fill["grossStopGapUSDT"], size)
+
     def test_legacy_and_initial_registration_do_not_infer_entry(self):
         bot = {}
         primary(bot, "long", BASE, quote(BASE, 100, 100))

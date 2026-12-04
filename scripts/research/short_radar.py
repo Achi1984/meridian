@@ -194,8 +194,11 @@ def day_exit(bot, pos, fraction, price, stamp, reason):
     entry = pos["entry"]
     sign = 1 if pos["side"] == "long" else -1
     pnl = quantity * (sign*(price-entry) - DAY_FEE*(entry+price))
-    pos["fills"].append(dict(at=stamp, price=price, fraction=fraction,
-                             reason=reason, pnlBeforeFundingUSDT=pnl))
+    fill = dict(at=stamp, price=price, fraction=fraction, reason=reason, pnlBeforeFundingUSDT=pnl)
+    if reason == "stop":
+        fill["activeStopPrice"] = pos["stop"]
+        fill["grossStopGapUSDT"] = quantity * sign * (pos["stop"] - price)
+    pos["fills"].append(fill)
     bot["realizedBeforeFundingUSDT"] += pnl
     pos["remaining"] = round(pos["remaining"]-fraction, 8)
     if not pos["remaining"]:
