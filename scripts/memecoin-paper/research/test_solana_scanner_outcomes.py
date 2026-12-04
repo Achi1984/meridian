@@ -38,7 +38,7 @@ class ScannerOutcomeTests(unittest.TestCase):
         first = publication(
             "a" * 40, 1_000_040_000,
             1_000_020,
-            [candidate("signal"), candidate("peer")],
+            [candidate("signal"), candidate("signal"), candidate("peer")],
         )
         duplicate = publication(
             "b" * 40, 1_000_040_100,
@@ -47,6 +47,7 @@ class ScannerOutcomeTests(unittest.TestCase):
         )
         result = analyze([first, duplicate])
         self.assertEqual(result["archive"]["clockValidUniqueSnapshots"], 1)
+        self.assertEqual(result["archive"]["duplicateMintTimes"], 1)
         self.assertEqual(result["firstAlerts"]["distinctMints"], 2)
         signal = next(row for row in result["firstAlerts"]["rows"] if row["mint"] == "signal")
         self.assertEqual(signal["shortlistMints"], ["signal", "peer"])
@@ -73,6 +74,24 @@ class ScannerOutcomeTests(unittest.TestCase):
         self.assertEqual(result["archive"]["rejectedSnapshots"], 2)
         self.assertEqual(result["archive"]["clockValidUniqueSnapshots"], 1)
         self.assertEqual(result["firstAlerts"]["distinctMints"], 0)
+
+    def test_unverified_first_eligible_timestamp_cannot_be_backfilled(self):
+        first = publication(
+            "a" * 40, 1_000_040_000, 1_000_020,
+            [candidate("signal", reasons=["shortHistory"])],
+        )
+        unverified_alert = publication(
+            "b" * 40, 1_000_100_000, 1_000_080,
+            [candidate("signal")], observed_at=None,
+        )
+        unverified_alert["snapshot"]["observedAt"] = None
+        later = publication(
+            "c" * 40, 1_000_160_000, 1_000_140,
+            [candidate("signal")],
+        )
+        result = analyze([first, unverified_alert, later])
+        self.assertEqual(result["firstAlerts"]["distinctMints"], 0)
+        self.assertEqual(result["firstObservations"]["unverifiedAlertMints"], 1)
 
     def test_first_alert_and_price_only_measure_are_not_claimed_as_forward_edge(self):
         result = analyze([publication(
@@ -144,6 +163,35 @@ class ScannerOutcomeTests(unittest.TestCase):
             self.assertEqual(len(rows), 2)
             self.assertEqual(
                 [row["snapshot"]["asOf"] for row in rows], [1_000_020, 1_000_080])
+
+    def test_legacy_reader_checks_prior_versions_but_returns_pinned_final(self):
+        with TemporaryDirectory() as temp:
+            repo = Path(temp)
+            def git(*args, env=None):
+                return subprocess.check_output(
+                    ["git", "-C", str(repo), *args], env=env).decode().strip()
+
+            git("init", "-q")
+            git("config", "user.name", "Test")
+            git("config", "user.email", "test@example.com")
+            path = repo / "solana-abc-123.json"
+            for index in range(2):
+                path.write_text(json.dumps({
+                    "runId": 123,
+                    "updatedAt": 100 + index,
+                    "accounts": {"A": {"realizedUsdc": index}},
+                }))
+                git("add", path.name)
+                env = {
+                    **os.environ,
+                    "GIT_AUTHOR_DATE": f"@{100 + index} +0000",
+                    "GIT_COMMITTER_DATE": f"@{100 + index} +0000",
+                }
+                git("commit", "-qm", "publish", env=env)
+            revision = git("rev-parse", "HEAD")
+            campaign, = outcomes.read_legacy_campaigns(str(repo), revision)
+            self.assertEqual(campaign["updatedAt"], 101)
+            self.assertEqual(campaign["_archiveVersionCount"], 2)
 
 
 if __name__ == "__main__":

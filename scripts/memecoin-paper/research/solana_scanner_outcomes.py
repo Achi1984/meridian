@@ -101,6 +101,7 @@ def analyze(publications, legacy_campaigns=()):
     duplicate_mint_times = 0
     seen_mint_times = set()
     uncertain_first_mints = set()
+    uncertain_alert_mints = set()
     qualified_mints_any_clock = set()
     accepted_by_commit = {row["commit"] for row in accepted}
     for publication in publications:
@@ -111,6 +112,7 @@ def analyze(publications, legacy_campaigns=()):
         snapshot = publication["snapshot"]
         as_of = snapshot["asOf"]
         clock_valid = publication["commit"] in accepted_by_commit
+        unique_candidates = []
         for candidate in snapshot["candidates"]:
             if _candidate_is_alert(candidate):
                 qualified_mints_any_clock.add(candidate["mint"])
@@ -119,6 +121,7 @@ def analyze(publications, legacy_campaigns=()):
                 duplicate_mint_times += 1
                 continue
             seen_mint_times.add(key)
+            unique_candidates.append(candidate)
             previously_seen = candidate["mint"] in first_seen
             first_seen.setdefault(candidate["mint"], {
                 "asOf": as_of,
@@ -130,14 +133,19 @@ def analyze(publications, legacy_campaigns=()):
             if not clock_valid:
                 if not previously_seen:
                     uncertain_first_mints.add(candidate["mint"])
+                if _candidate_is_alert(candidate) and candidate["mint"] not in first_alerts:
+                    uncertain_alert_mints.add(candidate["mint"])
                 continue
+        if not clock_valid:
+            continue
+        shortlist = [row for row in unique_candidates if _candidate_is_alert(row)]
+        shortlist_mints = [row["mint"] for row in shortlist]
+        for candidate in unique_candidates:
             if (candidate["mint"] in uncertain_first_mints
+                    or candidate["mint"] in uncertain_alert_mints
                     or not _candidate_is_alert(candidate)
                     or candidate["mint"] in first_alerts):
                 continue
-            shortlist = [row for row in snapshot["candidates"]
-                         if _candidate_is_alert(row)]
-            shortlist_mints = list(dict.fromkeys(row.get("mint") for row in shortlist))
             first_alerts[candidate["mint"]] = {
                 "mint": candidate["mint"],
                 "symbol": candidate.get("symbol"),
@@ -193,6 +201,12 @@ def analyze(publications, legacy_campaigns=()):
                     for label, account in sorted((campaign.get("accounts") or {}).items())]
     legacy = {
         "campaignRuns": len(campaigns),
+        "campaignFileVersions": sum(
+            campaign.get("_archiveVersionCount", 1) for campaign in campaigns),
+        "versionsByRunId": [{
+            "runId": campaign.get("runId"),
+            "versions": campaign.get("_archiveVersionCount", 1),
+        } for campaign in campaigns],
         "accountSnapshots": len(account_rows),
         "missingExitQuotesAcrossCounterfactualAccounts": sum(
             account.get("missingExitQuotes", 0) for _, _, account in account_rows),
@@ -234,11 +248,14 @@ def analyze(publications, legacy_campaigns=()):
             "unqualifiedAtFirstObservation": sum(
                 not row["alert"] and row["clockVerified"] for row in first_seen.values()),
             "unverifiedFirstObservationMints": len(uncertain_first_mints),
+            "unverifiedAlertMints": len(uncertain_alert_mints),
             "unverifiedQualifiedFirstObservations": sum(
                 row["alert"] and not row["clockVerified"] for row in first_seen.values()),
             "qualifiedMintsObservedAtAnyClock": len(qualified_mints_any_clock),
             "qualifiedMintsExcludedForUnverifiedFirstObservation": len(
                 qualified_mints_any_clock & uncertain_first_mints),
+            "qualifiedMintsExcludedForUnverifiedAlertTimestamp": len(
+                qualified_mints_any_clock & uncertain_alert_mints),
         },
         "firstAlerts": {
             "distinctMints": len(alerts),
@@ -291,7 +308,17 @@ def read_legacy_campaigns(repo, revision):
     campaigns = []
     for path in paths:
         if re.fullmatch(re.escape(LEGACY_PREFIX) + r"\d+\.json", path):
-            campaigns.append(_json_at(repo, revision, path))
+            commits = _git(repo, "log", "--first-parent", "--format=%H",
+                           revision, "--", path).decode().splitlines()
+            if not commits:
+                raise ValueError(f"campaign file has no history: {path}")
+            versions = [_json_at(repo, commit, path) for commit in commits]
+            run_id = int(path[len(LEGACY_PREFIX):-5])
+            if any(row.get("runId") != run_id for row in versions):
+                raise ValueError(f"campaign file/run ID mismatch: {path}")
+            latest = versions[0]
+            latest["_archiveVersionCount"] = len(versions)
+            campaigns.append(latest)
     return sorted(campaigns, key=lambda campaign: campaign.get("runId", 0))
 
 

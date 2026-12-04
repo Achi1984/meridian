@@ -6,6 +6,11 @@ promote a strategy or infer performance from the legacy `solana-abc` campaign
 accounts. This is an offline audit; it makes no orders, runtime changes, or
 risk changes.
 
+No Solana workflow or focus-strategy file was changed. The GitHub Actions
+workflow state was independently checked at review time: `solana-af-dashboard`,
+`solana-paper-dashboard`, `solana-new-pools-paper`, `solana-scanner-live`, and
+`solana-meme-paper-bot` were all `disabled_manually`.
+
 ## Reproduction and evidence boundary
 
 The audit is pinned to `Achi1984/meridian` commit
@@ -13,7 +18,9 @@ The audit is pinned to `Achi1984/meridian` commit
 `paper-dashboard-data` revision. Its first-parent history contains the
 `solana-scanner-live.json` versions published from 2026-11-23 21:35:55 UTC
 through 2026-12-03 19:33:32 UTC. The pinned checkout includes the resulting
-snapshot history and seven legacy campaign account files.
+snapshot history and seven legacy campaign account files. All 18 immutable
+versions of those seven campaign files were checked for run-ID consistency;
+only each file's pinned final version is included in the campaign totals.
 
 When that commit is already present in the local repository object store, run:
 
@@ -54,6 +61,7 @@ contract.
 | Distinct mints first seen | 1,551 |
 | First observations with a valid clock | 1,503 |
 | First observations without a valid clock | 48 |
+| Mints qualified at their first clock-valid observation | 23 |
 | Mints qualified at some point in the archive | 37 |
 | Qualified mints excluded because their first observation was unverified | 10 |
 | Distinct first eligible alerts after the clock gate | 27 |
@@ -62,9 +70,12 @@ contract.
 
 The 27 first eligible alerts were distributed across these UTC dates: Nov 26
 (4), Nov 27 (2), Nov 28 (2), Nov 29 (4), Nov 30 (6), Dec 1 (3), Dec 2 (3), and
-Dec 3 (3). “First eligible alert” means the first valid contemporaneous
-snapshot with an empty `reasons` list; it does not promote later archive data
-back into an earlier observation. Comparisons are the other candidates in
+Dec 3 (3). Four of the 27 first eligible alerts became qualified after an
+earlier clock-valid, unqualified observation; their alert times are the later
+qualified observations, not backdated first sightings. “First eligible alert”
+means the first valid contemporaneous snapshot with an empty `reasons` list;
+it does not promote later archive data back into an earlier observation.
+Comparisons are the other candidates in
 that exact snapshot's qualified shortlist, not a separately randomized control
 arm.
 
@@ -100,21 +111,23 @@ capital, and does not infer a maximum simultaneous position count.
 ## Legacy `solana-abc` campaign accounts — kept separate
 
 The seven pinned campaign files contain 36 counterfactual account summaries.
+They have 18 immutable file versions in total: 3 for run 45185444796, 5 for
+45210142704, and 2 for each of the other five runs.
 They are not scanner alerts, are not joined to scanner mints, and cannot
 estimate scanner incremental edge. Across those account summaries there are
 230 missing exit quotes and 38 open-position rows. The last archived account
 cash-if-open-positions-were-worth-zero values span 770.618715–1,054.950581
 USDC; account arms are parallel counterfactuals and must not be summed.
 
-| Run ID | Missing exit quotes across arms | Open-position rows | Realized without best mint, min–max USDC | Cash if open positions worth zero, min–max USDC |
-|---:|---:|---:|---:|---:|
-| 45185444796 | 38 | 7 | -183.117469 to 24.328139 | 770.618715 to 1,018.305018 |
-| 45210142704 | 21 | 3 | -51.665776 to -21.047957 | 940.943863 to 970.201803 |
-| 45433341029 | 0 | 0 | -104.401428 to -43.766005 | 910.528869 to 959.968759 |
-| 45470459543 | 60 | 11 | -75.917339 to -15.195196 | 897.372911 to 990.007566 |
-| 45580409598 | 15 | 3 | -69.954343 to -27.887988 | 912.401826 to 975.045586 |
-| 45702565197 | 0 | 0 | -18.947902 to 34.260666 | 984.570062 to 1,054.950581 |
-| 45791830345 | 96 | 14 | -38.126436 to 5.652586 | 913.231776 to 982.047036 |
+| Run ID | File versions | Missing exit quotes across arms | Open-position rows | Realized without best mint, min–max USDC | Cash if open positions worth zero, min–max USDC |
+|---:|---:|---:|---:|---:|---:|
+| 45185444796 | 3 | 38 | 7 | -183.117469 to 24.328139 | 770.618715 to 1,018.305018 |
+| 45210142704 | 5 | 21 | 3 | -51.665776 to -21.047957 | 940.943863 to 970.201803 |
+| 45433341029 | 2 | 0 | 0 | -104.401428 to -43.766005 | 910.528869 to 959.968759 |
+| 45470459543 | 2 | 60 | 11 | -75.917339 to -15.195196 | 897.372911 to 990.007566 |
+| 45580409598 | 2 | 15 | 3 | -69.954343 to -27.887988 | 912.401826 to 975.045586 |
+| 45702565197 | 2 | 0 | 0 | -18.947902 to 34.260666 | 984.570062 to 1,054.950581 |
+| 45791830345 | 2 | 96 | 14 | -38.126436 to 5.652586 | 913.231776 to 982.047036 |
 
 Best-mint exclusion is present only as these account-level realized summaries;
 it is not a scanner-cohort outcome. Missing exit quotes remain unresolved, not
