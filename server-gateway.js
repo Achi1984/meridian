@@ -1,3 +1,4 @@
+import {liquidationPushRoute} from './pionex-liquidation-push.js';
 import {createFibClock, companionSchedules} from './okx-fib-clock.mjs';
 import {confirmMultiTerms} from './pionex-multi-confirmation.js';
 import {commandHistory} from './command-history.js';
@@ -744,6 +745,10 @@ const server=http.createServer(async(req,res)=>{
     }
     if(isProtected(u.pathname)&&!authorizedRead(req)){
       return writeJson(res,401,{error:"read_token_required"},origin||"");
+    }
+    if(u.pathname.startsWith("/api/private/liquidation-push/")){
+      const [code,body]=await liquidationPushRoute(req,u.pathname,pool(),readJsonBody);
+      return writeJson(res,code,body,origin||"");
     }
     if(req.method==="GET"&&u.pathname==="/api/private/paper-execution-audit-v2"){
       if(!pool())return writeJson(res,503,{error:"paper_audit_database_unavailable"},origin||"");
