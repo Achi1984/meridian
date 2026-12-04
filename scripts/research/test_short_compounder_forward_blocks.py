@@ -77,6 +77,19 @@ class ForwardBlocksTest(unittest.TestCase):
         self.assertEqual(r["total"]["trades"], 1)
         self.assertEqual(r["duplicatesAndInvalid"], 4)
 
+    def test_same_entry_with_conflicting_fills_is_excluded_in_both_orders(self):
+        a = trade(MON + H, MON + 2 * H, 5, 5)
+        b = trade(MON + H, MON + 3 * H, -2, -2)
+        for rows in ([a, b], [b, a]):
+            r = m.build_report(journal(rows))
+            self.assertEqual((r["status"], r["total"]["trades"], r["duplicatesAndInvalid"]), ("PARTIAL", 0, 2))
+
+    def test_invalid_containers(self):
+        self.assertEqual(m.build_report({"bots": ["Short"]})["status"], "INSUFFICIENT")
+        r = journal([])
+        r["bots"]["Short"]["compound"] = "missing"
+        self.assertEqual(m.build_report(r)["status"], "PARTIAL")
+
     def test_out_of_order_journal_is_sorted_and_flagged(self):
         rows = [trade(MON + 5 * H, MON + 9 * H, -2, -1), trade(MON + H, MON + 2 * H, 3, 1)]
         r = m.build_report(journal(rows))
