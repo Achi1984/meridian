@@ -20,6 +20,8 @@ class LiquidityAccountTest(unittest.TestCase):
         fills = self.book.observe('mint', SIZE*9//10, 220)
         self.assertEqual({e['netRaw'] for e in fills}, {-SIZE//10-2*FEE})
         self.assertEqual(len(self.book.observe('mint', SIZE, 700)), 2)
+        self.assertTrue(all((e['signalAt'], e['signalBidRaw'], e['quoteDelaySeconds'])
+                            == (160, SIZE*8//10, 60) for e in fills))
         stats = self.book.summary()
         self.assertFalse(self.book.active('mint'))
         self.assertEqual(stats['liquidity']['netUsdc'], -2.1)
@@ -42,6 +44,17 @@ class LiquidityAccountTest(unittest.TestCase):
         fills = self.book.observe('mint', SIZE, 180)
         self.assertEqual(len(fills), 2)
         self.assertTrue(all(e['reason']=='twoMissingRoutes' for e in fills))
+        self.assertTrue(all(e['signalBidRaw'] is None and e['quoteDelaySeconds'] == 40
+                            for e in fills))
+
+    def test_timed_exit_remains_first_signal_during_quote_gap(self):
+        self.enter()
+        for at in (699, 710):
+            self.book.observe('mint', None, at, no_route=True)
+        for event in self.book.observe('mint', None, 821):
+            self.assertEqual((event['reason'], event['signalAt'], event['waitedSeconds']),
+                             ('time', 700, 121))
+            self.assertIsNone(event['creditRaw'])
 
     def test_expiry_never_credits_a_late_quote(self):
         self.enter()
