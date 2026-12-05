@@ -21,6 +21,8 @@ class Position:
     signal: str | None = None
     sale_unavailable: bool = False
     expired: bool = False
+    signal_at: float | None = None
+    signal_bid: int | None = None
 
 
 class Account:
@@ -66,8 +68,8 @@ def positive_raw(value):
 
 
 class Book:
-    def __init__(self):
-        self.accounts = {arm: Account() for arm in ARMS}
+    def __init__(self, arms=ARMS):
+        self.accounts = {arm: Account() for arm in arms}
         self.seen = set()
 
     def active(self, mint):
@@ -114,7 +116,10 @@ class Book:
             if age > 720:
                 p.mark = None
                 p.expired = True
-                events.append(dict(event='unresolved', **event, reason=p.signal or 'time'))
+                signal_at = p.signal_at if p.signal else p.opened + 600
+                events.append(dict(event='unresolved', **event, reason=p.signal or 'time',
+                                   signalAt=signal_at, signalBidRaw=p.signal_bid,
+                                   waitedSeconds=at-signal_at, creditRaw=None, netRaw=None))
             elif bid is None:
                 p.mark = None
                 p.missing_routes = p.missing_routes + 1 if no_route else 0
@@ -122,10 +127,12 @@ class Book:
                 if (p.signal or age >= 600) and not p.sale_unavailable:
                     p.sale_unavailable = True
                     a.sales_unavailable += 1
-                if arm in GUARDED and not p.signal and p.missing_routes >= 2:
+                if arm in GUARDED and not p.signal and age < 600 and p.missing_routes >= 2:
                     p.signal = 'twoMissingRoutes'
+                    p.signal_at = at
                     events.append(dict(event='exitSignal', **event, reason=p.signal))
             elif p.signal or age >= 600:
+                signal_at = p.signal_at if p.signal else p.opened + 600
                 credit = bid - FEE
                 net = credit - SIZE - FEE
                 a.cash += credit
@@ -133,7 +140,9 @@ class Book:
                 a.closed += 1
                 del a.positions[mint]
                 events.append(dict(event='exit', **event, reason=p.signal or 'time',
-                                   bidRaw=bid, creditRaw=credit, netRaw=net))
+                                   bidRaw=bid, creditRaw=credit, netRaw=net,
+                                   signalAt=signal_at, signalBidRaw=p.signal_bid,
+                                   quoteDelaySeconds=at-signal_at))
             else:
                 p.mark = bid - FEE
                 net = bid - SIZE - 2*FEE
@@ -146,6 +155,7 @@ class Book:
                 p.previous_bid = bid
                 p.missing_routes = 0
                 if p.signal:
+                    p.signal_at, p.signal_bid = at, bid
                     events.append(dict(event='exitSignal', **event, reason=p.signal, bidRaw=bid))
             a.record_drawdown()
         return events
