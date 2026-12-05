@@ -75,6 +75,8 @@ def sample(end, fetch, warn=None):
         first = (token.get('firstPool') or {}).get('createdAt')
         if first and 0 <= end-timestamp(first) <= 86400:
             row.update(symbol=token.get('symbol'), firstPoolAt=first, discoverySources=sorted(sources[mint]))
+            row.update(marketCapUsd=token.get('mcap'), graduatedAt=token.get('graduatedAt'),
+                       bondingCurve=token.get('bondingCurve'))
             eligible.append(row)
     return eligible
 
