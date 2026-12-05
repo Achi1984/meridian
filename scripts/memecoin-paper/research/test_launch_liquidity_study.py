@@ -46,6 +46,46 @@ class MatchedStudyTest(unittest.TestCase):
             self.assertAlmostEqual(s['buyer']['realizedNetUsdc'], 4.9)
             self.assertAlmostEqual(s['combined']['realizedNetUsdc'], -5.1)
 
+
+    def test_wait_control_and_buyer_share_first_eligible_quote(self):
+        for status in ('pass', 'reject', 'unknown'):
+            with self.subTest(status=status), TemporaryDirectory() as tmp:
+                clock = [180]
+                assessments, buys = [], []
+                row = dict(mint='m', pool='p', created='1970-01-01T00:00:00Z',
+                           buys=9, sells=3)
+
+                def sleep(seconds):
+                    clock[0] += seconds
+
+                def quote(src, dst, qty):
+                    if dst == WSOL:
+                        return 1
+                    if src == USDC:
+                        buys.append(clock[0])
+                        return clock[0]
+                    return SIZE
+
+                def evidence(row, read, at):
+                    assessments.append(at)
+                    return dict(status=status if at >= 300 else 'unknown')
+
+                report = Path(tmp)/'summary.json'
+                log = io.StringIO()
+                run(report, log, discover=lambda _: [row], buyers=evidence,
+                    quote=quote, now=lambda: clock[0], sleep=sleep)
+                self.assertEqual(assessments, [180, 300])
+                self.assertEqual(buys, [180, 300])
+                events = [json.loads(line) for line in log.getvalue().splitlines()]
+                paired = [e for e in events if e.get('phase') == 'afterFiveMinutes'
+                          and e['event'] == 'entry']
+                self.assertTrue(all(e['at'] == 300 and e['qty'] == 300 for e in paired))
+                self.assertEqual([e['arm'] for e in paired],
+                                 ['baseline', 'buyer'] if status == 'pass' else ['baseline'])
+                accounts = json.loads(report.read_text())['afterFiveMinutes']['accounts']
+                self.assertEqual(accounts['baseline']['closed'], 1)
+                self.assertEqual(accounts['buyer']['closed'], int(status == 'pass'))
+
     def test_all_arms_skip_and_later_peak_is_observed_without_a_fill(self):
         clock = [0]
         def sleep(seconds):

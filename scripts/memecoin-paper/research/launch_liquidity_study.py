@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import time
 
-from buyer_evidence import buyer_evidence
+from buyer_evidence import WINDOW, buyer_evidence, timestamp
 from liquidity_accounts import Book
 from meme_paper_account import FEE, UNIT
 from new_pool_watch import SIZE, USDC, WSOL, get, quote as raydium_quote, spot_quote
@@ -18,9 +18,13 @@ NO_ROUTE = {'NO_ROUTES_FOUND', 'COULD_NOT_FIND_ANY_ROUTE', 'TOKEN_NOT_TRADABLE'}
 def run(report, log, *, discover=scan, buyers=buyer_evidence, read=get,
         quote=spot_quote, alternate=raydium_quote, now=time.time, sleep=time.sleep):
     book = Book()
-    watch, selected, sizes = {}, {}, {}
-    counts = Counter()
+    delayed = Book(('baseline', 'buyer'))
+    watch, selected, pending = {}, {}, {}
+    positions = []
     paths = {}
+    delayed_counts = Counter()
+    timing = Counter()
+    counts = Counter()
 
     def event(kind, **fields):
         print(json.dumps(dict(event=kind, at=now(), **fields)), file=log, flush=True)
@@ -32,7 +36,9 @@ def run(report, log, *, discover=scan, buyers=buyer_evidence, read=get,
     def save():
         result = dict(mode='paper', unit='USDC', quoteProvider=provider,
                       selected=len(selected), evidence=dict(counts), accounts=book.summary(),
-                      candidatePaths=paths)
+                      candidatePaths=paths,
+                      afterFiveMinutes=dict(evidence=dict(delayed_counts), timing=dict(timing),
+                                            accounts=delayed.summary()))
         Path(report).write_text(json.dumps(result, indent=2)+'\n')
 
     provider = 'Jupiter'
@@ -74,58 +80,99 @@ def run(report, log, *, discover=scan, buyers=buyer_evidence, read=get,
         save()
         raise RuntimeError('No successful discovery response')
 
-    for mint, row in selected.items():
-        evidence = buyers(row, read, now())
+    def entry(mint, row, books):
+        observed = now()
+        evidence = buyers(row, read, observed)
+        phases = [phase for phase, _ in books]
+        discovery = 'discovery' in phases
         path = paths[mint]
-        path['buyerStatus'] = evidence['status']
-        counts[evidence['status']] += 1
-        event('buyerEvidence', mint=mint, pool=row['pool'], created=row['created'], **evidence)
+        if discovery:
+            path['buyerStatus'] = evidence['status']
+        for phase in phases:
+            counter = counts if phase == 'discovery' else delayed_counts
+            counter[evidence['status']] += 1
+        event('buyerEvidence', mint=mint, pool=row['pool'], created=row['created'],
+              phases=phases, assessedAt=observed, **evidence)
         try:
             qty = quote(USDC, mint, SIZE)
             bid = quote(mint, USDC, qty)
         except ERRORS as exc:
-            path['entryQuoteUnavailable'] = True
-            counts['entryQuoteUnavailable'] += 1
-            event('entryQuoteUnavailable', mint=mint, **provider_error_fields(exc))
-            continue
-        quoted_at = now()
-        decisions = book.enter(mint, qty, bid, evidence['status'], quoted_at)
-        record(decisions)
-        path['arms'] = {d['arm']: d.get('reason', d['event']) for d in decisions}
-        path['entryQuoteAt'] = quoted_at
-        path['qty'] = qty
-        if qty <= 0 or bid <= 0:
-            continue
-        path.update(observedQuotes=1, bestNetUsdc=(bid-SIZE-2*FEE)/UNIT,
-                    bestAt=quoted_at, lastQuoteAt=quoted_at)
-        sizes[mint] = qty
+            if discovery:
+                path['entryQuoteUnavailable'] = True
+            for phase in phases:
+                counter = counts if phase == 'discovery' else delayed_counts
+                counter['entryQuoteUnavailable'] += 1
+            event('entryQuoteUnavailable', mint=mint, phases=phases, **provider_error_fields(exc))
+            return
+        received = now()
+        for phase, ledger in books:
+            events = ledger.enter(mint, qty, bid, evidence['status'], received)
+            record(dict(item, phase=phase) for item in events)
+            if phase == 'discovery':
+                path['arms'] = {e['arm']: e.get('reason', e['event']) for e in events}
+                path.update(entryQuoteAt=received, qty=qty)
+                if qty > 0 and bid > 0:
+                    path.update(observedQuotes=1, bestNetUsdc=(bid-SIZE-2*FEE)/UNIT,
+                                bestAt=received, lastQuoteAt=received)
+            if ledger.active(mint) or (phase == 'discovery' and path['observedQuotes']):
+                positions.append((phase, ledger, mint, qty))
 
-    def watching(mint):
-        return now() < paths[mint]['entryQuoteAt'] + OBSERVATION_SECONDS
+    for mint, row in selected.items():
+        books = [('discovery', book)]
+        try:
+            due = timestamp(row['created']) + WINDOW
+        except (ValueError, TypeError, AttributeError, OverflowError):
+            event('delayedEntryUnavailable', mint=mint, reason='invalidCreationTime')
+            delayed_counts['invalidCreationTime'] += 1
+        else:
+            if now() >= due:
+                timing['alreadyMature'] += 1
+                books.append(('afterFiveMinutes', delayed))
+            else:
+                timing['deferred'] += 1
+                pending[mint] = due
+        entry(mint, row, books)
 
-    while any(book.active(mint) or watching(mint) for mint in sizes):
+    def watching(phase, mint, at):
+        path = paths[mint]
+        return (phase == 'discovery' and path['observedQuotes'] > 0
+                and at <= path['entryQuoteAt'] + OBSERVATION_SECONDS)
+
+    while pending or any(ledger.active(mint) or (phase == 'discovery' and
+                         now() < paths[mint]['entryQuoteAt'] + OBSERVATION_SECONDS)
+                         for phase, ledger, mint, _ in positions):
         sleep(60)
-        for mint, qty in sizes.items():
-            path = paths[mint]
-            if not book.active(mint) and now() > path['entryQuoteAt'] + OBSERVATION_SECONDS:
+        observations = {}
+        for phase, ledger, mint, qty in positions:
+            if not ledger.active(mint) and not watching(phase, mint, now()):
                 continue
-            no_route = False
-            try:
-                bid = quote(mint, USDC, qty)
-            except ERRORS as exc:
-                bid = None
-                error = provider_error_fields(exc)
-                no_route = error.get('providerErrorCode') in NO_ROUTE
-                event('quoteUnavailable', mint=mint, qty=qty, **error)
-            received = now()
-            if bid is not None and received <= path['entryQuoteAt'] + OBSERVATION_SECONDS:
+            key = mint, qty
+            if key not in observations:
+                no_route = False
+                try:
+                    bid = quote(mint, USDC, qty)
+                except ERRORS as exc:
+                    bid = None
+                    error = provider_error_fields(exc)
+                    no_route = error.get('providerErrorCode') in NO_ROUTE
+                    event('quoteUnavailable', mint=mint, qty=qty, **error)
+                received = now()
+                event('resaleObservation', mint=mint, qty=qty, bidRaw=bid, receivedAt=received)
+                observations[key] = bid, received, no_route
+            bid, received, no_route = observations[key]
+            if bid is not None and watching(phase, mint, received):
+                path = paths[mint]
                 net = (bid-SIZE-2*FEE)/UNIT
                 path['observedQuotes'] += 1
                 path['lastQuoteAt'] = received
                 if net > path['bestNetUsdc']:
                     path.update(bestNetUsdc=net, bestAt=received)
-            event('resaleObservation', mint=mint, qty=qty, bidRaw=bid, receivedAt=received)
-            record(book.observe(mint, bid, received, no_route=no_route))
+            record(dict(item, phase=phase) for item in
+                   ledger.observe(mint, bid, received, no_route=no_route))
+        for mint, due in list(pending.items()):
+            if now() >= due:
+                del pending[mint]
+                entry(mint, selected[mint], [('afterFiveMinutes', delayed)])
     save()
 
 
