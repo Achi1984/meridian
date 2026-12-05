@@ -34,6 +34,26 @@ def phase_signal(row, cutoff):
     return 'unknown', None
 
 
+def quote_failure(exc):
+    failure = dict(error=type(exc).__name__, category='unknown')
+    if isinstance(exc, HTTPError):
+        failure['httpStatus'] = exc.code
+        if exc.code == 429:
+            failure['category'] = 'rateLimited'
+        elif 500 <= exc.code < 600:
+            failure['category'] = 'providerUnavailable'
+        elif exc.code == 400:
+            try:
+                payload = json.loads(exc.read(4096))
+            except ERRORS:
+                payload = None
+            if isinstance(payload, dict) and payload.get('errorCode') == 'NO_ROUTES_FOUND':
+                failure.update(category='noRoute', providerCode='NO_ROUTES_FOUND')
+    elif isinstance(exc, OSError):
+        failure['category'] = 'transportError'
+    return failure
+
+
 def update(state, records, now, quote=spot_quote, clock=time.time, audit=evidence):
     if records and any(record['asOf'] <= state.get('lastScanAt', -1) for record in records):
         records = []
@@ -71,7 +91,7 @@ def update(state, records, now, quote=spot_quote, clock=time.time, audit=evidenc
                 value = quote(src, dst, amount)
                 cache[key] = dict(at=int(clock()), atoms=value)
             except ERRORS as exc:
-                cache[key] = dict(at=int(clock()), error=type(exc).__name__)
+                cache[key] = dict(at=int(clock()), **quote_failure(exc))
         return cache[key]
 
     for record in records:
@@ -106,6 +126,9 @@ def update(state, records, now, quote=spot_quote, clock=time.time, audit=evidenc
         entry['sellProbes'] += 1
         if 'atoms' not in sell:
             entry['failedSells'] += 1
+            counts = entry.setdefault('classifiedSellFailures', {})
+            category = sell['category']
+            counts[category] = counts.get(category, 0) + 1
             continue
         net = sell['atoms'] - 2*FEE
         if 'holderBurn' in entry:
