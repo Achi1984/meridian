@@ -6,10 +6,12 @@ import time
 
 from buyer_evidence import WINDOW, buyer_evidence, timestamp
 from liquidity_accounts import Book
+from meme_paper_account import FEE, UNIT
 from new_pool_watch import SIZE, USDC, WSOL, get, quote as raydium_quote, spot_quote
 from newcomer_research import ERRORS
 from newcomer_wave_pair import provider_error_fields, scan
 
+OBSERVATION_SECONDS = 600
 NO_ROUTE = {'NO_ROUTES_FOUND', 'COULD_NOT_FIND_ANY_ROUTE', 'TOKEN_NOT_TRADABLE'}
 
 
@@ -19,6 +21,7 @@ def run(report, log, *, discover=scan, buyers=buyer_evidence, read=get,
     delayed = Book(('baseline', 'buyer'))
     watch, selected, pending = {}, {}, {}
     positions = []
+    paths = {}
     delayed_counts = Counter()
     timing = Counter()
     counts = Counter()
@@ -33,6 +36,7 @@ def run(report, log, *, discover=scan, buyers=buyer_evidence, read=get,
     def save():
         result = dict(mode='paper', unit='USDC', quoteProvider=provider,
                       selected=len(selected), evidence=dict(counts), accounts=book.summary(),
+                      candidatePaths=paths,
                       afterFiveMinutes=dict(evidence=dict(delayed_counts), timing=dict(timing),
                                             accounts=delayed.summary()))
         Path(report).write_text(json.dumps(result, indent=2)+'\n')
@@ -65,6 +69,8 @@ def run(report, log, *, discover=scan, buyers=buyer_evidence, read=get,
             band = 'strong' if row['buys'] >= 3*row['sells'] else 'moderate'
             if band not in bands and row['mint'] not in selected:
                 selected[row['mint']] = row
+                paths[row['mint']] = dict(firstSelectedAt=now(), pool=row['pool'],
+                                          buyerStatus=None, observedQuotes=0, bestNetUsdc=None)
                 bands.add(band)
         if selected or attempt == 2:
             break
@@ -78,6 +84,10 @@ def run(report, log, *, discover=scan, buyers=buyer_evidence, read=get,
         observed = now()
         evidence = buyers(row, read, observed)
         phases = [phase for phase, _ in books]
+        discovery = 'discovery' in phases
+        path = paths[mint]
+        if discovery:
+            path['buyerStatus'] = evidence['status']
         for phase in phases:
             counter = counts if phase == 'discovery' else delayed_counts
             counter[evidence['status']] += 1
@@ -87,6 +97,8 @@ def run(report, log, *, discover=scan, buyers=buyer_evidence, read=get,
             qty = quote(USDC, mint, SIZE)
             bid = quote(mint, USDC, qty)
         except ERRORS as exc:
+            if discovery:
+                path['entryQuoteUnavailable'] = True
             for phase in phases:
                 counter = counts if phase == 'discovery' else delayed_counts
                 counter['entryQuoteUnavailable'] += 1
@@ -96,7 +108,13 @@ def run(report, log, *, discover=scan, buyers=buyer_evidence, read=get,
         for phase, ledger in books:
             events = ledger.enter(mint, qty, bid, evidence['status'], received)
             record(dict(item, phase=phase) for item in events)
-            if ledger.active(mint):
+            if phase == 'discovery':
+                path['arms'] = {e['arm']: e.get('reason', e['event']) for e in events}
+                path.update(entryQuoteAt=received, qty=qty)
+                if qty > 0 and bid > 0:
+                    path.update(observedQuotes=1, bestNetUsdc=(bid-SIZE-2*FEE)/UNIT,
+                                bestAt=received, lastQuoteAt=received)
+            if ledger.active(mint) or (phase == 'discovery' and path['observedQuotes']):
                 positions.append((phase, ledger, mint, qty))
 
     for mint, row in selected.items():
@@ -115,11 +133,18 @@ def run(report, log, *, discover=scan, buyers=buyer_evidence, read=get,
                 pending[mint] = due
         entry(mint, row, books)
 
-    while pending or any(ledger.active(mint) for _, ledger, mint, _ in positions):
+    def watching(phase, mint, at):
+        path = paths[mint]
+        return (phase == 'discovery' and path['observedQuotes'] > 0
+                and at <= path['entryQuoteAt'] + OBSERVATION_SECONDS)
+
+    while pending or any(ledger.active(mint) or (phase == 'discovery' and
+                         now() < paths[mint]['entryQuoteAt'] + OBSERVATION_SECONDS)
+                         for phase, ledger, mint, _ in positions):
         sleep(60)
         observations = {}
         for phase, ledger, mint, qty in positions:
-            if not ledger.active(mint):
+            if not ledger.active(mint) and not watching(phase, mint, now()):
                 continue
             key = mint, qty
             if key not in observations:
@@ -135,6 +160,13 @@ def run(report, log, *, discover=scan, buyers=buyer_evidence, read=get,
                 event('resaleObservation', mint=mint, qty=qty, bidRaw=bid, receivedAt=received)
                 observations[key] = bid, received, no_route
             bid, received, no_route = observations[key]
+            if bid is not None and watching(phase, mint, received):
+                path = paths[mint]
+                net = (bid-SIZE-2*FEE)/UNIT
+                path['observedQuotes'] += 1
+                path['lastQuoteAt'] = received
+                if net > path['bestNetUsdc']:
+                    path.update(bestNetUsdc=net, bestAt=received)
             record(dict(item, phase=phase) for item in
                    ledger.observe(mint, bid, received, no_route=no_route))
         for mint, due in list(pending.items()):

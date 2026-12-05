@@ -85,3 +85,29 @@ class MatchedStudyTest(unittest.TestCase):
                 accounts = json.loads(report.read_text())['afterFiveMinutes']['accounts']
                 self.assertEqual(accounts['baseline']['closed'], 1)
                 self.assertEqual(accounts['buyer']['closed'], int(status == 'pass'))
+
+    def test_all_arms_skip_and_later_peak_is_observed_without_a_fill(self):
+        clock = [0]
+        def sleep(seconds):
+            clock[0] += seconds
+
+        def quote(src, dst, qty):
+            if dst == WSOL or src == USDC:
+                return 100
+            self.assertEqual(qty, 100)
+            return 18_000_000 if clock[0] == 0 else 28_000_000
+
+        with TemporaryDirectory() as tmp:
+            report = Path(tmp)/'summary.json'
+            row = dict(mint='m', pool='p', created='test', buys=10, sells=2)
+            run(report, io.StringIO(), discover=lambda watch: [row],
+                buyers=lambda *args: dict(status='reject'), quote=quote,
+                now=lambda: clock[0], sleep=sleep)
+            result = json.loads(report.read_text())
+            path = result['candidatePaths']['m']
+            self.assertEqual(path['observedQuotes'], 11)
+            self.assertEqual(path['bestAt'], 60)
+            self.assertEqual(path['lastQuoteAt'], 600)
+            self.assertAlmostEqual(path['bestNetUsdc'], 7.9)
+            self.assertEqual(set(path['arms'].values()), {'entryQuote'})
+            self.assertTrue(all(a['entries'] == 0 for a in result['accounts'].values()))
