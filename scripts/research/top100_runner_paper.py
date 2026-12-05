@@ -10,7 +10,7 @@ from hashlib import sha256
 from pathlib import Path
 
 from top100_runner_shadow import update_shadow
-from top100_runner_audit import reference_close, build_report
+from top100_runner_audit import asset_class, reference_close, build_report
 from okx_eea_spot_depth import Unavailable, consume, display, levels, number, public_row, rehearse
 
 MINUTE = 60_000
@@ -102,6 +102,10 @@ def advance(state, events, now, fetch=books, current=clock, series=None):
             if symbol in positions or any(p["asset"] == event["id"] for p in positions.values()):
                 raise Unavailable("already_held")
             if len(positions) >= 5 or cash < 100:
+                decision["capacityAtSkip"] = dict(slotsFull=len(positions) >= 5, cashBelowBudget=cash < 100,
+                    cashUSDT=display(cash), openPositions=len(positions),
+                    stablecoinPositions=sum(asset_class(p["asset"]) == "usdStablecoin"
+                                            for p in positions.values()))
                 raise Unavailable("portfolio_limit")
             spec, book = fetch(symbol)
             received = current()
