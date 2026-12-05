@@ -79,6 +79,13 @@ def update(state, records, now, quote=spot_quote, clock=time.time, audit=evidenc
             group['hit2x'] += '2' in entry['hitAt']
             low = entry.get('worstNetAtoms')
             group['loss50'] += low is not None and low <= SIZE // 2
+        failures = entry.get('classifiedSellFailures', {})
+        if failures.get('noRoute', 0):
+            state.setdefault('completedNoRouteSignals', []).append(dict(
+                arm=entry['arm'], mint=entry['mint'], signalAt=entry['at'],
+                windowEnd=entry['at'] + DAY, noRouteProbes=failures['noRoute'],
+                sellProbes=entry['sellProbes'], failedSells=entry['failedSells'],
+                everHadSellQuote=entry['bestNetAtoms'] is not None, hitAt=entry['hitAt']))
         del active[key]
 
     decisions = []
