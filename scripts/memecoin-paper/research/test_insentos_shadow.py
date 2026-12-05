@@ -1,5 +1,7 @@
+from io import BytesIO
+from urllib.error import HTTPError
 import unittest
-from insentos_shadow import DAY, FEE, SIZE, USDC, phase_signal, update
+from insentos_shadow import DAY, FEE, SIZE, USDC, quote_failure, phase_signal, update
 
 
 def candidate(mint='mint', **kwargs):
@@ -42,3 +44,32 @@ class ShadowTest(unittest.TestCase):
         update(state, [], DAY+120, missing, lambda: DAY+120)
         for arm in state['completed'].values():
             self.assertEqual((arm['alerts'], arm['withoutSell'], arm['hits']['100']), (1,1,0))
+
+    def test_quote_failure_classification(self):
+        for status, body, expected in [
+            (400, b'{"errorCode":"NO_ROUTES_FOUND"}', 'noRoute'),
+            (400, b'{"error":"unrelated"}', 'unknown'),
+            (400, b'not JSON', 'unknown'),
+            (429, b'', 'rateLimited'),
+            (503, b'{"errorCode":"NO_ROUTES_FOUND"}', 'providerUnavailable'),
+        ]:
+            exc = HTTPError('https://example.invalid', status, '', {}, BytesIO(body))
+            with exc:
+                result = quote_failure(exc)
+            self.assertEqual((result['httpStatus'], result['category']), (status, expected))
+        self.assertEqual(quote_failure(TimeoutError())['category'], 'transportError')
+
+    def test_unclassified_legacy_failures_are_preserved(self):
+        def probe(src, dst, amount):
+            if src == USDC:
+                return 123
+            raise HTTPError('https://example.invalid', 400, '', {},
+                            BytesIO(b'{"errorCode":"NO_ROUTES_FOUND"}'))
+        state = update({}, [candidate()], 120, probe, lambda:120)
+        for signal in state['signals'].values():
+            self.assertEqual(signal.pop('classifiedSellFailures'), {'noRoute':1})
+        update(state, [], 180, probe, lambda:180)
+        for signal in state['signals'].values():
+            self.assertEqual(signal['failedSells'], 2)
+            self.assertEqual(signal['classifiedSellFailures'], {'noRoute':1})
+            self.assertIsNone(signal['bestNetAtoms'])
