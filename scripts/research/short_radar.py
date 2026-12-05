@@ -68,7 +68,17 @@ def book_from_row(row, minimum):
     bid, ask = float(row["bids"][0][0]), float(row["asks"][0][0])
     if not (minimum <= stamp <= received + 2000 and received-stamp <= 10000 and 0 < bid <= ask):
         raise ValueError("no fresh post-detection book")
-    return dict(at=stamp, observedAt=received, bid=bid, ask=ask)
+    quote = dict(at=stamp, observedAt=received, bid=bid, ask=ask)
+    for side in ("bid", "ask"):
+        level = row[side + "s"][0]
+        if len(level) > 1:
+            try:
+                size = float(level[1])
+            except (TypeError, ValueError, OverflowError):
+                continue
+            if isfinite(size) and size >= 0:
+                quote[side + "SizeContracts"] = size
+    return quote
 
 
 def book(symbol, minimum):
@@ -332,6 +342,13 @@ def daytrader(bot, direction, end):
         fill = pos["fills"][-1]
         decision = "exit" if updated is None else "partial_exit"
         reason = fill["reason"]
+        if reason == "stop":
+            side = "bid" if pos["side"] == "long" else "ask"
+            fill["stopQuote"] = dict(decisionBar=end, exchangeAt=quote["at"],
+                                     observedAt=quote["observedAt"], bid=quote["bid"],
+                                     ask=quote["ask"], executableSide=side,
+                                     bestLevelContracts=quote.get(side + "SizeContracts"),
+                                     remainingBTC=pos["quantity"] * fill["fraction"])
     else:
         decision, reason = "hold", None
     daytrader_quote_journal(bot, end, quote, decision, position_id, reason)
