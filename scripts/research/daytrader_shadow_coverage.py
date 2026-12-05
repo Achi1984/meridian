@@ -14,6 +14,7 @@ def summarize(snapshot):
     for window in ("beforeStart", "sinceStart"):
         result[window] = dict(cohorts=0, matched=0, unmatched=0, integrityErrors=0,
                               expected=0, observed=0, missed=0, lastDecisionAt=None,
+                              largestNoObservationBlock=None,
                               primaryRemainders=dict(open=0, closed=0, unknown=0),
                               shadowRemainders=dict(open=0, closed=0, unknown=0))
     for cohort in study["cohorts"]:
@@ -45,6 +46,16 @@ def summarize(snapshot):
         for key in ("observed", "expected", "missed"):
             group[key] += coverage[key]
         for record in coverage["records"]:
+            # Only the producer's explicit no_observation records identify these blocks.
+            if record.get("reason") == "no_observation" and record.get("status") == "missed":
+                count = record["missedCount"]
+                if type(count) is not int or count < 1:
+                    raise ValueError(f"invalid no_observation count: {identity}")
+                largest = group["largestNoObservationBlock"]
+                if largest is None or count > largest["minutes"]:
+                    group["largestNoObservationBlock"] = dict(
+                        cohortId=identity, scheduledAt=record["scheduledAt"],
+                        decisionAt=record["decisionAt"], minutes=count)
             group["lastDecisionAt"] = max(group["lastDecisionAt"] or 0, record["decisionAt"])
     return dict(asOf=snapshot["asOf"], registeredAt=study["registeredAt"], startAt=T0,
                 **result)
