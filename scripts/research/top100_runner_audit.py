@@ -1,5 +1,34 @@
 """Signal-to-book diagnostics. Null fields mean the journal has no comparable evidence."""
+from collections import Counter
 from fractions import Fraction
+
+# Exact CoinGecko asset IDs. A USD trading pair or a price near one is insufficient.
+USD_STABLECOINS = frozenset({
+    "tether", "usd-coin", "usds", "dai", "ripple-usd", "global-dollar", "usd1-wlfi",
+    "paypal-usd", "first-digital-usd", "true-usd", "ethena-usde",
+})
+FLOATING_ASSETS = frozenset({"algorand", "bitcoin", "ethereum", "solana", "ripple",
+                             "cardano", "dogecoin", "avalanche-2", "chainlink"})
+
+
+def asset_class(asset):
+    if asset in USD_STABLECOINS:
+        return "usdStablecoin"
+    if asset in FLOATING_ASSETS:
+        return "floatingAsset"
+    return "unclassified"
+
+
+def signal_mix(rows, positions):
+    summary = {}
+    for category in ("usdStablecoin", "floatingAsset", "unclassified"):
+        group = [r for r in rows if r["assetClass"] == category]
+        skips = Counter(r.get("reason", "unknown") for r in group if r["status"] == "skipped")
+        summary[category] = dict(signals=len(group),
+                                 paperEntries=sum(r["status"] == "paper_entry" for r in group),
+                                 skippedByReason=dict(skips),
+                                 openPositions=sum(asset_class(p["asset"]) == category for p in positions))
+    return summary
 
 
 def reference_close(series, instrument, detected):
@@ -29,7 +58,7 @@ def build_report(state):
         vwap = Fraction(cost)/Fraction(bought) if cost and bought else None
         change = float(100*(vwap/Fraction(ref["closeUSDT"])-1)) if ref and vwap else None
         exit_quote = pos.get("lastExitQuote")
-        rows.append(dict(eventId=identity, **decision, symbolOrMarket=pos.get("symbol") or decision.get("symbol"),
+        rows.append(dict(eventId=identity, **decision, assetClass=asset_class(decision["asset"]), symbolOrMarket=pos.get("symbol") or decision.get("symbol"),
                          executableAt=at, delayMs=at-decision["detectedAt"] if at is not None else None,
                          reference=ref, askVwapUSDT=float(vwap) if vwap else None,
                          changeFromReferencePct=change, fullSizeBuyBase=bought,
@@ -50,4 +79,5 @@ def build_report(state):
                          netRealizedUSDT=pos.get("netPnlUSDT")))
     return dict(asOf=state["asOf"], sourceRevision=state["sourceRevision"],
                 modeledFeeBpsPerSide=state["feeBpsPerSide"], signals=rows,
+                classificationVersion=1, signalMix=signal_mix(rows, state["positions"].values()),
                 timingShadow=state["timingShadow"])
