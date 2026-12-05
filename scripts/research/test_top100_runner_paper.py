@@ -2,6 +2,7 @@ import unittest
 from datetime import datetime, timezone
 from fractions import Fraction
 
+from top100_runner_audit import build_report, reference_close
 from top100_runner_paper import MINUTE, advance
 
 T = 1800000000000
@@ -41,6 +42,31 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual(Fraction(trade["netPnlUSDT"]), Fraction(self.state["cashUSDT"])-1000)
         self.assertEqual(len(self.state["positions"]), 0)
 
+    def test_report_for_cost_skip_and_matched_closed_bar(self):
+        item = signal()
+        end = T - T % (5*MINUTE)
+        series = dict(symbol="ALGO-USDT", exchange="okx", quote="USDT",
+                      bars=[[end-5*MINUTE, 1, 0.8, 1], [end, 1, 4, 1]])
+        self.assertIsNone(reference_close(dict(series, exchange="binance"), "ALGO-USDT", T))
+        advance(self.state, [item], T, fetch=feed(T, bid="0.90"), current=lambda:T,
+                series={"algorand":series})
+        self.state.update(sourceRevision="fixture", feeBpsPerSide="20")
+        row, = build_report(self.state)["signals"]
+        self.assertEqual(row["reason"], "round_trip_cost_above_one_percent")
+        self.assertEqual(row["delayMs"], 0)
+        self.assertEqual(row["changeFromReferencePct"], 25)
+        self.assertIsNone(row["netRealizedUSDT"])
+
+    def test_late_valid_book_reported_without_entry(self):
+        at = T + 15*MINUTE + 100
+        advance(self.state, [signal()], T + 15*MINUTE, fetch=feed(at), current=lambda: at)
+        row = self.state["decisions"][str(T)]
+        self.assertEqual(row["firstExecutableQuote"]["at"], at)
+        self.assertEqual(row["reason"], "outside_entry_window")
+        self.assertEqual(self.state["positions"], {})
+        self.assertIsNone(reference_close(dict(exchange="okx", symbol="ALGO-USDT", quote="USDT",
+                                               bars=[[T, 1, 1, 1]]), "ALGO-USDT", T))
+
     def test_trailing_stop(self):
         self.step(T, [signal()])
         self.step(T+MINUTE, [], bid="1.20")
@@ -49,7 +75,7 @@ class RunnerTest(unittest.TestCase):
 
     def test_expired_signal_and_cost_gate(self):
         self.step(T+16*MINUTE, [signal()])
-        self.assertFalse(self.state["decisions"])
+        self.assertEqual(self.state["decisions"][str(T)]["reason"], "expired_before_check")
         self.step(T+17*MINUTE, [signal(T+17*MINUTE)], bid="0.90")
-        self.assertEqual(next(iter(self.state["decisions"].values()))["reason"],
+        self.assertEqual(self.state["decisions"][str(T+17*MINUTE)]["reason"],
                          "round_trip_cost_above_one_percent")
