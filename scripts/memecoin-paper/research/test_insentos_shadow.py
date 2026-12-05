@@ -73,3 +73,13 @@ class ShadowTest(unittest.TestCase):
             self.assertEqual(signal['failedSells'], 2)
             self.assertEqual(signal['classifiedSellFailures'], {'noRoute':1})
             self.assertIsNone(signal['bestNetAtoms'])
+
+        update(state, [], 240, lambda *args: SIZE, lambda:240)
+        update(state, [], DAY+120, probe, lambda:DAY+120)
+        update(state, [], DAY+130, probe, lambda:DAY+130)
+        rows = state['completedNoRouteSignals']
+        self.assertEqual(len(rows), 2)
+        for row in rows:
+            self.assertEqual((row['mint'], row['noRouteProbes'], row['failedSells'],
+                              row['sellProbes'], row['everHadSellQuote']),
+                             ('mint', 1, 2, 3, True))
