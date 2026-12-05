@@ -4,6 +4,7 @@ from math import isfinite
 from pathlib import Path
 import sys
 import time
+from urllib.error import HTTPError
 
 from meme_paper_account import FEE, SIZE, UNIT
 from new_pool_watch import USDC, spot_quote
@@ -33,6 +34,10 @@ def phase_signal(row, cutoff):
 
 
 def update(state, records, now, quote=spot_quote, clock=time.time):
+    if records and any(record['asOf'] <= state.get('lastScanAt', -1) for record in records):
+        records = []
+    if records:
+        state['lastScanAt'] = max(record['asOf'] for record in records)
     active = state.setdefault('signals', {})
     totals = state.setdefault('completed', {})
     for key, entry in list(active.items()):
@@ -62,16 +67,17 @@ def update(state, records, now, quote=spot_quote, clock=time.time):
     for record in records:
         row = record['row']
         phase, passes = phase_signal(row, record['asOf'])
-        decision = dict(mint=row['mint'], phase=phase, proxyPass=passes,
+        decision = dict(scanAt=record['asOf'], mint=row['mint'], phase=phase, proxyPass=passes,
                         volume5mUsd=row['volume'], marketCapUsd=row.get('marketCapUsd'),
                         baseline=bool(record.get('shortlistRank')), globalFeesPaidSol=None)
         decisions.append(decision)
         for arm, fired in [('meridian', decision['baseline']), ('clipProxy', passes)]:
             key = arm + ':' + row['mint']
-            if not fired or key in active:
+            if not fired or key in active or now - timestamp(row['firstPoolAt']) > DAY:
                 continue
             buy = probe(USDC, row['mint'], SIZE)
-            active[key] = dict(arm=arm, mint=row['mint'], phase=phase, at=now, buy=buy,
+            active[key] = dict(arm=arm, mint=row['mint'], phase=phase, at=now, scanAt=record['asOf'],
+                               entryDelaySeconds=buy['at']-record['asOf'], buy=buy,
                                bestNetAtoms=None, hitAt={}, failedSells=0, sellProbes=0)
             if 'atoms' in buy:
                 active[key]['initialSell'] = probe(row['mint'], USDC, buy['atoms'])
@@ -104,8 +110,16 @@ def main(path):
     def collect(kind, **fields):
         if kind == 'scannerCandidate':
             records.append(fields)
+    def scanner_quote(*args):
+        try:
+            return spot_quote(*args)
+        except HTTPError as exc:
+            if exc.code != 429:
+                raise
+            raise ValueError('rate-limited route') from exc
+
     try:
-        scan(collect, fetch=market_reader(interval=13), ranked_windows_only=True)
+        scan(collect, quote=scanner_quote, fetch=market_reader(interval=13), ranked_windows_only=True)
         state['discoveryError'] = None
     except ERRORS as exc:
         records.clear()
