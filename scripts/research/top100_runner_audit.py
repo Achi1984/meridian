@@ -2,6 +2,8 @@
 from collections import Counter
 from fractions import Fraction
 
+from top100_runner_equity import valuation
+
 # Exact CoinGecko asset IDs. A USD trading pair or a price near one is insufficient.
 USD_STABLECOINS = frozenset({
     "tether", "usd-coin", "usds", "dai", "ripple-usd", "global-dollar", "usd1-wlfi",
@@ -80,4 +82,4 @@ def build_report(state):
     return dict(asOf=state["asOf"], sourceRevision=state["sourceRevision"],
                 modeledFeeBpsPerSide=state["feeBpsPerSide"], signals=rows,
                 classificationVersion=1, signalMix=signal_mix(rows, state["positions"].values()),
-                timingShadow=state["timingShadow"])
+                portfolio=valuation(state), timingShadow=state["timingShadow"])
