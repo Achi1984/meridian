@@ -9,6 +9,8 @@ from fractions import Fraction
 from hashlib import sha256
 from pathlib import Path
 
+from top100_runner_coverage import update_coverage
+from top100_runner_retry import retry_report, update_retry
 from top100_runner_shadow import update_shadow
 from top100_runner_audit import asset_class, reference_close, build_report
 from okx_eea_spot_depth import Unavailable, consume, display, levels, number, public_row, rehearse
@@ -33,8 +35,7 @@ def books(symbol):
     return spec, book
 
 
-def advance(state, events, now, fetch=books, current=clock, series=None):
-    update_shadow(state, now)
+def observe_exits(state, fetch, current):
     positions = state["positions"]
     cash = Fraction(state["cashUSDT"])
     for symbol, pos in list(positions.items()):
@@ -80,6 +81,14 @@ def advance(state, events, now, fetch=books, current=clock, series=None):
                                           else type(exc).__name__)
             pos.setdefault("exitQuoteFailures", []).append(pos["lastExitAttempt"])
 
+    state["cashUSDT"] = display(cash)
+
+
+def advance(state, events, now, fetch=books, current=clock, series=None):
+    update_shadow(state, now)
+    observe_exits(state, fetch, current)
+    positions = state["positions"]
+    cash = Fraction(state["cashUSDT"])
     for event in sorted(events, key=lambda e: (e["detectedAt"], e["eventId"])):
         detected = stamp(event["detectedAt"])
         if (event["type"] != "breakout" or not 1 <= event["rank"] <= 100 or
@@ -153,8 +162,12 @@ def main(folder, revision):
         events.extend(json.loads(gzip.decompress(data)))
     advance(state, events, now, series=manifest["state"]["observations"]["series"])
     update_shadow(state, state["asOf"])
+    update_retry(state, now, books, clock, observe_exits)
+    discovery = json.loads((folder/"spot-discovery.json").read_bytes())
+    coverage = update_coverage(state, manifest["state"], events, now, revision, discovery)
     state["sourceRevision"] = revision
-    (folder/"top100-runner-audit.json").write_text(json.dumps(build_report(state), allow_nan=False)+"\n")
+    (folder/"top100-runner-audit.json").write_text(json.dumps(dict(build_report(state), runnerCoverage=coverage,
+        quoteRetryShadow=retry_report(state["quoteRetryShadow"])), allow_nan=False)+"\n")
     path.write_text(json.dumps(state, allow_nan=False, sort_keys=True)+"\n")
 
 
