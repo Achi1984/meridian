@@ -49,3 +49,16 @@ class ComparisonTests(unittest.TestCase):
         self.assertEqual(result["primaryRemainders"], dict(open=1, closed=0, unknown=1))
         self.assertEqual(result["shadowRemainders"], dict(open=0, closed=1, unknown=1))
         self.assertEqual(result["matched"], 0)
+
+    def test_explicit_no_observation_blocks_by_window(self):
+        row = cohort(T0 - 1, "matched")
+        row["coverage"].update(expected=17, missed=16, records=[
+            dict(status="missed", reason="no_observation", scheduledAt=100,
+                 missedCount=14, decisionAt=900000),
+            dict(status="missed", errorType="TimeoutError", missedBefore=1,
+                 decisionAt=1000000)])
+        report = summarize(snapshot([row]))
+        self.assertEqual(report["beforeStart"]["largestNoObservationBlock"],
+                         dict(cohortId=row["id"], scheduledAt=100,
+                              decisionAt=900000, minutes=14))
+        self.assertIsNone(report["sinceStart"]["largestNoObservationBlock"])
