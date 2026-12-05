@@ -77,6 +77,9 @@ def sample(end, fetch, warn=None):
             row.update(symbol=token.get('symbol'), firstPoolAt=first, discoverySources=sorted(sources[mint]))
             row.update(marketCapUsd=token.get('mcap'), graduatedAt=token.get('graduatedAt'),
                        bondingCurve=token.get('bondingCurve'))
+            audit = token.get('audit') or {}
+            row.update(holderTop10Pct=audit.get('topHoldersPercentage'),
+                       holderUpdatedAt=token.get('updatedAt'))
             eligible.append(row)
     return eligible
 
