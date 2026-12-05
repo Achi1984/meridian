@@ -15,6 +15,7 @@ jobs:
     timeout-minutes: 90
     permissions:
       contents: write
+      actions: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -96,6 +97,18 @@ jobs:
               fi
             done
           }
+          shadow_open() {
+            jq -e 'any(.marketTrend.daytrader.tp1ShadowStudy.cohorts[]?;
+                       .status == "open" and (.integrityError | not))' report.json >/dev/null
+          }
+          queue_shadow_handoff() {
+            if shadow_open; then
+              # The shared concurrency group holds the successor until this writer exits.
+              if ! gh workflow run short-radar.yml --ref main; then
+                echo '::warning::Shadow handoff dispatch failed; scheduled successor still enabled'
+              fi
+            fi
+          }
           last_sample=4
           for sample in 1 2 3 4 5; do
             if ! python scripts/research/macd_trend_paper.py; then
@@ -110,15 +123,13 @@ jobs:
             publish
             close=$(jq '.marketTrend.closedAt / 1000' report.json)
             # Keep sampling across one more quarter while a minute stop is active.
-            if ((sample == 4 && SECONDS < 3600)) && jq -e '
-              any(.marketTrend.daytrader.tp1ShadowStudy.cohorts[]?;
-                  .status == "open" and (.integrityError | not))
-            ' report.json >/dev/null; then
+            if ((sample == 4 && SECONDS < 3600)) && shadow_open; then
               last_sample=5
             fi
             if ((sample < last_sample)); then
               wait_for_exits $((close + 900 + 15)) 0
             else
+              queue_shadow_handoff
               wait_for_exits $((close + 900 + 165)) 1
               break
             fi
