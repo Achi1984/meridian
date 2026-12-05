@@ -26,6 +26,10 @@ class DaytraderQuoteJournalTest(unittest.TestCase):
                        quote(BASE+2*BAR, 97.72, 97.80),
                        quote(BASE+3*BAR, 98.82, 98.90)]
             expected_pnl = 1.2322257806245016
+        level = dict(ts=targets[-1]["at"], bids=[[targets[-1]["bid"], "0.5"]],
+                     asks=[[targets[-1]["ask"], "1.25"]])
+        with patch.object(radar.time, "time", return_value=targets[-1]["observedAt"] / 1000):
+            targets[-1] = radar.book_from_row(level, BASE+3*BAR)
         bot = {}
         with patch.object(radar, "book", side_effect=[entry, OSError("offline"), *targets]) as request:
             radar.daytrader(bot, side, BASE)
@@ -56,6 +60,12 @@ class DaytraderQuoteJournalTest(unittest.TestCase):
         self.assertAlmostEqual(bot["realizedBeforeFundingUSDT"], expected_pnl, places=12)
         self.assertEqual(bot["decisionQuoteJournal"]["migratedFrom"], "legacy_daytrader_state")
         self.assertEqual(len(bot["decisionQuoteJournal"]["records"]), 2)
+        stop = trade["fills"][-1]["stopQuote"]
+        side_key = "bid" if side == "long" else "ask"
+        self.assertEqual(stop["executableSide"], side_key)
+        self.assertEqual(stop["bestLevelContracts"], targets[-1][side_key+"SizeContracts"])
+        self.assertAlmostEqual(stop["remainingBTC"], trade["quantity"] * 0.3)
+        self.assertEqual(stop["decisionBar"], BASE+3*BAR)
         return bot
 
     def test_long_golden_fills_and_pnl_survive_outage_and_migration(self):
