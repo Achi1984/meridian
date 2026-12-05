@@ -27,6 +27,7 @@ jobs:
           sparse-checkout: |
             /top100-runner-paper.json
             /top100-runner-audit.json
+            /spot-discovery.json
             /spot-discovery-state.json.gz
             /spot-discovery-events-*.json.gz
           sparse-checkout-cone-mode: false
