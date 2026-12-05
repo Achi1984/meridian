@@ -1,0 +1,47 @@
+import io
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+
+from launch_liquidity_study import SIZE, USDC, WSOL, run
+
+
+class MatchedStudyTest(unittest.TestCase):
+    def test_four_arms_share_quotes_and_track_rejected_winner(self):
+        clock = [1000]
+        def sleep(seconds):
+            clock[0] += seconds
+
+        def discover(watch):
+            return [dict(mint=m, pool=m, created='test', buys=b, sells=4)
+                    for m, b in [('a', 14), ('b', 8)]]
+
+        def evidence(row, read, at):
+            return dict(status='pass' if row['mint']=='a' else 'reject')
+
+        calls = set()
+        def quote(src, dst, qty):
+            if dst == WSOL:
+                return 1
+            if src == USDC:
+                return 100
+            key = (clock[0], src)
+            self.assertNotIn(key, calls)
+            calls.add(key)
+            if clock[0] == 1060:
+                return 16_000_000
+            if clock[0] == 1120:
+                return 15_000_000
+            return SIZE if clock[0] < 1600 else 25_000_000
+
+        with TemporaryDirectory() as tmp:
+            report = Path(tmp)/'summary.json'
+            log = io.StringIO()
+            run(report, log, discover=discover, buyers=evidence, quote=quote,
+                now=lambda:clock[0], sleep=sleep)
+            s = json.loads(report.read_text())['accounts']
+            self.assertAlmostEqual(s['baseline']['realizedNetUsdc'], 9.8)
+            self.assertAlmostEqual(s['liquidity']['realizedNetUsdc'], -10.2)
+            self.assertAlmostEqual(s['buyer']['realizedNetUsdc'], 4.9)
+            self.assertAlmostEqual(s['combined']['realizedNetUsdc'], -5.1)
