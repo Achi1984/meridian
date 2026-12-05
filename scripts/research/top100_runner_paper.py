@@ -9,6 +9,8 @@ from fractions import Fraction
 from hashlib import sha256
 from pathlib import Path
 
+from top100_runner_shadow import update_shadow
+from top100_runner_audit import reference_close, build_report
 from okx_eea_spot_depth import Unavailable, consume, display, levels, number, public_row, rehearse
 
 MINUTE = 60_000
@@ -31,7 +33,8 @@ def books(symbol):
     return spec, book
 
 
-def advance(state, events, now, fetch=books, current=clock):
+def advance(state, events, now, fetch=books, current=clock, series=None):
+    update_shadow(state, now)
     positions = state["positions"]
     cash = Fraction(state["cashUSDT"])
     for symbol, pos in list(positions.items()):
@@ -52,8 +55,12 @@ def advance(state, events, now, fetch=books, current=clock):
                 raise Unavailable("locked_or_crossed_book")
             if at <= pos.get("lastExitQuote", {}).get("at", pos["entryAt"]):
                 raise Unavailable("nonadvancing_book")
+            previous_at = pos.get("lastExitQuote", {}).get("at", pos["entryAt"])
             proceeds = consume(bids, qty) * (1 - FEE)
-            pos["lastExitQuote"] = dict(at=at, netUSDT=display(proceeds))
+            pos["lastExitQuote"] = dict(at=at, netUSDT=display(proceeds),
+                                        previousFullSizeAt=previous_at, bid=display(bids[0][0]), ask=display(asks[0][0]),
+                                        fullSizeBase=display(qty),
+                                        grossUSDT=display(proceeds / (1-FEE)))
             peak = max(Fraction(pos["peakNetUSDT"]), proceeds)
             pos["peakNetUSDT"] = display(peak)
             cost = Fraction(pos["costUSDT"])
@@ -71,18 +78,23 @@ def advance(state, events, now, fetch=books, current=clock):
         except (ValueError, KeyError, OSError, IndexError, TypeError) as exc:
             pos["lastExitAttempt"] = dict(at=current(), reason=str(exc) if isinstance(exc, Unavailable)
                                           else type(exc).__name__)
+            pos.setdefault("exitQuoteFailures", []).append(pos["lastExitAttempt"])
 
     for event in sorted(events, key=lambda e: (e["detectedAt"], e["eventId"])):
         detected = stamp(event["detectedAt"])
         if (event["type"] != "breakout" or not 1 <= event["rank"] <= 100 or
-                detected < state["startedAt"] or not 0 <= now-detected <= 15*MINUTE or
+                detected < state["startedAt"] or now < detected or
                 event["eventId"] in state["decisions"]):
             continue
         decision = dict(asset=event["id"], detectedAt=detected, rank=event["rank"])
         state["decisions"][event["eventId"]] = decision
         market = event.get("market") or {}
         symbol = market.get("symbol", "")
+        decision["symbol"] = symbol or None
+        decision["referenceClose"] = reference_close((series or {}).get(event["id"]), symbol, detected)
         try:
+            if now-detected > 15*MINUTE:
+                raise Unavailable("expired_before_check")
             if (event.get("marketStatus") != "verified" or market.get("exchange") != "okx" or
                     market.get("quote") != "USDT" or symbol != str(market.get("base"))+"-USDT" or
                     not re.fullmatch(r"[A-Z0-9]{1,24}-USDT", symbol)):
@@ -94,14 +106,21 @@ def advance(state, events, now, fetch=books, current=clock):
             spec, book = fetch(symbol)
             received = current()
             probe = rehearse(symbol, spec, book, received, "100", FEE_BPS)
-            if not detected <= probe["bookTimeMs"] <= detected + 15*MINUTE or received-detected > 15*MINUTE:
+            if probe["bookTimeMs"] < detected:
                 raise Unavailable("outside_entry_window")
             cost = 100 - Fraction(probe["unspentQuote"])
             net = Fraction(probe["netSaleQuote"])
+            decision["firstExecutableQuote"] = dict(at=probe["bookTimeMs"],
+                grossBuyBase=probe["buyBase"], sellBase=probe["sellBase"],
+                costUSDT=display(cost), netSaleUSDT=probe["netSaleQuote"],
+                bid=book["bids"][0][0], ask=book["asks"][0][0],
+                buyFeeBase=probe["buyFeeBase"], sellFeeUSDT=probe["sellFeeQuote"])
+            if received-detected > 15*MINUTE:
+                raise Unavailable("outside_entry_window")
             if net < cost * Fraction("0.99"):
                 raise Unavailable("round_trip_cost_above_one_percent")
             positions[symbol] = dict(asset=event["id"], symbol=symbol, eventId=event["eventId"],
-                                     entryAt=probe["bookTimeMs"], costUSDT=display(cost),
+                                     entryAt=probe["bookTimeMs"], costUSDT=display(cost), exitQuoteFailures=[],
                                      sellBase=probe["sellBase"], peakNetUSDT=display(net),
                                      stopNetUSDT=display(cost*Fraction("0.97")), entryQuote=probe)
             cash -= cost
@@ -128,8 +147,10 @@ def main(folder, revision):
         if sha256(data).hexdigest() != match[1]:
             raise ValueError("signal archive hash mismatch")
         events.extend(json.loads(gzip.decompress(data)))
-    advance(state, events, now)
+    advance(state, events, now, series=manifest["state"]["observations"]["series"])
+    update_shadow(state, state["asOf"])
     state["sourceRevision"] = revision
+    (folder/"top100-runner-audit.json").write_text(json.dumps(build_report(state), allow_nan=False)+"\n")
     path.write_text(json.dumps(state, allow_nan=False, sort_keys=True)+"\n")
 
 
