@@ -6,6 +6,7 @@ import sys
 import time
 from urllib.error import HTTPError
 
+from holder_burn import evidence
 from meme_paper_account import FEE, SIZE, UNIT
 from new_pool_watch import USDC, spot_quote
 from newcomer_research import ERRORS
@@ -33,7 +34,7 @@ def phase_signal(row, cutoff):
     return 'unknown', None
 
 
-def update(state, records, now, quote=spot_quote, clock=time.time):
+def update(state, records, now, quote=spot_quote, clock=time.time, audit=evidence):
     if records and any(record['asOf'] <= state.get('lastScanAt', -1) for record in records):
         records = []
     if records:
@@ -49,6 +50,15 @@ def update(state, records, now, quote=spot_quote, clock=time.time):
         for target in TARGETS:
             k = str(target)
             arm['hits'][k] = arm['hits'].get(k, 0) + (k in entry['hitAt'])
+        if 'holderBurn' in entry:
+            groups = state.setdefault('holderBurnCompleted', {}).setdefault(entry['arm'], {})
+            group = groups.setdefault(entry['holderBurn']['status'],
+                                      dict(alerts=0, withoutSell=0, hit2x=0, loss50=0))
+            group['alerts'] += 1
+            group['withoutSell'] += entry['bestNetAtoms'] is None
+            group['hit2x'] += '2' in entry['hitAt']
+            low = entry.get('worstNetAtoms')
+            group['loss50'] += low is not None and low <= SIZE // 2
         del active[key]
 
     decisions = []
@@ -71,13 +81,16 @@ def update(state, records, now, quote=spot_quote, clock=time.time):
                         volume5mUsd=row['volume'], marketCapUsd=row.get('marketCapUsd'),
                         baseline=bool(record.get('shortlistRank')), globalFeesPaidSol=None)
         decisions.append(decision)
+        check = None
         for arm, fired in [('meridian', decision['baseline']), ('clipProxy', passes)]:
             key = arm + ':' + row['mint']
             if not fired or key in active or now - timestamp(row['firstPoolAt']) > DAY:
                 continue
+            if check is None:
+                check = audit(row, int(clock()))
             buy = probe(USDC, row['mint'], SIZE)
             active[key] = dict(arm=arm, mint=row['mint'], phase=phase, at=now, scanAt=record['asOf'],
-                               entryDelaySeconds=buy['at']-record['asOf'], buy=buy,
+                               holderBurn=check, entryDelaySeconds=buy['at']-record['asOf'], buy=buy,
                                bestNetAtoms=None, hitAt={}, failedSells=0, sellProbes=0)
             if 'atoms' in buy:
                 active[key]['initialSell'] = probe(row['mint'], USDC, buy['atoms'])
@@ -95,6 +108,10 @@ def update(state, records, now, quote=spot_quote, clock=time.time):
             entry['failedSells'] += 1
             continue
         net = sell['atoms'] - 2*FEE
+        if 'holderBurn' in entry:
+            entry['worstNetAtoms'] = min(entry.get('worstNetAtoms', net), net)
+            if net <= SIZE // 2:
+                entry.setdefault('firstLoss50At', sell['at'])
         old = entry['bestNetAtoms']
         entry['bestNetAtoms'] = net if old is None else max(net, old)
         for target in TARGETS:
