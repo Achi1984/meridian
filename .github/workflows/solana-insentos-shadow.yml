@@ -1,0 +1,40 @@
+name: Solana paired scanner shadow
+on:
+  schedule:
+    - cron: '7,27,47 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['scripts/memecoin-paper/research/insentos_shadow.py', '.github/workflows/solana-insentos-shadow.yml']
+concurrency: solana-insentos-shadow
+permissions:
+  contents: write
+jobs:
+  compare:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: paper-dashboard-data
+          path: published
+          sparse-checkout: solana-insentos-shadow.json
+          sparse-checkout-cone-mode: false
+      - run: python scripts/memecoin-paper/research/insentos_shadow.py published/solana-insentos-shadow.json
+      - name: Publish observations
+        working-directory: published
+        run: |
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add --sparse solana-insentos-shadow.json
+          git commit -m 'Record paired Solana paper quotes'
+          for attempt in 1 2 3 4; do
+            git push origin HEAD:paper-dashboard-data && exit 0
+            git fetch --depth=2 origin paper-dashboard-data
+            git rebase --onto FETCH_HEAD HEAD~1
+          done
+          exit 1
