@@ -21,76 +21,123 @@ def timestamp(value):
     return dt.timestamp()
 
 
-def buyer_evidence(row, fetch, now):
-    """Freeze this result before entry. Unknown remains distinct from rejected.
+class BuyerWindow:
+    """Join latest-trades pages only across a verified common trade identity."""
 
-    The latest-trades feed is limited to 300 trades and 24 hours. A post-window
-    trade confirms the feed reached the end of the observation interval.
-    Funding links cannot be inferred from sender addresses.
-    """
-    result = dict(status='unknown', reason='invalidEvidence', netBuyers=None,
-                  topBuyerShare=None, fundingStatus='unknown')
-    try:
-        start = timestamp(row['created'])
-        end = start + WINDOW
-        pool, mint, quote = (row[k] for k in ('pool', 'mint', 'quote'))
-        if not all(WALLET.fullmatch(s) for s in (pool, mint, quote)) or mint == quote:
+    def __init__(self):
+        self.trades = {}
+        self.previous = {}
+        self.anchored = False
+        self.broken = False
+        self.conflict = False
+        self.pages = 0
+        self.key = None
+
+    def observe(self, row, fetch, now):
+        result = dict(status='unknown', reason='invalidEvidence', netBuyers=None,
+                      topBuyerShare=None, fundingStatus='unknown')
+        try:
+            start = timestamp(row['created'])
+            end = start + WINDOW
+            pool, mint, quote = (row[k] for k in ('pool', 'mint', 'quote'))
+            if not all(WALLET.fullmatch(s) for s in (pool, mint, quote)) or mint == quote:
+                return result
+            key = (pool, mint, quote, start)
+            if self.key is not None and key != self.key:
+                return dict(result, reason='identityMismatch')
+            self.key = key
+            if not isfinite(now) or now < start:
+                return result
+            if now - start >= 86400:
+                return dict(result, reason='outsideFeedRetention')
+            try:
+                raw = fetch(f'{TRADES_ORIGIN}/pools/{pool}/trades', 30)['data']
+            except (OSError, HTTPException, ValueError):
+                return dict(result, reason='snapshotUnavailable', snapshotCount=self.pages)
+            if not isinstance(raw, list) or len(raw) > PAGE_CAP:
+                return result
+            page = {}
+            for trade in raw:
+                trade_id = trade['id']
+                if not isinstance(trade_id, str) or not trade_id:
+                    return result
+                a = trade['attributes']
+                at = timestamp(a['block_timestamp'])
+                # Retain only receipts that existed at the assessment clock.
+                if at > now:
+                    continue
+                identity = (at, None, 0, Decimal(0))
+                if start <= at < end:
+                    if a.get('is_anomalous'):
+                        return dict(result, reason='anomalousTrade')
+                    wallet = a['tx_from_address']
+                    if not WALLET.fullmatch(wallet):
+                        return result
+                    pair = a['from_token_address'], a['to_token_address']
+                    if pair == (quote, mint):
+                        amount, side = a['to_token_amount'], 1
+                    elif pair == (mint, quote):
+                        amount, side = a['from_token_amount'], -1
+                    else:
+                        return result
+                    amount = Decimal(str(amount))
+                    if not amount.is_finite() or amount <= 0 or abs(amount.adjusted()) > 60:
+                        return result
+                    identity = (at, wallet, side, amount)
+                if (page.get(trade_id, identity) != identity or
+                        self.trades.get(trade_id, identity) != identity):
+                    self.conflict = True
+                page[trade_id] = identity
+            self.pages += 1
+            oldest = min((v[0] for v in page.values()), default=float('inf'))
+            # A full page can split trades with equal block time at its oldest edge.
+            # Require a shared trade strictly inside that edge to bridge capped pages.
+            begins_at_launch = len(raw) < PAGE_CAP or oldest < start
+            overlap = any(k in self.previous and v[0] > oldest for k, v in page.items())
+            latest = max((v[0] for v in page.values()), default=None)
+            # Divergent histories cannot support a union. The oldest timestamp of
+            # a capped page may legitimately be represented by only some trades.
+            if latest is not None and any(
+                k not in page and start <= v[0] < end and v[0] <= latest
+                and (begins_at_launch or v[0] > oldest) for k, v in self.trades.items()
+            ):
+                self.conflict = True
+            if begins_at_launch:
+                self.anchored = True
+                self.broken = False
+            elif not overlap:
+                self.broken = bool(self.previous)
+                self.anchored = False
+            self.trades.update(page)
+            self.previous = page
+            result.update(snapshotCount=self.pages, pageRows=len(raw),
+                          anchoredAtLaunch=self.anchored, overlappingPage=overlap,
+                          oldestTradeAt=oldest if page else None, newestTradeAt=latest)
+            if self.conflict:
+                return dict(result, reason='conflictingTrade')
+            if now < end:
+                return dict(result, reason='windowOpen')
+            if not self.anchored:
+                return dict(result, reason='snapshotGap' if self.broken else 'truncatedWindow')
+            if not any(v[0] >= end for v in page.values()):
+                return dict(result, reason='windowEndUnconfirmed')
+            totals = defaultdict(Decimal)
+            count = 0
+            for at, wallet, side, amount in self.trades.values():
+                if start <= at < end:
+                    totals[wallet] += side * amount
+                    count += 1
+            positive = [n for n in totals.values() if n > 0]
+            share = max(positive) / sum(positive) if positive else None
+            passes = len(positive) >= MIN_NET_BUYERS and share <= MAX_BUYER_SHARE
+            return dict(result, status='pass' if passes else 'reject',
+                        reason='eligible' if passes else 'buyerBreadthOrConcentration',
+                        netBuyers=len(positive), topBuyerShare=float(share) if positive else None,
+                        observedTrades=count)
+        except (OSError, HTTPException, ValueError, TypeError, KeyError, AttributeError,
+                DecimalException, OverflowError):
             return result
-        if not isfinite(now) or now < end:
-            return dict(result, reason='windowOpen')
-        if now - start >= 86400:
-            return dict(result, reason='outsideFeedRetention')
-        trades = fetch(f'{TRADES_ORIGIN}/pools/{pool}/trades', 30)['data']
-        if not isinstance(trades, list) or len(trades) > PAGE_CAP:
-            return result
-        totals = defaultdict(Decimal)
-        seen = {}
-        earliest = float('inf')
-        reached_end = False
-        for trade in trades:
-            a = trade['attributes']
-            at = timestamp(a['block_timestamp'])
-            earliest = min(earliest, at)
-            if end <= at <= now:
-                reached_end = True
-            if not start <= at < end:
-                continue
-            if a.get('is_anomalous'):
-                return dict(result, reason='anomalousTrade')
-            wallet = a['tx_from_address']
-            if not WALLET.fullmatch(wallet):
-                return result
-            pair = a['from_token_address'], a['to_token_address']
-            if pair == (quote, mint):
-                raw, side = a['to_token_amount'], 1
-            elif pair == (mint, quote):
-                raw, side = a['from_token_amount'], -1
-            else:
-                return result
-            amount = Decimal(str(raw))
-            if not amount.is_finite() or amount <= 0 or abs(amount.adjusted()) > 60:
-                return result
-            trade_id = trade['id']
-            if not isinstance(trade_id, str) or not trade_id:
-                return result
-            identity = (at, wallet, side, amount)
-            if trade_id in seen:
-                if seen[trade_id] != identity:
-                    return dict(result, reason='conflictingTrade')
-                continue
-            seen[trade_id] = identity
-            totals[wallet] += side * amount
-        if len(trades) == PAGE_CAP and earliest >= start:
-            return dict(result, reason='truncatedWindow')
-        if not reached_end:
-            return dict(result, reason='windowEndUnconfirmed')
-        positive = [n for n in totals.values() if n > 0]
-        share = max(positive) / sum(positive) if positive else None
-        passes = len(positive) >= MIN_NET_BUYERS and share <= MAX_BUYER_SHARE
-        return dict(result, status='pass' if passes else 'reject',
-                    reason='eligible' if passes else 'buyerBreadthOrConcentration',
-                    netBuyers=len(positive), topBuyerShare=float(share) if positive else None,
-                    observedTrades=len(seen))
-    except (OSError, HTTPException, ValueError, TypeError, KeyError, AttributeError,
-            DecimalException, OverflowError):
-        return result
+
+
+def buyer_evidence(row, fetch, now):
+    return BuyerWindow().observe(row, fetch, now)

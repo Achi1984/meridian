@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import time
 
-from buyer_evidence import WINDOW, buyer_evidence, timestamp
+from buyer_evidence import WINDOW, BuyerWindow, timestamp
 from liquidity_accounts import Book
 from meme_paper_account import FEE, UNIT
 from new_pool_watch import SIZE, USDC, WSOL, get, quote as raydium_quote, spot_quote
@@ -15,11 +15,12 @@ OBSERVATION_SECONDS = 600
 NO_ROUTE = {'NO_ROUTES_FOUND', 'COULD_NOT_FIND_ANY_ROUTE', 'TOKEN_NOT_TRADABLE'}
 
 
-def run(report, log, *, discover=scan, buyers=buyer_evidence, read=get,
+def run(report, log, *, discover=scan, buyers=None, read=get,
         quote=spot_quote, alternate=raydium_quote, now=time.time, sleep=time.sleep):
     book = Book()
     delayed = Book(('baseline', 'buyer'))
     watch, selected, pending = {}, {}, {}
+    windows = {}
     positions = []
     paths = {}
     delayed_counts = Counter()
@@ -80,9 +81,16 @@ def run(report, log, *, discover=scan, buyers=buyer_evidence, read=get,
         save()
         raise RuntimeError('No successful discovery response')
 
+    def assess(mint, row, observed):
+        if buyers is not None:
+            return buyers(row, read, observed)
+        if mint not in windows:
+            windows[mint] = BuyerWindow()
+        return windows[mint].observe(row, read, observed)
+
     def entry(mint, row, books):
         observed = now()
-        evidence = buyers(row, read, observed)
+        evidence = assess(mint, row, observed)
         phases = [phase for phase, _ in books]
         discovery = 'discovery' in phases
         path = paths[mint]
@@ -173,6 +181,11 @@ def run(report, log, *, discover=scan, buyers=buyer_evidence, read=get,
             if now() >= due:
                 del pending[mint]
                 entry(mint, selected[mint], [('afterFiveMinutes', delayed)])
+            elif buyers is None:
+                observed = now()
+                evidence = assess(mint, selected[mint], observed)
+                event('buyerSnapshot', mint=mint, pool=selected[mint]['pool'],
+                      assessedAt=observed, **evidence)
     save()
 
 
