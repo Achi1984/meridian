@@ -41,6 +41,16 @@ class BreakevenTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'receipt'):
             paired_exit(row,bars,{},90)
 
+    def test_floor_includes_funding_debited_before_trigger(self):
+        bars = {7*HOUR:(100,108,97,102),8*HOUR:(102,114,97,112),
+                9*HOUR:(112,113,99,104),10*HOUR:(104,106,89,95)}
+        rates = {8*HOUR:.003}
+        row = control(bars,7*HOUR,10*HOUR,90,rates)
+        p = paired_exit(row,bars,rates,90)
+        self.assertEqual(p['armedAt'],9*HOUR)
+        self.assertGreater(p['breakEvenRaw'], row['entry']*(1+FEE)/((1-SLIP)*(1-FEE)))
+        self.assertAlmostEqual(p['net'],0.)
+
     def test_stricter_original_stop_and_regime_exit_win(self):
         bars = {0:(100,116,95,115), HOUR:(115,119,99,105)}
         for raw,why in ((110,'stop'),(115,'regimeAtOpen')):
