@@ -9,6 +9,7 @@ from urllib.error import URLError
 from spot_discovery import BINANCE, CG, RateLimited, candles, iso, parse
 
 OKX = "https://eea.okx.com/api/v5"
+KUCOIN = "https://api.kucoin.com"
 STEP = 300_000
 HORIZON = 288
 MAPPING_TTL = timedelta(hours=72)
@@ -97,6 +98,34 @@ def _bulk_okx(data, now):
             continue
         pairs.add((ident, base))
     return sorted(pairs)
+
+
+def _kucoin_data(response):
+    if not isinstance(response, dict) or response.get("code") != "200000" or not isinstance(response.get("data"), list):
+        raise ValueError("invalid KuCoin response")
+    return response["data"]
+
+
+def _kucoin_market(data, markets, now, ident, ranked_base):
+    if not isinstance(ranked_base, str):
+        return None
+    symbol = ranked_base + "-USDT"
+    spec = markets.get(symbol)
+    if not spec or spec.get("baseCurrency") != ranked_base:
+        return None
+    for ticker in data.get("tickers", []):
+        if (isinstance(ticker, dict) and (ticker.get("market") or {}).get("identifier") == "kucoin"
+                and ticker.get("target") == "USDT" and _base_identity(ticker, ident, now, ranked_base)):
+            return dict(exchange="kucoin", symbol=symbol, base=ranked_base, quote="USDT",
+                        baseCoinId=ident, identitySource="coingecko-kucoin-ticker", observedAt=iso(now))
+
+
+def _kucoin_bar(row, end_ms):
+    # KuCoin spot Klines: seconds, open, close, high, low, base volume, quote turnover.
+    if not isinstance(row, list) or len(row) != 7 or not isinstance(row[0], str) or not row[0].isdigit():
+        return None
+    t = int(row[0]) * 1000
+    return _bar([t, row[1], 0, 0, row[2], 0, t+STEP-1, row[6]], end_ms)
 
 
 def _okx_bar(row, end_ms):
@@ -201,6 +230,10 @@ def _series(client, symbol, previous, now, exchange="binance", quote="USDT"):
             if not isinstance(rows, list):
                 raise ValueError("invalid kline response")
             convert = _bar
+        elif exchange == "kucoin":
+            rows = _kucoin_data(client.get(KUCOIN, "/api/v1/market/candles", {
+                "symbol": symbol, "type": "5min", "startAt": missing[0][0]//1000, "endAt": end//1000-1}))
+            convert = _kucoin_bar
         else:
             rows = []
             after = end
@@ -244,7 +277,8 @@ def _series(client, symbol, previous, now, exchange="binance", quote="USDT"):
     wire = [[b[0], b[1], 0, 0, b[2], 0, b[0] + STEP - 1, b[3]] for b in bars]
     five, fifteen = candles(wire, now)
     provenance = {"exchange": exchange, "symbol": symbol, "quoteCurrency": quote,
-                  "source": "binance-klines" if exchange == "binance" else "okx-eea-history-candles"}
+                  "source": {"binance":"binance-klines", "okx":"okx-eea-history-candles",
+                             "kucoin":"kucoin-spot-candles"}[exchange]}
     for interval in (five, fifteen):
         if interval:
             interval.update(provenance)
@@ -274,7 +308,7 @@ def intervals(client, assets, state, now=None, slot_ms=None, okx_page_experiment
     diagnostics = {"sources": {name: {"requests": 0, "http": {}, "application": {}, "transport": 0,
                                      "quota": 0, "invalid": 0, "mappingMissing": 0,
                                      "freshness": 0, "warmup": 0, "eligible": 0, "observed": 0}
-                               for name in ("coingecko", "binance", "okx")},
+                               for name in ("coingecko", "binance", "okx", "kucoin")},
                    "top100": {"ranked": 0, "eligible": 0, "attempted": 0, "observed": 0},
                    "mappingCollisions": 0, "deadlineReached": False}
     observations["diagnostics"] = diagnostics
@@ -282,7 +316,7 @@ def intervals(client, assets, state, now=None, slot_ms=None, okx_page_experiment
     upstream = client
     class MeasuredClient:
         def get(self, root, path, params=None):
-            source = {CG: "coingecko", BINANCE: "binance", OKX: "okx"}[root]
+            source = {CG: "coingecko", BINANCE: "binance", OKX: "okx", KUCOIN:"kucoin"}[root]
             stats = diagnostics["sources"][source]
             if time.monotonic() >= deadline:
                 raise TimeoutError("observation deadline")
@@ -428,9 +462,33 @@ def intervals(client, assets, state, now=None, slot_ms=None, okx_page_experiment
             return (market.get("identitySource") == "coingecko-binance-ticker"
                     and market.get("quote") == "USDT" and market.get("base") == spec.get("baseAsset")
                     and symbol == market.get("base") + "USDT")
+        if venue == "kucoin":
+            return (ident in top and market.get("identitySource") == "coingecko-kucoin-ticker"
+                    and market.get("quote") == "USDT" and market["base"] == spec.get("baseCurrency")
+                    and symbol == market["base"] + "-USDT")
         return (venue == "okx" and market.get("identitySource") == "coingecko-okex-ticker"
                 and market.get("quote") == "USDT" and market.get("base") == spec.get("baseCcy")
                 and symbol == market.get("base") + "-USDT")
+
+    # Supplement the Top-100 only. A matching venue ticker is merely a lookup hint;
+    # every accepted market also needs a fresh CoinGecko coin-ID and quote-ID attestation.
+    def has_primary(ident):
+        entry = cache.get(ident, {})
+        choices = entry.get("candidates") or [entry.get("market")]
+        return any(isinstance(m, dict) and m.get("exchange") in ("okx","binance")
+                   and verified(m, ident) for m in choices)
+
+    if any(ident != QUOTE_COIN_ID and not has_primary(ident) for ident in top):
+        try:
+            specs = _kucoin_data(client.get(KUCOIN, "/api/v2/symbols"))
+            catalog = {s["symbol"]: s for s in specs if isinstance(s, dict)
+                       and s.get("enableTrading") is True and s.get("quoteCurrency") == "USDT"
+                       and isinstance(s.get("baseCurrency"), str)
+                       and s.get("symbol") == s["baseCurrency"] + "-USDT"}
+            if catalog:
+                venues["kucoin"] = catalog
+        except Exception:
+            pass
 
     def rotate(ordered, cursor_key, limit):
         cursor = observations.get(cursor_key, 0)
@@ -448,7 +506,10 @@ def intervals(client, assets, state, now=None, slot_ms=None, okx_page_experiment
                    timedelta(minutes=5) if cached.get("retryStale") else timedelta(hours=12))
             choices = cached.get("candidates") if isinstance(cached.get("candidates"), list) else [cached.get("market")]
             checked_venues = cached.get("venues")
-            new_venue = (isinstance(checked_venues, list) and bool(set(venues) - set(checked_venues))
+            kucoin_candidate = (ident in top and not has_primary(ident)
+                                and ranked_bases.get(ident, "")+"-USDT" in venues.get("kucoin", {}))
+            check_venues = set(venues) if kucoin_candidate else set(venues)-{"kucoin"}
+            new_venue = (isinstance(checked_venues, list) and bool(check_venues - set(checked_venues))
                          or checked_venues is None and not cached.get("market") and "okx" in venues)
             migration = (cached.get("mappingVersion") != MAPPING_VERSION and "okx" in venues
                          and (checked_venues is None or not cached.get("market") or
@@ -461,11 +522,15 @@ def intervals(client, assets, state, now=None, slot_ms=None, okx_page_experiment
                 continue
             attempts += 1
             try:
+                venue_ids = "binance,okex,kucoin" if kucoin_candidate else "binance,okex"
                 data = client.get(CG, "/coins/" + ident + "/tickers",
-                                  {"exchange_ids": "binance,okex", "order": "volume_desc"})
+                                  {"exchange_ids": venue_ids, "order": "volume_desc"})
                 observed = clock()
                 choices = []
-                for venue, mapper in (("binance", _market), ("okx", _okx_market)):
+                mappers = [("binance", _market), ("okx", _okx_market)]
+                if kucoin_candidate:
+                    mappers.append(("kucoin", _kucoin_market))
+                for venue, mapper in mappers:
                     if venue not in venues:
                         continue
                     market = mapper(data, venues[venue], observed, ident, ranked_bases.get(ident))
@@ -480,9 +545,9 @@ def intervals(client, assets, state, now=None, slot_ms=None, okx_page_experiment
                     for ticker in data["tickers"] if isinstance(ticker, dict)
                     and (fetched := parse(ticker.get("last_fetch_at"))) is not None
                     and observed - fetched > timedelta(hours=2)
-                    for venue, mapper in (("binance", _market), ("okx", _okx_market)) if venue in venues)
+                    for venue, mapper in mappers if venue in venues)
                 cache[ident] = {"checkedAt": iso(observed), "market": choices[0] if choices else None,
-                                "candidates": choices, "venues": sorted(venues),
+                                "candidates": choices, "venues": sorted(check_venues),
                                 "mappingVersion": MAPPING_VERSION}
                 if retry_stale:
                     cache[ident]["retryStale"] = True
@@ -654,9 +719,18 @@ def intervals(client, assets, state, now=None, slot_ms=None, okx_page_experiment
         pending_attempts, limited = rotate(pending, "pendingCursor", 1)
         remaining = MAPPING_BUDGET - used_bulk - pending_attempts
         if not limited:
-            used, limited = rotate([r["id"] for r in rows if r["market_cap_rank"] <= 100],
-                                   "topCursor", min(2, remaining))
+            top_budget = min(2, remaining)
+            # Prioritize one existing identity lookup only when a catalog hint can
+            # recover an unmapped member; the hint itself never attests a coin ID.
+            hints = [r["id"] for r in rows if r["id"] in top and not has_primary(r["id"])
+                     and r["id"] not in bulk_markets and ranked_bases.get(r["id"], "")+"-USDT"
+                     in venues.get("kucoin", {})]
+            used, limited = rotate(hints, "topFallbackCursor", min(1, top_budget))
             remaining -= used
+            if not limited:
+                regular, limited = rotate([r["id"] for r in rows if r["market_cap_rank"] <= 100],
+                                          "topCursor", top_budget-used)
+                remaining -= regular
         if not limited:
             priority = [r["id"] for r in pilot_rows if r["id"] in signalled]
             used, limited = rotate(priority, "priorityMappingCursor", remaining)
@@ -694,6 +768,10 @@ def intervals(client, assets, state, now=None, slot_ms=None, okx_page_experiment
                                  or attested_owners.get(m["symbol"], ident) != ident))]
                   for ident, choices in candidates.items()}
     candidates = {ident: choices for ident, choices in candidates.items() if choices}
+    for ident, choices in candidates.items():
+        primary = [m for m in choices if m["exchange"] != "kucoin"]
+        if primary:
+            candidates[ident] = primary
     for ident in ambiguous_pilot_ids:
         candidates.pop(ident, None)
     if okx_page_experiment:
@@ -758,7 +836,7 @@ def intervals(client, assets, state, now=None, slot_ms=None, okx_page_experiment
         except Exception:
             pass
     results = {}
-    failures = {"binance": 0, "okx": 0}
+    failures = {"binance": 0, "okx": 0, "kucoin": 0}
     rate_limited_venues = set()
     valid_ids = sorted(candidates)
     bar_cursor = observations.get("barCursor", 0)

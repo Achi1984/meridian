@@ -37,6 +37,25 @@ def same_market(member, series):
             and (member['exchange'], member['symbol']) == (series.get('exchange'),series.get('symbol')))
 
 
+def missing_reason(asset, member, series, source, latest, end):
+    if not member['symbol']:
+        if asset == 'tether':
+            return 'usdtSelfPair'
+        market = (latest.get('intervals') or {}).get('market') or {}
+        if latest.get('fresh') is True and market.get('symbol'):
+            return 'newMappingAfterFreeze'
+        cached = source['observations'].get('markets',{}).get(asset,{})
+        return 'noCurrentIdentityAttestation' if cached.get('checkedAt') else 'identityNotChecked'
+    if not same_market(member,series):
+        return 'missingFrozenMarketSeries'
+    bars = [b for b in series.get('bars',[]) if end-15*STEP <= b[0] < end]
+    if [b[0] for b in bars] != list(range(end-15*STEP,end,STEP)):
+        return 'incomplete15BarPanel'
+    if all(len(b)>=4 and b[3]==0 for b in bars[:-3]):
+        return 'zeroPriorQuoteVolume'
+    return 'invalidPriceOrVolume'
+
+
 def reference_diagnostic(active, source):
     """Replay the STRK example on archived bars, without inventing a publication time or fills."""
     if not active:
@@ -120,9 +139,14 @@ def update(study, source, discovery, events, revision, now, clock, fetch, advanc
     candidates = []
     scan = dict(at=now, sourceAt=millis(discovery['observedAt']), sourceRevision=revision,
                 eligiblePanels=0, missingOrUnmapped=0, duplicatePanels=0, warnings=0,
+                exclusions={}, missingMembers={}, pendingMappings={}, marketsByVenue={},
+                okxEligibleMarkets=0, scanOnlyMarkets=0,
                 status='awaitingFreshRanks' if not window else 'outsideForwardWindow')
     if window:
         members = window['assets']
+        venues = Counter(m['exchange'] for m in members.values() if m['symbol'])
+        scan.update(marketsByVenue=dict(venues), okxEligibleMarkets=venues['okx'],
+                    scanOnlyMarkets=sum(n for v,n in venues.items() if v != 'okx'))
         comparable = []
         for e in events:
             m = members.get(e.get('id'))
@@ -136,6 +160,7 @@ def update(study, source, discovery, events, revision, now, clock, fetch, advanc
         if (window['startAt'] < bar_end <= now < window['endAt']
                 and 0 <= now-scan['sourceAt'] <= 2*STEP):
             scan['status'] = 'observed'
+            current_assets = {a['id']:a for a in discovery['assets']}
             for asset, m in members.items():
                 series = source['observations']['series'].get(asset,{})
                 if m.get('lastPanel',0) >= bar_end:
@@ -144,6 +169,15 @@ def update(study, source, discovery, events, revision, now, clock, fetch, advanc
                 panel = measured(series['bars'], bar_end) if same_market(m, series) else None
                 if panel is None:
                     scan['missingOrUnmapped'] += 1
+                    latest = current_assets.get(asset,{})
+                    reason = missing_reason(asset,m,series,source,latest,bar_end)
+                    scan['exclusions'][reason] = scan['exclusions'].get(reason,0)+1
+                    scan['missingMembers'][asset] = reason
+                    if reason == 'newMappingAfterFreeze':
+                        market = latest['intervals']['market']
+                        scan['pendingMappings'][asset] = dict(exchange=market['exchange'],
+                            symbol=market['symbol'], identitySource=market.get('identitySource'),
+                            observedAt=market.get('observedAt'), activates='next_rank_freeze')
                     continue
                 scan['eligiblePanels'] += 1
                 m['lastPanel'] = bar_end
@@ -153,7 +187,7 @@ def update(study, source, discovery, events, revision, now, clock, fetch, advanc
                 scan['warnings'] += 1
                 m['earlyWarning'] = dict(panel, observedAt=now, source=revision)
                 symbol = m['symbol']
-                base = symbol.removesuffix('-USDT') if m['exchange']=='okx' else symbol.removesuffix('USDT')
+                base = symbol.removesuffix('-USDT') if m['exchange'] in ('okx','kucoin') else symbol.removesuffix('USDT')
                 candidates.append(dict(eventId=f"early:{window['startAt']}:{asset}",
                                   type='breakout', id=asset, rank=m['rank'], marketStatus='verified',
                                   detectedAt=datetime.fromtimestamp(now/1000,timezone.utc).isoformat(),

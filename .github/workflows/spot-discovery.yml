@@ -29,6 +29,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - run: python3 -m unittest discover -s scripts/research -p test_top100_scan_markets.py
       - name: Observe public sources without publishing
         run: python3 scripts/research/publish_spot_discovery.py --diagnose
   scan:
