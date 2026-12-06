@@ -111,3 +111,31 @@ class MatchedStudyTest(unittest.TestCase):
             self.assertAlmostEqual(path['bestNetUsdc'], 7.9)
             self.assertEqual(set(path['arms'].values()), {'entryQuote'})
             self.assertTrue(all(a['entries'] == 0 for a in result['accounts'].values()))
+
+    def test_production_reader_stitches_receipts_before_delayed_entry(self):
+        from test_buyer_evidence import ROW, trade
+        with TemporaryDirectory() as tmp:
+            now = [1120]
+            fetches = []
+            row = dict(ROW, buys=10, sells=2)
+            tape = [trade(i, 'ABCD'[i % 4], at=1000+i/2) for i in range(610)]
+
+            def read(url, age):
+                fetches.append(now[0])
+                return {'data': tape[:int((now[0]-1000)*2+1)][-300:]}
+
+            def sleep(seconds):
+                now[0] += seconds
+
+            report = Path(tmp)/'summary.json'
+            log = io.StringIO()
+            run(report, log, discover=lambda _: [row], read=read,
+                quote=lambda src, dst, qty: 100 if src == USDC else SIZE,
+                now=lambda: now[0], sleep=sleep)
+            self.assertEqual(fetches, [1120, 1180, 1240, 1300])
+            events = list(map(json.loads, log.getvalue().splitlines()))
+            mature = next(e for e in events if e['event'] == 'buyerEvidence'
+                          and e['phases'] == ['afterFiveMinutes'])
+            self.assertEqual((mature['status'], mature['observedTrades']), ('pass', 600))
+            self.assertEqual(json.loads(report.read_text())['afterFiveMinutes']
+                             ['accounts']['buyer']['entries'], 1)
