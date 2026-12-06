@@ -1,6 +1,6 @@
 {
   "version": "btc-regime-hybrid-dec06-v1",
-  "asOf": 1796547956794,
+  "asOf": 1796548627278,
   "instrument": "BTC-USDT-SWAP",
   "current": {
     "direction": -1,
@@ -674,7 +674,180 @@
         "side": -1,
         "exitReason": "stop"
       }
-    ]
+    ],
+    "transitions": {
+      "observedFrom": 1791331200000,
+      "horizonHours": 24,
+      "previousDirection": -1,
+      "windows": [
+        {
+          "at": 1791475200000,
+          "transition": "bullToNeutral",
+          "end": 1791561600000,
+          "through": 1791561600000,
+          "status": "complete",
+          "arms": {
+            "hybrid": {
+              "startEquity": 1000.0,
+              "peak": 1000.0,
+              "equity": 997.4331018165104,
+              "netUSDT": -2.5668981834895703,
+              "maxDrawdownUSDT": 3.8143183119626656,
+              "maxDrawdownFraction": 0.003814318311962661,
+              "startingSide": 0
+            },
+            "shortOnly": {
+              "startEquity": 1017.9106786364823,
+              "peak": 1020.4707272925567,
+              "equity": 1008.9291931318676,
+              "netUSDT": -8.981485504614739,
+              "maxDrawdownUSDT": 11.541534160689139,
+              "maxDrawdownFraction": 0.011310010029695117,
+              "startingSide": -1
+            }
+          },
+          "netDifferenceUSDT": 6.414587321125168,
+          "drawdownDifferencePp": -0.7495691717732456
+        },
+        {
+          "at": 1791824400000,
+          "transition": "bullToNeutral",
+          "end": 1791910800000,
+          "through": 1791910800000,
+          "status": "complete",
+          "arms": {
+            "hybrid": {
+              "startEquity": 987.6264946786484,
+              "peak": 987.6264946786484,
+              "equity": 987.6264946786484,
+              "netUSDT": 0.0,
+              "maxDrawdownUSDT": 0.0,
+              "maxDrawdownFraction": 0.0,
+              "startingSide": 0
+            },
+            "shortOnly": {
+              "startEquity": 1008.9291931318676,
+              "peak": 1015.9609845199093,
+              "equity": 1008.751508920924,
+              "netUSDT": -0.17768421094353926,
+              "maxDrawdownUSDT": 7.20947559898525,
+              "maxDrawdownFraction": 0.007096213052307343,
+              "startingSide": 0
+            }
+          },
+          "netDifferenceUSDT": 0.17768421094353926,
+          "drawdownDifferencePp": -0.7096213052307343
+        },
+        {
+          "at": 1792249200000,
+          "transition": "neutralToBear",
+          "end": 1792335600000,
+          "through": 1792335600000,
+          "status": "complete",
+          "arms": {
+            "hybrid": {
+              "startEquity": 987.6264946786484,
+              "peak": 987.6264946786484,
+              "equity": 984.8919949444814,
+              "netUSDT": -2.7344997341670023,
+              "maxDrawdownUSDT": 2.7344997341670023,
+              "maxDrawdownFraction": 0.002768758988241582,
+              "startingSide": 0
+            },
+            "shortOnly": {
+              "startEquity": 998.7501963316435,
+              "peak": 998.7501963316435,
+              "equity": 995.9848977485423,
+              "netUSDT": -2.7652985831011847,
+              "maxDrawdownUSDT": 2.7652985831011847,
+              "maxDrawdownFraction": 0.002768758988241471,
+              "startingSide": 0
+            }
+          },
+          "netDifferenceUSDT": 0.030798848934182388,
+          "drawdownDifferencePp": 1.1102230246251565e-14
+        },
+        {
+          "at": 1792591200000,
+          "transition": "bearToNeutral",
+          "end": 1792677600000,
+          "through": 1792677600000,
+          "status": "complete",
+          "arms": {
+            "hybrid": {
+              "startEquity": 980.5883460227649,
+              "peak": 980.5883460227649,
+              "equity": 979.7670871789684,
+              "netUSDT": -0.8212588437964996,
+              "maxDrawdownUSDT": 0.8212588437964996,
+              "maxDrawdownFraction": 0.0008375164227960585,
+              "startingSide": 0
+            },
+            "shortOnly": {
+              "startEquity": 991.6327765482039,
+              "peak": 991.6327765482039,
+              "equity": 990.8022678124619,
+              "netUSDT": -0.8305087357420007,
+              "maxDrawdownUSDT": 0.8305087357420007,
+              "maxDrawdownFraction": 0.0008375164227960585,
+              "startingSide": 0
+            }
+          },
+          "netDifferenceUSDT": 0.009249891945501076,
+          "drawdownDifferencePp": 0.0
+        }
+      ],
+      "overlappingSwitches": [
+        {
+          "at": 1791511200000,
+          "transition": "neutralToBull"
+        },
+        {
+          "at": 1791835200000,
+          "transition": "neutralToBull"
+        },
+        {
+          "at": 1791842400000,
+          "transition": "bullToNeutral"
+        },
+        {
+          "at": 1792634400000,
+          "transition": "neutralToBear"
+        }
+      ],
+      "summary": {
+        "completed": 4,
+        "pending": 0,
+        "censored": 0,
+        "overlapsSkipped": 4,
+        "sumNetDifferenceUSDT": 6.632320272948391,
+        "meanDrawdownDifferencePp": -0.3647976192509922,
+        "hybridNetWins": 4
+      },
+      "byTransition": {
+        "bearToNeutral": {
+          "count": 1,
+          "hybridNetUSDT": -0.8212588437964996,
+          "shortOnlyNetUSDT": -0.8305087357420007,
+          "sumNetDifferenceUSDT": 0.009249891945501076,
+          "meanDrawdownDifferencePp": 0.0
+        },
+        "bullToNeutral": {
+          "count": 2,
+          "hybridNetUSDT": -2.5668981834895703,
+          "shortOnlyNetUSDT": -9.159169715558278,
+          "sumNetDifferenceUSDT": 6.5922715320687075,
+          "meanDrawdownDifferencePp": -0.7295952385019899
+        },
+        "neutralToBear": {
+          "count": 1,
+          "hybridNetUSDT": -2.7344997341670023,
+          "shortOnlyNetUSDT": -2.7652985831011847,
+          "sumNetDifferenceUSDT": 0.030798848934182388,
+          "meanDrawdownDifferencePp": 1.1102230246251565e-14
+        }
+      }
+    }
   },
   "forward": null,
   "basis": "Modeled hourly candle fills; 5bp fee and 3bp slip each side. Funding uses public OKX realized-rate history times hour-open notional. Missing receipts cannot prove zero and settlement mark prices are not observed."
