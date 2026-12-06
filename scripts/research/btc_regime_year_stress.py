@@ -10,6 +10,7 @@ from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 from zipfile import ZipFile
 
+from btc_long_breakeven import evaluate as breakeven
 from btc_long_attribution import episode, results as long_results
 from btc_compound_paper import SYMBOL, FEE, SLIP, HOUR, read, series, setup
 from btc_regime_hybrid import DAY, POLICIES, advance, ledger, regime, summary
@@ -110,6 +111,11 @@ def run(bars, rates, start=START, end=END):
         attribution[k] = long_results(rows)
     return dict(start=start, endExclusive=end, instrument=SYMBOL, regimes=counts, accounts=accounts,
                 longAttribution=attribution,
+                hybridLongBreakEven=breakeven(attribution['hybrid']['journal'],bars,rates),
+                breakEvenBasis='Same original closed hybrid longs and quantities, no extra trades or '
+                               'reinvestment. One initial cost-adjusted stop risk of net gain on an hourly '
+                               'close arms a cost/funding-adjusted floor from the next hour. Later funding '
+                               'and gap execution may produce losses. Other exits remain active.',
                 attributionBasis='Pre-entry return spans 24h through the last completed candle. MFE/MAE '
                                  'use raw OHLC vs modeled entry; extrema on the stop bar are bounded by '
                                  'modeled touch ordering. Peaks are hypothetical net liquidation marks '
