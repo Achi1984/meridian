@@ -69,3 +69,25 @@ class MultiassetTest(unittest.TestCase):
         self.market['SLV'][self.days[21]] = (100, 500)
         updated = replay(self.market, self.days, self.days[21], self.days[23], 'hold', vol_cap=.15)
         self.assertEqual(updated['fills'], r['fills'])
+
+
+    def test_paired_scorecard_pending_tie_and_leader(self):
+        from datetime import datetime, timezone
+        from multiasset_trend import scorecard, FORWARD
+        from multiasset_scorecard import render
+        now = datetime.now(timezone.utc)
+        acct = dict(sessions=0, netLiquidationUsd=1000, netPnlUsd=0, maxCloseDrawdownPct=0)
+        data = {k: acct.copy() for k in ('trendVolCapped', 'holdVolCapped')}
+        pending = scorecard(data, [FORWARD-timedelta(days=3)], now)
+        self.assertEqual(pending['status'], 'pending')
+        self.assertIsNone(pending['leader'])
+        self.assertIsNone(pending['trendMinusHoldUsd'])
+        self.assertIn('Ausstehend', render(pending))
+        with self.assertRaises(ValueError):
+            scorecard(data, [FORWARD], now)
+        for ledger in data.values():
+            ledger['sessions'] = 1
+        self.assertEqual(scorecard(data, [FORWARD], now)['leader'], 'tie')
+        data['holdVolCapped']['netPnlUsd'] = .25
+        card = scorecard(data, [FORWARD], now)
+        self.assertEqual((card['leader'], card['trendMinusHoldUsd']), ('holdVolCapped', -.25))

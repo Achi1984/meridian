@@ -3,15 +3,16 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['scripts/research/multiasset_trend.py', '.github/workflows/multiasset-trend.yml', 'scripts/research/intermarket_context.py']
+    paths: ['scripts/research/multiasset_trend.py', 'scripts/research/multiasset_scorecard.py', '.github/workflows/multiasset-trend.yml', 'scripts/research/intermarket_context.py']
   schedule:
     - cron: '17 10 * 12,1 2-6'
+concurrency: metals-equities-paper
 permissions:
-  contents: read
+  contents: write
 jobs:
   compare:
     runs-on: ubuntu-latest
-    if: github.event_name != 'schedule' || github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main'
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -33,3 +34,27 @@ jobs:
         with:
           name: metals-equities-paper
           path: multiasset-paper.json
+      - if: hashFiles('multiasset-paper.json') != ''
+        uses: actions/checkout@v4
+        with:
+          ref: paper-dashboard-data
+          path: published
+          sparse-checkout: etf-forward-scorecard.md
+          sparse-checkout-cone-mode: false
+      - name: Publish latest paired ETF scorecard
+        if: hashFiles('multiasset-paper.json') != ''
+        run: |
+          python scripts/research/multiasset_scorecard.py multiasset-paper.json published/etf-forward-scorecard.md
+          cat published/etf-forward-scorecard.md >> "$GITHUB_STEP_SUMMARY"
+          cd published
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add --sparse etf-forward-scorecard.md
+          git diff --cached --quiet && exit 0
+          git commit -m 'Publish paired ETF forward scorecard'
+          for attempt in 1 2 3 4; do
+            git push origin HEAD:paper-dashboard-data && exit 0
+            git fetch --depth=2 origin paper-dashboard-data
+            git rebase --onto FETCH_HEAD HEAD~1
+          done
+          exit 1
