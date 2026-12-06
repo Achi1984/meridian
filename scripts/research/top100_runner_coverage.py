@@ -30,9 +30,10 @@ def freeze(report, now, revision):
         if not 0 <= now-at <= 2*STEP:
             continue
         market = (a.get("intervals") or {}).get("market") or {}
-        tracked = (market.get("exchange") in ("okx", "binance") and market.get("quote") == "USDT"
+        tracked = (market.get("exchange") in ("okx", "binance", "kucoin") and market.get("quote") == "USDT"
+                   and (market.get("exchange") != "kucoin" or market.get("identitySource") == "coingecko-kucoin-ticker")
                    and isinstance(market.get("base"), str)
-                   and market.get("symbol") == (market["base"]+"-USDT" if market["exchange"] == "okx"
+                   and market.get("symbol") == (market["base"]+"-USDT" if market["exchange"] in ("okx", "kucoin")
                                                  else market["base"]+"USDT"))
         members[a["id"]] = dict(rank=rank, rankAt=at, exchange=market["exchange"] if tracked else None,
                                  symbol=market["symbol"] if tracked else None, closes={}, firstSignalAt=None)
