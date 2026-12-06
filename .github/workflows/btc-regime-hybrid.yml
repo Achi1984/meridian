@@ -1,0 +1,44 @@
+name: BTC regime hybrid and direction controls
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['scripts/research/btc_regime_hybrid.py', '.github/workflows/btc-regime-hybrid.yml']
+  schedule:
+    - cron: '14 0,6,12,18 * * *'
+permissions:
+  contents: write
+concurrency: btc-regime-hybrid-paper
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python -m unittest test_btc_regime_hybrid test_btc_compound_paper
+        working-directory: scripts/research
+      - uses: actions/checkout@v4
+        with:
+          ref: paper-dashboard-data
+          path: published
+          sparse-checkout: btc-regime-hybrid.json
+          sparse-checkout-cone-mode: false
+      - name: Advance four matched candle-replay ledgers
+        run: |
+          cd published
+          if test -f btc-regime-hybrid.json && jq -e '.phase=="final"' btc-regime-hybrid.json >/dev/null; then exit 0; fi
+          python ../scripts/research/btc_regime_hybrid.py btc-regime-hybrid.json
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add --sparse btc-regime-hybrid.json
+          git diff --cached --quiet && exit 0
+          git commit -m 'Record matched BTC regime paper accounts'
+          for attempt in 1 2 3 4; do
+            git push origin HEAD:paper-dashboard-data && exit 0
+            git fetch --depth=2 origin paper-dashboard-data
+            git rebase --onto FETCH_HEAD HEAD~1
+          done
+          exit 1
