@@ -2,7 +2,7 @@ name: Meridian futures short radar
 on:
   push:
     branches: [main]
-    paths: ['scripts/research/short_radar.py', 'scripts/research/short_radar_comparison.py', 'scripts/research/daytrader_tp1_shadow.py', 'scripts/research/test_daytrader_tp1_shadow.py', 'scripts/research/read_short_radar_state.py', 'scripts/research/test_read_short_radar_state.py', 'scripts/research/test_short_radar_comparison.py', 'scripts/research/test_daytrader_quote_journal.py', 'scripts/research/test_daytrader_volume_filter.py', 'scripts/research/daytrader_drawdown.py', 'scripts/research/fib_daytrader_snapshot.py', 'scripts/research/test_daytrader_drawdown.py', 'scripts/research/test_fib_daytrader_snapshot.py', 'scripts/research/macd_trend_paper.py', 'scripts/research/pump_reversal.py', '.github/workflows/short-radar.yml', 'scripts/research/okx_rejection_paper.py']
+    paths: ['scripts/research/short_radar.py', 'scripts/research/short_radar_comparison.py', 'scripts/research/daytrader_tp1_shadow.py', 'scripts/research/test_daytrader_tp1_shadow.py', 'scripts/research/read_short_radar_state.py', 'scripts/research/publish_radar_sample.py', 'scripts/research/test_publish_radar_sample.py', 'scripts/research/test_read_short_radar_state.py', 'scripts/research/test_short_radar_comparison.py', 'scripts/research/test_daytrader_quote_journal.py', 'scripts/research/test_daytrader_volume_filter.py', 'scripts/research/daytrader_drawdown.py', 'scripts/research/fib_daytrader_snapshot.py', 'scripts/research/test_daytrader_drawdown.py', 'scripts/research/test_fib_daytrader_snapshot.py', 'scripts/research/macd_trend_paper.py', 'scripts/research/pump_reversal.py', '.github/workflows/short-radar.yml', 'scripts/research/okx_rejection_paper.py']
   schedule:
     - cron: '3,18,33,48 * * * *'
   workflow_dispatch:
@@ -41,6 +41,7 @@ jobs:
           python -m unittest discover -s scripts/research -p test_read_short_radar_state.py
           python -m unittest discover -s scripts/research -p test_daytrader_drawdown.py
           python -m unittest discover -s scripts/research -p test_fib_daytrader_snapshot.py
+          python -m unittest discover -s scripts/research -p test_publish_radar_sample.py
           publish() {
             local expected current response sha published revision
             expected=$(cat prior.sha)
@@ -54,7 +55,7 @@ jobs:
               --output report.json
             payload=$(jq -n --arg branch "$branch" --arg sha "$expected" --rawfile report report.json \
               '{branch:$branch,message:"Update futures radar and Daytrader dashboard",content:($report|@base64)} + (if $sha == "" then {} else {sha:$sha} end)')
-            response=$(gh api -X PUT "$api" --input - <<<"$payload")
+            response=$(python scripts/research/publish_radar_sample.py "$api" <<<"$payload")
             sha=$(jq -r '.content.sha // empty' <<<"$response")
             test -n "$sha"
             revision=$(jq -r '.commit.sha // empty' <<<"$response")
