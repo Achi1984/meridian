@@ -9,6 +9,8 @@ from datetime import datetime
 TARGETS = {
     "short-radar": 15,
     "btc-compound-paper": 60,
+    "solana-insentos-shadow": 20,
+    "hyperliquid-mm-shadow": 20,
 }
 
 
