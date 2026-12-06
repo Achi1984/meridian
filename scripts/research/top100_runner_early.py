@@ -96,7 +96,11 @@ def compare(window, now):
         threshold_at = start + (crossed+1)*STEP if crossed is not None else None
         complete = bool(now>=end and base and len(closes)==288)
         warning = member.get('earlyWarning')
-        row = dict(asset=asset, rank=member['rank'], symbol=member['symbol'],
+        first_gap = next((i for i in range(expected) if str(i) not in closes), None)
+        row = dict(asset=asset, rank=member['rank'], symbol=member['symbol'], exchange=member['exchange'],
+                   firstMissingCloseAt=start+(first_gap+1)*STEP if first_gap is not None else None,
+                   completePriceWindow=complete, breakoutEventId=(member.get('firstBreakoutEventId') if member.get('boundSignalAt')
+                                    == member['firstSignalAt'] else None),
                    thresholdAt=threshold_at, breakoutAt=member['firstSignalAt'],
                    earlyAt=warning['observedAt'] if warning else None,
                    observedCloses=len(closes), expectedCloses=expected)
@@ -155,6 +159,15 @@ def update(study, source, discovery, events, revision, now, clock, fetch, advanc
                     and market.get('exchange') == m['exchange'] and market.get('quote') == 'USDT'):
                 comparable.append(e)
         update_window(window,source,comparable,now)
+        # Bind the earliest recorded signal to the exact archived order intent. Older
+        # active cohorts acquire the ID from the same signed-off market/time match.
+        for event in comparable:
+            member = members[event['id']]
+            if (event.get('type') == 'breakout' and 1 <= event['rank'] <= 100
+                    and event.get('eventId') and member['firstSignalAt'] == millis(event['detectedAt'])):
+                at = member['firstSignalAt']
+                if member.get('boundSignalAt') != at or event['eventId'] < member['firstBreakoutEventId']:
+                    member.update(boundSignalAt=at, firstBreakoutEventId=event['eventId'])
         # Decide at actual observation time, never timestamp a reconstructed historical alert.
         bar_end = now//STEP*STEP
         if (window['startAt'] < bar_end <= now < window['endAt']
