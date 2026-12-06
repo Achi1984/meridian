@@ -1,7 +1,8 @@
 """One USD 1,000 research account per policy. Prices model reinvested distributions."""
 import json
+from statistics import stdev
 from datetime import date, datetime, timedelta, timezone
-from math import isfinite
+from math import isfinite, sqrt
 from zoneinfo import ZoneInfo
 
 SYMBOLS = ('SPY', 'GLD', 'SLV')
@@ -36,15 +37,23 @@ def prices(chart, symbol, sessions):
     return rows
 
 
-def replay(market, sessions, start, end, policy, cost=COST):
+def replay(market, sessions, start, end, policy, cost=COST, *, entry_fraction=1., vol_cap=None):
+    if not 0 < entry_fraction <= 1:
+        raise ValueError('invalid entry fraction')
     # Each policy divides its single account into three fixed cash sleeves at inception.
     cash = {s: 1000/len(SYMBOLS) for s in SYMBOLS}
     units = dict.fromkeys(SYMBOLS, 0.)
     fills = []
+    entry_debits = {}
+    losses = []
     peak = 1000.
+    peak_values = cash.copy()
+    peak_session = None  # The initial peak is pre-trade starting capital.
+    worst_interval = None
     drawdown = fees = 0.
     equity = 1000.
     days = 0
+    exposure_sum = peak_exposure = 0.
     for i, d in enumerate(sessions):
         if not start <= d <= end:
             continue
@@ -56,12 +65,28 @@ def replay(market, sessions, start, end, policy, cost=COST):
             past = [market[s][x][1] for x in sessions[i-LOOKBACK:i]]
             enter = policy == 'hold' or (policy == 'trend' and past[-1] > sum(past)/LOOKBACK)
             if enter and not units[s]:
-                value = cash[s]/(1+cost)
-                units[s], cash[s] = value/op, 0.
+                fraction = entry_fraction
+                if vol_cap is not None:
+                    if i < LOOKBACK+1 or vol_cap <= 0:
+                        raise ValueError('invalid volatility target or warmup')
+                    previous = market[s][sessions[i-LOOKBACK-1]][1]
+                    returns = [curr/prior-1 for curr, prior in zip(past, [previous]+past[:-1])]
+                    volatility = stdev(returns)*sqrt(252)
+                    if volatility:
+                        fraction = min(fraction, vol_cap/volatility)
+                debit = cash[s]*fraction
+                value = debit/(1+cost)
+                units[s], cash[s] = value/op, cash[s]-debit
+                entry_debits[s] = (d, debit)
                 side = 'buy'
             elif not enter and units[s]:
                 value = units[s]*op
-                cash[s], units[s] = value*(1-cost), 0.
+                proceeds = value*(1-cost)
+                cash[s], units[s] = cash[s]+proceeds, 0.
+                entered, debit = entry_debits.pop(s)
+                if proceeds < debit:
+                    losses.append(dict(symbol=s, entrySession=str(entered), exitSession=str(d),
+                                       netPnlUsd=proceeds-debit))
                 side = 'sell'
             else:
                 continue
@@ -69,12 +94,27 @@ def replay(market, sessions, start, end, policy, cost=COST):
             fills.append(dict(symbol=s, side=side, signalSession=str(sessions[i-1]),
                               modeledOpenSession=str(d), notionalUsd=value))
         # Mark at modeled liquidation value, including the remaining exit charge.
-        equity = sum(cash[s]+units[s]*market[s][d][1]*(1-cost) for s in SYMBOLS)
-        peak = max(peak, equity)
-        drawdown = max(drawdown, 1-equity/peak)
+        values = {s: cash[s]+units[s]*market[s][d][1]*(1-cost) for s in SYMBOLS}
+        equity = sum(values.values())
+        exposure = sum(units[s]*market[s][d][1]*(1-cost) for s in SYMBOLS)/equity
+        exposure_sum += exposure
+        peak_exposure = max(peak_exposure, exposure)
+        if equity >= peak:
+            peak, peak_values, peak_session = equity, values, str(d)
+        decline = 1-equity/peak
+        if decline > drawdown:
+            drawdown = decline
+            worst_interval = dict(peakSession=peak_session, troughSession=str(d),
+                                  peakUsd=peak, troughUsd=equity,
+                                  changeUsdBySymbol={s: values[s]-peak_values[s] for s in SYMBOLS})
+    largest = sorted(losses, key=lambda x: x['netPnlUsd'])[:5]
+    largest.sort(key=lambda x: (x['entrySession'], x['exitSession'], x['symbol']))
     return dict(sessions=days, netLiquidationUsd=round(equity, 4), netPnlUsd=round(equity-1000, 4),
                 maxCloseDrawdownPct=round(drawdown*100, 4), modeledPaidCostsUsd=round(fees, 4),
-                fills=fills)
+                meanCloseExposurePct=round(100*exposure_sum/days, 4) if days else None,
+                peakCloseExposurePct=round(100*peak_exposure, 4) if days else None,
+                fills=fills, worstDrawdownInterval=worst_interval,
+                largestClosedLossesByEntry=largest)
 
 
 def report(now):
@@ -87,11 +127,16 @@ def report(now):
     market = {s: prices(fetch_chart(s, interval='1d', span='2y'), s, sessions) for s in SYMBOLS}
     result = dict(mode='daily adjusted-price paper replay', source='Yahoo Finance',
                   through=str(sessions[-1]), feeAndSlippagePerSide=COST, lookback=LOOKBACK,
-                  equitySymbols=SYMBOLS, forwardStart=str(FORWARD), forwardEnd=str(END))
+                  sleeveEntryAnnualVolTarget=.15, equitySymbols=SYMBOLS, forwardStart=str(FORWARD), forwardEnd=str(END))
     for label, start, end in [('historical', START, FORWARD-timedelta(days=1)),
                               ('forward', FORWARD, END)]:
         result[label] = {p: replay(market, sessions, start, end, p)
                          for p in ('trend', 'hold', 'cash')}
+        for policy in ('trend', 'hold'):
+            result[label][policy+'HalfEntry'] = replay(market, sessions, start, end, policy,
+                                                       entry_fraction=.5)
+            result[label][policy+'VolCapped'] = replay(market, sessions, start, end, policy,
+                                                       vol_cap=.15)
         result[label]['trendDoubleCosts'] = replay(market, sessions, start, end, 'trend', COST*2)
     return result
 
