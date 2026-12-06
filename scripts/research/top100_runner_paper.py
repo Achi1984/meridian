@@ -9,6 +9,7 @@ from fractions import Fraction
 from hashlib import sha256
 from pathlib import Path
 
+from top100_runner_capacity import track as track_capacity
 from top100_runner_coverage import update_coverage
 from top100_runner_early import update as update_early
 from top100_runner_matched import reconcile
@@ -174,6 +175,11 @@ def main(folder, revision):
     early_report["matchedEpisodes"] = reconcile(early_report, early["account"], state)
     (folder/"top100-runner-early.json").write_text(json.dumps(early_report, allow_nan=False)+"\n")
     early_path.write_text(json.dumps(early, allow_nan=False)+"\n")
+    capacity_path = folder / "top100-runner-capacity.json"
+    capacity = json.loads(capacity_path.read_bytes()) if capacity_path.exists() else {}
+    track_capacity(capacity, state, events, now, books, clock, advance, observe_exits)
+    capacity["sourceRevision"] = revision
+    capacity_path.write_text(json.dumps(capacity, allow_nan=False)+"\n")
     state["sourceRevision"] = revision
     (folder/"top100-runner-audit.json").write_text(json.dumps(dict(build_report(state), runnerCoverage=coverage,
         quoteRetryShadow=retry_report(state["quoteRetryShadow"])), allow_nan=False)+"\n")
