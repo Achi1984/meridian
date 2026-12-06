@@ -4,6 +4,7 @@ import unittest
 from top100_runner_coverage import DAY, STEP
 from top100_runner_early import compare, measured, update, reference_diagnostic
 from top100_runner_paper import advance
+from top100_runner_matched import reconcile
 from test_top100_runner_paper import feed
 
 T = 1800000000000
@@ -45,7 +46,7 @@ class EarlyRunnerTest(unittest.TestCase):
         self.assertEqual(first['decisions'],0)
         at = T+42_000
         def event(exchange,at):
-            return dict(id='algorand',type='breakout',rank=25,detectedAt=iso(at),
+            return dict(id='algorand',eventId='event-'+exchange,type='breakout',rank=25,detectedAt=iso(at),
                         market=dict(exchange=exchange,symbol='ALGO-USDT',quote='USDT'))
         current = step(at,[event('binance',T+1000)])
         self.assertEqual((current['decisions'],current['executableQuotes'],current['open']),(1,1,1))
@@ -56,6 +57,7 @@ class EarlyRunnerTest(unittest.TestCase):
         self.assertEqual(duplicate['latestScan']['duplicatePanels'],1)
         self.assertEqual(duplicate['decisions'],1)
         self.assertEqual(duplicate['active']['signalsAndRunners'][0]['breakoutAt'],T+1000)
+        self.assertEqual(duplicate['active']['signalsAndRunners'][0]['breakoutEventId'],'event-okx')
 
     def test_false_alarm_requires_complete_window_and_early_timing_requires_known_prefix(self):
         m = dict(member(), startPrice=1,closes={str(i):1 for i in range(288)},
@@ -78,3 +80,46 @@ class EarlyRunnerTest(unittest.TestCase):
         r=reference_diagnostic(dict(startAt=T-STEP,runners=[m]),src)
         self.assertEqual(r['idealQualifyingBar']['barEnd'],T)
         self.assertFalse(r['usableAsForwardResult'])
+
+    def test_matched_account_paths_fees_maturity_and_rerun(self):
+        def account():
+            return dict(decisions={}, positions={}, closed=[])
+        early, control = account(), account()
+        event = f'early:{T}:algorand'
+        window = compare(dict(startAt=T,endAt=T+DAY,registeredAt=T-1,rankRevision='r',assets={
+            'algorand':dict(member(),earlyWarning={'observedAt':T+44},firstSignalAt=T+3,
+                            boundSignalAt=T+3,firstBreakoutEventId='control')}), T+STEP)
+        report = dict(asOf=T+STEP, active=window,recentCompleted=[])
+        trade = dict(eventId=event, entryAt=T+45,costUSDT='100',entryQuote={'buyFeeBase':'2',
+                     'feeBpsAssumption':'20'},exitAt=T+300,reason='stop',stopNetUSDT='97',
+                     lastExitQuote={'grossUSDT':'93','netUSDT':'92.814'},netPnlUSDT='-7.186')
+        early['decisions'][event] = {'status':'paper_entry'}
+        early['closed'].append(trade)
+        control['decisions']['control'] = dict(status='skipped',reason='portfolio_limit')
+        # An unrelated breakout on the same asset must never take the first one's place.
+        control['closed'].append(dict(trade,eventId='other',netPnlUSDT='10'))
+        r = reconcile(report,early,control)
+        self.assertEqual(r['realizedUSDT'],dict(early='-7.186',breakout=None))
+        self.assertEqual(r['rows'][0]['early']['exitFeeUSDT'],'0.186')
+        self.assertEqual(r['rows'][0]['earlyLeadMs'],-41)
+        self.assertEqual(r['rows'][0]['outcome'],'pendingHorizon')
+        self.assertIsNone(r['pairedClosedDeltaUSDT'])
+        report.update(asOf=T+DAY, recentCompleted=[window])
+        self.assertEqual(reconcile(report,early,control)['episodes'],1)
+        self.assertEqual(reconcile(report,early,control)['rows'][0]['outcome'],'incompleteEvidence')
+        control['decisions']['control']={'status':'paper_entry'}
+        control['positions']['ALGO-USDT']={k:v for k,v in dict(trade,eventId='control').items() if k!='exitAt'}
+        self.assertEqual(reconcile(report,early,control)['rows'][0]['breakout']['status'],'open')
+        control['closed'].append(dict(trade,eventId='control',netPnlUSDT='2.010'))
+        del control['positions']['ALGO-USDT']
+        row = window['signalsAndRunners'][0]
+        row.update(completePriceWindow=True,earlyOutcome='falseAlarmNo20')
+        r=reconcile(report,early,control)
+        self.assertEqual((r['bothClosed'],r['pairedClosedDeltaUSDT']),(1,'-9.196'))
+        self.assertEqual(r['rows'][0]['outcome'],'completeWithout20')
+        row.update(thresholdAt=T+STEP,firstMissingCloseAt=T+10)
+        self.assertEqual(reconcile(report,early,control)['rows'][0]['early']['entryTiming'],'timingUnknown')
+        row['exchange']='kucoin'
+        r=reconcile(report,early,control)
+        self.assertEqual(r['statuses']['early'],{'scanOnly':1})
+        self.assertIsNone(r['pairedClosedDeltaUSDT'])
