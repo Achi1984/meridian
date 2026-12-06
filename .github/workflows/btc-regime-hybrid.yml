@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['scripts/research/btc_regime_hybrid.py', '.github/workflows/btc-regime-hybrid.yml']
+    paths: ['scripts/research/btc_regime_hybrid.py', 'scripts/research/btc_transition_windows.py', '.github/workflows/btc-regime-hybrid.yml']
   schedule:
     - cron: '14 0,6,12,18 * * *'
 permissions:
@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: python -m unittest test_btc_regime_hybrid test_btc_compound_paper
+      - run: python -m unittest test_btc_regime_hybrid test_btc_compound_paper test_btc_transition_windows
         working-directory: scripts/research
       - uses: actions/checkout@v4
         with:
