@@ -114,15 +114,27 @@ class MatchedStudyTest(unittest.TestCase):
 
     def test_production_reader_stitches_receipts_before_delayed_entry(self):
         from test_buyer_evidence import ROW, trade
+        from bisect import bisect_right
+        from buyer_evidence import BuyerWindow
         with TemporaryDirectory() as tmp:
             now = [1120]
             fetches = []
             row = dict(ROW, buys=10, sells=2)
-            tape = [trade(i, 'ABCD'[i % 4], at=1000+i/2) for i in range(610)]
+            # Launch coverage exists at discovery, then 300 trades span ~33 seconds.
+            stamps = list(range(1000, 1121)) + [1120+i/9 for i in range(1, 1622)]
+            tape = [trade(i, 'ABCD'[i % 4], at=at) for i, at in enumerate(stamps)]
+            quote_times = []
+
+            def quote(src, dst, qty):
+                quote_times.append(now[0])
+                return 100 if src == USDC else SIZE
+
+            def page(at):
+                return {'data': tape[:bisect_right(stamps, at)][-300:]}
 
             def read(url, age):
                 fetches.append(now[0])
-                return {'data': tape[:int((now[0]-1000)*2+1)][-300:]}
+                return page(now[0])
 
             def sleep(seconds):
                 now[0] += seconds
@@ -130,12 +142,19 @@ class MatchedStudyTest(unittest.TestCase):
             report = Path(tmp)/'summary.json'
             log = io.StringIO()
             run(report, log, discover=lambda _: [row], read=read,
-                quote=lambda src, dst, qty: 100 if src == USDC else SIZE,
+                quote=quote,
                 now=lambda: now[0], sleep=sleep)
-            self.assertEqual(fetches, [1120, 1180, 1240, 1300])
+            self.assertEqual(fetches, list(range(1120, 1301, 20)))
+            self.assertTrue(all((at-1120) % 60 == 0 for at in quote_times))
+            minute = BuyerWindow()
+            for at in range(1120, 1301, 60):
+                minute_result = minute.observe(row, lambda *args: page(at), at)
+            self.assertEqual(minute_result['reason'], 'snapshotGap')
             events = list(map(json.loads, log.getvalue().splitlines()))
             mature = next(e for e in events if e['event'] == 'buyerEvidence'
                           and e['phases'] == ['afterFiveMinutes'])
-            self.assertEqual((mature['status'], mature['observedTrades']), ('pass', 600))
+            self.assertEqual((mature['status'], mature['observedTrades']), ('pass', 1740))
+            self.assertEqual(mature['gapSeconds'], 0)
+            self.assertLess(mature['pageSpanSeconds'], 34)
             self.assertEqual(json.loads(report.read_text())['afterFiveMinutes']
                              ['accounts']['buyer']['entries'], 1)
