@@ -46,11 +46,11 @@ class RangeTrapRecoveryTests(unittest.TestCase):
 
     def test_calendar_boundaries(self):
         for day in ('2026-12-05T23:59', '2026-12-06T06:20', '2026-12-21T00:00', '2027-12-06T12:00'):
-            self.assertIsNone(recovery.range_slot(self.ts(day)))
+            self.assertIsNone(recovery.study_slot('btc-range-trap', self.ts(day)))
         for now, slot in [('2026-12-06T06:21', '2026-12-06T06:21'),
                           ('2026-12-07T04:00', '2026-12-06T18:21'),
                           ('2026-12-20T23:59', '2026-12-20T18:21')]:
-            self.assertEqual(recovery.range_slot(self.ts(now)), self.ts(slot))
+            self.assertEqual(recovery.study_slot('btc-range-trap', self.ts(now)), self.ts(slot))
 
     def test_recovery_dispatches_only_in_the_study(self):
         name = "btc-range-trap"
@@ -68,17 +68,31 @@ class RangeTrapRecoveryTests(unittest.TestCase):
             self.assertEqual(read.called, due)
             self.assertEqual(dispatch.called, due)
 
+    def test_hybrid_first_slot_and_finalization_window(self):
+        name = "btc-regime-hybrid"
+        self.assertIn(name, recovery.TARGETS)
+        for when, expected in [
+            ('2026-12-06T12:13', None),
+            ('2026-12-06T13:06', '2026-12-06T12:14'),
+            ('2026-12-07T06:13', '2026-12-07T00:14'),
+            ('2027-01-03T17:59', '2027-01-03T12:14'),
+            ('2027-01-03T18:14', None),
+        ]:
+            with self.subTest(when=when):
+                self.assertEqual(recovery.study_slot(name, self.ts(when)),
+                                 self.ts(expected) if expected else None)
+
     def test_due_slot_action_and_retry(self):
         slot = self.ts('2026-12-06T06:21')
         last = dict(created_at='2026-12-05T22:08:00Z', status='completed', conclusion='success')
-        self.assertNotEqual(recovery.range_action([last], slot+60, slot), 'dispatch')
-        self.assertEqual(recovery.range_action([last], slot+240, slot), 'dispatch')
+        self.assertNotEqual(recovery.study_action([last], slot+60, slot), 'dispatch')
+        self.assertEqual(recovery.study_action([last], slot+240, slot), 'dispatch')
         launched = dict(last, created_at='2026-12-06T06:25:00Z')
-        self.assertEqual(recovery.range_action([launched], slot+3600, slot), 'slot observed')
+        self.assertEqual(recovery.study_action([launched], slot+3600, slot), 'slot observed')
         failed = dict(launched, conclusion='failure')
-        self.assertNotEqual(recovery.range_action([failed], slot+900, slot), 'dispatch')
-        self.assertEqual(recovery.range_action([failed], slot+1200, slot), 'dispatch')
-        self.assertEqual(recovery.range_action([dict(launched, status='queued')], slot+3600, slot),
+        self.assertNotEqual(recovery.study_action([failed], slot+900, slot), 'dispatch')
+        self.assertEqual(recovery.study_action([failed], slot+1200, slot), 'dispatch')
+        self.assertEqual(recovery.study_action([dict(launched, status='queued')], slot+3600, slot),
                          'already queued or running')
 
 
