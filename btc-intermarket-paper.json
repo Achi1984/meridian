@@ -1,0 +1,73 @@
+{
+  "version": "btc-intermarket-dec06-v1",
+  "days": {
+    "2026-12-06": {
+      "signal": {
+        "through": 1796515200,
+        "closes": [
+          45492.2,
+          43078.9
+        ],
+        "long": false
+      },
+      "context": {
+        "source": "Yahoo ETF adjusted closes",
+        "sessions": [
+          "2026-12-03",
+          "2026-12-04"
+        ],
+        "readings": {
+          "SPY": {
+            "closes": [
+              739.1799926757812,
+              728.0800170898438
+            ],
+            "return": -0.015016607180825314
+          },
+          "GLD": {
+            "closes": [
+              342.82000732421875,
+              346.9100036621094
+            ],
+            "return": 0.011930448195873744
+          },
+          "SLV": {
+            "closes": [
+              41.529998779296875,
+              41.720001220703125
+            ],
+            "return": 0.004575064940790963
+          },
+          "UUP": {
+            "closes": [
+              30.040000915527344,
+              30.010000228881836
+            ],
+            "return": -0.0009986912693468186
+          }
+        },
+        "errors": {},
+        "allow": false,
+        "votes": [
+          false,
+          true,
+          false
+        ]
+      },
+      "decisionAt": 1796539083.5128453
+    }
+  },
+  "failures": [],
+  "lastCheckedAt": 1796539083.5128486,
+  "summary": {
+    "decisions": 1,
+    "closedBaseline": 0,
+    "paired": 0,
+    "closedContextUnknown": 0,
+    "open": 0,
+    "baselineAllNet": 0,
+    "pairedBaselineNet": 0,
+    "pairedFilterNet": 0,
+    "filteredOut": 0
+  }
+}
