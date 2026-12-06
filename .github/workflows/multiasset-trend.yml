@@ -1,0 +1,35 @@
+name: Metals and equities paper trend
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['scripts/research/multiasset_trend.py', '.github/workflows/multiasset-trend.yml', 'scripts/research/intermarket_context.py']
+  schedule:
+    - cron: '17 10 * 12,1 2-6'
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    if: github.event_name != 'schedule' || github.ref == 'refs/heads/main'
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest test_multiasset_trend
+        working-directory: scripts/research
+      - id: window
+        run: echo "active=$([ "$(date -u +%Y%m%d)" -le 20270109 ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
+      - if: github.event_name != 'schedule' || steps.window.outputs.active == 'yes'
+        run: python -m pip install pandas-market-calendars==4.4.2 pandas==2.2.3
+      - if: github.event_name != 'schedule' || steps.window.outputs.active == 'yes'
+        run: python scripts/research/multiasset_trend.py > multiasset-paper.json
+      - if: hashFiles('multiasset-paper.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: metals-equities-paper
+          path: multiasset-paper.json
