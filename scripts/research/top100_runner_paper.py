@@ -10,6 +10,7 @@ from hashlib import sha256
 from pathlib import Path
 
 from top100_runner_coverage import update_coverage
+from top100_runner_early import update as update_early
 from top100_runner_retry import retry_report, update_retry
 from top100_runner_shadow import update_shadow
 from top100_runner_audit import asset_class, reference_close, build_report
@@ -165,6 +166,12 @@ def main(folder, revision):
     update_retry(state, now, books, clock, observe_exits)
     discovery = json.loads((folder/"spot-discovery.json").read_bytes())
     coverage = update_coverage(state, manifest["state"], events, now, revision, discovery)
+    early_path = folder / "top100-runner-early-state.json"
+    early = json.loads(early_path.read_bytes()) if early_path.exists() else {}
+    early_report = update_early(early, manifest["state"], discovery, events, revision,
+                                clock(), clock, books, advance, coverage)
+    (folder/"top100-runner-early.json").write_text(json.dumps(early_report, allow_nan=False)+"\n")
+    early_path.write_text(json.dumps(early, allow_nan=False)+"\n")
     state["sourceRevision"] = revision
     (folder/"top100-runner-audit.json").write_text(json.dumps(dict(build_report(state), runnerCoverage=coverage,
         quoteRetryShadow=retry_report(state["quoteRetryShadow"])), allow_nan=False)+"\n")
