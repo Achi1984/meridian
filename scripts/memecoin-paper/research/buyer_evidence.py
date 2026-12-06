@@ -1,9 +1,12 @@
 """Measure net accumulation by transaction sender in a pool's first five minutes."""
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
+from email.utils import parsedate_to_datetime
 from datetime import datetime
 from decimal import Decimal, DecimalException
 from http.client import HTTPException
 from math import isfinite
+from urllib.error import HTTPError
 import re
 
 TRADES_ORIGIN = 'https://api.geckoterminal.com/api/v2/networks/solana'
@@ -19,6 +22,59 @@ def timestamp(value):
     if dt.tzinfo is None:
         raise ValueError('timestamp without timezone')
     return dt.timestamp()
+
+
+class CaptureUnavailable(OSError):
+    def __init__(self, reason, retry_at=None):
+        super().__init__(reason)
+        self.reason = reason
+        self.retry_at = retry_at
+
+
+class BuyerFeed:
+    """One public feed per cohort, with shared rate-limit and optional-read budgets."""
+    def __init__(self, read, clock):
+        self.read = read
+        self.clock = clock
+        self.retry_at = 0
+        self.inflight = None
+
+    def _read(self, url, max_age):
+        try:
+            return self.read(url, max_age)
+        except HTTPError as exc:
+            if exc.code != 429:
+                raise
+            received = self.clock()
+            raw = (exc.headers or {}).get('Retry-After', '')
+            try:
+                until = (received + int(raw) if raw.isdigit()
+                         else parsedate_to_datetime(raw).timestamp())
+            except (TypeError, ValueError, OverflowError):
+                until = received + 60
+            self.retry_at = max(received + 1, until)
+            raise CaptureUnavailable('rateLimited', self.retry_at) from exc
+
+    def fetch(self, url, max_age, deadline=None):
+        if self.clock() < self.retry_at:
+            raise CaptureUnavailable('rateLimitCooldown', self.retry_at)
+        if self.inflight is not None and not self.inflight.done():
+            raise CaptureUnavailable('captureStillPending')
+        if deadline is None:
+            return self._read(url, max_age)
+        remaining = deadline - self.clock()
+        if remaining <= 0:
+            raise CaptureUnavailable('captureDeadline')
+        # A stalled extra HTTP request must never keep the quote loop waiting.
+        # Only the main thread applies evidence to a BuyerWindow.
+        worker = ThreadPoolExecutor(max_workers=1)
+        try:
+            self.inflight = worker.submit(self._read, url, max_age)
+            return self.inflight.result(timeout=min(8, remaining))
+        except FutureTimeout as exc:
+            raise CaptureUnavailable('captureDeadline') from exc
+        finally:
+            worker.shutdown(wait=False, cancel_futures=True)
 
 
 class BuyerWindow:
@@ -52,6 +108,9 @@ class BuyerWindow:
                 return dict(result, reason='outsideFeedRetention')
             try:
                 raw = fetch(f'{TRADES_ORIGIN}/pools/{pool}/trades', 30)['data']
+            except CaptureUnavailable as exc:
+                return dict(result, reason=exc.reason, retryAt=exc.retry_at,
+                            snapshotCount=self.pages)
             except (OSError, HTTPException, ValueError):
                 return dict(result, reason='snapshotUnavailable', snapshotCount=self.pages)
             if not isinstance(raw, list) or len(raw) > PAGE_CAP:
@@ -108,11 +167,17 @@ class BuyerWindow:
             elif not overlap:
                 self.broken = bool(self.previous)
                 self.anchored = False
+            repeated = self.pages > 1 and page == self.previous
+            previous_latest = max((v[0] for v in self.previous.values()), default=None)
             self.trades.update(page)
             self.previous = page
             result.update(snapshotCount=self.pages, pageRows=len(raw),
                           anchoredAtLaunch=self.anchored, overlappingPage=overlap,
-                          oldestTradeAt=oldest if page else None, newestTradeAt=latest)
+                          oldestTradeAt=oldest if page else None, newestTradeAt=latest,
+                          repeatedPage=repeated,
+                          pageSpanSeconds=latest-oldest if page else None,
+                          gapSeconds=max(0, oldest-previous_latest)
+                          if page and previous_latest is not None else None)
             if self.conflict:
                 return dict(result, reason='conflictingTrade')
             if now < end:

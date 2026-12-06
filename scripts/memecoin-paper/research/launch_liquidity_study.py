@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import time
 
-from buyer_evidence import WINDOW, BuyerWindow, timestamp
+from buyer_evidence import WINDOW, BuyerFeed, BuyerWindow, timestamp
 from liquidity_accounts import Book
 from meme_paper_account import FEE, UNIT
 from new_pool_watch import SIZE, USDC, WSOL, get, quote as raydium_quote, spot_quote
@@ -12,6 +12,8 @@ from newcomer_research import ERRORS
 from newcomer_wave_pair import provider_error_fields, scan
 
 OBSERVATION_SECONDS = 600
+EXTRA_CAPTURE_OFFSETS = (20, 40)
+MAX_EXTRA_CAPTURES_PER_POOL = 10
 NO_ROUTE = {'NO_ROUTES_FOUND', 'COULD_NOT_FIND_ANY_ROUTE', 'TOKEN_NOT_TRADABLE'}
 
 
@@ -21,6 +23,8 @@ def run(report, log, *, discover=scan, buyers=None, read=get,
     delayed = Book(('baseline', 'buyer'))
     watch, selected, pending = {}, {}, {}
     windows = {}
+    feed = BuyerFeed(read, now)
+    extra_attempts = Counter()
     positions = []
     paths = {}
     delayed_counts = Counter()
@@ -81,12 +85,14 @@ def run(report, log, *, discover=scan, buyers=None, read=get,
         save()
         raise RuntimeError('No successful discovery response')
 
-    def assess(mint, row, observed):
+    def assess(mint, row, observed, deadline=None):
         if buyers is not None:
             return buyers(row, read, observed)
         if mint not in windows:
             windows[mint] = BuyerWindow()
-        return windows[mint].observe(row, read, observed)
+        def fetch(url, max_age):
+            return feed.fetch(url, max_age, deadline)
+        return windows[mint].observe(row, fetch, observed)
 
     def entry(mint, row, books):
         observed = now()
@@ -146,10 +152,35 @@ def run(report, log, *, discover=scan, buyers=None, read=get,
         return (phase == 'discovery' and path['observedQuotes'] > 0
                 and at <= path['entryQuoteAt'] + OBSERVATION_SECONDS)
 
+    def wait_for_quote():
+        if not pending or buyers is not None:
+            sleep(60)
+            return
+        start = now()
+        for offset in EXTRA_CAPTURE_OFFSETS:
+            slot = start + offset
+            if now() >= slot + 8:
+                continue
+            sleep(max(0, slot-now()))
+            mints = list(pending)
+            if offset == EXTRA_CAPTURE_OFFSETS[-1]:
+                mints.reverse()
+            for mint in mints:
+                maturity = pending[mint]
+                observed = now()
+                if (observed >= maturity or observed >= slot + 8
+                        or extra_attempts[mint] >= MAX_EXTRA_CAPTURES_PER_POOL):
+                    continue
+                extra_attempts[mint] += 1
+                evidence = assess(mint, selected[mint], observed, deadline=slot+8)
+                event('buyerSnapshot', mint=mint, pool=selected[mint]['pool'],
+                      cadence='intraMinute', assessedAt=observed, **evidence)
+        sleep(max(0, start+60-now()))
+
     while pending or any(ledger.active(mint) or (phase == 'discovery' and
                          now() < paths[mint]['entryQuoteAt'] + OBSERVATION_SECONDS)
                          for phase, ledger, mint, _ in positions):
-        sleep(60)
+        wait_for_quote()
         observations = {}
         for phase, ledger, mint, qty in positions:
             if not ledger.active(mint) and not watching(phase, mint, now()):
