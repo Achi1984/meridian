@@ -12,6 +12,7 @@ TARGETS = {
     "solana-insentos-shadow": 20,
     "hyperliquid-mm-shadow": 20,
     "btc-range-trap": 720,
+    "btc-regime-hybrid": 360,
 }
 
 
@@ -25,17 +26,25 @@ def decision(runs, now, interval):
     return "dispatch"
 
 
-def range_slot(now):
-    """Match the two UTC workflow slots during the frozen December 2026 study."""
-    first = datetime(2026, 12, 6, 6, 21, tzinfo=timezone.utc).timestamp()
-    end = datetime(2026, 12, 21, tzinfo=timezone.utc).timestamp()
+# End is exclusive. The hybrid gets one final slot after the study closes
+# at 10:00 UTC on Jan 3, with six hours available for its final settlement.
+STUDIES = {
+    "btc-range-trap": (datetime(2026, 12, 6, 6, 21, tzinfo=timezone.utc),
+                       datetime(2026, 12, 21, tzinfo=timezone.utc)),
+    "btc-regime-hybrid": (datetime(2026, 12, 6, 12, 14, tzinfo=timezone.utc),
+                          datetime(2027, 1, 3, 18, 14, tzinfo=timezone.utc)),
+}
+
+
+def study_slot(name, now):
+    first, end = (dt.timestamp() for dt in STUDIES[name])
     if not first <= now < end:
         return None
-    half_day = 12 * 3600
-    return first + ((now-first) // half_day) * half_day
+    interval = TARGETS[name] * 60
+    return first + ((now-first) // interval) * interval
 
 
-def range_action(runs, now, slot):
+def study_action(runs, now, slot):
     if any(run["status"] != "completed" for run in runs):
         return "already queued or running"
     starts = [(datetime.fromisoformat(r["created_at"].replace("Z", "+00:00")).timestamp(),
@@ -52,13 +61,13 @@ def main():
     for name, minutes in TARGETS.items():
         path=f"repos/{os.environ['GITHUB_REPOSITORY']}/actions/workflows/{name}.yml"
         now = time.time()
-        slot = range_slot(now) if name == "btc-range-trap" else None
-        if name == "btc-range-trap" and slot is None:
+        slot = study_slot(name, now) if name in STUDIES else None
+        if name in STUDIES and slot is None:
             continue
         try:
             raw=subprocess.check_output(["gh","api",path+"/runs?branch=main&per_page=10"])
             runs = json.loads(raw)["workflow_runs"]
-            action = range_action(runs, now, slot) if slot is not None else decision(runs, now, minutes)
+            action = study_action(runs, now, slot) if slot is not None else decision(runs, now, minutes)
             print(name,action,flush=True)
             if action=="dispatch":
                 subprocess.run(["gh","api","-X","POST",path+"/dispatches","-f","ref=main"],check=True)
