@@ -34,3 +34,38 @@ class MultiassetTest(unittest.TestCase):
         self.assertEqual(prices(chart, 'SPY', [d])[d], (20, 25))
         with self.assertRaises(ValueError):
             prices(chart, 'SPY', self.days)
+
+
+    def test_partial_entry_keeps_idle_cash_and_closed_costs(self):
+        self.market['GLD'][self.days[20]] = (100, 120)
+        self.market['GLD'][self.days[21]] = (130, 95)
+        full = self.run_policy('trend')
+        half = replay(self.market, self.days, self.days[20], self.days[-1], 'trend',
+                      entry_fraction=.5)
+        self.assertAlmostEqual(full['netPnlUsd']/2, half['netPnlUsd'], places=3)
+        loss, = half['largestClosedLossesByEntry']
+        self.assertEqual((loss['entrySession'], loss['exitSession']),
+                         (str(self.days[21]), str(self.days[22])))
+        self.assertAlmostEqual(loss['netPnlUsd'], half['netPnlUsd'], places=4)
+
+    def test_peak_to_trough_contributions_include_offsets(self):
+        self.market['GLD'][self.days[20]] = (100, 160)
+        self.market['GLD'][self.days[21]] = (100, 90)
+        self.market['SPY'][self.days[21]] = (100, 120)
+        interval = self.run_policy('hold')['worstDrawdownInterval']
+        self.assertEqual(interval['peakSession'], str(self.days[20]))
+        contributions = interval['changeUsdBySymbol']
+        self.assertLess(contributions['GLD'], 0)
+        self.assertAlmostEqual(sum(contributions.values()), interval['troughUsd']-interval['peakUsd'])
+
+    def test_volatility_cap_uses_only_previous_returns(self):
+        for i in range(21):
+            self.market['SLV'][self.days[i]] = (100, 120 if i % 2 else 90)
+        r = replay(self.market, self.days, self.days[21], self.days[23], 'hold', vol_cap=.15)
+        purchases = {t['symbol']: t['notionalUsd'] for t in r['fills']}
+        self.assertLess(purchases['SLV'], 30)
+        self.assertGreater(purchases['GLD'], 330)
+        self.assertLess(r['peakCloseExposurePct'], 75)
+        self.market['SLV'][self.days[21]] = (100, 500)
+        updated = replay(self.market, self.days, self.days[21], self.days[23], 'hold', vol_cap=.15)
+        self.assertEqual(updated['fills'], r['fills'])
