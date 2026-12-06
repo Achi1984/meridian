@@ -1,15 +1,15 @@
 {
   "version": "btc-regime-hybrid-dec06-v1",
-  "asOf": 1796548627278,
+  "asOf": 1796564061440,
   "instrument": "BTC-USDT-SWAP",
   "current": {
     "direction": -1,
-    "signalAt": 1796547600000,
-    "priorClose": 43940.2,
-    "fast": 54602.28035714285,
-    "slow": 63243.90888888889
+    "signalAt": 1796562000000,
+    "priorClose": 46469.4,
+    "fast": 54279.97797619048,
+    "slow": 63072.57652777778
   },
-  "phase": "scheduled",
+  "phase": "forward",
   "forwardStart": 1796551200000,
   "forwardEnd": 1798970400000,
   "historical": {
@@ -849,6 +849,195 @@
       }
     }
   },
-  "forward": null,
+  "forward": {
+    "start": 1796551200000,
+    "through": 1796562000000,
+    "regimeAtClose": {
+      "direction": -1,
+      "signalAt": 1796562000000,
+      "priorClose": 46469.4,
+      "fast": 54279.97797619048,
+      "slow": 63072.57652777778
+    },
+    "regimeHours": {
+      "bull": 0,
+      "bear": 3,
+      "neutral": 0
+    },
+    "settlementCount": 0,
+    "accounts": {
+      "hybrid": {
+        "balance": 1000.0,
+        "equity": 1000.0,
+        "closed": 0,
+        "realizedNetBeforeFunding": 0.0,
+        "equityBeforeFunding": 1000.0,
+        "modeledSettledFunding": 0.0,
+        "modeledOpenFunding": 0.0,
+        "closedFees": 0.0,
+        "maxDrawdown": 0.0,
+        "openSide": 0,
+        "closedLong": 0,
+        "closedShort": 0,
+        "bySideNetBeforeFunding": {
+          "long": 0.0,
+          "short": 0.0
+        },
+        "regimeExits": 0
+      },
+      "longOnly": {
+        "balance": 1000.0,
+        "equity": 1000.0,
+        "closed": 0,
+        "realizedNetBeforeFunding": 0.0,
+        "equityBeforeFunding": 1000.0,
+        "modeledSettledFunding": 0.0,
+        "modeledOpenFunding": 0.0,
+        "closedFees": 0.0,
+        "maxDrawdown": 0.0,
+        "openSide": 0,
+        "closedLong": 0,
+        "closedShort": 0,
+        "bySideNetBeforeFunding": {
+          "long": 0.0,
+          "short": 0.0
+        },
+        "regimeExits": 0
+      },
+      "shortOnly": {
+        "balance": 1000.0,
+        "equity": 1000.0,
+        "closed": 0,
+        "realizedNetBeforeFunding": 0.0,
+        "equityBeforeFunding": 1000.0,
+        "modeledSettledFunding": 0.0,
+        "modeledOpenFunding": 0.0,
+        "closedFees": 0.0,
+        "maxDrawdown": 0.0,
+        "openSide": 0,
+        "closedLong": 0,
+        "closedShort": 0,
+        "bySideNetBeforeFunding": {
+          "long": 0.0,
+          "short": 0.0
+        },
+        "regimeExits": 0
+      },
+      "ungated": {
+        "balance": 1000.0,
+        "equity": 1000.0,
+        "closed": 0,
+        "realizedNetBeforeFunding": 0.0,
+        "equityBeforeFunding": 1000.0,
+        "modeledSettledFunding": 0.0,
+        "modeledOpenFunding": 0.0,
+        "closedFees": 0.0,
+        "maxDrawdown": 0.0,
+        "openSide": 0,
+        "closedLong": 0,
+        "closedShort": 0,
+        "bySideNetBeforeFunding": {
+          "long": 0.0,
+          "short": 0.0
+        },
+        "regimeExits": 0
+      }
+    },
+    "transitions": {
+      "observedFrom": 1796551200000,
+      "horizonHours": 24,
+      "previousDirection": -1,
+      "windows": [],
+      "overlappingSwitches": [],
+      "summary": {
+        "completed": 0,
+        "pending": 0,
+        "censored": 0,
+        "overlapsSkipped": 0,
+        "sumNetDifferenceUSDT": null,
+        "meanDrawdownDifferencePp": null,
+        "hybridNetWins": 0
+      },
+      "byTransition": {}
+    },
+    "ledgers": {
+      "hybrid": {
+        "position": null,
+        "compound": {
+          "balance": 1000.0,
+          "equity": 1000.0,
+          "peak": 1000.0,
+          "drawdown": 0.0,
+          "closed": 0
+        },
+        "fixed": {
+          "balance": 1000.0,
+          "equity": 1000.0,
+          "peak": 1000.0,
+          "drawdown": 0.0,
+          "closed": 0
+        },
+        "trades": [],
+        "sign": 0
+      },
+      "longOnly": {
+        "position": null,
+        "compound": {
+          "balance": 1000.0,
+          "equity": 1000.0,
+          "peak": 1000.0,
+          "drawdown": 0.0,
+          "closed": 0
+        },
+        "fixed": {
+          "balance": 1000.0,
+          "equity": 1000.0,
+          "peak": 1000.0,
+          "drawdown": 0.0,
+          "closed": 0
+        },
+        "trades": [],
+        "sign": 0
+      },
+      "shortOnly": {
+        "position": null,
+        "compound": {
+          "balance": 1000.0,
+          "equity": 1000.0,
+          "peak": 1000.0,
+          "drawdown": 0.0,
+          "closed": 0
+        },
+        "fixed": {
+          "balance": 1000.0,
+          "equity": 1000.0,
+          "peak": 1000.0,
+          "drawdown": 0.0,
+          "closed": 0
+        },
+        "trades": [],
+        "sign": 0
+      },
+      "ungated": {
+        "position": null,
+        "compound": {
+          "balance": 1000.0,
+          "equity": 1000.0,
+          "peak": 1000.0,
+          "drawdown": 0.0,
+          "closed": 0
+        },
+        "fixed": {
+          "balance": 1000.0,
+          "equity": 1000.0,
+          "peak": 1000.0,
+          "drawdown": 0.0,
+          "closed": 0
+        },
+        "trades": [],
+        "sign": 0
+      }
+    }
+  },
   "basis": "Modeled hourly candle fills; 5bp fee and 3bp slip each side. Funding uses public OKX realized-rate history times hour-open notional. Missing receipts cannot prove zero and settlement mark prices are not observed."
 }
