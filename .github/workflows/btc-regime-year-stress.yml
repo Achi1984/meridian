@@ -2,10 +2,10 @@ name: BTC hybrid independent full-year 2024 stress
 on:
   workflow_dispatch:
   pull_request:
-    paths: ['scripts/research/btc_regime_year_stress.py', 'scripts/research/btc_long_attribution.py', '.github/workflows/btc-regime-year-stress.yml']
+    paths: ['scripts/research/btc_regime_year_stress.py', 'scripts/research/btc_long_attribution.py', 'scripts/research/btc_long_breakeven.py', '.github/workflows/btc-regime-year-stress.yml']
   push:
     branches: [main]
-    paths: ['scripts/research/btc_regime_year_stress.py', 'scripts/research/btc_long_attribution.py', '.github/workflows/btc-regime-year-stress.yml']
+    paths: ['scripts/research/btc_regime_year_stress.py', 'scripts/research/btc_long_attribution.py', 'scripts/research/btc_long_breakeven.py', '.github/workflows/btc-regime-year-stress.yml']
 permissions:
   contents: read
 jobs:
@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: python -m unittest test_btc_regime_year_stress test_btc_long_attribution test_btc_regime_hybrid test_btc_compound_paper
+      - run: python -m unittest test_btc_regime_year_stress test_btc_long_attribution test_btc_long_breakeven test_btc_regime_hybrid test_btc_compound_paper
         working-directory: scripts/research
       - run: python scripts/research/btc_regime_year_stress.py btc-regime-2024.json
       - uses: actions/upload-artifact@v4
