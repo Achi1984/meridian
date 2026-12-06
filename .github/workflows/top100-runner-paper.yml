@@ -27,17 +27,20 @@ jobs:
           sparse-checkout: |
             /top100-runner-paper.json
             /top100-runner-audit.json
+            /top100-runner-early-state.json
+            /top100-runner-early.json
             /spot-discovery.json
             /spot-discovery-state.json.gz
             /spot-discovery-events-*.json.gz
           sparse-checkout-cone-mode: false
+      - run: python -m unittest discover -s scripts/research -p test_top100_runner_early.py
       - run: python scripts/research/top100_runner_paper.py published "$(git -C published rev-parse HEAD)"
       - name: Publish paper journal
         working-directory: published
         run: |
           git config user.name github-actions
           git config user.email github-actions@users.noreply.github.com
-          git add --sparse top100-runner-paper.json top100-runner-audit.json
+          git add --sparse top100-runner-paper.json top100-runner-audit.json top100-runner-early*.json
           git commit -m 'Record Top 100 runner paper observations'
           for attempt in 1 2 3 4; do
             git push origin HEAD:paper-dashboard-data && exit 0
