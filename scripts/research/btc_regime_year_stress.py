@@ -10,6 +10,7 @@ from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 from zipfile import ZipFile
 
+from btc_long_attribution import episode, results as long_results
 from btc_compound_paper import SYMBOL, FEE, SLIP, HOUR, read, series, setup
 from btc_regime_hybrid import DAY, POLICIES, advance, ledger, regime, summary
 
@@ -102,7 +103,17 @@ def run(bars, rates, start=START, end=END):
         a['regimes'] = buckets[k]
         if not isclose(sum(g['markedNetUSDT'] for g in buckets[k].values()),a['equity']-1000,abs_tol=1e-8):
             raise ValueError('regime attribution does not reconcile')
-    return dict(start=start, endExclusive=end, instrument=SYMBOL, regimes=counts, accounts=accounts)
+    attribution = {}
+    for k in ('hybrid', 'longOnly'):
+        rows = [episode(tr, bars, rates, NAMES[regime(bars,tr['entryBar'])['direction']])
+                for tr in books[k]['trades'] if tr['side'] == 1]
+        attribution[k] = long_results(rows)
+    return dict(start=start, endExclusive=end, instrument=SYMBOL, regimes=counts, accounts=accounts,
+                longAttribution=attribution,
+                attributionBasis='Pre-entry return spans 24h through the last completed candle. MFE/MAE '
+                                 'use raw OHLC vs modeled entry; extrema on the stop bar are bounded by '
+                                 'modeled touch ordering. Peaks are hypothetical net liquidation marks '
+                                 'after fees, slip and funding to that hour. Giveback = peak less exit net.')
 
 
 if __name__ == '__main__':
