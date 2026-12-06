@@ -117,6 +117,30 @@ def replay(market, sessions, start, end, policy, cost=COST, *, entry_fraction=1.
                 largestClosedLossesByEntry=largest)
 
 
+def scorecard(forward, sessions, now):
+    days = [d for d in sessions if FORWARD <= d <= END]
+    accounts = {}
+    for key in ('trendVolCapped', 'holdVolCapped'):
+        ledger = forward[key]
+        if ledger['sessions'] != len(days):
+            raise ValueError('forward account session count does not match the paired calendar')
+        accounts[key] = {field: ledger[field] for field in
+                         ('netLiquidationUsd', 'netPnlUsd', 'maxCloseDrawdownPct')}
+    gap = round(accounts['trendVolCapped']['netPnlUsd'] - accounts['holdVolCapped']['netPnlUsd'], 4)
+    status = 'pending' if not days else ('completed' if days[-1] == END else 'in_progress')
+    leader = None
+    if days:
+        leader = 'tie' if gap == 0 else ('trendVolCapped' if gap > 0 else 'holdVolCapped')
+    return dict(status=status, generatedAt=now.astimezone(timezone.utc).isoformat(),
+                marketDataThrough=str(sessions[-1]), pairedSessions=len(days),
+                firstPairedSession=str(days[0]) if days else None,
+                lastPairedSession=str(days[-1]) if days else None,
+                scheduledForwardStart=str(FORWARD), scheduledForwardEnd=str(END),
+                mode='Recomputed from completed daily bars; all opening fills are modeled.',
+                startUsdPerPolicy=1000, symbols=SYMBOLS, accounts=accounts,
+                trendMinusHoldUsd=gap if days else None, leader=leader)
+
+
 def report(now):
     import pandas_market_calendars as mcal
     from intermarket_context import fetch_chart
@@ -138,6 +162,7 @@ def report(now):
             result[label][policy+'VolCapped'] = replay(market, sessions, start, end, policy,
                                                        vol_cap=.15)
         result[label]['trendDoubleCosts'] = replay(market, sessions, start, end, 'trend', COST*2)
+    result['forwardScorecard'] = scorecard(result['forward'], sessions, now)
     return result
 
 
