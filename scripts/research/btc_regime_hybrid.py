@@ -3,9 +3,10 @@ import json
 import sys
 import time
 from collections import Counter
-from math import fsum
+from math import fsum, isclose
 from pathlib import Path
 
+import btc_transition_windows as transitions
 from btc_compound_paper import FEE, HOUR, SLIP, SYMBOL, account, funding, series, setup, step
 
 DAY = 24 * HOUR
@@ -104,6 +105,7 @@ def replay(bars, rates, start, end, *, prior=None, keep_books=False):
     if not start <= first <= end:
         raise ValueError('invalid study cursor')
     books = prior['ledgers'] if prior else {k: ledger() for k in POLICIES}
+    windows = (prior or {}).get('transitions') or transitions.new_study(first)
     counts = Counter()
     if prior:
         counts.update({side: prior['regimeHours'][key] for side,key in
@@ -111,15 +113,17 @@ def replay(bars, rates, start, end, *, prior=None, keep_books=False):
     for t in range(first, end, HOUR):
         side = regime(bars, t)['direction']
         counts[side] += 1
+        transitions.start_if_switched(windows, t, side, books)
         signals = [s for s in (1, -1) if setup(bars, t, s)[0] is not None]
         for k, book in books.items():
             advance(book, k, bars, t, side, rates.get(t, 0.), signals)
+        transitions.mark(windows, t+HOUR, books)
     results = {k: summary(v) for k, v in books.items()}
     report = dict(start=start, through=end, regimeAtClose=regime(bars, end),
                 regimeHours=dict(bull=counts[1], bear=counts[-1], neutral=counts[0]),
                 settlementCount=(prior['settlementCount'] if prior else 0)
                                 + sum(first <= ts < end for ts in rates),
-                accounts=results)
+                accounts=results, transitions=transitions.report(windows, end in (HISTORY_END, FORWARD_END)))
     if keep_books:
         report['ledgers'] = books
     else:
@@ -134,9 +138,25 @@ def build(previous, now):
     historical = previous.get('historical')
     old_forward = previous.get('forward')
     start = (old_forward['through'] if old_forward else FORWARD_START) if historical else HISTORY_START
+    need_history = not historical or 'transitions' not in historical
+    if need_history:
+        start = min(start, HISTORY_START)
     bars = series(min(start, end)-30*DAY, end)
     rates = funding(start, end) if start < end else {}
-    historical = historical or replay(bars, rates, HISTORY_START, HISTORY_END)
+    if need_history:
+        rebuilt = replay(bars, rates, HISTORY_START, HISTORY_END)
+        if historical:
+            # Add attributed windows only if the replay agrees with the published
+            # study. Preserve its frozen accounts, trades and endpoint.
+            agrees = all(isclose(value, rebuilt['accounts'][arm][key], abs_tol=1e-8, rel_tol=0)
+                         for arm in POLICIES for key,value in historical['accounts'][arm].items()
+                         if key in ('equity', 'balance', 'closed', 'closedLong', 'closedShort',
+                                    'maxDrawdown', 'openSide'))
+            if not agrees or rebuilt['hybridTrades'] != historical['hybridTrades']:
+                raise ValueError('transition replay differs from archived study')
+            historical['transitions'] = rebuilt['transitions']
+        else:
+            historical = rebuilt
     forward = (replay(bars, rates, FORWARD_START, end, prior=old_forward, keep_books=True)
                if end >= FORWARD_START else None)
     return dict(version=VERSION, asOf=now, instrument=SYMBOL, current=regime(bars, end),
