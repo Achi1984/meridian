@@ -1,45 +1,45 @@
 {
   "accounts": {
     "fixed": {
-      "equity": 903.86,
+      "equity": 904.52,
       "drawdown": 137.98,
       "fills": 401,
       "cycles": 198,
       "drawdownFraction": 0.1363640031435203,
       "fees": 9.841834,
-      "vsHold": -0.81
+      "vsHold": -1.41
     },
     "adaptive": {
-      "equity": 918.05,
+      "equity": 918.76,
       "drawdown": 132.19,
       "fills": 135,
       "cycles": 53,
       "drawdownFraction": 0.13038141752131174,
       "fees": 2.796793,
-      "vsHold": 13.38
+      "vsHold": 12.83
     },
     "model": {
-      "equity": 903.85,
+      "equity": 905.08,
       "drawdown": 168.11,
       "fills": 1,
       "cycles": 0,
       "drawdownFraction": 0.16555914292642837,
       "fees": 0.010714,
-      "vsHold": -0.82
+      "vsHold": -0.86
     }
   },
-  "holdEquity": 904.67,
+  "holdEquity": 905.93,
   "decisions": {
     "full": 0,
     "half": 4,
-    "pause": 583
+    "pause": 584
   },
   "trainingFills": 119,
-  "bars": 833,
+  "bars": 834,
   "modelGateBars": {
     "noAdaptiveQuote": 246,
     "insufficientNeighbors": 0,
-    "nonpositiveScore": 583,
+    "nonpositiveScore": 584,
     "full": 0,
     "half": 4,
     "permittedWithFill": 1,
@@ -47,11 +47,11 @@
   },
   "modelPauseComparison": {
     "basis": "independent_full_size_quote_vs_hold_at_same_bar_close_after_fees",
-    "pausedBars": 583,
+    "pausedBars": 584,
     "hypotheticalFillBars": 151,
     "positiveBars": 48,
     "negativeBars": 103,
-    "tiedBars": 432,
+    "tiedBars": 433,
     "sumExcessUSDT": -5.7736560075
   },
   "archiveFills": {
@@ -92,7 +92,7 @@
       "fills": 401,
       "fees": 9.84183439717464,
       "cycles": 198,
-      "equity": 903.8622635015629,
+      "equity": 904.5203987328025,
       "peak": 1011.8701372086804,
       "drawdownFraction": 0.1363640031435203,
       "drawdown": 137.9826625711588
@@ -103,7 +103,7 @@
       "fills": 135,
       "fees": 2.7967929579509136,
       "cycles": 53,
-      "equity": 918.0492870794884,
+      "equity": 918.7638619405042,
       "peak": 1013.8620854747662,
       "drawdownFraction": 0.13038141752131174,
       "drawdown": 132.18877587531335
@@ -114,14 +114,14 @@
       "fills": 1,
       "fees": 0.010714416060146795,
       "cycles": 0,
-      "equity": 903.8512079214286,
+      "equity": 905.0750788321747,
       "peak": 1015.4086506946709,
       "drawdownFraction": 0.16555914292642837,
       "drawdown": 168.1101859290908
     }
   },
-  "asOf": 1796631780792,
-  "lastClose": 1796631300000,
+  "asOf": 1796632683547,
+  "lastClose": 1796632200000,
   "phase": "manage_only",
   "decemberWindow": {
     "study": "1831-frozen-btc-spot-grid",
@@ -131,11 +131,11 @@
     "trainingStart": 1795564800000,
     "startInclusive": 1796169600000,
     "endExclusive": 1796774400000,
-    "asOf": 1796631780792,
+    "asOf": 1796632683547,
     "phase": "collecting",
-    "barsCovered": 513,
+    "barsCovered": 514,
     "barsExpected": 672,
-    "valuationAt": 1796631300000,
+    "valuationAt": 1796632200000,
     "trainingBars": 672,
     "initialInventory": {
       "hold": {
@@ -156,7 +156,7 @@
       }
     },
     "anchorPrice": 59690.4,
-    "markPrice": 48152.8,
+    "markPrice": 48302.7,
     "assumptions": {
       "feeRate": 0.001,
       "exitImpactRate": 0.0003,
@@ -169,7 +169,7 @@
     "decisions": {
       "full": 0,
       "half": 18,
-      "pause": 391
+      "pause": 392
     },
     "modelEvidence": "fills_observed",
     "arms": {
@@ -177,17 +177,17 @@
         "cash": 500,
         "btc": 0.008376556364172463,
         "markToMarket": {
-          "equity": 903.3546432927238,
-          "returnFraction": -0.09664535670727614,
+          "equity": 904.6102890917132,
+          "returnFraction": -0.09538971090828685,
           "vsHold": 0.0,
           "excessReturnFraction": 0.0,
           "relativeReturnFraction": 0.0
         },
         "hypotheticalLiquidation": {
-          "equity": 902.8304032628363,
-          "returnFraction": -0.09716959673716374,
-          "exitImpact": 0.12100639298781714,
-          "exitFee": 0.40323363689973607,
+          "equity": 904.0844170989807,
+          "returnFraction": -0.09591558290101931,
+          "exitImpact": 0.12138308672751397,
+          "exitFee": 0.4044889060049857,
           "vsHold": 0.0,
           "excessReturnFraction": 0.0,
           "relativeReturnFraction": 0.0
@@ -202,20 +202,20 @@
         "cash": 685.7681608804917,
         "btc": 0.004353058440515688,
         "markToMarket": {
-          "equity": 895.3801133549555,
-          "returnFraction": -0.10461988664504451,
-          "vsHold": -7.974529937768352,
-          "excessReturnFraction": -0.007974529937768352,
-          "relativeReturnFraction": -0.008827684671770974
+          "equity": 896.0326368151888,
+          "returnFraction": -0.10396736318481126,
+          "vsHold": -8.577652276524418,
+          "excessReturnFraction": -0.008577652276524418,
+          "relativeReturnFraction": -0.009482152016131673
         },
         "hypotheticalLiquidation": {
-          "equity": 895.1076807003245,
-          "returnFraction": -0.10489231929967546,
-          "exitImpact": 0.06288358574233914,
-          "exitFee": 0.20954906888872152,
-          "vsHold": -7.722722562511763,
-          "excessReturnFraction": -0.0077227225625117624,
-          "relativeReturnFraction": -0.008553901745667614
+          "equity": 895.7593560758164,
+          "returnFraction": -0.10424064392418364,
+          "exitImpact": 0.06307934278040912,
+          "exitFee": 0.21020139659191672,
+          "vsHold": -8.325061023164267,
+          "excessReturnFraction": -0.008325061023164267,
+          "relativeReturnFraction": -0.0092082784148384
         },
         "fills": 194,
         "cycles": 95,
@@ -227,20 +227,20 @@
         "cash": 684.0337209138347,
         "btc": 0.004736056774101939,
         "markToMarket": {
-          "equity": 912.0881155458105,
-          "returnFraction": -0.08791188445418952,
-          "vsHold": 8.733472253086688,
-          "excessReturnFraction": 0.008733472253086688,
-          "relativeReturnFraction": 0.009667822397251724
+          "equity": 912.7980504562483,
+          "returnFraction": -0.0872019495437516,
+          "vsHold": 8.187761364535163,
+          "excessReturnFraction": 0.008187761364535162,
+          "relativeReturnFraction": 0.009051147729876252
         },
         "hypotheticalLiquidation": {
-          "equity": 911.7917132491074,
-          "returnFraction": -0.08820828675089265,
-          "exitImpact": 0.06841631838959275,
-          "exitFee": 0.22798597831358627,
-          "vsHold": 8.96130998627109,
-          "excessReturnFraction": 0.00896130998627109,
-          "relativeReturnFraction": 0.009925795535778104
+          "equity": 912.5007254571422,
+          "returnFraction": -0.08749927454285789,
+          "exitImpact": 0.0686292988627241,
+          "exitFee": 0.22869570024355096,
+          "vsHold": 8.416308358161473,
+          "excessReturnFraction": 0.008416308358161474,
+          "relativeReturnFraction": 0.009309206307490214
         },
         "fills": 66,
         "cycles": 21,
@@ -252,20 +252,20 @@
         "cash": 533.162592431968,
         "btc": 0.007713565140617612,
         "markToMarket": {
-          "equity": 904.5923519350998,
-          "returnFraction": -0.09540764806490021,
-          "vsHold": 1.237708642375992,
-          "excessReturnFraction": 0.001237708642375992,
-          "relativeReturnFraction": 0.0013701248469422111
+          "equity": 905.7486153496784,
+          "returnFraction": -0.09425138465032157,
+          "vsHold": 1.1383262579652182,
+          "excessReturnFraction": 0.0011383262579652182,
+          "relativeReturnFraction": 0.0012583609446983335
         },
         "hypotheticalLiquidation": {
-          "equity": 904.1096046766736,
-          "returnFraction": -0.09589039532332644,
-          "exitImpact": 0.11142892785093952,
-          "exitFee": 0.3713183305752808,
-          "vsHold": 1.2792014138373133,
-          "excessReturnFraction": 0.0012792014138373134,
-          "relativeReturnFraction": 0.0014168789721904496
+          "equity": 905.2643652956922,
+          "returnFraction": -0.09473563470430779,
+          "exitImpact": 0.11177580687531308,
+          "exitFee": 0.372474247110835,
+          "vsHold": 1.179948196711507,
+          "excessReturnFraction": 0.001179948196711507,
+          "relativeReturnFraction": 0.0013051305546198932
         },
         "fills": 3,
         "cycles": 0,
