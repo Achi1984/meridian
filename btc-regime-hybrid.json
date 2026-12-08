@@ -1,13 +1,13 @@
 {
   "version": "btc-regime-hybrid-dec06-v1",
-  "asOf": 1796711494675,
+  "asOf": 1796733098646,
   "instrument": "BTC-USDT-SWAP",
   "current": {
     "direction": -1,
-    "signalAt": 1796709600000,
-    "priorClose": 47530.0,
-    "fast": 51209.524404761905,
-    "slow": 61433.98375
+    "signalAt": 1796731200000,
+    "priorClose": 47848.5,
+    "fast": 50735.3613095238,
+    "slow": 61198.60277777778
   },
   "phase": "forward",
   "forwardStart": 1796551200000,
@@ -851,20 +851,20 @@
   },
   "forward": {
     "start": 1796551200000,
-    "through": 1796709600000,
+    "through": 1796731200000,
     "regimeAtClose": {
       "direction": -1,
-      "signalAt": 1796709600000,
-      "priorClose": 47530.0,
-      "fast": 51209.524404761905,
-      "slow": 61433.98375
+      "signalAt": 1796731200000,
+      "priorClose": 47848.5,
+      "fast": 50735.3613095238,
+      "slow": 61198.60277777778
     },
     "regimeHours": {
       "bull": 0,
-      "bear": 44,
+      "bear": 50,
       "neutral": 0
     },
-    "settlementCount": 5,
+    "settlementCount": 6,
     "accounts": {
       "hybrid": {
         "balance": 1000.0,
