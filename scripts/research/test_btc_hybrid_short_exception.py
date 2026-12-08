@@ -90,6 +90,47 @@ class ComparisonTest(unittest.TestCase):
         self.assertEqual(len(report["signals"]["occupied"]), 1)
         self.assertEqual(len(report["signals"]["additionalOpened"]), 0)
 
+    def test_prior_exception_position_records_displaced_standard_entry(self):
+        data = {i * H: (100, 103, 95, 100) for i in range(-24, 6)}
+        data[-20 * H] = (100, 103, 90, 100)
+        data[-12 * H] = (100, 112, 95, 100)
+        data[H] = (100, 108, 98, 105)
+        data[2 * H] = (94, 97, 93, 96)
+        data[3 * H] = (95, 96, 89, 90)
+        data[4 * H] = (91, 94, 88, 90)
+        report = study.announce(-24 * H)
+
+        self.assertEqual(model.setup(data, 3 * H, -1), (None, "4h-Trend fehlt"))
+        self.assertEqual(study.exception_stop(data, 3 * H, -1,
+                                              model.setup(data, 3 * H, -1)), 108)
+        self.assertEqual(model.setup(data, 4 * H, -1), (97, "Signal bestätigt"))
+        with patch.object(hybrid, "regime", return_value={"direction": -1}):
+            study.advance(report, data, {}, 3 * H, 4 * H)
+            self.assertEqual(report["books"]["exception"]["position"]["at"], 3 * H)
+            study.advance(report, data, {}, 4 * H, 5 * H)
+
+        self.assertEqual(report["books"]["control"]["position"]["at"], 4 * H)
+        self.assertEqual(report["books"]["control"]["position"]["stop"], 97)
+        self.assertEqual(report["books"]["exception"]["position"]["at"], 3 * H)
+        self.assertEqual(report["signals"]["occupied"], [])
+        self.assertEqual(len(report["signals"]["additionalOpened"]), 1)
+        self.assertEqual(report["signals"]["displacedStandardEntries"], [{
+            "hour": 4 * H, "direction": -1,
+            "reason": "prior_exception_position_occupied", "observedAt": 5 * H,
+        }])
+
+        same_bar_data = dict(data)
+        same_bar_data[4 * H] = (91, 98, 88, 90)
+        same_bar_report = study.announce(-24 * H)
+        with patch.object(hybrid, "regime", return_value={"direction": -1}):
+            study.advance(same_bar_report, same_bar_data, {}, 3 * H, 4 * H)
+            study.advance(same_bar_report, same_bar_data, {}, 4 * H, 5 * H)
+        same_bar_control = same_bar_report["books"]["control"]
+        self.assertIsNone(same_bar_control["position"])
+        self.assertEqual(same_bar_control["trades"][0]["entryBar"], 4 * H)
+        self.assertEqual(same_bar_control["trades"][0]["side"], -1)
+        self.assertEqual(len(same_bar_report["signals"]["displacedStandardEntries"]), 1)
+
     def test_exhausted_risk_is_not_counted_as_opened(self):
         data = bars()
         report = study.announce(-49 * H)

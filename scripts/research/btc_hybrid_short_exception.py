@@ -34,8 +34,8 @@ def announce(now):
                  "Unverified funding is not retroactively corrected.",
         "books": {arm: hybrid.ledger() for arm in ARMS},
         "signals": {"additionalCandidates": [], "additionalOpened": [], "occupied": [],
-                    "invalidOpen": [], "riskExhausted": [], "missingDataHours": 0,
-                    "missingSignalCount": None},
+                    "displacedStandardEntries": [], "invalidOpen": [], "riskExhausted": [],
+                    "missingDataHours": 0, "missingSignalCount": None},
         "gaps": [], "catchups": [], "fundingSchedules": [], "scheduleErrors": [],
         "hourly": [], "dataBatches": [],
     }
@@ -77,15 +77,29 @@ def advance(report, bars, rates, t, now):
     direction = hybrid.regime(bars, t)["direction"]
     setup = model.setup(bars, t, direction) if direction else (None, "neutral")
     extra_stop = exception_stop(bars, t, direction, setup)
+    signals_report = report["signals"]
+    signals_report.setdefault("displacedStandardEntries", [])
+    exception_book = report["books"]["exception"]
+    prior_position = exception_book["position"]
+    prior_exception_position = bool(
+        prior_position
+        and prior_position["at"] < t
+        and any(
+            event["hour"] == prior_position["at"] and event.get("direction", -1) == -1
+            for event in signals_report["additionalOpened"]
+        )
+    )
     event = None
     if extra_stop is not None:
         event = {"hour": t, "observedAt": now}
-        report["signals"]["additionalCandidates"].append(event)
-        book = report["books"]["exception"]
+        signals_report["additionalCandidates"].append(event)
+        book = exception_book
         if book["position"]:
-            report["signals"]["occupied"].append(event)
+            signals_report["occupied"].append(event)
         elif bars[t][0] >= extra_stop:
-            report["signals"]["invalidOpen"].append(event)
+            signals_report["invalidOpen"].append(event)
+    control_book = report["books"]["control"]
+    trades_before = {arm: len(report["books"][arm]["trades"]) for arm in ARMS}
     for arm in ARMS:
         book = report["books"][arm]
         position = book["position"]
@@ -108,7 +122,31 @@ def advance(report, bars, rates, t, now):
         if is_extra and bars[t][0] < extra_stop:
             opened = (book["position"] is not None and book["position"]["at"] == t) or (
                 len(book["trades"]) > old_count and book["trades"][-1]["entryBar"] == t)
-            report["signals"]["additionalOpened" if opened else "riskExhausted"].append(event)
+            if opened:
+                signals_report["additionalOpened"].append({**event, "direction": -1})
+            else:
+                signals_report["riskExhausted"].append(event)
+    control_entered = (
+        control_book["position"] is not None
+        and control_book["position"]["at"] == t
+        and control_book["sign"] == direction
+    ) or any(
+        trade.get("entryBar") == t and trade.get("side") == direction
+        for trade in control_book["trades"][trades_before["control"]:]
+    )
+    exception_entered = (
+        exception_book["position"] is not None
+        and exception_book["position"]["at"] == t
+        and exception_book["sign"] == direction
+    ) or any(
+        trade.get("entryBar") == t and trade.get("side") == direction
+        for trade in exception_book["trades"][trades_before["exception"]:]
+    )
+    if setup[0] is not None and prior_exception_position and control_entered and not exception_entered:
+        signals_report["displacedStandardEntries"].append({
+            "hour": t, "direction": direction, "reason": "prior_exception_position_occupied",
+            "observedAt": now,
+        })
 
 
 def results(report):
