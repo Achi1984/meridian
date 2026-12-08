@@ -1,0 +1,52 @@
+name: BTC hybrid short exception prospective paper
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['scripts/research/btc_hybrid_short_exception.py', 'scripts/research/test_btc_hybrid_short_exception.py', '.github/workflows/btc-hybrid-short-exception.yml']
+  schedule:
+    - cron: '23 * * * *'
+permissions:
+  contents: write
+concurrency: btc-hybrid-short-exception-paper
+jobs:
+  compare:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python -m unittest test_btc_hybrid_short_exception test_btc_regime_hybrid test_btc_compound_paper
+        working-directory: scripts/research
+      - uses: actions/checkout@v4
+        with:
+          ref: paper-dashboard-data
+          path: published
+          fetch-depth: 0
+      - name: Publish announcement or advance comparison
+        run: |
+          cd published
+          file=btc-hybrid-short-exception.json
+          if test -f "$file"; then
+            if python -c 'import json,sys; p=json.load(open(sys.argv[1])); sys.exit(0 if p.get("phase") == "final" and p.get("through") == p.get("end") else 1)' "$file"; then exit 0; fi
+            sha=$(git log --diff-filter=A --reverse --format=%H -- "$file" | head -n 1)
+            test -n "$sha"
+            timestamp=$(git show -s --format=%ct "$sha")
+            python ../scripts/research/btc_hybrid_short_exception.py "$file" --published-sha "$sha" --published-at "$((timestamp * 1000))"
+          else
+            test -z "$(git log -1 --format=%H -- "$file")" || { echo 'Missing previously published report; refusing reset'; exit 1; }
+            python ../scripts/research/btc_hybrid_short_exception.py "$file"
+          fi
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add "$file"
+          git diff --cached --quiet && exit 0
+          git commit -m 'Record BTC hybrid short exception paper comparison'
+          for attempt in 1 2 3 4; do
+            git push origin HEAD:paper-dashboard-data && exit 0
+            git fetch origin paper-dashboard-data
+            git rebase --onto FETCH_HEAD HEAD~1
+          done
+          exit 1
