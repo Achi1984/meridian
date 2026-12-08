@@ -472,11 +472,22 @@ class DaytraderDashboardTests(unittest.TestCase):
         publish = workflow.split("          publish() {", 1)[1].split(
             "          wait_for_exits() {", 1)[0]
 
-        self.assertEqual(publish.count('gh api -X PUT "$api"'), 1)
-        self.assertLess(publish.index("daytrader_drawdown.py"), publish.index('gh api -X PUT "$api"'))
+        publisher = 'python scripts/research/publish_radar_sample.py "$api" <<<"$payload"'
+        self.assertEqual(publish.count(publisher), 1)
+        self.assertNotIn('gh api -X PUT', publish)
+        self.assertLess(publish.index("daytrader_drawdown.py"), publish.index("payload=$(jq"))
+        self.assertLess(publish.index("payload=$(jq"), publish.index(publisher))
+        self.assertIn('--prior prior.json', publish)
         self.assertIn('--prior-revision "$(cat prior-commit-sha)"', publish)
+        self.assertIn('--snapshot report.json', publish)
+        self.assertIn('--output report.json', publish)
+        self.assertIn('expected=$(cat prior.sha)', publish)
+        self.assertIn('if [[ "$current" != "$expected" ]]', publish)
+        self.assertIn('--arg sha "$expected"', publish)
+        self.assertIn('--rawfile report report.json', publish)
         self.assertIn("{branch:$branch", publish)
         self.assertIn("content:($report|@base64)", publish)
+        self.assertIn('{sha:$sha}', publish)
 
 
 if __name__ == "__main__":

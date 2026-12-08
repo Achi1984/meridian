@@ -32,6 +32,18 @@ class RadarPublicationTests(unittest.TestCase):
             publish(self.endpoint, self.payload)
         self.assertEqual(self.put.call_count, 1)
 
+    def test_radar_changed_after_first_retry_aborts(self):
+        self.simulate([self.conflict, self.conflict], "old")
+        self.get.side_effect = [
+            json.dumps([{"name": "short-radar.json", "sha": "old"}]),
+            json.dumps([{"name": "short-radar.json", "sha": "new"}]),
+        ]
+        with self.assertRaisesRegex(RuntimeError, "refusing to overwrite"):
+            publish(self.endpoint, self.payload)
+        self.assertEqual(self.put.call_count, 2)
+        self.assertEqual(self.put.call_args_list[0], self.put.call_args_list[1])
+        self.assertEqual(self.get.call_count, 2)
+
     def test_repeated_conflicts_are_bounded(self):
         self.simulate([self.conflict] * 4, "old")
         with self.assertRaisesRegex(RuntimeError, "HTTP 409"):
