@@ -1,6 +1,7 @@
 """Separate prospective BTC hybrid comparison. Public market data only; no orders."""
 import argparse
 import copy
+from datetime import datetime, timezone
 import hashlib
 import json
 import time
@@ -14,14 +15,18 @@ HOUR = model.HOUR
 DAY = 24 * HOUR
 VERSION = "btc-hybrid-short-exception-v1"
 ARMS = ("control", "exception")
+PUBLICATION_LEAD = 48 * HOUR
+ANNOUNCEMENT_BUFFER = 72 * HOUR
 
 
 def announce(now):
-    start = ((now + 48 * HOUR + HOUR - 1) // HOUR) * HOUR
-    return {
+    start = ((now + ANNOUNCEMENT_BUFFER + HOUR - 1) // HOUR) * HOUR
+    report = {
         "version": VERSION, "instrument": model.SYMBOL, "announcedAt": now,
         "start": start, "end": start + 28 * DAY, "through": start,
         "phase": "scheduled", "asOf": now, "publication": None,
+        "publicationStatus": "awaiting_remote_observation",
+        "announcementHistory": [],
         "rules": "Existing BTC regime hybrid; exception only for bearish shorts with "
                  "4h trend failing and a green pullback followed by a close below its low. "
                  "Same original stop, trailing stop, sizing, 5bp fee and 3bp slippage.",
@@ -39,29 +44,81 @@ def announce(now):
         "gaps": [], "catchups": [], "fundingSchedules": [], "scheduleErrors": [],
         "hourly": [], "dataBatches": [],
     }
+    report["announcementVersion"] = announcement_version(report)
+    return report
 
 
-def validate(report, publication, now):
+def announcement_version(report):
+    announcement = {key: report[key] for key in
+                    ("version", "instrument", "announcedAt", "start", "end", "rules", "basis")}
+    encoded = json.dumps(announcement, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    return hashlib.sha256(encoded.encode()).hexdigest()
+
+
+def validate(report, now):
     start = report["start"]
     if (report["version"] != VERSION or report["instrument"] != model.SYMBOL
             or start % HOUR or report["end"] != start + 28 * DAY
             or not report["announcedAt"] < start
             or not start <= report["through"] <= report["end"]
-            or report["through"] % HOUR):
+            or report["through"] % HOUR
+            or report.get("announcementVersion") != announcement_version(report)):
         raise ValueError("invalid study state")
-    if not isinstance(publication, dict) or set(publication) != {"commit", "committedAt"}:
-        raise ValueError("pre-start publication commit required")
-    published_at = publication["committedAt"]
-    sha = publication["commit"]
-    if (not isinstance(published_at, int) or not isinstance(sha, str) or len(sha) != 40
-            or any(c not in "0123456789abcdef" for c in sha)
-            or not report["announcedAt"] - 1000 <= published_at < start):
-        raise ValueError("pre-start publication commit required")
-    if published_at > now:
-        raise ValueError("publication is in the future")
-    existing = report.get("publication")
-    if existing is not None and existing != publication:
-        raise ValueError("publication evidence changed")
+
+
+def valid_observation(report, observation, now):
+    fields = {"announcementVersion", "remoteCommit", "observedAt"}
+    if not isinstance(observation, dict) or set(observation) not in (fields, fields | {"observedAtUtc"}):
+        return False
+    observed_at, commit = observation["observedAt"], observation["remoteCommit"]
+    valid = (
+        observation["announcementVersion"] == announcement_version(report)
+        and type(observed_at) is int
+        and report["announcedAt"] <= observed_at <= now
+        and isinstance(commit, str) and len(commit) == 40
+        and all(char in "0123456789abcdef" for char in commit)
+    )
+    if valid and "observedAtUtc" in observation:
+        valid = observation["observedAtUtc"] == publication_record(
+            {key: observation[key] for key in fields}
+        )["observedAtUtc"]
+    return valid
+
+
+def publication_record(observation):
+    observed_at = observation["observedAt"]
+    return {
+        **observation,
+        "observedAtUtc": datetime.fromtimestamp(observed_at / 1000, timezone.utc)
+        .isoformat(timespec="milliseconds").replace("+00:00", "Z"),
+    }
+
+
+def study_started(report):
+    return (
+        report["through"] > report["start"]
+        or bool(report.get("hourly"))
+        or bool(report.get("dataBatches"))
+        or report["phase"] in ("forward", "final")
+        or any(book.get("position") or book.get("trades") for book in report["books"].values())
+    )
+
+
+def reschedule(report, now, proof):
+    old = {
+        "announcementVersion": report["announcementVersion"],
+        "announcedAt": report["announcedAt"],
+        "start": report["start"],
+        "publication": proof,
+        "supersededAt": now,
+    }
+    report["announcementHistory"].append(old)
+    replacement = announce(now)
+    for key in ("announcedAt", "start", "end", "through", "phase", "asOf",
+                "announcementVersion", "publication"):
+        report[key] = replacement[key]
+    report["publicationStatus"] = "awaiting_remote_observation"
+    return report
 
 
 def exception_stop(bars, t, direction, result):
@@ -180,14 +237,45 @@ def observe_schedule(report, clock):
         report["fundingSchedules"].append(schedule)
 
 
-def update(previous, now, publication=None, *, clock=None):
+def update(previous, now, remote_observation=None, *, clock=None):
     clock = clock or (lambda: now)
     if not previous:
         return announce(now)
     report = copy.deepcopy(previous)
-    validate(report, publication, now)
-    report["publication"] = publication
+    report.setdefault("announcementHistory", [])
+    report.setdefault("announcementVersion", announcement_version(report))
+    if not valid_observation(report, report.get("publication"), now):
+        report["publication"] = None
+    validate(report, now)
+    started = study_started(report)
+    stored_proof = report.get("publication")
+    if remote_observation is not None:
+        if not valid_observation(report, remote_observation, now):
+            report["publicationStatus"] = "remote_observation_unavailable_or_mismatched"
+            report["results"] = results(report)
+            return report
+        fresh_proof = publication_record(remote_observation)
+        if valid_observation(report, stored_proof, now):
+            proof = min((stored_proof, fresh_proof), key=lambda item: item["observedAt"])
+        else:
+            proof = fresh_proof
+    elif valid_observation(report, stored_proof, now):
+        proof = stored_proof
+    else:
+        report["publicationStatus"] = "awaiting_remote_observation"
+        report["results"] = results(report)
+        return report
+    report["publication"] = proof
+    report["publicationStatus"] = "verified"
     report["asOf"] = now
+    if proof["observedAt"] + PUBLICATION_LEAD > report["start"]:
+        if started:
+            report["publicationStatus"] = "insufficient_lead_started_study_not_rescheduled"
+            report["results"] = results(report)
+            return report
+        return reschedule(report, now, proof)
+    if now < report["start"]:
+        report["publicationStatus"] = "verified_waiting_for_start"
     first = report["through"]
     end = min(now // HOUR * HOUR, report["end"])
     if end <= first:
@@ -240,14 +328,19 @@ def update(previous, now, publication=None, *, clock=None):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("path", type=Path)
-    parser.add_argument("--published-at", type=int)
-    parser.add_argument("--published-sha")
+    parser.add_argument("--remote-observed-at", type=int)
+    parser.add_argument("--remote-commit")
     args = parser.parse_args()
     previous = json.loads(args.path.read_text()) if args.path.exists() else None
-    publication = ({"commit": args.published_sha, "committedAt": args.published_at}
-                   if args.published_sha is not None or args.published_at is not None else None)
+    observation = None
+    if args.remote_observed_at is not None and args.remote_commit is not None and previous:
+        observation = {
+            "announcementVersion": announcement_version(previous),
+            "remoteCommit": args.remote_commit,
+            "observedAt": args.remote_observed_at,
+        }
     clock = lambda: int(time.time() * 1000)
-    report = update(previous, clock(), publication, clock=clock)
+    report = update(previous, clock(), observation, clock=clock)
     args.path.write_text(json.dumps(report, allow_nan=False, indent=2) + "\n")
     print(json.dumps({key: report[key] for key in ("phase", "start", "end", "through", "asOf")}))
 

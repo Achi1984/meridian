@@ -31,10 +31,10 @@ jobs:
           file=btc-hybrid-short-exception.json
           if test -f "$file"; then
             if python -c 'import json,sys; p=json.load(open(sys.argv[1])); sys.exit(0 if p.get("phase") == "final" and p.get("through") == p.get("end") else 1)' "$file"; then exit 0; fi
-            sha=$(git log --diff-filter=A --reverse --format=%H -- "$file" | head -n 1)
-            test -n "$sha"
-            timestamp=$(git show -s --format=%ct "$sha")
-            python ../scripts/research/btc_hybrid_short_exception.py "$file" --published-sha "$sha" --published-at "$((timestamp * 1000))"
+            remote_observed_at=$(date -u +%s%3N)
+            remote_commit=$(git rev-parse HEAD)
+            python ../scripts/research/btc_hybrid_short_exception.py "$file" \
+              --remote-observed-at "$remote_observed_at" --remote-commit "$remote_commit"
           else
             test -z "$(git log -1 --format=%H -- "$file")" || { echo 'Missing previously published report; refusing reset'; exit 1; }
             python ../scripts/research/btc_hybrid_short_exception.py "$file"
