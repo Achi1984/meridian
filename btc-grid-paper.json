@@ -1,25 +1,25 @@
 {
   "accounts": {
     "fixed": {
-      "equity": 900.74,
+      "equity": 900.67,
       "drawdown": 137.98,
       "fills": 401,
       "cycles": 198,
       "drawdownFraction": 0.1363640031435203,
       "fees": 9.841834,
-      "vsHold": 2.04
+      "vsHold": 2.11
     },
     "adaptive": {
-      "equity": 914.68,
+      "equity": 914.6,
       "drawdown": 132.19,
       "fills": 137,
       "cycles": 53,
       "drawdownFraction": 0.13038141752131174,
       "fees": 2.797758,
-      "vsHold": 15.98
+      "vsHold": 16.05
     },
     "model": {
-      "equity": 898.05,
+      "equity": 897.91,
       "drawdown": 168.11,
       "fills": 1,
       "cycles": 0,
@@ -28,18 +28,18 @@
       "vsHold": -0.65
     }
   },
-  "holdEquity": 898.7,
+  "holdEquity": 898.55,
   "decisions": {
     "full": 0,
     "half": 4,
-    "pause": 730
+    "pause": 731
   },
   "trainingFills": 119,
-  "bars": 1008,
+  "bars": 1009,
   "modelGateBars": {
     "noAdaptiveQuote": 274,
     "insufficientNeighbors": 0,
-    "nonpositiveScore": 730,
+    "nonpositiveScore": 731,
     "full": 0,
     "half": 4,
     "permittedWithFill": 1,
@@ -47,12 +47,12 @@
   },
   "modelPauseComparison": {
     "basis": "independent_full_size_quote_vs_hold_at_same_bar_close_after_fees",
-    "pausedBars": 730,
-    "hypotheticalFillBars": 181,
-    "positiveBars": 60,
+    "pausedBars": 731,
+    "hypotheticalFillBars": 182,
+    "positiveBars": 61,
     "negativeBars": 121,
     "tiedBars": 549,
-    "sumExcessUSDT": -6.1906621473
+    "sumExcessUSDT": -6.1596529102
   },
   "archiveFills": {
     "cutoff": 1796326200000,
@@ -92,7 +92,7 @@
       "fills": 401,
       "fees": 9.84183439717464,
       "cycles": 198,
-      "equity": 900.7414995098004,
+      "equity": 900.6651048932322,
       "peak": 1011.8701372086804,
       "drawdownFraction": 0.1363640031435203,
       "drawdown": 137.9826625711588
@@ -103,7 +103,7 @@
       "fills": 137,
       "fees": 2.797757671660008,
       "cycles": 53,
-      "equity": 914.6824457093026,
+      "equity": 914.59984529256,
       "peak": 1013.8620854747662,
       "drawdownFraction": 0.13038141752131174,
       "drawdown": 132.18877587531335
@@ -114,14 +114,14 @@
       "fills": 1,
       "fees": 0.010714416060146795,
       "cycles": 0,
-      "equity": 898.0478227088981,
+      "equity": 897.9057589740951,
       "peak": 1015.4086506946709,
       "drawdownFraction": 0.16555914292642837,
       "drawdown": 168.1101859290908
     }
   },
-  "asOf": 1796789283053,
-  "lastClose": 1796788800000,
+  "asOf": 1796790187685,
+  "lastClose": 1796789700000,
   "phase": "manage_only",
   "decemberWindow": {
     "study": "1831-frozen-btc-spot-grid",
