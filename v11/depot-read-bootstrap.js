@@ -1,4 +1,4 @@
-import {mountPionexLiquidationWarning} from './pionex-liquidation-warning.js?v=B20-M11-FIX11';
+import {liquidationNotice,mountPionexLiquidationWarning} from './pionex-liquidation-warning.js?v=B20-M11-FIX11';
 import {mountCommandChart} from './command-chart.js?v=B20-M11-FIX11';
 import {appAccess,refreshOnOpen} from './app-access.js?v=B20-M11-FIX11';
 import {createDepotReadClient} from './depot-read-client.js?v=B20-M11-FIX11';
@@ -108,6 +108,17 @@ export function groupMultiPositions(rows,prices){
   return [...groups.values()].sort((a,b)=>a.asset.localeCompare(b.asset));
 }
 
+// These are two distinct Pionex products. A complete empty list is a confirmed zero.
+export function commandPositions(account,syncStatus){
+  const at=Date.parse(account?.updatedAt??account?.snapshotAt);
+  if(syncStatus!=='OK'||!Number.isFinite(at))return null;
+  const multi=walletMultiPositions(account);
+  const sizes=Array.isArray(account.futuresPositions) && account.futuresPositionsComplete===true
+    ?account.futuresPositions.map(row=>row && displayedPositionSize(row)):null;
+  return {at,until:at+15*60*1000,multi:multi.complete?multi.positions.length:null,
+    cross:sizes && sizes.every(Number.isFinite)?sizes.filter(n=>n!==0).length:null};
+}
+
 function mountAccountPanels(doc,root,access,now,refresh){
   const el=(tag,text)=>{const node=doc.createElement(tag);if(text!==undefined)node.textContent=text;return node;};
   const command=doc.getElementById('view-command'),card=el('section'),value=el('strong','—'),note=el('p');
@@ -119,7 +130,34 @@ function mountAccountPanels(doc,root,access,now,refresh){
   const sourceDetails=command.querySelector('.command-source-details');
   const context=command.querySelector('.command-context-details');
   const botOverview=command.querySelector('[aria-labelledby="command-bots-heading"]');
-  for(const section of [botOverview,context,sourceDetails])if(section)root.after(section);
+  if(botOverview)root.after(botOverview);
+  const system=el('details');system.className='command-system';
+  system.append(el('summary','Systemdetails'));
+  for(const section of [context,sourceDetails])if(section)system.append(section);
+  card.append(system);
+  const overview=el('div'),positionState=el('div'),riskState=el('button');
+  overview.className='command-checks';riskState.type='button';
+  riskState.onclick=()=>doc.querySelector('#nav button[data-v="bots"]')?.click();
+  overview.append(positionState,riskState);
+  note.after(overview);
+  let positionCount=null,monitor=null,checksExpiry=null;
+  function showChecks(){
+    clearTimeout(checksExpiry);
+    if(!access.isUnlocked()){
+      positionState.replaceChildren();riskState.replaceChildren();overview.hidden=true;return;
+    }
+    const t=now(),current=positionCount && positionCount.at<=t && positionCount.until>t;
+    const counts=current?positionCount:null;
+    const label=n=>Number.isSafeInteger(n)?String(n):'unbekannt';
+    overview.hidden=false;
+    positionState.replaceChildren(el('strong','Pionex · gemeldete Positionen'),
+      el('span','Multi '+label(counts?.multi)+' · Cross/Isolated '+label(counts?.cross)));
+    const risk=liquidationNotice(monitor,t);
+    riskState.dataset.tone=risk.alerts.length?'danger':risk.title==='Liquidationsüberwachung unvollständig'?'warn':'quiet';
+    riskState.replaceChildren(el('strong',risk.title),el('span','In Bots prüfen →'));
+    const next=Math.min(current?positionCount.until:Infinity,risk.expiresAt??Infinity);
+    if(Number.isFinite(next))checksExpiry=setTimeout(showChecks,Math.max(1,next-t));
+  }
   const panel=el('section'),positions=el('div'),list=el('div'),form=el('form');
   panel.className='card account-trades';panel.append(el('h3','Pionex · Meine Trades'),positions,el('h4','Letzte Ausführungen'),form,list);
   const market=el('select'),symbol=el('input'),submit=el('button','Ausführungen laden');
@@ -248,7 +286,10 @@ function mountAccountPanels(doc,root,access,now,refresh){
   function snapshot(payload,personalNotes=null){
     const generation=++snapshotGeneration;
     const data=payload?.private===true?payload.data:null;
-    liquidationWarning.update(data?.pionexLiquidationMonitor);
+    monitor=data?.pionexLiquidationMonitor??null;
+    positionCount=commandPositions(data?.pionexAccount,data?.pionexAccountSync?.status);
+    showChecks();
+    liquidationWarning.update(monitor);
     const matches=(Array.isArray(data?.portfolio?.manualVenueBalances)?data.portfolio.manualVenueBalances:[])
       .filter(r=>String(r?.venue??r?.name).trim().toUpperCase()==='OKX'&&
         ['OKX_READ_API_ASSET_VALUATION','USER_CONFIRMED_PORTFOLIO_AUTHORITY'].includes(r.source));
@@ -410,13 +451,13 @@ function mountAccountPanels(doc,root,access,now,refresh){
     }catch{if(active===ctl)list.textContent='Ausführungen nicht verfügbar. Handelspaar und Lesezugang prüfen.';}
     finally{clearTimeout(timer);if(active===ctl)active=null;}
   };
-  render();
+  showChecks();render();
   return {snapshot,valuation(m){ledger=Number.isFinite(m?.total)?{value:m.total,currency:m.valuationCurrency,until:m.priceExpiresAt??Infinity}:null;render();},
     update(state){pionex=state.status==='fresh'&&state.model?.source==='SERVER_PIONEX_CURRENT'?
       {value:state.model.totalUsd,currency:state.model.valuationCurrency,until:state.model.expiresAt}:null;
       if(state.status==='locked'){closeEditor();saveStatus.textContent='';clearQuote();resetFills();snapshot(null);ledger=null;okx=null;}
       render();},
-    dispose(){closed=true;closeEditor();liquidationWarning.dispose();chart.dispose();clearQuote();resetFills();clearTimeout(expiry);card.remove();panel.remove();for(const section of [botOverview,context,sourceDetails])if(section)command.append(section);command.classList.remove('accounts-only');}};
+    dispose(){closed=true;clearTimeout(checksExpiry);closeEditor();liquidationWarning.dispose();chart.dispose();clearQuote();resetFills();clearTimeout(expiry);card.remove();panel.remove();for(const section of [botOverview,context,sourceDetails])if(section)command.append(section);command.classList.remove('accounts-only');}};
 }
 
 // Use the authenticated reader for visible Pionex snapshots.

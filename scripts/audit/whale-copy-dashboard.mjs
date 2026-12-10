@@ -53,8 +53,34 @@ async function audit() {
         assert.ok(visible.text.includes(s.discovery.panel.filter(w=>s.discovery.candidates[w]?.paperEligible).length+' im Kopiertest'));
         assert.ok(visible.details.includes(new Intl.DateTimeFormat('de-AT',{timeZone:'Europe/Vienna',dateStyle:'short',timeStyle:'medium'}).format(s.checkedAt)));
         assert.ok(visible.width>0 && visible.scroll<=visible.width+1 && Math.abs(visible.top[0]-visible.top[1])<2);
-        console.log('Verified both visible accounts at 390px against receipt',s.receiptFile);
-        return;
+        // Verify geometry and disclosure after a real tap without collecting private account text.
+        const inspect=await evaluate(call,`(()=>{
+          const tile=document.querySelector('#whale-copy');
+          const details=tile.querySelector('details');
+          const closed=!details.open;
+          details.querySelector('summary').click();
+          const usable=details.open && details.querySelector('a')?.checkVisibility();
+          document.querySelector('#nav button[data-v="command"]').click();
+          return closed && usable;
+        })()`);
+        assert.equal(inspect,true,'Wallet details should be collapsed and expandable');
+        for(let tries=0;tries<40;tries++){
+          const layout=await evaluate(call,`(()=>{
+            const card=document.querySelector('#view-command .account-total');
+            if(!card?.checkVisibility())return false;
+            const summary=card.querySelector('.command-system > summary');
+            return !!summary?.checkVisibility() && !summary.parentElement.open &&
+              !!card.querySelector('.command-checks > div')?.checkVisibility() &&
+              !!card.querySelector('.command-checks > button[data-tone]')?.checkVisibility() &&
+              card.scrollWidth<=card.clientWidth+1;
+          })()`);
+          if(layout){
+            console.log('Verified Command overview and both wallet accounts at 390px against receipt',s.receiptFile);
+            return;
+          }
+          await pause(250);
+        }
+        throw Error('Command mobile summary or its collapsed system details unavailable');
       }
       await pause(300);
     }

@@ -143,8 +143,9 @@ function render(root,state,receipt) {
   if(event && validReceipt(event.receipt)){
     const delay=event.observedAt-event.eventAt;
     const label=actions[event.action] || 'Positionsänderung';
+    const eventTime=Number.isSafeInteger(event.eventAt)?' · '+stamp.format(event.eventAt)+' Wien':'';
     result.push(node('p','Letzte Entscheidung · '+label+
-      (Number.isFinite(delay) && delay>=0?' nach '+Math.round(delay/1000)+' Sek. erkannt':'')));
+      (Number.isFinite(delay) && delay>=0?' nach '+Math.round(delay/1000)+' Sek. erkannt':'')+eventTime));
     for(const [key,name] of Object.entries(names)) result.push(node('div',name+' · '+describe(event.decisions[key])));
     details.append(node('p',label+' · '+event.wallet.slice(0,6)+'…'+event.wallet.slice(-4)+
       ' · '+signed.format(event.before)+' → '+signed.format(event.after)+' BTC · '+stamp.format(event.eventAt)+' Wien'),
@@ -175,7 +176,10 @@ export function mountWalletDashboard(card) {
   function paint() {
     if(data) render(root,...data);
     else root.replaceChildren(node('h2','BTC-Wallets · Papierhandel'));
-    if(failed) root.append(node('p',data?'Abruf fehlgeschlagen · letzter bestätigter Stand angezeigt.':'Journal derzeit nicht verfügbar.'));
+    if(failed) {
+      const warning=node('p',data?'Abruf fehlgeschlagen · letzter bestätigter Stand angezeigt.':'Journal derzeit nicht verfügbar.');
+      warning.dataset.tone='warn';root.append(warning);
+    }
     else if(!data) root.append(node('p','Journal wird geladen …'));
   }
   async function refresh(){
