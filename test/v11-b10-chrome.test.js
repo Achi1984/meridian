@@ -96,7 +96,7 @@ test('V11 B16 Chrome: readable mobile hierarchy, keyboard disclosure and reachab
       }
       await evaluate('window.scrollTo(0,0)');
 
-      await evaluate('document.querySelector("#nav [data-v=depot]").click();document.querySelector(".command-source-details").open=true;document.querySelector("#autonomy-status summary").focus()');
+      await evaluate('document.querySelector("#nav [data-v=command]").click();document.querySelector(".command-system").open=true;document.querySelector(".command-source-details").open=true;document.querySelector("#autonomy-status summary").focus()');
       await key('Enter','Enter',13);
       assert.equal(await evaluate('document.getElementById("autonomy-status").open'),true,'Enter opens status disclosure');
       assert.match(await evaluate('document.querySelector("#autonomy-status summary").innerText'),/Unbekannt/);

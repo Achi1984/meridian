@@ -135,7 +135,8 @@ export function mountCommandChart(card,value,note,access,now) {
   canvas.setAttribute('role','img');
   detail.setAttribute('aria-live','polite');
   card.insertBefore(source,value.nextSibling);
-  card.append(change,ranges,coverage,canvas,detail,diagnosis,foot);
+  card.insertBefore(foot,note);
+  card.append(change,ranges,coverage,canvas,detail,diagnosis);
   let days=7, points=[], live=null, missing=[], selected=null, controller=null, nextRead=0, failed=false;
   let visible=[], frame=null, gapSelection=null, axes=null;
   for(const [n,label] of [[1,'24 h'],[7,'7 T'],[30,'30 T']]){
@@ -181,7 +182,7 @@ export function mountCommandChart(card,value,note,access,now) {
     }
     visible=rows.filter(([at,v])=>at>=start && at<=t && v!==null);
     value.textContent=last?money.format(last[1]):'—';
-    note.textContent=missing.length?'Aktuelle Bewertung fehlt · '+missing.join(', '):'';
+    note.textContent=missing.length?'Für die aktuelle Summe fehlt: '+missing.join(', '):'';
     note.hidden=!note.textContent;
     foot.textContent=last?'Zuletzt vollständig bewertet am '+stamp(last[0])+' Wien':'';
     for(const b of ranges.children)b.setAttribute('aria-pressed',String(Number(b.dataset.days)===days));

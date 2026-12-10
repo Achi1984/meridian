@@ -36,9 +36,18 @@ export function walletSnapshot(state, receipt, now=Date.now()) {
   const seen=panel.filter(wallet=>Object.hasOwn(receipt.observations,wallet)).length;
   const notes=[];
   if(now-state.checkedAt>15*60000) notes.push('Stand veraltet');
-  if(!receipt.seedSampled || !receipt.quote || receipt.quote.at>state.checkedAt ||
-     state.checkedAt-receipt.quote.at>30000 || seen<panel.length || receipt.errors.length ||
-     Object.values(receipt.observations).some(s=>s.gap)) notes.push('Datenlücke');
+  const gaps=[];
+  if(!receipt.seedSampled) gaps.push('Ausgewählte Wallet fehlt');
+  if(!receipt.quote) gaps.push('BTC-Kurs fehlt');
+  else if(!Number.isSafeInteger(receipt.quote.at) || receipt.quote.at>state.checkedAt ||
+          state.checkedAt-receipt.quote.at>30000) gaps.push('BTC-Kurs zeitlich ungültig');
+  if(seen<panel.length) gaps.push((panel.length-seen)+' Wallet-Abrufe ausständig');
+  if(Object.values(receipt.observations).some(s=>s.gap)) gaps.push('Positionsverlauf lückenhaft');
+  if(receipt.errors.length && !gaps.length) gaps.push('Abruffehler im Beleg');
+  if(gaps.length) notes.push('Datenlücke');
+  const candidates=state.discovery.candidates;
+  const eligibilityKnown=panel.every(w=>typeof candidates?.[w]?.paperEligible==='boolean');
+  const inTest=eligibilityKnown ? panel.filter(w=>candidates[w].paperEligible).length : null;
   for(const key of Object.keys(names)) {
     const a=state.summary?.[key];
     if(!a || ![a.equity,a.realizedNet,a.openNet].every(Number.isFinite) ||
@@ -55,7 +64,7 @@ export function walletSnapshot(state, receipt, now=Date.now()) {
     baseline='Ausgewählte Wallet '+(qty===0?'ohne BTC-Position':(qty>0?'long':'short')+' mit '+signed.format(Math.abs(qty))+' BTC');
     if(sample.decision?.action==='hold') baseline+=' · Position unverändert';
   }
-  return {sampled,seen,total:panel.length,status:notes.join(' · ') || 'Aktuell',baseline};
+  return {sampled,seen,inTest,gaps,total:panel.length,status:notes.join(' · ') || 'Aktuell',baseline};
 }
 
 async function load() {
@@ -73,52 +82,104 @@ async function load() {
   return [state,JSON.parse(new TextDecoder().decode(bytes))];
 }
 
+function candidateReason(c) {
+  if(c?.paperEligible) return c.origin==='user_selected'?'Manuell für den Kopiertest ausgewählt':'Auswahlkriterien erfüllt';
+  if(c?.screenError) {
+    if(c.screenError.reason?.includes('429')) return 'Abruflimit erreicht';
+    if(c.screenError.reason?.includes('budget exceeded')) return 'Historie im Abruflimit unvollständig';
+    return 'Historie konnte nicht vollständig geprüft werden';
+  }
+  const e=c?.evidence;
+  if(!e) return 'Prüfbeleg fehlt';
+  if(e.positionDiscontinuities) return 'Lücken im Positionsverlauf';
+  if(e.completedCycles<5) return 'Weniger als fünf abgeschlossene Handelszyklen';
+  if(e.distinctClosingDays<2) return 'Abschlüsse an weniger als zwei Tagen';
+  if(e.netExBestUSDC<=0) return 'Ohne besten Zyklus kein positiver Nettogewinn';
+  if(e.bestShareOfPositiveNet>0.5) return 'Gewinne zu stark auf einen Zyklus konzentriert';
+  return 'Derzeit ohne Freigabe';
+}
+
+function pnl(label,value) {
+  const row=node('div'), amount=node('b',(value>0?'+':'')+money.format(value));
+  amount.dataset.tone=value>0?'gain':value<0?'loss':'neutral';
+  row.className='wc-pnl';
+  row.append(node('span',label),amount);
+  return row;
+}
 function render(root,state,receipt) {
   const model=walletSnapshot(state,receipt);
+  const expanded=root.querySelector('details')?.open || false;
+  const focused=root.contains(document.activeElement)?document.activeElement:null;
   const title=node('h2','BTC-Wallets · Papierhandel');
-  const status=node('p',model.status+' · '+stamp.format(state.checkedAt)+' Wien · '+model.seen+'/'+model.total+' Wallets erfasst');
-  if(model.sampled>model.seen) status.append(' · '+(model.sampled-model.seen)+' in Nachbeobachtung');
-  const grid=node('div');
-  grid.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem;overflow-wrap:anywhere';
+  const elapsed=Math.floor((Date.now()-state.checkedAt)/60000);
+  const status=node('p',elapsed===0?'Beobachtung vor weniger als 1 Min.':'Beobachtung vor '+elapsed+' Min.');
+  status.className='wc-status';
+  if(model.status!=='Aktuell'){
+    status.dataset.tone='warn';
+    status.append(' · '+[...(model.status.includes('veraltet')?['Stand veraltet']:[]),...model.gaps].join(' · '));
+  }
+  const coverage=node('p',model.seen+' beobachtet · '+(model.inTest===null?'Freigaben unbekannt':model.inTest+' im Kopiertest'));
+  coverage.className='wc-coverage';
+  const grid=node('div');grid.className='wc-accounts';
   for(const [key,name] of Object.entries(names)) {
     const a=state.summary[key], col=node('section');
     col.append(node('h3',name),node('strong',money.format(a.equity)+' USDT'),
-      node('div','Realisiert '+money.format(a.realizedNet)),node('div','Offen '+money.format(a.openNet)),
-      node('small',a.open+' offen · '+a.closed+' geschlossen'));
-    if(a.missingFunding) col.append(node('div','Funding vorläufig · '+a.missingFunding+' offen'));
+      pnl('Gewinn/Verlust realisiert',a.realizedNet),pnl('Gewinn/Verlust offen',a.openNet),
+      node('small','Positionen '+a.open+' · Abschlüsse '+a.closed));
+    if(a.missingFunding) {
+      const warning=node('small',a.missingFunding+' Fundingbelege ausständig');
+      warning.dataset.tone='warn';col.append(warning);
+    }
     grid.append(col);
   }
-  const result=[title,status,grid,node('p',model.baseline)];
-  const h=state.signalHistory;
-  if(h) {
-    result.push(node('p','Einstiege innerhalb von 2 Minuten erkannt: '+h.timely+' von '+h.entries+
-      ' beobachteten Einstiegen oder Richtungswechseln seit '+stamp.format(h.since)+' Wien.'));
-    const event=h.latest;
-    if(event && validReceipt(event.receipt)){
-      result.push(node('p',(actions[event.action] || 'Positionsänderung')+' · '+event.wallet.slice(0,6)+'…'+event.wallet.slice(-4)+
-        ' · '+signed.format(event.before)+' → '+signed.format(event.after)+' BTC · '+stamp.format(event.eventAt)+' Wien'));
-      for(const [key,name] of Object.entries(names)) result.push(node('div',name+' · '+describe(event.decisions[key])));
-      result.push(link('Beleg zur letzten Entscheidung',receiptURL(event.receipt)));
-    }else result.push(node('p','Wartet auf den ersten belegten Signalwechsel einer freigegebenen Wallet.'));
-    if(h.first && validReceipt(h.first.receipt) && h.first.receipt!==event?.receipt)
-      result.push(link('Erster Signalwechsel',receiptURL(h.first.receipt)));
+  const h=state.signalHistory, event=h?.latest;
+  const details=node('details');details.open=expanded;
+  details.append(node('summary','Wallets und Belege'),node('p','Stand '+stamp.format(state.checkedAt)+' Wien · '+
+    model.seen+'/'+model.total+' erfasst'+(model.sampled>model.seen?' · '+(model.sampled-model.seen)+' in Nachbeobachtung':'')));
+  const list=node('ul');
+  for(const w of state.discovery.panel) list.append(node('li',w.slice(0,6)+'…'+w.slice(-4)+' · '+candidateReason(state.discovery.candidates?.[w])));
+  details.append(list,node('p',model.baseline));
+  const result=[title,coverage,status,grid];
+  if(event && validReceipt(event.receipt)){
+    const delay=event.observedAt-event.eventAt;
+    const label=actions[event.action] || 'Positionsänderung';
+    const eventTime=Number.isSafeInteger(event.eventAt)?' · '+stamp.format(event.eventAt)+' Wien':'';
+    result.push(node('p','Letzte Entscheidung · '+label+
+      (Number.isFinite(delay) && delay>=0?' nach '+Math.round(delay/1000)+' Sek. erkannt':'')+eventTime));
+    for(const [key,name] of Object.entries(names)) result.push(node('div',name+' · '+describe(event.decisions[key])));
+    details.append(node('p',label+' · '+event.wallet.slice(0,6)+'…'+event.wallet.slice(-4)+
+      ' · '+signed.format(event.before)+' → '+signed.format(event.after)+' BTC · '+stamp.format(event.eventAt)+' Wien'),
+      link('Beleg zur letzten Entscheidung',receiptURL(event.receipt)));
+  }else if(h) result.push(node('p','Noch kein neuer Einstieg beobachtet.'));
+  else result.push(node('p','Signalverlauf noch nicht verfügbar.'));
+  if(h?.entries>0) details.append(node('p',h.timely+' von '+h.entries+' beobachteten Einstiegen oder Richtungswechseln innerhalb von 2 Minuten erkannt.'));
+  if(h?.first && validReceipt(h.first.receipt) && h.first.receipt!==event?.receipt)
+    details.append(link('Erster Signalwechsel',receiptURL(h.first.receipt)));
+  details.append(link('Beobachtungsbeleg',receiptURL(state.receiptFile)));
+  root.replaceChildren(...result,details);
+  if(focused) {
+    const restore=focused.tagName==='SUMMARY'?details.querySelector('summary'):
+      [...details.querySelectorAll('a')].find(a=>a.href===focused.href);
+    restore?.focus({preventScroll:true});
   }
-  result.push(node('p'));
-  result.at(-1).append(link('Beobachtungsbeleg',receiptURL(state.receiptFile)));
-  root.replaceChildren(...result);
 }
 
 export function mountWalletDashboard(card) {
   const view=card.closest('.view'), app=card.closest('#app');
   const root=node('section');
   root.id='whale-copy'; root.className='card';
+  const style=document.createElement('link');style.rel='stylesheet';
+  style.href=new URL('./whale-copy-dashboard.css',import.meta.url).href;document.head.append(style);
   card.before(root);
   let busy=false,last=0,data=null,failed=false,follow=location.hash==='#whale-copy';
   const visible=()=>!document.hidden && !view?.hidden && !app?.hidden;
   function paint() {
     if(data) render(root,...data);
     else root.replaceChildren(node('h2','BTC-Wallets · Papierhandel'));
-    if(failed) root.append(node('p',data?'Abruf fehlgeschlagen · letzter bestätigter Stand angezeigt.':'Journal derzeit nicht verfügbar.'));
+    if(failed) {
+      const warning=node('p',data?'Abruf fehlgeschlagen · letzter bestätigter Stand angezeigt.':'Journal derzeit nicht verfügbar.');
+      warning.dataset.tone='warn';root.append(warning);
+    }
     else if(!data) root.append(node('p','Journal wird geladen …'));
   }
   async function refresh(){

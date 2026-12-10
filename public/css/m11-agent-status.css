@@ -254,3 +254,20 @@
 :is(#okx-overview,#okx-archived-models) .swing-line{grid-column:1;display:flex;flex-wrap:wrap;justify-content:space-between;gap:3px 8px;font-variant-numeric:tabular-nums}
 :is(#okx-overview,#okx-archived-models) .swing-meta{font-size:.82rem;color:#afbdcd}
 :is(#okx-overview,#okx-archived-models) .swing-arm p{margin:.35rem 0}
+
+/* Command: neutral account values, explicit exceptions, compact on phones. */
+#app .account-total .command-sources{margin-bottom:.2rem;color:var(--reading-muted,#afc1d4)}
+#app .account-total .command-stamp{display:block;color:var(--reading-muted,#afc1d4)}
+#app .account-total .command-stamp + p:not([hidden]){margin:.5rem 0;color:var(--reading-alert,#ffcb7b)}
+#app .account-total .command-checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.5rem;margin:.75rem 0}
+#app .account-total .command-checks[hidden]{display:none}
+#app .command-checks>*{min-width:0;padding:.6rem .75rem;border:1px solid #344962;border-radius:.6rem;background:#101b2b;text-align:left;color:var(--reading-value,#f5f9ff)}
+#app .command-checks strong,#app .command-checks span{display:block;font:inherit;line-height:1.35;overflow-wrap:anywhere}
+#app .command-checks strong{font-weight:650}
+#app .command-checks span{margin-top:.2rem;font-size:.85rem;color:var(--reading-muted,#afc1d4)}
+#app .command-checks button span{color:var(--reading-blue,#9bc9ff)}
+#app .command-checks button[data-tone=warn] strong{color:var(--reading-alert,#ffcb7b)}
+#app .command-checks button[data-tone=danger] strong{color:var(--reading-negative,#ffa6a0)}
+#app .command-system{margin-top:1rem;border-top:1px solid #344962}
+#app .command-system>summary{min-height:44px;align-content:center;color:var(--reading-muted,#afc1d4);cursor:pointer}
+#app .command-system:not([open]) > :not(summary){display:none}

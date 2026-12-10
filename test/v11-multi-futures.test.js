@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {walletMultiPositions} from '../v11/depot-read-bootstrap.js';
+import {commandPositions,walletMultiPositions} from '../v11/depot-read-bootstrap.js';
 
 test('Multi wallet positions survive an empty standard feed and keep independent positions in one coin',()=>{
   const row={walletCategory:'FUTURES_LITE',buOrderType:'futures_lite',cateType:'inverse',
@@ -44,4 +44,18 @@ test('personal view matches the same private ID across refresh, ignores closed o
   assert.equal(notes.get(b.id).leverage,2);
   assert.equal((await applyMultiView(view,[{...a,coin:'BTC'},{...b,manualTerms:{side:'SHORT'}}])).size,0);
   assert.equal((await applyMultiView(view+'!',next)).size,0);
+});
+
+test('Command counts only confirmed Multi and Cross/Isolated inventories',()=>{
+  const updatedAt='2026-12-10T18:00:00Z',at=Date.parse(updatedAt);
+  const a={updatedAt,walletStatus:'OK',wallet:{botPaginationComplete:true,
+    botScopeCategoriesVerified:true,botEntries:[]},futuresPositionsComplete:true,futuresPositions:[]};
+  assert.deepEqual(commandPositions(a,'OK'),{at,until:at+900000,multi:0,cross:0});
+  assert.equal(commandPositions(a,'ERROR'),null);
+  assert.equal(commandPositions({...a,updatedAt:'bad'},'OK'),null);
+  const rows=[{positionSide:'BOTH',netSize:-0.5},{side:'LONG',sizeLong:5},{side:'SHORT',sizeShort:0}];
+  assert.equal(commandPositions({...a,futuresPositions:rows},'OK').cross,2);
+  assert.equal(commandPositions({...a,futuresPositions:[...rows,{}]},'OK').cross,null);
+  assert.equal(commandPositions({...a,futuresPositionsComplete:false},'OK').cross,null);
+  assert.equal(commandPositions({...a,walletStatus:'UNKNOWN'},'OK').multi,null);
 });
