@@ -54,7 +54,7 @@ test('production Paper panel and expanded comparison fit 320px and 390px', {skip
           const panel=document.querySelector('#paper-status-panel');
           const details=panel?.querySelector(${JSON.stringify(quartile?'#btc-entry-quartile details':'[data-strategy="BTC-Hybrid · Short-Ausnahme"]')});
           if(!details || details.querySelectorAll('p').length!==${quartile?(waiting?3:6):(waiting?2:5)})return null;
-          if(${quartile} && (!panel.open || !details.open || !details.parentElement.textContent.includes(${JSON.stringify(waiting?'Start je 1.000 USDT':'Quartil 1.000 USDT')})))return null;
+          if(${quartile} && (!panel.open || !details.open || !details.parentElement.textContent.includes(${waiting?"'Start je 1.000 USDT'":"'Quartil '+new Intl.NumberFormat('de-AT',{maximumFractionDigits:2}).format(1000)+' USDT'"})))return null;
           if(${!quartile&&waiting} && (!details.parentElement.textContent.includes('Wartet auf erste Teststunde') || details.parentElement.textContent.includes(' USDT'))) return null;
           details.open=true;
           return [innerWidth,document.documentElement.scrollWidth,panel.scrollWidth,panel.clientWidth,details.getBoundingClientRect().right];
@@ -62,7 +62,10 @@ test('production Paper panel and expanded comparison fit 320px and 390px', {skip
         dims=reply.result.value;
         if(!dims)await new Promise(r=>setTimeout(r,50));
       }
-      assert.ok(dims,'expanded production status rendered');
+      if(!dims) {
+        const state=await call('Runtime.evaluate',{returnByValue:true,expression:`[location.hash,document.querySelector('#paper-status-panel')?.innerText,[...document.querySelectorAll('[data-strategy]')].map(e=>[e.dataset.strategy,e.open,e.querySelectorAll('p').length])]`});
+        assert.fail(JSON.stringify({width,waiting,quartile,state:state.result.value}));
+      }
       assert.deepEqual(dims.slice(0,2),[width,width]);assert.ok(dims[2]<=dims[3] && dims[4]<=width,JSON.stringify(dims));
     });
   }
