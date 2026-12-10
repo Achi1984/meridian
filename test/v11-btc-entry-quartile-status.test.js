@@ -49,3 +49,42 @@ test('rejects unpaired results, wrong side, inconsistent cash, unproven/partial 
   }
   assert.equal(quartileStatus(null)[1],'Nicht verfügbar');
 });
+
+test('hourly decision is optional and each account is validated independently',()=>{
+  const r=measured(), now=r.through+2000;
+  let s=quartileStatus(r,now);
+  assert.match(s[4].at(-1),/Kontowert.*Netto 0 USDT.*Stundenentscheidung nicht verfügbar/);
+  const empty={positionBefore:0,decision:'noOpportunity',reason:'neutral',entered:false,exited:false,exitReason:null};
+  r.latestDecision={hour:r.start,through:r.through,regime:'neutral',setup:{eligible:false,reason:'neutral'},
+    arms:{original:empty,quartile:{...empty,reason:'newReason'}}};
+  s=quartileStatus(r,now);
+  assert.match(s[4].at(-2),/Kein Einstiegssignal: neutrales Marktregime/);
+  assert.match(s[4].at(-1),/Stundenentscheidung nicht verfügbar/);
+  r.latestDecision.through-=H;
+  assert.match(quartileStatus(r,now)[4].at(-2),/nicht verfügbar/);
+  assert.equal(quartileStatus(r,now)[1],'Aktiv');
+});
+
+test('each arm explains its recorded hour and exit without overwriting account results',()=>{
+  const r=measured(), now=r.through+2000;
+  const accepted={positionBefore:0,decision:'accepted',reason:'entry',entered:true,exited:true,exitReason:'stop'};
+  const rejected={positionBefore:0,decision:'rejected',reason:'quartile',entered:false,exited:false,exitReason:null};
+  r.latestDecision={hour:r.start,through:r.through,regime:'bull',setup:{eligible:true,reason:'Signal bestätigt'},
+    arms:{original:accepted,quartile:rejected}};
+  let s=quartileStatus(r,now);
+  assert.match(s[4].at(-2),/Long-Einstieg angenommen, in derselben Stunde geschlossen \(Stop erreicht\)/);
+  assert.match(s[4].at(-1),/Quartilfilter abgelehnt/);
+  const a=r.latestDecision.arms;
+  a.original={...rejected,decision:'noOpportunity',reason:'occupied',positionBefore:1};
+  r.accounts.original.openSide=1;r.comparison.original.open=1;
+  s=quartileStatus(r,now);assert.match(s[4].at(-2),/Longposition gehalten/);
+  a.original.exited=true;a.original.exitReason='regimeAtOpen';r.accounts.original.openSide=0;r.comparison.original.open=0;
+  s=quartileStatus(r,now);assert.match(s[4].at(-2),/Longposition geschlossen \(Regimewechsel bei Eröffnung\)/);
+  r.latestDecision.setup={eligible:false,reason:'Bestätigung fehlt'};
+  a.quartile={...rejected,reason:'setup',decision:'noOpportunity'};
+  assert.match(quartileStatus(r,now)[4].at(-1),/Kein Einstiegssignal: Bestätigung fehlt/);
+  a.quartile.reason='invalidOpen';r.latestDecision.setup.eligible=true;
+  assert.match(quartileStatus(r,now)[4].at(-1),/Eröffnungskurs auf oder jenseits des Stops/);
+  a.quartile.exitReason='gapStop';
+  assert.match(quartileStatus(r,now)[4].at(-1),/Netto 0 USDT.*Stundenentscheidung nicht verfügbar/);
+});
