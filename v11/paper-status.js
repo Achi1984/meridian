@@ -140,7 +140,81 @@ export function hybridStatus(report, now = Date.now()) {
     hours + '/672 gemeinsame Stunden' + (phase === 'blocked' ? ' · Datenlücke' : '') + ' · Stand',through,details];
 }
 
+const quartileName = 'BTC-Einstiegsfilter · Original / Quartil';
+const quartileAnchor = 'btc-entry-quartile';
+
+export function quartileStatus(r, now = Date.now()) {
+  if (r?.version !== 'btc-entry-quartile-forward-v1' || r.rules?.instrument !== 'BTC-USDT-SWAP' ||
+      r.rules.hours !== 672 || r.rules.startCashUSDT !== 1000 ||
+      !['original','quartile'].every(k => r.initialCashUSDT?.[k] === 1000)) return unavailable();
+  const {announcedAt,start,end,through,asOf,proof,phase,coveredHours,catchupHours,pendingHours,batches,gaps} = r;
+  if (![announcedAt,start,end,through,asOf].every(timestamp) || start !== (Math.floor(announcedAt/hour)+1)*hour ||
+      end !== start+672*hour || through<start || through>end || through%hour ||
+      coveredHours !== (through-start)/hour || !nonnegative(catchupHours) || catchupHours>coveredHours ||
+      !nonnegative(pendingHours) || through+pendingHours*hour>end || asOf<announcedAt || asOf>now ||
+      !/^[0-9a-f]{64}$/.test(r.announcementDigest) || !Array.isArray(batches) || !Array.isArray(gaps)) return unavailable();
+  const planned = 'Testfenster ' + time.format(start) + ' bis ' + time.format(end) + ' Wien';
+  const starting = 'Startkapital je Konto: ' + number.format(r.rules.startCashUSDT) + ' USDT';
+  const noData = !coveredHours && !batches.length && r.accounts === null && r.comparison === null;
+  const stale = now-asOf>2*hour || now-through>2*hour;
+  if (proof === null && phase === 'announced' && noData && !pendingHours && !gaps.length) {
+    return ['warn',stale?'Veraltet':'Angekündigt','Startnachweis ausständig',asOf,[planned,starting]];
+  }
+  if (!proof || proof.announcementDigest !== r.announcementDigest || !/^[0-9a-f]{40}$/.test(proof.commit) ||
+      !timestamp(proof.observedAt) || proof.observedAt<announcedAt || proof.observedAt>=start || proof.observedAt>asOf) return unavailable();
+  // asOf is sampled before downloading the batch. Its observedAt may legitimately follow asOf.
+  let cursor=start, caught=0;
+  for (const b of batches) {
+    if (b?.first!==cursor || !timestamp(b.through) || b.through%hour || b.through<=cursor || b.through>through ||
+        !timestamp(b.observedAt) || b.observedAt<b.through || b.observedAt>now || !nonnegative(b.catchupHours) ||
+        b.catchupHours>(b.through-cursor)/hour || !/^[a-f0-9]{64}$/.test(b.receiptDigest)) return unavailable();
+    cursor=b.through; caught+=b.catchupHours;
+  }
+  if (cursor!==through || caught!==catchupHours) return unavailable();
+  let activeGaps=0;
+  for (const g of gaps) {
+    if (!g || !timestamp(g.first) || !timestamp(g.through) || g.first%hour || g.through%hour ||
+        g.first<start || g.through<=g.first || g.through>end || !timestamp(g.firstObservedAt) ||
+        !timestamp(g.lastObservedAt) || g.firstObservedAt<g.first || g.lastObservedAt<g.firstObservedAt ||
+        g.lastObservedAt<g.through || g.lastObservedAt>now) return unavailable();
+    if (g.recoveredAt==null) {
+      if (g.first!==through || g.through!==through+pendingHours*hour) return unavailable();
+      activeGaps++;
+    } else if (!timestamp(g.recoveredAt) || g.recoveredAt<g.lastObservedAt || g.recoveredAt>now || g.through>through) return unavailable();
+  }
+  if (phase==='blocked' ? !pendingHours || activeGaps!==1 : pendingHours!==0 || activeGaps!==0) return unavailable();
+  const progress=coveredHours+'/672 gemeinsame Stunden';
+  const coverage='Ausstehend wegen Datenlücke: '+pendingHours+' Std. · Nachgeholt: '+catchupHours+' Std. · Lückenmeldungen: '+gaps.length;
+  if (!coveredHours) {
+    if (!noData || !['scheduled','blocked'].includes(phase)) return unavailable();
+    return ['warn',stale?'Veraltet':phase==='blocked'?'Datenlücke':'Wartet auf erste Teststunde',
+      progress+' · Start je 1.000 USDT',asOf,[planned,starting,coverage]];
+  }
+  if (!['observing','blocked','final'].includes(phase) || (phase==='final') !== (through===end)) return unavailable();
+  const details=[planned,starting,'Ausgewertet bis '+time.format(through)+' Wien',coverage],summary=[];
+  for (const [k,name,group] of [['original','Original','original'],['quartile','Quartil','standalone']]) {
+    const a=r.accounts?.[k], compar=r.comparison?.[group];
+    if (!a || !compar || ![a.equityUSDT,a.realizedNetUSDT,a.openNetUSDT,compar.totalNet].every(Number.isFinite) ||
+        !nonnegative(a.closed) || ![-1,0,1].includes(a.openSide) || typeof a.fundingVerified!=='boolean' ||
+        !Array.isArray(a.unverifiedFundingHours) || a.fundingVerified !== !a.unverifiedFundingHours.length ||
+        (a.openSide===0 && a.openNetUSDT!==0) || a.closed!==compar.closed || compar.open!==(a.openSide===0?0:1) ||
+        Math.abs(a.equityUSDT-1000-compar.totalNet)>1e-7 || Math.abs(a.realizedNetUSDT+a.openNetUSDT-compar.totalNet)>1e-7) return unavailable();
+    summary.push(name+' '+number.format(a.equityUSDT)+' USDT');
+    details.push(name+': Kontowert '+number.format(a.equityUSDT)+' USDT · Netto '+number.format(compar.totalNet)+
+      ' USDT (realisiert '+number.format(a.realizedNetUSDT)+', offen '+number.format(a.openNetUSDT)+') · '+
+      (a.openSide===0?'0 offen':a.openSide===1?'1 offen (Long)':'1 offen (Short)')+' · '+a.closed+' geschlossen'+
+      (a.fundingVerified?'':' · Funding unvollständig, Werte geschätzt'));
+  }
+  const label=phase==='final'?'Beendet':stale?'Veraltet':phase==='blocked'?'Datenlücke':'Aktiv';
+  return [label==='Aktiv'?'on':label==='Beendet'?'off':'warn',label,summary.join(' · ')+' · '+progress+
+    (phase==='blocked'?' · Datenlücke':'')+' · Stand',through,details];
+}
+
 const sources = [
+  [quartileName,async()=>{
+    try {return quartileStatus(await read(raw('btc-entry-quartile-forward.json'),true));}
+    catch {return quartileStatus(null);}
+  }],
   ['BTC-Hybrid · Short-Ausnahme',async()=>{
     try {return hybridStatus(await read(raw('btc-hybrid-short-exception.json'),true));}
     catch {return hybridStatus(null);}
@@ -168,6 +242,21 @@ export function mountPaperStatus(panel) {
   const button=panel.querySelector('button');
   const view=panel.closest('.view');
   let last=0;
+  let openTarget = location.hash === '#'+quartileAnchor;
+  function followTarget() {
+    if (!openTarget || view.hidden) return;
+    panel.open=true;
+    const target=rows.querySelector('#'+quartileAnchor);
+    if (!target) return;
+    const details=target.querySelector('details');
+    if (details) details.open=true;
+    target.scrollIntoView({block:'center'});
+    openTarget=false;
+  }
+  window.addEventListener('hashchange',()=>{
+    openTarget=location.hash==='#'+quartileAnchor;
+    followTarget();
+  });
   async function refresh(force=false) {
     if (view.hidden || document.hidden || button.disabled || (!force && Date.now()-last<600000)) return;
     button.disabled=true;
@@ -190,6 +279,7 @@ export function mountPaperStatus(panel) {
         const note=document.createElement('small');
         note.textContent=detail+(stamp?' · '+new Date(stamp).toLocaleString('de-AT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Vienna'})+' Wien':'');
         row.append(title,badge,note);
+        if(name===quartileName)row.id=quartileAnchor;
         if (lines) {
           const disclosure=document.createElement('details');
           disclosure.dataset.strategy=name;
@@ -207,6 +297,7 @@ export function mountPaperStatus(panel) {
         fragment.append(row);
       }
       rows.replaceChildren(fragment);
+      followTarget();
       count.replaceChildren();
       const groups = [['on','aktiv'],['warn','prüfen'],['off','beendet'],['unknown','unklar']];
       for (const [tone,label] of groups) {
@@ -222,7 +313,7 @@ export function mountPaperStatus(panel) {
   }
   panel.addEventListener('toggle',()=>refresh());
   button.addEventListener('click',()=>refresh(true));
-  new MutationObserver(()=>refresh()).observe(view,{attributes:true,attributeFilter:['hidden','class']});
+  new MutationObserver(()=>{followTarget();refresh();}).observe(view,{attributes:true,attributeFilter:['hidden','class']});
   document.addEventListener('visibilitychange',()=>refresh());
   setInterval(()=>refresh(),60000);
   refresh();

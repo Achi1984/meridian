@@ -21,16 +21,17 @@ export function mountAppAccess(document,window,{access=appAccess}={}){
     tab.click();
   }
   strategyLink?.addEventListener('click',openStrategies);
-  let strategyLinkPending=window.location?.hash==='#view-strategies';
-  function followStrategyLink(){
-    if(!strategyLinkPending||app.hidden||document.hidden||!access.isUnlocked())return;
-    strategyLinkPending=false;
-    const tab=document.querySelector('#nav button[data-v="strategies"]');
+  const linkedView=()=>({'#view-strategies':'strategies','#btc-entry-quartile':'bots'})[window.location?.hash];
+  let pendingView=linkedView();
+  function followViewLink(){
+    if(!pendingView||app.hidden||document.hidden||!access.isUnlocked())return;
+    const tab=document.querySelector('#nav button[data-v="'+pendingView+'"]');
+    pendingView=null;
     if(tab&&tab.getAttribute('aria-current')!=='page')tab.click();
   }
   function hashchange(){
-    strategyLinkPending=window.location.hash==='#view-strategies';
-    followStrategyLink();
+    pendingView=linkedView();
+    followViewLink();
   }
   function render(state){
     if(disposed)return;
@@ -50,7 +51,7 @@ export function mountAppAccess(document,window,{access=appAccess}={}){
     else if(state.status==='checking')status.textContent='Zugang wird geprüft.';
     else status.textContent='Zugang geprüft.';
     if(visible){
-      followStrategyLink();
+      followViewLink();
       window.ensureStrategyWorkspace?.();
     }
   }
