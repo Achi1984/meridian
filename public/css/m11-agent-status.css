@@ -270,3 +270,4 @@
 #app .command-checks button[data-tone=danger] strong{color:var(--reading-negative,#ffa6a0)}
 #app .command-system{margin-top:1rem;border-top:1px solid #344962}
 #app .command-system>summary{min-height:44px;align-content:center;color:var(--reading-muted,#afc1d4);cursor:pointer}
+#app .command-system:not([open]) > :not(summary){display:none}
