@@ -1,7 +1,8 @@
 import copy
 import unittest
+from unittest.mock import patch
 
-from btc_dca_replay import FEE, HOUR, SLIP, check_source, close_value, eligible, features, mark, request_add, start_episode, summarize
+from btc_dca_replay import FEE, HOUR, SLIP, check_source, close_value, eligible, features, mark, request_add, replay, start_episode, summarize
 
 
 class DCATest(unittest.TestCase):
@@ -63,3 +64,20 @@ class DCATest(unittest.TestCase):
     def test_missing_data_fails_closed(self):
         with self.assertRaisesRegex(ValueError,'candle'):
             check_source({}, {}, self.t,self.t+HOUR)
+
+    def test_existing_lot_pays_funding_on_regime_exit(self):
+        bars = {i*HOUR:(100,101,99,100) for i in range(-720,2)}
+        # Enter at -1h (build the necessary warmup), then receive funding at 0h.
+        bars[-721*HOUR] = (100,101,99,100)
+        rates={0:.001}
+        def direction(history,t):
+            return {'direction':1 if t<0 else 0}
+        with patch('btc_dca_replay.regime',side_effect=direction), patch('btc_dca_replay.setup',return_value=(95,'')), patch('btc_dca_replay.trail',return_value=95):
+            result=replay(bars,rates,-HOUR,HOUR)
+        ep,=result['episodes']
+        self.assertEqual(ep['exitReason'],'regimeAtOpen')
+        for arm in ep['arms'].values():
+            lot=arm['starter']
+            self.assertAlmostEqual(lot['funding'],-.1*lot['qty'])
+            self.assertEqual(arm['addNet'],0)
+        self.assertEqual(ep['arms']['pullback']['marks'],ep['arms']['winner']['marks'])

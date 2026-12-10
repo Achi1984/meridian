@@ -47,6 +47,10 @@ def _market(data, markets, now, ident, ranked_base=None):
     return None
 
 
+class _ObservationDeadline(TimeoutError):
+    pass
+
+
 class _OKXError(Exception):
     def __init__(self, code):
         self.code = code if code in ("50011", "50040", "50061") else "other"
@@ -171,7 +175,7 @@ def _date(ms):
     return iso(datetime.fromtimestamp(ms / 1000, timezone.utc))
 
 
-def _series(client, symbol, previous, now, exchange="binance", quote="USDT"):
+def _series(client, symbol, previous, now, exchange="binance", quote="USDT", *, okx_pages=3):
     end = int(now.timestamp() * 1000) // STEP * STEP
     start = end - HORIZON * STEP
     old = previous if (isinstance(previous, dict) and previous.get("symbol") == symbol
@@ -237,7 +241,7 @@ def _series(client, symbol, previous, now, exchange="binance", quote="USDT"):
         else:
             rows = []
             after = end
-            for _ in range(3):
+            for _ in range(okx_pages):
                 page = _okx_data(client.get(OKX, "/market/history-candles",
                                            {"instId": symbol, "bar": "5m", "after": str(after), "limit": "100"}))
                 rows.extend(page)
@@ -295,6 +299,24 @@ def _series(client, symbol, previous, now, exchange="binance", quote="USDT"):
     return result, five, fifteen, metadata
 
 
+def _select_pilot(eligible_by_band, observations, slot_ms):
+    """Select from verified candidates; spend the slot only on a started candle request."""
+    previous = observations.get("pilotAttemptSlotMs")
+    if type(previous) is int and slot_ms <= previous:
+        return None
+    next_band = observations.get("pilotBandNext")
+    order = ("top1000", "top500") if next_band == "top1000" else ("top500", "top1000")
+    cursors = observations.get("pilotBandCursors")
+    cursors = cursors if isinstance(cursors, dict) else {}
+    for band in order:
+        candidates = eligible_by_band[band]
+        if candidates:
+            index = cursors.get(band, 0)
+            index = index % len(candidates) if type(index) is int and index >= 0 else 0
+            return band, index, candidates[index]
+    return None
+
+
 def intervals(client, assets, state, now=None, slot_ms=None, okx_page_experiment=False):
     """Return observation map; mutate only the isolated, bounded observation state."""
     fixed_now = now
@@ -319,7 +341,7 @@ def intervals(client, assets, state, now=None, slot_ms=None, okx_page_experiment
             source = {CG: "coingecko", BINANCE: "binance", OKX: "okx", KUCOIN:"kucoin"}[root]
             stats = diagnostics["sources"][source]
             if time.monotonic() >= deadline:
-                raise TimeoutError("observation deadline")
+                raise _ObservationDeadline("observation deadline")
             stats["requests"] += 1
             try:
                 data = upstream.get(root, path, params)
@@ -410,7 +432,7 @@ def intervals(client, assets, state, now=None, slot_ms=None, okx_page_experiment
         "ranked": len(pilot_rows), "signalled": len(signalled), "verifiedMapped": 0,
         "eligible": 0, "attempted": 0, "observed": 0, "maxPerScan": PILOT_BAR_BUDGET,
         "reasons": {}, "byBand": {band: {"ranked": 0, "mapped": 0, "eligible": 0,
-                                         "attempted": 0, "observed": 0, "empty": True,
+                                         "selected": 0, "attempted": 0, "observed": 0, "empty": True,
                                          "reasons": {}}
                                    for band in ("top500", "top1000")},
     }
@@ -853,53 +875,29 @@ def intervals(client, assets, state, now=None, slot_ms=None, okx_page_experiment
     last_attempt = {i: t for i, t in last_attempt.items() if i in top and isinstance(t, str)}
     observations["barAttempts"] = last_attempt
     valid_ids.sort(key=lambda i: last_attempt.get(i, ""))
-    pilot_ranks = {r["id"]: r["market_cap_rank"] for r in pilot_rows}
-    pilot_source = sorted(signalled if signalled else pilot_ids, key=pilot_ranks.get)
-    pilot_mapped = [ident for ident in pilot_source if ident in candidates]
     band_ids = {
         "top500": [r["id"] for r in pilot_rows if r["market_cap_rank"] <= 500],
         "top1000": [r["id"] for r in pilot_rows if r["market_cap_rank"] > 500],
     }
     mapped_by_band = {band: [ident for ident in ids if ident in candidates]
                       for band, ids in band_ids.items()}
-    eligible_by_band = {band: [ident for ident in mapped_by_band[band]
-                               if not signalled or ident in signalled]
-                        for band in band_ids}
+    eligible_by_band = {}
+    for band, mapped in mapped_by_band.items():
+        priority = [ident for ident in mapped if ident in signalled]
+        eligible_by_band[band] = priority or mapped
     for band in band_ids:
         diagnostics["pilot101To1000"]["byBand"][band].update({
             "ranked": len(band_ids[band]), "mapped": len(mapped_by_band[band]),
             "eligible": len(eligible_by_band[band]), "empty": not band_ids[band]})
     diagnostics["pilot101To1000"]["verifiedMapped"] = sum(map(len, mapped_by_band.values()))
-    diagnostics["pilot101To1000"]["eligible"] = len(pilot_mapped)
+    diagnostics["pilot101To1000"]["eligible"] = sum(map(len, eligible_by_band.values()))
     previous_pilot_slot = observations.get("pilotAttemptSlotMs")
     already_attempted_this_slot = type(previous_pilot_slot) is int and previous_pilot_slot == slot_ms
+    selection = _select_pilot(eligible_by_band, observations, slot_ms)
     pilot_selected = None
-    pilot_selected_band = None
-    pilot_selected_index = None
-    available_bands = [band for band in ("top500", "top1000") if mapped_by_band[band]]
-    if not already_attempted_this_slot and pilot_mapped:
-        if signalled:
-            pilot_cursor = observations.get("pilotCursor", 0)
-            pilot_cursor = pilot_cursor if type(pilot_cursor) is int and pilot_cursor >= 0 else 0
-            pilot_selected_index = pilot_cursor % len(pilot_mapped)
-            pilot_selected = pilot_mapped[pilot_selected_index]
-            observations["pilotCursor"] = (pilot_selected_index + 1) % len(pilot_mapped)
-        else:
-            next_band = observations.get("pilotBandNext", "top500")
-            if next_band not in ("top500", "top1000"):
-                next_band = "top500"
-            pilot_selected_band = next((band for band in (next_band, "top1000" if next_band == "top500" else "top500")
-                                        if mapped_by_band[band]), None)
-            if pilot_selected_band is not None:
-                cursors = observations.get("pilotBandCursors")
-                cursors = cursors if isinstance(cursors, dict) else {}
-                pilot_selected_index = cursors.get(pilot_selected_band, 0)
-                if type(pilot_selected_index) is not int or pilot_selected_index < 0:
-                    pilot_selected_index = 0
-                pilot_selected_index %= len(mapped_by_band[pilot_selected_band])
-                pilot_selected = mapped_by_band[pilot_selected_band][pilot_selected_index]
-    if pilot_selected is not None:
-        pilot_selected_band = ("top500" if pilot_ranks[pilot_selected] <= 500 else "top1000")
+    if selection:
+        pilot_selected_band, pilot_selected_index, pilot_selected = selection
+        diagnostics["pilot101To1000"]["byBand"][pilot_selected_band]["selected"] = 1
     ordered_ids = [ident for ident in valid_ids if ident in top]
     if pilot_selected is not None:
         ordered_ids.append(pilot_selected)
@@ -946,13 +944,17 @@ def intervals(client, assets, state, now=None, slot_ms=None, okx_page_experiment
                     if ident not in top_attempted:
                         top_attempted.add(ident)
                         diagnostics["top100"]["attempted"] += 1
-                else:
-                    pilot_attempted += 1
-                    observations["pilotAttemptSlotMs"] = slot_ms
-                    observations["pilotAttemptBand"] = pilot_selected_band
-                    observations["pilotAttemptId"] = ident
-                saved, five, fifteen, meta = _series(client, market["symbol"], original, candle_at,
-                                                     source, market["quote"])
+                before_requests = diagnostics["sources"][source]["requests"]
+                try:
+                    saved, five, fifteen, meta = _series(
+                        client, market["symbol"], original, candle_at, source, market["quote"],
+                        okx_pages=3 if ident in top else 1)
+                finally:
+                    if ident == pilot_selected and diagnostics["sources"][source]["requests"] > before_requests:
+                        pilot_attempted = 1
+                        observations["pilotAttemptSlotMs"] = slot_ms
+                        observations["pilotAttemptBand"] = pilot_selected_band
+                        observations["pilotAttemptId"] = ident
                 if ident in top:
                     saved["lastTopAt"] = iso(candle_at)
                 else:
@@ -979,6 +981,9 @@ def intervals(client, assets, state, now=None, slot_ms=None, okx_page_experiment
                 failures[source] = 0
                 if five and fifteen:
                     break
+            except _ObservationDeadline:
+                if selected is None:
+                    result["reason"] = "observation_deadline"
             except RateLimited:
                 rate_limited_venues.add(source)
                 failures[source] = 3
@@ -1015,13 +1020,12 @@ def intervals(client, assets, state, now=None, slot_ms=None, okx_page_experiment
             results[ident].update({"market": None, "reason": "ambiguous_rank_or_id"})
     if pilot_selected is not None:
         band = pilot_selected_band
-        if pilot_attempted and not signalled:
-            observations["pilotBandCursors"] = observations.get("pilotBandCursors", {})
-            if not isinstance(observations["pilotBandCursors"], dict):
-                observations["pilotBandCursors"] = {}
-            observations["pilotBandCursors"][band] = (pilot_selected_index + 1) % len(mapped_by_band[band])
-            observations["pilotBandNext"] = ({"top500": "top1000", "top1000": "top500"}[band]
-                                             if len(available_bands) > 1 else band)
+        if pilot_attempted:
+            cursors = observations.get("pilotBandCursors")
+            if not isinstance(cursors, dict):
+                cursors = observations["pilotBandCursors"] = {}
+            cursors[band] = (pilot_selected_index + 1) % len(eligible_by_band[band])
+            observations["pilotBandNext"] = "top1000" if band == "top500" else "top500"
         diagnostics["pilot101To1000"]["byBand"][band]["attempted"] = pilot_attempted
         diagnostics["pilot101To1000"]["byBand"][band]["observed"] = pilot_observed
     diagnostics["pilot101To1000"]["attempted"] = pilot_attempted
@@ -1038,10 +1042,10 @@ def intervals(client, assets, state, now=None, slot_ms=None, okx_page_experiment
             reason = "no_verified_market"
         elif already_attempted_this_slot and ident == observations.get("pilotAttemptId"):
             reason = "already_attempted_this_slot"
-        elif signalled and ident not in signalled:
-            reason = "watch_priority"
-        elif not signalled and pilot_selected_band and band != pilot_selected_band:
+        elif selection and band != pilot_selected_band:
             reason = "band_rotation"
+        elif ident not in eligible_by_band[band]:
+            reason = "watch_priority"
         elif ident != pilot_selected:
             reason = "pilot_capacity"
         else:

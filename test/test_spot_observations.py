@@ -369,8 +369,12 @@ class ObservationTests(unittest.TestCase):
         cross_band_found = intervals(cross_band_provider, [row(101), row(501)], cross_band, NOW)
         cross_band_calls = [params["symbol"] for _, path, params in cross_band_provider.calls
                             if path == "/klines"]
-        self.assertEqual(cross_band_calls, ["S501USDT"])
-        self.assertEqual(cross_band_found["coin-101"]["reason"], "watch_priority")
+        self.assertEqual(cross_band_calls, ["S101USDT"])
+        self.assertEqual(cross_band_found["coin-501"]["reason"], "band_rotation")
+        cross_band_provider.calls.clear()
+        intervals(cross_band_provider, [row(101), row(501)], cross_band, NOW + timedelta(minutes=5))
+        self.assertEqual([p["symbol"] for _, path, p in cross_band_provider.calls
+                          if path == "/klines"], ["S501USDT"])
 
         class CandleOutage(Provider):
             def get(self, root, path, params=None):
