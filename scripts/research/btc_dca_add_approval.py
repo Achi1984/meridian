@@ -221,5 +221,16 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('baseline', help='baseline comparison result JSON')
     parser.add_argument('output')
+    parser.add_argument('--compact', action='store_true',
+                        help='omit duplicated rule journals and features available in the source')
     args = parser.parse_args()
-    Path(args.output).write_text(json.dumps(run(args.baseline), indent=2, allow_nan=False)+'\n')
+    report = run(args.baseline)
+    if args.compact:
+        for period in ('standard','doubleCost'):
+            for account, metrics in report[period].items():
+                journal = metrics.pop('decisionsJournal')
+                if account.endswith('AI'):
+                    metrics['decisionsJournal'] = [
+                        {k:x[k] for k in ('decisionAt','side','scoreUSDT','decision','ruleIncrementalNetUSDT')}
+                        for x in journal]
+    Path(args.output).write_text(json.dumps(report, separators=(',',':'), allow_nan=False)+'\n')
