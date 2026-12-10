@@ -60,6 +60,8 @@ class ImpactTest(unittest.TestCase):
             ('pass',4_000_000,'closed'),('unknown',-8_000_000,'closed'),
             ('reject',0,'noRoute'),('reject',0,'open'),('reject',0,'unresolved')]]
         m = metrics(rows)
+        self.assertEqual(m['unknownEvidenceReasons'], {'fixture': 1})
+        self.assertEqual(metrics([])['unknownEvidenceReasons'], {})
         self.assertEqual((m['executableControls'],m['cleanClosedPairs']), (6,3))
         self.assertEqual((m['avoidedLossUsdc'],m['missedGainUsdc'],m['realizedFilterImpactUsdc']),
                          (3,2,1))

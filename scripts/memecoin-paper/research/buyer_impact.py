@@ -139,6 +139,8 @@ def metrics(rows):
     avoided = sum(x for x in rejected if x > 0)
     missed = sum(-x for x in rejected if x < 0)
     return dict(exposures=len(rows), evidence=dict(Counter(r['evidence'] for r in rows)),
+                unknownEvidenceReasons=dict(Counter(r['evidenceReason'] for r in rows
+                                                    if r['evidence'] == 'unknown')),
                 outcomes=dict(Counter(r['outcome'] for r in rows)),
                 executableControls=sum(r['executableControl'] for r in rows), cleanClosedPairs=len(clean),
                 unknownEvidenceClosedControls=len(unknown),
