@@ -9,7 +9,7 @@ from decimal import Decimal
 from pathlib import Path
 from urllib.request import Request, urlopen
 
-from whale_copy_books import QUOTE_MAX_AGE, apply_funding, new_books, observe, summary
+from whale_copy_books import SIGNAL_MAX_AGE, QUOTE_MAX_AGE, apply_funding, new_books, observe, summary
 from whale_discovery import SEED, discover
 
 HOUR = 3600000
@@ -254,9 +254,12 @@ def run(state, request=info, now=clock, discovery=discover):
         eligible=w in roster and bool(candidate.get("paperEligible"))
         last_fill=max((int(f["time"]) for f in sample["fills"]),default=0)
         safe_quote=quote if quote and quote["at"]>=last_fill else None
+        books = state["books"]["accounts"]
+        cursors = {name:len(account["fills"]) for name,account in books.items()}
         evt=observe(state["books"],w,observed,float(finite(sample["qty"])),safe_quote,direction,
                     continuous=sample["continuous"],event_at=sample["eventAt"],eligible=eligible)
-        evidence["observations"][w]=dict(sample,decision=evt,eligible=eligible,trend=direction)
+        evidence["observations"][w]=dict(sample,decision=evt,eligible=eligible,trend=direction,
+                                         paperFills={name:a["fills"][cursors[name]:] for name,a in books.items()})
         state["leaders"][w]=dict(qty=sample["qty"],at=sample["at"])
     for w in list(state["leaders"]):
         if w not in wallets:
@@ -267,6 +270,28 @@ def run(state, request=info, now=clock, discovery=discover):
     return evidence
 
 
+def update_signal_history(state, evidence, filename):
+    history = state.setdefault("signalHistory", dict(since=evidence["startedAt"], entries=0, timely=0))
+    events = []
+    for wallet, sample in evidence["observations"].items():
+        decision = sample["decision"]
+        if (not decision["eligible"] or not sample["continuous"] or not sample["fills"]
+                or decision["action"] not in ("open", "flip", "close", "add", "reduce")):
+            continue
+        detected = evidence["observedAt"] - sample["eventAt"]
+        if decision["action"] in ("open", "flip"):
+            history["entries"] += 1
+            if 0 <= detected <= SIGNAL_MAX_AGE:
+                history["timely"] += 1
+        events.append(dict(wallet=wallet, eventAt=sample["eventAt"], observedAt=evidence["observedAt"],
+                           receipt=filename, action=decision["action"], before=decision["before"],
+                           after=decision["after"], decisions=decision["decisions"]))
+    if events:
+        events.sort(key=lambda event:(event["eventAt"],event["wallet"]))
+        history.setdefault("first", events[0])
+        history["latest"] = events[-1]
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("ledger",type=Path)
@@ -274,6 +299,7 @@ def main():
     args=parser.parse_args()
     state=json.loads(args.ledger.read_text()) if args.ledger.exists() else {}
     evidence=run(state)
+    update_signal_history(state, evidence, args.receipt.name)
     evidence["previousReceipt"]=state.get("receiptSHA256")
     raw=json.dumps(evidence,sort_keys=True,separators=(",",":"),allow_nan=False).encode()
     args.receipt.parent.mkdir(parents=True,exist_ok=True)

@@ -1,6 +1,6 @@
 import unittest
 from urllib.error import HTTPError
-from whale_copy_observer import observation_ready, record_retry_after, HOUR, SEED, extract_fills, funding_receipts, reconcile, run, trend_at
+from whale_copy_observer import update_signal_history, observation_ready, record_retry_after, HOUR, SEED, extract_fills, funding_receipts, reconcile, run, trend_at
 
 def fill(at, tid, side, size, start):
     return dict(coin="BTC", time=at,tid=tid,oid=tid+100,side=side,px="50000",sz=str(size),
@@ -65,6 +65,25 @@ class ObserverTests(unittest.TestCase):
                         {"Retry-After":"Thu, 01 Jan 1970 01:00:00 GMT"},None)
         record_retry_after(receipt,exc,0)
         self.assertEqual(receipt["retryAfter"],HOUR)
+
+    def test_signal_history_records_first_event_once_and_counts_only_known_entries(self):
+        state, m = {}, Market()
+        baseline=m.poll(state)
+        update_signal_history(state,baseline,"1.json")
+        self.assertEqual(state["signalHistory"]["entries"],0)
+        m.at += 60_000
+        m.qty = "1"
+        m.fills = [fill(m.at-200,4,"B",1,0)]
+        seen=m.poll(state)
+        update_signal_history(state,seen,"2.json")
+        self.assertEqual(len(seen["observations"][SEED]["paperFills"]["direct"]),1)
+        m.at += 210_000
+        m.qty = "-1"
+        m.fills = [fill(m.at-130_000,5,"A",2,1)]
+        update_signal_history(state,m.poll(state),"3.json")
+        h=state["signalHistory"]
+        self.assertEqual((h["entries"],h["timely"]),(2,1))
+        self.assertEqual((h["first"]["receipt"],h["latest"]["receipt"]),("2.json","3.json"))
 
     def test_fill_chain_and_truncation(self):
         rows = [fill(10,2,"B",1,1),fill(10,1,"B",1,0)]
