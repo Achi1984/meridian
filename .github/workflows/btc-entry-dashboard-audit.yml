@@ -43,7 +43,7 @@ jobs:
         env:
           PUBLICATION_CUTOFF: ${{ github.event.workflow_run.updated_at }}
           GITHUB_TOKEN: ${{ github.token }}
-          MERIDIAN_DASHBOARD_READ_PASSWORD: ${{ secrets.MERIDIAN_DASHBOARD_READ_PASSWORD }}
+          MERIDIAN_DASHBOARD_READ_PASSWORD: ${{ secrets.MERIDIAN_DASHBOARD_READ_PASSWORD || secrets.MERIDIAN_DASHBOARD_READ_PASSWORT }}
         run: CHROME_PATH="$(command -v google-chrome)" node scripts/audit/btc-entry-dashboard.mjs
       - uses: actions/upload-artifact@v4
         if: always()
