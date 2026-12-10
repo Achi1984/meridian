@@ -22,3 +22,9 @@ jobs:
         with:
           name: btc-dca-frozen-input
           path: btc-dca-input.json
+      - run: python -m unittest discover -s scripts/research -p 'test_btc_dca*.py'
+      - run: python scripts/research/btc_dca_replay.py btc-dca-input.json btc-dca-report.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: btc-dca-comparison
+          path: btc-dca-report.json
