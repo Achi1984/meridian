@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts/research")
 
 from spot_discovery import iso
 from spot_observations import STEP, intervals
-from test_spot_observations import NOW, Provider, row
+from test_spot_observations import NOW, Provider, OKXProvider, row
 
 
 def mapping(ident, symbol, at):
@@ -66,6 +66,22 @@ class PilotRankRotation(unittest.TestCase):
             self.assertEqual([v["symbol"] for _, path, v in provider.calls if path == "/klines"],
                              ["S1USDT"])
         self.assertEqual(attempts, {"top500": 25, "top1000": 25})
+
+    def test_one_okx_page_for_pilot_and_full_existing_top100_history(self):
+        cache = {}
+        for ident, base in (("coin-1", "S1"), ("coin-501", "S2")):
+            cached = mapping(ident, base, NOW)
+            cached.update(mappingVersion=2, venues=["okx"])
+            cached["market"].update(exchange="okx", symbol=base+"-USDT",
+                                    identitySource="coingecko-okex-ticker")
+            cache[ident] = cached
+        provider = OKXProvider()
+        state = {"observations": {"markets": cache}}
+        results = intervals(provider, [row(1), row(501)], state, NOW)
+        requests = [params["instId"] for _, path, params in provider.calls
+                    if path == "/market/history-candles"]
+        self.assertEqual(requests, ["S1-USDT"] * 3 + ["S2-USDT"])
+        self.assertEqual(results["coin-501"]["status"], "available")
 
     def test_deadline_before_transport_does_not_spend_slot(self):
         state = {"observations": {"markets": {"coin-501": mapping("coin-501", "S501", NOW)}}}

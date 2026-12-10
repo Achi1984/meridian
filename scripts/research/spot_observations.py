@@ -881,9 +881,10 @@ def intervals(client, assets, state, now=None, slot_ms=None, okx_page_experiment
     }
     mapped_by_band = {band: [ident for ident in ids if ident in candidates]
                       for band, ids in band_ids.items()}
-    eligible_by_band = {band: [ident for ident in mapped_by_band[band]
-                               if not signalled or ident in signalled]
-                        for band in band_ids}
+    eligible_by_band = {}
+    for band, mapped in mapped_by_band.items():
+        priority = [ident for ident in mapped if ident in signalled]
+        eligible_by_band[band] = priority or mapped
     for band in band_ids:
         diagnostics["pilot101To1000"]["byBand"][band].update({
             "ranked": len(band_ids[band]), "mapped": len(mapped_by_band[band]),
@@ -1041,10 +1042,10 @@ def intervals(client, assets, state, now=None, slot_ms=None, okx_page_experiment
             reason = "no_verified_market"
         elif already_attempted_this_slot and ident == observations.get("pilotAttemptId"):
             reason = "already_attempted_this_slot"
-        elif signalled and ident not in signalled:
-            reason = "watch_priority"
         elif selection and band != pilot_selected_band:
             reason = "band_rotation"
+        elif ident not in eligible_by_band[band]:
+            reason = "watch_priority"
         elif ident != pilot_selected:
             reason = "pilot_capacity"
         else:
