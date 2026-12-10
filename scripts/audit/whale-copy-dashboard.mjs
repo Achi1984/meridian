@@ -19,11 +19,11 @@ async function audit() {
         if(document.querySelector('#app-access-gate')?.checkVisibility()) return {locked:true};
         const tile=document.querySelector('#whale-copy');
         if(!tile?.checkVisibility())return null;
-        const accounts=[...tile.querySelectorAll('section')];
+        const accounts=[...tile.querySelectorAll('.wc-accounts section')];
         if(accounts.length!==2)return null;
-        return {accounts:accounts.map(el=>el.innerText),width:tile.clientWidth,scroll:tile.scrollWidth,
+        return {accounts:accounts.map(el=>el.innerText),pnl:accounts.map(el=>[...el.querySelectorAll('.wc-pnl b')].map(b=>b.textContent)),width:tile.clientWidth,scroll:tile.scrollWidth,
           top:accounts.map(el=>el.getBoundingClientRect().top),text:tile.innerText,
-          receipt:tile.querySelector('a:last-of-type')?.href,
+          details:tile.querySelector('details')?.textContent,
           links:[...tile.querySelectorAll('a')].map(a=>a.href)};
       })()`);
       if(visible?.locked && !submitted){
@@ -45,11 +45,13 @@ async function audit() {
         const fmt=new Intl.NumberFormat('de-AT',{minimumFractionDigits:2,maximumFractionDigits:2});
         for(const [i,key,label] of [[0,'direct','Direktkopie'],[1,'trend','Trendfilter']]){
           const a=s.summary[key];
-          for(const part of [label,fmt.format(a.equity)+' USDT','Realisiert '+fmt.format(a.realizedNet),'Offen '+fmt.format(a.openNet)])
+          assert.deepEqual(visible.pnl[i],[a.realizedNet,a.openNet].map(v=>(v>0?'+':'')+fmt.format(v)));
+          for(const part of [label,fmt.format(a.equity)+' USDT','Gewinn/Verlust realisiert','Gewinn/Verlust offen','Positionen '+a.open+' · Abschlüsse '+a.closed])
             assert.ok(visible.accounts[i].includes(part),'Account field mismatch');
         }
         assert.ok(visible.links.some(url=>url.endsWith('/whale-copy-receipts/'+s.receiptFile)));
-        assert.ok(visible.text.includes(new Intl.DateTimeFormat('de-AT',{timeZone:'Europe/Vienna',dateStyle:'short',timeStyle:'medium'}).format(s.checkedAt)));
+        assert.ok(visible.text.includes(s.discovery.panel.filter(w=>s.discovery.candidates[w]?.paperEligible).length+' im Kopiertest'));
+        assert.ok(visible.details.includes(new Intl.DateTimeFormat('de-AT',{timeZone:'Europe/Vienna',dateStyle:'short',timeStyle:'medium'}).format(s.checkedAt)));
         assert.ok(visible.width>0 && visible.scroll<=visible.width+1 && Math.abs(visible.top[0]-visible.top[1])<2);
         console.log('Verified both visible accounts at 390px against receipt',s.receiptFile);
         return;
