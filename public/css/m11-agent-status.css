@@ -165,6 +165,9 @@
 [data-paper-lamp=on],#paper-status-panel [data-tone=on]{--lamp:#64dfaa}
 [data-paper-lamp=warn],#paper-status-panel [data-tone=warn]{--lamp:#ffc56b}
 [data-paper-lamp=off],#paper-status-panel [data-tone=off]{--lamp:#ff8791}
+#paper-status-panel [data-strategy]{grid-column:1/-1;min-width:0;font-size:.85rem;overflow-wrap:anywhere}
+#paper-status-panel [data-strategy] summary{width:fit-content;min-height:44px;align-content:center;cursor:pointer}
+#paper-status-panel [data-strategy] p{margin:0 0 .45rem}
 #paper-status-panel button{min-height:44px}
 
 #view-strategies details.card:not([open]) > summary .paper-group-pnl{display:none}

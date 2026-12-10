@@ -1,3 +1,5 @@
+import {hybridStatus} from './btc-hybrid-paper-status.js';
+
 const api = 'https://api.github.com/repos/Achi1984/meridian';
 const raw = name => api + '/contents/' + name + '?ref=paper-dashboard-data';
 const uncertain = ['unknown', 'Unbekannt', 'Laufdaten fehlen'];
@@ -79,6 +81,10 @@ export function daytraderStatus(trend, now = Date.now()) {
 }
 
 const sources = [
+  ['BTC-Hybrid · Short-Ausnahme',async()=>{
+    try {return hybridStatus(await read(raw('btc-hybrid-short-exception.json'),true));}
+    catch {return hybridStatus(null);}
+  }],
   ['BTC Volumen-Daytrader',async()=>daytraderStatus((await read(raw('short-radar.json'),true)).marketTrend)],
   ['BTC Short-Compounder',async()=>{
     const r=await read(raw('btc-compound-paper.json'),true);
@@ -113,7 +119,8 @@ export function mountPaperStatus(panel) {
       const order={on:0,warn:1,unknown:2,off:3};
       visible.sort((a,b)=>order[a[1][0]]-order[b[1][0]]);
       const fragment=document.createDocumentFragment();
-      for (const [name,[tone,label,detail,stamp]] of visible) {
+      const expanded = new Set(Array.from(rows.querySelectorAll('details[open]'), item => item.dataset.strategy));
+      for (const [name,[tone,label,detail,stamp,lines]] of visible) {
         const row=document.createElement('div');
         const title=document.createElement('strong');
         title.textContent=name;
@@ -123,6 +130,20 @@ export function mountPaperStatus(panel) {
         const note=document.createElement('small');
         note.textContent=detail+(stamp?' · '+new Date(stamp).toLocaleString('de-AT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Vienna'})+' Wien':'');
         row.append(title,badge,note);
+        if (lines) {
+          const disclosure=document.createElement('details');
+          disclosure.dataset.strategy=name;
+          disclosure.open=expanded.has(name);
+          const summary=document.createElement('summary');
+          summary.textContent='Vergleichsdetails';
+          disclosure.append(summary);
+          for (const line of lines) {
+            const item=document.createElement('p');
+            item.textContent=line;
+            disclosure.append(item);
+          }
+          row.append(disclosure);
+        }
         fragment.append(row);
       }
       rows.replaceChildren(fragment);

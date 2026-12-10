@@ -1,0 +1,25 @@
+name: BTC hybrid paper dashboard tests
+on:
+  pull_request:
+    paths:
+      - 'v11/btc-hybrid-paper-status.js'
+      - 'v11/paper-status.js'
+      - 'v11/index.html'
+      - 'public/css/m11-agent-status.css'
+      - 'test/v11-btc-hybrid-paper-*.test.js'
+      - 'test/fixtures/btc-hybrid-short-announcement.json'
+      - '.github/workflows/btc-hybrid-paper-ui-test.yml'
+permissions:
+  contents: read
+jobs:
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: CHROME_PATH="$(command -v google-chrome)"
+        && test -x "$CHROME_PATH"
+        && CHROME_PATH="$CHROME_PATH" node --test test/v11-daytrader-status.test.js test/v11-btc-hybrid-paper-*.test.js
