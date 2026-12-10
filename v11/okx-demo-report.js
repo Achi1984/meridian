@@ -390,6 +390,7 @@ export function createFibComparison(archiveCard) {
   card.id='fib-bots';
   const title=document.createElement('h2');
   title.textContent=archiveCard?'OKX Fib 15 min · Demo und Paper':'Fibonacci-Bots · OKX-Demo und Paper';
+  if(archiveCard)card.classList.add('fib-focus');
   const archiveBody=document.createElement('div');
   if(archiveCard){
     archiveCard.id='archived-fib-bots';
@@ -421,6 +422,19 @@ export function createFibComparison(archiveCard) {
     :is(#fib-bots,#archived-fib-bots) .fib-info strong:not([class]){color:#e1eaf4}
     :is(#fib-bots,#archived-fib-bots) .fib-audit{margin:5px 0 0;border:none;border-top:1px solid #304054;border-radius:0;background:transparent}
     :is(#fib-bots,#archived-fib-bots) .fib-audit>summary{padding:10px 0;font-size:.86rem;color:#abc9e6}
+    #fib-bots.fib-focus:has(details[data-frame]){padding:0}
+    #fib-bots.fib-focus:has(details[data-frame])>h2{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;margin:0}
+    #fib-bots.fib-focus details[data-frame]{border:0;margin:0;background:transparent}
+    #fib-bots.fib-focus .fib-head{padding:12px 14px;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;line-height:1.35}
+    #fib-bots.fib-focus .fib-frame{grid-column:1;grid-row:1;font-size:1rem}
+    #fib-bots.fib-focus .fib-frame::before{display:none}
+    #fib-bots.fib-focus .fib-pl{grid-column:1;grid-row:3;justify-self:start;display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;text-align:left;font-size:.88rem}
+    #fib-bots.fib-focus .fib-pl small{font-size:.8rem}
+    #fib-bots.fib-focus .fib-head::after{content:'▸';grid-column:2;grid-row:1;align-self:center;color:#acbbce}
+    #fib-bots.fib-focus details[open]>.fib-head::after{content:'▾'}
+    #fib-bots.fib-focus .fib-signal{grid-column:1;grid-row:2;background:none;padding:0}
+    #fib-bots.fib-focus .fib-head:focus-visible{outline:2px solid #a6d9ff;outline-offset:-3px}
+    #fib-bots.fib-focus .fib-info>.fib-note{display:block}
   `;
   card.append(style,title,body);
   let loading=false;
@@ -452,6 +466,7 @@ export function createFibComparison(archiveCard) {
       const expandedSignals=new Set(previous('details[data-signal-bar][open]').map(item=>
         item.closest('[data-frame]').dataset.frame+'-'+item.dataset.signalBar));
       const rows=['15m','30m','1H','4H'].map(frame=>{
+        const focused=Boolean(archiveCard)&&frame==='15m';
         const card=document.createElement('details');
         card.dataset.frame=frame;
         card.open=expanded.has(frame);
@@ -588,17 +603,17 @@ export function createFibComparison(archiveCard) {
         const equity=paper.some(t=>t.state==='data_gap')?NaN:1000+realized+floating;
         const name=document.createElement('strong');
         name.className='fib-frame';
-        name.textContent=frame.replace('H',' h').replace('m',' min');
+        name.textContent=focused?'OKX Fib · 15 min':frame.replace('H',' h').replace('m',' min');
         const badge=document.createElement('span');
         badge.className='fib-signal';
         badge.dataset.side=observation.signal;
-        badge.textContent='Signal · '+(signal==='Wartet auf Signal'?'Warten':signal||'Unbekannt');
+        badge.textContent=focused?(signal||'Signal unbekannt'):'Signal · '+(signal==='Wartet auf Signal'?'Warten':signal||'Unbekannt');
         const result=document.createElement('span');
         result.className='fib-pl'+(equity>1000?' paper-gain':equity<1000?' paper-loss':'');
         const plLabel=document.createElement('small');
         plLabel.textContent=open && !closed.length?'Paper-PnL offen':'Paper-PnL gesamt';
-        result.title=signed(equity-1000)+' USDC';
-        result.append(plLabel,(equity-1000).toLocaleString('de-AT',{minimumFractionDigits:2,maximumFractionDigits:2,signDisplay:'exceptZero'})+' USDC');
+        result.title=Number.isFinite(equity)?signed(equity-1000)+' USDC':'Paper-PnL unbekannt';
+        result.append(plLabel,Number.isFinite(equity)?(equity-1000).toLocaleString('de-AT',{minimumFractionDigits:2,maximumFractionDigits:2,signDisplay:'exceptZero'})+' USDC':'Unbekannt');
         head.append(name,result,badge);
         const activeDemo=demo.findLast(t=>t.state==='filled'||t.state==='reserved');
         const warning=stale?'Bericht veraltet':overdue?'Neue Kerze ausständig':delay>=graceMs?'Verzögert geprüft':'';
@@ -614,7 +629,8 @@ export function createFibComparison(archiveCard) {
           if(open && closed.length && text.startsWith('Paper ·') && Number.isFinite(floating)){
             status.append(' · '+floating.toLocaleString('de-AT',{minimumFractionDigits:2,maximumFractionDigits:2,signDisplay:'exceptZero'})+' USDC offen');
           }
-          head.append(status);
+          const showInHead=!focused||alert||(text===demoStatus?Boolean(activeDemo):Boolean(open));
+          (showInHead?head:info).append(status);
         }
         line('Modellkonto',fmt(equity,6)+' USDC',equity-1000,info);
         if(closeMs!==null)line('Kerzenschluss',new Date(closeMs).toLocaleTimeString('de-AT',{timeZone:'Europe/Vienna',hour:'2-digit',minute:'2-digit'})+' Wien',0,info);
@@ -655,7 +671,8 @@ export function createFibComparison(archiveCard) {
       const focusSignal=active?.closest('[data-signal-bar]')?.dataset.signalBar;
       const focusAudit=active?.closest('.fib-audit');
       if(archiveCard){
-        body.replaceChildren(rows[0],stamp);
+        rows[0].querySelector('.fib-info').prepend(stamp);
+        body.replaceChildren(rows[0]);
         archiveBody.replaceChildren(...rows.slice(1));
       }else{
         body.replaceChildren(...rows,stamp);
@@ -664,12 +681,14 @@ export function createFibComparison(archiveCard) {
         ...report.paper.filter(t=>t.state==='open')].map(t=>t.frame));
       card.dataset.openPosition=String(archiveCard?openFrames.has('15m'):openFrames.size>0);
       card.dataset.riskLabel=title.textContent;
+      card.dataset.riskAt=String(report.asOf);
       card.dataset.riskStale=String(Date.now()-report.asOf>35*60000);
       if(archiveCard){
         const open=[...openFrames].filter(frame=>frame!=='15m');
         archiveCard.dataset.openPosition=String(open.length>0);
         archiveCard.dataset.riskLabel='OKX Fib · '+open.join(', ')+' · Demo/Paper';
         archiveCard.dataset.riskStale=card.dataset.riskStale;
+        archiveCard.dataset.riskAt=card.dataset.riskAt;
       }
       card.dispatchEvent(new Event('fib-positions'));
       if(focusFrame){

@@ -26,6 +26,9 @@ test('closed scanner rejects future and millisecond timestamps and accepts the n
     assert.equal(badge['data-paper-lamp'], 'warn');
     assert.equal(badge.textContent, 'Scan nicht verfügbar');
   }
+  asOf = now - 10147 * 60;
+  await refresh();
+  assert.equal(badge.textContent, 'Scan vor 7 Tagen · veraltet');
   asOf = now - 90 * 60;
   await refresh();
   assert.equal(badge.textContent, 'Scan vor 90 Min. · veraltet');
@@ -37,5 +40,5 @@ test('closed scanner rejects future and millisecond timestamps and accepts the n
   assert.equal(badge['data-paper-lamp'], 'on');
   assert.equal(badge.textContent, 'Scan gerade eben');
   tick();
-  assert.equal(reads, 5);
+  assert.equal(reads, 6);
 });

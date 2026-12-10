@@ -567,14 +567,16 @@ export function mountLiveScanner(section) {
     }
     const age = Math.max(0, Math.floor((Date.now()/1000-latest.asOf)/60));
     status.className = age >= 30 || failed || latest.warnings.length ? 'paper-wait' : 'paper-live';
-    const ageLabel = age === 0 ? 'Scan gerade eben' : 'Scan vor ' + age + ' Min.';
+    const days = Math.floor(age / 1440);
+    const elapsed = days ? days + (days === 1 ? ' Tag' : ' Tagen') : age >= 120 ? Math.floor(age / 60) + ' Std.' : age + ' Min.';
+    const ageLabel = age === 0 ? 'Scan gerade eben' : 'Scan vor ' + elapsed;
     const notes = [];
     if (age >= 30) notes.push('veraltet');
     if (failed) notes.push('Abruf fehlgeschlagen');
     if (latest.warnings.length) notes.push('Quelle eingeschränkt');
     lamp(notes.length ? 'warn' : 'on', [ageLabel, ...notes].join(' · '));
     if (!section.open) return;
-    status.textContent = 'Vor ' + age + ' Min. · ' +
+    status.textContent = ageLabel + ' · ' + new Date(latest.asOf*1000).toLocaleString('de-AT',{timeZone:'Europe/Vienna'}) + ' Wien · ' +
       latest.sampled + ' geprüft · ' + latest.qualified + ' in der Vorauswahl' +
       (age >= 30 ? ' · Daten veraltet' : '') + (failed ? ' · Aktualisierung fehlgeschlagen' : '') +
       (latest.warnings.length ? ' · Datenquelle eingeschränkt' : '');

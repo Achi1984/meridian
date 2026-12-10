@@ -19,6 +19,12 @@ async function walkTab(tab) {
   await settle(1200);
   if(!view.checkVisibility() || document.querySelector('#app-access-gate')?.checkVisibility())
     throw Error('View unavailable');
+  if(tab==='strategies'){
+    const order=['#okx-open-risk','#okx-unconfirmed-risk','#overview-short-radar','#fib-bots','#spot-discovery-section','#solana-scanner-live','#strategy-archive'];
+    const nodes=order.map(selector=>view.querySelector(selector));
+    if(nodes.some((node,i)=>!node||(i&&!(nodes[i-1].compareDocumentPosition(node)&Node.DOCUMENT_POSITION_FOLLOWING))))
+      throw Error('Strategy sections missing or out of order');
+  }
   const results=[];
   for(const expanded of [false,true]){
     const opened=[];
