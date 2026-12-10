@@ -10,6 +10,50 @@ async function evaluate(call,expression) {
   if(result.exceptionDetails) throw Error('Dashboard probe failed');
   return result.result.value;
 }
+// Run in the authenticated mobile page. Return layout measurements only.
+async function walkTab(tab) {
+  const view=document.getElementById('view-'+tab);
+  const nav=document.getElementById('nav');
+  nav.querySelector('[data-v="'+tab+'"]').click();
+  const settle=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+  await settle(1200);
+  if(!view.checkVisibility() || document.querySelector('#app-access-gate')?.checkVisibility())
+    throw Error('View unavailable');
+  const results=[];
+  for(const expanded of [false,true]){
+    const opened=[];
+    if(expanded){
+      for(let depth=0;depth<15;depth++){
+        const items=[...view.querySelectorAll('details:not([open])')].filter(el=>el.querySelector(':scope > summary')?.checkVisibility({contentVisibilityAuto:true}));
+        if(!items.length)break;
+        for(const el of items){el.open=true;opened.push(el);}
+        await settle(100);
+      }
+    }
+    const root=document.scrollingElement;
+    window.scrollTo({top:0,behavior:'instant'});
+    let steps=0,maxOverflow=0,bottom=false,covered=null;
+    for(;steps<3000;steps++){
+      await settle(20);
+      maxOverflow=Math.max(maxOverflow,root.scrollWidth-document.documentElement.clientWidth);
+      if(root.scrollTop+root.clientHeight>=root.scrollHeight-2){
+        await settle(300);
+        if(root.scrollTop+root.clientHeight<root.scrollHeight-2)continue;
+        bottom=true;
+        const boxes=[...view.querySelectorAll('p,summary,a,button,li,canvas,h2,h3,small,td')].filter(el=>el.checkVisibility({contentVisibilityAuto:true})).map(el=>el.getBoundingClientRect()).filter(r=>r.height>0);
+        const last=Math.max(...boxes.map(r=>r.bottom));
+        covered=boxes.length?Math.max(0,Math.ceil(last-nav.getBoundingClientRect().top)):null;
+        break;
+      }
+      window.scrollBy({top:Math.max(100,Math.floor(nav.getBoundingClientRect().top*.8)),behavior:'instant'});
+    }
+    results.push({tab,expanded,opened:opened.length,steps:steps+1,height:root.scrollHeight,maxOverflow,bottom,covered});
+    for(const el of opened.reverse())el.open=false;
+    if(!bottom)throw Error('Scroll traversal incomplete');
+  }
+  return results;
+}
+
 async function audit() {
   let requestId;
   await withMobileChrome(process.env.CHROME_PATH,390,dashboard,async call=>{
@@ -75,6 +119,19 @@ async function audit() {
               card.scrollWidth<=card.clientWidth+1;
           })()`);
           if(layout){
+            for(const tab of ['command','depot','bots','strategies']){
+              const walk=await call('Runtime.evaluate',{expression:'('+walkTab+')('+JSON.stringify(tab)+').then(result=>{window.__meridianScrollResult=result;},()=>{window.__meridianScrollResult=false;});void 0'});
+              assert.ok(!walk.exceptionDetails);
+              let result;
+              for(let i=0;i<500;i++){
+                result=await evaluate(call,'window.__meridianScrollResult');
+                if(result!==undefined)break;
+                await pause(250);
+              }
+              assert.ok(Array.isArray(result) && result.every(row=>row.bottom),'Incomplete traversal of '+tab);
+              console.log('SCROLL',JSON.stringify(result));
+              await evaluate(call,'delete window.__meridianScrollResult');
+            }
             console.log('Verified Command overview and both wallet accounts at 390px against receipt',s.receiptFile);
             return;
           }
