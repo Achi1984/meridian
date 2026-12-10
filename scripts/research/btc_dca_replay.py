@@ -113,7 +113,7 @@ def check_source(bars,rates,start,end):
             raise ValueError('invalid funding rate')
 
 
-def replay(bars,rates,start,end,fee=FEE,slip=SLIP):
+def replay(bars,rates,start,end,fee=FEE,slip=SLIP,*,entry_filter=None):
     check_source(bars,rates,start,end)
     episodes, p = [], None
     for t in range(start,end,HOUR):
@@ -138,6 +138,8 @@ def replay(bars,rates,start,end,fee=FEE,slip=SLIP):
                 continue
             stop,_ = setup(bars,t,direction)
             if stop is None or direction*(o-stop)<=0:
+                continue
+            if entry_filter is not None and not entry_filter(bars[t-HOUR],direction):
                 continue
             p = start_episode(t,o,stop,direction,fee,slip)
             episodes.append(p)

@@ -29,3 +29,10 @@ jobs:
         with:
           name: btc-entry-frozen-input
           path: btc-entry-input.json
+      - run: python -m unittest discover -s scripts/research -p 'test_btc_entry_quartile.py'
+      - run: python -m unittest discover -s scripts/research -p 'test_btc_dca_replay.py'
+      - run: python scripts/research/btc_entry_quartile.py btc-entry-input.json btc-entry-result.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: btc-entry-result
+          path: btc-entry-result.json
