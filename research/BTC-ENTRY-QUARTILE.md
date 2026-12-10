@@ -1,0 +1,7 @@
+# BTC confirmation-close experiment
+
+One rule, fixed before running this comparison. After all ordinary BTC hybrid setup checks pass, measure the prior completed one-hour confirmation candle. A long may enter at the following hourly open if close >= low + 0.75*(high-low). A short may enter if close <= low + 0.25*(high-low). Accept equality and reject a zero range. Measure before the modeled entry; never use the entry candle's high, low or close to select a trade.
+
+Compare independently funded 1,000 USDT single-entry books. Preserve the existing DCA single-entry sizing (5 USDT planned stop risk, 500 USDT gross notional cap), identical exits and funding, 5 bp fees and 3 bp slippage per side. Repeat with both execution costs doubled. No adds. Classify every original episode including any open terminal exposure by the frozen rule. Separately replay a filtered account from cash to capture possible newly available entries, and compare by exact entry timestamp and direction. Report realized/open/net, drawdown and event counts. Never treat a matched subset as the standalone account without reconciliation.
+
+Two fresh, nonoverlapping BTC-USDT-SWAP books: January–December 2025 is known from the DCA study. January–October 2026 (1 January inclusive to 1 November exclusive, UTC) is fixed now as a separate historical evaluation. No claim that these markets have never been analyzed elsewhere. Each window has 30 days of warm-up. No parameter tuning, forward activation or runtime configuration changes.
