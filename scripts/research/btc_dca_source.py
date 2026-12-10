@@ -21,8 +21,8 @@ def collect(start=START, end=END):
     for index in range(month_number(first), month_number(last)+1):
         if index == month_number(last) and end-8*HOUR in rates:
             break
-        year, month = divmod(index, 12)
-        month = f'{year}-{month+1:02}'
+        year, zero_based_month = divmod(index, 12)
+        month = f'{year}-{zero_based_month+1:02}'
         data, receipt = funding_month(month)
         archives.append(receipt)
         for t, rate in archive_rows(data):
