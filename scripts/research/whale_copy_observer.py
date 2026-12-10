@@ -3,11 +3,13 @@ import argparse
 import hashlib
 import json
 import time
+from email.utils import parsedate_to_datetime
+from urllib.error import HTTPError
 from decimal import Decimal
 from pathlib import Path
 from urllib.request import Request, urlopen
 
-from whale_copy_books import apply_funding, new_books, observe, summary
+from whale_copy_books import QUOTE_MAX_AGE, apply_funding, new_books, observe, summary
 from whale_discovery import SEED, discover
 
 HOUR = 3600000
@@ -147,6 +149,28 @@ def error_text(exc):
     return type(exc).__name__+": "+str(exc)[:180]
 
 
+def record_retry_after(evidence, exc, now):
+    if not isinstance(exc, HTTPError) or exc.code != 429:
+        return
+    header = exc.headers.get("Retry-After") if exc.headers else None
+    if not header:
+        return
+    try:
+        until = (now + int(header) * 1000 if header.isdecimal()
+                 else int(parsedate_to_datetime(header).timestamp() * 1000))
+    except (ValueError, TypeError, OverflowError):
+        return
+    evidence["retryAfter"] = max(until, evidence.get("retryAfter", now))
+
+
+def observation_ready(receipt):
+    observed = receipt["observedAt"]
+    seed = receipt["observations"].get(SEED)
+    quote = receipt["quote"]
+    return bool(seed and -3000 <= observed - seed["at"] <= 60_000
+                and quote and 0 <= observed - quote["at"] <= QUOTE_MAX_AGE)
+
+
 def run(state, request=info, now=clock, discovery=discover):
     started = now()
     if not state:
@@ -197,6 +221,7 @@ def run(state, request=info, now=clock, discovery=discover):
                     sample["continuous"]=False
             latest[w]=sample
         except Exception as exc:
+            record_retry_after(evidence, exc, now())
             if previous:
                 previous["gap"]=True
             evidence["errors"].append(w+": "+error_text(exc))
@@ -215,6 +240,7 @@ def run(state, request=info, now=clock, discovery=discover):
     try:
         quote=get_quote(request)
     except Exception as exc:
+        record_retry_after(evidence, exc, now())
         quote=None
         evidence["errors"].append("quote: "+error_text(exc))
     observed=now()
