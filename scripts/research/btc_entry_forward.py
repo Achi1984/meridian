@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import time
 
+import btc_dca_replay as engine
 from btc_compound_paper import funding, series, read, SYMBOL, FEE, SLIP, HOUR
 from btc_dca_replay import CAP, RISK, DAY, replay
 from btc_entry_quartile import confirms, paired
@@ -31,7 +32,7 @@ def announce(now):
     terms = dict(version=VERSION, announcedAt=now, start=start,end=start+DURATION,rules=RULES)
     return dict(**terms, announcementDigest=digest(terms), proof=None, phase='announced',
                 asOf=now, through=start, coveredHours=0, catchupHours=0,fundingSchedules=[],
-                pendingHours=0,accounts=None,comparison=None, episodes=None, candles=[], funding=[],
+                pendingHours=0,accounts=None,comparison=None, episodes=None, latestDecision=None, candles=[], funding=[],
                 batches=[], gaps=[], superseded=[], initialCashUSDT={'original':1000,'quartile':1000},
                 basis='Confirmed hourly OHLC paper fills. Funding uses published rates times hour-open notional. '
                       'Eight-hour anchors and observed announced settlements require receipts. Other hours '
@@ -129,8 +130,50 @@ def batch(s, target, observed, new_bars, new_rates):
         s['gaps'][-1]['recoveredAt']=observed
 
 
+def hourly_decision(s):
+    """Explain a completed opening decision using frozen inputs and actual per-arm episodes."""
+    if not s['coveredHours']:
+        return None
+    t = s['through']-HOUR
+    bars = {stamp:tuple(bar) for stamp,*bar in s['candles']}
+    side = engine.regime(bars,t)['direction']
+    stop, setup_reason = engine.setup(bars,t,side) if side else (None,'neutral')
+    rows = s['episodes']
+    displaced = {(row['entryAt'],row['side']) for row in rows['displaced']}
+    accounts = {
+        'original': rows['passed']+rows['rejected'],
+        'quartile': [row for row in rows['passed'] if (row['entryAt'],row['side']) not in displaced]+rows['additional'],
+    }
+    arms = {}
+    for name,events in accounts.items():
+        before = next((row['side'] for row in events if row['entryAt']<t
+                       and (row['exitAt'] is None or t<=row['exitAt'])),0)
+        entered = any(row['entryAt']==t for row in events)
+        exit_event = next((row for row in events if row['exitAt']==t),None)
+        if entered:
+            decision,reason = 'accepted','entry'
+        elif before:
+            decision,reason = 'noOpportunity','occupied'
+        elif not side:
+            decision,reason = 'noOpportunity','neutral'
+        elif stop is None:
+            decision,reason = 'noOpportunity','setup'
+        elif side*(bars[t][0]-stop)<=0:
+            decision,reason = 'noOpportunity','invalidOpen'
+        elif name=='quartile' and not confirms(bars[t-HOUR],side):
+            decision,reason = 'rejected','quartile'
+        else:
+            raise ValueError('published entries do not reconcile with the frozen opening decision')
+        arms[name] = dict(positionBefore=before,decision=decision,reason=reason,entered=entered,
+                          exited=exit_event is not None,exitReason=exit_event['reason'] if exit_event else None)
+    return dict(hour=t,through=s['through'],regime={-1:'bear',0:'neutral',1:'bull'}[side],
+                setup=dict(eligible=stop is not None,reason=setup_reason),arms=arms)
+
+
 def observe(s,now,*,clock=now_ms,candles=series,settlements=funding,schedule=None):
     validate(s)
+    if 'latestDecision' not in s:
+        s['latestDecision'] = hourly_decision(s)
     if not s['proof'] or s['phase']=='final':
         return s
     target=min(now//HOUR*HOUR,s['end'])
@@ -160,6 +203,8 @@ def observe(s,now,*,clock=now_ms,candles=series,settlements=funding,schedule=Non
         if not s['gaps'] or 'recoveredAt' in s['gaps'][-1]:
             s['gaps'].append(dict(first=first,firstObservedAt=now))
         s['gaps'][-1].update(through=target,lastObservedAt=clock(),error=str(exc)[:240])
+    if s['through']!=first:
+        s['latestDecision'] = hourly_decision(s)
     return s
 
 

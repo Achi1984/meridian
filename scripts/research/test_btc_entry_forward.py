@@ -82,3 +82,44 @@ class ForwardTest(unittest.TestCase):
         self.assertEqual(d['coveredHours'],0)
         self.assertIn('error',d['scheduleError'])
         self.assertEqual(d['initialCashUSDT'],{'original':1000,'quartile':1000})
+
+    def test_decisions_for_new_and_older_report(self):
+        self.verify()
+        self.report.pop('latestDecision')
+        self.advance(HOUR)
+        self.assertIsNone(self.report['latestDecision'])
+        # At hour one, neutral previous candle rejects the filter. At hour two,
+        # the previous close is exactly at its high. The original book still holds.
+        def signal(history,t,side):
+            return (98,'confirmed')
+        with patch('btc_dca_replay.regime',return_value={'direction':1}), patch('btc_dca_replay.setup',side_effect=signal), patch('btc_dca_replay.trail',return_value=98):
+            self.advance(2*HOUR)
+            first=self.report['latestDecision']
+            self.assertEqual(first['hour'],HOUR)
+            self.assertTrue(first['arms']['original']['entered'])
+            self.assertEqual(first['arms']['quartile']['decision'],'rejected')
+            self.advance(3*HOUR)
+            second=self.report.pop('latestDecision')
+            self.assertEqual(second['arms']['original']['positionBefore'],1)
+            self.assertEqual(second['arms']['original']['reason'],'occupied')
+            self.assertEqual(second['arms']['quartile']['decision'],'accepted')
+            snapshot=copy.deepcopy(self.report)
+            self.advance(3*HOUR)
+            self.assertEqual(self.report.pop('latestDecision'),second)
+            self.assertEqual(self.report,snapshot)
+
+    def test_same_hour_entry_exit_and_ignored_later_price(self):
+        self.verify()
+        self.bars[0]=(100,101,99,101)
+        self.bars[HOUR]=(101,103,97,98)
+        with patch('btc_dca_replay.regime',return_value={'direction':1}), patch('btc_dca_replay.setup',return_value=(98,'confirmed')):
+            self.advance(2*HOUR)
+            row=self.report['latestDecision']
+            self.assertEqual(row['setup'],{'eligible':True,'reason':'confirmed'})
+            for a in row['arms'].values():
+                self.assertEqual((a['entered'],a['exited'],a['exitReason']),(True,True,'stop'))
+                self.assertEqual(a['positionBefore'],0)
+                self.assertEqual(a['decision'],'accepted')
+            self.advance(3*HOUR,fail=True)
+            self.assertEqual(self.report['phase'],'blocked')
+            self.assertEqual(self.report['latestDecision'],row)
