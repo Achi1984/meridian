@@ -36,6 +36,11 @@ async function walkTab(tab) {
         await settle(100);
       }
     }
+    if(tab==='strategies' && expanded){
+      const panel=view.querySelector('#top100-paper-comparison');
+      for(let attempt=0;attempt<40 && panel?.querySelectorAll('h4').length!==3;attempt++)await settle(250);
+      if(!panel?.open || panel.querySelectorAll('h4').length!==3)throw Error('Three published paper accounts unavailable');
+    }
     const root=document.scrollingElement;
     window.scrollTo({top:0,behavior:'instant'});
     let steps=0,maxOverflow=0,bottom=false,covered=null;
