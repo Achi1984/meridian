@@ -89,5 +89,18 @@ class ObserverTests(unittest.TestCase):
                 return [dict(time=at+9,coin="BTC",fundingRate="0.00001")]
             return [dict(time=at+9,delta=dict(coin="BTC",szi="2",fundingRate="0.00001",usdc="-1"))]
         receipts,witness=funding_receipts([SEED],at-1,at+5000,request)
-        self.assertEqual(receipts,[dict(at=at,rate=0.00001,mark=50000)])
+        self.assertEqual(receipts,[dict(at=at,rate=0.00001,cashPerBTC=-0.5)])
         self.assertEqual(witness[0]["wallet"],SEED)
+
+
+    def test_zero_funding_requires_matching_zero_cash(self):
+        at = 1234*HOUR
+        for cash, expected in [("0",1),("1",0)]:
+            def request(q):
+                if q["type"]=="fundingHistory":
+                    return [dict(time=at+9,coin="BTC",fundingRate="0")]
+                return [dict(time=at+9,delta=dict(coin="BTC",szi="-2",fundingRate="0",usdc=cash))]
+            receipts,_ = funding_receipts([SEED],at-1,at+5000,request)
+            self.assertEqual(len(receipts),expected)
+            if receipts:
+                self.assertEqual(receipts[0]["cashPerBTC"],0)

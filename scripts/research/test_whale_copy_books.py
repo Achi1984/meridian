@@ -111,3 +111,15 @@ class PaperBooks(unittest.TestCase):
         self.assertEqual(summary(self.b)['direct']['open'],1)
         self.see(4,0)
         self.assertEqual(summary(self.b)['direct']['closed'],1)
+
+    def test_direct_witness_cash_and_zero_settlement(self):
+        self.see(1,0)
+        self.see(2,1)
+        account=self.b['accounts']['direct']
+        previous=account['balance']
+        receipts=[dict(at=HOUR,rate=.001,cashPerBTC=-.1234),dict(at=2*HOUR,rate=0,cashPerBTC=0)]
+        apply_funding(self.b,receipts,2*HOUR)
+        self.assertAlmostEqual(account['balance'],previous-.1234)
+        self.assertEqual([x['cashPerBTC'] for x in account['funding']],[-.1234,0])
+        self.assertNotIn('mark',account['funding'][0])
+        self.assertTrue(summary(self.b)['direct']['fundingVerified'])

@@ -131,14 +131,14 @@ def funding_receipts(wallets, since, until, request):
             if d.get("coin") != BTC or at not in rates or at in receipts:
                 continue
             qty, rate, cash = map(finite,(d["szi"],d["fundingRate"],d["usdc"]))
-            if qty == 0 or rate == 0 or rate != rates[at]:
+            if qty == 0 or rate != rates[at]:
                 continue
-            # Venue cash is rounded to micro-USDC. Preserve the witness and use the actual
-            # normalized per-BTC debit/credit; never infer a mark from an hourly OHLC bar.
-            mark = -cash/(qty*rate)
-            if mark <= 0:
+            # This is the venue-booked cash per signed BTC, including its rounding.
+            # A zero rate is usable only with a confirming zero cash transfer.
+            cash_per_btc = cash / qty
+            if (not rate and cash) or rate * cash_per_btc > 0:
                 continue
-            receipts[at] = dict(at=at//HOUR*HOUR,rate=float(rate),mark=float(mark))
+            receipts[at] = dict(at=at//HOUR*HOUR,rate=float(rate),cashPerBTC=float(cash_per_btc))
             witnesses.append(dict(wallet=wallet,venueTime=at,delta=d))
     return list(receipts.values()), witnesses
 

@@ -87,10 +87,21 @@ def apply_funding(books, receipts, through_ms):
     rates = {}
     for receipt in receipts:
         at = timestamp(receipt['at'])
-        pair = number(receipt['rate']), number(receipt['mark'])
-        if at % HOUR or at > through_ms or pair[1] <= 0 or (at in rates and rates[at] != pair):
+        rate = number(receipt['rate'])
+        if 'cashPerBTC' in receipt:
+            cash = number(receipt['cashPerBTC'])
+            if rate*cash > 0 or (rate == 0 and cash != 0):
+                raise ValueError('funding cash disagrees with rate')
+            source = dict(rate=rate,cashPerBTC=cash)
+        else:
+            mark = number(receipt['mark'])
+            if mark <= 0:
+                raise ValueError('invalid funding mark')
+            cash = -rate*mark
+            source = dict(rate=rate,mark=mark)
+        if at % HOUR or at > through_ms or (at in rates and rates[at] != (cash,source)):
             raise ValueError('invalid or conflicting funding receipt')
-        rates[at] = pair
+        rates[at] = cash,source
     for a in books['accounts'].values():
         if previous is not None:
             for at in range((previous//HOUR+1)*HOUR, through_ms+1, HOUR):
@@ -102,11 +113,11 @@ def apply_funding(books, receipts, through_ms):
             if lot['at'] not in rates:
                 pending.append(lot)
                 continue
-            rate,mark = rates[lot['at']]
-            amount = -lot['qty']*mark*rate
+            cash,source = rates[lot['at']]
+            amount = lot['qty']*cash
             a['balance'] += amount
             a['cycles'][lot['cycle']]['net'] += amount
-            a['funding'].append(dict(**lot,rate=rate,mark=mark,amount=amount))
+            a['funding'].append(dict(**lot,**source,amount=amount))
         a['pendingFunding'] = pending
     books['fundingThrough'] = through_ms
 
