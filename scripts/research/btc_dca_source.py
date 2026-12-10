@@ -1,4 +1,5 @@
 """Public data receipt for deterministic BTC DCA offline studies."""
+from datetime import datetime, timezone
 import hashlib
 import json
 import sys
@@ -10,21 +11,26 @@ from btc_regime_year_stress import START, WARMUP, archive_rows, funding_month
 END = 1767225600000  # 2026-01-01 00:00 UTC
 
 
-def collect():
-    candles = series(START-WARMUP, END)
+def collect(start=START, end=END):
+    candles = series(start-WARMUP, end)
     rates, archives = {}, []
-    months = [f'{year}-{month:02}' for year in (2024, 2025) for month in range(1, 13)]
-    for month in [*months, '2026-01']:
-        if month == '2026-01' and END-8*HOUR in rates:
+    first = datetime.fromtimestamp(start/1000, timezone.utc)
+    last = datetime.fromtimestamp(end/1000, timezone.utc)
+    def month_number(stamp):
+        return 12*stamp.year+stamp.month-1
+    for index in range(month_number(first), month_number(last)+1):
+        if index == month_number(last) and end-8*HOUR in rates:
             break
+        year, zero_based_month = divmod(index, 12)
+        month = f'{year}-{zero_based_month+1:02}'
         data, receipt = funding_month(month)
         archives.append(receipt)
         for t, rate in archive_rows(data):
-            if START <= t < END:
+            if start <= t < end:
                 if t in rates and rates[t] != rate:
                     raise ValueError('conflicting funding receipts')
                 rates[t] = rate
-    if set(range(START, END, 8*HOUR)) - rates.keys():
+    if set(range(start, end, 8*HOUR)) - rates.keys():
         raise ValueError('missing eight-hour funding receipts')
     return dict(instrument=SYMBOL, candles=[[t,*bar] for t,bar in sorted(candles.items())],
                 funding=sorted(rates.items()), archives=archives)
