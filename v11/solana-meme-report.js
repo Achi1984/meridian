@@ -568,7 +568,7 @@ export function mountLiveScanner(section) {
     const age = Math.max(0, Math.floor((Date.now()/1000-latest.asOf)/60));
     status.className = age >= 30 || failed || latest.warnings.length ? 'paper-wait' : 'paper-live';
     const days = Math.floor(age / 1440);
-    const elapsed = days ? days + (days === 1 ? ' Tag' : ' Tagen') : age >= 60 ? Math.floor(age / 60) + ' Std.' : age + ' Min.';
+    const elapsed = days ? days + (days === 1 ? ' Tag' : ' Tagen') : age >= 120 ? Math.floor(age / 60) + ' Std.' : age + ' Min.';
     const ageLabel = age === 0 ? 'Scan gerade eben' : 'Scan vor ' + elapsed;
     const notes = [];
     if (age >= 30) notes.push('veraltet');
