@@ -143,6 +143,38 @@ export function hybridStatus(report, now = Date.now()) {
 const quartileName = 'BTC-Einstiegsfilter · Original / Quartil';
 const quartileAnchor = 'btc-entry-quartile';
 
+function quartileDecision(snapshot, through, key, openSide) {
+  const unknown='Stundenentscheidung nicht verfügbar';
+  if (!snapshot || snapshot.hour!==through-hour || snapshot.through!==through ||
+      !['bull','bear','neutral'].includes(snapshot.regime)) return unknown;
+  const arm=snapshot.arms?.[key], setup=snapshot.setup;
+  if (!arm || ![-1,0,1].includes(arm.positionBefore) || typeof arm.entered!=='boolean' ||
+      typeof arm.exited!=='boolean' || typeof setup?.eligible!=='boolean' || typeof setup.reason!=='string') return unknown;
+  const exits={gapStop:'Kurslücke am Stop',stop:'Stop erreicht',regimeAtOpen:'Regimewechsel bei Eröffnung'};
+  if (arm.exited ? !Object.hasOwn(exits,arm.exitReason) : arm.exitReason!==null) return unknown;
+  const sign={bull:1,bear:-1,neutral:0}[snapshot.regime];
+  const expectedSide=arm.exited?0:arm.entered?sign:arm.positionBefore;
+  if (expectedSide!==openSide || arm.entered!==(arm.decision==='accepted')) return unknown;
+  let label;
+  if (arm.reason==='occupied' && arm.decision==='noOpportunity' && arm.positionBefore!==0) {
+    label=(arm.positionBefore===1?'Longposition':'Shortposition')+(arm.exited?' geschlossen':' gehalten');
+  } else if (arm.positionBefore!==0 || (arm.exited && !arm.entered)) return unknown;
+  else if (arm.reason==='entry' && arm.entered && setup.eligible && sign) {
+    label=(sign===1?'Long-Einstieg':'Short-Einstieg')+' angenommen'+(arm.exited?', in derselben Stunde geschlossen':'');
+  } else if (arm.reason==='quartile' && arm.decision==='rejected' && key==='quartile' && setup.eligible && sign) {
+    label='Einstieg vom Quartilfilter abgelehnt';
+  } else if (arm.reason==='neutral' && arm.decision==='noOpportunity' && !sign && !setup.eligible) {
+    label='Kein Einstiegssignal: neutrales Marktregime';
+  } else if (arm.reason==='setup' && arm.decision==='noOpportunity' && !setup.eligible && sign) {
+    const reasons={'4h-Trend fehlt':'4-Stunden-Trend fehlt','Wartet auf Rücksetzer':'Rücksetzer fehlt',
+      'Bestätigung fehlt':'Bestätigung fehlt'};
+    label='Kein Einstiegssignal'+(Object.hasOwn(reasons,setup.reason)?': '+reasons[setup.reason]:'');
+  } else if (arm.reason==='invalidOpen' && arm.decision==='noOpportunity' && setup.eligible && sign) {
+    label='Kein Einstieg: Eröffnungskurs auf oder jenseits des Stops';
+  } else return unknown;
+  return label+(arm.exited?' ('+exits[arm.exitReason]+')':'');
+}
+
 export function quartileStatus(r, now = Date.now()) {
   if (r?.version !== 'btc-entry-quartile-forward-v1' || r.rules?.instrument !== 'BTC-USDT-SWAP' ||
       r.rules.hours !== 672 || r.rules.startCashUSDT !== 1000 ||
@@ -203,7 +235,8 @@ export function quartileStatus(r, now = Date.now()) {
     details.push(name+': Kontowert '+number.format(a.equityUSDT)+' USDT · Netto '+number.format(compar.totalNet)+
       ' USDT (realisiert '+number.format(a.realizedNetUSDT)+', offen '+number.format(a.openNetUSDT)+') · '+
       (a.openSide===0?'0 offen':a.openSide===1?'1 offen (Long)':'1 offen (Short)')+' · '+a.closed+' geschlossen'+
-      (a.fundingVerified?'':' · Funding unvollständig, Werte geschätzt'));
+      (a.fundingVerified?'':' · Funding unvollständig, Werte geschätzt')+
+      ' · Letzte Stunde: '+quartileDecision(r.latestDecision,through,k,a.openSide));
   }
   const label=phase==='final'?'Beendet':stale?'Veraltet':phase==='blocked'?'Datenlücke':'Aktiv';
   return [label==='Aktiv'?'on':label==='Beendet'?'off':'warn',label,summary.join(' · ')+' · '+progress+

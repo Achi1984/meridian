@@ -18,6 +18,11 @@ test('production Paper panel and expanded comparison fit 320px and 390px', {skip
   Object.assign(quartile,{phase:'observing',asOf:end,through:end,coveredHours:1,
     batches:[{first:quartile.start,through:end,observedAt:end,catchupHours:0,receiptDigest:'1'.repeat(64)}],
     accounts:{original:account,quartile:account},comparison:{original:{open:0,closed:0,totalNet:0},standalone:{open:0,closed:0,totalNet:0}}});
+  const noEntry={positionBefore:0,decision:'noOpportunity',reason:'setup',entered:false,exited:false,exitReason:null};
+  quartile.latestDecision={hour:quartile.start,through:end,regime:'bear',setup:{eligible:false,reason:'4h-Trend fehlt'},
+    arms:{original:noEntry,quartile:{...noEntry,positionBefore:-1,reason:'occupied'}}};
+  quartile.accounts.quartile={...account,openSide:-1};
+  quartile.comparison.standalone={open:1,closed:0,totalNet:0};
   fixture.phase='forward';
   fixture.publicationStatus='verified';
   fixture.publication={announcementVersion:fixture.announcementVersion,remoteCommit:'a'.repeat(40),observedAt:fixture.announcedAt+1000};
@@ -56,6 +61,8 @@ test('production Paper panel and expanded comparison fit 320px and 390px', {skip
           if(!details || details.querySelectorAll('p').length!==${quartile?(waiting?3:6):(waiting?2:5)})return null;
           if(${quartile} && (!panel.open || !details.open || !details.parentElement.textContent.includes(${waiting?"'Start je 1.000 USDT'":"'Quartil '+new Intl.NumberFormat('de-AT',{maximumFractionDigits:2}).format(1000)+' USDT'"})))return null;
           if(${!quartile&&waiting} && (!details.parentElement.textContent.includes('Wartet auf erste Teststunde') || details.parentElement.textContent.includes(' USDT'))) return null;
+          if(${quartile&&!waiting} && (!details.textContent.includes('4-Stunden-Trend fehlt') ||
+              !details.textContent.includes('Shortposition gehalten')))return null;
           details.open=true;
           return [innerWidth,document.documentElement.scrollWidth,panel.scrollWidth,panel.clientWidth,details.getBoundingClientRect().right];
         })()`});
