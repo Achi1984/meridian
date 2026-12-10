@@ -68,6 +68,7 @@ window.fetch=async(url,init)=>{
   return new Response(JSON.stringify({version:'7.64-CANONICAL-PORTFOLIO-HISTORY-V3',points:[]}),
     {headers:{'content-type':'application/json'}});
  }
+ if(String(url)==='https://raw.githubusercontent.com/Achi1984/meridian/paper-dashboard-data/whale-copy-forward.json')return new Response('{}',{status:503});
  if(String(url)===${JSON.stringify(swingCheckpointEndpoint)})return new Response('{}',{status:503});
  if (['short-radar','btc-scalp-paper','fib-swing-paper','fib-demo','btc-compound-paper','btc-hybrid-short-exception','btc-entry-quartile-forward','btc-funding-carry','btc-grid-paper','okx-rejection-paper'].some(file =>
    String(url)==='https://api.github.com/repos/Achi1984/meridian/contents/'+file+'.json?ref=paper-dashboard-data')) return new Response('{}',{status:503});
