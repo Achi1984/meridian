@@ -1,0 +1,67 @@
+import assert from 'node:assert/strict';
+import {withMobileChrome} from '../../test/helpers/v11-cdp.mjs';
+
+const dashboard='https://achi1984.github.io/meridian/v11/#whale-copy';
+const source='https://raw.githubusercontent.com/Achi1984/meridian/paper-dashboard-data/whale-copy-forward.json';
+const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+
+async function evaluate(call,expression) {
+  const result=await call('Runtime.evaluate',{expression,returnByValue:true});
+  if(result.exceptionDetails) throw Error('Dashboard probe failed');
+  return result.result.value;
+}
+async function audit() {
+  let requestId;
+  await withMobileChrome(process.env.CHROME_PATH,390,dashboard,async call=>{
+    let submitted=false;
+    for(let i=0;i<100;i++){
+      const visible=await evaluate(call,`(()=>{
+        if(document.querySelector('#app-access-gate')?.checkVisibility()) return {locked:true};
+        const tile=document.querySelector('#whale-copy');
+        if(!tile?.checkVisibility())return null;
+        const accounts=[...tile.querySelectorAll('section')];
+        if(accounts.length!==2)return null;
+        return {accounts:accounts.map(el=>el.innerText),width:tile.clientWidth,scroll:tile.scrollWidth,
+          top:accounts.map(el=>el.getBoundingClientRect().top),text:tile.innerText,
+          receipt:tile.querySelector('a:last-of-type')?.href,
+          links:[...tile.querySelectorAll('a')].map(a=>a.href)};
+      })()`);
+      if(visible?.locked && !submitted){
+        const password=process.env.MERIDIAN_DASHBOARD_READ_PASSWORD;
+        if(!password) throw Error('Read access missing');
+        const ok=await evaluate(call,`(()=>{
+          if(location.href!==${JSON.stringify(dashboard)})return false;
+          const input=document.querySelector('#app-access-password');
+          if(input?.type!=='password')return false;
+          input.value=${JSON.stringify(password)};input.form.requestSubmit();return true;
+        })()`);
+        if(!ok) throw Error('Read access form unavailable');
+        submitted=true;
+      }
+      if(visible?.accounts){
+        assert.ok(requestId,'Expected published journal response');
+        const bytes=await call('Network.getResponseBody',{requestId});
+        const s=JSON.parse(bytes.base64Encoded?Buffer.from(bytes.body,'base64').toString():bytes.body);
+        const fmt=new Intl.NumberFormat('de-AT',{minimumFractionDigits:2,maximumFractionDigits:2});
+        for(const [i,key,label] of [[0,'direct','Direktkopie'],[1,'trend','Trendfilter']]){
+          const a=s.summary[key];
+          for(const part of [label,fmt.format(a.equity)+' USDT','Realisiert '+fmt.format(a.realizedNet),'Offen '+fmt.format(a.openNet)])
+            assert.ok(visible.accounts[i].includes(part),'Account field mismatch');
+        }
+        assert.ok(visible.links.some(url=>url.endsWith('/whale-copy-receipts/'+s.receiptFile)));
+        assert.ok(visible.text.includes(new Intl.DateTimeFormat('de-AT',{timeZone:'Europe/Vienna',dateStyle:'short',timeStyle:'medium'}).format(s.checkedAt)));
+        assert.ok(visible.width>0 && visible.scroll<=visible.width+1 && Math.abs(visible.top[0]-visible.top[1])<2);
+        console.log('Verified both visible accounts at 390px against receipt',s.receiptFile);
+        return;
+      }
+      await pause(300);
+    }
+    throw Error('Published mobile wallet accounts unavailable');
+  },844,async call=>{
+    call.onEvent('Network.responseReceived',({requestId:id,response})=>{
+      if(response.url===source && response.status===200) requestId=id;
+    });
+    await call('Network.enable');
+  });
+}
+await audit();

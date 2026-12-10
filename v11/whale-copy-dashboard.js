@@ -1,0 +1,148 @@
+const branch = 'paper-dashboard-data';
+const repo = 'https://github.com/Achi1984/meridian';
+const content = 'https://raw.githubusercontent.com/Achi1984/meridian/' + branch + '/';
+const journal = 'whale-copy-forward.json';
+const names = {direct:'Direktkopie', trend:'Trendfilter'};
+const seed = '0x5d2822d7cf7f3aeefa3b92826645b5838b75caca';
+const stamp = new Intl.DateTimeFormat('de-AT', {timeZone:'Europe/Vienna',dateStyle:'short',timeStyle:'medium'});
+const money = new Intl.NumberFormat('de-AT', {minimumFractionDigits:2,maximumFractionDigits:2});
+const signed = new Intl.NumberFormat('de-AT', {maximumFractionDigits:5});
+const reasons = {hold:'Position unverändert', flat:'Keine Position', preexisting:'Bestehende Position übersprungen',
+  gap:'Positionsverlauf lückenhaft', unqualified:'Wallet ohne Freigabe', delayed:'Signal verspätet oder Kurs fehlt',
+  trend_unconfirmed:'Trend bestätigt den Einstieg nicht', insufficient_depth:'Orderbuchtiefe zu gering',
+  filled:'Papierorder ausgeführt', capacity:'Kontolimit erreicht', quote_missing:'Kurs fehlt'};
+const actions = {open:'Einstieg',close:'Ausstieg',flip:'Richtungswechsel',add:'Aufstockung',reduce:'Teilabbau'};
+const validReceipt = name => typeof name === 'string' && /^\d+(?:-retry)?\.json$/.test(name);
+const receiptURL = name => repo+'/blob/'+branch+'/whale-copy-receipts/'+name;
+const count = n => Number.isSafeInteger(n) && n >= 0;
+const describe = codes => (codes || []).map(code=>reasons[code] || 'Entscheidung unklar').join(' · ');
+function node(tag,text) {
+  const el=document.createElement(tag);
+  if(text!==undefined) el.textContent=text;
+  return el;
+}
+function link(label,url) {
+  const el=node('a',label);
+  el.href=url;
+  return el;
+}
+
+export function walletSnapshot(state, receipt, now=Date.now()) {
+  if(state.version!==1 || !Number.isSafeInteger(state.checkedAt) || state.checkedAt>now ||
+     receipt.observedAt!==state.checkedAt || !receipt.observations || !Array.isArray(receipt.errors) ||
+     !Array.isArray(state.discovery?.panel) || !validReceipt(state.receiptFile)) throw Error('journal');
+  const sampled=Object.keys(receipt.observations).length;
+  const panel=state.discovery.panel;
+  const seen=panel.filter(wallet=>Object.hasOwn(receipt.observations,wallet)).length;
+  const notes=[];
+  if(now-state.checkedAt>15*60000) notes.push('Stand veraltet');
+  if(!receipt.seedSampled || !receipt.quote || receipt.quote.at>state.checkedAt ||
+     state.checkedAt-receipt.quote.at>30000 || seen<panel.length || receipt.errors.length ||
+     Object.values(receipt.observations).some(s=>s.gap)) notes.push('Datenlücke');
+  for(const key of Object.keys(names)) {
+    const a=state.summary?.[key];
+    if(!a || ![a.equity,a.realizedNet,a.openNet].every(Number.isFinite) ||
+       Math.abs(1000+a.realizedNet+a.openNet-a.equity)>0.00001 ||
+       ![a.open,a.closed,a.missingFunding].every(count)) throw Error('account');
+  }
+  const h=state.signalHistory;
+  if(h && (!count(h.entries)||!count(h.timely)||h.timely>h.entries)) throw Error('signals');
+  const sample=receipt.observations[seed];
+  let baseline='Ausgewählte Wallet ohne Beobachtung';
+  if(sample){
+    const qty=Number(sample.qty);
+    if(!Number.isFinite(qty)) throw Error('position');
+    baseline='Ausgewählte Wallet '+(qty===0?'ohne BTC-Position':(qty>0?'long':'short')+' mit '+signed.format(Math.abs(qty))+' BTC');
+    if(sample.decision?.action==='hold') baseline+=' · Position unverändert';
+  }
+  return {sampled,seen,total:panel.length,status:notes.join(' · ') || 'Aktuell',baseline};
+}
+
+async function load() {
+  const options={cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(15000)};
+  const read=async file=>{
+    const response=await fetch(content+file,options);
+    if(!response.ok) throw Error('fetch');
+    return response;
+  };
+  const state=await (await read(journal)).json();
+  if(!validReceipt(state.receiptFile)) throw Error('receipt');
+  const bytes=await (await read('whale-copy-receipts/'+state.receiptFile)).arrayBuffer();
+  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+  if(hash!==state.receiptSHA256) throw Error('digest');
+  return [state,JSON.parse(new TextDecoder().decode(bytes))];
+}
+
+function render(root,state,receipt) {
+  const model=walletSnapshot(state,receipt);
+  const title=node('h2','BTC-Wallets · Papierhandel');
+  const status=node('p',model.status+' · '+stamp.format(state.checkedAt)+' Wien · '+model.seen+'/'+model.total+' Wallets erfasst');
+  if(model.sampled>model.seen) status.append(' · '+(model.sampled-model.seen)+' in Nachbeobachtung');
+  const grid=node('div');
+  grid.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem;overflow-wrap:anywhere';
+  for(const [key,name] of Object.entries(names)) {
+    const a=state.summary[key], col=node('section');
+    col.append(node('h3',name),node('strong',money.format(a.equity)+' USDT'),
+      node('div','Realisiert '+money.format(a.realizedNet)),node('div','Offen '+money.format(a.openNet)),
+      node('small',a.open+' offen · '+a.closed+' geschlossen'));
+    if(a.missingFunding) col.append(node('div','Funding vorläufig · '+a.missingFunding+' offen'));
+    grid.append(col);
+  }
+  const result=[title,status,grid,node('p',model.baseline)];
+  const h=state.signalHistory;
+  if(h) {
+    result.push(node('p','Einstiege innerhalb von 2 Minuten erkannt: '+h.timely+' von '+h.entries+
+      ' beobachteten Einstiegen oder Richtungswechseln seit '+stamp.format(h.since)+' Wien.'));
+    const event=h.latest;
+    if(event && validReceipt(event.receipt)){
+      result.push(node('p',(actions[event.action] || 'Positionsänderung')+' · '+event.wallet.slice(0,6)+'…'+event.wallet.slice(-4)+
+        ' · '+signed.format(event.before)+' → '+signed.format(event.after)+' BTC · '+stamp.format(event.eventAt)+' Wien'));
+      for(const [key,name] of Object.entries(names)) result.push(node('div',name+' · '+describe(event.decisions[key])));
+      result.push(link('Beleg zur letzten Entscheidung',receiptURL(event.receipt)));
+    }else result.push(node('p','Wartet auf den ersten belegten Signalwechsel einer freigegebenen Wallet.'));
+    if(h.first && validReceipt(h.first.receipt) && h.first.receipt!==event?.receipt)
+      result.push(link('Erster Signalwechsel',receiptURL(h.first.receipt)));
+  }
+  result.push(node('p'));
+  result.at(-1).append(link('Beobachtungsbeleg',receiptURL(state.receiptFile)));
+  root.replaceChildren(...result);
+}
+
+export function mountWalletDashboard(card) {
+  const view=card.closest('.view'), app=card.closest('#app');
+  const root=node('section');
+  root.id='whale-copy'; root.className='card';
+  card.before(root);
+  let busy=false,last=0,data=null,failed=false,follow=location.hash==='#whale-copy';
+  const visible=()=>!document.hidden && !view?.hidden && !app?.hidden;
+  function paint() {
+    if(data) render(root,...data);
+    else root.replaceChildren(node('h2','BTC-Wallets · Papierhandel'));
+    if(failed) root.append(node('p',data?'Abruf fehlgeschlagen · letzter bestätigter Stand angezeigt.':'Journal derzeit nicht verfügbar.'));
+    else if(!data) root.append(node('p','Journal wird geladen …'));
+  }
+  async function refresh(){
+    if(!visible()) return;
+    if(follow){root.scrollIntoView({block:'start'});follow=false;}
+    if(busy) return;
+    if(last && Date.now()-last<60000){paint();return;}
+    busy=true;
+    try{
+      const latest=await load();
+      walletSnapshot(...latest);
+      data=latest;failed=false;
+    } catch {failed=true;}
+    finally {busy=false;last=Date.now();if(visible()) paint();}
+  }
+  paint();
+  const observer=new MutationObserver(refresh);
+  for(const el of [view,app]) if(el) observer.observe(el,{attributes:true,attributeFilter:['hidden','class']});
+  window.addEventListener('hashchange',()=>{follow=location.hash==='#whale-copy';refresh();});
+  document.addEventListener('visibilitychange',refresh);
+  setInterval(refresh,60000);
+  refresh();
+}
+if(typeof document!=='undefined'){
+  const card=document.getElementById('bot-read-root')?.closest('section.card');
+  if(card && !document.getElementById('whale-copy')) mountWalletDashboard(card);
+}

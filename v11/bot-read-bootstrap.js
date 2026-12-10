@@ -1,3 +1,4 @@
+import './whale-copy-dashboard.js';
 import './paper-status.js?v=B20-M11-FIX11';
 import {appAccess,refreshOnOpen} from './app-access.js?v=B20-M11-FIX11';
 import {createBotReadClient} from './bot-read-client.js?v=B20-M11-FIX11';

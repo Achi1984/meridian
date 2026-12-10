@@ -21,7 +21,7 @@ export function mountAppAccess(document,window,{access=appAccess}={}){
     tab.click();
   }
   strategyLink?.addEventListener('click',openStrategies);
-  const linkedView=()=>({'#view-strategies':'strategies','#btc-entry-quartile':'bots'})[window.location?.hash];
+  const linkedView=()=>({'#view-strategies':'strategies','#btc-entry-quartile':'bots','#whale-copy':'bots'})[window.location?.hash];
   let pendingView=linkedView();
   function followViewLink(){
     if(!pendingView||app.hidden||document.hidden||!access.isUnlocked())return;
