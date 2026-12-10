@@ -9,6 +9,7 @@ from fractions import Fraction
 from hashlib import sha256
 from pathlib import Path
 
+from top100_runner_breadth import update as update_breadth
 from top100_runner_capacity import track as track_capacity
 from top100_runner_coverage import update_coverage
 from top100_runner_early import update as update_early
@@ -180,6 +181,11 @@ def main(folder, revision):
     track_capacity(capacity, state, events, now, books, clock, advance, observe_exits)
     capacity["sourceRevision"] = revision
     capacity_path.write_text(json.dumps(capacity, allow_nan=False)+"\n")
+    breadth_path = folder / "top100-runner-breadth.json"
+    breadth = json.loads(breadth_path.read_bytes()) if breadth_path.exists() else {}
+    update_breadth(breadth, discovery, manifest["state"]["observations"]["series"],
+                   events, revision, clock(), clock, books, advance)
+    breadth_path.write_text(json.dumps(breadth, allow_nan=False, sort_keys=True)+"\n")
     state["sourceRevision"] = revision
     (folder/"top100-runner-audit.json").write_text(json.dumps(dict(build_report(state), runnerCoverage=coverage,
         quoteRetryShadow=retry_report(state["quoteRetryShadow"])), allow_nan=False)+"\n")
