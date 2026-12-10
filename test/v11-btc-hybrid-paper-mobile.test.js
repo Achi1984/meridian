@@ -1,10 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {spawn} from 'node:child_process';
+import {withMobileChrome} from './helpers/v11-cdp.mjs';
 import {createServer} from 'node:http';
-import {readFile,mkdtemp,rm} from 'node:fs/promises';
-import {tmpdir} from 'node:os';
-import {join} from 'node:path';
+import {readFile} from 'node:fs/promises';
 import {once} from 'node:events';
 
 test('production Paper panel and expanded comparison fit 320px and 390px', {skip:!process.env.CHROME_PATH,timeout:60000}, async t=>{
@@ -39,44 +37,24 @@ test('production Paper panel and expanded comparison fit 320px and 390px', {skip
   });
   server.listen(0,'127.0.0.1');await once(server,'listening');
   t.after(()=>server.close());
-  const profile=await mkdtemp(join(tmpdir(),'hybrid-mobile-'));
-  const child=spawn(process.env.CHROME_PATH,['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-gpu',
-    '--disable-background-networking','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
-  t.after(async()=>{if(child.exitCode===null && child.kill())await once(child,'exit');await rm(profile,{recursive:true,force:true});});
-  let port;
-  for(let i=0;i<100&&!port;i++){
-    try {port=(await readFile(join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0];} catch {await new Promise(r=>setTimeout(r,100));}
-  }
-  assert.ok(port,'Chrome DevTools started');
-  const pages=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json();
-  const ws=new WebSocket(pages.find(page=>page.type==='page').webSocketDebuggerUrl);
-  await once(ws,'open');t.after(()=>ws.close());
-  let id=0;
-  const waiting=new Map();
-  ws.addEventListener('message',e=>{
-    const msg=JSON.parse(e.data),pending=waiting.get(msg.id);
-    if(pending){waiting.delete(msg.id);if(msg.error)pending.reject(Error(msg.error.message));else pending.resolve(msg.result);}
-  });
-  const call=(method,params={})=>new Promise((resolve,reject)=>{
-    waiting.set(++id,{resolve,reject});ws.send(JSON.stringify({id,method,params}));
-  });
   for(const [width,waiting] of [[320,false],[390,false],[390,true]]){
-    await call('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:true});
-    await call('Page.navigate',{url:'http://127.0.0.1:'+server.address().port+'/v11/index.html'+(waiting?'?waiting':'')});
-    let dims;
-    for(let i=0;i<100&&!dims;i++){
-      const reply=await call('Runtime.evaluate',{returnByValue:true,expression:`(()=>{
-        const panel=document.querySelector('#paper-status-panel');
-        const details=panel?.querySelector('[data-strategy]');
-        if(!details || details.querySelectorAll('p').length!==${waiting?2:5})return null;
-        if(${waiting} && (!details.parentElement.textContent.includes('Wartet auf erste Teststunde') || details.parentElement.textContent.includes(' USDT'))) return null;
-        details.open=true;
-        return [innerWidth,document.documentElement.scrollWidth,panel.scrollWidth,panel.clientWidth,details.getBoundingClientRect().right];
-      })()`});
-      dims=reply.result.value;
-      if(!dims)await new Promise(r=>setTimeout(r,50));
-    }
-    assert.ok(dims,'expanded production status rendered');
-    assert.deepEqual(dims.slice(0,2),[width,width]);assert.ok(dims[2]<=dims[3] && dims[4]<=width,JSON.stringify(dims));
+    const url='http://127.0.0.1:'+server.address().port+'/v11/index.html'+(waiting?'?waiting':'');
+    await withMobileChrome(process.env.CHROME_PATH,width,url,async call=>{
+      let dims;
+      for(let i=0;i<100&&!dims;i++){
+        const reply=await call('Runtime.evaluate',{returnByValue:true,expression:`(()=>{
+          const panel=document.querySelector('#paper-status-panel');
+          const details=panel?.querySelector('[data-strategy]');
+          if(!details || details.querySelectorAll('p').length!==${waiting?2:5})return null;
+          if(${waiting} && (!details.parentElement.textContent.includes('Wartet auf erste Teststunde') || details.parentElement.textContent.includes(' USDT'))) return null;
+          details.open=true;
+          return [innerWidth,document.documentElement.scrollWidth,panel.scrollWidth,panel.clientWidth,details.getBoundingClientRect().right];
+        })()`});
+        dims=reply.result.value;
+        if(!dims)await new Promise(r=>setTimeout(r,50));
+      }
+      assert.ok(dims,'expanded production status rendered');
+      assert.deepEqual(dims.slice(0,2),[width,width]);assert.ok(dims[2]<=dims[3] && dims[4]<=width,JSON.stringify(dims));
+    });
   }
 });
