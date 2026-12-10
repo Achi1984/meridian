@@ -1,3 +1,4 @@
+import {mountTop100Comparison} from './top100-paper-comparison.js';
 import {appAccess} from './app-access.js?v=B20-M11-FIX11';
 
 export const SPOT_DISCOVERY_SOURCE = 'https://api.github.com/repos/Achi1984/meridian/contents/spot-discovery.json?ref=paper-dashboard-data';
@@ -161,6 +162,7 @@ export function mountSpotDiscovery(section, {fetchImpl = fetch, now = Date.now,
     '#spot-discovery-section .spot-first-sample>[role=status]{color:var(--text);font-weight:600;line-height:1.45}' +
     '#spot-discovery-section .spot-first-sample>p+p{color:var(--muted);font-size:.875rem}' +
     '#spot-discovery-section button{min-height:44px;max-width:100%}');
+  const refreshComparison = mountTop100Comparison(section, add, fetchImpl, now);
   const sample = add(section, 'section', '');
   sample.className = 'spot-first-sample';
   sample.setAttribute('aria-label', 'Radar-Erstbewertung');
@@ -573,6 +575,7 @@ export function mountSpotDiscovery(section, {fetchImpl = fetch, now = Date.now,
   async function refresh() {
     if (button.disabled) return;
     button.disabled = true;
+    void refreshComparison();
     const paperRequest = refreshPaper();
     const samplePromise = refreshFirstSample();
     try {
