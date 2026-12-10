@@ -10,6 +10,8 @@ import {once} from 'node:events';
 test('production Paper panel and expanded comparison fit 320px and 390px', {skip:!process.env.CHROME_PATH,timeout:60000}, async t=>{
   const root=new URL('../',import.meta.url);
   const fixture=JSON.parse(await readFile(new URL('test/fixtures/btc-hybrid-short-announcement.json',root)));
+  // Actual verified pre-start publication, with the original immutable announcement.
+  const actualPrestart={...fixture,...{"asOf":1796913280909,"publicationStatus":"verified_waiting_for_start","publication":{"announcementVersion":"43725c4f75a5f0e4f4bd0818630f57a5e267d197d7e8af70010fab83cd5ac61f","remoteCommit":"e816f61a04d367f72713a06bd087822afc0cebea","observedAt":1796861520302,"observedAtUtc":"2026-12-10T00:12:00.302Z"}}};
   const H=3600000;
   fixture.phase='forward';
   fixture.publicationStatus='verified';
@@ -21,17 +23,18 @@ test('production Paper panel and expanded comparison fit 320px and 390px', {skip
     .replace('</body>',`<script type="module">
     document.querySelector('#app').hidden=false;
     document.querySelectorAll('.view').forEach(el=>{el.hidden=el.id!=='view-bots';el.classList.toggle('active',!el.hidden)});
-    Date.now=()=>${fixture.asOf};
-    window.fetch=async url=>new Response(JSON.stringify(url.includes('btc-hybrid-short-exception.json')?${JSON.stringify(fixture)}:{}));
+    const report=location.search==='?waiting'?${JSON.stringify(actualPrestart)}:${JSON.stringify(fixture)};
+    Date.now=()=>report.asOf;
+    window.fetch=async url=>new Response(JSON.stringify(url.includes('btc-hybrid-short-exception.json')?report:{}));
     await import('./paper-status.js');
     document.querySelector('#paper-status-panel').open=true;
     </script></body>`);
   const files=new Map([['/v11/index.html',['text/html',html]]]);
-  for(const path of ['v11/paper-status.js','v11/btc-hybrid-paper-status.js','public/css/m11-agent-status.css']) {
+  for(const path of ['v11/paper-status.js','public/css/m11-agent-status.css']) {
     files.set('/'+path,[path.endsWith('.js')?'text/javascript':'text/css',await readFile(new URL(path,root))]);
   }
   const server=createServer((req,res)=>{
-    const file=files.get(req.url);
+    const file=files.get(req.url.split('?')[0]);
     res.writeHead(file?200:404,{'Content-Type':file?.[0] || 'text/plain'});res.end(file?.[1]);
   });
   server.listen(0,'127.0.0.1');await once(server,'listening');
@@ -57,15 +60,16 @@ test('production Paper panel and expanded comparison fit 320px and 390px', {skip
   const call=(method,params={})=>new Promise((resolve,reject)=>{
     waiting.set(++id,{resolve,reject});ws.send(JSON.stringify({id,method,params}));
   });
-  for(const width of [320,390]){
+  for(const [width,waiting] of [[320,false],[390,false],[390,true]]){
     await call('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:true});
-    await call('Page.navigate',{url:'http://127.0.0.1:'+server.address().port+'/v11/index.html'});
+    await call('Page.navigate',{url:'http://127.0.0.1:'+server.address().port+'/v11/index.html'+(waiting?'?waiting':'')});
     let dims;
     for(let i=0;i<100&&!dims;i++){
       const reply=await call('Runtime.evaluate',{returnByValue:true,expression:`(()=>{
         const panel=document.querySelector('#paper-status-panel');
         const details=panel?.querySelector('[data-strategy]');
-        if(!details || details.querySelectorAll('p').length!==5)return null;
+        if(!details || details.querySelectorAll('p').length!==${waiting?2:5})return null;
+        if(${waiting} && (!details.parentElement.textContent.includes('Wartet auf erste Teststunde') || details.parentElement.textContent.includes(' USDT'))) return null;
         details.open=true;
         return [innerWidth,document.documentElement.scrollWidth,panel.scrollWidth,panel.clientWidth,details.getBoundingClientRect().right];
       })()`});

@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {hybridStatus} from '../v11/btc-hybrid-paper-status.js';
+import {hybridStatus} from '../v11/paper-status.js';
 
 // Unmodified producer fixture at paper-dashboard-data commit 295ba600d57fd6197e67373833f151b170d20df9.
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/btc-hybrid-short-announcement.json',import.meta.url)));
