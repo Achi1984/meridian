@@ -4,6 +4,9 @@ on:
     paths:
       - 'v11/paper-status.js'
       - 'v11/index.html'
+      - 'v11/app-access-bootstrap.js'
+      - 'test/v11-btc-entry-quartile-status.test.js'
+      - 'test/fixtures/btc-entry-quartile-scheduled.json'
       - 'public/css/m11-agent-status.css'
       - 'test/v11-btc-hybrid-paper-*.test.js'
       - 'test/fixtures/btc-hybrid-short-announcement.json'
@@ -22,4 +25,4 @@ jobs:
       - run: |
           export CHROME_PATH="$(command -v google-chrome)"
           test -x "$CHROME_PATH"
-          node --test test/v11-module-cache-identity.test.js test/v11-daytrader-status.test.js test/v11-btc-hybrid-paper-*.test.js
+          node --test test/v11-btc-entry-quartile-status.test.js test/v11-app-access.test.js test/v11-module-cache-identity.test.js test/v11-daytrader-status.test.js test/v11-btc-hybrid-paper-*.test.js

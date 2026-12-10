@@ -180,12 +180,12 @@ class Target{
   focus(){this.focused=true;}
 }
 
-function mountHarness({locationHash='',strategyTab=null,initialCredential=PASSWORD,verifyResult='unlocked',revalidateReaders=()=>{},access:providedAccess}={}){
+function mountHarness({locationHash='',strategyTab=null,botTab=null,initialCredential=PASSWORD,verifyResult='unlocked',revalidateReaders=()=>{},access:providedAccess}={}){
   const ids=['app','app-access-gate','app-access-form','app-access-password','app-access-status','app-access-lock','app-main'];
   const nodes=new Map(ids.map(id=>[id,new Target()]));
   const document=new Target(),window=new Target();
   window.location={hash:locationHash};
-  document.querySelector=selector=>selector==='#nav button[data-v="strategies"]'?strategyTab:null;
+  document.querySelector=selector=>selector==='#nav button[data-v="strategies"]'?strategyTab:selector==='#nav button[data-v="bots"]'?botTab:null;
   document.getElementById=id=>nodes.get(id);
   let credential=initialCredential,locks=0;const subscribers=new Set();
   const publish=()=>{for(const listener of subscribers)listener({status:credential?'unlocked':'locked'});};
@@ -335,5 +335,17 @@ test('strategy deeplink waits for unlock, honors fragment changes and fires once
   assert.equal(clicks,1);
   h.window.location.hash='#view-strategies';h.window.fire('hashchange');
   assert.equal(clicks,2);
+  h.mounted.dispose();
+});
+
+test('BTC quartile deeplink opens the bots view only after the normal unlock',async()=>{
+  let clicks=0;
+  const h=mountHarness({initialCredential:null,locationHash:'#btc-entry-quartile',
+    botTab:{click(){clicks++;},getAttribute(){return null;}}});
+  assert.equal(clicks,0);
+  await h.access.verify(PASSWORD);
+  assert.equal(clicks,1);
+  h.window.fire('focus');
+  assert.equal(clicks,1);
   h.mounted.dispose();
 });
