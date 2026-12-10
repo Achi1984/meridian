@@ -1,0 +1,19 @@
+name: Isolated BTC 44-hour entry audit
+on:
+  pull_request:
+    paths: ['scripts/research/btc_first44_audit.py', '.github/workflows/btc-first44-audit.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python scripts/research/btc_first44_audit.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: btc-first44
+          path: btc-44-*.json
