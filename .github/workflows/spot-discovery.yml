@@ -12,6 +12,8 @@ on:
     paths:
       - 'scripts/research/spot_discovery.py'
       - 'scripts/research/spot_observations.py'
+      - 'test/test_pilot_rank_rotation.py'
+      - 'test/fixtures/rank_band_slots.json'
       - 'scripts/research/publish_spot_discovery.py'
       - '.github/workflows/spot-discovery.yml'
 permissions: {}
@@ -30,6 +32,7 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 -m unittest discover -s scripts/research -p test_top100_scan_markets.py
+      - run: python3 -m unittest discover -s test -p test_pilot_rank_rotation.py
       - name: Observe public sources without publishing
         run: python3 scripts/research/publish_spot_discovery.py --diagnose
   scan:
