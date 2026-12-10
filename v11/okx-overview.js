@@ -1127,7 +1127,7 @@ export function createOkxOverview(fibonacci,archivedFib){
   root.setAttribute('aria-label','OKX-Tradingübersicht');
   const heading=document.createElement('h2');
   heading.textContent='Strategien im Fokus';
-  root.append(heading);
+
   const groups=[
     ['Wallet-Trader · Paper','wallet-paper',walletRows,60],
     ['BTC Fib-Swing-Compounder · Paper','fib-swing-paper',swingRows,120],
@@ -1142,7 +1142,7 @@ export function createOkxOverview(fibonacci,archivedFib){
     ['BTC-Grid · Paper','btc-grid-paper',gridRows,45],
     ['Short nach Fehlausbruch · Paper','okx-rejection-paper',shortRows,360]
   ];
-  const positions=document.createElement('h3');
+  const positions=document.createElement('h2');
   positions.textContent='Offene Positionen';
   const riskList=document.createElement('ul');
   riskList.id='okx-open-risk';
@@ -1165,7 +1165,11 @@ export function createOkxOverview(fibonacci,archivedFib){
   archivedModels.id='okx-archived-models';
   archive.append(archiveTitle,archivedModels);
   archivedModels.append(archivedFib);
-  root.append(positions,riskList,archive);
+  const uncertain=document.createElement('h3');
+  uncertain.textContent='Zuletzt offen gemeldet';
+  const uncertainList=document.createElement('ul');
+  uncertainList.id='okx-unconfirmed-risk';
+  root.append(positions,riskList,uncertain,uncertainList,heading,archive);
   const css=document.createElement('style');
   css.textContent=`
     :is(#okx-overview,#okx-archived-models) .okx-metric{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:3px 8px;padding:7px 0;border-bottom:1px solid var(--line,#334155)}
@@ -1193,6 +1197,11 @@ export function createOkxOverview(fibonacci,archivedFib){
     :is(#okx-overview,#okx-archived-models) .carry-books{margin:4px 12px 10px}
     :is(#okx-overview,#okx-archived-models) .carry-books>.okx-body{padding:0 12px 8px}
     :is(#okx-overview,#okx-archived-models) .okx-quality{color:#f3c680}
+    #okx-open-risk,#okx-unconfirmed-risk{list-style:none;padding:0;margin:0 0 14px}
+    #okx-open-risk li,#okx-unconfirmed-risk li{padding:6px 12px;border-inline-start:3px solid #8cc8ff}
+    #okx-unconfirmed-risk li{border-color:#efc477}
+    #okx-open-risk small,#okx-unconfirmed-risk small{display:block;color:#b8c7d7}
+    #okx-unconfirmed-risk small{color:#efc477}
     #okx-overview .okx-research{margin:6px 0}
     #okx-overview .okx-research a{display:flex;align-items:center;min-height:44px}
     #strategy-archive>summary{min-height:48px;cursor:pointer;align-content:center}
@@ -1219,13 +1228,24 @@ export function createOkxOverview(fibonacci,archivedFib){
   root.prepend(css);
   const riskCards=[fibonacci,archivedFib];
   function updateRisk(){
-    const items=riskCards.filter(card=>card.dataset.openPosition==='true').map(card=>{
+    const confirmed=[],pending=[];
+    for(const card of riskCards){
+      if(card.dataset.openPosition!=='true')continue;
+      const at=Number(card.dataset.riskAt);
+      const dated=Number.isFinite(at)&&at>0;
+      const fresh=dated&&card.dataset.riskStale==='false';
       const item=document.createElement('li');
-      item.textContent=card.dataset.riskLabel+(card.dataset.riskStale==='true'?' · letzter bekannter Stand':'');
-      return item;
-    });
-    positions.hidden=riskList.hidden=!items.length;
-    riskList.replaceChildren(...items);
+      item.textContent=card.dataset.riskLabel;
+      const note=document.createElement('small');
+      const stamp=dated?localTime.format(at)+' Wien':'Zeitpunkt unbekannt';
+      note.textContent=(fresh?'Stand ':'Bestätigung ausständig · ')+stamp;
+      item.append(note);
+      (fresh?confirmed:pending).push(item);
+    }
+    positions.hidden=riskList.hidden=!confirmed.length;
+    uncertain.hidden=uncertainList.hidden=!pending.length;
+    riskList.replaceChildren(...confirmed);
+    uncertainList.replaceChildren(...pending);
   }
   fibonacci.addEventListener('fib-positions',updateRisk);
   const updates=groups.map(([title,file,render,maxMinutes])=>{
@@ -1235,7 +1255,7 @@ export function createOkxOverview(fibonacci,archivedFib){
     section.dataset.riskLabel=title;
     riskCards.push(section);
     const inFocus=render===daytraderRows||render===compoundRows;
-    if(inFocus)positions.before(section);
+    if(inFocus)archive.before(section);
     else archivedModels.append(section);
     let sibling, siblingRows;
     if(inFocus){
@@ -1333,6 +1353,7 @@ export function createOkxOverview(fibonacci,archivedFib){
               report.shortComparison?.events?.some(event=>event.immediate?.status==='open'||event.retest?.status==='open')||
               Object.values(report.pumpReversal??{}).some(venue=>venue?.events?.some(event=>
                 ['direct','retest','twoCloses'].some(arm=>event[arm]?.status==='open')))));
+          sibling.dataset.riskAt=String(time);
           sibling.dataset.riskStale=String(Date.now()-time>maxMinutes*60000);
         }
         const openPosition={
@@ -1348,7 +1369,10 @@ export function createOkxOverview(fibonacci,archivedFib){
           'btc-funding-carry':Object.values(report.accounts??{}).some(a=>a.quantity>0)
         }[file];
         section.dataset.openPosition=String(Boolean(openPosition));
-        section.dataset.riskStale=String(Date.now()-time>maxMinutes*60000);
+        const riskAt=render===macdRows?report.lastObservationAt:render===daytraderRows?report.marketTrend.closedAt:time;
+        section.dataset.riskAt=Number.isSafeInteger(riskAt)?String(riskAt):'';
+        section.dataset.riskStale=String(!Number.isSafeInteger(riskAt)||Date.now()-riskAt>maxMinutes*60000||
+          (render===macdRows&&report.status!=='collecting')||label==='Marktdaten unvollständig');
         if(swingFocus)rows.querySelector('[data-arm="'+swingFocus+'"] > summary')?.focus({preventScroll:true});
         if(focused)rows.querySelector('[data-side="'+focused+'"] > summary')?.focus({preventScroll:true});
         let coverage='';
@@ -1360,10 +1384,10 @@ export function createOkxOverview(fibonacci,archivedFib){
         }
         const close=render===daytraderRows?report.marketTrend.closedAt:render===gridRows?report.lastClose:render===compoundRows&&report.cursor>report.start?report.cursor:null;
         if(Number.isSafeInteger(close))coverage+=' · Kerzenschluss '+localTime.format(close)+' Wien';
-        status.style.setProperty('--status-tone',({'🟢':'#66d8ac','🟡':'#efc477','🔴':'#ff999f'})[light]||'#94a3b8');
+        status.style.setProperty('--status-tone',({'🟢':'#8cc8ff','🟡':label.startsWith('Wartet')?'#94a3b8':'#efc477','🔴':'#94a3b8'})[light]||'#94a3b8');
         status.title='Bericht '+localTime.format(time)+' Wien';
         const updated=viennaDay.format(time)===viennaDay.format(Date.now())?clock.format(time):localTime.format(time);
-        status.textContent=label+(openPosition?' · Position offen':'')+' · '+updated;
+        status.textContent=label+(openPosition?(section.dataset.riskStale==='true'?' · zuletzt offen':' · Position offen'):'')+' · '+updated;
         let result=null,caption='';
         if(render===scalpRows){
           result=number(report.balance)-1000;
@@ -1393,13 +1417,13 @@ export function createOkxOverview(fibonacci,archivedFib){
           sibling.dataset.riskStale='true';
           siblingRows.textContent='Bericht nicht verfügbar';
         }
-        status.style.removeProperty('--status-tone');
+        status.style.setProperty('--status-tone','#efc477');
         status.textContent=section.dataset.openPosition==='true'?'Bericht nicht verfügbar · zuletzt Position offen':'Bericht nicht verfügbar';
         rows.replaceChildren();
       }
     };
   });
-  positions.before(fibonacci);
+  archive.before(fibonacci);
   archivedModels.append(research);
   updateRisk();
   let busy=false;
