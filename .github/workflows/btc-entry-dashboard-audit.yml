@@ -1,0 +1,53 @@
+name: Audit deployed BTC entry dashboard
+on:
+  workflow_run:
+    workflows: ['BTC confirmation quartile forward paper']
+    branches: [main]
+    types: [completed]
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/btc-entry-dashboard-audit.yml'
+      - 'scripts/audit/btc-entry-dashboard.mjs'
+      - 'test/btc-entry-dashboard-audit.test.mjs'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: CHROME_PATH="$(command -v google-chrome)" node --test test/btc-entry-dashboard-audit.test.mjs
+  deployed:
+    needs: verify
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event != 'pull_request' && github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Compare visible deployed row with immutable journal
+        env:
+          PUBLICATION_CUTOFF: ${{ github.event.workflow_run.updated_at }}
+          GITHUB_TOKEN: ${{ github.token }}
+          MERIDIAN_DASHBOARD_READ_PASSWORD: ${{ secrets.MERIDIAN_DASHBOARD_READ_PASSWORD }}
+        run: CHROME_PATH="$(command -v google-chrome)" node scripts/audit/btc-entry-dashboard.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: btc-dashboard-audit-${{ github.run_id }}-${{ github.run_attempt }}
+          path: btc-dashboard-audit.json
+          if-no-files-found: error
