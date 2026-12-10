@@ -1,13 +1,13 @@
 {
   "version": "btc-regime-hybrid-dec06-v1",
-  "asOf": 1796905773336,
+  "asOf": 1796926785983,
   "instrument": "BTC-USDT-SWAP",
   "current": {
     "direction": -1,
-    "signalAt": 1796904000000,
-    "priorClose": 48215.0,
-    "fast": 47679.29345238095,
-    "slow": 59433.934166666666
+    "signalAt": 1796925600000,
+    "priorClose": 47489.8,
+    "fast": 47490.92083333334,
+    "slow": 59218.28597222222
   },
   "phase": "forward",
   "forwardStart": 1796551200000,
@@ -851,32 +851,32 @@
   },
   "forward": {
     "start": 1796551200000,
-    "through": 1796904000000,
+    "through": 1796925600000,
     "regimeAtClose": {
       "direction": -1,
-      "signalAt": 1796904000000,
-      "priorClose": 48215.0,
-      "fast": 47679.29345238095,
-      "slow": 59433.934166666666
+      "signalAt": 1796925600000,
+      "priorClose": 47489.8,
+      "fast": 47490.92083333334,
+      "slow": 59218.28597222222
     },
     "regimeHours": {
       "bull": 0,
-      "bear": 98,
+      "bear": 104,
       "neutral": 0
     },
-    "settlementCount": 12,
+    "settlementCount": 13,
     "accounts": {
       "hybrid": {
         "balance": 1000.0,
-        "equity": 1000.0,
+        "equity": 1003.6769579776279,
         "closed": 0,
         "realizedNetBeforeFunding": 0.0,
-        "equityBeforeFunding": 1000.0,
+        "equityBeforeFunding": 1003.6752892646326,
         "modeledSettledFunding": 0.0,
-        "modeledOpenFunding": 0.0,
+        "modeledOpenFunding": 0.001668712995327324,
         "closedFees": 0.0,
-        "maxDrawdown": 0.0,
-        "openSide": 0,
+        "maxDrawdown": 0.0022913529878441086,
+        "openSide": -1,
         "closedLong": 0,
         "closedShort": 0,
         "bySideNetBeforeFunding": {
@@ -906,15 +906,15 @@
       },
       "shortOnly": {
         "balance": 1000.0,
-        "equity": 1000.0,
+        "equity": 1003.6769579776279,
         "closed": 0,
         "realizedNetBeforeFunding": 0.0,
-        "equityBeforeFunding": 1000.0,
+        "equityBeforeFunding": 1003.6752892646326,
         "modeledSettledFunding": 0.0,
-        "modeledOpenFunding": 0.0,
+        "modeledOpenFunding": 0.001668712995327324,
         "closedFees": 0.0,
-        "maxDrawdown": 0.0,
-        "openSide": 0,
+        "maxDrawdown": 0.0022913529878441086,
+        "openSide": -1,
         "closedLong": 0,
         "closedShort": 0,
         "bySideNetBeforeFunding": {
@@ -925,15 +925,15 @@
       },
       "ungated": {
         "balance": 982.2619138808336,
-        "equity": 982.2619138808336,
+        "equity": 985.8736496611978,
         "closed": 4,
         "realizedNetBeforeFunding": -17.74364315888044,
-        "equityBeforeFunding": 982.2563568411196,
+        "equityBeforeFunding": 985.8664535082631,
         "modeledSettledFunding": 0.0055570397140597355,
-        "modeledOpenFunding": 0.0,
+        "modeledOpenFunding": 0.0016391132205080359,
         "closedFees": 0.8739263613291979,
         "maxDrawdown": 0.017866544134546913,
-        "openSide": 0,
+        "openSide": -1,
         "closedLong": 4,
         "closedShort": 0,
         "bySideNetBeforeFunding": {
@@ -962,23 +962,37 @@
     },
     "ledgers": {
       "hybrid": {
-        "position": null,
+        "position": {
+          "at": 1796911200000,
+          "entry": 48107.36346000001,
+          "stop": 48800.0,
+          "qty": {
+            "compound": 0.006616053489355951,
+            "fixed": 0.006616053489355951
+          },
+          "fundingPerBTC": 0.25222181138831257,
+          "unverifiedFundingHours": []
+        },
         "compound": {
           "balance": 1000.0,
-          "equity": 1000.0,
-          "peak": 1000.0,
-          "drawdown": 0.0,
+          "equity": 1003.6769579776279,
+          "peak": 1005.4690122548546,
+          "drawdown": 0.0022913529878441086,
           "closed": 0
         },
         "fixed": {
           "balance": 1000.0,
-          "equity": 1000.0,
-          "peak": 1000.0,
-          "drawdown": 0.0,
+          "equity": 1003.6769579776279,
+          "peak": 1005.4690122548546,
+          "drawdown": 0.0022913529878441086,
           "closed": 0
         },
         "trades": [],
-        "sign": 0
+        "sign": -1,
+        "decision": {
+          "closeMs": 1796925600000,
+          "reason": "Position gehalten"
+        }
       },
       "longOnly": {
         "position": null,
@@ -1089,36 +1103,60 @@
         }
       },
       "shortOnly": {
-        "position": null,
+        "position": {
+          "at": 1796911200000,
+          "entry": 48107.36346000001,
+          "stop": 48800.0,
+          "qty": {
+            "compound": 0.006616053489355951,
+            "fixed": 0.006616053489355951
+          },
+          "fundingPerBTC": 0.25222181138831257,
+          "unverifiedFundingHours": []
+        },
         "compound": {
           "balance": 1000.0,
-          "equity": 1000.0,
-          "peak": 1000.0,
-          "drawdown": 0.0,
+          "equity": 1003.6769579776279,
+          "peak": 1005.4690122548546,
+          "drawdown": 0.0022913529878441086,
           "closed": 0
         },
         "fixed": {
           "balance": 1000.0,
-          "equity": 1000.0,
-          "peak": 1000.0,
-          "drawdown": 0.0,
+          "equity": 1003.6769579776279,
+          "peak": 1005.4690122548546,
+          "drawdown": 0.0022913529878441086,
           "closed": 0
         },
         "trades": [],
-        "sign": 0
+        "sign": -1,
+        "decision": {
+          "closeMs": 1796925600000,
+          "reason": "Position gehalten"
+        }
       },
       "ungated": {
-        "position": null,
+        "position": {
+          "at": 1796911200000,
+          "entry": 48107.36346000001,
+          "stop": 48800.0,
+          "qty": {
+            "compound": 0.006498697362792744,
+            "fixed": 0.006616053489355951
+          },
+          "fundingPerBTC": 0.25222181138831257,
+          "unverifiedFundingHours": []
+        },
         "compound": {
           "balance": 982.2619138808336,
-          "equity": 982.2619138808336,
+          "equity": 985.8736496611978,
           "peak": 1000.130794867656,
           "drawdown": 0.017866544134546913,
           "closed": 4
         },
         "fixed": {
           "balance": 982.1443282066299,
-          "equity": 982.1443282066299,
+          "equity": 985.8212861842578,
           "peak": 1000.130794867656,
           "drawdown": 0.017984114431159215,
           "closed": 4
@@ -1209,10 +1247,10 @@
             "exitReason": "stop"
           }
         ],
-        "sign": 0,
+        "sign": -1,
         "decision": {
-          "closeMs": 1796846400000,
-          "reason": "Am Stop geschlossen"
+          "closeMs": 1796925600000,
+          "reason": "Position gehalten"
         }
       }
     }
