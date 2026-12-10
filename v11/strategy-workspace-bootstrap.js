@@ -48,8 +48,6 @@ function mountWorkspace(){
   if(!catalogRoot?.parentNode || document.getElementById('paper-research-section')) return false;
   arena = createStrategyArenaView(arenaRoot);
   const botReports=collapsedSection('paper-bot-overview-section','Paper-Bot-Übersicht');
-  const spot=collapsedSection('spot-discovery-section','Spot-Discovery',botReports);
-  mountSpotDiscovery(spot);
 
   const botOverviewRoot=document.createElement('section');
   botOverviewRoot.id='paper-bot-overview-root';
@@ -102,7 +100,8 @@ function mountWorkspace(){
   const overview=createOkxOverview(createFibComparison(archivedFib),archivedFib);
   const market=document.createElement('h2');
   market.textContent='Marktbeobachtung';
-  scanner.before(overview,market,spot);
+  scanner.before(overview,market);
+  mountSpotDiscovery(collapsedSection('spot-discovery-section','Spot-Discovery',scanner));
   overview.querySelector('#overview-btc-grid-paper').append(createGridComparison());
   overview.querySelector('#overview-okx-filter-demo').append(demoReport);
   overview.querySelector('#overview-okx-rejection-paper').append(shortStudy);
