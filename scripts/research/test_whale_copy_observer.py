@@ -1,5 +1,6 @@
 import unittest
-from whale_copy_observer import HOUR, SEED, extract_fills, funding_receipts, reconcile, run, trend_at
+from urllib.error import HTTPError
+from whale_copy_observer import observation_ready, record_retry_after, HOUR, SEED, extract_fills, funding_receipts, reconcile, run, trend_at
 
 def fill(at, tid, side, size, start):
     return dict(coin="BTC", time=at,tid=tid,oid=tid+100,side=side,px="50000",sz=str(size),
@@ -37,6 +38,34 @@ class Market:
 
 
 class ObserverTests(unittest.TestCase):
+    def test_rate_limit_followup_never_backfills_entry(self):
+        state, m = {}, Market()
+        m.poll(state)
+        m.at += 60_000
+        m.qty = "1"
+        m.fills = [fill(m.at-200,4,"B",1,0)]
+        def limited(payload):
+            if payload["type"] == "l2Book":
+                raise HTTPError("https://api.hyperliquid.xyz/info",429,"limited",{"Retry-After":"90"},None)
+            return m.request(payload)
+        missing = run(state,limited,lambda:m.at,m.discovery)
+        self.assertFalse(observation_ready(missing))
+        self.assertEqual(missing["retryAfter"],m.at+90_000)
+        m.at += 90_000
+        m.fills = []
+        fresh = m.poll(state)
+        self.assertTrue(observation_ready(fresh))
+        self.assertTrue(all(not a["fills"] for a in state["books"]["accounts"].values()))
+        fresh["quote"]["at"] -= 31_000
+        self.assertFalse(observation_ready(fresh))
+
+    def test_retry_after_http_date(self):
+        receipt = {}
+        exc = HTTPError("https://api.hyperliquid.xyz/info",429,"limited",
+                        {"Retry-After":"Thu, 01 Jan 1970 01:00:00 GMT"},None)
+        record_retry_after(receipt,exc,0)
+        self.assertEqual(receipt["retryAfter"],HOUR)
+
     def test_fill_chain_and_truncation(self):
         rows = [fill(10,2,"B",1,1),fill(10,1,"B",1,0)]
         fills = extract_fills(rows+rows,0,20)
