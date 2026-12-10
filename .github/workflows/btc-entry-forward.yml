@@ -1,0 +1,89 @@
+name: BTC confirmation quartile forward paper
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['scripts/research/btc_entry_forward.py', 'scripts/research/test_btc_entry_forward.py', '.github/workflows/btc-entry-forward.yml']
+  push:
+    branches: [main]
+    paths: ['scripts/research/btc_entry_forward.py', 'scripts/research/test_btc_entry_forward.py', '.github/workflows/btc-entry-forward.yml']
+  schedule:
+    - cron: '12 * * * *'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python -m unittest test_btc_entry_forward test_btc_entry_quartile test_btc_dca_replay
+        working-directory: scripts/research
+  publish:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    concurrency: btc-entry-forward-paper
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: a4bbe38d2c28fe56760864f7a67b5aff158de9d9
+          path: frozen
+          sparse-checkout: scripts/research
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: paper-dashboard-data
+          path: published
+          sparse-checkout: btc-entry-quartile-forward.json
+          sparse-checkout-cone-mode: false
+          fetch-depth: 0
+      - name: Record verified announcement and closed hours
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp scripts/research/btc_entry_forward.py frozen/scripts/research/
+          cd published
+          file=btc-entry-quartile-forward.json
+          script=../frozen/scripts/research/btc_entry_forward.py
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          publish() {
+            local before
+            before=$(git rev-parse HEAD)
+            git add --sparse -- "$file"
+            git diff --cached --quiet && return 0
+            git commit -m 'Record BTC confirmation quartile paper observation'
+            for attempt in 1 2 3 4; do
+              git push origin HEAD:paper-dashboard-data && return 0
+              git fetch origin paper-dashboard-data
+              git diff --quiet "$before" FETCH_HEAD -- "$file" || return 1
+              git rebase --onto FETCH_HEAD HEAD~1
+            done
+            return 1
+          }
+          if [[ ! -f "$file" ]]; then
+            test -z "$(git log -1 --format=%H -- "$file")" || exit 1
+            python "$script" "$file" announce
+            publish
+          fi
+          # Each observation proves what was already on the data branch before the intended start.
+          for attempt in 1 2 3; do
+            git fetch origin paper-dashboard-data
+            remote=$(git rev-parse FETCH_HEAD)
+            git diff --quiet "$remote" HEAD -- "$file" || exit 1
+            python "$script" "$file" confirm --remote "$remote"
+            publish
+            if python -c 'import json,sys; sys.exit(0 if json.load(open(sys.argv[1]))["proof"] else 1)' "$file"; then
+              break
+            fi
+          done
+          python -c 'import json,sys; assert json.load(open(sys.argv[1]))["proof"]' "$file"
+          python "$script" "$file" observe
+          publish
