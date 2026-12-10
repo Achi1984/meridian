@@ -1,5 +1,6 @@
 """Chronological offline BTC DCA learned gate using the rule comparison's paired fills."""
 import argparse
+from collections import Counter
 import hashlib
 import json
 import math
@@ -111,6 +112,7 @@ def evaluate(episodes, arm, model=None):
     cash = peak = equity = START_EQUITY
     drawdown = starter = adds = open_net = 0.
     trades, decisions = [], []
+    rule_refusals = Counter()
     open_count = unverified = 0
     last_exit = TEST_START
     for ep in episodes:
@@ -121,6 +123,9 @@ def evaluate(episodes, arm, model=None):
             raise ValueError('out-of-period holdout exit')
         last_exit = exit_at
         row = ep['arms'][arm]
+        request = row.get('request')
+        if request and request['status'] != 'filled':
+            rule_refusals[request['reason']] += 1
         add = checked_add(ep, arm)
         allow = False
         if add:
@@ -160,14 +165,16 @@ def evaluate(episodes, arm, model=None):
         else:
             trades.append(initial + incremental)
             cash = equity
+    winners = sorted((pnl for pnl in trades if pnl>0), reverse=True)[:2]
     return dict(entries=len(episodes), closed=len(trades), open=open_count, decisions=len(decisions),
                 approved=sum(x['decision']=='approve' for x in decisions),
+                ruleRefusals=dict(rule_refusals),
                 declined=sum(x['decision']=='decline' for x in decisions),
                 abstained=sum(x['decision'] not in ('approve','decline') for x in decisions),
                 fundingUnverifiedEpisodes=unverified, finalEquityUSDT=equity,
                 netUSDT=equity-START_EQUITY, realizedUSDT=cash-START_EQUITY, openUSDT=open_net,
                 maxDrawdownPct=100*drawdown, starterNetUSDT=starter, addNetUSDT=adds,
-                realizedWithoutBestTwoUSDT=math.fsum(sorted(trades)[:-2]) if len(trades)>2 else None,
+                realizedWithoutBestTwoUSDT=math.fsum(trades)-sum(winners),
                 decisionsJournal=decisions)
 
 
@@ -195,6 +202,16 @@ def run(path):
         return [dict(e, fundingVerified=e.get('fundingVerified', resolved))
                 for e in base['scenarios'][cost][str(year)]['episodes']]
     report = compare(period('normal',2024), period('normal',2025), period('doubleCosts',2025))
+    for scenario, source_key in [('standard','normal'), ('doubleCost','doubleCosts')]:
+        for arm in ('single', *ARMS):
+            source = base['scenarios'][source_key]['2025']['summary'][arm]
+            replay = report[scenario][arm]
+            for a, b in [(source['totalNet'],replay['netUSDT']),
+                         (100*source['maxDrawdown'],replay['maxDrawdownPct']),
+                         (source['realizedExcludingTwoBest'],replay['realizedWithoutBestTwoUSDT'])]:
+                if not math.isclose(a,b,abs_tol=1e-7,rel_tol=0.):
+                    raise ValueError(f'control replay differs for {arm} on {scenario}')
+    report['marketDataSha256'] = base['evidence']['inputSHA256']
     report['sourceSha256'] = hashlib.sha256(raw).hexdigest()
     report['initialPaperUSDT'] = START_EQUITY
     return report
