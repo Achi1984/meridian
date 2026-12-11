@@ -41,16 +41,15 @@ def occupants_before_entries(account, freshly_decided):
             if p['eventId'] not in freshly_decided}
 
 
-def record_divergences(study, events, fresh, excluded):
+def record_divergences(study, events, excluded):
     baseline, filtered = (study['accounts'][arm] for arm in ARMS)
+    fresh = {e['eventId'] for e in events}
     held = occupants_before_entries(baseline, fresh)
     held_filtered = occupants_before_entries(filtered, fresh)
     events_to_fills = [{p['eventId']: p for p in a['positions'].values()}
                        for a in (baseline, filtered)]
     for event in events:
         key = event['eventId']
-        if key not in fresh:
-            continue
         base = baseline['decisions'][key]
         treatment = filtered['decisions'][key]
         base_buy = base['status'] == 'paper_entry'
@@ -151,7 +150,10 @@ def update(study, events, now, fetch, current, advance, series=None):
                        and e['eventId'] not in baseline['decisions']),
                       key=lambda e:(e['detectedAt'],e['eventId']))
     # Multiple immutable scanner archives may contain the same event.
-    eligible = list({e['eventId']: e for e in eligible}.values())
+    unique = {}
+    for event in eligible:
+        unique.setdefault(event['eventId'], event)  # Existing runner keeps its first decision.
+    eligible = list(unique.values())
     shared = QuoteRound(fetch, current, now)
     passed = []
     for event in eligible:
@@ -164,8 +166,7 @@ def update(study, events, now, fetch, current, advance, series=None):
     for account, candidates in ((baseline,eligible),(filtered,passed)):
         shared.received = now
         advance(account, candidates, now, shared.book, shared.receipt_time, series)
-    fresh = {e['eventId'] for e in eligible}
-    record_divergences(study, eligible, fresh, excluded)
+    record_divergences(study, eligible, excluded)
     study['asOf'] = current()
     study['roundAt'] = now
     for account in study['accounts'].values():

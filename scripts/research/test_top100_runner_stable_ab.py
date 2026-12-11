@@ -1,11 +1,14 @@
 """Integration checks with the runner's actual depth, lot, fee and exit models."""
 import copy
+import json
 from collections import Counter
 from datetime import datetime, timezone
 from fractions import Fraction
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 
-from top100_runner_paper import advance
+from top100_runner_paper import advance, write_stable_ab
 from top100_runner_stable_ab import update
 
 
@@ -119,6 +122,27 @@ class StablePair(unittest.TestCase):
         self.assertEqual(closed['baselineStableHoldings'], row['baselineStableHoldings'])
         self.assertEqual(Fraction(closed['realizedNetUSDT']), expected)
         self.assertEqual(Fraction(later['attribution']['realizedReplacementNetUSDT']), expected)
+
+    def test_unavailable_or_expensive_depth_yields_no_replacement(self):
+        self.seed_full()
+        self.prices['DOGE-USDT'] = ('0.900', '1')
+        report = self.step(60_000, [breakout(6, 'dogecoin', 'DOGE', T+60_000)])
+        self.assertEqual(report['replacements'], [])
+        filtered = self.state['accounts']['excludeUsdStablecoins']
+        self.assertEqual(filtered['decisions']['6']['reason'], 'round_trip_cost_above_one_percent')
+        self.assertEqual(Fraction(filtered['cashUSDT']), 600)
+
+    def test_partial_or_mismatched_checkpoint_prevents_silent_restart(self):
+        with TemporaryDirectory() as path:
+            folder = Path(path)
+            checkpoint = folder / 'top100-runner-stable-ab-state.json'
+            report = folder / 'top100-runner-stable-ab.json'
+            checkpoint.write_text(json.dumps({'sourceRevision': 'source-a'}))
+            with self.assertRaisesRegex(ValueError, 'checkpoint'):
+                write_stable_ab(folder, [], {}, 'source-b')
+            report.write_text(json.dumps({'sourceRevision': 'other'}))
+            with self.assertRaisesRegex(ValueError, 'disagree'):
+                write_stable_ab(folder, [], {}, 'source-b')
 
     def test_peg_exit_before_candidate_does_not_create_replacement(self):
         self.seed_full()
