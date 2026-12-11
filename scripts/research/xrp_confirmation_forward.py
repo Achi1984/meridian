@@ -13,11 +13,11 @@ HALF_HOUR = 1_800_000
 MAX_FUNDING_GAP = 8 * 3_600_000
 
 
-def history(endpoint, begin, end, timestamp, **query):
+def history(endpoint, begin, end, timestamp, *, symbol=SYMBOL, **query):
     """Page backwards through the complete public interval [begin, end)."""
     cursor = end
     while cursor > begin:
-        rows = read(endpoint, instId=SYMBOL, after=cursor, limit=100, **query)
+        rows = read(endpoint, instId=symbol, after=cursor, limit=100, **query)
         if not rows:
             break
         oldest = min(timestamp(row) for row in rows)
@@ -29,15 +29,15 @@ def history(endpoint, begin, end, timestamp, **query):
         cursor = oldest
 
 
-def settled_funding(begin, end, expected):
+def settled_funding(begin, end, expected, *, symbol=SYMBOL):
     if begin >= end:
         return {}, expected
-    schedule = read("public/funding-rate", instId=SYMBOL)
+    schedule = read("public/funding-rate", instId=symbol)
     next_due = int(schedule[0]["fundingTime"])
     if next_due < end:
         raise ValueError("Current funding schedule has not advanced to the processed boundary")
     rows = history("public/funding-rate-history", begin - MAX_FUNDING_GAP, end,
-                   lambda row: int(row["fundingTime"]))
+                   lambda row: int(row["fundingTime"]), symbol=symbol)
     rates = {int(row["fundingTime"]): float(row["realizedRate"]) for row in rows}
     previous = [stamp for stamp in rates if stamp <= begin]
     if not previous:
@@ -58,7 +58,7 @@ def settled_funding(begin, end, expected):
     for stamp, rate in sorted(rates.items()):
         if stamp < begin:
             continue
-        marks = read("market/history-mark-price-candles", instId=SYMBOL, bar="1m",
+        marks = read("market/history-mark-price-candles", instId=symbol, bar="1m",
                      after=stamp + 60_000, limit=2)
         mark = next((float(r[1]) for r in marks if int(r[0]) == stamp and r[-1] == "1"), None)
         if mark is None or not math.isfinite(mark) or mark <= 0 or not math.isfinite(rate):

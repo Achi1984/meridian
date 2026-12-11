@@ -1,0 +1,66 @@
+name: BTC MACD 15m vs hourly EMA200 forward paper
+on:
+  schedule:
+    - cron: '3,18,33,48 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - scripts/research/macd_ema200*.py
+      - scripts/research/test_macd_ema200*.py
+      - scripts/research/xrp_confirmation_forward.py
+      - .github/workflows/btc-macd-ema200-forward.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: btc-macd-ema200-forward
+  cancel-in-progress: false
+
+jobs:
+  sample:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check paired entries, costs and market-data completeness
+        run: |
+          python -m unittest discover -s scripts/research -p 'test_macd_ema200*.py' -v
+          python -m unittest discover -s scripts/research -p 'test_xrp_confirmation_forward.py' -v
+      - name: Advance both paper accounts and publish checkpoint
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          branch=paper-dashboard-data
+          file=btc-macd-ema200-forward.json
+          api="repos/$GITHUB_REPOSITORY/contents/$file"
+          args=()
+          sha=""
+          if gh api -H 'Accept: application/vnd.github.raw+json' "$api?ref=$branch" > previous.json 2> error.log; then
+            sha=$(git hash-object previous.json)
+            args+=(--previous previous.json)
+          else
+            if ! grep -q 'HTTP 404' error.log; then cat error.log >&2; exit 1; fi
+            gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$branch" >/dev/null
+          fi
+          python scripts/research/macd_ema200_forward.py "${args[@]}" --output "$file" --summary summary.md
+          if ! cmp -s previous.json "$file"; then
+            jq -n --arg branch "$branch" --arg sha "$sha" --rawfile state "$file" \
+              '{branch:$branch,message:"Advance BTC MACD EMA200 paper comparison",content:($state|@base64)} + (if $sha=="" then {} else {sha:$sha} end)' \
+              | gh api -X PUT "$api" --input - >/dev/null
+          fi
+          cat summary.md >> "$GITHUB_STEP_SUMMARY"
+          echo "[Aktueller Paper-Stand]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$branch/$file)" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: btc-macd-ema200-paper
+          path: |
+            btc-macd-ema200-forward.json
+            summary.md
