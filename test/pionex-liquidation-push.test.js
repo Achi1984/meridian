@@ -9,7 +9,7 @@ const subscription = {
   endpoint: 'https://web.push.apple.com/example',
   keys: {auth: randomBytes(16).toString('base64url'), p256dh: recipient.generateKeys().toString('base64url')}
 };
-const alert = {kind: 'bot', id: 'a', distancePct: 9.95};
+const alert = {kind: 'bot', id: 'a', symbol: 'BTC_USDT', direction: 'LONG', markPrice: 100, liquidationPrice: 90.05, distancePct: 9.95};
 const now = Date.parse('2026-12-04T12:00:00Z');
 const monitor = {alerts: [alert], checkedAt: new Date(now).toISOString(), assessedKeys: ['bot:a'], coverageComplete: false};
 
@@ -60,7 +60,7 @@ test('encrypted generic push retries after transient failure, dedupes across ins
   let requests = 0;
   const send = async (target, payload, options) => {
     const req = webpush.generateRequestDetails(target, payload, options);
-    assert.deepEqual(JSON.parse(payload), {type:'liquidation-risk'});
+    assert.deepEqual(JSON.parse(payload), {type:'liquidation-risk', symbol:'BTC_USDT', direction:'LONG', markPrice:100, liquidationPrice:90.05, distancePct:9.95, thresholdPct:10, count:1});
     assert.equal(req.headers['Content-Encoding'], 'aes128gcm');
     assert.match(req.headers.Authorization, /^vapid /);
     if (++requests === 1) throw Object.assign(Error('upstream'), {statusCode:503});

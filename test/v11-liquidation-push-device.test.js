@@ -67,7 +67,7 @@ test('locked access sends no request; authentication is confined to the fixed ga
   });
   assert.equal(result.publicKey, 'key');
 });
-test('push displays generic text and clicking it opens only the fixed dashboard', async () => {
+test('push shows risk details, handles legacy payloads and opens the fixed dashboard', async () => {
   const {readFile} = await import('node:fs/promises');
   const {runInNewContext} = await import('node:vm');
   const events = new Map(), notifications = [], windows = [];
@@ -83,6 +83,14 @@ test('push displays generic text and clicking it opens only the fixed dashboard'
   await pending;
   assert.equal(notifications.length, 1);
   assert.doesNotMatch(JSON.stringify(notifications), /private-symbol|9999/);
+  const risk = {type: 'liquidation-risk', symbol: 'ETH_USDT', direction: 'SHORT',
+    markPrice: 100, liquidationPrice: 108, distancePct: 8, thresholdPct: 10, count: 2};
+  events.get('push')({data: {json: () => risk}, waitUntil: p => {pending = p;}});
+  await pending;
+  assert.equal(notifications[1][0], 'Pionex · ETH_USDT SHORT');
+  assert.match(notifications[1][1].body, /Liquidation 8 % · Warnschwelle < 10 %/);
+  assert.match(notifications[1][1].body, /Markpreis 100 · Liquidationskurs 108/);
+  assert.match(notifications[1][1].body, /Weitere neue Warnungen: 1/);
   let closed = false;
   events.get('notificationclick')({notification: {close: () => {closed = true;}}, waitUntil: p => {pending = p;}});
   await pending;
