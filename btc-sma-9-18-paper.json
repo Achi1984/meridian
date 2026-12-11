@@ -14,9 +14,14 @@
     "hold": {
       "usd": 1000,
       "btc": 0
+    },
+    "turtle2010": {
+      "usd": 1000,
+      "btc": 0
     }
   },
   "lastSessionUTC": null,
   "fills": [],
-  "daily": []
+  "daily": [],
+  "turtleSignal": "Start flat. At the UTC open following a completed signal day, buy all-in if its close strictly exceeded the highest high of the preceding 20 days, sell all if its close was strictly below the lowest low of the preceding 10 days, otherwise retain position. Exclude signal day from both channels."
 }
