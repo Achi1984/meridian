@@ -151,6 +151,26 @@ def advance(state, events, now, fetch=books, current=clock, series=None):
     state.update(cashUSDT=display(cash), asOf=current())
 
 
+def write_stable_ab(folder, events, series, revision):
+    from top100_runner_stable_ab import update
+
+    checkpoint = folder / "top100-runner-stable-ab-state.json"
+    report_path = folder / "top100-runner-stable-ab.json"
+    if checkpoint.exists() != report_path.exists():
+        raise ValueError("Incomplete Top-100 stablecoin comparison checkpoint/report pair")
+    state = {}
+    if checkpoint.exists():
+        state = json.loads(checkpoint.read_bytes())
+        previous_report = json.loads(report_path.read_bytes())
+        if not state.get("sourceRevision") or previous_report.get("sourceRevision") != state["sourceRevision"]:
+            raise ValueError("Top-100 stablecoin report and checkpoint disagree")
+    report = update(state, events, clock(), books, clock, advance, series)
+    state["sourceRevision"] = revision
+    report["sourceRevision"] = revision
+    checkpoint.write_text(json.dumps(state, allow_nan=False, sort_keys=True) + "\n")
+    report_path.write_text(json.dumps(report, allow_nan=False, indent=2) + "\n")
+
+
 def main(folder, revision):
     path = folder / "top100-runner-paper.json"
     now = clock()
@@ -192,6 +212,7 @@ def main(folder, revision):
     (folder/"top100-runner-audit.json").write_text(json.dumps(dict(build_report(state), runnerCoverage=coverage,
         quoteRetryShadow=retry_report(state["quoteRetryShadow"])), allow_nan=False)+"\n")
     path.write_text(json.dumps(state, allow_nan=False, sort_keys=True)+"\n")
+    write_stable_ab(folder, events, manifest["state"]["observations"]["series"], revision)
 
 
 if __name__ == "__main__":
