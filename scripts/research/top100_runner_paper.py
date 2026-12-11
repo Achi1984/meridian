@@ -120,7 +120,9 @@ def advance(state, events, now, fetch=books, current=clock, series=None):
                     stablecoinPositions=sum(asset_class(p["asset"]) == "usdStablecoin"
                                             for p in positions.values()))
                 raise Unavailable("portfolio_limit")
+            decision["entryProbeStarted"] = True
             spec, book = fetch(symbol)
+            decision["entryBookReturned"] = True
             received = current()
             probe = rehearse(symbol, spec, book, received, "100", FEE_BPS)
             if probe["bookTimeMs"] < detected:

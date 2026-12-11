@@ -56,3 +56,15 @@ class ComparisonTest(unittest.TestCase):
             self.assertEqual(s['summary'][arm]['netExBestAssetUSDT'], '0')
         step(T+3000,[e], [])
         self.assertTrue(all(a['closed']==1 for a in s['summary'].values()))
+
+class ScanCounts(unittest.TestCase):
+    def test_persistent_and_new_breakouts_are_distinct(self):
+        from top100_runner_breadth import scan_coverage
+        row = dict(id='algorand',rank=70,candidateStatus='market_verified',fresh=True,
+                   metrics=dict(priceUsd=1,volume24hUsd=0),emerging='watchlist_liquidity_unknown',
+                   intervals=dict(market=signal()['market']))
+        scan = dict(observedAt=iso(T),assets=[row])
+        counts = scan_coverage(scan, [signal(T-1)], {}, 'revision')
+        self.assertEqual((counts['freshPriceAnd24hVolume'],counts['breakoutCondition'],counts['newBreakoutEvents']), (1,1,0))
+        counts = scan_coverage(scan,[signal()],{str(T):dict(entryProbeStarted=True,status='skipped')},'revision')
+        self.assertEqual((counts['entryProbeStarted'],counts['entryBookReturned'],counts['paperEntries']), (1,0,0))

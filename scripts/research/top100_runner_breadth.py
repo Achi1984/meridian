@@ -98,6 +98,39 @@ def summarize(account):
                 observedMaxDrawdownUSDT=signed(drawdown), missingValuations=account.get('missingValuations',0))
 
 
+def scan_coverage(discovery, events, decisions, revision):
+    """Use the published scanner verdict; a persistent breakout can span many scans."""
+    at = millis(discovery['observedAt'])
+    rows = {a['id']: a for a in discovery['assets'] if 1 <= a['rank'] <= 100}
+    okx = {}
+    for asset, row in rows.items():
+        market = (row.get('intervals') or {}).get('market') or {}
+        if (row.get('candidateStatus') == 'market_verified' and market.get('exchange') == 'okx'
+                and market.get('quote') == 'USDT' and market.get('base')
+                and market.get('symbol') == market['base']+'-USDT'):
+            okx[asset] = row
+    fresh = set()
+    for asset, row in okx.items():
+        metrics = row.get('metrics') or {}
+        volume = metrics.get('volume24hUsd')
+        if (row.get('fresh') is True and positive(metrics.get('priceUsd'))
+                and (positive(volume) or type(volume) in (float, int) and volume == 0)):
+            fresh.add(asset)
+    matched = {e['eventId'] for e in events if e['id'] in okx and e['type']=='breakout'
+               and 1 <= e['rank'] <= 100 and millis(e['detectedAt']) == at}
+    selected = [decisions.get(key, {}) for key in matched]
+    return dict(observedAt=at, sourceRevision=revision, top100Observed=len(rows),
+                verifiedOkxUsdt=len(okx), freshPriceAnd24hVolume=len(fresh),
+                ruleEvaluated=sum(row.get('emerging') in ('not_observed','watchlist_liquidity_unknown')
+                                  for row in okx.values()),
+                breakoutCondition=sum(row.get('emerging')=='watchlist_liquidity_unknown' for row in okx.values()),
+                newBreakoutEvents=len(matched), originalDecisions=sum(bool(d) for d in selected),
+                entryProbeStarted=sum(d.get('entryProbeStarted') is True for d in selected),
+                entryBookReturned=sum(d.get('entryBookReturned') is True for d in selected),
+                executableQuote=sum('firstExecutableQuote' in d for d in selected),
+                paperEntries=sum(d.get('status')=='paper_entry' for d in selected))
+
+
 def update(study, discovery, series, events, revision, now, clock, fetch, advance):
     start = study.setdefault('startedAt', now)
     study.setdefault('rules', dict(initialCashUSDT='1000', minPeers=MIN_PEERS,
@@ -154,3 +187,8 @@ def update(study, discovery, series, events, revision, now, clock, fetch, advanc
     for acc in summaries.values():
         acc['asOf'] = end
     study.update(asOf=end, sourceRevision=revision, summary={k:summarize(a) for k,a in summaries.items()})
+    scans = study.setdefault('okxScanCoverage', [])
+    scan = scan_coverage(discovery, events, accounts['original']['decisions'], revision)
+    if not scans or scan['observedAt'] > scans[-1]['observedAt']:
+        scans.append(scan)
+        del scans[:-288]
