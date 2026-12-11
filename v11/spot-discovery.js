@@ -138,6 +138,25 @@ const sampleLabels = Object.freeze({
   unknown_prior_cooldown:'Frühere Sperrzeit unbekannt'
 });
 
+export function breadthEntryComparison(accounts) {
+  const original = accounts?.original?.decisions;
+  const filtered = accounts?.noUsdPegsAndBreadth?.decisions;
+  if (![original, filtered].every(book => book && typeof book === 'object' && !Array.isArray(book))) return null;
+  let entries = 0, rejected = 0, missing = 0;
+  for (const [id, decision] of Object.entries(original)) {
+    if (!decision || !['paper_entry','skipped'].includes(decision.status)) return null;
+    if (decision.status !== 'paper_entry') continue;
+    const match = filtered[id];
+    if (!match || match.asset !== decision.asset || match.detectedAt !== decision.detectedAt ||
+        !['paper_entry','skipped'].includes(match.status)) return null;
+    entries++;
+    if (match.status !== 'skipped') continue;
+    if (match.reason === 'no_majority') rejected++;
+    if (['no_contemporaneous_snapshot','insufficient_coverage'].includes(match.reason)) missing++;
+  }
+  return {entries,rejected,missing};
+}
+
 function mountTop100Comparison(section, add, fetchImpl, now) {
   const journal = 'https://raw.githubusercontent.com/Achi1984/meridian/paper-dashboard-data/top100-runner-breadth.json';
   const variants = [
@@ -181,6 +200,11 @@ function mountTop100Comparison(section, add, fetchImpl, now) {
           ' · Netto ohne besten Coin '+amount(a.complete ? a.netExBestAssetUSDT : null));
         if (!a.complete) add(row,'p','Bewertung unvollständig');
       }
+      const comparison = breadthEntryComparison(data.accounts);
+      add(list,'p',comparison ? 'Einstiege im Original: '+comparison.entries+
+        ' · Davon ohne Marktmehrheit ausgelassen: '+comparison.rejected+
+        ' · Wegen fehlender Marktbreitendaten ausgelassen: '+comparison.missing
+        : 'Vergleich der Einstiege nicht verfügbar.');
       status.textContent = 'Stand '+time.format(data.asOf)+' Wien'+(now()-data.asOf > 1800000 ? ' · veraltet' : '');
     } catch {
       list.replaceChildren();
