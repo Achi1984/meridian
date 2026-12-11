@@ -17,6 +17,44 @@ def capacity_class(decision):
     return 'capacityCauseUnverified'
 
 
+def sixth_slot(rows, started_at):
+    """Select one concurrent extra position using the incumbent's decision clock."""
+    occupied_until = 0
+    selected = []
+    skipped = Counter()
+    realized = Decimal(0)
+    open_net = Decimal(0)
+    closed = 0
+    for event_id, row in sorted(rows.items(), key=lambda item: (item[1]['baselineCheckedAt'], item[0])):
+        decision_at = row['baselineCheckedAt']
+        if decision_at < started_at or row['detectedAt'] < started_at:
+            continue
+        if occupied_until is None or decision_at < occupied_until:
+            skipped['occupied'] += 1
+            continue
+        if row['status'] not in ('open', 'closed'):
+            skipped[row['status']] += 1
+            continue
+        selected.append(event_id)
+        if row['status'] == 'closed':
+            trade = row['trade']
+            occupied_until = trade['exitAt']
+            realized += Decimal(trade['netPnlUSDT'])
+            closed += 1
+        else:
+            occupied_until = None
+            position = row['position']
+            quote = position.get('lastExitQuote') or {}
+            if ('netUSDT' in quote and quote.get('at', -1) >
+                    position.get('lastExitAttempt', {}).get('at', -1)):
+                open_net = Decimal(quote['netUSDT']) - Decimal(position['costUSDT'])
+            else:
+                open_net = None
+    return dict(startedAt=started_at, budgetPerTradeUSDT='100', selectedEventIds=selected,
+                closed=closed, open=len(selected)-closed, skipped=dict(skipped),
+                realizedNetUSDT=str(realized), lastObservedOpenNetUSDT=None if open_net is None else str(open_net))
+
+
 def track(study, baseline, events, now, fetch, current, advance, observe_exits):
     study.setdefault('startedAt', now)
     rows = study.setdefault('episodes', {})
@@ -94,4 +132,6 @@ def track(study, baseline, events, now, fetch, current, advance, observe_exits):
                      missedGainsUSDT=str(sum(wins,Decimal(0))) if closed else None,
                      avoidedLossesUSDT=str(-sum(losses,Decimal(0))) if closed else None,
                      hypotheticalNetUSDT=str(sum(closed,Decimal(0))) if closed else None))
+    started_at = study.get('sixthSlot', {}).get('startedAt', now)
+    study['sixthSlot'] = sixth_slot(rows, started_at)
     return study
