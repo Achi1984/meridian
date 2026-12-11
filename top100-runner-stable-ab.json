@@ -1,6 +1,6 @@
 {
   "startedAt": 1797012120369,
-  "asOf": 1797023543592,
+  "asOf": 1797023843927,
   "paperOnly": true,
   "initialCashUSDT": "1000",
   "slotsPerArm": 5,
@@ -45,19 +45,19 @@
       "marks": {
         "LTC-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797023543451,
-          "ageMs": 141,
+          "quoteAt": 1797023843801,
+          "ageMs": 126,
           "reason": null,
-          "netUSDT": "99.7544428968"
+          "netUSDT": "99.5872257014"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "-0.2455265432",
-      "liquidationEquityUSDT": "999.7544734568",
+      "unrealizedUSDT": "-0.4127437386",
+      "liquidationEquityUSDT": "999.5872562614",
       "closed": 0,
       "open": 1,
-      "netUSDT": "-0.2455265432",
+      "netUSDT": "-0.4127437386",
       "bestAsset": "litecoin",
       "netExBestAssetUSDT": "0",
       "observedMaxDrawdownUSDT": "0.4253105546",
@@ -69,19 +69,19 @@
       "marks": {
         "LTC-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797023543451,
-          "ageMs": 141,
+          "quoteAt": 1797023843801,
+          "ageMs": 126,
           "reason": null,
-          "netUSDT": "99.7544428968"
+          "netUSDT": "99.5872257014"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "-0.2455265432",
-      "liquidationEquityUSDT": "999.7544734568",
+      "unrealizedUSDT": "-0.4127437386",
+      "liquidationEquityUSDT": "999.5872562614",
       "closed": 0,
       "open": 1,
-      "netUSDT": "-0.2455265432",
+      "netUSDT": "-0.4127437386",
       "bestAsset": "litecoin",
       "netExBestAssetUSDT": "0",
       "observedMaxDrawdownUSDT": "0.4253105546",
@@ -105,5 +105,5 @@
     "otherFilteredOnlyCount": 0,
     "otherFilteredOnlyByReason": {}
   },
-  "sourceRevision": "5cc1304ccd9a3315f87014f57b1ed0bddbf8afe7"
+  "sourceRevision": "cc8c07c1d715211263fa5f9cd4460808b3f9203c"
 }
