@@ -10,6 +10,33 @@ from urllib.parse import urlencode
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
+def okx_breakout_diagnostics(rows):
+    names = ("rank", "relativeStrength", "price", "volume")
+    counts = dict.fromkeys(names, 0)
+    only = dict.fromkeys(names, 0)
+    evaluated = passed = eligible = 0
+    for row in rows:
+        market = row["intervals"].get("market") or {}
+        if (row["candidateStatus"] != "market_verified" or market.get("exchange") != "okx"
+                or market.get("quote") != "USDT" or not market.get("base")
+                or market.get("symbol") != market["base"]+"-USDT"):
+            continue
+        eligible += 1
+        checks = row.get("breakoutChecks")
+        if not checks or any(checks.get(name) is None for name in names):
+            continue
+        evaluated += 1
+        failed = [name for name in names if not checks[name]]
+        for name in failed:
+            counts[name] += 1
+        if len(failed) == 1:
+            only[failed[0]] += 1
+        if not failed:
+            passed += 1
+    return dict(eligible=eligible, evaluated=evaluated, incomplete=eligible-evaluated,
+                passed=passed, failedByCondition=counts, soleFailure=only)
+
+
 CG = "https://api.coingecko.com/api/v3"
 BINANCE = "https://api.binance.com/api/v3"
 PAGE_SIZE = 250
@@ -577,6 +604,7 @@ def build(rows, coverage, observations, state, now):
         emerging = "insufficient_history"
         renewed = "insufficient_history"
         breakout = False
+        checks = None
         prior_history = [h for h in history if h["date"] < day]
         if row_usable and len(prior_history) >= 2 and earlier and rank_movement is not None and relative is not None:
             previous_price = earlier.get("priceUsd")
@@ -584,7 +612,13 @@ def build(rows, coverage, observations, state, now):
                        and metrics["priceUsd"] is not None and metrics["priceUsd"] > previous_price else "not_observed")
             previous_volumes = [h["volume24hUsd"] for h in prior_history if h.get("volume24hUsd") is not None]
             if previous_volumes and metrics["volume24hUsd"] is not None:
-                breakout = renewed == "renewed_strength" and metrics["volume24hUsd"] > sum(previous_volumes)/len(previous_volumes)
+                above_volume = metrics["volume24hUsd"] > sum(previous_volumes)/len(previous_volumes)
+                breakout = renewed == "renewed_strength" and above_volume
+                if rank <= 100:
+                    checks = dict(rank=rank_movement > 0, relativeStrength=relative > 0,
+                                  price=(metrics["priceUsd"] > previous_price
+                                         if previous_price is not None and metrics["priceUsd"] is not None else None),
+                                  volume=above_volume)
                 emerging = "watchlist_liquidity_unknown" if breakout else "not_observed"
             else:
                 emerging = "volume_unavailable"
@@ -636,6 +670,7 @@ def build(rows, coverage, observations, state, now):
                        "persistenceDays": len(history), "fresh": fresh,
                        "wrapperIdentity": "unverified", "rankMovement": rank_movement,
                        "rankMovementReferenceAt": earlier.get("rankObservedAt") if earlier else None,
+                       **({"breakoutChecks": checks} if rank <= 100 else {}),
                        "emerging": emerging, "renewedStrength": renewed,
                        **({"classification": "neutral", "classificationReason": "liquidity_unavailable"} if breakout else {}),
                        "candidateStatus": "market_verified" if interval["status"] == "available" else "paper_unavailable"})
@@ -653,6 +688,7 @@ def build(rows, coverage, observations, state, now):
         keep = sorted(watchlist, key=lambda ident: (watchlist[ident]["lastDetectedAt"], ident), reverse=True)[:WATCHLIST_LIMIT]
         state["watchlist"] = {ident: watchlist[ident] for ident in keep}
     top = [a for a in output if a["rank"] <= 100]
+    coverage["top100OkxBreakout"] = okx_breakout_diagnostics(top)
     available = sum(a["intervals"]["status"] == "available" for a in top)
     by_band = {}
     for band in ("top100", "top500", "top1000"):
