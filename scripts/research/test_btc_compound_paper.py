@@ -4,6 +4,20 @@ import btc_compound_paper as model
 
 
 class CompoundTest(unittest.TestCase):
+    def test_hourly_giveback_uses_total_net_and_preserves_legacy_pairs(self):
+        pair = dict(hourlyGiveback={}, challengerRealizedNet=2., challengerOpenNet=3.)
+        model.measure_giveback(pair, 1, 8., True)
+        pair.update(challengerOpenNet=0.)
+        model.measure_giveback(pair, 2, -1., False)
+        result = pair["hourlyGiveback"]
+        self.assertEqual(result["control"]["profitGivenBackUSDT"], 8.)
+        self.assertEqual(result["challenger"]["profitGivenBackUSDT"], 3.)
+        self.assertEqual(result["challenger"]["peakBar"], 1)
+        self.assertFalse(result["fundingVerified"])
+        legacy = {}
+        model.measure_giveback(legacy, 2, 1., True)
+        self.assertEqual(legacy, {})
+
     def test_short_sizing_pairs_use_shared_fills_and_separate_funding_coverage(self):
         def trade(compound, fixed, missing):
             return {"net": {"compound": compound, "fixed": fixed},
