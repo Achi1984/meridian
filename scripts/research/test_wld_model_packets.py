@@ -1,7 +1,7 @@
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
-from wld_model_packets import ADMISSION_CLOSE, HALF_HOUR, publish
+from wld_model_packets import Archive, ADMISSION_CLOSE, HALF_HOUR, publish
 
 
 class MemoryArchive:
@@ -44,3 +44,13 @@ class Packets(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "revision"):
             publish(archive, ADMISSION_CLOSE)
         self.assertNotIn("latest.json", archive.files)
+
+    @patch("wld_model_packets.time.sleep")
+    @patch("wld_model_packets.subprocess.run")
+    def test_unrelated_branch_conflict_retries_same_file_precondition(self, call, sleep):
+        archive = Archive("test/repo")
+        call.side_effect = [Mock(returncode=1, stderr=b"HTTP 409"),
+                            Mock(returncode=1, stderr="HTTP 404"), Mock(returncode=0)]
+        archive.put("123.json", {"signalClose": 123})
+        self.assertEqual(call.call_args_list[0], call.call_args_list[2])
+        sleep.assert_called_once_with(1)

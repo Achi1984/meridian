@@ -45,8 +45,21 @@ class Archive:
                     content=base64.b64encode(encode(value) + b"\n").decode())
         if prior_sha is not None:
             data["sha"] = prior_sha
-        subprocess.run(["gh", "api", "-X", "PUT", f"{self.api}/{name}", "--input", "-"],
-                       input=encode(data), stdout=subprocess.DEVNULL, check=True)
+        # Multiple paper producers commit to this branch. GitHub may reject
+        # a write when another file advances HEAD during the Contents API call.
+        for attempt in range(5):
+            result = subprocess.run(["gh", "api", "-X", "PUT", f"{self.api}/{name}", "--input", "-"],
+                                    input=encode(data), stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+            if result.returncode == 0:
+                return
+            if b"HTTP 409" not in result.stderr or attempt == 4:
+                raise RuntimeError(result.stderr.decode())
+            current, current_sha = self.get(name)
+            if current == value:
+                return
+            if current_sha != prior_sha:
+                raise ValueError(f"WLD archive file changed during publication: {name}")
+            time.sleep(2 ** attempt)
 
 
 def publish(archive, now):
