@@ -8,6 +8,7 @@ on:
     paths:
       - scripts/research/wld_breakout_forward*.py
       - scripts/research/test_wld_breakout_forward*.py
+      - scripts/research/*wld_model_packets.py
       - .github/workflows/wld-breakout-forward.yml
 
 permissions:
@@ -18,6 +19,22 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  publish-model-packets:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python -m unittest discover -s scripts/research -p 'test_wld_model_packets.py' -v
+      - name: Publish confirmed WLD candles for the paired models
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/research/wld_model_packets.py
+
   sample:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
