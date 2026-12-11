@@ -239,6 +239,19 @@ def short_exit_leg(pair, quantity, raw_price, t, observed, reason):
     pair["remainingQty"] -= quantity
 
 
+def measure_giveback(pair, t, control_net, funding_complete):
+    metrics = pair.get("hourlyGiveback")
+    if metrics is None:
+        return
+    metrics["fundingVerified"] = funding_complete
+    challenger_net = pair["challengerRealizedNet"] + pair["challengerOpenNet"]
+    for name, net in (("control", control_net), ("challenger", challenger_net)):
+        arm = metrics.setdefault(name, {"peakProfitUSDT": 0., "peakBar": None})
+        if net > arm["peakProfitUSDT"]:
+            arm.update(peakProfitUSDT=net, peakBar=t)
+        arm.update(netUSDT=net, profitGivenBackUSDT=arm["peakProfitUSDT"]-max(0., net))
+
+
 def compare_short_exit(study, bot, opened, history, t, rate, known, observed):
     """Shadow each new primary short at the same size, including same-bar stops."""
     if t < study["start"]:
@@ -254,6 +267,8 @@ def compare_short_exit(study, bot, opened, history, t, rate, known, observed):
             "qty": qty, "remainingQty": qty, "fundingPerBTC": 0.,
             "unverifiedFundingHours": [], "targetClose": 2 * opened["entry"] - opened["stop"],
             "partialPending": False, "triggerBar": None, "legs": []}
+        if t >= study.get("givebackStartBar", float("inf")):
+            pair["hourlyGiveback"] = {}
     if pair is None:
         return
     o, high, _, close = history[t]
@@ -290,6 +305,7 @@ def compare_short_exit(study, bot, opened, history, t, rate, known, observed):
         pair["fundingCompleteSoFar"] = not (pair["unverifiedFundingHours"]
                                              or bot["position"]["unverifiedFundingHours"])
         pair["controlOpenNet"] = bot["compound"]["equity"] - bot["compound"]["balance"]
+        measure_giveback(pair, t, pair["controlOpenNet"], pair["fundingCompleteSoFar"])
         return
     control = bot["trades"][-1]
     if control["entryBar"] != pair["entryBar"] or pair["remainingQty"] != 0:
@@ -299,6 +315,7 @@ def compare_short_exit(study, bot, opened, history, t, rate, known, observed):
     pair["control"].update({field: control[field]["compound"] for field in ("fees", "funding", "net")})
     pair["control"]["unverifiedFundingHours"] = control["unverifiedFundingHours"]
     complete = not pair["unverifiedFundingHours"] and not control["unverifiedFundingHours"]
+    measure_giveback(pair, t, pair["control"]["net"], complete)
     pair["fundingComplete"] = complete
     pair["pairedNetDifference"] = (pair["challengerRealizedNet"] - pair["control"]["net"]
                                    if complete else None)
@@ -348,6 +365,7 @@ def main():
             name: cohort(start)["bots"]["Long"] for name in ("control", "protected")})
     if "shortExitComparison" not in report:
         report["shortExitComparison"] = new_short_exit_study(now)
+    report["shortExitComparison"].setdefault("givebackStartBar", ((now+HOUR-1)//HOUR)*HOUR)
     study = report["longStopComparison"]
     for t in range(first,end,HOUR):
         for side,sign in (("Long",1),("Short",-1)):
