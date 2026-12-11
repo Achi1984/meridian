@@ -1,0 +1,31 @@
+name: Solana Graduated Paper
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/solana-graduated-paper.yml', 'scripts/research/graduated.mjs']
+  schedule:
+    - cron: '1 * * * *'
+permissions:
+  contents: read
+concurrency:
+  group: graduated-paper-${{ github.run_id }}
+  cancel-in-progress: false
+jobs:
+  observe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 96
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/research/graduated.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: graduated-paper-${{ github.run_id }}-${{ github.run_attempt }}
+          path: graduated.jsonl
+          if-no-files-found: error
