@@ -1,6 +1,6 @@
 {
   "startedAt": 1797012120369,
-  "asOf": 1797022657982,
+  "asOf": 1797022948284,
   "paperOnly": true,
   "initialCashUSDT": "1000",
   "slotsPerArm": 5,
@@ -44,9 +44,9 @@
       "realizedUSDT": "0",
       "marks": {
         "LTC-USDT": {
-          "source": "entry_round_trip",
-          "quoteAt": 1797022657856,
-          "ageMs": 126,
+          "source": "full_size_exit",
+          "quoteAt": 1797022948152,
+          "ageMs": 132,
           "reason": null,
           "netUSDT": "99.5746588854"
         }
@@ -68,9 +68,9 @@
       "realizedUSDT": "0",
       "marks": {
         "LTC-USDT": {
-          "source": "entry_round_trip",
-          "quoteAt": 1797022657856,
-          "ageMs": 126,
+          "source": "full_size_exit",
+          "quoteAt": 1797022948152,
+          "ageMs": 132,
           "reason": null,
           "netUSDT": "99.5746588854"
         }
@@ -105,5 +105,5 @@
     "otherFilteredOnlyCount": 0,
     "otherFilteredOnlyByReason": {}
   },
-  "sourceRevision": "a007520afe27759f5aed7db922c93bac00a70387"
+  "sourceRevision": "7b46da4e5ed1670c259be78ad9b3e6b9b150928c"
 }
