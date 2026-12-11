@@ -36,6 +36,19 @@ class Sources:
 
 
 class ScanMarketsTest(unittest.TestCase):
+    def test_breakout_multi_failure_and_missing_are_distinct(self):
+        from spot_discovery import okx_breakout_diagnostics
+        market = dict(exchange='okx', base='TEST', quote='USDT', symbol='TEST-USDT')
+        row = dict(candidateStatus='market_verified', intervals=dict(market=market))
+        checks = dict(rank=True, relativeStrength=True, price=True, volume=True)
+        result = okx_breakout_diagnostics([dict(row, breakoutChecks=c) for c in
+            (checks, dict(checks, rank=False), dict(checks, rank=False, volume=False),
+             dict(checks, price=None))])
+        self.assertEqual((result['passed'],result['evaluated'],result['incomplete']), (1,3,1))
+        self.assertEqual(result['failedByCondition']['rank'],2)
+        self.assertEqual(result['soleFailure']['rank'],1)
+        self.assertEqual(result['soleFailure']['volume'],0)
+
     def test_requires_fresh_both_sides_identity_and_current_active_instrument(self):
         for changed in [dict(coin_id='namesake'),dict(target_coin_id='usd-coin'),
                         dict(is_stale=True),dict(is_anomaly=True),dict(market={'identifier':'okex'})]:
