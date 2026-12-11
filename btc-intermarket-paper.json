@@ -119,20 +119,85 @@
         "bidQty": 0.2443
       },
       "qty": 0.002048630839952705,
-      "exitDue": 1796968800
+      "exitDue": 1796968800,
+      "net": -3.980050998555839,
+      "exit": {
+        "exchangeAt": 1796971921.755,
+        "receivedAt": 1796971921.8381891,
+        "ask": 46931.4,
+        "askQty": 0.0213077,
+        "bid": 46931.3,
+        "bidQty": 0.61131719
+      },
+      "delaySeconds": 3121.755000114441
+    },
+    "2026-12-11": {
+      "signal": {
+        "through": 1796947200,
+        "closes": [
+          50435.5,
+          46920.3
+        ],
+        "long": false
+      },
+      "context": {
+        "source": "Yahoo ETF adjusted closes",
+        "sessions": [
+          "2026-12-09",
+          "2026-12-10"
+        ],
+        "readings": {
+          "SPY": {
+            "closes": [
+              724.75,
+              703.5
+            ],
+            "return": -0.029320455329423956
+          },
+          "GLD": {
+            "closes": [
+              352.7099914550781,
+              338.1400146484375
+            ],
+            "return": -0.041308659123982516
+          },
+          "SLV": {
+            "closes": [
+              42.5099983215332,
+              39.27000045776367
+            ],
+            "return": -0.07621731337797599
+          },
+          "UUP": {
+            "closes": [
+              29.920000076293945,
+              30.270000457763672
+            ],
+            "return": 0.011697873682394722
+          }
+        },
+        "errors": {},
+        "allow": false,
+        "votes": [
+          false,
+          false,
+          false
+        ]
+      },
+      "decisionAt": 1796971922.6980052
     }
   },
   "failures": [],
-  "lastCheckedAt": 1796899249.335034,
+  "lastCheckedAt": 1796971922.6980078,
   "summary": {
-    "decisions": 2,
-    "closedBaseline": 0,
-    "paired": 0,
+    "decisions": 3,
+    "closedBaseline": 1,
+    "paired": 1,
     "closedContextUnknown": 0,
-    "open": 1,
-    "baselineAllNet": 0,
-    "pairedBaselineNet": 0,
-    "pairedFilterNet": 0,
+    "open": 0,
+    "baselineAllNet": -3.980050998555839,
+    "pairedBaselineNet": -3.980050998555839,
+    "pairedFilterNet": -3.980050998555839,
     "filteredOut": 0
   }
 }
