@@ -1,0 +1,59 @@
+name: XRP 30m vs 4h forward paper
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - scripts/research/xrp_confirmation*.py
+      - .github/workflows/xrp-confirmation-forward.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: xrp-confirmation-forward
+  cancel-in-progress: false
+
+jobs:
+  sample:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check paired entries, costs and market-data completeness
+        run: python -m unittest discover -s scripts/research -p 'test_xrp_confirmation*.py' -v
+      - name: Advance both paper accounts and publish checkpoint
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          branch=paper-dashboard-data
+          file=xrp-confirmation-forward.json
+          api="repos/$GITHUB_REPOSITORY/contents/$file"
+          args=()
+          sha=""
+          if gh api -H 'Accept: application/vnd.github.raw+json' "$api?ref=$branch" > previous.json 2> error.log; then
+            sha=$(git hash-object previous.json)
+            args+=(--previous previous.json)
+          else
+            if ! grep -q 'HTTP 404' error.log; then cat error.log >&2; exit 1; fi
+            gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$branch" >/dev/null
+          fi
+          python scripts/research/xrp_confirmation_forward.py "${args[@]}" --output "$file"
+          if ! cmp -s previous.json "$file"; then
+            jq -n --arg branch "$branch" --arg sha "$sha" --rawfile state "$file" \
+              '{branch:$branch,message:"Advance XRP confirmation paper comparison",content:($state|@base64)} + (if $sha=="" then {} else {sha:$sha} end)' \
+              | gh api -X PUT "$api" --input - >/dev/null
+          fi
+          jq '{instrument, next_ms, accounts: (.accounts | map_values({equity, drawdown_pct}))}' "$file" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xrp-confirmation-paper
+          path: xrp-confirmation-forward.json
