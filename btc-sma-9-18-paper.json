@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "instrument": "Bitstamp BTC/USD spot",
+  "firstSessionUTC": "2026-12-12",
+  "signal": "At each UTC daily open, long if the simple mean of the 9 preceding completed daily closes exceeds the mean of the 18 preceding completed daily closes; cash otherwise.",
+  "benchmark": "Buy once at the same first session open and hold.",
+  "costPerSide": 0.0008,
+  "valuation": "USD cash + BTC * closing price * (1-costPerSide)",
+  "accounts": {
+    "sma918": {
+      "usd": 1000,
+      "btc": 0
+    },
+    "hold": {
+      "usd": 1000,
+      "btc": 0
+    }
+  },
+  "lastSessionUTC": null,
+  "fills": [],
+  "daily": []
+}
