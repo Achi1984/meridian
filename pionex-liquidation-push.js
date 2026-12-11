@@ -136,7 +136,14 @@ async function deliverDevice(pool, key, monitor, keys, send, now) {
       const subscription = normalizeSubscription(device.subscription);
       if (!subscription) throw Error('push_subscription_invalid');
       try {
-        await send(subscription, '{"type":"liquidation-risk"}', {
+        const newlyTriggered = monitor.alerts.filter(alert => {
+          const id = alert.kind + ':' + alert.id;
+          return plan.active.has(id) && !plan.delivered.has(id);
+        }).sort((a, b) => a.distancePct - b.distancePct);
+        const {symbol, direction, markPrice, liquidationPrice, distancePct} = newlyTriggered[0];
+        const payload = {type: 'liquidation-risk', symbol, direction, markPrice, liquidationPrice,
+          distancePct, thresholdPct: monitor.thresholdPct ?? 10, count: newlyTriggered.length};
+        await send(subscription, JSON.stringify(payload), {
           vapidDetails: {subject: SUBJECT, publicKey: keys.publicKey, privateKey: keys.privateKey},
           TTL: 900, urgency: 'high', topic: 'meridian-liquidation', timeout: 5000
         });
