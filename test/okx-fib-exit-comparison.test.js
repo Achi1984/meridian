@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {fib15mFillComparison, createFibComparison, latestMatchedFibExit} from '../v11/okx-demo-report.js';
+import {fib15mFillComparison, createFibComparison, createGridComparison, latestMatchedFibExit} from '../v11/okx-demo-report.js';
 
 const demoTrade=(frame,bar,side,exit,id)=>({
   id,frame,bar,side,state:'closed',exit,afterFees:'0',demoNetUSDC:'0'
@@ -47,6 +47,9 @@ test('Fib exit pairs stay unknown when either closed identity or exit price is i
 test('Fibonacci card renders the latest matched closed exits despite a newer open signal',async t=>{
   class Element {
     children=[];
+    classList={add:()=>{}};
+    prepend(...items){this.children.unshift(...items);}
+    addEventListener(name,fn){this[name]=fn;}
     dataset={};
     style={};
     isConnected=true;
@@ -56,7 +59,7 @@ test('Fibonacci card renders the latest matched closed exits despite a newer ope
     set textContent(value){this.children=[String(value)];}
     getClientRects(){return[{}];}
     querySelectorAll(){return[];}
-    querySelector(){return null;}
+    querySelector(selector){return this.children.find(x => x?.className === selector.slice(1)) || null;}
     contains(){return false;}
     dispatchEvent(){return true;}
   }
@@ -97,6 +100,17 @@ test('Fibonacci card renders the latest matched closed exits despite a newer ope
   const card=createFibComparison();
   await new Promise(resolve=>setImmediate(resolve));
   const text=card.textContent.replaceAll('\u00a0',' ');
+  assert.match(text,/Fib 15 min · Nettovergleich/);
+  const focused=createFibComparison(new Element());
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.match(focused.textContent,/Belastungstest/);
+  const account={equity:1000,fills:0};
+  globalThis.fetch=async()=>({ok:true,json:async()=>({accounts:{fixed:account,adaptive:account,model:account},asOf:Date.now(),bars:2})});
+  const grid=createGridComparison();
+  grid.open=true;
+  await grid.toggle();
+  assert.match(grid.textContent,/bewertete Viertelstunden/);
+  assert.doesNotMatch(grid.textContent,/Nettovergleich/);
   assert.match(text,/Paper-Ausstieg 61[ ]821,4 USD · bestätigter OKX-Demo-Fill 59[ ]592 USD/);
   assert.match(text,/Differenz -\d+,\d+ Basispunkte \(ungünstiger\)/);
   assert.match(text,/Paper-Ausstieg 59[ ]248,4 USD · bestätigter OKX-Demo-Fill 58[ ]774 USD/);
