@@ -185,16 +185,81 @@
         ]
       },
       "decisionAt": 1796971922.6980052
+    },
+    "2026-12-12": {
+      "signal": {
+        "through": 1797033600,
+        "closes": [
+          46920.3,
+          46966.4
+        ],
+        "long": true
+      },
+      "context": {
+        "source": "Yahoo ETF adjusted closes",
+        "sessions": [
+          "2026-12-10",
+          "2026-12-11"
+        ],
+        "readings": {
+          "SPY": {
+            "closes": [
+              703.5,
+              705.2899780273438
+            ],
+            "return": 0.002544389520033663
+          },
+          "GLD": {
+            "closes": [
+              338.1400146484375,
+              340.7900085449219
+            ],
+            "return": 0.00783697220584667
+          },
+          "SLV": {
+            "closes": [
+              39.27000045776367,
+              39.31999969482422
+            ],
+            "return": 0.0012732171244642654
+          },
+          "UUP": {
+            "closes": [
+              30.270000457763672,
+              30.170000076293945
+            ],
+            "return": -0.003303613477286138
+          }
+        },
+        "errors": {},
+        "allow": true,
+        "votes": [
+          true,
+          true,
+          false
+        ]
+      },
+      "decisionAt": 1797058153.5349057,
+      "entry": {
+        "exchangeAt": 1797058153.655,
+        "receivedAt": 1797058153.7090056,
+        "ask": 47566.3,
+        "askQty": 0.18963968,
+        "bid": 47566.2,
+        "bidQty": 0.26706606
+      },
+      "qty": 0.002099598641442416,
+      "exitDue": 1797141600
     }
   },
   "failures": [],
-  "lastCheckedAt": 1796985591.1998127,
+  "lastCheckedAt": 1797058153.7090337,
   "summary": {
-    "decisions": 3,
+    "decisions": 4,
     "closedBaseline": 1,
     "paired": 1,
     "closedContextUnknown": 0,
-    "open": 0,
+    "open": 1,
     "baselineAllNet": -3.980050998555839,
     "pairedBaselineNet": -3.980050998555839,
     "pairedFilterNet": -3.980050998555839,
