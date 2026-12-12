@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {createFibComparison, latestMatchedFibExit} from '../v11/okx-demo-report.js';
+import {fib15mFillComparison, createFibComparison, latestMatchedFibExit} from '../v11/okx-demo-report.js';
 
 const demoTrade=(frame,bar,side,exit,id)=>({
   id,frame,bar,side,state:'closed',exit,afterFees:'0',demoNetUSDC:'0'
@@ -103,4 +103,23 @@ test('Fibonacci card renders the latest matched closed exits despite a newer ope
   assert.match(text,/Paper-Ausstieg · noch offen/);
   assert.match(text,/kein gemessener Trigger-\/Slippagegrund/);
   assert.doesNotMatch(text,/Paper-Ausstieg 59[ ]296,9 USD/);
+});
+
+test('Fib 15m totals recompute on close and wait for complete, unique evidence', () => {
+  const paper = {frame:'15m', bar:1, side:'sell', state:'closed', net:'0.3'};
+  const demo = {...paper, state:'filled', fill:100, exit:80, target:90, grossUSDC:0.2,
+    demoNetUSDC:0.18, entryFeeUSDC:-0.01, exitFeeUSDC:-0.008, fundingUSDC:-0.002,
+    okxExitTrigger:{state:'effective', actualSide:'tp'}};
+  const report = {paper:[paper], demo:[demo], valuation:{sizeBTC:0.01, feeRate:0.01}};
+  assert.equal(fib15mFillComparison(report).pairs, 0);
+  demo.state = 'closed';
+  const result = fib15mFillComparison(report);
+  assert.equal(result.pairs, 1);
+  assert.equal(result.paper, 0.3);
+  assert.equal(result.demo, 0.18);
+  assert.ok(Math.abs(result.stress - 0.079) < 1e-12);
+  for (const damaged of [{fundingUSDC:null}, {okxExitTrigger:null}, {grossUSDC:' '}]) {
+    assert.equal(fib15mFillComparison({...report, demo:[{...demo, ...damaged}]}).pairs, 0);
+  }
+  assert.equal(fib15mFillComparison({...report, demo:[demo, demo]}).pairs, 0);
 });
