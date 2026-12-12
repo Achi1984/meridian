@@ -378,7 +378,7 @@ export function createGridComparison() {
       const stamp=document.createElement('small');
       const phase={planned:'Geplant',running:'Im Test',final:'Beendet'}[data.phase];
       stamp.textContent=(phase?phase+' · ':'')+'Stand '+new Date(data.asOf).toLocaleString('de-AT',{timeZone:'Europe/Vienna'})+' Wien · '+data.bars+' bewertete Viertelstunden';
-      body.replaceChildren(rows[0],renderFibFillComparison(report),...rows.slice(1),stamp);
+      body.replaceChildren(...rows,stamp);
     } catch {body.textContent='Grid-Bericht derzeit nicht abrufbar.';}
   });
   return card;
@@ -752,7 +752,7 @@ export function createFibComparison(archiveCard) {
         body.replaceChildren(rows[0],renderFibFillComparison(report));
         archiveBody.replaceChildren(...rows.slice(1));
       }else{
-        body.replaceChildren(...rows,stamp);
+        body.replaceChildren(rows[0],renderFibFillComparison(report),...rows.slice(1),stamp);
       }
       const openFrames=new Set([...report.demo.filter(t=>t.state==='filled'),
         ...report.paper.filter(t=>t.state==='open')].map(t=>t.frame));
