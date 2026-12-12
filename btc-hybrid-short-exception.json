@@ -4,9 +4,9 @@
   "announcedAt": 1796805338473,
   "start": 1797066000000,
   "end": 1799485200000,
-  "through": 1797091200000,
+  "through": 1797094800000,
   "phase": "forward",
-  "asOf": 1797093019832,
+  "asOf": 1797096440971,
   "publication": {
     "announcementVersion": "43725c4f75a5f0e4f4bd0818630f57a5e267d197d7e8af70010fab83cd5ac61f",
     "remoteCommit": "e816f61a04d367f72713a06bd087822afc0cebea",
@@ -297,6 +297,10 @@
     [
       1797093019830,
       1797120000000
+    ],
+    [
+      1797096440970,
+      1797120000000
     ]
   ],
   "scheduleErrors": [],
@@ -503,6 +507,35 @@
           "fundingVerified": true
         }
       }
+    },
+    {
+      "hour": 1797091200000,
+      "through": 1797094800000,
+      "observedAt": 1797096440970,
+      "accounts": {
+        "control": {
+          "realizedNet": 0.0,
+          "openNet": 0.0,
+          "totalNet": 0.0,
+          "maxDrawdown": 0.0,
+          "closed": 0,
+          "openSide": 0,
+          "closedTradesWithUnverifiedFunding": 0,
+          "openUnverifiedFundingHours": [],
+          "fundingVerified": true
+        },
+        "exception": {
+          "realizedNet": 0.0,
+          "openNet": 0.0,
+          "totalNet": 0.0,
+          "maxDrawdown": 0.0,
+          "closed": 0,
+          "openSide": 0,
+          "closedTradesWithUnverifiedFunding": 0,
+          "openUnverifiedFundingHours": [],
+          "fundingVerified": true
+        }
+      }
     }
   ],
   "dataBatches": [
@@ -554,6 +587,15 @@
       "observedAt": 1797093019830,
       "sha256": "5f39e7d84552cdd64289f0506ec9a5b6f4722b902efe73effeaf4444983f134a",
       "fundingReceipts": {}
+    },
+    {
+      "from": 1797091200000,
+      "through": 1797094800000,
+      "observedAt": 1797096440970,
+      "sha256": "28e64acb1da1988f0ee75ceea0f0d687b77bbae8510c5ec4cabdcec52ecba643",
+      "fundingReceipts": {
+        "1797091200000": 6.5569682958e-06
+      }
     }
   ],
   "announcementVersion": "43725c4f75a5f0e4f4bd0818630f57a5e267d197d7e8af70010fab83cd5ac61f",
