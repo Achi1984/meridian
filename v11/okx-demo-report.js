@@ -378,10 +378,83 @@ export function createGridComparison() {
       const stamp=document.createElement('small');
       const phase={planned:'Geplant',running:'Im Test',final:'Beendet'}[data.phase];
       stamp.textContent=(phase?phase+' · ':'')+'Stand '+new Date(data.asOf).toLocaleString('de-AT',{timeZone:'Europe/Vienna'})+' Wien · '+data.bars+' bewertete Viertelstunden';
-      body.replaceChildren(...rows,stamp);
+      body.replaceChildren(rows[0],renderFibFillComparison(report),...rows.slice(1),stamp);
     } catch {body.textContent='Grid-Bericht derzeit nicht abrufbar.';}
   });
   return card;
+}
+
+// These two historical OKX orders predate the journal's trigger-side field.
+const reconstructedExits = new Map([
+  ['15m|1796001300000|sell', ['4144107363115319296','sl']],
+  ['15m|1796079600000|buy', ['4146680527380922368','tp']]
+]);
+
+export function fib15mFillComparison(report) {
+  const papers = report.paper.filter(t => t.frame === '15m');
+  const demos = report.demo.filter(t => t.frame === '15m');
+  const closed = demos.filter(t => t.state === 'closed');
+  const totals = {closed: closed.length, pairs: 0, paper: 0, demo: 0, stress: 0};
+  const known = value => (typeof value === 'number' || typeof value === 'string' && value.trim() !== '') &&
+    Number.isFinite(Number(value));
+  for (const trade of closed) {
+    const key = fibTradeIdentity(trade, '15m');
+    const paper = matchFibDemo(trade, papers);
+    if (!key || matchFibDemo(trade, demos) !== trade || paper?.state !== 'closed') continue;
+    const trigger = trade.okxExitTrigger;
+    const legacy = reconstructedExits.get(key);
+    const side = trigger?.state === 'effective' ? trigger.actualSide : undefined;
+    const exitType = side || (!trigger && legacy?.[0] === trade.exitOrder ? legacy?.[1] : undefined);
+    if (exitType !== 'tp' && exitType !== 'sl') continue;
+    const level = positivePrice(exitType === 'tp' ? trade.target : trade.stop);
+    const exit = positivePrice(trade.exit);
+    const entry = positivePrice(trade.fill);
+    const size = positivePrice(report.valuation?.sizeBTC);
+    const rate = report.valuation?.feeRate;
+    if (!level || !exit || !entry || !size || !known(rate) || Number(rate) < 0 ||
+        ![paper.net, trade.demoNetUSDC, trade.entryFeeUSDC, trade.exitFeeUSDC,
+          trade.grossUSDC, trade.fundingUSDC].every(known)) continue;
+    const direction = trade.side === 'buy' ? 1 : -1;
+    // A changed lot size cannot safely be applied to an older fill.
+    if (Math.abs(direction * (exit - entry) * size - Number(trade.grossUSDC)) > 1e-8) continue;
+    const stressedExit = direction === 1 ? Math.min(exit, level) : Math.max(exit, level);
+    totals.paper += Number(paper.net);
+    totals.demo += Number(trade.demoNetUSDC);
+    totals.stress += direction * (stressedExit - entry) * size + Number(trade.entryFeeUSDC)
+      - stressedExit * size * Number(rate) + Number(trade.fundingUSDC);
+    totals.pairs++;
+  }
+  return totals;
+}
+
+function renderFibFillComparison(report) {
+  const result = fib15mFillComparison(report);
+  const panel = document.createElement('section');
+  panel.className = 'fib-fill-comparison';
+  const heading = document.createElement('strong');
+  heading.textContent = 'Fib 15 min · Nettovergleich';
+  const coverage = document.createElement('small');
+  coverage.textContent = result.pairs + ' von ' + result.closed + ' geschlossenen Demo-Trades vergleichbar';
+  const grid = document.createElement('div');
+  grid.className = 'fib-fill-grid';
+  for (const [label, value, currency] of [
+    ['Paper', result.paper, 'USD'], ['OKX-Demo', result.demo, 'USDC'], ['Belastungstest', result.stress, 'USDC']
+  ]) {
+    const metric = document.createElement('div');
+    const caption = document.createElement('small');
+    caption.textContent = label;
+    const total = document.createElement('strong');
+    total.textContent = result.pairs ? value.toLocaleString('de-AT', {
+      minimumFractionDigits: 5, maximumFractionDigits: 5, signDisplay: 'exceptZero'
+    }) + ' ' + currency : '—';
+    total.className = value > 0 ? 'paper-gain' : value < 0 ? 'paper-loss' : '';
+    metric.append(caption, total);
+    grid.append(metric);
+  }
+  const note = document.createElement('small');
+  note.textContent = 'Gleiche Trades. Im Belastungstest sind bessere Ausstiege auf Stop oder Ziel begrenzt. Einstieg, Funding und schlechtere Fills folgen der Demo.';
+  panel.append(heading, coverage, grid, note);
+  return panel;
 }
 
 export function createFibComparison(archiveCard) {
@@ -422,6 +495,10 @@ export function createFibComparison(archiveCard) {
     :is(#fib-bots,#archived-fib-bots) .fib-info strong:not([class]){color:#e1eaf4}
     :is(#fib-bots,#archived-fib-bots) .fib-audit{margin:5px 0 0;border:none;border-top:1px solid #304054;border-radius:0;background:transparent}
     :is(#fib-bots,#archived-fib-bots) .fib-audit>summary{padding:10px 0;font-size:.86rem;color:#abc9e6}
+    #fib-bots .fib-fill-comparison{padding:10px 14px;display:grid;gap:6px;border-bottom:1px solid #304054}
+    #fib-bots .fib-fill-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+    #fib-bots .fib-fill-grid>div{display:grid;gap:3px;padding:6px;background:#172231;border-radius:6px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+    #fib-bots .fib-fill-comparison small{color:#bfccdc}
     #fib-bots.fib-focus:has(details[data-frame]){padding:0}
     #fib-bots.fib-focus:has(details[data-frame])>h2{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;margin:0}
     #fib-bots.fib-focus details[data-frame]{border:0;margin:0;background:transparent}
@@ -672,7 +749,7 @@ export function createFibComparison(archiveCard) {
       const focusAudit=active?.closest('.fib-audit');
       if(archiveCard){
         rows[0].querySelector('.fib-info').prepend(stamp);
-        body.replaceChildren(rows[0]);
+        body.replaceChildren(rows[0],renderFibFillComparison(report));
         archiveBody.replaceChildren(...rows.slice(1));
       }else{
         body.replaceChildren(...rows,stamp);
