@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { runCrossVenueFundingSpreadV1 } from './cross-venue-funding-spread-v1.js';
+import { alignHyperliquidFunding } from './persistent-cross-venue-funding-spread-v4.js';
 
 const AUG_START = Date.UTC(2024, 7, 1), AUG_END = Date.UTC(2024, 8, 1) - 1;
 const COUNT = 8;
@@ -54,7 +55,7 @@ if (step === 'hl') {
     const b = archive.assets[coin];
     if (!b) { checked.push({ rank, coin, pass: false, reasons: ['NOT_COLLECTED'] }); continue; }
     const data = { binanceFunding: b.binanceFunding, binanceMarks: b.binanceMarks,
-                   hyperliquidFunding: await hlFunding(coin, AUG_START, AUG_END), hyperliquidMarks: await hlMarks(coin, AUG_START, AUG_END) };
+                   hyperliquidFunding: alignHyperliquidFunding(await hlFunding(coin, AUG_START, AUG_END)), hyperliquidMarks: await hlMarks(coin, AUG_START, AUG_END) };
     const r = runCrossVenueFundingSpreadV1({ [coin]: data }, { assets: [coin] });
     const aug = [...r.cycles, ...r.rejected].find(c => c.month === '2024-08');
     const pass = Boolean(aug && aug.valid);

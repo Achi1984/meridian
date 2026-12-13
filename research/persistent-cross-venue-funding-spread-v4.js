@@ -13,6 +13,13 @@ export const V4 = Object.freeze({
                         maxPositiveConcentration: 0.5 })
 });
 const MARK_BAR = 8 * 3600000;
+
+// Amendment 1 (before any V4 PnL): Hyperliquid settlement timestamps carry millisecond jitter
+// (e.g. 1722470400097). Align them to the settlement hour before the frozen gap check, so an
+// exactly-2h gap is measured as 2h, not 2.00002h. Rates are unchanged.
+export function alignHyperliquidFunding(rows) {
+  return (rows || []).map(x => ({ ...x, time: Math.floor(Number(x.time) / 3600000) * 3600000 }));
+}
 const sum = a => a.reduce((s, x) => s + x, 0);
 
 export function monthRange(first, lastInclusive) {
@@ -32,7 +39,8 @@ function markAt(marks, t) {
 
 function legCost(bps) { return 2 * V4.notionalPerLeg * bps / 10000; } // two fills (one per leg) per open or close
 
-export function simulateAsset(asset, data, months) {
+export function simulateAsset(asset, raw, months) {
+  const data = { ...raw, hyperliquidFunding: alignHyperliquidFunding(raw.hyperliquidFunding) };
   const v1 = runCrossVenueFundingSpreadV1({ [asset]: data }, { assets: [asset] });
   const cyc = new Map(v1.cycles.map(c => [c.month, c]));
   const bf = normalizeFunding(data.binanceFunding), hf = normalizeFunding(data.hyperliquidFunding);

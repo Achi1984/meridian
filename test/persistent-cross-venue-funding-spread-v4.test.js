@@ -59,3 +59,9 @@ test('portfolio gate: exactly 75 % positive passes breadth, 2 of 3 fails it', ()
   assert.ok(three.gate.reasons.includes('ACTIVE_ASSETS_POSITIVE_SHARE_LT_0.75'));
   assert.equal(three.decision, 'V4_FAIL_RESEARCH_STOP');
 });
+
+test('amendment 1: millisecond jitter on Hyperliquid settlements does not fail the 2h gap rule', async () => {
+  const { alignHyperliquidFunding } = await import('../research/persistent-cross-venue-funding-spread-v4.js');
+  const rows = alignHyperliquidFunding([{ time: 1722470400097, fundingRate: '0' }, { time: 1722477600117, fundingRate: '0' }]);
+  assert.equal(rows[1].time - rows[0].time, 2 * HOUR);
+});

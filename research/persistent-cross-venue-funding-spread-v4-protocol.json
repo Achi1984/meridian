@@ -14,4 +14,6 @@
   "stageAGate": {"activeAssetMonthsMin": 40, "assetsEverActiveMin": 5, "netReturnPositive": true, "profitFactorMin": 1.15, "stressNetPositive": true, "fundingToCostMin": 2.0, "maxMarkedDrawdownPct": 5, "positiveWindowsMin": 4, "windows": 5, "activeAssetsPositiveShareMin": 0.75, "maxPositiveConcentration": 0.5},
   "stageBGate": {"stressNetPositive": true, "fundingToCostMin": 1.5},
   "decisions": {"fail": "V4_FAIL_RESEARCH_STOP", "pass": "V4_PASS_PROSPECTIVE_PAPER_ONLY"}
+,
+  "amendments": [{"id": 1, "date": "2026-12-13", "beforeAnyPnl": true, "change": "align hyperliquid funding timestamps to the settlement hour before the frozen gap check"}]
 }
