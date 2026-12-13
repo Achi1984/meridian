@@ -1,6 +1,6 @@
 {
   "startedAt": 1797012120369,
-  "asOf": 1797130202507,
+  "asOf": 1797130333581,
   "paperOnly": true,
   "initialCashUSDT": "1000",
   "slotsPerArm": 5,
@@ -45,28 +45,28 @@
       "marks": {
         "OKB-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797130201952,
-          "ageMs": 555,
+          "quoteAt": 1797130333152,
+          "ageMs": 429,
           "reason": null,
-          "netUSDT": "101.50918082792"
+          "netUSDT": "101.53393703628"
         },
         "PI-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797130202352,
-          "ageMs": 155,
+          "quoteAt": 1797130333452,
+          "ageMs": 129,
           "reason": null,
-          "netUSDT": "98.937843768"
+          "netUSDT": "98.82506998756"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "0.44710061592",
-      "liquidationEquityUSDT": "1003.34290473752",
+      "unrealizedUSDT": "0.35908304384",
+      "liquidationEquityUSDT": "1003.25488716544",
       "closed": 2,
       "open": 2,
-      "netUSDT": "3.34290473752",
+      "netUSDT": "3.25488716544",
       "bestAsset": "litecoin",
-      "netExBestAssetUSDT": "1.43102314392",
+      "netExBestAssetUSDT": "1.34300557184",
       "observedMaxDrawdownUSDT": "5.53312782976",
       "missingValuations": 0
     },
@@ -76,28 +76,28 @@
       "marks": {
         "OKB-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797130201952,
-          "ageMs": 555,
+          "quoteAt": 1797130333152,
+          "ageMs": 429,
           "reason": null,
-          "netUSDT": "101.50918082792"
+          "netUSDT": "101.53393703628"
         },
         "PI-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797130202352,
-          "ageMs": 155,
+          "quoteAt": 1797130333452,
+          "ageMs": 129,
           "reason": null,
-          "netUSDT": "98.937843768"
+          "netUSDT": "98.82506998756"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "0.44710061592",
-      "liquidationEquityUSDT": "1003.34290473752",
+      "unrealizedUSDT": "0.35908304384",
+      "liquidationEquityUSDT": "1003.25488716544",
       "closed": 2,
       "open": 2,
-      "netUSDT": "3.34290473752",
+      "netUSDT": "3.25488716544",
       "bestAsset": "litecoin",
-      "netExBestAssetUSDT": "1.43102314392",
+      "netExBestAssetUSDT": "1.34300557184",
       "observedMaxDrawdownUSDT": "5.53312782976",
       "missingValuations": 0
     }
@@ -119,5 +119,5 @@
     "otherFilteredOnlyCount": 0,
     "otherFilteredOnlyByReason": {}
   },
-  "sourceRevision": "29336c14f84bb39d501bae198ed7e66cae36b6d4"
+  "sourceRevision": "eb550fee74050688e66310091f6b686acd46dcb0"
 }
