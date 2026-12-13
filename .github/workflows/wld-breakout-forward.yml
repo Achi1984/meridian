@@ -9,6 +9,7 @@ on:
       - scripts/research/wld_breakout_forward*.py
       - scripts/research/test_wld_breakout_forward*.py
       - scripts/research/*wld_model_packets.py
+      - scripts/research/*wld_cubrik_source.py
       - .github/workflows/wld-breakout-forward.yml
 
 permissions:
@@ -79,6 +80,25 @@ jobs:
           fi
           cat summary.md >> "$GITHUB_STEP_SUMMARY"
           echo "[Aktueller Paper-Stand]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$branch/$file)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Check Cubrik source block
+        run: python -m unittest discover -s scripts/research -p 'test_wld_cubrik_source.py' -v
+      - name: Publish Cubrik WLD source block
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          branch=paper-dashboard-data
+          file=wld-cubrik-source.json
+          api="repos/$GITHUB_REPOSITORY/contents/$file"
+          python scripts/research/wld_cubrik_source.py --forward wld-breakout-forward.json --output "$file"
+          for attempt in 1 2 3; do
+            sha=$(gh api "$api?ref=$branch" --jq .sha 2>/dev/null || true)
+            jq -n --arg branch "$branch" --arg sha "$sha" --rawfile body "$file" \
+              '{branch:$branch,message:"Publish Cubrik WLD source block",content:($body|@base64)} + (if $sha=="" then {} else {sha:$sha} end)' > cubrik.json
+            if gh api -X PUT "$api" --input cubrik.json >/dev/null 2> error.log; then break; fi
+            if [[ "$attempt" == 3 ]] || ! grep -q 'HTTP 409' error.log; then cat error.log >&2; exit 1; fi
+            sleep "$attempt"
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: wld-breakout-forward-paper
