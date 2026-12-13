@@ -1,6 +1,6 @@
 {
   "startedAt": 1797012120369,
-  "asOf": 1797159760156,
+  "asOf": 1797160034075,
   "paperOnly": true,
   "initialCashUSDT": "1000",
   "slotsPerArm": 5,
@@ -37,7 +37,7 @@
     "usdtb",
     "usual-usd"
   ],
-  "eligibleEvents": 47,
+  "eligibleEvents": 48,
   "arms": {
     "baseline": {
       "cashUSDT": "899.06829572271",
@@ -45,19 +45,19 @@
       "marks": {
         "PI-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797159760003,
-          "ageMs": 153,
+          "quoteAt": 1797160033953,
+          "ageMs": 122,
           "reason": null,
-          "netUSDT": "104.0834331656"
+          "netUSDT": "103.84809231056"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "4.0834795856",
-      "liquidationEquityUSDT": "1003.15172888831",
+      "unrealizedUSDT": "3.84813873056",
+      "liquidationEquityUSDT": "1002.91638803327",
       "closed": 4,
       "open": 1,
-      "netUSDT": "3.15172888831",
+      "netUSDT": "2.91638803327",
       "bestAsset": "pi-network",
       "netExBestAssetUSDT": "-1.91567322529",
       "observedMaxDrawdownUSDT": "5.63874056585",
@@ -69,19 +69,19 @@
       "marks": {
         "PI-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797159760003,
-          "ageMs": 153,
+          "quoteAt": 1797160033953,
+          "ageMs": 122,
           "reason": null,
-          "netUSDT": "104.0834331656"
+          "netUSDT": "103.84809231056"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "4.0834795856",
-      "liquidationEquityUSDT": "1003.15172888831",
+      "unrealizedUSDT": "3.84813873056",
+      "liquidationEquityUSDT": "1002.91638803327",
       "closed": 4,
       "open": 1,
-      "netUSDT": "3.15172888831",
+      "netUSDT": "2.91638803327",
       "bestAsset": "pi-network",
       "netExBestAssetUSDT": "-1.91567322529",
       "observedMaxDrawdownUSDT": "5.63874056585",
@@ -105,5 +105,5 @@
     "otherFilteredOnlyCount": 0,
     "otherFilteredOnlyByReason": {}
   },
-  "sourceRevision": "025f782ef21b55d8578b2a9cc0c9b6228cc08909"
+  "sourceRevision": "b5e3a831e4b3e464aea814913c296562ddd582d6"
 }
