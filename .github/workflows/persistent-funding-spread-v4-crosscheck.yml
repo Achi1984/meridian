@@ -1,0 +1,25 @@
+name: Funding Spread V4 holding cross-check (spent V1 data)
+on:
+  push:
+    branches: [research/v4-crosscheck]
+permissions:
+  contents: read
+jobs:
+  crosscheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node --test test/persistent-funding-spread-v4-crosscheck.test.js
+      - run: python3 scripts/collect-cross-venue-binance.py
+      - run: python3 scripts/collect-cross-venue-binance-transfer.py
+      - run: node research/run-persistent-funding-spread-v4-crosscheck.mjs | tee crosscheck.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v4-crosscheck
+          path: |
+            research/results/v4-crosscheck.json
+            crosscheck.log
