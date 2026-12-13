@@ -4,9 +4,9 @@
   "announcedAt": 1796805338473,
   "start": 1797066000000,
   "end": 1799485200000,
-  "through": 1797148800000,
+  "through": 1797152400000,
   "phase": "forward",
-  "asOf": 1797150857155,
+  "asOf": 1797154238011,
   "publication": {
     "announcementVersion": "43725c4f75a5f0e4f4bd0818630f57a5e267d197d7e8af70010fab83cd5ac61f",
     "remoteCommit": "e816f61a04d367f72713a06bd087822afc0cebea",
@@ -397,6 +397,10 @@
     ],
     [
       1797150857154,
+      1797177600000
+    ],
+    [
+      1797154238009,
       1797177600000
     ]
   ],
@@ -1068,6 +1072,35 @@
           "fundingVerified": true
         }
       }
+    },
+    {
+      "hour": 1797148800000,
+      "through": 1797152400000,
+      "observedAt": 1797154238009,
+      "accounts": {
+        "control": {
+          "realizedNet": 0.0,
+          "openNet": 0.0,
+          "totalNet": 0.0,
+          "maxDrawdown": 0.0,
+          "closed": 0,
+          "openSide": 0,
+          "closedTradesWithUnverifiedFunding": 0,
+          "openUnverifiedFundingHours": [],
+          "fundingVerified": true
+        },
+        "exception": {
+          "realizedNet": -4.939176914445056,
+          "openNet": 0.0,
+          "totalNet": -4.939176914445056,
+          "maxDrawdown": 0.004939176914445009,
+          "closed": 1,
+          "openSide": 0,
+          "closedTradesWithUnverifiedFunding": 0,
+          "openUnverifiedFundingHours": [],
+          "fundingVerified": true
+        }
+      }
     }
   ],
   "dataBatches": [
@@ -1235,6 +1268,15 @@
       "observedAt": 1797150857154,
       "sha256": "311625215c6fc81daaa5c6d00e64a3632a9b3327a2cc0f5bb9d9e68c04f2229f",
       "fundingReceipts": {}
+    },
+    {
+      "from": 1797148800000,
+      "through": 1797152400000,
+      "observedAt": 1797154238009,
+      "sha256": "c8b375770ca2299112a31f3f0653b73d45aadb48dc1ccd5736743c96e0e12a96",
+      "fundingReceipts": {
+        "1797148800000": 1.335438184e-07
+      }
     }
   ],
   "announcementVersion": "43725c4f75a5f0e4f4bd0818630f57a5e267d197d7e8af70010fab83cd5ac61f",
