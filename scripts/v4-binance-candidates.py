@@ -33,18 +33,21 @@ def list_symbols():
 
 
 def quote_volume(symbol):
-    url = f'https://data.binance.vision/{PREFIX}{symbol}/1M/{symbol}-1M-{MONTH}.zip'
+    # Daily klines summed over the month (the archive has no '1M' interval folder).
+    url = f'https://data.binance.vision/{PREFIX}{symbol}/1d/{symbol}-1d-{MONTH}.zip'
     try:
         with zipfile.ZipFile(io.BytesIO(get(url))) as z:
             rows = [r for r in csv.reader(z.read(z.namelist()[0]).decode().splitlines()) if r]
     except Exception:
         return None
+    total, days = 0.0, 0
     for r in rows:
         try:
-            return float(r[7])  # quote asset volume
+            total += float(r[7])  # quote asset volume
+            days += 1
         except (ValueError, IndexError):
-            continue
-    return None
+            continue  # header row
+    return total if days >= 28 else None
 
 
 def main():
