@@ -1,6 +1,6 @@
 {
   "startedAt": 1797012120369,
-  "asOf": 1797263716030,
+  "asOf": 1797263861552,
   "paperOnly": true,
   "initialCashUSDT": "1000",
   "slotsPerArm": 5,
@@ -45,21 +45,21 @@
       "marks": {
         "CRO-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797263715908,
-          "ageMs": 122,
+          "quoteAt": 1797263861408,
+          "ageMs": 144,
           "reason": null,
-          "netUSDT": "108.52238091374996"
+          "netUSDT": "106.500824030928"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "8.52238094559996",
-      "liquidationEquityUSDT": "1011.11099201286996",
+      "unrealizedUSDT": "6.500824062778",
+      "liquidationEquityUSDT": "1009.089435130048",
       "closed": 7,
       "open": 1,
-      "netUSDT": "11.11099201286996",
-      "bestAsset": "crypto-com-chain",
-      "netExBestAssetUSDT": "2.58861106727",
+      "netUSDT": "9.089435130048",
+      "bestAsset": "pi-network",
+      "netExBestAssetUSDT": "2.508931799888",
       "observedMaxDrawdownUSDT": "14.873964867338",
       "missingValuations": 1
     },
@@ -69,21 +69,21 @@
       "marks": {
         "CRO-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797263715908,
-          "ageMs": 122,
+          "quoteAt": 1797263861408,
+          "ageMs": 144,
           "reason": null,
-          "netUSDT": "108.52238091374996"
+          "netUSDT": "106.500824030928"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "8.52238094559996",
-      "liquidationEquityUSDT": "1011.11099201286996",
+      "unrealizedUSDT": "6.500824062778",
+      "liquidationEquityUSDT": "1009.089435130048",
       "closed": 7,
       "open": 1,
-      "netUSDT": "11.11099201286996",
-      "bestAsset": "crypto-com-chain",
-      "netExBestAssetUSDT": "2.58861106727",
+      "netUSDT": "9.089435130048",
+      "bestAsset": "pi-network",
+      "netExBestAssetUSDT": "2.508931799888",
       "observedMaxDrawdownUSDT": "14.873964867338",
       "missingValuations": 1
     }
@@ -105,5 +105,5 @@
     "otherFilteredOnlyCount": 0,
     "otherFilteredOnlyByReason": {}
   },
-  "sourceRevision": "9600e48edf02c38278846605406de1c1a0141ec1"
+  "sourceRevision": "51cb02a098cfe9afae35af000b20d8b935118067"
 }
