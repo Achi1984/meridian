@@ -4,9 +4,9 @@
   "announcedAt": 1796805338473,
   "start": 1797066000000,
   "end": 1799485200000,
-  "through": 1797220800000,
+  "through": 1797224400000,
   "phase": "forward",
-  "asOf": 1797222973759,
+  "asOf": 1797226432359,
   "publication": {
     "announcementVersion": "43725c4f75a5f0e4f4bd0818630f57a5e267d197d7e8af70010fab83cd5ac61f",
     "remoteCommit": "e816f61a04d367f72713a06bd087822afc0cebea",
@@ -32,14 +32,14 @@
       },
       "compound": {
         "balance": 1000.0,
-        "equity": 998.50505546916,
+        "equity": 998.8263611012522,
         "peak": 1000.0,
         "drawdown": 0.0032389467428438623,
         "closed": 0
       },
       "fixed": {
         "balance": 1000.0,
-        "equity": 998.50505546916,
+        "equity": 998.8263611012522,
         "peak": 1000.0,
         "drawdown": 0.0032389467428438623,
         "closed": 0
@@ -47,7 +47,7 @@
       "trades": [],
       "sign": -1,
       "decision": {
-        "closeMs": 1797220800000,
+        "closeMs": 1797224400000,
         "reason": "Position gehalten"
       }
     },
@@ -65,14 +65,14 @@
       },
       "compound": {
         "balance": 995.060823085555,
-        "equity": 1002.7451142374465,
+        "equity": 1003.3189600270262,
         "peak": 1004.6988545459161,
         "drawdown": 0.005334182878550697,
         "closed": 1
       },
       "fixed": {
         "balance": 995.060823085555,
-        "equity": 1002.7832567032946,
+        "equity": 1003.3599508874754,
         "peak": 1004.7466947797844,
         "drawdown": 0.005336143567077234,
         "closed": 1
@@ -102,7 +102,7 @@
       ],
       "sign": -1,
       "decision": {
-        "closeMs": 1797220800000,
+        "closeMs": 1797224400000,
         "reason": "Position gehalten"
       }
     }
@@ -517,6 +517,10 @@
     ],
     [
       1797222973756,
+      1797235200000
+    ],
+    [
+      1797226432357,
       1797235200000
     ]
   ],
@@ -1768,6 +1772,35 @@
           "fundingVerified": true
         }
       }
+    },
+    {
+      "hour": 1797220800000,
+      "through": 1797224400000,
+      "observedAt": 1797226432357,
+      "accounts": {
+        "control": {
+          "realizedNet": 0.0,
+          "openNet": -1.173638898747754,
+          "totalNet": -1.173638898747754,
+          "maxDrawdown": 0.0032389467428438623,
+          "closed": 0,
+          "openSide": -1,
+          "closedTradesWithUnverifiedFunding": 0,
+          "openUnverifiedFundingHours": [],
+          "fundingVerified": true
+        },
+        "exception": {
+          "realizedNet": -4.939176914445056,
+          "openNet": 8.258136941471207,
+          "totalNet": 3.318960027026151,
+          "maxDrawdown": 0.005334182878550697,
+          "closed": 1,
+          "openSide": -1,
+          "closedTradesWithUnverifiedFunding": 0,
+          "openUnverifiedFundingHours": [],
+          "fundingVerified": true
+        }
+      }
     }
   ],
   "dataBatches": [
@@ -2081,14 +2114,21 @@
       "observedAt": 1797222973756,
       "sha256": "84c10b2e78db40bfad0c6b4be8f5fa6dd0ab768f553691c404e11acc22b54be7",
       "fundingReceipts": {}
+    },
+    {
+      "from": 1797220800000,
+      "through": 1797224400000,
+      "observedAt": 1797226432357,
+      "sha256": "c1ed7063afea0a30f7a09c4a225607acfb1a2c2e7da7c76551041ac5b5a9d0c8",
+      "fundingReceipts": {}
     }
   ],
   "announcementVersion": "43725c4f75a5f0e4f4bd0818630f57a5e267d197d7e8af70010fab83cd5ac61f",
   "results": {
     "control": {
       "realizedNet": 0.0,
-      "openNet": -1.49494453084003,
-      "totalNet": -1.49494453084003,
+      "openNet": -1.173638898747754,
+      "totalNet": -1.173638898747754,
       "maxDrawdown": 0.0032389467428438623,
       "closed": 0,
       "openSide": -1,
@@ -2098,8 +2138,8 @@
     },
     "exception": {
       "realizedNet": -4.939176914445056,
-      "openNet": 7.684291151891557,
-      "totalNet": 2.7451142374465007,
+      "openNet": 8.258136941471207,
+      "totalNet": 3.318960027026151,
       "maxDrawdown": 0.005334182878550697,
       "closed": 1,
       "openSide": -1,
