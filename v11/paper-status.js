@@ -243,7 +243,58 @@ export function quartileStatus(r, now = Date.now()) {
     (phase==='blocked'?' · Datenlücke':'')+' · Stand',through,details];
 }
 
+const usd = new Intl.NumberFormat('de-AT', { maximumFractionDigits: 0 });
+const signedUsd = v => (v > 0 ? '+' : v < 0 ? '−' : '') + usd.format(Math.abs(v)) + ' USD';
+const DAY = 86400000;
+
+// Funding spread V4, stage B (prospective paper; published monthly by v4-stage-b.yml).
+export function v4StageBStatus(r, now = Date.now()) {
+  const stamp = Date.parse(r?.generatedAt);
+  if (r?.id !== 'PERSISTENT-CROSS-VENUE-FUNDING-SPREAD-V4-STAGE-B' || r.mode !== 'paper' || r.orders !== 0 ||
+      !Number.isFinite(stamp) || stamp > now + 60000) return uncertain;
+  if (r.status !== 'FINAL' && now - stamp > 45 * DAY) return ['warn', 'Stand veraltet', 'Letzter Monatsbericht', stamp];
+  if (r.status === 'WAITING') return ['warn', 'Wartet', 'Erste Monatsauswertung ab 09.02.2027 · 8 Coins · nur Paper', stamp];
+  const s = r.summary;
+  if (!['INTERIM', 'FINAL'].includes(r.status) || !s || ![s.net, s.stressNet, s.funding, s.costs].every(Number.isFinite) ||
+      !Array.isArray(r.decisionMonths) || !r.decisionMonths.length) return uncertain;
+  const ratio = Number.isFinite(s.fundingToCost) ? s.fundingToCost.toFixed(1).replace('.', ',') : '–';
+  const head = 'Netto ' + signedUsd(s.net) + ' · bei Stresskosten ' + signedUsd(s.stressNet) + ' · Funding/Kosten ' + ratio;
+  const details = ['Monate: ' + r.decisionMonths[0] + ' bis ' + r.decisionMonths.at(-1) + ' (Entscheidungen 2027-01 bis 2027-06)',
+    'Funding ' + signedUsd(s.funding) + ' · Kosten ' + usd.format(s.costs) + ' USD · ' + s.roundTrips + ' Round-Trips',
+    'Bestanden, wenn Netto bei Stresskosten > 0 und Funding/Kosten ≥ 1,5 · Live-Handel nicht freigegeben'];
+  if (r.status === 'INTERIM') return ['on', 'Aktiv', 'Zwischenstand (wie bei Schließung jetzt): ' + head, stamp, details];
+  const pass = r.decision === 'V4_STAGE_B_PASS_PAPER_ONLY';
+  return ['off', pass ? 'Bestanden' : 'Nicht bestanden', head, stamp, details];
+}
+
+// cubrik demo agents (Meridian Aurum). Published by Claude after each check from the agents' own trades.
+export function cubrikDemoStatus(r, now = Date.now()) {
+  const stamp = Number(r?.asOf);
+  if (r?.id !== 'MERIDIAN-AURUM-CUBRIK-DEMO' || r.account !== 'demo' || !Number.isSafeInteger(stamp) || stamp > now + 60000 ||
+      !Array.isArray(r.agents) || !r.agents.length) return uncertain;
+  const lines = [];
+  for (const a of r.agents) {
+    if (typeof a?.name !== 'string' || !Number.isInteger(a.trades) || a.trades < 0 ||
+        !Number.isFinite(a.realizedUsd) || !Number.isFinite(a.openUsd)) return uncertain;
+    lines.push(a.name + ': ' + a.trades + ' Trades · realisiert ' + signedUsd(a.realizedUsd) + ' · offen ' + signedUsd(a.openUsd) +
+      ' · Summe ' + signedUsd(a.realizedUsd + a.openUsd) + (a.status ? ' · ' + a.status : ''));
+  }
+  lines.push('Demo-Konto (virtuell), Zuordnung über die Trades jedes Agents, nicht über den gemeinsamen Kontostand');
+  const main = r.agents.find(a => a.key === 'aurum') || r.agents[0];
+  const head = main.name + ': ' + main.trades + ' Trades · ' + signedUsd(main.realizedUsd + main.openUsd) + ' · ' + r.agents.length + ' Agents';
+  if (now - stamp > 7 * DAY) return ['warn', 'Stand veraltet', head, stamp, lines];
+  return ['on', 'Aktiv', head, stamp, lines];
+}
+
 const sources = [
+  ['Meridian Aurum · cubrik Demo',async()=>{
+    try {return cubrikDemoStatus(await read(raw('cubrik-demo-ledger.json'),true));}
+    catch {return cubrikDemoStatus(null);}
+  }],
+  ['Funding-Spread V4 · Phase B',async()=>{
+    try {return v4StageBStatus(await read(raw('v4-funding-spread-stage-b.json'),true));}
+    catch {return v4StageBStatus(null);}
+  }],
   [quartileName,async()=>{
     try {return quartileStatus(await read(raw('btc-entry-quartile-forward.json'),true));}
     catch {return quartileStatus(null);}
