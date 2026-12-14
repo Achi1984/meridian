@@ -1,6 +1,6 @@
 {
   "startedAt": 1797012120369,
-  "asOf": 1797261485356,
+  "asOf": 1797261761036,
   "paperOnly": true,
   "initialCashUSDT": "1000",
   "slotsPerArm": 5,
@@ -37,7 +37,7 @@
     "usdtb",
     "usual-usd"
   ],
-  "eligibleEvents": 87,
+  "eligibleEvents": 88,
   "arms": {
     "baseline": {
       "cashUSDT": "902.58861109912",
@@ -45,21 +45,21 @@
       "marks": {
         "CRO-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797261485208,
-          "ageMs": 148,
+          "quoteAt": 1797261760908,
+          "ageMs": 128,
           "reason": null,
-          "netUSDT": "105.0167961550872"
+          "netUSDT": "104.80193351540946"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "5.0167961869372",
-      "liquidationEquityUSDT": "1007.6054072542072",
+      "unrealizedUSDT": "4.80193354725946",
+      "liquidationEquityUSDT": "1007.39054461452946",
       "closed": 7,
       "open": 1,
-      "netUSDT": "7.6054072542072",
+      "netUSDT": "7.39054461452946",
       "bestAsset": "pi-network",
-      "netExBestAssetUSDT": "1.0249039240472",
+      "netExBestAssetUSDT": "0.81004128436946",
       "observedMaxDrawdownUSDT": "14.873964867338",
       "missingValuations": 1
     },
@@ -69,21 +69,21 @@
       "marks": {
         "CRO-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797261485208,
-          "ageMs": 148,
+          "quoteAt": 1797261760908,
+          "ageMs": 128,
           "reason": null,
-          "netUSDT": "105.0167961550872"
+          "netUSDT": "104.80193351540946"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "5.0167961869372",
-      "liquidationEquityUSDT": "1007.6054072542072",
+      "unrealizedUSDT": "4.80193354725946",
+      "liquidationEquityUSDT": "1007.39054461452946",
       "closed": 7,
       "open": 1,
-      "netUSDT": "7.6054072542072",
+      "netUSDT": "7.39054461452946",
       "bestAsset": "pi-network",
-      "netExBestAssetUSDT": "1.0249039240472",
+      "netExBestAssetUSDT": "0.81004128436946",
       "observedMaxDrawdownUSDT": "14.873964867338",
       "missingValuations": 1
     }
@@ -105,5 +105,5 @@
     "otherFilteredOnlyCount": 0,
     "otherFilteredOnlyByReason": {}
   },
-  "sourceRevision": "91b19203b6b2c4c344198982e76564e454debcfb"
+  "sourceRevision": "104374e0c3e92b56647c4c516b4d0cdcba0aadc7"
 }
