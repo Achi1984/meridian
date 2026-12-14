@@ -1,0 +1,40 @@
+{
+ "id": "MERIDIAN-AURUM-CUBRIK-DEMO",
+ "account": "demo",
+ "asOf": 1797283513684,
+ "source": "cubrik Demo-Konto, Zuordnung über Agent-Runs und Trade-History (Claude-Check)",
+ "agents": [
+  {
+   "key": "aurum",
+   "name": "Aurum 0,6 % (Spot)",
+   "trades": 0,
+   "realizedUsd": 0,
+   "openUsd": 0,
+   "status": "wartet auf Signal"
+  },
+  {
+   "key": "m5",
+   "name": "Aurum M5 (Spot)",
+   "trades": 0,
+   "realizedUsd": 0,
+   "openUsd": 0,
+   "status": "wartet auf Signal"
+  },
+  {
+   "key": "v3",
+   "name": "V3 1h + Tagestrend (Spot)",
+   "trades": 0,
+   "realizedUsd": 0,
+   "openUsd": 0,
+   "status": "wartet auf Signal"
+  },
+  {
+   "key": "full",
+   "name": "Full Risk 10 % (Perp)",
+   "trades": 1,
+   "realizedUsd": 1889.48,
+   "openUsd": 4645.7,
+   "status": "Short offen ab 3709,27, 30 % verkauft"
+  }
+ ]
+}
