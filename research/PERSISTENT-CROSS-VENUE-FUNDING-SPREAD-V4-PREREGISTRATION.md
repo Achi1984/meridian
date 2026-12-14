@@ -105,3 +105,11 @@ Per asset and in aggregate: active months, round trips, funding PnL, basis PnL, 
 Lau (2026), *The Funding Carry and a Cross-Venue Spread on Perpetual Futures*, SSRN 6993978, the same reference as V1.
 
 Research only. No order functions, no credentials.
+
+## Amendment 1 — 2026-12-13, before any V4 PnL
+
+The first universe run (workflow 49114117943) rejected **every** candidate for 2024-08 with `HYPERLIQUID_FUNDING_GAP`. The cause is a single missing Hyperliquid funding print that hits all coins at the same hour. Because the timestamps carry millisecond jitter, that gap measures 2.00002 h, and the frozen limit is ≤ 2 h.
+
+Change: Hyperliquid settlement timestamps are aligned to the full hour before the gap check, so the gap counts as exactly 2.0 h. The same alignment is used for every stage A month. Rates, thresholds and limits stay unchanged.
+
+Effect on selection: this affects all 105 ranked candidates identically. No PnL, no funding differential and no result were looked at. The step only judges data completeness.
