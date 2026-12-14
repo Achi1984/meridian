@@ -51,5 +51,11 @@ jobs:
           api="repos/$GITHUB_REPOSITORY/contents"
           sha=$(cat prior.sha)
           if jq -e --slurpfile next report.json '.asOf >= $next[0].asOf' previous.json >/dev/null; then exit 0; fi
-          gh api -X PUT "$api/$path" -f branch="$branch" -f message="Update BTC carry comparison" \
-            -f content="$(base64 -w0 report.json)" -f "sha=$sha" >/dev/null
+          # The branch is shared by many publishers; a concurrent commit returns HTTP 409
+          # ("is at X but expected Y"). Retry the same file sha a few times; a real file conflict still fails.
+          for attempt in 1 2 3 4; do
+            if gh api -X PUT "$api/$path" -f branch="$branch" -f message="Update BTC carry comparison" \
+              -f content="$(base64 -w0 report.json)" -f "sha=$sha" >/dev/null 2> error.log; then exit 0; fi
+            if [[ "$attempt" == 4 ]] || ! grep -q 'HTTP 409' error.log; then cat error.log >&2; exit 1; fi
+            sleep $((attempt * 3))
+          done
