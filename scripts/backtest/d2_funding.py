@@ -74,10 +74,10 @@ def atr(bars, i, n=14):
     return sum(trs) / n
 
 
-def run(bars, with_funding=True, cost_mult=1.0, allow=None):
+def run(bars, with_funding=True, cost_mult=1.0, allow=None, n=20, m=10):
     eq, pos, trades = 1.0, None, []
     pending = None  # ("open", side, stop) or ("close",)
-    for i in range(21, len(bars)):
+    for i in range(max(n, m, 15) + 1, len(bars)):
         d, o, h, l, c, fund = bars[i]
         # execute pending order at open
         if pending:
@@ -103,8 +103,8 @@ def run(bars, with_funding=True, cost_mult=1.0, allow=None):
                 eq = close(pos, px, eq, trades, cost_mult)
                 pos = None
                 continue
-        closes20 = [b[4] for b in bars[i - 19:i + 1]]
-        closes10 = closes20[-10:]
+        closes20 = [b[4] for b in bars[i - n + 1:i + 1]]
+        closes10 = [b[4] for b in bars[i - m + 1:i + 1]]
         if pos:
             if (pos["side"] == 1 and c <= min(closes10)) or (pos["side"] == -1 and c >= max(closes10)):
                 pending = ("close",)
@@ -116,6 +116,7 @@ def run(bars, with_funding=True, cost_mult=1.0, allow=None):
                 continue
             a = atr(bars, i)
             pending = ("open", side, c - side * 2 * a)
+    run.last_pos = pos
     return eq, trades
 
 
