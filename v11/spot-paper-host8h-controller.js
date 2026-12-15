@@ -1,9 +1,9 @@
-import {appAccess} from './app-access.js?v=B16-M11-FIX16';
-import {renderSpotPaperHost8h} from './spot-paper-host8h-view.js?v=B16-M11-FIX16';
+import {appAccess} from './app-access.js?v=B20-M11-FIX11';
+import {renderSpotPaperHost8h} from './spot-paper-host8h-view.js?v=B20-M11-FIX11';
 import {
   presentSpotPaperHost8h,
   SPOT_PAPER_HOST8H_MAX_INPUT_BYTES
-} from './spot-paper-host8h-model.js?v=B16-M11-FIX16';
+} from './spot-paper-host8h-model.js?v=B20-M11-FIX11';
 
 export const SPOT_PAPER_HOST8H_REPORT_ENDPOINT =
   'https://p01--achi-meridian--ttvk44grdlp7.code.run/api/private/spot-paper-host8h-report';
@@ -16,7 +16,7 @@ const messages = {
   loading: 'Paper-Daten werden geladen …',
   unavailable: 'Paper-Daten sind gerade nicht erreichbar. Bitte später erneut versuchen.',
   'transport-not-provisioned': 'Paper-Daten noch nicht verbunden.',
-  'summary-not-found': 'Die Verbindung steht. Der erste Paper-Bericht fehlt noch.',
+  'summary-not-found': 'Für diesen 8-Stunden-Test liegt noch kein Bericht vor.',
   rejected: 'Der Paper-Bericht konnte nicht geprüft werden. Bitte erneut laden.',
   stale: 'Der letzte Paper-Bericht ist veraltet.'
 };

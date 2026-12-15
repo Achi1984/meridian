@@ -1,0 +1,26 @@
+name: ETH USDC next-block paper
+on:
+  push:
+    branches: [main, paper/eth-usdc-next-block]
+    paths:
+      - scripts/research/eth_arb.py
+      - .github/workflows/eth-usdc-next-block.yml
+  workflow_dispatch:
+  schedule:
+    - cron: '17 * * * *'
+permissions:
+  contents: read
+jobs:
+  sample:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 scripts/research/eth_arb.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eth-usdc-arbitrage-${{ github.run_id }}-${{ github.run_attempt }}
+          path: eth-usdc-arbitrage.json
+          if-no-files-found: error

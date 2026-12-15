@@ -1,3 +1,6 @@
+import {dispatchLiquidationPush} from './pionex-liquidation-push.js';
+import {assessPionexLiquidation} from './pionex-liquidation-risk.js';
+import {syncMultiConfirmations} from './pionex-multi-confirmation.js';
 import {dispatchAssetWatchMirror} from './asset-watch-runtime-dispatch.js';
 import pg from 'pg';
 import {pionexReadGet} from './pionex-read-client.js';
@@ -8,7 +11,11 @@ import {WALLET_SCOPE,safeScopeCount,safeScopeDiagnostics} from './asset-watch-sc
 const {Pool}=pg;
 const PRIVATE_STATE_KEY='private_dashboard_v1';
 
-function num(v){const n=Number(v);return Number.isFinite(n)?n:null}
+function num(v){
+  if(typeof v!=='number' && (typeof v!=='string' || !v.trim()))return null;
+  const n=Number(v);
+  return Number.isFinite(n)?n:null;
+}
 function text(v){const s=String(v??'').trim();return s||null}
 function baseAsset(v){return String(v||'').toUpperCase().replace(/\.PERP$/,'').replace(/[-_/](USDT|USDC|USD)_?PERP$/,'').replace(/[-_/](USDT|USDC|USD)$/,'')||null}
 
@@ -46,7 +53,9 @@ export function normalizeFuturesPositions(data={}){
     asset:baseAsset(x?.symbol),
     isolatedMode:text(x?.isolatedMode),
     riskState:text(x?.riskState),
-    side:text(x?.positionSide),
+    side:x?.positionSide==='BOTH'&&num(x?.netSize)!==0&&num(x?.netSize)!=null
+      ?(num(x.netSize)>0?'LONG':'SHORT'):text(x?.positionSide),
+    positionSide:text(x?.positionSide),
     netSize:num(x?.netSize),
     avgPrice:num(x?.avgPrice),
     unrealizedPnl:num(x?.unrealizedPnL),
@@ -210,7 +219,34 @@ function unrecognizedNonemptyCategoryCount(detail){
   }
   return count;
 }
-export function normalizeWalletBotEntries(detail=[]){
+function multiPositionTerms(row,detail){
+  const data=detail?.buOrderData;
+  const sides=new Set(), leverages=new Set();
+  function addSide(value){
+    const side=String(value??'').trim().toUpperCase();
+    if(side==='LONG'||side==='SHORT')sides.add(side);
+  }
+  function addLeverage(value){
+    const leverage=num(value);
+    if(leverage>0)leverages.add(leverage);
+  }
+  for(const source of [row,detail,data]){
+    addSide(source?.positionSide);
+    addSide(source?.positionDirection);
+    addLeverage(source?.leverage);
+  }
+  const asset=String(row?.investmentToken??'').trim().toUpperCase();
+  const tokens=typeof row?.title==='string'?row.title.toUpperCase().trim().split(/\s+/):[];
+  const multiplier=/^\d+(?:\.\d+)?[X×]$/;
+  if(asset && tokens.includes(asset) && tokens.every(t=>t===asset||['COIN-M','USDT-M','PERP','LONG','SHORT'].includes(t)||multiplier.test(t))){
+    for(const token of tokens){
+      addSide(token);
+      if(multiplier.test(token))addLeverage(token.slice(0,-1));
+    }
+  }
+  return {positionSide:sides.size===1?[...sides][0]:null,leverage:leverages.size===1?[...leverages][0]:null};
+}
+export function normalizeWalletBotEntries(detail=[],multiDetails=new Map()){
   const out=[];
   for(const category of Array.isArray(detail)?detail:[]){
     const categoryType=String(category?.type||'').toUpperCase();
@@ -223,6 +259,10 @@ export function normalizeWalletBotEntries(detail=[]){
         buOrderType:text(row?.buOrderType),
         cateType:text(row?.cateType),
         baseList:Array.isArray(row?.baseList)?row.baseList.map(x=>text(x)).filter(Boolean):[],
+        ...(String(row?.buOrderType).toLowerCase()==='futures_lite'?{
+          ...multiPositionTerms(row,multiDetails.get(buOrderId)),
+          profitToken:text(row?.profitToken)
+        }:{}),
         investmentAmount:num(row?.investmentAmount),
         investmentToken:text(row?.investmentToken),
         profit:optionalWalletNumber(row?.profit),
@@ -420,6 +460,7 @@ export function normalizeWalletOverview(data={}){
 }
 
 export async function fetchPionexReadSnapshot({apiKey,apiSecret,fetchImpl=fetch,now=Date.now}={}){
+  const positionsRequestedAt=now();
   const [spot,fut,positions,walletResult]=await Promise.all([
     pionexReadGet('/api/v1/account/balances',{}, {apiKey,apiSecret,fetchImpl,now}),
     pionexReadGet('/uapi/v1/account/balances',{}, {apiKey,apiSecret,fetchImpl,now}),
@@ -427,7 +468,11 @@ export async function fetchPionexReadSnapshot({apiKey,apiSecret,fetchImpl=fetch,
     pionexReadGet('/api/v1/wallet/balancesFull',{}, {apiKey,apiSecret,fetchImpl,now}).then(value=>({ok:true,value}),error=>({ok:false,error:String(error?.message||error)}))
   ]);
   const futures=normalizeFuturesBalances(fut?.data||{});
+  const rawPositions=positions?.data?.positions;
   const normalizedPositions=normalizeFuturesPositions(positions?.data||{});
+  const positionsTimestamp=num(positions?.timestamp) ?? positionsRequestedAt;
+  const positionsObservedAt=new Date(positionsTimestamp);
+
   const wallet=walletResult.ok?normalizeWalletOverview(walletResult.value?.data||{}):null;
   const walletBotProbe=walletResult.ok?await probeWalletBotDetails(wallet?.botEntries||[],{
     apiKey,apiSecret,fetchImpl,now,paginationComplete:wallet.botPaginationComplete,
@@ -437,6 +482,19 @@ export async function fetchPionexReadSnapshot({apiKey,apiSecret,fetchImpl=fetch,
     unverifiedCategoryShape:wallet.botUnverifiedCategoryShape,
     categoryDiagnostics:wallet.botCategoryDiagnostics
   }):null;
+  if(walletBotProbe){
+    // A request to the grid endpoint can resolve a different product. Require
+    // the detail response itself to confirm both the private ID and product.
+    const multiDetails=new Map();
+    const duplicates=new Set(walletBotProbe.failures.filter(f=>f.reason==='duplicate_id').map(f=>f.buOrderId));
+    for(const {wallet:entry,detail} of walletBotProbe.details){
+      if(entry.buOrderType==='futures_lite' && detail.buOrderType==='futures_lite' &&
+         typeof detail.buOrderId==='string' && detail.buOrderId===entry.buOrderId && !duplicates.has(entry.buOrderId)){
+        multiDetails.set(entry.buOrderId,detail);
+      }
+    }
+    if(multiDetails.size)wallet.botEntries=normalizeWalletBotEntries(walletResult.value.data.botAccount.detail,multiDetails);
+  }
   const spotBalances=normalizeSpotBalances(spot?.data||{});
   const at=new Date(now()).toISOString();
   const walletBotRisk=walletBotProbe?buildWalletBotRisk(walletBotProbe,at,wallet?.prices||{}):null;
@@ -449,6 +507,9 @@ export async function fetchPionexReadSnapshot({apiKey,apiSecret,fetchImpl=fetch,
     futuresBalances:futures.balances,
     isolatedBalances:futures.isolates,
     futuresPositions:normalizedPositions,
+    positionsObservedAt:Number.isFinite(positionsObservedAt.getTime()) ? positionsObservedAt.toISOString() : null,
+    futuresPositionsComplete:Array.isArray(rawPositions) && rawPositions.length===normalizedPositions.length,
+    futuresPositionOmittedCount:Array.isArray(rawPositions) ? rawPositions.length-normalizedPositions.length : null,
     wallet,
     walletBotProbe,
     walletBotRisk,
@@ -466,9 +527,38 @@ export function readCredentials(env={}){
   return {apiKey,apiSecret,ok:!!(apiKey&&apiSecret)};
 }
 
-export function mergePionexAccountState(current,{snapshot=null,status,error=null,attemptAt,successAt=null,configured=false}={}){
+function unavailableLiquidationCheck(checkedAt) {
+  return {checkedAt,status:'UNAVAILABLE',thresholdPct:10,coverageComplete:false,
+    alerts:[],assessedKeys:[],unknownCount:null,checkedCount:0};
+}
+
+export function mergeLiquidationCheck(previous, check, attemptAt) {
+  // Two gateway replicas can complete overlapping API reads out of order.
+  if (previous && Date.parse(previous.attemptAt) > Date.parse(attemptAt)) return previous;
+  const {assessedKeys=[],...report}=check;
+  const unresolvedAlerts=[];
+  if (!report.coverageComplete && previous) {
+    const key=row=>row.kind+':'+row.id;
+    const known=new Set([...assessedKeys,...report.alerts.map(key)]);
+    const history=[...(previous.alerts||[]),...(previous.unresolvedAlerts||[])];
+    for (const row of history) {
+      if (known.has(key(row))) continue;
+      unresolvedAlerts.push({...row,lastObservedAt:row.lastObservedAt||previous.checkedAt});
+      known.add(key(row));
+    }
+  }
+  return {...report,attemptAt,unresolvedAlerts};
+}
+
+export function mergePionexAccountState(current,{snapshot=null,liquidationMonitor=null,status,error=null,attemptAt,successAt=null,configured=false}={}){
   const base=current==null?{}:JSON.parse(JSON.stringify(current));
-  if(snapshot)base.pionexAccount=snapshot;
+  if(snapshot){
+    syncMultiConfirmations(base,snapshot);
+    base.pionexAccount=snapshot;
+  }
+  if (liquidationMonitor) {
+    base.pionexLiquidationMonitor=mergeLiquidationCheck(base.pionexLiquidationMonitor,liquidationMonitor,attemptAt);
+  }
   base.pionexAccountSync={
     configured:!!configured,
     readOnly:true,
@@ -514,22 +604,44 @@ async function updatePrivateState(env,mutate){
   }finally{client.release()}
 }
 
-export async function runPionexAccountReadOnce({env=process.env,fetchImpl=fetch,now=Date.now}={}){
+export async function runPionexAccountReadOnce({
+  env=process.env,fetchImpl=fetch,now=Date.now,updateState=updatePrivateState,
+  notify=report=>dispatchLiquidationPush(db(env),report)
+}={}){
   if(running)return {ok:false,reason:'already_running'};
   running=true;
   const at=new Date(now()).toISOString(),creds=readCredentials(env);
   try{
     if(!env.DATABASE_URL)return {ok:false,reason:'no_database'};
     if(!creds.ok){
-      await updatePrivateState(env,current=>mergePionexAccountState(current,{
-        status:'DISABLED_MISSING_CREDENTIALS',attemptAt:at,configured:false
+      await updateState(env,current=>mergePionexAccountState(current,{
+        status:'DISABLED_MISSING_CREDENTIALS',attemptAt:at,configured:false,liquidationMonitor:unavailableLiquidationCheck(at)
       }));
       return {ok:false,reason:'missing_credentials'};
     }
     const snapshot=await fetchPionexReadSnapshot({apiKey:creds.apiKey,apiSecret:creds.apiSecret,fetchImpl,now});
-    const applied=await updatePrivateState(env,current=>mergePionexAccountState(current,{
-      snapshot,status:'OK',attemptAt:at,successAt:at,configured:true
-    }));
+    let liquidationMonitor;
+    try {
+      liquidationMonitor=await assessPionexLiquidation(snapshot,{fetchImpl,now});
+    } catch {
+      // A failure in the risk check must not suppress the successful portfolio refresh.
+      liquidationMonitor=unavailableLiquidationCheck(new Date(now()).toISOString());
+    }
+    let committedMonitor;
+    const applied=await updateState(env,current=>{
+      const next=mergePionexAccountState(current,{
+        snapshot,liquidationMonitor,status:'OK',attemptAt:at,successAt:at,configured:true
+      });
+      if (next.pionexLiquidationMonitor.attemptAt===at) committedMonitor=next.pionexLiquidationMonitor;
+      return next;
+    });
+    if (applied && committedMonitor && committedMonitor.status!=='UNAVAILABLE') {
+      try {
+        await notify(liquidationMonitor);
+      } catch {
+        console.warn('[PIONEX_LIQUIDATION] notification delivery unavailable');
+      }
+    }
     const strictLiveReady=applied&&snapshot?.walletBotRisk?.detailsComplete===true;
     const mirrorDispatch=strictLiveReady
       ? await dispatchAssetWatchMirror({env,fetchImpl,now})
@@ -559,8 +671,8 @@ export async function runPionexAccountReadOnce({env=process.env,fetchImpl=fetch,
   }catch(e){
     const msg=String(e?.message||e);
     try{
-      if(env.DATABASE_URL)await updatePrivateState(env,current=>mergePionexAccountState(current,{
-        status:'ERROR',error:msg,attemptAt:at,configured:creds.ok
+      if(env.DATABASE_URL)await updateState(env,current=>mergePionexAccountState(current,{
+        status:'ERROR',error:msg,attemptAt:at,configured:creds.ok,liquidationMonitor:unavailableLiquidationCheck(at)
       }));
     }catch{}
     return {ok:false,reason:msg};
@@ -568,7 +680,8 @@ export async function runPionexAccountReadOnce({env=process.env,fetchImpl=fetch,
 }
 
 export function startPionexAccountReadSync({env=process.env,fetchImpl=fetch}={}){
-  const mins=Math.max(5,Number(env.MERIDIAN_PIONEX_READ_SYNC_MINUTES||5));
+  const configuredMinutes=Number(env.MERIDIAN_PIONEX_READ_SYNC_MINUTES||5);
+  const mins=Number.isFinite(configuredMinutes) ? Math.min(30,Math.max(5,configuredMinutes)) : 5;
   const creds=readCredentials(env);
   if(!env.DATABASE_URL){
     console.log('[PIONEX_ACCOUNT_READ] disabled · missing database');

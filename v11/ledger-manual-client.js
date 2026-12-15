@@ -1,7 +1,7 @@
-import {buildLedgerManualModel} from './ledger-manual-model.js?v=B16-M11-FIX16';
+import {buildLedgerManualModel} from './ledger-manual-model.js?v=B20-M11-FIX11';
 const BASE='https://p01--achi-meridian--ttvk44grdlp7.code.run/api/private/';
 const PRICES='https://data-api.binance.vision/api/v3/ticker/price';
-export function createLedgerManualClient({getToken,onChange=()=>{},onLock=()=>{},fetchImpl=globalThis.fetch,now=Date.now}={}){
+export function createLedgerManualClient({getToken,onChange=()=>{},onLock=()=>{},fetchImpl=globalThis.fetch,now=Date.now,shouldRenew=()=>false}={}){
   let generation=0,controller=null,revision=null,owner=null,disposed=false,expiry=null;
   const token=()=>{try{const t=getToken();return typeof t==='string'&&t.trim()?t.trim():null;}catch{return null;}};
   const emit=s=>{if(!disposed)onChange(s);};
@@ -19,23 +19,28 @@ export function createLedgerManualClient({getToken,onChange=()=>{},onLock=()=>{}
       return JSON.parse(text+decoder.decode());
     }finally{ctl.signal.removeEventListener('abort',abort);abort();reader.releaseLock();}
   }
-  async function load(){
+  async function load(payload){
     if(disposed||controller)return;clear();const credential=token();if(!credential){lock();return;}
     const id=generation,ctl=new AbortController();controller=ctl;emit({status:'loading'});
     const timer=setTimeout(()=>ctl.abort(),10000);
     try{
-      const [dashboard,quotes]=await Promise.all([
-        read(BASE+'dashboard',{headers:{accept:'application/json',authorization:'Bearer '+credential}},ctl),
-        read(PRICES,{headers:{accept:'application/json'}},ctl).then(data=>({data,at:now()})).catch(()=>null)]);
+      const dashboard=payload===undefined?await read(BASE+'dashboard',{headers:{accept:'application/json',authorization:'Bearer '+credential}},ctl):payload;
       if(id!==generation||disposed)return;if(token()!==credential){lock();return;}
       if(dashboard?.private!==true||!Number.isSafeInteger(dashboard.data?.privateRevision))throw Error('shape');
       revision=dashboard.data.privateRevision;owner=credential;
       const snapshot=dashboard.data.portfolio?.ledgerManualSnapshot;
-      const model=buildLedgerManualModel(snapshot,{tickers:quotes?.data,pricesAt:quotes?.at,now:now()});
+      const unpriced=buildLedgerManualModel(snapshot,{now:now()});
+      const quotes=unpriced&&unpriced.total===null
+        ?await read(PRICES,{headers:{accept:'application/json'}},ctl).then(data=>({data,at:now()})).catch(()=>null)
+        :null;
+      if(id!==generation||disposed)return;if(token()!==credential){lock();return;}
+      const model=quotes?buildLedgerManualModel(snapshot,{tickers:quotes.data,pricesAt:quotes.at,now:now()}):unpriced;
       if(snapshot&&!model)throw Error('snapshot');
       emit({status:'ready',model});
       if(model?.priceExpiresAt)expiry=setTimeout(()=>{
-        if(id===generation&&!disposed)emit({status:'ready',model:buildLedgerManualModel(snapshot,{now:now()})});
+        if(id!==generation||disposed)return;
+        emit({status:'ready',model:buildLedgerManualModel(snapshot,{now:now()})});
+        if(token()===credential&&shouldRenew())void load();
       },Math.max(0,model.priceExpiresAt-now()+1));
     }catch(e){if(id===generation&&!disposed){revision=null;owner=null;
       if(e.status===401||e.status===403){lock();onLock();}else emit({status:'unavailable'});}}
@@ -56,3 +61,4 @@ export function createLedgerManualClient({getToken,onChange=()=>{},onLock=()=>{}
   }
   return {load,save,lock,revalidate(){if(!token()||(owner&&owner!==token()))lock();},dispose(){lock();disposed=true;}};
 }
+

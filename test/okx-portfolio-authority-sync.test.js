@@ -115,3 +115,23 @@ test('health exposes only a boolean OKX authority configuration diagnostic',()=>
   assert.match(gateway,/okxPortfolioAuthorityConfigured:OKX_PORTFOLIO_AUTHORITY_CONFIGURED/);
   assert.doesNotMatch(gateway,/okxPortfolioAuthorityConfigured:[^\n]*OKX_READ_API_SECRET/);
 });
+
+test('rejects boolean and blank OKX balances while accepting real zero',()=>{
+  const nowMs=Date.now();
+  const parse=totalBal=>parseOkxAssetValuation({code:'0',data:[{ts:String(nowMs),totalBal}]},{nowMs});
+  for(const value of [false,true,' ',[]])assert.throws(()=>parse(value),/invalid_total/);
+  assert.equal(parse('0').totalUsd,0);
+});
+
+test('keeps two distinct exchange timestamps and rejects conflicting replays',()=>{
+  const first={totalUsd:0,updatedAt:'2026-11-28T20:00:00.000Z',source:'OKX_READ_API_ASSET_VALUATION'};
+  const initial=applyOkxPortfolioAuthoritySnapshot({},first);
+  const repeated=applyOkxPortfolioAuthoritySnapshot(initial.data,first);
+  assert.equal(repeated.changed,false);
+  assert.equal(repeated.nextRevision,initial.nextRevision);
+  assert.equal(initial.data.portfolio.manualVenueBalances[0].previousReadAt,undefined);
+  assert.equal(applyOkxPortfolioAuthoritySnapshot(initial.data,{...first,totalUsd:5}).ok,false);
+  const second=applyOkxPortfolioAuthoritySnapshot(initial.data,{...first,updatedAt:'2026-11-28T20:10:00.000Z'});
+  assert.equal(second.data.portfolio.manualVenueBalances[0].previousReadAt,first.updatedAt);
+  assert.equal(applyOkxPortfolioAuthoritySnapshot(second.data,first).changed,false);
+});

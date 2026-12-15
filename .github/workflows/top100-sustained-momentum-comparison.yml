@@ -1,0 +1,52 @@
+name: Top-100 breakout vs sustained-momentum comparison
+
+on:
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: Optional full paper-dashboard-data commit SHA (default current tip)
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  comparison:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4.2.2
+        with:
+          persist-credentials: false
+      - name: Test offline comparison and summary
+        run: |
+          python3 -m unittest discover -s scripts/research -p 'test_first_sample_acquire.py' -v
+          python3 -m unittest discover -s test -p 'test_altcoin_sustained_momentum*.py' -v
+      - name: Acquire pinned archive and run unchanged scorer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_REVISION: ${{ inputs.revision }}
+        run: |
+          set -euo pipefail
+          revision=$(python3 scripts/research/first_sample_acquire.py \
+            --paired-comparison --repo .top100-sustained-momentum-archive \
+            --revision "$REQUESTED_REVISION" \
+            --metadata "$RUNNER_TEMP/top100-acquisition.json")
+          python3 scripts/research/altcoin_sustained_momentum.py \
+            --repo .top100-sustained-momentum-archive \
+            --revision "$revision" --limit 153 \
+            > top100-sustained-momentum-comparison.json
+          python3 scripts/research/altcoin_sustained_momentum_summary.py \
+            --input top100-sustained-momentum-comparison.json \
+            --output top100-sustained-momentum-summary.md
+          cat top100-sustained-momentum-summary.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload scorer output and summary
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: top100-sustained-momentum-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            top100-sustained-momentum-comparison.json
+            top100-sustained-momentum-summary.md
+          if-no-files-found: error
+          retention-days: 35

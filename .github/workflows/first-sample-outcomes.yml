@@ -1,0 +1,59 @@
+name: First-sample outcome report
+
+on:
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: Optional full paper-dashboard-data commit SHA (default current tip)
+        required: false
+        type: string
+  pull_request:
+    paths:
+      - '.github/workflows/first-sample-outcomes.yml'
+      - 'scripts/research/first_sample_acquire.py'
+      - 'scripts/research/first_sample_outcomes.py'
+      - 'scripts/research/first_sample_summary.py'
+      - 'scripts/research/altcoin_sampled_history.py'
+      - 'scripts/research/test_first_sample_*.py'
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4.2.2
+        with:
+          persist-credentials: false
+      - name: Test first-sample reports
+        run: python3 -m unittest discover -s scripts/research -p 'test_first_sample_*.py'
+      - name: Acquire pinned, bounded archive and score
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_REVISION: ${{ inputs.revision }}
+        run: |
+          set -euo pipefail
+          revision=$(python3 scripts/research/first_sample_acquire.py \
+            --repo .first-sample-archive --revision "$REQUESTED_REVISION" \
+            --metadata first-sample-acquisition.json)
+          python3 scripts/research/first_sample_outcomes.py \
+            --repo .first-sample-archive --revision "$revision" --limit 153 \
+            > first-sample-outcomes.json
+          python3 scripts/research/first_sample_acquire.py \
+            --metadata first-sample-acquisition.json --attach-to-report first-sample-outcomes.json
+          python3 scripts/research/first_sample_summary.py \
+            --input first-sample-outcomes.json --output first-sample-summary.md
+          cat first-sample-summary.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload report
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: first-sample-outcomes-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            first-sample-outcomes.json
+            first-sample-summary.md
+          if-no-files-found: error
+          retention-days: 35

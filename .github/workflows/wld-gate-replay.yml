@@ -1,0 +1,64 @@
+name: WLD 30m historical paper gate
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - scripts/research/wld_gate*.py
+      - scripts/research/test_wld_gate*.py
+      - .github/workflows/wld-gate-replay.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wld-gate-replay
+  cancel-in-progress: false
+
+jobs:
+  replay:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check window coverage, execution and accounting
+        run: python -m unittest discover -s scripts/research -p 'test_wld_gate*.py' -v
+      - name: Fetch fixed historical cohort and compare paired paper trades
+        run: |
+          set -euo pipefail
+          python scripts/research/wld_gate_run.py --output wld-gate-60d.json --inputs exchange-inputs.json --summary summary.md
+          cat summary.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish report to Meridian paper data
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          branch=paper-dashboard-data
+          file=wld-gate-60d.json
+          api="repos/$GITHUB_REPOSITORY/contents/$file"
+          sha=""
+          if gh api -H 'Accept: application/vnd.github.raw+json' "$api?ref=$branch" > previous.json 2> error.log; then
+            sha=$(git hash-object previous.json)
+          else
+            if ! grep -q 'HTTP 404' error.log; then cat error.log >&2; exit 1; fi
+            gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$branch" >/dev/null
+          fi
+          if ! cmp -s previous.json "$file"; then
+            jq -n --arg branch "$branch" --arg sha "$sha" --rawfile state "$file" \
+              '{branch:$branch,message:"Publish 60-day WLD historical paper gate",content:($state|@base64)} + (if $sha=="" then {} else {sha:$sha} end)' \
+              | gh api -X PUT "$api" --input - >/dev/null
+          fi
+          echo "[Vollständiger Bericht]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$branch/$file)" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('wld-gate-60d.json') != ''
+        with:
+          name: wld-gate-60d-paper-replay
+          path: |
+            wld-gate-60d.json
+            exchange-inputs.json
+            summary.md

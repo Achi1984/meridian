@@ -1,3 +1,4 @@
+import {swingCheckpointEndpoint} from './helpers/pilot-log-fixture.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {createServer} from 'node:http';
@@ -12,17 +13,17 @@ const chrome=[process.env.CHROME_BIN,'/usr/bin/google-chrome','/usr/bin/chromium
 const MOON_BOT_REF='f00df00df00df00df00d';
 const v11Root=fileURLToPath(new URL('../v11/',import.meta.url));
 const source=readFileSync(join(v11Root,'index.html'),'utf8');
-const bootstrap='<script type="module" src="./bot-read-bootstrap.js?v=B16-M11-FIX16"></script>';
+const bootstrap='<script type="module" src="./bot-read-bootstrap.js?v=B20-M11-FIX11"></script>';
 const fixtureScript=`<script>
 window.__botReadMode='fresh';window.__botReads=0;window.__resolveBotRead=null;window.__botErrors=[];
 window.__appAccessReads=0;window.__releaseChecks=0;
 const nativeFetch=window.fetch.bind(window);
-window.__portfolioReady=import('./depot-portfolio-state.js?v=B16-M11-FIX16').then(({publishDepotPortfolioState})=>
+window.__portfolioReady=import('./depot-portfolio-state.js?v=B20-M11-FIX11').then(({publishDepotPortfolioState})=>
  publishDepotPortfolioState({status:'fresh',model:{status:'FRESH_SNAPSHOT',readOnly:true,executionAllowed:false,
   totalUsd:1234.56,snapshotAt:new Date().toISOString(),sourceAt:new Date().toISOString(),
   source:'SERVER_PIONEX_CURRENT',expiresAt:Date.now()+60000}}));
 window.__publishPortfolio=async state=>{
- const {publishDepotPortfolioState}=await import('./depot-portfolio-state.js?v=B16-M11-FIX16');
+ const {publishDepotPortfolioState}=await import('./depot-portfolio-state.js?v=B20-M11-FIX11');
  publishDepotPortfolioState(state);
 };
 window.addEventListener('error',event=>window.__botErrors.push(event.message));
@@ -67,6 +68,11 @@ window.fetch=async(url,init)=>{
   return new Response(JSON.stringify({version:'7.64-CANONICAL-PORTFOLIO-HISTORY-V3',points:[]}),
     {headers:{'content-type':'application/json'}});
  }
+ if(String(url)==='https://raw.githubusercontent.com/Achi1984/meridian/paper-dashboard-data/whale-copy-forward.json')return new Response('{}',{status:503});
+ if(String(url)===${JSON.stringify(swingCheckpointEndpoint)})return new Response('{}',{status:503});
+ if (['short-radar','btc-scalp-paper','fib-swing-paper','fib-demo','btc-compound-paper','btc-hybrid-short-exception','btc-entry-quartile-forward','btc-funding-carry','btc-grid-paper','okx-rejection-paper','cubrik-demo-ledger','v4-funding-spread-stage-b'].some(file =>
+   String(url)==='https://api.github.com/repos/Achi1984/meridian/contents/'+file+'.json?ref=paper-dashboard-data')) return new Response('{}',{status:503});
+ if (["https://api.github.com/repos/Achi1984/meridian/contents/okx-filter-demo.json?ref=paper-dashboard-data","https://api.github.com/repos/Achi1984/meridian/contents/okx-swing-demo.json?ref=paper-dashboard-data","https://api.github.com/repos/Achi1984/meridian/actions/workflows/solana-meme-paper-bot.yml/runs?branch=main&per_page=1","https://api.github.com/repos/Achi1984/meridian/actions/runs?branch=paper%2Fovernight-staged-exits&per_page=30","https://api.github.com/repos/Achi1984/meridian/actions/runs?branch=paper%2Fholder-token2022-forward&per_page=30","https://api.github.com/repos/Achi1984/meridian/actions/runs?branch=paper%2Ftop100-confirmation-20261127&per_page=30"].includes(String(url))) return new Response('{}',{status:503});
  window.__botReads++;
  if(window.__botReadMode==='error')throw new Error('synthetic private failure');
  if(window.__botReadMode==='unauthorized')return new Response('',{status:401});
@@ -146,6 +152,7 @@ test('V11 B11 actual shell: mixed synthetic snapshot, investigation context and 
             assert.fail('shared app access did not unlock');
           };
           const assertPopulatedLayout=async label=>{
+            await openGroups();
             const layout=await evaluate(`(()=>{
               const x=scrollX,y=scrollY,root=document.documentElement;
               const cards=[...document.querySelectorAll('#bot-read-root .bot-card')];
@@ -209,6 +216,8 @@ test('V11 B11 actual shell: mixed synthetic snapshot, investigation context and 
           await evaluate('window.__portfolioReady');
           await evaluate(`document.querySelector('#nav [data-v="bots"]').click()`);
           await evaluate('new Promise(resolve=>setTimeout(resolve,80))');
+          assert.equal(await evaluate(`document.querySelector('.bot-portfolio-total details').open`),false);
+          await evaluate(`document.querySelector('.bot-portfolio-total summary').click()`);
           const initial=await evaluate(`({width:innerWidth,height:innerHeight,reads:window.__botReads,releaseChecks:window.__releaseChecks,
             overflow:document.documentElement.scrollWidth>innerWidth+1,
             navTargets:[...document.querySelectorAll('#nav button')].every(b=>b.getBoundingClientRect().height>=44),
@@ -217,8 +226,8 @@ test('V11 B11 actual shell: mixed synthetic snapshot, investigation context and 
             portfolioTimes:[...document.querySelectorAll('#bot-read-root .bot-portfolio-total time')].map(t=>t.dateTime),
             root:document.getElementById('bot-read-root').innerText,errors:window.__botErrors})`);
           assert.equal(initial.width,size.width);assert.equal(initial.height,size.height);
-          assert.equal(initial.reads,0);assert.equal(initial.releaseChecks,1,'one public version check, no private bot read');assert.equal(initial.overflow,false);assert.equal(initial.navTargets,true);
-          assert.equal(initial.botState,'not_loaded',JSON.stringify(initial));
+          assert.equal(initial.reads,1);assert.equal(initial.releaseChecks,1,'one public version check');assert.equal(initial.overflow,false);assert.equal(initial.navTargets,true);
+          assert.equal(initial.botState,'fresh',JSON.stringify(initial));
           assert.match(initial.portfolio,/1\.234,56 USD/);assert.match(initial.portfolio,/Aktuell/);
           assert.match(initial.portfolio,/Pionex-Wert; kein Gesamtvermögen/);
           assert.match(initial.portfolio,/Stand \(lokale Zeit\)/);assert.match(initial.portfolio,/Quellzeit \(lokale Zeit\)/);
@@ -248,7 +257,12 @@ test('V11 B11 actual shell: mixed synthetic snapshot, investigation context and 
           await evaluate(`window.__publishPortfolio({status:'fresh',model:{status:'FRESH_SNAPSHOT',readOnly:true,
             executionAllowed:false,totalUsd:1234.56,snapshotAt:new Date().toISOString(),sourceAt:new Date().toISOString(),
             source:'SERVER_PIONEX_CURRENT',expiresAt:Date.now()+60000}})`);
-          await evaluate(`window.__botReadMode='fresh';document.getElementById('bot-read-refresh').click()`);
+          const openGroups=()=>evaluate(`document.querySelectorAll('.bot-asset-group:not([open]) > summary').forEach(summary=>summary.click())`);
+          assert.match(await evaluate(`document.querySelector('.bot-asset-group[data-asset=BTC] > summary').innerText`),/BTC · 2 Bots/);
+          assert.equal(await evaluate("document.querySelector('.bot-filter-details').open"),false);
+          assert.equal(await evaluate("document.querySelector('.bot-diagnostics').open"),false);
+          await evaluate("document.querySelector('.bot-filter-details>summary').click();document.querySelector('.bot-diagnostics>summary').click()");
+          await openGroups();
           await evaluate('new Promise(resolve=>setTimeout(resolve,60))');
           assert.equal(await evaluate('window.__botReads'),1);
           const fresh=await evaluate(`(()=>{
@@ -276,7 +290,8 @@ test('V11 B11 actual shell: mixed synthetic snapshot, investigation context and 
               referencesVisible:cards.some(c=>c.querySelector('summary').innerText.includes('Referenz')),
               tinyPositive:cards.find(c=>c.id.endsWith('e'.repeat(20)))?.querySelector('.bot-pnl-positive')?.innerText,
               tinyCapital:cards.find(c=>c.id.endsWith('b'.repeat(20)))?.querySelector('.bot-card-capital strong')?.innerText,
-              command:command.innerText,lossButtons:command.querySelectorAll('button').length,
+              command:command.querySelector('.command-bot-summary').textContent,
+              folded:!command.querySelector('.command-bot-metadata').open,lossButtons:command.querySelectorAll('button').length,
               commandState:command.dataset.state,commandPill:document.getElementById('command-bots-status').textContent,
               summaryTexts:['a','b','c'].map(ref=>cards.find(c=>c.id.endsWith(ref.repeat(20)))
                 ?.querySelector('summary').innerText),
@@ -383,16 +398,17 @@ test('V11 B11 actual shell: mixed synthetic snapshot, investigation context and 
               return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
             };
             return [...document.querySelectorAll('#bot-read-root .bot-pnl-negative,#bot-read-root .bot-pnl-positive')]
-              .map(node=>ratio(getComputedStyle(node).color,getComputedStyle(node.closest('.bot-card')).backgroundColor));
+              .map(node=>ratio(getComputedStyle(node).color,getComputedStyle(node.closest('.bot-card,.bot-asset-group')).backgroundColor));
           })()`);
           assert.ok(pnlContrast.length>=2&&pnlContrast.every(ratio=>ratio>=4.5),JSON.stringify(pnlContrast));
-          assert.match(fresh.command,/7 Bots · nur lesend/);assert.match(fresh.command,/Quelle & Zeit/);
-          assert.match(fresh.command,/Bestätigte negative P\/L-Werte/);
-          const commandMetadata=await evaluate(`document.querySelector('#command-bot-overview .command-bot-metadata').innerText`);
+          assert.equal(fresh.folded,true);
+          assert.match(fresh.command,/7 Bots · P\/L bei 5 bestätigt · Stand/);
+          const commandMetadata=await evaluate(`document.querySelector('#command-bot-overview .command-bot-metadata').textContent`);
+          assert.match(commandMetadata,/Bestätigte negative P\/L-Werte/);
           assert.match(commandMetadata,/Quelle: Pionex Bot API · Richtung: Long 3 · Short 2 · Neutral 1 · Unbekannt 1/);
           const exactCommandTimestamp=commandMetadata.match(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z/)?.[0];
           assert.ok(exactCommandTimestamp);
-          const localCommandTimestamp=await evaluate(`new Intl.DateTimeFormat('de-DE',{dateStyle:'medium',timeStyle:'short'}).format(new Date(${JSON.stringify(exactCommandTimestamp)}))+' (lokale Zeit)'`);
+          const localCommandTimestamp=await evaluate(`new Intl.DateTimeFormat('de-AT',{hour:'2-digit',minute:'2-digit'}).format(new Date(${JSON.stringify(exactCommandTimestamp)}))`);
           assert.ok(fresh.command.includes(localCommandTimestamp),fresh.command);
           assert.ok(['bot-symbol-search','bot-direction-filter','bot-category-filter','bot-sort-filter',
             'bot-tp-filter','bot-pnl-filter','bot-read-refresh','bot-read-lock'].every(id=>fresh.touch.some(([,targetId])=>targetId===id)),
@@ -445,6 +461,7 @@ test('V11 B11 actual shell: mixed synthetic snapshot, investigation context and 
           await evaluate(`document.querySelector('[aria-label="Alle angezeigten Bots zuklappen"]').click()`);
           assert.equal(await openCount(),0);
           assert.equal(await evaluate('window.__botReads'),1,'disclosure controls never read again');
+          await openGroups();
           // Native disclosure state follows botRef, not symbol, through local selection.
           await evaluate(`document.querySelector('#bot-card-${'a'.repeat(20)} summary').focus()`);
           await key('Enter','Enter',13);
@@ -497,7 +514,8 @@ test('V11 B11 actual shell: mixed synthetic snapshot, investigation context and 
           assert.deepEqual(await visibleRefs(),['c'.repeat(20)],'search, direction, category, TP and P/L intersect');
           assert.match(await evaluate(`document.getElementById('bot-read-root').innerText`),/1 von 7 Bots im Snapshot/);
           assert.equal(await evaluate(`document.querySelector('#bot-read-root .bot-data-summary').innerText`),globalSummary);
-          await evaluate(`document.querySelector('#nav [data-v="command"]').click();
+          await evaluate(`document.querySelector('#nav [data-v="'+document.getElementById('command-bot-overview').closest('.view').id.slice(5)+'"]').click();
+            document.querySelector('#command-bot-overview .command-bot-metadata').open=true;
             document.querySelectorAll('#command-bot-overview button')[1].focus()`);
           await key('Enter','Enter',13);
           assert.equal(await evaluate(`document.activeElement===document.querySelector('#bot-card-${'b'.repeat(20)} summary')`),true);
@@ -549,6 +567,7 @@ test('V11 B11 actual shell: mixed synthetic snapshot, investigation context and 
           }
           let botLargeText=null;
           if([320,355,390].includes(size.width)){
+            await openGroups();
             const normalHeights=await evaluate(`[...document.querySelectorAll('#bot-read-root .bot-card')].map(card=>card.getBoundingClientRect().height)`);
             const enlarged=await evaluate(`(()=>{
               const nodes=[...document.querySelectorAll('#bot-read-root .bot-card *')];
@@ -670,7 +689,12 @@ test('V11 B11 actual shell: mixed synthetic snapshot, investigation context and 
           assert.doesNotMatch(none,/Keine Bots in diesem Snapshot/);
           assert.equal(await evaluate('window.__botReads'),1,'local filter, sort, reset and navigation must not fetch');
 
-          await evaluate(`document.querySelector('#nav [data-v="command"]').click()`);
+          await evaluate(`document.querySelector('#nav [data-v="'+document.getElementById('command-bot-overview').closest('.view').id.slice(5)+'"]').click()`);
+          const metadata="document.querySelector('#command-bot-overview .command-bot-metadata')";
+          await evaluate(`${metadata}.open=false;
+            ${metadata}.querySelector('summary').focus()`);
+          await key('Enter','Enter',13);
+          assert.equal(await evaluate(`${metadata}.open`),true);
           const commandTargets=await evaluate(`[...document.querySelectorAll('#command-bot-overview button')].map(b=>b.getBoundingClientRect().height)`);
           assert.ok(commandTargets.every(height=>height>=44),JSON.stringify(commandTargets));
           await evaluate(`document.querySelector('#command-bot-overview .command-bot-details summary').focus()`);
@@ -679,11 +703,8 @@ test('V11 B11 actual shell: mixed synthetic snapshot, investigation context and 
           assert.match(await evaluate(`document.querySelector('#command-bot-overview .command-bot-details').innerText`),
             /Technische Referenz: a{20}[\s\S]*P\/L laut Quelle · Originalwert: -25 USD/);
           await key('Enter','Enter',13);
-          await evaluate(`document.querySelector('#command-bot-overview .command-bot-metadata summary').focus()`);
-          await key('Enter','Enter',13);
           assert.match(await evaluate(`document.querySelector('#command-bot-overview .command-bot-metadata').innerText`),
             /Snapshot-Zeit exakt \(UTC\):\s*\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z/);
-          await key('Enter','Enter',13);
           if(evidence&&screenshotWidths.has(size.width)){
             await evaluate("document.getElementById('command-bot-overview').scrollIntoView({block:'start'})");
             const image=await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
@@ -761,7 +782,7 @@ test('V11 B11 actual shell: mixed synthetic snapshot, investigation context and 
           assert.equal(jump.view,'view-bots');assert.equal(jump.open,true);assert.equal(jump.focused,true);
           assert.equal(jump.query,'');assert.equal(jump.reads,1);
           await assertPopulatedLayout('populated expanded');
-          await evaluate(`document.querySelector('#nav [data-v="command"]').click();document.querySelectorAll('#command-bot-overview button')[1].focus()`);
+          await evaluate(`document.querySelector('#nav [data-v="'+document.getElementById('command-bot-overview').closest('.view').id.slice(5)+'"]').click();document.querySelectorAll('#command-bot-overview button')[1].focus()`);
           await key('Enter','Enter',13);
           assert.equal(await evaluate(`document.activeElement===document.querySelector('#bot-card-${'b'.repeat(20)} summary')`),true,'equal-loss second BTC opens exact reference');
           assert.equal(await evaluate(`document.getElementById('bot-card-${'b'.repeat(20)}').open`),true);
@@ -804,8 +825,8 @@ test('V11 B11 actual shell: mixed synthetic snapshot, investigation context and 
           assert.equal(await evaluate(`document.getElementById('command-bots-status').textContent`),'Gesperrt');
           assert.doesNotMatch(await evaluate(`document.getElementById('command-bot-overview').innerText`),/BTCUSDT|Snapshot-Zeit/);
 
+          await evaluate(`window.__botReadMode='pending'`);
           await openApp();
-          await evaluate(`window.__botReadMode='pending';document.getElementById('bot-read-refresh').click()`);
           await evaluate('new Promise(resolve=>setTimeout(resolve,20))');
           assert.equal(await evaluate(`document.querySelector('#bot-read-root .bot-read-state').dataset.state`),'loading');
           await evaluate(`document.getElementById('bot-read-lock').click();window.__resolveBotRead?.()`);
@@ -813,8 +834,8 @@ test('V11 B11 actual shell: mixed synthetic snapshot, investigation context and 
           assert.equal(await evaluate(`document.querySelector('#bot-read-root .bot-read-state').dataset.state`),'locked');
           assert.equal(await evaluate(`document.getElementById('command-bot-overview').dataset.state`),'locked');
           assert.equal(await evaluate(`document.getElementById('command-bots-status').textContent`),'Gesperrt');
+          await evaluate(`window.__botReadMode='fresh'`);
           await openApp();
-          await evaluate(`window.__botReadMode='fresh';document.getElementById('bot-read-refresh').click()`);
           await evaluate('new Promise(resolve=>setTimeout(resolve,60))');
           await evaluate(`Object.defineProperty(document,'hidden',{value:true,configurable:true});
             document.dispatchEvent(new Event('visibilitychange'))`);
@@ -832,8 +853,8 @@ test('V11 B11 actual shell: mixed synthetic snapshot, investigation context and 
           assert.equal(await evaluate(`document.getElementById('command-bots-status').textContent`),'Gesperrt');
           assert.equal(await evaluate(`document.getElementById('app').hidden`),true);
 
+          await evaluate(`window.__botReadMode='expires'`);
           await openApp();
-          await evaluate(`window.__botReadMode='expires';document.getElementById('bot-read-refresh').click()`);
           await evaluate('new Promise(resolve=>setTimeout(resolve,300))');
           assert.equal(await evaluate(`document.querySelector('#bot-read-root .bot-read-state').dataset.state`),'stale');
           assert.equal(await evaluate(`document.getElementById('command-bot-overview').dataset.state`),'stale');
@@ -847,9 +868,10 @@ test('V11 B11 actual shell: mixed synthetic snapshot, investigation context and 
             await evaluate('new Promise(resolve=>setTimeout(resolve,60))');
             assert.equal(await evaluate(`document.querySelectorAll('#bot-read-root .bot-card').length`),20);
             await evaluate('window.scrollTo(0,0)');
+            await openGroups();
             const largeLayout=await evaluate(`(()=>{
               const root=document.getElementById('bot-read-root'),first=root.querySelector('.bot-card');
-              const filter=root.querySelector('.bot-overview-filters'),actions=filter.nextElementSibling;
+              const filter=root.querySelector('.bot-filter-details'),actions=filter.nextElementSibling;
               const filtersRect=filter.getBoundingClientRect(),actionsRect=actions.getBoundingClientRect();
               const firstRect=first.getBoundingClientRect();
               return {count:root.querySelectorAll('.bot-card').length,
@@ -867,7 +889,8 @@ test('V11 B11 actual shell: mixed synthetic snapshot, investigation context and 
             await evaluate(`(()=>{
               const search=document.getElementById('bot-symbol-search');search.value='NO_MATCH';
               search.dispatchEvent(new Event('input',{bubbles:true}));
-              document.querySelector('#nav [data-v="command"]').click();
+              document.querySelector('#nav [data-v="'+document.getElementById('command-bot-overview').closest('.view').id.slice(5)+'"]').click();
+              document.querySelector('#command-bot-overview .command-bot-metadata').open=true;
               const jump=document.querySelector('#command-bot-overview button');
               window.__largeJumpRef=jump.getAttribute('aria-label').match(/Referenz ([a-f0-9]{20})/)[1];
               jump.focus();

@@ -1,0 +1,416 @@
+const api = 'https://api.github.com/repos/Achi1984/meridian';
+const raw = name => api + '/contents/' + name + '?ref=paper-dashboard-data';
+const uncertain = ['unknown', 'Unbekannt', 'Laufdaten fehlen'];
+
+export function okxStatus(report, now = Date.now()) {
+  const obs = report?.observation;
+  const stamp = obs?.decisionTs;
+  if (report?.instrument !== 'BTC-USD_UM_XPERP-310328' || !Number.isSafeInteger(stamp) ||
+      !['LONG','SHORT','FLAT'].includes(obs.flatStartSignal) || stamp > now || !report.sessions) return uncertain;
+  if (now-stamp > 90*60000) return ['warn', 'Stand veraltet', 'Letzte Signalprüfung', stamp];
+  const open = Object.values(report.sessions).find(t => t.state !== 'closed');
+  if (open) {
+    if (open.state === 'reserved' || open.state === 'exit_due') return ['warn', 'Im Abgleich', 'Orderbestätigung ausstehend', stamp];
+    if (open.state !== 'tracking') return uncertain;
+    return ['on','Aktiv',open.demoFilled ? 'Demoposition offen' : 'Papiervergleich läuft', stamp];
+  }
+  if (now >= Date.UTC(2026,11,8)) return ['off','Beendet','Einstiegsfenster geschlossen',stamp];
+  const today = Object.hasOwn(report.sessions, obs.lastSessionUtc);
+  const detail = today ? 'Tagessignal verarbeitet' : obs.flatStartSignal === 'FLAT' ? 'Wartet auf Signal' :
+    obs.status !== 'EVALUATED' ? 'Wartet auf Stundenvergleich' : 'Signal ' + obs.flatStartSignal;
+  return ['on','Aktiv',detail,stamp];
+}
+
+export function runStatus(run) {
+  const stamp = Date.parse(run?.updated_at);
+  if (!Number.isFinite(stamp)) return uncertain;
+  if (run.status === 'in_progress') return ['on','Aktiv','Paperlauf läuft',stamp];
+  if (['queued','waiting','pending','requested'].includes(run.status)) return ['warn','Wartet','Lauf eingeplant',stamp];
+  if (run.status !== 'completed') return uncertain;
+  if (run.conclusion === 'success') return ['off','Beendet','Lauf abgeschlossen',stamp];
+  if (run.conclusion === 'cancelled') return ['off','Gestoppt','Lauf abgebrochen',stamp];
+  return ['off','Gestoppt','Laufergebnis: ' + (run.conclusion || 'unbekannt'),stamp];
+}
+
+async function read(url, isRaw=false) {
+  const response = await fetch(url,{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(12000),
+    headers:{Accept:isRaw?'application/vnd.github.raw+json':'application/vnd.github+json'}});
+  if (!response.ok) throw Error('unavailable');
+  return response.json();
+}
+function reportStatus(stamp, interval, state, now = Date.now()){
+  if(!Number.isSafeInteger(stamp)||stamp<=0||stamp>now+60000)return uncertain;
+  if(state[0]!=='off' && now-stamp>interval*60000)return ['warn','Stand veraltet','Letzter Bericht',stamp];
+  return [...state,stamp];
+}
+const breadthCoins = ['ETH','SOL','XRP','DOGE','ADA','AVAX','LINK'];
+const marketNumber = new Intl.NumberFormat('de-AT', { maximumFractionDigits: 2 });
+
+function waitingDetail(panel) {
+  const btc = panel?.BTC;
+  if (!Number.isFinite(btc?.changePct) || !Number.isFinite(btc?.volumeMultiple)) return 'Signal neutral';
+  const short = btc.changePct < 0;
+  const flag = short ? 'selling' : 'buying';
+  if (!breadthCoins.every(coin => typeof panel[coin]?.[flag] === 'boolean')) return 'Signal neutral';
+  const confirmations = breadthCoins.filter(coin => panel[coin][flag]).length;
+  return 'BTC 1h ' + marketNumber.format(btc.changePct) + ' % (ab ' + (short ? '−' : '+') + '1,5 %)' +
+    ' · Volumen ' + marketNumber.format(btc.volumeMultiple) + '× (ab 1,5×)' +
+    ' · ' + (short ? 'Short' : 'Long') + ' ' + confirmations + '/7 Altcoins (ab 4)';
+}
+
+export function daytraderStatus(trend, now = Date.now()) {
+  const bot = trend?.daytrader;
+  const signal = bot?.signal;
+  if (!['long','short','neutral','unknown'].includes(signal)) return uncertain;
+  const status = (tone, label, detail) => reportStatus(trend.closedAt, 45, [tone,label,detail], now);
+  if (bot.position) {
+    if (!['long','short'].includes(bot.position.side)) return uncertain;
+    const position = bot.position.side === 'long' ? 'Longposition offen' : 'Shortposition offen';
+    if (bot.quoteStatus === 'unavailable') return status('warn','Kurs fehlt',position + ' · Ausstiegsprüfung ausstehend');
+    if (signal === 'unknown') return status('warn','Marktdaten fehlen',position);
+    return status('on','Aktiv',position);
+  }
+  if (signal === 'unknown') return status('warn','Prüfen','Marktdaten unvollständig');
+  if (signal === 'neutral') return status('on','Wartet auf Signal',waitingDetail(trend.panel));
+  const direction = signal === 'short' ? 'Short' : 'Long';
+  if (bot.entered) return status('on','Aktiv',direction + '-Signal bereits gehandelt');
+  if (bot.quoteStatus === 'unavailable') return status('warn','Kurs fehlt',direction + '-Signal · Einstiegskurs fehlt');
+  return status('on','Aktiv',direction + '-Signal');
+}
+
+const hour = 3600000;
+const unavailable = () => ['unknown', 'Nicht verfügbar', 'Kein gültiger Paperbericht'];
+const number = new Intl.NumberFormat('de-AT', { maximumFractionDigits: 2 });
+const time = new Intl.DateTimeFormat('de-AT', { timeZone:'Europe/Vienna', dateStyle:'short', timeStyle:'short' });
+const arms = ['control','exception'];
+const timestamp = value => Number.isSafeInteger(value) && value > 0;
+const nonnegative = value => Number.isSafeInteger(value) && value >= 0;
+
+export function hybridStatus(report, now = Date.now()) {
+  if (!report || report.version !== 'btc-hybrid-short-exception-v1' || report.instrument !== 'BTC-USDT-SWAP') return unavailable();
+  const {start, end, through, announcedAt, asOf, publication, phase, hourly, gaps, catchups} = report;
+  if (![start,end,through,announcedAt,asOf].every(timestamp) || start % hour || end !== start + 672*hour ||
+      announcedAt >= start || asOf < announcedAt || asOf > now || through < start || through > end ||
+      !Array.isArray(hourly) || hourly.length !== (through-start)/hour ||
+      !Array.isArray(gaps) || !Array.isArray(catchups) || !nonnegative(report.signals?.missingDataHours)) return unavailable();
+  const hours = hourly.length;
+  const planned = 'Geplant ' + time.format(start) + ' bis ' + time.format(end) + ' Wien';
+  const stale = now - asOf > 2*hour;
+  if (publication === null && phase === 'scheduled' && !hours && report.publicationStatus === 'awaiting_remote_observation') {
+    return ['warn',stale ? 'Veraltet' : 'Angekündigt','Startnachweis ausständig',asOf,[planned]];
+  }
+  if (!publication || !/^[0-9a-f]{64}$/.test(report.announcementVersion) ||
+      publication.announcementVersion !== report.announcementVersion || !/^[0-9a-f]{40}$/.test(publication.remoteCommit) ||
+      !timestamp(publication.observedAt) || publication.observedAt < announcedAt || publication.observedAt > asOf ||
+      start-publication.observedAt < 48*hour || !['verified','verified_waiting_for_start'].includes(report.publicationStatus)) return unavailable();
+  const missing = report.signals.missingDataHours;
+  const validInterval = event => event && timestamp(event.from) && timestamp(event.through) &&
+    event.from >= start && event.from < event.through && event.through <= end &&
+    !(event.from % hour) && !(event.through % hour) && timestamp(event.observedAt) &&
+    event.through <= event.observedAt && event.observedAt <= asOf;
+  if (!gaps.every(g => validInterval(g) && g.unevaluatedHours === (g.through-g.from)/hour) ||
+      !catchups.every(c => validInterval(c) && c.through <= through && c.hours === (c.through-c.from)/hour) ||
+      (phase === 'blocked' ? !missing || gaps.at(-1)?.from !== through || gaps.at(-1)?.unevaluatedHours !== missing : missing !== 0)) return unavailable();
+  const counts = 'Aktuell fehlend: ' + missing + ' Std. · Lückenmeldungen: ' + gaps.length +
+    ' · Nachgeholt: ' + catchups.reduce((n,c) => n+c.hours, 0) + ' Std.';
+  if (!hours) {
+    if (!['scheduled','blocked'].includes(phase)) return unavailable();
+    const label = stale || now-start > 2*hour ? 'Veraltet' : phase === 'blocked' ? 'Datenlücke' : 'Wartet auf erste Teststunde';
+    return ['warn',label,'0/672 gemeinsame Stunden',asOf,[planned,counts]];
+  }
+  if (!['forward','final','blocked'].includes(phase) || (phase === 'final') !== (through === end)) return unavailable();
+  function validAccount(a) {
+    return a && Number.isFinite(a.totalNet) && Number.isFinite(a.maxDrawdown) && a.maxDrawdown >= 0 &&
+      typeof a.fundingVerified === 'boolean';
+  }
+  if (!hourly.every((h,i) => h?.hour === start+i*hour && h.through === h.hour+hour &&
+      timestamp(h.observedAt) && h.through <= h.observedAt && h.observedAt <= asOf &&
+      arms.every(k => validAccount(h.accounts?.[k])))) return unavailable();
+  const paired = hourly.at(-1).accounts;
+  if (!arms.every(k => validAccount(report.results?.[k]) && ['totalNet','maxDrawdown','fundingVerified']
+      .every(field => report.results[k][field] === paired[k][field]))) return unavailable();
+  const late = stale || now-through > 2*hour;
+  const label = phase === 'final' ? 'Beendet' : late ? 'Veraltet' : phase === 'blocked' ? 'Datenlücke' : 'Aktiv';
+  const details = [planned,'Ausgewertet ' + time.format(start) + ' bis ' + time.format(through) + ' Wien',counts];
+  for (const [k,name] of [['control','Kontrolle'],['exception','Short-Ausnahme']]) {
+    details.push(name + ': Netto ' + number.format(paired[k].totalNet) + ' USDT · Max. Rückgang ' +
+      number.format(100*paired[k].maxDrawdown) + ' %' + (paired[k].fundingVerified ? '' : ' · Funding unvollständig, Werte geschätzt'));
+  }
+  return [label === 'Beendet' ? 'off' : label === 'Aktiv' ? 'on' : 'warn',label,
+    hours + '/672 gemeinsame Stunden' + (phase === 'blocked' ? ' · Datenlücke' : '') + ' · Stand',through,details];
+}
+
+const quartileName = 'BTC-Einstiegsfilter · Original / Quartil';
+const quartileAnchor = 'btc-entry-quartile';
+
+function quartileDecision(snapshot, through, key, openSide) {
+  const unknown='Stundenentscheidung nicht verfügbar';
+  if (!snapshot || snapshot.hour!==through-hour || snapshot.through!==through ||
+      !['bull','bear','neutral'].includes(snapshot.regime)) return unknown;
+  const arm=snapshot.arms?.[key], setup=snapshot.setup;
+  if (!arm || ![-1,0,1].includes(arm.positionBefore) || typeof arm.entered!=='boolean' ||
+      typeof arm.exited!=='boolean' || typeof setup?.eligible!=='boolean' || typeof setup.reason!=='string') return unknown;
+  const exits={gapStop:'Kurslücke am Stop',stop:'Stop erreicht',regimeAtOpen:'Regimewechsel bei Eröffnung'};
+  if (arm.exited ? !Object.hasOwn(exits,arm.exitReason) : arm.exitReason!==null) return unknown;
+  const sign={bull:1,bear:-1,neutral:0}[snapshot.regime];
+  const expectedSide=arm.exited?0:arm.entered?sign:arm.positionBefore;
+  if (expectedSide!==openSide || arm.entered!==(arm.decision==='accepted')) return unknown;
+  let label;
+  if (arm.reason==='occupied' && arm.decision==='noOpportunity' && arm.positionBefore!==0) {
+    label=(arm.positionBefore===1?'Longposition':'Shortposition')+(arm.exited?' geschlossen':' gehalten');
+  } else if (arm.positionBefore!==0 || (arm.exited && !arm.entered)) return unknown;
+  else if (arm.reason==='entry' && arm.entered && setup.eligible && sign) {
+    label=(sign===1?'Long-Einstieg':'Short-Einstieg')+' angenommen'+(arm.exited?', in derselben Stunde geschlossen':'');
+  } else if (arm.reason==='quartile' && arm.decision==='rejected' && key==='quartile' && setup.eligible && sign) {
+    label='Einstieg vom Quartilfilter abgelehnt';
+  } else if (arm.reason==='neutral' && arm.decision==='noOpportunity' && !sign && !setup.eligible) {
+    label='Kein Einstiegssignal: neutrales Marktregime';
+  } else if (arm.reason==='setup' && arm.decision==='noOpportunity' && !setup.eligible && sign) {
+    const reasons={'4h-Trend fehlt':'4-Stunden-Trend fehlt','Wartet auf Rücksetzer':'Rücksetzer fehlt',
+      'Bestätigung fehlt':'Bestätigung fehlt'};
+    label='Kein Einstiegssignal'+(Object.hasOwn(reasons,setup.reason)?': '+reasons[setup.reason]:'');
+  } else if (arm.reason==='invalidOpen' && arm.decision==='noOpportunity' && setup.eligible && sign) {
+    label='Kein Einstieg: Eröffnungskurs auf oder jenseits des Stops';
+  } else return unknown;
+  return label+(arm.exited?' ('+exits[arm.exitReason]+')':'');
+}
+
+export function quartileStatus(r, now = Date.now()) {
+  if (r?.version !== 'btc-entry-quartile-forward-v1' || r.rules?.instrument !== 'BTC-USDT-SWAP' ||
+      r.rules.hours !== 672 || r.rules.startCashUSDT !== 1000 ||
+      !['original','quartile'].every(k => r.initialCashUSDT?.[k] === 1000)) return unavailable();
+  const {announcedAt,start,end,through,asOf,proof,phase,coveredHours,catchupHours,pendingHours,batches,gaps} = r;
+  if (![announcedAt,start,end,through,asOf].every(timestamp) || start !== (Math.floor(announcedAt/hour)+1)*hour ||
+      end !== start+672*hour || through<start || through>end || through%hour ||
+      coveredHours !== (through-start)/hour || !nonnegative(catchupHours) || catchupHours>coveredHours ||
+      !nonnegative(pendingHours) || through+pendingHours*hour>end || asOf<announcedAt || asOf>now ||
+      !/^[0-9a-f]{64}$/.test(r.announcementDigest) || !Array.isArray(batches) || !Array.isArray(gaps)) return unavailable();
+  const planned = 'Testfenster ' + time.format(start) + ' bis ' + time.format(end) + ' Wien';
+  const starting = 'Startkapital je Konto: ' + number.format(r.rules.startCashUSDT) + ' USDT';
+  const noData = !coveredHours && !batches.length && r.accounts === null && r.comparison === null;
+  const stale = now-asOf>2*hour || now-through>2*hour;
+  if (proof === null && phase === 'announced' && noData && !pendingHours && !gaps.length) {
+    return ['warn',stale?'Veraltet':'Angekündigt','Startnachweis ausständig',asOf,[planned,starting]];
+  }
+  if (!proof || proof.announcementDigest !== r.announcementDigest || !/^[0-9a-f]{40}$/.test(proof.commit) ||
+      !timestamp(proof.observedAt) || proof.observedAt<announcedAt || proof.observedAt>=start || proof.observedAt>asOf) return unavailable();
+  // asOf is sampled before downloading the batch. Its observedAt may legitimately follow asOf.
+  let cursor=start, caught=0;
+  for (const b of batches) {
+    if (b?.first!==cursor || !timestamp(b.through) || b.through%hour || b.through<=cursor || b.through>through ||
+        !timestamp(b.observedAt) || b.observedAt<b.through || b.observedAt>now || !nonnegative(b.catchupHours) ||
+        b.catchupHours>(b.through-cursor)/hour || !/^[a-f0-9]{64}$/.test(b.receiptDigest)) return unavailable();
+    cursor=b.through; caught+=b.catchupHours;
+  }
+  if (cursor!==through || caught!==catchupHours) return unavailable();
+  let activeGaps=0;
+  for (const g of gaps) {
+    if (!g || !timestamp(g.first) || !timestamp(g.through) || g.first%hour || g.through%hour ||
+        g.first<start || g.through<=g.first || g.through>end || !timestamp(g.firstObservedAt) ||
+        !timestamp(g.lastObservedAt) || g.firstObservedAt<g.first || g.lastObservedAt<g.firstObservedAt ||
+        g.lastObservedAt<g.through || g.lastObservedAt>now) return unavailable();
+    if (g.recoveredAt==null) {
+      if (g.first!==through || g.through!==through+pendingHours*hour) return unavailable();
+      activeGaps++;
+    } else if (!timestamp(g.recoveredAt) || g.recoveredAt<g.lastObservedAt || g.recoveredAt>now || g.through>through) return unavailable();
+  }
+  if (phase==='blocked' ? !pendingHours || activeGaps!==1 : pendingHours!==0 || activeGaps!==0) return unavailable();
+  const progress=coveredHours+'/672 gemeinsame Stunden';
+  const coverage='Ausstehend wegen Datenlücke: '+pendingHours+' Std. · Nachgeholt: '+catchupHours+' Std. · Lückenmeldungen: '+gaps.length;
+  if (!coveredHours) {
+    if (!noData || !['scheduled','blocked'].includes(phase)) return unavailable();
+    return ['warn',stale?'Veraltet':phase==='blocked'?'Datenlücke':'Wartet auf erste Teststunde',
+      progress+' · Start je 1.000 USDT',asOf,[planned,starting,coverage]];
+  }
+  if (!['observing','blocked','final'].includes(phase) || (phase==='final') !== (through===end)) return unavailable();
+  const details=[planned,starting,'Ausgewertet bis '+time.format(through)+' Wien',coverage],summary=[];
+  for (const [k,name,group] of [['original','Original','original'],['quartile','Quartil','standalone']]) {
+    const a=r.accounts?.[k], compar=r.comparison?.[group];
+    if (!a || !compar || ![a.equityUSDT,a.realizedNetUSDT,a.openNetUSDT,compar.totalNet].every(Number.isFinite) ||
+        !nonnegative(a.closed) || ![-1,0,1].includes(a.openSide) || typeof a.fundingVerified!=='boolean' ||
+        !Array.isArray(a.unverifiedFundingHours) || a.fundingVerified !== !a.unverifiedFundingHours.length ||
+        (a.openSide===0 && a.openNetUSDT!==0) || a.closed!==compar.closed || compar.open!==(a.openSide===0?0:1) ||
+        Math.abs(a.equityUSDT-1000-compar.totalNet)>1e-7 || Math.abs(a.realizedNetUSDT+a.openNetUSDT-compar.totalNet)>1e-7) return unavailable();
+    summary.push(name+' '+number.format(a.equityUSDT)+' USDT');
+    details.push(name+': Kontowert '+number.format(a.equityUSDT)+' USDT · Netto '+number.format(compar.totalNet)+
+      ' USDT (realisiert '+number.format(a.realizedNetUSDT)+', offen '+number.format(a.openNetUSDT)+') · '+
+      (a.openSide===0?'0 offen':a.openSide===1?'1 offen (Long)':'1 offen (Short)')+' · '+a.closed+' geschlossen'+
+      (a.fundingVerified?'':' · Funding unvollständig, Werte geschätzt')+
+      ' · Letzte Stunde: '+quartileDecision(r.latestDecision,through,k,a.openSide));
+  }
+  const label=phase==='final'?'Beendet':stale?'Veraltet':phase==='blocked'?'Datenlücke':'Aktiv';
+  return [label==='Aktiv'?'on':label==='Beendet'?'off':'warn',label,summary.join(' · ')+' · '+progress+
+    (phase==='blocked'?' · Datenlücke':'')+' · Stand',through,details];
+}
+
+const usd = new Intl.NumberFormat('de-AT', { maximumFractionDigits: 0 });
+const signedUsd = v => (v > 0 ? '+' : v < 0 ? '−' : '') + usd.format(Math.abs(v)) + ' USD';
+const DAY = 86400000;
+
+// Funding spread V4, stage B (prospective paper; published monthly by v4-stage-b.yml).
+export function v4StageBStatus(r, now = Date.now()) {
+  const stamp = Date.parse(r?.generatedAt);
+  if (r?.id !== 'PERSISTENT-CROSS-VENUE-FUNDING-SPREAD-V4-STAGE-B' || r.mode !== 'paper' || r.orders !== 0 ||
+      !Number.isFinite(stamp) || stamp > now + 60000) return uncertain;
+  if (r.status !== 'FINAL' && now - stamp > 45 * DAY) return ['warn', 'Stand veraltet', 'Letzter Monatsbericht', stamp];
+  if (r.status === 'WAITING') return ['warn', 'Wartet', 'Erste Monatsauswertung ab 09.02.2027 · 8 Coins · nur Paper', stamp];
+  const s = r.summary;
+  if (!['INTERIM', 'FINAL'].includes(r.status) || !s || ![s.net, s.stressNet, s.funding, s.costs].every(Number.isFinite) ||
+      !Array.isArray(r.decisionMonths) || !r.decisionMonths.length) return uncertain;
+  const ratio = Number.isFinite(s.fundingToCost) ? s.fundingToCost.toFixed(1).replace('.', ',') : '–';
+  const head = 'Netto ' + signedUsd(s.net) + ' · bei Stresskosten ' + signedUsd(s.stressNet) + ' · Funding/Kosten ' + ratio;
+  const details = ['Monate: ' + r.decisionMonths[0] + ' bis ' + r.decisionMonths.at(-1) + ' (Entscheidungen 2027-01 bis 2027-06)',
+    'Funding ' + signedUsd(s.funding) + ' · Kosten ' + usd.format(s.costs) + ' USD · ' + s.roundTrips + ' Round-Trips',
+    'Bestanden, wenn Netto bei Stresskosten > 0 und Funding/Kosten ≥ 1,5 · Live-Handel nicht freigegeben'];
+  if (r.status === 'INTERIM') return ['on', 'Aktiv', 'Zwischenstand (wie bei Schließung jetzt): ' + head, stamp, details];
+  const pass = r.decision === 'V4_STAGE_B_PASS_PAPER_ONLY';
+  return ['off', pass ? 'Bestanden' : 'Nicht bestanden', head, stamp, details];
+}
+
+// cubrik demo agents (Meridian Aurum). Published by Claude after each check from the agents' own trades.
+export function cubrikDemoStatus(r, now = Date.now()) {
+  const stamp = Number(r?.asOf);
+  if (r?.id !== 'MERIDIAN-AURUM-CUBRIK-DEMO' || r.account !== 'demo' || !Number.isSafeInteger(stamp) || stamp > now + 60000 ||
+      !Array.isArray(r.agents) || !r.agents.length) return uncertain;
+  const lines = [];
+  for (const a of r.agents) {
+    if (typeof a?.name !== 'string' || !Number.isInteger(a.trades) || a.trades < 0 ||
+        !Number.isFinite(a.realizedUsd) || !Number.isFinite(a.openUsd)) return uncertain;
+    lines.push(a.name + ': ' + a.trades + ' Trades · realisiert ' + signedUsd(a.realizedUsd) + ' · offen ' + signedUsd(a.openUsd) +
+      ' · Summe ' + signedUsd(a.realizedUsd + a.openUsd) + (a.status ? ' · ' + a.status : ''));
+  }
+  lines.push('Demo-Konto (virtuell), Zuordnung über die Trades jedes Agents, nicht über den gemeinsamen Kontostand');
+  const main = r.agents.find(a => a.key === 'aurum') || r.agents[0];
+  const head = main.name + ': ' + main.trades + ' Trades · ' + signedUsd(main.realizedUsd + main.openUsd) + ' · ' + r.agents.length + ' Agents';
+  if (now - stamp > 7 * DAY) return ['warn', 'Stand veraltet', head, stamp, lines];
+  return ['on', 'Aktiv', head, stamp, lines];
+}
+
+const sources = [
+  ['Meridian Aurum · cubrik Demo',async()=>{
+    try {return cubrikDemoStatus(await read(raw('cubrik-demo-ledger.json'),true));}
+    catch {return cubrikDemoStatus(null);}
+  }],
+  ['Funding-Spread V4 · Phase B',async()=>{
+    try {return v4StageBStatus(await read(raw('v4-funding-spread-stage-b.json'),true));}
+    catch {return v4StageBStatus(null);}
+  }],
+  [quartileName,async()=>{
+    try {return quartileStatus(await read(raw('btc-entry-quartile-forward.json'),true));}
+    catch {return quartileStatus(null);}
+  }],
+  ['BTC-Hybrid · Short-Ausnahme',async()=>{
+    try {return hybridStatus(await read(raw('btc-hybrid-short-exception.json'),true));}
+    catch {return hybridStatus(null);}
+  }],
+  ['BTC Volumen-Daytrader',async()=>daytraderStatus((await read(raw('short-radar.json'),true)).marketTrend)],
+  ['BTC Short-Compounder',async()=>{
+    const r=await read(raw('btc-compound-paper.json'),true);
+    if(!r.bots?.Short?.compound||!r.bots.Short.fixed)return uncertain;
+    const phase={running:['on','Aktiv',r.bots.Short.position?'Shortposition offen':'Wartet auf Einstieg'],
+      planned:['warn','Geplant','Start ausstehend'],final:['off','Beendet','Paperlauf abgeschlossen']}[r.phase];
+    return phase?reportStatus(typeof r.asOf==='number'?r.asOf:Date.parse(r.asOf),90,phase):uncertain;
+  }],
+  ['OKX Fib 15 min · Demo und Paper',async()=>{
+    const r=await read(raw('fib-demo.json'),true);
+    const frame=r.frames?.['15m'];
+    const signal={wait:'Wartet auf Signal',buy:'Long-Signal',sell:'Short-Signal'}[frame?.signal];
+    if(!signal||!Number.isSafeInteger(frame.bar))return uncertain;
+    return reportStatus(frame.bar+900000,45,['on','Aktiv',signal]);
+  }]
+];
+
+export function mountPaperStatus(panel) {
+  const rows=panel.querySelector('[data-status-rows]');
+  const count=panel.querySelector('output');
+  const button=panel.querySelector('button');
+  const view=panel.closest('.view');
+  let last=0;
+  let openTarget = location.hash === '#'+quartileAnchor;
+  function followTarget() {
+    if (!openTarget || view.hidden) return;
+    panel.open=true;
+    const target=rows.querySelector('#'+quartileAnchor);
+    if (!target) return;
+    const details=target.querySelector('details');
+    if (details) details.open=true;
+    target.scrollIntoView({block:'center'});
+    openTarget=false;
+  }
+  window.addEventListener('hashchange',()=>{
+    openTarget=location.hash==='#'+quartileAnchor;
+    followTarget();
+  });
+  async function refresh(force=false) {
+    if (view.hidden || document.hidden || button.disabled || (!force && Date.now()-last<600000)) return;
+    button.disabled=true;
+    try {
+      const results=await Promise.all(sources.map(async ([name,load])=>{
+        try {return [name,await load()];} catch {return [name,uncertain];}
+      }));
+      const visible = results;
+      const order={on:0,warn:1,unknown:2,off:3};
+      visible.sort((a,b)=>order[a[1][0]]-order[b[1][0]]);
+      const fragment=document.createDocumentFragment();
+      const expanded = new Set(Array.from(rows.querySelectorAll('details[open]'), item => item.dataset.strategy));
+      for (const [name,[tone,label,detail,stamp,lines]] of visible) {
+        const row=document.createElement('div');
+        const title=document.createElement('strong');
+        title.textContent=name;
+        const badge=document.createElement('span');
+        badge.dataset.tone=tone;
+        badge.textContent=label;
+        const note=document.createElement('small');
+        note.textContent=detail+(stamp?' · '+new Date(stamp).toLocaleString('de-AT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Vienna'})+' Wien':'');
+        row.append(title,badge,note);
+        if(name===quartileName)row.id=quartileAnchor;
+        if (lines) {
+          const disclosure=document.createElement('details');
+          disclosure.dataset.strategy=name;
+          disclosure.open=expanded.has(name);
+          const summary=document.createElement('summary');
+          summary.textContent='Vergleichsdetails';
+          disclosure.append(summary);
+          for (const line of lines) {
+            const item=document.createElement('p');
+            item.textContent=line;
+            disclosure.append(item);
+          }
+          row.append(disclosure);
+        }
+        fragment.append(row);
+      }
+      rows.replaceChildren(fragment);
+      followTarget();
+      count.replaceChildren();
+      const groups = [['on','aktiv'],['warn','prüfen'],['off','beendet'],['unknown','unklar']];
+      for (const [tone,label] of groups) {
+        const total = visible.filter(([,status])=>status[0]===tone).length;
+        if (!total && tone!=='on') continue;
+        const item = document.createElement('span');
+        item.dataset.tone = tone;
+        item.textContent = total+' '+label;
+        count.append(item);
+      }
+      last=Date.now();
+    } finally {button.disabled=false;}
+  }
+  panel.addEventListener('toggle',()=>refresh());
+  button.addEventListener('click',()=>refresh(true));
+  new MutationObserver(()=>{followTarget();refresh();}).observe(view,{attributes:true,attributeFilter:['hidden','class']});
+  document.addEventListener('visibilitychange',()=>refresh());
+  setInterval(()=>refresh(),60000);
+  refresh();
+}
+
+if (typeof document !== 'undefined') {
+  const card=document.getElementById('bot-read-root')?.closest('section.card');
+  if (card && !document.getElementById('paper-status-panel')) {
+    const panel=document.createElement('details');
+    panel.className='card';
+    panel.id='paper-status-panel';
+    panel.innerHTML='<summary>Fokusstrategien · Laufstatus <output aria-live="polite">Status wird geladen …</output></summary><div data-status-rows></div><button type="button">Status aktualisieren</button>';
+    card.before(panel);
+    mountPaperStatus(panel);
+  }
+}

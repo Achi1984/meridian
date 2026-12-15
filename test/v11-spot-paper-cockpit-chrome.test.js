@@ -1,3 +1,4 @@
+import {servePilotFixture, pilotEndpoint, pilotStatusEndpoint} from './helpers/pilot-log-fixture.mjs';
 import assert from 'node:assert/strict';
 import {existsSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
@@ -95,6 +96,7 @@ async function interceptReport(call, accepted) {
   let failure;
   const off = call.onEvent('Fetch.requestPaused', event => {
     void (async () => {
+      if (await servePilotFixture(call, event)) return;
       assert.equal(event.request.url, SPOT_PAPER_REPORT_ENDPOINT);
       if (event.request.method === 'OPTIONS') {
         await call('Fetch.fulfillRequest', {
@@ -127,7 +129,7 @@ async function interceptReport(call, accepted) {
     })().catch(error => { failure = error; });
   });
   await call('Fetch.enable', {
-    patterns: [{urlPattern: `${SPOT_PAPER_REPORT_ENDPOINT}*`, requestStage: 'Request'}]
+    patterns: [{urlPattern: pilotStatusEndpoint, requestStage: 'Request'}, {urlPattern: pilotEndpoint, requestStage: 'Request'}, {urlPattern: `${SPOT_PAPER_REPORT_ENDPOINT}*`, requestStage: 'Request'}]
   });
   return {
     reads: () => reads,
@@ -165,7 +167,10 @@ test(name, {timeout: 180_000}, async () => {
         assert.equal(intercepted.reads(), 0, 'unlock and navigation do not read the report');
         assert.equal(await evaluate(`document.getElementById('paper-history-section').open`), false,
           'previous reports start collapsed');
-        await evaluate(`document.querySelector('#paper-history-section > summary').click()`);
+        await evaluate(`for(const id of ['strategy-archive','paper-reports-section','paper-history-section']){
+          const section=document.getElementById(id);
+          if(!section.open)section.querySelector(':scope > summary').click();
+        }`);
         assert.equal(await evaluate(`document.getElementById('paper-history-section').open &&
           document.querySelector('#spot-paper-cockpit-root button').getBoundingClientRect().height >= 44`), true,
           'opening history exposes a usable manual report control');

@@ -1,0 +1,26 @@
+name: Fibonacci 15m confirmation paper comparison
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['scripts/research/fib_confirmation_forward.py', '.github/workflows/fib-confirmation-forward.yml']
+permissions:
+  contents: read
+concurrency:
+  group: fib-confirmation-forward
+  cancel-in-progress: false
+jobs:
+  observe:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python -m unittest discover -s scripts/research -p test_fib_confirmation_forward.py
+      - run: python scripts/research/fib_confirmation_forward.py
+        env:
+          GH_TOKEN: ${{ github.token }}

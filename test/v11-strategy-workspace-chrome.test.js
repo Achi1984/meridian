@@ -1,3 +1,5 @@
+import {pionexReadEndpoints} from './helpers/pilot-log-fixture.mjs';
+import {strategyStatusEndpoints, servePilotFixture, pilotEndpoint, pilotStatusEndpoint, top100Endpoint, followupEndpoints, swingCheckpointEndpoint} from './helpers/pilot-log-fixture.mjs';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {existsSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs';
@@ -263,6 +265,7 @@ test('M11 Strategies native shell, synthetic Arena and responsive evidence at fi
         let fetchFailure=null;
         const stopPairedIntercept=call.onEvent('Fetch.requestPaused',event=>{
           void (async()=>{
+            if (await servePilotFixture(call, event)) return;
             const url=new URL(event.request.url);
             if(url.origin===new URL(hosted.url).origin){
               await call('Fetch.continueRequest',{requestId:event.requestId});
@@ -370,8 +373,8 @@ test('M11 Strategies native shell, synthetic Arena and responsive evidence at fi
         assert.equal(initial.width,size.width);
         assert.equal(initial.overflow,false);
         assert.equal(initial.active,'view-command');
-        assert.equal(initial.nav.length,5);
-        assert.deepEqual(initial.nav.map(item=>item.name),['command','depot','bots','market','strategies']);
+        assert.equal(initial.nav.length,4);
+        assert.deepEqual(initial.nav.map(item=>item.name),['command','depot','bots','strategies']);
         assert.ok(initial.nav.every(item=>item.height>=44));
         assert.equal(initial.v10Links,0);
 
@@ -379,7 +382,8 @@ test('M11 Strategies native shell, synthetic Arena and responsive evidence at fi
         await key('Enter','Enter',13);
         for(let attempt=0;attempt<100;attempt++){
           if(await evaluate(`document.querySelectorAll('#strategy-catalog [data-strategy-id^="H"]').length===12 &&
-            !!document.querySelector('.strategy-comparison')`) &&
+            !!document.querySelector('.strategy-comparison') &&
+            document.querySelector('#paired-paper-report-root')?.textContent.includes('Checkpoint nicht verfügbar — NOT_FOUND')`) &&
             pairedSettled===1&&progressSettled===1)break;
           await new Promise(resolve=>setTimeout(resolve,25));
         }
@@ -396,14 +400,24 @@ test('M11 Strategies native shell, synthetic Arena and responsive evidence at fi
           const host=document.getElementById('spot-paper-host8h-root');
           const history=document.getElementById('paper-history-section');
           const research=document.getElementById('paper-research-section');
-          return {hostVisible:host.getBoundingClientRect().height>0,
-            hostFirst:!!(host.compareDocumentPosition(history)&Node.DOCUMENT_POSITION_FOLLOWING),
+          const archive=document.getElementById('strategy-archive');
+          const view=document.getElementById('view-strategies');
+          return {archiveClosed:archive.parentElement===view&&!archive.open,
+            archived:['solana-meme-paper','paper-advisor','paper-reports-section','paper-research-section','okx-swing-archive','okx-demo-account','grid-arm-comparison','top100-paper'].every(id=>archive.contains(document.getElementById(id))),
+            active:['solana-scanner-live','overview-short-radar','overview-btc-compound-paper','fib-bots'].every(id=>!archive.contains(document.getElementById(id))),
+            reportsClosed:host.closest('#paper-reports-section')?.open===false,
+            hostArchived:history.contains(host),
             historyClosed:!history.open,researchClosed:!research.open,
             legacyGrouped:!!history.querySelector('#spot-paper-cockpit-root')&&!!history.querySelector('#paper-cockpit-root'),
             researchGrouped:!!research.querySelector('#paper-readiness-root')&&!!research.querySelector('#strategy-catalog')&&!!research.querySelector('#strategy-arena-root')};
         })()`);
-        assert.deepEqual(paperLayout,{hostVisible:true,hostFirst:true,historyClosed:true,researchClosed:true,legacyGrouped:true,researchGrouped:true});
-        await evaluate(`document.querySelector('#paper-research-section > summary').click()`);
+        assert.deepEqual(paperLayout,{archiveClosed:true,archived:true,active:true,reportsClosed:true,hostArchived:true,historyClosed:true,researchClosed:true,legacyGrouped:true,researchGrouped:true});
+        await evaluate(`new Promise(resolve=>{
+          window.addEventListener('hashchange',resolve,{once:true});
+          window.location.hash='paper-research-section';
+        }).then(()=>true)`);
+        assert.equal(await evaluate(`document.querySelector('#strategy-archive').open &&
+          document.querySelector('#paper-research-section').open`),true,'research fragment exposes its archived content');
         const comparisonMounted=await evaluate(`new Promise(resolve=>{
           const deadline=performance.now()+2500;
           const check=()=>{
@@ -611,7 +625,7 @@ test('M11 Strategies native shell, synthetic Arena and responsive evidence at fi
         assert.equal(resetHistory.overflow,false);
         const pairedPath=new URL(SPOT_PAPER_PAIRED_REPORT_ENDPOINT).pathname;
         const progressPath=new URL(SPOT_PAPER_PAIRED_PROGRESS_ENDPOINT).pathname;
-        assert.ok(catalog.resources.every(path=>path===pairedPath||path===progressPath||
+        assert.ok(catalog.resources.every(path=>pionexReadEndpoints.some(url=>new URL(url).pathname===path)||path===new URL(pilotEndpoint).pathname||path===pairedPath||path===progressPath||
           !/\/v10\/|\/api\/|\/market|\/ticker|\/klines/i.test(path)));
         assert.ok(catalog.resources.includes('/docs/strategy-lab/campaign-20261013.json'));
         await evaluate(`(()=>{
@@ -1181,7 +1195,7 @@ test('M11 Strategies native shell, synthetic Arena and responsive evidence at fi
         assert.match(afterStaleRead.alertText,/Export konnte nicht angenommen werden\. Kein Ergebnis wird angezeigt\./);
         assert.doesNotMatch(afterStaleRead.text,/Lifecycle completed|Engine-Ergebnis\s+COMPLETED/);
         const hostilePresentation=await evaluate(`(async()=>{
-          const {renderArenaResultView}=await import('/v11/arena-result-view.js?v=B16-M11-FIX16');
+          const {renderArenaResultView}=await import('/v11/arena-result-view.js?v=B20-M11-FIX11');
           const hostile='"><img src=x onerror="alert(1)">'+ 'identity'.repeat(60);
           const root=document.createElement('div');
           root.style.cssText='max-width:100%;min-width:0';
@@ -1206,7 +1220,7 @@ test('M11 Strategies native shell, synthetic Arena and responsive evidence at fi
         assert.ok(hostilePresentation.columns>=190);
         if(size.width===320){
           const disposal=await evaluate(`(async()=>{
-            const {createStrategyArenaView}=await import('/v11/strategy-arena.js?v=B16-M11-FIX16');
+            const {createStrategyArenaView}=await import('/v11/strategy-arena.js?v=B20-M11-FIX11');
             const existingIds=new Set([...document.querySelectorAll('#strategy-arena-root [id^="arena-producer-"]')].map(node=>node.id));
             const root=document.createElement('div');document.body.append(root);
             const view=createStrategyArenaView(root,{fetchImpl:async()=>{throw Error('synthetic provenance read failure');}});
@@ -1309,7 +1323,7 @@ test('M11 Strategies native shell, synthetic Arena and responsive evidence at fi
         assert.equal(pairedReads,1,'active Strategies entry performs exactly one authorized paired read');
         assert.equal(progressReads,1,'active Strategies entry performs exactly one authorized progress read');
         assert.ok(arena.network.every(url=>new URL(url).origin===new URL(hosted.url).origin ||
-          [SPOT_PAPER_PAIRED_REPORT_ENDPOINT,SPOT_PAPER_PAIRED_PROGRESS_ENDPOINT].includes(url)),
+          [...strategyStatusEndpoints,...pionexReadEndpoints,pilotEndpoint,pilotStatusEndpoint,top100Endpoint,...followupEndpoints,swingCheckpointEndpoint,SPOT_PAPER_PAIRED_REPORT_ENDPOINT,SPOT_PAPER_PAIRED_PROGRESS_ENDPOINT].includes(url)),
         'all external requests are blocked except the exact bounded report/progress endpoints');
         if(evidence){
           await evaluate(`document.querySelector('#strategy-arena-root .arena-model-card').scrollIntoView({block:'start'})`);
@@ -1325,8 +1339,10 @@ test('M11 Strategies native shell, synthetic Arena and responsive evidence at fi
         assert.equal(fetchFailure,null,fetchFailure?.message);
         assert.equal(pairedReads,2,'returning to active Strategies reads the paired report once');
         assert.equal(progressReads,2,'returning to active Strategies reads progress once');
-        for(let attempt=0;attempt<100&&(pairedSettled<2||progressSettled<2);attempt++){
-          await new Promise(resolve=>setTimeout(resolve,10));
+        for(let attempt=0;attempt<100;attempt++){
+          if(pairedSettled===2 && progressSettled===2 &&
+            await evaluate(`document.querySelector('#paired-paper-report-root')?.textContent.includes('Checkpoint nicht verfügbar — NOT_FOUND')`))break;
+          await new Promise(resolve=>setTimeout(resolve,25));
         }
         assert.equal(pairedSettled,2,'return-entry paired report response settles');
         assert.equal(progressSettled,2,'return-entry progress response settles');

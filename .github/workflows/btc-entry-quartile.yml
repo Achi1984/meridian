@@ -1,0 +1,38 @@
+name: BTC confirmation quartile offline study
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'scripts/research/btc_entry_quartile.py'
+      - 'scripts/research/test_btc_entry_quartile.py'
+      - '.github/workflows/btc-entry-quartile.yml'
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          cd scripts/research
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from btc_dca_source import collect
+          data=collect(1735689600000,1793491200000)
+          Path('../../btc-entry-input.json').write_text(json.dumps(data,separators=(',',':'),allow_nan=False))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: btc-entry-frozen-input
+          path: btc-entry-input.json
+      - run: python -m unittest discover -s scripts/research -p 'test_btc_entry_quartile.py'
+      - run: python -m unittest discover -s scripts/research -p 'test_btc_dca_replay.py'
+      - run: python scripts/research/btc_entry_quartile.py btc-entry-input.json btc-entry-result.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: btc-entry-result
+          path: btc-entry-result.json

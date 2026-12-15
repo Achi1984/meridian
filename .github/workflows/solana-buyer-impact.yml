@@ -1,0 +1,52 @@
+name: Solana mature buyer filter impact
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ['Solana liquidity exit and buyer filter paper comparison']
+    types: [completed]
+    branches: [main]
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/solana-buyer-impact.yml'
+      - 'scripts/memecoin-paper/research/buyer_impact.py'
+      - 'scripts/memecoin-paper/research/collect_buyer_cohorts.py'
+      - 'scripts/memecoin-paper/research/test_buyer_impact.py'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: scripts/memecoin-paper/research
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python -m unittest test_buyer_impact
+      - name: Fetch up to 24 paper cohorts and preserve their sources
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COHORT_RUN_ID: ${{ github.event.workflow_run.id }}
+        run: python collect_buyer_cohorts.py impact/inputs
+      - name: Reconcile mature pairs from recorded inputs
+        run: |
+          python buyer_impact.py impact/inputs > impact/report.json
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          r = json.loads(Path('impact/report.json').read_text())
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as f:
+              print('### Solana mature buyer-filter comparison (paper USDC)', file=f)
+              print('Source cohorts:', r['cohortsByStatus'], file=f)
+              print('Repeated mint exposures:', r['repeatMintExposures'], file=f)
+              print('\n```json\n'+json.dumps(r['firstVerifiedExposurePerMint'], indent=2)+'\n```', file=f)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: solana-buyer-impact-${{ github.run_id }}-${{ github.run_attempt }}
+          path: scripts/memecoin-paper/research/impact/
+          if-no-files-found: error

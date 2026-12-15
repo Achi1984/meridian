@@ -140,3 +140,134 @@
     grid-template-columns: 1fr;
   }
 }
+
+    #app .paper-gain{color:#74dfad} #app .paper-loss{color:#ffa6aa} #app .paper-wait{color:#ffd187}
+    #app .paper-live{color:#85d9ef}
+    #app .paper-metric{display:flex;justify-content:space-between;gap:12px;align-items:baseline;margin:6px 0;font-variant-numeric:tabular-nums}
+    #app .paper-metric strong{white-space:nowrap}
+    #app .solana-comparison a{color:#92caff}
+    #app .solana-comparison details a:not([hidden]){display:block;margin:8px 0}
+    #app .scanner-ranks{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+    #app .scanner-ranks td,#app .scanner-ranks th{padding:6px 4px;text-align:start;overflow-wrap:anywhere}
+    @media(max-width:600px){#app .scanner-ranks :is(th,td):nth-child(3),#app .scanner-ranks :is(th,td):nth-child(5),#app .scanner-ranks :is(th,td):nth-child(7){display:none}}
+
+#app #depot-read-root button {
+  min-height: 45px;
+}
+
+#paper-status-panel>summary{min-height:44px;align-content:center;cursor:pointer;font-weight:650}
+#paper-status-panel output{font-variant-numeric:tabular-nums;font-size:.85rem}
+#paper-status-panel [data-status-rows]>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;align-items:center;border-top:1px solid var(--line);padding:10px 0}
+#paper-status-panel [data-status-rows]{margin:10px 0}
+#paper-status-panel small{grid-column:1/-1;color:var(--muted)}
+#paper-status-panel [data-tone]{font-size:.78rem;white-space:nowrap}
+[data-paper-lamp]::before,#paper-status-panel [data-tone]::before{content:'';display:inline-block;width:.6em;height:.6em;border-radius:50%;margin-right:.45em;background:var(--lamp,#9aa9ba)}
+[data-paper-lamp=on],#paper-status-panel [data-tone=on]{--lamp:#64dfaa}
+[data-paper-lamp=warn],#paper-status-panel [data-tone=warn]{--lamp:#ffc56b}
+[data-paper-lamp=off],#paper-status-panel [data-tone=off]{--lamp:#ff8791}
+#paper-status-panel [data-strategy]{grid-column:1/-1;min-width:0;font-size:.85rem;overflow-wrap:anywhere}
+#paper-status-panel [data-strategy] summary{width:fit-content;min-height:44px;align-content:center;cursor:pointer}
+#paper-status-panel [data-strategy] p{margin:0 0 .45rem}
+#paper-status-panel button{min-height:44px}
+
+#view-strategies details.card:not([open]) > summary .paper-group-pnl{display:none}
+#view-strategies .strategy-lamp{display:block;font-size:.8rem;font-weight:550;line-height:1.45;color:var(--muted)}
+#view-strategies .strategy-lamp::before{width:.75em;height:.75em}
+#view-strategies #okx-demo-account > details{padding:.5rem 0}
+#view-strategies #okx-demo-account > details > summary{cursor:pointer;min-height:44px;align-content:center}
+
+#app #view-strategies .strategy-lamp{grid-column:1;grid-row:2}
+#app #view-strategies summary:has(.strategy-lamp) .paper-group-pnl{grid-row:3}
+#app #solana-meme-paper > summary:has(.strategy-lamp) .pilot-status{display:none}
+
+#app #paper-status-panel > summary{display:block;padding:.25rem 0;font-size:1rem;letter-spacing:normal}
+#app #paper-status-panel > summary output{display:flex;flex-wrap:wrap;gap:.3rem .8rem;margin-top:.25rem;color:var(--muted);font-weight:500}
+
+:is(#okx-overview,#okx-archived-models) .compound-bot{margin:8px 0 0;border:1px solid var(--line);border-inline-start:3px solid var(--direction);border-radius:8px;background:#101b28}
+.compound-bot[data-side="Long"]{--direction:#8ecaff}
+.compound-bot[data-side="Short"]{--direction:#d4b5ff}
+:is(#okx-overview,#okx-archived-models) .compound-bot>summary{display:block;position:relative;min-height:44px;padding:9px 28px 9px 10px;cursor:pointer;font-size:.94rem;line-height:1.4;letter-spacing:normal;text-transform:none}
+.compound-bot>summary::after{content:'▾';position:absolute;right:9px;top:9px;color:var(--muted)}
+.compound-bot[open]>summary::after{content:'▴'}
+.compound-bot>summary:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.compound-head,.compound-metrics{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 10px;overflow-wrap:anywhere}
+:is(#okx-overview,#okx-archived-models) .compound-direction{color:var(--direction)}
+.compound-head>strong:last-child{margin-inline-start:auto;font-variant-numeric:tabular-nums}
+.compound-head>small{color:var(--muted)}
+.compound-metrics{margin-top:4px;font-size:.87rem}
+.compound-metrics>b{font-weight:500}
+.compound-bot>p{padding:3px 10px 6px;font-size:.85rem}
+
+#app #view-command.accounts-only>:not(.account-total){display:none}
+#app .account-total .portfolio-value{display:block;font-variant-numeric:tabular-nums}
+#app .account-trades form{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}
+#app .account-trades form>*{min-height:44px;max-width:100%}
+#app .account-trades summary{min-height:44px;align-content:center;cursor:pointer;overflow-wrap:anywhere}
+
+#app .account-total {background:linear-gradient(155deg,#17263c,#101b2b 76%);padding:clamp(18px,4vw,32px);border:1px solid #30445b}
+#app .account-total h1 {font-size:1rem;color:#b8c9da;font-weight:600;margin:0 0 .5rem}
+#app .account-total .portfolio-value {color:#f5f9ff;font-size:clamp(2rem,8vw,3.5rem);overflow-wrap:anywhere}
+#app .account-total .command-sources,#app .account-total .command-detail,#app .command-stamp {color:#afc1d4;font-size:.83rem}
+#app .account-total .command-sources {margin:.35rem 0 1rem}
+#app .account-total .command-change {font-size:1rem;font-weight:650;font-variant-numeric:tabular-nums}
+#app .command-change[data-sign=up]{color:#70e1b7}
+#app .command-change[data-sign=down]{color:#ffa6a0}
+#app .account-total .command-sources + p {color:#ffcb7b}
+#app .command-ranges {display:flex;gap:.35rem;margin:.85rem 0}
+#app .command-ranges button {min-height:44px;min-width:52px;background:#101b2b;color:#bfd0e1;border:1px solid #344962;border-radius:.6rem}
+#app .command-ranges button[aria-pressed=true]{background:#213e59;color:#c6eaff;border-color:#80bfee}
+#app .command-trend {display:block;width:100%;height:126px;touch-action:pan-y}
+#app .command-trend[hidden]{display:none}
+#app .account-total .command-detail {margin:.35rem 0 .7rem}
+
+#app .account-trades .multi-coin{margin:.4rem 0;padding:.15rem .75rem}
+#app .account-trades .multi-coin>summary{display:grid;grid-template-columns:1fr auto;gap:.2rem .6rem;padding:.4rem 0;text-transform:none;letter-spacing:normal;font-size:.95rem}
+#app .multi-coin>summary b::before{content:'▸ ';color:#94b6d4}
+#app .multi-coin[open]>summary b::before{content:'▾ '}
+#app .multi-coin>summary strong{font-variant-numeric:tabular-nums}
+#app .multi-coin>summary small{grid-column:1/-1;font-weight:normal;color:#b3c5d7}
+#app .multi-leg{display:grid;gap:.2rem;padding:.55rem 0;border-top:1px solid #344559;font-size:.88rem}
+
+#app .multi-total{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.35rem 1rem;padding:.6rem 0 .85rem;font-variant-numeric:tabular-nums}
+#app .multi-total small{flex-basis:100%}
+
+#app .bot-card-badge[data-side=long]{color:#a5dbff;background:#17354c;border-color:#629cbd}
+#app .bot-card-badge[data-side=short]{color:#e4c9ff;background:#362643;border-color:#9976b5}
+#app .multi-directions{grid-column:1/-1;display:flex;gap:.35rem;flex-wrap:wrap}
+#app .multi-leg .position-direction{margin-inline-start:.5rem;vertical-align:middle}
+
+/* Expanded coin summaries keep their direction group and nested badges horizontal. */
+#app .multi-coin > summary .multi-directions,
+#app .multi-coin > summary .position-direction{transform:none}
+
+#app :is(#okx-overview,#okx-archived-models) [data-trade-side=long]{color:#a5dbff}
+#app :is(#okx-overview,#okx-archived-models) [data-trade-side=short]{color:#e4c9ff}
+#app :is(#okx-overview,#okx-archived-models) :is([data-trade-side=neutral],[data-trade-side=unknown]){color:var(--reading-muted,#afbdcd)}
+#app #paper-status-panel [data-tone]{color:var(--lamp,#afbdcd);font-weight:650}
+#app #paper-status-panel [data-status-rows] strong{min-width:0;overflow-wrap:anywhere}
+#app #paper-status-panel [data-status-rows] small{line-height:1.4}
+
+:is(#okx-overview,#okx-archived-models) .swing-arm{padding:6px 0;border-top:1px solid var(--line,#334155)}
+:is(#okx-overview,#okx-archived-models) .swing-arm summary{cursor:pointer;min-height:44px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 8px}
+:is(#okx-overview,#okx-archived-models) .swing-arm summary::after{content:'▸';grid-column:2;grid-row:1/3;color:#afbdcd}
+:is(#okx-overview,#okx-archived-models) .swing-arm[open] summary::after{content:'▾'}
+:is(#okx-overview,#okx-archived-models) .swing-line{grid-column:1;display:flex;flex-wrap:wrap;justify-content:space-between;gap:3px 8px;font-variant-numeric:tabular-nums}
+:is(#okx-overview,#okx-archived-models) .swing-meta{font-size:.82rem;color:#afbdcd}
+:is(#okx-overview,#okx-archived-models) .swing-arm p{margin:.35rem 0}
+
+/* Command: neutral account values, explicit exceptions, compact on phones. */
+#app .account-total .command-sources{margin-bottom:.2rem;color:var(--reading-muted,#afc1d4)}
+#app .account-total .command-stamp{display:block;color:var(--reading-muted,#afc1d4)}
+#app .account-total .command-stamp + p:not([hidden]){margin:.5rem 0;color:var(--reading-alert,#ffcb7b)}
+#app .account-total .command-checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.5rem;margin:.75rem 0}
+#app .account-total .command-checks[hidden]{display:none}
+#app .command-checks>*{min-width:0;padding:.6rem .75rem;border:1px solid #344962;border-radius:.6rem;background:#101b2b;text-align:left;color:var(--reading-value,#f5f9ff)}
+#app .command-checks strong,#app .command-checks span{display:block;font:inherit;line-height:1.35;overflow-wrap:anywhere}
+#app .command-checks strong{font-weight:650}
+#app .command-checks span{margin-top:.2rem;font-size:.85rem;color:var(--reading-muted,#afc1d4)}
+#app .command-checks button span{color:var(--reading-blue,#9bc9ff)}
+#app .command-checks button[data-tone=warn] strong{color:var(--reading-alert,#ffcb7b)}
+#app .command-checks button[data-tone=danger] strong{color:var(--reading-negative,#ffa6a0)}
+#app .command-system{margin-top:1rem;border-top:1px solid #344962}
+#app .command-system>summary{min-height:44px;align-content:center;color:var(--reading-muted,#afc1d4);cursor:pointer}
+#app .command-system:not([open]) > :not(summary){display:none}

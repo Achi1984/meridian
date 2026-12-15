@@ -1,3 +1,4 @@
+import {servePilotFixture, pilotEndpoint, pilotStatusEndpoint} from './helpers/pilot-log-fixture.mjs';
 import assert from 'node:assert/strict';
 import {existsSync, mkdirSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
@@ -201,6 +202,7 @@ test('real M11 workspace authenticates both manual sources and renders paired fi
         let failure = null;
         const off = call.onEvent('Fetch.requestPaused', event => {
           void (async () => {
+            if (await servePilotFixture(call, event)) return;
             if (event.request.url === VERIFY_ENDPOINT) return;
             if (![SPOT_PAPER_REPORT_ENDPOINT, SPOT_PAPER_PAIRED_REPORT_ENDPOINT,
               SPOT_PAPER_PAIRED_PROGRESS_ENDPOINT]
@@ -306,7 +308,7 @@ test('real M11 workspace authenticates both manual sources and renders paired fi
             }
           })().catch(error => { failure = error; });
         });
-        await call('Fetch.enable', {patterns: [
+        await call('Fetch.enable', {patterns: [{urlPattern: pilotStatusEndpoint, requestStage: 'Request'}, {urlPattern: pilotEndpoint, requestStage: 'Request'},
           {urlPattern: SPOT_PAPER_REPORT_ENDPOINT, requestStage: 'Request'},
           {urlPattern: SPOT_PAPER_PAIRED_REPORT_ENDPOINT, requestStage: 'Request'},
           {urlPattern: SPOT_PAPER_PAIRED_PROGRESS_ENDPOINT, requestStage: 'Request'}
@@ -350,7 +352,7 @@ test('real M11 workspace authenticates both manual sources and renders paired fi
           assert.deepEqual(mounted.overviewControls,
             ['Alle Details öffnen', 'Alle Details schließen']);
           assert.equal(reads, 0, 'unlock and navigation do not read report data');
-          for (let attempt = 0; attempt < 150 && pairedReads === 0; attempt++) {
+          for (let attempt = 0; attempt < 150 && (pairedReads === 0 || progressReads === 0); attempt++) {
             await new Promise(resolve => setTimeout(resolve, 10));
           }
           assert.equal(pairedReads, 1,
@@ -377,6 +379,7 @@ test('real M11 workspace authenticates both manual sources and renders paired fi
           }
           assert.equal(entryPanel?.state, entryState,
             'active entry renders its bounded read result');
+          await evaluate(`document.querySelector('#strategy-archive > summary').click(); document.querySelector('#paper-reports-section > summary').click()`);
           await evaluate(`document.querySelector('#paper-bot-overview-section > summary').click()`);
           await evaluate(`document.querySelector('#paired-paper-report-section > summary').click()`);
           const initial = await evaluate(`({

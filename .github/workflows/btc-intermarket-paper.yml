@@ -1,0 +1,44 @@
+name: BTC intermarket matched paper
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['scripts/research/btc_intermarket_paper.py', 'scripts/research/intermarket_context.py', '.github/workflows/btc-intermarket-paper.yml']
+  schedule:
+    - cron: '35 6,10 6-21 12 *'
+concurrency: btc-intermarket-matched-paper
+permissions:
+  contents: write
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python -m unittest test_btc_intermarket_paper
+        working-directory: scripts/research
+      - uses: actions/checkout@v4
+        with:
+          ref: paper-dashboard-data
+          path: published
+          sparse-checkout: btc-intermarket-paper.json
+          sparse-checkout-cone-mode: false
+      - name: Observe and preserve paired paper decisions
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = schedule ] && [ "$(date -u +%Y)" != 2026 ]; then exit 0; fi
+          python scripts/research/btc_intermarket_paper.py published/btc-intermarket-paper.json
+          cd published
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add --sparse btc-intermarket-paper.json
+          git diff --cached --quiet && exit 0
+          git commit -m 'Record matched BTC intermarket paper evidence'
+          for attempt in 1 2 3 4; do
+            git push origin HEAD:paper-dashboard-data && exit 0
+            git fetch --depth=2 origin paper-dashboard-data
+            git rebase --onto FETCH_HEAD HEAD~1
+          done
+          exit 1

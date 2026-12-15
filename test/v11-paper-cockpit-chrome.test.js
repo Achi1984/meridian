@@ -1,3 +1,5 @@
+import {pionexReadEndpoints} from './helpers/pilot-log-fixture.mjs';
+import {strategyStatusEndpoints, servePilotFixture, pilotEndpoint, pilotStatusEndpoint, top100Endpoint, followupEndpoints, swingCheckpointEndpoint} from './helpers/pilot-log-fixture.mjs';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {existsSync,mkdirSync,writeFileSync} from 'node:fs';
@@ -16,6 +18,7 @@ import {SPOT_PAPER_PAIRED_REPORT_ENDPOINT} from '../v11/spot-paper-paired-report
 import {SPOT_PAPER_PAIRED_PROGRESS_ENDPOINT} from '../v11/spot-paper-paired-progress-connector.js';
 
 const chrome=[process.env.CHROME_BIN,'/usr/bin/google-chrome','/usr/bin/chromium'].find(path=>path&&existsSync(path));
+const DAYTRADER_ENDPOINT='https://api.github.com/repos/Achi1984/meridian/contents/short-radar.json?ref=paper-dashboard-data';
 const sizes=[
   {width:320,height:568,mobile:true},{width:375,height:667,mobile:true},
   {width:390,height:844,mobile:true},{width:430,height:932,mobile:true},
@@ -43,23 +46,73 @@ function assertNamedTestPassed(output,name){
     'the named browser regression must execute rather than skip');
 }
 
-async function interceptGeneratedPaperReport(call,report,localOrigin){
+async function interceptGeneratedPaperReport(call,report,localOrigin,beforeLocalRequest){
   const body=Buffer.from(JSON.stringify({
     schema:PAPER_REPORT_ENVELOPE_SCHEMA,runId:report.experiment.id,report
   })).toString('base64');
   let reads=0,host8hReads=0,pairedReads=0,pairedSettled=0;
   let progressReads=0,progressSettled=0,failure=null,verificationOwned=false;
+  const asOf = new Date().toISOString();
+  const daytraderAsOf=Date.now();
+  const daytraderClosedAt=Math.floor(daytraderAsOf/900000)*900000;
+  const daytrader={
+    asOf:daytraderAsOf,
+    marketTrend:{closedAt:daytraderClosedAt,daytrader:{
+      signal:'long',closedCount:1,realizedBeforeFundingUSDT:1.75,trades:[],
+      position:{side:'long',entry:100,stop:95,remaining:.5}
+    }},
+    daytraderDashboard:{
+      day:'2026-12-03',realizedBeforeFundingUSDT:'1.25',
+      openValuation:{at:daytraderClosedAt,pnlBeforeFundingUSDT:'0.4'},
+      observedDrawdown:{status:'available',usdt:'0.65',valuationCount:4,
+        unvaluedSnapshots:0,firstValuationAt:daytraderAsOf-40877,
+        lastValuationAt:daytraderAsOf,largestGapMs:40877},
+      tp1ForwardComparison:{
+        status:'completed_trades',message:'Completed forward trades are available for reconciliation.',
+        pairsBySide:{long:1,short:2},openUnresolved:{openPositions:1,excludedTrades:0},
+        tp1ChangedExitPairs:2,paired:3,differenceUSDT:'0.125',
+        differenceLabel:'full-at-TP1 variant minus reference',pnlBasis:'realized before funding',
+        exclusions:{},sampleSpan:{from:daytraderClosedAt-3600000,to:daytraderClosedAt}
+      }
+    }
+  };
+  const cash = {cashEur:1000, btc:0, equityEur:1000, lives:1};
+  const pilot = {
+    report:{schema:'MERIDIAN_ADVISOR_V1', asOf, model:'test', apiCostEur:null,
+      last:{at:asOf, action:'BUY', reason:'Testsignal', execution:'PAPER_BUY'},
+      arms:{model:{cashEur:900, btc:0.0017, equityEur:998.81, lives:0.99881}, reference:cash, cash}},
+    pilotAudit:{closedModelTrades:0, maxObservedDrawdownPct:0.119, modeledApiUsd:0.001,
+      apiBudgetUsd:3, unresolvedReserveUsd:0}
+  };
+  pilot.decisions = [pilot.report.last, {at:new Date(Date.now()-600000).toISOString(),
+    action:'HOLD', reason:'MARKET_UNAVAILABLE', execution:'HOLD'},
+    {at:new Date(Date.now()-1200000).toISOString(), action:'HOLD', execution:'HOLD',
+      reason:'Stundenbandbreite deckt die Handelskosten nicht.'},
+    {at:new Date(Date.now()-1800000).toISOString(), action:'HOLD', execution:'HOLD',
+      reason:'Aktuelles Orderbuch deckt die Gewinnschwelle im Stundenband nicht.'}];
+  pilot.trades = [];
   const off=call.onEvent('Fetch.requestPaused',event=>{
     void (async()=>{
+      if(verificationOwned&&(pionexReadEndpoints.includes(event.request.url)||followupEndpoints.includes(event.request.url)||strategyStatusEndpoints.includes(event.request.url)))return;
+      if(event.request.url===DAYTRADER_ENDPOINT){
+        await call('Fetch.fulfillRequest',{requestId:event.requestId,responseCode:200,responseHeaders:[
+          {name:'Access-Control-Allow-Origin',value:'*'},
+          {name:'Content-Type',value:'application/json; charset=utf-8'},
+          {name:'Cache-Control',value:'no-store'}],
+        body:Buffer.from(JSON.stringify(daytrader)).toString('base64')});
+        return;
+      }
+      if (await servePilotFixture(call, event, pilot)) return;
       if(new URL(event.request.url).origin===localOrigin){
+        if(beforeLocalRequest)await beforeLocalRequest(event.request);
         await call('Fetch.continueRequest',{requestId:event.requestId});
         return;
       }
       if(verificationOwned&&event.request.url===VERIFY_ENDPOINT)return;
       if(![VERIFY_ENDPOINT,PAPER_REPORT_ENDPOINT,SPOT_PAPER_HOST8H_REPORT_ENDPOINT,
-        SPOT_PAPER_PAIRED_REPORT_ENDPOINT,SPOT_PAPER_PAIRED_PROGRESS_ENDPOINT]
+        SPOT_PAPER_PAIRED_REPORT_ENDPOINT,SPOT_PAPER_PAIRED_PROGRESS_ENDPOINT,DAYTRADER_ENDPOINT]
         .includes(event.request.url)){
-        failure=new Error('Unexpected external request blocked by Paper cockpit fixture');
+        failure=new Error('Unexpected external request blocked by Paper cockpit fixture ' + new URL(event.request.url).pathname);
         await call('Fetch.failRequest',{requestId:event.requestId,errorReason:'BlockedByClient'});
         return;
       }
@@ -128,6 +181,7 @@ async function interceptGeneratedPaperReport(call,report,localOrigin){
     {urlPattern:'*',requestStage:'Request'}
   ]});
   return {
+    setUsdRound(round){pilot.usdRound=round;},
     count:()=>reads,
     pairedCount:()=>pairedReads,
     pairedSettled:()=>pairedSettled,
@@ -137,7 +191,8 @@ async function interceptGeneratedPaperReport(call,report,localOrigin){
     assertHealthy(){if(failure)throw failure;},
     async unlockApp(){
       verificationOwned=true;
-      try{await unlockAppThroughGate(call,{additionalFetchUrls:[
+      try{await unlockAppThroughGate(call,{pilotFetchUrls:[...followupEndpoints,...strategyStatusEndpoints],additionalFetchUrls:[
+        pilotEndpoint,pilotStatusEndpoint,top100Endpoint,swingCheckpointEndpoint,
         PAPER_REPORT_ENDPOINT,SPOT_PAPER_HOST8H_REPORT_ENDPOINT,
         SPOT_PAPER_PAIRED_REPORT_ENDPOINT,SPOT_PAPER_PAIRED_PROGRESS_ENDPOINT
       ],blockOtherRequests:true});}
@@ -176,7 +231,7 @@ test('M11 Paper cockpit demo is responsive and keyboard accessible at five width
         };
         await call('Emulation.setDeviceMetricsOverride',{width:size.width,height:size.height,
           deviceScaleFactor:1,mobile:size.mobile,screenWidth:size.width,screenHeight:size.height});
-        await unlockAppThroughGate(call);
+        await unlockAppThroughGate(call,{pilotFetchUrls:[...followupEndpoints,...strategyStatusEndpoints,swingCheckpointEndpoint,top100Endpoint,pilotStatusEndpoint]});
         const report=projectOperatorReport(reportFixtures.readOnlyCheckpoint());
         report.evidence.observedThrough=new Date(Date.now()-298000).toISOString();
         report.valuation.cashCents='90071992547409931234';
@@ -198,6 +253,141 @@ test('M11 Paper cockpit demo is responsive and keyboard accessible at five width
           'authenticated active Strategies entry performs exactly one progress read');
         assert.equal(intercepted.progressSettled(),1,
           'the initial bounded progress response settles through its exact-route fixture');
+        for(let attempt=0;attempt<150;attempt++){
+          if(await evaluate(`document.querySelector('#overview-short-radar')?.textContent.includes('Tagesergebnis')`))break;
+          await new Promise(resolve=>setTimeout(resolve,10));
+        }
+        await evaluate(`document.querySelector('#overview-short-radar').open=true`);
+        assert.match(await evaluate(`document.querySelector('#overview-short-radar').textContent`),
+          /Tagesergebnis.*PnL \+1,25 USDT/);
+        assert.match(await evaluate(`document.querySelector('#overview-short-radar').textContent`),
+          /Beobachteter Drawdown.*0,65 USDT.*beobachtet \d\d:\d\d–\d\d:\d\d · 4 Bewertungen · größte Lücke 41 s/);
+        assert.match(await evaluate(`document.querySelector('#overview-short-radar').textContent`),
+          /Letzte offene Bewertung.*PnL \+0,40 USDT.*vor Funding · Stand .*Wien/);
+        assert.match(await evaluate(`document.querySelector('#overview-short-radar').textContent`),
+          /TP1-Vorwärtsvergleich.*Differenz \+0,13 USDT.*Paare: 1 Long \/ 2 Short.*Abweichender Ausstieg bei TP1: 2/);
+        const daytraderGeometry=await evaluate(`(()=>{
+          const card=document.querySelector('#overview-short-radar');
+          const body=card.querySelector('.okx-body'), metrics=[...body.querySelectorAll('.okx-metric')];
+          return {overflow:card.scrollWidth>card.clientWidth+1,bodyOverflow:body.scrollWidth>body.clientWidth+1,
+            metrics:metrics.map(metric=>({label:metric.firstElementChild.textContent,
+              overflow:metric.scrollWidth>metric.clientWidth+1,
+              right:metric.getBoundingClientRect().right<=card.getBoundingClientRect().right+1}))};
+        })()`);
+        assert.equal(daytraderGeometry.overflow,false,`Daytrader card overflow at ${size.width}px`);
+        assert.equal(daytraderGeometry.bodyOverflow,false,`Daytrader body overflow at ${size.width}px`);
+        assert.ok(daytraderGeometry.metrics.every(metric=>!metric.overflow&&metric.right),
+          `Daytrader metric layout at ${size.width}px: ${JSON.stringify(daytraderGeometry)}`);
+        for (let attempt=0;attempt<150;attempt++) {
+          if (await evaluate(`Boolean(document.querySelector('#paper-advisor .advisor-headline'))`)) break;
+          await new Promise(resolve=>setTimeout(resolve,10));
+        }
+        assert.deepEqual(await evaluate(`Array.from(document.querySelectorAll('#view-strategies > details'), el=>[el.id,el.open])`),
+          [['spot-discovery-section',false],['solana-scanner-live',false],['strategy-archive',false]]);
+        for(let i=0;i<100;i++){
+          if(await evaluate(`document.querySelector('#solana-meme-paper .pilot-status')?.textContent==='Pilot 5 · Läuft'`))break;
+          await new Promise(resolve=>setTimeout(resolve,20));
+        }
+        assert.equal(await evaluate(`document.querySelector('#solana-meme-paper .pilot-status').closest('details').open===false`),true);
+        for (let i=0;i<100;i++) {
+          if (await evaluate("document.querySelector('#okx-demo-account [data-paper-lamp=on]') && !!document.querySelector('#solana-scanner-live [data-paper-lamp=on]')")) break;
+          await new Promise(resolve=>setTimeout(resolve,20));
+        }
+        assert.equal(await evaluate("document.querySelector('#okx-demo-account > summary [data-paper-lamp]')?.textContent"),'Aktiv');
+        assert.equal(await evaluate("document.querySelector('#solana-scanner-live > summary [data-paper-lamp]')?.textContent"),'Scan gerade eben');
+        const agedScanner = await evaluate(`(()=>{
+          const card = document.getElementById('solana-scanner-live');
+          const clock = Date.now;
+          try {
+            Date.now = () => clock() + 90 * 60000;
+            card.querySelector('select').dispatchEvent(new Event('change'));
+            const lamp = card.querySelector('summary [data-paper-lamp]');
+            return [card.open, lamp.dataset.paperLamp, lamp.textContent];
+          } finally {
+            Date.now = clock;
+            card.querySelector('select').dispatchEvent(new Event('change'));
+          }
+        })()`);
+        assert.deepEqual(agedScanner, [false, 'warn', 'Scan vor 90 Min. · veraltet']);
+        if(size.mobile){
+          // Read resting hit boxes once the view's entrance transform has finished.
+          await evaluate(`Promise.all(document.querySelector('#view-strategies').getAnimations().map(a=>a.finished)).then(()=>true)`);
+          const headers=await evaluate(`Array.from(document.querySelectorAll('#view-strategies > details > summary'),summary=>{
+            const {width,height}=summary.getBoundingClientRect();
+            return {id:summary.parentElement.id,width,height,cardWidth:summary.parentElement.clientWidth};
+          })`);
+          for(const header of headers){
+            assert.ok(header.height>=56 && Math.abs(header.width-header.cardWidth)<=1,
+              'mobile disclosure geometry at '+size.width+'px: '+JSON.stringify(header));
+          }
+        }
+        assert.equal(await evaluate("document.querySelector('#okx-overview').contains(document.querySelector('#fib-bots'))"),true);
+        assert.equal(await evaluate("document.querySelector('#okx-overview').closest('details')"),null);
+        assert.equal(await evaluate("document.querySelector('#overview-okx-filter-demo').contains(document.querySelector('#okx-demo-account'))"),true);
+        assert.equal(await evaluate("document.querySelector('#overview-okx-rejection-paper').contains(document.querySelector('#okx-short-study'))"),true);
+        assert.match(await evaluate("document.querySelector('#overview-btc-macd-forward').textContent"),/0 \/ 672 Viertelstundenkerzen/);
+        assert.match(await evaluate("document.querySelector('#overview-fib-confirmation-forward').textContent"),/0 von mindestens 50 Signalen/);
+        assert.match(await evaluate("document.querySelector('#overview-btc-macd-trend-paper').textContent"),/0 von mindestens 30 abgeschlossenen Vergleichen/);
+        const selection=await evaluate(`(()=>{
+          const overview=document.getElementById('okx-overview');
+          const archive=document.getElementById('okx-archived-models');
+          const focus=[...overview.children].filter(card=>card.classList.contains('card')).map(card=>card.id);
+          const wallet=document.getElementById('overview-wallet-paper');
+          wallet.dataset.openPosition='true';
+          document.getElementById('fib-bots').dispatchEvent(new Event('fib-positions'));
+          const visible=document.getElementById('okx-open-risk').textContent.includes('Wallet-Trader');
+          wallet.dataset.openPosition='false';
+          document.getElementById('fib-bots').dispatchEvent(new Event('fib-positions'));
+          return {focus,visible,archived:archive.contains(wallet),cleared:!document.getElementById('okx-open-risk').textContent.includes('Wallet-Trader')};
+        })()`);
+        assert.deepEqual(selection,{focus:['overview-short-radar','overview-btc-compound-paper','fib-bots'],
+          visible:true,archived:true,cleared:true});
+        await evaluate("document.querySelector('#strategy-archive').open=true;document.querySelector('#overview-btc-compound-paper-archive').open=true;document.querySelector('#overview-btc-compound-paper').open=true");
+        const compound=await evaluate(`Array.from(document.querySelectorAll('.compound-bot'),bot=>{
+          const summary=bot.querySelector('summary');
+          return {label:summary.innerText,hidden:!bot.open,fits:summary.scrollWidth<=summary.clientWidth+1,
+            accent:getComputedStyle(summary.querySelector('.compound-direction')).color};
+        })`);
+        assert.equal(compound.length,2);
+        assert.notEqual(compound[0].accent,compound[1].accent);
+        for(const bot of compound){
+          assert.match(bot.label,/PnL 0,00 USDT/);
+          assert.match(bot.label,/Risiko 5,00 USDT/);
+          assert.ok(bot.hidden && bot.fits,'compact summary at '+size.width);
+        }
+        await evaluate("document.querySelector('#overview-btc-compound-paper-archive').open=false;document.querySelector('#overview-btc-compound-paper').open=false;document.querySelector('#strategy-archive').open=false");
+        const overviewEvidence=evidence || process.env.V11_A2_EVIDENCE_DIR;
+        if (overviewEvidence && size.width===390) {
+          mkdirSync(overviewEvidence,{recursive:true});
+          const image=await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
+          writeFileSync(join(overviewEvidence,'strategies-overview-390.png'),Buffer.from(image.data,'base64'));
+        }
+        await evaluate(`document.querySelector('#strategy-archive').open=true;document.querySelector('#paper-advisor').open=true;document.querySelector('#paper-reports-section').open=true`);
+        const tile = await evaluate(`(()=>{
+          const root=document.querySelector('#paper-advisor');
+          return {overflow:root.scrollWidth>root.clientWidth+1, title:root.querySelector('.advisor-headline h3')?.textContent,
+            loss:root.querySelector('.advisor-loss')?.textContent, detailsOpen:root.querySelector('.advisor-detail')?.open};
+        })()`);
+        assert.equal(tile.title,'Kaufen');
+        assert.match(await evaluate(`document.querySelector('#paper-advisor .advisor-headline').textContent`),/1,19.*hinter Referenz/);
+        assert.match(await evaluate(`document.querySelector('#paper-advisor [data-key="history"] > summary').textContent`),/Modell entschied bei 1 von 4/);
+        const history = await evaluate(`document.querySelector('#paper-advisor [data-key="history"]').textContent`);
+        assert.match(history, /Kostenfilter vor Modellaufruf/);
+        assert.match(history, /Kostenfilter nach Kaufsignal/);
+        assert.match(tile.loss,/-.*1,19/);
+        assert.equal(tile.detailsOpen,false);
+        const skipped = await evaluate(`document.querySelector('#paper-advisor .advisor-skipped > summary')?.textContent`);
+        assert.match(skipped, /Ausgesetzt · Marktdaten fehlen/);
+        assert.match(await evaluate(`document.querySelector('#paper-advisor [data-key="trades"]').textContent`),
+          /Kein vollständiges Kauf-Verkauf-Paar/);
+        assert.equal(tile.overflow,false,'pilot comparison fits the viewport at '+size.width);
+        const pilotEvidence = evidence || process.env.V11_A2_EVIDENCE_DIR;
+        if (pilotEvidence && size.width === 390) {
+          mkdirSync(pilotEvidence,{recursive:true});
+          await evaluate(`document.querySelector('#paper-advisor').scrollIntoView({block:'start'})`);
+          const image=await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
+          writeFileSync(join(pilotEvidence,'paper-advisor-390.png'),Buffer.from(image.data,'base64'));
+        }
         assert.match(await evaluate(`document.querySelector('#paired-paper-report-root').textContent`),
           /Checkpoint nicht verfügbar — NOT_FOUND/);
         for(let attempt=0;attempt<150;attempt++){
@@ -383,7 +573,7 @@ test('M11 Paper cockpit demo is responsive and keyboard accessible at five width
           document.querySelector('#spot-paper-host8h-root button')?.disabled===false`),true,
           'generated host8h transport result settles with an enabled keyboard refresh before interception ends');
         const resources=await evaluate(`performance.getEntriesByType('resource').map(row=>row.name)`);
-        const approvedExternal=new Set([VERIFY_ENDPOINT,PAPER_REPORT_ENDPOINT,
+        const approvedExternal=new Set([...strategyStatusEndpoints,...pionexReadEndpoints,pilotEndpoint,pilotStatusEndpoint,top100Endpoint,...followupEndpoints,swingCheckpointEndpoint,VERIFY_ENDPOINT,PAPER_REPORT_ENDPOINT,
           SPOT_PAPER_HOST8H_REPORT_ENDPOINT,SPOT_PAPER_PAIRED_REPORT_ENDPOINT,
           SPOT_PAPER_PAIRED_PROGRESS_ENDPOINT]);
         assert.ok(resources.every(url=>new URL(url).origin===new URL(hosted.url).origin ||
@@ -393,10 +583,9 @@ test('M11 Paper cockpit demo is responsive and keyboard accessible at five width
         assert.equal(intercepted.pairedSettled(),3);
         assert.equal(intercepted.progressCount(),3);
         assert.equal(intercepted.progressSettled(),3);
-        await intercepted.close();
         await evaluate(`(async()=>{
-          const model=await import('./paper-cockpit-model.js?v=B16-M11-FIX16');
-          const view=await import('./paper-cockpit-view.js?v=B16-M11-FIX16');
+          const model=await import('./paper-cockpit-model.js?v=B20-M11-FIX11');
+          const view=await import('./paper-cockpit-view.js?v=B20-M11-FIX11');
           const report=model.getDemoPaperCockpitReport();
           const demoReport=model.getDemoPaperCockpitReport();
           report.experiment.id='run-'+('R'.repeat(220));
@@ -458,20 +647,39 @@ test('M11 Paper cockpit demo is responsive and keyboard accessible at five width
         assert.equal(before.longReason,true);
 
         await evaluate(`document.querySelector('#paper-bot-overview-section').open=true`);
+        await evaluate("document.getElementById('strategy-archive').open=false");
         const focus=await evaluate(`(()=>{
           document.getElementById('app-main').focus();
           return document.activeElement===document.getElementById('app-main');
         })()`);
         assert.equal(focus,true);
         await key('Tab','Tab',9);
-        assert.equal(await evaluate(`document.activeElement===document.querySelector('#spot-paper-host8h-root button')`),
-          true,'the primary Paper status refresh is first in Strategies');
-        await key('Tab','Tab',9);
-        assert.equal(await evaluate(`document.activeElement===document.querySelector('#spot-paper-host8h-root > details > summary')`),
-          true,'primary Paper source details follow its refresh');
-        await key('Tab','Tab',9);
+        const overviewControls=await evaluate(`(()=>{const controls=root=>[...root.querySelectorAll('summary,.okx-research a')].flatMap(summary=>{
+          if(summary.matches('.okx-research a'))return ['#'+summary.id];
+          const owner=summary.parentElement;
+          if(owner.id.startsWith('overview-')||owner.id==='okx-demo-account'||owner.id==='okx-short-study'||owner.id==='grid-arm-comparison')return ['#'+owner.id+' > summary'];
+          if(owner.dataset.comparison)return ['[data-comparison="'+owner.dataset.comparison+'"] > summary'];
+          if(owner.matches('.carry-books'))return ['.carry-books > summary'];
+          if(owner.matches('.carry-cash'))return ['.carry-cash > summary'];
+          if(owner.matches('.carry-accounting'))return ['.carry-accounting[data-account="'+owner.dataset.account+'"] > summary'];
+          if(owner.matches('.fib-waiting'))return ['.fib-waiting > summary'];
+          if(owner.dataset.frame)return ['[data-frame="'+owner.dataset.frame+'"] > summary'];
+          if(owner.matches('.swing-arm'))return ['.swing-arm[data-arm="'+owner.dataset.arm+'"] > summary'];
+          if(owner.matches('.compound-bot'))return ['.compound-bot[data-side="'+owner.dataset.side+'"] > summary'];
+          return [];
+        });return {active:controls(document.getElementById('okx-overview')),parked:controls(document.getElementById('okx-archived-models'))};})()`);
+        assert.equal(overviewControls.active.filter(selector=>selector.includes('data-frame')).length,1);
+        for (const selector of [...overviewControls.active,'#spot-discovery-section > summary','#solana-scanner-live > summary','#strategy-archive > summary',...overviewControls.parked,'#top100-paper > summary','#solana-meme-paper > summary','#paper-advisor > summary', '.advisor-detail > summary', '[data-key="v4-duel"] > summary', '[data-key="history"] > summary', '[data-key="trades"] > summary', '[data-advisor-live]', '[data-advisor-file]', '#paper-reports-section > summary']) {
+          assert.equal(await evaluate(`document.activeElement===document.querySelector('${selector}')`),
+            true, 'live pilot control is reachable in document order: '+selector);
+          if(selector==='#strategy-archive > summary'||selector==='.fib-waiting > summary'||selector==='.carry-cash > summary'||selector.startsWith('#overview-')){
+            if(!await evaluate(`document.querySelector('${selector}').parentElement.open`))await key('Enter','Enter',13);
+          }
+          await key('Tab','Tab',9);
+        }
+        assert.equal(await evaluate("document.querySelector('#paper-history-section').contains(document.querySelector('#spot-paper-host8h-root'))"),true);
         assert.equal(await evaluate(`document.activeElement===document.querySelector('#paper-bot-overview-section > summary')`),
-          true,'Paper-bot overview disclosure follows the primary report details');
+          true,'Paper-bot overview disclosure follows the live pilot controls');
         await key('Tab','Tab',9);
         assert.equal(await evaluate(`document.activeElement===document.querySelector('#paper-bot-overview-section button')`),
           true,'overview refresh is keyboard reachable before its disclosure controls');
@@ -498,6 +706,29 @@ test('M11 Paper cockpit demo is responsive and keyboard accessible at five width
           true,'offline fixture disclosure follows the BTC/EUR refresh affordance');
         await key('Tab','Tab',9);
         const refreshTab=await evaluate(`document.activeElement===document.querySelector('#paper-cockpit-root button')`);
+        if(size.width===390){
+          const at=new Date().toISOString();
+          const account={equityUsd:1000,netUsd:0,closed:0,activeDays:0,maxDrawdownPct:0};
+          const formatted=await evaluate(`Object.fromEntries([1000,0,-2].map(value=>[value,new Intl.NumberFormat('de-AT',{style:'currency',currency:'USD'}).format(value)]))`);
+          for(const [equityUsd,netUsd] of [[null,null],[1000,null],[null,0],[1000,-2]]){
+            intercepted.setUsdRound({schema:'MERIDIAN_USD_ROUND_V1',pair:'BTC/USD',at,start:at,
+              arms:{v3:account,v4:account,cash:account,btcHold:{...account,equityUsd,netUsd}}});
+            await evaluate("document.querySelector('#paper-advisor [data-advisor-live]').click()");
+            let cells;
+            for(let attempt=0;attempt<100&&!cells;attempt++){
+              cells=await evaluate(`(()=>{
+                const row=[...document.querySelectorAll('#paper-advisor tbody tr')]
+                  .find(row=>row.cells[0].textContent==='BTC halten');
+                return row ? [row.cells[1].textContent,row.cells[2].textContent,row.cells[2].className] : null;
+              })()`);
+              if(!cells)await new Promise(resolve=>setTimeout(resolve,10));
+            }
+            assert.deepEqual(cells,[equityUsd===null?'Bewertung fehlt':formatted[equityUsd],
+              netUsd===null?'Bewertung fehlt':formatted[netUsd],netUsd<0?'advisor-loss':'']);
+          }
+        }
+        intercepted.assertHealthy();
+        await intercepted.close();
         assert.equal(refreshTab,true,'native Tab focuses the manual report read affordance');
         await key('Tab','Tab',9);
         const tabState=await evaluate(`(()=>{
@@ -591,16 +822,8 @@ test('early Strategies navigation remains active when its module bootstrap initi
   assert.ok(chrome,'Chrome required; early navigation race cannot be skipped');
   const hosted=await startV11StaticServer();
   try{
-    let resolveEarlyBootstrap;
-    let rejectEarlyBootstrap;
-    const earlyBootstrapPaused=new Promise((resolve,reject)=>{
-      resolveEarlyBootstrap=resolve;
-      rejectEarlyBootstrap=reject;
-    });
+    let intercepted;
     await withMobileChrome(chrome,375,hosted.url,async call=>{
-      await earlyBootstrapPaused;
-      const report=projectOperatorReport(reportFixtures.readOnlyCheckpoint());
-      const intercepted=await interceptGeneratedPaperReport(call,report);
       try{
         const earlyClick=await call('Runtime.evaluate',{expression:'window.__paperCockpitEarlyNavigation===true',
           returnByValue:true});
@@ -631,38 +854,81 @@ test('early Strategies navigation remains active when its module bootstrap initi
         assert.ok(intercepted.host8hCount()>0,'early-navigation host report uses the generated fixture');
       }finally{await intercepted.close();}
     },844,async call=>{
-      let removeListener;
-      removeListener=call.onEvent('Fetch.requestPaused',event=>{
-        void(async()=>{
-          let failure;
-          try{
-            let selected=false;
-            for(let attempt=0;attempt<50&&!selected;attempt++){
-              const clicked=await call('Runtime.evaluate',{expression:`(()=>{
-                const button=document.querySelector('#nav button[data-v="strategies"]');
-                if(!button)return false;
-                button.click();
-                const active=button.getAttribute('aria-current')==='page';
-                if(active)window.__paperCockpitEarlyNavigation=true;
-                return active;
-              })()`,returnByValue:true});
-              selected=clicked.result?.value===true;
-              if(!selected)await new Promise(resolve=>setTimeout(resolve,10));
-            }
-            if(!selected)failure=Error('the core navigation handler did not activate Strategies before bootstrap');
-          }catch(error){failure=error;}
-          try{
-            await call('Fetch.continueRequest',{requestId:event.requestId});
-            await call('Fetch.disable');
-          }catch(error){failure??=error;}
-          removeListener();
-          if(failure)rejectEarlyBootstrap(failure);
-          else resolveEarlyBootstrap();
-        })().catch(rejectEarlyBootstrap);
+      const report=projectOperatorReport(reportFixtures.readOnlyCheckpoint());
+      let selected=false;
+      intercepted=await interceptGeneratedPaperReport(call,report,new URL(hosted.url).origin,async request=>{
+        if(selected||!new URL(request.url).pathname.endsWith('/strategy-workspace-bootstrap.js'))return;
+        for(let attempt=0;attempt<50&&!selected;attempt++){
+          const clicked=await call('Runtime.evaluate',{expression:`(()=>{
+            const button=document.querySelector('#nav button[data-v="strategies"]');
+            if(!button)return false;
+            button.click();
+            const active=button.getAttribute('aria-current')==='page';
+            if(active)window.__paperCockpitEarlyNavigation=true;
+            return active;
+          })()`,returnByValue:true});
+          selected=clicked.result?.value===true;
+          if(!selected)await new Promise(resolve=>setTimeout(resolve,10));
+        }
       });
-      await call('Fetch.enable',{patterns:[{
-        urlPattern:'*strategy-workspace-bootstrap.js*',requestStage:'Request'
-      }]});
+    });
+  }finally{await hosted.close();}
+});
+
+test('Command shows only total equity while Strategies can retry a failed bootstrap',async()=>{
+  const name='Command shows only total equity while Strategies can retry a failed bootstrap';
+  if(typeof WebSocket!=='function'){
+    const child=runFlaggedBrowserTest(name,60000);
+    assert.equal(child.status,0,child.stdout+child.stderr);
+    assertNamedTestPassed(child.stdout,name);
+    return;
+  }
+  const hosted=await startV11StaticServer();
+  try {
+    await withMobileChrome(chrome,375,hosted.url,async call=>{
+      const evaluate=async expression=>{
+        const result=await call('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true});
+        assert.ok(!result.exceptionDetails,JSON.stringify(result.exceptionDetails));
+        return result.result.value;
+      };
+      await evaluate(`(()=>{
+        const original=window.fetch;
+        window.fetch=(url,options)=>{
+          if(String(url)===${JSON.stringify(swingCheckpointEndpoint)})return Promise.resolve(new Response(JSON.stringify({
+            start:100,lastTick:200,cash:{fixed:1e9,runner:1e9},positions:{},
+            candidates:{one:{diagnostics:{latest:{outcome:'rise'}}}}})));
+          if(String(url).startsWith('https://') && String(url)!==${JSON.stringify(VERIFY_ENDPOINT)})
+            return Promise.resolve(new Response('{}',{status:503}));
+          return original(url,options);
+        };
+        return true;
+      })()`);
+      await unlockAppThroughGate(call);
+      await call('Fetch.enable',{patterns:[{urlPattern:'*strategy-workspace-bootstrap.js*'}]});
+      const wait=async predicate=>{
+        for(let i=0;i<100;i++){
+          if(await evaluate(predicate))return;
+          await new Promise(resolve=>setTimeout(resolve,25));
+        }
+        assert.fail(predicate);
+      };
+      await wait("!!document.querySelector('#view-command .account-total')");
+      assert.deepEqual(await evaluate("Array.from(document.querySelector('#view-command').children).filter(x=>x.getClientRects().length).map(x=>x.className)"),['card account-total']);
+      assert.equal(await evaluate("document.querySelector('.account-total .portfolio-value').textContent"),'—');
+      assert.match(await evaluate("document.querySelector('.account-total p').textContent"),/Pionex.*Ledger.*OKX/);
+      await evaluate("document.querySelector('[data-v=strategies]').click();true");
+      await wait("document.querySelector('#strategy-load-status button')?.textContent==='Erneut laden'");
+      await evaluate("document.querySelector('#strategy-load-status button').click();true");
+      await wait("!!document.getElementById('paper-research-section')");
+      assert.equal(await evaluate("document.querySelectorAll('#solana-meme-paper').length"),1);
+    },667,async call=>{
+      call.onEvent('Fetch.requestPaused',event=>{
+        if(event.request.url.includes('strategy-workspace-bootstrap.js') && !event.request.url.includes('&retry='))
+          void call('Fetch.failRequest',{requestId:event.requestId,errorReason:'Failed'});
+        else if(event.request.url.includes('strategy-workspace-bootstrap.js'))
+          void call('Fetch.continueRequest',{requestId:event.requestId});
+      });
+      await call('Fetch.enable',{patterns:[{urlPattern:'*strategy-workspace-bootstrap.js*'}]});
     });
   }finally{await hosted.close();}
 });
