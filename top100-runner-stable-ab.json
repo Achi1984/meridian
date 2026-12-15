@@ -1,6 +1,6 @@
 {
   "startedAt": 1797012120369,
-  "asOf": 1797304763502,
+  "asOf": 1797304939171,
   "paperOnly": true,
   "initialCashUSDT": "1000",
   "slotsPerArm": 5,
@@ -45,21 +45,21 @@
       "marks": {
         "CRO-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797304763351,
-          "ageMs": 151,
+          "quoteAt": 1797304939051,
+          "ageMs": 120,
           "reason": null,
-          "netUSDT": "101.08757003745374"
+          "netUSDT": "101.1666442435808"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "1.08757006930374",
-      "liquidationEquityUSDT": "1003.67618113657374",
+      "unrealizedUSDT": "1.1666442754308",
+      "liquidationEquityUSDT": "1003.7552553427008",
       "closed": 7,
       "open": 1,
-      "netUSDT": "3.67618113657374",
+      "netUSDT": "3.7552553427008",
       "bestAsset": "pi-network",
-      "netExBestAssetUSDT": "-2.90432219358626",
+      "netExBestAssetUSDT": "-2.8252479874592",
       "observedMaxDrawdownUSDT": "14.90883656005626",
       "missingValuations": 1
     },
@@ -69,21 +69,21 @@
       "marks": {
         "CRO-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797304763351,
-          "ageMs": 151,
+          "quoteAt": 1797304939051,
+          "ageMs": 120,
           "reason": null,
-          "netUSDT": "101.08757003745374"
+          "netUSDT": "101.1666442435808"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "1.08757006930374",
-      "liquidationEquityUSDT": "1003.67618113657374",
+      "unrealizedUSDT": "1.1666442754308",
+      "liquidationEquityUSDT": "1003.7552553427008",
       "closed": 7,
       "open": 1,
-      "netUSDT": "3.67618113657374",
+      "netUSDT": "3.7552553427008",
       "bestAsset": "pi-network",
-      "netExBestAssetUSDT": "-2.90432219358626",
+      "netExBestAssetUSDT": "-2.8252479874592",
       "observedMaxDrawdownUSDT": "14.90883656005626",
       "missingValuations": 1
     }
@@ -105,5 +105,5 @@
     "otherFilteredOnlyCount": 0,
     "otherFilteredOnlyByReason": {}
   },
-  "sourceRevision": "5f2167295c12a7d3db96e16611dd72236ea675fb"
+  "sourceRevision": "7ec323be8602e4a7280c7f707c3229793d833030"
 }
