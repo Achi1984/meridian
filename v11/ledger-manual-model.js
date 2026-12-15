@@ -4,14 +4,19 @@ export function buildLedgerManualModel(snapshot,{tickers,pricesAt,now=Date.now()
   const age=now-pricesAt,priceFresh=Number.isSafeInteger(pricesAt)&&age>=0&&age<=180000;
   const prices=new Map();
   if(priceFresh&&Array.isArray(tickers)&&tickers.length<=10000){
+    const heldPairs = new Set(clean.holdings.map(h => h.symbol + 'USDT'));
     for(const row of tickers){
-      if(typeof row?.symbol!=='string'||prices.has(row.symbol)){prices.clear();break;}
+      if (!heldPairs.has(row?.symbol)) continue;
+      if (prices.has(row.symbol)) {
+        prices.set(row.symbol, null);
+        continue;
+      }
       const price=typeof row.price==='string'&&/^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(row.price)?Number(row.price):NaN;
       prices.set(row.symbol,Number.isFinite(price)&&price>0?price:null);
     }
   }
   const holdings=clean.holdings.map(h=>{
-    const quantity=Number(h.quantity),price=prices.get(h.symbol+'USDT')??null;
+    const quantity=Number(h.quantity),price=h.symbol==='USDT'?1:(prices.get(h.symbol+'USDT')??null);
     const value=quantity===0?0:price===null?null:quantity*price;
     return {...h,price,value:Number.isFinite(value)?value:null};
   });

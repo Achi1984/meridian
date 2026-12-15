@@ -271,3 +271,99 @@ test('Pionex account runtime contains no mutation HTTP paths',()=>{
   assert.doesNotMatch(client,/method:'POST'|method:'DELETE'|method:'PUT'|method:'PATCH'/);
   assert.doesNotMatch(sync,/trade\/order|assets\/transfer|account\/leverage.*post|isolatedMode.*post/);
 });
+
+test('keeps missing futures metrics separate from actual zero and hedge quantities',()=>{
+  const [hedge, flatPnl]=normalizeFuturesPositions({positions:[
+    {symbol:'BTC_USDT_PERP',positionSide:'LONG',sizeLong:'2',netSize:null,unrealizedPnL:' '},
+    {symbol:'BTC_USDT_PERP',positionSide:'BOTH',netSize:'-3',unrealizedPnL:'0'}
+  ]});
+  assert.equal(hedge.sizeLong,2);
+  assert.equal(hedge.netSize,null);
+  assert.equal(hedge.unrealizedPnl,null);
+  assert.equal(flatPnl.positionSide,'BOTH');
+  assert.equal(flatPnl.side,'SHORT');
+  assert.equal(flatPnl.unrealizedPnl,0);
+});
+
+test('Multi direction uses explicit position fields and narrowly matched wallet labels',()=>{
+  const entries=normalizeWalletBotEntries([{type:'FUTURES_LITE',list:[
+    {positionSide:'SHORT'},{positionDirection:'long'},{title:'BTC COIN-M Short 10x'},
+    {positionSide:'LONG',title:'BTC COIN-M SHORT'},{title:'My Short hedge'},
+    {profit:-1},{profit:1}
+  ].map(row=>({...row,buOrderType:'futures_lite',investmentToken:'BTC'}))}]);
+  assert.deepEqual(entries.map(row=>row.positionSide),['SHORT','LONG','SHORT',null,null,null,null]);
+});
+
+test('Multi metadata follows matching detail IDs across reorder, changed margin and closure',async()=>{
+  let ids=['one','two','three','four','five'];
+  const details={
+    one:{buOrderType:'futures_lite',buOrderId:'one',buOrderData:{positionSide:'short',leverage:'20'}},
+    two:{buOrderType:'futures_lite',buOrderId:'two',positionDirection:'long',leverage:4},
+    three:{buOrderType:'futures_grid',buOrderId:'three',positionDirection:'long',leverage:7},
+    four:{buOrderType:'futures_lite',buOrderId:'one',positionSide:'short',leverage:20},
+    five:{buOrderType:'futures_lite',buOrderId:'five',positionSide:'long',leverage:3}
+  };
+  const fetchImpl=async input=>{
+    const url=new URL(input);
+    let data={};
+    if(url.pathname.endsWith('balancesFull'))data={botAccount:{detail:[{type:'FUTURES_LITE',count:ids.length,hasMore:false,
+      list:ids.map((id,i)=>({buOrderType:'futures_lite',buOrderId:id,investmentToken:'ETH',
+        investmentAmount:i+1,...(id==='five'?{title:'ETH COIN-M SHORT 8x'}:{})}))}]}};
+    if(url.pathname.endsWith('futuresGrid/order'))data=details[url.searchParams.get('buOrderId')];
+    return {ok:true,status:200,text:async()=>JSON.stringify({result:true,data})};
+  };
+  async function read(){
+    const snapshot=await fetchPionexReadSnapshot({apiKey:'test',apiSecret:'test',fetchImpl});
+    return snapshot.wallet.botEntries.map(r=>[r.buOrderId,r.positionSide,r.leverage]);
+  }
+  assert.deepEqual(await read(),[['one','SHORT',20],['two','LONG',4],['three',null,null],['four',null,null],['five',null,null]]);
+  ids=['two','one','one'];
+  assert.deepEqual(await read(),[['two','LONG',4],['one',null,null],['one',null,null]]);
+});
+
+test('private Multi confirmations survive margin changes by ID only and respect later exchange evidence',async()=>{
+  const {confirmMultiTerms,carryMultiConfirmations}=await import('../pionex-multi-confirmation.js');
+  const time=Date.parse('2025-04-01T12:00:00Z'),at=new Date(time).toISOString();
+  const row=id=>({buOrderType:'futures_lite',buOrderId:id,investmentToken:'ETH',cateType:'inverse',investmentAmount:2});
+  const account=(...rows)=>({updatedAt:at,walletStatus:'OK',wallet:{botEntries:rows}});
+  const initial=account(row('a'),row('b'));
+  const state={privateRevision:2,pionexAccount:initial,pionexAccountSync:{status:'OK'}};
+  const e={id:'a',coin:'ETH',side:'LONG',leverage:4,previous:null};
+  const submit=entries=>confirmMultiTerms(state,{snapshotAt:at,entries},time);
+  assert.equal(submit([e,{...e,id:'closed'}]).status,409);
+  assert.equal(initial.wallet.botEntries[0].manualTerms,undefined);
+  assert.equal(submit([e]).status,200);
+  assert.equal(submit([e]).status,409);
+  const next=account(row('b'),{...row('a'),investmentAmount:5},row('new'));
+  carryMultiConfirmations(initial,next);
+  assert.deepEqual(next.wallet.botEntries.map(r=>r.manualTerms?.side),[undefined,'LONG',undefined]);
+  const conflict=account({...row('a'),positionSide:'SHORT'});
+  carryMultiConfirmations(next,conflict);
+  assert.equal(conflict.wallet.botEntries[0].manualTerms,undefined);
+  const duplicates=account(row('a'),row('a'));
+  carryMultiConfirmations(next,duplicates);
+  assert.ok(duplicates.wallet.botEntries.every(r=>!r.manualTerms));
+});
+
+test('COIN-M direction estimate requires consistent native PnL across market reversals for the same position',async()=>{
+  const {syncMultiConfirmations}=await import('../pionex-multi-confirmation.js');
+  function series(prices,sign,change=()=>{}){
+    const state={};
+    for(const [i,price] of prices.entries()){
+      const row={buOrderType:'futures_lite',buOrderId:'sample',cateType:'inverse',investmentToken:'ETH',
+        investmentAmount:2,profit:-3+sign*100*(1/100-1/price)};
+      change(row,i);
+      const next={updatedAt:new Date(1e12+i*300000).toISOString(),walletStatus:'OK',
+        wallet:{botEntries:[row],prices:{ETH:{priceInUsd:price}}}};
+      syncMultiConfirmations(state,next);state.pionexAccount=next;
+    }
+    return state.pionexAccount.wallet.botEntries[0].estimatedSide;
+  }
+  const p=[100,101,100.5,101.4];
+  assert.equal(series(p,1),'LONG');assert.equal(series(p,-1),'SHORT');
+  assert.equal(series([100,101,102,103],1),null);
+  for(const change of [r=>r.investmentAmount++,r=>r.buOrderId='other',r=>r.profit+=1]){
+    assert.equal(series(p,1,(row,i)=>{if(i===3)change(row);}),null);
+  }
+  assert.equal(series(p,1,row=>{row.profitToken='USDT';}),undefined);
+});

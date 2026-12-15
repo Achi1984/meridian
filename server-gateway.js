@@ -1,3 +1,9 @@
+import {liquidationPushRoute} from './pionex-liquidation-push.js';
+import {createFibClock, companionSchedules} from './okx-fib-clock.mjs';
+import {confirmMultiTerms} from './pionex-multi-confirmation.js';
+import {commandHistory} from './command-history.js';
+import {pionexReadGet} from './pionex-read-client.js';
+import {latestPilotReport} from "./paper-advisor-gateway.js";
 import http from "node:http";
 import fs from "node:fs/promises";
 import crypto from "node:crypto";
@@ -457,10 +463,26 @@ const server=http.createServer(async(req,res)=>{
         req,res,spotPaperPairedProgressRoute,origin,writeJson
       );
     }
+    if (req.method === "GET" && u.pathname === "/api/private/paper-advisor") {
+      if (!authorizedRead(req)) return writeJson(res,401,{error:"read_token_required"},origin||"");
+      try {
+        return writeJson(res,200,await latestPilotReport(),origin||"");
+      } catch {
+        return writeJson(res,503,{error:"pilot_report_unavailable"},origin||"");
+      }
+    }
     if(req.method==="GET"&&u.pathname==="/gateway-health"){
+      const identity={
+        ok:true,version:String(RELEASE.version||RELEASE.ui||""),buildId:String(RELEASE.buildId||""),terminalBuild:String(RELEASE.terminalBuild||""),engine:String(RELEASE.engine||""),ruleset:String(RELEASE.ruleset||""),deploymentSha:DEPLOYMENT_SHA||null,uptimeSec:Math.floor(process.uptime()),internalPort:INTERNAL_PORT,fibClock:fibClock.status,strategyClocks:Object.fromEntries(strategyClocks.map(([name,clock])=>[name,clock.status])),
+      };
+      const diagnosticAccess=authorizedRead(req);
+      if(!diagnosticAccess&&!u.searchParams.has("smoke")){
+        const present=await pool()?.query("SELECT 1 FROM meridian_state WHERE key=$1 LIMIT 1",[PRIVATE_STATE_KEY]);
+        return writeJson(res,200,{...identity,privateData:Boolean(present?.rowCount)},origin||"");
+      }
       const [current,shareState,m15,h1,h4,d1]=await Promise.all([
         stateGet(PRIVATE_STATE_KEY),
-        stateGet(ASSET_WATCH_SHARE_STATE_KEY),
+        diagnosticAccess?stateGet(ASSET_WATCH_SHARE_STATE_KEY):null,
         marketKlinesSnapshot({symbol:'BTC',interval:'15m',limit:180}),
         marketKlinesSnapshot({symbol:'BTC',interval:'1h',limit:200}),
         marketKlinesSnapshot({symbol:'BTC',interval:'4h',limit:240}),
@@ -472,12 +494,15 @@ const server=http.createServer(async(req,res)=>{
         '4h':{snapshot:h4,minRows:101},
         '1d':{snapshot:d1,minRows:211}
       });
-      return writeJson(res,200,{
-        ok:true,version:String(RELEASE.version||RELEASE.ui||""),buildId:String(RELEASE.buildId||""),terminalBuild:String(RELEASE.terminalBuild||""),engine:String(RELEASE.engine||""),ruleset:String(RELEASE.ruleset||""),deploymentSha:DEPLOYMENT_SHA||null,uptimeSec:Math.floor(process.uptime()),internalPort:INTERNAL_PORT,
+      const basicHealth={...identity,
         privateData:!!current,privateReadConfigured:/^[a-f0-9]{64}$/.test(READ_TOKEN_HASH),privateReadAuthSource:READ_AUTH_SOURCE,privateWriteConfigured:/^[a-f0-9]{64}$/.test(WRITE_TOKEN_HASH),
         pionexReadConfigured:PIONEX_READ_CONFIGURED,pionexBotReadConfigured:PIONEX_BOT_READ_CONFIGURED,okxPortfolioAuthorityConfigured:OKX_PORTFOLIO_AUTHORITY_CONFIGURED,
+        marketFeedCore
+      };
+      if(!diagnosticAccess)return writeJson(res,200,basicHealth,origin||"");
+      return writeJson(res,200,{
+        ...basicHealth,
         assetWatchShareConfigured:assetWatchShareEnabled(shareState),
-        marketFeedCore,
         pionexAccountStatus:String(accountSync.status||"UNKNOWN"),
         pionexAccountLastSuccessAt:accountSync.lastSuccessAt||null,
         pionexFuturesPositionCount:Array.isArray(account.futuresPositions)?account.futuresPositions.length:0,
@@ -558,6 +583,24 @@ const server=http.createServer(async(req,res)=>{
         writeEndpoint:"/api/private/dashboard-update",
         holdingsSyncEndpoint:"/api/private/holdings-sync"
       },origin||"");
+    }
+    if(req.method==="POST"&&u.pathname==="/api/private/pionex-multi-confirmations"){
+      if(!authorizedRead(req)||!authorizedWrite(req))return writeJson(res,401,{error:"write_authorization_required"},origin||"");
+      let body;
+      try{body=await readJsonBody(req,32768);}catch(e){
+        if(e?.code==="BODY_TOO_LARGE")return writeJson(res,413,{error:"request_body_too_large"},origin||"");
+        if(e?.code==="INVALID_JSON")return writeJson(res,400,{error:"invalid_json"},origin||"");
+        throw e;
+      }
+      const current=await stateGet(PRIVATE_STATE_KEY);
+      if(!current)return writeJson(res,503,{error:"private_dashboard_unavailable"},origin||"");
+      const original=JSON.stringify(current);
+      const result=confirmMultiTerms(current,body);
+      if(!result.ok)return writeJson(res,result.status,{error:result.error},origin||"");
+      const saved=await pool().query("UPDATE meridian_state SET value=$2::jsonb,updated_at=now() WHERE key=$1 AND value=$3::jsonb",
+        [PRIVATE_STATE_KEY,JSON.stringify(current),original]);
+      if(saved.rowCount!==1)return writeJson(res,409,{error:"snapshot_changed"},origin||"");
+      return writeJson(res,200,{ok:true,count:result.count},origin||"");
     }
     if(req.method==="POST"&&u.pathname==="/api/private/ledger-snapshot"){
       if(!authorizedRead(req)||!authorizedWrite(req))return writeJson(res,401,{error:"ledger_write_authorization_required"},origin||"");
@@ -703,6 +746,10 @@ const server=http.createServer(async(req,res)=>{
     if(isProtected(u.pathname)&&!authorizedRead(req)){
       return writeJson(res,401,{error:"read_token_required"},origin||"");
     }
+    if(u.pathname.startsWith("/api/private/liquidation-push/")){
+      const [code,body]=await liquidationPushRoute(req,u.pathname,pool(),readJsonBody);
+      return writeJson(res,code,body,origin||"");
+    }
     if(req.method==="GET"&&u.pathname==="/api/private/paper-execution-audit-v2"){
       if(!pool())return writeJson(res,503,{error:"paper_audit_database_unavailable"},origin||"");
       return writeJson(res,200,await buildPaperExecutionAuditExport(stateGet),origin||"");
@@ -723,6 +770,30 @@ const server=http.createServer(async(req,res)=>{
     if(req.method==="GET"&&u.pathname==="/api/private/dashboard"){
       const data=await stateGet(PRIVATE_STATE_KEY);
       return data?writeJson(res,200,{private:true,data},origin||""):writeJson(res,503,{error:"private_dashboard_unavailable"},origin||"");
+    }
+    if(req.method==="GET"&&u.pathname==="/api/private/pionex-fills"){
+      if(!authorizedRead(req))return writeJson(res,401,{error:"read_token_required"},origin||"");
+      const market=u.searchParams.get("market"),symbol=u.searchParams.get("symbol")||"";
+      if(!["spot","futures"].includes(market)||!/^[A-Z0-9]{1,20}_[A-Z0-9]{1,12}(?:_PERP)?$/.test(symbol))
+        return writeJson(res,400,{error:"invalid_pair"},origin||"");
+      try{
+        const result=await pionexReadGet(market==="spot"?"/api/v1/trade/fills":"/uapi/v1/trade/fills",{symbol},{
+          apiKey:process.env.PIONEX_READ_API_KEY||process.env.PIONEX_API_KEY,
+          apiSecret:process.env.PIONEX_READ_API_SECRET||process.env.PIONEX_API_SECRET});
+        if(!Array.isArray(result.data?.fills))throw Error("missing fills");
+        const fills=result.data.fills.slice(0,100).map(f=>{
+          if(f.symbol!==symbol||!["BUY","SELL"].includes(f.side)||!Number.isSafeInteger(f.timestamp)||
+             ![f.price,f.size,f.fee].every(x=>typeof x==="string"&&/^-?[0-9]+(?:\.[0-9]+)?$/.test(x))||
+             typeof f.feeCoin!=="string")throw Error("invalid fill");
+          return {side:f.side,price:f.price,size:f.size,fee:f.fee,feeCoin:f.feeCoin,timestamp:f.timestamp};
+        });
+        return writeJson(res,200,{private:true,market,symbol,fills},origin||"");
+      }catch{return writeJson(res,502,{error:"pionex_fills_unavailable"},origin||"");}
+    }
+    if(req.method==="GET"&&u.pathname==="/api/private/command-history"){
+      if(!authorizedRead(req))return writeJson(res,401,{error:"read_token_required"},origin||"");
+      if(!commandArchive)return writeJson(res,503,{error:"history_unavailable"},origin||"");
+      return writeJson(res,200,await commandArchive.read(),origin||"");
     }
     if(req.method==="GET"&&u.pathname==="/api/private/pionex-history"){
       return writeJson(res,200,await readPionexHistory(pool(),{rangeMs:portfolioHistoryRangeMs(u.searchParams.get("range"))}),origin||"");
@@ -745,4 +816,23 @@ const server=http.createServer(async(req,res)=>{
     return proxy(req,res,origin||"");
   }catch(e){return writeJson(res,500,{error:String(e?.message||e)});}
 });
+const commandArchive=DATABASE_URL?commandHistory(pool(),()=>stateGet(PRIVATE_STATE_KEY)):null;
+if(commandArchive){
+  void commandArchive.capture();
+  setInterval(commandArchive.capture,60000).unref();
+}
+const fibClock = createFibClock({
+  db: pool(),
+  enabled: process.env.MERIDIAN_OKX_FIB_CLOCK_ENABLED !== 'false',
+  token: process.env.MERIDIAN_GITHUB_FIB_DISPATCH_TOKEN || process.env.MERIDIAN_GITHUB_ASSET_WATCH_TOKEN
+});
+const strategyClocks = companionSchedules.map(schedule => [schedule.workflow, createFibClock({
+  db: pool(), schedule,
+  enabled: process.env.MERIDIAN_STRATEGY_CLOCK_ENABLED !== 'false',
+  token: process.env.MERIDIAN_GITHUB_FIB_DISPATCH_TOKEN || process.env.MERIDIAN_GITHUB_ASSET_WATCH_TOKEN
+})]);
+for (const clock of [fibClock, ...strategyClocks.map(([,clock]) => clock)]) {
+  void clock.tick();
+  setInterval(clock.tick, 15_000).unref();
+}
 server.listen(EXTERNAL_PORT,"0.0.0.0",()=>console.log(`[GATEWAY] MERIDIAN ${String(RELEASE.version||RELEASE.ui||"?")} / ${String(RELEASE.buildId||"?")} on :${EXTERNAL_PORT} -> internal :${INTERNAL_PORT}`));

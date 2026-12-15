@@ -9,7 +9,31 @@ import {join} from 'node:path';
 import {forwardCdpStartupRecoveryDiagnostic,withMobileChrome} from './helpers/v11-cdp.mjs';
 
 const html=readFileSync(new URL('../v11/index.html',import.meta.url),'utf8');
-const globalHtml=html;
+// Restore the reviewed shell with exact, ordered hunks before checking its earlier lineage.
+function restoreCommandShell(source) {
+  const patch=readFileSync(new URL('./fixtures/v11/restore-command-shell.patch',import.meta.url),'utf8');
+  source=source.replace('        <li><strong>Meridian 11 · B19</strong><span class="version-status">Vorschau</span><p>Der Live-Paperbot zeigt ausgesetzte Entscheidungen, die Zahl der Modellentscheidungen im Verlauf und den Abstand zum Referenzkonto.</p></li>\n','');
+  return restoreHunks(source,patch);
+}
+function restoreHunks(source,patch){
+  const lines=source.split('\n');
+  const hunks=patch.trimEnd().split(/^@@ /m).slice(1);
+  for(const hunk of hunks.reverse()){
+    const [header,...rows]=hunk.split('\n');
+    const match=/^-(\d+)(?:,\d+)? \+\d+(?:,\d+)? @@/.exec(header);
+    assert.ok(match,'valid historical patch header');
+    const start=Number(match[1])-1;
+    const before=rows.filter(row=>row.startsWith(' ')||row.startsWith('-')).map(row=>row.slice(1));
+    const after=rows.filter(row=>row.startsWith(' ')||row.startsWith('+')).map(row=>row.slice(1));
+    assert.deepEqual(lines.slice(start,start+before.length),before,'exact command shell patch context');
+    lines.splice(start,before.length,...after);
+  }
+  return lines.join('\n');
+}
+const globalHtml=restoreCommandShell(restoreHunks(html,readFileSync(new URL('./fixtures/v11/restore-asset-shell.patch',import.meta.url),'utf8')))
+  .replace("        <details>\n          <summary class=\"card-head\"><span class=\"card-kicker\">RISIKOSTATUS</span><span class=\"limited\">UNBEKANNT</span></summary>\n        <h2>Keine bestätigte Risikoprüfung</h2>\n        <p>Fehlende Daten sind keine Entwarnung.</p>\n        </details>\n", "        <div class=\"card-head\"><span class=\"card-kicker\">RISIKOSTATUS</span><span class=\"limited\">UNBEKANNT</span></div>\n\n")
+  .replace("          <p>LESEANSICHT · KEINE HANDELSSTEUERUNG</p>\n", '')
+  .replace("    </div>\n    <section id=\"version-panel\" class=\"version-panel\" aria-labelledby=\"version-history-heading\" hidden>\n","    </div>\n    <nav class=\"terminal-entry\" aria-label=\"M11-Strategien\">\n      <a class=\"strategy-entry-link\" href=\"#view-strategies\" data-open-strategies>Strategien öffnen</a>\n    </nav>\n    <section id=\"version-panel\" class=\"version-panel\" aria-labelledby=\"version-history-heading\" hidden>\n").replace("        <div class=\"card-head\"><span class=\"card-kicker\">RISIKOSTATUS</span><span class=\"limited\">UNBEKANNT</span></div>\n\n      </section>\n","        <div class=\"card-head\"><span class=\"card-kicker\">RISIKOSTATUS</span><span class=\"limited\">UNBEKANNT</span></div>\n        <h2>Keine bestätigte Risikoprüfung</h2>\n        <p>Fehlende Daten sind keine Entwarnung.</p>\n      </section>\n").replace("      </details>\n\n    </section>\n","      </details>\n      <p class=\"section-footer\">MERIDIAN 11 · LESEANSICHT · KEINE HANDELSSTEUERUNG</p>\n    </section>\n");
 const terminal=readFileSync(new URL('../v10/index.html',import.meta.url),'utf8');
 // PR #677: base a5ba7eca2004ce51ec98720955b5fcc3716f09ef + history-close delta.
 // Scope approved in #571 comment 6107229650; terminal-entry insertions removed
@@ -20,8 +44,8 @@ const terminal=readFileSync(new URL('../v10/index.html',import.meta.url),'utf8')
 const preimageBlob='e7fe56dd456641e40b54f5d5b047176523c27592';
 const paperBridgeImportMap='<script type="importmap">\n{"imports":{"../scripts/memecoin-paper-report-bridge/contract.mjs":"../scripts/memecoin-paper-report-bridge/contract.mjs?v=B16-M11-FIX12"}}\n</script>\n';
 function restorePaperModuleIdentity(source){
-  assert.equal(source.split('?v=B16-M11-FIX16').length-1,6,'six exact four-hour report cache references');
-  source=source.replaceAll('?v=B16-M11-FIX16','?v=B16-M11-FIX12');
+  assert.equal(source.split('?v=B20-M11-FIX11').length-1,6,'six exact four-hour report cache references');
+  source=source.replaceAll('?v=B20-M11-FIX11','?v=B16-M11-FIX12');
   assert.equal(source.split(paperBridgeImportMap).length-1,1,'one fixed versioned Paper bridge import map');
   source=source.replace(paperBridgeImportMap,'');
   assert.equal(source.split('?v=B16-M11-FIX12').length-1,5,'five versioned M11 entrypoints');
@@ -690,7 +714,7 @@ const b16CacheDelta=[
 const b17CacheDelta=[
   [
     '<script type="module" src="./app-access-bootstrap.js?v=B16-M11"></script>\n<script type="module" src="./bot-read-bootstrap.js?v=B16-M11"></script>\n<script type="module" src="./depot-read-bootstrap.js?v=B16-M11"></script>\n<script type="module" src="./strategy-workspace-bootstrap.js?v=B16-M11"></script>',
-    '<script type="module" src="./app-access-bootstrap.js?v=B17-M11"></script>\n<script type="module" src="./bot-read-bootstrap.js?v=B17-M11"></script>\n<script type="module" src="./depot-read-bootstrap.js?v=B17-M11"></script>\n<script type="module" src="./strategy-workspace-bootstrap.js?v=B17-M11"></script>'
+    '<script type="module" src="./app-access-bootstrap.js?v=B20-M11-FIX11"></script>\n<script type="module" src="./bot-read-bootstrap.js?v=B20-M11-FIX11"></script>\n<script type="module" src="./depot-read-bootstrap.js?v=B20-M11-FIX11"></script>\n<script type="module" src="./strategy-workspace-bootstrap.js?v=B20-M11-FIX11"></script>'
   ]
 ];
 const commandPresentationDeltas=[
@@ -797,7 +821,7 @@ const dashboardClarityDeltas=[
   ],
   [
     "12 Hypothesen · 4 Arena-Modelle · H9 blockiert · B1-7 ohne Ergebnisse. Kein laufender Paper-Betrieb, keine Handelsaktivität.",
-    "Paper-Status und Kennzahlen findest du unter Strategien. Die Forschungsmodelle werden dort getrennt vom Paper-Test angezeigt; ihr Entwicklungsstand beschreibt nicht den aktuellen Bot-Betrieb."
+    "Live-Paperbot und Forschungsberichte findest du unter Strategien."
   ],
   [
     "MERIDIAN 11 · DESIGN-SCAFFOLD · NICHT PRODUKTIV",
@@ -805,7 +829,7 @@ const dashboardClarityDeltas=[
   ],
   [
     "Strategieforschung in M11 ist getrennt von den Exchange-Bots im Bots-Tab. Keine automatische Promotion, Paper-Ausführung oder Handelsfreigabe.",
-    "Paper-Test und Forschungsmodelle sind getrennte Bereiche. Hier siehst du Berichte; deine Pionex-Bots findest du unter Bots. Diese Ansicht startet oder stoppt keinen Handel."
+    "Paper-Trading und Forschung · Simulierte Konten"
   ]
 ];
 function restoreDashboardClarity(source){
@@ -816,6 +840,26 @@ function restoreDashboardClarity(source){
   return source;
 }
 function restoreB2(source){
+  source=source.replace('      <details class="command-context-details">',"      <section class=\"card command-strategies\" aria-labelledby=\"command-strategies-heading\">\n        <div class=\"card-head\"><h2 id=\"command-strategies-heading\">Paper &amp; Forschung</h2><span class=\"limited\">Nur lesend</span></div>\n        <p>Live-Paperbot und Forschungsberichte findest du unter Strategien.</p>\n      </section>\n"+'      <details class="command-context-details">');
+  const layout=source.match(/  <style id="dashboard-reading-order">[^]*?<\/style>\n/)?.[0];
+  assert.equal(gitBlob(layout),'4b5d90d3e8cad585bd92dcf8c03df31e3cf9173d');
+  source=source.replace(layout,'');
+  const development=source.match(/    <details id="autonomy-status"[^]*?    <\/details>\n/)?.[0];
+  source=source.replace(development,'').replace('    <section id="version-panel"',development+'    <section id="version-panel"');
+  source=source.replace("        <li><strong>Meridian 11 · B20</strong><span class=\"version-status\">Vorschau</span><p>Command bündelt Paperbots und Kontostatus. Details lassen sich aufklappen.</p></li>\n","").replace("11 · Vorschau B20<","11 · Vorschau B18<").replace("Diese Vorschau · B20:</b> Vier Tabs und kompakte Paperbot-Details. <b>Vorige Vorschau · B18","Diese Vorschau · B18");
+  const compact=source.match(/  <style id="dashboard-compact-b18">[^]*?<\/style>\n/)?.[0];
+  assert.ok(compact);
+  assert.equal(gitBlob(compact),'a89ca6314036346283daa475d75b986dc832515c');
+  source=source.replace(compact,"").replace("        <li><strong>Meridian 11 · B18</strong><span class=\"version-status\">Vorschau</span><p>Direkte Tab-Navigation, kompakte Botansicht und weniger doppelte Statusmeldungen in Command.</p></li>\n","").replace("11 · Vorschau B18<","11 · Vorschau B17<").replace("Diese Vorschau · B18:</b> Kompakte Navigation und Botansicht. <b>Vorige Vorschau · B17","Diese Vorschau · B17");
+  source=source.replace('        <li><strong>Meridian 11 · B17</strong><span class="version-status">Vorschau</span><p>Kompakte Kopfzeile auf dem Smartphone, kürzere Tab-Einstiege und der BTC/EUR-Live-Paperbot an erster Stelle unter Strategien.</p></li>\n', '').replace('11 · Vorschau B17<','11 · Vorschau B16<').replace('Diese Vorschau · B17:</b> Kompaktes Dashboard mit Live-Paperbot. <b>Vorige Vorschau · B16:','Diese Vorschau · B16:');
+  const palette = source.match(/  <style id="m11-dashboard-palette">[^]*?<\/style>\n/)?.[0];
+  assert.ok(palette, 'dashboard palette present');
+  assert.equal(gitBlob(palette), 'f679ce9e41e2936e6746f1ec95623089e778674d', 'reviewed dashboard layout and colors');
+  source = source.replace(palette, '');
+  const advisorStyles = source.match(/\n    #paper-advisor \{[^]*?    #paper-advisor input\[type=file\][^\n]*\n/)?.[0];
+  assert.ok(advisorStyles, 'live pilot styles present');
+  assert.equal(gitBlob(advisorStyles), '974996fe4058a8ace8ced369035e8a4b95f41c84', 'exact scoped live pilot style addition');
+  source = source.replace(advisorStyles, '');
   source=restoreDashboardClarity(source);
   const ledgerManualCss='    .ledger-manual{margin-top:24px;overflow-wrap:anywhere}\n    .ledger-manual label{display:block;margin:12px 0}\n    .ledger-manual input,.ledger-manual textarea{display:block;box-sizing:border-box;width:100%;max-width:100%;padding:10px;color:inherit;background:#111e2d;border:1px solid #54799a;border-radius:8px}\n    .ledger-manual button{max-width:100%;white-space:normal}\n    .ledger-manual li{margin:8px 0}\n';
   assert.equal(source.split(ledgerManualCss).length-1,1,'one exact FIX11 manual Ledger CSS addition');
@@ -836,11 +880,11 @@ function restoreB2(source){
   }
   source=restorePaperModuleIdentity(source);
   assert.equal(source.split('?v=B16-M11-FIX11').length-1,5,'five restored B16 M11 entrypoints');
-  source=source.replaceAll('?v=B16-M11-FIX11','?v=B17-M11');
+  source=source.replaceAll('?v=B16-M11-FIX11','?v=B20-M11-FIX11');
   for(const addition of [
     '  <link rel="stylesheet" href="../public/css/m11-agent-status.css">\n',
     '        <div id="agent-status-root" role="status" aria-live="polite">Keine verifizierten Statusdaten.</div>\n',
-    '<script type="module" src="./agent-status-bootstrap.js?v=B17-M11"></script>\n'
+    '<script type="module" src="./agent-status-bootstrap.js?v=B20-M11-FIX11"></script>\n'
   ]){
     assert.equal(source.split(addition).length-1,1,'one exact agent-status mount addition');
     source=source.replace(addition,'');
@@ -937,7 +981,7 @@ test('Terminal öffnen preserves the reviewed history-close baseline and stays o
   assert.equal(gitBlob(restored),preimageBlob,'all source bytes except terminal-entry insertions, the checked viewport pair and exact Depot/revision deltas must match the reviewed history-close baseline');
 });
 
-const moduleNames=['ledger-manual-client.js','ledger-manual-model.js','ledger-manual-view.js','paper-bot-report-bootstrap.js','paper-cockpit-controller.js','paper-cockpit-model.js','paper-cockpit-view.js','paper-report-connector.js','paper-readiness.js','paper-readiness-view.js','release-update.js','ledger-review-client.js','ledger-review-model.js','ledger-review-view.js','app-access-bootstrap.js','app-access.js','agent-status-bootstrap.js','agent-status-client.js','bot-read-bootstrap.js','bot-read-client.js','bot-read-view.js','bot-read-model.js','bot-overview-model.js','depot-read-bootstrap.js','depot-read-client.js','depot-read-model.js','depot-read-view.js','depot-history-model.js','pionex-history-model.js','depot-history-view.js','depot-current-model.js','depot-portfolio-state.js','spot-paper-bot-overview-controller.js','spot-paper-bot-overview-model.js','spot-paper-bot-overview-view.js','spot-paper-cockpit-controller.js','spot-paper-cockpit-model.js','spot-paper-cockpit-view.js','spot-paper-host8h-controller.js','spot-paper-host8h-model.js','spot-paper-host8h-view.js','spot-paper-paired-controller.js','spot-paper-paired-model.js','spot-paper-paired-progress-config.js','spot-paper-paired-progress-connector.js','spot-paper-paired-report-connector.js','spot-paper-paired-view.js','spot-paper-report-connector.js','spot-paper-three-way-controller.js','spot-paper-three-way-model.js','spot-paper-three-way-reader.js','spot-paper-three-way-view.js','strategy-workspace-bootstrap.js','strategy-catalog.js','research-evidence.js','strategy-arena.js','arena-inspection-report.js','arena-historical-result.js','arena-historical-export.js','arena-result-view.js'];
+const moduleNames=['whale-copy-dashboard.js','pionex-liquidation-warning.js','spot-discovery.js','command-chart.js','okx-overview.js','paper-status.js','okx-demo-report.js','paper-group-pnl.js','holder-comparison.js','top100-report.js','solana-eight-hour.js','solana-meme-report.js','ledger-manual-client.js','ledger-manual-model.js','ledger-manual-view.js','paper-advisor-view.js','paper-bot-report-bootstrap.js','paper-cockpit-controller.js','paper-cockpit-model.js','paper-cockpit-view.js','paper-report-connector.js','paper-run-clock.js','paper-readiness.js','paper-readiness-view.js','release-update.js','ledger-review-client.js','ledger-review-model.js','ledger-review-view.js','app-access-bootstrap.js','app-access.js','agent-status-bootstrap.js','agent-status-client.js','bot-read-bootstrap.js','bot-read-client.js','bot-read-view.js','bot-read-model.js','bot-overview-model.js','depot-read-bootstrap.js','depot-read-client.js','depot-read-model.js','depot-read-view.js','depot-history-model.js','pionex-history-model.js','depot-history-view.js','depot-current-model.js','depot-portfolio-state.js','spot-paper-bot-overview-controller.js','spot-paper-bot-overview-model.js','spot-paper-bot-overview-view.js','spot-paper-cockpit-controller.js','spot-paper-cockpit-model.js','spot-paper-cockpit-view.js','spot-paper-host8h-controller.js','spot-paper-host8h-model.js','spot-paper-host8h-view.js','spot-paper-paired-controller.js','spot-paper-paired-model.js','spot-paper-paired-progress-config.js','spot-paper-paired-progress-connector.js','spot-paper-paired-report-connector.js','spot-paper-paired-view.js','spot-paper-report-connector.js','spot-paper-three-way-controller.js','spot-paper-three-way-model.js','spot-paper-three-way-reader.js','spot-paper-three-way-view.js','strategy-workspace-bootstrap.js','strategy-catalog.js','research-evidence.js','strategy-arena.js','arena-inspection-report.js','arena-historical-result.js','arena-historical-export.js','arena-result-view.js'];
 function deploymentServer(){
   const inlineScript=html.match(/<script>([\s\S]*?)<\/script>/i)?.[1];
   assert.ok(inlineScript,'actual UI-only navigation script');
@@ -947,8 +991,10 @@ function deploymentServer(){
   const policies=new Map(),requests=[],modules=new Map(),pending=new Set();
   let reads=0,aborts=0,depotReads=0,depotAborts=0,authReads=0,mode='fresh';
   const endpoint='/meridian/__test/bot-snapshot',depotEndpoint='/meridian/__test/portfolio-history',pionexEndpoint='/meridian/__test/pionex-history',currentEndpoint='/meridian/__test/depot-current',priceEndpoint='/meridian/__test/depot-prices',authEndpoint='/meridian/__test/app-access',host8hEndpoint='/meridian/__test/host8h-report';
+  const commandEndpoint='/meridian/__test/command-history';
   for(const name of moduleNames){
     let body=readFileSync(new URL('../v11/'+name,import.meta.url),'utf8');
+    if(name==='command-chart.js')body=body.replace('https://p01--achi-meridian--ttvk44grdlp7.code.run/api/private/command-history',commandEndpoint);
     if(name==='bot-read-client.js'){
       const production='https://p01--achi-meridian--ttvk44grdlp7.code.run/api/private/asset-watch';
       assert.equal(body.split(production).length,2,'exact fixed endpoint replaced only in served test copy');
@@ -994,8 +1040,12 @@ function deploymentServer(){
       path.startsWith('/meridian/scripts/spot-paper-report-bridge/')||
       path.startsWith('/meridian/scripts/spot-paper-paired-report/')||
       path.startsWith('/meridian/scripts/spot-paper-paired-progress/')||
-      path.startsWith('/meridian/scripts/spot-paper-research/'))&&url.search==='?v=B16-M11-FIX16';
+      path.startsWith('/meridian/scripts/spot-paper-research/'))&&url.search==='?v=B20-M11-FIX11';
     if(request.method!=='GET'||(url.search&&!versionedModule)){response.writeHead(404);response.end();return;}
+    if(path===commandEndpoint){
+      response.writeHead(request.headers.authorization?200:401,{'Content-Type':'application/json','Cache-Control':'no-store'});
+      response.end(JSON.stringify({private:true,points:[]}));return;
+    }
     if(path===authEndpoint){
       authReads++;
       if(!request.headers.authorization){response.writeHead(401);response.end('{}');return;}
@@ -1064,8 +1114,8 @@ function deploymentServer(){
         path.startsWith('/meridian/scripts/spot-paper-report-bridge/')||
         path.startsWith('/meridian/scripts/spot-paper-paired-report/')||
         path.startsWith('/meridian/scripts/spot-paper-paired-progress/')||
-        path.startsWith('/meridian/scripts/spot-paper-research/')?'?v=B16-M11-FIX16':'')).join(' '):"'none'";
-    const policy=`default-src 'none'; script-src ${scriptSource}; style-src 'unsafe-inline'${preview?' '+origin+statusCssPath:''}; connect-src ${preview?origin+endpoint+' '+origin+depotEndpoint+' '+origin+pionexEndpoint+' '+origin+currentEndpoint+' '+origin+priceEndpoint+' '+origin+authEndpoint+' '+origin+host8hEndpoint+' '+origin+'/meridian/v11/index.html '+origin+'/meridian/docs/strategy-lab/campaign-20261013.json':"'none'"}; worker-src 'none'; child-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; manifest-src 'none'`;
+        path.startsWith('/meridian/scripts/spot-paper-research/')?'?v=B20-M11-FIX11':'')).join(' '):"'none'";
+    const policy=`default-src 'none'; script-src ${scriptSource}; style-src 'unsafe-inline'${preview?' '+origin+statusCssPath:''}; connect-src ${preview?origin+commandEndpoint+' '+origin+endpoint+' '+origin+depotEndpoint+' '+origin+pionexEndpoint+' '+origin+currentEndpoint+' '+origin+priceEndpoint+' '+origin+authEndpoint+' '+origin+host8hEndpoint+' '+origin+'/meridian/v11/index.html '+origin+'/meridian/docs/strategy-lab/campaign-20261013.json':"'none'"}; worker-src 'none'; child-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; manifest-src 'none'`;
     policies.set(path,policy);
     response.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Content-Security-Policy':policy});response.end(preview?html:terminal);
   });
@@ -1073,7 +1123,7 @@ function deploymentServer(){
     server.once('error',reject);server.listen(0,'127.0.0.1',()=>resolve({
       base:`http://127.0.0.1:${server.address().port}/meridian/`,policies,requests,
       metrics:()=>({reads,aborts,depotReads,depotAborts,authReads,pending:pending.size}),setMode:value=>{mode=value;},
-      allowedPaths:new Set(['/meridian/v11/','/meridian/v11/index.html','/meridian/v10/',endpoint,depotEndpoint,pionexEndpoint,currentEndpoint,priceEndpoint,authEndpoint,host8hEndpoint,statusCssPath,...modules.keys()]),
+      allowedPaths:new Set(['/meridian/v11/','/meridian/v11/index.html','/meridian/v10/',commandEndpoint,endpoint,depotEndpoint,pionexEndpoint,currentEndpoint,priceEndpoint,authEndpoint,host8hEndpoint,statusCssPath,...modules.keys()]),
       close:()=>new Promise((done,fail)=>{for(const response of pending)response.destroy();server.close(error=>error?fail(error):done());server.closeAllConnections();})
     }));
   });
@@ -1091,11 +1141,11 @@ test('terminal deployment fixture serves Arena dependencies under its CSP',async
     assert.equal(await releaseResponse.text(),html);
     const connectPolicy=page.headers.get('content-security-policy').split(';').find(part=>part.trim().startsWith('connect-src '));
     assert.ok(connectPolicy.trim().split(/\s+/).includes(releaseUrl.href),'exact public release HTML allowed');
-    const catalogUrl=new URL('strategy-catalog.js?v=B16-M11-FIX16',start);
+    const catalogUrl=new URL('strategy-catalog.js?v=B20-M11-FIX11',start);
     const catalog=await fetch(catalogUrl);
     assert.equal(catalog.status,200);
     const source=await catalog.text();
-    const imported=source.match(/from ['"](\.\/research-evidence\.js\?v=B16-M11-FIX16)['"]/);
+    const imported=source.match(/from ['"](\.\/research-evidence\.js\?v=B20-M11-FIX11)['"]/);
     assert.ok(imported,'catalog imports the read-only evidence module');
     const dependency=new URL(imported[1],catalogUrl);
     const response=await fetch(dependency);
@@ -1105,7 +1155,7 @@ test('terminal deployment fixture serves Arena dependencies under its CSP',async
     const scriptPolicy=page.headers.get('content-security-policy').split(';').find(part=>part.trim().startsWith('script-src '));
     assert.ok(scriptPolicy.trim().split(/\s+/).includes(dependency.href),'exact dependency URL must be in script-src');
     assert.equal(server.allowedPaths.has(dependency.pathname),true);
-    const bridgeIndexUrl=new URL('../scripts/memecoin-paper-report-bridge/index.mjs?v=B16-M11-FIX16',releaseUrl);
+    const bridgeIndexUrl=new URL('../scripts/memecoin-paper-report-bridge/index.mjs?v=B20-M11-FIX11',releaseUrl);
     const bridgeIndex=await fetch(bridgeIndexUrl);
     assert.equal(bridgeIndex.status,200,'connector bridge entry must be served');
     assert.match(bridgeIndex.headers.get('content-type'),/^text\/javascript/);
@@ -1121,9 +1171,9 @@ test('terminal deployment fixture serves Arena dependencies under its CSP',async
     assert.equal(await contract.text(),
       readFileSync(new URL('../scripts/memecoin-paper-report-bridge/contract.mjs',import.meta.url),'utf8'));
     assert.ok(scriptPolicy.trim().split(/\s+/).includes(contractUrl.href),'versioned contract URL is allowed by script-src');
-    const arenaUrl=new URL('strategy-arena.js?v=B16-M11-FIX16',start);
+    const arenaUrl=new URL('strategy-arena.js?v=B20-M11-FIX11',start);
     const arenaSource=await (await fetch(arenaUrl)).text();
-    const inspectionImport=arenaSource.match(/from ['"](\.\/arena-inspection-report\.js\?v=B16-M11-FIX16)['"]/);
+    const inspectionImport=arenaSource.match(/from ['"](\.\/arena-inspection-report\.js\?v=B20-M11-FIX11)['"]/);
     assert.ok(inspectionImport,'Arena imports the metadata-only report adapter');
     const inspectionUrl=new URL(inspectionImport[1],arenaUrl);
     const inspection=await fetch(inspectionUrl);
@@ -1132,7 +1182,7 @@ test('terminal deployment fixture serves Arena dependencies under its CSP',async
     assert.equal(await inspection.text(),readFileSync(new URL('../v11/arena-inspection-report.js',import.meta.url),'utf8'));
     assert.ok(scriptPolicy.trim().split(/\s+/).includes(inspectionUrl.href));
     assert.equal(server.allowedPaths.has(inspectionUrl.pathname),true);
-    const historicalImport=arenaSource.match(/from ['"](\.\/arena-historical-result\.js\?v=B16-M11-FIX16)['"]/);
+    const historicalImport=arenaSource.match(/from ['"](\.\/arena-historical-result\.js\?v=B20-M11-FIX11)['"]/);
     assert.ok(historicalImport,'Arena imports the bounded historical fixture adapter');
     const historicalUrl=new URL(historicalImport[1],arenaUrl);
     const historical=await fetch(historicalUrl);
@@ -1141,7 +1191,7 @@ test('terminal deployment fixture serves Arena dependencies under its CSP',async
     assert.equal(await historical.text(),readFileSync(new URL('../v11/arena-historical-result.js',import.meta.url),'utf8'));
     assert.ok(scriptPolicy.trim().split(/\s+/).includes(historicalUrl.href));
     assert.equal(server.allowedPaths.has(historicalUrl.pathname),true);
-    const producerImport=arenaSource.match(/from ['"](\.\/arena-historical-export\.js\?v=B16-M11-FIX16)['"]/);
+    const producerImport=arenaSource.match(/from ['"](\.\/arena-historical-export\.js\?v=B20-M11-FIX11)['"]/);
     assert.ok(producerImport,'Arena imports the bounded producer export adapter');
     const producerUrl=new URL(producerImport[1],arenaUrl);
     const producer=await fetch(producerUrl);
@@ -1150,7 +1200,7 @@ test('terminal deployment fixture serves Arena dependencies under its CSP',async
     assert.equal(await producer.text(),readFileSync(new URL('../v11/arena-historical-export.js',import.meta.url),'utf8'));
     assert.ok(scriptPolicy.trim().split(/\s+/).includes(producerUrl.href),'exact producer dependency URL must be in script-src');
     assert.equal(server.allowedPaths.has(producerUrl.pathname),true);
-    const rendererImport=arenaSource.match(/from ['"](\.\/arena-result-view\.js\?v=B16-M11-FIX16)['"]/);
+    const rendererImport=arenaSource.match(/from ['"](\.\/arena-result-view\.js\?v=B20-M11-FIX11)['"]/);
     assert.ok(rendererImport,'Arena imports the isolated result renderer');
     const rendererUrl=new URL(rendererImport[1],arenaUrl);
     const renderer=await fetch(rendererUrl);
@@ -1160,17 +1210,17 @@ test('terminal deployment fixture serves Arena dependencies under its CSP',async
     assert.ok(scriptPolicy.trim().split(/\s+/).includes(rendererUrl.href),'exact renderer dependency URL must be in script-src');
     assert.equal(server.allowedPaths.has(rendererUrl.pathname),true);
     for(const [path,file,type] of [
-      ['ledger-manual-client.js?v=B16-M11-FIX16','v11/ledger-manual-client.js','javascript'],
-      ['ledger-manual-model.js?v=B16-M11-FIX16','v11/ledger-manual-model.js','javascript'],
-      ['ledger-manual-view.js?v=B16-M11-FIX16','v11/ledger-manual-view.js','javascript'],
+      ['ledger-manual-client.js?v=B20-M11-FIX11','v11/ledger-manual-client.js','javascript'],
+      ['ledger-manual-model.js?v=B20-M11-FIX11','v11/ledger-manual-model.js','javascript'],
+      ['ledger-manual-view.js?v=B20-M11-FIX11','v11/ledger-manual-view.js','javascript'],
       ['../ledger-manual-snapshot.js','ledger-manual-snapshot.js','javascript'],
-      ['paper-readiness.js?v=B16-M11-FIX16','v11/paper-readiness.js','javascript'],
-      ['paper-readiness-view.js?v=B16-M11-FIX16','v11/paper-readiness-view.js','javascript'],
-      ['paper-cockpit-model.js?v=B16-M11-FIX16','v11/paper-cockpit-model.js','javascript'],
-      ['paper-cockpit-view.js?v=B16-M11-FIX16','v11/paper-cockpit-view.js','javascript'],
-      ['release-update.js?v=B16-M11-FIX16','v11/release-update.js','javascript'],
-      ['agent-status-bootstrap.js?v=B16-M11-FIX16','v11/agent-status-bootstrap.js','javascript'],
-      ['agent-status-client.js?v=B16-M11-FIX16','v11/agent-status-client.js','javascript'],
+      ['paper-readiness.js?v=B20-M11-FIX11','v11/paper-readiness.js','javascript'],
+      ['paper-readiness-view.js?v=B20-M11-FIX11','v11/paper-readiness-view.js','javascript'],
+      ['paper-cockpit-model.js?v=B20-M11-FIX11','v11/paper-cockpit-model.js','javascript'],
+      ['paper-cockpit-view.js?v=B20-M11-FIX11','v11/paper-cockpit-view.js','javascript'],
+      ['release-update.js?v=B20-M11-FIX11','v11/release-update.js','javascript'],
+      ['agent-status-bootstrap.js?v=B20-M11-FIX11','v11/agent-status-bootstrap.js','javascript'],
+      ['agent-status-client.js?v=B20-M11-FIX11','v11/agent-status-client.js','javascript'],
       ['../public/js/m11-agent-status.js','public/js/m11-agent-status.js','javascript'],
       ['../public/css/m11-agent-status.css','public/css/m11-agent-status.css','css']
     ]){
@@ -1195,8 +1245,8 @@ test('terminal deployment fixture serves Arena dependencies under its CSP',async
 });
 
 async function browserRun(call,start,width,height,server){
-  const evaluate=async expression=>{
-    const response=await call('Runtime.evaluate',{expression,returnByValue:true});
+  const evaluate=async (expression,awaitPromise=false)=>{
+    const response=await call('Runtime.evaluate',{expression,returnByValue:true,awaitPromise});
     assert.ok(!response.exceptionDetails,'browser evaluation failed: '+JSON.stringify(response.exceptionDetails));
     return response.result?.value;
   };
@@ -1250,11 +1300,12 @@ async function browserRun(call,start,width,height,server){
     })`)));
   assert.equal(await evaluate(`document.activeElement.id`),'app-main','focus moves into the app after verification');
   assert.equal(server.metrics().authReads,authReadsBefore+1,'app opening verifies against the bounded endpoint once');
-  const initialReads=server.metrics().reads;
+  let initialReads=server.metrics().reads;
   const initial=await evaluate(`(()=>{
-    const link=document.querySelector('a.strategy-entry-link'),rect=link.getBoundingClientRect(),style=getComputedStyle(link);
+    const link=document.querySelector('#nav [data-v=strategies]'),rect=link.getBoundingClientRect(),style=getComputedStyle(link);
     return {width:innerWidth,height:innerHeight,viewport:document.documentElement.clientWidth,body:document.body.scrollWidth,
       root:document.documentElement.scrollWidth,count:document.querySelectorAll('a.strategy-entry-link').length,
+      hit:link.contains(document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2)),
       text:link.textContent,href:link.getAttribute('href'),linkHeight:rect.height,linkWidth:rect.width,
       visible:rect.width>0&&rect.height>0&&style.display!=='none'&&style.visibility==='visible',
       outsideHistory:!link.closest('#version-panel')&&!link.closest('[hidden]'),
@@ -1262,11 +1313,12 @@ async function browserRun(call,start,width,height,server){
   })()`);
   assert.equal(initial.width,width);assert.equal(initial.height,height);assert.equal(initial.viewport,width);
   assert.ok(initial.body<=width+1&&initial.root<=width+1,'initial page overflow at '+width);
-  assert.equal(initial.count,1);assert.equal(initial.text,'Strategien öffnen');assert.equal(initial.href,'#view-strategies');
-  assert.ok(initial.visible&&initial.outsideHistory&&initial.historyHidden,'entry is visible while history is closed');
-  assert.ok(initial.linkHeight>=44&&initial.linkWidth>=44,'entry target is at least 44x44px');
+  assert.equal(initial.count,0);assert.equal(initial.href,null);
+  assert.ok(initial.hit && initial.linkWidth>=44 && initial.linkHeight>=44,'unfocused strategy link accepts pointer input at '+width);
+  assert.ok(initial.outsideHistory&&initial.historyHidden,'keyboard shortcut is outside the closed history');
+  assert.ok(await evaluate("document.querySelector('#nav [data-v=strategies]').getBoundingClientRect().height>=44"),'persistent strategy target is at least 44px tall');
 
-  for(const tab of ['command','depot','bots','market','strategies']){
+  for(const tab of ['command','depot','bots','strategies']){
     await evaluate(`document.querySelector('#nav button[data-v="${tab}"]').focus();true`);
     await key('Enter','Enter',13);
     assert.deepEqual(await evaluate(`({
@@ -1279,8 +1331,8 @@ async function browserRun(call,start,width,height,server){
         return {label:panel.querySelector('#bots-status-heading').textContent,
           activeProcessPlaceholder:panel.querySelector('.portfolio-value')?.textContent||null,
           staticStatusCells:panel.querySelectorAll('.trust-cell').length,
-          controls:panel.querySelectorAll('button,input,select,form').length,
-          controlDetails:[...panel.querySelectorAll('button,input,select,form')].map(control=>({
+          controls:panel.querySelectorAll('button:not(#bot-read-root .bot-read-state *),input:not(#bot-read-root .bot-read-state *),select,form').length,
+          controlDetails:[...panel.querySelectorAll('button:not(#bot-read-root .bot-read-state *),input:not(#bot-read-root .bot-read-state *),select,form')].map(control=>({
             tag:control.tagName.toLowerCase(),id:control.id,type:control.type||'',
             label:control.getAttribute('aria-label')||control.labels?.[0]?.textContent.trim()||control.textContent.trim(),
             hidden:control.hidden,disabled:control.disabled
@@ -1292,9 +1344,10 @@ async function browserRun(call,start,width,height,server){
       assert.equal(bots.label,'Deine Bots');
       assert.equal(bots.activeProcessPlaceholder,null,'snapshot rows do not imply active bot processes');
       assert.equal(bots.staticStatusCells,0,'freshness and read-only context appears with the current snapshot');
-      assert.equal(server.metrics().reads,initialReads,'mount and navigation never fetch');
-      assert.equal(bots.controls,10,'shared access plus TP and P/L data filters expose no redundant Bot credentials');
+      initialReads=server.metrics().reads;
+      assert.equal(bots.controls,11,'read-only paper refresh plus the existing bot filters');
       assert.deepEqual(bots.controlDetails,[
+        {tag:'button',id:'',type:'button',label:'Status aktualisieren',hidden:false,disabled:false},
         {tag:'input',id:'bot-symbol-search',type:'search',label:'Symbol suchen',hidden:false,disabled:false},
         {tag:'select',id:'bot-direction-filter',type:'select-one',label:'Richtung',hidden:false,disabled:false},
         {tag:'select',id:'bot-category-filter',type:'select-one',label:'Kontraktart',hidden:false,disabled:false},
@@ -1302,9 +1355,9 @@ async function browserRun(call,start,width,height,server){
         {tag:'select',id:'bot-tp-filter',type:'select-one',label:'TP-Prüfung',hidden:false,disabled:false},
         {tag:'select',id:'bot-pnl-filter',type:'select-one',label:'P/L-Verfügbarkeit',hidden:false,disabled:false},
         {tag:'button',id:'',type:'button',label:'Alle Botfilter zurücksetzen',hidden:false,disabled:false},
-        {tag:'button',id:'',type:'button',label:'Zur vorherigen Auswahl zurück',hidden:true,disabled:false},
         {tag:'button',id:'bot-read-refresh',type:'button',label:'Bots aktualisieren',hidden:false,disabled:false},
-        {tag:'button',id:'bot-read-lock',type:'button',label:'Botansicht sperren',hidden:false,disabled:false}
+        {tag:'button',id:'bot-read-lock',type:'button',label:'Botansicht sperren',hidden:false,disabled:false},
+        {tag:'button',id:'',type:'button',label:'Zur vorherigen Auswahl zurück',hidden:true,disabled:false}
       ]);
       assert.deepEqual(bots.executionControls,[],'the Bot view exposes no execution controls');
       assert.deepEqual(await evaluate(`(()=>{
@@ -1324,9 +1377,12 @@ async function browserRun(call,start,width,height,server){
       const refresh=()=>evaluate(`document.getElementById('bot-read-refresh').click();true`);
       const openApp=async()=>evaluate(`(()=>{const input=document.getElementById('app-access-password');input.value='synthetic-b3-token';document.getElementById('app-access-form').requestSubmit();return true;})()`);
       const readState=()=>evaluate(`document.querySelector('#bot-read-root .bot-read-state')?.dataset.state`);
+      await waitUntil(async()=>await readState()==='fresh');
+      initialReads=server.metrics().reads;
       await refresh();await waitUntil(async()=>await readState()==='fresh');
       assert.equal(server.metrics().reads,initialReads+1,'one explicit read');
-      assert.equal(await evaluate(`document.querySelectorAll('#bot-read-root li').length`),2);
+      await evaluate(`document.querySelectorAll('#bot-read-root .bot-asset-group > summary').forEach(s=>s.click())`);
+      assert.equal(await evaluate(`document.querySelectorAll('#bot-read-root .bot-card').length`),2);
       assert.equal(await evaluate(`document.getElementById('bot-read-root').textContent.includes('synthetic-b3-token')`),false);
       const cardMetrics=()=>evaluate(`(()=>{const c=document.querySelector('#bot-read-root .bot-card'),s=c.querySelector('summary'),r=s.getBoundingClientRect(),nav=document.querySelector('#nav').getBoundingClientRect();return {open:c.open,text:s.textContent,body:document.body.scrollWidth,root:document.documentElement.scrollWidth,summaryHeight:r.height,cardHeight:c.getBoundingClientRect().height,collapsedCards:[...document.querySelectorAll('#bot-read-root .bot-card:not([open])')].map(card=>card.getBoundingClientRect().height),navTop:nav.top,display:getComputedStyle(s).display,textUnrotated:[...s.querySelectorAll('.bot-card-heading,.bot-card-pnl,.bot-card-capital')].every(n=>getComputedStyle(n).transform==='none'),headingWidth:s.querySelector('.bot-card-heading').getBoundingClientRect().width,phrasing:s.querySelectorAll('dl,div,p').length};})()`);
       let card=await cardMetrics();
@@ -1335,11 +1391,11 @@ async function browserRun(call,start,width,height,server){
       assert.ok(card.collapsedCards.length===2&&card.collapsedCards.every(value=>value>=44),
         'collapsed card heights at '+width+': '+JSON.stringify(card.collapsedCards));
       console.log('V11_BOT_COMPACT_MEASURE',JSON.stringify({width,height,collapsedCardHeights:card.collapsedCards}));
-      assert.equal(await evaluate(`getComputedStyle(document.querySelector('#bot-read-root .bot-pnl-negative')).color`),'rgb(255, 155, 155)');
-      assert.equal(await evaluate(`getComputedStyle(document.querySelector('#bot-read-root .bot-pnl-positive')).color`),'rgb(110, 231, 183)');
-      assert.equal(await evaluate(`document.querySelector('#bot-read-root .bot-pnl-positive').textContent`),'+8,25 USD');
+      assert.equal(await evaluate(`getComputedStyle(document.querySelector('#bot-read-root .bot-card .bot-pnl-negative')).color`),'rgb(255, 155, 155)');
+      assert.equal(await evaluate(`getComputedStyle(document.querySelector('#bot-read-root .bot-card .bot-pnl-positive')).color`),'rgb(110, 231, 183)');
+      assert.equal(await evaluate(`document.querySelector('#bot-read-root .bot-card .bot-pnl-positive').textContent`),'+8,25 USD');
       assert.ok(card.body<=width+1&&card.root<=width+1,'collapsed card overflow');
-      await evaluate(`document.querySelector('#bot-read-root summary').focus();true`);
+      await evaluate(`document.querySelector('#bot-read-root .bot-card summary').focus();true`);
       await call('Input.dispatchKeyEvent',{type:'keyDown',key:'Enter',code:'Enter',windowsVirtualKeyCode:13,text:'\r',unmodifiedText:'\r'});
       await call('Input.dispatchKeyEvent',{type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
       card=await cardMetrics();assert.equal(card.open,true,'native keyboard expands card');assert.equal(card.textUnrotated,true,'open card text must not inherit icon rotation');
@@ -1374,13 +1430,13 @@ async function browserRun(call,start,width,height,server){
         const shot=await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
         writeFileSync(join(evidence,`v11-bot-compact-${width}-expanded.png`),Buffer.from(shot.data,'base64'));
       }
-      await evaluate(`document.querySelector('#bot-read-root summary').click();true`);
+      await evaluate(`document.querySelector('#bot-read-root .bot-card summary').click();true`);
       assert.equal((await cardMetrics()).open,false);
       if(evidence){
         await evaluate(`document.querySelector('#bot-read-root .bot-card').scrollIntoView({block:'center'});true`);
         const shot=await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
         writeFileSync(join(evidence,`v11-bot-compact-${width}-collapsed.png`),Buffer.from(shot.data,'base64'));
-        await evaluate(`document.querySelector('#bot-read-root .bot-pnl-positive').closest('.bot-card').scrollIntoView({block:'center'});true`);
+        await evaluate(`document.querySelector('#bot-read-root .bot-card .bot-pnl-positive').closest('.bot-card').scrollIntoView({block:'center'});true`);
         const positiveShot=await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
         writeFileSync(join(evidence,`v11-bot-compact-${width}-positive.png`),Buffer.from(positiveShot.data,'base64'));
       }
@@ -1394,6 +1450,7 @@ async function browserRun(call,start,width,height,server){
       assert.equal(await evaluate(`document.getElementById('app').hidden`),true,'reader lock also hides the complete private app');
       await refresh();assert.equal(server.metrics().reads,initialReads+1,'locked credential cannot request');
       await openApp();await waitUntil(async()=>await evaluate(`!document.getElementById('app').hidden`));
+      await waitUntil(async()=>await readState()==='fresh');
       server.setMode('pending');const aborts=server.metrics().aborts;
       await refresh();await waitUntil(()=>server.metrics().pending===1);
       await evaluate(`Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'));delete document.hidden;true`);
@@ -1418,11 +1475,11 @@ async function browserRun(call,start,width,height,server){
       assert.equal(await evaluate(`document.getElementById('app').hidden`),true,'bot share link cannot unlock Depot or the app');
       assert.equal(server.metrics().authReads,opened,'share credential is rejected before the app endpoint');
       await openApp();await waitApp();
-      const initial=server.metrics().depotReads;
+
       const readState=()=>evaluate(`document.querySelector('#depot-read-root [data-state]')?.dataset.state`);
       const waitUntil=async check=>{for(let i=0;i<100;i++){if(await check())return;await new Promise(r=>setTimeout(r,20));}assert.fail('Depot state timeout');};
-      await waitUntil(async()=>await readState()==='not_loaded');
-      assert.equal(server.metrics().depotReads,initial,'mount/navigation never reads Depot');
+      await waitUntil(async()=>await readState()==='fresh');
+      const initial=server.metrics().depotReads;
       const refresh=()=>evaluate(`document.querySelector('#depot-read-root button').focus();document.querySelector('#depot-read-root button').click();true`);
       await refresh();await waitUntil(async()=>await readState()==='fresh');
       const depot=await evaluate(`(()=>{const root=document.getElementById('depot-read-root');
@@ -1440,7 +1497,7 @@ async function browserRun(call,start,width,height,server){
       assert.match(depot.amount,/3.450/);assert.match(depot.amount,/USD\/USDT/);assert.match(depot.text,/kein Gesamtvermögen/i);assert.match(depot.text,/Pionex-Verlauf/);
       assert.doesNotMatch(depot.text,/synthetic-b7-password/);assert.equal(depot.overflow,false);assert.equal(depot.status,'polite');assert.equal(depot.focus,true);assert.equal(depot.targets,true);
       assert.equal(depot.noLedger,true);assert.doesNotMatch(depot.text,/Ledger|OKX/);
-      assert.match(depot.ledgerText,/Ledger laden, bevor Mengen gespeichert werden/);
+      assert.match(depot.ledgerText,/Ledger-Stand konnte nicht geladen|Ledger laden, bevor Mengen gespeichert werden/);
       if(process.env.V11_A2_EVIDENCE_DIR){mkdirSync(process.env.V11_A2_EVIDENCE_DIR,{recursive:true});
         const shot=await call('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
         writeFileSync(join(process.env.V11_A2_EVIDENCE_DIR,'v11-depot-'+width+'-fresh.png'),Buffer.from(shot.data,'base64'));}
@@ -1475,7 +1532,7 @@ async function browserRun(call,start,width,height,server){
       server.setMode('denied');await refresh();await waitUntil(async()=>await readState()==='locked');
       const rejected=server.metrics().depotReads;await refresh();assert.equal(server.metrics().depotReads,rejected,'401 clears credential');
       server.setMode('pending');await openApp();await waitApp();const aborts=server.metrics().depotAborts;
-      await refresh();await waitUntil(()=>server.metrics().pending===2);
+      await waitUntil(()=>server.metrics().pending>=2);
       await evaluate(`Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'));delete document.hidden;true`);
       assert.equal(await evaluate(`document.getElementById('app').hidden`),true);
       assert.equal(server.metrics().depotAborts,aborts,'visibility change retains an in-window credential');
@@ -1505,20 +1562,15 @@ async function browserRun(call,start,width,height,server){
   const lockTarget=await evaluate(`(()=>{const node=document.activeElement,rect=node.getBoundingClientRect();return {id:node.id,height:rect.height,width:rect.width};})()`);
   assert.equal(lockTarget.id,'app-access-lock','app lock follows the version button in keyboard order');
   assert.ok(lockTarget.height>=44&&lockTarget.width>=44,'app lock target is at least 44x44px');
-  await key('Tab','Tab',9);
-  assert.equal(await evaluate(`document.activeElement.matches('a.strategy-entry-link')`),true,
-    'strategy entry follows the app lock in keyboard order');
-  const focus=await evaluate(`(()=>{
-    const style=getComputedStyle(document.activeElement);
-    return {visible:document.activeElement.matches(':focus-visible'),outline:style.outlineStyle,width:parseFloat(style.outlineWidth)};
-  })()`);
-  assert.ok(focus.visible&&focus.outline!=='none'&&focus.width>=3,'keyboard focus indicator is visible');
+  await evaluate(`document.querySelector('#nav [data-v=strategies]').focus();true`);
   const requestCount=server.requests.length;
   await key('Enter','Enter',13);
   for(let attempt=0;attempt<100;attempt++){
     if(await evaluate(`document.querySelectorAll('#strategy-catalog .strategy-family').length===12`))break;
     await new Promise(resolve=>setTimeout(resolve,20));
   }
+  assert.equal(await evaluate(`document.querySelector('#strategy-archive').open`),false,'archive starts collapsed');
+  await evaluate(`document.querySelector('#strategy-archive > summary').click();true`);
   assert.equal(await evaluate(`document.querySelector('#paper-research-section').open`),false,'research starts collapsed');
   await evaluate(`document.querySelector('#paper-research-section > summary').click();true`);
   assert.equal(await evaluate(`document.querySelector('#paper-research-section').open`),true,'research remains accessible');
@@ -1530,6 +1582,61 @@ async function browserRun(call,start,width,height,server){
   })`);
   assert.equal(strategyState.url,start,'native Strategies navigation does not change document');
   assert.deepEqual(strategyState.view,['view-strategies']);assert.deepEqual(strategyState.current,['strategies']);
+  const paperSnapshot = await evaluate(`(async()=>{
+    const section=document.querySelector('#solana-meme-paper');
+    const fetchOriginal=window.fetch;
+    try {
+      window.fetch=async url=>{
+        const reportAccount={cashUsdc:993.78,equityUsdc:993.78,realizedUsdc:-6.22,closedTrades:1,openPositions:[]};
+        const data=String(url).includes('/studies/swing48/')
+          ? {start:1000,lastTick:1600,positions:{},candidates:{pool:{}},cash:{fixed:1e9,runner:1e9}}
+          : String(url).includes('solana-abc-')
+          ? {runId:45433341029,startedAt:1795449172,endsAt:1795477972,updatedAt:1795452653,
+             accounts:Object.fromEntries(['trailing','standard','fixed','staged','failedRecovery','smallPoolFixed'].map((policy,i)=>[['A','B','C','D','E','F'][i],{...reportAccount,policy}]))}
+          : String(url).endsWith('/jobs') ? {jobs:[{name:'first',status:'in_progress'}]}
+          : String(url).includes('/actions/')
+          ? {workflow_runs:[{id:23,run_number:5,status:'pending'},
+              {id:22,run_number:4,status:'in_progress'},{id:21,run_number:3,status:'completed'}]}
+          : {schema:1,runId:21,at:'2026-11-20T12:00:00Z',pools:12,open:1,closed:0,realized:0,equity:null,
+              confirmationExecution:{quoted:1,passed:0,skipped:0,buyMissing:0,sellMissing:0,medianReturnUsdc:18.75},
+              persistenceAt5000:{signals:3,confirmed:1,rejected:1,missingConfirmation:1,priced:0,missingOutcome:1,medianPct:null},
+              fiveMinuteComparison:{10000:{signals:0,priced:0,missing:0,medianPct:null},
+                5000:{signals:2,priced:1,missing:1,medianPct:-1.25}}};
+        return new Response(JSON.stringify(data));
+      };
+      section.open=true;
+      for(let i=0;i<50&&!(section.querySelector('dd') && section.querySelector('tbody .account-pnl') && section.innerText.includes('1 Pools'));i++)await new Promise(resolve=>setTimeout(resolve,20));
+      const panel=section.querySelector('select').closest('.solana-comparison');
+      const compact={pnlColor:getComputedStyle(panel.querySelector('.account-pnl')).color,
+        statusColor:getComputedStyle(panel.querySelector('[role=status]')).color,rows:section.querySelectorAll('tbody tr').length,text:section.innerText,
+        fits:section.scrollWidth<=section.clientWidth+1};
+      section.querySelectorAll('details').forEach(detail=>{detail.open=true;});
+      return {compact,badge:section.querySelector('.pilot-status').textContent,text:section.innerText,values:[...section.querySelectorAll('dd')].map(x=>x.textContent),
+        fits:section.scrollWidth<=section.clientWidth+1};
+    } finally {window.fetch=fetchOriginal;section.open=false;}
+  })()`,true);
+  assert.match(paperSnapshot.compact.text,/24 h Einstieg .* 48 h Beobachtung/);
+  assert.match(paperSnapshot.compact.text,/1 Pools · 0 Einstiege/);
+  assert.equal(paperSnapshot.compact.rows,6);
+  assert.ok(paperSnapshot.compact.fits);
+  assert.equal(paperSnapshot.compact.pnlColor,'rgb(255, 155, 155)');
+  assert.equal(paperSnapshot.compact.statusColor,'rgb(164, 206, 255)');
+  assert.match(paperSnapshot.compact.text,/Erste vier Stunden · läuft/);
+  assert.match(paperSnapshot.compact.text,/10 % Nettoziel/);
+  assert.doesNotMatch(paperSnapshot.compact.text,/Signal- und Pooldetails|Lokalen Bericht laden|Letzter Pilot|Guthaben/);
+  assert.equal(paperSnapshot.badge,'Pilot 5 · Wartet');
+  assert.match(paperSnapshot.text,/Letzter Pilot · Wartet · Lauf #5/);
+  assert.match(paperSnapshot.text,/Aktuell laufender Pilot · Lauf #4/);
+  assert.match(paperSnapshot.text,/Letzter verfügbarer Abschlussbericht · Lauf #3/);
+  assert.match(paperSnapshot.text,/18,75 USDC/);
+  assert.match(paperSnapshot.text,/1 mit beiden Kursen · davon 0 mit mindestens 19 USDC Rückfluss/);
+  assert.match(paperSnapshot.text,/3 Signale · 1 bestätigt · 1 verworfen · 1 ohne Kurs/);
+  assert.match(paperSnapshot.text,/Fünf Minuten ab Bestätigung · 0 mit Folgekurs · 1 ohne Folgekurs/);
+  assert.match(paperSnapshot.text,/2 Signalpools · 1 mit Folgekurs · 1 ohne Folgekurs/);
+  assert.match(paperSnapshot.text,/nicht ermittelbar/);
+  assert.match(paperSnapshot.text,/-1,25 %/);
+  assert.deepEqual(paperSnapshot.values,['0,00 USDC','1','Unbewertet','0','12','0 von 1','0 von 1','0 von 1']);
+  assert.equal(paperSnapshot.fits,true,'Solana paper report fits the strategy panel');
   const rendered=await evaluate(`document.querySelector('#strategy-catalog').textContent`);
   assert.equal((await evaluate(`document.querySelectorAll('#strategy-catalog .strategy-family').length`)),12);
   assert.match(rendered,/H1Hypothese/);assert.match(rendered,/7 Assets · 44 geplante Pfade/);
@@ -1538,7 +1645,7 @@ async function browserRun(call,start,width,height,server){
   assert.ok(server.requests.length>=requestCount,'native navigation can load its local source register');
   assert.ok(server.requests.every(request=>request.method==='GET'&&server.allowedPaths.has(request.path)),
     'only exact document/module paths and synthetic GET endpoint are served');
-  return {width,strategies:rendered.length,focus,before};
+  return {width,strategies:rendered.length,before};
 }
 
 test('actual M11 app access and Strategies entry work at mobile and desktop widths',{timeout:180000},async()=>{

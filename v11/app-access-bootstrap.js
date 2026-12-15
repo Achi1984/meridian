@@ -1,5 +1,5 @@
-import {mountReleaseUpdate} from './release-update.js?v=B16-M11-FIX16';
-import {appAccess} from './app-access.js?v=B16-M11-FIX16';
+import {mountReleaseUpdate} from './release-update.js?v=B20-M11-FIX11';
+import {appAccess} from './app-access.js?v=B20-M11-FIX11';
 
 export function mountAppAccess(document,window,{access=appAccess}={}){
   const app=document.getElementById('app');
@@ -11,6 +11,28 @@ export function mountAppAccess(document,window,{access=appAccess}={}){
   const main=document.getElementById('app-main');
   if(!app||!gate||!form||!input||!status||!lockButton)return null;
   let disposed=false,lastStatus='locked',submissionGeneration=0;
+  const strategyLink=document.querySelector?.('[data-open-strategies]');
+  function openStrategies(event){
+    if(event.defaultPrevented || event.button!==0 || event.ctrlKey || event.metaKey ||
+       event.shiftKey || event.altKey || app.hidden || !access.isUnlocked())return;
+    const tab=document.querySelector('#nav button[data-v="strategies"]');
+    if(!tab)return;
+    event.preventDefault();
+    tab.click();
+  }
+  strategyLink?.addEventListener('click',openStrategies);
+  const linkedView=()=>({'#view-strategies':'strategies','#btc-entry-quartile':'bots','#whale-copy':'bots'})[window.location?.hash];
+  let pendingView=linkedView();
+  function followViewLink(){
+    if(!pendingView||app.hidden||document.hidden||!access.isUnlocked())return;
+    const tab=document.querySelector('#nav button[data-v="'+pendingView+'"]');
+    pendingView=null;
+    if(tab&&tab.getAttribute('aria-current')!=='page')tab.click();
+  }
+  function hashchange(){
+    pendingView=linkedView();
+    followViewLink();
+  }
   function render(state){
     if(disposed)return;
     if(state.status==='unlocked'&&!document.hidden){
@@ -27,8 +49,11 @@ export function mountAppAccess(document,window,{access=appAccess}={}){
     lastStatus=state.status;
     if(state.status==='locked')status.textContent='Gesperrt. Das Meridian-Passwort wird nicht gespeichert.';
     else if(state.status==='checking')status.textContent='Zugang wird geprüft.';
-    else status.textContent='Zugang geprüft. Manuelle Datenabfragen bleiben getrennt.';
-    if(visible)window.ensureStrategyWorkspace?.();
+    else status.textContent='Zugang geprüft.';
+    if(visible){
+      followViewLink();
+      window.ensureStrategyWorkspace?.();
+    }
   }
   async function submit(event){
     event.preventDefault();
@@ -40,7 +65,7 @@ export function mountAppAccess(document,window,{access=appAccess}={}){
     status.textContent='Zugang wird geprüft.';
     const result=await access.verify(value);
     if(disposed||submission!==submissionGeneration)return;
-    if(result==='unlocked')status.textContent='Zugang geprüft. Manuelle Datenabfragen bleiben getrennt.';
+    if(result==='unlocked')status.textContent='Zugang geprüft.';
     else if(result==='rejected')status.textContent='Passwort nicht akzeptiert. Bitte erneut versuchen.';
     else status.textContent='Zugang derzeit nicht verfügbar. Bitte Verbindung prüfen und erneut versuchen.';
   }
@@ -64,6 +89,7 @@ export function mountAppAccess(document,window,{access=appAccess}={}){
   lockButton.addEventListener('click',lock);
   document.addEventListener('visibilitychange',visibility);
   document.addEventListener('keydown',keydown);
+  window.addEventListener('hashchange',hashchange);
   window.addEventListener('focus',focus);
   window.addEventListener('pagehide',pagehide);
   window.addEventListener('pageshow',pageshow);
@@ -75,10 +101,12 @@ export function mountAppAccess(document,window,{access=appAccess}={}){
     submissionGeneration++;input.value='';
     access.lock();disposed=true;
     unsubscribe();
+    strategyLink?.removeEventListener('click',openStrategies);
     form.removeEventListener('submit',submit);
     lockButton.removeEventListener('click',lock);
     document.removeEventListener('visibilitychange',visibility);
     document.removeEventListener('keydown',keydown);
+    window.removeEventListener('hashchange',hashchange);
     window.removeEventListener('focus',focus);
     window.removeEventListener('pagehide',pagehide);
     window.removeEventListener('pageshow',pageshow);
@@ -88,5 +116,56 @@ export function mountAppAccess(document,window,{access=appAccess}={}){
 
 if(typeof document!=='undefined'&&typeof window!=='undefined'){
   mountAppAccess(document,window);
+  const strategies = document.getElementById('view-strategies');
+  const catalogStatus = document.getElementById('strategy-load-status');
+  let commandMounted = false;
+  let checking = false;
+  async function checkWorkspace(retry = false) {
+    if (checking || !strategies || strategies.hidden || !appAccess.isUnlocked() ||
+        document.getElementById('paper-research-section')) return;
+    checking = true;
+    catalogStatus.textContent = 'Strategien werden geladen …';
+    try {
+      const path = './strategy-workspace-bootstrap.js?v=B20-M11-FIX11';
+      await import(retry ? path + '&retry=' + Date.now() : path);
+      window.ensureStrategyWorkspace?.();
+      if (!document.getElementById('paper-research-section')) throw Error('Workspace unavailable');
+    } catch {
+      catalogStatus.textContent = 'Weitere Strategien konnten nicht geladen werden. ';
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = 'Erneut laden';
+      button.onclick = () => checkWorkspace(true);
+      catalogStatus.append(button);
+    } finally { checking = false; }
+  }
+  if (strategies && catalogStatus) {
+    new MutationObserver(()=>checkWorkspace()).observe(strategies,{attributes:true,attributeFilter:['hidden']});
+    async function loadPaperEntry() {
+      if (commandMounted || !appAccess.isUnlocked()) return;
+      commandMounted = true;
+      const fallback = document.getElementById('paper-entry-retry');
+      try {
+        const paper = fallback ? await import('./solana-meme-report.js?v=B20-M11-FIX11&retry=' + Date.now()) :
+          await import('./solana-meme-report.js?v=B20-M11-FIX11');
+        paper.mountCommandPaper(document,appAccess);
+        fallback?.remove();
+      } catch {
+        commandMounted = false;
+        if (fallback) return;
+        const retry = document.createElement('button');
+        retry.id = 'paper-entry-retry';
+        retry.className = 'strategy-entry-link';
+        retry.textContent = 'Paperbot-Kachel erneut laden';
+        retry.onclick = loadPaperEntry;
+        document.getElementById('command-portfolio')?.before(retry);
+      }
+    }
+    appAccess.subscribe(state=>{
+      if (state.status !== 'unlocked') return;
+      void checkWorkspace();
+      void loadPaperEntry();
+    });
+  }
   mountReleaseUpdate(document,window,{access:appAccess});
 }

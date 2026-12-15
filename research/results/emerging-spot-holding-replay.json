@@ -1,0 +1,196 @@
+{
+  "schemaVersion": "MERIDIAN-EMERGING-SPOT-HOLDING-REPLAY-1",
+  "source": "synthetic-fixture",
+  "input": {
+    "path": "scripts/emerging-spot-paper/fixture.json",
+    "sha256": "b462a608ecb3f78eddab63687aa4ec842894b3b2f327543d9641ac187c77d153"
+  },
+  "asOf": 1767312000000,
+  "costAssumptions": {
+    "model": "synthetic_fixture",
+    "quoteBasis": "gross_bid_ask_not_venue_net",
+    "feeRatePerSide": 0.001,
+    "adverseImpactRatePerSide": 0.001
+  },
+  "historicalEvidence": {
+    "status": "insufficient_evidence",
+    "reason": "synthetic_fixture_is_not_a_point_in_time_historical_archive",
+    "horizons": {
+      "7": {
+        "status": "insufficient_evidence",
+        "reason": "no_historical_snapshot_and_depth_archive"
+      },
+      "30": {
+        "status": "insufficient_evidence",
+        "reason": "no_historical_snapshot_and_depth_archive"
+      },
+      "90": {
+        "status": "insufficient_evidence",
+        "reason": "no_historical_snapshot_and_depth_archive"
+      }
+    }
+  },
+  "arms": {
+    "hold7": {
+      "pairedEntryCount": 2,
+      "maturePairedCount": 0,
+      "realizedNetProceeds": 0,
+      "realizedNetReturn": null,
+      "openPositions": [
+        {
+          "asset": "example-chain:asset-a",
+          "market": "ASSET-A-USD",
+          "cohort": "recent_issue",
+          "enteredAt": 1767225600000,
+          "quantity": 9.98002996,
+          "status": "valued",
+          "lastBidAt": 1767312000000,
+          "valuationType": "current_quote"
+        },
+        {
+          "asset": "example-chain:asset-b",
+          "market": "ASSET-B-USD",
+          "cohort": "older_breakout",
+          "enteredAt": 1767225600000,
+          "quantity": 19.96005992,
+          "status": "illiquid",
+          "lastBidAt": 1767225600000,
+          "valuationType": "unavailable"
+        }
+      ],
+      "unpricedCases": [
+        {
+          "asset": "example-chain:asset-b",
+          "market": "ASSET-B-USD",
+          "cohort": "older_breakout",
+          "enteredAt": 1767225600000,
+          "quantity": 19.96005992,
+          "status": "illiquid",
+          "lastBidAt": 1767225600000,
+          "valuationType": "unavailable"
+        }
+      ]
+    },
+    "hold30": {
+      "pairedEntryCount": 2,
+      "maturePairedCount": 0,
+      "realizedNetProceeds": 0,
+      "realizedNetReturn": null,
+      "openPositions": [
+        {
+          "asset": "example-chain:asset-a",
+          "market": "ASSET-A-USD",
+          "cohort": "recent_issue",
+          "enteredAt": 1767225600000,
+          "quantity": 9.98002996,
+          "status": "valued",
+          "lastBidAt": 1767312000000,
+          "valuationType": "current_quote"
+        },
+        {
+          "asset": "example-chain:asset-b",
+          "market": "ASSET-B-USD",
+          "cohort": "older_breakout",
+          "enteredAt": 1767225600000,
+          "quantity": 19.96005992,
+          "status": "illiquid",
+          "lastBidAt": 1767225600000,
+          "valuationType": "unavailable"
+        }
+      ],
+      "unpricedCases": [
+        {
+          "asset": "example-chain:asset-b",
+          "market": "ASSET-B-USD",
+          "cohort": "older_breakout",
+          "enteredAt": 1767225600000,
+          "quantity": 19.96005992,
+          "status": "illiquid",
+          "lastBidAt": 1767225600000,
+          "valuationType": "unavailable"
+        }
+      ]
+    },
+    "hold90": {
+      "pairedEntryCount": 2,
+      "maturePairedCount": 0,
+      "realizedNetProceeds": 0,
+      "realizedNetReturn": null,
+      "openPositions": [
+        {
+          "asset": "example-chain:asset-a",
+          "market": "ASSET-A-USD",
+          "cohort": "recent_issue",
+          "enteredAt": 1767225600000,
+          "quantity": 9.98002996,
+          "status": "valued",
+          "lastBidAt": 1767312000000,
+          "valuationType": "current_quote"
+        },
+        {
+          "asset": "example-chain:asset-b",
+          "market": "ASSET-B-USD",
+          "cohort": "older_breakout",
+          "enteredAt": 1767225600000,
+          "quantity": 19.96005992,
+          "status": "illiquid",
+          "lastBidAt": 1767225600000,
+          "valuationType": "unavailable"
+        }
+      ],
+      "unpricedCases": [
+        {
+          "asset": "example-chain:asset-b",
+          "market": "ASSET-B-USD",
+          "cohort": "older_breakout",
+          "enteredAt": 1767225600000,
+          "quantity": 19.96005992,
+          "status": "illiquid",
+          "lastBidAt": 1767225600000,
+          "valuationType": "unavailable"
+        }
+      ]
+    },
+    "trend": {
+      "pairedEntryCount": 2,
+      "maturePairedCount": 0,
+      "realizedNetProceeds": 0,
+      "realizedNetReturn": null,
+      "openPositions": [
+        {
+          "asset": "example-chain:asset-a",
+          "market": "ASSET-A-USD",
+          "cohort": "recent_issue",
+          "enteredAt": 1767225600000,
+          "quantity": 9.98002996,
+          "status": "valued",
+          "lastBidAt": 1767312000000,
+          "valuationType": "current_quote"
+        },
+        {
+          "asset": "example-chain:asset-b",
+          "market": "ASSET-B-USD",
+          "cohort": "older_breakout",
+          "enteredAt": 1767225600000,
+          "quantity": 19.96005992,
+          "status": "illiquid",
+          "lastBidAt": 1767225600000,
+          "valuationType": "unavailable"
+        }
+      ],
+      "unpricedCases": [
+        {
+          "asset": "example-chain:asset-b",
+          "market": "ASSET-B-USD",
+          "cohort": "older_breakout",
+          "enteredAt": 1767225600000,
+          "quantity": 19.96005992,
+          "status": "illiquid",
+          "lastBidAt": 1767225600000,
+          "valuationType": "unavailable"
+        }
+      ]
+    }
+  },
+  "excludedEvents": []
+}

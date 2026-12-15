@@ -1,16 +1,16 @@
-import {createLedgerManualClient} from './ledger-manual-client.js?v=B16-M11-FIX16';
-import {parseLedgerManualText} from './ledger-manual-model.js?v=B16-M11-FIX16';
-const messages={locked:'App entsperren, um Ledger-Bestände zu laden.',loading:'Ledger-Bestände und öffentliche Kurse werden geladen.',
+import {createLedgerManualClient} from './ledger-manual-client.js?v=B20-M11-FIX11';
+import {parseLedgerManualText} from './ledger-manual-model.js?v=B20-M11-FIX11';
+const messages={locked:'App entsperren, um Ledger-Bestände zu laden.',loading:'Ledger-Bewertung wird geladen.',
   ready:'Manuell erfasste Mengen; keine automatische Wallet-Abfrage.',saving:'Ledger-Mengen werden gespeichert.',
   saved:'Gespeichert. Ledger neu laden, um den gespeicherten Stand mit aktuellen Kursen anzuzeigen.',
   unavailable:'Ledger-Stand konnte nicht geladen oder geprüft werden. Bitte erneut laden; fehlende Daten bedeuten keinen Nullbestand. Pionex bleibt unabhängig.',conflict:'Depot wurde zwischenzeitlich geändert. Vor erneutem Speichern neu laden.',
   write_denied:'Schreibberechtigung nicht bestätigt. Neu laden und den separaten Schreibschlüssel prüfen.',
   write_unknown:'Speicherergebnis unbekannt. Nicht erneut senden; zuerst neu laden und gespeicherten Stand vergleichen.'};
-export function mountLedgerManual(root,{access,createClient=createLedgerManualClient}={}){
+export function mountLedgerManual(root,{access,onValuation,createClient=createLedgerManualClient}={}){
   const doc=root.ownerDocument,el=(tag,text)=>{const n=doc.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
-  const section=el('section'),status=el('p'),content=el('div'),load=el('button','Ledger laden / Kurse aktualisieren');
+  const section=el('section'),status=el('p'),content=el('div'),load=el('button','Ledger aktualisieren');
   section.className='card ledger-manual';status.setAttribute('role','status');load.type='button';
-  const editor=el('details'),summary=el('summary','Ledger-Mengen erfassen oder ersetzen'),form=el('form');
+  const editor=el('details'),summary=el('summary','Mengen bearbeiten'),form=el('form');
   const quantities=el('textarea'),observed=el('input'),key=el('input'),save=el('button','Ledger-Mengen speichern');
   quantities.rows=8;quantities.name='ledger-holdings';quantities.setAttribute('aria-label','Ledger-Mengen: Symbol; Menge je Zeile');
   observed.type='datetime-local';observed.name='ledger-observed-at';observed.setAttribute('aria-label','Stand der manuell geprüften Ledger-Mengen');
@@ -22,24 +22,31 @@ export function mountLedgerManual(root,{access,createClient=createLedgerManualCl
     field('Separater Schreibschlüssel (nicht das App-Passwort)',key),
     el('p','Der Schreibschlüssel wird nur für diesen Speichervorgang verwendet. Kurse werden nicht manuell gespeichert.'),save);
   editor.append(summary,form);section.append(el('h3','Ledger · manuelle Bestände'),
-    el('p','Mengen bleiben bis zu deiner nächsten Aktualisierung unverändert. Die Bewertung nutzt aktuelle öffentliche USDT-Kurse; sie ist getrennt von Pionex und kein Gesamtvermögen.'),load,status,content,editor);root.append(section);
+    el('p','Öffentliche USDT-Kurse · nur Ledger, kein Gesamtvermögen'),load,status,content,editor);root.append(section);
+  const command=doc.getElementById?.('command-portfolio'),tile=el('div'),balance=el('strong');
+  tile.className='command-ledger';tile.hidden=true;
+  tile.append(el('span','Ledger'),balance);command?.append(tile);
   let ready=false,disposed=false;
-  const client=createClient({getToken:access.getToken,onLock:()=>access.lock(),onChange:s=>{
-    if(disposed)return;ready=s.status==='ready';save.disabled=!ready;load.disabled=['loading','saving','locked'].includes(s.status);
+  const client=createClient({shouldRenew:()=>!doc.hidden&&!editor.open&&access.isUnlocked()&&
+    ['command','depot'].includes(doc.querySelector('#nav [aria-current="page"]')?.dataset.v),getToken:access.getToken,onLock:()=>access.lock(),onChange:s=>{
+    if(disposed)return;onValuation?.(s.status==='ready'?s.model:null);ready=s.status==='ready';save.disabled=!ready;load.disabled=['loading','saving','locked'].includes(s.status);
     status.textContent=messages[s.status]||messages.unavailable;content.replaceChildren();
     if(s.status==='locked'){quantities.value='';observed.value='';key.value='';editor.open=false;}
     if(s.status==='saving')key.value='';
+    tile.hidden=s.status==='locked';balance.textContent=s.status==='loading'?'Lädt …':'Bewertung offen';
     if(!ready)return;
     if(!s.model){
       status.textContent='Noch kein manueller Ledger-Mengenstand gespeichert. Das bestätigt weder ein leeres Wallet noch einen Wert von null.';
-      content.append(el('p','Unter „Ledger-Mengen erfassen oder ersetzen“ kannst du deine geprüften Mengen und deren Bestandszeit erfassen. Es erfolgt keine automatische Wallet-Abfrage.'));
+      content.append(el('p','Unter „Mengen bearbeiten“ kannst du deine geprüften Mengen und deren Bestandszeit erfassen. Es erfolgt keine automatische Wallet-Abfrage.'));
       return;
     }
-    const m=s.model;content.append(el('p','Mengenstand: '+new Date(m.observedAt).toLocaleString('de-AT')));
+    const m=s.model;
+    balance.textContent=m.total===null?'Kurse unvollständig':new Intl.NumberFormat('de-AT',{minimumFractionDigits:2,maximumFractionDigits:2}).format(m.total)+' USDT';
+    content.append(el('p','Mengenstand: '+new Date(m.observedAt).toLocaleString('de-AT')));
     const list=el('ul');for(const row of m.holdings){
       list.append(el('li',row.symbol+': '+row.quantity+' · '+(row.value===null?'Bewertung nicht verfügbar':new Intl.NumberFormat('de-AT',{maximumFractionDigits:2,minimumFractionDigits:2}).format(row.value)+' USDT')));
     }content.append(list,el('p',m.total===null?'Ledger-Gesamtbewertung unvollständig; fehlende Kurse sind nicht null.':'Ledger-Bewertung: '+new Intl.NumberFormat('de-AT',{maximumFractionDigits:2,minimumFractionDigits:2}).format(m.total)+' USDT'));
-    content.append(el('p',m.pricesAt?'Kursquelle: Binance Spot · abgerufen '+new Date(m.pricesAt).toLocaleString('de-AT')+'. Die Quelle liefert keinen eigenen Kurszeitpunkt; nach 3 Minuten wird die Bewertung ausgeblendet.':'Keine frischen vollständigen Bewertungskurse.'));
+    content.append(el('p',m.pricesAt?'Kursquelle: Binance Spot · abgerufen '+new Date(m.pricesAt).toLocaleString('de-AT')+'. Die Quelle liefert keinen eigenen Kurszeitpunkt; nach 3 Minuten wird die Bewertung ausgeblendet.':Number.isFinite(m.total)?'Für diese Bestände ist kein Coin-Kurs erforderlich.':'Keine frischen vollständigen Bewertungskurse.'));
   }});
   const loadHandler=()=>client.load(),saveHandler=event=>{
     event.preventDefault();if(!ready)return;
@@ -53,5 +60,6 @@ export function mountLedgerManual(root,{access,createClient=createLedgerManualCl
   const unregister=access.registerReader(()=>client.lock(),()=>client.revalidate());
   const unsubscribe=access.subscribe(s=>{if(s.status==='unlocked'){load.disabled=false;status.textContent='Ledger laden, bevor Mengen gespeichert werden.';}else client.lock();});
   load.disabled=!access.isUnlocked();status.textContent=load.disabled?messages.locked:'Ledger laden, bevor Mengen gespeichert werden.';
-  return {dispose(){client.dispose();disposed=true;unregister();unsubscribe();load.removeEventListener('click',loadHandler);form.removeEventListener('submit',saveHandler);section.remove();}};
+  return {loadFromDashboard:payload=>client.load(payload),dispose(){tile.remove();client.dispose();disposed=true;unregister();unsubscribe();load.removeEventListener('click',loadHandler);form.removeEventListener('submit',saveHandler);section.remove();}};
 }
+

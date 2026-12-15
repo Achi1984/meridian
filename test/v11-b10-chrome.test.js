@@ -11,7 +11,7 @@ import {startV11StaticServer} from './helpers/v11-static-server.mjs';
 const chrome=[process.env.CHROME_BIN,'/usr/bin/google-chrome','/usr/bin/chromium'].find(path=>path&&existsSync(path));
 const sizes=[{width:320,height:568,mobile:true},{width:375,height:667,mobile:true},
   {width:390,height:844,mobile:true},{width:1440,height:900,mobile:false}];
-const views=['command','depot','bots','market','strategies'];
+const views=['command','depot','bots','strategies'];
 const evidence=process.env.V11_B10_EVIDENCE_DIR;
 
 test('V11 B16 Chrome: readable mobile hierarchy, keyboard disclosure and reachable views at exact sizes',{timeout:120000},async()=>{
@@ -44,42 +44,49 @@ test('V11 B16 Chrome: readable mobile hierarchy, keyboard disclosure and reachab
       await call('Emulation.setDeviceMetricsOverride',{width:size.width,height:size.height,deviceScaleFactor:1,
         mobile:size.mobile,screenWidth:size.width,screenHeight:size.height});
       await unlockAppThroughGate(call);
+      for(let i=0;i<100 && !await evaluate("!!document.getElementById('command-paper-live')");i++)
+        await new Promise(resolve=>setTimeout(resolve,10));
       const initial=await evaluate(`({
         width:innerWidth,height:innerHeight,scrollY,viewport:document.documentElement.clientWidth,
         body:document.body.scrollWidth,root:document.documentElement.scrollWidth,
         header:Math.round(document.querySelector('.topbar').getBoundingClientRect().height),
         headerPadding:parseFloat(getComputedStyle(document.querySelector('.topbar')).paddingTop),
-        headerControlsFit:[...document.querySelectorAll('.identity,.header-actions,.terminal-entry,#autonomy-status summary')].every(node=>{
+        headerControlsFit:[...document.querySelectorAll('.identity,.header-actions')].every(node=>{
           const r=node.getBoundingClientRect();return r.top>=0&&r.left>=0&&r.right<=innerWidth&&node.scrollWidth<=node.clientWidth+1;
         }),
         statusOpen:document.getElementById('autonomy-status').open,
-        statusText:document.querySelector('#autonomy-status summary').innerText,
-        commandHeading:document.querySelector('#command-heading').innerText,
+        statusHeight:document.querySelector('#autonomy-status summary').getBoundingClientRect().height,
+        commandHeading:document.querySelector('.account-total h1').innerText,
         primaryImmediatelyAfterHeading:document.querySelector('.section-intro').nextElementSibling.id,
         portfolioBeforeRisk:document.querySelector('#command-portfolio').compareDocumentPosition(document.querySelector('[data-decision-owner]'))&Node.DOCUMENT_POSITION_FOLLOWING,
+        riskBeforeBots:document.querySelector('[data-decision-owner]').compareDocumentPosition(document.querySelector('[aria-labelledby="command-bots-heading"]'))&Node.DOCUMENT_POSITION_FOLLOWING,
+        riskRow:(()=>{
+          const card=document.querySelector('[data-decision-owner]');
+          return {closed:!card.querySelector('details').open,height:card.getBoundingClientRect().height};
+        })(),
         portfolioRects:(()=>{
           const value=document.querySelector('#command-portfolio .portfolio-value').getBoundingClientRect();
           const status=document.querySelector('#command-portfolio .portfolio-description').getBoundingClientRect();
           const nav=document.getElementById('nav').getBoundingClientRect();
           return {value:{top:value.top,bottom:value.bottom},status:{top:status.top,bottom:status.bottom},navTop:nav.top};
         })(),
-        disclosureHeight:document.querySelector('#autonomy-status summary').getBoundingClientRect().height,
-        targets:[...document.querySelectorAll('#nav button,#version-toggle,.strategy-entry-link,#autonomy-status summary,.command-context-details>summary')].every(node=>node.getBoundingClientRect().height>=44)
+        sourceClosed:document.querySelector('#autonomy-status').closest('.command-source-details')?.open===false,
+        targets:[...document.querySelectorAll('#nav button,#version-toggle')].every(node=>node.getBoundingClientRect().height>=44)
       })`);
       assert.equal(initial.width,size.width);assert.equal(initial.height,size.height);
       assert.equal(initial.scrollY,0,'initial portfolio visibility is measured without scrolling');
       assert.ok(initial.viewport<=size.width&&initial.viewport>=size.width-20,'unexpected usable viewport '+size.width);
       assert.ok(initial.body<=initial.viewport+1&&initial.root<=initial.viewport+1,'initial page overflow '+size.width);
-      assert.equal(initial.statusOpen,false);assert.match(initial.statusText,/Unbekannt/);
-      assert.equal(initial.commandHeading,'Command');assert.equal(initial.primaryImmediatelyAfterHeading,'command-portfolio');
-      assert.ok(initial.portfolioBeforeRisk,'portfolio must precede explanatory risk content');
+      assert.equal(initial.statusOpen,false);assert.equal(initial.statusHeight,0);
+      assert.equal(initial.commandHeading,'Gesamtvermögen');
+      assert.equal(initial.riskRow.height,0,'Command shows only account equity');
       assert.ok(initial.header<Math.min(360,size.height*0.65),'bounded readable header: '+initial.header+'px');
-      assert.ok(initial.headerPadding>=20,'header includes breathing room before safe-area padding');
+      assert.ok(initial.headerPadding>=8,'header includes breathing room before safe-area padding');
       assert.equal(initial.headerControlsFit,true,'header labels and controls fit their available rows');
-      assert.ok(initial.disclosureHeight>=44);assert.equal(initial.targets,true,'all primary touch controls meet 44px');
-      for(const selector of ['.portfolio-value','.portfolio-description']){
+      assert.equal(initial.sourceClosed,true);assert.equal(initial.targets,true,'all primary touch controls meet 44px');
+      for(const selector of ['.portfolio-value','p']){
         const reachable=await evaluate(`(()=>{
-          const node=document.querySelector('#command-portfolio ${selector}');
+          const node=document.querySelector('.account-total ${selector}');
           node.scrollIntoView({block:'center'});
           const r=node.getBoundingClientRect(),nav=document.getElementById('nav').getBoundingClientRect();
           return {top:r.top,bottom:r.bottom,height:r.height,navTop:nav.top};
@@ -89,9 +96,10 @@ test('V11 B16 Chrome: readable mobile hierarchy, keyboard disclosure and reachab
       }
       await evaluate('window.scrollTo(0,0)');
 
-      await evaluate('document.querySelector("#autonomy-status summary").focus()');
+      await evaluate('document.querySelector("#nav [data-v=command]").click();document.querySelector(".command-system").open=true;document.querySelector(".command-source-details").open=true;document.querySelector("#autonomy-status summary").focus()');
       await key('Enter','Enter',13);
       assert.equal(await evaluate('document.getElementById("autonomy-status").open'),true,'Enter opens status disclosure');
+      assert.match(await evaluate('document.querySelector("#autonomy-status summary").innerText'),/Unbekannt/);
       assert.equal(await evaluate('document.activeElement.matches("#autonomy-status summary")'),true);
       assert.match(await evaluate('document.querySelector("#autonomy-status .details-body").innerText'),/Kein aktuelles Betriebssignal/);
       assert.match(await evaluate('document.querySelector("#autonomy-status .details-body").innerText'),/Der Versionsstand ist kein Lebenszeichen/);

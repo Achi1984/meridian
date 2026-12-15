@@ -1,0 +1,43 @@
+name: Solana liquidity exit and buyer filter paper comparison
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/launch-liquidity-paper.yml'
+      - 'scripts/memecoin-paper/research/launch_liquidity_study.py'
+  schedule:
+    - cron: '37 * * * *'
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: scripts/memecoin-paper/research
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify exits, buyer evidence and matched replay
+        run: python3 -m unittest test_liquidity_accounts test_buyer_evidence test_launch_liquidity_study
+      - name: Observe one matched paper cohort
+        run: python3 launch_liquidity_study.py
+      - name: Show four account results
+        if: always()
+        run: |
+          if test -f liquidity-summary.json; then
+            echo '### Matched paper accounts in USDC' >> "$GITHUB_STEP_SUMMARY"
+            echo '~~~json' >> "$GITHUB_STEP_SUMMARY"
+            cat liquidity-summary.json >> "$GITHUB_STEP_SUMMARY"
+            echo '~~~' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: liquidity-paper-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            scripts/memecoin-paper/research/liquidity-study.jsonl
+            scripts/memecoin-paper/research/liquidity-summary.json

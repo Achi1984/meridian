@@ -1,0 +1,33 @@
+name: Solana Graduated Paper Results
+on:
+  workflow_run:
+    workflows: ['Solana Graduated Paper']
+    types: [completed]
+    branches: [main]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ github.event.workflow_run.id }}
+          name: graduated-paper-${{ github.event.workflow_run.id }}-${{ github.event.workflow_run.run_attempt }}
+          path: journal
+      - name: Summarize paired net results
+        env:
+          SOURCE_RUN: ${{ github.event.workflow_run.html_url }}
+        run: |
+          python3 scripts/research/graduated-report.py journal/graduated.jsonl > results.md
+          printf '\n[Beobachtungslauf und Journal](%s)\n' "$SOURCE_RUN" >> results.md
+          cat results.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: graduated-results-${{ github.event.workflow_run.id }}-${{ github.event.workflow_run.run_attempt }}
+          path: results.md

@@ -1,0 +1,30 @@
+name: BTC range trap candle study
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '21 6,18 6-20 12 *'
+  push:
+    branches: [main]
+    paths: ['scripts/research/btc_range_trap.py', '.github/workflows/btc-range-trap.yml']
+permissions:
+  contents: read
+jobs:
+  observe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python -m unittest test_btc_range_trap
+        working-directory: scripts/research
+      - name: Evaluate confirmed public OKX candles
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != schedule ] || [ "$(date -u +%Y)" -eq 2026 ]; then
+            python scripts/research/btc_range_trap.py > range-trap.json
+          fi
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('range-trap.json') != ''
+        with:
+          name: btc-range-trap
+          path: range-trap.json

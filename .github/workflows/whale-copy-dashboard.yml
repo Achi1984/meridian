@@ -1,0 +1,33 @@
+name: Verify deployed BTC wallet tile
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'v11/whale-copy-dashboard.js'
+      - '.github/workflows/whale-copy-dashboard.yml'
+      - 'scripts/audit/whale-copy-dashboard.mjs'
+permissions:
+  contents: read
+jobs:
+  mobile:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify the deployed mobile wallet tile against its served journal
+        env:
+          MERIDIAN_DASHBOARD_READ_PASSWORD: ${{ secrets.MERIDIAN_DASHBOARD_READ_PASSWORD || secrets.MERIDIAN_DASHBOARD_READ_PASSWORT }}
+        run: |
+          export CHROME_PATH="$(command -v google-chrome)"
+          for attempt in 1 2 3 4; do
+            node scripts/audit/whale-copy-dashboard.mjs && exit 0
+            if [[ "$attempt" != 4 ]]; then sleep 40; fi
+          done
+          exit 1

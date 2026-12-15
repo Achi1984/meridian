@@ -190,6 +190,9 @@ export function buildPionexDepotModel(payload,{now=Date.now()}={}){
       sourceIssues=[stale?'PIONEX_STALE_OR_UNTIMED':'PIONEX_SOURCE_MISSING'];
       need(false,stale?'STALE':'CURRENT_SOURCE_INCOMPLETE');
     }
+    const valuationCurrency=pionex.source===directCandidate
+      ?(['USD','USDT'].includes(p.pionexEquityCurrency)?p.pionexEquityCurrency:null)
+      :'USDT';
     if(pionex.source===directCandidate){
       need(amount(p.pionexEquityUsd));
       pionex.updatedAt=iso(stamp(p.pionexEquityUpdatedAt,now));
@@ -197,7 +200,7 @@ export function buildPionexDepotModel(payload,{now=Date.now()}={}){
     }
     const pionexTime=stamp(pionex.updatedAt,now);
     need(amount(pionex.value));
-    return {...empty,status:'FRESH_SNAPSHOT',totalUsd:pionex.value,tradingUsd:pionex.value,
+    return {...empty,status:'FRESH_SNAPSHOT',valuationCurrency,totalUsd:pionex.value,tradingUsd:pionex.value,
       snapshotAt:iso(pionexTime),sourceAt:iso(pionexTime),source:'SERVER_PIONEX_CURRENT',expiresAt:pionexTime+PIONEX_AGE};
   }catch(error){return {...empty,status:error?.message==='STALE'?'STALE':'UNKNOWN',reason:error?.message==='STALE'?'SOURCE_EXPIRED':'CURRENT_SOURCE_INCOMPLETE',sourceIssues};}
 }

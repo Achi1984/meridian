@@ -1,11 +1,11 @@
 // Inactive component: mount explicitly with the existing read-client factory.
 // No network, credentials, storage or engine imports belong to this renderer.
-import {buildBotOverviewModel} from './bot-overview-model.js?v=B16-M11-FIX16';
-import {subscribeDepotPortfolio} from './depot-portfolio-state.js?v=B16-M11-FIX16';
+import {buildBotOverviewModel} from './bot-overview-model.js?v=B20-M11-FIX11';
+import {subscribeDepotPortfolio} from './depot-portfolio-state.js?v=B20-M11-FIX11';
 
 const LABELS = {
-  locked: ['Gesperrt', 'App mit Meridian-Passwort öffnen, dann Bots manuell aktualisieren.'],
-  not_loaded: ['Noch nicht geladen', 'Zugang geöffnet. Bots manuell aktualisieren.'],
+  locked: ['Gesperrt', 'Meridian entsperren, um die Bots zu laden.'],
+  not_loaded: ['Noch nicht geladen', 'Botdaten werden beim Öffnen der Ansicht abgerufen.'],
   loading: ['Wird geladen', 'Der aktuelle Bot-Snapshot wird geprüft.'],
   fresh: ['Aktueller Snapshot · nur lesend', ''],
   stale: ['Daten veraltet', 'Botdetails werden ausgeblendet. Bitte Bots manuell aktualisieren.'],
@@ -139,6 +139,8 @@ function projection(state, filters = {}) {
         pnl:row.pnl===0?'0,00 USD':formatMoney(row.pnl,'USD',true),
         pnlDetail:row.pnl===0?'0 USD':formatExact(bot.metrics?.pnlUsd,' USD'),
         pnlTone:row.pnl === null || row.pnl===0 ? null : row.pnl < 0 ? 'negative' : 'positive',
+        capitalValue:hasUsdInvestment?investmentUsd:hasQuoteInvestment?investmentAmount:null,
+        capitalUnit:hasUsdInvestment?'USD':investmentCurrency,
         pnlValue:row.pnl,leverageValue:row.leverage,
         pnlReason:row.pnl===null?(Object.hasOwn(PNL_REASONS,bot.metrics?.pnlUnavailableReason)
           ?PNL_REASONS[bot.metrics.pnlUnavailableReason]:PNL_REASONS.USD_VALUE_MISSING):null,
@@ -210,7 +212,7 @@ export function renderBotReadState(root, state, filters = {}) {
     status.setAttribute('aria-atomic','true');
     section.append(status,details);
     root.replaceChildren(section);
-    region={section,status,details,model:null,readIdentity:null,expanded:new Set()};regions.set(root,region);
+    region={section,status,details,model:null,readIdentity:null,expanded:new Set(),expandedAssets:new Set()};regions.set(root,region);
   }
   const {section,status,details}=region;
   // A disclosure belongs to one validated snapshot, never to a future read.
@@ -220,34 +222,67 @@ export function renderBotReadState(root, state, filters = {}) {
     ?hasPreviousIdentity&&hasNextIdentity&&region.readIdentity===state.readIdentity
     :region.model===state.model);
   if(sameRead){
+    for(const group of details.querySelectorAll?.('.bot-asset-group')||[]){
+      const asset=group.getAttribute('data-asset');
+      if(group.getAttribute('open')!==null)region.expandedAssets.add(asset);
+      else region.expandedAssets.delete(asset);
+    }
     for(const card of details.querySelectorAll?.('.bot-card')||[]){
       const ref=card.id.slice('bot-card-'.length);
       if(card.getAttribute('open')!==null)region.expanded.add(ref);
       else region.expanded.delete(ref);
     }
   }else{
-    region.expanded.clear();
+    region.expanded.clear();region.expandedAssets.clear();
     region.model=data.status==='fresh'?state.model:null;
     region.readIdentity=data.status==='fresh'&&hasNextIdentity?state.readIdentity:null;
   }
   section.setAttribute('data-state',data.status);
   status.replaceChildren(element(document,'strong',LABELS[data.status][0]));
   if(data.status==='fresh'){
-    const context=element(document,'p','Snapshot-Zeit (lokale Zeit): ');
+    const context=element(document,'p','Stand ');
     const stamp=element(document,'time',new Date(data.snapshotAt).toLocaleString('de-AT'));
     stamp.setAttribute('datetime',data.snapshotAt);stamp.setAttribute('title','UTC: '+data.snapshotAt);
-    context.append(stamp,element(document,'span',' · bestätigt keinen laufenden Bot-Prozess.'));
+    context.append(stamp);
     status.append(context);
-  }else status.append(element(document,'p',LABELS[data.status][1]));
+  }else if(data.status!=='loading')status.append(element(document,'p',LABELS[data.status][1]));
+  const diagnosticsOpen=sameRead && details.querySelector?.('.bot-diagnostics')?.hasAttribute('open');
   details.replaceChildren();
   details.setAttribute('aria-busy',data.status==='loading'?'true':'false');
   if (data.status === 'fresh') {
     const resultCount=element(document,'p',data.bots.length+' von '+data.count+' Bots im Snapshot');
     resultCount.setAttribute('role','status');resultCount.setAttribute('aria-live','polite');
-    details.append(resultCount);appendDataSummary(details,data);
-    details.append(element(document,'p',coverageText(data.coverage)));appendExpiry(details,data);
+    details.append(resultCount);
+    if(data.bots.length){
+      const totals=new Map();
+      let known=0;
+      for(const bot of data.bots){
+        if(!Number.isFinite(bot.capitalValue)||!bot.capitalUnit)continue;
+        totals.set(bot.capitalUnit,(totals.get(bot.capitalUnit)||0)+bot.capitalValue);
+        known++;
+      }
+      const capital=element(document,'p',known===data.bots.length?'Bot-Kapital · ':'Erfasstes Bot-Kapital · ');
+      const amounts=Array.from(totals,([unit,value])=>
+        ['USD','USDT','USDC'].includes(unit)?formatMoney(value,unit):valueLabel(value,' '+unit,true));
+      const value=element(document,'strong',amounts.join(' + ')||MISSING);
+      if(known)value.className='bot-capital-total';
+      capital.append(value);
+      if(known<data.bots.length)capital.append(element(document,'small',' · '+known+' von '+data.bots.length+' mit Kapitalangabe'));
+      details.append(capital);
+    }
+    const diagnostics=element(document,'details');
+    diagnostics.className='bot-diagnostics metric-notes';
+    if(diagnosticsOpen)diagnostics.setAttribute('open','');
+    diagnostics.append(element(document,'summary','Snapshot-Details'),
+      element(document,'p','Der Snapshot bestätigt keinen laufenden Bot-Prozess.'));
+    appendDataSummary(diagnostics,data);
+    if(data.coverage?.status==='PARTIAL'){
+      const coverage=element(document,'p','Teilabdeckung · '+data.coverage.representedRows+' von '+data.coverage.listRows+' Einträgen dargestellt');
+      coverage.className='coverage-warning';details.append(coverage);
+    }
+    diagnostics.append(element(document,'p',coverageText(data.coverage)));appendExpiry(diagnostics,data);
     const scope=scopeText(data);
-    if(scope)details.append(element(document,'p',scope));
+    if(scope)diagnostics.append(element(document,'p',scope));
     if (!data.count) details.append(element(document,'p',EMPTY_SNAPSHOT));
     else if (!data.bots.length) details.append(element(document,'p','Keine Bots entsprechen den Filtern.'));
     else {
@@ -256,8 +291,7 @@ export function renderBotReadState(root, state, filters = {}) {
       expandAll.setAttribute('type','button');collapseAll.setAttribute('type','button');
       expandAll.setAttribute('aria-label','Alle angezeigten Bots aufklappen');
       collapseAll.setAttribute('aria-label','Alle angezeigten Bots zuklappen');
-      disclosureControls.append(expandAll,collapseAll,element(document,'p','Gilt für die aktuell angezeigten Bots.'));
-      details.append(disclosureControls);
+      disclosureControls.append(expandAll,collapseAll);
       const list=element(document,'ul');list.className='bot-card-list';
       const disclosures=[];
       expandAll.addEventListener('click',()=>disclosures.forEach(set=>set(true)));
@@ -269,6 +303,47 @@ export function renderBotReadState(root, state, filters = {}) {
           other.ref.slice(-length)===ref.slice(-length)))length++;
         return ref.slice(-length);
       };
+      const groups=new Map(),containers=new Map();
+      const assetOf=bot=>{
+        const [base,quote]=bot.symbol.split(/[_/-]/);
+        if(quote)return base;
+        return base.replace(/^(.+?)(?:USDT|USDC|USD)$/,'$1');
+      };
+      if(!filters.sort||filters.sort==='symbol'){
+        for(const bot of data.bots){
+          const asset=assetOf(bot);
+          if(!groups.has(asset))groups.set(asset,[]);
+          groups.get(asset).push(bot);
+        }
+      }
+      function listFor(asset){
+        const bots=groups.get(asset);
+        if(!bots)return list;
+        if(containers.has(asset))return containers.get(asset);
+        const item=element(document,'li'),group=element(document,'details');
+        group.className='bot-asset-group';group.setAttribute('data-asset',asset);
+        const summary=element(document,'summary'),label=element(document,'strong',asset+' · '+bots.length+(bots.length===1?' Bot':' Bots'));
+        const values=bots.map(bot=>bot.pnlValue),complete=values.every(Number.isFinite);
+        const total=complete?values.reduce((a,b)=>a+b,0):null;
+        const amount=element(document,'strong','P/L '+(total===0?'0,00 USD':formatMoney(total,'USD',true)));
+        if(total>0)amount.className='bot-pnl-positive';
+        if(total<0)amount.className='bot-pnl-negative';
+        const unit=bots[0].capitalUnit;
+        const investment=unit&&bots.every(bot=>Number.isFinite(bot.capitalValue)&&bot.capitalUnit===unit)?
+          formatMoney(bots.reduce((sum,bot)=>sum+bot.capitalValue,0),unit):MISSING;
+        summary.append(label,amount,element(document,'small','Kapital '+investment));
+        if(!complete)summary.append(element(document,'small','P/L bei '+values.filter(Number.isFinite).length+' von '+bots.length+' bestätigt'));
+        const children=element(document,'ul');children.className='bot-card-list';
+        group.append(summary,children);item.append(group);list.append(item);
+        function remember(){
+          if(!details.contains(group))return;
+          if(group.getAttribute('open')!==null)region.expandedAssets.add(asset);else region.expandedAssets.delete(asset);
+        }
+        if(region.expandedAssets.has(asset))group.setAttribute('open','');
+        group.addEventListener('toggle',remember);
+        disclosures.push(open=>{if(open)group.setAttribute('open','');else group.removeAttribute('open');remember();});
+        containers.set(asset,children);return children;
+      }
       for (const bot of data.bots) {
         const item=element(document,'li'),card=element(document,'details'),summary=element(document,'summary');
         card.className='bot-card';
@@ -284,6 +359,7 @@ export function renderBotReadState(root, state, filters = {}) {
         const heading=element(document,'span',bot.symbol);heading.className='bot-card-heading';
         const badges=element(document,'span');badges.className='bot-card-badges';
         const direction=element(document,'span',bot.side);direction.className='bot-card-badge bot-card-direction';
+        direction.setAttribute('data-side',bot.side.toLowerCase());
         const leverage=element(document,'span','Hebel '+(bot.leverage===MISSING?'—':bot.leverage));leverage.className='bot-card-badge bot-card-leverage';
         badges.append(direction,leverage);
         if(bot.productCategory){
@@ -385,10 +461,11 @@ export function renderBotReadState(root, state, filters = {}) {
         close.setAttribute('aria-label',bot.symbol+' · '+bot.side+' · ID-Ende '+referenceTail(bot.ref)+' zuklappen');
         close.addEventListener('click',()=>{setDisclosure(false);summary.focus();});
         body.append(close);
-        card.append(summary,body);item.append(card);list.append(item);
+        card.append(summary,body);item.append(card);listFor(assetOf(bot)).append(item);
       }
-      details.append(list);
+      details.append(list,disclosureControls);
     }
+    details.append(diagnostics);
   }
   return data.status;
 }
@@ -396,6 +473,8 @@ export function renderBotReadState(root, state, filters = {}) {
 export function renderCommandBotOverview(root, data, onJump, statusRoot=null) {
   if(statusRoot){
     const confirmed=data.status==='fresh'&&Number.isSafeInteger(data.count)&&data.count>=0;
+    statusRoot.setAttribute('data-warning',String(!Object.hasOwn(LABELS,data.status) ||
+      ['stale','unavailable'].includes(data.status) || (data.status==='fresh' && !confirmed)));
     statusRoot.textContent=confirmed?data.count+' Bots im Snapshot':
       (Object.hasOwn(LABELS,data.status)?LABELS[data.status]:LABELS.unavailable)[0];
     if(data.status==='fresh'&&!confirmed)statusRoot.textContent=LABELS.unavailable[0];
@@ -414,18 +493,23 @@ export function renderCommandBotOverview(root, data, onJump, statusRoot=null) {
   const sources={PIONEX_BOT_API:'Pionex Bot API',PIONEX_WALLET_BOT_DETAIL:'Pionex Wallet Botdetail'};
   const timestamp=typeof data.snapshotAt==='string'&&Number.isFinite(Date.parse(data.snapshotAt))
     ?data.snapshotAt:null;
-  const localizedTime=timestamp?new Intl.DateTimeFormat('de-AT',{dateStyle:'medium',timeStyle:'short'}).format(new Date(timestamp))+' (lokale Zeit)':'Zeit unbekannt';
+  const observedAt=timestamp?new Date(timestamp):null;
+  const today=observedAt && observedAt.toDateString()===new Date().toDateString();
+  const localizedTime=observedAt?new Intl.DateTimeFormat('de-AT',today?{timeStyle:'short'}:
+    {dateStyle:'medium',timeStyle:'short'}).format(observedAt):'Zeit unbekannt';
   const count=Number.isSafeInteger(data.count)&&data.count>=0?data.count:'Unbekannt';
   const distribution=data.distribution||{};
   const distributionCount=key=>Number.isSafeInteger(distribution[key])&&distribution[key]>=0
     ?distribution[key]:'Unbekannt';
   const source=Object.hasOwn(sources,data.source)?sources[data.source]:'Unbekannt';
-  const summary=element(document,'p',localizedTime+' · '+count+' Bots · nur lesend');
-  summary.className='command-bot-summary';root.append(summary);
+  const pnl=data.counts?.pnl;
+  const known=Number.isSafeInteger(count) && Number.isSafeInteger(pnl?.available) && pnl.available>=0 &&
+    Number.isSafeInteger(pnl.unavailable) && pnl.unavailable>=0 && pnl.available+pnl.unavailable===count;
   const metadata=element(document,'details');metadata.className='command-bot-metadata';
-  const metadataSummary=element(document,'summary','Quelle & Zeit');
-  metadataSummary.setAttribute('aria-label','Quelle und exakter Snapshot-Zeitpunkt');
-  metadata.append(metadataSummary);
+  const summary=element(document,'summary',(Number.isSafeInteger(count)?count+' Bots':'Botanzahl unbekannt')+' · '+(known?'P/L bei '+pnl.available+' bestätigt':'P/L-Abdeckung unbekannt')+
+    ' · Stand '+localizedTime);
+  summary.className='command-bot-summary';
+  metadata.append(summary);
   const metadataBody=element(document,'div');
   metadataBody.append(element(document,'p',coverageText(data.coverage)));
   const scope=scopeText(data);
@@ -437,11 +521,11 @@ export function renderCommandBotOverview(root, data, onJump, statusRoot=null) {
   if(timestamp)exactTimestamp.setAttribute('datetime',timestamp);
   metadataBody.append(element(document,'p','Snapshot-Zeit exakt (UTC): '),exactTimestamp);
   appendExpiry(metadataBody,data);
-  metadata.append(metadataBody);root.append(metadata);appendDataSummary(root,data);
-  if(data.count===0)root.append(element(document,'p',EMPTY_SNAPSHOT));
-  if(!data.losses.length)root.append(element(document,'p','Keine bestätigten negativen P/L-Werte.'));
+  metadata.append(metadataBody);root.append(metadata);appendDataSummary(metadataBody,data);
+  if(data.count===0)metadataBody.append(element(document,'p',EMPTY_SNAPSHOT));
+  if(!data.losses.length)metadataBody.append(element(document,'p','Keine bestätigten negativen P/L-Werte.'));
   else{
-    root.append(element(document,'p','Bestätigte negative P/L-Werte · keine Risikorangfolge.'));
+    metadataBody.append(element(document,'p','Bestätigte negative P/L-Werte · keine Risikorangfolge.'));
     const losses=element(document,'ul');
     losses.setAttribute('aria-label','Bestätigte negative P/L-Werte laut Quelle');
     for(const loss of data.losses){
@@ -466,7 +550,7 @@ export function renderCommandBotOverview(root, data, onJump, statusRoot=null) {
       body.append(element(document,'p','P/L laut Quelle · Originalwert: '+loss.pnlDetail));
       details.append(body);row.append(button,details);item.append(row);losses.append(item);
     }
-    root.append(losses);
+    metadataBody.append(losses);
   }
 }
 
@@ -482,11 +566,13 @@ export function createBotReadView(root, {createClient,getToken,onSnapshot} = {})
     portfolio.replaceChildren(element(document,'h4','Pionex-Bewertung'));
     const valid=status==='fresh'&&model?.source==='SERVER_PIONEX_CURRENT'&&model?.currency==='USD/USDT'&&typeof model.totalUsd==='number'&&
       Number.isFinite(model.totalUsd)&&model.totalUsd>=0;
+    portfolio.setAttribute('data-confirmed',String(valid));
     const value=element(document,'p',valid
       ?new Intl.NumberFormat('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2}).format(model.totalUsd)+' '+model.currency
       :'—');
     value.className='depot-total';
     value.setAttribute('aria-label',valid?'Pionex-Bewertung: '+value.textContent:'Pionex-Bewertung nicht verfügbar');
+    portfolio.hidden = ['loading','not_loaded'].includes(status);
     portfolio.append(value);
     if(valid){
       const source=model.source==='SERVER_PIONEX_CURRENT'?'Serverseitige Pionex-Bewertung':model.source==='SERVER_PORTFOLIO_CURRENT'?'Serverseitige Depotbewertung':'Gespeicherte Depotbewertung';
@@ -495,17 +581,21 @@ export function createBotReadView(root, {createClient,getToken,onSnapshot} = {})
       const expires=Number.isSafeInteger(model.expiresAt)?new Date(model.expiresAt).toISOString():'unbekannt';
       const expiry=element(document,'time',expires==='unbekannt'?expires:new Date(expires).toLocaleString('de-AT'));
       if(expires!=='unbekannt'){expiry.setAttribute('datetime',expires);expiry.setAttribute('title','UTC: '+expires);}
-      portfolio.append(element(document,'p','Aktuell · '+source+' · Stand (lokale Zeit): '),asOf,
+      const notes=element(document,'details');notes.className='metric-notes';notes.append(element(document,'summary','Bewertungsquelle'));
+      portfolio.append(notes);notes.append(element(document,'p','Aktuell · '+source+' · Stand (lokale Zeit): '),asOf,
         element(document,'p','Quellzeit (lokale Zeit): '),sourceAt,
         element(document,'p','Gültig bis (lokale Zeit): '),expiry,
         element(document,'p','Pionex-Wert; kein Gesamtvermögen. Bot-Kapital und P/L bleiben getrennt und werden nicht addiert.'));
     }else{
-      const labels={locked:'Gesperrt · Depotdaten ausgeblendet.',not_loaded:'Noch nicht geladen · Depot manuell aktualisieren.',
+      const labels={locked:'Gesperrt · Depotdaten ausgeblendet.',not_loaded:'Noch nicht geladen · Depotdaten werden beim Öffnen der Ansicht abgerufen.',
         loading:'Wird geladen · kein bestätigter Gesamtwert verfügbar.',stale:'Daten veraltet · Gesamtwert ausgeblendet.',
         unavailable:'Nicht verfügbar · kein bestätigter Gesamtwert.'};
       portfolio.append(element(document,'p',labels[status]||labels.unavailable));
     }
   }
+  const filterDetails=element(document,'details');
+  filterDetails.className='metric-notes bot-filter-details';
+  filterDetails.append(element(document,'summary','Filter und Sortierung'),filterPanel);
   filterPanel.className='bot-overview-filters';
   const filterState={query:'',direction:'all',category:'all',sort:'symbol',tpStatus:'all',pnlAvailability:'all'};
   const search=element(document,'input');search.type='search';search.id='bot-symbol-search';
@@ -528,7 +618,7 @@ export function createBotReadView(root, {createClient,getToken,onSnapshot} = {})
   const categorySelect=select('Kontraktart','bot-category-filter','category',[
     ['all','Alle Kontraktarten'],['coin-m','COIN-M'],['linear','Linear'],['unknown','Unbekannt']]);
   const sortSelect=select('Sortierung','bot-sort-filter','sort',[
-    ['symbol','Symbol (A–Z)'],['leverage','Bestätigter Hebel'],['pnl','P/L laut Quelle'],['tp','TP-Prüfstatus']]);
+    ['symbol','Nach Asset gruppiert'],['leverage','Bestätigter Hebel'],['pnl','P/L laut Quelle'],['tp','TP-Prüfstatus']]);
   const tpSelect=select('TP-Prüfung','bot-tp-filter','tpStatus',[
     ['all','Alle TP-Zustände'],['mismatch','TP abweichend'],['unknown','TP nicht prüfbar'],['match','TP entspricht oberer Range']]);
   const pnlSelect=select('P/L-Verfügbarkeit','bot-pnl-filter','pnlAvailability',[
@@ -536,11 +626,11 @@ export function createBotReadView(root, {createClient,getToken,onSnapshot} = {})
   const reset=element(document,'button','Filter zurücksetzen');reset.setAttribute('type','button');
   reset.setAttribute('aria-label','Alle Botfilter zurücksetzen');filterPanel.append(reset);
   const returnSelection=element(document,'button','Zur vorherigen Auswahl zurück');
-  returnSelection.setAttribute('type','button');returnSelection.hidden=true;filterPanel.append(returnSelection);
+  returnSelection.setAttribute('type','button');returnSelection.hidden=true;
   const refresh=element(document,'button','Bots aktualisieren'),lock=element(document,'button','Botansicht sperren');
   refresh.id='bot-read-refresh';lock.id='bot-read-lock';
   refresh.setAttribute('type','button');lock.setAttribute('type','button');
-  controls.append(refresh,lock);section.append(element(document,'h3','Meine Pionex Bots'),portfolio,filterPanel,controls,content);
+  controls.append(refresh,lock);section.append(element(document,'h3','Meine Pionex Bots'),portfolio,filterDetails,controls,returnSelection,content);
   root.replaceChildren(section);
   let disposed=false,client,action=0,latestState={status:'locked'},previousSelection=null,unsubscribeDepot=()=>{};
   const clearPreviousSelection=()=>{previousSelection=null;returnSelection.hidden=true;};
@@ -583,7 +673,9 @@ export function createBotReadView(root, {createClient,getToken,onSnapshot} = {})
       resetFilterState();
       renderBotReadState(content,state,filterState);
     }
-    filterPanel.hidden=status!=='fresh';
+    filterDetails.hidden=status!=='fresh';
+    filterPanel.hidden=filterDetails.hidden;
+    if(filterDetails.hidden)filterDetails.removeAttribute('open');
     refresh.setAttribute('aria-disabled',status==='loading'?'true':'false');
     notifySnapshot(state);
   };
@@ -601,7 +693,7 @@ export function createBotReadView(root, {createClient,getToken,onSnapshot} = {})
   const returnToSelection=()=>{
     if(disposed||!previousSelection||latestState?.status!=='fresh')return;
     const selection=previousSelection;clearPreviousSelection();
-    applyFilters(selection);updateFilters();search.focus?.();
+    applyFilters(selection);updateFilters();filterDetails.setAttribute('open','');search.focus?.();
   };
   const jumpToBot=ref=>{
     if(disposed||typeof ref!=='string'||latestState?.status!=='fresh'||
@@ -613,6 +705,7 @@ export function createBotReadView(root, {createClient,getToken,onSnapshot} = {})
     nav?.click();
     const card=document.getElementById?.('bot-card-'+ref);
     if(!card)return;
+    card.closest?.('.bot-asset-group')?.setAttribute('open','');
     card.setAttribute('open','');
     const summary=card.querySelector?.('summary');
     summary?.focus();

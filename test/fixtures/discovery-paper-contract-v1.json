@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "producer": {
+    "initial": {
+      "version": 1,
+      "eventId": "discovery-8200fe9e5f308aa527c9e67fe29144c1b2bc4295848dae791b328eb166377ece",
+      "id": "synthetic-new",
+      "type": "new",
+      "rank": 350,
+      "band": "top500",
+      "detectedAt": "2026-12-02T12:01:00Z",
+      "firstObservedAt": "2026-12-02T12:01:00Z",
+      "assetFirstObservedAt": "2026-12-02T12:01:00Z",
+      "rankObservedAt": "2026-12-02T12:01:00Z",
+      "reason": "New to complete ranked universe",
+      "detectionCriteria": {"entry": "new"},
+      "market": null,
+      "marketStatus": "unknown",
+      "marketReason": "no_verified_market",
+      "quote": null,
+      "quoteAt": null,
+      "quoteStatus": "unknown",
+      "quoteReason": "no_closed_candle",
+      "assetIdentity": {"provider": "coingecko", "id": "synthetic-new"}
+    },
+    "later": {
+      "version": 1,
+      "eventId": "discovery-8200fe9e5f308aa527c9e67fe29144c1b2bc4295848dae791b328eb166377ece",
+      "id": "synthetic-new",
+      "type": "new",
+      "rank": 350,
+      "band": "top500",
+      "detectedAt": "2026-12-02T12:01:00Z",
+      "firstObservedAt": "2026-12-02T12:01:00Z",
+      "assetFirstObservedAt": "2026-12-02T12:01:00Z",
+      "rankObservedAt": "2026-12-02T12:01:00Z",
+      "reason": "New to complete ranked universe",
+      "detectionCriteria": {"entry": "new"},
+      "market": {"exchange": "binance", "symbol": "NEWUSDT", "base": "NEW", "quote": "USDT", "identitySource": "coingecko-binance-ticker", "observedAt": "2026-12-02T12:10:00Z"},
+      "marketStatus": "verified",
+      "marketReason": null,
+      "quote": {"price": 11, "currency": "USDT", "source": "binance_closed_5m"},
+      "quoteAt": "2026-12-02T12:10:00Z",
+      "quoteStatus": "observed",
+      "quoteReason": null,
+      "assetIdentity": {"provider": "coingecko", "id": "synthetic-new"}
+    }
+  },
+  "syntheticAdapterInput": {
+    "signal": {
+      "version": 1,
+      "eventId": "synthetic-breakout-1",
+      "id": "example-chain:asset-a",
+      "type": "breakout",
+      "rank": 350,
+      "detectedAt": "2026-01-01T00:00:00Z",
+      "market": {"symbol": "ASSET-A-USD", "quote": "USD"}
+    },
+    "independentlyEstablishedCohort": "older_breakout",
+    "bookAt": "2026-01-01T00:00:00Z",
+    "book": {"market": "ASSET-A-USD", "status": "active", "bid": 9.9, "ask": 10, "bidSize": 100, "askSize": 100}
+  },
+  "syntheticConsumerOnly": {
+    "schema": "EMERGING_SPOT_PAPER_FIXTURE_V1",
+    "source": "synthetic-fixture",
+    "events": [
+      {
+        "at": 1767225600000,
+        "signals": [{"asset": "example-chain:asset-a", "market": "ASSET-A-USD", "cohort": "older_breakout", "rank": 350, "firstSignalAt": 1767225600000}],
+        "quotes": [{"market": "ASSET-A-USD", "status": "active", "bid": 9.9, "ask": 10, "bidSize": 100, "askSize": 100}]
+      }
+    ]
+  }
+}

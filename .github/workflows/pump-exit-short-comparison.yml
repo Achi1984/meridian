@@ -1,0 +1,25 @@
+name: Offline pump exit and short comparison
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/pump-exit-short-comparison.yml'
+      - 'scripts/research/pump_exit_short_comparison.py'
+      - 'scripts/research/pump_reversal.py'
+      - 'scripts/research/test_pump_exit_short_comparison.py'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/pump-exit-short-comparison.yml'
+      - 'scripts/research/pump_exit_short_comparison.py'
+      - 'scripts/research/pump_reversal.py'
+      - 'scripts/research/test_pump_exit_short_comparison.py'
+permissions:
+  contents: read
+jobs:
+  comparison-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run offline synthetic comparison tests
+        run: python -m unittest discover -s scripts/research -p test_pump_exit_short_comparison.py
