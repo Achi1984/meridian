@@ -1,6 +1,6 @@
 {
   "startedAt": 1797012120369,
-  "asOf": 1797320251720,
+  "asOf": 1797320535808,
   "paperOnly": true,
   "initialCashUSDT": "1000",
   "slotsPerArm": 5,
@@ -45,21 +45,21 @@
       "marks": {
         "PYUSD-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797320251609,
-          "ageMs": 111,
+          "quoteAt": 1797320535659,
+          "ageMs": 149,
           "reason": null,
-          "netUSDT": "99.56368988736"
+          "netUSDT": "99.5806047199"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "-0.43626111264",
-      "liquidationEquityUSDT": "997.0498571597752",
+      "unrealizedUSDT": "-0.4193462801",
+      "liquidationEquityUSDT": "997.0667719923152",
       "closed": 9,
       "open": 1,
-      "netUSDT": "-2.9501428402248",
+      "netUSDT": "-2.9332280076848",
       "bestAsset": "pi-network",
-      "netExBestAssetUSDT": "-9.5306461703848",
+      "netExBestAssetUSDT": "-9.5137313378448",
       "observedMaxDrawdownUSDT": "21.5351605368548",
       "missingValuations": 1
     },
@@ -82,7 +82,7 @@
   },
   "replacements": [],
   "realizedDeltaUSDT": "0",
-  "markedDeltaUSDT": "0.43626111264",
+  "markedDeltaUSDT": "0.4193462801",
   "otherFilteredOnly": [],
   "attribution": {
     "replacementCount": 0,
@@ -93,9 +93,9 @@
     "stableBaselineEntries": 1,
     "stableBaselineClosed": 0,
     "stableBaselineRealizedNetUSDT": "0",
-    "stableBaselineOpenNetUSDT": "-0.43626111264",
+    "stableBaselineOpenNetUSDT": "-0.4193462801",
     "otherFilteredOnlyCount": 0,
     "otherFilteredOnlyByReason": {}
   },
-  "sourceRevision": "1965e6bed3f25ed4d721bd27334e0d94333b9a4a"
+  "sourceRevision": "2e007812b573155e5832835d8fe17ee7bc2db300"
 }
