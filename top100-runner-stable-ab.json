@@ -1,6 +1,6 @@
 {
   "startedAt": 1797012120369,
-  "asOf": 1797325054803,
+  "asOf": 1797325068548,
   "paperOnly": true,
   "initialCashUSDT": "1000",
   "slotsPerArm": 5,
@@ -45,28 +45,28 @@
       "marks": {
         "PYUSD-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797325054252,
-          "ageMs": 551,
+          "quoteAt": 1797325068102,
+          "ageMs": 446,
           "reason": null,
           "netUSDT": "99.5804051199"
         },
         "TAO-USDT": {
-          "source": "entry_round_trip",
-          "quoteAt": 1797325054659,
-          "ageMs": 144,
+          "source": "full_size_exit",
+          "quoteAt": 1797325068409,
+          "ageMs": 139,
           "reason": null,
-          "netUSDT": "99.5651936538"
+          "netUSDT": "99.6252948106"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "-0.8538732263",
-      "liquidationEquityUSDT": "996.6322450461152",
+      "unrealizedUSDT": "-0.7937720695",
+      "liquidationEquityUSDT": "996.6923462029152",
       "closed": 9,
       "open": 2,
-      "netUSDT": "-3.3677549538848",
+      "netUSDT": "-3.3076537970848",
       "bestAsset": "pi-network",
-      "netExBestAssetUSDT": "-9.9482582840448",
+      "netExBestAssetUSDT": "-9.8881571272448",
       "observedMaxDrawdownUSDT": "21.9527726505148",
       "missingValuations": 1
     },
@@ -75,22 +75,22 @@
       "realizedUSDT": "-2.5138817275848",
       "marks": {
         "TAO-USDT": {
-          "source": "entry_round_trip",
-          "quoteAt": 1797325054659,
-          "ageMs": 144,
+          "source": "full_size_exit",
+          "quoteAt": 1797325068409,
+          "ageMs": 139,
           "reason": null,
-          "netUSDT": "99.5651936538"
+          "netUSDT": "99.6252948106"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "-0.4343273462",
-      "liquidationEquityUSDT": "997.0517909262152",
+      "unrealizedUSDT": "-0.3742261894",
+      "liquidationEquityUSDT": "997.1118920830152",
       "closed": 9,
       "open": 1,
-      "netUSDT": "-2.9482090737848",
+      "netUSDT": "-2.8881079169848",
       "bestAsset": "pi-network",
-      "netExBestAssetUSDT": "-9.5287124039448",
+      "netExBestAssetUSDT": "-9.4686112471448",
       "observedMaxDrawdownUSDT": "21.5332267704148",
       "missingValuations": 1
     }
@@ -112,5 +112,5 @@
     "otherFilteredOnlyCount": 0,
     "otherFilteredOnlyByReason": {}
   },
-  "sourceRevision": "baa95166805eb764e88053002f1e75edd64c8dc8"
+  "sourceRevision": "2a4130e5ef6fd620f2c1d9d83eb34a23b8a7f914"
 }
