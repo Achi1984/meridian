@@ -1,16 +1,16 @@
 # Meridian · ETF-Vorwärtsvergleich
 
-**Läuft** · 5 gemeinsame NYSE-Handelstage.
+**Läuft** · 6 gemeinsame NYSE-Handelstage.
 
 Testzeitraum 2026-12-07 bis 2027-01-08.
-Marktdaten bis 2026-12-11. Berechnet am 2026-12-12T10:23:08.557793+00:00 (UTC).
+Marktdaten bis 2026-12-14. Berechnet am 2026-12-15T10:25:18.362420+00:00 (UTC).
 
 | Papierkonto | Liquidationswert (USD) | Netto-PnL (USD) | Max. Rückgang |
 |---|---:|---:|---:|
-| Trend mit Volatilitätsgrenze | 994.76 | -5.24 | 1.04 % |
-| Halten mit Volatilitätsgrenze | 989.53 | -10.47 | 1.90 % |
+| Trend mit Volatilitätsgrenze | 993.01 | -6.99 | 1.06 % |
+| Halten mit Volatilitätsgrenze | 981.63 | -18.37 | 2.51 % |
 
-Der Trend liegt um 5.2312 USD vor Halten.
+Der Trend liegt um 11.3861 USD vor Halten.
 
 Je 1.000 USD Startkapital für SPY, GLD und SLV. Jede Position wird beim Einstieg anhand der Schwankungen der letzten 20 Handelstage begrenzt. Das Modell berechnet je Kauf und Verkauf 0,10 % Kosten.
 
