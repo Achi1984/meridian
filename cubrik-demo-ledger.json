@@ -1,40 +1,41 @@
 {
- "id": "MERIDIAN-AURUM-CUBRIK-DEMO",
- "account": "demo",
- "asOf": 1797316375392,
- "source": "cubrik Demo-Konto, Zuordnung über Agent-Runs und Trade-History (Claude-Check)",
- "agents": [
-  {
-   "key": "aurum",
-   "name": "Aurum 0,6 % (Spot)",
-   "trades": 0,
-   "realizedUsd": 0,
-   "openUsd": 0,
-   "status": "wartet auf Signal"
-  },
-  {
-   "key": "m5",
-   "name": "Aurum M5 (Spot)",
-   "trades": 0,
-   "realizedUsd": 0,
-   "openUsd": 0,
-   "status": "wartet auf Signal"
-  },
-  {
-   "key": "v3",
-   "name": "V3 1h + Tagestrend (Spot)",
-   "trades": 0,
-   "realizedUsd": 0,
-   "openUsd": 0,
-   "status": "wartet auf Signal"
-  },
-  {
-   "key": "full",
-   "name": "Full Risk 10 % (Perp)",
-   "trades": 1,
-   "realizedUsd": 1889.48,
-   "openUsd": 767.95,
-   "status": "Short offen ab 3709,27, 30 % verkauft, Stop 3771,89"
-  }
- ]
+  "id": "MERIDIAN-AURUM-CUBRIK-DEMO",
+  "account": "demo",
+  "asOf": 1797316375392,
+  "source": "cubrik Demo-Konto, Zuordnung über Agent-Runs und Trade-History (Claude-Check)",
+  "agents": [
+    {
+      "key": "aurum",
+      "name": "Aurum 0,6 % (Spot)",
+      "trades": 0,
+      "realizedUsd": 0,
+      "openUsd": 0,
+      "status": "wartet auf Signal"
+    },
+    {
+      "key": "m5",
+      "name": "Aurum M5 (Spot)",
+      "trades": 0,
+      "realizedUsd": 0,
+      "openUsd": 0,
+      "status": "wartet auf Signal"
+    },
+    {
+      "key": "v3",
+      "name": "V3 1h + Tagestrend (Spot)",
+      "trades": 0,
+      "realizedUsd": 0,
+      "openUsd": 0,
+      "status": "pausiert 15.12. (Robustheitstest nicht bestanden)"
+    },
+    {
+      "key": "full",
+      "name": "Full Risk 10 % (Perp)",
+      "trades": 1,
+      "realizedUsd": 1889.48,
+      "openUsd": 767.95,
+      "status": "Short offen ab 3709,27, 30 % verkauft, Stop 3771,89"
+    }
+  ],
+  "updatedAt": "2026-12-15T10:56:22Z"
 }
