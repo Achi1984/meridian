@@ -1,6 +1,6 @@
 {
   "startedAt": 1797012120369,
-  "asOf": 1797344254603,
+  "asOf": 1797344559434,
   "paperOnly": true,
   "initialCashUSDT": "1000",
   "slotsPerArm": 5,
@@ -45,49 +45,49 @@
       "marks": {
         "ASTER-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797344252909,
-          "ageMs": 1694,
+          "quoteAt": 1797344557909,
+          "ageMs": 1525,
           "reason": null,
-          "netUSDT": "99.831898575"
+          "netUSDT": "99.960713928"
         },
         "CC-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797344253304,
-          "ageMs": 1299,
+          "quoteAt": 1797344558404,
+          "ageMs": 1030,
           "reason": null,
-          "netUSDT": "101.0360457544"
+          "netUSDT": "100.8869217002"
         },
         "PYUSD-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797344253704,
-          "ageMs": 899,
+          "quoteAt": 1797344558704,
+          "ageMs": 730,
           "reason": null,
           "netUSDT": "99.60031124786"
         },
         "SKY-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797344254054,
-          "ageMs": 549,
+          "quoteAt": 1797344559004,
+          "ageMs": 430,
           "reason": null,
-          "netUSDT": "99.21371492"
+          "netUSDT": "98.884630408"
         },
         "TAO-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797344254458,
-          "ageMs": 145,
+          "quoteAt": 1797344559308,
+          "ageMs": 126,
           "reason": null,
-          "netUSDT": "102.4998627534"
+          "netUSDT": "102.2036402856"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "2.18651015066",
-      "liquidationEquityUSDT": "999.6726284230752",
+      "unrealizedUSDT": "1.54089446966",
+      "liquidationEquityUSDT": "999.0270127420752",
       "closed": 9,
       "open": 5,
-      "netUSDT": "-0.3273715769248",
+      "netUSDT": "-0.9729872579248",
       "bestAsset": "pi-network",
-      "netExBestAssetUSDT": "-6.9078749070848",
+      "netExBestAssetUSDT": "-7.5534905880848",
       "observedMaxDrawdownUSDT": "23.5544219100948",
       "missingValuations": 2
     },
@@ -97,42 +97,42 @@
       "marks": {
         "ASTER-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797344252909,
-          "ageMs": 1694,
+          "quoteAt": 1797344557909,
+          "ageMs": 1525,
           "reason": null,
-          "netUSDT": "99.831898575"
+          "netUSDT": "99.960713928"
         },
         "CC-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797344253304,
-          "ageMs": 1299,
+          "quoteAt": 1797344558404,
+          "ageMs": 1030,
           "reason": null,
-          "netUSDT": "101.0360457544"
+          "netUSDT": "100.8869217002"
         },
         "SKY-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797344254054,
-          "ageMs": 549,
+          "quoteAt": 1797344559004,
+          "ageMs": 430,
           "reason": null,
-          "netUSDT": "99.21371492"
+          "netUSDT": "98.884630408"
         },
         "TAO-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797344254458,
-          "ageMs": 145,
+          "quoteAt": 1797344559308,
+          "ageMs": 126,
           "reason": null,
-          "netUSDT": "102.4998627534"
+          "netUSDT": "102.2036402856"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "2.5861499028",
-      "liquidationEquityUSDT": "1000.0722681752152",
+      "unrealizedUSDT": "1.9405342218",
+      "liquidationEquityUSDT": "999.4266524942152",
       "closed": 9,
       "open": 4,
-      "netUSDT": "0.0722681752152",
+      "netUSDT": "-0.5733475057848",
       "bestAsset": "pi-network",
-      "netExBestAssetUSDT": "-6.5082351549448",
+      "netExBestAssetUSDT": "-7.1538508359448",
       "observedMaxDrawdownUSDT": "23.1249229660148",
       "missingValuations": 2
     }
@@ -154,5 +154,5 @@
     "otherFilteredOnlyCount": 0,
     "otherFilteredOnlyByReason": {}
   },
-  "sourceRevision": "8c466725d0e0bf3f6112438bfca76a9c703cf380"
+  "sourceRevision": "79ab4f20655eeffe151afa2ac590965a6122e3fc"
 }
