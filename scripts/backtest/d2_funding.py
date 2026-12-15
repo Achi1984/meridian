@@ -74,7 +74,7 @@ def atr(bars, i, n=14):
     return sum(trs) / n
 
 
-def run(bars, with_funding=True, cost_mult=1.0):
+def run(bars, with_funding=True, cost_mult=1.0, allow=None):
     eq, pos, trades = 1.0, None, []
     pending = None  # ("open", side, stop) or ("close",)
     for i in range(21, len(bars)):
@@ -112,6 +112,8 @@ def run(bars, with_funding=True, cost_mult=1.0):
         up, dn = c >= max(closes20), c <= min(closes20)
         if up != dn:
             side = 1 if up else -1
+            if allow is not None and not allow(d, side):
+                continue
             a = atr(bars, i)
             pending = ("open", side, c - side * 2 * a)
     return eq, trades
