@@ -1,6 +1,6 @@
 {
   "startedAt": 1797012120369,
-  "asOf": 1797342283183,
+  "asOf": 1797342451112,
   "paperOnly": true,
   "initialCashUSDT": "1000",
   "slotsPerArm": 5,
@@ -45,49 +45,49 @@
       "marks": {
         "ASTER-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797342281902,
-          "ageMs": 1281,
+          "quoteAt": 1797342449402,
+          "ageMs": 1710,
           "reason": null,
           "netUSDT": "99.9349508574"
         },
         "CC-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797342282302,
-          "ageMs": 881,
+          "quoteAt": 1797342449802,
+          "ageMs": 1310,
           "reason": null,
-          "netUSDT": "100.5773961918"
+          "netUSDT": "101.3264262296"
         },
         "PYUSD-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797342282552,
-          "ageMs": 631,
+          "quoteAt": 1797342450202,
+          "ageMs": 910,
           "reason": null,
           "netUSDT": "99.60031124786"
         },
         "SKY-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797342282802,
-          "ageMs": 381,
+          "quoteAt": 1797342450602,
+          "ageMs": 510,
           "reason": null,
-          "netUSDT": "98.739646956"
+          "netUSDT": "98.74573276"
         },
         "TAO-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797342283058,
-          "ageMs": 125,
+          "quoteAt": 1797342450958,
+          "ageMs": 154,
           "reason": null,
-          "netUSDT": "102.0383068152"
+          "netUSDT": "102.1125151012"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "0.89528896826",
-      "liquidationEquityUSDT": "998.3814072406752",
+      "unrealizedUSDT": "1.72461309606",
+      "liquidationEquityUSDT": "999.2107313684752",
       "closed": 9,
       "open": 5,
-      "netUSDT": "-1.6185927593248",
+      "netUSDT": "-0.7892686315248",
       "bestAsset": "pi-network",
-      "netExBestAssetUSDT": "-8.1990960894848",
+      "netExBestAssetUSDT": "-7.3697719616848",
       "observedMaxDrawdownUSDT": "23.5544219100948",
       "missingValuations": 2
     },
@@ -97,42 +97,42 @@
       "marks": {
         "ASTER-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797342281902,
-          "ageMs": 1281,
+          "quoteAt": 1797342449402,
+          "ageMs": 1710,
           "reason": null,
           "netUSDT": "99.9349508574"
         },
         "CC-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797342282302,
-          "ageMs": 881,
+          "quoteAt": 1797342449802,
+          "ageMs": 1310,
           "reason": null,
-          "netUSDT": "100.5773961918"
+          "netUSDT": "101.3264262296"
         },
         "SKY-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797342282802,
-          "ageMs": 381,
+          "quoteAt": 1797342450602,
+          "ageMs": 510,
           "reason": null,
-          "netUSDT": "98.739646956"
+          "netUSDT": "98.74573276"
         },
         "TAO-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797342283058,
-          "ageMs": 125,
+          "quoteAt": 1797342450958,
+          "ageMs": 154,
           "reason": null,
-          "netUSDT": "102.0383068152"
+          "netUSDT": "102.1125151012"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "1.2949287204",
-      "liquidationEquityUSDT": "998.7810469928152",
+      "unrealizedUSDT": "2.1242528482",
+      "liquidationEquityUSDT": "999.6103711206152",
       "closed": 9,
       "open": 4,
-      "netUSDT": "-1.2189530071848",
+      "netUSDT": "-0.3896288793848",
       "bestAsset": "pi-network",
-      "netExBestAssetUSDT": "-7.7994563373448",
+      "netExBestAssetUSDT": "-6.9701322095448",
       "observedMaxDrawdownUSDT": "23.1249229660148",
       "missingValuations": 2
     }
@@ -154,5 +154,5 @@
     "otherFilteredOnlyCount": 0,
     "otherFilteredOnlyByReason": {}
   },
-  "sourceRevision": "491882f410550fc2ed7817ce99f712294cb6424e"
+  "sourceRevision": "1d17c171fa2daf7157fbd18939ab437210df41c7"
 }
