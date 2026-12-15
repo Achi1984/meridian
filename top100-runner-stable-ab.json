@@ -1,6 +1,6 @@
 {
   "startedAt": 1797012120369,
-  "asOf": 1797317849962,
+  "asOf": 1797318141456,
   "paperOnly": true,
   "initialCashUSDT": "1000",
   "slotsPerArm": 5,
@@ -37,7 +37,7 @@
     "usdtb",
     "usual-usd"
   ],
-  "eligibleEvents": 123,
+  "eligibleEvents": 125,
   "arms": {
     "baseline": {
       "cashUSDT": "897.4861672724152",
@@ -45,8 +45,8 @@
       "marks": {
         "PYUSD-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797317849405,
-          "ageMs": 557,
+          "quoteAt": 1797318141302,
+          "ageMs": 154,
           "reason": null,
           "netUSDT": "99.59035818388"
         }
@@ -97,5 +97,5 @@
     "otherFilteredOnlyCount": 0,
     "otherFilteredOnlyByReason": {}
   },
-  "sourceRevision": "4bfdc5cf1971a75ad1f7a1dc463ab360228852b3"
+  "sourceRevision": "d2d49a3990a201f9a0b43e0aca140dab11a3eb78"
 }
