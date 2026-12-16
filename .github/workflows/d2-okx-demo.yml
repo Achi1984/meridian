@@ -2,16 +2,14 @@ name: D2 OKX demo executor (paper only)
 on:
   schedule:
     - cron: '23 0 * * *'
-  pull_request:
-    paths: ['scripts/research/d2_okx_demo_executor.py', '.github/workflows/d2-okx-demo.yml']
   workflow_dispatch:
     inputs:
       mode:
-        description: 'dry (nur rechnen), live (Demo-Orders) oder kill (alle Demo-Positionen schließen)'
+        description: 'dry (nur rechnen). Demo-Orders nur über den täglichen Zeitplan, Not-Aus über meridian-kill-switch.yml'
         required: true
         default: dry
         type: choice
-        options: [dry, live, kill]
+        options: [dry]
 
 permissions:
   contents: read
@@ -22,6 +20,7 @@ concurrency:
 
 jobs:
   execute:
+    if: github.event_name == 'schedule' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -33,7 +32,7 @@ jobs:
       - name: Run executor (demo endpoint only)
         shell: bash
         env:
-          MODE: ${{ github.event_name == 'schedule' && 'live' || inputs.mode || 'dry' }}
+          MODE: ${{ github.event_name == 'schedule' && 'live' || 'dry' }}
           OKX_DEMO_API_KEY: ${{ secrets.OKX_DEMO_API_KEY }}
           OKX_DEMO_SECRET_KEY: ${{ secrets.OKX_DEMO_SECRET_KEY }}
           OKX_DEMO_PASSPHRASE: ${{ secrets.OKX_DEMO_PASSPHRASE }}
@@ -47,7 +46,7 @@ jobs:
 
   publish:
     needs: execute
-    if: always() && (github.event_name == 'schedule' || inputs.mode == 'live')
+    if: always() && github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
