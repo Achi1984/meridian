@@ -4,7 +4,7 @@ Deterministic counterpart of the cubrik D2 agent (issue #2105): the same rules, 
 - Only the demo endpoint: every request carries x-simulated-trading: 1 (okx_demo_preflight.request).
 - Refuses to run if the API key can withdraw.
 - Trades only USDC-margined X-Perps of BTC, ETH, SOL, XRP, DOGE, AVAX that exist on the demo account.
-- Signal on the last *closed* UTC daily candle of the instrument itself.
+- Signal on the last *closed* UTC daily candle of the coin's USD index (OKX index candles).
 - Entry: close >= highest close(20) -> long; close <= lowest close(20) -> short (both -> nothing).
 - Stop: 2 x ATR(14, simple mean of true range) from the signal close, attached at entry, never moved.
 - Exit: long when close <= lowest close(10), short when close >= highest close(10); market, reduce-only.
@@ -42,10 +42,10 @@ def instruments(credentials):
     return found
 
 
-def closed_daily(credentials, inst_id):
-    rows = get("/api/v5/market/candles", credentials, instId=inst_id, bar="1Dutc", limit="60")
-    # newest first; confirm == "1" marks a closed candle
-    bars = [r for r in rows if len(r) > 8 and r[8] == "1"]
+def closed_daily(credentials, coin):
+    # Signals from the coin's USD index (deep, clean data); the thin demo X-Perp is only used for execution.
+    rows = get("/api/v5/market/index-candles", credentials, instId=coin + "-USD", bar="1Dutc", limit="60")
+    bars = [r for r in rows if len(r) > 5 and r[5] == "1"]  # confirm == "1": closed candle
     bars.sort(key=lambda r: int(r[0]))
     return [(int(r[0]), Decimal(r[1]), Decimal(r[2]), Decimal(r[3]), Decimal(r[4])) for r in bars]
 
@@ -126,7 +126,7 @@ def main(out):
                                          "ordType": "market", "sz": str(abs(size)), "reduceOnly": True,
                                          "clOrdId": f"{TAG}{coin}{day}K"})
             continue
-        sig = signal(closed_daily(credentials, iid))
+        sig = signal(closed_daily(credentials, coin))
         if not sig:
             report["notes"].append(f"{coin}: zu wenige geschlossene Tageskerzen")
             continue
@@ -140,7 +140,8 @@ def main(out):
         side = 1 if sig["long"] else -1
         stop = sig["close"] - side * ATR_MULT * sig["atr"]
         dist = abs(sig["close"] - stop)
-        if dist <= 0 or equity <= 0:
+        if equity <= 0 or not (Decimal("0.01") <= dist / sig["close"] <= Decimal("0.40")):
+            report["notes"].append(f"{coin}: Stop-Abstand unplausibel ({dist / sig['close']:.2%}), kein Einstieg")
             continue
         qty_coin = min(equity * RISK / dist, equity * MAX_LEV / sig["close"])
         margin_room = equity * MARGIN_CAP - own_margin
