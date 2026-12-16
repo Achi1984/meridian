@@ -4,7 +4,7 @@ on:
     - cron: '41 3 * * *'
   workflow_dispatch:
   pull_request:
-    paths: ['scripts/backtest/forward_tracker.py', '.github/workflows/forward-tracker.yml']
+    paths: ['scripts/backtest/forward_tracker.py', 'scripts/backtest/mtrend_forward.py', '.github/workflows/forward-tracker.yml']
 
 permissions:
   contents: read
@@ -28,6 +28,10 @@ jobs:
           python-version: '3.12'
       - name: Compute forward results
         run: cd scripts/backtest && python forward_tracker.py "$GITHUB_WORKSPACE/meridian-forward.json" > /dev/null && cat summary.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Compute MT multi-asset forward
+        run: |
+          pip install -q yfinance
+          cd scripts/backtest && rm -f summary.md && python mtrend_forward.py "$GITHUB_WORKSPACE/meridian-forward-mt.json" > /dev/null && cat summary.md >> "$GITHUB_STEP_SUMMARY"
       - name: Publish to paper-dashboard-data
         if: github.event_name != 'pull_request'
         env:
@@ -35,17 +39,21 @@ jobs:
         run: |
           set -euo pipefail
           branch=paper-dashboard-data
-          file=meridian-forward.json
+          for file in meridian-forward.json meridian-forward-mt.json; do
           api="repos/$GITHUB_REPOSITORY/contents/$file"
+          ok=0
           for attempt in 1 2 3 4 5; do
             sha=$(gh api "$api?ref=$branch" --jq .sha 2>/dev/null || true)
             jq -n --arg branch "$branch" --arg sha "$sha" --rawfile state "$file" \
               '{branch:$branch,message:"Update Meridian forward tracker",content:($state|@base64)} + (if $sha=="" then {} else {sha:$sha} end)' > update.json
-            if gh api -X PUT "$api" --input update.json >/dev/null; then exit 0; fi
+            if gh api -X PUT "$api" --input update.json >/dev/null; then ok=1; break; fi
             sleep $((2 ** attempt))
           done
-          exit 1
+          [ "$ok" = 1 ] || exit 1
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: meridian-forward
-          path: meridian-forward.json
+          path: |
+            meridian-forward.json
+            meridian-forward-mt.json
