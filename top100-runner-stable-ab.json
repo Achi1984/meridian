@@ -1,6 +1,6 @@
 {
   "startedAt": 1797012120369,
-  "asOf": 1797404844680,
+  "asOf": 1797405142578,
   "paperOnly": true,
   "initialCashUSDT": "1000",
   "slotsPerArm": 5,
@@ -45,42 +45,42 @@
       "marks": {
         "ASTER-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797404843354,
-          "ageMs": 1326,
+          "quoteAt": 1797405141454,
+          "ageMs": 1124,
           "reason": null,
-          "netUSDT": "100.0122400692"
+          "netUSDT": "100.347159987"
         },
         "CC-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797404843653,
-          "ageMs": 1027,
+          "quoteAt": 1797405141703,
+          "ageMs": 875,
           "reason": null,
-          "netUSDT": "100.013905831"
+          "netUSDT": "99.9945565072"
         },
         "SKY-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797404843953,
-          "ageMs": 727,
+          "quoteAt": 1797405141953,
+          "ageMs": 625,
           "reason": null,
-          "netUSDT": "97.855069656"
+          "netUSDT": "97.903364872"
         },
         "TAO-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797404844251,
-          "ageMs": 429,
+          "quoteAt": 1797405142201,
+          "ageMs": 377,
           "reason": null,
-          "netUSDT": "103.5607525218"
+          "netUSDT": "103.9515206194"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "1.446595978",
-      "liquidationEquityUSDT": "998.5430275622552",
+      "unrealizedUSDT": "2.2012298856",
+      "liquidationEquityUSDT": "999.2976614698552",
       "closed": 10,
       "open": 4,
-      "netUSDT": "-1.4569724377448",
+      "netUSDT": "-0.7023385301448",
       "bestAsset": "pi-network",
-      "netExBestAssetUSDT": "-8.0374757679048",
+      "netExBestAssetUSDT": "-7.2828418603048",
       "observedMaxDrawdownUSDT": "26.9431803139348",
       "missingValuations": 2
     },
@@ -90,49 +90,49 @@
       "marks": {
         "ASTER-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797404843354,
-          "ageMs": 1326,
+          "quoteAt": 1797405141454,
+          "ageMs": 1124,
           "reason": null,
-          "netUSDT": "100.0122400692"
+          "netUSDT": "100.347159987"
         },
         "CC-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797404843653,
-          "ageMs": 1027,
+          "quoteAt": 1797405141703,
+          "ageMs": 875,
           "reason": null,
-          "netUSDT": "100.013905831"
+          "netUSDT": "99.9945565072"
         },
         "SKY-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797404843953,
-          "ageMs": 727,
+          "quoteAt": 1797405141953,
+          "ageMs": 625,
           "reason": null,
-          "netUSDT": "97.855069656"
+          "netUSDT": "97.903364872"
         },
         "TAO-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797404844251,
-          "ageMs": 429,
+          "quoteAt": 1797405142201,
+          "ageMs": 377,
           "reason": null,
-          "netUSDT": "103.5607525218"
+          "netUSDT": "103.9515206194"
         },
         "XAUT-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797404844554,
-          "ageMs": 126,
+          "quoteAt": 1797405142454,
+          "ageMs": 124,
           "reason": null,
-          "netUSDT": "99.320512896"
+          "netUSDT": "99.225782736"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "0.768543874",
-      "liquidationEquityUSDT": "998.2546621464152",
+      "unrealizedUSDT": "1.4284476216",
+      "liquidationEquityUSDT": "998.9145658940152",
       "closed": 9,
       "open": 5,
-      "netUSDT": "-1.7453378535848",
+      "netUSDT": "-1.0854341059848",
       "bestAsset": "pi-network",
-      "netExBestAssetUSDT": "-8.3258411837448",
+      "netExBestAssetUSDT": "-7.6659374361448",
       "observedMaxDrawdownUSDT": "26.5495557972148",
       "missingValuations": 2
     }
@@ -170,21 +170,21 @@
       "costUSDT": "99.998565",
       "exitAt": null,
       "realizedNetUSDT": null,
-      "openNetUSDT": "-0.678052104",
+      "openNetUSDT": "-0.772782264",
       "status": "open",
       "markReason": null,
-      "markAt": 1797404844554
+      "markAt": 1797405142454
     }
   ],
   "realizedDeltaUSDT": "0.38968668816",
-  "markedDeltaUSDT": "-0.28836541584",
+  "markedDeltaUSDT": "-0.38309557584",
   "otherFilteredOnly": [],
   "attribution": {
     "replacementCount": 1,
     "closedReplacementCount": 0,
     "realizedReplacementNetUSDT": "0",
     "openReplacementCount": 1,
-    "openReplacementNetUSDT": "-0.678052104",
+    "openReplacementNetUSDT": "-0.772782264",
     "stableBaselineEntries": 1,
     "stableBaselineClosed": 1,
     "stableBaselineRealizedNetUSDT": "-0.38968668816",
@@ -192,5 +192,5 @@
     "otherFilteredOnlyCount": 0,
     "otherFilteredOnlyByReason": {}
   },
-  "sourceRevision": "ff58d8ea33de3f628cbb158822f79a488ad782b7"
+  "sourceRevision": "94ae7102de87ead023b864aa2c0b8dc7ead2d0f2"
 }
