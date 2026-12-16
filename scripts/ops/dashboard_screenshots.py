@@ -52,22 +52,19 @@ def shoot(browser, out, name, viewport, mobile):
     page.wait_for_selector("#app:not([hidden])", timeout=20000)
     page.wait_for_timeout(12000)
     page.screenshot(path=str(out / f"{name}-start.png"), full_page=False)
-    panel = page.locator("#paper-status-panel")
-    if panel.count():
-        panel.evaluate("el => el.open = true")
-        page.wait_for_timeout(1500)
-        panel.screenshot(path=str(out / f"{name}-laufstatus.png"))
-    page.screenshot(path=str(out / f"{name}-full.png"), full_page=True)
-    tabs = page.locator("[role=tab], nav button")
-    labels = [t.strip() for t in tabs.all_inner_texts()][:12]
-    (out / f"{name}-info.txt").write_text("tabs: " + " | ".join(labels) + "\nerrors:\n" + "\n".join(errors[:30]))
-    for i, label in enumerate(labels[:8]):
+    for tab in ("Command", "Depot", "Bots", "Strategien"):
         try:
-            tabs.nth(i).click(timeout=3000)
-            page.wait_for_timeout(2500)
-            page.screenshot(path=str(out / f"{name}-tab{i}.png"), full_page=not mobile)
-        except Exception as e:  # tab not clickable in this layout
-            errors.append(f"tab {label}: {e}")
+            page.get_by_role("button", name=tab, exact=False).first.click(timeout=4000)
+            page.wait_for_timeout(4000)
+            page.screenshot(path=str(out / f"{name}-{tab.lower()}.png"), full_page=True)
+            panel = page.locator("#paper-status-panel")
+            if tab == "Bots" and panel.count() and panel.is_visible():
+                panel.evaluate("el => el.open = true")
+                page.wait_for_timeout(2000)
+                panel.screenshot(path=str(out / f"{name}-laufstatus.png"))
+        except Exception as e:
+            errors.append(f"{tab}: {type(e).__name__}: {str(e)[:200]}")
+    (out / f"{name}-info.txt").write_text("errors:\n" + "\n".join(errors[:40]))
     ctx.close()
 
 
