@@ -445,12 +445,38 @@
         ]
       },
       "decisionAt": 1797317583.966025
+    },
+    "2026-12-16": {
+      "signal": {
+        "through": 1797379200,
+        "closes": [
+          45742.2,
+          44304.0
+        ],
+        "long": false
+      },
+      "context": {
+        "source": "Yahoo ETF adjusted closes",
+        "sessions": [
+          "2026-12-14",
+          "2026-12-15"
+        ],
+        "readings": {},
+        "errors": {
+          "SPY": "ValueError: duplicate or invalid close",
+          "GLD": "ValueError: duplicate or invalid close",
+          "SLV": "ValueError: duplicate or invalid close",
+          "UUP": "ValueError: duplicate or invalid close"
+        },
+        "allow": null
+      },
+      "decisionAt": 1797403261.528009
     }
   },
   "failures": [],
-  "lastCheckedAt": 1797331201.8186207,
+  "lastCheckedAt": 1797403261.5280116,
   "summary": {
-    "decisions": 7,
+    "decisions": 8,
     "closedBaseline": 3,
     "paired": 3,
     "closedContextUnknown": 0,
