@@ -1262,8 +1262,7 @@ export function createOkxOverview(fibonacci,archivedFib){
     section.dataset.riskLabel=title;
     riskCards.push(section);
     const inFocus=render===daytraderRows||render===compoundRows;
-    if(inFocus)archive.before(section);
-    else archivedModels.append(section);
+    archivedModels.append(section); // 16.12.: alte Paper-Bots ins Strategiearchiv (Christoph)
     let sibling, siblingRows;
     if(inFocus){
       sibling=document.createElement('details');

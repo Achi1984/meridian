@@ -1,5 +1,8 @@
 import {pionexReadEndpoints} from './helpers/pilot-log-fixture.mjs';
 import {swingCheckpointEndpoint} from './helpers/pilot-log-fixture.mjs';
+// Public, read-only demo files of the Command "Heute" card (paper-dashboard-data branch, no credentials).
+const todayEndpoints=['watchdog-status','okx-demo-d2','cubrik-demo-ledger','meridian-forward','meridian-forward-mt']
+  .map(name=>'https://api.github.com/repos/Achi1984/meridian/contents/'+name+'.json?ref=paper-dashboard-data');
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {existsSync} from 'node:fs';
@@ -75,7 +78,7 @@ test('real V11 status panel: mobile, keyboard, expiry and fail-closed lifecycle'
         assert.equal(state.open,true);
         assert.equal(state.overflow,false);
         assert.equal(state.panelOverflow,false);
-        assert.equal(state.requests.filter(url=>url!==swingCheckpointEndpoint&&!pionexReadEndpoints.includes(url)).length,1,'only central access verification and the public paper checkpoint');
+        assert.equal(state.requests.filter(url=>url!==swingCheckpointEndpoint&&!pionexReadEndpoints.includes(url)&&!todayEndpoints.includes(url)).length,1,'only central access verification and the public paper checkpoint');
         assert.equal(state.depot,'unavailable');
         const originalBots=state.bots;
 
@@ -188,7 +191,7 @@ test('real V11 status panel: mobile, keyboard, expiry and fail-closed lifecycle'
         await unlockAppThroughGate(call);
         state=await read();
         assert.equal(state.depot,'unavailable');assert.equal(state.bots,originalBots);
-        const privateRequests=state.requests.filter(url=>url!==swingCheckpointEndpoint&&!pionexReadEndpoints.includes(url));
+        const privateRequests=state.requests.filter(url=>url!==swingCheckpointEndpoint&&!pionexReadEndpoints.includes(url)&&!todayEndpoints.includes(url));
         assert.equal(privateRequests.length,3,'three gate verifications, no additional status reads');
         assert.ok(privateRequests.every(url=>url.includes('/api/private/portfolio-history?range=1w')));
         console.log('V11_AGENT_STATUS_SIZE '+JSON.stringify({width:size.width,overflow:state.overflow,statusRequests:0}));

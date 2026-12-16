@@ -1,4 +1,4 @@
-// "Heute · Demo-Strategien": one compact card at the top of Strategien.
+// "Heute · Demo-Strategien": compact card on Command and at the top of Strategien.
 // Reads only public paper-dashboard-data files; shows watchdog alarms first. No orders, no private data.
 import {read, raw, watchdogStatus, okxDemoD2Status, forwardTrackerStatus, cubrikDemoStatus, mtForwardStatus} from './paper-status.js?v=B20-M11-FIX11';
 
@@ -46,6 +46,17 @@ function render(card, model) {
   }
 }
 
+// Both cards share one read per file and 5 minutes (GitHub API rate limit).
+const cache = new Map();
+function cachedRead(file) {
+  const hit = cache.get(file);
+  if (hit && Date.now() - hit.at < 290000) return hit.promise;
+  const promise = read(raw(file), true);
+  cache.set(file, {at: Date.now(), promise});
+  promise.catch(() => cache.delete(file));
+  return promise;
+}
+
 function mount(viewId, anchor, id, caption) {
   const view = document.getElementById(viewId);
   if (!view || !anchor || document.getElementById(id)) return;
@@ -59,14 +70,17 @@ function mount(viewId, anchor, id, caption) {
   anchor.before(card);
   let last = 0;
   const refresh = async () => {
-    if (view.hidden || document.hidden || Date.now() - last < 300000) return;
+    // Nothing is read before the password gate is open.
+    if (document.getElementById('app')?.hidden || view.hidden || document.hidden || Date.now() - last < 300000) return;
     last = Date.now();
     const results = await Promise.all(FILES.map(async ([label, file, fn]) => {
-      try {return [label, fn(await read(raw(file), true))];} catch {return [label, fn(null)];}
+      try {return [label, fn(await cachedRead(file))];} catch {return [label, fn(null)];}
     }));
     render(card, todayModel(results));
   };
   new MutationObserver(() => refresh()).observe(view, {attributes: true, attributeFilter: ['hidden', 'class']});
+  const app = document.getElementById('app');
+  if (app) new MutationObserver(() => refresh()).observe(app, {attributes: true, attributeFilter: ['hidden']});
   document.addEventListener('visibilitychange', () => refresh());
   setInterval(() => refresh(), 60000);
   refresh();
@@ -76,6 +90,7 @@ if (typeof document !== 'undefined') {
   // Styles live here, not in index.html: test fixtures pin index.html line numbers.
   const style = document.createElement('style');
   style.textContent = '#paper-status-panel>summary output span{transform:none}' +
+    '#app #view-command.accounts-only>#meridian-today{display:block;order:1}' +
     '.meridian-today[data-tone=warn]{border-color:var(--reading-alert,#ffcc85)}' +
     '.meridian-today [data-today-head]{font-weight:600}' +
     '.meridian-today[data-tone=warn] [data-today-head],.meridian-today .today-alarm{color:var(--reading-alert,#ffcc85)}' +
@@ -83,8 +98,8 @@ if (typeof document !== 'undefined') {
     '.meridian-today [data-today-rows] p{margin:.35rem 0;font-size:.9rem;line-height:1.35}' +
     '.meridian-today span[data-tone=warn]{color:var(--reading-alert,#ffcc85)}';
   document.head.append(style);
-  // Command bleibt vorerst ohne diese Karte: der Browser-Sicherheitstest erlaubt dort nur die zentrale
-  // Zugriffsprüfung und den öffentlichen Paper-Checkpoint als Abrufe (test/v11-agent-status-chrome.test.js).
+  mount('view-command', document.getElementById('command-portfolio'), 'meridian-today',
+    'Nur Demo und Paper · Details unter Bots → Fokusstrategien · Laufstatus');
   // Strategien: aktive Demo-Strategien zuerst, vor den älteren Paper-Bots.
   mount('view-strategies', document.getElementById('strategy-load-status'), 'meridian-today-strategies',
     'Aktive Demo-Strategien · ältere Paper-Bots folgen darunter, veraltete Meldungen im Strategiearchiv');
