@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "protocol": "MERIDIAN_CROSS_MODEL_PROTOCOL.md",
-  "lead": "CHATGPT",
-  "subAgent": "CLAUDE",
+  "lead": "CLAUDE",
+  "subAgent": "GITHUB_AGENTS",
   "status": "HELD",
   "acquiredAtMainSha": "24ed4408eb66c92b651c7c2c292623808d46f4e9",
   "releasedAtMainSha": null,
@@ -16,5 +16,10 @@
     "RESEARCH_STAGE_TRANSITION"
   ],
   "subAgentMayPushMain": false,
-  "subAgentMayMerge": false
+  "subAgentMayMerge": false,
+  "implementer": "GITHUB_COPILOT_CODING_AGENT",
+  "reviewer": "CLAUDE_MAILBOX_REVIEW_ACTION (read-only)",
+  "previousLead": "CHATGPT",
+  "handoverReason": "ChatGPT steht nicht mehr zur Verfügung; Lead-Wechsel von Christoph am 2026-12-16 freigegeben (\"Ja du übernimmst lead\").",
+  "handoverAt": "2026-12-16"
 }
