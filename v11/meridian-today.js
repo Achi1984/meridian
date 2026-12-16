@@ -1,4 +1,4 @@
-// "Heute · Demo-Strategien": one compact card at the top of Command.
+// "Heute · Demo-Strategien": one compact card at the top of Strategien.
 // Reads only public paper-dashboard-data files; shows watchdog alarms first. No orders, no private data.
 import {read, raw, watchdogStatus, okxDemoD2Status, forwardTrackerStatus, cubrikDemoStatus, mtForwardStatus} from './paper-status.js?v=B20-M11-FIX11';
 
@@ -73,8 +73,8 @@ function mount(viewId, anchor, id, caption) {
 }
 
 if (typeof document !== 'undefined') {
-  mount('view-command', document.getElementById('command-portfolio'), 'meridian-today',
-    'Nur Demo und Paper · Details unter Bots → Fokusstrategien · Laufstatus');
+  // Command bleibt vorerst ohne diese Karte: der Browser-Sicherheitstest erlaubt dort nur die zentrale
+  // Zugriffsprüfung und den öffentlichen Paper-Checkpoint als Abrufe (test/v11-agent-status-chrome.test.js).
   // Strategien: aktive Demo-Strategien zuerst, vor den älteren Paper-Bots.
   mount('view-strategies', document.getElementById('strategy-load-status'), 'meridian-today-strategies',
     'Aktive Demo-Strategien · ältere Paper-Bots folgen darunter, veraltete Meldungen im Strategiearchiv');
