@@ -1,0 +1,36 @@
+name: Meridian Not-Aus (demo)
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'NOTAUS eintippen, um alle OKX-Demo-Positionen von D2 zu schließen und den Executor zu stoppen'
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  kill:
+    if: inputs.confirm == 'NOTAUS'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Stop the scheduled executor first
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/d2-okx-demo.yml/disable"
+      - name: Close all D2 demo positions
+        env:
+          MODE: kill
+          OKX_DEMO_API_KEY: ${{ secrets.OKX_DEMO_API_KEY }}
+          OKX_DEMO_SECRET_KEY: ${{ secrets.OKX_DEMO_SECRET_KEY }}
+          OKX_DEMO_PASSPHRASE: ${{ secrets.OKX_DEMO_PASSPHRASE }}
+        run: python3 scripts/research/d2_okx_demo_executor.py kill-report.json | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Reminder for cubrik
+        run: echo "cubrik-Agents separat pausieren lassen (Claude, pause_all_agents)." >> "$GITHUB_STEP_SUMMARY"
