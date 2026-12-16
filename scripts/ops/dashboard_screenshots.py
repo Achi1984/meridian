@@ -27,8 +27,13 @@ def serve():
     return httpd
 
 
+ALLOWED = ("http://127.0.0.1:8765/", "https://api.github.com/", "https://raw.githubusercontent.com/")
+SEEN = set()
+
+
 def route(r):
     url = r.request.url
+    SEEN.add(url.split("/")[2] if "://" in url else url)
     if PRIVATE in url:
         if "portfolio-history" in url:
             return r.fulfill(status=200, content_type="application/json", body='{"points":[]}')
@@ -36,16 +41,18 @@ def route(r):
     if url.startswith("https://api.github.com/") and TOKEN:
         headers = dict(r.request.headers, authorization="Bearer " + TOKEN)
         return r.continue_(headers=headers)
-    return r.continue_()
+    if url.startswith(ALLOWED):
+        return r.continue_()
+    return r.abort()  # allowlist: every other host is blocked
 
 
 def shoot(browser, out, name, viewport, mobile):
     ctx = browser.new_context(viewport=viewport, is_mobile=mobile, device_scale_factor=2 if mobile else 1,
-                              locale="de-AT", timezone_id="Europe/Vienna")
+                              locale="de-AT", timezone_id="Europe/Vienna", service_workers="block")
+    ctx.route("**/*", route)
     page = ctx.new_page()
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.route("**/*", route)
     page.goto("http://127.0.0.1:8765/v11/index.html", wait_until="domcontentloaded")
     page.fill("#app-access-password", "screenshot-test")
     page.press("#app-access-password", "Enter")
@@ -80,6 +87,7 @@ def main(out_dir):
             browser.close()
     finally:
         httpd.shutdown()
+    (out / "hosts.txt").write_text("\n".join(sorted(SEEN)))
 
 
 if __name__ == "__main__":
