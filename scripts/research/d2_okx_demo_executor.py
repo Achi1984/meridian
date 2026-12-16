@@ -20,7 +20,7 @@ from decimal import ROUND_DOWN, Decimal
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from okx_demo_preflight import HOST, NAMES, PreflightError, VenueError, get, request  # noqa: E402
+from okx_demo_preflight import NAMES, PreflightError, VenueError, get, request  # noqa: E402
 
 COINS = ("BTC", "ETH", "SOL", "XRP", "DOGE", "AVAX")
 RISK, MAX_LEV, MARGIN_CAP = Decimal("0.006"), Decimal("2"), Decimal("0.20")
@@ -32,14 +32,26 @@ def post(path, credentials, body):
     return request("POST", path, credentials, json.dumps(body, separators=(",", ":")))
 
 
-def instruments(credentials):
+def prefix(coin):
+    return coin + "-USD_UM_XPERP"
+
+
+def instruments(credentials, notes):
     rows = get("/api/v5/account/instruments", credentials, instType="FUTURES")
     found = {}
     for coin in COINS:
-        cands = [r for r in rows if r["instId"].startswith(coin + "-USD_UM_XPERP") and r.get("state") == "live"]
-        if cands:
-            found[coin] = sorted(cands, key=lambda r: r["instId"])[0]
+        cands = [r for r in rows if r["instId"].startswith(prefix(coin)) and r.get("state") == "live"]
+        good = [r for r in cands if r.get("ctType") == "linear" and r.get("settleCcy") == "USDC"
+                and r.get("ctValCcy") == coin]
+        if cands and not good:
+            notes.append(f"{coin}: X-Perp mit unerwarteten Kontraktdaten, nicht gehandelt")
+        if good:
+            found[coin] = sorted(good, key=lambda r: r["instId"])[0]
     return found
+
+
+def coin_of(inst_id):
+    return next((c for c in COINS if inst_id.startswith(prefix(c))), None)
 
 
 def closed_daily(credentials, coin):
@@ -78,26 +90,38 @@ def main(out):
     credentials = tuple(os.environ.get(n, "") for n in NAMES)
     if not all(credentials):
         sys.exit("Demo configuration missing")
-    if HOST != "eea.okx.com":
-        sys.exit("unexpected host")
     report = {"asOf": datetime.now(timezone.utc).isoformat(timespec="seconds"), "id": "MERIDIAN-D2-OKX-DEMO",
-              "mode": mode, "venue": "OKX EEA demo (x-simulated-trading)", "actions": [], "notes": [], "positions": []}
+              "mode": mode, "venue": "OKX EEA demo (x-simulated-trading)", "actions": [], "notes": [],
+              "errors": [], "positions": []}
+    try:
+        run(mode, credentials, report)
+    except PreflightError as error:
+        report["errors"].append(str(error))
+    finally:
+        with open(out, "w") as f:
+            json.dump(report, f, indent=1, default=str)
+        print(json.dumps(report, indent=1, default=str))
+    if report["errors"] or any(a.get("error") for a in report["actions"]):
+        sys.exit(1)
+
+
+def run(mode, credentials, report):
+    # The demo-only guarantee lives in okx_demo_preflight.request: fixed host eea.okx.com and
+    # the x-simulated-trading header on every call. Live keys are rejected by OKX on that header.
     cfg = get("/api/v5/account/config", credentials)[0]
     perms = set(cfg["perm"].split(","))
-    if "withdraw" in perms:
-        sys.exit("refusing: key has withdraw permission")
+    if "withdraw" in perms or "trade" not in perms:
+        raise PreflightError("demo key must have trade permission and no withdraw permission")
+    if cfg.get("posMode") != "net_mode":
+        raise PreflightError("expects net position mode")
     bal = get("/api/v5/account/balance", credentials)[0]
     equity = Decimal(bal.get("totalEq") or "0")
     report["equityUsd"] = str(equity)
-    inst = instruments(credentials)
-    report["instruments"] = {c: r["instId"] for c, r in inst.items()}
-    missing = [c for c in COINS if c not in inst]
-    if missing:
-        report["notes"].append("keine X-Perp im Demo-Konto: " + ", ".join(missing))
-    positions = {r["instId"]: r for r in get("/api/v5/account/positions", credentials, instType="FUTURES")
-                 if Decimal(r.get("pos") or "0") != 0}
-    own_margin = sum(Decimal(r.get("imr") or r.get("margin") or "0") for i, r in positions.items()
-                     if i in report["instruments"].values())
+    positions = [r for r in get("/api/v5/account/positions", credentials, instType="FUTURES")
+                 if Decimal(r.get("pos") or "0") != 0 and coin_of(r["instId"])]
+    for r in positions:
+        report["positions"].append({"coin": coin_of(r["instId"]), "instId": r["instId"], "pos": r["pos"],
+                                    "avgPx": r.get("avgPx"), "upl": r.get("upl")})
     day = datetime.now(timezone.utc).strftime("%Y%m%d")
 
     def act(kind, coin, body):
@@ -112,60 +136,83 @@ def main(out):
                 entry.update(sent=False, error=str(e))
         report["actions"].append(entry)
 
-    for coin, row in inst.items():
-        iid = row["instId"]
-        ct_val, lot, min_sz = Decimal(row["ctVal"]), Decimal(row["lotSz"]), Decimal(row["minSz"])
-        pos = positions.get(iid)
-        size = Decimal(pos["pos"]) if pos else Decimal(0)
-        if pos:
-            report["positions"].append({"coin": coin, "instId": iid, "pos": str(size), "avgPx": pos.get("avgPx"),
-                                        "upl": pos.get("upl")})
-        if mode == "kill":
-            if size:
-                act("kill-close", coin, {"instId": iid, "tdMode": pos.get("mgnMode", "cross"), "side": "sell" if size > 0 else "buy",
-                                         "ordType": "market", "sz": str(abs(size)), "reduceOnly": True,
-                                         "clOrdId": f"{TAG}{coin}{day}K"})
-            continue
-        sig = signal(closed_daily(credentials, coin))
-        if not sig:
-            report["notes"].append(f"{coin}: zu wenige geschlossene Tageskerzen")
-            continue
-        if size > 0 and sig["exitLong"] or size < 0 and sig["exitShort"]:
-            act("exit", coin, {"instId": iid, "tdMode": pos.get("mgnMode", "cross"), "side": "sell" if size > 0 else "buy",
-                               "ordType": "market", "sz": str(abs(size)), "reduceOnly": True,
-                               "clOrdId": f"{TAG}{coin}{day}X"})
-            continue
-        if size or not (sig["long"] or sig["short"]):
-            continue
-        side = 1 if sig["long"] else -1
-        stop = sig["close"] - side * ATR_MULT * sig["atr"]
-        dist = abs(sig["close"] - stop)
-        if equity <= 0 or not (Decimal("0.01") <= dist / sig["close"] <= Decimal("0.40")):
-            report["notes"].append(f"{coin}: Stop-Abstand unplausibel ({dist / sig['close']:.2%}), kein Einstieg")
-            continue
-        qty_coin = min(equity * RISK / dist, equity * MAX_LEV / sig["close"])
-        margin_room = equity * MARGIN_CAP - own_margin
-        qty_coin = min(qty_coin, max(Decimal(0), margin_room) * MAX_LEV / sig["close"])
-        contracts = round_down(qty_coin / ct_val, lot)
-        if contracts < min_sz:
-            report["notes"].append(f"{coin}: Größe unter Mindestmenge oder Margin-Limit erreicht")
-            continue
-        own_margin += contracts * ct_val * sig["close"] / MAX_LEV
-        act("entry", coin, {"instId": iid, "tdMode": "cross", "side": "buy" if side > 0 else "sell",
-                            "ordType": "market", "sz": str(contracts), "clOrdId": f"{TAG}{coin}{day}E",
-                            "attachAlgoOrds": [{"slTriggerPx": str(stop.quantize(Decimal("0.00001"))),
-                                                "slOrdPx": "-1", "slTriggerPxType": "last"}]})
-        report["notes"].append(f"{coin}: Signal {'Long' if side > 0 else 'Short'} am {sig['day']}, "
-                               f"Schluss {sig['close']}, Stop {stop.quantize(Decimal('0.0001'))}")
-    with open(out, "w") as f:
-        json.dump(report, f, indent=1, default=str)
-    print(json.dumps(report, indent=1, default=str))
-    if any(a.get("error") for a in report["actions"]):
-        sys.exit(1)
+    def close(kind, coin, r, suffix):
+        size = Decimal(r["pos"])
+        act(kind, coin, {"instId": r["instId"], "tdMode": r.get("mgnMode", "cross"),
+                         "side": "sell" if size > 0 else "buy", "ordType": "market", "sz": str(abs(size)),
+                         "reduceOnly": True, "clOrdId": f"{TAG}{coin}{day}{suffix}"})
+
+    if mode == "kill":
+        # every managed X-Perp position, whatever contract or state; then cancel their pending algo orders
+        for r in positions:
+            close("kill-close", coin_of(r["instId"]), r, "K")
+        algos = [a for a in get("/api/v5/trade/orders-algo-pending", credentials, ordType="conditional")
+                 if coin_of(a.get("instId", ""))]
+        if algos and mode != "dry":
+            post("/api/v5/trade/cancel-algos", credentials,
+                 [{"algoId": a["algoId"], "instId": a["instId"]} for a in algos])
+        report["notes"].append(f"Not-Aus: {len(positions)} Position(en) geschlossen, {len(algos)} Stop-Order(s) storniert")
+        left = [r for r in get("/api/v5/account/positions", credentials, instType="FUTURES")
+                if Decimal(r.get("pos") or "0") != 0 and coin_of(r["instId"])]
+        report["notes"].append(f"Nach dem Not-Aus offene D2-Positionen: {len(left)}")
+        return
+
+    inst = instruments(credentials, report["notes"])
+    report["instruments"] = {c: r["instId"] for c, r in inst.items()}
+    missing = [c for c in COINS if c not in inst]
+    if missing:
+        report["notes"].append("keine X-Perp im Demo-Konto: " + ", ".join(missing))
+    by_coin = {}
+    for r in positions:
+        by_coin.setdefault(coin_of(r["instId"]), []).append(r)
+    own_margin = sum(Decimal(r.get("imr") or r.get("margin") or "0") for r in positions)
+
+    for coin in COINS:
+        try:
+            sig = signal(closed_daily(credentials, coin))
+            if not sig:
+                report["notes"].append(f"{coin}: zu wenige geschlossene Tageskerzen")
+                continue
+            held = by_coin.get(coin, [])
+            exited = False
+            for r in held:  # exits also cover positions in older or non-selected contracts
+                size = Decimal(r["pos"])
+                if size > 0 and sig["exitLong"] or size < 0 and sig["exitShort"]:
+                    close("exit", coin, r, "X")
+                    exited = True
+            if held or exited or coin not in inst or not (sig["long"] or sig["short"]):
+                continue
+            row = inst[coin]
+            iid = row["instId"]
+            ct_val, lot, min_sz = Decimal(row["ctVal"]), Decimal(row["lotSz"]), Decimal(row["minSz"])
+            cid = f"{TAG}{coin}{day}E"
+            history = get("/api/v5/trade/orders-history", credentials, instType="FUTURES", instId=iid, limit="100")
+            if any(o.get("clOrdId") == cid for o in history):
+                report["notes"].append(f"{coin}: heute bereits eingestiegen, kein zweiter Einstieg")
+                continue
+            side = 1 if sig["long"] else -1
+            stop = sig["close"] - side * ATR_MULT * sig["atr"]
+            dist = abs(sig["close"] - stop)
+            if equity <= 0 or not (Decimal("0.01") <= dist / sig["close"] <= Decimal("0.40")):
+                report["notes"].append(f"{coin}: Stop-Abstand unplausibel ({dist / sig['close']:.2%}), kein Einstieg")
+                continue
+            qty_coin = min(equity * RISK / dist, equity * MAX_LEV / sig["close"])
+            margin_room = equity * MARGIN_CAP - own_margin
+            qty_coin = min(qty_coin, max(Decimal(0), margin_room) * MAX_LEV / sig["close"])
+            contracts = round_down(qty_coin / ct_val, lot)
+            if contracts < min_sz:
+                report["notes"].append(f"{coin}: Größe unter Mindestmenge oder Margin-Limit erreicht")
+                continue
+            own_margin += contracts * ct_val * sig["close"] / MAX_LEV
+            act("entry", coin, {"instId": iid, "tdMode": "cross", "side": "buy" if side > 0 else "sell",
+                                "ordType": "market", "sz": str(contracts), "clOrdId": cid,
+                                "attachAlgoOrds": [{"slTriggerPx": str(stop.quantize(Decimal("0.00001"))),
+                                                    "slOrdPx": "-1", "slTriggerPxType": "index"}]})
+            report["notes"].append(f"{coin}: Signal {'Long' if side > 0 else 'Short'} am {sig['day']}, "
+                                   f"Schluss {sig['close']}, Stop {stop.quantize(Decimal('0.0001'))}")
+        except PreflightError as error:
+            report["errors"].append(f"{coin}: {error}")
 
 
 if __name__ == "__main__":
-    try:
-        main(sys.argv[1] if len(sys.argv) > 1 else "okx-demo-d2.json")
-    except PreflightError as error:
-        sys.exit("Executor stopped: " + str(error))
+    main(sys.argv[1] if len(sys.argv) > 1 else "okx-demo-d2.json")

@@ -24,7 +24,15 @@ jobs:
       - name: Stop the scheduled executor first
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/d2-okx-demo.yml/disable"
+        run: |
+          set -euo pipefail
+          gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/d2-okx-demo.yml/disable"
+          for status in in_progress queued; do
+            for id in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/d2-okx-demo.yml/runs?status=$status" --jq '.workflow_runs[].id'); do
+              gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$id/cancel" || true
+            done
+          done
+          sleep 20
       - name: Close all D2 demo positions
         env:
           MODE: kill
