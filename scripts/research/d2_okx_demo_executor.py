@@ -134,6 +134,7 @@ def run(mode, credentials, report):
         report["positions"].append({"coin": coin_of(r["instId"]), "instId": r["instId"], "pos": r["pos"],
                                     "avgPx": r.get("avgPx"), "upl": r.get("upl")})
     day = datetime.now(timezone.utc).strftime("%Y%m%d")
+    hhmm = datetime.now(timezone.utc).strftime("%H%M")
 
     def act(kind, coin, body):
         entry = {"coin": coin, "kind": kind, "body": body}
@@ -143,7 +144,7 @@ def run(mode, credentials, report):
             try:
                 res = post("/api/v5/trade/order", credentials, body)
                 entry.update(sent=True, ordId=res[0].get("ordId"), sCode=res[0].get("sCode"))
-            except (PreflightError, OSError) as e:
+            except (PreflightError, OSError, KeyError, IndexError) as e:
                 entry.update(sent=False, error=f"{type(e).__name__}: {e}")
         report["actions"].append(entry)
 
@@ -156,25 +157,32 @@ def run(mode, credentials, report):
     if mode == "kill":
         # every managed X-Perp position, whatever contract or state; then cancel their pending algo orders
         for r in positions:
-            close("kill-close", coin_of(r["instId"]), r, "K")
-        algos = []
-        try:
-            algos = [a for a in get("/api/v5/trade/orders-algo-pending", credentials, ordType="conditional")
-                     if coin_of(a.get("instId", ""))]
-            for i in range(0, len(algos), 10):
-                post("/api/v5/trade/cancel-algos", credentials,
-                     [{"algoId": a["algoId"], "instId": a["instId"]} for a in algos[i:i + 10]])
-        except (PreflightError, OSError) as e:
-            report["errors"].append(f"Stop-Orders stornieren: {type(e).__name__}: {e}")
-        report["notes"].append(f"Not-Aus: {len(positions)} Schließ-Order(s) gesendet, {len(algos)} Stop-Order(s) gefunden")
+            close("kill-close", coin_of(r["instId"]), r, "K" + hhmm)
+        sent = sum(1 for a in report["actions"] if a.get("sent"))
+        report["notes"].append(f"Not-Aus: {sent} von {len(positions)} Schließ-Order(s) angenommen")
+        left = None
         try:
             left = [r for r in get("/api/v5/account/positions", credentials, instType="FUTURES")
                     if Decimal(r.get("pos") or "0") != 0 and coin_of(r["instId"])]
             report["notes"].append(f"Nach dem Not-Aus offene D2-Positionen: {len(left)}")
             if left:
                 report["errors"].append("Not-Aus unvollständig: offene Positionen " + ", ".join(r["instId"] for r in left))
-        except (PreflightError, OSError) as e:
+        except (PreflightError, OSError, KeyError) as e:
             report["errors"].append(f"Positionen nach Not-Aus nicht lesbar: {type(e).__name__}: {e}")
+        if left is None:
+            report["notes"].append("Stop-Orders bleiben stehen, weil der Positionsstand unklar ist")
+            return
+        still_open = {r["instId"] for r in left}
+        try:
+            # only cancel stops of contracts that are flat now; an open position keeps its stop
+            algos = [a for a in get("/api/v5/trade/orders-algo-pending", credentials, ordType="conditional")
+                     if coin_of(a.get("instId", "")) and a["instId"] not in still_open]
+            for i in range(0, len(algos), 10):
+                post("/api/v5/trade/cancel-algos", credentials,
+                     [{"algoId": a["algoId"], "instId": a["instId"]} for a in algos[i:i + 10]])
+            report["notes"].append(f"{len(algos)} verwaiste Stop-Order(s) storniert, Stops offener Positionen bleiben")
+        except (PreflightError, OSError, KeyError) as e:
+            report["errors"].append(f"Stop-Orders stornieren: {type(e).__name__}: {e}")
         return
 
     inst = instruments(credentials, report["notes"])
