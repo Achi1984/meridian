@@ -73,6 +73,16 @@ function mount(viewId, anchor, id, caption) {
 }
 
 if (typeof document !== 'undefined') {
+  // Styles live here, not in index.html: test fixtures pin index.html line numbers.
+  const style = document.createElement('style');
+  style.textContent = '#paper-status-panel>summary output span{transform:none}' +
+    '.meridian-today[data-tone=warn]{border-color:var(--reading-alert,#ffcc85)}' +
+    '.meridian-today [data-today-head]{font-weight:600}' +
+    '.meridian-today[data-tone=warn] [data-today-head],.meridian-today .today-alarm{color:var(--reading-alert,#ffcc85)}' +
+    '.meridian-today[data-tone=on] [data-today-head]{color:var(--reading-positive,#83ddb3)}' +
+    '.meridian-today [data-today-rows] p{margin:.35rem 0;font-size:.9rem;line-height:1.35}' +
+    '.meridian-today span[data-tone=warn]{color:var(--reading-alert,#ffcc85)}';
+  document.head.append(style);
   // Command bleibt vorerst ohne diese Karte: der Browser-Sicherheitstest erlaubt dort nur die zentrale
   // Zugriffsprüfung und den öffentlichen Paper-Checkpoint als Abrufe (test/v11-agent-status-chrome.test.js).
   // Strategien: aktive Demo-Strategien zuerst, vor den älteren Paper-Bots.
