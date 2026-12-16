@@ -294,8 +294,10 @@ export function forwardTrackerStatus(r, now = Date.now()) {
   if (!Number.isFinite(stamp) || stamp > now + 60000 || !r.variants || typeof r.variants !== 'object') return uncertain;
   const lines = [];
   for (const [key, v] of Object.entries(r.variants)) {
-    if (!v || !Number.isInteger(v.closedTrades) || !Number.isFinite(v.avgRealizedPct) || typeof v.coins !== 'object') return uncertain;
-    const open = Object.entries(v.coins).filter(([, c]) => c && c.open).map(([c, x]) => c + ' ' + (x.open.side === 'long' ? 'Long' : 'Short'));
+    if (!v || !Number.isInteger(v.closedTrades) || !Number.isFinite(v.avgRealizedPct) || !v.coins || typeof v.coins !== 'object') return uncertain;
+    const opened = Object.entries(v.coins).filter(([, c]) => c && c.open);
+    if (opened.some(([, x]) => x.open.side !== 'long' && x.open.side !== 'short')) return uncertain;
+    const open = opened.map(([c, x]) => c + ' ' + (x.open.side === 'long' ? 'Long' : 'Short'));
     lines.push(key + ' (' + v.label + '): ' + v.closedTrades + ' abgeschl. Trades · Ø realisiert ' + pct(v.avgRealizedPct) +
       ' · offen: ' + (open.length ? open.join(', ') : 'keine'));
   }
@@ -309,9 +311,10 @@ export function forwardTrackerStatus(r, now = Date.now()) {
 // Daily read-only watchdog comparing cubrik demo agents with their rules (scheduled task, 05:07 Vienna).
 export function watchdogStatus(r, now = Date.now()) {
   const stamp = typeof r?.asOf === 'number' ? r.asOf : Date.parse(r?.asOf);
-  if (!Number.isFinite(stamp) || stamp > now + 60000 || typeof r.ok !== 'boolean') return uncertain;
-  const alarms = Array.isArray(r.alarms) ? r.alarms.map(String) : [];
-  const positions = Array.isArray(r.positions) ? r.positions.length : 0;
+  if (!Number.isFinite(stamp) || stamp < 1e12 || stamp > now + 60000 || typeof r.ok !== 'boolean' ||
+      !Array.isArray(r.alarms) || !Array.isArray(r.positions)) return uncertain;
+  const alarms = r.alarms.map(String);
+  const positions = r.positions.length;
   const lines = [...alarms, ...(Array.isArray(r.notes) ? r.notes.map(String) : [])];
   lines.push('Prüft Stops, Märkte, Hebel, Margin-Limits und Signale · meldet nur, ändert nichts');
   if (now - stamp > 2 * DAY) return ['warn', 'Stand veraltet', 'Letzter Wächter-Lauf', stamp, lines];

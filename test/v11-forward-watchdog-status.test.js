@@ -22,6 +22,10 @@ test('forward tracker status', () => {
   assert.equal(forwardTrackerStatus(fwd, NOW + 4 * 86400000)[1], 'Stand veraltet');
   assert.equal(forwardTrackerStatus(null, NOW)[0], 'unknown');
   assert.equal(forwardTrackerStatus({...fwd, variants: {D2: {closedTrades: 'x'}}}, NOW)[0], 'unknown');
+  assert.equal(forwardTrackerStatus({...fwd, variants: {D2: {...fwd.variants.D2, coins: null}}}, NOW)[0], 'unknown');
+  assert.equal(forwardTrackerStatus({...fwd, variants: {D2: {...fwd.variants.D2, coins: {SOL: {open: true}}}}}, NOW)[0], 'unknown');
+  assert.equal(forwardTrackerStatus({...fwd, variants: {D2: {...fwd.variants.D2, avgRealizedPct: null}}}, NOW)[0], 'unknown');
+  assert.equal(forwardTrackerStatus({...fwd, asOf: new Date(NOW + 120000).toISOString()}, NOW)[0], 'unknown');
 });
 
 test('watchdog status', () => {
@@ -33,4 +37,8 @@ test('watchdog status', () => {
   assert.equal(b[4][0], 'SOL Short ohne Stop');
   assert.equal(watchdogStatus(ok, NOW + 3 * 86400000)[1], 'Stand veraltet');
   assert.equal(watchdogStatus({asOf: 'x', ok: true}, NOW)[0], 'unknown');
+  assert.equal(watchdogStatus({...ok, alarms: 'SOL ohne Stop'}, NOW)[0], 'unknown');
+  assert.equal(watchdogStatus({...ok, positions: undefined}, NOW)[0], 'unknown');
+  assert.equal(watchdogStatus({...ok, asOf: Math.floor(NOW / 1000)}, NOW)[0], 'unknown');
+  assert.equal(watchdogStatus({...ok, asOf: NOW - 3600000}, NOW)[1], 'OK');
 });
