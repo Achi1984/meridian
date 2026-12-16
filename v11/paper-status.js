@@ -286,7 +286,48 @@ export function cubrikDemoStatus(r, now = Date.now()) {
   return ['on', 'Aktiv', head, stamp, lines];
 }
 
+const pct = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(2).replace('.', ',') + ' %';
+
+// Forward tracker for pre-registered candidates D2/D3/D2-OI (issue #2105, forward-tracker.yml, daily).
+export function forwardTrackerStatus(r, now = Date.now()) {
+  const stamp = Date.parse(r?.asOf);
+  if (!Number.isFinite(stamp) || stamp > now + 60000 || !r.variants || typeof r.variants !== 'object') return uncertain;
+  const lines = [];
+  for (const [key, v] of Object.entries(r.variants)) {
+    if (!v || !Number.isInteger(v.closedTrades) || !Number.isFinite(v.avgRealizedPct) || typeof v.coins !== 'object') return uncertain;
+    const open = Object.entries(v.coins).filter(([, c]) => c && c.open).map(([c, x]) => c + ' ' + (x.open.side === 'long' ? 'Long' : 'Short'));
+    lines.push(key + ' (' + v.label + '): ' + v.closedTrades + ' abgeschl. Trades · Ø realisiert ' + pct(v.avgRealizedPct) +
+      ' · offen: ' + (open.length ? open.join(', ') : 'keine'));
+  }
+  if (!lines.length) return uncertain;
+  lines.push('Nur Einstiege ab ' + r.forwardStart + ' · ohne Funding · Bewertung 15.02.2027 · reine Recherche, keine Orders');
+  const head = lines[0].split(' · offen')[0];
+  if (now - stamp > 3 * DAY) return ['warn', 'Stand veraltet', head, stamp, lines];
+  return ['on', 'Aktiv', head, stamp, lines];
+}
+
+// Daily read-only watchdog comparing cubrik demo agents with their rules (scheduled task, 05:07 Vienna).
+export function watchdogStatus(r, now = Date.now()) {
+  const stamp = typeof r?.asOf === 'number' ? r.asOf : Date.parse(r?.asOf);
+  if (!Number.isFinite(stamp) || stamp > now + 60000 || typeof r.ok !== 'boolean') return uncertain;
+  const alarms = Array.isArray(r.alarms) ? r.alarms.map(String) : [];
+  const positions = Array.isArray(r.positions) ? r.positions.length : 0;
+  const lines = [...alarms, ...(Array.isArray(r.notes) ? r.notes.map(String) : [])];
+  lines.push('Prüft Stops, Märkte, Hebel, Margin-Limits und Signale · meldet nur, ändert nichts');
+  if (now - stamp > 2 * DAY) return ['warn', 'Stand veraltet', 'Letzter Wächter-Lauf', stamp, lines];
+  if (!r.ok || alarms.length) return ['warn', 'Alarm', alarms.length + ' Alarm(e) · ' + positions + ' Positionen', stamp, lines];
+  return ['on', 'OK', 'Keine Alarme · ' + positions + ' Positionen mit Stop', stamp, lines];
+}
+
 const sources = [
+  ['Meridian Wächter · cubrik Demo',async()=>{
+    try {return watchdogStatus(await read(raw('watchdog-status.json'),true));}
+    catch {return watchdogStatus(null);}
+  }],
+  ['Forward-Tracker D2 · D3 · D2-OI',async()=>{
+    try {return forwardTrackerStatus(await read(raw('meridian-forward.json'),true));}
+    catch {return forwardTrackerStatus(null);}
+  }],
   ['Meridian Aurum · cubrik Demo',async()=>{
     try {return cubrikDemoStatus(await read(raw('cubrik-demo-ledger.json'),true));}
     catch {return cubrikDemoStatus(null);}
