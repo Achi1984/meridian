@@ -46,30 +46,36 @@ function render(card, model) {
   }
 }
 
+function mount(viewId, anchor, id, caption) {
+  const view = document.getElementById(viewId);
+  if (!view || !anchor || document.getElementById(id)) return;
+  const card = document.createElement('section');
+  card.className = 'card meridian-today';
+  card.id = id;
+  card.setAttribute('aria-label', 'Heute');
+  card.innerHTML = '<div class="card-head"><span class="card-kicker">HEUTE · DEMO-STRATEGIEN</span>' +
+    '<span class="state-label" data-today-head>Wird geladen …</span></div><div data-today-rows></div>' +
+    '<p class="caption">' + caption + '</p>';
+  anchor.before(card);
+  let last = 0;
+  const refresh = async () => {
+    if (view.hidden || document.hidden || Date.now() - last < 300000) return;
+    last = Date.now();
+    const results = await Promise.all(FILES.map(async ([label, file, fn]) => {
+      try {return [label, fn(await read(raw(file), true))];} catch {return [label, fn(null)];}
+    }));
+    render(card, todayModel(results));
+  };
+  new MutationObserver(() => refresh()).observe(view, {attributes: true, attributeFilter: ['hidden', 'class']});
+  document.addEventListener('visibilitychange', () => refresh());
+  setInterval(() => refresh(), 60000);
+  refresh();
+}
+
 if (typeof document !== 'undefined') {
-  const view = document.getElementById('view-command');
-  const anchor = document.getElementById('command-portfolio');
-  if (view && anchor && !document.getElementById('meridian-today')) {
-    const card = document.createElement('section');
-    card.className = 'card';
-    card.id = 'meridian-today';
-    card.setAttribute('aria-label', 'Heute');
-    card.innerHTML = '<div class="card-head"><span class="card-kicker">HEUTE · DEMO-STRATEGIEN</span>' +
-      '<span class="state-label" data-today-head>Wird geladen …</span></div><div data-today-rows></div>' +
-      '<p class="caption">Nur Demo und Paper · Details unter Bots → Fokusstrategien · Laufstatus</p>';
-    anchor.before(card);
-    let last = 0;
-    const refresh = async () => {
-      if (view.hidden || document.hidden || Date.now() - last < 300000) return;
-      last = Date.now();
-      const results = await Promise.all(FILES.map(async ([label, file, fn]) => {
-        try {return [label, fn(await read(raw(file), true))];} catch {return [label, fn(null)];}
-      }));
-      render(card, todayModel(results));
-    };
-    new MutationObserver(() => refresh()).observe(view, {attributes: true, attributeFilter: ['hidden', 'class']});
-    document.addEventListener('visibilitychange', () => refresh());
-    setInterval(() => refresh(), 60000);
-    refresh();
-  }
+  mount('view-command', document.getElementById('command-portfolio'), 'meridian-today',
+    'Nur Demo und Paper · Details unter Bots → Fokusstrategien · Laufstatus');
+  // Strategien: aktive Demo-Strategien zuerst, vor den älteren Paper-Bots.
+  mount('view-strategies', document.getElementById('strategy-load-status'), 'meridian-today-strategies',
+    'Aktive Demo-Strategien · ältere Paper-Bots folgen darunter, veraltete Meldungen im Strategiearchiv');
 }

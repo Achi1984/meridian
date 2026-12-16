@@ -101,12 +101,12 @@
     details[open] summary span:last-child{transform:rotate(45deg)}
     #paper-status-panel>summary output span{transform:none}
     #app #view-command.accounts-only>#meridian-today{display:block;order:1}
-    #meridian-today[data-tone=warn]{border-color:var(--reading-alert,#ffcc85)}
-    #meridian-today [data-today-head]{font-weight:600}
-    #meridian-today[data-tone=warn] [data-today-head],#meridian-today .today-alarm{color:var(--reading-alert,#ffcc85)}
-    #meridian-today[data-tone=on] [data-today-head]{color:var(--reading-positive,#83ddb3)}
-    #meridian-today [data-today-rows] p{margin:.35rem 0;font-size:.9rem;line-height:1.35}
-    #meridian-today span[data-tone=warn]{color:var(--reading-alert,#ffcc85)}
+    #meridian-today[data-tone=warn],.meridian-today[data-tone=warn]{border-color:var(--reading-alert,#ffcc85)}
+    #meridian-today [data-today-head],.meridian-today [data-today-head]{font-weight:600}
+    .meridian-today[data-tone=warn] [data-today-head],.meridian-today .today-alarm{color:var(--reading-alert,#ffcc85)}
+    .meridian-today[data-tone=on] [data-today-head]{color:var(--reading-positive,#83ddb3)}
+    .meridian-today [data-today-rows] p{margin:.35rem 0;font-size:.9rem;line-height:1.35}
+    .meridian-today span[data-tone=warn]{color:var(--reading-alert,#ffcc85)}
     .details-body{border-top:1px solid var(--line);padding:13px 15px}
     .details-body p{font-size:12px;line-height:1.75}
     .details-body p+p{margin-top:8px}

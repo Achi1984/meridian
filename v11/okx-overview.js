@@ -1163,7 +1163,12 @@ export function createOkxOverview(fibonacci,archivedFib){
   archiveTitle.textContent='Strategiearchiv';
   const archivedModels=document.createElement('div');
   archivedModels.id='okx-archived-models';
-  archive.append(archiveTitle,archivedModels);
+  const staleTitle=document.createElement('h3');
+  staleTitle.textContent='Veraltete Positionsmeldungen (älter als 7 Tage)';
+  const staleList=document.createElement('ul');
+  staleList.id='okx-stale-risk';
+  staleTitle.hidden=staleList.hidden=true;
+  archive.append(archiveTitle,staleTitle,staleList,archivedModels);
   archivedModels.append(archivedFib);
   const uncertain=document.createElement('h3');
   uncertain.textContent='Zuletzt offen gemeldet';
@@ -1197,11 +1202,11 @@ export function createOkxOverview(fibonacci,archivedFib){
     :is(#okx-overview,#okx-archived-models) .carry-books{margin:4px 12px 10px}
     :is(#okx-overview,#okx-archived-models) .carry-books>.okx-body{padding:0 12px 8px}
     :is(#okx-overview,#okx-archived-models) .okx-quality{color:#f3c680}
-    #okx-open-risk,#okx-unconfirmed-risk{list-style:none;padding:0;margin:0 0 14px}
-    #okx-open-risk li,#okx-unconfirmed-risk li{padding:6px 12px;border-inline-start:3px solid #8cc8ff}
-    #okx-unconfirmed-risk li{border-color:#efc477}
-    #okx-open-risk small,#okx-unconfirmed-risk small{display:block;color:#b8c7d7}
-    #okx-unconfirmed-risk small{color:#efc477}
+    #okx-open-risk,#okx-unconfirmed-risk,#okx-stale-risk{list-style:none;padding:0;margin:0 0 14px}
+    #okx-open-risk li,#okx-unconfirmed-risk li,#okx-stale-risk li{padding:6px 12px;border-inline-start:3px solid #8cc8ff}
+    #okx-unconfirmed-risk li,#okx-stale-risk li{border-color:#efc477}
+    #okx-open-risk small,#okx-unconfirmed-risk small,#okx-stale-risk small{display:block;color:#b8c7d7}
+    #okx-unconfirmed-risk small,#okx-stale-risk small{color:#efc477}
     #okx-overview .okx-research{margin:6px 0}
     #okx-overview .okx-research a{display:flex;align-items:center;min-height:44px}
     #strategy-archive>summary{min-height:48px;cursor:pointer;align-content:center}
@@ -1228,7 +1233,7 @@ export function createOkxOverview(fibonacci,archivedFib){
   root.prepend(css);
   const riskCards=[fibonacci,archivedFib];
   function updateRisk(){
-    const confirmed=[],pending=[];
+    const confirmed=[],pending=[],stale=[];
     for(const card of riskCards){
       if(card.dataset.openPosition!=='true')continue;
       const at=Number(card.dataset.riskAt);
@@ -1240,12 +1245,14 @@ export function createOkxOverview(fibonacci,archivedFib){
       const stamp=dated?localTime.format(at)+' Wien':'Zeitpunkt unbekannt';
       note.textContent=(fresh?'Stand ':'Bestätigung ausständig · ')+stamp;
       item.append(note);
-      (fresh?confirmed:pending).push(item);
+      (fresh?confirmed:dated&&Date.now()-at>7*864e5?stale:pending).push(item);
     }
     positions.hidden=riskList.hidden=!confirmed.length;
     uncertain.hidden=uncertainList.hidden=!pending.length;
     riskList.replaceChildren(...confirmed);
     uncertainList.replaceChildren(...pending);
+    staleTitle.hidden=staleList.hidden=!stale.length;
+    staleList.replaceChildren(...stale);
   }
   fibonacci.addEventListener('fib-positions',updateRisk);
   const updates=groups.map(([title,file,render,maxMinutes])=>{
