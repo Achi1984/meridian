@@ -1,6 +1,6 @@
 {
   "startedAt": 1797012120369,
-  "asOf": 1797438747296,
+  "asOf": 1797439036728,
   "paperOnly": true,
   "initialCashUSDT": "1000",
   "slotsPerArm": 5,
@@ -45,21 +45,21 @@
       "marks": {
         "RLUSD-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797438747159,
-          "ageMs": 137,
+          "quoteAt": 1797439036609,
+          "ageMs": 119,
           "reason": null,
-          "netUSDT": "99.600059682"
+          "netUSDT": "99.610008744"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "-0.399819318",
-      "liquidationEquityUSDT": "998.2334769672552",
+      "unrealizedUSDT": "-0.389870256",
+      "liquidationEquityUSDT": "998.2434260292552",
       "closed": 15,
       "open": 1,
-      "netUSDT": "-1.7665230327448",
+      "netUSDT": "-1.7565739707448",
       "bestAsset": "pi-network",
-      "netExBestAssetUSDT": "-8.3470263629048",
+      "netExBestAssetUSDT": "-8.3370773009048",
       "observedMaxDrawdownUSDT": "26.9431803139348",
       "missingValuations": 2
     },
@@ -119,7 +119,7 @@
     }
   ],
   "realizedDeltaUSDT": "-1.39707547724",
-  "markedDeltaUSDT": "-0.99725615924",
+  "markedDeltaUSDT": "-1.00720522124",
   "otherFilteredOnly": [
     {
       "asset": "lighter",
@@ -153,11 +153,11 @@
     "stableBaselineEntries": 2,
     "stableBaselineClosed": 1,
     "stableBaselineRealizedNetUSDT": "-0.38968668816",
-    "stableBaselineOpenNetUSDT": "-0.399819318",
+    "stableBaselineOpenNetUSDT": "-0.389870256",
     "otherFilteredOnlyCount": 1,
     "otherFilteredOnlyByReason": {
       "already_held": 1
     }
   },
-  "sourceRevision": "1f379627dbbfe62b62020935000ee3bd27aab523"
+  "sourceRevision": "4d5cca60c0da5cd64d08afc545950f29d3870a77"
 }
