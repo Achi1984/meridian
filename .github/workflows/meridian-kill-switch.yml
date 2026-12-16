@@ -22,18 +22,19 @@ jobs:
         with:
           persist-credentials: false
       - name: Stop the scheduled executor first
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          set -euo pipefail
-          gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/d2-okx-demo.yml/disable"
+          gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/d2-okx-demo.yml/disable" || echo "disable failed, continuing"
           for status in in_progress queued; do
-            for id in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/d2-okx-demo.yml/runs?status=$status" --jq '.workflow_runs[].id'); do
+            for id in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/d2-okx-demo.yml/runs?status=$status" --jq '.workflow_runs[].id' || true); do
               gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$id/cancel" || true
             done
           done
           sleep 20
       - name: Close all D2 demo positions
+        if: always()
         env:
           MODE: kill
           OKX_DEMO_API_KEY: ${{ secrets.OKX_DEMO_API_KEY }}

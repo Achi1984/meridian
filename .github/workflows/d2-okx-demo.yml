@@ -46,7 +46,7 @@ jobs:
 
   publish:
     needs: execute
-    if: always() && github.event_name != 'pull_request'
+    if: always() && (github.event_name == 'schedule' || inputs.mode == 'live')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

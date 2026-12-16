@@ -140,7 +140,7 @@ def run(mode, credentials, report):
         size = Decimal(r["pos"])
         act(kind, coin, {"instId": r["instId"], "tdMode": r.get("mgnMode", "cross"),
                          "side": "sell" if size > 0 else "buy", "ordType": "market", "sz": str(abs(size)),
-                         "reduceOnly": True, "clOrdId": f"{TAG}{coin}{day}{suffix}"})
+                         "reduceOnly": True, "clOrdId": f"{TAG}{coin}{day}{suffix}{r['instId'].split('-')[-1][-6:]}"})
 
     if mode == "kill":
         # every managed X-Perp position, whatever contract or state; then cancel their pending algo orders
@@ -148,9 +148,9 @@ def run(mode, credentials, report):
             close("kill-close", coin_of(r["instId"]), r, "K")
         algos = [a for a in get("/api/v5/trade/orders-algo-pending", credentials, ordType="conditional")
                  if coin_of(a.get("instId", ""))]
-        if algos and mode != "dry":
+        for i in range(0, len(algos), 10):
             post("/api/v5/trade/cancel-algos", credentials,
-                 [{"algoId": a["algoId"], "instId": a["instId"]} for a in algos])
+                 [{"algoId": a["algoId"], "instId": a["instId"]} for a in algos[i:i + 10]])
         report["notes"].append(f"Not-Aus: {len(positions)} Position(en) geschlossen, {len(algos)} Stop-Order(s) storniert")
         left = [r for r in get("/api/v5/account/positions", credentials, instType="FUTURES")
                 if Decimal(r.get("pos") or "0") != 0 and coin_of(r["instId"])]
@@ -185,6 +185,7 @@ def run(mode, credentials, report):
             row = inst[coin]
             iid = row["instId"]
             ct_val, lot, min_sz = Decimal(row["ctVal"]), Decimal(row["lotSz"]), Decimal(row["minSz"])
+            tick = Decimal(row.get("tickSz") or "0.00001")
             cid = f"{TAG}{coin}{day}E"
             history = get("/api/v5/trade/orders-history", credentials, instType="FUTURES", instId=iid, limit="100")
             if any(o.get("clOrdId") == cid for o in history):
@@ -206,7 +207,7 @@ def run(mode, credentials, report):
             own_margin += contracts * ct_val * sig["close"] / MAX_LEV
             act("entry", coin, {"instId": iid, "tdMode": "cross", "side": "buy" if side > 0 else "sell",
                                 "ordType": "market", "sz": str(contracts), "clOrdId": cid,
-                                "attachAlgoOrds": [{"slTriggerPx": str(stop.quantize(Decimal("0.00001"))),
+                                "attachAlgoOrds": [{"slTriggerPx": str(round_down(stop, tick)),
                                                     "slOrdPx": "-1", "slTriggerPxType": "index"}]})
             report["notes"].append(f"{coin}: Signal {'Long' if side > 0 else 'Short'} am {sig['day']}, "
                                    f"Schluss {sig['close']}, Stop {stop.quantize(Decimal('0.0001'))}")
