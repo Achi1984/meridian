@@ -23,7 +23,9 @@ test('cubrik demo ledger', () => {
     {key:'aurum', name:'Aurum 0,6 %', trades:0, realizedUsd:0, openUsd:0},
     {key:'full', name:'Full Risk 10 %', trades:1, realizedUsd:1889.48, openUsd:4546.2, status:'Short offen'}]};
   const s = cubrikDemoStatus(r, NOW);
-  assert.equal(s[0],'on'); assert.match(s[2],/^Aurum 0,6 %: 0 Trades · 0 USD · 2 Agents$/);
+  assert.equal(s[0],'on'); assert.match(s[2],/^1 aktiv: Full Risk 10 % · Summe \+6.436 USD$/);
+  assert.match(cubrikDemoStatus({...r, agents:[r.agents[0]]}, NOW)[2], /^Keine aktiven Agents · 1 im Ledger$/);
+  assert.match(cubrikDemoStatus({...r, agents:[...r.agents, {key:'p', name:'M5', trades:0, realizedUsd:0, openUsd:0, status:'pausiert 15.12.'}]}, NOW)[2], /^1 aktiv: Full Risk 10 %/);
   assert.match(s[4][1],/Summe \+6.436 USD/);
   assert.equal(cubrikDemoStatus({...r, account:'live'}, NOW)[0],'unknown');
   assert.equal(cubrikDemoStatus(r, NOW + 8*86400000)[1],'Stand veraltet');
