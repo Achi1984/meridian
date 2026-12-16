@@ -74,6 +74,16 @@ jobs:
     runs-on: ${{ matrix.shard == 'browser' && 'ubuntu-24.04' || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
+      - name: Docker Hub pulls via public mirror (rate limit)
+        if: matrix.shard == 'core-auth'
+        run: |
+          # mirror.gcr.io serves the same Docker Hub library images; Docker Hub answered 429 on 16.12.2026.
+          cfg=/etc/docker/daemon.json
+          [ -s "$cfg" ] || echo '{}' | sudo tee "$cfg" >/dev/null
+          jq '. + {"registry-mirrors":["https://mirror.gcr.io"]}' "$cfg" | sudo tee "$cfg.new" >/dev/null
+          sudo mv "$cfg.new" "$cfg"
+          sudo systemctl restart docker
+          docker info --format '{{.RegistryConfig.Mirrors}}'
       - uses: actions/setup-node@v4
         with:
           node-version: 20

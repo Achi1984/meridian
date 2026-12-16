@@ -105,6 +105,7 @@ function mountWorkspace(){
   overview.querySelector('#overview-btc-grid-paper').append(createGridComparison());
   overview.querySelector('#overview-okx-filter-demo').append(demoReport);
   overview.querySelector('#overview-okx-rejection-paper').append(shortStudy);
+  overview.querySelector('#strategy-archive > summary')?.after(scanner); // veraltet seit Dez. 2026 → Archiv
   const commandIntro=document.querySelector('#view-command > div');
   if(commandIntro){
     const shortcut=document.createElement('button');
