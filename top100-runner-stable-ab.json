@@ -1,6 +1,6 @@
 {
   "startedAt": 1797012120369,
-  "asOf": 1797431298159,
+  "asOf": 1797431558502,
   "paperOnly": true,
   "initialCashUSDT": "1000",
   "slotsPerArm": 5,
@@ -61,21 +61,21 @@
       "marks": {
         "XAUT-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797431298001,
-          "ageMs": 158,
+          "quoteAt": 1797431558351,
+          "ageMs": 151,
           "reason": null,
-          "netUSDT": "98.273067984"
+          "netUSDT": "98.392157328"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "-1.725497016",
-      "liquidationEquityUSDT": "997.5204112880152",
+      "unrealizedUSDT": "-1.606407672",
+      "liquidationEquityUSDT": "997.6395006320152",
       "closed": 14,
       "open": 1,
-      "netUSDT": "-2.4795887119848",
+      "netUSDT": "-2.3604993679848",
       "bestAsset": "pi-network",
-      "netExBestAssetUSDT": "-9.0600920421448",
+      "netExBestAssetUSDT": "-8.9410026981448",
       "observedMaxDrawdownUSDT": "26.5495557972148",
       "missingValuations": 2
     }
@@ -113,14 +113,14 @@
       "costUSDT": "99.998565",
       "exitAt": null,
       "realizedNetUSDT": null,
-      "openNetUSDT": "-1.725497016",
+      "openNetUSDT": "-1.606407672",
       "status": "open",
       "markReason": null,
-      "markAt": 1797431298001
+      "markAt": 1797431558351
     }
   ],
   "realizedDeltaUSDT": "0.61261201876",
-  "markedDeltaUSDT": "-1.11288499724",
+  "markedDeltaUSDT": "-0.99379565324",
   "otherFilteredOnly": [
     {
       "asset": "lighter",
@@ -150,7 +150,7 @@
     "closedReplacementCount": 0,
     "realizedReplacementNetUSDT": "0",
     "openReplacementCount": 1,
-    "openReplacementNetUSDT": "-1.725497016",
+    "openReplacementNetUSDT": "-1.606407672",
     "stableBaselineEntries": 1,
     "stableBaselineClosed": 1,
     "stableBaselineRealizedNetUSDT": "-0.38968668816",
@@ -160,5 +160,5 @@
       "already_held": 1
     }
   },
-  "sourceRevision": "22587df632ca230ea8a01d9e5a44abda4b421639"
+  "sourceRevision": "7ef559e290d7625e4e1c4dc5fab798056169fbbc"
 }
