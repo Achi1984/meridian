@@ -15,6 +15,7 @@ Writes a JSON report (path from argv[1]).
 import json
 import os
 import sys
+import time
 from datetime import datetime, timezone
 from decimal import ROUND_DOWN, Decimal
 from pathlib import Path
@@ -29,7 +30,17 @@ TAG = "MD2"
 
 
 def post(path, credentials, body):
-    return request("POST", path, credentials, json.dumps(body, separators=(",", ":")))
+    # Retries are safe for orders: every order carries a deterministic clOrdId that OKX rejects twice.
+    payload = json.dumps(body, separators=(",", ":"))
+    for delay in (2, 4, 0):
+        try:
+            return request("POST", path, credentials, payload)
+        except VenueError:
+            raise
+        except (PreflightError, OSError):
+            if not delay:
+                raise
+            time.sleep(delay)
 
 
 def prefix(coin):
@@ -95,8 +106,8 @@ def main(out):
               "errors": [], "positions": []}
     try:
         run(mode, credentials, report)
-    except PreflightError as error:
-        report["errors"].append(str(error))
+    except (PreflightError, OSError, KeyError, IndexError, ArithmeticError) as error:
+        report["errors"].append(f"{type(error).__name__}: {error}")
     finally:
         with open(out, "w") as f:
             json.dump(report, f, indent=1, default=str)
@@ -132,8 +143,8 @@ def run(mode, credentials, report):
             try:
                 res = post("/api/v5/trade/order", credentials, body)
                 entry.update(sent=True, ordId=res[0].get("ordId"), sCode=res[0].get("sCode"))
-            except VenueError as e:
-                entry.update(sent=False, error=str(e))
+            except (PreflightError, OSError) as e:
+                entry.update(sent=False, error=f"{type(e).__name__}: {e}")
         report["actions"].append(entry)
 
     def close(kind, coin, r, suffix):
@@ -146,15 +157,24 @@ def run(mode, credentials, report):
         # every managed X-Perp position, whatever contract or state; then cancel their pending algo orders
         for r in positions:
             close("kill-close", coin_of(r["instId"]), r, "K")
-        algos = [a for a in get("/api/v5/trade/orders-algo-pending", credentials, ordType="conditional")
-                 if coin_of(a.get("instId", ""))]
-        for i in range(0, len(algos), 10):
-            post("/api/v5/trade/cancel-algos", credentials,
-                 [{"algoId": a["algoId"], "instId": a["instId"]} for a in algos[i:i + 10]])
-        report["notes"].append(f"Not-Aus: {len(positions)} Position(en) geschlossen, {len(algos)} Stop-Order(s) storniert")
-        left = [r for r in get("/api/v5/account/positions", credentials, instType="FUTURES")
-                if Decimal(r.get("pos") or "0") != 0 and coin_of(r["instId"])]
-        report["notes"].append(f"Nach dem Not-Aus offene D2-Positionen: {len(left)}")
+        algos = []
+        try:
+            algos = [a for a in get("/api/v5/trade/orders-algo-pending", credentials, ordType="conditional")
+                     if coin_of(a.get("instId", ""))]
+            for i in range(0, len(algos), 10):
+                post("/api/v5/trade/cancel-algos", credentials,
+                     [{"algoId": a["algoId"], "instId": a["instId"]} for a in algos[i:i + 10]])
+        except (PreflightError, OSError) as e:
+            report["errors"].append(f"Stop-Orders stornieren: {type(e).__name__}: {e}")
+        report["notes"].append(f"Not-Aus: {len(positions)} Schließ-Order(s) gesendet, {len(algos)} Stop-Order(s) gefunden")
+        try:
+            left = [r for r in get("/api/v5/account/positions", credentials, instType="FUTURES")
+                    if Decimal(r.get("pos") or "0") != 0 and coin_of(r["instId"])]
+            report["notes"].append(f"Nach dem Not-Aus offene D2-Positionen: {len(left)}")
+            if left:
+                report["errors"].append("Not-Aus unvollständig: offene Positionen " + ", ".join(r["instId"] for r in left))
+        except (PreflightError, OSError) as e:
+            report["errors"].append(f"Positionen nach Not-Aus nicht lesbar: {type(e).__name__}: {e}")
         return
 
     inst = instruments(credentials, report["notes"])
@@ -211,8 +231,8 @@ def run(mode, credentials, report):
                                                     "slOrdPx": "-1", "slTriggerPxType": "index"}]})
             report["notes"].append(f"{coin}: Signal {'Long' if side > 0 else 'Short'} am {sig['day']}, "
                                    f"Schluss {sig['close']}, Stop {stop.quantize(Decimal('0.0001'))}")
-        except PreflightError as error:
-            report["errors"].append(f"{coin}: {error}")
+        except (PreflightError, OSError) as error:
+            report["errors"].append(f"{coin}: {type(error).__name__}: {error}")
 
 
 if __name__ == "__main__":
