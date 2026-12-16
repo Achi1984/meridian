@@ -1,6 +1,6 @@
 {
   "startedAt": 1797012120369,
-  "asOf": 1797420154686,
+  "asOf": 1797420436711,
   "paperOnly": true,
   "initialCashUSDT": "1000",
   "slotsPerArm": 5,
@@ -37,7 +37,7 @@
     "usdtb",
     "usual-usd"
   ],
-  "eligibleEvents": 220,
+  "eligibleEvents": 221,
   "arms": {
     "baseline": {
       "cashUSDT": "800.5117713094552",
@@ -45,28 +45,28 @@
       "marks": {
         "CC-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797420153956,
-          "ageMs": 730,
+          "quoteAt": 1797420435756,
+          "ageMs": 955,
           "reason": null,
-          "netUSDT": "100.6177830562"
+          "netUSDT": "100.672009985"
         },
         "LIT-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797420154258,
-          "ageMs": 428,
+          "quoteAt": 1797420436158,
+          "ageMs": 553,
           "reason": null,
-          "netUSDT": "100.05148602"
+          "netUSDT": "100.436652144"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "0.6703681762",
-      "liquidationEquityUSDT": "1001.1810403856552",
+      "unrealizedUSDT": "1.109761229",
+      "liquidationEquityUSDT": "1001.6204334384552",
       "closed": 13,
       "open": 2,
-      "netUSDT": "1.1810403856552",
+      "netUSDT": "1.6204334384552",
       "bestAsset": "pi-network",
-      "netExBestAssetUSDT": "-5.3994629445048",
+      "netExBestAssetUSDT": "-4.9600698917048",
       "observedMaxDrawdownUSDT": "26.9431803139348",
       "missingValuations": 2
     },
@@ -76,35 +76,35 @@
       "marks": {
         "CC-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797420153956,
-          "ageMs": 730,
+          "quoteAt": 1797420435756,
+          "ageMs": 955,
           "reason": null,
-          "netUSDT": "100.6177830562"
+          "netUSDT": "100.672009985"
         },
         "LIT-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797420154258,
-          "ageMs": 428,
+          "quoteAt": 1797420436158,
+          "ageMs": 553,
           "reason": null,
-          "netUSDT": "99.661689176"
+          "netUSDT": "100.0453547072"
         },
         "XAUT-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797420154553,
-          "ageMs": 133,
+          "quoteAt": 1797420436553,
+          "ageMs": 158,
           "reason": null,
-          "netUSDT": "98.570791344"
+          "netUSDT": "98.62762944"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "-1.1460173238",
-      "liquidationEquityUSDT": "999.7543415738152",
+      "unrealizedUSDT": "-0.6512867678",
+      "liquidationEquityUSDT": "1000.2490721298152",
       "closed": 12,
       "open": 3,
-      "netUSDT": "-0.2456584261848",
+      "netUSDT": "0.2490721298152",
       "bestAsset": "pi-network",
-      "netExBestAssetUSDT": "-6.8261617563448",
+      "netExBestAssetUSDT": "-6.3314312003448",
       "observedMaxDrawdownUSDT": "26.5495557972148",
       "missingValuations": 2
     }
@@ -142,14 +142,14 @@
       "costUSDT": "99.998565",
       "exitAt": null,
       "realizedNetUSDT": null,
-      "openNetUSDT": "-1.427773656",
+      "openNetUSDT": "-1.37093556",
       "status": "open",
       "markReason": null,
-      "markAt": 1797420154553
+      "markAt": 1797420436553
     }
   ],
   "realizedDeltaUSDT": "0.38968668816",
-  "markedDeltaUSDT": "-1.42669881184",
+  "markedDeltaUSDT": "-1.37136130864",
   "otherFilteredOnly": [
     {
       "asset": "lighter",
@@ -179,7 +179,7 @@
     "closedReplacementCount": 0,
     "realizedReplacementNetUSDT": "0",
     "openReplacementCount": 1,
-    "openReplacementNetUSDT": "-1.427773656",
+    "openReplacementNetUSDT": "-1.37093556",
     "stableBaselineEntries": 1,
     "stableBaselineClosed": 1,
     "stableBaselineRealizedNetUSDT": "-0.38968668816",
@@ -189,5 +189,5 @@
       "already_held": 1
     }
   },
-  "sourceRevision": "99a589fa9344823ca17fb7be1bf46e274edf80b0"
+  "sourceRevision": "b7c782e10b1d5152e4b259afe2d84a3286f5891d"
 }
