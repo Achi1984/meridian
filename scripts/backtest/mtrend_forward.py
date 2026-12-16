@@ -21,10 +21,19 @@ CAP, GROSS_MAX, COST = 0.5, 2.0, 12 / 1e4
 
 def closes():
     start = (FIRST_ALLOC - pd.Timedelta(days=450)).strftime("%Y-%m-%d")
-    df = yf.download(list(MARKETS.values()), start=start, interval="1d", auto_adjust=True, progress=False)["Close"]
-    df = df.rename(columns={v: k for k, v in MARKETS.items()})[list(MARKETS)]
-    df.index = pd.to_datetime(df.index).tz_localize(None).normalize()
-    raw = df.sort_index()
+    cols = {}
+    for name, tk in MARKETS.items():
+        for attempt in range(4):
+            df = yf.download(tk, start=start, interval="1d", auto_adjust=True, progress=False, threads=False)
+            if len(df):
+                break
+        if not len(df):
+            raise SystemExit(f"no data for {name} ({tk})")
+        c = df["Close"]
+        c = c.iloc[:, 0] if hasattr(c, "columns") else c
+        c.index = pd.to_datetime(c.index).tz_localize(None).normalize()
+        cols[name] = c[~c.index.duplicated(keep="last")]
+    raw = pd.DataFrame(cols).sort_index()
     return raw, raw.ffill()  # ffilled calendar: non-trading assets carry their last close
 
 
