@@ -31,6 +31,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Run executor (demo endpoint only)
+        shell: bash
         env:
           MODE: ${{ github.event_name == 'schedule' && 'live' || inputs.mode || 'dry' }}
           OKX_DEMO_API_KEY: ${{ secrets.OKX_DEMO_API_KEY }}
