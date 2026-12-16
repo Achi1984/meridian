@@ -1,5 +1,5 @@
 const api = 'https://api.github.com/repos/Achi1984/meridian';
-const raw = name => api + '/contents/' + name + '?ref=paper-dashboard-data';
+export const raw = name => api + '/contents/' + name + '?ref=paper-dashboard-data';
 const uncertain = ['unknown', 'Unbekannt', 'Laufdaten fehlen'];
 
 export function okxStatus(report, now = Date.now()) {
@@ -32,7 +32,7 @@ export function runStatus(run) {
   return ['off','Gestoppt','Laufergebnis: ' + (run.conclusion || 'unbekannt'),stamp];
 }
 
-async function read(url, isRaw=false) {
+export async function read(url, isRaw=false) {
   const response = await fetch(url,{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(12000),
     headers:{Accept:isRaw?'application/vnd.github.raw+json':'application/vnd.github+json'}});
   if (!response.ok) throw Error('unavailable');
@@ -280,8 +280,11 @@ export function cubrikDemoStatus(r, now = Date.now()) {
       ' · Summe ' + signedUsd(a.realizedUsd + a.openUsd) + (a.status ? ' · ' + a.status : ''));
   }
   lines.push('Demo-Konto (virtuell), Zuordnung über die Trades jedes Agents, nicht über den gemeinsamen Kontostand');
-  const main = r.agents.find(a => a.key === 'aurum') || r.agents[0];
-  const head = main.name + ': ' + main.trades + ' Trades · ' + signedUsd(main.realizedUsd + main.openUsd) + ' · ' + r.agents.length + ' Agents';
+  const active = r.agents.filter(a => typeof a.status === 'string' && /aktiv|offen/i.test(a.status) && !/pausiert/i.test(a.status));
+  const total = active.reduce((sum, a) => sum + a.realizedUsd + a.openUsd, 0);
+  const head = active.length
+    ? active.length + ' aktiv: ' + active.map(a => a.name.split(' (')[0]).join(', ') + ' · Summe ' + signedUsd(total)
+    : 'Keine aktiven Agents · ' + r.agents.length + ' im Ledger';
   if (now - stamp > 7 * DAY) return ['warn', 'Stand veraltet', head, stamp, lines];
   return ['on', 'Aktiv', head, stamp, lines];
 }
@@ -322,7 +325,49 @@ export function watchdogStatus(r, now = Date.now()) {
   return ['on', 'OK', 'Keine Alarme · ' + positions + ' Positionen mit Stop', stamp, lines];
 }
 
+// Deterministic D2 executor on the OKX EEA demo account (d2-okx-demo.yml, daily 00:23 UTC).
+export function okxDemoD2Status(r, now = Date.now()) {
+  const stamp = Date.parse(r?.asOf);
+  if (r?.id !== 'MERIDIAN-D2-OKX-DEMO' || !Number.isFinite(stamp) || stamp > now + 60000 ||
+      !Array.isArray(r.positions) || !Array.isArray(r.actions) || !Array.isArray(r.notes)) return uncertain;
+  const errors = Array.isArray(r.errors) ? r.errors.map(String) : [];
+  const failed = r.actions.filter(a => a && a.error);
+  const pos = r.positions.map(p => String(p.coin) + ' ' + (Number(p.pos) > 0 ? 'Long' : 'Short'));
+  const sent = r.actions.filter(a => a && a.sent).map(a => String(a.coin) + ' ' + String(a.kind));
+  const head = (pos.length ? pos.length + ' offen: ' + pos.join(', ') : 'keine offene Position') +
+    (sent.length ? ' · heute: ' + sent.join(', ') : '');
+  const lines = [...errors.map(e => 'Fehler: ' + e), ...failed.map(a => 'Order-Fehler ' + a.coin + ': ' + a.error),
+    ...r.notes.map(String), 'Nur OKX-EEA-Demo · gleiche Regeln wie cubrik-D2 · Not-Aus: meridian-kill-switch.yml'];
+  if (errors.length || failed.length) return ['warn', 'Fehler', head, stamp, lines];
+  if (now - stamp > 26 * 3600000) return ['warn', 'Stand veraltet', head, stamp, lines];
+  return ['on', 'Aktiv', head, stamp, lines];
+}
+
+// MT slow multi-asset trend, forward only (mtrend_forward.py inside forward-tracker.yml).
+export function mtForwardStatus(r, now = Date.now()) {
+  const stamp = Date.parse(r?.asOf);
+  if (r?.id !== 'MERIDIAN-MT-FORWARD' || !Number.isFinite(stamp) || stamp > now + 60000 ||
+      !Number.isFinite(r.returnPct) || !r.weights || typeof r.weights !== 'object') return uncertain;
+  const w = Object.entries(r.weights).filter(([, v]) => Number.isFinite(v) && Math.abs(v) >= 0.005)
+    .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
+  const fmt = v => (v > 0 ? '+' : '−') + Math.abs(v * 100).toFixed(1).replace('.', ',') + ' %';
+  const head = 'Rendite ' + pct(r.returnPct) + ' seit ' + r.firstAllocation + ' · ' + (r.days || 0) + ' Tage';
+  const lines = ['Gewichte: ' + (w.length ? w.map(([m, v]) => m + ' ' + fmt(v)).join(', ') : 'keine'),
+    'Kosten ' + pct(r.costsPct || 0) + (Number.isFinite(r.sharpe) ? ' · Sharpe ' + String(r.sharpe).replace('.', ',') : ''),
+    'Entscheidung am ' + (r.decisionDate || '2027-06-16') + ' · nur Forward-Rechnung, keine Orders'];
+  if (now - stamp > 3 * DAY) return ['warn', 'Stand veraltet', head, stamp, lines];
+  return ['on', 'Aktiv', head, stamp, lines];
+}
+
 const sources = [
+  ['OKX-Demo-Executor D2',async()=>{
+    try {return okxDemoD2Status(await read(raw('okx-demo-d2.json'),true));}
+    catch {return okxDemoD2Status(null);}
+  }],
+  ['MT Multi-Asset-Trend (Forward)',async()=>{
+    try {return mtForwardStatus(await read(raw('meridian-forward-mt.json'),true));}
+    catch {return mtForwardStatus(null);}
+  }],
   ['Meridian Wächter · cubrik Demo',async()=>{
     try {return watchdogStatus(await read(raw('watchdog-status.json'),true));}
     catch {return watchdogStatus(null);}
@@ -331,7 +376,7 @@ const sources = [
     try {return forwardTrackerStatus(await read(raw('meridian-forward.json'),true));}
     catch {return forwardTrackerStatus(null);}
   }],
-  ['Meridian Aurum · cubrik Demo',async()=>{
+  ['cubrik Demo-Agents',async()=>{
     try {return cubrikDemoStatus(await read(raw('cubrik-demo-ledger.json'),true));}
     catch {return cubrikDemoStatus(null);}
   }],

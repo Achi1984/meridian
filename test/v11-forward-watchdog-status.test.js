@@ -42,3 +42,35 @@ test('watchdog status', () => {
   assert.equal(watchdogStatus({...ok, asOf: Math.floor(NOW / 1000)}, NOW)[0], 'unknown');
   assert.equal(watchdogStatus({...ok, asOf: NOW - 3600000}, NOW)[1], 'OK');
 });
+
+import {okxDemoD2Status, mtForwardStatus} from '../v11/paper-status.js';
+import {todayModel} from '../v11/meridian-today.js';
+
+test('okx demo d2 status', () => {
+  const r = {id: 'MERIDIAN-D2-OKX-DEMO', asOf: '2026-12-17T00:24:00Z', positions: [{coin: 'DOGE', pos: '-30723'}],
+    actions: [{coin: 'DOGE', kind: 'entry', sent: true}], notes: ['DOGE: Signal Short'], errors: []};
+  const s = okxDemoD2Status(r, NOW);
+  assert.deepEqual(s.slice(0, 3), ['on', 'Aktiv', '1 offen: DOGE Short · heute: DOGE entry']);
+  assert.equal(okxDemoD2Status({...r, errors: ['DOGE: RateLimited']}, NOW)[1], 'Fehler');
+  assert.equal(okxDemoD2Status({...r, actions: [{coin: 'BTC', kind: 'entry', error: 'x'}]}, NOW)[1], 'Fehler');
+  assert.equal(okxDemoD2Status({...r, id: 'other'}, NOW)[0], 'unknown');
+  assert.equal(okxDemoD2Status(r, NOW + 2 * 86400000)[1], 'Stand veraltet');
+});
+
+test('mt forward status', () => {
+  const r = {id: 'MERIDIAN-MT-FORWARD', asOf: '2026-12-17T03:50:00Z', returnPct: -0.04, costsPct: 0.039, sharpe: null,
+    days: 1, firstAllocation: '2026-12-16', decisionDate: '2027-06-16', weights: {XAU: -0.0861, CL: 0.017, EWY: 0.001}};
+  const s = mtForwardStatus(r, NOW);
+  assert.deepEqual(s.slice(0, 3), ['on', 'Aktiv', 'Rendite −0,04 % seit 2026-12-16 · 1 Tage']);
+  assert.equal(s[4][0], 'Gewichte: XAU −8,6 %, CL +1,7 %');
+  assert.equal(mtForwardStatus({...r, returnPct: 'x'}, NOW)[0], 'unknown');
+});
+
+test('today model', () => {
+  const ok = ['on', 'OK', 'Keine Alarme', 1, []];
+  const m = todayModel([['Wächter', ok], ['OKX-Demo D2', ['on', 'Aktiv', 'x', 1, []]]]);
+  assert.equal(m.tone, 'on'); assert.equal(m.headline, 'Alles planmäßig');
+  const a = todayModel([['Wächter', ['warn', 'Alarm', '1 Alarm(e)', 1, ['SOL ohne Stop']]]]);
+  assert.equal(a.headline, 'Wächter meldet Alarm'); assert.deepEqual(a.alarms, ['SOL ohne Stop']);
+  assert.equal(todayModel([['Wächter', ['unknown', 'Unbekannt', 'x']]]).headline, 'Teilweise ohne Daten');
+});
