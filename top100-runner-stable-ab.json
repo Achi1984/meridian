@@ -1,6 +1,6 @@
 {
   "startedAt": 1797012120369,
-  "asOf": 1797443879484,
+  "asOf": 1797444186160,
   "paperOnly": true,
   "initialCashUSDT": "1000",
   "slotsPerArm": 5,
@@ -45,28 +45,28 @@
       "marks": {
         "RLUSD-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797443879108,
-          "ageMs": 376,
+          "quoteAt": 1797444185608,
+          "ageMs": 552,
           "reason": null,
           "netUSDT": "99.59011062"
         },
         "WLD-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797443879355,
-          "ageMs": 129,
+          "quoteAt": 1797444186005,
+          "ageMs": 155,
           "reason": null,
-          "netUSDT": "101.731332095"
+          "netUSDT": "101.274682724"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "1.321632515",
-      "liquidationEquityUSDT": "999.9549288002552",
+      "unrealizedUSDT": "0.864983144",
+      "liquidationEquityUSDT": "999.4982794292552",
       "closed": 15,
       "open": 2,
-      "netUSDT": "-0.0450711997448",
+      "netUSDT": "-0.5017205707448",
       "bestAsset": "pi-network",
-      "netExBestAssetUSDT": "-6.6255745299048",
+      "netExBestAssetUSDT": "-7.0822239009048",
       "observedMaxDrawdownUSDT": "26.9431803139348",
       "missingValuations": 2
     },
@@ -76,21 +76,21 @@
       "marks": {
         "WLD-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797443879355,
-          "ageMs": 129,
+          "quoteAt": 1797444186005,
+          "ageMs": 155,
           "reason": null,
-          "netUSDT": "101.731332095"
+          "netUSDT": "101.274682724"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "1.731400895",
-      "liquidationEquityUSDT": "998.9676217030152",
+      "unrealizedUSDT": "1.274751524",
+      "liquidationEquityUSDT": "998.5109723320152",
       "closed": 15,
       "open": 1,
-      "netUSDT": "-1.0323782969848",
+      "netUSDT": "-1.4890276679848",
       "bestAsset": "pi-network",
-      "netExBestAssetUSDT": "-7.6128816271448",
+      "netExBestAssetUSDT": "-8.0695309981448",
       "observedMaxDrawdownUSDT": "26.5495557972148",
       "missingValuations": 2
     }
@@ -174,5 +174,5 @@
       "already_held": 1
     }
   },
-  "sourceRevision": "1b36ff6f569bf65ecb4db93ab0a81de71a70671b"
+  "sourceRevision": "d7998c4d33ef567eca2bed98375fa1e7a40f96d1"
 }
