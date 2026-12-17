@@ -121,5 +121,10 @@ test('read() shares one fetch per URL and falls back to the last good answer', a
     assert.deepEqual(await read('u', true), {n: 1});
     now += 1900000;
     await assert.rejects(read('u', true));
+    fail = false;
+    assert.deepEqual(await read('u', true), {n: 4}); // no good value cached -> retried at once
+    assert.deepEqual(await read('u', false), {n: 5}); // raw and api are cached separately
+    clearReadCache();
+    assert.deepEqual(await read('u', true), {n: 6}); // manual refresh clears the cache
   } finally { globalThis.fetch = realFetch; Date.now = realNow; clearReadCache(); }
 });

@@ -494,6 +494,7 @@ export function mountPaperStatus(panel) {
   async function refresh(force=false) {
     if (view.hidden || document.hidden || button.disabled || (!force && Date.now()-last<600000)) return;
     button.disabled=true;
+    if (force) clearReadCache(); // manual "Status aktualisieren" always fetches fresh
     try {
       const results=await Promise.all(sources.map(async ([name,load])=>{
         try {return [name,await load()];} catch {return [name,uncertain];}
