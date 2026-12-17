@@ -10,10 +10,12 @@ Changes:
 - Each partial pays its share of the exit costs.
 """
 import json
+import os
 import statistics
 
-from d2_funding import COINS, COST, LEV, RISK, atr, load
+from d2_funding import COINS as D2_COINS, COST, LEV, RISK, atr, load
 
+COINS = os.environ.get("COINS", ",".join(D2_COINS)).split(",")
 LEVELS = (1.0, 2.0, 4.0)
 PART = 0.25
 
@@ -115,9 +117,9 @@ def main():
             lines.append(f"| {name}-TP | {c} | {t1['ret']} ({t1['pf']}) | {t2['ret']} ({t2['pf']}) | {base['ret']} | "
                          f"{x2['ret']} | {al['n']} | {'✅' if ok else '❌'} |")
         med, medb = statistics.median(t2v), statistics.median(t2b)
-        adopt = passed >= 4 and med > medb
+        adopt = passed >= max(2, (2 * len(COINS) + 2) // 3) and med > medb
         out[name]["summary"] = {"passed": passed, "t2_median": med, "base_t2_median": medb, "adopt": adopt}
-        lines.append(f"| **{name}-TP** | **{passed}/6 bestanden** | | T2-Median {med:.2f} | Basis {medb:.2f} | | | "
+        lines.append(f"| **{name}-TP** | **{passed}/{len(COINS)} bestanden** | | T2-Median {med:.2f} | Basis {medb:.2f} | | | "
                      f"**{'ÜBERNEHMEN' if adopt else 'NICHT übernehmen'}** |")
     print(json.dumps(out, indent=1))
     with open("summary.md", "a") as f:
