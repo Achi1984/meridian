@@ -57,7 +57,7 @@ test('mt execution status', () => {
   assert.equal(mtExecutionStatus({...r, mt: undefined}, NOW)[0], 'unknown');
   assert.equal(mtExecutionStatus({...r, mt: {rows: [{market: 'BTC', targetUsd: 100, actualUsd: -400}]}}, NOW)[1], 'Abweichung');
 });
-import {todayModel} from '../v11/meridian-today.js';
+import {todayModel, briefLine} from '../v11/meridian-today.js';
 
 test('okx demo d2 status', () => {
   const r = {id: 'MERIDIAN-D2-OKX-DEMO', asOf: '2026-12-17T00:24:00Z', positions: [{coin: 'DOGE', pos: '-30723'}],
@@ -94,4 +94,37 @@ test('today model', () => {
   const quiet = todayModel([['Wächter', ok], ['Forward D2/D3', ['on', 'Aktiv', 'D2 (Donchian 20/10): 0 abgeschl. Trades · Ø realisiert 0,00 %', 1, []]],
     ['MT-Demo', ['unknown', 'Noch keine Daten', 'x', null, []]]]);
   assert.deepEqual(quiet.rows.map(r => r.label), ['Wächter']); assert.equal(quiet.headline, 'Alles planmäßig');
+});
+
+test('Heute card shortens detail lines and caps them at two', () => {
+  assert.equal(briefLine('OKX-Demo: Short-Entries XRP und DOGE am 17.12. von OKX angenommen (sCode 0), Richtung wie cubrik.'),
+    'OKX-Demo: Short-Entries XRP und DOGE am 17.12. von OKX angenommen');
+  assert.equal(briefLine('Keine Alarme'), 'Keine Alarme');
+  assert.ok(briefLine('x'.repeat(30) + ' ' + 'y'.repeat(80)).length <= 92);
+  const m = todayModel([['Wächter', ['on', 'OK', 'Keine Alarme', Date.UTC(2026, 11, 17, 4, 12), ['a', 'b', 'c', 'd']]]]);
+  assert.deepEqual(m.rows[0].lines, ['a', 'b']);
+  assert.equal(m.rows[0].hidden, 2);
+  assert.match(m.rows[0].stamp, /^Stand 17\.12\./);
+});
+
+test('read() shares one fetch per URL and falls back to the last good answer', async () => {
+  const {read, clearReadCache} = await import('../v11/paper-status.js');
+  clearReadCache();
+  const realFetch = globalThis.fetch, realNow = Date.now;
+  let calls = 0, fail = false, now = 1e12;
+  Date.now = () => now;
+  globalThis.fetch = async () => { calls++; return fail ? {ok: false} : {ok: true, json: async () => ({n: calls})}; };
+  try {
+    const [a, b] = await Promise.all([read('u', true), read('u', true)]);
+    assert.deepEqual([a, b, calls], [{n: 1}, {n: 1}, 1]);
+    now += 300000; fail = true;
+    assert.deepEqual(await read('u', true), {n: 1});
+    now += 1900000;
+    await assert.rejects(read('u', true));
+    fail = false;
+    assert.deepEqual(await read('u', true), {n: 4}); // no good value cached -> retried at once
+    assert.deepEqual(await read('u', false), {n: 5}); // raw and api are cached separately
+    clearReadCache();
+    assert.deepEqual(await read('u', true), {n: 6}); // manual refresh clears the cache
+  } finally { globalThis.fetch = realFetch; Date.now = realNow; clearReadCache(); }
 });

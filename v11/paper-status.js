@@ -32,12 +32,32 @@ export function runStatus(run) {
   return ['off','Gestoppt','Laufergebnis: ' + (run.conclusion || 'unbekannt'),stamp];
 }
 
-export async function read(url, isRaw=false) {
+async function fetchJson(url, isRaw) {
   const response = await fetch(url,{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(12000),
     headers:{Accept:isRaw?'application/vnd.github.raw+json':'application/vnd.github+json'}});
   if (!response.ok) throw Error('unavailable');
   return response.json();
 }
+// One read per URL per 290 s for all cards (GitHub allows 60 unauthenticated API calls per hour).
+// If a refresh fails (e.g. rate limit), the last good answer is reused for up to 30 minutes.
+const readCache = new Map();
+export function read(url, isRaw=false) {
+  const key = (isRaw ? 'raw:' : 'api:') + url;
+  const hit = readCache.get(key);
+  const now = Date.now();
+  if (hit && now - hit.at < 290000) return hit.promise;
+  const promise = fetchJson(url, isRaw).then(value => {
+    readCache.set(key, {at: now, promise: Promise.resolve(value), good: value, goodAt: now});
+    return value;
+  }, error => {
+    if (hit?.good !== undefined && now - hit.goodAt < 1800000) return hit.good;
+    readCache.delete(key);
+    throw error;
+  });
+  readCache.set(key, {...hit, at: now, promise});
+  return promise;
+}
+export function clearReadCache() { readCache.clear(); }
 function reportStatus(stamp, interval, state, now = Date.now()){
   if(!Number.isSafeInteger(stamp)||stamp<=0||stamp>now+60000)return uncertain;
   if(state[0]!=='off' && now-stamp>interval*60000)return ['warn','Stand veraltet','Letzter Bericht',stamp];
@@ -474,6 +494,7 @@ export function mountPaperStatus(panel) {
   async function refresh(force=false) {
     if (view.hidden || document.hidden || button.disabled || (!force && Date.now()-last<600000)) return;
     button.disabled=true;
+    if (force) clearReadCache(); // manual "Status aktualisieren" always fetches fresh
     try {
       const results=await Promise.all(sources.map(async ([name,load])=>{
         try {return [name,await load()];} catch {return [name,uncertain];}
