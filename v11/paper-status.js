@@ -358,7 +358,9 @@ export function mtForwardStatus(r, now = Date.now()) {
   const w = Object.entries(r.weights).filter(([, v]) => Number.isFinite(v) && Math.abs(v) >= 0.005)
     .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
   const fmt = v => (v > 0 ? '+' : '−') + Math.abs(v * 100).toFixed(1).replace('.', ',') + ' %';
-  const head = 'Rendite ' + pct(r.returnPct) + ' seit ' + r.firstAllocation + ' · ' + (r.days || 0) + ' Tage';
+  const since = /^\d{4}-\d{2}-\d{2}$/.test(r.firstAllocation || '') ?
+    r.firstAllocation.slice(8, 10) + '.' + r.firstAllocation.slice(5, 7) + '.' : String(r.firstAllocation);
+  const head = 'Rendite ' + pct(r.returnPct) + ' seit ' + since + ' · ' + (r.days || 0) + (r.days === 1 ? ' Tag' : ' Tage');
   const lines = ['Gewichte: ' + (w.length ? w.map(([m, v]) => m + ' ' + fmt(v)).join(', ') : 'keine'),
     'Kosten ' + pct(r.costsPct || 0) + (Number.isFinite(r.sharpe) ? ' · Sharpe ' + String(r.sharpe).replace('.', ',') : ''),
     'Entscheidung am ' + (r.decisionDate || '2027-06-16') + ' · nur Forward-Rechnung, keine Orders'];
@@ -532,7 +534,8 @@ if (typeof document !== 'undefined') {
     panel.className='card';
     panel.id='paper-status-panel';
     panel.innerHTML='<summary>Fokusstrategien · Laufstatus <output aria-live="polite">Status wird geladen …</output></summary><div data-status-rows></div><button type="button">Status aktualisieren</button>';
-    card.before(panel);
+    panel.open=true;  // the most important overview of the Bots tab: open, above the wallet card
+    (document.getElementById('whale-copy') || card).before(panel);
     mountPaperStatus(panel);
   }
 }

@@ -1,6 +1,6 @@
 // "Heute · Demo-Strategien": compact card on Command and at the top of Strategien.
 // Reads only public paper-dashboard-data files; shows watchdog alarms first. No orders, no private data.
-import {read, raw, watchdogStatus, okxDemoD2Status, forwardTrackerStatus, cubrikDemoStatus, mtForwardStatus} from './paper-status.js?v=B20-M11-FIX11';
+import {read, raw, watchdogStatus, okxDemoD2Status, forwardTrackerStatus, cubrikDemoStatus, mtForwardStatus, mtExecutionStatus} from './paper-status.js?v=B20-M11-FIX11';
 
 const FILES = [
   ['Wächter', 'watchdog-status.json', watchdogStatus],
@@ -8,11 +8,17 @@ const FILES = [
   ['cubrik', 'cubrik-demo-ledger.json', cubrikDemoStatus],
   ['Forward D2/D3', 'meridian-forward.json', forwardTrackerStatus],
   ['MT', 'meridian-forward-mt.json', mtForwardStatus],
+  ['MT-Demo', 'watchdog-status.json', mtExecutionStatus],
 ];
+
+// Rows that carry no information yet are left out of the card.
+const isQuiet = r => (r.label === 'Forward D2/D3' && r.tone === 'on' && /: 0 abgeschl\. Trades/.test(r.text) && !/offen/.test(r.text)) ||
+  (r.label === 'MT-Demo' && r.tone === 'unknown');
 
 // Pure: turns status tuples into the card model. results: [[label, [tone, badge, head, stamp, lines]]]
 export function todayModel(results) {
-  const rows = results.map(([label, s]) => ({label, tone: s[0], badge: s[1], text: s[2]}));
+  const rows = results.map(([label, s]) => ({label, tone: s[0], badge: s[1], text: s[2], lines: s[4] || []}))
+    .filter(r => !isQuiet(r));
   const watchdog = results.find(([label]) => label === 'Wächter')?.[1];
   const alarms = watchdog && watchdog[0] === 'warn' && watchdog[1] === 'Alarm' ? (watchdog[4] || []).slice(0, 3) : [];
   const problems = rows.filter(r => r.tone === 'warn').length;
@@ -35,14 +41,36 @@ function render(card, model) {
     list.append(p);
   }
   for (const r of model.rows) {
-    const p = document.createElement('p');
+    // One compact line per strategy (dot · name · key fact); details fold out on tap.
+    // div + button, not <details>: other Strategien modules react to details elements in the view.
+    const row = document.createElement('div');
+    row.className = 'today-row';
+    const sum = document.createElement('button');
+    sum.type = 'button';
+    sum.className = 'today-sum';
+    sum.setAttribute('aria-expanded', 'false');
+    const dot = document.createElement('i');
+    dot.dataset.tone = r.tone;
+    dot.setAttribute('aria-label', r.badge);
     const b = document.createElement('strong');
-    b.textContent = r.label + ': ';
+    b.textContent = r.label;
     const t = document.createElement('span');
     t.dataset.tone = r.tone;
-    t.textContent = r.badge + (r.text ? ' · ' + r.text : '');
-    p.append(b, t);
-    list.append(p);
+    t.textContent = (r.tone === 'on' ? '' : r.badge + ' · ') + (r.text || '');
+    sum.append(dot, b, t);
+    const more = document.createElement('div');
+    more.hidden = true;
+    for (const line of r.lines) {
+      const p = document.createElement('p');
+      p.textContent = line;
+      more.append(p);
+    }
+    sum.addEventListener('click', () => {
+      more.hidden = !more.hidden;
+      sum.setAttribute('aria-expanded', String(!more.hidden));
+    });
+    row.append(sum, more);
+    list.append(row);
   }
 }
 
@@ -96,7 +124,18 @@ if (typeof document !== 'undefined') {
     '.meridian-today[data-tone=warn] [data-today-head],.meridian-today .today-alarm{color:var(--reading-alert,#ffcc85)}' +
     '.meridian-today[data-tone=on] [data-today-head]{color:var(--reading-positive,#83ddb3)}' +
     '.meridian-today [data-today-rows] p{margin:.35rem 0;font-size:.9rem;line-height:1.35}' +
-    '.meridian-today span[data-tone=warn]{color:var(--reading-alert,#ffcc85)}';
+    '.meridian-today span[data-tone=warn]{color:var(--reading-alert,#ffcc85)}' +
+    '.meridian-today .today-row{border-top:1px solid rgba(255,255,255,.06)}' +
+    '.meridian-today .today-sum{all:unset;box-sizing:border-box;width:100%;display:flex;gap:.5rem;align-items:baseline;padding:.4rem 0;cursor:pointer;font-size:.9rem;line-height:1.35}' +
+    '.meridian-today .today-sum:focus-visible{outline:2px solid var(--reading-positive,#83ddb3);outline-offset:2px}' +
+    '.meridian-today .today-sum strong{flex:0 0 auto;min-width:6.5em}' +
+    '.meridian-today .today-sum span{flex:1 1 auto;color:var(--text-muted,#aab4c3)}' +
+    '.meridian-today .today-row i{flex:0 0 .55rem;height:.55rem;border-radius:50%;background:#8a94a6;align-self:center}' +
+    '.meridian-today .today-row i[data-tone=on]{background:var(--reading-positive,#83ddb3)}' +
+    '.meridian-today .today-row i[data-tone=warn]{background:var(--reading-alert,#ffcc85)}' +
+    '.meridian-today .today-row p{margin:.1rem 0 .4rem 1.05rem;font-size:.82rem;color:var(--text-muted,#aab4c3)}' +
+    '#pionex-liquidation-status details>summary{cursor:pointer;font-weight:600;margin:.4rem 0}' +
+    '#whale-copy .wc-idle{color:var(--text-muted,#aab4c3);margin:.3rem 0}';
   document.head.append(style);
   mount('view-command', document.getElementById('command-portfolio'), 'meridian-today',
     'Nur Demo und Paper · Details unter Bots → Fokusstrategien · Laufstatus');

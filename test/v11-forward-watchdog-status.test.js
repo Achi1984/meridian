@@ -78,7 +78,7 @@ test('mt forward status', () => {
   const r = {id: 'MERIDIAN-MT-FORWARD', asOf: '2026-12-17T03:50:00Z', returnPct: -0.04, costsPct: 0.039, sharpe: null,
     days: 1, firstAllocation: '2026-12-16', decisionDate: '2027-06-16', weights: {XAU: -0.0861, CL: 0.017, EWY: 0.001}};
   const s = mtForwardStatus(r, NOW);
-  assert.deepEqual(s.slice(0, 3), ['on', 'Aktiv', 'Rendite −0,04 % seit 2026-12-16 · 1 Tage']);
+  assert.deepEqual(s.slice(0, 3), ['on', 'Aktiv', 'Rendite −0,04 % seit 16.12. · 1 Tag']);
   assert.equal(s[4][0], 'Gewichte: XAU −8,6 %, CL +1,7 %');
   assert.equal(mtForwardStatus({...r, returnPct: 'x'}, NOW)[0], 'unknown');
 });
@@ -90,4 +90,8 @@ test('today model', () => {
   const a = todayModel([['Wächter', ['warn', 'Alarm', '1 Alarm(e)', 1, ['SOL ohne Stop']]]]);
   assert.equal(a.headline, 'Wächter meldet Alarm'); assert.deepEqual(a.alarms, ['SOL ohne Stop']);
   assert.equal(todayModel([['Wächter', ['unknown', 'Unbekannt', 'x']]]).headline, 'Teilweise ohne Daten');
+  // empty forward row and MT demo without data are left out, so they do not dilute the headline
+  const quiet = todayModel([['Wächter', ok], ['Forward D2/D3', ['on', 'Aktiv', 'D2 (Donchian 20/10): 0 abgeschl. Trades · Ø realisiert 0,00 %', 1, []]],
+    ['MT-Demo', ['unknown', 'Noch keine Daten', 'x', null, []]]]);
+  assert.deepEqual(quiet.rows.map(r => r.label), ['Wächter']); assert.equal(quiet.headline, 'Alles planmäßig');
 });
