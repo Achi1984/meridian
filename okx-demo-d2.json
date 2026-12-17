@@ -1,0 +1,66 @@
+{
+ "asOf": "2026-12-17T00:41:19+00:00",
+ "id": "MERIDIAN-D2-OKX-DEMO",
+ "mode": "live",
+ "venue": "OKX EEA demo (x-simulated-trading)",
+ "actions": [
+  {
+   "coin": "XRP",
+   "kind": "entry",
+   "body": {
+    "instId": "XRP-USD_UM_XPERP-310801",
+    "tdMode": "cross",
+    "side": "sell",
+    "ordType": "market",
+    "sz": "21172",
+    "clOrdId": "MD2XRP20261217E",
+    "attachAlgoOrds": [
+     {
+      "slTriggerPx": "0.844",
+      "slOrdPx": "-1",
+      "slTriggerPxType": "index"
+     }
+    ]
+   },
+   "sent": true,
+   "ordId": "4193152480941555712",
+   "sCode": "0"
+  },
+  {
+   "coin": "DOGE",
+   "kind": "entry",
+   "body": {
+    "instId": "DOGE-USD_UM_XPERP-310516",
+    "tdMode": "cross",
+    "side": "sell",
+    "ordType": "market",
+    "sz": "31140",
+    "clOrdId": "MD2DOGE20261217E",
+    "attachAlgoOrds": [
+     {
+      "slTriggerPx": "0.05162",
+      "slOrdPx": "-1",
+      "slTriggerPxType": "index"
+     }
+    ]
+   },
+   "sent": true,
+   "ordId": "4193152511341871104",
+   "sCode": "0"
+  }
+ ],
+ "notes": [
+  "keine X-Perp im Demo-Konto: SOL, AVAX",
+  "XRP: Signal Short am 2026-12-16, Schluss 0.7327, Stop 0.8446",
+  "DOGE: Signal Short am 2026-12-16, Schluss 0.0440233, Stop 0.0516"
+ ],
+ "errors": [],
+ "positions": [],
+ "equityUsd": "394738.68979520106",
+ "instruments": {
+  "BTC": "BTC-USD_UM_XPERP-310328",
+  "ETH": "ETH-USD_UM_XPERP-310328",
+  "XRP": "XRP-USD_UM_XPERP-310801",
+  "DOGE": "DOGE-USD_UM_XPERP-310516"
+ }
+}
