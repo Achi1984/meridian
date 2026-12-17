@@ -6,7 +6,9 @@ Changes:
   (intraday via high/low; filled at the level, or at the open if the open is already beyond it).
 - After the 1R partial the stop moves to the entry price.
 - The rest exits via the normal channel exit or the stop.
-- Within one bar the stop is checked first, then the partials (conservative).
+- Within one bar the stop is checked first, then the partials. After each partial the (possibly moved)
+  stop is checked again against the same bar; if the bar's range reaches it, the rest closes at the stop
+  (conservative, intrabar order unknown; review finding on PR #2126, 17.12.2026).
 - Each partial pays its share of the exit costs.
 """
 import json
@@ -15,7 +17,7 @@ import statistics
 
 from d2_funding import COINS as D2_COINS, COST, LEV, RISK, atr, load
 
-COINS = os.environ.get("COINS", ",".join(D2_COINS)).split(",")
+COINS = [c for c in os.environ.get("COINS", ",".join(D2_COINS)).split(",") if c.strip()] or list(D2_COINS)
 LEVELS = (1.0, 2.0, 4.0)
 PART = 0.25
 
@@ -66,8 +68,17 @@ def run(bars, staged=True, cost_mult=1.0, n=20, m=10):
                     pos["hits"] += 1
                     if pos["hits"] == 1:
                         pos["stop"] = pos["entry"]
+                    # Conservative: the bar's range may also have touched the (new) stop after this
+                    # partial; with unknown intrabar order, assume it did and close the rest there.
+                    if (s == 1 and l <= pos["stop"]) or (s == -1 and h >= pos["stop"]):
+                        realize(pos["stop"], pos["left"])
+                        finish()
+                        pos = None
+                        break
                 else:
                     break
+            if pos is None:
+                continue
         closesn = [b[4] for b in bars[i - n + 1:i + 1]]
         closesm = [b[4] for b in bars[i - m + 1:i + 1]]
         if pos:
