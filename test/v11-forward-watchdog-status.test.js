@@ -50,7 +50,11 @@ test('okx demo d2 status', () => {
   const r = {id: 'MERIDIAN-D2-OKX-DEMO', asOf: '2026-12-17T00:24:00Z', positions: [{coin: 'DOGE', pos: '-30723'}],
     actions: [{coin: 'DOGE', kind: 'entry', sent: true}], notes: ['DOGE: Signal Short'], errors: []};
   const s = okxDemoD2Status(r, NOW);
-  assert.deepEqual(s.slice(0, 3), ['on', 'Aktiv', '1 offen: DOGE Short · heute: DOGE entry']);
+  assert.deepEqual(s.slice(0, 3), ['on', 'Aktiv', 'Heute: DOGE eröffnet · vor dem Lauf 1 offen: DOGE Short']);
+  const fresh = okxDemoD2Status({...r, positions: [], actions: [
+    {coin: 'XRP', kind: 'entry', sent: true, body: {side: 'sell'}}, {coin: 'SOL', kind: 'exit', sent: true}]}, NOW);
+  assert.equal(fresh[2], 'Heute: XRP Short eröffnet, SOL geschlossen · vor dem Lauf keine Position');
+  assert.equal(okxDemoD2Status({...r, actions: []}, NOW)[2], 'vor dem Lauf 1 offen: DOGE Short');
   assert.equal(okxDemoD2Status({...r, errors: ['DOGE: RateLimited']}, NOW)[1], 'Fehler');
   assert.equal(okxDemoD2Status({...r, actions: [{coin: 'BTC', kind: 'entry', error: 'x'}]}, NOW)[1], 'Fehler');
   assert.equal(okxDemoD2Status({...r, id: 'other'}, NOW)[0], 'unknown');
