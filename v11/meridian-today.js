@@ -143,7 +143,8 @@ if (typeof document !== 'undefined') {
     '#paper-status-panel [data-status-rows] details[data-strategy][open]>summary::after{content:\' ▾\'}' +
     '#paper-status-panel [data-status-rows] details[data-strategy]>p{font-size:.82rem;margin:.15rem 0}' +
     '#paper-status-legacy{margin-top:.6rem}' +
-    '#paper-status-legacy>summary{cursor:pointer;font-weight:600;padding:.6rem 0;color:var(--text-muted,#aab4c3)}';
+    '#paper-status-legacy>summary{cursor:pointer;font-weight:600;padding:.6rem 0;color:var(--text-muted,#aab4c3)}' +
+    '#paper-status-legacy>summary[data-tone=warn]{color:var(--reading-alert,#ffcc85)}';
   document.head.append(style);
   mount('view-command', document.getElementById('command-portfolio'), 'meridian-today',
     'Nur Demo und Paper · Details unter Bots → Fokusstrategien · Laufstatus');

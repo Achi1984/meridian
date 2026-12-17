@@ -518,7 +518,12 @@ export function mountPaperStatus(panel) {
         legacy.id='paper-status-legacy';
         legacy.open=legacyOpen;
         const legacySummary=document.createElement('summary');
-        legacySummary.textContent='Paper-Bots (alt) · '+legacyRows.childElementCount;
+        const legacyWarn=visible.filter(([n,st])=>!DEMO_SOURCES.has(n)&&st[0]==='warn').length;
+        const legacyUnknown=visible.filter(([n,st])=>!DEMO_SOURCES.has(n)&&st[0]==='unknown').length;
+        // Name any warning or unclear row in the folded block, so a header count never points nowhere.
+        legacySummary.textContent='Paper-Bots (alt) · '+legacyRows.childElementCount+
+          (legacyWarn?' · '+legacyWarn+' prüfen':'')+(legacyUnknown?' · '+legacyUnknown+' unklar':'');
+        if (legacyWarn) legacySummary.dataset.tone='warn';
         legacy.append(legacySummary,legacyRows);
         fragment.append(legacy);
       }
