@@ -318,11 +318,15 @@ export function watchdogStatus(r, now = Date.now()) {
       !Array.isArray(r.alarms) || !Array.isArray(r.positions)) return uncertain;
   const alarms = r.alarms.map(String);
   const positions = r.positions.length;
+  // MT positions run without a stop by design; the watchdog writes them with stop null.
+  const noStop = r.positions.filter(p => p && p.stop === null).length;
+  const posText = noStop ? positions + ' Positionen (' + (positions - noStop) + ' mit Stop, ' + noStop + ' ohne · MT)'
+    : positions + ' Positionen mit Stop';
   const lines = [...alarms, ...(Array.isArray(r.notes) ? r.notes.map(String) : [])];
   lines.push('Prüft Stops, Märkte, Hebel, Margin-Limits und Signale · meldet nur, ändert nichts');
   if (now - stamp > 2 * DAY) return ['warn', 'Stand veraltet', 'Letzter Wächter-Lauf', stamp, lines];
   if (!r.ok || alarms.length) return ['warn', 'Alarm', alarms.length + ' Alarm(e) · ' + positions + ' Positionen', stamp, lines];
-  return ['on', 'OK', 'Keine Alarme · ' + positions + ' Positionen mit Stop', stamp, lines];
+  return ['on', 'OK', 'Keine Alarme · ' + posText, stamp, lines];
 }
 
 // Deterministic D2 executor on the OKX EEA demo account (d2-okx-demo.yml, daily 00:23 UTC).
@@ -354,7 +358,9 @@ export function mtForwardStatus(r, now = Date.now()) {
   const w = Object.entries(r.weights).filter(([, v]) => Number.isFinite(v) && Math.abs(v) >= 0.005)
     .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
   const fmt = v => (v > 0 ? '+' : '−') + Math.abs(v * 100).toFixed(1).replace('.', ',') + ' %';
-  const head = 'Rendite ' + pct(r.returnPct) + ' seit ' + r.firstAllocation + ' · ' + (r.days || 0) + ' Tage';
+  const since = /^\d{4}-\d{2}-\d{2}$/.test(r.firstAllocation || '') ?
+    r.firstAllocation.slice(8, 10) + '.' + r.firstAllocation.slice(5, 7) + '.' : String(r.firstAllocation);
+  const head = 'Rendite ' + pct(r.returnPct) + ' seit ' + since + ' · ' + (r.days || 0) + (r.days === 1 ? ' Tag' : ' Tage');
   const lines = ['Gewichte: ' + (w.length ? w.map(([m, v]) => m + ' ' + fmt(v)).join(', ') : 'keine'),
     'Kosten ' + pct(r.costsPct || 0) + (Number.isFinite(r.sharpe) ? ' · Sharpe ' + String(r.sharpe).replace('.', ',') : ''),
     'Entscheidung am ' + (r.decisionDate || '2027-06-16') + ' · nur Forward-Rechnung, keine Orders'];
@@ -362,10 +368,40 @@ export function mtForwardStatus(r, now = Date.now()) {
   return ['on', 'Aktiv', head, stamp, lines];
 }
 
+// MT demo execution on cubrik vs tracker targets; the watchdog writes watchdog-status.json -> mt.
+export function mtExecutionStatus(r, now = Date.now()) {
+  const stamp = typeof r?.asOf === 'number' ? r.asOf : Date.parse(r?.asOf);
+  const mt = r?.mt;
+  if (!Number.isFinite(stamp) || stamp > now + 60000 || !mt || !Array.isArray(mt.rows) || !mt.rows.length ||
+      mt.rows.some(x => !x || typeof x.market !== 'string' || !Number.isFinite(x.targetUsd) || !Number.isFinite(x.actualUsd)))
+    return ['unknown', 'Noch keine Daten', 'Der Wächter hat noch keinen MT-Abgleich geschrieben', null, []];
+  const usd = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(Math.round(v)).toLocaleString('de-AT') + ' USD';
+  const off = x => {
+    if (Math.abs(x.targetUsd) < 300) return Math.abs(x.actualUsd) > 300;  // below rebalance threshold
+    return Math.sign(x.targetUsd) !== Math.sign(x.actualUsd) || Math.abs(x.actualUsd - x.targetUsd) > Math.max(300, 0.3 * Math.abs(x.targetUsd));
+  };
+  const bad = mt.rows.filter(off);
+  const head = (mt.rows.length - bad.length) + '/' + mt.rows.length + ' im Ziel' +
+    (bad.length ? ' · abweichend: ' + bad.map(x => x.market).join(', ') : '');
+  const lines = [...mt.rows.map(x => x.market + ': Ziel ' + usd(x.targetUsd) + ' · Ist ' + usd(x.actualUsd) + (off(x) ? ' ⚠' : '')),
+    'Ziel = Tracker-Gewicht × 20.000 USD · Positionen bewusst ohne Stop · Abgleich durch den Wächter'];
+  if (now - stamp > 2 * DAY) return ['warn', 'Stand veraltet', head, stamp, lines];
+  if (bad.length) return ['warn', 'Abweichung', head, stamp, lines];
+  return ['on', 'Im Ziel', head, stamp, lines];
+}
+
+// Shown first in the Laufstatus; every other source is an older paper bot, folded below.
+const DEMO_SOURCES = new Set(['OKX-Demo-Executor D2','MT-Umsetzung · cubrik-Demo vs. Tracker','MT Multi-Asset-Trend (Forward)',
+  'Meridian Wächter · cubrik Demo','Forward-Tracker D2 · D3 · D2-OI','cubrik Demo-Agents']);
+
 const sources = [
   ['OKX-Demo-Executor D2',async()=>{
     try {return okxDemoD2Status(await read(raw('okx-demo-d2.json'),true));}
     catch {return okxDemoD2Status(null);}
+  }],
+  ['MT-Umsetzung · cubrik-Demo vs. Tracker',async()=>{
+    try {return mtExecutionStatus(await read(raw('watchdog-status.json'),true));}
+    catch {return mtExecutionStatus(null);}
   }],
   ['MT Multi-Asset-Trend (Forward)',async()=>{
     try {return mtForwardStatus(await read(raw('meridian-forward-mt.json'),true));}
@@ -424,6 +460,8 @@ export function mountPaperStatus(panel) {
     panel.open=true;
     const target=rows.querySelector('#'+quartileAnchor);
     if (!target) return;
+    const legacy=target.closest('#paper-status-legacy');
+    if (legacy) legacy.open=true;
     const details=target.querySelector('details');
     if (details) details.open=true;
     target.scrollIntoView({block:'center'});
@@ -444,6 +482,8 @@ export function mountPaperStatus(panel) {
       const order={on:0,warn:1,unknown:2,off:3};
       visible.sort((a,b)=>order[a[1][0]]-order[b[1][0]]);
       const fragment=document.createDocumentFragment();
+      const legacyRows=document.createElement('div');
+      const legacyOpen=rows.querySelector('#paper-status-legacy')?.open===true;
       const expanded = new Set(Array.from(rows.querySelectorAll('details[open]'), item => item.dataset.strategy));
       for (const [name,[tone,label,detail,stamp,lines]] of visible) {
         const row=document.createElement('div');
@@ -461,7 +501,7 @@ export function mountPaperStatus(panel) {
           disclosure.dataset.strategy=name;
           disclosure.open=expanded.has(name);
           const summary=document.createElement('summary');
-          summary.textContent='Vergleichsdetails';
+          summary.textContent='Details';
           disclosure.append(summary);
           for (const line of lines) {
             const item=document.createElement('p');
@@ -470,7 +510,22 @@ export function mountPaperStatus(panel) {
           }
           row.append(disclosure);
         }
-        fragment.append(row);
+        (DEMO_SOURCES.has(name) ? fragment : legacyRows).append(row);
+      }
+      // Older paper bots: folded below the demo strategies, remembering whether the person opened them.
+      if (legacyRows.childElementCount) {
+        const legacy=document.createElement('details');
+        legacy.id='paper-status-legacy';
+        legacy.open=legacyOpen;
+        const legacySummary=document.createElement('summary');
+        const legacyWarn=visible.filter(([n,st])=>!DEMO_SOURCES.has(n)&&st[0]==='warn').length;
+        const legacyUnknown=visible.filter(([n,st])=>!DEMO_SOURCES.has(n)&&st[0]==='unknown').length;
+        // Name any warning or unclear row in the folded block, so a header count never points nowhere.
+        legacySummary.textContent='Paper-Bots (alt) · '+legacyRows.childElementCount+
+          (legacyWarn?' · '+legacyWarn+' prüfen':'')+(legacyUnknown?' · '+legacyUnknown+' unklar':'');
+        if (legacyWarn) legacySummary.dataset.tone='warn';
+        legacy.append(legacySummary,legacyRows);
+        fragment.append(legacy);
       }
       rows.replaceChildren(fragment);
       followTarget();
@@ -502,7 +557,8 @@ if (typeof document !== 'undefined') {
     panel.className='card';
     panel.id='paper-status-panel';
     panel.innerHTML='<summary>Fokusstrategien · Laufstatus <output aria-live="polite">Status wird geladen …</output></summary><div data-status-rows></div><button type="button">Status aktualisieren</button>';
-    card.before(panel);
+    panel.open=true;
+    card.after(panel);  // Bots: real Pionex bots first, then demo/paper status, then the wallet paper card
     mountPaperStatus(panel);
   }
 }

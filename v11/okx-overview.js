@@ -1126,7 +1126,7 @@ export function createOkxOverview(fibonacci,archivedFib){
   root.id='okx-overview';
   root.setAttribute('aria-label','OKX-Tradingübersicht');
   const heading=document.createElement('h2');
-  heading.textContent='Strategien im Fokus';
+  heading.textContent='Weitere Paper-Bots';
 
   const groups=[
     ['Wallet-Trader · Paper','wallet-paper',walletRows,60],

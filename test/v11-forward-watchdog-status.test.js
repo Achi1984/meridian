@@ -31,6 +31,8 @@ test('forward tracker status', () => {
 test('watchdog status', () => {
   const ok = {asOf: '2026-12-17T04:10:00Z', ok: true, alarms: [], positions: [{}, {}, {}]};
   assert.deepEqual(watchdogStatus(ok, NOW).slice(0, 3), ['on', 'OK', 'Keine Alarme · 3 Positionen mit Stop']);
+  assert.equal(watchdogStatus({...ok, positions: [{stop: 1}, {stop: null}, {stop: null}]}, NOW)[2],
+    'Keine Alarme · 3 Positionen (1 mit Stop, 2 ohne · MT)');
   const bad = {...ok, ok: false, alarms: ['SOL Short ohne Stop']};
   const b = watchdogStatus(bad, NOW);
   assert.deepEqual(b.slice(0, 2), ['warn', 'Alarm']);
@@ -43,7 +45,18 @@ test('watchdog status', () => {
   assert.equal(watchdogStatus({...ok, asOf: NOW - 3600000}, NOW)[1], 'OK');
 });
 
-import {okxDemoD2Status, mtForwardStatus} from '../v11/paper-status.js';
+import {okxDemoD2Status, mtForwardStatus, mtExecutionStatus} from '../v11/paper-status.js';
+
+test('mt execution status', () => {
+  const r = {asOf: '2026-12-17T04:10:00Z', ok: true, alarms: [], positions: [], mt: {rows: [
+    {market: 'BTC', targetUsd: -682, actualUsd: -691}, {market: 'SOL', targetUsd: -640, actualUsd: 0},
+    {market: 'EWY', targetUsd: -236, actualUsd: 0}]}};
+  const s = mtExecutionStatus(r, NOW);
+  assert.deepEqual(s.slice(0, 3), ['warn', 'Abweichung', '2/3 im Ziel · abweichend: SOL']);
+  assert.equal(mtExecutionStatus({...r, mt: {rows: r.mt.rows.slice(0, 1)}}, NOW)[1], 'Im Ziel');
+  assert.equal(mtExecutionStatus({...r, mt: undefined}, NOW)[0], 'unknown');
+  assert.equal(mtExecutionStatus({...r, mt: {rows: [{market: 'BTC', targetUsd: 100, actualUsd: -400}]}}, NOW)[1], 'Abweichung');
+});
 import {todayModel} from '../v11/meridian-today.js';
 
 test('okx demo d2 status', () => {
@@ -65,7 +78,7 @@ test('mt forward status', () => {
   const r = {id: 'MERIDIAN-MT-FORWARD', asOf: '2026-12-17T03:50:00Z', returnPct: -0.04, costsPct: 0.039, sharpe: null,
     days: 1, firstAllocation: '2026-12-16', decisionDate: '2027-06-16', weights: {XAU: -0.0861, CL: 0.017, EWY: 0.001}};
   const s = mtForwardStatus(r, NOW);
-  assert.deepEqual(s.slice(0, 3), ['on', 'Aktiv', 'Rendite −0,04 % seit 2026-12-16 · 1 Tage']);
+  assert.deepEqual(s.slice(0, 3), ['on', 'Aktiv', 'Rendite −0,04 % seit 16.12. · 1 Tag']);
   assert.equal(s[4][0], 'Gewichte: XAU −8,6 %, CL +1,7 %');
   assert.equal(mtForwardStatus({...r, returnPct: 'x'}, NOW)[0], 'unknown');
 });
@@ -77,4 +90,8 @@ test('today model', () => {
   const a = todayModel([['Wächter', ['warn', 'Alarm', '1 Alarm(e)', 1, ['SOL ohne Stop']]]]);
   assert.equal(a.headline, 'Wächter meldet Alarm'); assert.deepEqual(a.alarms, ['SOL ohne Stop']);
   assert.equal(todayModel([['Wächter', ['unknown', 'Unbekannt', 'x']]]).headline, 'Teilweise ohne Daten');
+  // empty forward row and MT demo without data are left out, so they do not dilute the headline
+  const quiet = todayModel([['Wächter', ok], ['Forward D2/D3', ['on', 'Aktiv', 'D2 (Donchian 20/10): 0 abgeschl. Trades · Ø realisiert 0,00 %', 1, []]],
+    ['MT-Demo', ['unknown', 'Noch keine Daten', 'x', null, []]]]);
+  assert.deepEqual(quiet.rows.map(r => r.label), ['Wächter']); assert.equal(quiet.headline, 'Alles planmäßig');
 });
