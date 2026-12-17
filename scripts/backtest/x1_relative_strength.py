@@ -69,7 +69,10 @@ def main():
     t1, t2, x2 = stats(w[:cut]), stats(w[cut:]), stats(run(data, days, cost_mult=2.0))
     ok = (t1["ret_pct"] > 0 and (t1["pf"] or 0) >= 1.1 and t2["ret_pct"] > 0 and (t2["pf"] or 0) >= 1.2
           and x2["ret_pct"] >= 0 and t1["weeks"] >= 30 and t2["weeks"] >= 30)
-    print(json.dumps({"T1": t1, "T2": t2, "cost2_all": x2, "all": stats(w), "gate": ok}, indent=1))
+    res = {"T1": t1, "T2": t2, "cost2_all": x2, "all": stats(w), "gate": ok}
+    print(json.dumps(res, indent=1))
+    with open("summary.md", "a") as f:
+        f.write("\n### X1 Relative Stärke (vorregistriert #2105)\n\n```\n" + json.dumps(res, indent=1) + "\n```\n")
 
 
 if __name__ == "__main__":

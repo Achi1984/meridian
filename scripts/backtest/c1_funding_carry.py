@@ -71,6 +71,8 @@ def main():
     lines.append(f"\n{passed}/6 bestanden · T2-Median {med:.2f} % p.a. aufs Kapital · "
                  f"{'ÜBERNEHMEN' if out['summary']['adopt'] else 'NICHT übernehmen'}")
     print(json.dumps(out, indent=1))
+    with open("summary.md", "a") as f:
+        f.write("\n".join(lines) + "\n")
 
 
 if __name__ == "__main__":
