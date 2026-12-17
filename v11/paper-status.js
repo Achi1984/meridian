@@ -557,8 +557,8 @@ if (typeof document !== 'undefined') {
     panel.className='card';
     panel.id='paper-status-panel';
     panel.innerHTML='<summary>Fokusstrategien · Laufstatus <output aria-live="polite">Status wird geladen …</output></summary><div data-status-rows></div><button type="button">Status aktualisieren</button>';
-    panel.open=true;  // the most important overview of the Bots tab: open, above the wallet card
-    (document.getElementById('whale-copy') || card).before(panel);
+    panel.open=true;
+    card.after(panel);  // Bots: real Pionex bots first, then demo/paper status, then the wallet paper card
     mountPaperStatus(panel);
   }
 }

@@ -176,7 +176,7 @@ export function mountWalletDashboard(card) {
   root.id='whale-copy'; root.className='card';
   const style=document.createElement('link');style.rel='stylesheet';
   style.href=new URL('./whale-copy-dashboard.css',import.meta.url).href;document.head.append(style);
-  card.before(root);
+  card.after(root);  // real Pionex bots first, paper trading below
   let busy=false,last=0,data=null,failed=false,follow=location.hash==='#whale-copy';
   const visible=()=>!document.hidden && !view?.hidden && !app?.hidden;
   function paint() {
