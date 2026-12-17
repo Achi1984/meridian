@@ -4,6 +4,7 @@ Usage: northflank_status.py previous.json HEALTH_CODE health.json GATEWAY_CODE g
 Keeps the last 48 probes (24 h at two per hour) to count restarts (uptime went down) and failures.
 """
 import json
+import re
 import sys
 from datetime import datetime, timezone
 
@@ -21,14 +22,14 @@ def summarize(prev, h_code, health, g_code, gateway, now=None):
     engine = health.get("engine") or {}
     probe = {
         "at": now,
-        "health": int(h_code) if str(h_code).isdigit() else 0,
+        "health": int(str(h_code)[:3]) if str(h_code)[:3].isdigit() else 0,
         "ok": bool(health.get("ok")) and str(h_code) == "200",
         "db": bool((health.get("db") or {}).get("ok")),
         "engine": bool(engine.get("running")),
         "marketFresh": bool(engine.get("marketFresh")),
-        "gateway": int(g_code) if str(g_code).isdigit() else 0,
+        "gateway": int(str(g_code)[:3]) if str(g_code)[:3].isdigit() else 0,
         "uptimeSec": gateway.get("uptimeSec") if isinstance(gateway.get("uptimeSec"), int) else None,
-        "deploymentSha": gateway.get("deploymentSha") if isinstance(gateway.get("deploymentSha"), str) else None,
+        "deploymentSha": sha if isinstance(sha := gateway.get("deploymentSha"), str) and re.fullmatch(r"[0-9a-f]{7,64}", sha) else None,
     }
     history = [p for p in prev.get("history", []) if isinstance(p, dict)][-47:] + [probe]
     restarts = sum(1 for a, b in zip(history, history[1:])

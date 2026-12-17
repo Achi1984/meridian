@@ -24,5 +24,12 @@ class NorthflankStatusTests(unittest.TestCase):
         self.assertFalse(s["ok"])
 
 
+class Hardening(unittest.TestCase):
+    def test_bad_sha_dropped(self):
+        s = summarize({}, "200", {}, "200", {"deploymentSha": "x" * 5000}, now="t")
+        self.assertIsNone(s["last"]["deploymentSha"])
+        self.assertEqual(summarize({}, "", {}, "", {}, now="t")["last"]["health"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()

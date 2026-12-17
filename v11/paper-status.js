@@ -301,9 +301,10 @@ export function cubrikDemoStatus(r, now = Date.now()) {
   }
   // Honest total: the single 10x Full Risk trade dominates the sum, so show the total without it too.
   const sumOf = list => list.reduce((sum, a) => sum + a.realizedUsd + a.openUsd, 0);
-  if (r.agents.some(a => a.key === 'full'))
-    lines.unshift('Alle Agents gesamt ' + signedUsd(sumOf(r.agents)) + ' · ohne Full Risk (1 Trade, 10x) ' +
-      signedUsd(sumOf(r.agents.filter(a => a.key !== 'full'))));
+  const full = r.agents.find(a => a.key === 'full');
+  if (full && r.agents.length > 1)
+    lines.unshift('Alle Agents gesamt ' + signedUsd(sumOf(r.agents)) + ' · ohne Full Risk (' + full.trades +
+      (full.trades === 1 ? ' Trade) ' : ' Trades) ') + signedUsd(sumOf(r.agents.filter(a => a !== full))));
   lines.push('Demo-Konto (virtuell), Zuordnung über die Trades jedes Agents, nicht über den gemeinsamen Kontostand');
   const active = r.agents.filter(a => typeof a.status === 'string' && /aktiv|offen/i.test(a.status) && !/pausiert/i.test(a.status));
   const total = active.reduce((sum, a) => sum + a.realizedUsd + a.openUsd, 0);
