@@ -4,7 +4,7 @@ on:
     - cron: '41 3 * * *'
   workflow_dispatch:
   pull_request:
-    paths: ['scripts/backtest/forward_tracker.py', 'scripts/backtest/mtrend_forward.py', '.github/workflows/forward-tracker.yml']
+    paths: ['scripts/backtest/forward_tracker.py', 'scripts/backtest/mtrend_forward.py', 'scripts/backtest/funding_regime.py', '.github/workflows/forward-tracker.yml']
 
 permissions:
   contents: read
@@ -32,6 +32,8 @@ jobs:
         run: |
           pip install -q yfinance
           cd scripts/backtest && rm -f summary.md && python mtrend_forward.py "$GITHUB_WORKSPACE/meridian-forward-mt.json" > /dev/null && cat summary.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Funding regime (public funding, trigger at median > 10 % p.a.)
+        run: cd scripts/backtest && rm -f summary.md && python funding_regime.py "$GITHUB_WORKSPACE/meridian-funding-regime.json" > /dev/null && cat summary.md >> "$GITHUB_STEP_SUMMARY"
       - name: Publish to paper-dashboard-data
         if: github.event_name != 'pull_request'
         env:
@@ -39,7 +41,7 @@ jobs:
         run: |
           set -euo pipefail
           branch=paper-dashboard-data
-          for file in meridian-forward.json meridian-forward-mt.json; do
+          for file in meridian-forward.json meridian-forward-mt.json meridian-funding-regime.json; do
           api="repos/$GITHUB_REPOSITORY/contents/$file"
           ok=0
           for attempt in 1 2 3 4 5; do
@@ -57,3 +59,4 @@ jobs:
           path: |
             meridian-forward.json
             meridian-forward-mt.json
+            meridian-funding-regime.json
