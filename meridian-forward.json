@@ -1,5 +1,5 @@
 {
- "asOf": "2026-12-17T03:46:04+00:00",
+ "asOf": "2026-12-17T19:15:39+00:00",
  "forwardStart": "2026-12-16",
  "fundingIncluded": false,
  "source": "issue #2105, scripts/backtest/forward_tracker.py",
@@ -19,8 +19,14 @@
     },
     "SOL": {
      "closedTrades": 0,
-     "realizedPct": 0.0,
-     "open": null
+     "realizedPct": -0.0,
+     "open": {
+      "side": "short",
+      "entry": 54.86,
+      "stop": 64.901429,
+      "since": "2026-12-16",
+      "unrealizedPct": 0.04
+     }
     },
     "XRP": {
      "closedTrades": 0,
@@ -29,8 +35,14 @@
     },
     "DOGE": {
      "closedTrades": 0,
-     "realizedPct": 0.0,
-     "open": null
+     "realizedPct": -0.0,
+     "open": {
+      "side": "short",
+      "entry": 0.04414,
+      "stop": 0.051871,
+      "since": "2026-12-16",
+      "unrealizedPct": 0.01
+     }
     },
     "AVAX": {
      "closedTrades": 0,
@@ -38,7 +50,7 @@
      "open": null
     }
    },
-   "avgRealizedPct": 0.0,
+   "avgRealizedPct": -0.0,
    "closedTrades": 0
   },
   "D3": {
@@ -56,8 +68,14 @@
     },
     "SOL": {
      "closedTrades": 0,
-     "realizedPct": 0.0,
-     "open": null
+     "realizedPct": -0.0,
+     "open": {
+      "side": "short",
+      "entry": 54.86,
+      "stop": 64.901429,
+      "since": "2026-12-16",
+      "unrealizedPct": 0.04
+     }
     },
     "XRP": {
      "closedTrades": 0,
@@ -66,8 +84,14 @@
     },
     "DOGE": {
      "closedTrades": 0,
-     "realizedPct": 0.0,
-     "open": null
+     "realizedPct": -0.0,
+     "open": {
+      "side": "short",
+      "entry": 0.04414,
+      "stop": 0.051871,
+      "since": "2026-12-16",
+      "unrealizedPct": 0.01
+     }
     },
     "AVAX": {
      "closedTrades": 0,
@@ -75,7 +99,7 @@
      "open": null
     }
    },
-   "avgRealizedPct": 0.0,
+   "avgRealizedPct": -0.0,
    "closedTrades": 0
   },
   "D2-OI": {
