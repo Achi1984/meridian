@@ -15,9 +15,24 @@ const FILES = [
 const isQuiet = r => (r.label === 'Forward D2/D3' && r.tone === 'on' && /: 0 abgeschl\. Trades/.test(r.text) && !/offen/.test(r.text)) ||
   (r.label === 'MT-Demo' && r.tone === 'unknown');
 
+// Pure: one short clause per detail line (first sentence/clause, at most 90 characters).
+export function briefLine(line) {
+  let t = String(line).replace(/\s+/g, ' ').trim();
+  const cut = t.slice(20).search(/;\s|\.\s(?=[A-ZÄÖÜ])|\s\(/);
+  if (cut >= 0) t = t.slice(0, cut + 20).replace(/;$/, '');
+  return t.length > 90 ? t.slice(0, 89).replace(/\s+\S*$/, '') + ' …' : t;
+}
+const MAX_LINES = 2;
+const stampText = ms => typeof ms === 'number' && ms > 1e12 ?
+  'Stand ' + new Date(ms).toLocaleString('de-AT', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'}) : '';
+
 // Pure: turns status tuples into the card model. results: [[label, [tone, badge, head, stamp, lines]]]
 export function todayModel(results) {
-  const rows = results.map(([label, s]) => ({label, tone: s[0], badge: s[1], text: s[2], lines: s[4] || []}))
+  const rows = results.map(([label, s]) => {
+    const all = s[4] || [];
+    return {label, tone: s[0], badge: s[1], text: s[2], stamp: stampText(s[3]),
+      lines: all.slice(0, MAX_LINES).map(briefLine), hidden: Math.max(0, all.length - MAX_LINES)};
+  })
     .filter(r => !isQuiet(r));
   const watchdog = results.find(([label]) => label === 'Wächter')?.[1];
   const alarms = watchdog && watchdog[0] === 'warn' && watchdog[1] === 'Alarm' ? (watchdog[4] || []).slice(0, 3) : [];
@@ -63,6 +78,13 @@ function render(card, model) {
     for (const line of r.lines) {
       const p = document.createElement('p');
       p.textContent = line;
+      more.append(p);
+    }
+    const foot = [r.stamp, r.hidden ? '+' + r.hidden + ' weitere im Laufstatus (Bots)' : ''].filter(Boolean).join(' · ');
+    if (foot) {
+      const p = document.createElement('p');
+      p.className = 'today-foot';
+      p.textContent = foot;
       more.append(p);
     }
     sum.addEventListener('click', () => {
@@ -133,7 +155,10 @@ if (typeof document !== 'undefined') {
     '.meridian-today .today-row i{flex:0 0 .55rem;height:.55rem;border-radius:50%;background:#8a94a6;align-self:center}' +
     '.meridian-today .today-row i[data-tone=on]{background:var(--reading-positive,#83ddb3)}' +
     '.meridian-today .today-row i[data-tone=warn]{background:var(--reading-alert,#ffcc85)}' +
-    '.meridian-today .today-row p{margin:.1rem 0 .4rem 1.05rem;font-size:.82rem;color:var(--text-muted,#aab4c3)}' +
+    '.meridian-today .today-row p{margin:.1rem 0 .3rem 1.05rem;font-size:.8rem;line-height:1.35;color:var(--text-muted,#aab4c3)}' +
+    '.meridian-today .today-row p::before{content:\'– \'}' +
+    '.meridian-today .today-row p.today-foot{font-size:.74rem;opacity:.75;margin-bottom:.5rem}' +
+    '.meridian-today .today-row p.today-foot::before{content:none}' +
     '#pionex-liquidation-status details>summary{cursor:pointer;font-weight:600;margin:.4rem 0}' +
     '#whale-copy .wc-idle{color:var(--text-muted,#aab4c3);margin:.3rem 0}' +
     '#paper-status-panel [data-status-rows] details[data-strategy]{all:unset;display:block;margin:.15rem 0 0}' +

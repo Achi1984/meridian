@@ -57,7 +57,7 @@ test('mt execution status', () => {
   assert.equal(mtExecutionStatus({...r, mt: undefined}, NOW)[0], 'unknown');
   assert.equal(mtExecutionStatus({...r, mt: {rows: [{market: 'BTC', targetUsd: 100, actualUsd: -400}]}}, NOW)[1], 'Abweichung');
 });
-import {todayModel} from '../v11/meridian-today.js';
+import {todayModel, briefLine} from '../v11/meridian-today.js';
 
 test('okx demo d2 status', () => {
   const r = {id: 'MERIDIAN-D2-OKX-DEMO', asOf: '2026-12-17T00:24:00Z', positions: [{coin: 'DOGE', pos: '-30723'}],
@@ -94,4 +94,15 @@ test('today model', () => {
   const quiet = todayModel([['Wächter', ok], ['Forward D2/D3', ['on', 'Aktiv', 'D2 (Donchian 20/10): 0 abgeschl. Trades · Ø realisiert 0,00 %', 1, []]],
     ['MT-Demo', ['unknown', 'Noch keine Daten', 'x', null, []]]]);
   assert.deepEqual(quiet.rows.map(r => r.label), ['Wächter']); assert.equal(quiet.headline, 'Alles planmäßig');
+});
+
+test('Heute card shortens detail lines and caps them at two', () => {
+  assert.equal(briefLine('OKX-Demo: Short-Entries XRP und DOGE am 17.12. von OKX angenommen (sCode 0), Richtung wie cubrik.'),
+    'OKX-Demo: Short-Entries XRP und DOGE am 17.12. von OKX angenommen');
+  assert.equal(briefLine('Keine Alarme'), 'Keine Alarme');
+  assert.ok(briefLine('x'.repeat(30) + ' ' + 'y'.repeat(80)).length <= 92);
+  const m = todayModel([['Wächter', ['on', 'OK', 'Keine Alarme', Date.UTC(2026, 11, 17, 4, 12), ['a', 'b', 'c', 'd']]]]);
+  assert.deepEqual(m.rows[0].lines, ['a', 'b']);
+  assert.equal(m.rows[0].hidden, 2);
+  assert.match(m.rows[0].stamp, /^Stand 17\.12\./);
 });
