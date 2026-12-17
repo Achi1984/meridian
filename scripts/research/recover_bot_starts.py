@@ -66,7 +66,7 @@ def main():
             continue
         try:
             # A workflow switched off on purpose (e.g. paper bots paused 16.12.2026) is not overdue.
-            state=json.loads(subprocess.check_output(["gh","api",path])).get("state")
+            state=json.loads(subprocess.check_output(["gh","api",path]))["state"]  # missing field -> KeyError -> counted as error
             if state!="active":
                 print(name,"skipped: workflow "+str(state),flush=True)
                 continue
