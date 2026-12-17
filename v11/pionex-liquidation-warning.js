@@ -1,5 +1,8 @@
 const HALF_HOUR = 30 * 60 * 1000;
-const price = new Intl.NumberFormat('de-AT', {maximumSignificantDigits: 12});
+// Readable prices: 2 decimals from 1,000 up, more only for small prices (e.g. DOGE).
+const priceLarge = new Intl.NumberFormat('de-AT', {maximumFractionDigits: 2});
+const priceSmall = new Intl.NumberFormat('de-AT', {maximumSignificantDigits: 6});
+const price = {format: v => (Math.abs(v) >= 1000 ? priceLarge : priceSmall).format(v)};
 const percent = new Intl.NumberFormat('de-AT', {maximumFractionDigits: 2});
 const vienna = new Intl.DateTimeFormat('de-AT', {
   dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Vienna'
@@ -86,18 +89,20 @@ export function mountPionexLiquidationWarning(doc, parent, now = Date.now) {
     section.replaceChildren(heading, detail);
     for (const [rows, historical] of [[notice.alerts, false], [notice.historical, true]]) {
       if (!rows.length) continue;
-      if (historical) {
-        const label = doc.createElement('strong');
-        label.textContent = 'Frühere Warnungen · aktueller Abstand unbekannt';
-        section.append(label);
-      }
       const list = doc.createElement('ul');
       for (const text of rows) {
         const item = doc.createElement('li');
         item.textContent = text;
         list.append(item);
       }
-      section.append(list);
+      if (historical) {
+        // Past warnings stay available, but folded: current alerts above are never folded.
+        const box = doc.createElement('details');
+        const label = doc.createElement('summary');
+        label.textContent = 'Frühere Warnungen (' + rows.length + ') · aktueller Abstand unbekannt';
+        box.append(label, list);
+        section.append(box);
+      } else section.append(list);
     }
     const settings = doc.createElement('a');
     settings.href = './push/';

@@ -139,7 +139,13 @@ function render(root,state,receipt) {
   const list=node('ul');
   for(const w of state.discovery.panel) list.append(node('li',w.slice(0,6)+'…'+w.slice(-4)+' · '+candidateReason(state.discovery.candidates?.[w])));
   details.append(list,node('p',model.baseline));
-  const result=[title,coverage,status,grid];
+  // Idle (no position, no close, no PnL in both books): one line instead of two empty columns.
+  const idle=Object.keys(names).every(k=>{const a=state.summary[k];
+    return a.open===0 && a.closed===0 && a.realizedNet===0 && a.openNet===0 && !a.missingFunding;});
+  const books=idle?node('p',Object.values(names).join(' und ')+' · je '+
+    money.format(state.summary[Object.keys(names)[0]].equity)+' USDT · noch keine Position, kein Abschluss'):grid;
+  if(idle) books.className='wc-idle';
+  const result=[title,coverage,status,books];
   if(event && validReceipt(event.receipt)){
     const delay=event.observedAt-event.eventAt;
     const label=actions[event.action] || 'Positionsänderung';

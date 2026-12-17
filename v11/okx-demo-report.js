@@ -445,7 +445,7 @@ function renderFibFillComparison(report) {
     caption.textContent = label;
     const total = document.createElement('strong');
     total.textContent = result.pairs ? value.toLocaleString('de-AT', {
-      minimumFractionDigits: 5, maximumFractionDigits: 5, signDisplay: 'exceptZero'
+      minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: 'exceptZero'
     }) + ' ' + currency : '—';
     total.className = value > 0 ? 'paper-gain' : value < 0 ? 'paper-loss' : '';
     metric.append(caption, total);

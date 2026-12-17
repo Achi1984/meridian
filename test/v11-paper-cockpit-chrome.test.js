@@ -654,6 +654,10 @@ test('M11 Paper cockpit demo is responsive and keyboard accessible at five width
         })()`);
         assert.equal(focus,true);
         await key('Tab','Tab',9);
+        // The "Heute · Demo-Strategien" card comes first: each of its rows is a keyboard-reachable button.
+        for(let attempt=0;attempt<12&&await evaluate(`Boolean(document.activeElement?.closest('.meridian-today'))`);attempt++){
+          await key('Tab','Tab',9);
+        }
         const overviewControls=await evaluate(`(()=>{const controls=root=>[...root.querySelectorAll('summary,.okx-research a')].flatMap(summary=>{
           if(summary.matches('.okx-research a'))return ['#'+summary.id];
           const owner=summary.parentElement;
