@@ -1,65 +1,65 @@
 {
- "id": "MERIDIAN-AURUM-CUBRIK-DEMO",
- "account": "demo",
- "asOf": 1797534987783,
- "source": "cubrik Demo-Konto, Zuordnung über Agent-Runs und Trade-History (Claude-Check)",
- "agents": [
-  {
-   "key": "aurum",
-   "name": "Aurum 0,6 % (Spot)",
-   "trades": 0,
-   "realizedUsd": 0,
-   "openUsd": 0,
-   "status": "pausiert 15.12. (Duplikat, Credits sparen)"
-  },
-  {
-   "key": "m5",
-   "name": "Aurum M5 (Spot)",
-   "trades": 0,
-   "realizedUsd": 0,
-   "openUsd": 0,
-   "status": "pausiert 15.12. (Duplikat, Credits sparen)"
-  },
-  {
-   "key": "v3",
-   "name": "V3 1h + Tagestrend (Spot)",
-   "trades": 0,
-   "realizedUsd": 0,
-   "openUsd": 0,
-   "status": "pausiert 15.12. (Robustheitstest nicht bestanden)"
-  },
-  {
-   "key": "full",
-   "name": "Full Risk 10 % (Perp)",
-   "trades": 1,
-   "realizedUsd": 1853.71,
-   "openUsd": 0,
-   "status": "Short am 17.12. 18:37 auf Einstand ausgestoppt · aktiv, keine Position"
-  },
-  {
-   "key": "d2-donchian",
-   "name": "D2 Donchian 20/10 L+S (6 Perps)",
-   "trades": 0,
-   "realizedUsd": 0,
-   "openUsd": -772.75,
-   "status": "SOL, DOGE, XRP Short offen"
-  },
-  {
-   "key": "d3-donchian-40-15",
-   "name": "D3-TP Donchian 40/15 gestaffelt (BNB, ADA, LINK)",
-   "trades": 0,
-   "realizedUsd": 0,
-   "openUsd": 0,
-   "status": "Pausiert seit 17.12. (Backtest auf BNB/ADA/LINK nicht bestanden)"
-  },
-  {
-   "key": "mt-multi-asset",
-   "name": "MT Multi-Asset-Trend (9 Perps, wöchentlich)",
-   "trades": 0,
-   "realizedUsd": -31.98,
-   "openUsd": -11.83,
-   "status": "Aktiv seit 17.12. · 2x Hebel · 7 von 9 Zielen (SOL folgt 22.12., EWY unter Schwelle)"
-  }
- ],
- "updatedAt": "2026-12-15T18:58:09+00:00"
+  "id": "MERIDIAN-AURUM-CUBRIK-DEMO",
+  "account": "demo",
+  "asOf": 1797534987783,
+  "source": "cubrik Demo-Konto, Zuordnung über Agent-Runs und Trade-History (Claude-Check)",
+  "agents": [
+    {
+      "key": "aurum",
+      "name": "Aurum 0,6 % (Spot)",
+      "trades": 0,
+      "realizedUsd": 0,
+      "openUsd": 0,
+      "status": "aktiv seit 17.12. 21:00 (ersetzt Full Risk)"
+    },
+    {
+      "key": "m5",
+      "name": "Aurum M5 (Spot)",
+      "trades": 0,
+      "realizedUsd": 0,
+      "openUsd": 0,
+      "status": "pausiert 15.12. (Duplikat, Credits sparen)"
+    },
+    {
+      "key": "v3",
+      "name": "V3 1h + Tagestrend (Spot)",
+      "trades": 0,
+      "realizedUsd": 0,
+      "openUsd": 0,
+      "status": "pausiert 15.12. (Robustheitstest nicht bestanden)"
+    },
+    {
+      "key": "full",
+      "name": "Full Risk 10 % (Perp)",
+      "trades": 1,
+      "realizedUsd": 1853.71,
+      "openUsd": 0,
+      "status": "pausiert 17.12. 21:00 · nach Einstand-Stop, ersetzt durch Aurum"
+    },
+    {
+      "key": "d2-donchian",
+      "name": "D2 Donchian 20/10 L+S (6 Perps)",
+      "trades": 0,
+      "realizedUsd": 0,
+      "openUsd": -772.75,
+      "status": "SOL, DOGE, XRP Short offen"
+    },
+    {
+      "key": "d3-donchian-40-15",
+      "name": "D3-TP Donchian 40/15 gestaffelt (BNB, ADA, LINK)",
+      "trades": 0,
+      "realizedUsd": 0,
+      "openUsd": 0,
+      "status": "Pausiert seit 17.12. (Backtest auf BNB/ADA/LINK nicht bestanden)"
+    },
+    {
+      "key": "mt-multi-asset",
+      "name": "MT Multi-Asset-Trend (9 Perps, wöchentlich)",
+      "trades": 0,
+      "realizedUsd": -31.98,
+      "openUsd": -11.83,
+      "status": "Aktiv seit 17.12. · 2x Hebel · 7 von 9 Zielen (SOL folgt 22.12., EWY unter Schwelle)"
+    }
+  ],
+  "updatedAt": "2026-12-17T20:00:40Z"
 }
