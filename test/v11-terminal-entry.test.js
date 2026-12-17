@@ -1347,7 +1347,6 @@ async function browserRun(call,start,width,height,server){
       initialReads=server.metrics().reads;
       assert.equal(bots.controls,11,'read-only paper refresh plus the existing bot filters');
       assert.deepEqual(bots.controlDetails,[
-        {tag:'button',id:'',type:'button',label:'Status aktualisieren',hidden:false,disabled:false},
         {tag:'input',id:'bot-symbol-search',type:'search',label:'Symbol suchen',hidden:false,disabled:false},
         {tag:'select',id:'bot-direction-filter',type:'select-one',label:'Richtung',hidden:false,disabled:false},
         {tag:'select',id:'bot-category-filter',type:'select-one',label:'Kontraktart',hidden:false,disabled:false},
@@ -1357,7 +1356,9 @@ async function browserRun(call,start,width,height,server){
         {tag:'button',id:'',type:'button',label:'Alle Botfilter zurücksetzen',hidden:false,disabled:false},
         {tag:'button',id:'bot-read-refresh',type:'button',label:'Bots aktualisieren',hidden:false,disabled:false},
         {tag:'button',id:'bot-read-lock',type:'button',label:'Botansicht sperren',hidden:false,disabled:false},
-        {tag:'button',id:'',type:'button',label:'Zur vorherigen Auswahl zurück',hidden:true,disabled:false}
+        {tag:'button',id:'',type:'button',label:'Zur vorherigen Auswahl zurück',hidden:true,disabled:false},
+        // Since 17.12.2026 the demo/paper Laufstatus follows the real Pionex bot card in document order.
+        {tag:'button',id:'',type:'button',label:'Status aktualisieren',hidden:false,disabled:false}
       ]);
       assert.deepEqual(bots.executionControls,[],'the Bot view exposes no execution controls');
       assert.deepEqual(await evaluate(`(()=>{

@@ -43,6 +43,11 @@ export function mountLedgerManual(root,{access,onValuation,createClient=createLe
     const m=s.model;
     balance.textContent=m.total===null?'Kurse unvollständig':new Intl.NumberFormat('de-AT',{minimumFractionDigits:2,maximumFractionDigits:2}).format(m.total)+' USDT';
     content.append(el('p','Mengenstand: '+new Date(m.observedAt).toLocaleString('de-AT')));
+    const ageDays=Math.floor((Date.now()-new Date(m.observedAt).getTime())/864e5);
+    if(ageDays>14){  // manual quantities age silently; ask for a check after two weeks
+      const stale=el('p','Mengenstand ist '+ageDays+' Tage alt · bitte unter „Mengen bearbeiten“ prüfen.');
+      stale.className='ledger-stale';content.append(stale);
+    }
     const qty=q=>Number.isFinite(Number(q))?new Intl.NumberFormat('de-AT',{maximumFractionDigits:8}).format(Number(q)):String(q);
     const list=el('ul');for(const row of m.holdings){
       if(Number(row.quantity)===0) continue;  // zero holdings add nothing to the list
