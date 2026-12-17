@@ -29,3 +29,15 @@ test('wallet coverage, copy authorisation and price gaps are independent',()=>{
   delete state.discovery.candidates.w;
   assert.equal(walletSnapshot(state,receipt,now).inTest,null);
 });
+
+test('position gaps only count for copied wallets',()=>{
+  const now=2000000;
+  const account={equity:1000,realizedNet:0,openNet:0,open:0,closed:0,missingFunding:0};
+  const state={version:1,checkedAt:now,discovery:{panel:['w','x'],candidates:{w:{paperEligible:true},x:{paperEligible:false}}},
+    receiptFile:'123.json',summary:{direct:account,trend:account}};
+  const receipt=obs=>({observedAt:now,observations:obs,quote:{at:now},seedSampled:true,errors:[]});
+  assert.ok(!walletSnapshot(state,receipt({w:{},x:{gap:'multiple execution directions between polls'}}),now).gaps
+    .includes('Positionsverlauf lückenhaft'));
+  assert.ok(walletSnapshot(state,receipt({w:{gap:'leader samples more than 20 minutes apart'},x:{}}),now).gaps
+    .includes('Positionsverlauf lückenhaft'));
+});

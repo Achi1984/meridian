@@ -46,6 +46,9 @@ def route(r):
     return r.abort()  # allowlist: every other host is blocked
 
 
+FINDINGS = []
+
+
 def shoot(browser, out, name, viewport, mobile):
     ctx = browser.new_context(viewport=viewport, is_mobile=mobile, device_scale_factor=2 if mobile else 1,
                               locale="de-AT", timezone_id="Europe/Vienna", service_workers="block")
@@ -69,9 +72,18 @@ def shoot(browser, out, name, viewport, mobile):
                 panel.evaluate("el => el.open = true")
                 page.wait_for_timeout(2000)
                 panel.screenshot(path=str(out / f"{name}-laufstatus.png"))
+                # Demo rows only (the folded legacy block is ignored).
+                FINDINGS.extend(f"{name}: Laufstatus ohne Daten: {t}" for t in panel.evaluate(
+                    "el => [...el.querySelectorAll('[data-status-rows] > div')]"
+                    ".filter(r => /Laufdaten fehlen/.test(r.innerText)).map(r => r.querySelector('strong')?.innerText || '?')"))
+            if tab == "Strategien":
+                FINDINGS.extend(f"{name}: Heute-Karte Zeile zu lang ({len(t)} Zeichen): {t[:60]}…" for t in page.evaluate(
+                    "() => [...document.querySelectorAll('.meridian-today .today-row p')].map(p => p.innerText)")
+                    if len(t) > 120)
         except Exception as e:
             errors.append(f"{tab}: {type(e).__name__}: {str(e)[:200]}")
     (out / f"{name}-info.txt").write_text("errors:\n" + "\n".join(errors[:40]))
+    FINDINGS.extend(f"{name}: Seitenfehler: {e[:160]}" for e in errors)
     ctx.close()
 
 
@@ -88,6 +100,10 @@ def main(out_dir):
     finally:
         httpd.shutdown()
     (out / "hosts.txt").write_text("\n".join(sorted(SEEN)))
+    (out / "findings.txt").write_text("\n".join(FINDINGS) or "keine Befunde")
+    print("\n".join(FINDINGS) or "Dashboard-Check: keine Befunde")
+    if FINDINGS and os.environ.get("FAIL_ON_FINDINGS") == "1":
+        sys.exit(1)
 
 
 if __name__ == "__main__":
