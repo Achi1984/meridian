@@ -31,6 +31,8 @@ test('forward tracker status', () => {
 test('watchdog status', () => {
   const ok = {asOf: '2026-12-17T04:10:00Z', ok: true, alarms: [], positions: [{}, {}, {}]};
   assert.deepEqual(watchdogStatus(ok, NOW).slice(0, 3), ['on', 'OK', 'Keine Alarme · 3 Positionen mit Stop']);
+  assert.equal(watchdogStatus({...ok, positions: [{stop: 1}, {stop: null}, {stop: null}]}, NOW)[2],
+    'Keine Alarme · 3 Positionen (1 mit Stop, 2 ohne · MT)');
   const bad = {...ok, ok: false, alarms: ['SOL Short ohne Stop']};
   const b = watchdogStatus(bad, NOW);
   assert.deepEqual(b.slice(0, 2), ['warn', 'Alarm']);
