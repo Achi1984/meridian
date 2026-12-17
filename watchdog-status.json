@@ -1,0 +1,37 @@
+{
+  "asOf": "2026-12-17T04:12:03Z",
+  "ok": true,
+  "alarms": [],
+  "notes": [
+    "Tracker meridian-forward.json rechnet mit Kerzen bis 2026-12-15 (Binance-Tagesdatei 16.12. noch nicht da); D2-Shorts SOL/DOGE (16.12.) und XRP (17.12.) sind dort deshalb noch nicht sichtbar.",
+    "OKX-Demo: Short-Entries XRP und DOGE am 17.12. von OKX angenommen (sCode 0), Richtung wie cubrik. positions im Report ist leer, weil es vor den Orders gelesen wird; Bestand erst im naechsten Report pruefbar.",
+    "D3: kein Einstiegssignal an der Kerze 16.12. (BNB, ADA, LINK selbst nachgerechnet). Im D3-Lauf vom 16.12. fehlte die LINK-Kerze vom 15.12.; nachgeliefert, kein Signal verpasst.",
+    "Gold Full Risk: Stop auf Einstand 3709.27 (Regel +1.5 %, gezogen 16.12. 14:04 UTC). Position laeuft mit 7x statt 10x laut Regeltext."
+  ],
+  "positions": [
+    {
+      "symbol": "XAU/USDT",
+      "side": "short",
+      "agent": "Full Risk",
+      "stop": 3709.27
+    },
+    {
+      "symbol": "SOL/USDT",
+      "side": "short",
+      "agent": "D2",
+      "stop": 64.9
+    },
+    {
+      "symbol": "DOGE/USDT",
+      "side": "short",
+      "agent": "D2",
+      "stop": 0.05187
+    },
+    {
+      "symbol": "XRP/USDT",
+      "side": "short",
+      "agent": "D2",
+      "stop": 0.8325
+    }
+  ]
+}
