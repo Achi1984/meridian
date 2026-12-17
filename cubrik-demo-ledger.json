@@ -1,57 +1,57 @@
 {
-  "id": "MERIDIAN-AURUM-CUBRIK-DEMO",
-  "account": "demo",
-  "asOf": 1797423409062,
-  "source": "cubrik Demo-Konto, Zuordnung über Agent-Runs und Trade-History (Claude-Check)",
-  "agents": [
-    {
-      "key": "aurum",
-      "name": "Aurum 0,6 % (Spot)",
-      "trades": 0,
-      "realizedUsd": 0,
-      "openUsd": 0,
-      "status": "pausiert 15.12. (Duplikat, Credits sparen)"
-    },
-    {
-      "key": "m5",
-      "name": "Aurum M5 (Spot)",
-      "trades": 0,
-      "realizedUsd": 0,
-      "openUsd": 0,
-      "status": "pausiert 15.12. (Duplikat, Credits sparen)"
-    },
-    {
-      "key": "v3",
-      "name": "V3 1h + Tagestrend (Spot)",
-      "trades": 0,
-      "realizedUsd": 0,
-      "openUsd": 0,
-      "status": "pausiert 15.12. (Robustheitstest nicht bestanden)"
-    },
-    {
-      "key": "full",
-      "name": "Full Risk 10 % (Perp)",
-      "trades": 1,
-      "realizedUsd": 1889.48,
-      "openUsd": 767.95,
-      "status": "Short offen ab 3709,27, 30 % verkauft, Stop 3771,89"
-    },
-    {
-      "key": "d2-donchian",
-      "name": "D2 Donchian 20/10 L+S (6 Perps)",
-      "trades": 0,
-      "realizedUsd": 0,
-      "openUsd": -84.74,
-      "status": "SOL & DOGE Short offen (seit 16.12.)"
-    },
-    {
-      "key": "d3-donchian-40-15",
-      "name": "D3 Donchian 40/15 L+S (BNB, ADA, LINK)",
-      "trades": 0,
-      "realizedUsd": 0,
-      "openUsd": 0,
-      "status": "aktiv ab 16.12. 01:15 (Demo-Forward-Test, Gate nicht bestanden, auf Wunsch gestartet)"
-    }
-  ],
-  "updatedAt": "2026-12-15T18:58:09+00:00"
+ "id": "MERIDIAN-AURUM-CUBRIK-DEMO",
+ "account": "demo",
+ "asOf": 1797487420988,
+ "source": "cubrik Demo-Konto, Zuordnung über Agent-Runs und Trade-History (Claude-Check)",
+ "agents": [
+  {
+   "key": "aurum",
+   "name": "Aurum 0,6 % (Spot)",
+   "trades": 0,
+   "realizedUsd": 0,
+   "openUsd": 0,
+   "status": "pausiert 15.12. (Duplikat, Credits sparen)"
+  },
+  {
+   "key": "m5",
+   "name": "Aurum M5 (Spot)",
+   "trades": 0,
+   "realizedUsd": 0,
+   "openUsd": 0,
+   "status": "pausiert 15.12. (Duplikat, Credits sparen)"
+  },
+  {
+   "key": "v3",
+   "name": "V3 1h + Tagestrend (Spot)",
+   "trades": 0,
+   "realizedUsd": 0,
+   "openUsd": 0,
+   "status": "pausiert 15.12. (Robustheitstest nicht bestanden)"
+  },
+  {
+   "key": "full",
+   "name": "Full Risk 10 % (Perp)",
+   "trades": 1,
+   "realizedUsd": 1889.48,
+   "openUsd": 767.95,
+   "status": "Short offen ab 3709,27, 30 % verkauft, Stop 3771,89"
+  },
+  {
+   "key": "d2-donchian",
+   "name": "D2 Donchian 20/10 L+S (6 Perps)",
+   "trades": 0,
+   "realizedUsd": 0,
+   "openUsd": -84.74,
+   "status": "SOL & DOGE Short offen (seit 16.12.)"
+  },
+  {
+   "key": "d3-donchian-40-15",
+   "name": "D3 Donchian 40/15 L+S (BNB, ADA, LINK)",
+   "trades": 0,
+   "realizedUsd": 0,
+   "openUsd": 0,
+   "status": "aktiv ab 16.12. 01:15 (Demo-Forward-Test, Gate nicht bestanden, auf Wunsch gestartet)"
+  }
+ ],
+ "updatedAt": "2026-12-15T18:58:09+00:00"
 }
