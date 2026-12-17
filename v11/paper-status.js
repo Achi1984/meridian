@@ -390,6 +390,10 @@ export function mtExecutionStatus(r, now = Date.now()) {
   return ['on', 'Im Ziel', head, stamp, lines];
 }
 
+// Shown first in the Laufstatus; every other source is an older paper bot, folded below.
+const DEMO_SOURCES = new Set(['OKX-Demo-Executor D2','MT-Umsetzung · cubrik-Demo vs. Tracker','MT Multi-Asset-Trend (Forward)',
+  'Meridian Wächter · cubrik Demo','Forward-Tracker D2 · D3 · D2-OI','cubrik Demo-Agents']);
+
 const sources = [
   ['OKX-Demo-Executor D2',async()=>{
     try {return okxDemoD2Status(await read(raw('okx-demo-d2.json'),true));}
@@ -456,6 +460,8 @@ export function mountPaperStatus(panel) {
     panel.open=true;
     const target=rows.querySelector('#'+quartileAnchor);
     if (!target) return;
+    const legacy=target.closest('#paper-status-legacy');
+    if (legacy) legacy.open=true;
     const details=target.querySelector('details');
     if (details) details.open=true;
     target.scrollIntoView({block:'center'});
@@ -476,6 +482,8 @@ export function mountPaperStatus(panel) {
       const order={on:0,warn:1,unknown:2,off:3};
       visible.sort((a,b)=>order[a[1][0]]-order[b[1][0]]);
       const fragment=document.createDocumentFragment();
+      const legacyRows=document.createElement('div');
+      const legacyOpen=rows.querySelector('#paper-status-legacy')?.open===true;
       const expanded = new Set(Array.from(rows.querySelectorAll('details[open]'), item => item.dataset.strategy));
       for (const [name,[tone,label,detail,stamp,lines]] of visible) {
         const row=document.createElement('div');
@@ -493,7 +501,7 @@ export function mountPaperStatus(panel) {
           disclosure.dataset.strategy=name;
           disclosure.open=expanded.has(name);
           const summary=document.createElement('summary');
-          summary.textContent='Vergleichsdetails';
+          summary.textContent='Details';
           disclosure.append(summary);
           for (const line of lines) {
             const item=document.createElement('p');
@@ -502,7 +510,17 @@ export function mountPaperStatus(panel) {
           }
           row.append(disclosure);
         }
-        fragment.append(row);
+        (DEMO_SOURCES.has(name) ? fragment : legacyRows).append(row);
+      }
+      // Older paper bots: folded below the demo strategies, remembering whether the person opened them.
+      if (legacyRows.childElementCount) {
+        const legacy=document.createElement('details');
+        legacy.id='paper-status-legacy';
+        legacy.open=legacyOpen;
+        const legacySummary=document.createElement('summary');
+        legacySummary.textContent='Paper-Bots (alt) · '+legacyRows.childElementCount;
+        legacy.append(legacySummary,legacyRows);
+        fragment.append(legacy);
       }
       rows.replaceChildren(fragment);
       followTarget();
