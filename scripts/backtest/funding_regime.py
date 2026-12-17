@@ -1,8 +1,11 @@
 """Funding regime monitor (research only, no orders).
 
 Signals whether leverage demand has returned: 7-day mean funding, annualised, per coin.
-TRIGGER when the median over the six D2 coins exceeds 10 % p.a. (agreed with Christoph 17.12.2026,
-re-test crypto ideas then; see #2105). Public endpoints only, no credentials.
+TRIGGER when the median over the six coins of the current D2 demo strategy (cubrik agent and backtests
+in #2105: BTC, ETH, SOL, XRP, DOGE, AVAX; not the older Kraken preflight list) exceeds 10 % p.a.
+Threshold set by Christoph in chat on 17.12.2026 (documented in #2105). The trigger is only a hint to
+re-test crypto ideas; it starts nothing. All six coins come from one source: if any coin fails, the
+whole source is discarded and the next one is tried. Public endpoints only, no credentials.
 """
 import datetime as dt
 import json
