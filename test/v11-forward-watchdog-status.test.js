@@ -106,3 +106,20 @@ test('Heute card shortens detail lines and caps them at two', () => {
   assert.equal(m.rows[0].hidden, 2);
   assert.match(m.rows[0].stamp, /^Stand 17\.12\./);
 });
+
+test('read() shares one fetch per URL and falls back to the last good answer', async () => {
+  const {read, clearReadCache} = await import('../v11/paper-status.js');
+  clearReadCache();
+  const realFetch = globalThis.fetch, realNow = Date.now;
+  let calls = 0, fail = false, now = 1e12;
+  Date.now = () => now;
+  globalThis.fetch = async () => { calls++; return fail ? {ok: false} : {ok: true, json: async () => ({n: calls})}; };
+  try {
+    const [a, b] = await Promise.all([read('u', true), read('u', true)]);
+    assert.deepEqual([a, b, calls], [{n: 1}, {n: 1}, 1]);
+    now += 300000; fail = true;
+    assert.deepEqual(await read('u', true), {n: 1});
+    now += 1900000;
+    await assert.rejects(read('u', true));
+  } finally { globalThis.fetch = realFetch; Date.now = realNow; clearReadCache(); }
+});

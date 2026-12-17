@@ -96,16 +96,7 @@ function render(card, model) {
   }
 }
 
-// Both cards share one read per file and 5 minutes (GitHub API rate limit).
-const cache = new Map();
-function cachedRead(file) {
-  const hit = cache.get(file);
-  if (hit && Date.now() - hit.at < 290000) return hit.promise;
-  const promise = read(raw(file), true);
-  cache.set(file, {at: Date.now(), promise});
-  promise.catch(() => cache.delete(file));
-  return promise;
-}
+const cachedRead = file => read(raw(file), true);
 
 function mount(viewId, anchor, id, caption) {
   const view = document.getElementById(viewId);
