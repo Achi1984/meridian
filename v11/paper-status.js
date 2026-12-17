@@ -333,9 +333,12 @@ export function okxDemoD2Status(r, now = Date.now()) {
   const errors = Array.isArray(r.errors) ? r.errors.map(String) : [];
   const failed = r.actions.filter(a => a && a.error);
   const pos = r.positions.map(p => String(p.coin) + ' ' + (Number(p.pos) > 0 ? 'Long' : 'Short'));
-  const sent = r.actions.filter(a => a && a.sent).map(a => String(a.coin) + ' ' + String(a.kind));
-  const head = (pos.length ? pos.length + ' offen: ' + pos.join(', ') : 'keine offene Position') +
-    (sent.length ? ' · heute: ' + sent.join(', ') : '');
+  // positions are read at the start of the run, before this run's orders.
+  const kind = a => a.kind === 'entry' ? (a.body?.side === 'buy' ? 'Long eröffnet' : a.body?.side === 'sell' ? 'Short eröffnet' : 'eröffnet')
+    : a.kind === 'exit' ? 'geschlossen' : a.kind === 'kill-close' ? 'per Not-Aus geschlossen' : String(a.kind);
+  const sent = r.actions.filter(a => a && a.sent).map(a => String(a.coin) + ' ' + kind(a));
+  const before = pos.length ? 'vor dem Lauf ' + pos.length + ' offen: ' + pos.join(', ') : 'vor dem Lauf keine Position';
+  const head = sent.length ? 'Heute: ' + sent.join(', ') + ' · ' + before : before;
   const lines = [...errors.map(e => 'Fehler: ' + e), ...failed.map(a => 'Order-Fehler ' + a.coin + ': ' + a.error),
     ...r.notes.map(String), 'Nur OKX-EEA-Demo · gleiche Regeln wie cubrik-D2 · Not-Aus: meridian-kill-switch.yml'];
   if (errors.length || failed.length) return ['warn', 'Fehler', head, stamp, lines];
