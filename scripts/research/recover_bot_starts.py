@@ -65,6 +65,11 @@ def main():
         if name in STUDIES and slot is None:
             continue
         try:
+            # A workflow switched off on purpose (e.g. paper bots paused 16.12.2026) is not overdue.
+            state=json.loads(subprocess.check_output(["gh","api",path]))["state"]  # missing field -> KeyError -> counted as error
+            if state!="active":
+                print(name,"skipped: workflow "+str(state),flush=True)
+                continue
             raw=subprocess.check_output(["gh","api",path+"/runs?branch=main&per_page=10"])
             runs = json.loads(raw)["workflow_runs"]
             action = study_action(runs, now, slot) if slot is not None else decision(runs, now, minutes)

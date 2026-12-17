@@ -25,11 +25,13 @@ class ShadowRecoveryTests(unittest.TestCase):
                             patch.dict(recovery.TARGETS, {name: 20}, clear=True),
                             patch.object(recovery.time, "time", return_value=age),
                             patch.object(recovery.subprocess, "check_output",
-                                         return_value=json.dumps({"workflow_runs": runs})) as read,
+                                         return_value=json.dumps({"state": "active", "workflow_runs": runs})) as read,
                             patch.object(recovery.subprocess, "run") as dispatch,
                         ):
                             recovery.main()
-                        read.assert_called_once_with(["gh", "api", path + "/runs?branch=main&per_page=10"])
+                        self.assertEqual(read.call_count, 2)  # workflow state, then its runs
+                        read.assert_any_call(["gh", "api", path])
+                        read.assert_called_with(["gh", "api", path + "/runs?branch=main&per_page=10"])
                         if expect_dispatch:
                             dispatch.assert_called_once_with(
                                 ["gh", "api", "-X", "POST", path + "/dispatches", "-f", "ref=main"],
@@ -37,6 +39,30 @@ class ShadowRecoveryTests(unittest.TestCase):
                         else:
                             dispatch.assert_not_called()
 
+
+    def test_disabled_workflow_is_skipped_not_failed(self):
+        name = "solana-insentos-shadow"
+        with (
+            patch.dict(os.environ, GITHUB_REPOSITORY="Achi1984/meridian"),
+            patch.dict(recovery.TARGETS, {name: 20}, clear=True),
+            patch.object(recovery.subprocess, "check_output",
+                         return_value=json.dumps({"state": "disabled_manually"})) as read,
+            patch.object(recovery.subprocess, "run") as dispatch,
+        ):
+            recovery.main()  # no SystemExit
+        read.assert_called_once_with(["gh", "api", f"repos/Achi1984/meridian/actions/workflows/{name}.yml"])
+        dispatch.assert_not_called()
+
+    def test_missing_state_counts_as_error(self):
+        with (
+            patch.dict(os.environ, GITHUB_REPOSITORY="Achi1984/meridian"),
+            patch.dict(recovery.TARGETS, {"short-radar": 15}, clear=True),
+            patch.object(recovery.subprocess, "check_output", return_value=json.dumps({"workflow_runs": []})),
+            patch.object(recovery.subprocess, "run") as dispatch,
+        ):
+            with self.assertRaises(SystemExit):
+                recovery.main()
+        dispatch.assert_not_called()
 
 
 class RangeTrapRecoveryTests(unittest.TestCase):
@@ -61,7 +87,7 @@ class RangeTrapRecoveryTests(unittest.TestCase):
                 patch.dict(recovery.TARGETS, {name: 720}, clear=True),
                 patch.object(recovery.time, "time", return_value=self.ts(when)),
                 patch.object(recovery.subprocess, "check_output",
-                             return_value=json.dumps({"workflow_runs": []})) as read,
+                             return_value=json.dumps({"state": "active", "workflow_runs": []})) as read,
                 patch.object(recovery.subprocess, "run") as dispatch,
             ):
                 recovery.main()
