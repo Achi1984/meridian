@@ -42,7 +42,10 @@ export function walletSnapshot(state, receipt, now=Date.now()) {
   else if(!Number.isSafeInteger(receipt.quote.at) || receipt.quote.at>state.checkedAt ||
           state.checkedAt-receipt.quote.at>30000) gaps.push('BTC-Kurs zeitlich ungültig');
   if(seen<panel.length) gaps.push((panel.length-seen)+' Wallet-Abrufe ausständig');
-  if(Object.values(receipt.observations).some(s=>s.gap)) gaps.push('Positionsverlauf lückenhaft');
+  // A gap only matters for wallets that are copied (seed or paper-eligible); fast two-way trading of a
+  // merely observed wallet between two polls is expected and not a data problem of the copy test.
+  const copied=w=>w===seed||state.discovery.candidates?.[w]?.paperEligible===true;
+  if(Object.entries(receipt.observations).some(([w,s])=>s.gap&&copied(w))) gaps.push('Positionsverlauf lückenhaft');
   if(receipt.errors.length && !gaps.length) gaps.push('Abruffehler im Beleg');
   if(gaps.length) notes.push('Datenlücke');
   const candidates=state.discovery.candidates;

@@ -299,6 +299,12 @@ export function cubrikDemoStatus(r, now = Date.now()) {
     lines.push(a.name + ': ' + a.trades + ' Trades · realisiert ' + signedUsd(a.realizedUsd) + ' · offen ' + signedUsd(a.openUsd) +
       ' · Summe ' + signedUsd(a.realizedUsd + a.openUsd) + (a.status ? ' · ' + a.status : ''));
   }
+  // Honest total: the single 10x Full Risk trade dominates the sum, so show the total without it too.
+  const sumOf = list => list.reduce((sum, a) => sum + a.realizedUsd + a.openUsd, 0);
+  const full = r.agents.find(a => a.key === 'full');
+  if (full && r.agents.length > 1)
+    lines.unshift('Alle Agents gesamt ' + signedUsd(sumOf(r.agents)) + ' · ohne Full Risk (' + full.trades +
+      (full.trades === 1 ? ' Trade) ' : ' Trades) ') + signedUsd(sumOf(r.agents.filter(a => a !== full))));
   lines.push('Demo-Konto (virtuell), Zuordnung über die Trades jedes Agents, nicht über den gemeinsamen Kontostand');
   const active = r.agents.filter(a => typeof a.status === 'string' && /aktiv|offen/i.test(a.status) && !/pausiert/i.test(a.status));
   const total = active.reduce((sum, a) => sum + a.realizedUsd + a.openUsd, 0);
@@ -531,7 +537,10 @@ export function mountPaperStatus(panel) {
           }
           row.append(disclosure);
         }
-        (DEMO_SOURCES.has(name) ? fragment : legacyRows).append(row);
+        // Older paper bots only appear while they report something (active or a warning);
+        // without data or after they ended they are left out instead of piling up as "unklar".
+        if (DEMO_SOURCES.has(name)) fragment.append(row);
+        else if (tone==='on' || tone==='warn') legacyRows.append(row);
       }
       // Older paper bots: folded below the demo strategies, remembering whether the person opened them.
       if (legacyRows.childElementCount) {
@@ -540,10 +549,9 @@ export function mountPaperStatus(panel) {
         legacy.open=legacyOpen;
         const legacySummary=document.createElement('summary');
         const legacyWarn=visible.filter(([n,st])=>!DEMO_SOURCES.has(n)&&st[0]==='warn').length;
-        const legacyUnknown=visible.filter(([n,st])=>!DEMO_SOURCES.has(n)&&st[0]==='unknown').length;
         // Name any warning or unclear row in the folded block, so a header count never points nowhere.
         legacySummary.textContent='Paper-Bots (alt) · '+legacyRows.childElementCount+
-          (legacyWarn?' · '+legacyWarn+' prüfen':'')+(legacyUnknown?' · '+legacyUnknown+' unklar':'');
+          (legacyWarn?' · '+legacyWarn+' prüfen':'');
         if (legacyWarn) legacySummary.dataset.tone='warn';
         legacy.append(legacySummary,legacyRows);
         fragment.append(legacy);

@@ -128,3 +128,12 @@ test('read() shares one fetch per URL and falls back to the last good answer', a
     assert.deepEqual(await read('u', true), {n: 6}); // manual refresh clears the cache
   } finally { globalThis.fetch = realFetch; Date.now = realNow; clearReadCache(); }
 });
+
+test('cubrik status shows the total with and without Full Risk', async () => {
+  const {cubrikDemoStatus} = await import('../v11/paper-status.js');
+  const now = Date.UTC(2026, 11, 17, 22);
+  const st = cubrikDemoStatus({id: 'MERIDIAN-AURUM-CUBRIK-DEMO', account: 'demo', asOf: now - 1000, agents: [
+    {key: 'full', name: 'Full Risk 10 % (Perp)', trades: 1, realizedUsd: 1853.71, openUsd: 0, status: 'pausiert'},
+    {key: 'd2', name: 'D2 (6 Perps)', trades: 0, realizedUsd: 0, openUsd: -746, status: 'aktiv'}]}, now);
+  assert.match(st[4][0], /^Alle Agents gesamt \+1.?108 USD · ohne Full Risk \(1 Trade\) [−-]746 USD$/);
+});

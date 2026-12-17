@@ -26,7 +26,8 @@ test('cubrik demo ledger', () => {
   assert.equal(s[0],'on'); assert.match(s[2],/^1 aktiv: Full Risk 10 % · Summe \+6.436 USD$/);
   assert.match(cubrikDemoStatus({...r, agents:[r.agents[0]]}, NOW)[2], /^Keine aktiven Agents · 1 im Ledger$/);
   assert.match(cubrikDemoStatus({...r, agents:[...r.agents, {key:'p', name:'M5', trades:0, realizedUsd:0, openUsd:0, status:'pausiert 15.12.'}]}, NOW)[2], /^1 aktiv: Full Risk 10 %/);
-  assert.match(s[4][1],/Summe \+6.436 USD/);
+  assert.match(s[4][0],/^Alle Agents gesamt \+6.436 USD · ohne Full Risk \(1 Trade\) 0 USD$/);
+  assert.match(s[4][2],/Summe \+6.436 USD/);
   assert.equal(cubrikDemoStatus({...r, account:'live'}, NOW)[0],'unknown');
   assert.equal(cubrikDemoStatus(r, NOW + 8*86400000)[1],'Stand veraltet');
 });
