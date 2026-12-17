@@ -21,7 +21,7 @@ def day_of(ms):
 
 def signal(bars, oi, i):
     d, d7 = day_of(bars[i][0]), day_of(bars[i - 7][0])
-    if d not in oi or d7 not in oi or i < 15:
+    if i < 15 or not oi.get(d) or not oi.get(d7):  # missing or zero OI -> no signal
         return 0
     ret7 = bars[i][4] / bars[i - 7][4] - 1
     oi7 = oi[d] / oi[d7] - 1
@@ -58,8 +58,6 @@ def run(bars, oi, cost_mult=1.0):
             r = s * (exit_px / pos["entry"] - 1) * pos["frac"] - pos["frac"] * COST * cost_mult + pos["fund"]
             trades.append({"day": pos["day"].isoformat(), "side": s, "r": r})
             pos = None
-            if i - 0 >= 0:
-                pass
         if pos is None:
             sg = signal(bars, oi, i)
             if sg:
