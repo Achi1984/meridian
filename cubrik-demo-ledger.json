@@ -1,7 +1,7 @@
 {
  "id": "MERIDIAN-AURUM-CUBRIK-DEMO",
  "account": "demo",
- "asOf": 1797491478573,
+ "asOf": 1797526969299,
  "source": "cubrik Demo-Konto, Zuordnung über Agent-Runs und Trade-History (Claude-Check)",
  "agents": [
   {
@@ -51,6 +51,14 @@
    "realizedUsd": 0,
    "openUsd": 0,
    "status": "Pausiert seit 17.12. (Backtest auf BNB/ADA/LINK nicht bestanden)"
+  },
+  {
+   "key": "mt-multi-asset",
+   "name": "MT Multi-Asset-Trend (9 Perps, wöchentlich)",
+   "trades": 0,
+   "realizedUsd": 0,
+   "openUsd": 0,
+   "status": "Aktiv seit 17.12. · 7 von 9 Zielen gesetzt (SOL blockiert, EWY unter Schwelle)"
   }
  ],
  "updatedAt": "2026-12-15T18:58:09+00:00"
