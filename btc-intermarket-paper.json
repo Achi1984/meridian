@@ -471,12 +471,67 @@
         "allow": null
       },
       "decisionAt": 1797403261.528009
+    },
+    "2026-12-17": {
+      "signal": {
+        "through": 1797465600,
+        "closes": [
+          44304.0,
+          44040.3
+        ],
+        "long": false
+      },
+      "context": {
+        "source": "Yahoo ETF adjusted closes",
+        "sessions": [
+          "2026-12-15",
+          "2026-12-16"
+        ],
+        "readings": {
+          "SPY": {
+            "closes": [
+              688.5700073242188,
+              696.1500244140625
+            ],
+            "return": 0.011008346296260685
+          },
+          "GLD": {
+            "closes": [
+              339.1300048828125,
+              335.0899963378906
+            ],
+            "return": -0.011912860810761705
+          },
+          "SLV": {
+            "closes": [
+              38.58000183105469,
+              38.25
+            ],
+            "return": -0.008553701798662328
+          },
+          "UUP": {
+            "closes": [
+              30.260000228881836,
+              30.5
+            ],
+            "return": 0.00793125476876555
+          }
+        },
+        "errors": {},
+        "allow": true,
+        "votes": [
+          true,
+          false,
+          true
+        ]
+      },
+      "decisionAt": 1797489702.4303973
     }
   },
   "failures": [],
-  "lastCheckedAt": 1797417425.7049172,
+  "lastCheckedAt": 1797489702.4304004,
   "summary": {
-    "decisions": 8,
+    "decisions": 9,
     "closedBaseline": 3,
     "paired": 3,
     "closedContextUnknown": 0,
