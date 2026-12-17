@@ -126,16 +126,25 @@ if (typeof document !== 'undefined') {
     '.meridian-today [data-today-rows] p{margin:.35rem 0;font-size:.9rem;line-height:1.35}' +
     '.meridian-today span[data-tone=warn]{color:var(--reading-alert,#ffcc85)}' +
     '.meridian-today .today-row{border-top:1px solid rgba(255,255,255,.06)}' +
-    '.meridian-today .today-sum{all:unset;box-sizing:border-box;width:100%;display:flex;gap:.5rem;align-items:baseline;padding:.4rem 0;cursor:pointer;font-size:.9rem;line-height:1.35}' +
+    '.meridian-today .today-sum{all:unset;box-sizing:border-box;width:100%;min-height:44px;display:flex;flex-wrap:wrap;column-gap:.5rem;row-gap:.1rem;align-items:center;padding:.45rem 0;cursor:pointer;font-size:.9rem;line-height:1.35}' +
     '.meridian-today .today-sum:focus-visible{outline:2px solid var(--reading-positive,#83ddb3);outline-offset:2px}' +
-    '.meridian-today .today-sum strong{flex:0 0 auto;min-width:6.5em}' +
-    '.meridian-today .today-sum span{flex:1 1 auto;color:var(--text-muted,#aab4c3)}' +
+    '.meridian-today .today-sum strong{flex:1 1 auto}' +
+    '.meridian-today .today-sum span{flex:1 0 100%;padding-left:1.05rem;color:var(--text-muted,#aab4c3)}' +
     '.meridian-today .today-row i{flex:0 0 .55rem;height:.55rem;border-radius:50%;background:#8a94a6;align-self:center}' +
     '.meridian-today .today-row i[data-tone=on]{background:var(--reading-positive,#83ddb3)}' +
     '.meridian-today .today-row i[data-tone=warn]{background:var(--reading-alert,#ffcc85)}' +
     '.meridian-today .today-row p{margin:.1rem 0 .4rem 1.05rem;font-size:.82rem;color:var(--text-muted,#aab4c3)}' +
     '#pionex-liquidation-status details>summary{cursor:pointer;font-weight:600;margin:.4rem 0}' +
-    '#whale-copy .wc-idle{color:var(--text-muted,#aab4c3);margin:.3rem 0}';
+    '#whale-copy .wc-idle{color:var(--text-muted,#aab4c3);margin:.3rem 0}' +
+    '#paper-status-panel [data-status-rows] details[data-strategy]{all:unset;display:block;margin:.15rem 0 0}' +
+    '#paper-status-panel [data-status-rows] details[data-strategy]>summary{display:inline-block;cursor:pointer;font-size:.8rem;color:var(--accent,#8ab4ff);padding:.35rem 0;list-style:none}' +
+    '#paper-status-panel [data-status-rows] details[data-strategy]>summary::-webkit-details-marker{display:none}' +
+    '#paper-status-panel [data-status-rows] details[data-strategy]>summary::after{content:\' ▸\'}' +
+    '#paper-status-panel [data-status-rows] details[data-strategy][open]>summary::after{content:\' ▾\'}' +
+    '#paper-status-panel [data-status-rows] details[data-strategy]>p{font-size:.82rem;margin:.15rem 0}' +
+    '#paper-status-legacy{margin-top:.6rem}' +
+    '#paper-status-legacy>summary{cursor:pointer;font-weight:600;padding:.6rem 0;color:var(--text-muted,#aab4c3)}' +
+    '#paper-status-legacy>summary[data-tone=warn]{color:var(--reading-alert,#ffcc85)}';
   document.head.append(style);
   mount('view-command', document.getElementById('command-portfolio'), 'meridian-today',
     'Nur Demo und Paper · Details unter Bots → Fokusstrategien · Laufstatus');
