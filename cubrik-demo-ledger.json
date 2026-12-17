@@ -1,7 +1,7 @@
 {
  "id": "MERIDIAN-AURUM-CUBRIK-DEMO",
  "account": "demo",
- "asOf": 1797487420988,
+ "asOf": 1797487430710,
  "source": "cubrik Demo-Konto, Zuordnung über Agent-Runs und Trade-History (Claude-Check)",
  "agents": [
   {
@@ -46,11 +46,11 @@
   },
   {
    "key": "d3-donchian-40-15",
-   "name": "D3 Donchian 40/15 L+S (BNB, ADA, LINK)",
+   "name": "D3-TP Donchian 40/15 gestaffelt (BNB, ADA, LINK)",
    "trades": 0,
    "realizedUsd": 0,
    "openUsd": 0,
-   "status": "aktiv ab 16.12. 01:15 (Demo-Forward-Test, Gate nicht bestanden, auf Wunsch gestartet)"
+   "status": "Aktiv · seit 17.12. Teilverkäufe bei 1R/2R/4R"
   }
  ],
  "updatedAt": "2026-12-15T18:58:09+00:00"
