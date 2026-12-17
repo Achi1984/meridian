@@ -318,11 +318,15 @@ export function watchdogStatus(r, now = Date.now()) {
       !Array.isArray(r.alarms) || !Array.isArray(r.positions)) return uncertain;
   const alarms = r.alarms.map(String);
   const positions = r.positions.length;
+  // MT positions run without a stop by design; the watchdog writes them with stop null.
+  const noStop = r.positions.filter(p => p && p.stop === null).length;
+  const posText = noStop ? positions + ' Positionen (' + (positions - noStop) + ' mit Stop, ' + noStop + ' ohne · MT)'
+    : positions + ' Positionen mit Stop';
   const lines = [...alarms, ...(Array.isArray(r.notes) ? r.notes.map(String) : [])];
   lines.push('Prüft Stops, Märkte, Hebel, Margin-Limits und Signale · meldet nur, ändert nichts');
   if (now - stamp > 2 * DAY) return ['warn', 'Stand veraltet', 'Letzter Wächter-Lauf', stamp, lines];
   if (!r.ok || alarms.length) return ['warn', 'Alarm', alarms.length + ' Alarm(e) · ' + positions + ' Positionen', stamp, lines];
-  return ['on', 'OK', 'Keine Alarme · ' + positions + ' Positionen mit Stop', stamp, lines];
+  return ['on', 'OK', 'Keine Alarme · ' + posText, stamp, lines];
 }
 
 // Deterministic D2 executor on the OKX EEA demo account (d2-okx-demo.yml, daily 00:23 UTC).
