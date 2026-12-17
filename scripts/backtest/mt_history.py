@@ -10,6 +10,7 @@ import yfinance as yf
 
 import mtrend_forward as mt
 
+TRACK_CUT = None
 START, SIM_FROM, SIM_TO = "2014-01-01", pd.Timestamp("2015-06-01"), pd.Timestamp("2026-11-30")
 
 
@@ -31,14 +32,26 @@ def closes():
     return raw, raw.ffill()
 
 
-def simulate(raw, px, cost_mult=1.0):
+CONTRIB = {}
+
+
+def simulate(raw, px, cost_mult=1.0, track=False):
     days = px.index[(px.index >= SIM_FROM) & (px.index <= SIM_TO)]
     eq, w, curve, last = 1.0, None, [], None
     for i, d in enumerate(days):
         if w is not None:
             prev = days[i - 1]
-            eq *= 1 + sum(w[m] * (px.at[d, m] / px.at[prev, m] - 1) for m in mt.MARKETS
-                          if pd.notna(px.at[prev, m]) and pd.notna(px.at[d, m]) and px.at[prev, m] > 0)
+            parts = {m: w[m] * (px.at[d, m] / px.at[prev, m] - 1) for m in mt.MARKETS
+                     if pd.notna(px.at[prev, m]) and pd.notna(px.at[d, m]) and px.at[prev, m] > 0}
+            if track:  # diagnostic: contribution per market and period (simple sum, in % of equity)
+                key = "T2" if d >= TRACK_CUT else "T1"
+                for m, v in parts.items():
+                    CONTRIB.setdefault(key, {}).setdefault(m, 0.0)
+                    CONTRIB[key][m] += v * 100
+                big = {m: round(v * 100, 2) for m, v in parts.items() if abs(v) > 0.03}
+                if big:
+                    CONTRIB.setdefault("days_over_3pct", []).append([d.date().isoformat(), big])
+            eq *= 1 + sum(parts.values())
         week = d.isocalendar()[:2]
         if w is None or week != last:
             new = mt.target_weights(raw, d)
@@ -59,13 +72,18 @@ def stats(s):
 
 
 def main():
+    global TRACK_CUT
     raw, px = closes()
     s = simulate(raw, px)
     cut = s.index[int(len(s) * 0.7)]
+    TRACK_CUT = cut
+    simulate(raw, px, track=True)
     t1, t2 = stats(s[s.index <= cut]), stats(s[s.index >= cut])
     x2 = stats(simulate(raw, px, cost_mult=2.0))
     ok = lambda t: t["ret_pct"] > 0 and t["sharpe"] >= 0.5
     res = {"T1": t1, "T2": t2, "all": stats(s), "cost2_all": x2, "criterion_T1": ok(t1), "criterion_T2": ok(t2),
+           "contrib_pct": {k: {m: round(v, 2) for m, v in d.items()} for k, d in CONTRIB.items() if k != "days_over_3pct"},
+           "days_over_3pct": CONTRIB.get("days_over_3pct", []),
            "note": "info only; MT decision stays with forward test on 2027-06-16"}
     print(json.dumps(res, indent=1))
     with open("summary.md", "a") as f:
