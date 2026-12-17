@@ -366,10 +366,36 @@ export function mtForwardStatus(r, now = Date.now()) {
   return ['on', 'Aktiv', head, stamp, lines];
 }
 
+// MT demo execution on cubrik vs tracker targets; the watchdog writes watchdog-status.json -> mt.
+export function mtExecutionStatus(r, now = Date.now()) {
+  const stamp = typeof r?.asOf === 'number' ? r.asOf : Date.parse(r?.asOf);
+  const mt = r?.mt;
+  if (!Number.isFinite(stamp) || stamp > now + 60000 || !mt || !Array.isArray(mt.rows) || !mt.rows.length ||
+      mt.rows.some(x => !x || typeof x.market !== 'string' || !Number.isFinite(x.targetUsd) || !Number.isFinite(x.actualUsd)))
+    return ['unknown', 'Noch keine Daten', 'Der Wächter hat noch keinen MT-Abgleich geschrieben', null, []];
+  const usd = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(Math.round(v)).toLocaleString('de-AT') + ' USD';
+  const off = x => {
+    if (Math.abs(x.targetUsd) < 300) return Math.abs(x.actualUsd) > 300;  // below rebalance threshold
+    return Math.sign(x.targetUsd) !== Math.sign(x.actualUsd) || Math.abs(x.actualUsd - x.targetUsd) > Math.max(300, 0.3 * Math.abs(x.targetUsd));
+  };
+  const bad = mt.rows.filter(off);
+  const head = (mt.rows.length - bad.length) + '/' + mt.rows.length + ' im Ziel' +
+    (bad.length ? ' · abweichend: ' + bad.map(x => x.market).join(', ') : '');
+  const lines = [...mt.rows.map(x => x.market + ': Ziel ' + usd(x.targetUsd) + ' · Ist ' + usd(x.actualUsd) + (off(x) ? ' ⚠' : '')),
+    'Ziel = Tracker-Gewicht × 20.000 USD · Positionen bewusst ohne Stop · Abgleich durch den Wächter'];
+  if (now - stamp > 2 * DAY) return ['warn', 'Stand veraltet', head, stamp, lines];
+  if (bad.length) return ['warn', 'Abweichung', head, stamp, lines];
+  return ['on', 'Im Ziel', head, stamp, lines];
+}
+
 const sources = [
   ['OKX-Demo-Executor D2',async()=>{
     try {return okxDemoD2Status(await read(raw('okx-demo-d2.json'),true));}
     catch {return okxDemoD2Status(null);}
+  }],
+  ['MT-Umsetzung · cubrik-Demo vs. Tracker',async()=>{
+    try {return mtExecutionStatus(await read(raw('watchdog-status.json'),true));}
+    catch {return mtExecutionStatus(null);}
   }],
   ['MT Multi-Asset-Trend (Forward)',async()=>{
     try {return mtForwardStatus(await read(raw('meridian-forward-mt.json'),true));}

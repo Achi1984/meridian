@@ -45,7 +45,18 @@ test('watchdog status', () => {
   assert.equal(watchdogStatus({...ok, asOf: NOW - 3600000}, NOW)[1], 'OK');
 });
 
-import {okxDemoD2Status, mtForwardStatus} from '../v11/paper-status.js';
+import {okxDemoD2Status, mtForwardStatus, mtExecutionStatus} from '../v11/paper-status.js';
+
+test('mt execution status', () => {
+  const r = {asOf: '2026-12-17T04:10:00Z', ok: true, alarms: [], positions: [], mt: {rows: [
+    {market: 'BTC', targetUsd: -682, actualUsd: -691}, {market: 'SOL', targetUsd: -640, actualUsd: 0},
+    {market: 'EWY', targetUsd: -236, actualUsd: 0}]}};
+  const s = mtExecutionStatus(r, NOW);
+  assert.deepEqual(s.slice(0, 3), ['warn', 'Abweichung', '2/3 im Ziel · abweichend: SOL']);
+  assert.equal(mtExecutionStatus({...r, mt: {rows: r.mt.rows.slice(0, 1)}}, NOW)[1], 'Im Ziel');
+  assert.equal(mtExecutionStatus({...r, mt: undefined}, NOW)[0], 'unknown');
+  assert.equal(mtExecutionStatus({...r, mt: {rows: [{market: 'BTC', targetUsd: 100, actualUsd: -400}]}}, NOW)[1], 'Abweichung');
+});
 import {todayModel} from '../v11/meridian-today.js';
 
 test('okx demo d2 status', () => {
