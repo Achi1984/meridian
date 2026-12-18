@@ -155,7 +155,7 @@ if (typeof document !== 'undefined') {
     '.meridian-today[data-tone=warn] [data-today-head],.meridian-today .today-alarm{color:var(--reading-alert,#ffcc85)}' +
     '.meridian-today[data-tone=on] [data-today-head]{color:var(--reading-positive,#83ddb3)}' +
     '.meridian-today [data-today-rows] p{margin:.35rem 0;font-size:.9rem;line-height:1.35}' +
-    '.meridian-today span[data-tone=warn]{color:var(--reading-alert,#ffcc85)}' +
+    '.meridian-today .today-sum span[data-tone=warn]{color:var(--reading-alert,#ffcc85)}' +
     '.meridian-today .today-row{border-top:1px solid rgba(255,255,255,.06);border-left:3px solid #8a94a6;padding-left:.6rem;margin:.15rem 0;border-radius:0 6px 6px 0}' +
     '.meridian-today .today-row[data-tone=on]{border-left-color:var(--reading-positive,#83ddb3)}' +
     '.meridian-today .today-row[data-tone=warn]{border-left-color:var(--reading-alert,#ffcc85);background:rgba(255,204,133,.09)}' +
@@ -166,7 +166,7 @@ if (typeof document !== 'undefined') {
     '.meridian-today [data-today-head]{padding:.15rem .55rem;border-radius:999px;background:rgba(138,148,166,.15)}' +
     '.meridian-today[data-tone=on] [data-today-head]{background:rgba(131,221,179,.14)}' +
     '.meridian-today[data-tone=warn] [data-today-head]{background:rgba(255,204,133,.16)}' +
-    '.meridian-today span[data-tone=off],.meridian-today .today-row i[data-tone=off]+strong{color:#ff8f8f}' +
+    '.meridian-today .today-sum span[data-tone=off],.meridian-today .today-row i[data-tone=off]+strong{color:#ff8f8f}' +
     '.meridian-today .today-row i[data-tone=off]{background:#ff7b7b}' +
     '.meridian-today .today-sum{all:unset;box-sizing:border-box;width:100%;min-height:44px;display:flex;flex-wrap:wrap;column-gap:.5rem;row-gap:.1rem;align-items:center;padding:.45rem 0;cursor:pointer;font-size:.9rem;line-height:1.35}' +
     '.meridian-today .today-sum:focus-visible{outline:2px solid var(--reading-positive,#83ddb3);outline-offset:2px}' +
