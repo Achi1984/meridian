@@ -1,6 +1,6 @@
 {
   "startedAt": 1797012120369,
-  "asOf": 1797611273035,
+  "asOf": 1797611562935,
   "paperOnly": true,
   "initialCashUSDT": "1000",
   "slotsPerArm": 5,
@@ -37,7 +37,7 @@
     "usdtb",
     "usual-usd"
   ],
-  "eligibleEvents": 337,
+  "eligibleEvents": 338,
   "arms": {
     "baseline": {
       "cashUSDT": "501.21490014441784",
@@ -45,94 +45,101 @@
       "marks": {
         "ARB-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797611271403,
-          "ageMs": 1632,
+          "quoteAt": 1797611560953,
+          "ageMs": 1982,
           "reason": null,
-          "netUSDT": "100.8290929395"
+          "netUSDT": "100.622745028368"
         },
         "CC-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797611271702,
-          "ageMs": 1333,
+          "quoteAt": 1797611561252,
+          "ageMs": 1683,
           "reason": null,
-          "netUSDT": "102.88719324"
+          "netUSDT": "102.846606576"
         },
         "ENA-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797611272002,
-          "ageMs": 1033,
+          "quoteAt": 1797611561552,
+          "ageMs": 1383,
           "reason": null,
-          "netUSDT": "99.7810407944"
+          "netUSDT": "100.066822286"
         },
         "LIT-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797611272309,
-          "ageMs": 726,
+          "quoteAt": 1797611561859,
+          "ageMs": 1076,
           "reason": null,
-          "netUSDT": "100.66968714"
+          "netUSDT": "100.367275176"
         },
         "PI-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797611272609,
-          "ageMs": 426,
+          "quoteAt": 1797611562159,
+          "ageMs": 776,
           "reason": null,
-          "netUSDT": "99.23880957012"
+          "netUSDT": "99.05234055552"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "3.40927408602",
-      "liquidationEquityUSDT": "1004.62072382843784",
+      "unrealizedUSDT": "2.959240023888",
+      "liquidationEquityUSDT": "1004.17068976630584",
       "closed": 26,
       "open": 5,
-      "netUSDT": "4.62072382843784",
+      "netUSDT": "4.17068976630584",
       "bestAsset": "lighter",
-      "netExBestAssetUSDT": "-4.46652636176216",
+      "netExBestAssetUSDT": "-4.61414845989416",
       "observedMaxDrawdownUSDT": "26.9431803139348",
       "missingValuations": 2
     },
     "excludeUsdStablecoins": {
-      "cashUSDT": "608.24639450270784",
+      "cashUSDT": "508.24748950270784",
       "realizedUSDT": "8.24565199393784",
       "marks": {
         "ARB-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797611271403,
-          "ageMs": 1632,
+          "quoteAt": 1797611560953,
+          "ageMs": 1982,
           "reason": null,
-          "netUSDT": "100.8290929395"
+          "netUSDT": "100.622745028368"
         },
         "CC-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797611271702,
-          "ageMs": 1333,
+          "quoteAt": 1797611561252,
+          "ageMs": 1683,
           "reason": null,
-          "netUSDT": "102.985101531"
+          "netUSDT": "102.9444762444"
+        },
+        "CRO-USDT": {
+          "source": "full_size_exit",
+          "quoteAt": 1797611562509,
+          "ageMs": 426,
+          "reason": null,
+          "netUSDT": "98.8645349962163"
         },
         "PI-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797611272609,
-          "ageMs": 426,
+          "quoteAt": 1797611562159,
+          "ageMs": 776,
           "reason": null,
-          "netUSDT": "99.23880957012"
+          "netUSDT": "99.05234055552"
         },
-        "CRO-USDT": {
+        "VVV-USDT": {
           "source": "entry_round_trip",
-          "quoteAt": 1797611272909,
+          "quoteAt": 1797611562809,
           "ageMs": 126,
           "reason": null,
-          "netUSDT": "99.4592409356964"
+          "netUSDT": "99.527300492"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "2.5129874850864",
-      "liquidationEquityUSDT": "1010.75863947902424",
+      "unrealizedUSDT": "1.0132348252743",
+      "liquidationEquityUSDT": "1009.25888681921214",
       "closed": 26,
-      "open": 4,
-      "netUSDT": "10.75863947902424",
+      "open": 5,
+      "netUSDT": "9.25888681921214",
       "bestAsset": "lighter",
-      "netExBestAssetUSDT": "2.11985669822424",
+      "netExBestAssetUSDT": "0.62010403841214",
       "observedMaxDrawdownUSDT": "26.5495557972148",
       "missingValuations": 2
     }
@@ -212,8 +219,30 @@
     }
   ],
   "realizedDeltaUSDT": "7.03420225152",
-  "markedDeltaUSDT": "6.1379156505864",
+  "markedDeltaUSDT": "5.0881970529063",
   "otherFilteredOnly": [
+    {
+      "asset": "crypto-com-chain",
+      "baselineOpenEventIds": [
+        "discovery-1d5bbe1ac0c33a845d1f8932d25a227582c04984f1180b878cd8e4a2db311471",
+        "discovery-2fe6d66c7673c4a2e542f3562080694da562f44f70d53dc605bcf0d102c9032a",
+        "discovery-4bbac005325c28feef4d8b23d0998c95ab11829f0203e29111e13d9f8f4f8038",
+        "discovery-daf736b624d7dbb7ed8e773adffdf7dc10dc514c5b9a26e3a0b448e17250001b",
+        "discovery-e131a93a3afc82fb22ea4fdfeed2a60e7e2fd0e1907b59d3534174a2046491a6"
+      ],
+      "baselineReason": "portfolio_limit",
+      "baselineStableHoldings": [],
+      "capacityClass": "fiveSlotsOnly",
+      "checkedAt": 1797611272734,
+      "detectedAt": 1797611224413,
+      "eventId": "discovery-5495521d0fb02115b906e514259ab512afd95a7cb21744c7605897ff061a90bb",
+      "filteredOpenEventIds": [
+        "discovery-8832f10583a827df30a0396bc7ec22675d30910b4dd3bad78d6d38a6dee1ce5b",
+        "discovery-daf736b624d7dbb7ed8e773adffdf7dc10dc514c5b9a26e3a0b448e17250001b",
+        "discovery-e131a93a3afc82fb22ea4fdfeed2a60e7e2fd0e1907b59d3534174a2046491a6"
+      ],
+      "symbol": "CRO-USDT"
+    },
     {
       "asset": "lighter",
       "baselineOpenEventIds": [
@@ -304,13 +333,13 @@
       "symbol": "ENA-USDT"
     },
     {
-      "eventId": "discovery-5495521d0fb02115b906e514259ab512afd95a7cb21744c7605897ff061a90bb",
-      "asset": "crypto-com-chain",
-      "symbol": "CRO-USDT",
+      "eventId": "discovery-bb8e30b58dc64a56b149af3c2f8ff45f4fde27fb0f3dad0f8b55f895944a7506",
+      "asset": "venice-token",
+      "symbol": "VVV-USDT",
       "baselineReason": "portfolio_limit",
       "capacityClass": "fiveSlotsOnly",
-      "checkedAt": 1797611272734,
-      "detectedAt": 1797611224413,
+      "checkedAt": 1797611562279,
+      "detectedAt": 1797611521052,
       "baselineStableHoldings": [],
       "baselineOpenEventIds": [
         "discovery-1d5bbe1ac0c33a845d1f8932d25a227582c04984f1180b878cd8e4a2db311471",
@@ -320,6 +349,7 @@
         "discovery-e131a93a3afc82fb22ea4fdfeed2a60e7e2fd0e1907b59d3534174a2046491a6"
       ],
       "filteredOpenEventIds": [
+        "discovery-5495521d0fb02115b906e514259ab512afd95a7cb21744c7605897ff061a90bb",
         "discovery-8832f10583a827df30a0396bc7ec22675d30910b4dd3bad78d6d38a6dee1ce5b",
         "discovery-daf736b624d7dbb7ed8e773adffdf7dc10dc514c5b9a26e3a0b448e17250001b",
         "discovery-e131a93a3afc82fb22ea4fdfeed2a60e7e2fd0e1907b59d3534174a2046491a6"
@@ -336,11 +366,11 @@
     "stableBaselineClosed": 2,
     "stableBaselineRealizedNetUSDT": "-0.79945506816",
     "stableBaselineOpenNetUSDT": "0",
-    "otherFilteredOnlyCount": 5,
+    "otherFilteredOnlyCount": 6,
     "otherFilteredOnlyByReason": {
-      "already_held": 2,
-      "portfolio_limit": 3
+      "portfolio_limit": 4,
+      "already_held": 2
     }
   },
-  "sourceRevision": "c79128432dd092cefb59cdb2214a95bd968cac9d"
+  "sourceRevision": "0a4d8f31b7b50ad67f009ab906d62c274b453f1b"
 }
