@@ -1,6 +1,6 @@
 {
   "startedAt": 1797012120369,
-  "asOf": 1797610366082,
+  "asOf": 1797610481484,
   "paperOnly": true,
   "initialCashUSDT": "1000",
   "slotsPerArm": 5,
@@ -45,49 +45,49 @@
       "marks": {
         "ARB-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797610364803,
-          "ageMs": 1279,
+          "quoteAt": 1797610480103,
+          "ageMs": 1381,
           "reason": null,
-          "netUSDT": "100.228808107116"
+          "netUSDT": "100.059977998008"
         },
         "CC-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797610365102,
-          "ageMs": 980,
+          "quoteAt": 1797610480402,
+          "ageMs": 1082,
           "reason": null,
-          "netUSDT": "101.750766648"
+          "netUSDT": "101.683122208"
         },
         "ENA-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797610365402,
-          "ageMs": 680,
+          "quoteAt": 1797610480702,
+          "ageMs": 782,
           "reason": null,
-          "netUSDT": "98.8370958676"
+          "netUSDT": "98.7937956416"
         },
         "LIT-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797610365658,
-          "ageMs": 424,
+          "quoteAt": 1797610481008,
+          "ageMs": 476,
           "reason": null,
-          "netUSDT": "100.9452213672"
+          "netUSDT": "100.8638204952"
         },
         "PI-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797610365958,
-          "ageMs": 124,
+          "quoteAt": 1797610481358,
+          "ageMs": 126,
           "reason": null,
-          "netUSDT": "99.14979302"
+          "netUSDT": "99.08963435844"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "0.915135411916",
-      "liquidationEquityUSDT": "1002.12658515433384",
+      "unrealizedUSDT": "0.493801103248",
+      "liquidationEquityUSDT": "1001.70525084566584",
       "closed": 26,
       "open": 5,
-      "netUSDT": "2.12658515433384",
+      "netUSDT": "1.70525084566584",
       "bestAsset": "lighter",
-      "netExBestAssetUSDT": "-7.23619926306616",
+      "netExBestAssetUSDT": "-7.57613269973416",
       "observedMaxDrawdownUSDT": "26.9431803139348",
       "missingValuations": 2
     },
@@ -97,35 +97,35 @@
       "marks": {
         "ARB-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797610364803,
-          "ageMs": 1279,
+          "quoteAt": 1797610480103,
+          "ageMs": 1381,
           "reason": null,
-          "netUSDT": "100.228808107116"
+          "netUSDT": "100.059977998008"
         },
         "CC-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797610365102,
-          "ageMs": 980,
+          "quoteAt": 1797610480402,
+          "ageMs": 1082,
           "reason": null,
-          "netUSDT": "101.8475935062"
+          "netUSDT": "101.7798846952"
         },
         "PI-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797610365958,
-          "ageMs": 124,
+          "quoteAt": 1797610481358,
+          "ageMs": 126,
           "reason": null,
-          "netUSDT": "99.14979302"
+          "netUSDT": "99.08963435844"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "1.226937135316",
-      "liquidationEquityUSDT": "1009.47258912925384",
+      "unrealizedUSDT": "0.930239553648",
+      "liquidationEquityUSDT": "1009.17589154758584",
       "closed": 26,
       "open": 3,
-      "netUSDT": "9.47258912925384",
+      "netUSDT": "9.17589154758584",
       "bestAsset": "lighter",
-      "netExBestAssetUSDT": "0.83380634845384",
+      "netExBestAssetUSDT": "0.53710876678584",
       "observedMaxDrawdownUSDT": "26.5495557972148",
       "missingValuations": 2
     }
@@ -205,7 +205,7 @@
     }
   ],
   "realizedDeltaUSDT": "7.03420225152",
-  "markedDeltaUSDT": "7.34600397492",
+  "markedDeltaUSDT": "7.47064070192",
   "otherFilteredOnly": [
     {
       "asset": "lighter",
@@ -313,5 +313,5 @@
       "portfolio_limit": 2
     }
   },
-  "sourceRevision": "1e0308e01f0df8f4d089607b5d8e646de060b11b"
+  "sourceRevision": "30e73cbd728e2a74f9dd1c5ecdbf91b92186c18a"
 }
