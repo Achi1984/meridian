@@ -1,6 +1,6 @@
 {
   "startedAt": 1797012120369,
-  "asOf": 1797586708231,
+  "asOf": 1797586971054,
   "paperOnly": true,
   "initialCashUSDT": "1000",
   "slotsPerArm": 5,
@@ -45,49 +45,49 @@
       "marks": {
         "AAVE-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797586706652,
-          "ageMs": 1579,
+          "quoteAt": 1797586968902,
+          "ageMs": 2152,
           "reason": null,
-          "netUSDT": "98.0337883024"
+          "netUSDT": "97.8376676298"
         },
         "ARB-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797586706952,
-          "ageMs": 1279,
+          "quoteAt": 1797586969302,
+          "ageMs": 1752,
           "reason": null,
-          "netUSDT": "97.662682867666"
+          "netUSDT": "97.40057655881"
         },
         "CC-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797586707252,
-          "ageMs": 979,
+          "quoteAt": 1797586969702,
+          "ageMs": 1352,
           "reason": null,
-          "netUSDT": "100.600811168"
+          "netUSDT": "100.4519934"
         },
         "CRO-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797586707500,
-          "ageMs": 731,
+          "quoteAt": 1797586970100,
+          "ageMs": 954,
           "reason": null,
-          "netUSDT": "98.44422318194134"
+          "netUSDT": "98.21862771203142"
         },
         "LIT-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797586707800,
-          "ageMs": 431,
+          "quoteAt": 1797586970500,
+          "ageMs": 554,
           "reason": null,
-          "netUSDT": "100.2288936936"
+          "netUSDT": "100.2085434756"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "-5.02730342135266",
-      "liquidationEquityUSDT": "1008.78066041770254",
+      "unrealizedUSDT": "-5.88029385871858",
+      "liquidationEquityUSDT": "1007.92766998033662",
       "closed": 22,
       "open": 5,
-      "netUSDT": "8.78066041770254",
+      "netUSDT": "7.92766998033662",
       "bestAsset": "lighter",
-      "netExBestAssetUSDT": "0.13420367390254",
+      "netExBestAssetUSDT": "-0.69843654546338",
       "observedMaxDrawdownUSDT": "26.9431803139348",
       "missingValuations": 2
     },
@@ -97,42 +97,42 @@
       "marks": {
         "ARB-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797586706952,
-          "ageMs": 1279,
+          "quoteAt": 1797586969302,
+          "ageMs": 1752,
           "reason": null,
-          "netUSDT": "97.662682867666"
+          "netUSDT": "97.40057655881"
         },
         "CC-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797586707252,
-          "ageMs": 979,
+          "quoteAt": 1797586969702,
+          "ageMs": 1352,
           "reason": null,
-          "netUSDT": "100.6965437192"
+          "netUSDT": "100.547584335"
         },
         "CRO-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797586707500,
-          "ageMs": 731,
+          "quoteAt": 1797586970100,
+          "ageMs": 954,
           "reason": null,
-          "netUSDT": "98.44422318194134"
+          "netUSDT": "98.21862771203142"
         },
         "ENA-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797586708102,
-          "ageMs": 129,
+          "quoteAt": 1797586970902,
+          "ageMs": 152,
           "reason": null,
-          "netUSDT": "98.4572710396"
+          "netUSDT": "98.1308553792"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "-4.73851012655266",
-      "liquidationEquityUSDT": "1016.09574097662254",
+      "unrealizedUSDT": "-5.70158694991858",
+      "liquidationEquityUSDT": "1015.13266415325662",
       "closed": 22,
       "open": 4,
-      "netUSDT": "16.09574097662254",
+      "netUSDT": "15.13266415325662",
       "bestAsset": "lighter",
-      "netExBestAssetUSDT": "7.45695819582254",
+      "netExBestAssetUSDT": "6.49388137245662",
       "observedMaxDrawdownUSDT": "26.5495557972148",
       "missingValuations": 2
     }
@@ -212,7 +212,7 @@
     }
   ],
   "realizedDeltaUSDT": "7.02628726412",
-  "markedDeltaUSDT": "7.31508055892",
+  "markedDeltaUSDT": "7.20499417292",
   "otherFilteredOnly": [
     {
       "asset": "lighter",
@@ -320,5 +320,5 @@
       "portfolio_limit": 2
     }
   },
-  "sourceRevision": "a47eeb6ff185c051597e5c7b4bcb7ada4583cd7c"
+  "sourceRevision": "a7d615c93866c1f5ef370a4d39b8c0f266e6354b"
 }
