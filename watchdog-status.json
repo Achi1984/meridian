@@ -1,20 +1,9 @@
 {
-  "asOf": "2026-12-17T04:12:03Z",
+  "asOf": "2026-12-18T04:09:40Z",
   "ok": true,
   "alarms": [],
-  "notes": [
-    "Tracker meridian-forward.json rechnet mit Kerzen bis 2026-12-15 (Binance-Tagesdatei 16.12. noch nicht da); D2-Shorts SOL/DOGE (16.12.) und XRP (17.12.) sind dort deshalb noch nicht sichtbar.",
-    "OKX-Demo: Short-Entries XRP und DOGE am 17.12. von OKX angenommen (sCode 0), Richtung wie cubrik. positions im Report ist leer, weil es vor den Orders gelesen wird; Bestand erst im naechsten Report pruefbar.",
-    "D3: kein Einstiegssignal an der Kerze 16.12. (BNB, ADA, LINK selbst nachgerechnet). Im D3-Lauf vom 16.12. fehlte die LINK-Kerze vom 15.12.; nachgeliefert, kein Signal verpasst.",
-    "Gold Full Risk: Stop auf Einstand 3709.27 (Regel +1.5 %, gezogen 16.12. 14:04 UTC). Position laeuft mit 7x statt 10x laut Regeltext."
-  ],
+  "notes": [],
   "positions": [
-    {
-      "symbol": "XAU/USDT",
-      "side": "short",
-      "agent": "Full Risk",
-      "stop": 3709.27
-    },
     {
       "symbol": "SOL/USDT",
       "side": "short",
@@ -32,6 +21,107 @@
       "side": "short",
       "agent": "D2",
       "stop": 0.8325
+    },
+    {
+      "symbol": "BTC/USDC",
+      "side": "short",
+      "agent": "MT",
+      "stop": null
+    },
+    {
+      "symbol": "ETH/USDC",
+      "side": "short",
+      "agent": "MT",
+      "stop": null
+    },
+    {
+      "symbol": "XAUT/USDT",
+      "side": "short",
+      "agent": "MT",
+      "stop": null
+    },
+    {
+      "symbol": "XAG/USDT",
+      "side": "short",
+      "agent": "MT",
+      "stop": null
+    },
+    {
+      "symbol": "CL/USDT",
+      "side": "long",
+      "agent": "MT",
+      "stop": null
+    },
+    {
+      "symbol": "SPY/USDT",
+      "side": "short",
+      "agent": "MT",
+      "stop": null
+    },
+    {
+      "symbol": "QQQ/USDT",
+      "side": "short",
+      "agent": "MT",
+      "stop": null
     }
-  ]
+  ],
+  "mt": {
+    "tableDate": "2026-12-17",
+    "rows": [
+      {
+        "market": "BTC",
+        "instrument": "BTC/USDC",
+        "targetUsd": -682,
+        "actualUsd": -671
+      },
+      {
+        "market": "ETH",
+        "instrument": "ETH/USDC",
+        "targetUsd": -682,
+        "actualUsd": -650
+      },
+      {
+        "market": "SOL",
+        "instrument": "SOL/USDC",
+        "targetUsd": -640,
+        "actualUsd": 0
+      },
+      {
+        "market": "Gold",
+        "instrument": "XAUT/USDT",
+        "targetUsd": -1736,
+        "actualUsd": -1728
+      },
+      {
+        "market": "Silber",
+        "instrument": "XAG/USDT",
+        "targetUsd": -956,
+        "actualUsd": -945
+      },
+      {
+        "market": "Öl",
+        "instrument": "CL/USDT",
+        "targetUsd": 332,
+        "actualUsd": 331
+      },
+      {
+        "market": "S&P 500",
+        "instrument": "SPY/USDT",
+        "targetUsd": -698,
+        "actualUsd": -693
+      },
+      {
+        "market": "Nasdaq 100",
+        "instrument": "QQQ/USDT",
+        "targetUsd": -454,
+        "actualUsd": -450
+      },
+      {
+        "market": "Südkorea",
+        "instrument": "EWY/USDT",
+        "targetUsd": -236,
+        "actualUsd": 0
+      }
+    ]
+  }
 }
