@@ -145,3 +145,18 @@ test('Heute card colours signed amounts only', () => {
   assert.equal(colourSegments('Stand 18.12., 05:09').filter(x => x.tone).length, 0);
   assert.equal(colourSegments('8/9 im Ziel').filter(x => x.tone).length, 0);
 });
+
+test('listing-short forward status', async () => {
+  const {listingForwardStatus} = await import('../v11/paper-status.js');
+  const now = Date.UTC(2026, 11, 19, 4);
+  const empty = listingForwardStatus({id: 'MERIDIAN-LISTING-SHORT-FORWARD', asOf: '2026-12-19T03:50:00Z', start: '2026-12-18',
+    trades: [], summary: {listings: 0, closed: 0, open: 0, stopped: 0, realizedPctAccount: 0, openPctAccount: 0}}, now);
+  assert.equal(empty[0], 'on');
+  assert.equal(empty[2], 'seit 18.12. noch kein neues Listing');
+  const st = listingForwardStatus({id: 'MERIDIAN-LISTING-SHORT-FORWARD', asOf: '2026-12-19T03:50:00Z', start: '2026-12-18',
+    trades: [{symbol: 'NEWUSDT', status: 'open', day: 5, netPctAccount: 0.12}],
+    summary: {listings: 2, closed: 1, open: 1, stopped: 1, winRate: 0, pf: 0, realizedPctAccount: -0.6, openPctAccount: 0.12}}, now);
+  assert.match(st[2], /^2 Listings · 1 abgeschlossen · realisiert −0,60 % · offen \+0,12 %$/);
+  assert.match(st[4][0], /^Offen: NEW Tag 5 \+0,12 %$/);
+  assert.equal(listingForwardStatus(null, now)[0], 'unknown');
+});

@@ -1,7 +1,7 @@
 import {pionexReadEndpoints} from './helpers/pilot-log-fixture.mjs';
 import {swingCheckpointEndpoint} from './helpers/pilot-log-fixture.mjs';
 // Public, read-only demo files of the Command "Heute" card (paper-dashboard-data branch, no credentials).
-const todayEndpoints=['watchdog-status','okx-demo-d2','cubrik-demo-ledger','meridian-forward','meridian-forward-mt']
+const todayEndpoints=['watchdog-status','okx-demo-d2','cubrik-demo-ledger','meridian-forward','meridian-forward-mt','meridian-forward-listing']
   .map(name=>'https://api.github.com/repos/Achi1984/meridian/contents/'+name+'.json?ref=paper-dashboard-data');
 import assert from 'node:assert/strict';
 import {test} from 'node:test';

@@ -1,6 +1,6 @@
 // "Heute · Demo-Strategien": compact card on Command and at the top of Strategien.
 // Reads only public paper-dashboard-data files; shows watchdog alarms first. No orders, no private data.
-import {read, raw, watchdogStatus, okxDemoD2Status, forwardTrackerStatus, cubrikDemoStatus, mtForwardStatus, mtExecutionStatus} from './paper-status.js?v=B20-M11-FIX11';
+import {read, raw, watchdogStatus, okxDemoD2Status, forwardTrackerStatus, cubrikDemoStatus, mtForwardStatus, mtExecutionStatus, listingForwardStatus} from './paper-status.js?v=B20-M11-FIX11';
 
 const FILES = [
   ['Wächter', 'watchdog-status.json', watchdogStatus],
@@ -9,11 +9,12 @@ const FILES = [
   ['Forward D2/D3', 'meridian-forward.json', forwardTrackerStatus],
   ['MT', 'meridian-forward-mt.json', mtForwardStatus],
   ['MT-Demo', 'watchdog-status.json', mtExecutionStatus],
+  ['Listing-Short', 'meridian-forward-listing.json', listingForwardStatus],
 ];
 
 // Rows that carry no information yet are left out of the card.
 const isQuiet = r => (r.label === 'Forward D2/D3' && r.tone === 'on' && /: 0 abgeschl\. Trades/.test(r.text) && !/offen/.test(r.text)) ||
-  (r.label === 'MT-Demo' && r.tone === 'unknown');
+  (r.label === 'MT-Demo' && r.tone === 'unknown') || (r.label === 'Listing-Short' && r.tone === 'unknown');
 
 // Signed money and percent figures get colour: green for gains, red for losses.
 const SIGNED = /([+−–-]\s?\d[\d\u00a0\u202f .,]*\s?(?:USDC|USD|%))/;
