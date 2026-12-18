@@ -164,3 +164,12 @@ test('listing-short forward status', async () => {
   assert.equal(stale[0], 'warn');
   assert.match(stale[4][0], /vorläufig, Funding für 1 ausstehend$/);
 });
+
+test('cubrik ledger older than 36 h is shown as stale', async () => {
+  const {cubrikDemoStatus} = await import('../v11/paper-status.js');
+  const now = Date.UTC(2026, 11, 18, 12);
+  const ledger = asOf => ({id: 'MERIDIAN-AURUM-CUBRIK-DEMO', account: 'demo', asOf, agents: [
+    {key: 'd2', name: 'D2', trades: 0, realizedUsd: 0, openUsd: -348, status: 'aktiv'}]});
+  assert.equal(cubrikDemoStatus(ledger(now - 30 * 3600000), now)[0], 'on');
+  assert.deepEqual(cubrikDemoStatus(ledger(now - 40 * 3600000), now).slice(0, 2), ['warn', 'Stand veraltet']);
+});

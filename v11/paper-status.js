@@ -273,7 +273,7 @@ export function v4StageBStatus(r, now = Date.now()) {
   if (r?.id !== 'PERSISTENT-CROSS-VENUE-FUNDING-SPREAD-V4-STAGE-B' || r.mode !== 'paper' || r.orders !== 0 ||
       !Number.isFinite(stamp) || stamp > now + 60000) return uncertain;
   if (r.status !== 'FINAL' && now - stamp > 45 * DAY) return ['warn', 'Stand veraltet', 'Letzter Monatsbericht', stamp];
-  if (r.status === 'WAITING') return ['warn', 'Wartet', 'Erste Monatsauswertung ab 09.02.2027 · 8 Coins · nur Paper', stamp];
+  if (r.status === 'WAITING') return ['on', 'Wartet', 'Erste Monatsauswertung ab 09.02.2027 · 8 Coins · nur Paper', stamp];  // planned wait, nothing to check
   const s = r.summary;
   if (!['INTERIM', 'FINAL'].includes(r.status) || !s || ![s.net, s.stressNet, s.funding, s.costs].every(Number.isFinite) ||
       !Array.isArray(r.decisionMonths) || !r.decisionMonths.length) return uncertain;
@@ -312,7 +312,8 @@ export function cubrikDemoStatus(r, now = Date.now()) {
   const head = active.length
     ? active.length + ' aktiv: ' + active.map(a => a.name.split(' (')[0]).join(', ') + ' · Summe ' + signedUsd(total)
     : 'Keine aktiven Agents · ' + r.agents.length + ' im Ledger';
-  if (now - stamp > 7 * DAY) return ['warn', 'Stand veraltet', head, stamp, lines];
+  // The watchdog refreshes the ledger every morning; older than 36 h means the open results are stale.
+  if (now - stamp > 1.5 * DAY) return ['warn', 'Stand veraltet', head, stamp, lines];
   return ['on', 'Aktiv', head, stamp, lines];
 }
 
