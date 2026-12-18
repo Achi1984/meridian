@@ -77,8 +77,8 @@ def bars_for(sym, dates):
 
 def funding(sym, start_ms, end_ms):
     """Summed funding rate between start and end (inclusive days); None until every month is archived."""
-    total, y, m = 0.0, *dt.datetime.utcfromtimestamp(start_ms / 1000).timetuple()[:2]
-    end = dt.datetime.utcfromtimestamp(end_ms / 1000)
+    total, y, m = 0.0, *dt.datetime.fromtimestamp(start_ms / 1000, dt.timezone.utc).timetuple()[:2]
+    end = dt.datetime.fromtimestamp(end_ms / 1000, dt.timezone.utc)
     while (y, m) <= (end.year, end.month):
         rows = zip_rows(FR.format(s=sym, y=y, m=m))
         if not rows:
@@ -93,38 +93,48 @@ def funding(sym, start_ms, end_ms):
 def update_trade(t, today_ms):
     if t.get("status") in ("closed", "stopped", "delisted") and t.get("fundingFinal"):
         return t
-    dates = [d for d in daily_dates(t["symbol"]) if d >= t["listed"]][:EXIT_DAY + 1]
-    bars = bars_for(t["symbol"], dates)
-    if len(bars) <= ENTRY_DAY:
-        t["status"] = "waiting"
+    t.pop("error", None)
+    listed_ms = int(dt.datetime.strptime(t["listed"], "%Y-%m-%d").replace(tzinfo=dt.timezone.utc).timestamp() * 1000)
+    dates = [d for d in daily_dates(t["symbol"]) if d >= t["listed"]][:EXIT_DAY + 10]
+    # Bars by calendar day offset from the listing day, so a missing daily file cannot shift day 2 or day 31.
+    by_day = {}
+    for b in bars_for(t["symbol"], dates):
+        off = (b[0] - listed_ms) // DAY
+        if 0 <= off:
+            by_day[off] = b
+    if ENTRY_DAY not in by_day:
+        t["status"] = "waiting" if not by_day or max(by_day) < ENTRY_DAY else "invalid"  # no day-2 bar: not tradable
         return t
-    e = bars[ENTRY_DAY][1]
+    e = by_day[ENTRY_DAY][1]
     stop = e * (1 + STOP)
-    t.update(entryDate=day_str(bars[ENTRY_DAY][0]), entry=e, stop=round(stop, 10))
-    status, px, last = "open", bars[-1][4], len(bars) - 1
-    for j in range(ENTRY_DAY, len(bars)):
-        _, o, h, _, c = bars[j]
+    t.update(entryDate=day_str(by_day[ENTRY_DAY][0]), entry=e, stop=round(stop, 10))
+    days = sorted(d for d in by_day if d >= ENTRY_DAY)
+    t["gapDays"] = [d for d in range(ENTRY_DAY, min(max(days), EXIT_DAY) + 1) if d not in by_day]
+    status, last = "open", days[-1]
+    px = by_day[last][4]
+    for d in days:
+        _, o, h, _, c = by_day[d]
         if h >= stop:
-            status, px, last = "stopped", max(o, stop), j
+            status, px, last = "stopped", max(o, stop), d
             break
-        if j == EXIT_DAY:
-            status, px, last = "closed", c, j
+        if d >= EXIT_DAY:  # day 31, or the first bar after it if day 31 itself is missing
+            status, px, last = "closed", c, d
             break
-    if status == "open" and today_ms - bars[-1][0] > 5 * DAY:
+    if status == "open" and today_ms - by_day[last][0] > 5 * DAY:
         status = "delisted"  # no new daily data for 5 days: closed at the last close
-    t.update(status=status, lastDate=day_str(bars[last][0]), price=px, day=last,
-             move=round(-(px / e - 1), 6))
-    fund = funding(t["symbol"], bars[ENTRY_DAY][0], bars[last][0]) if status != "open" else None
+    t.update(status=status, lastDate=day_str(by_day[last][0]), price=px, day=last, move=round(-(px / e - 1), 6))
+    fund = funding(t["symbol"], by_day[ENTRY_DAY][0], by_day[last][0]) if status != "open" else None
     t["fundingFinal"] = fund is not None
     t["fundingPctNotional"] = round(100 * fund, 4) if fund is not None else None  # short receives positive funding
-    # net in % of the account: price move and costs on 1.5 % notional, funding paid/received on the same notional
+    # % of the account: price move and costs on 1.5 % notional (open trades carry only the entry side),
+    # funding on the same notional once the monthly archive is published (until then 0, marked provisional).
     net = t["move"] * FRAC - FRAC * (COST if status != "open" else COST / 2) + (fund or 0.0) * FRAC
     t["netPctAccount"] = round(100 * net, 4)
     return t
 
 
 def day_str(t_ms):
-    return dt.datetime.utcfromtimestamp(t_ms / 1000).strftime("%Y-%m-%d")
+    return dt.datetime.fromtimestamp(t_ms / 1000, dt.timezone.utc).strftime("%Y-%m-%d")
 
 
 def summarize(trades):
@@ -137,7 +147,9 @@ def summarize(trades):
             "stopped": sum(t.get("status") == "stopped" for t in done),
             "realizedPctAccount": round(gp - gl, 4), "pf": round(gp / gl, 2) if gl else None,
             "openPctAccount": round(sum(t.get("netPctAccount") or 0 for t in open_), 4),
-            "winRate": round(100 * sum(t["netPctAccount"] > 0 for t in done) / len(done), 1) if done else None}
+            "winRate": round(100 * sum(t["netPctAccount"] > 0 for t in done) / len(done), 1) if done else None,
+            "fundingPending": sum(not t.get("fundingFinal") for t in done),
+            "invalid": sum(t.get("status") == "invalid" for t in trades)}
 
 
 def main(path):
@@ -163,6 +175,7 @@ def main(path):
     state["seen"] = sorted(seen)
     for t in state["trades"]:
         try:
+            t.pop("error", None)
             update_trade(t, today_ms)
         except Exception as e:  # one broken symbol must not stop the tracker
             t["error"] = str(e)[:200]

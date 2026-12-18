@@ -408,8 +408,9 @@ export function listingForwardStatus(r, now = Date.now()) {
     .map(t => t.symbol.replace(/USDT$/, '') + ' Tag ' + t.day + ' ' + pct(t.netPctAccount || 0));
   const lines = [];
   if (open.length) lines.push('Offen: ' + open.slice(0, 6).join(', ') + (open.length > 6 ? ' …' : ''));
-  if (s.closed) lines.push('Trefferquote ' + String(s.winRate).replace('.', ',') + ' % · ausgestoppt ' + s.stopped +
-    (s.pf != null ? ' · PF ' + String(s.pf).replace('.', ',') : ''));
+  if (s.closed) lines.push('Trefferquote ' + String(s.winRate ?? '–').replace('.', ',') + ' % · ausgestoppt ' + s.stopped +
+    (s.pf != null ? ' · PF ' + String(s.pf).replace('.', ',') : '') +
+    (s.fundingPending ? ' · vorläufig, Funding für ' + s.fundingPending + ' ausstehend' : ''));
   lines.push('Regel: Short Tag 2 nach Listing, Stop +40 %, 30 Tage · nur Papier, keine Orders · Entscheidung 16.06.2027');
   if (now - stamp > 3 * DAY) return ['warn', 'Stand veraltet', head, stamp, lines];
   return ['on', 'Aktiv', head, stamp, lines];

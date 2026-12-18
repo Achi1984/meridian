@@ -159,4 +159,8 @@ test('listing-short forward status', async () => {
   assert.match(st[2], /^2 Listings · 1 abgeschlossen · realisiert −0,60 % · offen \+0,12 %$/);
   assert.match(st[4][0], /^Offen: NEW Tag 5 \+0,12 %$/);
   assert.equal(listingForwardStatus(null, now)[0], 'unknown');
+  const stale = listingForwardStatus({id: 'MERIDIAN-LISTING-SHORT-FORWARD', asOf: '2026-12-10T03:50:00Z', start: '2026-12-18', trades: [],
+    summary: {listings: 1, closed: 1, open: 0, stopped: 0, winRate: 100, pf: null, realizedPctAccount: 0.4, fundingPending: 1}}, now);
+  assert.equal(stale[0], 'warn');
+  assert.match(stale[4][0], /vorläufig, Funding für 1 ausstehend$/);
 });

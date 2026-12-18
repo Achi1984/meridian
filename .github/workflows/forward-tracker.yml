@@ -4,7 +4,7 @@ on:
     - cron: '41 3 * * *'
   workflow_dispatch:
   pull_request:
-    paths: ['scripts/backtest/forward_tracker.py', 'scripts/backtest/mtrend_forward.py', 'scripts/backtest/funding_regime.py', 'scripts/backtest/listing_forward.py', '.github/workflows/forward-tracker.yml']
+    paths: ['scripts/backtest/forward_tracker.py', 'scripts/backtest/mtrend_forward.py', 'scripts/backtest/funding_regime.py', 'scripts/backtest/listing_forward.py', 'scripts/backtest/test_listing_forward.py', '.github/workflows/forward-tracker.yml']
 
 permissions:
   contents: read
@@ -47,8 +47,10 @@ jobs:
           if ! gh api -H "Accept: application/vnd.github.raw+json" "$url" > "$state" 2> read.err; then
             rm -f "$state"
             grep -q "HTTP 404" read.err || { cat read.err; exit 1; }
+            # a 404 counts only if the data branch itself is reachable (otherwise it is an outage, not a first run)
+            gh api "repos/$GITHUB_REPOSITORY/branches/paper-dashboard-data" --jq .name > /dev/null
           fi
-          cd scripts/backtest && rm -f summary.md && python listing_forward.py "$GITHUB_WORKSPACE/meridian-forward-listing.json" && cat summary.md >> "$GITHUB_STEP_SUMMARY"
+          cd scripts/backtest && python -m unittest test_listing_forward && rm -f summary.md && python listing_forward.py "$GITHUB_WORKSPACE/meridian-forward-listing.json" && cat summary.md >> "$GITHUB_STEP_SUMMARY"
       - name: Publish to paper-dashboard-data
         if: github.event_name != 'pull_request'
         env:
