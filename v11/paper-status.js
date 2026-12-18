@@ -395,6 +395,27 @@ export function mtForwardStatus(r, now = Date.now()) {
   return ['on', 'Aktiv', head, stamp, lines];
 }
 
+// P2 Listing-Short forward paper test (meridian-forward-listing.json, forward tracker, no orders).
+export function listingForwardStatus(r, now = Date.now()) {
+  const stamp = Date.parse(r?.asOf);
+  const s = r?.summary;
+  if (r?.id !== 'MERIDIAN-LISTING-SHORT-FORWARD' || !Number.isFinite(stamp) || stamp > now + 60000 || !s ||
+      !Number.isFinite(s.listings) || !Number.isFinite(s.realizedPctAccount)) return uncertain;
+  const since = /^\d{4}-\d{2}-\d{2}$/.test(r.start || '') ? r.start.slice(8, 10) + '.' + r.start.slice(5, 7) + '.' : '?';
+  const head = s.listings ? s.listings + ' Listings · ' + s.closed + ' abgeschlossen · realisiert ' + pct(s.realizedPctAccount) +
+    (s.open ? ' · offen ' + pct(s.openPctAccount || 0) : '') : 'seit ' + since + ' noch kein neues Listing';
+  const open = (r.trades || []).filter(t => t && t.status === 'open' && typeof t.symbol === 'string')
+    .map(t => t.symbol.replace(/USDT$/, '') + ' Tag ' + t.day + ' ' + pct(t.netPctAccount || 0));
+  const lines = [];
+  if (open.length) lines.push('Offen: ' + open.slice(0, 6).join(', ') + (open.length > 6 ? ' …' : ''));
+  if (s.closed) lines.push('Trefferquote ' + String(s.winRate ?? '–').replace('.', ',') + ' % · ausgestoppt ' + s.stopped +
+    (s.pf != null ? ' · PF ' + String(s.pf).replace('.', ',') : '') +
+    (s.fundingPending ? ' · vorläufig, Funding für ' + s.fundingPending + ' ausstehend' : ''));
+  lines.push('Regel: Short Tag 2 nach Listing, Stop +40 %, 30 Tage · nur Papier, keine Orders · Entscheidung 16.06.2027');
+  if (now - stamp > 3 * DAY) return ['warn', 'Stand veraltet', head, stamp, lines];
+  return ['on', 'Aktiv', head, stamp, lines];
+}
+
 // MT demo execution on cubrik vs tracker targets; the watchdog writes watchdog-status.json -> mt.
 export function mtExecutionStatus(r, now = Date.now()) {
   const stamp = typeof r?.asOf === 'number' ? r.asOf : Date.parse(r?.asOf);
@@ -418,7 +439,7 @@ export function mtExecutionStatus(r, now = Date.now()) {
 }
 
 // Shown first in the Laufstatus; every other source is an older paper bot, folded below.
-const DEMO_SOURCES = new Set(['OKX-Demo-Executor D2','MT-Umsetzung · cubrik-Demo vs. Tracker','MT Multi-Asset-Trend (Forward)',
+const DEMO_SOURCES = new Set(['OKX-Demo-Executor D2','Listing-Short (Forward-Papier)','MT-Umsetzung · cubrik-Demo vs. Tracker','MT Multi-Asset-Trend (Forward)',
   'Meridian Wächter · cubrik Demo','Forward-Tracker D2 · D3 · D2-OI','cubrik Demo-Agents']);
 
 const sources = [
@@ -429,6 +450,10 @@ const sources = [
   ['MT-Umsetzung · cubrik-Demo vs. Tracker',async()=>{
     try {return mtExecutionStatus(await read(raw('watchdog-status.json'),true));}
     catch {return mtExecutionStatus(null);}
+  }],
+  ['Listing-Short (Forward-Papier)',async()=>{
+    try {return listingForwardStatus(await read(raw('meridian-forward-listing.json'),true));}
+    catch {return listingForwardStatus(null);}
   }],
   ['MT Multi-Asset-Trend (Forward)',async()=>{
     try {return mtForwardStatus(await read(raw('meridian-forward-mt.json'),true));}
