@@ -7,7 +7,7 @@ const base = {id:'PERSISTENT-CROSS-VENUE-FUNDING-SPREAD-V4-STAGE-B', mode:'paper
 
 test('V4 stage B waiting, interim, final and invalid', () => {
   const w = v4StageBStatus({...base, status:'WAITING'}, NOW);
-  assert.deepEqual(w.slice(0,2), ['warn','Wartet']);
+  assert.deepEqual(w.slice(0,2), ['on','Wartet']);
   const sum = {net:120.5, stressNet:40, funding:200, costs:80, fundingToCost:2.5, roundTrips:3};
   const at = Date.UTC(2027,2,9);
   const i = v4StageBStatus({...base, generatedAt:new Date(at).toISOString(), status:'INTERIM', decisionMonths:['2027-01','2027-02'], summary:sum}, at+1000);
