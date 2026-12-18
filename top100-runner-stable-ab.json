@@ -1,6 +1,6 @@
 {
   "startedAt": 1797012120369,
-  "asOf": 1797634742409,
+  "asOf": 1797634974482,
   "paperOnly": true,
   "initialCashUSDT": "1000",
   "slotsPerArm": 5,
@@ -40,54 +40,47 @@
   "eligibleEvents": 348,
   "arms": {
     "baseline": {
-      "cashUSDT": "501.21490014441784",
-      "realizedUSDT": "1.21144974241784",
+      "cashUSDT": "603.58056672801784",
+      "realizedUSDT": "3.57882192601784",
       "marks": {
         "ARB-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797634739758,
-          "ageMs": 2651,
+          "quoteAt": 1797634972108,
+          "ageMs": 2374,
           "reason": null,
-          "netUSDT": "102.179733812364"
+          "netUSDT": "101.891563363254"
         },
         "CC-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797634740150,
-          "ageMs": 2259,
+          "quoteAt": 1797634972500,
+          "ageMs": 1982,
           "reason": null,
-          "netUSDT": "103.56363764"
+          "netUSDT": "103.478839576"
         },
         "ENA-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797634740550,
-          "ageMs": 1859,
+          "quoteAt": 1797634972850,
+          "ageMs": 1632,
           "reason": null,
-          "netUSDT": "102.9159771568"
-        },
-        "LIT-USDT": {
-          "source": "full_size_exit",
-          "quoteAt": 1797634740955,
-          "ageMs": 1454,
-          "reason": null,
-          "netUSDT": "102.3249661476"
+          "netUSDT": "102.9939175636"
         },
         "PI-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797634741355,
-          "ageMs": 1054,
+          "quoteAt": 1797634973555,
+          "ageMs": 927,
           "reason": null,
-          "netUSDT": "98.11660769168"
+          "netUSDT": "98.2691706942"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "9.104372850444",
-      "liquidationEquityUSDT": "1010.31582259286184",
-      "closed": 26,
-      "open": 5,
-      "netUSDT": "10.31582259286184",
+      "unrealizedUSDT": "6.635235999054",
+      "liquidationEquityUSDT": "1010.21405792507184",
+      "closed": 27,
+      "open": 4,
+      "netUSDT": "10.21405792507184",
       "bestAsset": "lighter",
-      "netExBestAssetUSDT": "-0.42670660493816",
+      "netExBestAssetUSDT": "-0.56917170872816",
       "observedMaxDrawdownUSDT": "26.9431803139348",
       "missingValuations": 2
     },
@@ -97,49 +90,49 @@
       "marks": {
         "ARB-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797634739758,
-          "ageMs": 2651,
+          "quoteAt": 1797634972108,
+          "ageMs": 2374,
           "reason": null,
-          "netUSDT": "102.179733812364"
+          "netUSDT": "101.891563363254"
         },
         "CC-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797634740150,
-          "ageMs": 2259,
+          "quoteAt": 1797634972500,
+          "ageMs": 1982,
           "reason": null,
-          "netUSDT": "103.662189641"
+          "netUSDT": "103.5772885834"
         },
         "CRO-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797634741755,
-          "ageMs": 654,
+          "quoteAt": 1797634974005,
+          "ageMs": 477,
           "reason": null,
-          "netUSDT": "97.8053245841727"
+          "netUSDT": "97.7212271425698"
         },
         "PI-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797634741355,
-          "ageMs": 1054,
+          "quoteAt": 1797634973555,
+          "ageMs": 927,
           "reason": null,
-          "netUSDT": "98.11660769168"
+          "netUSDT": "98.2691706942"
         },
         "VVV-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797634742255,
-          "ageMs": 154,
+          "quoteAt": 1797634974355,
+          "ageMs": 127,
           "reason": null,
-          "netUSDT": "101.940873672"
+          "netUSDT": "102.58994892"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "3.7072619099867",
-      "liquidationEquityUSDT": "1008.78570540792454",
+      "unrealizedUSDT": "4.0517312121938",
+      "liquidationEquityUSDT": "1009.13017471013164",
       "closed": 27,
       "open": 5,
-      "netUSDT": "8.78570540792454",
+      "netUSDT": "9.13017471013164",
       "bestAsset": "lighter",
-      "netExBestAssetUSDT": "0.14692262712454",
+      "netExBestAssetUSDT": "0.49139192933164",
       "observedMaxDrawdownUSDT": "26.5495557972148",
       "missingValuations": 2
     }
@@ -218,8 +211,8 @@
       "exitReason": "timeout"
     }
   ],
-  "realizedDeltaUSDT": "3.86699375552",
-  "markedDeltaUSDT": "-1.5301171849373",
+  "realizedDeltaUSDT": "1.49962157192",
+  "markedDeltaUSDT": "-1.0838832149402",
   "otherFilteredOnly": [
     {
       "asset": "crypto-com-chain",
@@ -395,5 +388,5 @@
       "already_held": 2
     }
   },
-  "sourceRevision": "202d274159a124735405eb0e8a6a9d7e9b2c8fdd"
+  "sourceRevision": "b99e1d4102fee870e0ea5f08e955f71dbcbcb3fe"
 }
