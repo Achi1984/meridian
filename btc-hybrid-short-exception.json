@@ -4,16 +4,16 @@
   "announcedAt": 1796805338473,
   "start": 1797066000000,
   "end": 1799485200000,
-  "through": 1797559200000,
+  "through": 1797566400000,
   "phase": "forward",
-  "asOf": 1797560972909,
+  "asOf": 1797568059873,
   "publication": {
     "announcementVersion": "43725c4f75a5f0e4f4bd0818630f57a5e267d197d7e8af70010fab83cd5ac61f",
     "remoteCommit": "e816f61a04d367f72713a06bd087822afc0cebea",
     "observedAt": 1796861520302,
     "observedAtUtc": "2026-12-10T00:12:00.302Z"
   },
-  "publicationStatus": "remote_observation_unavailable_or_mismatched",
+  "publicationStatus": "verified",
   "announcementHistory": [],
   "rules": "Existing BTC regime hybrid; exception only for bearish shorts with 4h trend failing and a green pullback followed by a close below its low. Same original stop, trailing stop, sizing, 5bp fee and 3bp slippage.",
   "basis": "Hourly candle replay, not orders. Funding uses realized public receipts and hour-open notional; settlement mark prices are not observed. Unknown coverage is modeled as zero and explicitly flagged, not proof of zero; net, sizing and drawdown may be estimates. Catchups are retrospective modeled fills, not contemporaneous observations. No automatic adoption. Missing-data hours are unevaluated; missing signal count is unknown. Unverified funding is not retroactively corrected.",
@@ -286,6 +286,12 @@
       "from": 1797552000000,
       "through": 1797559200000,
       "observedAt": 1797560972906,
+      "hours": 2
+    },
+    {
+      "from": 1797559200000,
+      "through": 1797566400000,
+      "observedAt": 1797568059871,
       "hours": 2
     }
   ],
@@ -1016,6 +1022,10 @@
     ],
     [
       1797560972906,
+      1797580800000
+    ],
+    [
+      1797568059870,
       1797580800000
     ]
   ],
@@ -5017,6 +5027,64 @@
           "fundingVerified": false
         }
       }
+    },
+    {
+      "hour": 1797559200000,
+      "through": 1797562800000,
+      "observedAt": 1797568059871,
+      "accounts": {
+        "control": {
+          "realizedNet": 7.441307663692442,
+          "openNet": 0.0,
+          "totalNet": 7.441307663692442,
+          "maxDrawdown": 0.010425711445517072,
+          "closed": 2,
+          "openSide": 0,
+          "closedTradesWithUnverifiedFunding": 0,
+          "openUnverifiedFundingHours": [],
+          "fundingVerified": true
+        },
+        "exception": {
+          "realizedNet": 27.38850396762973,
+          "openNet": 0.0,
+          "totalNet": 27.38850396762973,
+          "maxDrawdown": 0.01380964494013881,
+          "closed": 4,
+          "openSide": 0,
+          "closedTradesWithUnverifiedFunding": 1,
+          "openUnverifiedFundingHours": [],
+          "fundingVerified": false
+        }
+      }
+    },
+    {
+      "hour": 1797562800000,
+      "through": 1797566400000,
+      "observedAt": 1797568059871,
+      "accounts": {
+        "control": {
+          "realizedNet": 7.441307663692442,
+          "openNet": 0.0,
+          "totalNet": 7.441307663692442,
+          "maxDrawdown": 0.010425711445517072,
+          "closed": 2,
+          "openSide": 0,
+          "closedTradesWithUnverifiedFunding": 0,
+          "openUnverifiedFundingHours": [],
+          "fundingVerified": true
+        },
+        "exception": {
+          "realizedNet": 27.38850396762973,
+          "openNet": 0.0,
+          "totalNet": 27.38850396762973,
+          "maxDrawdown": 0.01380964494013881,
+          "closed": 4,
+          "openSide": 0,
+          "closedTradesWithUnverifiedFunding": 1,
+          "openUnverifiedFundingHours": [],
+          "fundingVerified": false
+        }
+      }
     }
   ],
   "dataBatches": [
@@ -5977,6 +6045,13 @@
       "fundingReceipts": {
         "1797552000000": 5.19994429449e-05
       }
+    },
+    {
+      "from": 1797559200000,
+      "through": 1797566400000,
+      "observedAt": 1797568059871,
+      "sha256": "a37a6a26d70ff185a07463503ef96e5d72a914af8f855bf5d4b13d9fd00d7b15",
+      "fundingReceipts": {}
     }
   ],
   "announcementVersion": "43725c4f75a5f0e4f4bd0818630f57a5e267d197d7e8af70010fab83cd5ac61f",
