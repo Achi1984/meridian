@@ -15,6 +15,23 @@ const FILES = [
 const isQuiet = r => (r.label === 'Forward D2/D3' && r.tone === 'on' && /: 0 abgeschl\. Trades/.test(r.text) && !/offen/.test(r.text)) ||
   (r.label === 'MT-Demo' && r.tone === 'unknown');
 
+// Signed money and percent figures get colour: green for gains, red for losses.
+const SIGNED = /([+−–-]\s?\d[\d\u00a0\u202f .,]*\s?(?:USDC|USD|%))/;
+export function colourSegments(text) {
+  return String(text).split(SIGNED).filter(Boolean).map(part =>
+    SIGNED.test(part) && new RegExp('^' + SIGNED.source + '$').test(part) ?
+      {text: part, tone: part.trim().startsWith('+') ? 'pos' : 'neg'} : {text: part});
+}
+function appendColoured(el, text) {
+  for (const seg of colourSegments(text)) {
+    if (!seg.tone) { el.append(seg.text); continue; }
+    const n = document.createElement('b');
+    n.className = 'today-num-' + seg.tone;
+    n.textContent = seg.text;
+    el.append(n);
+  }
+}
+
 // Pure: one short clause per detail line (first sentence/clause, at most 90 characters).
 export function briefLine(line) {
   let t = String(line).replace(/\s+/g, ' ').trim();
@@ -60,6 +77,7 @@ function render(card, model) {
     // div + button, not <details>: other Strategien modules react to details elements in the view.
     const row = document.createElement('div');
     row.className = 'today-row';
+    row.dataset.tone = r.tone;
     const sum = document.createElement('button');
     sum.type = 'button';
     sum.className = 'today-sum';
@@ -71,13 +89,13 @@ function render(card, model) {
     b.textContent = r.label;
     const t = document.createElement('span');
     t.dataset.tone = r.tone;
-    t.textContent = (r.tone === 'on' ? '' : r.badge + ' · ') + (r.text || '');
+    appendColoured(t, (r.tone === 'on' ? '' : r.badge + ' · ') + (r.text || ''));
     sum.append(dot, b, t);
     const more = document.createElement('div');
     more.hidden = true;
     for (const line of r.lines) {
       const p = document.createElement('p');
-      p.textContent = line;
+      appendColoured(p, line);
       more.append(p);
     }
     const foot = [r.stamp, r.hidden ? '+' + r.hidden + ' weitere im Laufstatus (Bots)' : ''].filter(Boolean).join(' · ');
@@ -138,12 +156,23 @@ if (typeof document !== 'undefined') {
     '.meridian-today[data-tone=on] [data-today-head]{color:var(--reading-positive,#83ddb3)}' +
     '.meridian-today [data-today-rows] p{margin:.35rem 0;font-size:.9rem;line-height:1.35}' +
     '.meridian-today span[data-tone=warn]{color:var(--reading-alert,#ffcc85)}' +
-    '.meridian-today .today-row{border-top:1px solid rgba(255,255,255,.06)}' +
+    '.meridian-today .today-row{border-top:1px solid rgba(255,255,255,.06);border-left:3px solid #8a94a6;padding-left:.6rem;margin:.15rem 0;border-radius:0 6px 6px 0}' +
+    '.meridian-today .today-row[data-tone=on]{border-left-color:var(--reading-positive,#83ddb3)}' +
+    '.meridian-today .today-row[data-tone=warn]{border-left-color:var(--reading-alert,#ffcc85);background:rgba(255,204,133,.09)}' +
+    '.meridian-today .today-row[data-tone=off]{border-left-color:#ff7b7b;background:rgba(255,123,123,.1)}' +
+    '.meridian-today .today-row[data-tone=unknown]{background:rgba(138,148,166,.07)}' +
+    '.meridian-today b.today-num-pos{color:var(--reading-positive,#83ddb3);font-weight:600}' +
+    '.meridian-today b.today-num-neg{color:#ff8f8f;font-weight:600}' +
+    '.meridian-today [data-today-head]{padding:.15rem .55rem;border-radius:999px;background:rgba(138,148,166,.15)}' +
+    '.meridian-today[data-tone=on] [data-today-head]{background:rgba(131,221,179,.14)}' +
+    '.meridian-today[data-tone=warn] [data-today-head]{background:rgba(255,204,133,.16)}' +
+    '.meridian-today span[data-tone=off],.meridian-today .today-row i[data-tone=off]+strong{color:#ff8f8f}' +
+    '.meridian-today .today-row i[data-tone=off]{background:#ff7b7b}' +
     '.meridian-today .today-sum{all:unset;box-sizing:border-box;width:100%;min-height:44px;display:flex;flex-wrap:wrap;column-gap:.5rem;row-gap:.1rem;align-items:center;padding:.45rem 0;cursor:pointer;font-size:.9rem;line-height:1.35}' +
     '.meridian-today .today-sum:focus-visible{outline:2px solid var(--reading-positive,#83ddb3);outline-offset:2px}' +
     '.meridian-today .today-sum strong{flex:1 1 auto}' +
     '.meridian-today .today-sum span{flex:1 0 100%;padding-left:1.05rem;color:var(--text-muted,#aab4c3)}' +
-    '.meridian-today .today-row i{flex:0 0 .55rem;height:.55rem;border-radius:50%;background:#8a94a6;align-self:center}' +
+    '.meridian-today .today-row i{flex:0 0 .65rem;height:.65rem;border-radius:50%;background:#8a94a6;align-self:center}' +
     '.meridian-today .today-row i[data-tone=on]{background:var(--reading-positive,#83ddb3)}' +
     '.meridian-today .today-row i[data-tone=warn]{background:var(--reading-alert,#ffcc85)}' +
     '.meridian-today .today-row p{margin:.1rem 0 .3rem 1.05rem;font-size:.8rem;line-height:1.35;color:var(--text-muted,#aab4c3)}' +

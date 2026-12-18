@@ -57,7 +57,7 @@ test('mt execution status', () => {
   assert.equal(mtExecutionStatus({...r, mt: undefined}, NOW)[0], 'unknown');
   assert.equal(mtExecutionStatus({...r, mt: {rows: [{market: 'BTC', targetUsd: 100, actualUsd: -400}]}}, NOW)[1], 'Abweichung');
 });
-import {todayModel, briefLine} from '../v11/meridian-today.js';
+import {todayModel, briefLine, colourSegments} from '../v11/meridian-today.js';
 
 test('okx demo d2 status', () => {
   const r = {id: 'MERIDIAN-D2-OKX-DEMO', asOf: '2026-12-17T00:24:00Z', positions: [{coin: 'DOGE', pos: '-30723'}],
@@ -135,5 +135,13 @@ test('cubrik status shows the total with and without Full Risk', async () => {
   const st = cubrikDemoStatus({id: 'MERIDIAN-AURUM-CUBRIK-DEMO', account: 'demo', asOf: now - 1000, agents: [
     {key: 'full', name: 'Full Risk 10 % (Perp)', trades: 1, realizedUsd: 1853.71, openUsd: 0, status: 'pausiert'},
     {key: 'd2', name: 'D2 (6 Perps)', trades: 0, realizedUsd: 0, openUsd: -746, status: 'aktiv'}]}, now);
-  assert.match(st[4][0], /^Alle Agents gesamt \+1.?108 USD · ohne Full Risk \(1 Trade\) [−-]746 USD$/);
+  assert.match(st[4][0], /^Alle Agents gesamt \+1.?108 USD · ohne Full Risk [−-]746 USD \(Full Risk: 1 Trade\)$/);
+});
+
+test('Heute card colours signed amounts only', () => {
+  const segs = colourSegments('Summe −817 USD · ohne Full Risk +1 037 USD · Rendite −0,87 % seit 16.12. · 3 Tage');
+  assert.deepEqual(segs.filter(x => x.tone).map(x => [x.text.trim(), x.tone]),
+    [['−817 USD', 'neg'], ['+1 037 USD', 'pos'], ['−0,87 %', 'neg']]);
+  assert.equal(colourSegments('Stand 18.12., 05:09').filter(x => x.tone).length, 0);
+  assert.equal(colourSegments('8/9 im Ziel').filter(x => x.tone).length, 0);
 });
