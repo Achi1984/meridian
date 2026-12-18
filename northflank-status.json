@@ -1,21 +1,21 @@
 {
  "id": "MERIDIAN-NORTHFLANK-HEALTH",
- "asOf": "2026-12-18T09:48:58Z",
+ "asOf": "2026-12-18T10:18:56Z",
  "ok": true,
  "last": {
-  "at": "2026-12-18T09:48:58Z",
+  "at": "2026-12-18T10:18:56Z",
   "health": 200,
   "ok": true,
   "db": true,
   "engine": true,
   "marketFresh": true,
   "gateway": 200,
-  "uptimeSec": 14254,
-  "deploymentSha": "e9394be709e7c7d893f7b6eee066e26c655c6136"
+  "uptimeSec": 853,
+  "deploymentSha": "69b23023bbab9c92c87442a08bde8b8e4b75d450"
  },
- "restarts24h": 2,
+ "restarts24h": 3,
  "failedProbes24h": 0,
- "probes24h": 25,
+ "probes24h": 26,
  "history": [
   {
    "at": "2026-12-17T22:09:38Z",
@@ -291,6 +291,17 @@
    "gateway": 200,
    "uptimeSec": 14254,
    "deploymentSha": "e9394be709e7c7d893f7b6eee066e26c655c6136"
+  },
+  {
+   "at": "2026-12-18T10:18:56Z",
+   "health": 200,
+   "ok": true,
+   "db": true,
+   "engine": true,
+   "marketFresh": true,
+   "gateway": 200,
+   "uptimeSec": 853,
+   "deploymentSha": "69b23023bbab9c92c87442a08bde8b8e4b75d450"
   }
  ]
 }
