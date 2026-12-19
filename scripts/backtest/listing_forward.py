@@ -93,6 +93,19 @@ def funding(sym, start_ms, end_ms):
 def update_trade(t, today_ms):
     if t.get("status") in ("closed", "stopped") and t.get("fundingFinal") and not t.get("gapDays"):
         return t
+    if (t.get("status") in ("closed", "stopped") and t.get("gapDays") == []
+            and all(k in t for k in ("entryDate", "lastDate", "move", "day"))
+            and ENTRY_DAY <= t["day"] <= EXIT_DAY):
+        # A temporary archive outage cannot undo an observed exit.
+        def midnight(date):
+            return int(dt.datetime.strptime(date, "%Y-%m-%d").replace(tzinfo=dt.timezone.utc).timestamp() * 1000)
+        try:
+            result = settle(t, midnight(t["entryDate"]), midnight(t["lastDate"]))
+        except Exception as exc:
+            t["error"] = str(exc)[:200]
+            return t
+        result.pop("error", None)
+        return result
     # Rebuild from source. Never carry an old price or profit through a failed refresh.
     identity = {key: t[key] for key in ("symbol", "listed")}
     t.clear()
@@ -131,7 +144,12 @@ def update_trade(t, today_ms):
         t["error"] = "Stale archive; delisting unconfirmed"
         return t
     t.update(status=status, lastDate=day_str(by_day[last][0]), price=px, day=last, move=round(-(px / e - 1), 6))
-    fund = funding(t["symbol"], by_day[ENTRY_DAY][0], by_day[last][0]) if status != "open" else None
+    return settle(t, by_day[ENTRY_DAY][0], by_day[last][0])
+
+
+def settle(t, start_ms, end_ms):
+    status = t["status"]
+    fund = funding(t["symbol"], start_ms, end_ms) if status != "open" else None
     t["fundingFinal"] = fund is not None
     t["fundingPctNotional"] = round(100 * fund, 4) if fund is not None else None  # short receives positive funding
     # % of the account: price move and costs on 1.5 % notional (open trades carry only the entry side),
