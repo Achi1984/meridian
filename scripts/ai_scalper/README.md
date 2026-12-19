@@ -45,3 +45,22 @@ Signaltreffer zählen auch Wiederholungen und Treffer während offener Positione
 ## Auswertung
 
 Zuerst mindestens 500 Abschlüsse je Variante und mehrere Marktphasen sammeln. Danach auf späteren, getrennten Zeiträumen mit eingefrorenen Regeln prüfen. Nettoergebnis, Kostenanteil, maximalen Drawdown und Ergebnis ohne die besten Trades vergleichen. Ein guter Brier-Wert allein sagt nichts über die Höhe der Gewinne oder Verluste aus. Es gibt keine automatische Handelsfreigabe.
+
+## Dauerbetrieb mit service.py
+
+Der separate Linux-Dienst speichert nach jeder vollständigen Sekunde die drei Konten, Modelle, Positionen, ausstehenden Signale und den relevanten Marktverlauf in einer SQLite-Transaktion. ticks enthält rund 24 Stunden, trades und gaps die gesamte Sitzung. Nur eine Instanz darf auf dem beschreibbaren, dauerhaften lokalen Volume arbeiten. Kein öffentliches HTTP-Verzeichnis auf diesem Volume einrichten. Für eine lokale Ansicht status.json in index.html importieren.
+
+```sh
+# Aus dem Repo-Stamm bauen
+docker build -f scripts/ai_scalper/Dockerfile -t meridian-scalper .
+# Genau einmal auf einem neuen Volume mit Schreibrecht für UID 10001
+docker run --rm -v scalper-state:/data meridian-scalper --init
+# Derselbe Datenträger bei jedem Start
+docker run -d --name meridian-scalper --restart unless-stopped -v scalper-state:/data meridian-scalper
+```
+
+Der Dienst benötigt keinen Port und keine Zugangsdaten. Vor einer Bereitstellung WebSocket-Zugriff zum öffentlichen OKX-Endpunkt, dauerhafte Schreibrechte und Systemzeit prüfen. Ohne bestehende Datenbank bricht der normale Start ab. Das verhindert einen stillen Kapitalreset bei verlorenem Volume. Bei einem Fehler in der Datenbank den Dienst anhalten und die Daten vor einer Reparatur sichern.
+
+Bei einem Netzfehler versucht der Dienst die Verbindung mit wachsendem Abstand erneut. Mit lückenlosen Ticks läuft die Berechnung unverändert weiter. Nach einer Zeitlücke werden alte Einstiege verworfen und 301 frische Sekunden gesammelt. Offene Positionen werden beim ersten vollständigen Buch nach der Lücke simuliert glattgestellt. Das Ergebnis zählt im Kontostand, wird als Datenlücke ausgewiesen und weder fürs Modell noch für die 500 verwertbaren Abschlüsse verwendet. Bei möglicher Funding-Überschneidung oder fehlender Ausstiegstiefe stoppt die Verarbeitung. Keine geschätzten Ausstiege nachtragen. Erst die fehlende Markthistorie und Abrechnung prüfen. Bei einem Neustart ohne Klärung bleibt die Funding-Sperre bestehen.
+
+Die Startbefehle für runner.py oben betreffen einzelne, separate Messläufe. Diese werden nicht in die Dauerbilanz importiert.

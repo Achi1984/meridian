@@ -101,6 +101,7 @@ function card(b){
     details([['Realisiert',signed(b.realized),tone(b.realized)],['Offen',signed(b.open_pnl),tone(b.open_pnl)],
       ['Max. Rückgang',fmt(b.drawdown)+' %'],['Signaltreffer',b.signals??'–'],['Verworfene Einstiege',b.rejected??'–'],['Abschlüsse',b.trades],
       ['Gewinnquote',b.trades?fmt(b.wins/b.trades*100,1)+' %':'–']]));
+  if(Number.isInteger(b.valid)) node.append(details([['Verwertbare Abschlüsse',b.valid+' / 500'],['Lückenausstiege',b.trades-b.valid]]));
   const bar=el('div','','bar'), fill=el('div');
   fill.style.width=(b.trades?100*b.wins/b.trades:0)+'%';
   bar.append(fill);
@@ -140,7 +141,7 @@ function show(data,manual){
   const stale=!!data.error||data.mode==='paper'&&(age>15||age< -5);
   byId('status').className=stale?'warn':'';
   byId('status').textContent=(manual?'Datei · Automatik aus':'Automatik · Abruf alle 5 s')+(data.error?' · Datenstopp':data.ended?' · Sitzung beendet':stale?' · Datenstand prüfen':'');
-  byId('stamp').textContent='Stand '+time(data.asof)+' Wien'+(data.seconds?' · '+data.seconds+' s':'');
+  byId('stamp').textContent='Stand '+time(data.asof)+' Wien'+(data.seconds?' · '+data.seconds+' s':'')+(Number.isInteger(data.gaps)?' · Lücken '+data.gaps:'');
   byId('mode').textContent=modes[data.mode];
   byId('cards').replaceChildren(...cards);
   byId('history').replaceChildren(history);

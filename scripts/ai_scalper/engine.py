@@ -188,7 +188,8 @@ class Bot:
             if self.pending:
                 self.costs(f)
                 self.cash = self.equity
-                self.model.observe(p["x"], p["forecast"], net)
+                if self.pending != "Datenlücke":
+                    self.model.observe(p["x"], p["forecast"], net)
                 self.wins += int(net > 0)
                 self.trades += 1
                 log.append(
