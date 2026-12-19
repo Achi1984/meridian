@@ -4,6 +4,7 @@ import argparse
 import asyncio
 import json
 import time
+from contextlib import aclosing
 from pathlib import Path
 
 from engine import Arena
@@ -21,13 +22,14 @@ async def batches():
     from feed import stream
 
     group = []
-    async for event in stream():
-        group.append(event)
-        if len(group) == 3:
-            if abs(time.time() - group[0]["ts"]) > 3:
-                raise ValueError("clock skew")
-            yield group
-            group = []
+    async with aclosing(stream()) as events:
+        async for event in events:
+            group.append(event)
+            if len(group) == 3:
+                if abs(time.time() - group[0]["ts"]) > 3:
+                    raise ValueError("clock skew")
+                yield group
+                group = []
     raise RuntimeError("feed ended")
 
 
@@ -53,24 +55,25 @@ async def run(folder, source=None, seconds=0):
         try:
             iterator = replay(source) if source else batches()
             count = 0
-            async for group in iterator:
-                before = len(arena.log)
-                arena.tick(group)
-                ticks.write(
-                    json.dumps(group, separators=(",", ":"), allow_nan=False) + "\n"
-                )
-                for t in arena.log[before:]:
-                    trades.write(json.dumps(t) + "\n")
-                if len(arena.log) > 100:
-                    del arena.log[:-20]
-                report = arena.report(mode)
-                count += 1
-                if not source or count % 500 == 0:
-                    ticks.flush()
-                    trades.flush()
-                    save(snapshot, report)
-                if seconds and count >= seconds:
-                    break
+            async with aclosing(iterator):
+                async for group in iterator:
+                    before = len(arena.log)
+                    arena.tick(group)
+                    ticks.write(
+                        json.dumps(group, separators=(",", ":"), allow_nan=False) + "\n"
+                    )
+                    for t in arena.log[before:]:
+                        trades.write(json.dumps(t) + "\n")
+                    if len(arena.log) > 100:
+                        del arena.log[:-20]
+                    report = arena.report(mode)
+                    count += 1
+                    if not source or count % 500 == 0:
+                        ticks.flush()
+                        trades.flush()
+                        save(snapshot, report)
+                    if seconds and count >= seconds:
+                        break
             if report is None:
                 raise ValueError("empty session")
         except BaseException as exc:
