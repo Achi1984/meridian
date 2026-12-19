@@ -43,6 +43,7 @@ test('a null-only archive offers a diagnosis and locking clears its private text
   await new Promise(resolve=>setImmediate(resolve));
   const details=card.children.find(node=>node.className==='command-gap-diagnosis');
   assert.equal(details.hidden,false);
+  assert.equal(details.children[0].textContent,'Archiv · 1 Intervall à 5 min betroffen');
   assert.match(details.children[1].children.map(n=>n.textContent).join(' '),/Wechselkurs veraltet: 1/);
   unlocked=false;
   chart.update(null,[]);
@@ -82,6 +83,9 @@ test('mobile chart leaves separate runs unfilled across outages and inspects a g
   chart.update(null,[]);await new Promise(resolve=>setImmediate(resolve));
   const canvas=card.children.find(node=>node.className==='command-trend');
   const detail=card.children.find(node=>node.className==='command-detail');
+  assert.match(detail.textContent,/1 Datenlücke in der Kurve/);
+  const diagnosis=card.children.find(node=>node.className==='command-gap-diagnosis');
+  assert.equal(diagnosis.children[0].textContent,'Archiv · 285 Intervalle à 5 min betroffen');
   assert.equal(canvas.width,960);
   assert.ok(labels.filter(label=>/^\d{2}:\d{2}$/.test(label)).length>=3);
   assert.ok(labels.includes('02.12.'));
@@ -121,4 +125,3 @@ test('mobile chart leaves separate runs unfilled across outages and inspects a g
   newerCard.children.find(node=>node.className==='command-trend').onpointerdown({clientX:160,pointerId:1});
   assert.match(newerCard.children.find(node=>node.className==='command-detail').textContent,/Wien · Datenlücke$/);
 });
-
