@@ -590,20 +590,95 @@
         "bidQty": 0.26968465
       },
       "qty": 0.0022280456017732065,
-      "exitDue": 1797660000
+      "exitDue": 1797660000,
+      "net": 4.531530211807819,
+      "exit": {
+        "exchangeAt": 1797662327.308,
+        "receivedAt": 1797662327.3838544,
+        "ask": 46977.4,
+        "askQty": 0.050993,
+        "bid": 46977.3,
+        "bidQty": 1.12423214
+      },
+      "delaySeconds": 2327.308000087738
+    },
+    "2026-12-19": {
+      "signal": {
+        "through": 1797638400,
+        "closes": [
+          44844.4,
+          45740.8
+        ],
+        "long": true
+      },
+      "context": {
+        "source": "Yahoo ETF adjusted closes",
+        "sessions": [
+          "2026-12-17",
+          "2026-12-18"
+        ],
+        "readings": {
+          "SPY": {
+            "closes": [
+              716.8030395507812,
+              727.3900146484375
+            ],
+            "return": 0.014769712896713028
+          },
+          "GLD": {
+            "closes": [
+              339.19000244140625,
+              333.989990234375
+            ],
+            "return": -0.01533067652231146
+          },
+          "SLV": {
+            "closes": [
+              39.290000915527344,
+              38.5099983215332
+            ],
+            "return": -0.019852445299533783
+          },
+          "UUP": {
+            "closes": [
+              30.34000015258789,
+              30.489999771118164
+            ],
+            "return": 0.0049439557605763795
+          }
+        },
+        "errors": {},
+        "allow": false,
+        "votes": [
+          true,
+          false,
+          false
+        ]
+      },
+      "decisionAt": 1797662328.2538884,
+      "entry": {
+        "exchangeAt": 1797662328.358,
+        "receivedAt": 1797662328.4351676,
+        "ask": 46980.3,
+        "askQty": 0.31841983,
+        "bid": 46980.2,
+        "bidQty": 0.90229131
+      },
+      "qty": 0.002125787593064377,
+      "exitDue": 1797746400
     }
   },
   "failures": [],
-  "lastCheckedAt": 1797590203.9880147,
+  "lastCheckedAt": 1797662328.435193,
   "summary": {
-    "decisions": 10,
-    "closedBaseline": 3,
-    "paired": 3,
+    "decisions": 11,
+    "closedBaseline": 4,
+    "paired": 4,
     "closedContextUnknown": 0,
     "open": 1,
-    "baselineAllNet": -4.625248920458702,
-    "pairedBaselineNet": -4.625248920458702,
-    "pairedFilterNet": -4.625248920458702,
+    "baselineAllNet": -0.09371870865088283,
+    "pairedBaselineNet": -0.09371870865088283,
+    "pairedFilterNet": -0.09371870865088283,
     "filteredOut": 0
   }
 }
