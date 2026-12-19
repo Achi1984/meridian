@@ -1,6 +1,6 @@
 {
   "startedAt": 1797012120369,
-  "asOf": 1797691962961,
+  "asOf": 1797692267343,
   "paperOnly": true,
   "initialCashUSDT": "1000",
   "slotsPerArm": 5,
@@ -40,54 +40,47 @@
   "eligibleEvents": 388,
   "arms": {
     "baseline": {
-      "cashUSDT": "505.71469120749784",
-      "realizedUSDT": "5.71137156549784",
+      "cashUSDT": "613.53825382369784",
+      "realizedUSDT": "13.53603938169784",
       "marks": {
         "ARB-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797691960809,
-          "ageMs": 2152,
+          "quoteAt": 1797692265509,
+          "ageMs": 1834,
           "reason": null,
-          "netUSDT": "102.761259743736"
-        },
-        "ENA-USDT": {
-          "source": "full_size_exit",
-          "quoteAt": 1797691961202,
-          "ageMs": 1759,
-          "reason": null,
-          "netUSDT": "107.6936721178"
+          "netUSDT": "102.7049830407"
         },
         "ONDO-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797691961603,
-          "ageMs": 1358,
+          "quoteAt": 1797692266203,
+          "ageMs": 1140,
           "reason": null,
-          "netUSDT": "98.355237316"
+          "netUSDT": "98.444166102"
         },
         "PUMP-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797691962002,
-          "ageMs": 959,
+          "quoteAt": 1797692266552,
+          "ageMs": 791,
           "reason": null,
-          "netUSDT": "99.18093561"
+          "netUSDT": "99.389371902"
         },
         "WLD-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797691962405,
-          "ageMs": 556,
+          "quoteAt": 1797692266855,
+          "ageMs": 488,
           "reason": null,
-          "netUSDT": "99.982492783"
+          "netUSDT": "99.8729775524"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "7.976917212536",
-      "liquidationEquityUSDT": "1013.68828877803384",
-      "closed": 29,
-      "open": 5,
-      "netUSDT": "13.68828877803384",
+      "unrealizedUSDT": "0.4137130391",
+      "liquidationEquityUSDT": "1013.94975242079784",
+      "closed": 30,
+      "open": 4,
+      "netUSDT": "13.94975242079784",
       "bestAsset": "lighter",
-      "netExBestAssetUSDT": "2.90505914423384",
+      "netExBestAssetUSDT": "3.16652278699784",
       "observedMaxDrawdownUSDT": "26.9431803139348",
       "missingValuations": 2
     },
@@ -97,49 +90,49 @@
       "marks": {
         "ARB-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797691960809,
-          "ageMs": 2152,
+          "quoteAt": 1797692265509,
+          "ageMs": 1834,
           "reason": null,
-          "netUSDT": "102.761259743736"
+          "netUSDT": "102.7049830407"
         },
         "ONDO-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797691961603,
-          "ageMs": 1358,
+          "quoteAt": 1797692266203,
+          "ageMs": 1140,
           "reason": null,
-          "netUSDT": "98.4430988408"
+          "netUSDT": "98.5321070676"
         },
         "PUMP-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797691962002,
-          "ageMs": 959,
+          "quoteAt": 1797692266552,
+          "ageMs": 791,
           "reason": null,
-          "netUSDT": "99.18093561"
+          "netUSDT": "99.389371902"
         },
         "VVV-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797691962808,
-          "ageMs": 153,
+          "quoteAt": 1797692267208,
+          "ageMs": 135,
           "reason": null,
-          "netUSDT": "102.46872685"
+          "netUSDT": "102.22935156"
         },
         "WLD-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797691962405,
-          "ageMs": 556,
+          "quoteAt": 1797692266855,
+          "ageMs": 488,
           "reason": null,
-          "netUSDT": "99.982492783"
+          "netUSDT": "99.8729775524"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "2.840507669536",
-      "liquidationEquityUSDT": "1004.00581161539894",
+      "unrealizedUSDT": "2.7327849647",
+      "liquidationEquityUSDT": "1003.89808891056294",
       "closed": 30,
       "open": 5,
-      "netUSDT": "4.00581161539894",
+      "netUSDT": "3.89808891056294",
       "bestAsset": "lighter",
-      "netExBestAssetUSDT": "-4.63297116540106",
+      "netExBestAssetUSDT": "-4.74069387023706",
       "observedMaxDrawdownUSDT": "26.5495557972148",
       "missingValuations": 2
     }
@@ -218,8 +211,8 @@
       "exitReason": "timeout"
     }
   ],
-  "realizedDeltaUSDT": "-4.5460676196349",
-  "markedDeltaUSDT": "-9.6824771626349",
+  "realizedDeltaUSDT": "-12.3707354358349",
+  "markedDeltaUSDT": "-10.0516635102349",
   "otherFilteredOnly": [
     {
       "asset": "ondo-finance",
@@ -418,5 +411,5 @@
       "already_held": 2
     }
   },
-  "sourceRevision": "9a17cd0290b42eeca6e2b9669d70e1382c137b3b"
+  "sourceRevision": "9d3cc598b4a4c5c9a157cc932bcd404fc0ee077a"
 }
