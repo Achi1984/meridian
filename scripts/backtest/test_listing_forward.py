@@ -62,6 +62,49 @@ class ListingForwardTests(unittest.TestCase):
             self.assertAlmostEqual(t["netPctAccount"], -0.6021)
             prices.assert_not_called()
 
+    def test_stop_funding_reprices_legacy_and_ignores_later_payments(self):
+        day = BASE + 5 * L.DAY
+        payments = [[str(day + h * 3600000), "8", str(rate)]
+                    for h, rate in [(0, .001), (8, .002), (16, .003)]]
+        payments = [[str(day - h * 3600000), "8", "0"] for h in range(72, 0, -8)] + payments
+        minutes = [[str(day + i * L.MINUTE), "100", "110", "99", "100"] for i in range(361)]
+        minutes[-1][2] = "150"
+        t = run(bars(spike_from=5), fund=.006)
+        t.pop("fundingRule")
+        with mock.patch.object(L, "zip_rows", side_effect=[payments, minutes]) as fetch:
+            L.update_trade(t, BASE + 50 * L.DAY)
+            self.assertIn("/1m/X-1m-2027-01-06.zip", fetch.call_args.args[0])
+            self.assertTrue(t["fundingFinal"])
+            self.assertAlmostEqual(t["fundingPctNotional"], .1)
+            self.assertAlmostEqual(t["netPctAccount"], -.6021)
+            L.update_trade(t, BASE + 51 * L.DAY)
+            self.assertEqual(fetch.call_count, 2)
+        with mock.patch.object(L, "zip_rows", return_value=payments):
+            self.assertAlmostEqual(L.funding("X", BASE + 2 * L.DAY, day), .006)
+
+    def test_ambiguous_stops_and_broken_archives_clear_legacy_funding(self):
+        day = BASE + 5 * L.DAY
+        payments = [[str(day), "8", ".001"]]
+        first = [str(day), "100", "101", "99", "100"]
+        hit = [str(day + L.MINUTE), "100", "150", "99", "100"]
+        for rows in [[], [first], [hit], [first, first, hit], [[str(day), "100", "150", "99", "100"]],
+                     [[str(day), "bad"]]]:
+            with self.subTest(rows=rows), mock.patch.object(L, "zip_rows", side_effect=[payments, rows]):
+                t = run(bars(spike_from=5), fund=.006)
+                t.pop("fundingRule")
+                L.update_trade(t, BASE + 50 * L.DAY)
+                self.assertEqual((t["status"], t["fundingFinal"], t["netPctAccount"]),
+                                 ("stopped", False, -.6036))
+                self.assertIsNone(t["fundingPctNotional"])
+                self.assertEqual(L.summarize([t])["fundingPending"], 1)
+
+    def test_missing_intraday_event(self):
+        rows = [[str(BASE + h * 3600000), "8", ".001"] for h in (0, 16)]
+        with mock.patch.object(L, "zip_rows", return_value=rows), mock.patch.object(
+                L, "first_stop_minute", return_value=BASE + 10 * 3600000):
+            self.assertIsNone(L.funding("X", BASE, BASE, stop=140, exit_price=140))
+            self.assertIsNone(L.funding("X", BASE, BASE))
+
     def test_stop_and_missing_entry_day(self):
         t = run(bars(spike_from=5))
         self.assertEqual((t["status"], t["move"]), ("stopped", -0.4))
