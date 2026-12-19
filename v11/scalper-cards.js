@@ -42,6 +42,10 @@ export function scalperSnapshot(data) {
     open:bots.filter(b=>b.position).length,net:bots.reduce((sum,b)=>sum+b.net,0)};
 }
 
+export function scalperGapLabel(gaps) {
+  return gaps+' Datenlücke'+(gaps===1?'':'n')+' insgesamt · alle 3 Scalper';
+}
+
 export function scalperHealth(view,failed,now=Date.now()) {
   if (failed) return view?'Abruf fehlgeschlagen · letzter Stand':'Daten nicht verfügbar';
   if (!view) return 'Lädt …';
@@ -191,7 +195,7 @@ export function mountScalpers(container,readStatus) {
     if(!view)return;
     const {open,net,asof,gaps}=view;
     when.textContent=stamp.format(asof*1000)+' Wien';
-    gapsInfo.textContent=gaps+' Datenlücke'+(gaps===1?'':'n')+' bisher';
+    gapsInfo.textContent=scalperGapLabel(gaps);
     gapsInfo.className=gaps?'warn':'';
     progress.hidden=!view.warmup;
     progress.textContent=view.warmup?'Vorlauf · noch '+view.warmup+' Messpunkte':'';

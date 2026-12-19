@@ -117,3 +117,30 @@ test('legacy inverse alias requires explicit native contract, with linked mark o
   data.symbol = 'BTC_USDT_PERP';
   assert.deepEqual((await check(s, [])).assessedKeys, ['position:p1']);
 });
+
+test('one reason per unknown without leaking order data or masking partial alerts', async()=>{
+  const s=fixture({...grid,side:'NEUTRAL',liquidationLowerBound:95});
+  s.walletBotRisk.apiRows=4;
+  s.walletBotRisk.supportedScope.excludedRows=2;
+  s.futuresPositionOmittedCount=1;
+  const r=await check(s);
+  assert.equal(r.status,'ALERT_PARTIAL');
+  assert.equal(r.unknownCount,5);
+  assert.deepEqual(r.unknownReasons,{FUTURES_LITE:2,BOT_OMITTED:1,POSITION_OMITTED:1,BOUNDARY:1});
+  assert.equal(r.alerts[0].distancePct,5);
+  assert.deepEqual(r.assessedKeys,['position:p1']);
+  s.walletBotRisk.supportedScope.exclusionsVerified=false;
+  assert.equal((await check(s)).unknownReasons.BOT_OMITTED,3);
+});
+
+test('missing marks, identity, side and stale reads remain distinct',async()=>{
+  const s=fixture();
+  s.futuresPositions=[{...pos,markPrice:null}];
+  assert.deepEqual((await check(s,[])).unknownReasons,{BOT_MARK:1,POSITION_MARK:1});
+  s.futuresPositions=[{...pos,positionId:null}];
+  assert.deepEqual((await check(s)).unknownReasons,{IDENTITY:1});
+  s.futuresPositions=[{...pos,side:'UNKNOWN'}];
+  assert.deepEqual((await check(s)).unknownReasons,{SIDE:1});
+  s.snapshotAt=null;
+  assert.deepEqual((await check(s)).unknownReasons,{TIME:2});
+});

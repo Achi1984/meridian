@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {liquidationNotice, mountPionexLiquidationWarning} from '../v11/pionex-liquidation-warning.js';
+import {liquidationNotice, mountPionexLiquidationWarning, monitorForSnapshot} from '../v11/pionex-liquidation-warning.js';
 
 const now = Date.parse('2026-12-04T12:00:00Z');
 const monitor = {checkedAt: new Date(now).toISOString(), status: 'OK', thresholdPct: 10,
@@ -69,4 +69,34 @@ test('private panel clears prices and bot identity on lock or missing snapshot',
     assert.match(rendered, /unvollständig/);
     assert.doesNotMatch(rendered, /45000|45.000|000001|BTC_USDT_PERP|Liquidationswarnung ·/);
   } finally { panel.dispose(); }
+});
+
+test('confirmed breaches stay visible and only fresh, reconciled, allowlisted reasons appear',()=>{
+  const partial={...monitor,status:'ALERT_PARTIAL',coverageComplete:false,alerts:[row],unknownCount:2,
+    unknownReasons:{BOT_MARK:1,BOUNDARY:1}};
+  const notice=liquidationNotice(partial,now);
+  assert.match(notice.detail,/Markpreis.*Liquidationsgrenze/);
+  assert.equal(notice.alerts.length,1);
+  assert.match(notice.title,/Liquidationswarnung/);
+  for(const unknownReasons of [{BOT_MARK:1},{BOT_MARK:2,privateText:1},{BOT_MARK:1,privateText:1},{BOT_MARK:-1,BOUNDARY:3},null])
+    assert.doesNotMatch(liquidationNotice({...partial,unknownReasons},now).detail,/Markpreis|privateText|Liquidationsgrenze/);
+  assert.doesNotMatch(liquidationNotice(partial,now+1800000).detail,/Markpreis|Liquidationsgrenze/);
+});
+
+test('legacy snapshot attributes verified Lite exclusions only to a matching and reconciled read',()=>{
+  const at=monitor.checkedAt;
+  const data={pionexLiquidationMonitor:{...monitor,status:'PARTIAL',attemptAt:at,coverageComplete:false,unknownCount:1},
+    pionexAccountSync:{status:'OK',lastAttemptAt:at,lastSuccessAt:at},
+    pionexAccount:{futuresPositionOmittedCount:0,futuresPositionsComplete:true,futuresPositionCount:0,
+      walletBotRisk:{normalizedRows:2,apiRows:3,unsupportedRows:1,supportedScope:{exclusionsVerified:true,excludedRows:1}}}};
+  const notice=liquidationNotice(monitorForSnapshot(data),now);
+  assert.match(notice.detail,/1 × Futures Lite/);
+  assert.match(notice.title,/unvollständig/);
+  assert.equal(monitorForSnapshot(null),null);
+  for(const mutate of [d=>d.pionexAccountSync.lastSuccessAt=null,d=>d.pionexAccount.walletBotRisk.supportedScope.exclusionsVerified=false,
+    d=>d.pionexAccount.futuresPositionCount=1,d=>d.pionexLiquidationMonitor.unknownCount=2,d=>d.pionexAccount.walletBotRisk.apiRows=4]){
+    const copy=structuredClone(data);mutate(copy);
+    assert.equal(monitorForSnapshot(copy).unknownReasons,undefined);
+  }
+  assert.equal(data.pionexLiquidationMonitor.unknownReasons,undefined);
 });

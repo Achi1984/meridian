@@ -289,7 +289,7 @@ function mountAccountPanels(doc,root,access,now,refresh){
     monitor=data?.pionexLiquidationMonitor??null;
     positionCount=commandPositions(data?.pionexAccount,data?.pionexAccountSync?.status);
     showChecks();
-    liquidationWarning.update(monitor);
+    liquidationWarning.update(monitor,data);
     const matches=(Array.isArray(data?.portfolio?.manualVenueBalances)?data.portfolio.manualVenueBalances:[])
       .filter(r=>String(r?.venue??r?.name).trim().toUpperCase()==='OKX'&&
         ['OKX_READ_API_ASSET_VALUATION','USER_CONFIRMED_PORTFOLIO_AUTHORITY'].includes(r.source));

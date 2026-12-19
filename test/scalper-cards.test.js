@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {scalperSnapshot,scalperHealth} from '../v11/scalper-cards.js';
+import {scalperSnapshot,scalperHealth,scalperGapLabel} from '../v11/scalper-cards.js';
 
 function sample(){
   return {mode:'paper',asof:1800000000,gaps:2,bots:['S3','S1','S2'].map(id=>({
@@ -45,4 +45,11 @@ test('warmup reports missing samples only for a valid incomplete window',()=>{
   d.bots[0].state='Vorlauf';
   assert.equal(scalperSnapshot(d).warmup,283);
   for(const window of [301,302,-1,null,1.2])assert.equal(scalperSnapshot({...d,window}).warmup,null);
+});
+
+test('the shared cumulative gap count is independent of current worker health',()=>{
+  const d=sample(),v=scalperSnapshot({...d,gaps:10});
+  assert.equal(scalperHealth(v,false,v.asof*1000),'Aktuell');
+  assert.equal(scalperGapLabel(v.gaps),'10 Datenlücken insgesamt · alle 3 Scalper');
+  assert.match(scalperGapLabel(1),/^1 Datenlücke /);
 });
