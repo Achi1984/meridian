@@ -50,6 +50,13 @@ test('V11 Depot Chrome: central unlock loads both Pionex surfaces automatically'
               {name:'Access-Control-Allow-Methods',value:'GET'},{name:'Access-Control-Allow-Headers',value:'authorization,accept'}]});
             return;
           }
+          if(url==='https://p01--achi-meridian--ttvk44grdlp7.code.run/api/private/scalpers'){
+            assert.equal(event.request.method,'GET');
+            const auth=Object.entries(event.request.headers).find(([key])=>key.toLowerCase()==='authorization');
+            assert.ok(auth && auth[1]==='Bearer '+PASSWORD);
+            await call('Fetch.fulfillRequest',{requestId:event.requestId,responseCode:503,responseHeaders:cors});
+            return;
+          }
           const kind=url.endsWith('/api/private/command-history')?'commandHistory':url.includes('asset-watch')?'bots':url.includes('/api/private/dashboard')?'dashboard':url.includes('portfolio-history')?'history':url.includes('pionex-history')?'pionexHistory':url.includes('binance.vision')?'prices':null;
           if(!kind)throw Error('unexpected request');
           counts[kind]++;
