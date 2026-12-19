@@ -1,6 +1,6 @@
 {
   "startedAt": 1797012120369,
-  "asOf": 1797722945179,
+  "asOf": 1797723162785,
   "paperOnly": true,
   "initialCashUSDT": "1000",
   "slotsPerArm": 5,
@@ -45,49 +45,49 @@
       "marks": {
         "ONDO-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797722943559,
-          "ageMs": 1620,
+          "quoteAt": 1797723161159,
+          "ageMs": 1626,
           "reason": null,
-          "netUSDT": "99.066667604"
+          "netUSDT": "99.022203211"
         },
         "PEPE-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797722943909,
-          "ageMs": 1270,
+          "quoteAt": 1797723161459,
+          "ageMs": 1326,
           "reason": null,
-          "netUSDT": "99.1928812520376"
+          "netUSDT": "99.03400767975"
         },
         "PUMP-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797722944205,
-          "ageMs": 974,
+          "quoteAt": 1797723161755,
+          "ageMs": 1030,
           "reason": null,
-          "netUSDT": "101.128204268"
+          "netUSDT": "101.26529853"
         },
         "SKY-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797722944455,
-          "ageMs": 724,
+          "quoteAt": 1797723162055,
+          "ageMs": 730,
           "reason": null,
-          "netUSDT": "99.34249185"
+          "netUSDT": "99.321466984"
         },
         "WLD-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797722944751,
-          "ageMs": 428,
+          "quoteAt": 1797723162351,
+          "ageMs": 434,
           "reason": null,
-          "netUSDT": "102.0178482144"
+          "netUSDT": "102.2128364564"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "0.7546234251376",
-      "liquidationEquityUSDT": "1014.18010644938944",
+      "unrealizedUSDT": "0.86234309785",
+      "liquidationEquityUSDT": "1014.28782612210184",
       "closed": 32,
       "open": 5,
-      "netUSDT": "14.18010644938944",
+      "netUSDT": "14.28782612210184",
       "bestAsset": "lighter",
-      "netExBestAssetUSDT": "3.39687681558944",
+      "netExBestAssetUSDT": "3.50459648830184",
       "observedMaxDrawdownUSDT": "26.9431803139348",
       "missingValuations": 2
     },
@@ -97,49 +97,49 @@
       "marks": {
         "ONDO-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797722943559,
-          "ageMs": 1620,
+          "quoteAt": 1797723161159,
+          "ageMs": 1626,
           "reason": null,
-          "netUSDT": "99.1551646552"
+          "netUSDT": "99.1106605418"
         },
         "PEPE-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797722943909,
-          "ageMs": 1270,
+          "quoteAt": 1797723161459,
+          "ageMs": 1326,
           "reason": null,
-          "netUSDT": "99.1928812520376"
+          "netUSDT": "99.03400767975"
         },
         "PUMP-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797722944205,
-          "ageMs": 974,
+          "quoteAt": 1797723161755,
+          "ageMs": 1030,
           "reason": null,
-          "netUSDT": "101.128204268"
+          "netUSDT": "101.26529853"
         },
         "TAO-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797722945056,
-          "ageMs": 123,
+          "quoteAt": 1797723162656,
+          "ageMs": 129,
           "reason": null,
-          "netUSDT": "99.494128968"
+          "netUSDT": "99.4700026174"
         },
         "WLD-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797722944751,
-          "ageMs": 428,
+          "quoteAt": 1797723162351,
+          "ageMs": 434,
           "reason": null,
-          "netUSDT": "102.0178482144"
+          "netUSDT": "102.2128364564"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "0.9905038943376",
-      "liquidationEquityUSDT": "1006.05869787875454",
+      "unrealizedUSDT": "1.09508236205",
+      "liquidationEquityUSDT": "1006.16327634646694",
       "closed": 32,
       "open": 5,
-      "netUSDT": "6.05869787875454",
+      "netUSDT": "6.16327634646694",
       "bestAsset": "lighter",
-      "netExBestAssetUSDT": "-2.58008490204546",
+      "netExBestAssetUSDT": "-2.47550643433306",
       "observedMaxDrawdownUSDT": "26.5495557972148",
       "missingValuations": 2
     }
@@ -219,7 +219,7 @@
     }
   ],
   "realizedDeltaUSDT": "-8.3572890398349",
-  "markedDeltaUSDT": "-8.1214085706349",
+  "markedDeltaUSDT": "-8.1245497756349",
   "otherFilteredOnly": [
     {
       "asset": "bittensor",
@@ -441,5 +441,5 @@
       "already_held": 2
     }
   },
-  "sourceRevision": "66728bbb1f423eb2738691612f6655ca820b4e84"
+  "sourceRevision": "b30cc671782cae69f783697df1820dc365dc6cef"
 }
