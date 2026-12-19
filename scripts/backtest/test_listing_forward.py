@@ -51,6 +51,17 @@ class ListingForwardTests(unittest.TestCase):
             self.assertEqual((t["status"], t["day"]), ("stopped", 10))
             self.assertAlmostEqual(t["netPctAccount"], -0.6036)
 
+    def test_pending_stop_survives_archive_outage(self):
+        t = run(bars(spike_from=5))
+        with mock.patch.object(L, "daily_dates", side_effect=AssertionError("unexpected price refresh")) as prices, \
+             mock.patch.object(L, "funding", side_effect=[None, 0.001]):
+            L.update_trade(t, BASE + 6 * L.DAY)
+            self.assertEqual((t["status"], t["netPctAccount"]), ("stopped", -0.6036))
+            L.update_trade(t, BASE + 35 * L.DAY)
+            self.assertTrue(t["fundingFinal"])
+            self.assertAlmostEqual(t["netPctAccount"], -0.6021)
+            prices.assert_not_called()
+
     def test_stop_and_missing_entry_day(self):
         t = run(bars(spike_from=5))
         self.assertEqual((t["status"], t["move"]), ("stopped", -0.4))
