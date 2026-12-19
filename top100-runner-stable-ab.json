@@ -1,6 +1,6 @@
 {
   "startedAt": 1797012120369,
-  "asOf": 1797642604709,
+  "asOf": 1797642767156,
   "paperOnly": true,
   "initialCashUSDT": "1000",
   "slotsPerArm": 5,
@@ -37,7 +37,7 @@
     "usdtb",
     "usual-usd"
   ],
-  "eligibleEvents": 348,
+  "eligibleEvents": 349,
   "arms": {
     "baseline": {
       "cashUSDT": "603.58056672801784",
@@ -45,42 +45,42 @@
       "marks": {
         "ARB-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797642602852,
-          "ageMs": 1857,
+          "quoteAt": 1797642766002,
+          "ageMs": 1154,
           "reason": null,
-          "netUSDT": "102.7049830407"
+          "netUSDT": "102.742500842724"
         },
         "CC-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797642603258,
-          "ageMs": 1451,
+          "quoteAt": 1797642766258,
+          "ageMs": 898,
           "reason": null,
-          "netUSDT": "105.3350717718"
+          "netUSDT": "105.389622352"
         },
         "ENA-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797642603708,
-          "ageMs": 1001,
+          "quoteAt": 1797642766508,
+          "ageMs": 648,
           "reason": null,
-          "netUSDT": "104.2323040272"
+          "netUSDT": "104.1283834848"
         },
         "PI-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797642604109,
-          "ageMs": 600,
+          "quoteAt": 1797642766759,
+          "ageMs": 397,
           "reason": null,
-          "netUSDT": "100.16759750166"
+          "netUSDT": "100.37627055918"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "12.44170114336",
-      "liquidationEquityUSDT": "1016.02052306937784",
+      "unrealizedUSDT": "12.638522040704",
+      "liquidationEquityUSDT": "1016.21734396672184",
       "closed": 27,
       "open": 4,
-      "netUSDT": "16.02052306937784",
+      "netUSDT": "16.21734396672184",
       "bestAsset": "lighter",
-      "netExBestAssetUSDT": "5.23729343557784",
+      "netExBestAssetUSDT": "5.43411433292184",
       "observedMaxDrawdownUSDT": "26.9431803139348",
       "missingValuations": 2
     },
@@ -90,35 +90,35 @@
       "marks": {
         "ARB-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797642602852,
-          "ageMs": 1857,
+          "quoteAt": 1797642766002,
+          "ageMs": 1154,
           "reason": null,
-          "netUSDT": "102.7049830407"
+          "netUSDT": "102.742500842724"
         },
         "PI-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797642604109,
-          "ageMs": 600,
+          "quoteAt": 1797642766759,
+          "ageMs": 397,
           "reason": null,
-          "netUSDT": "100.16759750166"
+          "netUSDT": "100.37627055918"
         },
         "VVV-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797642604559,
-          "ageMs": 150,
+          "quoteAt": 1797642767009,
+          "ageMs": 147,
           "reason": null,
           "netUSDT": "103.166904696"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "6.04133324036",
-      "liquidationEquityUSDT": "1011.39880572474294",
+      "unrealizedUSDT": "6.287524099904",
+      "liquidationEquityUSDT": "1011.64499658428694",
       "closed": 29,
       "open": 3,
-      "netUSDT": "11.39880572474294",
+      "netUSDT": "11.64499658428694",
       "bestAsset": "lighter",
-      "netExBestAssetUSDT": "2.76002294394294",
+      "netExBestAssetUSDT": "3.00621380348694",
       "observedMaxDrawdownUSDT": "26.5495557972148",
       "missingValuations": 2
     }
@@ -198,7 +198,7 @@
     }
   ],
   "realizedDeltaUSDT": "1.7786505583651",
-  "markedDeltaUSDT": "-4.6217173446349",
+  "markedDeltaUSDT": "-4.5723473824349",
   "otherFilteredOnly": [
     {
       "asset": "crypto-com-chain",
@@ -374,5 +374,5 @@
       "already_held": 2
     }
   },
-  "sourceRevision": "8aa6772654b7489f38b029d76332b5fb3c9d00dd"
+  "sourceRevision": "11a698e3b13211a52bd9f0b385bc61e883894417"
 }
