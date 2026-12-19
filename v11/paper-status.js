@@ -287,6 +287,26 @@ export function v4StageBStatus(r, now = Date.now()) {
   return ['off', pass ? 'Bestanden' : 'Nicht bestanden', head, stamp, details];
 }
 
+// The ledger provides net open PnL per agent, not individual positions.
+// Winners offset the net result but never reduce the loss concentration denominator.
+function cubrikOpenBreakdown(agents) {
+  const amounts = agents.map(a => ({name: a.name, cents: Math.round(a.openUsd * 100)}));
+  const net = amounts.reduce((n, a) => n + a.cents, 0);
+  const losses = amounts.filter(a => a.cents < 0);
+  const gross = losses.reduce((n, a) => n - a.cents, 0);
+  const fmt = new Intl.NumberFormat('de-AT', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  const money = n => (n < 0 ? '−' : n > 0 ? '+' : '') + fmt.format(Math.abs(n) / 100) + ' USD';
+  const lines = ['Offen im Ledger · netto ' + money(net) + ' · Verlustsumme der Agents im Minus ' + money(-gross)];
+  if (gross) {
+    const largest = Math.min(...losses.map(a => a.cents));
+    const leaders = losses.filter(a => a.cents === largest);
+    const share = (100 * -largest / gross).toFixed(1).replace('.', ',');
+    lines.unshift('Größter offener Verlust · ' + leaders.map(a => a.name.split(' (')[0]).join(' / ') +
+      ' · ' + (leaders.length > 1 ? 'je ' : '') + money(largest) + ' · ' + share + ' % der offenen Verlustsumme');
+  }
+  return lines;
+}
+
 // cubrik demo agents (Meridian Aurum). Published by Claude after each check from the agents' own trades.
 export function cubrikDemoStatus(r, now = Date.now()) {
   const stamp = Number(r?.asOf);
@@ -299,6 +319,10 @@ export function cubrikDemoStatus(r, now = Date.now()) {
     lines.push(a.name + ': ' + a.trades + ' Trades · realisiert ' + signedUsd(a.realizedUsd) + ' · offen ' + signedUsd(a.openUsd) +
       ' · Summe ' + signedUsd(a.realizedUsd + a.openUsd) + (a.status ? ' · ' + a.status : ''));
   }
+  // Keep the largest loss visible in the compact two-line view.
+  const breakdown = cubrikOpenBreakdown(r.agents);
+  if (breakdown.length > 1) lines.unshift(...breakdown);
+  else lines.push(...breakdown);
   // Honest total: the single 10x Full Risk trade dominates the sum, so show the total without it too.
   const sumOf = list => list.reduce((sum, a) => sum + a.realizedUsd + a.openUsd, 0);
   const full = r.agents.find(a => a.key === 'full');
