@@ -1,0 +1,108 @@
+{
+  "asof": 1797682391,
+  "seconds": 627,
+  "mode": "replay",
+  "bots": [
+    {
+      "id": "S1",
+      "signals": 17,
+      "rejected": 0,
+      "shadow": {
+        "count": 1,
+        "brier": 0.25,
+        "baseline": 0.25
+      },
+      "equity": 999.23524754615,
+      "realized": -0.764752453849951,
+      "open_pnl": 0.0,
+      "fees": 0.5187517538499999,
+      "slippage": 0.20750069999993867,
+      "spread": 0.0011000000000640285,
+      "funding": 0,
+      "trades": 1,
+      "wins": 0,
+      "drawdown": 0.10032853877198766,
+      "state": "Beendet \u00b7 Bereit",
+      "position": null
+    },
+    {
+      "id": "S2",
+      "signals": 0,
+      "rejected": 0,
+      "shadow": {
+        "count": 0,
+        "brier": null,
+        "baseline": null
+      },
+      "equity": 1000.0,
+      "realized": 0.0,
+      "open_pnl": 0.0,
+      "fees": 0.0,
+      "slippage": 0.0,
+      "spread": 0.0,
+      "funding": 0,
+      "trades": 0,
+      "wins": 0,
+      "drawdown": 0.0,
+      "state": "Beendet \u00b7 Bereit",
+      "position": null
+    },
+    {
+      "id": "S3",
+      "signals": 7,
+      "rejected": 0,
+      "shadow": {
+        "count": 0,
+        "brier": null,
+        "baseline": null
+      },
+      "equity": 999.1847117713799,
+      "realized": 0.0,
+      "open_pnl": -0.8152882286201475,
+      "fees": 0.26046228204000005,
+      "slippage": 0.10416408000001327,
+      "spread": 0.04310000000002205,
+      "funding": 0,
+      "trades": 0,
+      "wins": 0,
+      "drawdown": 0.10737072344799703,
+      "state": "Beendet \u00b7 Offen",
+      "position": {
+        "x": [
+          1.0,
+          0.19491691537712078,
+          1.0,
+          0.4138045187455564
+        ],
+        "forecast": 0.5,
+        "symbol": "SOL",
+        "side": "long",
+        "d": 1,
+        "qty": 8.620000000000001,
+        "entry": 60.432084,
+        "fee": 0.26046228204000005,
+        "ts": 1797682323,
+        "stop": 60.250787748,
+        "target": 60.794676504,
+        "deadline": 1797696000
+      }
+    }
+  ],
+  "recent": [
+    {
+      "ts": 1797682391,
+      "bot": "S1",
+      "symbol": "BTC",
+      "side": "long",
+      "net": -0.7647524538499387,
+      "forecast": 0.5,
+      "reason": "Zeitlimit",
+      "entry": 47170.432199999996,
+      "exit": 47148.0685,
+      "opened": 1797682091,
+      "qty": 0.011000000000000001,
+      "fees": 0.5187517538499999
+    }
+  ],
+  "ended": true
+}

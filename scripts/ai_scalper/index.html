@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Meridian · AI Scalper</title>
+<style>
+*{box-sizing:border-box}
+:root{--muted:#a6b7cd;--line:#23364b;--green:#57e7b6;--red:#ff9292;--blue:#8bc4ff;--yellow:#ffcf80}
+body{margin:0;background:#080f1a;color:#ecf4ff;font:15px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1180px,94%);margin:0 auto;padding:24px 0 42px}
+header,.row,.tools{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.brand{font-weight:750;letter-spacing:.18em;display:flex;align-items:center;gap:12px}
+svg{width:34px;height:34px}
+header{border-bottom:1px solid var(--line);padding-bottom:18px}
+h1,h2,h3,p,dl,dd{margin:0}
+h1{font-size:clamp(28px,5vw,44px);letter-spacing:-.04em}
+h2{font-size:19px;letter-spacing:-.025em}
+h3{font-size:17px}
+p,dt,small,th{font-size:14px;color:var(--muted)}
+.hero{padding:24px 0 20px}
+.tools{gap:7px}
+button,.file{border:1px solid #37526d;border-radius:8px;color:#cde4ff;background:#142337;padding:9px 13px;font:inherit;font-size:14px;cursor:pointer}
+.file{position:relative;overflow:hidden}
+input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
+.file:focus-within,button:focus-visible{outline:2px solid var(--blue)}
+button:hover,.file:hover{background:#203550}
+.tag,.id{font-weight:650;font-size:12px;letter-spacing:.045em;border-radius:5px;padding:4px 8px;display:inline-block;background:#182c44;color:var(--blue)}
+.id{margin-right:9px}
+.status{background:#101f30;border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin-bottom:18px;color:var(--muted);font-size:14px}
+#cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:28px}
+article,.tablebox{border:1px solid var(--line);border-radius:14px;background:#0e1929;overflow:hidden}
+article{padding:18px;overflow-wrap:anywhere}
+article .row{gap:6px}
+.balance{font-size:clamp(24px,3vw,34px);font-weight:700;letter-spacing:-.025em}
+.section{border-top:1px solid var(--line);padding-top:12px;margin-top:14px}
+dl{display:grid;grid-template-columns:1fr auto;gap:5px}
+dd{font-weight:550;text-align:right}
+.up{color:var(--green)}.down{color:var(--red)}.warn{color:var(--yellow)}
+.bar{height:5px;background:#304258;border-radius:6px;overflow:hidden;margin:10px 0 14px}
+.bar>div{height:100%;background:var(--green)}
+.tablebox{margin:12px 0;overflow:auto}
+table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:14px;text-align:left}
+th,td{padding:11px 15px}
+th{font-weight:550;background:#132238}
+td{border-top:1px solid var(--line)}
+td:last-child,th:last-child{text-align:right}
+.empty{padding:20px;text-align:center}
+@media(max-width:950px){#cards{grid-template-columns:1fr}main{max-width:640px}}
+@media(max-width:600px){
+thead{display:none}tbody,tr,td{display:block}tr{padding:8px 14px}tr+tr{border-top:1px solid var(--line)}
+td{display:flex;text-align:right;justify-content:space-between;border:0;padding:3px 0;gap:12px;white-space:normal;overflow-wrap:anywhere}
+td:before{content:attr(data-label);color:var(--muted);white-space:nowrap}
+main{padding-top:14px}.hero{padding:14px 0}article{padding:15px}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="brand"><svg aria-hidden="true" viewBox="0 0 40 40" fill="none" stroke="#57e7b6" stroke-width="3"><circle cx="20" cy="20" r="18" stroke-opacity=".4"/><path d="M6 26L14 12L20 23L26 12L34 26"/></svg>MERIDIAN</div>
+<div class="tools"><button id="auto" type="button">Automatik</button><label class="file">JSON öffnen<input id="file" type="file" accept=".json,application/json"></label></div>
+</header>
+<div class="hero row"><div><h1>AI Scalper</h1><p>BTC · ETH · SOL &nbsp; / &nbsp; Drei getrennte Testkonten</p></div><span class="tag" id="mode">SIMULATION</span></div>
+<div class="status row" role="status"><span id="status">Status wird geladen …</span><span id="stamp"></span></div>
+<section id="cards" aria-label="Testkonten"></section>
+<div class="row"><h2>Letzte Abschlüsse</h2><small>Wiener Zeit · USDT</small></div>
+<div class="tablebox" id="history"><p class="empty">Noch keine Daten geladen</p></div>
+<p>Alle Beträge in USDT. Gebühren, Spread und Slippage sind bereits berücksichtigt. Funding wird mit Vorzeichen gezeigt. Diese Ansicht löst keine Orders aus.</p>
+</main>
+<script>
+'use strict';
+const byId=id=>document.getElementById(id);
+const names={S1:'Orderflow',S2:'Liquidity Sweep',S3:'Momentum'};
+const modes={paper:'PAPER',synthetic:'SYNTHETISCHER TEST',replay:'REPLAY'};
+const fmt=(x,n=2)=>Number.isFinite(x)?x.toLocaleString('de-DE',{minimumFractionDigits:n,maximumFractionDigits:n}):'–';
+const signed=x=>x>0?'+'+fmt(x):fmt(x);
+const tone=x=>x>0?'up':x<0?'down':'';
+const time=x=>new Date(x*1000).toLocaleString('de-AT',{dateStyle:'short',timeStyle:'medium',timeZone:'Europe/Vienna'});
+const side=x=>x==='long'?'Long':x==='short'?'Short':'–';
+function el(tag,txt='',cls=''){
+  const node=document.createElement(tag);
+  node.textContent=txt;
+  node.className=cls;
+  return node;
+}
+function row(...nodes){const r=el('div','','row');r.append(...nodes);return r}
+function details(entries){
+  const list=el('dl','','section');
+  for(const [key,value,color] of entries) list.append(el('dt',key),el('dd',value,color));
+  return list;
+}
+function card(b){
+  const node=el('article');
+  const h=el('h3',names[b.id]);
+  h.prepend(el('span',b.id,'id'));
+  const state=String(b.state||'–');
+  node.append(row(h,el('span',state,/pause|halt|error|stop|stale|risk|lock|limit|fehler/i.test(state)?'warn':'')),
+    el('div',fmt(b.equity),'balance'),el('small','Kontowert · USDT'),
+    details([['Realisiert',signed(b.realized),tone(b.realized)],['Offen',signed(b.open_pnl),tone(b.open_pnl)],
+      ['Max. Rückgang',fmt(b.drawdown)+' %'],['Signaltreffer',b.signals??'–'],['Verworfene Einstiege',b.rejected??'–'],['Abschlüsse',b.trades],
+      ['Gewinnquote',b.trades?fmt(b.wins/b.trades*100,1)+' %':'–']]));
+  if(Number.isInteger(b.valid)) node.append(details([['Verwertbare Abschlüsse',b.valid+' / 500'],['Lückenausstiege',b.trades-b.valid]]));
+  const bar=el('div','','bar'), fill=el('div');
+  fill.style.width=(b.trades?100*b.wins/b.trades:0)+'%';
+  bar.append(fill);
+  node.append(bar,el('small','Ausführung · USDT'),details([['Gebühren',fmt(b.fees)],['Spread',fmt(b.spread)],
+    ['Slippage',fmt(b.slippage)],['Funding',signed(b.funding),tone(b.funding)]]));
+  if(b.shadow) node.append(el('small','KI · Beobachtung'),details([
+    ['Brier-Wert',fmt(b.shadow.brier,4)],['Vergleichswert',fmt(b.shadow.baseline,4)]]),
+    el('small','Kleiner ist besser · ohne Einfluss auf Trades'));
+  const p=b.position;
+  if(!p) node.append(el('p','Keine offene Position','section'));
+  else node.append(details([['Position',p.symbol+' · '+side(p.side),p.side==='long'?'up':'down'],
+    ['Menge',fmt(p.qty,6)],['Einstieg',fmt(p.entry,4)],['Stopp',fmt(p.stop,4)],['Ziel',fmt(p.target,4)]]));
+  return node;
+}
+function historyTable(items){
+  if(!items.length)return el('p','Noch keine Abschlüsse','empty');
+  const table=el('table'),head=table.createTHead().insertRow(),body=table.createTBody();
+  const labels=['Zeit','Bot','Markt','Richtung','Ausstieg','Netto'];
+  labels.forEach(k=>head.append(el('th',k)));
+  for(const t of [...items].sort((a,b)=>b.ts-a.ts).slice(0,50)){
+    const tr=body.insertRow();
+    [time(t.ts),t.bot,t.symbol,side(t.side),t.reason,signed(t.net)].forEach((value,i)=>{
+      const cell=el('td',value,i===5?tone(t.net):'');
+      cell.dataset.label=labels[i];tr.append(cell);
+    });
+  }
+  return table;
+}
+function show(data,manual){
+  if(!Object.hasOwn(modes,data.mode)||!Number.isFinite(data.asof)||data.asof<=0||
+    !Array.isArray(data.bots)||data.bots.map(b=>b.id).sort().join()!=='S1,S2,S3'||!Array.isArray(data.recent)||
+    data.bots.some(b=>!['equity','realized','open_pnl','trades','wins','fees','spread','funding','slippage','drawdown'].every(k=>Number.isFinite(b[k]))))
+    throw Error('Format');
+  const cards=[...data.bots].sort((a,b)=>a.id.localeCompare(b.id)).map(card);
+  const history=historyTable(data.recent);
+  const age=Date.now()/1000-data.asof;
+  const stale=!!data.error||data.mode==='paper'&&(age>15||age< -5);
+  byId('status').className=stale?'warn':'';
+  byId('status').textContent=(manual?'Datei · Automatik aus':'Automatik · Abruf alle 5 s')+(data.error?' · Datenstopp':data.ended?' · Sitzung beendet':stale?' · Datenstand prüfen':'');
+  byId('stamp').textContent='Stand '+time(data.asof)+' Wien'+(data.seconds?' · '+data.seconds+' s':'')+(Number.isInteger(data.gaps)?' · Lücken '+data.gaps:'');
+  byId('mode').textContent=modes[data.mode];
+  byId('cards').replaceChildren(...cards);
+  byId('history').replaceChildren(history);
+}
+let automatic=false, version=0;
+async function load(file){
+  const token=++version;
+  automatic=!file;
+  try{
+    let data;
+    if(file)data=JSON.parse(await file.text());
+    else{
+      const response=await fetch('./status.json',{cache:'no-store',signal:AbortSignal.timeout(4200)});
+      if(!response.ok)throw Error('HTTP');
+      data=await response.json();
+    }
+    if(version===token)show(data,!!file);
+  }catch{
+    if(version!==token)return;
+    byId('status').className='warn';
+    byId('status').textContent=file?'Datei ungültig · Automatik aus':location.protocol==='file:'?'Über „JSON öffnen“ die status.json laden.':'Abruf fehlgeschlagen · Neuer Versuch in 5 s';
+    if(byId('stamp').textContent)byId('status').textContent+=' · Letzter gültiger Stand';
+  }
+}
+byId('file').onchange=e=>{const file=e.target.files[0];if(file)load(file);e.target.value=''};
+byId('auto').onclick=()=>load();
+load();
+setInterval(()=>{if(automatic)load()},5000);
+</script>
+</body>
+</html>
