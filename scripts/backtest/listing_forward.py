@@ -91,9 +91,12 @@ def funding(sym, start_ms, end_ms):
 
 
 def update_trade(t, today_ms):
-    if t.get("status") in ("closed", "stopped", "delisted") and t.get("fundingFinal"):
+    if t.get("status") in ("closed", "stopped") and t.get("fundingFinal") and not t.get("gapDays"):
         return t
-    t.pop("error", None)
+    # Rebuild from source. Never carry an old price or profit through a failed refresh.
+    identity = {key: t[key] for key in ("symbol", "listed")}
+    t.clear()
+    t.update(identity, status="invalid", fundingFinal=False)
     listed_ms = int(dt.datetime.strptime(t["listed"], "%Y-%m-%d").replace(tzinfo=dt.timezone.utc).timestamp() * 1000)
     dates = [d for d in daily_dates(t["symbol"]) if d >= t["listed"]][:EXIT_DAY + 10]
     # Bars by calendar day offset from the listing day, so a missing daily file cannot shift day 2 or day 31.
@@ -112,16 +115,21 @@ def update_trade(t, today_ms):
     t["gapDays"] = [d for d in range(ENTRY_DAY, min(max(days), EXIT_DAY) + 1) if d not in by_day]
     status, last = "open", days[-1]
     px = by_day[last][4]
-    for d in days:
+    for d in range(ENTRY_DAY, min(last, EXIT_DAY) + 1):
+        if d not in by_day:
+            t["error"] = "Missing daily bar before exit; retry pending"
+            return t
         _, o, h, _, c = by_day[d]
         if h >= stop:
+            t["gapDays"] = []  # missing bars after an observed stop are irrelevant
             status, px, last = "stopped", max(o, stop), d
             break
-        if d >= EXIT_DAY:  # day 31, or the first bar after it if day 31 itself is missing
+        if d == EXIT_DAY:
             status, px, last = "closed", c, d
             break
     if status == "open" and today_ms - by_day[last][0] > 5 * DAY:
-        status = "delisted"  # no new daily data for 5 days: closed at the last close
+        t["error"] = "Stale archive; delisting unconfirmed"
+        return t
     t.update(status=status, lastDate=day_str(by_day[last][0]), price=px, day=last, move=round(-(px / e - 1), 6))
     fund = funding(t["symbol"], by_day[ENTRY_DAY][0], by_day[last][0]) if status != "open" else None
     t["fundingFinal"] = fund is not None
@@ -168,17 +176,18 @@ def main(path):
     for s in syms:
         if s in seen:
             continue
-        seen.add(s)
         dates = daily_dates(s)
-        if dates and dates[0] >= state["start"]:
+        if not dates:
+            continue  # prefix may appear before the first daily archive
+        seen.add(s)
+        if dates[0] >= state["start"]:
             state["trades"].append({"symbol": s, "listed": dates[0], "status": "waiting"})
     state["seen"] = sorted(seen)
     for t in state["trades"]:
         try:
-            t.pop("error", None)
             update_trade(t, today_ms)
         except Exception as e:  # one broken symbol must not stop the tracker
-            t["error"] = str(e)[:200]
+            t.update(status="invalid", fundingFinal=False, error=str(e)[:200])
     state.update(asOf=now.strftime("%Y-%m-%dT%H:%M:%SZ"), rule="Short Tag 2 nach Listing, Stop +40 %, Ausstieg nach 30 Tagen, 1,5 % Notional",
                  decisionDate="2027-06-16", summary=summarize(state["trades"]))
     with open(path, "w") as f:
@@ -186,7 +195,7 @@ def main(path):
     s = state["summary"]
     with open("summary.md", "a") as f:
         f.write(f"\n### P2 Listing-Short Forward\nseit {state['start']} · {s['listings']} Listings · {s['closed']} abgeschlossen "
-                f"({s['stopped']} ausgestoppt) · {s['open']} offen · realisiert {s['realizedPctAccount']} % Konto\n")
+                f"({s['stopped']} ausgestoppt) · {s['open']} offen · {s['invalid']} ungeklärt · realisiert {s['realizedPctAccount']} % Konto\n")
     print(json.dumps(s))
 
 
