@@ -89,11 +89,15 @@ test('today model', () => {
   assert.equal(m.tone, 'on'); assert.equal(m.headline, 'Alles planmäßig');
   const a = todayModel([['Wächter', ['warn', 'Alarm', '1 Alarm(e)', 1, ['SOL ohne Stop']]]]);
   assert.equal(a.headline, 'Wächter meldet Alarm'); assert.deepEqual(a.alarms, ['SOL ohne Stop']);
-  assert.equal(todayModel([['Wächter', ['unknown', 'Unbekannt', 'x']]]).headline, 'Teilweise ohne Daten');
-  // empty forward row and MT demo without data are left out, so they do not dilute the headline
+  assert.equal(todayModel([['Wächter', ['unknown', 'Unbekannt', 'x']]]).headline, 'Keine Laufdaten verfügbar');
+  // Optional rows stay compact, but missing data must remain visible.
   const quiet = todayModel([['Wächter', ok], ['Forward D2/D3', ['on', 'Aktiv', 'D2 (Donchian 20/10): 0 abgeschl. Trades · Ø realisiert 0,00 %', 1, []]],
     ['MT-Demo', ['unknown', 'Noch keine Daten', 'x', null, []]]]);
-  assert.deepEqual(quiet.rows.map(r => r.label), ['Wächter']); assert.equal(quiet.headline, 'Alles planmäßig');
+  assert.deepEqual(quiet.rows.map(r => r.label), ['Wächter']); assert.equal(quiet.headline, 'Teilweise ohne Daten');
+  assert.deepEqual(quiet.missing, ['MT-Demo']);
+  assert.equal(todayModel([]).tone, 'unknown');
+  assert.equal(todayModel([['D2',['off','Gestoppt','x']]]).headline, '1 inaktiv');
+  assert.equal(todayModel([['D2',['warn','Prüfen','x']]]).headline, '1 Hinweis');
 });
 
 test('Heute card shortens detail lines and caps them at two', () => {
