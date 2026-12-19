@@ -13,7 +13,7 @@ export const strategyStatusEndpoints = ['solana-scanner-live', 'okx-filter-demo'
   'https://api.github.com/repos/Achi1984/meridian/contents/' + name + '.json?ref=paper-dashboard-data');
 export const swingCheckpointEndpoint = 'https://api.github.com/repos/Achi1984/meridian/contents/studies/swing48/45624335706/state.json?ref=paper%2Fsecond-wave-48h-data';
 
-export const pionexReadEndpoints=['dashboard','asset-watch','pionex-history?range=1w','command-history'].map(path=>
+export const pionexReadEndpoints=['dashboard','asset-watch','pionex-history?range=1w','command-history','scalpers'].map(path=>
   'https://p01--achi-meridian--ttvk44grdlp7.code.run/api/private/'+path);
 
 const fulfilledEvents = new WeakSet();

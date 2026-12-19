@@ -215,6 +215,8 @@ export function connectScalpers(doc,access){
   if(!bots||!command)return;
   const panel=doc.createElement('div');
   panel.id='ai-scalper-panel';
+  panel.className='scalper-accounts';
+  panel.style.display='block'; // Also visible in the compact accounts-only layout.
   panel.style.minWidth='0';
   panel.style.marginBlock='12px';
   let destroy,controller;

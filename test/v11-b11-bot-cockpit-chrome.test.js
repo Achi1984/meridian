@@ -60,6 +60,7 @@ window.__largeBotSnapshot=age=>{const snapshot=window.__botSnapshot(age);
   leverage:index%10+1,investment:{usd:index+1},pnl:{usd:-(index+1)}
  }));return snapshot;};
 window.fetch=async(url,init)=>{
+ if(String(url)==='https://p01--achi-meridian--ttvk44grdlp7.code.run/api/private/scalpers')return new Response('{}',{status:503});
  if(new URL(String(url),location.href).href===new URL('./index.html',location.href).href){
   window.__releaseChecks++;return nativeFetch(url,init);
  }
