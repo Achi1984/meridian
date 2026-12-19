@@ -6,6 +6,7 @@ import os
 import time
 from pathlib import Path
 
+from forward import Forward
 from service import Ledger, serve
 from status_api import status_server
 
@@ -58,6 +59,7 @@ class Guard:
 
 async def run(db):
     guard = Guard(db.db)
+    observer = Forward(db.path)
     task = None
     last = None
     first_seen = False
@@ -73,7 +75,7 @@ async def run(db):
                 task = None
                 db.publish("Netzwerkbudget")
             if ok and not task:
-                task = asyncio.create_task(serve(db))
+                task = asyncio.create_task(serve(db, observer=observer))
             now = time.time()
             if (
                 last is None
@@ -101,6 +103,8 @@ async def run(db):
                         }
                     )
                 )
+                if last is None or not first_seen or int(now // 600) != int(last // 600):
+                    observer.publish()
                 last = now
                 first_seen = bool(a.count)
             await asyncio.sleep(1 if ok else 60)

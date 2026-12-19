@@ -64,3 +64,17 @@ Der Dienst benötigt keinen Port und keine Zugangsdaten. Vor einer Bereitstellun
 Bei einem Netzfehler versucht der Dienst die Verbindung mit wachsendem Abstand erneut. Mit lückenlosen Ticks läuft die Berechnung unverändert weiter. Nach einer Zeitlücke werden alte Einstiege verworfen und 301 frische Sekunden gesammelt. Offene Positionen werden beim ersten vollständigen Buch nach der Lücke simuliert glattgestellt. Das Ergebnis zählt im Kontostand, wird als Datenlücke ausgewiesen und weder fürs Modell noch für die 500 verwertbaren Abschlüsse verwendet. Bei möglicher Funding-Überschneidung oder fehlender Ausstiegstiefe stoppt die Verarbeitung. Keine geschätzten Ausstiege nachtragen. Erst die fehlende Markthistorie und Abrechnung prüfen. Bei einem Neustart ohne Klärung bleibt die Funding-Sperre bestehen.
 
 Die Startbefehle für runner.py oben betreffen einzelne, separate Messläufe. Diese werden nicht in die Dauerbilanz importiert.
+
+## Kostenfilter im parallelen Papertest
+
+Der Northflank-Worker vergleicht ab dem ersten übernommenen Tick je Prozess zwei neue Gruppen mit je 1.000 virtuellen USDT je Strategie. Die bisherigen drei Konten und der Status-Endpunkt bleiben getrennt. Nur bereits im Hauptjournal gespeicherte Sekunden werden verglichen. Eine dort verworfene Sekunde steht keiner Variante zur Verfügung. Bei eigener unzureichender Ausstiegstiefe überspringt die betroffene Vergleichsgruppe den Tick und übernimmt die bestehende Lückenregel. Kontroll- und Filtergruppe benutzen dieselben Kosten, Verzögerungen, Funding-Sperren und Tagesgrenzen. Kein KI-Entscheid über Einstiege.
+
+Die Filtergruppe verlangt eine Spanne der letzten 301 Messungen von mindestens zweimal den geschätzten Kosten für Ein- und Ausstieg (zweimal Gebühr und Slippage plus aktueller relativer Spread). Orderflow und Momentum brauchen zusätzlich eine Bewegung der letzten Minute in Signalrichtung von mindestens der Hälfte dieser Kosten. Liquidity Sweep bleibt eine Umkehrstrategie. Die Spanne sagt keinen Gewinn voraus.
+
+Der Vergleich schreibt nur die letzte Minutenübersicht in comparison-v1.json und etwa alle zehn Minuten einen aggregierten Logeintrag cost-v1. Nach einem Neustart beginnt für beide Vergleichsgruppen ein neues Fenster mit neuer Startzeit. Nur gleichzeitige, fehlerfreie Bewertungen vergleichen. Fehlende Zeiträume, abweichende Bewertungszeitpunkte, Kosten bei offenen Positionen und kleine Stichproben beachten. Kein automatischer Wechsel. Die ursprünglichen Paperkonten bleiben dauerhaft in SQLite.
+
+Für einen wiederholbaren Vergleich innerhalb der aufbewahrten Tickdaten auf einer Kopie des Journals aus diesem Verzeichnis ausführen:
+
+    python comparison.py /pfad/ledger.sqlite START_UNIX ENDE_UNIX
+
+Start und Ende sind inklusive. Die beiden getrennten Teilfenster starten jeweils ohne Position, Vorlauf oder gelerntes Modell. Ihre Ergebnisse lassen sich wegen Tagesgrenzen und Pfadabhängigkeit nicht zum durchgehenden Ergebnis addieren. Die Prognose des Funding-Satzes wird nie als tatsächlich abgerechnete Zahlung behandelt.

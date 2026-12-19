@@ -162,7 +162,7 @@ class Ledger:
             raise RuntimeError("status publication failed") from exc
 
 
-async def serve(db, limit=0):
+async def serve(db, limit=0, observer=None):
     from websockets.exceptions import WebSocketException
 
     from feed import FeedError
@@ -183,6 +183,8 @@ async def serve(db, limit=0):
                             logging.getLogger(__name__).warning("incomplete exit depth")
                         thin = True
                         continue
+                    if observer is not None:
+                        observer.observe(group)
                     done += 1
                     attempts = 0
                     if thin or done % 5 == 1 or done == limit:

@@ -276,7 +276,7 @@ class Arena:
         self.ts = None
         self.log = []
 
-    def tick(self, batch):
+    def tick(self, batch, strategy=signals):
         if len(batch) != 3 or {x["symbol"] for x in batch} != set(SYMS):
             raise ValueError("incomplete batch")
         ts = batch[0]["ts"]
@@ -298,7 +298,7 @@ class Arena:
         ideas = {}
         for s in SYMS:
             self.history[s].append(events[s])
-            ideas[s] = signals(self.history[s])
+            ideas[s] = strategy(self.history[s])
         for i, b in enumerate(self.bots):
             b.step(ts, events, [(s, ideas[s][i]) for s in SYMS], self.log)
 
