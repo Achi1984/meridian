@@ -1,0 +1,47 @@
+# Meridian AI Scalper · Paper-Labor
+
+Drei voneinander getrennte Konten mit je 1.000 virtuellen USDT. Das Programm hat ausschließlich lesenden Zugriff auf öffentliche Marktdaten. Es enthält keine Börsenschlüssel, keine privaten Endpunkte und keine Orderfunktion, auch keine Demo-Orders.
+
+## Start und Reproduktion
+
+Python 3.12. Aus dem Verzeichnis scripts/ai_scalper ausführen. Für einen Replay genügen die Standardbibliotheken. Der öffentliche Datenstrom benötigt websockets.
+
+```sh
+python -m unittest -v
+python -m pip install -r requirements.txt
+python runner.py /tmp/meridian-session --seconds 3600
+python runner.py /tmp/meridian-replay --replay /tmp/meridian-session/ticks.jsonl
+```
+
+Der erste Parameter muss jeweils ein neuer Ordner sein. Ohne Sekundenlimit endet die Sitzung bei Abbruch oder Fehler. In einem zweiten Terminal lässt sich der Sitzungsordner lokal anzeigen.
+
+```sh
+python -m http.server 8765 --bind 127.0.0.1 --directory /tmp/meridian-session
+```
+
+[Dashboard im lokalen Browser](http://127.0.0.1:8765/). Alternativ index.html öffnen und status.json importieren. Die Anzeige liest ausschließlich Daten. ticks.jsonl enthält die Eingaben, trades.jsonl die Abschlüsse und status.json die letzte Bewertung inklusive offener Positionen. Datensätze mit offenen Positionen bleiben am Ende offen. Abgebrochene Sitzungen nicht als abgeschlossene Handelsläufe auswerten. Kein automatischer Neustart mit frischem Kapital. Jede Sitzung beginnt separat und trainiert ein neues Modell.
+
+## Daten und Signale
+
+[OKX API](https://www.okx.com/docs-v5/en/), öffentliche USDT-Swaps BTC, ETH und SOL. Je UTC-Sekunde die letzten fünf Geld- und Briefstufen sowie aggregierte Taker-Käufe und -Verkäufe. Der Sammelprozess wartet 400 ms auf Nachzügler. Das Orderbuch darf bei Sekundenschluss höchstens 750 ms alt sein. Fehlende einzelne Trades sind trotz Prüfungen möglich. Kontraktgrößen am 19.12.2026 per public/instruments geprüft. BTC 0,01, ETH 0,1, SOL 1 Basiseinheit pro Kontrakt, jeweils 0,01 Kontrakte als Schritt. Vor erneutem Einsatz auf Änderungen prüfen.
+
+Ab 301 zusammenhängenden Sekunden sind beide Richtungen verfügbar. Je Strategie maximal eine Position über alle drei Märkte. Bei gleichzeitigen Signalen gilt die feste Reihenfolge BTC, ETH, SOL.
+
+| Bot | Regel für Long, für Short spiegelbildlich |
+|---|---|
+| S1 Orderflow | Fünf Sekunden Kaufüberschuss über 45 % des Volumens, drei Sekunden Orderbuchübergewicht über 30 % und Kursanstieg über 2 Basispunkte. |
+| S2 Liquidity Sweep | In fünf Sekunden das Tief der vorigen 296 Sekunden um mehr als 5 Basispunkte unterschreiten, darüber zurückkehren und positiven Netto-Kaufdruck zeigen. |
+| S3 Momentum | Ausbruch über das vorherige 291-Sekunden-Hoch um mehr als 3 Basispunkte bei positivem Kaufdruck und mehr als doppeltem Medianvolumen der 29 vorherigen Zehnsekundenblöcke. |
+
+Signaltreffer zählen auch Wiederholungen und Treffer während offener Positionen. Verworfene Einstiege zählen reservierte Signale, die im nächsten Sekundenstand scheitern.
+
+## Ausführung und Schutzregeln
+
+- Entscheidung zum Sekundenschluss und Simulation am nächsten Sekundenstand. Gewichteter Preis aus maximal fünf Stufen. Zusätzliche Slippage 2 Basispunkte und Gebühr 5 Basispunkte je Seite als Modellannahmen. Spread und Slippage stecken im Preis. Offene Ergebnisse berücksichtigen geschätzte Ausstiegskosten, die Kostenzeilen nur ausgeführte Seiten. Kein Modell der eigenen Marktwirkung nach der Ausführung.
+- Höchstens 4 Basispunkte Spread beim Einstieg. Positionsgröße auf Lots abgerundet. Risikoziel 0,25 % inklusive geschätzter Kosten, maximal einfacher Kontowert als Nominal. Stop 0,30 %, Ziel 0,60 % des Einstiegskurses. Nach spätestens 300 Sekunden Ausstieg bei intakten Daten. 30 Sekunden Pause. Ab 2 % Tagesverlust inklusive offener Bewertung erfolgt ein Ausstiegssignal und bis zum nächsten UTC-Tag kein neuer Einstieg. Lücken, Sprünge und Verzögerungen können die Verlustziele überschreiten. Intrasekundenbewegungen bleiben unsichtbar.
+- Keine Einstiege ab 310 Sekunden vor Funding. Vorgezogene Termine lösen einen vorzeitigen Ausstieg oder einen Datenstopp aus. Funding bleibt für vollständig beobachtete Positionen null. Prognosen werden nie als Zahlung gebucht. Bei unklarer Abrechnung, unzureichender Ausstiegstiefe oder Datenfehlern stoppt das Programm und bewahrt die letzte gültige Bewertung.
+- Die KI ist eine laufend trainierte logistische Regression je Bot. Sie schätzt bei der Eröffnung anhand von Orderbuch, Taker-Fluss und Spread die Wahrscheinlichkeit eines positiven Nettoabschlusses. Erst nach Abschluss erfolgt die Aktualisierung. Der Brier-Wert misst den mittleren quadratischen Prognosefehler gegenüber einer geglätteten historischen Trefferquote. Kleinere Werte sind besser. Die KI verändert keine Order und kein Limit.
+
+## Auswertung
+
+Zuerst mindestens 500 Abschlüsse je Variante und mehrere Marktphasen sammeln. Danach auf späteren, getrennten Zeiträumen mit eingefrorenen Regeln prüfen. Nettoergebnis, Kostenanteil, maximalen Drawdown und Ergebnis ohne die besten Trades vergleichen. Ein guter Brier-Wert allein sagt nichts über die Höhe der Gewinne oder Verluste aus. Es gibt keine automatische Handelsfreigabe.
