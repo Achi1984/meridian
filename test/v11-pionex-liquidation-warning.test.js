@@ -46,7 +46,7 @@ test('neutral notifications retain their triggering lower or upper limit', () =>
 test('private panel clears prices and bot identity on lock or missing snapshot', () => {
   function element() {
     return {
-      children: [], textContent: '', setAttribute() {}, remove() {},
+      children: [], textContent: '', setAttribute(key, value) { this[key] = value; }, remove() {},
       append(...nodes) { this.children.push(...nodes); },
       prepend(node) { this.children.unshift(node); },
       replaceChildren(...nodes) { this.children = nodes; }
@@ -56,10 +56,15 @@ test('private panel clears prices and bot identity on lock or missing snapshot',
   const parent = element();
   const panel = mountPionexLiquidationWarning(doc, parent, () => now);
   try {
+    assert.equal(parent.children[0]['data-tone'], 'warn');
+    panel.update(monitor);
+    assert.equal(parent.children[0]['data-tone'], 'quiet');
     panel.update({...monitor, alerts: [row], status: 'ALERT'});
+    assert.equal(parent.children[0]['data-tone'], 'danger');
     assert.match(JSON.stringify(parent), /45000|45.000/);
     assert.match(JSON.stringify(parent), /000001/);
     panel.update(null);
+    assert.equal(parent.children[0]['data-tone'], 'warn');
     const rendered = JSON.stringify(parent);
     assert.match(rendered, /unvollständig/);
     assert.doesNotMatch(rendered, /45000|45.000|000001|BTC_USDT_PERP|Liquidationswarnung ·/);

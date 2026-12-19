@@ -80,6 +80,7 @@ export function mountPionexLiquidationWarning(doc, parent, now = Date.now) {
   function update(monitor) {
     clearTimeout(timer);
     const notice = liquidationNotice(monitor, now());
+    section.setAttribute('data-tone', notice.alerts.length ? 'danger' : notice.title === 'Liquidationsüberwachung unvollständig' ? 'warn' : 'quiet');
     const heading = doc.createElement('strong');
     heading.textContent = notice.title;
     heading.setAttribute('role', notice.alerts.length ? 'alert' : 'status');
