@@ -91,6 +91,20 @@ export async function assessPionexLiquidation(snapshot, {fetchImpl = fetch, now 
   let unknownCount = Math.max(0, (feed?.apiRows ?? 0) - bots.length) +
     (snapshot?.futuresPositionOmittedCount ?? 0);
 
+  // One primary reason per unassessed row. No order IDs or raw venue data.
+  const unknownReasons = {};
+  function record(reason, count = 1) {
+    if (Number.isSafeInteger(count) && count > 0)
+      unknownReasons[reason] = (unknownReasons[reason] ?? 0) + count;
+  }
+  const omitted = Math.max(0, (feed?.apiRows ?? 0) - bots.length);
+  const scope = feed?.supportedScope;
+  const lite = scope?.exclusionsVerified === true && Number.isSafeInteger(scope.excludedRows) &&
+    scope.excludedRows >= 0 && scope.excludedRows <= omitted ? scope.excludedRows : 0;
+  record('FUTURES_LITE', lite);
+  record('BOT_OMITTED', omitted - lite);
+  record('POSITION_OMITTED', snapshot?.futuresPositionOmittedCount ?? 0);
+
   function assess(row, kind, id, mark) {
     const bounds = boundaries(row);
     let known = 0, nearest = null;
@@ -111,7 +125,16 @@ export async function assessPionexLiquidation(snapshot, {fetchImpl = fetch, now 
     if (known === bounds.length) {
       checkedCount++;
       assessedKeys.push(kind + ':' + id);
-    } else unknownCount++;
+    } else {
+      unknownCount++;
+      const current = kind === 'bot' ? botFresh : positionsFresh;
+      if (!current) record('TIME');
+      else if (!id) record('IDENTITY');
+      else if (!positive(mark)) record(kind === 'bot' ? 'BOT_MARK' : 'POSITION_MARK');
+      else if (!['LONG','SHORT','NEUTRAL'].includes(row.side)) record('SIDE');
+      else if (bounds.some(([, value]) => !value)) record('BOUNDARY');
+      else record('DISTANCE');
+    }
   }
 
   const accountFresh = fresh(snapshot?.snapshotAt, checked);
@@ -139,5 +162,5 @@ export async function assessPionexLiquidation(snapshot, {fetchImpl = fetch, now 
   const status = alerts.length ? (coverageComplete ? 'ALERT' : 'ALERT_PARTIAL')
     : (coverageComplete ? 'OK' : 'PARTIAL');
   return {checkedAt: new Date(checked).toISOString(), status, thresholdPct: THRESHOLD,
-    coverageComplete, alerts, assessedKeys, checkedCount, unknownCount};
+    coverageComplete, alerts, assessedKeys, checkedCount, unknownCount, unknownReasons};
 }
