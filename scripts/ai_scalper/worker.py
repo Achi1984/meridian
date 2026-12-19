@@ -7,6 +7,7 @@ import time
 from pathlib import Path
 
 from service import Ledger, serve
+from status_api import status_server
 
 # Reserve before use. Application guard, not a provider billing cap.
 LIMIT = 4_000_000_000
@@ -127,6 +128,7 @@ if __name__ == "__main__":
         os.setuid(10001)
     db = Ledger(path, init=first)
     try:
-        asyncio.run(run(db))
+        with status_server(path):
+            asyncio.run(run(db))
     finally:
         db.close()

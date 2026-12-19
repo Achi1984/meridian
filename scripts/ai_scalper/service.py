@@ -9,7 +9,7 @@ import sqlite3
 from contextlib import aclosing
 from pathlib import Path
 
-from engine import SYMS, Arena
+from engine import SYMS, Arena, fill
 from runner import batches, save
 
 
@@ -144,8 +144,14 @@ class Ledger:
     def publish(self, error=None):
         data = self.arena.report("paper")
         data["gaps"] = self.gaps
+        data["window"] = len(self.arena.history["BTC"])
         for b in data["bots"]:
             b["valid"] = b["shadow"]["count"]
+            # Bot.report() returns a copy. Mark only the exported copy, using
+            # the same executable side, depth and slippage as open_pnl.
+            if pos := b["position"]:
+                book = self.arena.history[pos["symbol"]][-1]
+                pos["mark"] = fill(book, -pos["d"], pos["qty"])[0]
             if error:
                 b["state"] = "Datenstopp"
         if error:
