@@ -1,0 +1,127 @@
+{
+  "asOf": "2026-12-19T04:09:39Z",
+  "ok": true,
+  "alarms": [],
+  "notes": [],
+  "positions": [
+    {
+      "symbol": "SOL/USDT",
+      "side": "short",
+      "agent": "D2",
+      "stop": 64.9
+    },
+    {
+      "symbol": "DOGE/USDT",
+      "side": "short",
+      "agent": "D2",
+      "stop": 0.05187
+    },
+    {
+      "symbol": "XRP/USDT",
+      "side": "short",
+      "agent": "D2",
+      "stop": 0.8325
+    },
+    {
+      "symbol": "BTC/USDC",
+      "side": "short",
+      "agent": "MT",
+      "stop": null
+    },
+    {
+      "symbol": "ETH/USDC",
+      "side": "short",
+      "agent": "MT",
+      "stop": null
+    },
+    {
+      "symbol": "XAUT/USDT",
+      "side": "short",
+      "agent": "MT",
+      "stop": null
+    },
+    {
+      "symbol": "XAG/USDT",
+      "side": "short",
+      "agent": "MT",
+      "stop": null
+    },
+    {
+      "symbol": "CL/USDT",
+      "side": "long",
+      "agent": "MT",
+      "stop": null
+    },
+    {
+      "symbol": "SPY/USDT",
+      "side": "short",
+      "agent": "MT",
+      "stop": null
+    },
+    {
+      "symbol": "QQQ/USDT",
+      "side": "short",
+      "agent": "MT",
+      "stop": null
+    }
+  ],
+  "mt": {
+    "tableDate": "2026-12-17",
+    "rows": [
+      {
+        "market": "BTC",
+        "instrument": "BTC/USDC",
+        "targetUsd": -682,
+        "actualUsd": -704
+      },
+      {
+        "market": "ETH",
+        "instrument": "ETH/USDC",
+        "targetUsd": -682,
+        "actualUsd": -709
+      },
+      {
+        "market": "SOL",
+        "instrument": "SOL/USDC",
+        "targetUsd": -640,
+        "actualUsd": 0
+      },
+      {
+        "market": "Gold",
+        "instrument": "XAUT/USDT",
+        "targetUsd": -1736,
+        "actualUsd": -1719
+      },
+      {
+        "market": "Silber",
+        "instrument": "XAG/USDT",
+        "targetUsd": -956,
+        "actualUsd": -950
+      },
+      {
+        "market": "Öl",
+        "instrument": "CL/USDT",
+        "targetUsd": 332,
+        "actualUsd": 332
+      },
+      {
+        "market": "S&P 500",
+        "instrument": "SPY/USDT",
+        "targetUsd": -698,
+        "actualUsd": -708
+      },
+      {
+        "market": "Nasdaq 100",
+        "instrument": "QQQ/USDT",
+        "targetUsd": -454,
+        "actualUsd": -462
+      },
+      {
+        "market": "Südkorea",
+        "instrument": "EWY/USDT",
+        "targetUsd": -236,
+        "actualUsd": 0
+      }
+    ]
+  }
+}
