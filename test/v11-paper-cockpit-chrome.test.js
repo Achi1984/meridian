@@ -879,8 +879,8 @@ test('early Strategies navigation remains active when its module bootstrap initi
   }finally{await hosted.close();}
 });
 
-test('Command shows only total equity while Strategies can retry a failed bootstrap',async()=>{
-  const name='Command shows only total equity while Strategies can retry a failed bootstrap';
+test('Command shows total equity, daily summary and paper scalpers while Strategies can retry a failed bootstrap',async()=>{
+  const name='Command shows total equity, daily summary and paper scalpers while Strategies can retry a failed bootstrap';
   if(typeof WebSocket!=='function'){
     const child=runFlaggedBrowserTest(name,60000);
     assert.equal(child.status,0,child.stdout+child.stderr);
@@ -917,7 +917,7 @@ test('Command shows only total equity while Strategies can retry a failed bootst
         assert.fail(predicate);
       };
       await wait("!!document.querySelector('#view-command .account-total')");
-      assert.deepEqual(await evaluate("Array.from(document.querySelector('#view-command').children).filter(x=>x.getClientRects().length).map(x=>x.className)"),['card account-total','card meridian-today']);
+      assert.deepEqual(await evaluate("Array.from(document.querySelector('#view-command').children).filter(x=>x.getClientRects().length).map(x=>x.className)"),['card account-total','card meridian-today','scalper-accounts']);
       assert.equal(await evaluate("document.querySelector('.account-total .portfolio-value').textContent"),'—');
       assert.match(await evaluate("document.querySelector('.account-total p').textContent"),/Pionex.*Ledger.*OKX/);
       await evaluate("document.querySelector('[data-v=strategies]').click();true");
