@@ -25,9 +25,31 @@ class ListingForwardTests(unittest.TestCase):
         self.assertAlmostEqual(t["netPctAccount"], 100 * (0.31 * L.FRAC - L.FRAC * L.COST + 0.001 * L.FRAC), places=4)
         self.assertNotIn("error", t)
 
-    def test_gap_does_not_shift_days(self):
-        t = run(bars(skip=(10, 31)))
-        self.assertEqual((t["status"], t["day"], t["gapDays"], t["fundingFinal"]), ("closed", 32, [10, 31], False))
+    def test_gap_is_not_a_late_profit_or_a_late_stop(self):
+        for skip, spike in [((10, 31), None), ((31,), 32), ((10,), 11)]:
+            t = run(bars(skip=skip, spike_from=spike), fund=0)
+            self.assertEqual((t["status"], t["gapDays"]), ("invalid", list(skip)))
+            self.assertNotIn("netPctAccount", t)
+            self.assertEqual(L.summarize([t])["closed"], 0)
+
+    def test_gap_after_stop_does_not_invalidate_trade(self):
+        t = run(bars(skip=(10,), spike_from=5), fund=0)
+        self.assertEqual((t["status"], t["day"], t["gapDays"]), ("stopped", 5, []))
+
+    def test_stale_data_is_not_proof_of_delisting(self):
+        self.assertEqual(run(bars()[:8], fund=0)["status"], "invalid")
+
+    def test_repair_recalculates_an_old_final_with_gap(self):
+        t = dict(symbol="X", listed="2027-01-01", status="closed", gapDays=[10],
+                 fundingFinal=True, netPctAccount=0.4764)
+        with mock.patch.object(L, "daily_dates", return_value=["x"]), \
+             mock.patch.object(L, "bars_for", side_effect=[bars(skip=(10,)), bars(spike_from=10)]), \
+             mock.patch.object(L, "funding", return_value=0):
+            L.update_trade(t, BASE + 50 * L.DAY)
+            self.assertNotIn("netPctAccount", t)
+            L.update_trade(t, BASE + 50 * L.DAY)
+            self.assertEqual((t["status"], t["day"]), ("stopped", 10))
+            self.assertAlmostEqual(t["netPctAccount"], -0.6036)
 
     def test_stop_and_missing_entry_day(self):
         t = run(bars(spike_from=5))
