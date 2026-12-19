@@ -37,3 +37,12 @@ test('failed reads, stale snapshots, future timestamps and explicit halts are ne
   for(const at of [t-6000,t+21000])assert.match(scalperHealth(v,false,at),/veraltet/);
   assert.match(scalperHealth(scalperSnapshot({...d,error:'Bad data'}),false,t),/Datenstopp/);
 });
+
+test('warmup reports missing samples only for a valid incomplete window',()=>{
+  const d=sample();
+  d.window=18;
+  assert.equal(scalperSnapshot(d).warmup,null);
+  d.bots[0].state='Vorlauf';
+  assert.equal(scalperSnapshot(d).warmup,283);
+  for(const window of [301,302,-1,null,1.2])assert.equal(scalperSnapshot({...d,window}).warmup,null);
+});

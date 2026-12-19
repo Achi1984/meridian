@@ -42,7 +42,7 @@ export function briefLine(line) {
 }
 const MAX_LINES = 2;
 const stampText = ms => typeof ms === 'number' && ms > 1e12 ?
-  'Stand ' + new Date(ms).toLocaleString('de-AT', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'}) : '';
+  'Stand ' + new Date(ms).toLocaleString('de-AT', {timeZone:'Europe/Vienna', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'}) + ' Wien' : '';
 
 // Pure: turns status tuples into the card model. results: [[label, [tone, badge, head, stamp, lines]]]
 export function todayModel(results) {
@@ -55,10 +55,17 @@ export function todayModel(results) {
   const watchdog = results.find(([label]) => label === 'Wächter')?.[1];
   const alarms = watchdog && watchdog[0] === 'warn' && watchdog[1] === 'Alarm' ? (watchdog[4] || []).slice(0, 3) : [];
   const problems = rows.filter(r => r.tone === 'warn').length;
-  const tone = alarms.length || problems ? 'warn' : rows.every(r => r.tone === 'on') ? 'on' : 'unknown';
-  const headline = alarms.length ? 'Wächter meldet Alarm' : problems ? problems + ' Punkt(e) prüfen' :
+  const stopped = rows.filter(r => r.tone === 'off').length;
+  const missing = results.filter(([,status]) => status[0] === 'unknown').map(([label]) => label);
+  const empty = missing.length === results.length;
+  const tone = alarms.length || problems ? 'warn' : stopped ? 'off' :
+    empty || missing.length || !rows.length ? 'unknown' : 'on';
+  const headline = alarms.length ? 'Wächter meldet Alarm' : problems ?
+    (problems === 1 ? '1 Hinweis' : problems + ' Hinweise') :
+    stopped ? stopped + ' inaktiv' : empty ? 'Keine Laufdaten verfügbar' :
     tone === 'on' ? 'Alles planmäßig' : 'Teilweise ohne Daten';
-  return {tone, headline, alarms, rows};
+  return {tone, headline, alarms, rows, missing, empty};
+
 }
 
 function render(card, model) {
@@ -66,6 +73,8 @@ function render(card, model) {
   const head = card.querySelector('[data-today-head]');
   head.textContent = model.headline;
   const list = card.querySelector('[data-today-rows]');
+  const expanded = new Set([...list.querySelectorAll('[aria-expanded="true"]')].map(b=>b.dataset.label));
+  const focused = list.contains(document.activeElement) ? document.activeElement.dataset.label : null;
   list.replaceChildren();
   for (const text of model.alarms) {
     const p = document.createElement('p');
@@ -73,7 +82,14 @@ function render(card, model) {
     p.textContent = '⚠ ' + text;
     list.append(p);
   }
+  if (model.missing.length) {
+    const note = document.createElement('p');
+    note.className = 'today-missing';
+    note.textContent = 'Ohne Daten · ' + model.missing.join(' · ');
+    list.append(note);
+  }
   for (const r of model.rows) {
+    if (r.tone === 'unknown' && !r.lines.length && !r.stamp) continue;
     // One compact line per strategy (dot · name · key fact); details fold out on tap.
     // div + button, not <details>: other Strategien modules react to details elements in the view.
     const row = document.createElement('div');
@@ -82,7 +98,7 @@ function render(card, model) {
     const sum = document.createElement('button');
     sum.type = 'button';
     sum.className = 'today-sum';
-    sum.setAttribute('aria-expanded', 'false');
+    sum.dataset.label = r.label;
     const dot = document.createElement('i');
     dot.dataset.tone = r.tone;
     dot.setAttribute('aria-label', r.badge);
@@ -93,7 +109,10 @@ function render(card, model) {
     appendColoured(t, (r.tone === 'on' ? '' : r.badge + ' · ') + (r.text || ''));
     sum.append(dot, b, t);
     const more = document.createElement('div');
-    more.hidden = true;
+    const hasDetails = Boolean(r.stamp || r.lines.length);
+    more.hidden = !hasDetails || !expanded.has(r.label);
+    if (hasDetails) sum.setAttribute('aria-expanded', String(!more.hidden));
+    else sum.disabled = true;
     for (const line of r.lines) {
       const p = document.createElement('p');
       appendColoured(p, line);
@@ -112,6 +131,7 @@ function render(card, model) {
     });
     row.append(sum, more);
     list.append(row);
+    if (focused === r.label) sum.focus({preventScroll:true});
   }
 }
 
@@ -150,7 +170,15 @@ if (typeof document !== 'undefined') {
   // Styles live here, not in index.html: test fixtures pin index.html line numbers.
   const style = document.createElement('style');
   style.textContent = '#paper-status-panel>summary output span{transform:none}' +
+    '@media(max-width:899px){#app #view-command.accounts-only:not([hidden]){display:flex;flex-direction:column;min-width:0}}' +
     '#app #view-command.accounts-only>#meridian-today{display:block;order:1}' +
+    '#app #view-command.accounts-only>#meridian-today:is([data-tone=warn],[data-tone=off]){order:0}' +
+    '.meridian-today .today-missing{color:var(--reading-muted,#afc1d4);line-height:1.55}' +
+    '.meridian-today[data-tone=off] [data-today-head]{color:#ff909d}' +
+    '.meridian-today .today-sum:disabled{cursor:default}' +
+    '.meridian-today .today-sum strong:after{float:right;margin-right:.65rem;color:#9bc9ff}' +
+    '.meridian-today .today-sum[aria-expanded=false] strong:after{content:"+"}' +
+    '.meridian-today .today-sum[aria-expanded=true] strong:after{content:"−"}' +
     '.meridian-today[data-tone=warn]{border-color:var(--reading-alert,#ffcc85)}' +
     '.meridian-today [data-today-head]{font-weight:600}' +
     '.meridian-today[data-tone=warn] [data-today-head],.meridian-today .today-alarm{color:var(--reading-alert,#ffcc85)}' +
@@ -197,5 +225,5 @@ if (typeof document !== 'undefined') {
     'Nur Demo und Paper · Details unter Bots → Fokusstrategien · Laufstatus');
   // Strategien: aktive Demo-Strategien zuerst, vor den älteren Paper-Bots.
   mount('view-strategies', document.getElementById('strategy-load-status'), 'meridian-today-strategies',
-    'Aktive Demo-Strategien · ältere Paper-Bots folgen darunter, veraltete Meldungen im Strategiearchiv');
+    'Demo-Strategien · ältere Paper-Bots folgen darunter, veraltete Meldungen im Strategiearchiv');
 }

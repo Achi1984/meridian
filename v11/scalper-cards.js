@@ -36,7 +36,9 @@ export function scalperSnapshot(data) {
     } else check(Math.abs(b.open_pnl)<.00001);
     return {...b,balance,net};
   });
-  return {bots,asof:data.asof,gaps:data.gaps,halted:!!data.error||bots.some(b=>b.state==='Datenstopp'),
+  const warmup=bots.some(b=>b.state==='Vorlauf')&&count(data.window)&&data.window<301
+    ?301-data.window:null;
+  return {bots,warmup,asof:data.asof,gaps:data.gaps,halted:!!data.error||bots.some(b=>b.state==='Datenstopp'),
     open:bots.filter(b=>b.position).length,net:bots.reduce((sum,b)=>sum+b.net,0)};
 }
 
@@ -55,9 +57,9 @@ section{--dim:#a1b3ca;--edge:#28394f;--blue:#8dc5ff;--green:#57e4b7;--red:#ff909
 color:#edf4ff;font:500 13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
 font-variant-numeric:tabular-nums;background:linear-gradient(154deg,#15253b,#0d1624 52%);
 border:1px solid var(--edge);border-radius:20px;padding:14px;overflow-wrap:anywhere}
-header,.pair,.row,.title,.meta,.line,.tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-header,.pair,.row,.meta,.line{justify-content:space-between}
-header{margin-bottom:10px}
+header,.pair,.row,.title,.meta,.line,.tools,footer{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+header,.pair,.row,.meta,.line,footer{justify-content:space-between}
+header{margin-bottom:6px}
 h2,h3,p{margin:0}h2{font-size:19px;letter-spacing:-.4px}h3{font-size:14px}
 .badge,.code,.side{font-size:11px;font-weight:750;letter-spacing:.5px;color:var(--blue);background:#193758;border-radius:6px;padding:3px 6px}
 .tools{margin-left:auto}
@@ -65,36 +67,40 @@ h2,h3,p{margin:0}h2{font-size:19px;letter-spacing:-.4px}h3{font-size:14px}
 .health:before{content:'';display:inline-block;width:7px;height:7px;border-radius:100%;margin-right:5px;background:currentColor}
 .warn,.stale .health{color:var(--amber)}
 button,summary{cursor:pointer;color:var(--blue);font:inherit}
-button{color:#c3d6ed;background:#192a40;border:1px solid #334963;border-radius:10px;font-size:12px;padding:8px 11px}
+button{min-height:44px;min-width:44px;color:#c3d6ed;background:#192a40;border:1px solid #334963;border-radius:10px;font-size:12px;padding:8px 11px}
 button:disabled{opacity:.6;cursor:progress}button:focus-visible,summary:focus-visible{outline:2px solid #90c6ff;outline-offset:3px}
 .meta,footer,small,.muted,summary{font-size:12px;color:var(--dim)}
 .meta{margin-bottom:10px}.meta strong{font-size:14px}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-article{min-width:0;background:#111d2d;border:1px solid var(--edge);border-radius:14px;padding:11px}
+article{align-self:start;min-width:0;background:#111d2d;border:1px solid var(--edge);border-radius:14px;padding:0}
 article.active{border-color:#446890;background:linear-gradient(155deg,#192e48,#101d2e 80%)}
-.pair{margin:12px 0;align-items:flex-end}.pair div:last-child{text-align:right;margin-left:auto}
-.pair b{display:block;font-size:17px;font-weight:680;letter-spacing:-.4px}
-.pair div:first-child b{font-size:21px}
-.row{margin-top:4px}.line{margin-bottom:6px}
+.pair{margin:7px 0;align-items:flex-end}.pair span:last-child{text-align:right;margin-left:auto}
+.pair b{display:block;font-size:18px;font-weight:680;letter-spacing:-.4px}
+.pair span:first-child b{font-size:21px}
+.row{margin-top:5px}.line{min-height:22px}
 .up{color:var(--green)}.down{color:var(--red)}
 .side{background:#0b1522}
-.position{margin-top:10px;padding-top:10px;border-top:1px solid var(--edge)}
-summary{color:var(--blue);padding:11px 0 2px}
-details[open] summary{margin-bottom:6px}
+summary{display:block;list-style:none;padding:10px 12px;color:inherit;border-radius:14px}
+summary::-webkit-details-marker{display:none}
+summary .title:after{content:'';margin:0 4px 3px auto;width:7px;height:7px;border:solid var(--blue);border-width:0 2px 2px 0;transform:rotate(45deg)}
+details[open] .title:after{transform:rotate(225deg);margin-bottom:-4px}
+.breakdown{padding:0 12px 12px}
+.breakdown>div{border-top:1px solid var(--edge);margin-top:7px;padding-top:5px}
+.breakdown p{font-size:12px;color:var(--dim);margin-top:6px}
 footer{padding-top:10px}
+.meta{border-top:1px solid var(--edge);padding-top:9px}
+.meta b{font-size:16px;color:#edf4ff}
+.meta strong{font-size:16px}
 .stale article{background:#121c29;border-color:#374251}
-.stale .meta{color:var(--amber)}
+.stale .meta,.stale footer{color:var(--amber)}
 [hidden]{display:none!important}
-@container(max-width:680px){
-  .grid{grid-template-columns:minmax(0,1fr)}article{padding:12px}
-  .pair{margin:8px 0}.pair b{font-size:20px}.pair div:first-child b{font-size:23px}
-  .numbers,.quotes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 16px}
-  .numbers .row:first-child,.quotes .row:first-child{grid-column:1/-1}
-  .numbers .row,.quotes .row{flex-wrap:wrap}
-}
-@container(max-width:383px){
-  section{padding:10px}.numbers,.quotes{display:block}
-  h2{font-size:17px}.tools{margin-left:0;width:100%;justify-content:space-between}
+@container(max-width:710px){.grid{grid-template-columns:minmax(0,1fr)}}
+@container(max-width:440px){
+  section{padding:10px}h2{font-size:17px}
+  .tools{flex:auto;justify-content:space-between}
+  .meta strong,.meta b{font-size:14px}
+  summary{padding:9px 10px}
+  .pair{margin:4px 0}.pair span:first-child b{font-size:19px}
 }
 `;
 
@@ -113,29 +119,33 @@ function row(root,label) {
 }
 
 function createCard(id,grid) {
-  const card=el('article'),title=el('div','','title');
-  title.append(el('span',id,'code'),el('h3',names[id]));
-  const pair=el('div','','pair'), equity=el('b'), net=el('b');
+  const card=el('article'),title=el('span','','title');
+  title.append(el('span',id,'code'),el('b',names[id]));
+  const pair=el('span','','pair'),equity=el('b'),net=el('b');
   for(const [label,value] of [['Kontowert',equity],['Netto-PnL',net]]){
-    const block=el('div');block.append(el('small',label),value);pair.append(block);
+    const block=el('span');block.append(el('small',label),value);pair.append(block);
   }
-  const numbers=el('div','','numbers');
-  const balance=row(numbers,'Saldo'),closed=row(numbers,'Realisiert'),open=row(numbers,'Offen');
-  const pos=el('div','','position'),top=el('div','','line'),side=el('span'),age=el('small');
-  top.append(side,age);
-  const quotes=el('div','','quotes'),qty=row(quotes,'Menge'),entry=row(quotes,'Einstieg'),
-    mark=row(quotes,'Ausstieg¹'),stop=row(quotes,'Stopp'),tp=row(quotes,'Ziel');
-  pos.append(top,quotes);
-  const details=el('details');
-  details.append(el('summary','Bilanz & Kosten'));
-  const wins=row(details,'Gewinne / Trades'),valid=row(details,'Verwertbare Trades'),dd=row(details,'Max. Rückgang'),
-    fees=row(details,'Gebühren'),spread=row(details,'Spread'),slip=row(details,'Slippage'),funding=row(details,'Funding');
-  card.append(title,pair,numbers,pos,details);grid.append(card);
+  const top=el('span','','line'),side=el('span'),age=el('small'),floating=el('b');
+  top.append(side,age,floating);
+  const details=el('details'),trigger=el('summary'),body=el('div','','breakdown');
+  trigger.append(title,pair,top);
+  const numbers=el('div'),quotes=el('div'),stats=el('div');
+  const balance=row(numbers,'Saldo'),closed=row(numbers,'Realisiert'),open=row(numbers,'Offener PnL');
+  const qty=row(quotes,'Menge'),entry=row(quotes,'Einstieg'),mark=row(quotes,'Simulierter Ausstieg'),
+    stop=row(quotes,'Stopp'),tp=row(quotes,'Ziel');
+  quotes.append(el('p','Ausstieg zum Datenstand inklusive Slippage.'));
+  const wins=row(stats,'Gewinne / Trades'),valid=row(stats,'Verwertbare Trades'),dd=row(stats,'Max. Rückgang'),
+    fees=row(stats,'Gebühren'),spread=row(stats,'Spread'),slip=row(stats,'Slippage'),funding=row(stats,'Funding');
+  body.append(quotes,numbers,stats,el('p','Kontowert = Saldo + offener PnL. Kosten sind bereits enthalten.'));
+  details.append(trigger,body);card.append(details);grid.append(card);
   return (b,asof)=>{
     equity.textContent=show(b.equity);net.textContent=signed(b.net);net.className=tone(b.net);
     balance(show(b.balance));closed(signed(b.realized),tone(b.realized));open(signed(b.open_pnl),tone(b.open_pnl));
     const p=b.position;
-    card.classList.toggle('active',!!p);quotes.hidden=!p;
+    card.classList.toggle('active',!!p);quotes.hidden=floating.hidden=!p;
+    age.className='';
+    floating.textContent='Offen '+signed(b.open_pnl);
+    floating.className=tone(b.open_pnl);
     if(p){
       const seconds=asof-p.ts;
       side.className='side '+(p.side==='long'?'up':'down');
@@ -147,7 +157,7 @@ function createCard(id,grid) {
       side.className='muted';side.textContent='Kein Trade offen';
       age.textContent=b.state;age.className=/stopp|limit/i.test(b.state)?'warn':'';
     }
-    wins(b.wins+' / '+b.trades);valid(b.valid+' / 500');dd(show(b.drawdown)+' %');
+    wins(b.wins+' / '+b.trades);valid(String(b.valid));dd(show(b.drawdown)+' %');
     fees(fine.format(b.fees));spread(fine.format(b.spread));slip(fine.format(b.slippage));funding(fine.format(b.funding));
   };
 }
@@ -159,13 +169,19 @@ export function mountScalpers(container,readStatus) {
   section.setAttribute('aria-label','AI Scalper · Paperkonten');
   const head=el('header'),title=el('div','','title'),tools=el('div','','tools'),health=el('span','','health');
   health.setAttribute('role','status');
-  const button=el('button','Aktualisieren');button.type='button';
+  const button=el('button');button.type='button';
+  button.setAttribute('aria-label','Aktualisieren');button.title='Aktualisieren';
+  const ns='http://www.w3.org/2000/svg',icon=document.createElementNS(ns,'svg'),path=document.createElementNS(ns,'path');
+  icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('width','19');icon.setAttribute('height','19');
+  icon.setAttribute('aria-hidden','true');icon.style.display='block';
+  path.setAttribute('fill','none');path.setAttribute('stroke','currentColor');path.setAttribute('stroke-width','2');
+  path.setAttribute('d','M20 5v6h-6 M20 11a8 8 0 1 0-1 5');icon.append(path);button.append(icon);
   title.append(el('h2','AI Scalper'),el('span','PAPER','badge'));
   tools.append(health,button);head.append(title,tools);
-  const meta=el('div','','meta'),summary=el('span'),total=el('strong'),when=el('span');
-  meta.append(summary,total,when);
+  const meta=el('div','','meta'),summary=el('b'),total=el('strong'),when=el('span'),gapsInfo=el('span'),progress=el('span');
+  meta.append(summary,total);
   const grid=el('div','','grid'),footer=el('footer'),cards=ids.map(id=>createCard(id,grid));
-  section.append(head,meta,grid,footer);root.append(el('style',css),section);container.append(host);
+  footer.append(when,gapsInfo,progress);section.append(head,meta,grid,footer);root.append(el('style',css),section);container.append(host);
   let view=null,failed=false,busy=false,disposed=false,visible=false;
   function paint() {
     const label=scalperHealth(view,failed),stale=label!=='Aktuell';
@@ -175,11 +191,13 @@ export function mountScalpers(container,readStatus) {
     if(!view)return;
     const {open,net,asof,gaps}=view;
     when.textContent=stamp.format(asof*1000)+' Wien';
+    gapsInfo.textContent=gaps+' Datenlücke'+(gaps===1?'':'n')+' bisher';
+    gapsInfo.className=gaps?'warn':'';
+    progress.hidden=!view.warmup;
+    progress.textContent=view.warmup?'Vorlauf · noch '+view.warmup+' Messpunkte':'';
     summary.textContent=show(view.bots.reduce((sum,b)=>sum+b.equity,0))+' USDT · '+open+' offen';
     total.textContent='Gesamt-PnL '+signed(net);total.className=tone(net);
     cards.forEach((draw,i)=>draw(view.bots[i],asof));
-    footer.textContent=(open?'¹ Simulierter Ausstiegskurs inkl. Slippage zum Datenstand. ':'')+
-      'Kontowert = Saldo + offener PnL. Kosten bereits enthalten. '+gaps+' Datenlücke'+(gaps===1?'':'n')+'.';
   }
   async function refresh(){
     if(disposed||document.hidden||!visible||!host.isConnected)return;
@@ -218,7 +236,8 @@ export function connectScalpers(doc,access){
   panel.className='scalper-accounts';
   panel.style.display='block'; // Also visible in the compact accounts-only layout.
   panel.style.minWidth='0';
-  panel.style.marginBlock='12px';
+  panel.style.marginBlock='8px';
+  panel.style.order='0';
   let destroy,controller;
   function place(){
     const anchor=doc.getElementById(!bots.hidden?'bots-heading':'command-portfolio');
