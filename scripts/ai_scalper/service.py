@@ -9,7 +9,7 @@ import sqlite3
 from contextlib import aclosing
 from pathlib import Path
 
-from engine import SYMS, Arena, fill
+from engine import SYMS, Arena, InsufficientDepth, fill
 from runner import batches, save
 
 
@@ -168,15 +168,26 @@ async def serve(db, limit=0):
     from feed import FeedError
 
     attempts = done = 0
+    thin = False
     while True:
         try:
             async with aclosing(batches()) as stream:
                 async for group in stream:
-                    db.tick(group)
+                    try:
+                        db.tick(group)
+                    except InsufficientDepth:
+                        # Ledger.tick restored the last complete second. Keep
+                        # the stream, and use normal gap handling on recovery.
+                        if not thin:
+                            db.publish("depth")
+                            logging.getLogger(__name__).warning("incomplete exit depth")
+                        thin = True
+                        continue
                     done += 1
                     attempts = 0
-                    if done % 5 == 1 or done == limit:
+                    if thin or done % 5 == 1 or done == limit:
                         db.publish()
+                    thin = False
                     if limit and done >= limit:
                         return
         except (FeedError, WebSocketException, OSError, TimeoutError) as exc:

@@ -41,6 +41,10 @@ def validate(e):
         raise ValueError("crossed")
 
 
+class InsufficientDepth(ValueError):
+    """The recorded book cannot fill the whole simulated order."""
+
+
 def fill(e, side, qty):
     levels = e["asks" if side == 1 else "bids"]
     left, amount = qty, 0.0
@@ -49,7 +53,7 @@ def fill(e, side, qty):
         amount += size * p
         left -= size
     if left > qty * 1e-10:
-        raise ValueError("depth")
+        raise InsufficientDepth("depth")
     price = amount / qty * (1 + side * SLIP)
     spread = abs(levels[0][0] - mid(e)) * qty
     slip = abs(price - levels[0][0]) * qty

@@ -83,6 +83,40 @@ class StorageTests(unittest.TestCase):
         self.assertEqual(self.db.snapshot(self.db.arena), before)
         self.assertEqual(self.db.arena.bots[0].model.n, 1)
 
+    def test_thin_exit_keeps_stream_and_recovers_once(self):
+        import asyncio
+        import json
+        from unittest.mock import patch
+
+        from service import serve
+
+        self.db.tick(batch(1))
+        self.db.arena.bots[0].pending = ("BTC", 1)
+        self.db.tick(batch(2))
+        status = self.path / "status.json"
+
+        async def books():
+            for ts in (3, 4):
+                thin = batch(ts)
+                for bid in thin[0]["bids"]:
+                    bid[1] = 0.00001
+                yield thin
+                halted = json.loads(status.read_text())
+                self.assertEqual((halted["asof"], halted["error"]), (2, "depth"))
+                self.assertIsNotNone(halted["bots"][0]["position"])
+                self.assertEqual(self.db.arena.log, [])
+            yield batch(5)
+            self.assertNotIn("error", json.loads(status.read_text()))
+            yield batch(6)
+
+        with patch("service.batches", return_value=books()) as stream, self.assertLogs("service"):
+            asyncio.run(serve(self.db, 2))
+            stream.assert_called_once()
+        self.restart()
+        self.assertEqual((self.db.gaps, self.db.arena.ts), (1, 6))
+        self.assertEqual([x["reason"] for x in self.db.arena.log], ["Datenlücke"])
+        self.assertEqual(self.db.arena.bots[0].model.n, 0)
+
     def test_feed_reconnect(self):
         import asyncio
         from unittest.mock import patch
