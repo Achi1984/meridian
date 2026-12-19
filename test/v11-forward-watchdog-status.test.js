@@ -173,3 +173,16 @@ test('cubrik ledger older than 36 h is shown as stale', async () => {
   assert.equal(cubrikDemoStatus(ledger(now - 30 * 3600000), now)[0], 'on');
   assert.deepEqual(cubrikDemoStatus(ledger(now - 40 * 3600000), now).slice(0, 2), ['warn', 'Stand veraltet']);
 });
+
+test('watchdog shows net crypto exposure; ledger shows distance from the best day', async () => {
+  const {watchdogStatus, cubrikDemoStatus} = await import('../v11/paper-status.js');
+  const now = Date.UTC(2026, 11, 19, 6);
+  const w = watchdogStatus({asOf: '2026-12-19T04:09:00Z', ok: true, alarms: [], notes: ['Hinweis'], positions: [],
+    exposure: {cryptoNetUsd: -14250, cryptoNetPctEquity: -14.1, byAgent: {D2: -12900, MT: -1350}}}, now);
+  assert.match(w[4][0], /^Krypto netto −14.250 USD \(−14,10 % vom Konto\) · D2 −12.900 USD · MT −1.350 USD$/);
+  assert.equal(w[4][1], 'Hinweis');
+  const c = cubrikDemoStatus({id: 'MERIDIAN-AURUM-CUBRIK-DEMO', account: 'demo', asOf: now - 3600000,
+    agents: [{key: 'mt-multi-asset', name: 'MT', trades: 0, realizedUsd: -32, openUsd: -42, status: 'aktiv'}],
+    history: [{date: '2026-12-18', agents: {'mt-multi-asset': 48}}, {date: '2026-12-19', agents: {'mt-multi-asset': -74}}]}, now);
+  assert.ok(c[4].some(l => /^Verlauf seit 18\.12\.: MT −122 USD vom Hoch \(18\.12\.\)$/.test(l)), c[4].join(' | '));
+});
