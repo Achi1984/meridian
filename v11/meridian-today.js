@@ -47,11 +47,15 @@ const stampText = ms => typeof ms === 'number' && ms > 1e12 ?
 // Pure: turns status tuples into the card model. results: [[label, [tone, badge, head, stamp, lines]]]
 export function todayModel(results) {
   const rows = results.map(([label, s]) => {
-    const all = s[4] || [];
+    const lines = s[4] || [];
+    // Show flagged markets before routine comparison rows in the two-line preview.
+    const all = label === 'MT-Demo' ? [...lines].sort((a,b) =>
+      Number(b.includes('⚠')) - Number(a.includes('⚠'))) : lines;
     return {label, tone: s[0], badge: s[1], text: s[2], stamp: stampText(s[3]),
       lines: all.slice(0, MAX_LINES).map(briefLine), hidden: Math.max(0, all.length - MAX_LINES)};
   })
-    .filter(r => !isQuiet(r));
+    .filter(r => !isQuiet(r))
+    .sort((a,b) => Number(['off','warn'].includes(b.tone)) - Number(['off','warn'].includes(a.tone)));
   const watchdog = results.find(([label]) => label === 'Wächter')?.[1];
   const alarms = watchdog && watchdog[0] === 'warn' && watchdog[1] === 'Alarm' ? (watchdog[4] || []).slice(0, 3) : [];
   const problems = rows.filter(r => r.tone === 'warn').length;

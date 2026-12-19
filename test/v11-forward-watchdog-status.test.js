@@ -190,3 +190,12 @@ test('watchdog shows net crypto exposure; ledger shows distance from the best da
     history: [{date: '2026-12-18', agents: {'mt-multi-asset': 48}}, {date: '2026-12-19', agents: {'mt-multi-asset': -74}}]}, now);
   assert.ok(c[4].some(l => /^Verlauf seit 18\.12\.: MT −122 USD vom Hoch \(18\.12\.\)$/.test(l)), c[4].join(' | '));
 });
+
+test('Today shows the deviating market before routine checks and keeps the original report intact',()=>{
+  const lines=['BTC: Ziel 700 USD','ETH: Ziel 800 USD','SOL: Ziel 500 USD · Ist 0 USD ⚠'];
+  const model=todayModel([['D2',['on','OK','x']],['MT-Demo',['warn','Abweichung','SOL',null,lines]]]);
+  assert.equal(model.rows[0].label,'MT-Demo');
+  assert.match(model.rows[0].lines[0],/^SOL/);
+  assert.equal(model.rows[0].hidden,1);
+  assert.match(lines[0],/^BTC/);
+});
