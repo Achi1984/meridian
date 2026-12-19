@@ -306,6 +306,20 @@ export function cubrikDemoStatus(r, now = Date.now()) {
     lines.unshift('Alle Agents gesamt ' + signedUsd(sumOf(r.agents)) + ' · ohne Full Risk ' +
       signedUsd(sumOf(r.agents.filter(a => a !== full))) + ' (Full Risk: ' + full.trades +
       (full.trades === 1 ? ' Trade)' : ' Trades)'));
+  // Daily history (written by the watchdog): distance from the best day, as used by the abort rules (#2105).
+  const hist = Array.isArray(r.history) ? r.history.filter(h => h && /^\d{4}-\d{2}-\d{2}$/.test(h.date || '') &&
+    h.agents && typeof h.agents === 'object') : [];
+  if (hist.length >= 2) {
+    const dd = [];
+    for (const [key, label] of [['mt-multi-asset', 'MT'], ['d2-donchian', 'D2'], ['aurum', 'Aurum']]) {
+      const vals = hist.map(h => [h.date, h.agents[key]]).filter(([, v]) => Number.isFinite(v));
+      if (vals.length < 2) continue;
+      const peak = vals.reduce((a, b) => (b[1] > a[1] ? b : a));
+      const last = vals[vals.length - 1][1];
+      dd.push(label + ' ' + signedUsd(last - peak[1]) + ' vom Hoch (' + peak[0].slice(8, 10) + '.' + peak[0].slice(5, 7) + '.)');
+    }
+    if (dd.length) lines.push('Verlauf seit ' + hist[0].date.slice(8, 10) + '.' + hist[0].date.slice(5, 7) + '.: ' + dd.join(' · '));
+  }
   lines.push('Demo-Konto (virtuell), Zuordnung über die Trades jedes Agents, nicht über den gemeinsamen Kontostand');
   const active = r.agents.filter(a => typeof a.status === 'string' && /aktiv|offen/i.test(a.status) && !/pausiert/i.test(a.status));
   const total = active.reduce((sum, a) => sum + a.realizedUsd + a.openUsd, 0);
@@ -350,7 +364,16 @@ export function watchdogStatus(r, now = Date.now()) {
   const noStop = r.positions.filter(p => p && p.stop === null).length;
   const posText = noStop ? positions + ' Positionen (' + (positions - noStop) + ' mit Stop, ' + noStop + ' ohne · MT)'
     : positions + ' Positionen mit Stop';
-  const lines = [...alarms, ...(Array.isArray(r.notes) ? r.notes.map(String) : [])];
+  const lines = [...alarms];
+  // Net crypto exposure across all strategies (D2 and MT can be the same bet on falling crypto prices).
+  const ex = r.exposure;
+  if (ex && Number.isFinite(ex.cryptoNetUsd) && Number.isFinite(ex.cryptoNetPctEquity)) {
+    const parts = ex.byAgent && typeof ex.byAgent === 'object' ? Object.entries(ex.byAgent)
+      .filter(([k, v]) => typeof k === 'string' && Number.isFinite(v)).map(([k, v]) => k + ' ' + signedUsd(v)) : [];
+    lines.push('Krypto netto ' + signedUsd(ex.cryptoNetUsd) + ' (' + pct(ex.cryptoNetPctEquity) + ' vom Konto)' +
+      (parts.length ? ' · ' + parts.join(' · ') : ''));
+  }
+  lines.push(...(Array.isArray(r.notes) ? r.notes.map(String) : []));
   lines.push('Prüft Stops, Märkte, Hebel, Margin-Limits und Signale · meldet nur, ändert nichts');
   if (now - stamp > 2 * DAY) return ['warn', 'Stand veraltet', 'Letzter Wächter-Lauf', stamp, lines];
   if (!r.ok || alarms.length) return ['warn', 'Alarm', alarms.length + ' Alarm(e) · ' + positions + ' Positionen', stamp, lines];
