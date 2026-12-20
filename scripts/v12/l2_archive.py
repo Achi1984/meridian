@@ -1,10 +1,11 @@
 """Public OKX BTC-USDT-SWAP archive evidence. No trading or inferred fills.
 
 Book module 4 uses UTC. Trade module 1 uses UTC+8. The limit would be
-submitted 1 second after the signal closes, expiring at the next 15m
+submitted by default 1 second after the signal closes, expiring at the next 15m
 boundary. A strict trade-through is supporting evidence, not queue data.
 """
 import csv
+from decimal import Decimal
 import gzip
 import io
 import json
@@ -229,13 +230,28 @@ def _trades(member,end,items):
     by_time={}
     for i,item in enumerate(items):
         by_time.setdefault(item['at'],[]).append((i,item))
+    expected={x['at']:Decimal(str(x['volume'])) for x in items if 'volume' in x}
+    if expected:
+        qty=col('sz','size','fillsz','quantity')
+        ident=col('tradeid','id')
+        totals=dict.fromkeys(expected,Decimal(0))
+        seen_ids=set()
     for rec in rows:
         ts=int(rec[t])
+        start=ts-ts%BAR
+        if start in expected:
+            amount=Decimal(rec[qty])
+            trade_id=int(rec[ident])
+            if (not amount.is_finite() or amount<=0 or trade_id in seen_ids
+                    or rec[s] not in ('buy','sell')):
+                raise ValueError('trade_identity_or_size')
+            seen_ids.add(trade_id)
+            totals[start]+=amount
         if rec[market]!=MARKET:
             raise ValueError('trade_instrument')
         for i,item in by_time.get(ts-ts%BAR,()):
             at=item['at']
-            if at+1000<ts<at+BAR:
+            if at+item.get('delay_ms',1000)<ts<at+BAR:
                 price=float(rec[p])
                 if not math.isfinite(price) or price<=0 or rec[s] not in ('buy','sell'):
                     raise ValueError('trade_format')
@@ -244,6 +260,8 @@ def _trades(member,end,items):
                         and item['side']*(price-item['limit'])<0
                         and (i not in through or ts<through[i]['through_ms'])):
                     through[i]=dict(through_ms=ts,through_price=price)
+    if expected and totals!=expected:
+        raise ValueError('trade_volume_mismatch')
     return observed, through
 
 
@@ -258,8 +276,15 @@ def check_day(day_ms,candidates):
                 type(side)!=int or side not in (-1,1) or
                 type(limit) not in (int,float) or not math.isfinite(limit) or limit<=0):
             raise ValueError('invalid_candidate')
+        delay=c.get('delay_ms',1000)
+        if type(delay)!=int or not 1<=delay<BAR:
+            raise ValueError('invalid_delay')
         results.append(dict(at=at,side=side,limit=limit,status='unavailable',
                             reason='book_unavailable'))
+        if 'volume' in c:
+            results[-1]['volume']=c['volume']
+        if 'delay_ms' in c:
+            results[-1]['delay_ms']=delay
     diagnostics=[]
     report=dict(day_ms=day_ms,status='unavailable',results=results,diagnostics=diagnostics)
     if not results:
@@ -286,13 +311,13 @@ def check_day(day_ms,candidates):
             diag['error']=code if type(exc)==ValueError and re.fullmatch('[a-zA-Z0-9_-]{1,140}',code) else type(exc).__name__
         return None
 
-    targets=[r['at']+1000 for r in results]
+    targets=[r['at']+r.get('delay_ms',1000) for r in results]
     books=load(4,day_ms,lambda f:_books(_book_rows(f,end,targets),targets))
     if books is None:
         return report
     groups={}
     for item in results:
-        book=books.get(item['at']+1000)
+        book=books.get(item['at']+item.get('delay_ms',1000))
         if not book:
             item['reason']='no_valid_asof_book'
             continue
