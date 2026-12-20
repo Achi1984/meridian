@@ -91,6 +91,25 @@ function makerData(){
     order:{symbol:'ETH',side:'short',price:2440,qty:.12,until:asof+9}}};
 }
 
+function withDepth(){
+  const data=makerData(),m=data.maker;
+  m.depth={version:1,start:m.start,asof:m.asof,state:'Offen',net:3.25,realized:1.75,baseRealized:2.5,
+    fees:.31,trades:2,wins:1,partialExits:3,reduced:4,skipped:1,filled:3,
+    qty:.025,symbol:'BTC',side:'short',baseMarked:true};
+  return data;
+}
+
+test('Maker V2 requires aligned sessions and remains isolated from legacy accounts',()=>{
+  const v=scalperSnapshot(withDepth());
+  assert.equal(v.maker.depth.net,3.25);assert.equal(v.net,0);assert.equal(v.open,0);
+  for(const change of [d=>d.version++,d=>d.asof--,d=>d.start--,d=>d.net=NaN,d=>d.qty=-1,d=>d.side='',
+    d=>d.baseMarked=1,d=>d.fees=-1,d=>d.partialExits=2.5,d=>d.filled=0,d=>d.wins=4]){
+    const data=withDepth();change(data.maker.depth);
+    const m=scalperSnapshot(data).maker;
+    assert.equal(m.net,2.5);assert.equal(m.depth,null);assert.equal(m.invalidDepth,true);
+  }
+});
+
 test('Maker limits, equity and trades are separate and strictly validated',()=>{
   const data=makerData(),v=scalperSnapshot(data);
   assert.equal(v.maker.net,2.5);assert.equal(v.net,0);assert.equal(v.open,0);assert.equal(v.sentinel.net,1.75);
@@ -131,7 +150,17 @@ test('the panel clears risk decisions and Maker quotes on stops, failed reads or
       '−7,10 USDT','BTC LONG','24 h · 1 Lücke · 5 s'])assert.ok(section.textContent.includes(text),text);
     for(const text of ['Maker Scalper','Limit aktiv','ETH SHORT','Limit 2.440,00','Differenz +3,75',
       '3 von 7 Limits ausgeführt','1 von 2','1.002,50','Gesamt-PnL 0,00'])assert.ok(section.textContent.includes(text),text);
+    assert.doesNotMatch(section.textContent,/Maker V2/);
+    source=withDepth();await refresh();
+    for(const text of ['Maker V2 · Offen','V2 − V1 +0,75 USDT','0,025 BTC SHORT','+2,50 / +1,75 USDT','Teilausstiege'])
+      assert.ok(section.textContent.includes(text),text);
+    for(const change of [{baseMarked:false},{net:null},{state:'Datenstopp'},{asof:1}]){
+      source=withDepth();Object.assign(source.maker.depth,change);await refresh();
+      assert.doesNotMatch(section.textContent,/V2 − V1/);
+    }
+    source=withDepth();await refresh();
     source=null;await refresh();
+    assert.doesNotMatch(section.textContent,/V2 − V1|BTC SHORT/);
     assert.match(section.textContent,/Kein aktueller Orderstand/);
     assert.doesNotMatch(section.textContent,/Limit aktiv|ETH SHORT/);
     source=makerData();

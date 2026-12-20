@@ -44,6 +44,17 @@ function sentinelSnapshot(s,asof) {
   return s;
 }
 
+function depthSnapshot(m) {
+  const d=m.depth;
+  if(d?.version!==1||d.start!==m.start||d.asof!==m.asof||typeof d.baseMarked!=='boolean'||
+    !['Vorlauf','Bereit','Limit aktiv','Offen','Tageslimit','Datenstopp','Warten'].includes(d.state)||
+    ![d.trades,d.wins,d.partialExits,d.reduced,d.skipped,d.filled].every(count)||
+    d.wins>d.trades||d.trades>d.filled||![d.realized,d.baseRealized,d.fees,d.qty].every(Number.isFinite)||
+    d.fees<0||d.qty<0||(d.net!==null&&!Number.isFinite(d.net))||
+    (d.qty>0?!instrument(d):d.symbol!==null||d.side!==null)) return null;
+  return d;
+}
+
 function makerSnapshot(m,asof) {
   if(m?.mode!=='paper'||m.version!==1||!count(m.start)||m.start<1||m.start>asof||m.asof!==asof||
     !['Vorlauf','Bereit','Limit aktiv','Offen','Tageslimit','Datenstopp','Warten'].includes(m.state)||
@@ -55,7 +66,9 @@ function makerSnapshot(m,asof) {
   if(p!==null && (!instrument(p)||!positive(p.entry)||!positive(p.qty)||!count(p.ts)||p.ts<m.start||p.ts>asof)) return null;
   if((o&&p)||m.orders!==m.filled+m.expired+m.cancelled+(o?1:0)||
     (m.state!=='Datenstopp'&&((m.state==='Limit aktiv')!==!!o||(m.state==='Offen')!==!!p))) return null;
-  return m;
+  if(m.depth==null)return m;
+  const depth=depthSnapshot(m);
+  return {...m,depth,invalidDepth:!depth};
 }
 
 function gapSnapshot(g,gaps,asof) {
@@ -173,6 +186,8 @@ footer{padding-top:10px}
 .sentinel .latest b{font-weight:700}
 .maker{background:linear-gradient(125deg,#1c294a,#111d30);border-color:#405b8c}
 .maker .line{gap:4px 12px}
+.maker .v2{margin-top:7px;padding:8px;border-radius:8px;background:#102239;border-left:3px solid var(--blue)}
+.maker .depth-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));gap:4px 20px}
 .maker .quote{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:8px;margin:6px 0;background:#0d192a;border-radius:8px}
 .maker .quote small{margin-left:auto}
 .maker .compare{padding:7px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,115px),1fr));gap:7px}
@@ -319,7 +334,14 @@ function createMaker(section) {
   };
   measure(pair,'Eigenes Konto · USDT',equity);measure(pair,'Netto-PnL',net);
   const quote=el('span','','quote'),counts=el('span','','line');
-  summary.append(title,pair,quote,counts);
+  const v2=el('span','','line v2'),depthBox=el('div'),metrics=el('div','','depth-grid');
+  summary.append(title,pair,quote,counts,v2);
+  const closed=row(metrics,'Abgeschlossen · V1 / V2'),results=row(metrics,'V2 · Gewinne / Trades'),
+    reduced=row(metrics,'Verkleinert / ausgelassen'),partialExits=row(metrics,'V2 · Teilausstiege'),
+    paid=row(metrics,'V2 · Gebuchte Gebühren'),exposure=row(metrics,'V2 · Restposition');
+  depthBox.append(el('h3','Maker V2 · Dynamische Größe'),metrics,
+    el('p','Je 1.000 USDT pro Testbeginn. V2 nutzt die Limitversuche von V1 und steigt unabhängig aus. Abgeschlossen zählt nur vollständig geschlossene Trades.'));
+
   const body=el('div','','breakdown'),compare=el('div','','compare'),activity=el('div'),stats=el('div');
   const maker=el('b'),taker=el('b'),delta=el('b');
   measure(compare,'Maker netto',maker);measure(compare,'Taker netto',taker);measure(compare,'Differenz',delta);
@@ -327,7 +349,7 @@ function createMaker(section) {
     takerTrades=row(activity,'Taker · Trades'),start=row(activity,'Testbeginn');
   const partial=row(stats,'Davon teilweise ausgeführt'),timeouts=row(stats,'Abgelaufen / storniert'),
     markout=row(stats,'Ungünstiger Mittelkurs nach 10 s');
-  body.append(compare,el('p','Alle Beträge in USDT. Beide Konten starten pro Neustart mit je 1.000 USDT und zählen separat von S1–S3. Die Differenz ist Maker minus Taker bei denselben Signalen.'),
+  body.append(depthBox,compare,el('p','Alle Beträge in USDT. Beide Konten starten pro Neustart mit je 1.000 USDT und zählen separat von S1–S3. Die Differenz ist Maker minus Taker bei denselben Signalen.'),
     activity,stats,el('p','Ausführungen enthalten Teilmengen. Der Kursvergleich zählt nur messbare Fälle.'),
     el('p','Modell mit 10 Sekunden Limitlaufzeit. Einstieg per Post-only-Limit mit 0,02 % Gebühr. Ausstieg und Vergleichskonto per Taker mit 0,05 % je Ausführung.'));
   details.append(summary,body);card.append(details);
@@ -340,6 +362,21 @@ function createMaker(section) {
     quote.replaceChildren();quote.hidden=true;
     if(!m)return;
     const halted=stale||m.state==='Datenstopp';
+    const d=m.depth;
+    v2.replaceChildren();v2.hidden=!d&&!m.invalidDepth;
+    depthBox.hidden=!d;
+    if(m.invalidDepth)v2.append(el('span','Maker V2 · Kein bestätigter Stand','warn'));
+    if(d){
+      const stopped=halted||d.state==='Datenstopp';
+      const valid=!stopped&&d.baseMarked&&d.net!==null;
+      v2.append(el('b','Maker V2 · '+(halted?'Letzter Stand':d.state),stopped?'warn':''),
+        el('span',!stopped&&d.net!==null?'Netto '+signed(d.net)+' USDT':'Netto —'),
+        el('b',valid?'V2 − V1 '+signed(d.net-m.net)+' USDT':'Vergleich ausstehend',valid?tone(d.net-m.net):'warn'));
+      closed(signed(d.baseRealized)+' / '+signed(d.realized)+' USDT');
+      results(d.wins+' / '+d.trades);reduced(d.reduced+' / '+d.skipped);
+      partialExits(String(d.partialExits));paid(fine.format(d.fees)+' USDT');
+      exposure(stopped?'—':d.qty?quantity.format(d.qty)+' '+tradeLabel(d):'Keine');
+    }
     state.textContent=m.state==='Datenstopp'?'Datenstopp':stale?'Letzter Stand':
       m.state==='Vorlauf'?'Vorlauf '+m.window+'/301':m.state;
     state.className='state'+(halted||m.state==='Tageslimit'?' warn':'');
