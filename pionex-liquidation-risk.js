@@ -75,11 +75,59 @@ function boundaries(row) {
   return [[row.side, ['LONG', 'SHORT'].includes(row.side) ? positive(row.liquidationPrice) : null]];
 }
 
-export async function assessPionexLiquidation(snapshot, {fetchImpl = fetch, now = Date.now} = {}) {
+// Keep Lite out of the grid PnL model. Only use venue fields from this read.
+// A matching account position is already assessed once, in its native units.
+function liteEvidence(row, envelope, accounts, marks, checked) {
+  const id = row.buOrderId;
+  const detail = envelope?.detail;
+  if (!id || envelope === null || (detail && (detail.buOrderType !== 'futures_lite' ||
+      detail.buOrderId !== id || envelope.wallet.buOrderType !== 'futures_lite')))
+    return {reason:'LITE_ID'};
+  if (detail && !fresh(envelope.observedAt,checked)) return {reason:'TIME'};
+  if (row.liteConflict) return {reason:'LITE_ID'};
+  if (row.liteOrder && !fresh(row.liteOrder.observedAt,checked)) return {reason:'TIME'};
+  const nested = [detail?.buOrderData,row.liteNested,row.liteOrder?.nested].filter(Boolean);
+  if (nested.some(n=>(n.buOrderId != null && n.buOrderId !== id) ||
+      (n.buOrderType != null && n.buOrderType !== 'futures_lite'))) return {reason:'LITE_ID'};
+  if(row.liteAccount && (!fresh(row.liteAccount.observedAt,checked)||!fresh(row.liteAccount.markPriceUpdateTime,checked)))return {reason:'TIME'};
+  const sources = [row.liteRisk,row.liteAccount,detail,row.liteOrder?.fields,...nested].filter(Boolean);
+  if (sources.some(s=>s.status!=null && String(s.status).toLowerCase()!=='running')) return {reason:'LITE_ID'};
+  const fields = (...names) => sources.flatMap(source => names.map(name => source[name]))
+    .filter(x => x != null && x !== '');
+  const ids = new Set(fields('positionId'));
+  const [pid] = ids;
+  if (ids.size > 1 || (ids.size && (typeof pid !== 'string' || !pid.trim()))) return {reason:'LITE_ID'};
+  const linked = pid && accounts.get(pid);
+  const symbols = new Set(fields('symbol','contractSymbol'));
+  const sides = new Set(fields('positionSide','positionDirection').map(v=>String(v).toUpperCase()));
+  if (linked) {
+    symbols.add(linked.symbol);
+    sides.add(linked.side);
+  }
+  const [symbol] = symbols, [side] = sides;
+  if (symbols.size !== 1 || typeof symbol !== 'string' || !/^[A-Z0-9]+_[A-Z0-9]+_PERP$/.test(symbol))
+    return {reason:'LITE_SYMBOL'};
+  if (sides.size !== 1 || !['LONG','SHORT'].includes(side)) return {reason:'LITE_SIDE'};
+  const prices = new Set(fields('liquidationPrice').map(positive));
+  if (linked) prices.add(positive(linked.liquidationPrice));
+  const [liquidationPrice] = prices;
+  if (!liquidationPrice || prices.size !== 1) return {reason:'LITE_BOUND'};
+  if (linked) return {pid};
+  if (pid && accounts.has(pid)) return {reason:'LITE_ID'};
+  const native = sources.filter(s=>fresh(s.markPriceUpdateTime,checked))
+    .map(s=>positive(s.markPrice)).filter(Boolean);
+  const mark = marks.get(symbol) ?? (new Set(native).size===1 ? native[0] : null);
+  if (!mark) return {reason:'LITE_MARK'};
+  return {bot:{symbol,side,liquidationPrice},mark,pid};
+}
+
+export async function assessPionexLiquidation(snapshot, {fetchImpl = fetch, now = Date.now, onMarks} = {}) {
   const feed = snapshot?.walletBotRisk;
   const bots = Array.isArray(feed?.bots) ? feed.bots : [];
   const positions = Array.isArray(snapshot?.futuresPositions) ? snapshot.futuresPositions : [];
-  const marks = bots.length ? await loadMarks(fetchImpl, now) : new Map();
+  const liteRows = (snapshot?.wallet?.botEntries ?? []).filter(r=>r?.buOrderType==='futures_lite');
+  const marks = bots.length || liteRows.length ? await loadMarks(fetchImpl, now) : new Map();
+  onMarks?.(marks);
   const checked = now();
   const details = new Map();
   for (const envelope of snapshot?.walletBotProbe?.details ?? []) {
@@ -99,9 +147,9 @@ export async function assessPionexLiquidation(snapshot, {fetchImpl = fetch, now 
   }
   const omitted = Math.max(0, (feed?.apiRows ?? 0) - bots.length);
   const scope = feed?.supportedScope;
-  const lite = scope?.exclusionsVerified === true && Number.isSafeInteger(scope.excludedRows) &&
+  const lite = (scope?.exclusionsVerified === true || liteRows.length===scope?.excludedRows) && Number.isSafeInteger(scope?.excludedRows) &&
     scope.excludedRows >= 0 && scope.excludedRows <= omitted ? scope.excludedRows : 0;
-  record('FUTURES_LITE', lite);
+
   record('BOT_OMITTED', omitted - lite);
   record('POSITION_OMITTED', snapshot?.futuresPositionOmittedCount ?? 0);
 
@@ -153,14 +201,38 @@ export async function assessPionexLiquidation(snapshot, {fetchImpl = fetch, now 
   for (const row of positions) {
     assess(row, 'position', row.positionId, accountMarks.get(row.positionId) ? positive(row.markPrice) : null);
   }
+  const liteCoverage = {total:lite, checked:0, linked:0};
+  if (lite && liteRows.length === lite) {
+    const evidence = liteRows.map(row=>liteEvidence(row,details.get(row.buOrderId),accountMarks,marks,checked));
+    for (const [i,row] of liteRows.entries()) {
+      const id=row.buOrderId, item=evidence[i];
+      if (!botFresh || !fresh(snapshot.walletObservedAt,checked)) { record('TIME'); continue; }
+      if (snapshot.walletBotProbe?.failures?.some(f=>f.reason==='duplicate_id' && f.buOrderId===id) ||
+          liteRows.filter(x=>x.buOrderId===id).length!==1 || bots.some(x=>x.botOrderId===id) ||
+          (item.pid && evidence.filter(x=>x.pid===item.pid).length!==1)) { record('LITE_ID'); continue; }
+      if (item.reason) { record(item.reason); continue; }
+      if (item.bot) {
+        const before=checkedCount;
+        unknownCount--;
+        assess(item.bot,'bot',id,item.mark);
+        if (checkedCount>before) liteCoverage.checked++;
+      } else if (assessedKeys.includes('position:'+item.pid)) {
+        liteCoverage.checked++;
+        liteCoverage.linked++;
+        assessedKeys.push('linkedLite:'+id);
+        unknownCount--;
+      } else record('LITE_ID');
+    }
+  } else record('FUTURES_LITE',lite);
+  const liteOnly = lite>0 && feed.apiRows===lite && bots.length===0 && liteCoverage.checked===lite;
   const emptyFeed = feed?.apiRows === 0 && bots.length === 0;
   const coverageComplete = unknownCount === 0 && botFresh && positionsFresh &&
     snapshot?.walletStatus === 'OK' && feed?.paginationComplete === true &&
     feed?.supportedScope?.exclusionsVerified === true && feed.supportedScope.identityComplete === true &&
-    (emptyFeed || feed?.detailsComplete === true) && snapshot?.futuresPositionsComplete === true;
+    (emptyFeed || liteOnly || feed?.detailsComplete === true) && snapshot?.futuresPositionsComplete === true;
   alerts.sort((a,b) => a.distancePct - b.distancePct);
   const status = alerts.length ? (coverageComplete ? 'ALERT' : 'ALERT_PARTIAL')
     : (coverageComplete ? 'OK' : 'PARTIAL');
   return {checkedAt: new Date(checked).toISOString(), status, thresholdPct: THRESHOLD,
-    coverageComplete, alerts, assessedKeys, checkedCount, unknownCount, unknownReasons};
+    coverageComplete, liteCoverage, alerts, assessedKeys, checkedCount, unknownCount, unknownReasons};
 }

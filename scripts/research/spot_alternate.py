@@ -84,6 +84,13 @@ def configure_registry(client, state, ranked):
     if recent(cache.get("at"), now, 43200) or recent(cache.get("attempt"), now, 3600):
         return
 
+    # A previous primary call can block this provider for the rest of the scan.
+    # Preserve the last real attempt. A skipped request must not start a new
+    # one-hour cooldown on the next independent scan.
+    blocked = getattr(client, "blocked", None)
+    if isinstance(blocked, set) and CG in blocked:
+        client.registry_deferred = True
+        return
     result = registry_snapshot(client, set(ranked))
     client.contract_cache = result if "at" in result else {**cache, **result}
 
@@ -205,6 +212,8 @@ def alternate(client, rows, coverage, observations, state=None):
                                         datetime.now(timezone.utc))
         cache = getattr(client, "contract_cache", {})
         meta = {k: cache[k] for k in ("at", "error") if isinstance(cache, dict) and k in cache}
+        if getattr(client, "registry_deferred", False) is True:
+            meta["deferred"] = "primary_rate_limit"
         checked = datetime.now(timezone.utc)
         for ident, mark in list(marks.items()):
             if not recent(mark.get("confirmedSince", mark["observedAt"]), checked, 600):

@@ -30,7 +30,10 @@ function restoreHunks(source,patch){
   }
   return lines.join('\n');
 }
-const globalHtml=restoreCommandShell(restoreHunks(html,readFileSync(new URL('./fixtures/v11/restore-asset-shell.patch',import.meta.url),'utf8')))
+// Exact V12 navigation-only delta: assert the reviewed link, then restore the historical bytes.
+const v12ResearchLink='<a class="command-open-strategies" href="../v12/">V12 · Strategielabor öffnen</a>';
+assert.equal(html.split(v12ResearchLink).length-1,1,'one exact V12 research link');
+const globalHtml=restoreCommandShell(restoreHunks(html.replace(v12ResearchLink,''),readFileSync(new URL('./fixtures/v11/restore-asset-shell.patch',import.meta.url),'utf8')))
   .replace("        <details>\n          <summary class=\"card-head\"><span class=\"card-kicker\">RISIKOSTATUS</span><span class=\"limited\">UNBEKANNT</span></summary>\n        <h2>Keine bestätigte Risikoprüfung</h2>\n        <p>Fehlende Daten sind keine Entwarnung.</p>\n        </details>\n", "        <div class=\"card-head\"><span class=\"card-kicker\">RISIKOSTATUS</span><span class=\"limited\">UNBEKANNT</span></div>\n\n")
   .replace("          <p>LESEANSICHT · KEINE HANDELSSTEUERUNG</p>\n", '')
   .replace("    </div>\n    <section id=\"version-panel\" class=\"version-panel\" aria-labelledby=\"version-history-heading\" hidden>\n","    </div>\n    <nav class=\"terminal-entry\" aria-label=\"M11-Strategien\">\n      <a class=\"strategy-entry-link\" href=\"#view-strategies\" data-open-strategies>Strategien öffnen</a>\n    </nav>\n    <section id=\"version-panel\" class=\"version-panel\" aria-labelledby=\"version-history-heading\" hidden>\n").replace("        <div class=\"card-head\"><span class=\"card-kicker\">RISIKOSTATUS</span><span class=\"limited\">UNBEKANNT</span></div>\n\n      </section>\n","        <div class=\"card-head\"><span class=\"card-kicker\">RISIKOSTATUS</span><span class=\"limited\">UNBEKANNT</span></div>\n        <h2>Keine bestätigte Risikoprüfung</h2>\n        <p>Fehlende Daten sind keine Entwarnung.</p>\n      </section>\n").replace("      </details>\n\n    </section>\n","      </details>\n      <p class=\"section-footer\">MERIDIAN 11 · LESEANSICHT · KEINE HANDELSSTEUERUNG</p>\n    </section>\n");

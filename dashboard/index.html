@@ -1,0 +1,1257 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <base href="../v11/">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0b111b">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="meridian-ui-generation" content="11-preview">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <title>Meridian · Dashboard</title>
+  <link rel="stylesheet" href="../public/css/m11-agent-status.css">
+  <!-- B6 DRAFT: Semantic P/L colors in read-only bot snapshot cards; no persistence, automatic request, engine, orders or service worker.
+       The v9 engine is intentionally NOT loaded until the single-engine / lifecycle / safety tests exist.
+       Noindex does not make this private: any future Pages publication makes the source publicly accessible. -->
+  <style>
+    :root {
+      color-scheme:dark;
+      --bg:#080d15;--surface:#111a27;--surface-2:#172336;--line:#2a394e;
+      --muted:#99a9bc;--text:#f2f6fb;--brand:#7bb6ff;--brand-dim:#132840;
+      --safe-bottom:env(safe-area-inset-bottom, 0px);
+      --radius:20px;--container:760px;
+    }
+    *{box-sizing:border-box}
+    html,body{margin:0;min-height:100%;background:var(--bg)}
+    body{font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;color:var(--text)}
+    button{font:inherit}
+    button:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid #9bc9ff;outline-offset:3px}
+    .app-shell{min-height:100vh;min-height:100dvh;background:radial-gradient(ellipse 105% 460px at 60% -200px,#244465 0%,transparent 75%),var(--bg)}
+    .topbar{padding:calc(16px + env(safe-area-inset-top,0px)) max(16px,calc((100vw - var(--container))/2)) 15px;border-bottom:1px solid #1b293a}
+    .header-inner{display:flex;align-items:center;justify-content:space-between;gap:16px}
+    .identity{display:flex;align-items:center;gap:11px;min-width:0}
+    .mark{width:37px;height:37px;display:grid;place-items:center;flex:none;border-radius:12px;background:linear-gradient(145deg,#345d88,#0d2138);color:#d5e9ff;font-size:23px;font-weight:750}
+    .brand{font-size:17px;font-weight:760;letter-spacing:.045em;line-height:1.15}
+    .brand small{display:block;font-size:10px;font-weight:650;letter-spacing:.17em;color:var(--brand);margin-top:4px}
+    .preview-pill{border:1px solid #44607b;color:#d7e6f6;border-radius:999px;padding:6px 10px;font-size:10px;font-weight:760;letter-spacing:.08em;white-space:nowrap;background:#142235}
+    .version-toggle{flex:none;min-height:44px;min-width:44px;cursor:pointer;letter-spacing:0;text-align:left}
+    .version-toggle small{display:block;color:#b6c9de;font-size:10px;font-weight:500;margin-top:2px}
+    .version-panel{max-width:var(--container);margin:12px auto 0;border:1px solid #44607b;border-radius:14px;padding:14px;background:#111d2c}
+    .version-panel[hidden]{display:none}
+    .version-panel-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+    .version-panel-heading h2{font-size:14px;margin:0}
+    .version-close{flex:none;min-height:44px;padding:6px 10px;border:1px solid #44607b;border-radius:9px;background:#142235;color:var(--text);font-size:12px;white-space:nowrap;cursor:pointer}
+    .version-panel p{font-size:12px;margin-top:4px}
+    .version-panel a{color:#a9d4ff;text-underline-offset:3px}
+    .version-history-list{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:10px}
+    .version-history-list li{border-top:1px solid var(--line);padding-top:9px}
+    .version-history-list strong{font-size:12px;color:var(--text)}
+    .version-status{font-size:10px;color:#f0ca85;margin-left:6px;white-space:nowrap}
+    .container{max-width:var(--container);margin:0 auto;padding:18px 16px calc(100px + var(--safe-bottom))}
+    .view[hidden]{display:none!important}
+    .view{animation:appear .16s ease-out}
+    @keyframes appear{from{opacity:.75;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
+    .eyebrow{font-size:11px;letter-spacing:.15em;font-weight:750;color:var(--brand)}
+    .section-intro{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin:2px 0 16px}
+    h1{font-size:clamp(26px,6vw,36px);line-height:1.12;letter-spacing:-.045em;margin:8px 0 8px;font-weight:780}
+    h2{font-size:16px;letter-spacing:-.015em;line-height:1.3;margin:0;font-weight:730}
+    p{margin:0;color:var(--muted)}
+    .sub{font-size:13px;max-width:52ch}
+    .state-label{display:inline-flex;align-items:center;gap:7px;color:#c2cfdc;font-size:11px;font-weight:740;letter-spacing:.06em}
+    .state-dot{width:7px;height:7px;border-radius:50%;background:#b2a379;display:inline-block;flex:none}
+    .card{border:1px solid var(--line);border-radius:var(--radius);background:linear-gradient(160deg,#172337,#111b29 67%);padding:19px;margin-bottom:12px;box-shadow:0 9px 26px #00000015}
+    .card-muted{background:#111923}
+    /* A1 semantic accents: visual categories, never synthetic risk verdicts. */
+    :root{--positive:#2ecf9a;--attention:#f3b94f;--critical:#f16b78;--research:#b69bff}
+    .card{box-shadow:0 12px 30px #00000025,inset 0 1px #ffffff08}
+    .state-dot{background:var(--attention)}
+    #view-depot .view-placeholder{border-top:3px solid var(--brand)}
+    #view-bots .view-placeholder{border-top:3px solid var(--attention)}
+    #view-strategies .view-placeholder{border-top:3px solid #d49aff}
+
+    .card.decision{padding:0;background:#111b29}
+    .decision details{margin:0;border:0;background:transparent}
+    .decision summary.card-head{min-height:44px;margin:0;padding:8px 14px;cursor:pointer}
+    .decision details>h2,.decision details>p{margin-inline:14px}
+    .decision details>p{margin-bottom:12px}
+    .card-head{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:13px}
+    .card-kicker{font-size:11px;letter-spacing:.13em;font-weight:790;color:#a9cffa}
+    .decision h2{font-size:19px;line-height:1.27;letter-spacing:-.03em;margin-bottom:9px}
+    .decision p{font-size:13px;line-height:1.58;color:#c6d2df}
+    .limited{display:inline-block;border:1px solid #5a6778;color:#e0d8ba;border-radius:6px;padding:3px 7px;font-size:10px;line-height:1.4;font-weight:750;white-space:nowrap}
+    .footnote{font-size:11px;color:#a6b6c8;margin-top:14px;padding-top:12px;border-top:1px solid #ffffff18}
+    .portfolio-row{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin:6px 0 12px}
+    .portfolio-value{font-size:clamp(34px,8vw,50px);font-weight:720;line-height:1.1;letter-spacing:-.06em}
+    .portfolio-description{font-size:12px;color:#a9b8c9;margin-top:4px}
+    .caption{font-size:11px;color:#aebdcc;line-height:1.55}
+    .trust-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:13px}
+    .trust-cell{border:1px solid #344356;border-radius:12px;padding:11px 8px;background:#101b28;min-width:0}
+    .trust-cell strong{font-size:10px;letter-spacing:.04em;color:#e5edf8;display:block;overflow-wrap:anywhere}
+    .trust-cell span{display:block;color:#8da4bd;font-size:10px;margin-top:4px;overflow-wrap:anywhere}
+    .section-title{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:20px 0 11px}
+    .section-title small{font-size:10px;color:var(--muted);white-space:nowrap}
+    .empty-state{display:flex;align-items:flex-start;gap:10px}
+    .empty-symbol{width:31px;height:31px;display:grid;place-items:center;border:1px solid #34465c;color:#d6dfec;border-radius:10px;flex:none;font-size:17px}
+    .empty-state b{font-size:13px;font-weight:710}
+    .empty-state p{font-size:12px;margin-top:4px;line-height:1.6}
+    details{border:1px solid var(--line);border-radius:15px;background:#101824;overflow:hidden;margin:16px 0}
+    summary{min-height:48px;padding:13px 15px;cursor:pointer;color:#d4e2ef;display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:730;letter-spacing:.06em;font-size:11px}
+    summary::marker{content:""}
+    summary::-webkit-details-marker{display:none}
+    summary span:last-child{color:var(--muted);font-size:17px;transition:transform .2s}
+    details[open] summary span:last-child{transform:rotate(45deg)}
+    .details-body{border-top:1px solid var(--line);padding:13px 15px}
+    .details-body p{font-size:12px;line-height:1.75}
+    .details-body p+p{margin-top:8px}
+    .view-placeholder{padding:26px 18px;min-height:180px;display:flex;flex-direction:column;justify-content:center}
+    .view-placeholder p{font-size:13px;line-height:1.7;margin-top:10px}
+    .section-footer{margin-top:14px;color:#7d91a6;font-size:11px;text-align:center}
+    #nav{position:fixed;z-index:10;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(4,minmax(44px,1fr));gap:2px;background:#0d1522f5;border-top:1px solid #2c3d50;padding:8px max(6px,calc((100vw - 740px)/2)) calc(8px + var(--safe-bottom));backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
+    #nav button{appearance:none;-webkit-appearance:none;color:#91a5b9;background:none;border:0;border-radius:12px;min-height:53px;padding:6px 1px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer;min-width:0}
+    #nav button span{font-size:10px;line-height:1.2;font-weight:750;letter-spacing:.01em;max-width:100%;overflow-wrap:anywhere}
+    #nav button .nav-icon{font-size:20px;line-height:1.15;font-weight:540;letter-spacing:0;color:inherit}
+    #nav button.active{background:#17304a;color:#a9d4ff}
+    #nav button:active{background:#254161}
+    @media(max-width:350px){
+      .topbar{padding-left:max(13px,env(safe-area-inset-left,0px));padding-right:max(13px,env(safe-area-inset-right,0px))}
+      .container{padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px))}
+      .card{padding:15px}
+      .preview-pill{font-size:9px;padding:5px 7px}
+      .trust-grid{gap:5px}.trust-cell{padding:9px 6px}
+      #nav button span{font-size:10px}
+      .decision h2{font-size:18px}
+    }
+    @media(prefers-reduced-motion:reduce){.view{animation:none}details summary span:last-child{transition:none}}
+
+    /* A2: evidence-state hierarchy and accessible layout; A1 category accents stay separate. */
+    :root{--state-unknown:#f0ca85;--state-loading:#b7d8ff;--state-error:#ff9ba7}
+    .skip-link{position:fixed;top:12px;left:12px;z-index:20;transform:translateY(-200%);padding:12px 16px;border-radius:10px;background:#e5f0ff;color:#101b28;font-weight:750}
+    .skip-link:focus{transform:none}
+    .view h1:focus{outline:0}
+    .view h1:focus-visible{outline:3px solid #9bc9ff;outline-offset:5px;border-radius:4px}
+    .limited{border-color:#776346;color:var(--state-unknown);background:#30271c}
+    #command-portfolio .state-label{color:var(--muted)}
+    #command-portfolio:is([data-state="stale"],[data-state="unavailable"]) .state-label,
+    #command-bots-status[data-warning="true"]{color:var(--state-unknown)}
+    .card-head,.section-title{flex-wrap:wrap}
+    .card-head>*{min-width:0}
+    .state-label,.section-title small{white-space:normal;overflow-wrap:anywhere}
+    .section-title small{font-size:11px;line-height:1.5}
+    .empty-state>div:last-child{min-width:0}
+    .view-placeholder h2,.view-placeholder p,.decision p{overflow-wrap:anywhere}
+    .container{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+    #nav{padding-left:max(6px,env(safe-area-inset-left,0px),calc((100vw - 740px)/2));padding-right:max(6px,env(safe-area-inset-right,0px),calc((100vw - 740px)/2))}
+    details:focus-within{overflow:visible}
+    summary:focus-visible{outline-offset:-4px;border-radius:14px}
+    .data-state-preview{margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+    .data-state-preview h2{font-size:13px;margin-bottom:6px}
+    .state-controls{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+    .state-controls button{min-height:44px;min-width:44px;padding:9px 12px;border:1px solid #425772;border-radius:10px;background:#142235;color:#c6d2df;font-size:12px;cursor:pointer}
+    .state-controls button[aria-pressed="true"]{border-color:#9bc9ff;background:#223c59;color:#f2f6fb}
+    .preview-status{padding:14px;border:1px solid #776346;border-radius:12px;background:#1c2028;overflow-wrap:anywhere}
+    .preview-status strong{display:block;font-size:13px;color:var(--state-unknown)}
+    .preview-status p{margin-top:6px;font-size:12px;color:#c6d2df}
+    .preview-status[data-state="loading"]{border-color:#567a9f;background:#142235}
+    .preview-status[data-state="loading"] strong{color:var(--state-loading)}
+    .preview-status[data-state="error"]{border-color:#9b5c68;background:#281c27}
+    .preview-status[data-state="error"] strong{color:var(--state-error)}
+    /* Narrow screens give the longer full labels more room without shrinking text or touch targets. */
+    @media(max-width:350px){.container{padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px))}.trust-grid{grid-template-columns:1fr}.trust-cell{display:flex;justify-content:space-between;gap:8px;padding:10px 12px}.trust-cell span{margin-top:0}.card-head{gap:8px}.section-title{align-items:flex-start}}
+    @media(forced-colors:active){.limited,.preview-status,.state-controls button{border-color:CanvasText}.state-controls button[aria-pressed="true"],#nav button.active{outline:2px solid Highlight;outline-offset:-3px}}
+    /* Fixed packet A: visible terminal entry; no data or execution changes. */
+    .terminal-entry{max-width:var(--container);margin:12px auto 0;display:flex;justify-content:flex-start;min-width:0}
+    .terminal-entry-link,.strategy-entry-link{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;max-width:100%;padding:10px 14px;border:1px solid #44607b;border-radius:10px;background:#142235;color:#d7e6f6;font-size:13px;line-height:1.5;font-weight:650;text-underline-offset:3px;overflow-wrap:anywhere}
+    .terminal-entry-link:focus-visible,.strategy-entry-link:focus-visible{outline:3px solid #9bc9ff;outline-offset:3px}
+    .command-open-strategies{display:inline-flex;align-items:center;justify-content:center;min-height:44px;max-width:100%;margin-top:12px;padding:10px 14px;border:1px solid #44607b;border-radius:10px;background:#142235;color:#d7e6f6;font-size:13px;line-height:1.5;font-weight:650;text-underline-offset:3px;overflow-wrap:anywhere}
+    .command-open-strategies:focus-visible{outline:3px solid #9bc9ff;outline-offset:3px}
+    .autonomy-strip{max-width:var(--container);margin:12px auto 0;padding:12px 14px;border:1px solid #776346;border-radius:12px;background:#171e29;overflow-wrap:anywhere}
+    .autonomy-strip h2{font-size:13px;margin-bottom:4px}
+    .autonomy-strip p,.autonomy-strip summary{font-size:12px;letter-spacing:0}
+    .autonomy-strip strong{color:var(--state-unknown)}
+    .autonomy-strip details{margin:8px 0 0;background:transparent}
+    .autonomy-strip a{color:#a9d4ff;text-underline-offset:3px}
+    .bot-access-controls{display:grid;gap:10px;margin:14px 0}
+    .bot-access-controls input{width:100%;min-width:0;min-height:44px;font-size:16px;color:var(--text);background:#101b28;border:1px solid #567a9f;border-radius:8px;padding:8px}
+    .bot-access-controls button,.bot-read-view button{min-width:44px;min-height:44px;white-space:normal;border:1px solid #567a9f;border-radius:8px;padding:10px;background:#142235;color:var(--text);margin:4px 4px 4px 0}
+    .bot-access-controls input:focus-visible{outline:3px solid #9bc9ff;outline-offset:3px}
+    .bot-access-controls p,.bot-read-view p,.bot-read-view time{overflow-wrap:anywhere;font-size:13px}
+    .bot-read-view .bot-card-list{list-style:none;padding:0;margin:8px 0;display:grid;gap:8px}
+    .bot-read-view .bot-card-list>li{min-width:0;margin:0}
+    .bot-card{margin:0;border:1px solid #39516b;border-radius:12px;background:#111e2c;overflow:hidden}
+    .bot-card summary{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"top top" "capital disclosure";align-items:center;gap:4px 8px;min-height:64px;padding:5px 10px;cursor:pointer;overflow-wrap:anywhere;letter-spacing:normal;font-size:14px;font-weight:400;list-style:none}
+    .bot-card:not([open])>.bot-card-body{display:none}
+    .bot-card[open]>.bot-card-body{display:block}
+    .bot-card summary::-webkit-details-marker{display:none}
+    .bot-card summary::marker{content:""}
+    .bot-read-view .bot-card[open] summary span:last-child{transform:none}
+    .bot-read-view .bot-card[open] summary .bot-card-disclosure span:last-child{transform:rotate(45deg)}
+    .bot-card summary:focus-visible{outline:3px solid #53ddc0;outline-offset:-3px}
+    .bot-card-top{grid-area:top;display:grid;grid-template-columns:minmax(0,1fr) minmax(92px,40%);gap:8px;align-items:center;min-width:0}
+    .bot-card-identity{min-width:0}
+    .bot-asset-group{border:1px solid #40576b;border-radius:12px;padding:0 12px;background:#111e2b}
+    .bot-read-view .bot-asset-group:not([open])>.bot-card-list{display:none}
+    .bot-asset-group>summary{cursor:pointer;display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 10px;min-height:44px;padding:10px 0;overflow-wrap:anywhere}
+    .bot-asset-group[open] .bot-card:not([open]) summary span:last-child{transform:none}
+    .bot-asset-group>summary>small{color:#b9c8d6}
+    .bot-asset-group>summary::after{content:"⌄";text-align:right}
+    .bot-asset-group[open]>summary::after{content:"⌃"}
+    .bot-asset-group .bot-pnl-negative{color:#ff9b9b}.bot-asset-group .bot-pnl-positive{color:#6ee7b7}
+    .bot-card-heading{display:block;font-size:17px;font-weight:700;line-height:1.2;overflow-wrap:anywhere}
+    .bot-card-badges{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
+    .bot-card-badge{display:inline-flex;align-items:center;max-width:100%;padding:2px 6px;border:1px solid #567a9f;border-radius:999px;color:#d7e6f6;font-size:11px;line-height:1.25;overflow-wrap:anywhere}
+    .bot-card-pnl{display:grid;justify-items:end;align-content:center;width:100%;min-width:0;text-align:right}
+    .bot-card-pnl>span{font-size:11px;color:var(--muted);white-space:nowrap}
+    .bot-card-pnl strong{font-size:17px;line-height:1.2;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+    .bot-card-capital{grid-area:capital;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;min-width:0;font-size:12px;color:var(--muted)}
+    .bot-card-capital strong{font-size:12px;font-weight:600;color:var(--text);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+    .bot-card-disclosure{grid-area:disclosure;display:inline-flex;align-items:center;justify-content:flex-end;gap:4px;min-width:44px;min-height:44px;padding-left:8px;color:#a9d4ff;font-size:12px;white-space:nowrap}
+    .bot-card-disclosure span:last-child{font-size:18px;line-height:1;transition:transform .18s ease}
+    .bot-card-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:8px;margin:10px 0}
+    .bot-card-metrics>div,.bot-card-metrics dd{min-width:0;overflow-wrap:anywhere}
+    .bot-card-metrics dt{font-size:12px;color:var(--muted)}
+    .bot-card-metrics dd{margin:2px 0 0;font-size:14px;font-weight:600}
+    .bot-read-view .bot-card .bot-pnl-negative{color:#ff9b9b}
+    .bot-read-view .bot-card .bot-pnl-positive{color:#6ee7b7}
+    .bot-overview-filters{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:10px 0}
+    .bot-overview-filters label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
+    .bot-data-summary{display:flex;flex-wrap:wrap;gap:6px 12px;margin:10px 0;padding:10px 12px;border:1px solid #34465c;border-radius:10px}
+    .bot-data-summary>p{margin:0;min-width:0;overflow-wrap:anywhere;font-size:13px}
+    .bot-data-summary>p:last-child{flex-basis:100%;color:var(--muted);font-size:12px}
+    .bot-overview-filters input,.bot-overview-filters select{width:100%;min-width:0;min-height:44px;padding:8px;border:1px solid #567a9f;border-radius:8px;background:#101b28;color:var(--text);font-size:16px}
+    .bot-overview-filters button,.command-bot-overview button{min-width:44px;min-height:44px;padding:10px;border:1px solid #567a9f;border-radius:8px;background:#142235;color:var(--text);overflow-wrap:anywhere}
+    .bot-overview-filters :focus-visible,.command-bot-overview button:focus-visible{outline:3px solid #9bc9ff;outline-offset:2px}
+    .command-bot-overview{overflow-wrap:anywhere}
+    .command-bot-overview ul{list-style:none;padding:0;margin:8px 0;display:grid;gap:8px}
+    .command-bot-overview li{min-width:0}
+    .bot-read-view [hidden]{display:none!important}
+    @media(min-width:360px){.bot-overview-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.bot-overview-filters>button{grid-column:1/-1}}
+    @media(min-width:760px){.bot-overview-filters{grid-template-columns:repeat(4,minmax(0,1fr))}}
+    .command-bot-summary{font-size:13px;font-weight:650}
+    .command-bot-metadata{margin:6px 0;border-radius:10px}
+    .command-bot-metadata>summary,.command-bot-details>summary{min-height:44px;padding:8px 10px;font-size:12px;letter-spacing:0}
+    .command-bot-metadata>div,.command-bot-details>div{padding:8px 10px;border-top:1px solid var(--line)}
+    .command-bot-metadata p,.command-bot-details p{font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+    .command-bot-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px}
+    .command-bot-overview .command-bot-jump{display:flex;align-items:center;justify-content:space-between;text-align:left;gap:8px;width:100%;min-width:0;min-height:44px;font-size:13px;font-weight:650}
+    .command-bot-pnl{flex:none;font-variant-numeric:tabular-nums}
+    .command-bot-pnl.bot-pnl-negative{color:#ff9b9b}
+    .command-bot-pnl.bot-pnl-positive{color:#6ee7b7}
+    .command-bot-details{margin:0;border-radius:8px}
+    .command-bot-overview .command-bot-details>summary{min-width:44px;white-space:nowrap}
+    .command-bot-details p+p{margin-top:5px}
+    @media(min-width:360px) and (max-width:559px){.bot-overview-filters>div:nth-of-type(3){grid-column:1/-1}}
+    @media(max-width:350px){.bot-card-top{grid-template-columns:minmax(0,1fr)}.bot-card-pnl{justify-items:start;text-align:left}.bot-card-pnl>span{white-space:normal}.bot-card-pnl strong{min-width:0;max-width:100%;overflow-wrap:break-word;word-break:normal}.bot-card-capital strong{overflow-wrap:break-word;word-break:normal}.bot-card-badge{overflow-wrap:normal;word-break:normal}.command-bot-row{grid-template-columns:minmax(0,1fr)}.command-bot-overview .command-bot-jump{display:grid;grid-template-columns:minmax(0,1fr);justify-content:stretch;align-items:start}.command-bot-overview .command-bot-jump>span:first-child{min-width:0;overflow-wrap:normal;word-break:normal}.command-bot-pnl{max-width:100%;overflow-wrap:normal}}
+    @media(min-width:351px) and (max-width:390px){.bot-card summary{grid-template-areas:"top top" "capital capital" "disclosure disclosure"}.bot-card-top{grid-template-columns:minmax(0,1fr)}.bot-card-pnl{justify-items:start;text-align:left}.bot-card-capital strong{flex:1 1 100%;overflow-wrap:break-word;word-break:normal}.command-bot-row{grid-template-columns:minmax(0,1fr)}.command-bot-overview .command-bot-jump{display:grid;grid-template-columns:minmax(0,1fr);justify-content:stretch;align-items:start}.command-bot-overview .command-bot-jump>span:first-child{min-width:0;overflow-wrap:normal;word-break:normal}.command-bot-pnl{max-width:100%;overflow-wrap:normal}}
+    #app[hidden],#app-access-gate[hidden]{display:none!important}
+    .app-access-gate{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px max(16px,env(safe-area-inset-left,0px))}
+    .app-access-card{width:min(100%,440px);padding:24px;border:1px solid #39516b;border-radius:18px;background:linear-gradient(160deg,#172337,#111b29);box-shadow:0 12px 30px #00000025}
+    .app-access-card h1{font-size:clamp(25px,7vw,34px);margin:0 0 8px}
+    .app-access-card p{font-size:13px;line-height:1.6;margin:8px 0}
+    .app-access-card label{display:block;margin:18px 0 6px;font-size:13px;font-weight:650}
+    .app-access-card input,.app-access-card button,.app-access-lock{min-width:44px;min-height:44px}
+    .app-access-card input{width:100%;padding:10px;border:1px solid #567a9f;border-radius:8px;background:#101b28;color:var(--text);font-size:16px}
+    .app-access-card button,.app-access-lock{padding:10px 14px;border:1px solid #567a9f;border-radius:8px;background:#142235;color:var(--text);cursor:pointer}
+    .app-access-card button{width:100%;margin-top:12px;font-weight:700}
+    .app-access-card :focus-visible,.app-access-lock:focus-visible{outline:3px solid #9bc9ff;outline-offset:3px}
+    .header-actions{display:flex;align-items:center;gap:8px;flex:none}
+    @media(max-width:350px){.app-access-card{padding:18px}}
+    .depot-read-view .depot-total{font-size:28px;font-weight:750;line-height:1.3}
+    .depot-read-view dl{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+    .depot-read-view dd{margin:0 0 12px;font-weight:650;overflow-wrap:anywhere}
+    .depot-history{margin-top:24px;border-top:1px solid #334155;padding-top:16px}
+    .depot-history svg{display:block;width:100%;height:auto;color:#93c5fd;margin:16px 0}
+    .ledger-manual{margin-top:24px;overflow-wrap:anywhere}
+    .ledger-manual label{display:block;margin:12px 0}
+    .ledger-manual input,.ledger-manual textarea{display:block;box-sizing:border-box;width:100%;max-width:100%;padding:10px;color:inherit;background:#111e2d;border:1px solid #54799a;border-radius:8px}
+    .ledger-manual button{max-width:100%;white-space:normal}
+    .ledger-manual li{margin:8px 0}
+    .ledger-review{margin-top:24px;border-top:1px solid #334155;padding-top:16px;overflow-wrap:anywhere}
+    .ledger-review button{max-width:100%;text-align:left}
+    .ledger-review li{margin-bottom:8px;overflow-wrap:anywhere}
+    .depot-range{display:flex;flex-wrap:wrap;gap:8px}
+    .depot-range button[aria-pressed="true"]{background:#1e3a5f;border-color:#93c5fd}
+    .depot-history p{overflow-wrap:anywhere;font-size:14px}
+    .bot-card-body{padding:0 14px 14px;border-top:1px solid #39516b}
+    @media(max-width:600px){.bot-card summary{grid-template-columns:minmax(0,1fr);grid-template-areas:"top" "capital" "disclosure"}.bot-card-disclosure{justify-self:end}}
+    .bot-disclosure-controls{display:flex;flex-wrap:wrap;gap:8px}
+    .bot-disclosure-controls>p{flex-basis:100%;margin:0}
+    /* B16: separate identity, actions and status with room for mobile safe areas. */
+    .topbar{padding-top:calc(20px + env(safe-area-inset-top,0px));padding-bottom:16px;padding-left:max(16px,env(safe-area-inset-left,0px),calc((100% - var(--container))/2));padding-right:max(16px,env(safe-area-inset-right,0px),calc((100% - var(--container))/2))}
+    .header-inner{gap:16px}
+    .header-actions{gap:12px}
+    .version-toggle{padding:8px 12px}
+    .terminal-entry{margin-top:12px}
+    @media(max-width:600px){
+      .header-inner{flex-direction:column;align-items:stretch;gap:16px}
+      .identity{gap:11px}
+      .header-actions{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px}
+      .version-toggle{white-space:normal;font-size:12px}
+      .version-toggle small{display:block;font-size:11px;margin-top:3px}
+      .app-access-lock{padding:10px 16px}
+      .strategy-entry-link{width:100%;min-height:48px}
+      .topbar .autonomy-strip{margin-top:12px}
+      .topbar .autonomy-strip>summary{padding:12px;min-height:48px}
+    }
+    .autonomy-strip{max-width:var(--container);margin:8px auto 0;padding:0;border:1px solid #34465c;border-radius:12px;background:#101824;overflow-wrap:anywhere}
+    .autonomy-strip>summary{min-height:44px;padding:8px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;letter-spacing:0;line-height:1.4}
+    .autonomy-strip>summary>span:first-child{min-width:0;overflow-wrap:anywhere}
+    .autonomy-strip>summary>span:last-child{flex:none}
+    .autonomy-strip .disclosure-hint{font-size:10px;color:var(--muted);font-weight:500;letter-spacing:0}
+    .autonomy-strip>summary strong{color:var(--state-unknown)}
+    .autonomy-strip[open]>summary{border-bottom:1px solid var(--line)}
+    .autonomy-strip>.details-body{border:0;padding:10px 12px}
+    #nav{padding-left:max(6px,env(safe-area-inset-left,0px),calc((100% - 740px)/2));padding-right:max(6px,env(safe-area-inset-right,0px),calc((100% - 740px)/2))}
+    .container{padding-top:14px}
+    .section-intro{margin-bottom:12px}
+    .card{padding:16px;margin-bottom:10px}
+    .view-placeholder{min-height:132px;padding:18px 16px}
+    .command-context-details{margin:10px 0 14px}
+    .command-context-details>summary{min-height:48px}
+    .command-context-details .details-body p{font-size:12px}
+    .module-availability{align-self:flex-start;margin-top:4px}
+    @media(max-width:350px){.card{padding:14px}.container{padding-top:12px}.autonomy-strip>summary{padding-left:9px;padding-right:9px}}
+    .strategy-load-status{min-height:44px;padding:12px 0;color:var(--state-unknown);overflow-wrap:anywhere}
+    #paper-bot-overview-root summary .spot-paper-bot-status{display:inline-flex;align-items:center;max-width:100%;font-size:11px;line-height:1.4;white-space:nowrap;transform:none;transition:none}
+    #paper-bot-overview-root details[open] summary .spot-paper-bot-status{transform:none}
+    .strategy-source-notice{border-top:3px solid var(--research)}
+    .strategy-card-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+    .strategy-id{font-size:12px;font-weight:800;letter-spacing:.08em;color:#d8c8ff}
+    .strategy-family h2,.strategy-candidate h2{margin-bottom:8px}
+    .strategy-family>p,.strategy-candidate>p{font-size:13px;line-height:1.65;overflow-wrap:anywhere}
+    .strategy-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:13px 0}
+    .strategy-summary>div{min-width:0;padding:9px;border:1px solid #344356;border-radius:10px;background:#101824}
+    .strategy-summary dt{font-size:10px;color:var(--muted)}
+    .strategy-summary dd{margin:3px 0 0;font-size:12px;font-weight:650;overflow-wrap:anywhere}
+    .strategy-progression{list-style:none;padding:0;margin:12px 0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+    .strategy-progression li{min-width:0;padding:8px 6px;border:1px solid #344356;border-radius:9px;background:#101824}
+    .strategy-progression strong,.strategy-progression span{display:block;font-size:10px;line-height:1.4;overflow-wrap:anywhere}
+    .strategy-progression span{margin-top:4px;color:var(--state-unknown)}
+    .strategy-family details{margin:10px 0 0}
+    .strategy-family details summary,.arena-evidence summary,.arena-evidence-details summary{min-height:48px;letter-spacing:0;text-transform:none}
+    .strategy-candidate{border-color:#776346;background:linear-gradient(160deg,#28251d,#111923 70%)}
+    .strategy-arena{margin-top:20px;padding-top:10px;border-top:1px solid var(--line)}
+    .strategy-arena>p{font-size:13px;line-height:1.65;overflow-wrap:anywhere}
+    .arena-toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px 0}
+    .arena-toolbar button,.arena-import{min-width:0;min-height:48px;padding:10px;border:1px solid #567a9f;border-radius:10px;background:#142235;color:var(--text);font-size:12px;line-height:1.4;font-weight:650;overflow-wrap:anywhere}
+    .arena-toolbar button{cursor:pointer}
+    .arena-import{display:flex;align-items:center;justify-content:center;text-align:center;cursor:pointer}
+    .arena-import input{width:100%;min-width:0;min-height:44px;font-size:11px}
+    .arena-toolbar button:focus-visible,.arena-import:focus-within{outline:3px solid #9bc9ff;outline-offset:2px}
+    .arena-toolbar button:disabled{opacity:.55;cursor:not-allowed}
+    .arena-evidence{color:var(--state-unknown);font-size:12px;font-weight:750;overflow-wrap:anywhere}
+    .arena-models{display:grid;gap:10px;margin:12px 0}
+    .arena-model-card{min-width:0;padding:14px;border:1px solid #344356;border-radius:14px;background:#101824;overflow-wrap:anywhere}
+    .arena-model-card header{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+    .arena-model-card header>div{min-width:0}
+    .arena-model-card header strong,.arena-model-card header span{display:block}
+    .arena-model-card header span{margin-top:4px;font-size:10px;color:var(--state-unknown)}
+    .arena-model-card header>b{font-size:13px;white-space:nowrap}
+    .arena-model-card p{font-size:11px;line-height:1.6;margin-top:8px;overflow-wrap:anywhere}
+    .arena-model-card dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:12px 0}
+    .arena-model-card dl>div{min-width:0;padding:7px;border-radius:8px;background:#172336}
+    .arena-model-card dt{font-size:9px;color:var(--muted)}
+    .arena-model-card dd{margin:3px 0 0;font-size:11px;font-weight:700;overflow-wrap:anywhere}
+    .arena-blocked,.arena-unknown{padding:10px;border:1px solid #776346;border-radius:9px;color:var(--state-unknown)}
+    .arena-evidence{margin:10px 0}
+    .arena-evidence summary{font-size:10px}
+    .arena-evidence-details{margin-top:8px}
+    .arena-evidence-details ul{padding-left:18px;overflow-wrap:anywhere}
+    .arena-historical-metadata[aria-label^="Separates historisches Arena-Ergebnis"]{min-width:0;overflow-wrap:anywhere}
+    .arena-historical-metadata[aria-label^="Separates historisches Arena-Ergebnis"] section,.arena-historical-metadata[aria-label^="Separates historisches Arena-Ergebnis"] dl,.arena-historical-metadata[aria-label^="Separates historisches Arena-Ergebnis"] dt,.arena-historical-metadata[aria-label^="Separates historisches Arena-Ergebnis"] dd,.arena-historical-metadata[aria-label^="Separates historisches Arena-Ergebnis"] p,.arena-historical-metadata[aria-label^="Separates historisches Arena-Ergebnis"] h4,.arena-historical-metadata[aria-label^="Separates historisches Arena-Ergebnis"] h5,.arena-historical-metadata[aria-label^="Separates historisches Arena-Ergebnis"] ul,.arena-historical-metadata[aria-label^="Separates historisches Arena-Ergebnis"] li,.arena-historical-metadata[aria-label^="Separates historisches Arena-Ergebnis"] summary,.arena-historical-metadata[aria-label^="Separates historisches Arena-Ergebnis"] pre{min-width:0;overflow-wrap:anywhere}
+    .arena-control{padding:10px;border:1px solid var(--line);border-radius:9px;font-size:11px;overflow-wrap:anywhere}
+    .tone-safe{color:#6ee7b7}.tone-danger{color:#ff9b9b}.tone-muted{color:var(--muted)}
+    @media(max-width:560px){.strategy-summary{grid-template-columns:1fr}.strategy-progression{grid-template-columns:1fr 1fr}.arena-toolbar{grid-template-columns:1fr}.arena-model-card{padding:11px}}
+    @media(max-width:350px){#nav button[data-v="strategies"] span:last-child{letter-spacing:-.03em}}
+    @media(forced-colors:active){.strategy-family,.strategy-candidate,.arena-model-card,.strategy-progression li{border-color:CanvasText}}
+
+    #paper-advisor {font-variant-numeric:tabular-nums;--muted:#b4c4d7;--positive:#70e5b4;--critical:#ff9ba4;--attention:#ffd18a;--brand:#91d8ff;border-color:#3d5874;background:linear-gradient(155deg,#172b41,#111d2e 56%)}
+    #paper-advisor > summary {font-size:15px;letter-spacing:0}
+    #paper-advisor [data-advisor-status] {font-size:12px;margin:0 0 12px}
+    #paper-advisor [data-state="fresh"]::before {content:"";display:inline-block;width:7px;height:7px;margin-right:7px;border-radius:50%;background:var(--brand)}
+    #paper-advisor [data-state="warning"] {color:var(--attention)}
+    .advisor-headline {display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:14px 0;border-block:1px solid var(--line)}
+    .advisor-headline > div {min-width:0}
+    .advisor-headline > div + div {padding-left:12px;border-left:1px solid var(--line)}
+    .advisor-headline small {display:block;color:var(--muted);font-size:12px}
+    .advisor-headline h3,.advisor-headline strong {display:block;margin:4px 0;font-size:clamp(19px,4vw,26px);line-height:1.25;letter-spacing:-.025em}
+    .advisor-headline p {font-size:13px;color:var(--text)}
+    .advisor-accounts {width:100%;border-collapse:collapse;margin:12px 0;font-size:clamp(12px,2.7vw,14px)}
+    .advisor-accounts th,.advisor-accounts td {padding:9px 2px;text-align:right;border-bottom:1px solid var(--line)}
+    .advisor-accounts th:first-child {text-align:left}
+    .advisor-accounts thead th {font-weight:500;color:var(--muted)}
+    .advisor-accounts td {white-space:nowrap}
+    .advisor-gain {color:var(--positive)} .advisor-loss {color:var(--critical)}
+    .advisor-detail {margin:6px 0 12px}
+    .advisor-detail summary {letter-spacing:0;font-size:13px}
+    .advisor-detail summary::after {content:"+"} .advisor-detail[open] summary::after {content:"−"}
+    .advisor-detail > div {padding:0 14px 12px}
+    .advisor-detail h4 {margin:12px 0 4px}
+    .advisor-detail dl {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5px 10px;margin:8px 0;font-size:13px}
+    .advisor-detail dt {color:var(--muted)} .advisor-detail dd {margin:0;text-align:right}
+    #paper-advisor [data-advisor-live] {min-height:44px;padding:8px 12px;color:var(--brand);border:1px solid var(--line);border-radius:10px;background:var(--brand-dim);cursor:pointer}
+    .advisor-headline h3 {color:#d7e2ee}
+    .advisor-headline [data-action="BUY"] {color:var(--positive)}
+    .advisor-headline [data-action="SELL"] {color:#e4b9ff}
+    .advisor-headline strong,.advisor-accounts tbody tr:first-child th {color:var(--brand)}
+    .advisor-accounts tbody tr:first-child {background:#1b3148}
+    .advisor-accounts tbody tr:first-child th {box-shadow:inset 3px 0 var(--brand);padding-left:8px}
+    .advisor-accounts tbody tr:first-child td:last-child {padding-right:4px}
+    .advisor-headline .advisor-caution {color:var(--attention);background:#382e24;border-inline-start:3px solid currentColor;padding:5px 8px;border-radius:3px}
+    #paper-advisor [data-advisor-live] {background:#203f59;border-color:#527995}
+    #paper-advisor input::file-selector-button {background:#233447;color:#e0eaf3;border:1px solid #60758b;border-radius:6px;padding:4px 8px}
+    #paper-advisor .advisor-history {margin:8px 0}
+    #paper-advisor .advisor-history summary {min-height:44px;font-size:13px;letter-spacing:0}
+    #paper-advisor .advisor-history > summary::after {content:"+";float:right;margin-left:6px}
+    #paper-advisor .advisor-history[open] > summary::after {content:"−"}
+    #paper-advisor .advisor-history .advisor-history {margin:4px 8px}
+    #paper-advisor .advisor-history p {margin:8px 12px 12px}
+    #paper-advisor .advisor-skipped > summary {color:var(--attention)}
+    #paper-advisor > label {display:block;margin-top:10px;color:var(--muted);font-size:12px}
+    #paper-advisor input[type=file] {max-width:100%;display:block;margin-top:4px}
+  </style>
+  <style id="m11-compact-nav">
+  </style>
+  <style id="m11-dashboard-palette">
+    .v11-shell{--muted:#b1c1d2}
+    .view .caption,.view .section-footer{font-size:12px;color:var(--muted)}
+    .view>h1{margin-bottom:14px}
+    .view>.sub{margin-bottom:14px;max-width:64ch}
+    .view .card-head{row-gap:6px}
+    .decision .limited{background:transparent;color:var(--muted);border-color:var(--line)}
+    .command-bot-metadata:focus-within{border-color:var(--brand)}
+    .command-bot-metadata>summary::after,.decision summary::after{
+      content:"";width:7px;height:7px;flex:none;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)
+    }
+    .command-bot-metadata[open]>summary::after,.decision details[open]>summary::after{transform:rotate(225deg)}
+    .decision summary .limited{margin-left:auto;transform:none;font-size:12px}
+    .trust-grid .trust-cell span{font-size:12px;color:var(--muted)}
+    [aria-labelledby="command-bots-heading"] .limited,.command-strategies .limited,
+    [aria-labelledby="depot-summary-heading"] .limited{
+      color:#bcd0e1;background:#1d2b39;border-color:#485d70
+    }
+    #nav button[data-v].active{
+      color:#a9d4ff;background:#193751;box-shadow:inset 0 3px currentColor
+    }
+    #nav button:not(.active){color:#adbed1}
+    #depot-read-root>div:first-child{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+    #bot-read-refresh,#depot-read-root>div:first-child>button:first-child,
+    #paper-bot-overview-root button{
+      color:#c9e9ff;background:#193950;border:1px solid #527d99;border-radius:10px;padding:8px 12px
+    }
+    #paper-bot-overview-root button:disabled{color:#aab6c5;background:#202c3b;border-color:#475666}
+    .view .eyebrow,.section-intro .sub{display:none}
+    .view h1{margin:0 0 10px;font-size:clamp(25px,5vw,32px)}
+    .view .section-intro{margin-bottom:0}
+    .view .section-intro h1{margin-bottom:10px}
+    .view>.sub{margin-bottom:8px}
+    @media(min-width:376px) and (max-width:600px){
+      .topbar .header-inner{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px}
+      .topbar .header-actions{display:flex;gap:12px;margin-left:auto}
+      .topbar .brand{font-size:14px}
+      .topbar .identity .mark{display:none}
+      .topbar .brand small{letter-spacing:.08em}
+      .topbar .version-toggle,.topbar .app-access-lock{padding-inline:8px}
+    }
+    .view .portfolio-value,.view .depot-total,.view td{font-variant-numeric:tabular-nums}
+    @media(min-width:900px){
+      .v11-shell{--container:920px}
+      #view-command:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+      #view-command>*{grid-column:1/-1;min-width:0;margin-block:0}
+    }
+  </style>
+  <style id="dashboard-compact-b18">
+    #view-bots #bots-status-heading,#view-bots .bot-read-view>h3{display:none}
+    #view-command .card:has(>#command-bot-overview[data-state="not_loaded"]){display:none}
+    #command-portfolio[data-state="not_loaded"] .trust-cell:has([data-command-depot-status]){display:none}
+    #command-portfolio[data-state="not_loaded"] .trust-grid{grid-template-columns:1fr}
+  </style>
+  <style id="dashboard-reading-order">
+    .topbar{padding-top:calc(8px + env(safe-area-inset-top,0px));padding-bottom:8px;background:#0b111b}
+    /* Installed iOS can frost text below the reported top inset (WebKit 301994). */
+    @supports (-webkit-touch-callout:none) {
+      @media (display-mode:standalone) and (orientation:portrait) and (max-width:600px),
+             (display-mode:fullscreen) and (orientation:portrait) and (max-width:600px) {
+        #app:not([hidden]){display:flex;flex-direction:column;height:100dvh;min-height:0}
+        .topbar{flex:none;padding-top:calc(env(safe-area-inset-top,0px) + 32px)}
+        .version-panel{max-height:42dvh;overflow-y:auto;overscroll-behavior-y:contain}
+        #app-main{flex:1;min-height:0;width:100%;overflow-y:auto;overscroll-behavior-y:contain}
+      }
+    }
+    .topbar .brand small{display:none}
+    #view-strategies>.card>summary{font-size:1rem;letter-spacing:0}
+    #paper-reports-section>.card{margin:8px 0}
+    #solana-meme-paper .strategy-summary{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .solana-comparison table{width:100%;border-collapse:collapse;margin:8px 0}
+    .solana-comparison th,.solana-comparison td{padding:8px 0;border-bottom:1px solid var(--line);text-align:left;font-size:.88rem}
+    .solana-comparison thead th,.solana-comparison small{color:var(--muted);font-size:.75rem}
+    .solana-comparison tr>:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;padding-left:6px}
+    .solana-comparison [role=status]{font-weight:700;border-inline-start:3px solid currentColor;padding-inline-start:10px}
+    .solana-comparison tbody th{color:var(--text);vertical-align:top}
+    .solana-comparison tbody small{font-weight:400}
+    .solana-comparison tbody td:last-child{vertical-align:top;white-space:normal}
+    .solana-comparison .account-value{display:block;font-weight:750;color:var(--text)}
+    .solana-comparison .account-pnl{display:block;font-size:.82rem;font-weight:600}
+    .solana-comparison .af-positive{color:#70e5b4}
+    .solana-comparison .af-negative{color:#ff9ba4}
+    .solana-comparison .af-waiting{color:#ffd18a}
+    .solana-comparison .af-running{color:#91d8ff}
+    .solana-comparison .af-muted{color:var(--muted)}
+    .solana-comparison label{display:grid;gap:4px;margin:8px 0}
+    .solana-comparison select,.solana-comparison input{max-width:100%;min-width:0;min-height:44px;font:inherit}
+    #solana-meme-paper .strategy-summary dd{font-size:1rem}
+    #solana-meme-paper>summary{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 8px}
+    #solana-meme-paper .pilot-status{font-size:.75rem;color:var(--muted);line-height:1.4}
+    #solana-meme-paper .pilot-status[data-state="running"]{color:#70e5b4}
+    #solana-meme-paper details>summary{min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+    #solana-meme-paper details>summary::after{content:'+'}
+    #solana-meme-paper details[open]>summary::after{content:'−'}
+    #solana-meme-paper .strategy-summary dt{font-size:.75rem}
+    @media(max-width:600px){
+      .header-inner{flex-direction:row;align-items:center;gap:8px}
+      .topbar .header-actions{display:flex;align-items:center;gap:6px;margin-left:auto}
+      .topbar .identity .mark{display:none}
+      .topbar .version-toggle,.topbar .app-access-lock{padding-inline:8px}
+      .topbar .terminal-entry{margin-top:4px}
+      #view-strategies>details.card{padding:0 14px;margin:8px 0}
+      #view-strategies>details.card[open]{padding-bottom:12px}
+      #view-strategies>details.card>summary{
+        display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:center;gap:2px 12px;
+        margin-inline:-14px;padding:10px 14px!important;min-height:56px!important
+      }
+      #view-strategies>details.card>summary::after{
+        content:"";grid-column:2;grid-row:1 / span 2;align-self:center;
+        width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;
+        transform:rotate(45deg);margin:-4px 3px 0 0
+      }
+      #view-strategies>details.card[open]>summary::after{transform:rotate(225deg);margin-top:4px}
+      #view-strategies>details.card>summary:focus-visible{outline-offset:-3px}
+      #solana-meme-paper>summary>.pilot-status{grid-column:1;grid-row:2}
+    }
+    @media(max-width:375px){
+      .topbar .header-inner{display:grid;grid-template-columns:1fr;gap:4px}
+      .topbar .header-actions{margin-left:0;justify-content:space-between}
+      #command-portfolio .trust-cell{display:grid;justify-content:start;gap:2px}
+    }
+  </style>
+  <style id="dashboard-semantic-colors">
+    :root{--reading-value:#f1f5fa;--reading-blue:#a4ceff;--reading-positive:#6ee7b7;--reading-negative:#ff9b9b;--reading-alert:#ffd18a;--reading-muted:#afbdcd}
+    .view .portfolio-value,.view .depot-read-view .depot-total,.view .account-value{color:var(--reading-value)}
+    #app .paper-gain,.view .solana-comparison .af-positive,.view .bot-read-view .bot-pnl-positive,.view .command-bot-pnl.bot-pnl-positive{color:var(--reading-positive)}
+    #app .paper-loss,.view .solana-comparison .af-negative,.view .bot-read-view .bot-pnl-negative,.view .command-bot-pnl.bot-pnl-negative{color:var(--reading-negative)}
+    .view meridian-run-clock,#app .paper-live,#solana-meme-paper .pilot-status[data-state=running],.view .depot-history svg{color:var(--reading-blue)}
+    #app .paper-wait,.view .af-waiting,.decision summary .limited,
+    .view [data-state=stale]>.state-label,.view [data-state=unavailable]>.state-label,
+    .view [data-state=stale]>[role=status]>strong,.view [data-state=unavailable]>[role=status]>strong{color:var(--reading-alert)}
+    .view meridian-run-clock{display:block;margin-block:.35rem;font-weight:650}
+    .view meridian-run-clock[hidden]{display:none}
+    .view .metric-notes{margin:.5rem 0;color:var(--reading-muted)}
+    .view .metric-notes>summary{min-height:44px;padding:10px 0;cursor:pointer;color:var(--reading-blue)}
+    #command-portfolio[data-state=fresh] .portfolio-description,#command-portfolio[data-state=fresh] .trust-cell:has([data-command-depot-status]){display:none}
+    #command-portfolio[data-state=fresh] .trust-grid{grid-template-columns:1fr}
+    #view-depot .depot-total{margin:.4rem 0}
+    .solana-comparison .paper-account{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:2px 8px;margin:8px 0;padding:5px 0;border-bottom:1px solid var(--line)}
+    .paper-account>:nth-child(even){text-align:right}
+    #app{
+      --type-balance:1.75rem;
+      --type-heading:1.0625rem;
+      --type-value:1rem;
+      --type-body:.9375rem;
+      --type-meta:.8125rem;
+    }
+    #app .view :is(.portfolio-value,.depot-total){
+      font-size:var(--type-balance);line-height:1.2;font-weight:720;letter-spacing:-.035em;
+      font-variant-numeric:tabular-nums;overflow-wrap:anywhere
+    }
+    #app .view :is(h2,h3,h4),#app #view-strategies>details.card>summary{
+      font-size:var(--type-heading);line-height:1.35;letter-spacing:normal
+    }
+    #app .bot-asset-group>summary,#app .bot-card>summary{letter-spacing:normal}
+    #app .bot-card-heading,#app .bot-card-pnl strong,#app .bot-asset-group>summary>strong,
+    #app .solana-comparison .account-value{
+      font-size:var(--type-value);line-height:1.3;font-weight:700;font-variant-numeric:tabular-nums
+    }
+    #app .bot-asset-group>summary>strong:first-child,#app .bot-card-heading{color:var(--reading-value)}
+    #app .bot-asset-group>summary>small,#app .bot-card-capital,#app .bot-card-capital strong,
+    #app .bot-card-pnl>span,#app .bot-card-badge,#app .bot-card-disclosure,
+    #app .bot-card-disclosure>span:first-child,#app .bot-overview-filters label,
+    #app .solana-comparison small,#app .view .caption{
+      font-size:var(--type-meta);line-height:1.4;letter-spacing:normal
+    }
+    #app .bot-asset-group>summary>small,#app .bot-card-capital,#app .bot-card-pnl>span{color:var(--reading-muted)}
+    #app .bot-card-capital strong{color:var(--reading-value)}
+    #app .view :is(.metric-notes,.ledger-manual,.solana-comparison) details>summary,
+    #app .view .metric-notes>summary{
+      font-size:var(--type-body);letter-spacing:normal;line-height:1.4;padding-inline:12px
+    }
+    #app .view :is(.solana-comparison th,.solana-comparison td,.scanner-ranks th,.scanner-ranks td,.solana-comparison .account-pnl){
+      font-size:var(--type-body);line-height:1.4
+    }
+    #app #view-strategies a:any-link{color:var(--reading-blue)}
+    #app .view :is(.af-running,.paper-live,meridian-run-clock){color:var(--reading-blue)}
+    #app .view :is(.paper-gain,.af-positive,.tone-safe){color:var(--reading-positive)}
+    #app .view :is(.paper-loss,.af-negative,.tone-danger){color:var(--reading-negative)}
+    #app .view :is(.paper-wait,.af-waiting){color:var(--reading-alert)}
+    #app .view :is(select,input:not([type=checkbox]),textarea){font-family:inherit;font-size:max(16px,1rem);max-width:100%}
+    @media(max-width:600px){
+      #app .bot-overview-filters>div:has(#bot-sort-filter){grid-column:1/-1}
+      #app .view select{min-height:44px;border:1px solid #567a9f;border-radius:8px;background-color:#101b28;color:var(--reading-value);padding:6px 8px}
+    }
+  </style>
+  <style>
+    #app #command-portfolio[data-state=fresh] .portfolio-value,
+    #app #depot-read-root [data-state=fresh] .depot-total,
+    #app .bot-portfolio-total[data-confirmed=true] .depot-total,
+    #app .bot-capital-total{color:var(--reading-blue)}
+    #app .coverage-warning{color:var(--reading-alert)}
+    #app .bot-card-list details{margin-block:0}
+    #app .bot-diagnostics>p,#app .bot-diagnostics>.bot-data-summary{margin-inline:12px}
+  </style>
+  <style>
+    #app .paper-group-pnl{display:flex;flex-wrap:wrap;gap:2px 10px;grid-column:1;grid-row:2;flex-basis:100%;font-size:var(--type-meta);font-weight:600;color:var(--reading-muted)}
+    #app .command-ledger{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-top:12px;color:var(--reading-muted)}
+    #app .command-ledger[hidden]{display:none}
+    #app .command-ledger strong{color:var(--reading-blue);font-variant-numeric:tabular-nums}
+  </style>
+<link rel="stylesheet" href="../dashboard/dashboard.css">
+</head>
+<body>
+<section id="app-access-gate" class="app-access-gate" aria-labelledby="app-access-heading">
+  <div class="app-access-card">
+    <div class="eyebrow"><div class="gateway" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>MERIDIAN</div>
+    <h1 id="app-access-heading">Dashboard öffnen</h1>
+    <p>Depot, Bots, Strategien und Labor mit einem Zugang. Nach 15 Minuten wird die Ansicht gesperrt.</p>
+    <form id="app-access-form">
+      <label for="app-access-password">Meridian-Passwort</label>
+      <input id="app-access-password" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="4096" required aria-describedby="app-access-help">
+      <p id="app-access-help">Verwende das bisherige V11-Passwort.</p>
+      <button type="submit">Öffnen</button>
+      <p id="app-access-status" role="status" aria-live="polite" aria-atomic="true">Gesperrt. Das Meridian-Passwort wird nicht gespeichert.</p>
+    </form>
+  </div>
+</section>
+<div id="app" class="app-shell v11-shell" data-ui-generation="11" data-preview-mode="manual-bot-depot-read-only" data-execution-impact="false" hidden>
+  <a class="skip-link" href="../dashboard/#app-main">Zum Inhalt</a>
+  <header class="topbar">
+    <div class="header-inner">
+      <div class="identity">
+        <span class="mark" aria-hidden="true">M</span>
+        <div class="brand">MERIDIAN <span>◈</span></div>
+      </div>
+      <div class="header-actions">
+        <button id="version-toggle" type="button" class="preview-pill version-toggle" aria-expanded="false" aria-controls="version-panel">Versionen ▾</button>
+        <button id="app-access-lock" class="app-access-lock" type="button" aria-label="App sperren">Sperren</button>
+      </div>
+    </div>
+    <section id="version-panel" class="version-panel" aria-labelledby="version-history-heading" hidden>
+      <div class="version-panel-heading">
+        <h2 id="version-history-heading">Versionen im Überblick</h2>
+        <button id="version-close" class="version-close" type="button" aria-label="Versionsverlauf schließen">Schließen</button>
+      </div>
+      <p>Veröffentlichtes Terminal und Designvorschau sind getrennte Stände.</p>
+      <ul class="version-history-list">
+        <li><strong>Meridian 11 · B20</strong><span class="version-status">Vorschau</span><p>Command zeigt das Gesamtvermögen von Pionex, Ledger und OKX mit Verlauf für 24 Stunden, 7 und 30 Tage. Kompakte Depotwerte, Paperbot-Timer und P/L je Asset. Quellen und Messdetails lassen sich aufklappen.</p></li>
+        <li><strong>Meridian 11 · B19</strong><span class="version-status">Vorschau</span><p>Der Live-Paperbot zeigt ausgesetzte Entscheidungen, die Zahl der Modellentscheidungen im Verlauf und den Abstand zum Referenzkonto.</p></li>
+        <li><strong>Meridian 11 · B18</strong><span class="version-status">Vorschau</span><p>Direkte Tab-Navigation, kompakte Botansicht und weniger doppelte Statusmeldungen in Command.</p></li>
+        <li><strong>Meridian 11 · B17</strong><span class="version-status">Vorschau</span><p>Kompakte Kopfzeile auf dem Smartphone, kürzere Tab-Einstiege und der BTC/EUR-Live-Paperbot an erster Stelle unter Strategien.</p></li>
+        <li><strong>Meridian 11 · B16</strong><span class="version-status">Vorschau</span><p>Wallet-Abdeckung und bestätigte Futures-Grid-Daten werden getrennt erklärt. Bot-Karten zeigen den prüfbaren TP-Status und Abweichungen zur oberen Grid-Grenze. Ohne zuverlässige Quelldaten erscheint „TP nicht prüfbar“. Rein lesend: keine TP-Änderung oder Handelsfreigabe.</p></li>
+        <li><strong>Meridian 11 · B15</strong><span class="version-status">Entwurf</span><p>Kompakte Bot-Karten und Command-Zeilen mit lesbaren Beträgen, erweiterten Details und responsiven synthetischen Prüfungen. Keine neue Datenanbindung oder Betriebsfreigabe.</p></li>
+        <li><strong>Meridian 11 · B14</strong><span class="version-status">Entwurf</span><p>Research Results Explorer für 44 Producerpfade mit Filtern, Zweipfadvergleich, Pfaddetails und gelieferten Quartalsrenditen. <a href="https://github.com/Achi1984/meridian/issues/961">Umfang #961</a>. UNVERIFIED · Herkunft nicht bestätigt. Keine neuen Research-Ergebnisse oder Paper-/Live-Aktivitäten.</p></li>
+        <li><strong>Meridian 11 · B13</strong><span class="version-status">Entwurf</span><p>Einheitliche Cache-Identitäten für das lokale M11-Modulnetz nach Auslieferung der Research-Oberfläche. <a href="https://github.com/Achi1984/meridian/issues/953">Umfang #953</a> · <a href="https://github.com/Achi1984/meridian/pull/956">Research-Oberfläche #956</a>. Keine neuen Research-Ergebnisse oder Paper-/Live-Aktivitäten.</p></li>
+        <li><strong>Meridian 11 · B12</strong><span class="version-status">Entwurf</span><p>Strategien-Arbeitsbereich mit dem Quellregister, einer manuell bedienbaren M11-Arena und einem getrennten B1-7-Entwicklungskandidaten. Keine automatische Marktdatenbeschaffung, kein Paperbetrieb und keine Live-Freigabe.</p></li>
+        <li><strong>Meridian 11 · B11</strong><span class="version-status">Testvorschau</span><p>Bot-Cockpit mit Suche, Richtung/Kontraktart-Filtern und deterministischer Sortierung. Command zeigt denselben validierten Snapshot und verlinkt bestätigte Quellverluste zur Karte. Reine Testvorschau; keine Risikorangfolge, neue Datenanbindung oder Funktionsfreigabe.</p></li>
+        <li><strong>Meridian 11 · B10</strong><span class="version-status">Testvorschau</span><p>Kompaktere Header- und Command-Hierarchie sowie klare Vorbereitungslabels für Forecast und Scanner. Reines Layout; keine neue Datenanbindung oder Funktionsfreigabe.</p></li>
+        <li><strong>Meridian 11 · B9</strong><span class="version-status">Testvorschau</span><p>Command übernimmt die manuell geladene Depotbewertung und deren Sperre. Verlauf mit Zeitachse und vorhandenem Messzeitraum.</p></li>
+        <li><strong>Meridian 11 · B8</strong><span class="version-status">Testvorschau</span><p>Depotbewertung unabhängig von der Historie. Verlauf für 1h, 1 Tag und 1 Woche mit sichtbaren Datenlücken; keine Renditeberechnung.</p></li>
+        <li><strong>Meridian 11 · B7</strong><span class="version-status">Testvorschau</span><p>Manueller Depot-Lesezugang mit getrennter Sperre, Zeitprüfung und gespeicherter Gesamtbewertung. Kein automatisches Laden, keine Bestands- oder Renditebehauptung.</p></li>
+        <li><strong>Meridian 11 · B6</strong><span class="version-status">Testvorschau</span><p>P/L-Farben: Verluste rot, Gewinne grün. Nicht bestätigte Werte bleiben neutral; Vorzeichen und Zahlen bleiben lesbar.</p></li>
+        <li><strong>Meridian 11 · B5</strong><span class="version-status">Testvorschau</span><p>Aufklappbare Botkarten mit Hebel, Kapital, P/L laut Quelle und Preisgrenzen. Fehlende oder nicht eindeutig bestätigte Werte bleiben nicht verfügbar.</p></li>
+        <li><strong>Meridian 11 · B4</strong><span class="version-status">Testvorschau</span><p>Bestehende Asset-Watch-Freigabelinks für manuelle Bot-Abfragen unterstützt. Zugang nur im Arbeitsspeicher; Geräteabnahme ausstehend.</p></li>
+        <li><strong>Meridian 11 · B3</strong><span class="version-status">Entwurf</span><p>Manueller Bot-Lesezugang ohne Speicherung oder automatische Abfragen. Kontrollierte Testvorschau · Geräteabnahme ausstehend. <a href="https://github.com/Achi1984/meridian/pull/740">Änderungsnachweis #740</a>.</p></li>
+        <li><strong>Meridian 11 · B2</strong><span class="version-status">Vorschaustand</span><p>Statusleiste für autonome Entwicklung mit ausdrücklich unbekanntem Betriebsstatus. Noch ohne Betriebssignal.</p></li>
+        <li><strong>Meridian 11 · B1</strong><span class="version-status">Vorschaustand</span><p>Botübersicht mit unbekannter Anzahl, Datenquelle, Aktualität und Risikostatus. Statische Vorschau ohne Kontozugriff.</p></li>
+        <li><strong>Meridian 11 · #700</strong><span class="version-status">Vorschaustand</span><p>Depotübersicht mit klar gekennzeichnetem Gesamtwert, Datenquelle und Aktualität. Ohne Live-Daten. <a href="https://github.com/Achi1984/meridian/pull/700">Änderungsnachweis #700</a></p></li>
+        <li><strong>Terminal 10.0-r130</strong><span class="version-status">Terminal-Stand dieses Builds</span><p>Quellbelege und Grenzen der Arena-Ergebnisse mit strenger Datenprüfung und aufklappbaren Details. Kein neuer Strategielauf und kein Profitabilitätsnachweis. <a href="https://github.com/Achi1984/meridian/pull/873">Änderungsnachweis #873</a></p></li>
+        <li><strong>Terminal 10.0-r129</strong><span class="version-status">Historischer Stand</span><p>Isolierte H1/H7-Paper-Simulationen mit Kostenstress und Quellbelegen; H9 wartet auf Daten. Kein laufender Paper-Bot und kein Profitabilitätsnachweis.</p></li>
+        <li><strong>Terminal 10.0-r128</strong><span class="version-status">Historischer Stand</span><p>Einmaliger Meridian-Lesezugang für das Erstellen oder Widerrufen von Asset-Watch-Links. Keine Speicherung des eingegebenen Lesepassworts.</p></li>
+        <li><strong>Terminal 10.0-r127</strong><span class="version-status">Historischer Stand</span><p>Dokumentierter Terminal-Stand am 10.10.2026. Diese Seite zeigt die separate Meridian-11-Vorschau. <a href="https://github.com/Achi1984/meridian/blob/7f76c15876cdda132b2c64be727cc48939094608/version.json">Versionsnachweis</a></p></li>
+        <li><strong>Meridian 11 · A2</strong><span class="version-status">Vorschau</span><p>Am 10.10.2026 integriert: mobile Layouts, Tastaturbedienung und klar gekennzeichnete Beispielzustände. Weiterhin ohne Live-Daten. <a href="https://github.com/Achi1984/meridian/pull/623">Änderungsnachweis</a></p></li>
+        <li><strong>Terminal · R115</strong><span class="version-status">Verlauf</span><p>Am 05.10.2026 integriert: Forecast und FIB-Karte verwenden konsistente nächste Kursmarken. <a href="https://github.com/Achi1984/meridian/pull/552">Änderungsnachweis</a></p></li>
+      </ul>
+      <p>Statischer Verlauf · Integrationsdaten sind keine Veröffentlichungsdaten. Mit Escape schließen.</p>
+    </section>
+  </header>
+  <main id="app-main" class="container" tabindex="-1">
+    <section id="view-command" class="view active" aria-labelledby="command-heading">
+      <div class="section-intro">
+        <div><div class="eyebrow">COMMAND CENTER</div><h1 id="command-heading">Übersicht</h1><p class="sub">Depot- und Botstatus auf einen Blick.</p></div>
+      </div>
+      <button class="market-pulse" id="market-pulse" type="button">
+        <span class="topline"><span>Marktabdeckung</span><span>Zum Labor →</span></span>
+        <span class="counts" hidden><span><b id="fresh-count"></b> aktuell</span><span><b id="stale-count"></b> veraltet</span></span>
+        <span class="bar" hidden><i></i></span>
+        <small id="market-stamp">Bericht wird geladen …</small>
+      </button>
+      <section id="command-portfolio" class="card" aria-label="Portfolio">
+        <div class="card-head"><span class="card-kicker">PORTFOLIO</span><span class="state-label"><span class="state-dot" aria-hidden="true"></span> NICHT VERBUNDEN</span></div>
+        <div class="portfolio-row"><div><div class="portfolio-value" aria-label="Portfoliowert unbekannt">—</div><div class="portfolio-description">Gesamtwert nicht verifiziert</div></div></div>
+        <p class="caption">Keine Schätzung, kein Ersatzwert und keine simulierte Performance.</p>
+        <div class="trust-grid" aria-label="Datenquellenstatus">
+          <div class="trust-cell"><strong>DEPOT</strong><span data-command-depot-status>Unbekannt</span></div>
+          <div class="trust-cell"><strong>BOTS</strong><span id="command-bots-status">Unbekannt</span></div>
+        </div>
+      </section>
+      <section class="card decision" data-decision-owner="preview" aria-label="Jetzt wichtig">
+        <details>
+          <summary class="card-head"><span class="card-kicker">RISIKOSTATUS</span><span class="limited">UNBEKANNT</span></summary>
+        <h2>Keine bestätigte Risikoprüfung</h2>
+        <p>Fehlende Daten sind keine Entwarnung.</p>
+        </details>
+      </section>
+      <section class="card" aria-labelledby="command-bots-heading">
+        <div class="card-head"><h2 id="command-bots-heading">Bot-Snapshot</h2><span class="limited">Nur lesend</span></div>
+        <div id="command-bot-overview" class="command-bot-overview" role="status" aria-live="polite" aria-atomic="true" data-state="locked">
+          <p>Gesperrt</p>
+        </div>
+      </section>
+      <details class="command-context-details">
+        <summary><span>Einordnung &amp; Grenzen</span><span aria-hidden="true">+</span></summary>
+        <div class="details-body">
+          <p>Pionex-Daten werden beim Öffnen der Ansicht aktualisiert. Nur lesend, keine Handlungsempfehlung oder automatische Order. Keine Aussage über Liquidationsgefahr oder Handelsschutz.</p>
+        </div>
+      </details>
+      <details class="command-source-details">
+        <summary><span>DATEN &amp; QUELLEN</span><span aria-hidden="true">+</span></summary>
+        <div class="details-body">
+          <p>LESEANSICHT · KEINE HANDELSSTEUERUNG</p>
+          <p><b>Modus:</b> Öffentliche Entwicklungs-Vorschau mit geschütztem Depot- und Bot-Lesezugang.</p>
+          <p><b>Daten:</b> Nach dem Entsperren lädt Meridian die Pionex-Daten der geöffneten Ansicht.</p>
+          <p><b>Grundlage:</b> MERIDIAN 11 Architekturentscheid #603. Die geprüfte v10-Engine bleibt separat.</p>
+    <details id="autonomy-status" class="autonomy-strip" aria-labelledby="autonomy-heading" data-state="unknown" data-source="none">
+      <summary><span id="autonomy-heading">Autonome Entwicklung · <strong>Unbekannt</strong><small class="disclosure-hint"> · Details</small></span><span aria-hidden="true">+</span></summary>
+      <div class="details-body">
+        <p>Kein aktuelles Betriebssignal. <b>Aktuelle Aufgabe:</b> Nicht verifiziert. <b>Letztes Lebenszeichen:</b> Nicht verfügbar. Diese Anzeige überwacht den Betrieb nicht.</p>
+        <div id="agent-status-root" role="status" aria-live="polite">Keine verifizierten Statusdaten.</div>
+        <p><b>Diese Vorschau · B20:</b> Vier Tabs und kompakte Paperbot-Details. <b>Vorige Vorschau · B18:</b> Kompakte Navigation und Botansicht. <b>Vorige Vorschau · B17:</b> Kompaktes Dashboard mit Live-Paperbot. <b>Vorige Vorschau · B16:</b> Wallet-Abdeckung und bestätigte Futures-Grid-Daten getrennt; TP-Status mit oberer Grid-Grenze verglichen. Rein lesend, keine Handelsfreigabe. <b>Vorige Vorschau · B14:</b> Research-Ausgaben unverifiziert. <b>Vorige Vorschau · B11:</b> Manuelle Bot-Snapshots; Testvorschau · Geräteabnahme ausstehend.</p>
+        <p><b>Vorige Vorschau · B10:</b> Kompaktes Layout. <b>Vorige Vorschau · B9:</b> Depotbewertung und Verlauf · <a href="https://github.com/Achi1984/meridian/issues/766">B9-Umfang #766</a>. Kontrollierte Testvorschau · Geräteabnahme ausstehend.</p>
+        <p><b>Zuletzt belegte UI-Änderung · B1:</b> <time datetime="2026-10-11T19:30:28Z">11.10.2026, 21:30 Uhr Wien</time> · <a href="https://github.com/Achi1984/meridian/pull/702">Nachweis #702</a>. Der Versionsstand ist kein Lebenszeichen.</p>
+      </div>
+    </details>
+          <section id="data-state-preview" class="data-state-preview" aria-labelledby="state-preview-heading">
+            <h2 id="state-preview-heading">Datenstatus · Darstellungsbeispiele</h2>
+            <p>Nur Ansichtsmuster ohne Kontozugriff. Sie verändern weder die geladene Depotbewertung noch den Risikostatus.</p>
+            <div class="state-controls" role="group" aria-label="Beispielzustand wählen">
+              <button type="button" data-preview-state="unknown" aria-pressed="true" aria-controls="preview-data-status">Unbekannt</button>
+              <button type="button" data-preview-state="loading" aria-pressed="false" aria-controls="preview-data-status">Lädt</button>
+              <button type="button" data-preview-state="error" aria-pressed="false" aria-controls="preview-data-status">Fehler</button>
+            </div>
+            <div id="preview-data-status" class="preview-status" data-state="unknown" role="status" aria-live="polite" aria-atomic="true">
+              <strong>Beispiel: Daten unbekannt</strong>
+              <p>Ohne verifizierte Quelle bleiben Wert und Risiko unbestimmt. Fehlende Daten sind keine Entwarnung.</p>
+            </div>
+          </section>
+        </div>
+      </details>
+
+    </section>
+    <section id="view-depot" class="view" aria-labelledby="depot-heading" hidden>
+      <div class="eyebrow">KAPITAL &amp; ÜBERSICHT</div><h1 id="depot-heading">Depot</h1>
+      <section class="card" aria-labelledby="depot-summary-heading">
+        <div class="card-head"><h2 id="depot-summary-heading">Depotbewertung</h2><span class="limited">Nur lesend</span></div>
+        <p class="caption">Depotbewertung aus serverseitigen Quellen. Der gespeicherte Verlauf wird getrennt geprüft.</p>
+        <div id="depot-read-root"></div>
+      </section>
+      <section class="card card-muted" aria-labelledby="depot-holdings-heading" hidden>
+        <h2 id="depot-holdings-heading">Deine Bestände</h2>
+        <p class="caption">Einzelne Bestände und ihre Verteilung werden in dieser Ansicht noch nicht angezeigt.</p>
+      </section>
+    </section>
+    <section id="view-bots" class="view" aria-labelledby="bots-heading" hidden>
+      <div class="eyebrow">RISIKO &amp; KONTROLLE</div><h1 id="bots-heading">Bots</h1>
+      <section class="card card-muted" aria-labelledby="bots-status-heading">
+        <h2 id="bots-status-heading">Deine Bots</h2>
+        <div id="bot-read-root"></div>
+        <p class="caption">Gebühren, Risikopuffer und Schutzstatus sind nur mit Quelldaten prüfbar.</p>
+      </section>
+      <p class="caption">Automatisch aktualisiert · nur lesend</p>
+    </section>
+    <section id="view-strategies" class="view" aria-labelledby="strategies-heading" hidden>
+      <div class="eyebrow">HYPOTHESEN · EVIDENZ · BLOCKER</div><h1 id="strategies-heading">Strategien</h1>
+      <p class="sub">Paper-Trading und Forschung · Simulierte Konten</p>
+      <p id="strategy-load-status" class="strategy-load-status" role="status" aria-live="polite">Das lokale Register wird erst beim Öffnen dieser Ansicht gelesen.</p>
+      <div id="strategy-catalog" aria-busy="false"></div>
+      <div id="strategy-arena-root"></div>
+    </section>
+    <section id="view-lab" class="view" aria-labelledby="lab-heading" hidden>
+      <h1 id="lab-heading">Strategielabor</h1>
+      <div id="lab-root"></div>
+    </section>
+  </main>
+  <nav id="nav" aria-label="Hauptnavigation">
+    <button type="button" data-v="command" class="active" aria-current="page" aria-controls="view-command"><span class="nav-icon" aria-hidden="true">⌂</span><span>Start</span></button>
+    <button type="button" data-v="depot" aria-controls="view-depot"><span class="nav-icon" aria-hidden="true">◉</span><span>Depot</span></button>
+    <button type="button" data-v="bots" aria-controls="view-bots"><span class="nav-icon" aria-hidden="true">▦</span><span>Bots</span></button>
+    <button type="button" data-v="strategies" aria-controls="view-strategies"><span class="nav-icon" aria-hidden="true">◇</span><span>Strategien</span></button>
+    <button type="button" data-v="lab" aria-controls="view-lab"><span class="nav-icon" aria-hidden="true">⌁</span><span>Labor</span></button>
+  </nav>
+</div>
+<script>
+/* A0: UI-only navigation. No imports, fetch, timers, orders, storage or engine bootstrap. */
+(function () {
+  'use strict';
+  const nav = document.getElementById('nav');
+  const tabs = Array.from(nav.querySelectorAll('button[data-v]'));
+  const views = new Map(tabs.map(function (button) {
+    return [button.dataset.v, document.getElementById('view-' + button.dataset.v)];
+  }));
+  function activate(name) {
+    if (!views.has(name)) return;
+    tabs.forEach(function (button) {
+      const active = button.dataset.v === name;
+      button.classList.toggle('active', active);
+      if (active) button.setAttribute('aria-current', 'page');
+      else button.removeAttribute('aria-current');
+    });
+    views.forEach(function (view, key) {
+      view.hidden = key !== name;
+      view.classList.toggle('active', key === name);
+    });
+    const heading = views.get(name).querySelector?.('h1');
+    if (heading) {
+      heading.setAttribute('tabindex', '-1');
+      heading.focus({preventScroll: true});
+      heading.scrollIntoView({block: 'start'});
+    }
+  }
+  nav.addEventListener('click', function (event) {
+    const button = event.target.closest('button[data-v]');
+    if (!button || !nav.contains(button)) return;
+    activate(button.dataset.v);
+  });
+  const versionToggle = document.getElementById('version-toggle');
+  const versionPanel = document.getElementById('version-panel');
+  const versionClose = document.getElementById('version-close');
+  if (versionToggle && versionPanel) {
+    const setVersionOpen = function (open) {
+      versionPanel.hidden = !open;
+      versionToggle.setAttribute('aria-expanded', String(open));
+    };
+    versionToggle.addEventListener('click', function () {
+      setVersionOpen(versionPanel.hidden);
+    });
+    const closeVersionOnEscape = function (event) {
+      if (event.key === 'Escape' && !versionPanel.hidden) {
+        event.preventDefault();
+        setVersionOpen(false);
+        versionToggle.focus({preventScroll: true});
+      }
+    };
+    versionToggle.addEventListener('keydown', closeVersionOnEscape);
+    if (versionClose) {
+      versionClose.addEventListener('click', function () {
+        setVersionOpen(false);
+        versionToggle.focus({preventScroll: true});
+      });
+    }
+    versionPanel.addEventListener('keydown', closeVersionOnEscape);
+  }
+  /* Local presentation examples only: never connected to portfolio, risk or data sources. */
+  const preview = document.getElementById('data-state-preview');
+  if (preview) {
+    const controls = Array.from(preview.querySelectorAll('button[data-preview-state]'));
+    const status = document.getElementById('preview-data-status');
+    const examples = new Map([
+      ['unknown', ['Beispiel: Daten unbekannt', 'Ohne verifizierte Quelle bleiben Wert und Risiko unbestimmt. Fehlende Daten sind keine Entwarnung.']],
+      ['loading', ['Beispiel: Daten werden geprüft', 'Eine laufende Prüfung ist noch kein verifiziertes Ergebnis. Depotwert und Risikostatus bleiben unbekannt.']],
+      ['error', ['Beispiel: Daten nicht verfügbar', 'Die Prüfung konnte nicht abgeschlossen werden. Es wird kein Ersatzwert und keine Entwarnung angezeigt.']]
+    ]);
+    preview.addEventListener('click', function (event) {
+      const button = event.target.closest('button[data-preview-state]');
+      if (!button || !preview.contains(button)) return;
+      const state = examples.has(button.dataset.previewState) ? button.dataset.previewState : 'unknown';
+      const text = examples.get(state);
+      status.dataset.state = state;
+      status.querySelector('strong').textContent = text[0];
+      status.querySelector('p').textContent = text[1];
+      controls.forEach(function (control) {
+        control.setAttribute('aria-pressed', String(control.dataset.previewState === state));
+      });
+    });
+  }
+})();
+</script>
+<script type="importmap">
+{"imports":{"../scripts/memecoin-paper-report-bridge/contract.mjs":"../scripts/memecoin-paper-report-bridge/contract.mjs?v=B20-M11-FIX11"}}
+</script>
+<script type="module" src="./app-access-bootstrap.js?v=B20-M11-FIX11"></script>
+<script type="module" src="./bot-read-bootstrap.js?v=B20-M11-FIX11"></script>
+<script type="module" src="./depot-read-bootstrap.js?v=B20-M11-FIX11"></script>
+<script type="module" src="./strategy-workspace-bootstrap.js?v=B20-M11-FIX11"></script>
+<script type="module" src="./agent-status-bootstrap.js?v=B20-M11-FIX11"></script>
+<template id="lab-content"><style>
+*{box-sizing:border-box}
+:host{color-scheme:dark;--base:#0a111c;--panel:#111e2d;--line:#283c51;--text:#f2f7ff;--dim:#b3c5da;--mint:#56e4c2;--red:#ff9899;--gold:#ffcc7b}
+:host{margin:0;background:var(--base);color:var(--text);font:16px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1120px,94%);margin:0 auto;padding:24px 0}
+header,.flex{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid var(--line);padding-bottom:18px}
+.brand{font-weight:800;letter-spacing:.14em}
+b,.pos{color:var(--mint)}.neg{color:var(--red)}
+h1{font-size:clamp(1.7rem,5vw,2.4rem);margin:1em 0 0;letter-spacing:-.03em}
+h2{font-size:1.15rem;margin:0}
+p,small,th{color:var(--dim)}p{margin:.5em 0;font-size:.925rem}
+section{margin:26px 0}
+button,select,.file{display:inline-flex;align-items:center;border:1px solid #49627c;background:var(--panel);color:var(--text);font:inherit;font-size:.9rem;min-height:44px;border-radius:8px;padding:8px 12px;cursor:pointer}
+.file{position:relative;overflow:hidden}
+input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+:focus-visible,.file:focus-within{outline:3px solid var(--gold);outline-offset:3px}
+button:hover,.file:hover,select:hover{border-color:var(--mint)}
+button[aria-pressed=true]{color:var(--base);background:var(--mint);font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}
+.card,table{background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.card{padding:16px}
+strong{display:block;font-size:1.6rem;letter-spacing:-.03em}
+#notice{color:var(--gold);overflow-wrap:anywhere}
+#stamp,#details,td{overflow-wrap:anywhere}
+#phases{display:flex;gap:6px;flex-wrap:wrap}
+table{width:100%;border-spacing:0;margin:16px 0;text-align:right;font-size:.93rem;overflow:hidden}
+th,td{padding:12px 9px;border-bottom:1px solid var(--line)}
+th{font-size:.83rem;font-weight:600}
+td:first-child,th:first-child{text-align:left}
+td:last-child{max-width:180px}
+tr:last-child td{border-bottom:0}
+tbody tr:hover{background:#19293b}
+footer{border-top:1px solid var(--line);padding-top:10px}
+@media(max-width:850px){
+.grid{grid-template-columns:1fr 1fr}.card{padding:10px}
+table,tbody,tr,td{display:block}table{border:none;background:none}
+thead{position:absolute;clip-path:inset(100%);height:1px;width:1px;overflow:hidden}
+tr{margin-bottom:14px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+td,td:first-child{display:flex;justify-content:space-between;text-align:right;gap:10px;padding:7px 12px;border:0}
+td:first-child{font-weight:700;border-bottom:1px solid var(--line);padding:10px 12px}
+td:last-child{max-width:none}
+td:before{content:attr(data-label);color:var(--dim);text-align:left;flex-shrink:0;max-width:55%}
+}
+
+/* Public, read-only view; optimized for phone screens. */
+[hidden]{display:none!important}
+main{width:min(1120px,100%);padding:16px max(16px,env(safe-area-inset-left)) 32px}
+header{gap:12px;padding-bottom:12px}
+.brand{font-size:.86rem}
+.navlink{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 12px;border:1px solid #49627c;border-radius:8px;color:var(--text);text-decoration:none;font-size:.88rem;font-weight:650}
+.navlink:hover{border-color:var(--mint)}
+.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+h1{margin:.65em 0 .1em}
+section{margin:22px 0}
+#notice{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--panel);margin:14px 0;color:var(--dim)}
+#notice[data-state="ok"]{color:var(--mint)}
+#notice[data-state="warning"]{color:var(--gold)}
+#notice[data-state="error"]{color:var(--red)}
+.grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.card{min-width:0}
+.card small{display:block;line-height:1.35}
+.card strong{margin-top:4px}
+.card[data-tone="stale"] strong{color:var(--gold)}
+.controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:12px}
+.controls label{display:grid;gap:4px;color:var(--dim);font-size:.83rem;font-weight:600;min-width:0}
+select{max-width:100%;width:100%;font-size:16px}
+summary{cursor:pointer;min-height:44px;padding:10px 0;color:var(--text);font-weight:650}
+details{border-top:1px solid var(--line)}
+details p{margin:0 0 12px}
+#summary{margin-top:12px}
+#details,#warnings{font-size:.86rem}
+.source{color:var(--dim);font-size:.8rem}
+.source a,footer a{color:var(--mint)}
+@media(max-width:850px){
+ main{padding:12px max(12px,env(safe-area-inset-left)) 28px}
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .card{padding:12px}.card strong{font-size:1.45rem}
+ h1{font-size:1.8rem}
+ table{margin:10px 0}
+ tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;overflow:hidden}
+ td,td:first-child{min-width:0;display:block;text-align:left;overflow-wrap:anywhere;padding:8px 12px}
+ td:before{display:block;max-width:none;font-size:.73rem;font-weight:500;line-height:1.3}
+ td:first-child{grid-column:1/-1;font-size:1.05rem;padding:10px 12px;margin:0}
+ td:first-child:before{display:none}
+ td:nth-child(3){grid-column:2;grid-row:2;font-weight:750;font-size:1.17rem;text-align:right}
+ td:nth-child(3):before{text-align:right}
+ td:last-child{grid-column:1/-1;border-top:1px solid var(--line);font-size:.85rem}
+ td:nth-child(2){grid-column:1;grid-row:2}
+ .controls{grid-template-columns:1fr}
+ .actions{width:100%;gap:6px}
+ .actions>*{flex:1;justify-content:center;white-space:nowrap;min-width:0;padding:8px 5px}
+ .file,button,.navlink{font-size:.83rem}
+}
+@media(max-width:360px){.actions{flex-wrap:wrap}.actions>*{flex:1 1 43%}}
+
+:host{display:block;background:transparent}main{width:100%;padding:0}header{justify-content:flex-start}
+.actions{display:grid;grid-template-columns:1fr 1fr;width:100%}.actions>*{justify-content:center}
+section{margin:18px 0}h2{font-size:1.04rem}td,th{overflow-wrap:anywhere}
+@media(min-width:851px){table{table-layout:fixed}td,th{padding:10px 5px}}
+
+@media(max-width:850px){
+ main>p,section p{font-size:14px;line-height:1.4}
+ main>p{margin:5px 0}
+ header{padding-bottom:6px}
+ #notice{padding:6px 9px;margin:7px 0;font-size:13px}
+ #data>.flex{gap:3px 12px;font-size:14px}
+ section{margin:12px 0}
+ .controls{gap:6px;margin-top:8px}
+ .controls label{display:grid;grid-template-columns:74px minmax(0,1fr);align-items:center;font-size:13px}
+ .controls select{min-width:0;padding:6px;font-size:16px}
+ #summary{margin:8px 0}
+ #results tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:9px}
+ #results td{padding:6px 8px;line-height:1.35;text-align:left;font-size:14px}
+ #results td:before{font-size:12px;margin-bottom:2px}
+ #results td:first-child{grid-area:1/1/2/3;font-size:17px;align-self:stretch;display:flex;align-items:center}
+ #results td:nth-child(3){grid-area:1/3/2/4;text-align:right;font-size:17px;border-bottom:1px solid var(--line)}
+ #results td:nth-child(2){grid-area:2/1}
+ #results td:nth-child(5){grid-area:2/2}
+ #results td:nth-child(6){grid-area:2/3}
+ #results td:nth-child(4){grid-column:1/-1;display:flex;align-items:center;justify-content:space-between}
+ #results td:nth-child(4):before{max-width:70%}
+ #results td:last-child{font-size:13px}
+ #results td:last-child:before{display:inline;content:'Status · '}
+}
+@media(max-width:360px){.controls label{grid-template-columns:1fr}#results td{padding-inline:6px}}
+</style><main>
+<header><nav class="actions" aria-label="Dashboard-Navigation"><button type="button" id="refresh">Aktualisieren</button><label class="file">JSON öffnen<input type="file" id="file" accept=".json,application/json" aria-label="JSON-Bericht öffnen"></label></nav></header>
+
+<p>Simulationen in USDT · getrennt vom Depot und von Paperkonten.</p>
+<p role="status" id="notice" data-state="loading">V12-Bericht wird geladen …</p>
+<div id="data" hidden>
+<div class="flex"><small id="stamp"></small><small id="trials"></small></div>
+
+<section>
+<h2>Strategievergleich · Netto in USDT</h2>
+<div class="controls">
+<label>Testphase<select id="phase" aria-label="Testphase"></select></label>
+<label>Sortierung<select id="sort" aria-label="Sortierung">
+<option value="net">Netto absteigend</option>
+<option value="drawdown">Drawdown aufsteigend</option>
+<option value="ex_best">Ohne besten Trade absteigend</option>
+<option value="variant">Variante A–Z</option>
+</select></label>
+</div>
+<p id="summary" aria-live="polite"></p>
+<table id="results" aria-label="Strategievergleich in USDT"><thead><tr></tr></thead><tbody></tbody></table>
+<details><summary>Berechnung der Kennzahlen</summary><p>Netto in USDT inklusive offener Positionen zum simulierten Ausstieg. Ohne besten Trade zählen nur abgeschlossene Positionen. Bei Taker-Ausführung Gebühren 5 und Slippage 2 Basispunkte je Seite, im Stresstest jeweils doppelt. Funding nach historischen Raten. Der Drawdown zeigt den maximalen relativen Rückgang vom bisherigen Höchststand. Der Profitfaktor setzt Gewinne ins Verhältnis zu Verlusten.</p></details>
+</section>
+<section aria-label="Datenqualität">
+<h2>Marktabdeckung</h2>
+<div class="grid" id="metrics"></div>
+<details><summary>Abdeckung und Quellen prüfen</summary><p id="details"></p><p id="warnings" class="neg"></p></details>
+</section><section><h2>Versuchsdetails</h2><p id="depth"></p>
+<details><summary>LS11 bis LS14 · 42 Tage Entwicklung</summary>
+<p>LS11 prüft passive BTC-Limits eine Sekunde nach dem Signal. Ein Handel durch das Limit stützt die Simulation, die Warteschlange bleibt unbekannt. OHLC zeigt zum Vergleich das reine Kerzenmodell. LS12 prüft zusätzlich Kosten und die ersten fünf Preisstufen. LS13 trennt Long und Short mit Markteinstieg. LS14 vergleicht den Marktphasenfilter auf ETH und SOL mit LS07 je Markt. Je 1.000 USDT, keine Live-Orders.</p></details>
+<details><summary>LS15 bis LS25 · Entwicklung</summary>
+<p id="flow"></p>
+<p>LS15 VPIN · LS16 Entropie · LS17 beide Filter · LS18 Hurst · LS19 Parkinson · LS20 Amihud. Vergleich mit LS11-ref. LS21 Zeitlimit · LS22 BTC/ETH. LS23 CVaR · LS24 Kelly · LS25 Thompson im Vergleich zur Gleichgewichtung (Equal). Tageswerte ohne Umschichtungskosten. Je 1.000 simulierte USDT.</p></details>
+<p id="status"></p><p id="cohort"></p><details><summary>LS07 bis LS10 · Versuchsregeln</summary><p>Alle vier Varianten verlangen 0,42 % geschätzten Mindestabstand zum Stop. LS08 verlangt zusätzlich mehr als 1 % BTC-Rückgang binnen 24 Stunden. LS09 modelliert eine passive Limitorder für eine Kerze mit 2 Basispunkten Einstiegsgebühr. LS10 vergrößert den Abstand um eine halbe ATR über 14 Kerzen. Die Entwicklungsdaten sind keine unabhängige Bestätigung.</p></details><details><summary>Kostenanalyse · Entwicklung</summary><p id="costs"></p></details>
+</section>
+</div>
+<footer><p>Die Sortierung ist keine Freigabe. Prüfe Stichprobengröße, unabhängigen Prüfzeitraum und Stresstest gemeinsam. Ein Strich kennzeichnet fehlende oder nicht berechenbare Werte.</p><p class="source">Quelle: <a href="https://github.com/Achi1984/meridian/tree/v12-data/output">V12-Forschungsberichte</a> · Automatische Aktualisierung jede Minute bei geöffneter Seite. Kein Zugriff auf Börsenkonten.</p></footer>
+</main></template>
+<script type="module">
+import {appAccess as access} from './app-access.js?v=B20-M11-FIX11';
+const app=document.getElementById('app');
+const pulse=document.getElementById('market-pulse');
+pulse.onclick=()=>document.querySelector('#nav [data-v="lab"]').click();
+const shadow=document.getElementById('lab-root').attachShadow({mode:'open'});
+shadow.append(document.getElementById('lab-content').content.cloneNode(true));
+// Navigation within the current view. Destination panels arrive asynchronously.
+const destinations={
+ depot:[['Verlauf','.depot-history'],['Trades','.account-trades'],['Ledger','.ledger-manual'],['Bots','#command-bots-heading']],
+ bots:[['Pionex','#bot-read-root'],['Laufstatus','#paper-status-panel'],['Scalper','#ai-scalper-panel'],['Wallets','#whale-copy']],
+ strategies:[['Positionen','#okx-overview'],['Scanner','#spot-discovery-section'],['Archiv','#strategy-archive']]
+};
+const main=document.getElementById('app-main');
+const nav=document.getElementById('nav');
+function topOfView(){
+ main.scrollTop=0;
+ window.scrollTo(0,0);
+}
+nav.addEventListener('click',event=>{
+ if(event.target.closest('button[data-v]'))topOfView();
+});
+for(const [name,targets] of Object.entries(destinations)){
+ const view=document.getElementById('view-'+name);
+ const strip=document.createElement('div');
+ strip.className='quick-links';
+ strip.setAttribute('role','group');
+ strip.setAttribute('aria-label','Direkt zu');
+ view.querySelector('h1').after(strip);
+ const links=targets.map(([title,selector])=>{
+   const button=document.createElement('button');
+   button.type='button';
+   button.textContent=title;
+   button.onclick=()=>{
+     const panel=view.querySelector(selector);
+     if(!panel)return;
+     if(panel.matches('details'))panel.open=true;
+     if(!panel.hasAttribute('tabindex'))panel.tabIndex=-1;
+     panel.focus({preventScroll:true});
+     panel.scrollIntoView({block:'start'});
+   };
+   strip.append(button);
+   return [button,selector];
+ });
+ function update(){
+   for(const [button,selector] of links)button.hidden=!view.querySelector(selector);
+ }
+ new MutationObserver(update).observe(view,{childList:true,subtree:true});
+ update();
+}
+
+'use strict';
+const el=id=>shadow.getElementById(id);
+const fmt=(n,d=0)=>Number.isFinite(n)?n.toLocaleString('de-AT',{minimumFractionDigits:d,maximumFractionDigits:d}):'–';
+const headers=['Variante','Trades','Netto','Ohne besten Trade','Drawdown','Profitfaktor','Status'];
+const phases={quant:'LS15–25 · Entwicklung',quant_stress:'LS15–25 · doppelte Kosten',holdout:'Prüfzeitraum',train:'Entwicklung',train_stress:'Entwicklung · doppelte Kosten',stress:'Stresstest',forward:'Vorwärtstest',desk:'LS11–14',desk_stress:'LS11–14 · doppelte Kosten'};
+const add=(parent,tag,text)=>{const node=document.createElement(tag);node.textContent=text;parent.append(node);return node};
+let rows=[],phase='holdout',selection=0;
+let lastReport=null,source='online',busy=false,pendingController=null;
+const reportURL='https://raw.githubusercontent.com/Achi1984/meridian/v12-data/output/report.json';
+headers.forEach(name=>add(shadow.querySelector('thead tr'),'th',name).scope='col');
+const phaseName=p=>Object.hasOwn(phases,p)?phases[p]:p+' · weitere Testphase';
+function phaseOptions(){
+ const available=[...new Set(rows.map(r=>r.phase))];
+ const keys=[...Object.keys(phases),...available.filter(p=>!Object.hasOwn(phases,p))];
+ const select=el('phase');select.replaceChildren();
+ for(const id of keys){
+   const option=add(select,'option',phaseName(id)+(available.includes(id)?'':' · wartet'));
+   option.value=id;
+ }
+ select.value=phase;
+}
+el('phase').onchange=()=>{phase=el('phase').value;draw()};
+el('sort').onchange=draw;
+function draw(){
+ el('phase').value=phase;
+ const key=el('sort').value;
+ const subset=rows.filter(r=>r.phase===phase);
+ subset.sort((a,b)=>{
+   if(key==='variant')return a.variant.localeCompare(b.variant);
+   const v=n=>Number.isFinite(n)?(key==='drawdown'?n:-n):Infinity;
+   return v(a[key])-v(b[key])||a.variant.localeCompare(b.variant);
+ });
+ el('summary').textContent=phaseName(phase)+' · '+(subset.length?subset.length+' Varianten':'Keine Ergebnisse verfügbar');
+ el('results').hidden=!subset.length;
+ const body=shadow.querySelector('tbody');body.replaceChildren();
+ for(const r of subset){
+  const tr=body.insertRow();
+  [r.variant,fmt(r.trades),fmt(r.net,2),fmt(r.ex_best,2),Number.isFinite(r.drawdown)?fmt(r.drawdown*100,2)+' %':'–',r.no_losses?'Keine Verluste':fmt(r.pf,2),r.status??'–'].forEach((value,i)=>{
+   const cell=add(tr,'td',value);cell.dataset.label=headers[i];
+   if(i===2||i===3){const n=i===2?r.net:r.ex_best;cell.className=n>0?'pos':n<0?'neg':''}
+  });
+ }
+}
+function render(report){
+ const stamp=new Date(report?.as_of);
+ const research=report?.research,s=report?.scanner;
+ if(!report?.as_of||!Number.isFinite(+stamp)||!s||typeof s!=='object'||!Array.isArray(research?.rows)||research.rows.some(r=>typeof r?.variant!=='string'||typeof r.phase!=='string'||!r.phase))throw Error();
+ el('stamp').textContent='Berichtsstand · '+stamp.toLocaleString('de-AT',{timeZone:'Europe/Vienna',timeZoneName:'short'});
+ el('trials').textContent='Protokollierte Versuche · '+fmt(report.trials);
+ el('status').textContent=(research.status??'')+(research.as_of?' · Berechnet '+new Date(research.as_of).toLocaleString('de-AT',{timeZone:'Europe/Vienna'}):'')+
+ (research.forward_start?' · Vorwärtstest ab '+new Date(research.forward_start).toISOString().slice(0,10)+' UTC':'')+(research.vote_error?' · Voten ungültig':'')+(research.forward_error?' · Vorwärtstest gesperrt: '+research.forward_error:'');
+ const q=research.quant;
+ el('flow').textContent=q?'Bestätigtes Handelsvolumen vor dem Einstieg bei '+q.verified+' von '+q.total+' Signalen. Fehlende Messwerte sperren die betroffene Auswertung.':'Noch keine Messung.';
+ const depth=research.rows.find(r=>r.phase==='desk'&&r.variant==='LS11');
+ const errors=Object.keys(research.desk?.errors??{});
+ el('depth').textContent=(depth?'BTC · '+depth.busy+' wegen offener Position oder Ausstieg ausgelassen, '+depth.attempts+' Versuche, '+(depth.counts.post_only_cross??0)+' würden sofort kreuzen, '+depth.fills+' mit Handel durch das Limit, '+(depth.counts.passive_no_through_observed??0)+' abgelaufen, '+(depth.counts.missing??0)+' ungeklärt. ':'')+(errors.length?'Daten fehlen für '+errors.join(', '):'');
+ const maker=research.rows.find(r=>r.phase==='train'&&r.variant==='LS09');
+ el('cohort').textContent=(research.challenger_start?'LS07–10 · Vorwärts ab '+new Date(research.challenger_start).toISOString().slice(0,10)+' UTC. ':'')+(research.challenger_error?'Auswertung gesperrt. ':'')+(Number.isFinite(maker?.attempts)?'LS09 · '+fmt(maker.fills)+' von '+fmt(maker.attempts)+' Einstiegen in der Entwicklung simuliert.':'');
+ const a=research.attribution,c=a?.control?.all;
+ el('costs').textContent=c?'LS02 · '+fmt(c.count)+' Abschlüsse · Brutto '+fmt(c.gross,2)+' USDT, Gebühren '+fmt(c.fees,2)+', Slippage '+fmt(c.slippage,2)+', Fundingkosten '+fmt(c.funding,2)+'. Netto '+fmt(c.net,2)+' USDT. LS07 verlangt vor Einstieg mindestens 0,42 % geschätzten Stop-Abstand. Differenz der Kontowerte inklusive offener Positionen zu LS02 '+fmt(a.delta,2)+' USDT. Ausschließlich Entwicklungsdaten.':'Noch keine vollständige Auswertung.';
+ const grid=el('metrics');grid.replaceChildren();
+ for(const [label,value] of [['Erfasst',s.ranked],['Aktuelle Kurse',s.fresh],['Veraltete Kurse',s.stale],['Vollständige Kerzenpaare (101–1.000)',s.complete]]){
+  const card=add(grid,'div','');card.className='card';if(label==='Veraltete Kurse'&&value>0)card.dataset.tone='stale';add(card,'small',label);add(card,'strong',fmt(value));
+ }
+ el('details').textContent='Rang 101–1.000 · '+fmt(s.mapped)+' zugeordnet · '+fmt(s.attempted)+' geprüft · '+fmt(s.complete)+' vollständig, davon '+fmt((s.expanded_ids||[]).filter(id=>Object.hasOwn(s.results||{},id)).length)+' zusätzlich bestätigt. Alternative Kurse (nur Diagnose) · '+fmt(s.alternate)+(s.status?' · '+s.status:'')+(Number.isFinite(s.source_ms)?' · Quelle vom '+new Date(s.source_ms).toLocaleString('de-AT',{timeZone:'Europe/Vienna',timeZoneName:'short'}):'');
+ const liquid=Object.values(s.results||{}).filter(x=>Number.isFinite(x?.amihud_5m));
+ if(liquid.length)el('details').textContent+=' · LS20 Amihud für '+liquid.length+' Märkte berechnet (5 Min., nur Diagnose).';
+ const labels={ticker_page_failed:'Tickerseite nicht verfügbar',missing_ranks:'Fehlende Ränge',ambiguous_identity:'Identitätskonflikt',invalid_universe:'Ungültige Rangliste',invalid_snapshot_time:'Ungültiger Zeitstempel',unverified_mapping:'Ungeprüfte Zuordnung',missing_instruments:'Instrumentendaten fehlen',inactive_or_ambiguous:'Inaktiv oder mehrdeutig',capacity:'Kapazitätsgrenze',gap:'Kerzenlücke',malformed:'Datenfehler',provider:'Quellenfehler'};
+ el('warnings').textContent=Object.entries(s.errors||{}).filter(([,n])=>n>0).map(([k,n])=>(Object.hasOwn(labels,k)?labels[k]:k)+' ('+fmt(n)+')').join(' · ');
+ const first=!lastReport;
+ rows=research.rows;
+ if(first)phase=['holdout','quant','train','stress'].find(k=>rows.some(r=>r.phase===k))||rows[0]?.phase||'holdout';
+ phaseOptions();draw();
+ el('data').hidden=false;
+ lastReport=report;
+ const valid=[s.fresh,s.stale,s.ranked].every(n=>Number.isSafeInteger(n)&&n>=0)&&s.fresh+s.stale===s.ranked&&s.ranked>0;
+ pulse.querySelector('.counts').hidden=!valid;
+ pulse.querySelector('.bar').hidden=!valid;
+ pulse.querySelector('#fresh-count').textContent=fmt(s.fresh);
+ pulse.querySelector('#stale-count').textContent=fmt(s.stale);
+ pulse.querySelector('.bar i').style.width=(valid?100*s.fresh/s.ranked:0)+'%';
+}
+function notice(message,state){
+ el('notice').textContent=message;
+ el('notice').dataset.state=state;
+ const at=lastReport?.as_of;
+ pulse.querySelector('small').textContent=message+(at?' · '+new Date(at).toLocaleString('de-AT',{timeZone:'Europe/Vienna',dateStyle:'short',timeStyle:'short'}):'');
+}
+function freshness(){
+ if(!lastReport)return;
+ const t=Date.parse(lastReport.as_of),age=Date.now()-t;
+ const label=source==='file'?'Manuell geladener Bericht':'V12-Bericht';
+ if(!Number.isFinite(age)||age < -300000){notice(label+' · Zeitstempel prüfen.','warning');return}
+ if(age>150*60000){notice(label+' · Veraltet ('+Math.floor(age/3600000)+' Std.). Kein aktueller Lauf bestätigt.','warning');return}
+ notice(label+' · '+Math.max(0,Math.floor(age/60000))+' Min. alt'+(source==='file'?' · manuelle Ansicht':' · nur lesend'),'ok');
+}
+async function loadOnline(){
+ const token=++selection;
+ pendingController?.abort();
+ const controller=new AbortController();
+ pendingController=controller;busy=true;
+ el('refresh').disabled=true;
+ if(!lastReport)notice('V12-Bericht wird geladen …','loading');
+ const timer=setTimeout(()=>controller.abort(),15000);
+ try{
+  const response=await fetch(reportURL+'?t='+Date.now(),{cache:'no-store',credentials:'omit',signal:controller.signal});
+  if(!response.ok)throw Error('HTTP '+response.status);
+  const report=await response.json();
+  if(token!==selection)return;
+  if(source==='online'&&lastReport&&Date.parse(report.as_of)<Date.parse(lastReport.as_of))throw Error('Bericht älter als bisheriger Stand');
+  render(report);source='online';freshness();
+ }catch{
+  if(token!==selection)return;
+  notice(lastReport?'Aktualisierung fehlgeschlagen · letzter Bericht bleibt sichtbar.':'V12-Bericht nicht erreichbar. Erneut aktualisieren oder JSON öffnen.','error');
+ }finally{
+  clearTimeout(timer);
+  if(token===selection){busy=false;pendingController=null;el('refresh').disabled=false}
+ }
+}
+el('refresh').onclick=loadOnline;
+el('file').onchange=async e=>{
+ const file=e.target.files[0];if(!file)return;
+ const token=++selection;
+ pendingController?.abort();pendingController=null;busy=false;el('refresh').disabled=false;
+ try{
+  const report=JSON.parse(await file.text());
+  if(token===selection){render(report);source='file';freshness()}
+ }catch{if(token===selection)notice(lastReport?'JSON ungültig · letzter Bericht bleibt sichtbar.':'JSON-Bericht ungültig.','error')}
+ e.target.value='';
+};
+function sync(){
+ const visible=!document.hidden&&!app.hidden&&access.isUnlocked();
+ if(!visible){
+   if(busy){selection++;pendingController?.abort();busy=false;el('refresh').disabled=false}
+   return;
+ }
+ if(!busy&&source==='online')loadOnline();
+}
+function reset(){
+ selection++;pendingController?.abort();busy=false;el('refresh').disabled=false;
+ lastReport=null;rows=[];source='online';el('data').hidden=true;
+ shadow.querySelector('tbody').replaceChildren();el('file').value='';
+ pulse.querySelector('.counts').hidden=true;pulse.querySelector('.bar').hidden=true;
+ notice('Bericht wird geladen …','loading');
+}
+access.subscribe(state=>{if(state.status==='locked')reset()});
+new MutationObserver(sync).observe(app,{attributes:true,attributeFilter:['hidden']});
+setInterval(sync,60000);
+document.addEventListener('visibilitychange',sync);
+sync();
+</script>
+</body>
+</html>

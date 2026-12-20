@@ -86,3 +86,27 @@ class AlternateTests(unittest.TestCase):
         self.assertEqual(second.get.call_count, 2)
         second.contract_cache["at"] = iso(self.now-timedelta(days=2))
         self.assertFalse(alternate(second, self.rows, {"staleAssets":["coin"]}, {}, state)["marks"])
+
+    def test_primary_limit_does_not_consume_registry_retry(self):
+        from spot_discovery import CG
+        client = Mock(blocked={CG})
+        result = alternate(client, self.rows, {"staleAssets":["coin"]}, {})
+        client.get.assert_not_called()
+        self.assertEqual(result["registry"], {"deferred": "primary_rate_limit"})
+        self.assertNotIn("attempt", client.contract_cache)
+        next_scan = Mock(blocked=set())
+        next_scan.get.side_effect = [self.registry, [self.pair], {"data":self.trades}]
+        result = alternate(next_scan, self.rows, {"staleAssets":["coin"]}, {},
+                           {"contractRegistry":client.contract_cache})
+        self.assertIn("coin", result["marks"])
+
+    def test_real_registry_limit_preserves_backoff(self):
+        from spot_discovery import RateLimited
+        client = Mock(blocked=set())
+        client.get.side_effect = RateLimited("429")
+        alternate(client, self.rows, {"staleAssets":["coin"]}, {})
+        next_scan = Mock(blocked=set())
+        result = alternate(next_scan, self.rows, {"staleAssets":["coin"]}, {},
+                           {"contractRegistry":client.contract_cache})
+        next_scan.get.assert_not_called()
+        self.assertEqual(result["registry"]["error"], "RateLimited")
