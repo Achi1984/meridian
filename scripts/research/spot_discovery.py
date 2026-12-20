@@ -407,6 +407,8 @@ def collect(client, now=None):
         if isinstance(row.get("symbol"), str):
             symbols.setdefault(row["symbol"].lower(), []).append(row["id"])
     if stale and not limited:
+        if isinstance(client, Client) and getattr(client, "registry_hook", None):
+            client.registry_hook(stale)
         recovered = refresh_stale(client, assets, stale, now)
         if recovered:
             stale = [ident for ident in stale if ident not in recovered]

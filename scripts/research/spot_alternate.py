@@ -58,6 +58,39 @@ def trade_mark(data, chain, token, pool, reference, now):
                     pool=pool, price=price, currency="USD", observedAt=iso(stamp))
 
 
+def registry_snapshot(client, ranked):
+    """Keep only unique network/address mappings. Never cache prices."""
+    now = iso(datetime.now(timezone.utc))
+    try:
+        registry = client.get(CG, "/coins/list", {"include_platform": "true"}, timeout=8)
+        owners = defaultdict(set)
+        if not isinstance(registry, list) or not registry:
+            raise ValueError()
+        for coin in registry:
+            for chain, raw in (coin.get("platforms") or {}).items():
+                if chain in CHAINS and (key := address(chain, raw)):
+                    owners[chain, key].add(coin["id"])
+        contracts = [[chain, key, next(iter(ids))] for (chain, key), ids in owners.items()
+                     if len(ids) == 1 and not ids.isdisjoint(ranked)]
+        return {"at": now, "attempt": now, "contracts": contracts}
+    except Exception as exc:
+        return {"attempt": now, "error": type(exc).__name__}
+
+
+def configure_registry(client, state):
+    cache = (state or {}).get("contractRegistry", {})
+    client.contract_cache = cache
+    now = datetime.now(timezone.utc)
+    if recent(cache.get("at"), now, 43200) or recent(cache.get("attempt"), now, 3600):
+        return
+
+    def refresh(stale):
+        result = registry_snapshot(client, set(stale))
+        client.contract_cache = result if "at" in result else {**cache, **result}
+
+    client.registry_hook = refresh
+
+
 def collect_marks(client, rows, stale, observations, now):
     wanted = set(stale)
     targets = {r["id"]: r for r in rows if r["id"] in wanted and not r.get("_ambiguousRankOrId")
@@ -94,17 +127,14 @@ def collect_marks(client, rows, stale, observations, now):
             raise TimeoutError()
         return client.get(root, path, params, timeout=5)
 
-    try:
-        registry = get(CG, "/coins/list", {"include_platform": "true"})
-        owners = defaultdict(set)
-        if not isinstance(registry, list):
-            raise ValueError()
-        for coin in registry:
-            for chain, raw in (coin.get("platforms") or {}).items():
-                if chain in CHAINS and (key := address(chain, raw)):
-                    owners[chain, key].add(coin["id"])
-    except Exception:
+    cache = getattr(client, "contract_cache", None)
+    if not isinstance(cache, dict):
+        cache = registry_snapshot(client, targets)
+        now = datetime.now(timezone.utc)
+    if not recent(cache.get("at"), now, 86400):
         return marks, reasons
+    owners = {(chain, key): {ident} for chain, key, ident in cache["contracts"]
+              if chain in CHAINS and address(chain, key) == key and key}
     groups = defaultdict(dict)
     for ident in pending:
         reasons[ident] = "no_unique_supported_contract"
@@ -168,6 +198,8 @@ def alternate(client, rows, coverage, observations):
     try:
         marks, reasons = collect_marks(client, rows, coverage["staleAssets"], observations,
                                         datetime.now(timezone.utc))
-        return {"marks": marks, "unresolved": reasons}
+        cache = getattr(client, "contract_cache", {})
+        meta = {k: cache[k] for k in ("at", "error") if isinstance(cache, dict) and k in cache}
+        return {"marks": marks, "unresolved": reasons, "registry": meta}
     except Exception as error:
         return {"marks": {}, "error": type(error).__name__}

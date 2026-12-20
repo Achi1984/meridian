@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 from paper_dashboard_git import BRANCH, api, blob, commit_files
 from spot_discovery import Client, build, collect, parse
 from spot_observations import intervals
-from spot_alternate import alternate, recent
+from spot_alternate import alternate, recent, configure_registry
 
 STATE = "spot-discovery-state.json"
 STATE_GZ = "spot-discovery-state.json.gz"
@@ -368,6 +368,7 @@ def observation_summary(rows, observations, observation_state, now=None):
 def diagnose():
     """Run a fresh read-only observation, without reading or publishing dashboard state."""
     client = Client()
+    configure_registry(client, None)
     rows, coverage = collect(client)
     state = {}
     observations = (intervals(client, rows, state,
@@ -415,6 +416,7 @@ def run(repo, slot=None):
         # A previous sampled publication exists but its private state no longer fits.
         previous_sampled = {"reset": True, "observedMs": int(parse(state["updatedAt"]).timestamp() * 1000)}
     client = Client()
+    configure_registry(client, state)
     rows, coverage = collect(client)
     if not rows:
         if state is None:
@@ -431,6 +433,8 @@ def run(repo, slot=None):
     if state and parse(state["updatedAt"]) >= now:
         raise ValueError("state timestamp is not older than this scan")
     report, state = build(rows, coverage, observations, state, now)
+    if client.contract_cache:
+        state["contractRegistry"] = client.contract_cache
     if "observations" in observation_state:
         state["observations"] = observation_state["observations"]
     coverage["capabilities"]["continuousIntervals"] = "partial"

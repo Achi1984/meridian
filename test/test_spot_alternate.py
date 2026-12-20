@@ -72,3 +72,18 @@ class AlternateTests(unittest.TestCase):
     def test_ambiguous(self):
         self.rows[0]["_ambiguousRankOrId"] = True
         self.assertFalse(self.check_marks(self.obs))
+
+    def test_cached_contracts_only(self):
+        from spot_alternate import configure_registry
+        client = Mock()
+        client.get.return_value = self.registry
+        configure_registry(client, None)
+        client.registry_hook(["coin"])
+        second = Mock()
+        configure_registry(second, {"contractRegistry":client.contract_cache})
+        second.get.side_effect = [[self.pair], {"data":self.trades}]
+        result = alternate(second, self.rows, {"staleAssets":["coin"]}, {})
+        self.assertIn("coin", result["marks"])
+        self.assertEqual(second.get.call_count, 2)
+        second.contract_cache["at"] = iso(self.now-timedelta(days=2))
+        self.assertFalse(alternate(second, self.rows, {"staleAssets":["coin"]}, {})["marks"])
