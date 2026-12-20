@@ -52,6 +52,8 @@ class FeedTest(unittest.TestCase):
         first = seconds.close()
         self.assertEqual([x["symbol"] for x in first], ["BTC", "ETH", "SOL"])
         for x, m in zip(first, [0.01, 0.1, 1.0]):
+            self.assertIsNone(x["sellLow"])
+            self.assertIsNone(x["buyHigh"])
             self.assertEqual(
                 (x["ts"], x["bids"][0], x["asks"][0]), (1001, [99, 2 * m], [101, 3 * m])
             )
@@ -63,6 +65,39 @@ class FeedTest(unittest.TestCase):
         self.assertEqual(second[0]["buy"], 0.04)
         self.assertEqual(second[0]["sell"], 0)
         self.assertEqual(second[0]["bids"][0][0], 199)
+
+    def test_extreme_prints_sum_only_deduplicated_size_at_that_price(self):
+        seconds = prepared()
+        for symbol in CONTRACT:
+            for side, sign in (("buy", 1), ("sell", -1)):
+                for i, (offset, size) in enumerate(((1, 30), (3, 5), (2, 60), (3, 2))):
+                    trade = dict(ts=1000990-i, px=str(100+sign*offset), side=side,
+                                 sz=str(size), tradeId=f"{side}{i}", count="4")
+                    seconds.add(symbol, "trades", trade)
+                    seconds.add(symbol, "trades", trade)
+            seconds.add(symbol, "books5", book(1000955))
+            seconds.add(symbol, "books5", book(1000900))
+        for e in seconds.close():
+            self.assertEqual(e["bookMs"], 1000955)
+            for field, price in (("buyHigh", 103), ("sellLow", 97)):
+                self.assertEqual(e[field][0], price)
+                self.assertAlmostEqual(e[field][1], 7*CONTRACT[e["symbol"]])
+
+    def test_extreme_prints_are_confined_to_one_complete_bucket(self):
+        seconds = prepared()
+        seconds.add("BTC", "trades", dict(ts=1000999, px=96, sz=1, side="sell", tradeId="a"))
+        seconds.add("BTC", "trades", dict(ts=1001000, px=97, sz=3, side="sell", tradeId="b"))
+        for s in CONTRACT:
+            seconds.add(s, "books5", book(1001900))
+        self.assertEqual(seconds.close()[0]["sellLow"], [96, .01])
+        for s in CONTRACT:
+            seconds.add(s, "books5", book(1002900))
+        self.assertEqual(seconds.close()[0]["sellLow"], [97, .03])
+        self.assertIsNone(seconds.close()[0]["sellLow"])
+        for price in ("nan", "inf", "0", "-1"):
+            with self.assertRaises(FeedError):
+                prepared().add("SOL", "trades", dict(ts=1000999, px=price, sz=1,
+                                                       side="sell", tradeId="c"))
 
     def test_gaps_and_late_data(self):
         seconds = prepared()

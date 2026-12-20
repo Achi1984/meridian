@@ -105,7 +105,24 @@ class Seconds:
                 return
             seen.add(row["tradeId"])
             value = positive(row["sz"]) * CONTRACT[s]
-            self.flow.setdefault(key, {"buy": 0.0, "sell": 0.0})[row["side"]] += value
+            side = row["side"]
+            if side not in ("buy", "sell"):
+                raise FeedError("invalid taker side")
+            flow = self.flow.setdefault(key, {"buy": 0.0, "sell": 0.0})
+            flow[side] += value
+            # Only volume actually printed at the extreme price is usable
+            # evidence for a passive fill. Never infer a price from the book.
+            if row.get("px") is None:
+                return
+            price = positive(row["px"])
+            name = "buyHigh" if side == "buy" else "sellLow"
+            best = flow.get(name)
+            if best is None or (price > best[0] if side == "buy" else price < best[0]):
+                flow[name] = [price, value]
+                flow[name+"Ms"] = t
+            elif price == best[0]:
+                best[1] += value
+                flow[name+"Ms"] = max(t, flow[name+"Ms"])
         else:
             raise FeedError("unexpected channel")
 
@@ -154,15 +171,22 @@ class Seconds:
             t, when, rate = self.funding[s]
             if not 0 < end * 1000 - t <= 120000 or when <= end:
                 raise MissingSecond(f"{s} stale funding")
+            flow = self.flow.get(key, {})
             output.append(
                 dict(
                     symbol=s,
                     ts=end,
+                    bookMs=stamp,
                     bids=bids,
                     asks=asks,
                     funding_ts=when,
                     rate=rate,
-                    **self.flow.get(key, {"buy": 0.0, "sell": 0.0}),
+                    buy=flow.get("buy", 0.0),
+                    sell=flow.get("sell", 0.0),
+                    sellLow=flow.get("sellLow"),
+                    buyHigh=flow.get("buyHigh"),
+                    sellLowMs=flow.get("sellLowMs"),
+                    buyHighMs=flow.get("buyHighMs"),
                 )
             )
         if self.skips:

@@ -144,3 +144,34 @@ if(!v.sentinel||!v.gapStats||v.halted||v.sentinel.state==="Datenstopp"||
  Math.abs(Date.now()/1000-v.asof)>30)throw Error("Incomplete or stale");
 console.log(v.asof,v.bots.map(b=>[b.id,b.state,b.trades]),v.open,v.net,v.sentinel.state,v.gapStats.events24h)'
 ```
+
+### Maker Scalper / Taker-Kontrolle
+
+Jede Worker-Sitzung beginnt mit zwei separaten Paperkonten von je 1.000 USDT.
+Sie haben keine Auswirkungen auf Ledger-Konten, Forward oder Sentinel.
+BTC, ETH und SOL werden nach 301 lückenlosen Sekunden auf die vorhandenen
+S1/S2/S3-Signale geprüft. Jeweils erstes passendes Signal in Symbol- und
+Strategiereihenfolge, Sentinel-Risikoprüfung für beide Konten am Signal und
+am nächsten Buch. Beide Seiten starten mit der kleineren zulässigen Menge.
+Nächster Versuch erst, wenn beide Konten frei und aus der Handelspause sind.
+
+Das Limit ist der eigene beste Geld-/Briefkurs zum Signalzeitpunkt.
+Modellierte Platzierung am nächsten Buch, dann zehn volle Sekunden Laufzeit.
+Ein sofort marktgängiges Limit wird storniert. Die Kontrolle kauft bzw.
+verkauft sofort am Platzierungsbuch. Für den passiven Einstieg muss ein
+entgegengesetzter Trade strikt über die Grenze hinaus gehandelt haben.
+Nur die Menge am extremsten Preis der Sekunde zählt, gerundet auf volle
+Lots, höchstens bis zur Ordermenge. Nach Teilfüllung verfällt der Rest.
+Die exakte Warteschlange ist unbekannt. Das ist eine Ausführungsannahme.
+Ohne neu aufgezeichnete Tradepreise keine rückwirkend angenommenen Fills.
+Markierung und Stopprüfung erst mit einem Buch nach der Ausführung.
+Der Vergleich nach zehn Sekunden verwendet den Mittelkurs relativ zum
+Einstieg und lässt unterbrochene Beobachtungen aus.
+
+Gebührenannahmen: 2 Basispunkte Maker, 5 Basispunkte Taker. Taker-Einstieg
+und beide Ausstiege verbrauchen Buchvolumen inklusive Spread und modellierter
+Slippage. Bestehende Stop-/Zielregeln und UTC-Tageslimit. Keine Eröffnung
+über Funding hinweg. Bei unsicherem Funding keine erfundene Abrechnung.
+Bei Datenlücken Limit stornieren und offene Positionen am nächsten
+ausführbaren Buch schließen. Die Differenz der Konten umfasst auch nicht
+erhaltene Fills und Teilmengen und ist keine reine Gebührenersparnis.

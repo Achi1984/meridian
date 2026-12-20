@@ -21,6 +21,7 @@ class Ledger:
     def __init__(self, path, init=False):
         self.path = path
         self.sentinel = None
+        self.maker = None
         if init:
             path.mkdir(exist_ok=True, parents=True)
         self.lock = (path / "worker.lock").open("a")
@@ -165,10 +166,25 @@ class Ledger:
                 self.sentinel = None
         return None
 
+    def maker_status(self):
+        if self.maker is not None:
+            try:
+                row = self.maker.summary()
+                if row["asof"] == self.arena.ts and len(encode(row)) < 4096:
+                    return row
+            except Exception as exc:
+                logging.error("maker snapshot unavailable: %s", type(exc).__name__)
+                self.maker = None
+        return None
+
     def publish(self, error=None):
         data = self.arena.report("paper")
         data["gaps"] = self.gaps
         data["gapStats"] = self.gap_stats()
+        if row := self.maker_status():
+            if error:
+                row["state"] = "Datenstopp"
+            data["maker"] = row
         if row := self.sentinel_status():
             if error:
                 row["state"] = "Datenstopp"
@@ -213,6 +229,12 @@ async def serve(db, limit=0, observer=None):
                             logging.getLogger(__name__).warning("incomplete exit depth")
                         thin = True
                         continue
+                    if db.maker is not None:
+                        try:
+                            db.maker.observe(group)
+                        except Exception as exc:
+                            logging.error("maker halted: %s", type(exc).__name__)
+                            db.maker = None
                     if db.sentinel is not None:
                         try:
                             db.sentinel.observe(group)

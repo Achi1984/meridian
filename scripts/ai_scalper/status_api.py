@@ -73,6 +73,26 @@ def paper_extras(data, result):
         return
 
 
+def maker_view(data):
+    m = data["maker"]
+    if m["asof"] != data["asof"] or m["mode"] != "paper" or m["version"] != 1:
+        return None
+    row = fields(m, "version mode start asof state window equity net fees trades wins orders "
+                    "filled partial expired cancelled adverse sampled takerNet takerTrades")
+    def scalar(values):
+        return all(type(v) in (str, int, float) for v in values.values())
+    if not scalar(row):
+        return None
+    for key, names in (("order", "symbol side price qty until"),
+                       ("position", "symbol side entry qty ts")):
+        row[key] = None if m[key] is None else fields(m[key], names)
+        if row[key] is not None and not scalar(row[key]):
+            return None
+    if data.get("error"):
+        row["state"] = "Datenstopp"
+    return row if len(json.dumps(row, allow_nan=False)) < 4096 else None
+
+
 def project(raw):
     data = json.loads(raw)
     result = {k: data[k] for k in ("asof", "mode", "seconds", "gaps", "window")}
@@ -81,6 +101,11 @@ def project(raw):
     if data.get("error"):
         result["error"] = "Datenstopp"
     paper_extras(data, result)
+    try:
+        if maker := maker_view(data):
+            result["maker"] = maker
+    except (KeyError, TypeError, ValueError):
+        pass
     result["bots"] = []
     for row in data["bots"]:
         b = {k: row[k] for k in BOT_FIELDS}
