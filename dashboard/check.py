@@ -46,6 +46,7 @@ with sync_playwright() as p:
                 assert page.locator('#app-main>.view:visible').count()==1
                 assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1'),(name,w)
             assert page.locator('#phase').input_value()=='quant'
+            assert page.evaluate('''Array.from(document.querySelectorAll("#nav button span:last-child")).every(s=>s.offsetHeight<=parseFloat(getComputedStyle(s).lineHeight)+2)'''),w
             assert page.url==base+'dashboard/'
             page.click('#app-access-lock')
             assert page.locator('#app').is_hidden() and page.locator('#app-access-gate').is_visible()
