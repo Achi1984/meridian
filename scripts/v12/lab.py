@@ -8,7 +8,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlencode
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 from analysis_stats import evaluate, forward
 from debate import votes_for, export_packets, import_votes
@@ -36,7 +36,7 @@ def read(path, default):
 
 def get(path, **args):
     url = 'https://www.okx.com/api/v5/' + path + '?' + urlencode(dict(instId=MARKET, **args))
-    with urlopen(url, timeout=10) as response:
+    with urlopen(Request(url, headers={"User-Agent":"Meridian-paper/1","Accept":"application/json"}), timeout=15) as response:
         payload = json.loads(response.read(2_000_000))
     if payload['code'] != '0' or not payload['data']:
         raise ValueError('empty OKX response')

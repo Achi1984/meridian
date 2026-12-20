@@ -7,7 +7,7 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from urllib.parse import urlencode
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 STEP = 300_000
 HOUR = 12 * STEP
@@ -24,7 +24,7 @@ def _ms(value):
 
 
 def _get(path, **params):
-    with urlopen(API + path + '?' + urlencode(params), timeout=4) as response:
+    with urlopen(Request(API + path + "?" + urlencode(params), headers={"User-Agent":"Meridian-discovery/1","Accept":"application/json"}), timeout=8) as response:
         payload = json.loads(response.read(4_000_000))
     if payload.get('code') != '0' or not isinstance(payload.get('data'), list):
         raise ValueError('provider')
