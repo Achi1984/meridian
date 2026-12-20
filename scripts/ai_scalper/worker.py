@@ -97,8 +97,11 @@ async def run(db):
                             "seconds": a.count,
                             "gaps": db.gaps,
                             "gapStats": db.gap_stats(),
+                            "makerChecks": dict(db.maker.checks) if db.maker else {},
+                            "makerWindows": {s:len(h) for s,h in db.maker.hist.items()} if db.maker else {},
+                            "observationOnly": db.maker.observed_only if db.maker else {},
                             "maker": {k:v for k,v in (db.maker_status() or {}).items()
-                                      if k in ("asof","state","window","orders","filled","net","takerNet")},
+                                      if k in ("asof","state","window","orders","filled","trades","expired","cancelled","net","takerNet")},
                             "sentinel": {k: v for k, v in (db.sentinel_status() or {}).items()
                                          if k in ("asof", "state", "window", "signals", "vetoes", "net")},
                             "bots": [

@@ -91,8 +91,8 @@ Signale werden auf Risiken geprüft. Maximal eine Position. Summierte simulierte
 Ergebnisse abgelehnter Signale können zeitlich überlappen und sind kein Konto.
 
 Kurze Ausfälle verwerfen die komplette Sekunde und lassen die Verbindung
-höchstens zwei Fehlersekunden bestehen. Kein Auffüllen. Die nächste Gruppe
-benötigt neue Bücher nach Übergabe der letzten gültigen Gruppe. Nach Lücken
+höchstens zwei Fehlersekunden bestehen. Kein Auffüllen. Eine Ausführung
+benötigt ein neues Buch nach Übergabe der letzten gültigen Gruppe. Nach Lücken
 beginnt der Vorlauf neu. Die Statistik zählt bis zur letzten verarbeiteten
 Sekunde einschließlich Neustartlücken. Eine laufende Unterbrechung wird erst
 bei Wiederaufnahme messbar. /status.json bleibt intern.
@@ -175,3 +175,22 @@ Slippage. Bestehende Stop-/Zielregeln und UTC-Tageslimit. Keine Eröffnung
 Bei Datenlücken Limit stornieren und offene Positionen am nächsten
 ausführbaren Buch schließen. Die Differenz der Konten umfasst auch nicht
 erhaltene Fills und Teilmengen und ist keine reine Gebührenersparnis.
+
+### Beobachtung und Ausführung
+
+Ein echtes Buch der richtigen Sekunde bis 750 ms Alter darf für den
+Vorlauf zählen. Liegt sein Zeitstempel vor oder auf der vorherigen
+Übergabe, gilt executionReady=false. Keine Einstiege, Limitfüllungen
+oder Exitbuchungen auf diesem Buch. Ein geplanter Ausstieg bleibt bis
+zum nächsten ausführbaren Buch erhalten. Es gibt keine synthetischen
+Bücher. Ältere Aufzeichnungen ohne Flag waren bereits streng gefiltert.
+
+Fehlt ein Markt tatsächlich, bleibt die vollständige Ledger-Sekunde
+aus. Der Maker kann für die anderen Märkte bis zu zwei echte Beobachtungen
+aus derselben Verbindung übernehmen, ausschließlich als Historie.
+Bei Lücken bleiben die bisherigen Regeln für aktive Orders und Positionen
+in Kraft. Pro Markt sind 301 zusammenhängende Sekunden erforderlich.
+Der Vorlauf im Dashboard zeigt das längste Fenster. Bereit bedeutet,
+dass mindestens ein Markt genügend Historie hat. Im Minutenbericht zeigen
+makerWindows, observationOnly und makerChecks den Fortschritt je Markt,
+die Zahl der reinen Beobachtungen und die Gründe für abgewiesene Signale.

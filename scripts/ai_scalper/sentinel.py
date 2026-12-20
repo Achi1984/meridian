@@ -10,7 +10,7 @@ from collections import deque
 from statistics import median
 
 from engine import (
-    MAX_AGE, SYMS, Bot, InsufficientDepth, fill, mid, validate,
+    MAX_AGE, SYMS, Bot, InsufficientDepth, executable, fill, mid, validate,
 )
 
 MIN_SCORE = 85
@@ -48,6 +48,8 @@ def scout(history):
 def veto(history, direction, account):
     """Independent of the Scout score. Dry-run both sides at actual paper size."""
     e = history[-1]
+    if not executable(e):
+        return "Datenlücke"
     if account.paused:
         return "Tageslimit"
     if account.pos or account.pending:
@@ -132,7 +134,7 @@ class Sentinel:
         self.next_scan = ts + 5
         candidates = []
         for symbol in SYMS:
-            if ts < self.next_symbol[symbol]:
+            if ts < self.next_symbol[symbol] or not executable(self.history[symbol][-1]):
                 continue
             proposal = scout(self.history[symbol])
             if proposal:

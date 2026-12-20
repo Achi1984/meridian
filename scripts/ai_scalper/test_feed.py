@@ -202,7 +202,7 @@ class FeedTest(unittest.TestCase):
             self.assertNotIn("UNTRUSTED", str(logs.output))
             self.assertEqual((fresh[0]["ts"], fresh[0]["sell"]), (1003, 0))
 
-    def test_book_must_follow_previous_delivery_until_gap(self):
+    def test_execution_book_must_follow_previous_delivery(self):
         for offset in (-1, 0, 1):
             seconds = prepared()
             seconds.close_or_skip()
@@ -210,16 +210,12 @@ class FeedTest(unittest.TestCase):
             for sym in CONTRACT:
                 stamp = 1001450 + offset if sym == "ETH" else 1001700
                 seconds.receive(sym, "books5", book(stamp))
-            if offset > 0:
-                self.assertEqual(len(seconds.close_or_skip()), 3)
-                continue
-            with self.assertLogs(feed.__name__) as logs:
-                self.assertEqual(seconds.close_or_skip(), [])
-                self.assertIsNone(seconds.delivered_ms)
-                for sym in CONTRACT:
-                    seconds.receive(sym, "books5", book(1002300))
-                self.assertEqual(seconds.close_or_skip()[0]["ts"], 1003)
-            self.assertIn("ETH depth predates previous delivery", logs.output[0])
+            with patch.object(feed.logger, "warning"):
+                group = seconds.close_or_skip()
+            self.assertEqual(len(group), 3)
+            self.assertEqual([e["executionReady"] for e in group], [True, offset>0, True])
+            self.assertEqual(seconds.skips, 0)
+            self.assertEqual(group[1]["bookMs"], 1001450+offset)
 
     def test_isolated_consumer_lag_keeps_socket_but_not_stale_tick(self):
         seconds = prepared()

@@ -1,9 +1,9 @@
 """One paired maker/taker paper experiment on committed seconds only."""
-from collections import deque
+from collections import Counter, deque
 from math import floor, isfinite
 
 from engine import (Bot, SYMS, LOT, STOP, TAKE, MAX_AGE, InsufficientDepth,
-                    fill, mid, signals, validate)
+                    executable, fill, mid, signals, validate)
 from sentinel import WINDOW, veto, _check_exit
 from shadow import features
 
@@ -19,6 +19,8 @@ class Maker:
         self.orders = self.filled = self.partial = self.expired = self.cancelled = 0
         self.adverse = self.sampled = 0
         self.thin = False
+        self.checks = Counter()
+        self.observed_only = dict.fromkeys(SYMS, 0)
 
     def _cancel(self):
         if self.order:
@@ -34,7 +36,12 @@ class Maker:
             if len(h) != WINDOW:
                 continue
             d = next((x for x in signals(h) if x), 0)
-            if not d or veto(h, d, self.bot) or veto(h, d, self.taker):
+            if not d:
+                continue
+            self.checks["signals"] += 1
+            reason = veto(h, d, self.bot) or veto(h, d, self.taker)
+            if reason:
+                self.checks["signal/" + reason] += 1
                 continue
             e = h[-1]
             price = e["bids" if d == 1 else "asks"][0][0]
@@ -46,8 +53,10 @@ class Maker:
         s, d, price = plan["symbol"], plan["d"], plan["price"]
         h = self.hist[s]
         e = h[-1]
-        if (e["funding_ts"] - ts <= MAX_AGE + TTL + 10 or
-                veto(h, d, self.bot) or veto(h, d, self.taker)):
+        reason = ("Funding" if e["funding_ts"] - ts <= MAX_AGE + TTL + 10
+                  else veto(h, d, self.bot) or veto(h, d, self.taker))
+        if reason:
+            self.checks["submit/" + reason] += 1
             return
         probe = Bot("size")
         probe.cash = self.bot.cash
@@ -71,7 +80,7 @@ class Maker:
     def _match(self, ts, e):
         o = self.order
         d, price = o["d"], o["price"]
-        if e["funding_ts"] != o["deadline"]:
+        if not executable(e) or e["funding_ts"] != o["deadline"]:
             self._cancel()
             return
         # Only the most aggressive opposite print level is counted. Never
@@ -111,13 +120,26 @@ class Maker:
         if self.asof is not None and ts != self.asof+1:
             self._cancel()
             self.sample = None
-            for h in self.hist.values():
-                h.clear()
+            for s, h in self.hist.items():
+                # Warm-up only. Missing timestamps, wrong asset, excessive
+                # age or reconnection cannot bridge a break in this history.
+                extra = events[s].get("makerHistory", [])
+                if not (0 < len(extra) <= 2 and len(extra) == ts-self.asof-1):
+                    h.clear()
+                    continue
+                for expected, obs in enumerate(extra, self.asof+1):
+                    validate(obs)
+                    if (obs["symbol"] != s or obs["ts"] != expected or executable(obs)
+                            or not 0 < 1000*expected-obs["bookMs"] <= 750):
+                        h.clear()
+                        break
+                    h.append(obs)
             for b in (self.bot, self.taker):
                 b.pending = "Datenlücke" if b.pos else None
         self.start = self.start or ts
         self.asof = ts
         for s in SYMS:
+            self.observed_only[s] += int(not executable(events[s]))
             self.hist[s].append(events[s])
         if self.sample and ts == self.sample[0]:
             _, s, px, d = self.sample
@@ -146,7 +168,7 @@ class Maker:
 
     def summary(self):
         b = self.bot
-        window = len(self.hist["BTC"])
+        window = max(map(len, self.hist.values()))
         state = ("Datenstopp" if self.thin else "Offen" if b.pos else
                  "Limit aktiv" if self.order else "Tageslimit" if b.paused or self.taker.paused else
                  "Vorlauf" if window < WINDOW else

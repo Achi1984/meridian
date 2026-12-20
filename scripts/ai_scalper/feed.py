@@ -61,6 +61,7 @@ class Seconds:
         self.ids = {}
         self.closed_books = {}
         self.closed_ids = {}
+        self.warmup = {s: [] for s in CONTRACT}
         self.skips = 0
         self.tainted = None
         self.delivered_ms = None
@@ -87,7 +88,9 @@ class Seconds:
             return
         if k == self.end - 1:
             if self.skips:
-                return  # This second was discarded in full.
+                # Late data invalidates retained observations for this asset.
+                self.warmup[s].clear()
+                return
             if channel == "books5" and t < self.closed_books[s]:
                 return  # A newer full snapshot already superseded this one.
             if channel == "trades" and row["tradeId"] in self.closed_ids[s]:
@@ -153,16 +156,20 @@ class Seconds:
 
     def close(self):
         if self.tainted:
+            for history in self.warmup.values():
+                history.clear()
             raise MissingSecond(self.tainted)
         output = []
+        missing = []
         end = self.end
         for s, m in CONTRACT.items():
             key = (end, s)
             if key not in self.books or end * 1000 - self.books[key][0] > 750:
-                raise MissingSecond(f"{s} stale or absent depth")
+                missing.append(f"{s} stale or absent depth")
+                self.warmup[s].clear()
+                continue
             stamp, book = self.books[key]
-            if self.delivered_ms is not None and stamp <= self.delivered_ms:
-                raise MissingSecond(f"{s} depth predates previous delivery")
+            ready = self.delivered_ms is None or stamp > self.delivered_ms
             bids, asks = levels(book["bids"], m, -1), levels(book["asks"], m, 1)
             if bids[0][0] >= asks[0][0]:
                 raise FeedError(f"{s} crossed book")
@@ -170,13 +177,16 @@ class Seconds:
                 raise FeedError(f"{s} absent funding")
             t, when, rate = self.funding[s]
             if not 0 < end * 1000 - t <= 120000 or when <= end:
-                raise MissingSecond(f"{s} stale funding")
+                missing.append(f"{s} stale funding")
+                self.warmup[s].clear()
+                continue
             flow = self.flow.get(key, {})
             output.append(
                 dict(
                     symbol=s,
                     ts=end,
                     bookMs=stamp,
+                    executionReady=ready,
                     bids=bids,
                     asks=asks,
                     funding_ts=when,
@@ -189,6 +199,22 @@ class Seconds:
                     buyHighMs=flow.get("buyHighMs"),
                 )
             )
+        if missing:
+            # NEVER send a partial group to the ledger. Only save genuine,
+            # complete observations for the unaffected Maker histories.
+            for e in output:
+                h = self.warmup[e["symbol"]]
+                if not h or h[-1]["ts"] != end:
+                    h.append(dict(e, executionReady=False))
+                    del h[:-MAX_SKIPS]
+            raise MissingSecond(", ".join(missing))
+        for e in output:
+            h = self.warmup[e["symbol"]]
+            if h:
+                e["makerHistory"] = h[:]
+                h.clear()
+            if not e["executionReady"]:
+                logger.warning("observation only at %d: %s book before decision", end, e["symbol"])
         if self.skips:
             logger.warning("feed resumed at %d after %d skipped seconds", end, self.skips)
         self._advance(True)

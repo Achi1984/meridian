@@ -18,7 +18,14 @@ def mid(e):
     return (e["bids"][0][0] + e["asks"][0][0]) / 2
 
 
+def executable(e):
+    # Old recordings were admitted only after the strict delivery check.
+    return e.get("executionReady", True) is True
+
+
 def validate(e):
+    if type(e.get("executionReady", True)) is not bool:
+        raise ValueError("execution flag")
     if e["symbol"] not in SYMS or type(e["ts"]) is not int or e["ts"] <= 0:
         raise ValueError("symbol/time")
     if not all(isfinite(e[x]) and e[x] >= 0 for x in ("buy", "sell")):
@@ -104,7 +111,7 @@ def signals(h):
 
 def eligible(e):
     return (
-        e["funding_ts"] - e["ts"] > MAX_AGE + 10
+        executable(e) and e["funding_ts"] - e["ts"] > MAX_AGE + 10
         and (e["asks"][0][0] - e["bids"][0][0]) / mid(e) <= 0.0004
     )
 
@@ -128,6 +135,8 @@ class Bot:
         self.slip += f[3]
 
     def enter(self, e, d):
+        if not executable(e):
+            return
         # Budget includes both sides' fees, crossing and estimated impact.
         qty = min(
             self.cash, self.cash * 0.0025 / (STOP + 2 * (FEE + SLIP) + 0.0004)
@@ -189,7 +198,7 @@ class Bot:
             f = fill(e, -p["d"], p["qty"])
             net = p["d"] * (f[0] - p["entry"]) * p["qty"] - p["fee"] - f[1]
             self.equity += net
-            if self.pending:
+            if self.pending and executable(e):
                 self.costs(f)
                 self.cash = self.equity
                 if self.pending != "Datenlücke":
@@ -214,7 +223,7 @@ class Bot:
                 )
                 self.pos = self.pending = None
                 self.cool = ts + 30
-            else:
+            elif not self.pending:
                 d = p["d"]
                 if self.equity <= self.day_start * 0.98:
                     self.pending = "Tageslimit"
