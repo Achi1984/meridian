@@ -749,15 +749,23 @@ export async function runPionexAccountReadOnce({
       }
       return next;
     });
-    let pushStatus=null;
+    let pushStatus=null,acceptedPushMessages=null,compactPushMessages=null;
     if (applied && committedMonitor) {
       try {
         const result=await notify(liquidationMonitor);
-        if(Number.isSafeInteger(result?.registered))pushStatus=result.registered;
+        if(Number.isSafeInteger(result?.registered)){
+          pushStatus=result.registered;
+          acceptedPushMessages=result.accepted??0;
+          compactPushMessages=result.compact??0;
+        }
 
       } catch(error) {
         const batch=error?.message==='push_delivery_incomplete' && Array.isArray(error.failures);
-        if(batch)pushStatus=error.registered;
+        if(batch){
+          pushStatus=error.registered;
+          acceptedPushMessages=error.accepted;
+          compactPushMessages=error.compact;
+        }
         console.warn('[PIONEX_LIQUIDATION] delivery unavailable',batch?error.failures.join(','):pushFailure(error));
       }
     }
@@ -778,7 +786,7 @@ export async function runPionexAccountReadOnce({
       walletBotCandidateCount:snapshot.walletBotProbe?.candidateCount??0,
       walletBotDetailSuccessCount:snapshot.walletBotProbe?.successCount??0,
       walletBotDetailFailureCount:snapshot.walletBotProbe?.failureCount??0,
-      registeredPushDevices:pushStatus,
+      registeredPushDevices:pushStatus,acceptedPushMessages,compactPushMessages,
       liteSources:snapshot.liteSources,
       liquidationCoverage:applied && committedMonitor && {
         checkedAt:committedMonitor.checkedAt,complete:committedMonitor.coverageComplete,

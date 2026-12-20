@@ -142,6 +142,20 @@ export function deliveryPlan(device, monitor, time=Date.parse(monitor.checkedAt)
 
 // Only bounded categories leave the process. Never log subscription data or response bodies.
 export function pushFailure(error){
+  if(error?.statusCode===400){
+    let reason='';
+    try{reason=JSON.parse(error.body).reason;}catch{}
+    if(['BadWebPushRequest','BadWebPushTopic','BadTopic','BadTTL','BadTtl','BadPriority',
+        'BadVapidJwt','BadVapidPublicKey','BadAuthorizationHeader','InvalidPushSubscription',
+        'BadDeviceToken','BadJwtToken','BadUrgency','BadCryptoKey','BadContentEncoding',
+        'BadEncryption','InvalidProviderToken','BadVapidSubject','BadVapidToken','BadToken',
+        'BadPayload','InvalidRegistration','InvalidParameters','BadMessageId'].includes(reason))
+      return 'HTTP_400_'+reason;
+    if(/vapid|jwt|authorization/i.test(error.body))return 'HTTP_400_AUTH';
+    if(/topic|urgency|ttl/i.test(error.body))return 'HTTP_400_HEADERS';
+    if(/unregistered|registration|subscription|token/i.test(error.body))return 'HTTP_400_SUBSCRIPTION';
+    if(/encrypt|content.encoding|payload/i.test(error.body))return 'HTTP_400_ENCODING';
+  }
   if(Number.isInteger(error?.statusCode)&&error.statusCode>=400&&error.statusCode<=599)
     return 'HTTP_'+error.statusCode;
   const code=error?.code;
@@ -229,15 +243,28 @@ export async function dispatchLiquidationPush(pool, monitor, {now = Date.now, se
   const keys = await applicationKeys(pool);
   // Sequential sends bound database connections and keep polling independent of client count.
   const failures=[];
+  let accepted=0,compact=0;
+  async function transmit(subscription,body,options){
+    try{
+      await send(subscription,body,options);
+    }catch(error){
+      // A definitive rejection only. Keep the same recipient, VAPID and encrypted payload.
+      if(!['HTTP_400','HTTP_400_HEADERS','HTTP_400_BadWebPushTopic','HTTP_400_BadTopic',
+           'HTTP_400_BadWebPushRequest','HTTP_400_BadUrgency','HTTP_400_BadPriority'].includes(pushFailure(error)))throw error;
+      await send(subscription,body,{vapidDetails:options.vapidDetails,TTL:options.TTL,timeout:options.timeout});
+      compact++;
+    }
+    accepted++;
+  }
   for (const {key} of devices.rows) {
     try {
-      const result=await deliverDevice(pool,key,monitor,keys,send,now);
+      const result=await deliverDevice(pool,key,monitor,keys,transmit,now);
       if(typeof result==='string')failures.push(result);
     } catch(error) {
       failures.push(pushFailure(error));
     }
   }
   if(failures.length)throw Object.assign(Error('push_delivery_incomplete'),
-    {registered:devices.rowCount,failures});
-  return {registered:devices.rowCount};
+    {registered:devices.rowCount,failures,accepted,compact});
+  return {registered:devices.rowCount,accepted,compact};
 }

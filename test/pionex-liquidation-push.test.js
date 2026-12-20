@@ -131,3 +131,27 @@ test('delivery error retains only device count and bounded diagnostic',async()=>
     send:async()=>{throw Object.assign(Error('never log this endpoint'),{statusCode:503});}}),
     error=>error.registered===1 && error.failures.join() ==='HTTP_503' && !JSON.stringify(error).includes('endpoint'));
 });
+
+test('definitive optional header rejection retries only with original recipient, VAPID and expiry',async()=>{
+  const {client}=enrolledDevice(),attempts=[];
+  const result=await dispatchLiquidationPush(client,monitor,{now:()=>now,send:async(target,body,options)=>{
+    attempts.push({target,body,options});
+    if(options.topic)throw Object.assign(Error('rejected'),{statusCode:400,body:'{"reason":"BadTopic"}'});
+  }});
+  assert.equal(attempts.length,2);
+  assert.deepEqual(result,{registered:1,accepted:1,compact:1});
+  assert.deepEqual(attempts[0].target,attempts[1].target);
+  assert.equal(attempts[0].body,attempts[1].body);
+  const {topic,urgency,...rest}=attempts[0].options;
+  assert.deepEqual(attempts[1].options,rest);
+});
+
+test('registration rejection never retries or exposes provider text',async()=>{
+  const {client}=enrolledDevice();
+  let called=0;
+  await assert.rejects(dispatchLiquidationPush(client,monitor,{now:()=>now,send:async()=>{
+    called++;
+    throw Object.assign(Error('rejected'),{statusCode:400,body:'unknown registration secret'});
+  }}),e=>e.failures.join()==='HTTP_400_SUBSCRIPTION'&&e.accepted===0&&!JSON.stringify(e).includes('secret'));
+  assert.equal(called,1);
+});
