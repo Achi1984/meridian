@@ -20,7 +20,8 @@ export function carryMultiConfirmations(previous,next){
     if(!row||!prior?.manualTerms||prior.investmentToken!==row.investmentToken||prior.cateType!==row.cateType)continue;
     if(compatible(row,prior.manualTerms)){
       row.manualTerms={...prior.manualTerms};
-      if(row.manualTerms.reference?.investment!==row.investmentAmount)delete row.manualTerms.reference;
+      if(row.termsConflict||row.liteConflict||row.manualTerms.reference?.investment!==row.investmentAmount||
+         (Number.isFinite(prior.dynamicMargin)&&prior.dynamicMargin!==row.dynamicMargin))delete row.manualTerms.reference;
     }
   }
 }
@@ -77,8 +78,51 @@ function observeDirections(previous,next){
   }
 }
 
+// Private per-order samples. Wallet investment can change for reasons other
+// than margin. Neither amount substitutes for an exchange liquidation price.
+function trackLite(state,snapshot,report,rows){
+  const at=snapshot.walletObservedAt, checked=Date.parse(report?.checkedAt);
+  const old=state.pionexLiteSamples;
+  if(!report || snapshot.walletStatus!=='OK'||snapshot.wallet?.botPaginationComplete!==true||
+     snapshot.wallet.botScopeCategoriesVerified!==true||!Array.isArray(snapshot.wallet.botEntries)||
+     snapshot.walletBotRisk?.supportedScope?.identityComplete!==true||
+     !Number.isSafeInteger(at)||!(at<=checked && checked-at<900000)||at<=old?.at)return;
+  const before=new Map((old?.rows??[]).map(r=>[r.id,r]));
+  const samples=[],summary={tracked:0,explicit:0,changed:0};
+  let event=null;
+  for(const [id,row] of rows){
+    if(!row||!row.cateType||!row.investmentToken||row.liteConflict||row.termsConflict||
+       !/^[A-Z0-9]{1,16}$/.test(row.investmentToken))continue;
+    const token=row.investmentToken,category=row.cateType;
+    const previous=before.get(id);
+    const prior=previous?.token===token && previous.category===category?previous:null;
+    const amount=Number.isFinite(row.investmentAmount)&&row.investmentAmount>=0?row.investmentAmount:null;
+    const margin=Number.isFinite(row.dynamicMargin)&&row.dynamicMargin>=0?row.dynamicMargin:null;
+    const changed=margin!=null&&prior?.margin!=null&&margin!==prior.margin;
+    const invested=amount!=null&&prior?.amount!=null&&amount!==prior.amount;
+    if(amount!=null||margin!=null)summary.tracked++;
+    if(margin!=null)summary.explicit++;
+    let change=prior?.change;
+    if(changed||invested){
+      change={at,kind:changed?'margin':'investment'};
+      summary.changed++;
+      if(row.manualTerms)delete row.manualTerms.reference;
+      delete row.estimatedSide;
+      delete row.directionSamples;
+    }
+    if(!change||checked-change.at>=900000||report.assessedKeys?.includes('bot:'+id)||
+       report.assessedKeys?.includes('linkedLite:'+id))change=null;
+    if(change&&(!event||change.at>event.at||change.at===event.at&&change.kind==='margin'))event=change;
+    samples.push({id,token,category,amount:amount??prior?.amount??null,margin:margin??prior?.margin??null,
+      lastChangedAt:changed||invested?at:prior?.lastChangedAt??null,change});
+  }
+  state.pionexLiteSamples={at,rows:samples};
+  report.liteTracking=summary;
+  if(event)report.liteChange=event;
+}
+
 // Retain unavailable IDs during partial reads. A complete list retires closed IDs.
-export function syncMultiConfirmations(state,snapshot){
+export function syncMultiConfirmations(state,snapshot,report){
   observeDirections(state.pionexAccount,snapshot);
   const saved=new Map((Array.isArray(state.pionexMultiNotes)?state.pionexMultiNotes:[]).map(row=>[row.buOrderId,row]));
   for(const [id,row] of uniqueMultiRows(state.pionexAccount)){
@@ -87,6 +131,7 @@ export function syncMultiConfirmations(state,snapshot){
   carryMultiConfirmations({wallet:{botEntries:[...saved.values()]}},snapshot);
   const complete=snapshot.walletStatus==='OK'&&Array.isArray(snapshot.wallet?.botEntries)&&
     snapshot.wallet.botPaginationComplete===true&&snapshot.wallet.botScopeCategoriesVerified===true;
+  trackLite(state,snapshot,report,uniqueMultiRows(snapshot));
   if(complete)saved.clear();
   for(const [id,row] of uniqueMultiRows(snapshot)){
     if(row?.manualTerms)saved.set(id,row);
@@ -114,7 +159,9 @@ export function confirmMultiTerms(current,body,time=Date.now()){
     const note={side:entry.side,leverage:entry.leverage,confirmedAt:new Date(time).toISOString()};
     if(entry.reference!=null){
       const {price,investment,observedAt}=entry.reference;
-      if(row.cateType!=='inverse'||!Number.isFinite(price)||price<=0||!Number.isFinite(investment)||
+      const lastChange=current.pionexLiteSamples?.rows?.find(r=>r.id===entry.id)?.lastChangedAt;
+      if(row.termsConflict||row.liteConflict||observedAt<lastChange||Date.parse(body.snapshotAt)<lastChange||
+         row.cateType!=='inverse'||!Number.isFinite(price)||price<=0||!Number.isFinite(investment)||
          investment<=0||investment!==row.investmentAmount||!Number.isSafeInteger(observedAt)||
          observedAt>time||time-observedAt>=3600000||account.wallet.botPaginationComplete!==true||
          account.wallet.botScopeCategoriesVerified!==true)return {status:409,error:'reference_changed'};

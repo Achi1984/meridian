@@ -132,7 +132,15 @@ export function deliveryPlan(device, monitor, time=Date.parse(monitor.checkedAt)
     assessed.add(id);
     if(row.distancePct<10)active.add(id);
   }
+  const change=monitor.liteChange;
+  if(Number.isSafeInteger(change?.at)&&['margin','investment'].includes(change.kind)&&
+     change.at<=time&&time-change.at<900000&&monitor.coverageComplete===false)
+    active.add('lite:'+change.at);
   for (const id of delivered) {
+    if(id.startsWith('lite:')){
+      if(!(Number(id.slice(5))+900000>time))delivered.delete(id);
+      continue;
+    }
     if(id.startsWith('reference:') && Array.isArray(monitor.references) &&
         !monitor.references.some(r=>r.expiresAt>time&&referenceKey(r)===id))delivered.delete(id);
     if (!active.has(id) && (monitor.coverageComplete || assessed.has(id))) delivered.delete(id);
@@ -203,7 +211,7 @@ async function deliverDevice(pool, key, monitor, keys, send, now) {
             urgency: 'high', topic: comparison?'meridian-reference':'meridian-liquidation', timeout: 5000
           });
           if(comparison)plan.delivered.add(referenceKey(first));
-          else for (const id of plan.active) if(!id.startsWith('reference:') && id!=='coverage:missing')plan.delivered.add(id);
+          else for (const id of plan.active) if(id.startsWith('bot:')||id.startsWith('position:'))plan.delivered.add(id);
         }
         if(plan.active.has('coverage:missing')&&!plan.delivered.has('coverage:missing')){
           await send(subscription,JSON.stringify({type:'coverage-missing'}),{
@@ -211,6 +219,15 @@ async function deliverDevice(pool, key, monitor, keys, send, now) {
             TTL:900,urgency:'high',topic:'meridian-coverage',timeout:5000
           });
           plan.delivered.add('coverage:missing');
+        }
+        const changeId='lite:'+monitor.liteChange?.at;
+        if(plan.active.has(changeId)&&!plan.delivered.has(changeId)){
+          await send(subscription,JSON.stringify({type:'lite-change',kind:monitor.liteChange.kind}),{
+            vapidDetails:{subject:SUBJECT,publicKey:keys.publicKey,privateKey:keys.privateKey},
+            TTL:Math.ceil((monitor.liteChange.at+900000-checkTime)/1000),
+            urgency:'high',topic:'meridian-lite',timeout:5000
+          });
+          plan.delivered.add(changeId);
         }
       } catch (error) {
         if ([404, 410].includes(error.statusCode)) {

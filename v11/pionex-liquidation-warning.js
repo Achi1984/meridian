@@ -119,6 +119,12 @@ export function liquidationNotice(monitor, now) {
       ' Wien · USDT-M statt COIN-M · Referenz '+price.format(ref.referencePrice)+' USDT · Abstand '+gap+
       (Number.isFinite(ref.distancePct)&&ref.distancePct<10?' · Warnschwelle unterschritten.':'.');
   }
+  const change=monitor.liteChange;
+  if(usable&&!complete&&Number.isSafeInteger(change?.at)&&change.at<=at&&now-change.at<900000){
+    result.detail+=' Futures Lite · '+(change.kind==='margin'?'Dynamische Margin':'Einsatz')+
+      ' geändert um '+vienna.format(change.at)+' Wien. Liquidationsabstand in Pionex prüfen.';
+    result.expiresAt=Math.min(result.expiresAt,change.at+900000);
+  }
   const lite=monitor.liteCoverage;
   if (usable && Number.isSafeInteger(lite?.total) && lite.total>0 &&
       Number.isSafeInteger(lite.checked) && lite.checked>=0 && lite.checked<=lite.total)

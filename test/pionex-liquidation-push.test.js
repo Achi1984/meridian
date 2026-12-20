@@ -155,3 +155,15 @@ test('registration rejection never retries or exposes provider text',async()=>{
   }}),e=>e.failures.join()==='HTTP_400_SUBSCRIPTION'&&e.accepted===0&&!JSON.stringify(e).includes('secret'));
   assert.equal(called,1);
 });
+
+test('margin notices deduplicate independently of a breach and ongoing gap',async()=>{
+  const {client}=enrolledDevice(), sent=[];
+  for(const i of [0,1,2,3]){
+    const time=now+i*60000;
+    await dispatchLiquidationPush(client,{...monitor,status:'ALERT_PARTIAL',
+      liteChange:i===1?undefined:{at:i===3?time:now,kind:'margin'},checkedAt:new Date(time).toISOString()},
+      {now:()=>time,send:async(_,payload)=>sent.push(JSON.parse(payload))});
+  }
+  assert.deepEqual(sent.map(x=>x.type),['liquidation-risk','coverage-missing','lite-change','lite-change']);
+  assert.deepEqual(sent[2],{type:'lite-change',kind:'margin'});
+});
