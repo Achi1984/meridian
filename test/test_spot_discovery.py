@@ -411,6 +411,7 @@ class DiscoveryTests(unittest.TestCase):
         data = pages()
         rows, cov = collect(Pages(data), NOW)
         with patch("publish_spot_discovery.snapshot", return_value=("head", None, None)), \
+                patch("publish_spot_discovery.Client.get", side_effect=TimeoutError), \
                 patch("publish_spot_discovery.collect", return_value=(rows, cov)), \
                 patch("publish_spot_discovery.intervals", return_value={}), \
                 patch("publish_spot_discovery.tree_entries", return_value={}), \
@@ -530,6 +531,36 @@ if __name__ == "__main__":
 
 
 class FinalBoundaryTests(unittest.TestCase):
+    def test_overlap_on_earlier_page_or_repeated_id_and_rank(self):
+        for page, prior, missing, same_id in ((3, 500, 673, False), (4, 748, 752, True),
+                                              (2, 249, 251, True)):
+            with self.subTest(page=page):
+                data = pages()
+                broken = copy.deepcopy(data[page-1])
+                target = broken[(missing-1) % 250]
+                target["market_cap_rank"] = prior
+                if same_id:
+                    target["id"] = f"coin-{prior}"
+                calls = []
+
+                def get(root, path, params):
+                    current = params["page"]
+                    calls.append(current)
+                    return broken if current == page and calls.count(current) == 1 else data[current-1]
+
+                client = Pages(data)
+                client.get = get
+                assets, coverage = collect(client, NOW)
+                if page < 4:
+                    self.assertEqual(calls, [1, 2, 3, 4])
+                    self.assertEqual(len(assets), 999)
+                    continue
+                self.assertEqual(len(calls), 5)
+                self.assertEqual(len(assets), 1000)
+                self.assertTrue(coverage["pages"][page-1]["refetched"])
+                self.assertEqual(coverage["duplicateIds"], [])
+
+
     def test_full_page_retry_only_when_complete_and_unique(self):
         for duplicate, missing in ((673, 752), (750, 903)):
             for mode in ("fixed", "duplicate_id", "still_missing", "limited"):
