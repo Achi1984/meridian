@@ -525,5 +525,40 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(coverage["pages"][0]["httpStatus"], 403)
 
 
+class FinalBoundaryTests(unittest.TestCase):
+    def test_full_page_retry_only_when_complete_and_unique(self):
+        for duplicate, missing in ((673, 752), (750, 903)):
+            for mode in ("fixed", "duplicate_id", "still_missing", "limited"):
+                with self.subTest(duplicate=duplicate, mode=mode):
+                    data = pages()
+                    broken = copy.deepcopy(data[3])
+                    broken[missing-751]["market_cap_rank"] = duplicate
+                    retry = copy.deepcopy(data[3])
+                    if mode == "duplicate_id":
+                        retry[0]["id"] = data[0][0]["id"]
+                    if mode == "still_missing":
+                        retry = broken
+                    client = Pages(data)
+                    calls = []
+
+                    def get(root, path, params):
+                        page = params["page"]
+                        calls.append(page)
+                        if page != 4:
+                            return data[page-1]
+                        if calls.count(4) == 1:
+                            return broken
+                        if mode == "limited":
+                            raise RateLimited("429")
+                        return retry
+
+                    client.get = get
+                    assets, coverage = collect(client, NOW)
+                    self.assertEqual(calls, [1, 2, 3, 4, 4])
+                    self.assertEqual(len(assets), 1000 if mode == "fixed" else 999)
+                    self.assertEqual(missing in {a["market_cap_rank"] for a in assets}, mode == "fixed")
+                    self.assertEqual(bool(coverage["pages"][-1].get("refetched")), mode == "fixed")
+
+
 if __name__ == "__main__":
     unittest.main()
