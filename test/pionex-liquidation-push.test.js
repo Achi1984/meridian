@@ -124,3 +124,10 @@ test('coverage gap notifies once, confirmed breaches take precedence and verifie
   assert.deepEqual(sent.map(x=>x.type),['liquidation-risk','coverage-missing','coverage-missing']);
   assert.deepEqual(Object.keys(sent[1]),['type']);
 });
+
+test('delivery error retains only device count and bounded diagnostic',async()=>{
+  const {client}=enrolledDevice();
+  await assert.rejects(dispatchLiquidationPush(client,monitor,{now:()=>now,
+    send:async()=>{throw Object.assign(Error('never log this endpoint'),{statusCode:503});}}),
+    error=>error.registered===1 && error.failures.join() ==='HTTP_503' && !JSON.stringify(error).includes('endpoint'));
+});

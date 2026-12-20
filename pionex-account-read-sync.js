@@ -1,4 +1,4 @@
-import {dispatchLiquidationPush} from './pionex-liquidation-push.js';
+import {dispatchLiquidationPush,pushFailure} from './pionex-liquidation-push.js';
 import {assessPionexLiquidation} from './pionex-liquidation-risk.js';
 import {syncMultiConfirmations,compareMultiReferences} from './pionex-multi-confirmation.js';
 import {dispatchAssetWatchMirror} from './asset-watch-runtime-dispatch.js';
@@ -265,7 +265,10 @@ async function reconcileAccountDetail(rows,options,stats){
     const start=options.now();
     const response=await pionexReadGet('/uapi/v1/account/detail',{}, {...options,timeoutMs:5000});
     const positions=response.data?.positions,observedAt=response.timestamp??start;
-    if(!Array.isArray(positions))return;
+    if(!Array.isArray(positions)){
+      stats.accountDetail=response.data?.positions===null?'NULL_POSITIONS':'NO_POSITIONS_ARRAY';
+      return;
+    }
     if(!Number.isSafeInteger(observedAt)||observedAt>options.now()||options.now()-observedAt>900000){
       stats.accountDetail='STALE';return;
     }
@@ -288,7 +291,10 @@ async function reconcileAccountDetail(rows,options,stats){
       row.liteAccount={...liteFields(p),observedAt,markPriceUpdateTime:p.markPriceUpdateTime??observedAt};
       stats.detailMatches++;
     }
-  }catch{ /* The wallet and independently assessed positions remain available. */ }
+  }catch(error){
+    stats.accountDetail=/^pionex_read_http_[45][0-9]{2}$/.test(error?.message)?'HTTP_'+error.message.slice(-3):
+      error?.message?.startsWith('pionex_read_api_')?'API_ERROR':error?.name==='TimeoutError'?'TIMEOUT':'UNAVAILABLE';
+  }
 }
 
 // A failed grid lookup is normal for other products. Try the read-only list,
@@ -306,6 +312,7 @@ async function supplementLite(wallet,options){
         const start=options.now();
         const response=await pionexReadGet('/api/v1/bot/orders',
           {status:'running',...(pageToken?{pageToken}:{})},{...options,timeoutMs:4000});
+        if(response.data?.results===null)throw Error('null_list');
         if(!Array.isArray(response.data?.results))throw Error('missing_list');
         for(const order of response.data.results)
           if(order?.buOrderId && pending.some(r=>r.buOrderId===order.buOrderId))
@@ -326,7 +333,7 @@ async function supplementLite(wallet,options){
         stats.matched++;
       }
     }catch(error){
-      stats.list=error?.message==='missing_list'?'NO_RESULTS_ARRAY':
+      stats.list=error?.message==='null_list'?'NULL_RESULTS':error?.message==='missing_list'?'NO_RESULTS_ARRAY':
         /^pionex_read_http_\d{3}$/.test(error?.message)?'HTTP_ERROR':
         error?.message?.startsWith('pionex_read_api_')?'API_ERROR':'UNAVAILABLE';
     }
@@ -748,8 +755,10 @@ export async function runPionexAccountReadOnce({
         const result=await notify(liquidationMonitor);
         if(Number.isSafeInteger(result?.registered))pushStatus=result.registered;
 
-      } catch {
-        console.warn('[PIONEX_LIQUIDATION] notification delivery unavailable');
+      } catch(error) {
+        const batch=error?.message==='push_delivery_incomplete' && Array.isArray(error.failures);
+        if(batch)pushStatus=error.registered;
+        console.warn('[PIONEX_LIQUIDATION] delivery unavailable',batch?error.failures.join(','):pushFailure(error));
       }
     }
     const strictLiveReady=applied&&snapshot?.walletBotRisk?.detailsComplete===true;

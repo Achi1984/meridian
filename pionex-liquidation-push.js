@@ -140,6 +140,21 @@ export function deliveryPlan(device, monitor, time=Date.parse(monitor.checkedAt)
   return {send: [...active].some(id => !delivered.has(id)), delivered, active};
 }
 
+// Only bounded categories leave the process. Never log subscription data or response bodies.
+export function pushFailure(error){
+  if(Number.isInteger(error?.statusCode)&&error.statusCode>=400&&error.statusCode<=599)
+    return 'HTTP_'+error.statusCode;
+  const code=error?.code;
+  if(['ENOTFOUND','ECONNRESET','EAI_AGAIN','ETIMEDOUT','ECONNREFUSED','ENETUNREACH',
+      'EHOSTUNREACH','CERT_HAS_EXPIRED','ERR_INVALID_ARG_TYPE','ERR_INVALID_URL','42883',
+      '42P01','42501','22P02','42703','23505','57014'].includes(code))return code;
+  if(error?.message==='push_subscription_invalid')return 'SUBSCRIPTION';
+  if(error?.message==='push_store_unavailable')return 'STORAGE';
+  if(/vapid/i.test(error?.message??''))return 'VAPID_CONFIG';
+  if(/timed out|timeout/i.test(error?.message??''))return 'TIMEOUT';
+  return 'OTHER';
+}
+
 async function deliverDevice(pool, key, monitor, keys, send, now) {
   return transaction(pool, async db => {
     // Serialize only this device across sends and unsubscribe. A process crash after a push
@@ -190,7 +205,7 @@ async function deliverDevice(pool, key, monitor, keys, send, now) {
         }
         // Persist observed recoveries/this sample's time. Keep unsent IDs eligible next cycle.
         if (!await saveDelivery(db, key, device, monitor, plan)) throw Error('push_store_unavailable');
-        return false;
+        return pushFailure(error);
       }
     }
     await saveDelivery(db, key, device, monitor, plan);
@@ -213,14 +228,16 @@ export async function dispatchLiquidationPush(pool, monitor, {now = Date.now, se
   if (!devices.rowCount) return {registered:0};
   const keys = await applicationKeys(pool);
   // Sequential sends bound database connections and keep polling independent of client count.
-  let failed = false;
+  const failures=[];
   for (const {key} of devices.rows) {
     try {
-      if ((await deliverDevice(pool, key, monitor, keys, send, now)) === false) failed = true;
-    } catch {
-      failed = true;
+      const result=await deliverDevice(pool,key,monitor,keys,send,now);
+      if(typeof result==='string')failures.push(result);
+    } catch(error) {
+      failures.push(pushFailure(error));
     }
   }
-  if (failed) throw Error('push_delivery_incomplete');
+  if(failures.length)throw Object.assign(Error('push_delivery_incomplete'),
+    {registered:devices.rowCount,failures});
   return {registered:devices.rowCount};
 }
