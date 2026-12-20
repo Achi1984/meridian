@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 from paper_dashboard_git import BRANCH, api, blob, commit_files
 from spot_discovery import Client, build, collect, parse
 from spot_observations import intervals
-from spot_alternate import alternate, recent, configure_registry
+from spot_alternate import alternate
 
 STATE = "spot-discovery-state.json"
 STATE_GZ = "spot-discovery-state.json.gz"
@@ -368,7 +368,6 @@ def observation_summary(rows, observations, observation_state, now=None):
 def diagnose():
     """Run a fresh read-only observation, without reading or publishing dashboard state."""
     client = Client()
-    configure_registry(client, None)
     rows, coverage = collect(client)
     state = {}
     observations = (intervals(client, rows, state,
@@ -416,7 +415,6 @@ def run(repo, slot=None):
         # A previous sampled publication exists but its private state no longer fits.
         previous_sampled = {"reset": True, "observedMs": int(parse(state["updatedAt"]).timestamp() * 1000)}
     client = Client()
-    configure_registry(client, state)
     rows, coverage = collect(client)
     if not rows:
         if state is None:
@@ -428,13 +426,10 @@ def run(repo, slot=None):
                               okx_page_experiment=experiment)
                     if slot is not None else intervals(client, rows, observation_state,
                                                        okx_page_experiment=experiment))
-    fallback = alternate(client, rows, coverage, observations)
     now = datetime.now(timezone.utc)
     if state and parse(state["updatedAt"]) >= now:
         raise ValueError("state timestamp is not older than this scan")
     report, state = build(rows, coverage, observations, state, now)
-    if client.contract_cache:
-        state["contractRegistry"] = client.contract_cache
     if "observations" in observation_state:
         state["observations"] = observation_state["observations"]
     coverage["capabilities"]["continuousIntervals"] = "partial"
@@ -485,13 +480,6 @@ def run(repo, slot=None):
                            "decision": {"status": "observer_error", "rawMatch": None}},
         }
         sampled_bytes = encoded(sampled_assessment)
-    for ident, mark in list(fallback["marks"].items()):
-        if not recent(mark["observedAt"], now, 600):
-            del fallback["marks"][ident]
-            fallback["unresolved"][ident] = "expired"
-    coverage["alternatePrices"] = fallback
-    if len(encoded(report)) > MAX_REPORT_BYTES:
-        coverage.pop("alternatePrices")
     public = encoded(report)
     if len(public) > MAX_REPORT_BYTES and "conflictManifest" in report["coverage"]:
         # Prefer an explicit incomplete proof to losing the entire scanner publication.
@@ -510,6 +498,17 @@ def run(repo, slot=None):
         if len(bar_data) > MAX_REPORT_BYTES:
             raise ValueError("bar coverage snapshot exceeds safe contents API limit")
         core_data[BARS] = bar_data
+
+    # All primary providers, signal clocks and forward assessments are complete.
+    # Optional data must yield to the full core publication, including on retry.
+    extras = None
+    registry = state.pop("contractRegistry", None)
+    if coverage.get("staleAssets"):
+        secondary = alternate(client, rows, coverage, observations, {"contractRegistry": registry or {}})
+        registry = getattr(client, "contract_cache", None)
+        enriched = encoded({**report, "coverage": {**report["coverage"], "alternatePrices": secondary}})
+        if len(enriched) <= MAX_REPORT_BYTES:
+            extras = enriched
 
     def fit_publication(budget):
         # Prefer the full snapshot, then preserve the existing warning pilot and core.
@@ -534,6 +533,15 @@ def run(repo, slot=None):
                     raise
                 continue
             if payload_size(candidate) <= budget:
+                if extras is not None and payload_size({**candidate, REPORT: extras}) <= budget:
+                    candidate[REPORT] = extras
+                if registry and sampled == "full":
+                    try:
+                        cached = encode_envelope({**current, "contractRegistry": registry}, archive_names)
+                    except ValueError:
+                        return candidate
+                    if payload_size({**candidate, STATE_GZ: cached}) <= budget:
+                        candidate[STATE_GZ] = cached
                 return candidate
         raise ValueError("discovery commit payload exceeds configured safety limit")
 

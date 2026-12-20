@@ -77,13 +77,12 @@ class AlternateTests(unittest.TestCase):
         from spot_alternate import configure_registry
         client = Mock()
         client.get.return_value = self.registry
-        configure_registry(client, None)
-        client.registry_hook(["coin"])
+        configure_registry(client, None, ["coin"])
         second = Mock()
-        configure_registry(second, {"contractRegistry":client.contract_cache})
+        state = {"contractRegistry":client.contract_cache}
         second.get.side_effect = [[self.pair], {"data":self.trades}]
-        result = alternate(second, self.rows, {"staleAssets":["coin"]}, {})
+        result = alternate(second, self.rows, {"staleAssets":["coin"]}, {}, state)
         self.assertIn("coin", result["marks"])
         self.assertEqual(second.get.call_count, 2)
         second.contract_cache["at"] = iso(self.now-timedelta(days=2))
-        self.assertFalse(alternate(second, self.rows, {"staleAssets":["coin"]}, {})["marks"])
+        self.assertFalse(alternate(second, self.rows, {"staleAssets":["coin"]}, {}, state)["marks"])

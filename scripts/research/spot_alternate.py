@@ -55,7 +55,7 @@ def trade_mark(data, chain, token, pool, reference, now):
     if len(sides) == 2:
         stamp, price = max(sides.values())
         return dict(source="geckoterminal+dexscreener", chain=chain, contract=token,
-                    pool=pool, price=price, currency="USD", observedAt=iso(stamp))
+                    confirmedSince=iso(min(sides.values())[0]), pool=pool, price=price, currency="USD", observedAt=iso(stamp))
 
 
 def registry_snapshot(client, ranked):
@@ -77,18 +77,15 @@ def registry_snapshot(client, ranked):
         return {"attempt": now, "error": type(exc).__name__}
 
 
-def configure_registry(client, state):
+def configure_registry(client, state, ranked):
     cache = (state or {}).get("contractRegistry", {})
     client.contract_cache = cache
     now = datetime.now(timezone.utc)
     if recent(cache.get("at"), now, 43200) or recent(cache.get("attempt"), now, 3600):
         return
 
-    def refresh(stale):
-        result = registry_snapshot(client, set(stale))
-        client.contract_cache = result if "at" in result else {**cache, **result}
-
-    client.registry_hook = refresh
+    result = registry_snapshot(client, set(ranked))
+    client.contract_cache = result if "at" in result else {**cache, **result}
 
 
 def collect_marks(client, rows, stale, observations, now):
@@ -128,9 +125,6 @@ def collect_marks(client, rows, stale, observations, now):
         return client.get(root, path, params, timeout=5)
 
     cache = getattr(client, "contract_cache", None)
-    if not isinstance(cache, dict):
-        cache = registry_snapshot(client, targets)
-        now = datetime.now(timezone.utc)
     if not recent(cache.get("at"), now, 86400):
         return marks, reasons
     owners = {(chain, key): {ident} for chain, key, ident in cache["contracts"]
@@ -203,12 +197,19 @@ def collect_marks(client, rows, stale, observations, now):
     return marks, reasons
 
 
-def alternate(client, rows, coverage, observations):
+def alternate(client, rows, coverage, observations, state=None):
     try:
+        if coverage["staleAssets"]:
+            configure_registry(client, state, (r["id"] for r in rows))
         marks, reasons = collect_marks(client, rows, coverage["staleAssets"], observations,
                                         datetime.now(timezone.utc))
         cache = getattr(client, "contract_cache", {})
         meta = {k: cache[k] for k in ("at", "error") if isinstance(cache, dict) and k in cache}
-        return {"marks": marks, "unresolved": reasons, "registry": meta}
+        checked = datetime.now(timezone.utc)
+        for ident, mark in list(marks.items()):
+            if not recent(mark.get("confirmedSince", mark["observedAt"]), checked, 600):
+                del marks[ident]
+                reasons[ident] = "expired"
+        return {"checkedAt": iso(checked), "marks": marks, "unresolved": reasons, "registry": meta}
     except Exception as error:
         return {"marks": {}, "error": type(error).__name__}
