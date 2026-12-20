@@ -113,3 +113,10 @@ test('recent margin change is separate from coverage and expires',()=>{
   assert.match(liquidationNotice(data,now).detail,/Dynamische Margin geändert/);
   assert.doesNotMatch(liquidationNotice(data,now+900000).detail,/Margin geändert/);
 });
+
+test('stress appears separately and expires without changing verified alerts',()=>{
+  const data={...monitor,status:'PARTIAL',coverageComplete:false,liteStress:{at:now,warnings:['X']}};
+  assert.match(liquidationNotice(data,now).detail,/Modellwarnung/);
+  assert.deepEqual(liquidationNotice(data,now).alerts,[]);
+  assert.doesNotMatch(liquidationNotice(data,now+900000).detail,/Modellwarnung/);
+});

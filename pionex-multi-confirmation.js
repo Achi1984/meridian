@@ -26,7 +26,7 @@ export function carryMultiConfirmations(previous,next){
   }
 }
 
-// Display-only inference from synchronized native-coin PnL and the wallet USD price.
+// Model-only inference from synchronized native-coin PnL and the wallet USD price.
 function sample(account,row){
   const coin=row?.investmentToken;
   if(!coin||account?.walletStatus!=='OK'||row.cateType!=='inverse'||
@@ -58,7 +58,7 @@ function estimateFromSamples(points){
     const a=points[i-1],b=points[i],expected=typical*(1/a.price-1/b.price);
     if(Math.abs((b.profit-a.profit)-expected)>Math.max(Math.abs(expected)*0.25,Math.abs(typical/a.price)*0.00025))return null;
   }
-  return typical>0?'LONG':'SHORT';
+  return typical;
 }
 
 function observeDirections(previous,next){
@@ -74,8 +74,37 @@ function observeDirections(previous,next){
     }
     points.push(current);
     row.directionSamples=points;
-    row.estimatedSide=estimateFromSamples(points);
+    const exposure=estimateFromSamples(points);
+    row.estimatedSide=exposure==null?null:exposure>0?'LONG':'SHORT';
   }
+}
+
+// Scenario only. No maintenance tier, funding forecast or exchange liquidation
+// boundary. Preserve independent, ordered observations across gateway restarts.
+function inverseStress(snapshot,row,prior,at,reset){
+  const current=sample(snapshot,row);
+  const sources=[row.liteRisk,row.liteNested,row.liteOrder?.fields,row.liteOrder?.nested,row.liteAccount].filter(Boolean);
+  if(sources.some(r=>(r.status!=null&&String(r.status).toLowerCase()!=='running')||
+      (r.buOrderId!=null&&r.buOrderId!==row.buOrderId)||
+      (r.buOrderType!=null&&r.buOrderType!=='futures_lite'))||
+      new Set(sources.map(r=>r.positionId).filter(Boolean)).size>1)return {points:[],result:null};
+  if(!current||reset||row.profitToken!==row.investmentToken||
+     Math.abs(current.time-at)>60000)return {points:[],result:null};
+  const points=(prior?.points??[]).filter(p=>at-p.time<=3600000);
+  if(at-points.at(-1)?.time>900000)points.length=0;
+  if(!points.length||at-points.at(-1).time>=60000)points.push({...current,time:at});
+  else return {points,result:null};
+  if(points.length>12)points.shift();
+  const exposure=estimateFromSamples(points);
+  if(!exposure)return {points,result:null};
+  const side=exposure>0?'LONG':'SHORT';
+  if([row.positionSide,row.manualTerms?.side,...sources.flatMap(r=>[r.positionSide,r.positionDirection])]
+    .some(s=>s&&String(s).toUpperCase()!==side))return {points:[],result:null};
+  const equity=row.investmentAmount+current.profit;
+  // Inverse PnL = signed notional * (1/P - 1/P_shock).
+  const loss=Math.abs(exposure)/current.price/(side==='LONG'?9:11);
+  if(!Number.isFinite(equity)||!Number.isFinite(loss)||loss<=0)return {points,result:null};
+  return {points,result:equity<=loss};
 }
 
 // Private per-order samples. Wallet investment can change for reasons other
@@ -89,6 +118,7 @@ function trackLite(state,snapshot,report,rows){
      !Number.isSafeInteger(at)||!(at<=checked && checked-at<900000)||at<=old?.at)return;
   const before=new Map((old?.rows??[]).map(r=>[r.id,r]));
   const samples=[],summary={tracked:0,explicit:0,changed:0};
+  const stress={at,tested:[],warnings:[],reset:[]};
   let event=null;
   for(const [id,row] of rows){
     if(!row||!row.cateType||!row.investmentToken||row.liteConflict||row.termsConflict||
@@ -113,10 +143,25 @@ function trackLite(state,snapshot,report,rows){
     if(!change||checked-change.at>=900000||report.assessedKeys?.includes('bot:'+id)||
        report.assessedKeys?.includes('linkedLite:'+id))change=null;
     if(change&&(!event||change.at>event.at||change.at===event.at&&change.kind==='margin'))event=change;
-    samples.push({id,token,category,amount:amount??prior?.amount??null,margin:margin??prior?.margin??null,
+    const covered=report.assessedKeys?.includes('bot:'+id)||report.assessedKeys?.includes('linkedLite:'+id);
+    const {points,result}=inverseStress(snapshot,row,prior,at,changed||invested||covered||
+      prior!=null&&margin!==(prior.margin??null));
+    if(covered||invested||changed)stress.reset.push(id);
+    if(!covered){
+      if(result!=null)stress.tested.push(id);
+      if(result===true)stress.warnings.push(id);
+    }
+    samples.push({id,token,category,points,amount:amount??prior?.amount??null,margin:margin??prior?.margin??null,
       lastChangedAt:changed||invested?at:prior?.lastChangedAt??null,change});
   }
   state.pionexLiteSamples={at,rows:samples};
+  if(rows.size&&report.coverageComplete===false){
+    report.liteStress=stress;
+    summary.nativeUnits=samples.filter(s=>rows.get(s.id).profitToken===s.token).length;
+    summary.stressTested=stress.tested.length;
+    summary.stressWarnings=stress.warnings.length;
+    summary.stressSamples=Math.max(0,...samples.map(s=>s.points.length));
+  }
   report.liteTracking=summary;
   if(event)report.liteChange=event;
 }
