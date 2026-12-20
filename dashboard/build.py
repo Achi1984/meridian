@@ -90,6 +90,37 @@ pulse.onclick=()=>document.querySelector('#nav [data-v="lab"]').click();
 const shadow=document.getElementById('lab-root').attachShadow({mode:'open'});
 shadow.append(document.getElementById('lab-content').content.cloneNode(true));
 '''
+module+=(folder/'phone.js').read_text()
+# Results first; retain every diagnostic, including data quality warnings.
+quality=body[body.index('<section aria-label="Datenqualität">'):body.index('</section>')+10]
+body=body.replace(quality,'').replace('<section><h2>Versuchsdetails',quality+'<section><h2>Versuchsdetails')
+css+="""
+@media(max-width:850px){
+ main>p,section p{font-size:14px;line-height:1.4}
+ main>p{margin:5px 0}
+ header{padding-bottom:6px}
+ #notice{padding:6px 9px;margin:7px 0;font-size:13px}
+ #data>.flex{gap:3px 12px;font-size:14px}
+ section{margin:12px 0}
+ .controls{gap:6px;margin-top:8px}
+ .controls label{display:grid;grid-template-columns:74px minmax(0,1fr);align-items:center;font-size:13px}
+ .controls select{min-width:0;padding:6px;font-size:16px}
+ #summary{margin:8px 0}
+ #results tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:9px}
+ #results td{padding:6px 8px;line-height:1.35;text-align:left;font-size:14px}
+ #results td:before{font-size:12px;margin-bottom:2px}
+ #results td:first-child{grid-area:1/1/2/3;font-size:17px;align-self:stretch;display:flex;align-items:center}
+ #results td:nth-child(3){grid-area:1/3/2/4;text-align:right;font-size:17px;border-bottom:1px solid var(--line)}
+ #results td:nth-child(2){grid-area:2/1}
+ #results td:nth-child(5){grid-area:2/2}
+ #results td:nth-child(6){grid-area:2/3}
+ #results td:nth-child(4){grid-column:1/-1;display:flex;align-items:center;justify-content:space-between}
+ #results td:nth-child(4):before{max-width:70%}
+ #results td:last-child{font-size:13px}
+ #results td:last-child:before{display:inline;content:'Status · '}
+}
+@media(max-width:360px){.controls label{grid-template-columns:1fr}#results td{padding-inline:6px}}
+"""
 change('</body>', '<template id="lab-content"><style>'+css+'</style><main>'+body+'</main></template>\n<script type="module">'+module+js+'</script>\n</body>')
 target=folder/'index.html'
 if '--check' in sys.argv:

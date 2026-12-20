@@ -987,6 +987,32 @@ details p{margin:0 0 12px}
 .actions{display:grid;grid-template-columns:1fr 1fr;width:100%}.actions>*{justify-content:center}
 section{margin:18px 0}h2{font-size:1.04rem}td,th{overflow-wrap:anywhere}
 @media(min-width:851px){table{table-layout:fixed}td,th{padding:10px 5px}}
+
+@media(max-width:850px){
+ main>p,section p{font-size:14px;line-height:1.4}
+ main>p{margin:5px 0}
+ header{padding-bottom:6px}
+ #notice{padding:6px 9px;margin:7px 0;font-size:13px}
+ #data>.flex{gap:3px 12px;font-size:14px}
+ section{margin:12px 0}
+ .controls{gap:6px;margin-top:8px}
+ .controls label{display:grid;grid-template-columns:74px minmax(0,1fr);align-items:center;font-size:13px}
+ .controls select{min-width:0;padding:6px;font-size:16px}
+ #summary{margin:8px 0}
+ #results tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:9px}
+ #results td{padding:6px 8px;line-height:1.35;text-align:left;font-size:14px}
+ #results td:before{font-size:12px;margin-bottom:2px}
+ #results td:first-child{grid-area:1/1/2/3;font-size:17px;align-self:stretch;display:flex;align-items:center}
+ #results td:nth-child(3){grid-area:1/3/2/4;text-align:right;font-size:17px;border-bottom:1px solid var(--line)}
+ #results td:nth-child(2){grid-area:2/1}
+ #results td:nth-child(5){grid-area:2/2}
+ #results td:nth-child(6){grid-area:2/3}
+ #results td:nth-child(4){grid-column:1/-1;display:flex;align-items:center;justify-content:space-between}
+ #results td:nth-child(4):before{max-width:70%}
+ #results td:last-child{font-size:13px}
+ #results td:last-child:before{display:inline;content:'Status · '}
+}
+@media(max-width:360px){.controls label{grid-template-columns:1fr}#results td{padding-inline:6px}}
 </style><main>
 <header><nav class="actions" aria-label="Dashboard-Navigation"><button type="button" id="refresh">Aktualisieren</button><label class="file">JSON öffnen<input type="file" id="file" accept=".json,application/json" aria-label="JSON-Bericht öffnen"></label></nav></header>
 
@@ -994,11 +1020,7 @@ section{margin:18px 0}h2{font-size:1.04rem}td,th{overflow-wrap:anywhere}
 <p role="status" id="notice" data-state="loading">V12-Bericht wird geladen …</p>
 <div id="data" hidden>
 <div class="flex"><small id="stamp"></small><small id="trials"></small></div>
-<section aria-label="Datenqualität">
-<h2>Marktabdeckung</h2>
-<div class="grid" id="metrics"></div>
-<details><summary>Abdeckung und Quellen prüfen</summary><p id="details"></p><p id="warnings" class="neg"></p></details>
-</section>
+
 <section>
 <h2>Strategievergleich · Netto in USDT</h2>
 <div class="controls">
@@ -1014,7 +1036,11 @@ section{margin:18px 0}h2{font-size:1.04rem}td,th{overflow-wrap:anywhere}
 <table id="results" aria-label="Strategievergleich in USDT"><thead><tr></tr></thead><tbody></tbody></table>
 <details><summary>Berechnung der Kennzahlen</summary><p>Netto in USDT inklusive offener Positionen zum simulierten Ausstieg. Ohne besten Trade zählen nur abgeschlossene Positionen. Bei Taker-Ausführung Gebühren 5 und Slippage 2 Basispunkte je Seite, im Stresstest jeweils doppelt. Funding nach historischen Raten. Der Drawdown zeigt den maximalen relativen Rückgang vom bisherigen Höchststand. Der Profitfaktor setzt Gewinne ins Verhältnis zu Verlusten.</p></details>
 </section>
-<section><h2>Versuchsdetails</h2><p id="depth"></p>
+<section aria-label="Datenqualität">
+<h2>Marktabdeckung</h2>
+<div class="grid" id="metrics"></div>
+<details><summary>Abdeckung und Quellen prüfen</summary><p id="details"></p><p id="warnings" class="neg"></p></details>
+</section><section><h2>Versuchsdetails</h2><p id="depth"></p>
 <details><summary>LS11 bis LS14 · 42 Tage Entwicklung</summary>
 <p>LS11 prüft passive BTC-Limits eine Sekunde nach dem Signal. Ein Handel durch das Limit stützt die Simulation, die Warteschlange bleibt unbekannt. OHLC zeigt zum Vergleich das reine Kerzenmodell. LS12 prüft zusätzlich Kosten und die ersten fünf Preisstufen. LS13 trennt Long und Short mit Markteinstieg. LS14 vergleicht den Marktphasenfilter auf ETH und SOL mit LS07 je Markt. Je 1.000 USDT, keine Live-Orders.</p></details>
 <details><summary>LS15 bis LS25 · Entwicklung</summary>
@@ -1032,6 +1058,49 @@ const pulse=document.getElementById('market-pulse');
 pulse.onclick=()=>document.querySelector('#nav [data-v="lab"]').click();
 const shadow=document.getElementById('lab-root').attachShadow({mode:'open'});
 shadow.append(document.getElementById('lab-content').content.cloneNode(true));
+// Navigation within the current view. Destination panels arrive asynchronously.
+const destinations={
+ depot:[['Verlauf','.depot-history'],['Trades','.account-trades'],['Ledger','.ledger-manual'],['Bots','#command-bots-heading']],
+ bots:[['Pionex','#bot-read-root'],['Laufstatus','#paper-status-panel'],['Scalper','#ai-scalper-panel'],['Wallets','#whale-copy']],
+ strategies:[['Positionen','#okx-overview'],['Scanner','#spot-discovery-section'],['Archiv','#strategy-archive']]
+};
+const main=document.getElementById('app-main');
+const nav=document.getElementById('nav');
+function topOfView(){
+ main.scrollTop=0;
+ window.scrollTo(0,0);
+}
+nav.addEventListener('click',event=>{
+ if(event.target.closest('button[data-v]'))topOfView();
+});
+for(const [name,targets] of Object.entries(destinations)){
+ const view=document.getElementById('view-'+name);
+ const strip=document.createElement('div');
+ strip.className='quick-links';
+ strip.setAttribute('role','group');
+ strip.setAttribute('aria-label','Direkt zu');
+ view.querySelector('h1').after(strip);
+ const links=targets.map(([title,selector])=>{
+   const button=document.createElement('button');
+   button.type='button';
+   button.textContent=title;
+   button.onclick=()=>{
+     const panel=view.querySelector(selector);
+     if(!panel)return;
+     if(panel.matches('details'))panel.open=true;
+     if(!panel.hasAttribute('tabindex'))panel.tabIndex=-1;
+     panel.focus({preventScroll:true});
+     panel.scrollIntoView({block:'start'});
+   };
+   strip.append(button);
+   return [button,selector];
+ });
+ function update(){
+   for(const [button,selector] of links)button.hidden=!view.querySelector(selector);
+ }
+ new MutationObserver(update).observe(view,{childList:true,subtree:true});
+ update();
+}
 
 'use strict';
 const el=id=>shadow.getElementById(id);

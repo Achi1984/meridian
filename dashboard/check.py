@@ -45,6 +45,13 @@ with sync_playwright() as p:
                 assert page.locator('#view-'+name).is_visible()
                 assert page.locator('#app-main>.view:visible').count()==1
                 assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1'),(name,w)
+                page.screenshot(path=out/f'{w}-{name}.png')
+                if w<600 and name=='bots':
+                    page.locator('#view-bots .quick-links button:visible').first.click()
+                    page.click('#nav [data-v="bots"]')
+                    assert page.evaluate('scrollY<2')
+                page.keyboard.press('End')
+                page.wait_for_function('window.innerHeight+window.scrollY >= document.documentElement.scrollHeight-2')
             assert page.locator('#phase').input_value()=='quant'
             assert page.evaluate('''Array.from(document.querySelectorAll("#nav button span:last-child")).every(s=>s.offsetHeight<=parseFloat(getComputedStyle(s).lineHeight)+2)'''),w
             assert page.url==base+'dashboard/'
