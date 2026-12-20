@@ -1,6 +1,6 @@
 {
   "startedAt": 1797012120369,
-  "asOf": 1797756805763,
+  "asOf": 1797757073397,
   "paperOnly": true,
   "initialCashUSDT": "1000",
   "slotsPerArm": 5,
@@ -45,42 +45,42 @@
       "marks": {
         "MORPHO-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797756803958,
-          "ageMs": 1805,
+          "quoteAt": 1797757071658,
+          "ageMs": 1739,
           "reason": null,
-          "netUSDT": "99.702046799"
+          "netUSDT": "99.6798611592"
         },
         "PEPE-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797756804355,
-          "ageMs": 1408,
+          "quoteAt": 1797757072055,
+          "ageMs": 1342,
           "reason": null,
-          "netUSDT": "98.1000869770246"
+          "netUSDT": "98.0208597708808"
         },
         "PUMP-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797756804802,
-          "ageMs": 961,
+          "quoteAt": 1797757072452,
+          "ageMs": 945,
           "reason": null,
-          "netUSDT": "99.910462632"
+          "netUSDT": "100.084159542"
         },
         "SKY-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797756805202,
-          "ageMs": 561,
+          "quoteAt": 1797757072852,
+          "ageMs": 545,
           "reason": null,
-          "netUSDT": "97.283551982"
+          "netUSDT": "97.282054982"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "-4.9968652732754",
-      "liquidationEquityUSDT": "1005.04475174597644",
+      "unrealizedUSDT": "-4.9260782092192",
+      "liquidationEquityUSDT": "1005.11553881003264",
       "closed": 34,
       "open": 4,
-      "netUSDT": "5.04475174597644",
+      "netUSDT": "5.11553881003264",
       "bestAsset": "lighter",
-      "netExBestAssetUSDT": "-5.73847788782356",
+      "netExBestAssetUSDT": "-5.66769082376736",
       "observedMaxDrawdownUSDT": "26.9431803139348",
       "missingValuations": 2
     },
@@ -90,42 +90,42 @@
       "marks": {
         "MORPHO-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797756803958,
-          "ageMs": 1805,
+          "quoteAt": 1797757071658,
+          "ageMs": 1739,
           "reason": null,
-          "netUSDT": "99.702046799"
+          "netUSDT": "99.6798611592"
         },
         "PEPE-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797756804355,
-          "ageMs": 1408,
+          "quoteAt": 1797757072055,
+          "ageMs": 1342,
           "reason": null,
-          "netUSDT": "98.1000869770246"
+          "netUSDT": "98.0208597708808"
         },
         "PUMP-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797756804802,
-          "ageMs": 961,
+          "quoteAt": 1797757072452,
+          "ageMs": 945,
           "reason": null,
-          "netUSDT": "99.910462632"
+          "netUSDT": "100.084159542"
         },
         "TAO-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797756805602,
-          "ageMs": 161,
+          "quoteAt": 1797757073252,
+          "ageMs": 145,
           "reason": null,
-          "netUSDT": "97.5453878608"
+          "netUSDT": "97.3740359514"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "-4.7392724944754",
-      "liquidationEquityUSDT": "997.34320387114154",
+      "unrealizedUSDT": "-4.8383403398192",
+      "liquidationEquityUSDT": "997.24413602579774",
       "closed": 34,
       "open": 4,
-      "netUSDT": "-2.65679612885846",
+      "netUSDT": "-2.75586397420226",
       "bestAsset": "lighter",
-      "netExBestAssetUSDT": "-11.29557890965846",
+      "netExBestAssetUSDT": "-11.39464675500226",
       "observedMaxDrawdownUSDT": "30.99026138183246",
       "missingValuations": 3
     }
@@ -205,7 +205,7 @@
     }
   ],
   "realizedDeltaUSDT": "-7.9591406536349",
-  "markedDeltaUSDT": "-7.7015478748349",
+  "markedDeltaUSDT": "-7.8714027842349",
   "otherFilteredOnly": [
     {
       "asset": "bittensor",
@@ -427,5 +427,5 @@
       "already_held": 2
     }
   },
-  "sourceRevision": "3e5e275b1ebd0ba31b6b8935f17c8cd759d5a310"
+  "sourceRevision": "83117edf0d7cc5be712f2ad7e4f6f03d5abdd89c"
 }
