@@ -1,7 +1,6 @@
 name: Maker latency archive
 on:
-  pull_request:
-    paths: ['scripts/maker_lab/sample.py']
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:

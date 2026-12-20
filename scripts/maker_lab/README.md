@@ -3,8 +3,8 @@
 Eigene Kennung M-LS, unabhängig von LS15–25 in #2166. Keine Orderanbindung.
 Die Stichprobe ist dieselbe wie in #2164. 21. Oktober bis 1. Dezember 2026
 UTC, 23 LS11-Signale, je 1.000 USDT, keine Auswahl nach Ergebnis.
-[Orderbuch- und Trade-Archivlauf](https://github.com/Achi1984/meridian/actions/runs/50643074471).
-Die manuelle Aktion Maker latency archive kann alle 138 Beobachtungen
+[Orderbuch- und Trade-Archivlauf](https://github.com/Achi1984/meridian/actions/runs/50644037293).
+Bei passiven Limits werden eindeutige Trade-IDs und das gesamte Kontraktvolumen der Kerze geprüft. Die manuelle Aktion Maker latency archive kann alle 138 Beobachtungen
 reproduzieren. Jede Zeile enthält den letzten Buchstand bei Ankunft und
 gegebenenfalls den ersten späteren aggressiven Gegenhandel jenseits des
 Limits. Weder Warteschlange noch Teilfüllungen sind damit nachgewiesen.

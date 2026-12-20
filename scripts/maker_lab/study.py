@@ -58,6 +58,9 @@ def validate(orders,rows):
 def compare(bars,rates,start,rows,phase):
     _check(bars)
     orders=signals(bars,start)
+    volumes={b['time']:b['volume'] for b in bars}
+    if any(x.get('volume')!=volumes[x['at']] for x in rows):
+        raise ValueError('volume reference mismatch')
     books=validate(orders,rows)
     window=[b for b in bars if b['time']>=start]
     if not window or window[0]['time']!=start or set(rates)!=set(range(bars[0]['time'],window[-1]['time']+BAR,32*BAR)):
@@ -89,7 +92,7 @@ def development(history):
     results=compare(bars,rates,DEV,rows,'development')
     # Regression against the original independent LS11 capture.
     original=json.loads((HERE.parent/'v12/ls11_evidence.json').read_text())['results']
-    if [{k:v for k,v in x.items() if k!='delay_ms'} for x in rows if x['delay_ms']==1000]!=original:
+    if [{k:v for k,v in x.items() if k not in ('delay_ms','volume')} for x in rows if x['delay_ms']==1000]!=original:
         raise ValueError('1s control book mismatch')
     for f,net in [(1,16.893543767382766),(2,7.301612628162502)]:
         control=results[f'M-LS15-1000ms-x{f}']['summary']
