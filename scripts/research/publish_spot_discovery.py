@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from paper_dashboard_git import BRANCH, api, blob, commit_files
 from spot_discovery import Client, build, collect, parse
 from spot_observations import intervals
+from spot_alternate import alternate, recent
 
 STATE = "spot-discovery-state.json"
 STATE_GZ = "spot-discovery-state.json.gz"
@@ -380,7 +381,7 @@ def diagnose():
                              "fifteenMinute": value["fifteenMinute"]})
         if len(examples) == 3:
             break
-    return {"ranked": {"status": coverage["status"], "uniqueAssets": coverage["uniqueAssets"],
+    return {"alternate": alternate(client, rows, coverage, observations), "ranked": {"status": coverage["status"], "uniqueAssets": coverage["uniqueAssets"],
                        "staleAssets": len(coverage["staleAssets"]), "pages": coverage["pages"]},
             "observationCollection": observation_summary(rows, observations, state), "examples": examples}
 
@@ -425,6 +426,7 @@ def run(repo, slot=None):
                               okx_page_experiment=experiment)
                     if slot is not None else intervals(client, rows, observation_state,
                                                        okx_page_experiment=experiment))
+    fallback = alternate(client, rows, coverage, observations)
     now = datetime.now(timezone.utc)
     if state and parse(state["updatedAt"]) >= now:
         raise ValueError("state timestamp is not older than this scan")
@@ -479,6 +481,13 @@ def run(repo, slot=None):
                            "decision": {"status": "observer_error", "rawMatch": None}},
         }
         sampled_bytes = encoded(sampled_assessment)
+    for ident, mark in list(fallback["marks"].items()):
+        if not recent(mark["observedAt"], now, 600):
+            del fallback["marks"][ident]
+            fallback["unresolved"][ident] = "expired"
+    coverage["alternatePrices"] = fallback
+    if len(encoded(report)) > MAX_REPORT_BYTES:
+        coverage.pop("alternatePrices")
     public = encoded(report)
     if len(public) > MAX_REPORT_BYTES and "conflictManifest" in report["coverage"]:
         # Prefer an explicit incomplete proof to losing the entire scanner publication.
