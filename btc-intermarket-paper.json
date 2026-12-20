@@ -665,20 +665,30 @@
         "bidQty": 0.90229131
       },
       "qty": 0.002125787593064377,
-      "exitDue": 1797746400
+      "exitDue": 1797746400,
+      "net": -1.0275603975284184,
+      "exit": {
+        "exchangeAt": 1797748806.255,
+        "receivedAt": 1797748806.3091302,
+        "ask": 46618.7,
+        "askQty": 0.17003491,
+        "bid": 46618.6,
+        "bidQty": 0.3353144
+      },
+      "delaySeconds": 2406.255000114441
     }
   },
   "failures": [],
-  "lastCheckedAt": 1797676582.3083582,
+  "lastCheckedAt": 1797748806.309156,
   "summary": {
     "decisions": 11,
-    "closedBaseline": 4,
-    "paired": 4,
+    "closedBaseline": 5,
+    "paired": 5,
     "closedContextUnknown": 0,
-    "open": 1,
-    "baselineAllNet": -0.09371870865088283,
-    "pairedBaselineNet": -0.09371870865088283,
+    "open": 0,
+    "baselineAllNet": -1.1212791061793013,
+    "pairedBaselineNet": -1.1212791061793013,
     "pairedFilterNet": -0.09371870865088283,
-    "filteredOut": 0
+    "filteredOut": 1
   }
 }
