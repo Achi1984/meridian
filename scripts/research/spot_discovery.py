@@ -301,10 +301,20 @@ def collect(client, now=None):
             rows = client.get(CG, "/coins/markets", params)
             sampled_at = now or datetime.now(timezone.utc)
             # A changing market-cap boundary can displace a rank. Never splice snapshots.
+            # A duplicate rank crossing the final boundary can leave a hole
+            # even if every returned rank is between 1 and 1000. Only retry
+            # when a full final page can restore the complete rank set.
+            cross_boundary = (
+                page == PAGES and ranks == set(range(1, (page-1)*PAGE_SIZE+1))
+                and isinstance(rows, list) and len(rows) == PAGE_SIZE
+                and all(isinstance(r, dict) and type(r.get("market_cap_rank")) is int
+                        and isinstance(r.get("id"), str) and r["id"] not in ids for r in rows)
+                and len({r["id"] for r in rows}) == PAGE_SIZE
+                and any(r["market_cap_rank"] in ranks for r in rows))
             if (not retried and isinstance(rows, list) and len(rows) == PAGE_SIZE
-                    and any(isinstance(r, dict) and (r.get("market_cap_rank") is None
+                    and (cross_boundary or any(isinstance(r, dict) and (r.get("market_cap_rank") is None
                             or type(r["market_cap_rank"]) is int and r["market_cap_rank"] > 1000)
-                            for r in rows)):
+                            for r in rows))):
                 retried = True
                 try:
                     retry = client.get(CG, "/coins/markets", params)
