@@ -14,6 +14,7 @@ from forward_cohort import extend
 from analysis_stats import evaluate, forward
 from debate import votes_for, export_packets, import_votes
 from scanner import scan
+from challengers import compare, observe, NAMES
 from attribution import research as study_costs
 from alternate import diagnose
 from sweep import BAR, DAY, VARIANTS, run, _check
@@ -144,6 +145,32 @@ def experiment(bars, rates, cache, journal, responses=()):
                            trades=0,net=None,ex_best=None,pf=None,drawdown=None)
             rows.append(row)
             journal.append(dict(trial,outcome=row.copy()))
+            for label, multiplier in [('train',1),('train_stress',2)]:
+                try:
+                    paired = compare(subset,costs,multiplier)
+                    if multiplier == 1 and paired['LS07'] != records['train-LS07']:
+                        raise ValueError('control mismatch')
+                except Exception as exc:
+                    paired = {}
+                    error = type(exc).__name__
+                for name in NAMES:
+                    if label=='train' and name=='LS07':
+                        continue
+                    if paired:
+                        result = paired[name]
+                        records[label+'-'+name] = result
+                        row = measure(result,label)
+                        row['status'] = 'Nur Entwicklung'
+                        if name=='LS09':
+                            row.update(attempts=result['attempts'],fills=result['fills'])
+                    else:
+                        row = dict(phase=label,variant=name,trades=0,status='Fehler: '+error,
+                                   net=None,ex_best=None,pf=None,drawdown=None)
+                    rows.append(row)
+                    journal.append(dict(trial,variant=name,phase=label,fee=costs['fee_bps']*multiplier,
+                                        slip=costs['slip_bps']*multiplier,
+                                        maker_bps=2*multiplier if name=='LS09' else None,
+                                        min_stop_bps=42,outcome=row.copy()))
     walk = forward(closed,start,cut)
     eligible = [r for r in rows if r['phase']=='train' and r['variant'] in VARIANTS and r['net'] is not None and r['trades']>=100]
     choice = max(eligible,key=lambda r:r['net'],default={}).get('variant')
@@ -199,6 +226,17 @@ def main(snapshot, out, nightly):
                 report['research']['forward_start'] = state['start']
             except ValueError as exc:
                 report['research']['forward_error'] = str(exc)
+            if 'forward_error' not in report['research']:
+                try:
+                    revision = digest([(HERE/p).read_text() for p in
+                                       ('sweep.py','risk.py','attribution.py','maker.py','challengers.py')])
+                    cohort = observe(read(out/'challengers.json',{}),state,revision,COST,end+DAY)
+                    (out/'challengers.json').write_text(encode(cohort))
+                    report['research']['challenger_start'] = cohort['start']
+                    research['rows'].extend(measure(v,'forward') for v in cohort['accounts'].values())
+                except Exception as exc:
+                    report['research']['challenger_error'] = str(exc)[:100]
+            print('Challengers',encode([r for r in research['rows'] if r['variant'] in NAMES]))
             print('BTC comparison',encode([{k:r[k] for k in ('phase','variant','trades','net','drawdown','pf','status')}
                                             for r in research['rows'] if r['phase'] in ('holdout','stress')]))
             for name, value in [('debate',cache),('trades',records),('bull',export_packets(cache,'bull')),

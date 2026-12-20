@@ -81,3 +81,34 @@ Der Filter wird vor dem nächsten Open angewendet. Nur Training, keine Auswahl
 für Holdout, Walk-forward oder Vorwärtskonten. Die Aufschlüsselung erklärt
 abgeschlossene Trades anhand ihrer modellierten Fills. Negative Fundingkosten
 sind Gutschriften. Der Vergleich der Gesamtkonten umfasst auch offene Positionen.
+
+## LS07 bis LS10 und erweiterte Beobachtung
+
+Dieser Abschnitt aktualisiert die vorherigen Grenzen. Bis zu 120 Märkte je
+Lauf werden berücksichtigt. Bei fehlenden Rängen bleiben nur eindeutige
+Zuordnungen für die Diagnose zugelassen. Konflikte bleiben ausgeschlossen.
+Fehlende Ränge, veraltete Preise und fehlende Zeitreihen getrennt lesen.
+Bei Überlast sind bis zu vier Plätze für zusätzliche Zuordnungen reserviert.
+
+Die zweite Vorwärtsgruppe läuft ab dem nächsten vollständigen UTC-Tag nach
+erfolgreicher Initialisierung mit je 1.000 simulierten USDT. Sie liest das
+bisherige Vorwärtsarchiv und speichert eigene Ergebnisse in challengers.json.
+Regeländerungen sperren die Fortschreibung. Keine Orderanbindung.
+Die Auswertung erfolgt täglich im Rückblick auf abgeschlossene Kerzen.
+LS07 ist die Kontrolle. Weiterhin kein Zugang zur bisherigen Holdout-Auswahl.
+Die vier Regeln verwenden dieselbe 42-bp-Entscheidungsmaske. Im Trainingsstress
+verdoppeln sich Gebühren und Slippage, die Maske bleibt gleich.
+
+* LS08 verlangt am Signalschluss eine 24-Stunden-Rendite unter minus 1 %.
+  Beide Richtungen bleiben erlaubt. Das Merkmal stammt aus der Entwicklung.
+* LS09 simuliert einen passiven Einstieg zum tickgerundeten Signalschluss.
+  Die nächste Kerze muss auf der passiven Seite eröffnen und das Limit
+  strikt überschreiten bzw. unterschreiten. Verfall am Kerzenende.
+  Auf der Eintrittskerze zählt nur der Stop. Einstieg 2 bp, kein modellierter
+  Einstiegsschlupf. Keine Queue-, Teilfill- oder Orderbuchdaten.
+* LS10 vergrößert den Abstand des ursprünglichen Stops um 0,5 Wilder-ATR(14)
+  zum Signalschluss, auf ganze Ticks nach außen gerundet. Das Positionsrisiko
+  bleibt auf geplant 0,5 % begrenzt.
+
+Die 42-Tage-Entwicklungsdaten überlappen sich bei Folgeläufen. Keine
+Hochrechnung und keine automatische Übernahme in laufende Strategien.
