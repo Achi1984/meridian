@@ -65,6 +65,9 @@ td:before{content:attr(data-label);color:var(--dim);text-align:left;flex-shrink:
 <p id="depth"></p>
 <details><summary>LS11 bis LS14 · 42 Tage Entwicklung</summary>
 <p>LS11 prüft passive BTC-Limits eine Sekunde nach dem Signal. Ein Handel durch das Limit stützt die Simulation, die Warteschlange bleibt unbekannt. OHLC zeigt zum Vergleich das reine Kerzenmodell. LS12 prüft zusätzlich Kosten und die ersten fünf Preisstufen. LS13 trennt Long und Short mit Markteinstieg. LS14 vergleicht den Marktphasenfilter auf ETH und SOL mit LS07 je Markt. Je 1.000 USDT, keine Live-Orders.</p></details>
+<details open><summary>LS15 bis LS25 · Entwicklung</summary>
+<p id="flow"></p>
+<p>LS15 VPIN · LS16 Entropie · LS17 beide Filter · LS18 Hurst · LS19 Parkinson · LS20 Amihud. Vergleich mit LS11-ref. LS21 Zeitlimit · LS22 BTC/ETH. LS23 CVaR · LS24 Kelly · LS25 Thompson im Vergleich zur Gleichgewichtung (Equal). Tageswerte ohne Umschichtungskosten. Je 1.000 simulierte USDT.</p></details>
 <p id="status"></p><p id="cohort"></p><details><summary>LS07 bis LS10 · Versuchsregeln</summary><p>Alle vier Varianten verlangen 0,42 % geschätzten Mindestabstand zum Stop. LS08 verlangt zusätzlich mehr als 1 % BTC-Rückgang binnen 24 Stunden. LS09 modelliert eine passive Limitorder für eine Kerze mit 2 Basispunkten Einstiegsgebühr. LS10 vergrößert den Abstand um eine halbe ATR über 14 Kerzen. Die Entwicklungsdaten sind keine unabhängige Bestätigung.</p></details><details><summary>Kostenanalyse · Entwicklung</summary><p id="costs"></p></details>
 <div class="flex">
 <div id="phases" role="group" aria-label="Testphase"></div>
@@ -87,7 +90,7 @@ td:before{content:attr(data-label);color:var(--dim);text-align:left;flex-shrink:
 const el=id=>document.getElementById(id);
 const fmt=(n,d=0)=>Number.isFinite(n)?n.toLocaleString('de-AT',{minimumFractionDigits:d,maximumFractionDigits:d}):'–';
 const headers=['Variante','Trades','Netto','Ohne besten Trade','Drawdown','Profitfaktor','Status'];
-const phases={holdout:'Prüfzeitraum',train:'Entwicklung',train_stress:'Entwicklung · doppelte Kosten',stress:'Stresstest',forward:'Vorwärtstest',desk:'LS11–14',desk_stress:'LS11–14 · doppelte Kosten'};
+const phases={quant:'LS15–25',quant_stress:'LS15–25 · doppelte Kosten',holdout:'Prüfzeitraum',train:'Entwicklung',train_stress:'Entwicklung · doppelte Kosten',stress:'Stresstest',forward:'Vorwärtstest',desk:'LS11–14',desk_stress:'LS11–14 · doppelte Kosten'};
 const add=(parent,tag,text)=>{const node=document.createElement(tag);node.textContent=text;parent.append(node);return node};
 let rows=[],phase='holdout',selection=0;
 headers.forEach(name=>add(document.querySelector('thead tr'),'th',name).scope='col');
@@ -124,6 +127,8 @@ function render(report){
  el('trials').textContent='Protokollierte Versuche · '+fmt(report.trials);
  el('status').textContent=(research.status??'')+(research.as_of?' · Berechnet '+new Date(research.as_of).toLocaleString('de-AT',{timeZone:'Europe/Vienna'}):'')+
  (research.forward_start?' · Vorwärtstest ab '+new Date(research.forward_start).toISOString().slice(0,10)+' UTC':'')+(research.vote_error?' · Voten ungültig':'')+(research.forward_error?' · Vorwärtstest gesperrt: '+research.forward_error:'');
+ const q=research.quant;
+ el('flow').textContent=q?'Bestätigtes Handelsvolumen vor dem Einstieg bei '+q.verified+' von '+q.total+' Signalen. Fehlende Messwerte sperren die betroffene Auswertung.':'Noch keine Messung.';
  const depth=research.rows.find(r=>r.phase==='desk'&&r.variant==='LS11');
  const errors=Object.keys(research.desk?.errors??{});
  el('depth').textContent=(depth?'BTC · '+depth.busy+' wegen offener Position oder Ausstieg ausgelassen, '+depth.attempts+' Versuche, '+(depth.counts.post_only_cross??0)+' würden sofort kreuzen, '+depth.fills+' mit Handel durch das Limit, '+(depth.counts.passive_no_through_observed??0)+' abgelaufen, '+(depth.counts.missing??0)+' ungeklärt. ':'')+(errors.length?'Daten fehlen für '+errors.join(', '):'');
@@ -136,6 +141,8 @@ function render(report){
   const card=add(grid,'div','');card.className='card';add(card,'small',label);add(card,'strong',fmt(value));
  }
  el('details').textContent='Rang 101–1.000 · '+fmt(s.mapped)+' zugeordnet · '+fmt(s.attempted)+' geprüft · '+fmt(s.complete)+' vollständig, davon '+fmt((s.expanded_ids||[]).filter(id=>Object.hasOwn(s.results||{},id)).length)+' zusätzlich bestätigt. Alternative Kurse (nur Diagnose) · '+fmt(s.alternate)+(s.status?' · '+s.status:'')+(Number.isFinite(s.source_ms)?' · Quelle vom '+new Date(s.source_ms).toLocaleString('de-AT',{timeZone:'Europe/Vienna',timeZoneName:'short'}):'');
+ const liquid=Object.values(s.results||{}).filter(x=>Number.isFinite(x?.amihud_5m));
+ if(liquid.length)el('details').textContent+=' · LS20 Amihud für '+liquid.length+' Märkte berechnet (5 Min., nur Diagnose).';
  const labels={ticker_page_failed:'Tickerseite nicht verfügbar',missing_ranks:'Fehlende Ränge',ambiguous_identity:'Identitätskonflikt',invalid_universe:'Ungültige Rangliste',invalid_snapshot_time:'Ungültiger Zeitstempel',unverified_mapping:'Ungeprüfte Zuordnung',missing_instruments:'Instrumentendaten fehlen',inactive_or_ambiguous:'Inaktiv oder mehrdeutig',capacity:'Kapazitätsgrenze',gap:'Kerzenlücke',malformed:'Datenfehler',provider:'Quellenfehler'};
  el('warnings').textContent=Object.entries(s.errors||{}).filter(([,n])=>n>0).map(([k,n])=>(Object.hasOwn(labels,k)?labels[k]:k)+' ('+fmt(n)+')').join(' · ');
  rows=research.rows;phase=['holdout','train','stress'].find(k=>rows.some(r=>r.phase===k))||'holdout';draw();
