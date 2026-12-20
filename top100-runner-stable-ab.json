@@ -1,6 +1,6 @@
 {
   "startedAt": 1797012120369,
-  "asOf": 1797777219282,
+  "asOf": 1797777444210,
   "paperOnly": true,
   "initialCashUSDT": "1000",
   "slotsPerArm": 5,
@@ -37,7 +37,7 @@
     "usdtb",
     "usual-usd"
   ],
-  "eligibleEvents": 436,
+  "eligibleEvents": 437,
   "arms": {
     "baseline": {
       "cashUSDT": "707.06119840395184",
@@ -45,35 +45,35 @@
       "marks": {
         "MORPHO-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797777218658,
-          "ageMs": 624,
+          "quoteAt": 1797777443258,
+          "ageMs": 952,
           "reason": null,
-          "netUSDT": "98.2633851884"
+          "netUSDT": "98.177585332"
         },
         "PEPE-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797777218906,
-          "ageMs": 376,
+          "quoteAt": 1797777443656,
+          "ageMs": 554,
           "reason": null,
-          "netUSDT": "97.3846412973018"
+          "netUSDT": "97.2878350146682"
         },
         "VVV-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797777219158,
-          "ageMs": 124,
+          "quoteAt": 1797777444058,
+          "ageMs": 152,
           "reason": null,
-          "netUSDT": "100.44788663"
+          "netUSDT": "99.785592872"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "-3.9013975475982",
-      "liquidationEquityUSDT": "1003.15711151965364",
+      "unrealizedUSDT": "-4.7462974446318",
+      "liquidationEquityUSDT": "1002.31221162262004",
       "closed": 36,
       "open": 3,
-      "netUSDT": "3.15711151965364",
+      "netUSDT": "2.31221162262004",
       "bestAsset": "lighter",
-      "netExBestAssetUSDT": "-7.62611811414636",
+      "netExBestAssetUSDT": "-8.47101801117996",
       "observedMaxDrawdownUSDT": "29.8615394951648",
       "missingValuations": 2
     },
@@ -83,35 +83,35 @@
       "marks": {
         "MORPHO-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797777218658,
-          "ageMs": 624,
+          "quoteAt": 1797777443258,
+          "ageMs": 952,
           "reason": null,
-          "netUSDT": "98.2633851884"
+          "netUSDT": "98.177585332"
         },
         "PEPE-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797777218906,
-          "ageMs": 376,
+          "quoteAt": 1797777443656,
+          "ageMs": 554,
           "reason": null,
-          "netUSDT": "97.3846412973018"
+          "netUSDT": "97.2878350146682"
         },
         "VVV-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797777219158,
-          "ageMs": 124,
+          "quoteAt": 1797777444058,
+          "ageMs": 152,
           "reason": null,
-          "netUSDT": "100.44788663"
+          "netUSDT": "99.785592872"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "-3.9013975475982",
-      "liquidationEquityUSDT": "995.85343840061874",
+      "unrealizedUSDT": "-4.7462974446318",
+      "liquidationEquityUSDT": "995.00853850358514",
       "closed": 36,
       "open": 3,
-      "netUSDT": "-4.14656159938126",
+      "netUSDT": "-4.99146149641486",
       "bestAsset": "lighter",
-      "netExBestAssetUSDT": "-12.78534438018126",
+      "netExBestAssetUSDT": "-13.63024427721486",
       "observedMaxDrawdownUSDT": "32.79373824427906",
       "missingValuations": 3
     }
@@ -413,5 +413,5 @@
       "already_held": 2
     }
   },
-  "sourceRevision": "78d93af30654086f22bd9891befc88d1ba4b9bc5"
+  "sourceRevision": "1a52d35b50d5db2577a0970d662828b22ff607c4"
 }
