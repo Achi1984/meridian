@@ -88,3 +88,39 @@ test('Lite wallet-only poll persists an alert without a grid detail',async()=>{
   assert.equal(sent.alerts[0].distancePct,9);
   assert.equal(result.liquidationCoverage.lite.checked,1);
 });
+
+test('Lite fallback uses complete running list, verifies identity and never prints venue data',async()=>{
+  const {fetchPionexReadSnapshot}=await import('../pionex-account-read-sync.js');
+  const {assessPionexLiquidation}=await import('../pionex-liquidation-risk.js');
+  const observed=Date.parse(first);
+  const lite={buOrderType:'futures_lite',buOrderId:'private-id'};
+  const risk={positionSide:'LONG',symbol:'BTC_USDT_PERP',liquidationPrice:'92',markPrice:100,markPriceUpdateTime:observed};
+  for(const mode of ['valid','duplicate','other','old','nested','wrong-type','truncated','offline','closed']){
+    const fetchImpl=async(input,opts)=>{
+      assert.equal(opts.method,'GET');
+      const url=new URL(input),path=url.pathname;
+      let data={},timestamp=observed;
+      if(path.endsWith('/positions'))data={positions:[]};
+      if(path.endsWith('/balancesFull'))data={botAccount:{detail:[{type:'FUTURES_LITE',
+        count:1,hasMore:false,list:[mode==='nested'?{...lite,buOrderData:risk}:lite]}]}};
+      if(path.endsWith('/futuresGrid/order'))throw Error('unsupported');
+      if(path==='/api/v1/bot/orders'){
+        if(mode==='offline'||mode==='nested')throw Error('ignored');
+        const order={...lite,buOrderData:risk};
+        if(mode==='old')timestamp-=900001;
+        if(mode==='other')order.buOrderId='unrelated';
+        if(mode==='wrong-type')order.buOrderType='futures_grid';
+        if(mode==='closed')order.buOrderData={...risk,status:'finished'};
+        data=url.searchParams.has('pageToken')?{results:[order],nextPageToken:mode==='truncated'?'next':null}:
+          {results:mode==='duplicate'?[order]:[],nextPageToken:'next'};
+      }
+      return {ok:true,text:async()=>JSON.stringify({result:true,timestamp,data})};
+    };
+    const options={apiKey:'test',apiSecret:'test',now:()=>observed,fetchImpl};
+    const s=await fetchPionexReadSnapshot(options);
+    const r=await assessPionexLiquidation(s,options);
+    assert.equal(r.status,['valid','nested'].includes(mode)?'ALERT':'PARTIAL',mode);
+    assert.doesNotMatch(JSON.stringify(s.liteSources),/private-id|BTC|92/);
+    if(mode==='valid')assert.equal(s.liteSources.matched,1);
+  }
+});

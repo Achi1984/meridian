@@ -246,6 +246,60 @@ function multiPositionTerms(row,detail){
   }
   return {positionSide:sides.size===1?[...sides][0]:null,leverage:leverages.size===1?[...leverages][0]:null};
 }
+const liteKeys=['status','positionId','symbol','contractSymbol','positionSide','positionDirection',
+  'liquidationPrice','markPrice','markPriceUpdateTime'];
+function liteFields(row){
+  return Object.fromEntries(liteKeys.filter(key=>row?.[key]!=null).map(key=>[key,row[key]]));
+}
+function nestedLite(row){
+  const nested=row?.buOrderData;
+  if(!nested)return null;
+  return {buOrderId:nested.buOrderId,buOrderType:nested.buOrderType,...liteFields(nested)};
+}
+
+// A failed grid lookup is normal for other products. Try the read-only list,
+// without guessing a venue product filter. Never join on coin or direction.
+async function supplementLite(wallet,options){
+  const rows=wallet.botEntries.filter(r=>r.buOrderType==='futures_lite');
+  if(!rows.length)return;
+  const pending=rows.filter(r=>r.buOrderId);
+  const stats={list:'NOT_NEEDED',matched:0};
+  if(pending.length){
+    const orders=[];
+    let pageToken;
+    try{
+      for(let page=0;page<3;page++){
+        const start=options.now();
+        const response=await pionexReadGet('/api/v1/bot/orders',
+          {status:'running',...(pageToken?{pageToken}:{})},{...options,timeoutMs:4000});
+        if(!Array.isArray(response.data?.results))throw Error('missing_list');
+        for(const order of response.data.results)
+          if(order?.buOrderId && pending.some(r=>r.buOrderId===order.buOrderId))
+            orders.push({order,observedAt:response.timestamp??start});
+        pageToken=response.data.nextPageToken;
+        if(!pageToken)break;
+        if(typeof pageToken!=='string')throw Error('invalid_page');
+      }
+      stats.list=pageToken?'TRUNCATED':'COMPLETE';
+      if(!pageToken)for(const row of pending){
+        const matches=orders.filter(x=>x.order.buOrderId===row.buOrderId);
+        if(matches.length>1){row.liteConflict=true;continue;}
+        if(!matches.length)continue;
+        const {order,observedAt}=matches[0];
+        if(order.buOrderType!=='futures_lite' || [order.status,order.buOrderData?.status]
+            .some(s=>s!=null && s!=='running')){row.liteConflict=true;continue;}
+        row.liteOrder={observedAt,fields:liteFields(order),nested:nestedLite(order)};
+        stats.matched++;
+      }
+    }catch{stats.list='UNAVAILABLE';}
+  }
+  // Aggregate presence only. No raw fields, instruments, IDs or prices in logs.
+  const count=(...keys)=>rows.filter(r=>[r.liteRisk,r.liteNested,r.liteOrder?.fields,r.liteOrder?.nested]
+    .some(source=>keys.some(k=>source?.[k]!=null))).length;
+  return {...stats,contracts:count('symbol','contractSymbol'),sides:count('positionSide','positionDirection'),
+    boundaries:count('liquidationPrice'),positionLinks:count('positionId'),alternateRiskFields:rows.filter(r=>r.liteAlt).length};
+}
+
 export function normalizeWalletBotEntries(detail=[],multiDetails=new Map()){
   const out=[];
   for(const category of Array.isArray(detail)?detail:[]){
@@ -260,9 +314,8 @@ export function normalizeWalletBotEntries(detail=[],multiDetails=new Map()){
         cateType:text(row?.cateType),
         baseList:Array.isArray(row?.baseList)?row.baseList.map(x=>text(x)).filter(Boolean):[],
         ...(String(row?.buOrderType).toLowerCase()==='futures_lite'?{
-          liteRisk:Object.fromEntries(['positionId','symbol','contractSymbol','positionSide',
-            'positionDirection','liquidationPrice','markPrice','markPriceUpdateTime']
-            .filter(key=>row[key]!=null).map(key=>[key,row[key]])),
+          liteRisk:liteFields(row),liteNested:nestedLite(row),
+          liteAlt:[row,row.buOrderData].some(obj=>Object.keys(obj??{}).some(k=>k!=='liquidationPrice' && /liquid|liqprice|bankrupt|riskprice|forcedclose/i.test(k))),
           ...multiPositionTerms(row,multiDetails.get(buOrderId)),
           profitToken:text(row?.profitToken)
         }:{}),
@@ -500,6 +553,7 @@ export async function fetchPionexReadSnapshot({apiKey,apiSecret,fetchImpl=fetch,
     }
     if(multiDetails.size)wallet.botEntries=normalizeWalletBotEntries(walletResult.value.data.botAccount.detail,multiDetails);
   }
+  const liteSources=walletBotProbe?await supplementLite(wallet,{apiKey,apiSecret,fetchImpl,now}):undefined;
   const spotBalances=normalizeSpotBalances(spot?.data||{});
   const at=new Date(now()).toISOString();
   const walletBotRisk=walletBotProbe?buildWalletBotRisk(walletBotProbe,at,wallet?.prices||{}):null;
@@ -516,6 +570,7 @@ export async function fetchPionexReadSnapshot({apiKey,apiSecret,fetchImpl=fetch,
     futuresPositionsComplete:Array.isArray(rawPositions) && rawPositions.length===normalizedPositions.length,
     futuresPositionOmittedCount:Array.isArray(rawPositions) ? rawPositions.length-normalizedPositions.length : null,
     wallet,
+    liteSources,
     walletObservedAt:walletResult.ok ? (walletResult.value.timestamp ?? positionsRequestedAt) : null,
     walletBotProbe,
     walletBotRisk,
@@ -665,6 +720,7 @@ export async function runPionexAccountReadOnce({
       walletBotCandidateCount:snapshot.walletBotProbe?.candidateCount??0,
       walletBotDetailSuccessCount:snapshot.walletBotProbe?.successCount??0,
       walletBotDetailFailureCount:snapshot.walletBotProbe?.failureCount??0,
+      liteSources:snapshot.liteSources,
       liquidationCoverage:applied && committedMonitor && {
         checkedAt:committedMonitor.checkedAt,complete:committedMonitor.coverageComplete,
         checked:committedMonitor.checkedCount,unknown:committedMonitor.unknownCount,
