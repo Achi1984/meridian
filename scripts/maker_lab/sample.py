@@ -11,7 +11,12 @@ def collect(t,items):
 
 if __name__=='__main__':
     with open(sys.argv[1]) as f:
-        days=candidates(json.load(f)['bars'][:42*96])
+        bars=json.load(f)['bars'][:42*96]
+        days=candidates(bars)
+        volumes={b['time']:b['volume'] for b in bars}
+        for items in days.values():
+            for item in items:
+                item['volume']=volumes[item['at']]
     assert sum(map(len,days.values()))==23
     for t in sorted(days)[int(sys.argv[2])::4]:
         day=collect(t,days[t])

@@ -57,3 +57,22 @@ class StudyTest(unittest.TestCase):
         history.assert_called_once_with(START-DAY,START+DAY)
         with self.assertRaises(ValueError):
             advance(dict(new,revision='changed'),START+3*DAY)
+
+    def test_incomplete_or_duplicate_tape(self):
+        items=[dict(at=0,limit=100,side=1,delay_ms=5000,volume=1.5)]
+        tape=b'instrument_name,side,price,created_time,size,trade_id\nBTC-USDT-SWAP,buy,101,6000,1,1\n'
+        with self.assertRaisesRegex(ValueError,'volume_mismatch'):
+            _trades(BytesIO(tape),float('inf'),items)
+        for ident in (b'1',b'2'):
+            full=tape+b'BTC-USDT-SWAP,sell,99,8000,0.5,'+ident+b'\n'
+            if ident==b'1':
+                with self.assertRaisesRegex(ValueError,'identity'):
+                    _trades(BytesIO(full),float('inf'),items)
+            else:
+                self.assertEqual(_trades(BytesIO(full),float('inf'),items)[1][0]['through_ms'],8000)
+
+    def test_freeze_costs(self):
+        state=advance(None,START)
+        with patch.dict('forward.COST',fee_bps=6):
+            with self.assertRaisesRegex(ValueError,'cohort changed'):
+                advance(state,START)

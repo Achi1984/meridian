@@ -5,6 +5,7 @@ submitted by default 1 second after the signal closes, expiring at the next 15m
 boundary. A strict trade-through is supporting evidence, not queue data.
 """
 import csv
+from decimal import Decimal
 import gzip
 import io
 import json
@@ -229,8 +230,23 @@ def _trades(member,end,items):
     by_time={}
     for i,item in enumerate(items):
         by_time.setdefault(item['at'],[]).append((i,item))
+    expected={x['at']:Decimal(str(x['volume'])) for x in items if 'volume' in x}
+    if expected:
+        qty=col('sz','size','fillsz','quantity')
+        ident=col('tradeid','id')
+        totals=dict.fromkeys(expected,Decimal(0))
+        seen_ids=set()
     for rec in rows:
         ts=int(rec[t])
+        start=ts-ts%BAR
+        if start in expected:
+            amount=Decimal(rec[qty])
+            trade_id=int(rec[ident])
+            if (not amount.is_finite() or amount<=0 or trade_id in seen_ids
+                    or rec[s] not in ('buy','sell')):
+                raise ValueError('trade_identity_or_size')
+            seen_ids.add(trade_id)
+            totals[start]+=amount
         if rec[market]!=MARKET:
             raise ValueError('trade_instrument')
         for i,item in by_time.get(ts-ts%BAR,()):
@@ -244,6 +260,8 @@ def _trades(member,end,items):
                         and item['side']*(price-item['limit'])<0
                         and (i not in through or ts<through[i]['through_ms'])):
                     through[i]=dict(through_ms=ts,through_price=price)
+    if expected and totals!=expected:
+        raise ValueError('trade_volume_mismatch')
     return observed, through
 
 
@@ -263,6 +281,8 @@ def check_day(day_ms,candidates):
             raise ValueError('invalid_delay')
         results.append(dict(at=at,side=side,limit=limit,status='unavailable',
                             reason='book_unavailable'))
+        if 'volume' in c:
+            results[-1]['volume']=c['volume']
         if 'delay_ms' in c:
             results[-1]['delay_ms']=delay
     diagnostics=[]

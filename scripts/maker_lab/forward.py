@@ -5,7 +5,7 @@ from pathlib import Path
 import sys
 import time
 
-from lab import history, encode
+from lab import COST, history, encode
 from sample import collect
 from sweep import BAR
 from study import START, DAY, HERE, compare, development, signals
@@ -14,7 +14,7 @@ def fingerprint():
     files=[HERE/f for f in ('study.py','sample.py','forward.py')]
     files.extend(HERE.parent/'v12'/f for f in ('desk.py','l2_archive.py','maker.py',
                  'sweep.py','challengers.py','attribution.py','risk.py'))
-    return hashlib.sha256(b'\0'.join(f.read_bytes() for f in files)).hexdigest()
+    return hashlib.sha256(encode(COST).encode()+b'\0'.join(f.read_bytes() for f in files)).hexdigest()
 
 
 def advance(state,now):
@@ -32,7 +32,8 @@ def advance(state,now):
     rates={**{int(k):v for k,v in state['funding'].items()},**rates}
     if bars[0]['time']!=START-DAY or bars[-1]['time']+BAR!=day+DAY:
         raise ValueError('wrong day')
-    items=[dict(at=t,side=s,limit=p) for t,(s,p,_) in signals(bars,START).items() if t>=day]
+    volumes={b['time']:b['volume'] for b in bars}
+    items=[dict(at=t,side=s,limit=p,volume=volumes[t]) for t,(s,p,_) in signals(bars,START).items() if t>=day]
     fresh=collect(day,items) if items else dict(results=[],status='ok')
     if fresh['status']!='ok':
         raise ValueError('archive not complete, retain prior state')
