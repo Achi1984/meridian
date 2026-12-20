@@ -36,3 +36,14 @@ status atomically. Do not run multiple followers against the same status path.
 It is an isolated study process, not a supervised deployment. If the container
 restarts, it must be relaunched while the original start tick is still retained;
 never silently start a new account. Stop it by terminating only its own PID.
+
+## Read-only attribution
+
+Run `python -B volume_attribution.py /data/scalper-v1/maker-volume-v3/worker.log`
+against a complete single-worker log. This reports USDT after costs for blocked
+orders that actually filled and closed in V2. The signal timestamp separates
+replay from forward observations. Repeated summaries count once. Missing cases,
+changed replay boundaries and inconsistent totals invalidate the comparison.
+The cut-off is the worker's own historicalThrough value. Check asof and
+tapeLagSeconds before interpreting a snapshot. This tool neither starts nor
+modifies a paper account.
