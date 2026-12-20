@@ -83,8 +83,31 @@ test('bad optional diagnostics are isolated from the main balances',()=>{
   }
 });
 
-test('the panel clears risk decisions after data stops, failed reads or legacy responses',async t=>{
-  let refresh,source=extended();
+function makerData(){
+  const d=extended(),{asof}=d;
+  return {...d,maker:{version:1,mode:'paper',start:asof-600,asof,state:'Limit aktiv',window:301,
+    equity:1002.5,net:2.5,fees:.42,trades:3,wins:2,orders:7,filled:3,partial:1,expired:2,cancelled:1,
+    adverse:1,sampled:2,takerNet:-1.25,takerTrades:5,position:null,
+    order:{symbol:'ETH',side:'short',price:2440,qty:.12,until:asof+9}}};
+}
+
+test('Maker limits, equity and trades are separate and strictly validated',()=>{
+  const data=makerData(),v=scalperSnapshot(data);
+  assert.equal(v.maker.net,2.5);assert.equal(v.net,0);assert.equal(v.open,0);assert.equal(v.sentinel.net,1.75);
+  for(const change of [m=>m.mode='live',m=>m.asof--,m=>m.state='Offen',m=>m.order.price=NaN,
+    m=>m.order.side='other',m=>m.order.qty=-1,m=>m.order.until=m.asof-1,m=>m.partial=4,
+    m=>m.fees=-.02,m=>m.orders++,m=>m.sampled=4,m=>m.adverse=3,m=>m.takerNet=Infinity,
+    m=>m.wins=4,m=>m.net=0,m=>m.order=undefined,m=>m.state='<img>',m=>m.window=302]){
+    const d=makerData();change(d.maker);
+    const bad=scalperSnapshot(d);
+    assert.equal(bad.invalidMaker,true);assert.equal(bad.maker,null);
+    assert.equal(bad.bots.length,3);assert.ok(bad.sentinel);
+  }
+  assert.equal(scalperSnapshot(sample()).invalidMaker,false);
+});
+
+test('the panel clears risk decisions and Maker quotes on stops, failed reads or legacy responses',async t=>{
+  let refresh,source=makerData();
   class Element {
     children=[];style={};classList={toggle(){}};isConnected=true;
     append(...nodes){this.children.push(...nodes)}
@@ -106,13 +129,28 @@ test('the panel clears risk decisions after data stops, failed reads or legacy r
     const section=container.children[0].shadowRoot.children[1];
     for(const text of ['Meridian Sentinel','1.001,75','Freigabe · Risiko geprüft','Veto · Buchtiefe',
       '−7,10 USDT','BTC LONG','24 h · 1 Lücke · 5 s'])assert.ok(section.textContent.includes(text),text);
+    for(const text of ['Maker Scalper','Limit aktiv','ETH SHORT','Limit 2.440,00','Differenz +3,75',
+      '3 von 7 Limits ausgeführt','1 von 2','1.002,50','Gesamt-PnL 0,00'])assert.ok(section.textContent.includes(text),text);
+    source=null;await refresh();
+    assert.match(section.textContent,/Kein aktueller Orderstand/);
+    assert.doesNotMatch(section.textContent,/Limit aktiv|ETH SHORT/);
+    source=makerData();
+    Object.assign(source.maker,{state:'Offen',filled:4,order:null,
+      position:{symbol:'SOL',side:'long',entry:85.02,qty:2,ts:source.asof-1}});
+    await refresh();
+    assert.match(section.textContent,/SOL LONG/);
+    assert.match(section.textContent,/Einstieg 85,0200/);
+    source.maker.state='Datenstopp';await refresh();
+    assert.doesNotMatch(section.textContent,/SOL LONG/);
+    source.maker.position.qty=0;await refresh();
+    assert.match(section.textContent,/Maker Scalper · Kein bestätigter Stand/);
     source=null;await refresh();
     assert.doesNotMatch(section.textContent,/Freigabe|freigegeben/);
     source={...extended(),error:'Data unavailable'};await refresh();
     assert.match(section.textContent,/Keine aktuelle Entscheidung/);
     assert.doesNotMatch(section.textContent,/Freigabe|freigegeben/);
     source={...sample(),asof:source.asof};await refresh();
-    assert.doesNotMatch(section.textContent,/Sentinel|24 h/);
+    assert.doesNotMatch(section.textContent,/Sentinel|24 h|Maker/);
     assert.match(section.textContent,/Orderflow/);
   }finally{destroy()}
 });
