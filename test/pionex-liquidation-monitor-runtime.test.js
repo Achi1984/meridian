@@ -59,3 +59,32 @@ test('account poll uses signed GET positions; a confirmed breach is persisted be
   assert.equal(state.pionexLiquidationMonitor.coverageComplete,false);
   assert.equal(state.pionexAccountSync.status,'OK');
 });
+
+test('Lite wallet-only poll persists an alert without a grid detail',async()=>{
+  const {runPionexAccountReadOnce}=await import('../pionex-account-read-sync.js');
+  const observed=Date.parse(first);
+  const lite={buOrderType:'futures_lite',buOrderId:'lite',positionSide:'SHORT',
+    symbol:'BTC_USDT_PERP',liquidationPrice:'109'};
+  let state={},sent;
+  const fetchImpl=async(url,options)=>{
+    assert.equal(options.method,'GET');
+    const path=new URL(url).pathname;
+    if(path.endsWith('/futuresGrid/order'))throw Error('unsupported');
+    const data=path.endsWith('/positions')?{positions:[]}:
+      path.endsWith('/balancesFull')?{botAccount:{detail:[{type:'FUTURES_LITE',
+        count:1,hasMore:false,list:[lite]}]}}:
+      path.endsWith('/indexes')?{indexes:[{symbol:lite.symbol,updateTime:observed,markPrice:'100'}]}:{balances:[]};
+    const body={result:true,timestamp:observed,data};
+    return {ok:true,text:async()=>JSON.stringify(body),json:async()=>body};
+  };
+  const result=await runPionexAccountReadOnce({
+    env:{DATABASE_URL:'fixture',PIONEX_READ_API_KEY:'read',PIONEX_READ_API_SECRET:'fixture'},
+    now:()=>observed,fetchImpl,
+    updateState:async(_env,mutate)=>{state=mutate(state);return true;},
+    notify:async report=>{sent=report;}
+  });
+  assert.equal(result.ok,true);
+  assert.equal(state.pionexLiquidationMonitor.status,'ALERT');
+  assert.equal(sent.alerts[0].distancePct,9);
+  assert.equal(result.liquidationCoverage.lite.checked,1);
+});

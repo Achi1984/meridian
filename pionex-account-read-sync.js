@@ -260,6 +260,9 @@ export function normalizeWalletBotEntries(detail=[],multiDetails=new Map()){
         cateType:text(row?.cateType),
         baseList:Array.isArray(row?.baseList)?row.baseList.map(x=>text(x)).filter(Boolean):[],
         ...(String(row?.buOrderType).toLowerCase()==='futures_lite'?{
+          liteRisk:Object.fromEntries(['positionId','symbol','contractSymbol','positionSide',
+            'positionDirection','liquidationPrice','markPrice','markPriceUpdateTime']
+            .filter(key=>row[key]!=null).map(key=>[key,row[key]])),
           ...multiPositionTerms(row,multiDetails.get(buOrderId)),
           profitToken:text(row?.profitToken)
         }:{}),
@@ -282,10 +285,12 @@ export async function probeWalletBotDetails(entries=[],{apiKey,apiSecret,fetchIm
     if(!id||seen.has(id)){failures.push({buOrderId:id||null,reason:id?'duplicate_id':'missing_id'});continue;}
     seen.add(id);
     try{
+      const requestedAt=now();
       const j=await pionexReadGet(PIONEX_FUTURES_GRID_DETAIL_PATH,{buOrderId:id},{apiKey,apiSecret,fetchImpl,now});
       const data=j?.data;
       if(!data||typeof data!=='object')throw new Error('detail_invalid');
-      details.push({wallet:row,detail:data});
+      details.push({wallet:row,detail:data,...(row.buOrderType==='futures_lite'
+        ?{observedAt:j.timestamp??requestedAt}:{})});
     }catch(e){
       failures.push({buOrderId:id,reason:String(e?.message||e).slice(0,120)});
     }
@@ -511,6 +516,7 @@ export async function fetchPionexReadSnapshot({apiKey,apiSecret,fetchImpl=fetch,
     futuresPositionsComplete:Array.isArray(rawPositions) && rawPositions.length===normalizedPositions.length,
     futuresPositionOmittedCount:Array.isArray(rawPositions) ? rawPositions.length-normalizedPositions.length : null,
     wallet,
+    walletObservedAt:walletResult.ok ? (walletResult.value.timestamp ?? positionsRequestedAt) : null,
     walletBotProbe,
     walletBotRisk,
     walletStatus:walletResult.ok?'OK':'ERROR',
@@ -659,6 +665,11 @@ export async function runPionexAccountReadOnce({
       walletBotCandidateCount:snapshot.walletBotProbe?.candidateCount??0,
       walletBotDetailSuccessCount:snapshot.walletBotProbe?.successCount??0,
       walletBotDetailFailureCount:snapshot.walletBotProbe?.failureCount??0,
+      liquidationCoverage:applied && committedMonitor && {
+        checkedAt:committedMonitor.checkedAt,complete:committedMonitor.coverageComplete,
+        checked:committedMonitor.checkedCount,unknown:committedMonitor.unknownCount,
+        reasons:committedMonitor.unknownReasons,lite:committedMonitor.liteCoverage
+      },
       walletBotRiskRows:snapshot.walletBotRisk?.botCount??0,
       walletBotRiskSupportedRows:snapshot.walletBotRisk?.supportedRows??0,
       walletBotRiskRejectedCount:snapshot.walletBotRisk?.rejectedCount??0,
