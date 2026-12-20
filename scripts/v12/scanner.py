@@ -11,7 +11,7 @@ from urllib.request import Request, urlopen
 
 STEP = 300_000
 HOUR = 12 * STEP
-CAP = 48
+CAP = 72
 API = 'https://eea.okx.com/api/v5/'
 
 
@@ -57,7 +57,66 @@ def _observe(asset, end):
                          min(b[3] for b in span), span[-1][4], volume])
 
 
-def scan(discovery, now_ms):
+def _page(number):
+    url = 'https://api.coingecko.com/api/v3/exchanges/okex/tickers?page=' + str(number)
+    with urlopen(Request(url, headers={"User-Agent":"Meridian-discovery/1","Accept":"application/json"}), timeout=5) as response:
+        rows = json.loads(response.read(2_000_000))['tickers']
+    if not isinstance(rows, list) or len(rows) > 100:
+        raise ValueError('invalid ticker page')
+    return rows
+
+
+def _expand(assets, now, out, errors):
+    """Ephemeral provider ID attestations only. Never modify the source snapshot."""
+    owners, symbols, matches = {}, {}, {}
+    out['pages'] = []
+    for offset in range(2):
+        page = 2 + (now // HOUR + offset) % 3
+        out['pages'].append(page)
+        try:
+            rows = _page(page)
+        except (OSError, ValueError, TypeError, KeyError):
+            errors['ticker_page_failed'] += 1
+            break
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            base, ident = row.get('base'), row.get('coin_id')
+            if (not isinstance(base, str) or not re.fullmatch('[A-Z0-9]{1,32}', base)
+                    or not isinstance(ident, str) or not ident or ident == 'tether'
+                    or not isinstance(row.get('market'), dict)
+                    or row['market'].get('identifier') != 'okex'
+                    or row.get('target_coin_id') != 'tether' or row.get('target') != 'USDT'
+                    or row.get('is_stale') is not False or row.get('is_anomaly') is not False
+                    or not 0 <= now - _ms(row.get('last_fetch_at')) <= 2 * HOUR):
+                continue
+            owners.setdefault(base, set()).add(ident)
+            symbols.setdefault(ident, set()).add(base)
+            matches[ident, base] = row['last_fetch_at']
+    for a in assets:
+        m = (a.get('intervals') or {}).get('market') or {}
+        if m.get('exchange') == 'okx' and isinstance(m.get('base'), str):
+            owners.setdefault(m['base'], set()).add(a['id'])
+            symbols.setdefault(a['id'], set()).add(m['base'])
+    conflicts = set()
+    rows = []
+    for a in assets:
+        base, ident = str(a.get('symbol') or '').upper(), a['id']
+        if (len(owners.get(base, ())) > 1 or len(symbols.get(ident, ())) > 1
+                or (ident in symbols and base not in symbols[ident])):
+            conflicts.add(ident)
+        elif (a['rank'] > 100 and (ident, base) in matches
+              and ((a.get('intervals') or {}).get('market') or {}).get('exchange') != 'okx'):
+            market = dict(exchange='okx', symbol=base+'-USDT', base=base, quote='USDT',
+                          baseCoinId=ident, identitySource='coingecko-okex-bulk',
+                          observedAt=matches[ident, base])
+            a = dict(a, intervals=dict(market=market), v12_new=True)
+        rows.append(a)
+    out['conflicts'] = sorted(conflicts)
+    return rows, conflicts
+
+
+def scan(discovery, now_ms, *, expand=False):
     """Use one cutoff across symbols. Bar arrays = UTC open ms,O,H,L,C,quote volume."""
     source = _ms(discovery.get('observedAt'))
     out = dict(observed_ms=now_ms, source_ms=source, ranked=0, fresh=0, stale=0,
@@ -85,6 +144,9 @@ def scan(discovery, now_ms):
         out['errors']['invalid_snapshot_time'] = 1
         return out
 
+    if expand and 'missing_ranks' not in out:
+        assets, conflicts = _expand(assets, now_ms, out, errors)
+        blocked.update(conflicts)
     marks = (coverage.get('alternatePrices') or {}).get('marks') or {}
     mapped = []
     symbols = Counter()
@@ -139,11 +201,11 @@ def scan(discovery, now_ms):
             candidates.append(a)
         else:
             errors['inactive_or_ambiguous'] += 1
+    out['expanded_ids'] = sorted(a['id'] for a in candidates if a.get('v12_new'))
     out['mapped'] = len(candidates)
     if len(candidates) > CAP:
-        start = (now_ms // HOUR * CAP) % len(candidates)
         errors['capacity'] = len(candidates) - CAP
-        candidates = (candidates[start:] + candidates[:start])[:CAP]
+        candidates = prioritize(candidates,now_ms)
     end = now_ms // STEP * STEP
     # Four requests per batch. Leave headroom for the existing scanner.
     with ThreadPoolExecutor(max_workers=4) as pool:
@@ -159,3 +221,14 @@ def scan(discovery, now_ms):
                         OverflowError, AttributeError) as exc:
                     errors[str(exc) if str(exc) in ('gap','malformed') else 'provider'] += 1
     return done()
+
+
+def prioritize(candidates, now_ms):
+    original = [a for a in candidates if not a.get('v12_new')]
+    additional = [a for a in candidates if a.get('v12_new')]
+    fixed, rotating = (original,additional) if len(original)<CAP else ([],original)
+    if not rotating:
+        return fixed
+    slots = CAP-len(fixed)
+    start = (now_ms//HOUR*slots)%len(rotating)
+    return fixed+(rotating[start:]+rotating[:start])[:slots]

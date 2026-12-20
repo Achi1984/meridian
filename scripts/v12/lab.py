@@ -14,6 +14,7 @@ from forward_cohort import extend
 from analysis_stats import evaluate, forward
 from debate import votes_for, export_packets, import_votes
 from scanner import scan
+from attribution import research as study_costs
 from alternate import diagnose
 from sweep import BAR, DAY, VARIANTS, run, _check
 
@@ -129,8 +130,22 @@ def experiment(bars, rates, cache, journal, responses=()):
                            net=None,ex_best=None,pf=None,drawdown=None)
             rows.append(row)
             journal.append(dict(trial, outcome=row.copy()))
+        if phase=='train':
+            trial = dict(phase=phase,variant='LS07',start=lo,end=hi,data=data_id,
+                         fee=costs['fee_bps'],slip=costs['slip_bps'],tick=COST['tick'],multiple=3)
+            try:
+                attribution, filtered = study_costs(subset,costs)
+                records['train-LS07'] = filtered
+                row = measure(filtered,phase)
+                row['status'] = 'Nur Entwicklung'
+            except Exception as exc:
+                attribution = {}
+                row = dict(variant='LS07',phase='train',status='Fehler: '+type(exc).__name__,
+                           trades=0,net=None,ex_best=None,pf=None,drawdown=None)
+            rows.append(row)
+            journal.append(dict(trial,outcome=row.copy()))
     walk = forward(closed,start,cut)
-    eligible = [r for r in rows if r['phase']=='train' and r['net'] is not None and r['trades']>=100]
+    eligible = [r for r in rows if r['phase']=='train' and r['variant'] in VARIANTS and r['net'] is not None and r['trades']>=100]
     choice = max(eligible,key=lambda r:r['net'],default={}).get('variant')
     for r in rows:
         if r['phase']!='holdout' or r['trades']<100:
@@ -141,7 +156,7 @@ def experiment(bars, rates, cache, journal, responses=()):
               and all(k in r['regimes'] for k in ('up','down','flat')))
         r['status'] = 'Nur Prüfkandidat' if ok else 'Nicht qualifiziert'
     return dict(rows=rows, start=start, end=end, split=cut, training_choice=choice,
-                costs=COST, walk_forward=walk, vote_error=vote_error,
+                attribution=attribution, costs=COST, walk_forward=walk, vote_error=vote_error,
                 status='BTC-USDT-SWAP · 60 Tage, rollierend · Gebühren und Slippage modelliert · keine Freigabe'), records
 
 
@@ -154,7 +169,7 @@ def main(snapshot, out, nightly):
     report.update(as_of=stamp, revision=os.getenv('GITHUB_SHA','local'))
     try:
         discovery = read(snapshot,{})
-        scanner = scan(discovery,ms)
+        scanner = scan(discovery,ms,expand=True)
         if scanner['ranked'] == 1000 and not scanner.get('status') and 'invalid_snapshot_time' not in scanner['errors']:
             try:
                 extra = diagnose(discovery)

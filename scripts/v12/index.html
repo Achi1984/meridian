@@ -62,7 +62,7 @@ td:before{content:attr(data-label);color:var(--dim);text-align:left;flex-shrink:
 </section>
 <section>
 <h2>BTC · Liquiditätssweep</h2>
-<p id="status"></p>
+<p id="status"></p><details><summary>Kostenanalyse · Entwicklung</summary><p id="costs"></p></details>
 <div class="flex">
 <div id="phases" role="group" aria-label="Testphase"></div>
 <select id="sort" aria-label="Sortierung">
@@ -121,12 +121,14 @@ function render(report){
  el('trials').textContent='Protokollierte Versuche · '+fmt(report.trials);
  el('status').textContent=(research.status??'')+(research.as_of?' · Berechnet '+new Date(research.as_of).toLocaleString('de-AT',{timeZone:'Europe/Vienna'}):'')+
  (research.forward_start?' · Vorwärtstest ab '+new Date(research.forward_start).toISOString().slice(0,10)+' UTC':'')+(research.vote_error?' · Voten ungültig':'')+(research.forward_error?' · Vorwärtstest gesperrt: '+research.forward_error:'');
+ const a=research.attribution,c=a?.control?.all;
+ el('costs').textContent=c?'LS02 · '+fmt(c.count)+' Abschlüsse · Brutto '+fmt(c.gross,2)+' USDT, Gebühren '+fmt(c.fees,2)+', Slippage '+fmt(c.slippage,2)+', Fundingkosten '+fmt(c.funding,2)+'. Netto '+fmt(c.net,2)+' USDT. LS07 verlangt vor Einstieg mindestens 0,42 % geschätzten Stop-Abstand. Differenz der Kontowerte inklusive offener Positionen zu LS02 '+fmt(a.delta,2)+' USDT. Ausschließlich Entwicklungsdaten.':'Noch keine vollständige Auswertung.';
  const grid=el('metrics');grid.replaceChildren();
  for(const [label,value] of [['Erfasst',s.ranked],['Aktuelle Kurse',s.fresh],['Veraltet',s.stale],['Kerzenpaare Rang 101–1.000',s.complete]]){
   const card=add(grid,'div','');card.className='card';add(card,'small',label);add(card,'strong',fmt(value));
  }
- el('details').textContent='Rang 101–1.000 · '+fmt(s.mapped)+' zugeordnet · '+fmt(s.attempted)+' geprüft · '+fmt(s.complete)+' vollständig. Alternative Kurse (nur Diagnose) · '+fmt(s.alternate)+(s.status?' · '+s.status:'')+(Number.isFinite(s.source_ms)?' · Quelle vom '+new Date(s.source_ms).toLocaleString('de-AT',{timeZone:'Europe/Vienna',timeZoneName:'short'}):'');
- const labels={missing_ranks:'Fehlende Ränge',ambiguous_identity:'Identitätskonflikt',invalid_universe:'Ungültige Rangliste',invalid_snapshot_time:'Ungültiger Zeitstempel',unverified_mapping:'Ungeprüfte Zuordnung',missing_instruments:'Instrumentendaten fehlen',inactive_or_ambiguous:'Inaktiv oder mehrdeutig',capacity:'Kapazitätsgrenze',gap:'Kerzenlücke',malformed:'Datenfehler',provider:'Quellenfehler'};
+ el('details').textContent='Rang 101–1.000 · '+fmt(s.mapped)+' zugeordnet · '+fmt(s.attempted)+' geprüft · '+fmt(s.complete)+' vollständig, davon '+fmt((s.expanded_ids||[]).filter(id=>Object.hasOwn(s.results||{},id)).length)+' zusätzlich bestätigt. Alternative Kurse (nur Diagnose) · '+fmt(s.alternate)+(s.status?' · '+s.status:'')+(Number.isFinite(s.source_ms)?' · Quelle vom '+new Date(s.source_ms).toLocaleString('de-AT',{timeZone:'Europe/Vienna',timeZoneName:'short'}):'');
+ const labels={ticker_page_failed:'Tickerseite nicht verfügbar',missing_ranks:'Fehlende Ränge',ambiguous_identity:'Identitätskonflikt',invalid_universe:'Ungültige Rangliste',invalid_snapshot_time:'Ungültiger Zeitstempel',unverified_mapping:'Ungeprüfte Zuordnung',missing_instruments:'Instrumentendaten fehlen',inactive_or_ambiguous:'Inaktiv oder mehrdeutig',capacity:'Kapazitätsgrenze',gap:'Kerzenlücke',malformed:'Datenfehler',provider:'Quellenfehler'};
  el('warnings').textContent=Object.entries(s.errors||{}).filter(([,n])=>n>0).map(([k,n])=>(Object.hasOwn(labels,k)?labels[k]:k)+' ('+fmt(n)+')').join(' · ');
  rows=research.rows;phase=['holdout','train','stress'].find(k=>rows.some(r=>r.phase===k))||'holdout';draw();
  el('notice').textContent='';el('data').hidden=false;
