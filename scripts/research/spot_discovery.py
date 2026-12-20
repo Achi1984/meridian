@@ -180,7 +180,7 @@ class Client:
         self.last = {}
         self.blocked = set()
 
-    def get(self, root, path, params=None):
+    def get(self, root, path, params=None, *, timeout=15):
         # Per-provider minimum spacing, including failed requests. No retries on 429.
         if root in self.blocked:
             raise RateLimited("provider rate limited")
@@ -189,7 +189,7 @@ class Client:
         self.last[root] = time.monotonic()
         url = root + path + ("?" + urlencode(params) if params else "")
         try:
-            with urlopen(Request(url, headers={"User-Agent": "Meridian-discovery/1", "Accept": "application/json"}), timeout=15) as response:
+            with urlopen(Request(url, headers={"User-Agent": "Meridian-discovery/1", "Accept": "application/json"}), timeout=timeout) as response:
                 return json.load(response)
         except HTTPError as exc:
             if exc.code in (418, 429):
