@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from paper_dashboard_git import BRANCH, api, blob, commit_files
 from spot_discovery import Client, build, collect, parse
 from spot_observations import intervals
+from spot_alternate import alternate
 
 STATE = "spot-discovery-state.json"
 STATE_GZ = "spot-discovery-state.json.gz"
@@ -380,7 +381,7 @@ def diagnose():
                              "fifteenMinute": value["fifteenMinute"]})
         if len(examples) == 3:
             break
-    return {"ranked": {"status": coverage["status"], "uniqueAssets": coverage["uniqueAssets"],
+    return {"alternate": alternate(client, rows, coverage, observations), "ranked": {"status": coverage["status"], "uniqueAssets": coverage["uniqueAssets"],
                        "staleAssets": len(coverage["staleAssets"]), "pages": coverage["pages"]},
             "observationCollection": observation_summary(rows, observations, state), "examples": examples}
 
@@ -498,6 +499,17 @@ def run(repo, slot=None):
             raise ValueError("bar coverage snapshot exceeds safe contents API limit")
         core_data[BARS] = bar_data
 
+    # All primary providers, signal clocks and forward assessments are complete.
+    # Optional data must yield to the full core publication, including on retry.
+    extras = None
+    registry = state.pop("contractRegistry", None)
+    if coverage.get("staleAssets"):
+        secondary = alternate(client, rows, coverage, observations, {"contractRegistry": registry or {}})
+        registry = getattr(client, "contract_cache", None)
+        enriched = encoded({**report, "coverage": {**report["coverage"], "alternatePrices": secondary}})
+        if len(enriched) <= MAX_REPORT_BYTES:
+            extras = enriched
+
     def fit_publication(budget):
         # Prefer the full snapshot, then preserve the existing warning pilot and core.
         # The compact reset is optional when even its bytes would exceed a limit.
@@ -521,6 +533,15 @@ def run(repo, slot=None):
                     raise
                 continue
             if payload_size(candidate) <= budget:
+                if extras is not None and payload_size({**candidate, REPORT: extras}) <= budget:
+                    candidate[REPORT] = extras
+                if registry and sampled == "full":
+                    try:
+                        cached = encode_envelope({**current, "contractRegistry": registry}, archive_names)
+                    except ValueError:
+                        return candidate
+                    if payload_size({**candidate, STATE_GZ: cached}) <= budget:
+                        candidate[STATE_GZ] = cached
                 return candidate
         raise ValueError("discovery commit payload exceeds configured safety limit")
 
