@@ -183,7 +183,7 @@ class PublisherTests(unittest.TestCase):
 
     def test_diagnostic_is_read_only_and_handles_no_ranked_data(self):
         coverage = {"status": "unavailable", "uniqueAssets": 0, "staleAssets": [], "pages": []}
-        with patch.object(pub, "collect", return_value=([], coverage)), \
+        with patch.object(pub.Client, "get", side_effect=TimeoutError), patch.object(pub, "collect", return_value=([], coverage)), \
                 patch.object(pub, "intervals") as intervals, patch.object(pub, "snapshot") as snapshot:
             result = pub.diagnose()
         intervals.assert_not_called()
@@ -196,7 +196,7 @@ class PublisherTests(unittest.TestCase):
         coverage = {"status": "partial", "uniqueAssets": 5, "staleAssets": [], "pages": []}
         observations = {row["id"]: {"market": {}, "fiveMinute": {"bars": [1]},
                                      "fifteenMinute": {"bars": [1, 2, 3]}} for row in rows}
-        with patch.object(pub, "collect", return_value=(rows, coverage)), \
+        with patch.object(pub.Client, "get", side_effect=TimeoutError), patch.object(pub, "collect", return_value=(rows, coverage)), \
                 patch.object(pub, "intervals", return_value=observations):
             result = pub.diagnose()
         self.assertEqual([example["rank"] for example in result["examples"]], [1, 2, 3])
@@ -534,6 +534,8 @@ class PublisherTests(unittest.TestCase):
 
         def request(client, root, path, params=None, **kwargs):
             nonlocal clock
+            if root != CG:
+                raise TimeoutError("optional provider unavailable")
             if path == "/coins/list":
                 calls.append("registry")
                 clock += timedelta(seconds=22)

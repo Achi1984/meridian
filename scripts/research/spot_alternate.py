@@ -95,7 +95,7 @@ def configure_registry(client, state, ranked):
     client.contract_cache = result if "at" in result else {**cache, **result}
 
 
-def collect_marks(client, rows, stale, observations, now):
+def collect_marks(client, rows, stale, observations, now, cache):
     wanted = set(stale)
     targets = {r["id"]: r for r in rows if r["id"] in wanted and not r.get("_ambiguousRankOrId")
                and recent(r.get("_pageObservedAt"), now, FRESH_SECONDS)}
@@ -131,7 +131,6 @@ def collect_marks(client, rows, stale, observations, now):
             raise TimeoutError()
         return client.get(root, path, params, timeout=5)
 
-    cache = getattr(client, "contract_cache", None)
     if not recent(cache.get("at"), now, 86400):
         return marks, reasons
     owners = {(chain, key): {ident} for chain, key, ident in cache["contracts"]
@@ -204,16 +203,38 @@ def collect_marks(client, rows, stale, observations, now):
     return marks, reasons
 
 
-def alternate(client, rows, coverage, observations, state=None):
+def alternate(client, rows, coverage, observations, state=None, *, independent=False):
     try:
         if coverage["staleAssets"]:
             configure_registry(client, state, (r["id"] for r in rows))
+        registry = getattr(client, "contract_cache", {})
+        catalog_info = {}
+        selected = registry
+        if independent and coverage["staleAssets"]:
+            from spot_independent import contract_catalog
+            now = datetime.now(timezone.utc)
+            if not recent(registry.get("at"), now, 86400):
+                fallback = registry.get("defillama") or {}
+                if not recent(fallback.get("at"), now, 21600) and not recent(fallback.get("attempt"), now, 3600):
+                    try:
+                        fallback = contract_catalog(client, rows, now)
+                    except Exception as exc:
+                        fallback = {"attempt": iso(now), "error": type(exc).__name__}
+                    registry = {**registry, "defillama": fallback}
+                catalog_info = {"source": "defillama", "at": fallback.get("at"),
+                                "contracts": len(fallback.get("contracts", [])), "error": fallback.get("error")}
+                selected = fallback
+                client.contract_cache = registry
         marks, reasons = collect_marks(client, rows, coverage["staleAssets"], observations,
-                                        datetime.now(timezone.utc))
-        cache = getattr(client, "contract_cache", {})
-        meta = {k: cache[k] for k in ("at", "error") if isinstance(cache, dict) and k in cache}
+                                       datetime.now(timezone.utc), selected)
+        meta = {k: registry[k] for k in ("at", "error") if isinstance(registry, dict) and k in registry}
         if getattr(client, "registry_deferred", False) is True:
             meta["deferred"] = "primary_rate_limit"
+        if catalog_info:
+            meta["fallback"] = catalog_info
+            for mark in marks.values():
+                if "contract" in mark:
+                    mark["identitySource"] = "defillama"
         checked = datetime.now(timezone.utc)
         for ident, mark in list(marks.items()):
             if not recent(mark.get("confirmedSince", mark["observedAt"]), checked, 600):
@@ -222,3 +243,11 @@ def alternate(client, rows, coverage, observations, state=None):
         return {"checkedAt": iso(checked), "marks": marks, "unresolved": reasons, "registry": meta}
     except Exception as error:
         return {"marks": {}, "error": type(error).__name__}
+
+
+def secondary_report(client, rows, coverage, observations, state=None):
+    from spot_independent import reference
+    comparison = reference(client, rows, coverage.get("staleAssets", []))
+    result = alternate(client, rows, coverage, observations, state, independent=True)
+    result["coinpaprika"] = comparison
+    return result
