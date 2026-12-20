@@ -1,0 +1,191 @@
+"""Research only. Public OKX data, isolated outputs and no order adapter."""
+import hashlib
+import json
+import math
+import os
+import shutil
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+from urllib.parse import urlencode
+from urllib.request import urlopen
+
+from analysis_stats import evaluate, forward
+from debate import votes_for, export_packets, import_votes
+from scanner import scan
+from alternate import diagnose
+from sweep import BAR, DAY, VARIANTS, run, _check
+
+HERE = Path(__file__).resolve().parent
+MARKET = 'BTC-USDT-SWAP'
+COST = dict(fee_bps=5, slip_bps=2, tick=0.1)
+STEP = 32 * BAR
+
+
+def encode(value):
+    return json.dumps(value, sort_keys=True, allow_nan=False, separators=(',', ':'))
+
+
+def digest(value):
+    return hashlib.sha256(encode(value).encode()).hexdigest()
+
+
+def read(path, default):
+    return json.loads(path.read_text()) if path.exists() else default
+
+
+def get(path, **args):
+    url = 'https://www.okx.com/api/v5/' + path + '?' + urlencode(dict(instId=MARKET, **args))
+    with urlopen(url, timeout=10) as response:
+        payload = json.loads(response.read(2_000_000))
+    if payload['code'] != '0' or not payload['data']:
+        raise ValueError('empty OKX response')
+    return payload['data']
+
+
+def history(start, end):
+    """Fixed UTC grid. Reject incomplete, duplicate, off-grid or unconfirmed data."""
+    candles, funding = {}, {}
+    cursor = end
+    while cursor > start:
+        rows = get('market/history-candles', bar='15m', after=cursor, limit=100)
+        for r in rows:
+            t = int(r[0])
+            if t < start:
+                continue
+            if t in candles or t >= cursor or r[8] != '1' or t % BAR:
+                raise ValueError('invalid candle page')
+            candles[t] = dict(time=t, **dict(zip(('open','high','low','close','volume'), map(float,r[1:6]))))
+        cursor = min(int(r[0]) for r in rows)
+        time.sleep(.25)
+    cursor = end
+    while cursor > start:
+        rows = get('public/funding-rate-history', after=cursor, limit=100)
+        for r in rows:
+            t = int(r['fundingTime'])
+            if t < start:
+                continue
+            rate = float(r['realizedRate'])
+            if (r['instId'] != MARKET or not math.isfinite(rate) or abs(rate) >= 1
+                    or t in funding or t >= cursor or t % STEP):
+                raise ValueError('unsupported funding schedule')
+            funding[t] = rate
+        cursor = min(int(r['fundingTime']) for r in rows)
+        time.sleep(.35)
+    if set(candles) != set(range(start,end,BAR)) or set(funding) != set(range(start,end,STEP)):
+        raise ValueError('incomplete history')
+    bars = [candles[t] for t in sorted(candles)]
+    _check(bars)
+    return bars, funding
+
+
+def measure(result, phase):
+    variant = result['variant']
+    if result['status'] != 'ok':
+        return dict(variant=variant, phase=phase, status='Voten fehlen', trades=0,
+                    net=None, ex_best=None, pf=None, drawdown=None)
+    trades = result['trades']
+    values = [t['net'] for t in trades]
+    loss = -sum(min(v,0) for v in values)
+    pf = sum(max(v,0) for v in values)/loss if loss else None
+    return dict(variant=variant, phase=phase, trades=len(values), pf=pf,
+                net=result['equity']-1000, open=result['open'], drawdown=result['drawdown'],
+                ex_best=sum(values)-max(values,default=0), **evaluate(trades),
+                status='Stichprobe < 100' if len(values)<100 else 'Forschung')
+
+
+def experiment(bars, rates, cache, journal, responses=()):
+    start, end = bars[0]['time'], bars[-1]['time']+BAR
+    cut = start + (end-start)*7//10//DAY*DAY
+    rows, records, closed = [], {}, {}
+    if responses:
+        import_votes(cache, [r for r in responses if cache.get(str(r['time']),{}).get('responses',{}).get(r['role']) != r])
+    for phase, lo, hi, factor in [('train',start,cut,1),('holdout',cut,end,1),('stress',cut,end,2)]:
+        subset = [b for b in bars if lo <= b['time'] < hi]
+        charges = {k:v for k,v in rates.items() if lo <= k < hi}
+        costs = dict(COST, fee_bps=COST['fee_bps']*factor, slip_bps=COST['slip_bps']*factor,
+                     funding=charges)
+        votes = votes_for(subset, cache) if phase != 'train' else {}
+        data_id = digest([subset,charges])
+        for variant in VARIANTS:
+            key = phase+'-'+variant
+            trial = dict(phase=phase, variant=variant, start=lo, end=hi, data=data_id,
+                         fee=costs['fee_bps'], slip=costs['slip_bps'], tick=COST['tick'],
+                         votes=digest(votes) if variant=='LS06' else None)
+            try:
+                result = run(subset,variant,costs,votes)
+                row = measure(result,phase)
+                records[key] = result
+                if phase=='train' and result['status']=='ok':
+                    closed[variant] = result['trades']
+            except Exception as exc:
+                row = dict(variant=variant,phase=phase,trades=0,status='Fehler: '+type(exc).__name__,
+                           net=None,ex_best=None,pf=None,drawdown=None)
+            rows.append(row)
+            journal.append(dict(trial, outcome=row.copy()))
+    walk = forward(closed,start,cut)
+    eligible = [r for r in rows if r['phase']=='train' and r['net'] is not None and r['trades']>=100]
+    choice = max(eligible,key=lambda r:r['net'],default={}).get('variant')
+    for r in rows:
+        if r['phase']!='holdout' or r['trades']<100:
+            continue
+        stress = next(s for s in rows if s['phase']=='stress' and s['variant']==r['variant'])
+        ok = (r['variant']==choice and r['net']>0 and r['ex_best']>0 and (r['pf'] or 0)>=1.2
+              and r['drawdown']<=.15 and stress['net'] is not None and stress['net']>0
+              and all(k in r['regimes'] for k in ('up','down','flat')))
+        r['status'] = 'Nur Prüfkandidat' if ok else 'Nicht qualifiziert'
+    return dict(rows=rows, start=start, end=end, split=cut, training_choice=choice,
+                costs=COST, walk_forward=walk,
+                status='BTC-USDT-SWAP · 60 Tage, rollierend · Gebühren und Slippage modelliert · keine Freigabe'), records
+
+
+def main(snapshot, out, nightly):
+    out.mkdir(exist_ok=True)
+    now = datetime.now(timezone.utc)
+    ms = int(now.timestamp()*1000)
+    stamp = now.isoformat()
+    report = read(out/'report.json',dict(trials=0,research=dict(rows=[],status='Noch kein Nachtlauf')))
+    report.update(as_of=stamp, revision=os.getenv('GITHUB_SHA','local'))
+    try:
+        discovery = read(snapshot,{})
+        scanner = scan(discovery,ms)
+        if scanner['ranked'] and 'invalid_snapshot_time' not in scanner['errors']:
+            try:
+                extra = diagnose(discovery)
+                scanner.update(alternate=len(extra['marks']), secondary=extra)
+            except Exception as exc:
+                scanner['errors']['alternate_'+type(exc).__name__] = 1
+    except Exception as exc:
+        scanner = dict(errors={type(exc).__name__:1})
+    report['scanner'] = scanner
+    journal = []
+    if (HERE/'STOP').exists() or (out/'STOP').exists():
+        report['research'] = dict(rows=[],status='STOP · keine neue Simulation')
+    elif nightly:
+        end = ms//DAY*DAY
+        cache = read(out/'debate.json',{})
+        try:
+            bars, rates = history(end-60*DAY,end)
+            research, records = experiment(bars,rates,cache,journal,read(HERE/'responses.json',[]))
+            report['research'] = dict(research,as_of=stamp)
+            for name, value in [('debate',cache),('trades',records),('bull',export_packets(cache,'bull')),
+                                ('bear',export_packets(cache,'bear')),('history',dict(bars=bars,rates=rates))]:
+                (out/(name+'.json')).write_text(encode(value))
+        except Exception as exc:
+            reason = type(exc).__name__+' '+str(exc)[:100]
+            report['research'] = dict(rows=[],status='Gesperrt · '+reason,as_of=stamp)
+            journal.append(dict(outcome='blocked',reason=reason))
+    if journal:
+        with (out/'trials.jsonl').open('a') as file:
+            for row in journal:
+                report['trials'] += 1
+                file.write(encode(dict(row,sequence=report['trials'],at=stamp,revision=report['revision']))+'\n')
+    (out/'report.json').write_text(encode(report))
+    shutil.copyfile(HERE/'index.html',out/'index.html')
+    print(encode(dict(scanner={k:v for k,v in scanner.items() if k not in ('results','secondary')},
+                      research=report['research']['status'],trials=report['trials'])))
+
+
+if __name__ == '__main__':
+    import sys
+    main(Path(sys.argv[1]),Path(sys.argv[2]),'--nightly' in sys.argv)
