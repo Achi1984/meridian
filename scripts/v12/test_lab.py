@@ -65,3 +65,12 @@ class ResearchTest(unittest.TestCase):
             lab.experiment(bars,{},{},[])
         self.assertEqual(simulate.call_args_list[5].args[3],{0:True})
         self.assertEqual(simulate.call_args_list[11].args[3],{8*lab.DAY:False})
+
+    def test_quality_evidence(self):
+        partial = dict(ranked=999,missing_ranks=[501],status='Unvollständig, nur Beobachtung',
+                       fresh=946,stale=53,complete=1,attempted=1,mapped=1,
+                       results={'asset':dict(rank=502,bars5m=[0]*12)})
+        self.assertTrue(lab.verified_sample(partial))
+        for bad in (dict(status='complete'),dict(missing_ranks=[]),dict(stale=54),
+                    dict(complete=0),dict(missing_ranks=[502]),dict(results={})):
+            self.assertFalse(lab.verified_sample(dict(partial,**bad)))

@@ -204,11 +204,24 @@ def main(snapshot, out, nightly):
                       research=report['research']['status'],trials=report['trials'])))
 
 
+def verified_sample(s):
+    """Test shadow sampling separately from the external provider's rank completeness."""
+    n = s.get('ranked',0)
+    missing = s.get('missing_ranks',[])
+    return (0 < n <= 1000 and n + len(set(missing)) == 1000
+            and (not missing or s.get('status') == 'Unvollständig, nur Beobachtung')
+            and s.get('fresh',0)+s.get('stale',0)==n
+            and 0 < s.get('complete',0) <= s.get('attempted',0) <= s.get('mapped',0)
+            and len(s.get('results',{})) == s['complete']
+            and all(100 < item['rank'] <= 1000 and item['rank'] not in missing
+                    and len(item['bars5m']) == 12 for item in s['results'].values()))
+
+
 if __name__ == '__main__':
     import sys
     main(Path(sys.argv[1]),Path(sys.argv[2]),'--nightly' in sys.argv)
     data = read(Path(sys.argv[2])/'report.json',{})
     if os.getenv('GITHUB_EVENT_NAME')=='pull_request' and not (HERE/'STOP').exists() and (
-            data['scanner'].get('ranked') != 1000 or not data['scanner'].get('complete')
+            not verified_sample(data['scanner'])
             or not data['research'].get('rows') or any(r['status'].startswith('Fehler') for r in data['research']['rows'])):
         raise SystemExit('Missing scanner or research evidence')
