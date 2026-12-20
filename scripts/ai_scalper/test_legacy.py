@@ -89,3 +89,22 @@ class Legacy(unittest.TestCase):
             ledger.sentinel.observe(g)
             p.observe(g)
         self.assertEqual(pack(self.a),pack(r.load(staging)))
+
+    def test_isolated_monitor(self):
+        from legacy_runtime import Runtime
+        x=Runtime.__new__(Runtime)
+        x.process=None
+        x.retry=0
+        x.folder=self.d
+        with patch('legacy_runtime.subprocess.Popen') as spawn:
+            spawn.return_value.poll.return_value=None
+            x.monitor()
+            x.monitor()
+            spawn.assert_called_once()
+            self.assertEqual(set(spawn.call_args.kwargs['env']),{'PYTHONPATH'})
+            spawn.return_value.poll.return_value=1
+            x.monitor()
+            spawn.assert_called_once()
+            x.retry=0
+            with self.assertLogs(level='ERROR'):x.monitor()
+            self.assertEqual(spawn.call_count,2)

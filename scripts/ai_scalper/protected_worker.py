@@ -59,8 +59,8 @@ class Guard:
 
 async def run(db):
     guard = Guard(db.db)
-    from legacy_recovery import Protected
-    observer = Protected(db)
+    from legacy_runtime import Runtime
+    observer = Runtime(db)
     task = None
     last = None
     first_seen = False
