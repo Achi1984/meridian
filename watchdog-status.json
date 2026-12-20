@@ -1,27 +1,11 @@
 {
-  "asOf": "2026-12-19T04:09:39Z",
+  "asOf": "2026-12-20T04:09:53Z",
   "ok": true,
   "alarms": [],
-  "notes": [],
+  "notes": [
+    "D2: Shorts SOL, DOGE, XRP per Signal geschlossen, −1.163 USD realisiert"
+  ],
   "positions": [
-    {
-      "symbol": "SOL/USDT",
-      "side": "short",
-      "agent": "D2",
-      "stop": 64.9
-    },
-    {
-      "symbol": "DOGE/USDT",
-      "side": "short",
-      "agent": "D2",
-      "stop": 0.05187
-    },
-    {
-      "symbol": "XRP/USDT",
-      "side": "short",
-      "agent": "D2",
-      "stop": 0.8325
-    },
     {
       "symbol": "BTC/USDC",
       "side": "short",
@@ -65,6 +49,14 @@
       "stop": null
     }
   ],
+  "exposure": {
+    "cryptoNetUsd": -1401,
+    "cryptoNetPctEquity": -1.39,
+    "byAgent": {
+      "D2": 0,
+      "MT": -1401
+    }
+  },
   "mt": {
     "tableDate": "2026-12-17",
     "rows": [
@@ -72,13 +64,13 @@
         "market": "BTC",
         "instrument": "BTC/USDC",
         "targetUsd": -682,
-        "actualUsd": -704
+        "actualUsd": -696
       },
       {
         "market": "ETH",
         "instrument": "ETH/USDC",
         "targetUsd": -682,
-        "actualUsd": -709
+        "actualUsd": -705
       },
       {
         "market": "SOL",
@@ -90,13 +82,13 @@
         "market": "Gold",
         "instrument": "XAUT/USDT",
         "targetUsd": -1736,
-        "actualUsd": -1719
+        "actualUsd": -1717
       },
       {
         "market": "Silber",
         "instrument": "XAG/USDT",
         "targetUsd": -956,
-        "actualUsd": -950
+        "actualUsd": -947
       },
       {
         "market": "Öl",
@@ -108,7 +100,7 @@
         "market": "S&P 500",
         "instrument": "SPY/USDT",
         "targetUsd": -698,
-        "actualUsd": -708
+        "actualUsd": -707
       },
       {
         "market": "Nasdaq 100",
