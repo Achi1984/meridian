@@ -1,0 +1,91 @@
+import os,sqlite3,tempfile,unittest,json,zlib
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+import legacy_recovery as r
+from legacy_state import pack,unpack
+from test_compare import tick,market,batch,trade,vol
+
+class Legacy(unittest.TestCase):
+    def setUp(self):
+        temp=tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.d=d=Path(temp.name)
+        self.db=db=sqlite3.connect(d/'ledger.sqlite')
+        self.addCleanup(db.close)
+        db.executescript('create table ticks(ts integer primary key,batch text);create table gaps(ts integer,missed integer);')
+        self.a=[r.PairedMaker(),r.Sentinel(),r.VolumeMaker(),r.Forward(d)]
+        self.rows=[]
+        self.t=r.START-1
+        self.pub=patch.object(r.Forward,'publish',lambda x:None)
+        self.pub.start()
+        self.addCleanup(self.pub.stop)
+
+    def step(self,i):
+        t=r.START+i-1
+        g=vol(batch(t),1) if i<=300 else market(t) if i<=302 else trade(self.a[0],qty=2,ts=t) if i==303 else market(t,shift=1.4)
+        for e in g:e['funding_ts']=r.START+3000
+        raw=json.dumps(tick(g))
+        self.rows.append((t,raw))
+        self.db.execute('insert into ticks values(?,?)',(t,raw))
+        r.advance(self.a,t,raw)
+        self.t=t
+        return g
+
+    def test_graph(self):
+        for i in range(1,304):self.step(i)
+        self.assertTrue(self.a[0].depth_test.pos)
+        r.persist(self.d,self.a,self.t)
+        a=r.load(self.d)
+        self.assertEqual(pack(a),pack(self.a))
+        self.assertIs(a[-1].candidate.arena.history,a[-1].candidate.arena.bots[0].windows)
+        self.step(304)
+        r.catchup(a,self.db,self.t)
+        self.assertEqual(pack(a),pack(self.a))
+        r.persist(self.d,a,self.t)
+        (self.d/'current.bin').write_bytes(b'broken')
+        with self.assertLogs(level='ERROR'):b=r.load(self.d)
+        r.catchup(b,self.db,self.t)
+        self.assertEqual(pack(b),pack(a))
+        self.db.execute('delete from ticks')
+        with self.assertRaises(ValueError):r.catchup(b,self.db,self.t)
+
+    def test_no_reset(self):
+        with self.assertRaises(ValueError):r.load(self.d)
+        with r.exclusive(self.d),self.assertRaises(BlockingIOError):r.exclusive(self.d)
+        self.step(1)
+        b=unpack(pack(self.a),self.d)
+        self.step(3)
+        with self.assertRaises(ValueError):r.catchup(b,self.db,self.t)
+        self.db.execute('insert into gaps values(?,1)',(self.t,))
+        r.catchup(b,self.db,self.t)
+        self.assertEqual(pack(b),pack(self.a))
+
+    def test_migration(self):
+        for i in range(1,15):self.step(i)
+        m,s,v,f=self.a
+        db=sqlite3.connect(self.d/'history.sqlite')
+        db.executescript('create table refs(name text,doc text);create table tape(t integer,raw blob);')
+        ref={'status.json':dict(asof=self.t,maker=m.summary(),sentinel=s.summary()),'comparison-v1.json':f.summary(),'maker-volume-v3/status.json':dict(v.summary(),historicalThrough=self.t)}
+        for name,val in ref.items():
+            db.execute('insert into refs values(?,?)',(name,json.dumps(val)))
+            out=self.d/name
+            out.parent.mkdir(exist_ok=True)
+            out.write_text(json.dumps(val))
+        db.execute('insert into tape values(?,?)',(self.t,zlib.compress(json.dumps(self.rows).encode())))
+        db.commit()
+        db.close()
+        staging=self.d/'backup'
+        staging.mkdir()
+        (self.d/'history.sqlite').rename(staging/'history.sqlite')
+        a=r.bootstrap(staging)
+        self.assertEqual(pack(a),pack(self.a))
+        ledger=SimpleNamespace(path=self.d,db=self.db,arena=SimpleNamespace(ts=self.t))
+        p=r.Protected(ledger,staging)
+        self.addCleanup(p.guard.close)
+        for i in range(15,75):
+            g=self.step(i)
+            ledger.maker.observe(g)
+            ledger.sentinel.observe(g)
+            p.observe(g)
+        self.assertEqual(pack(self.a),pack(r.load(staging)))
