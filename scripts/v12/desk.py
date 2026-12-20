@@ -14,20 +14,21 @@ EXPIRE = 'passive_no_through_observed'
 CROSS = 'post_only_cross'
 
 
-def classify(row, at, side, limit):
+def classify(row, at, side, limit, delay=1000):
     """Match the exact order. Reject stale, incomplete and inconsistent evidence."""
     if not row or row.get('status')=='unavailable':
         return 'missing'
     if (row['at'],row['side'],row['limit'])!=(at,side,limit):
         return 'missing'
-    if not at<=row['book_ms']<=at+1000 or not 0<row['bid']<row['ask']:
+    arrival=at+delay
+    if row.get('delay_ms',1000)!=delay or not max(at,arrival-1000)<=row['book_ms']<=arrival or not 0<row['bid']<row['ask']:
         return 'missing'
     crosses = limit>=row['ask'] if side==1 else limit<=row['bid']
     if crosses:
         return CROSS if row['status']==CROSS else 'missing'
     if row['status']==EXPIRE and 'through_ms' not in row:
         return EXPIRE
-    if (row['status']==THROUGH and at+1000<row['through_ms']<at+BAR
+    if (row['status']==THROUGH and arrival<row['through_ms']<at+BAR
             and row['through_price']>0 and side*(row['through_price']-limit)<0):
         return THROUGH
     return 'missing'
@@ -58,7 +59,7 @@ def gate(book,side,size,entry,distance,factor):
     return ('cost' if distance*10000 < 6*bps*entry else 'pass'),bps
 
 
-def replay(bars,costs,orders,books,factor,dynamic):
+def replay(bars,costs,orders,books,factor,dynamic,*,delay=1000,admit=None,trailing=False):
     """Observed trade-through models a full fill. Stop first, no fill-bar TP."""
     fee,slip,mfee = .0005*factor,.0002*factor,.0002*factor
     cash=peak=mark=day=week=1000.
@@ -78,7 +79,7 @@ def replay(bars,costs,orders,books,factor,dynamic):
         if not trade and t in orders and (not trades or trades[-1]['exit_time']<t):
             side,entry,stop=orders[t]
             book=books.get(t)
-            verdict=classify(book,t,side,entry)
+            verdict=classify(book,t,side,entry,delay)
             decision=dict(at=t,side=side,limit=entry,status=verdict)
             decisions.append(decision)
             distance=side*(entry-stop)
@@ -90,6 +91,9 @@ def replay(bars,costs,orders,books,factor,dynamic):
                 state=dict(equity=cash,day_start=day,week_start=week,peak=peak,
                            open_risk=0.,group_risk={'BTC':0.},stopped=costs.get('stopped',False))
                 ok,reason=allow(state,dict(action='entry',group='BTC',risk=size*loss))
+                if admit is not None and ok:
+                    ok=admit(book,side)
+                    reason='imbalance'
                 if dynamic and ok:
                     reason,bps=gate(book,side,size,entry,distance,factor)
                     decision.update(cost_bps=bps,gate=reason)
@@ -105,7 +109,7 @@ def replay(bars,costs,orders,books,factor,dynamic):
         if trade:
             worst,best=(b['low'],b['high']) if side==1 else (b['high'],b['low'])
             stopped=side*(worst-stop)<=0
-            if stopped or (t>trade['entry_time'] and side*(best-target)>=0):
+            if stopped or (not trailing and t>trade['entry_time'] and side*(best-target)>=0):
                 px=side*min(side*stop,side*o) if stopped and t>trade['entry_time'] else stop if stopped else target
                 fill=px*(1-side*slip)
                 cash+=size*(side*(fill-entry)-fill*fee)
@@ -117,6 +121,10 @@ def replay(bars,costs,orders,books,factor,dynamic):
         if trade:
             px=b['close']*(1-side*slip)
             mark+=size*(side*(px-entry)-px*fee)
+            # Update after the bar's stop check, effective on the next bar.
+            if trailing and side*(b['close']-entry)>=distance:
+                stop=side*max(side*stop,side*b['close']-distance)
+                trade['last_trail']=stop
         peak=max(peak,mark)
         dd=max(dd,1-mark/peak)
     counts=Counter(x['status'] for x in decisions)
