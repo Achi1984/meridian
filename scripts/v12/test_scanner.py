@@ -72,3 +72,38 @@ class ScannerTest(unittest.TestCase):
         self.assertEqual((out['ranked'],out['missing_ranks'],out['complete']),(999,[501],1))
         d['coverage']['duplicateIds']=['101']
         self.assertEqual(scanner.scan(d,NOW)['attempted'],0)
+
+    @patch('scanner._page')
+    @patch('scanner._get')
+    def test_expansion(self, get, page):
+        d = universe()
+        del d['assets'][100]['intervals']
+        old = copy.deepcopy(d)
+        row = dict(base='ABC', coin_id='101', market={'identifier':'okex'},
+                   target_coin_id='tether', target='USDT', is_stale=False,
+                   is_anomaly=False, last_fetch_at=STAMP)
+        page.side_effect = [[row], []]
+        get.side_effect = [[LIVE],bars()]
+        out = scanner.scan(d, NOW, expand=True)
+        self.assertEqual((out['expanded_ids'], out['complete']), (['101'],1))
+        self.assertEqual(len(set(out['pages'])), 2)
+        self.assertEqual(d, old)
+        page.side_effect = [[row], [dict(row, coin_id='another')]]
+        out = scanner.scan(d, NOW, expand=True)
+        self.assertEqual((out['conflicts'],out['attempted']), (['101'],0))
+        page.side_effect = [[dict(row,last_fetch_at='2026-12-19T13:06:00Z')], []]
+        self.assertEqual(scanner.scan(d,NOW,expand=True)['attempted'],0)
+        page.reset_mock()
+        d['assets'].pop()
+        scanner.scan(d,NOW,expand=True)
+        page.assert_not_called()
+
+class Priority(unittest.TestCase):
+    def test_existing_before_extra(self):
+        old = [dict(id=i) for i in range(35)]
+        extra = [dict(id=i+35,v12_new=True) for i in range(50)]
+        a = scanner.prioritize(extra+old,0)
+        b = scanner.prioritize(extra+old,scanner.HOUR)
+        self.assertEqual(a[:35],old)
+        self.assertEqual(len(a),72)
+        self.assertEqual(len({i['id'] for i in a+b}),85)

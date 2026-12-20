@@ -65,3 +65,19 @@ Die Qualifikation erfordert zusätzlich eine unabhängige Prüfung und mindesten
 Im Repository python3 -m unittest discover -s scripts/v12 ausführen.
 Für einen lokalen Test python3 scripts/v12/lab.py spot-discovery.json output --nightly
 mit einer Kopie des veröffentlichten Snapshots in einem getrennten Arbeitsbereich.
+
+## Erweiterung ab 20.12.2026
+
+Die Obergrenze steigt von 48 auf 72 Stundenserien pro Lauf. Bei vollständigen
+Ranglisten fragen wir bis zu zwei zusätzliche CoinGecko-Tickerseiten (2–4)
+ab. Nur eindeutige aktuelle OKX-Spot-Zuordnungen werden für den jeweiligen
+Lauf berücksichtigt. Bisherige verifizierte Märkte haben Vorrang.
+
+LS07 verwendet für das Entwicklungsexperiment die unveränderte LS02-Logik.
+Der letzte bestätigte Schlusskurs inklusive modellierter Einstiegsslippage
+dient als Schätzung für den Einstieg. Mindestabstand zum Stop sind dreifache
+Hin- und Rückkosten, also 42 bp. Ein Gap kann den tatsächlichen Abstand ändern.
+Der Filter wird vor dem nächsten Open angewendet. Nur Training, keine Auswahl
+für Holdout, Walk-forward oder Vorwärtskonten. Die Aufschlüsselung erklärt
+abgeschlossene Trades anhand ihrer modellierten Fills. Negative Fundingkosten
+sind Gutschriften. Der Vergleich der Gesamtkonten umfasst auch offene Positionen.

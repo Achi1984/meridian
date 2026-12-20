@@ -26,13 +26,13 @@ class ResearchTest(unittest.TestCase):
             with patch('lab.history',return_value=(bars,{})):
                 lab.main(root/'empty',root,True)
             data=json.loads((root/'report.json').read_text())
-            self.assertEqual(data['trials'],18)
-            self.assertEqual(len(data['research']['rows']),18)
+            self.assertEqual(data['trials'],19)
+            self.assertEqual(len(data['research']['rows']),19)
             self.assertIsNone(data['research']['rows'][-1]['net'])
             self.assertEqual(data['research']['split'],7*lab.DAY)
             with patch('lab.history',side_effect=ValueError('bad')):
                 lab.main(root/'empty',root,True)
-            self.assertEqual(len((root/'trials.jsonl').read_text().splitlines()),19)
+            self.assertEqual(len((root/'trials.jsonl').read_text().splitlines()),20)
             self.assertFalse(json.loads((root/'report.json').read_text())['research']['rows'])
             (root/'STOP').touch()
             with patch('lab.history') as h:
