@@ -78,3 +78,21 @@ Für einen wiederholbaren Vergleich innerhalb der aufbewahrten Tickdaten auf ein
     python comparison.py /pfad/ledger.sqlite START_UNIX ENDE_UNIX
 
 Start und Ende sind inklusive. Die beiden getrennten Teilfenster starten jeweils ohne Position, Vorlauf oder gelerntes Modell. Ihre Ergebnisse lassen sich wegen Tagesgrenzen und Pfadabhängigkeit nicht zum durchgehenden Ergebnis addieren. Die Prognose des Funding-Satzes wird nie als tatsächlich abgerechnete Zahlung behandelt.
+
+### Sentinel und Feedqualität
+
+Der bestehende Paper-Worker führt pro Prozess einen eigenen Sentinel-Test mit
+1.000 USDT für BTC, ETH und SOL aus. Die drei bisherigen Konten bleiben
+im Ledger. Sentinel und der laufende Forward-Vergleich starten beim Neustart
+neu. Nach 301 vollständigen Sekunden sucht Scout alle fünf Sekunden nach
+Volumenschüben mit gerichtetem Orderfluss. Ab 85 Punkten prüft Sentinel
+vor einer Freigabe und am Folgetick erneut die Ausführbarkeit. Auch schwächere
+Signale werden auf Risiken geprüft. Maximal eine Position. Summierte simulierte
+Ergebnisse abgelehnter Signale können zeitlich überlappen und sind kein Konto.
+
+Kurze Ausfälle verwerfen die komplette Sekunde und lassen die Verbindung
+höchstens zwei Fehlersekunden bestehen. Kein Auffüllen. Die nächste Gruppe
+benötigt neue Bücher nach Übergabe der letzten gültigen Gruppe. Nach Lücken
+beginnt der Vorlauf neu. Die Statistik zählt bis zur letzten verarbeiteten
+Sekunde einschließlich Neustartlücken. Eine laufende Unterbrechung wird erst
+bei Wiederaufnahme messbar. /status.json bleibt intern.

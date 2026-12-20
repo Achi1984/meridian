@@ -59,7 +59,10 @@ class Guard:
 
 async def run(db):
     guard = Guard(db.db)
+    from sentinel import Sentinel
+
     observer = Forward(db.path)
+    db.sentinel = Sentinel()
     task = None
     last = None
     first_seen = False
@@ -91,6 +94,9 @@ async def run(db):
                             "asof": a.ts,
                             "seconds": a.count,
                             "gaps": db.gaps,
+                            "gapStats": db.gap_stats(),
+                            "sentinel": {k: v for k, v in (db.sentinel_status() or {}).items()
+                                         if k in ("asof", "state", "window", "signals", "vetoes", "net")},
                             "bots": [
                                 {
                                     "id": b.id,

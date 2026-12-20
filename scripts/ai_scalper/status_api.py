@@ -39,6 +39,40 @@ BOT_FIELDS = [
 POSITION_FIELDS = ["symbol", "side", "qty", "entry", "mark", "stop", "target", "ts"]
 
 
+def fields(row, names):
+    return {key: row[key] for key in names.split()}
+
+
+def paper_extras(data, result):
+    if "gapStats" in data:
+        try:
+            stats = fields(data["gapStats"], "last missed max events24h missed24h")
+            if all(type(v) is int or (k == "last" and v is None) for k, v in stats.items()):
+                result["gapStats"] = stats
+        except (KeyError, TypeError):
+            pass
+    try:
+        s = data["sentinel"]
+        if s["mode"] != "paper" or s["asof"] != data["asof"]:
+            return
+        view = fields(s, "version mode start asof state window gaps signals approved rejected "
+                         "vetoes equity net trades wins")
+        view["open"] = fields(s["open"], "symbol side entry ts") if s["open"] else None
+        view["shadow"] = fields(s["shadow"], "trades wins net open skipped")
+        view["recent"] = [fields(r, "ts symbol side score decision reason") for r in s["recent"][:5]]
+        if data.get("error"):
+            view["state"] = "Datenstopp"
+        rows = [view["shadow"], view["open"] or {}, *view["recent"]]
+        if any(isinstance(v, (list, dict)) for row in rows for v in row.values()):
+            return
+        if any(isinstance(v, (list, dict)) for k, v in view.items() if k not in ("open","shadow","recent")):
+            return
+        if len(json.dumps(view, allow_nan=False)) < 10000:
+            result["sentinel"] = view
+    except (KeyError, TypeError, ValueError):
+        return
+
+
 def project(raw):
     data = json.loads(raw)
     result = {k: data[k] for k in ("asof", "mode", "seconds", "gaps", "window")}
@@ -46,6 +80,7 @@ def project(raw):
         raise ValueError("unavailable")
     if data.get("error"):
         result["error"] = "Datenstopp"
+    paper_extras(data, result)
     result["bots"] = []
     for row in data["bots"]:
         b = {k: row[k] for k in BOT_FIELDS}

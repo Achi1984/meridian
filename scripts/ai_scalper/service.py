@@ -20,6 +20,7 @@ def encode(value):
 class Ledger:
     def __init__(self, path, init=False):
         self.path = path
+        self.sentinel = None
         if init:
             path.mkdir(exist_ok=True, parents=True)
         self.lock = (path / "worker.lock").open("a")
@@ -141,9 +142,37 @@ class Ledger:
             self.restore()
             raise
 
+    def gap_stats(self):
+        end = self.arena.ts or 0
+        cutoff = end - 86400
+        last, total, longest = self.db.execute(
+            "select max(ts),coalesce(sum(missed),0),coalesce(max(missed),0) from gaps"
+        ).fetchone()
+        count, recent = self.db.execute(
+            "select count(*),coalesce(sum(min(missed,ts-?)),0) from gaps where ts>? and ts<=?",
+            (cutoff, cutoff, end),
+        ).fetchone()
+        return dict(last=last, missed=total, max=longest, events24h=count, missed24h=recent)
+
+    def sentinel_status(self):
+        if self.sentinel is not None:
+            try:
+                row = self.sentinel.summary()
+                if row["asof"] == self.arena.ts and len(encode(row)) < 10000:
+                    return row
+            except Exception as exc:
+                logging.error("Sentinel snapshot failed: %s", type(exc).__name__)
+                self.sentinel = None
+        return None
+
     def publish(self, error=None):
         data = self.arena.report("paper")
         data["gaps"] = self.gaps
+        data["gapStats"] = self.gap_stats()
+        if row := self.sentinel_status():
+            if error:
+                row["state"] = "Datenstopp"
+            data["sentinel"] = row
         data["window"] = len(self.arena.history["BTC"])
         for b in data["bots"]:
             b["valid"] = b["shadow"]["count"]
@@ -174,6 +203,7 @@ async def serve(db, limit=0, observer=None):
             async with aclosing(batches()) as stream:
                 async for group in stream:
                     try:
+                        previous = db.gaps
                         db.tick(group)
                     except InsufficientDepth:
                         # Ledger.tick restored the last complete second. Keep
@@ -183,18 +213,25 @@ async def serve(db, limit=0, observer=None):
                             logging.getLogger(__name__).warning("incomplete exit depth")
                         thin = True
                         continue
+                    if db.sentinel is not None:
+                        try:
+                            db.sentinel.observe(group)
+                        except Exception as exc:
+                            logging.error("Sentinel disabled: %s", type(exc).__name__)
+                            db.sentinel = None
                     if observer is not None:
                         observer.observe(group)
                     done += 1
                     attempts = 0
-                    if thin or done % 5 == 1 or done == limit:
+                    if thin or previous != db.gaps or done % 5 == 1 or done == limit:
                         db.publish()
                     thin = False
                     if limit and done >= limit:
                         return
         except (FeedError, WebSocketException, OSError, TimeoutError) as exc:
             db.publish(type(exc).__name__)
-            logging.getLogger(__name__).warning("feed paused: %s", type(exc).__name__)
+            reason = str(exc) if isinstance(exc, FeedError) else type(exc).__name__
+            logging.getLogger(__name__).warning("feed paused: %s", reason)
             attempts += 1
             await asyncio.sleep(min(60, 2 ** min(6, attempts)))
 
