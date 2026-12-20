@@ -112,3 +112,36 @@ verdoppeln sich Gebühren und Slippage, die Maske bleibt gleich.
 
 Die 42-Tage-Entwicklungsdaten überlappen sich bei Folgeläufen. Keine
 Hochrechnung und keine automatische Übernahme in laufende Strategien.
+
+### LS11 bis LS14
+
+Eigene Entwicklungskonten mit je 1.000 USDT über die ersten 42 Tage des
+rollierenden Fensters. Keine Orders und keine Änderungen an den bisherigen
+Konten oder an der Modellauswahl. Standard und doppelte Gebühren/Slippage
+werden separat protokolliert. Alle Sätze sind Modellannahmen.
+
+* LS11 kombiniert LS08 mit einem passiven Limit zum Signalschluss. Das
+  Kerzenmodell LS11-OHLC bleibt als Vergleich sichtbar. LS11 rekonstruiert
+  das BTC-USDT-SWAP-Buch aus öffentlichen OKX-Snapshots und Updates bis
+  Signalschluss + 1 s. Der letzte Stand darf maximal 1 s alt sein.
+  Sofort marktgängige Limits fallen aus. Nur ein späterer aggressiver
+  Gegenhandel strikt jenseits des Limits vor Ende der nächsten Viertelstunde
+  zählt als modellierter Vollumsatz. Es fehlen unsere Warteschlangenposition,
+  Teilfüllungen und reale Latenz. Der Stop zählt vorsichtshalber auf der
+  gesamten Einstiegskerze, das Ziel erst danach. Ausstiege bleiben Kerzenmodelle.
+* LS12 verlangt für die simulierte Größe genügend Gegenseite zum sofortigen
+  Ausstieg in fünf Stufen (0,01 BTC pro Kontrakt). Der Stopabstand muss
+  mindestens sechsmal die Summe aus Maker 2 bp, Taker 5 bp, Schlupf 2 bp,
+  vollem Spread und zusätzlichem VWAP-Abschlag betragen. Der Filter wird
+  im Kostenstress neu berechnet. Das Buch ist eine Momentaufnahme.
+* LS13 trennt Long und Short von LS08 mit Markteinstieg.
+* LS14 vergleicht LS08 und LS07 für ETH und SOL mit eigener Kurshistorie,
+  aktuellem Tick als Näherung und historischem Funding je Markt.
+
+Der manuelle Workflow LS11 public depth reproduziert die 23 ursprünglichen
+Kandidaten anhand der fixierten Datenrevision. Die Stichprobe stammt aus
+[GitHub Actions](https://github.com/Achi1984/meridian/actions/runs/50640345030).
+Die tägliche Aktualisierung liest zusätzlich höchstens einen fehlenden
+UTC-Tag aus den OKX-Archiven (Modul 4 UTC und Modul 1 UTC+8). Bei Lücken
+bleibt das Gesamtergebnis für L2 gesperrt. Abdeckung und Einzelentscheidungen
+stehen in output/ls11.json und output/trades.json auf v12-data.
