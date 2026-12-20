@@ -255,7 +255,12 @@ test('inverse stress is independent from exchange coverage and restarts on a mar
   assert.equal(monitor.coverageComplete,false);
   assert.deepEqual(run(-1,1).pionexLiquidationMonitor.liteStress.warnings,[]);
   assert.deepEqual(run(-1,0.8).pionexLiquidationMonitor.liteStress.warnings,['X']);
-  for(const extra of [{profitToken:'USD'},{profitToken:null},{positionSide:'SHORT'},{status:'closed'},{buOrderData:{positionSide:'SHORT'}}])
+  const assumed=run(1,1,{profitToken:null}).pionexLiquidationMonitor;
+  assert.deepEqual(assumed.liteStress.assumed,['X']);
+  assert.deepEqual(assumed.liteStress.warnings,['X']);
+  assert.equal(assumed.coverageComplete,false);
+  assert.deepEqual(run(1,0.001,{profitToken:null}).pionexLiquidationMonitor.liteStress.tested,[]);
+  for(const extra of [{profitToken:'USD'},{profitToken:null,cateType:'linear'},{profitToken:null,buOrderData:{profitToken:'USDT'}},{positionSide:'SHORT'},{status:'closed'},{buOrderData:{positionSide:'SHORT'}}])
     assert.deepEqual(run(1,1,extra).pionexLiquidationMonitor.liteStress.tested,[]);
   const next=litePoll(state,4,{px:101,investmentAmount:1,dynamicMargin:2,profitToken:'BTC',profit:0});
   assert.deepEqual(next.pionexLiquidationMonitor.liteStress.reset,['X']);

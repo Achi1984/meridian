@@ -246,7 +246,7 @@ function multiPositionTerms(row,detail){
   }
   return {...(sides.size>1||leverages.size>1?{termsConflict:true}:{}),positionSide:sides.size===1?[...sides][0]:null,leverage:leverages.size===1?[...leverages][0]:null};
 }
-const liteKeys=['status','positionId','symbol','contractSymbol','positionSide','positionDirection',
+const liteKeys=['profitToken','status','positionId','symbol','contractSymbol','positionSide','positionDirection',
   'liquidationPrice','markPrice','markPriceUpdateTime'];
 function liteFields(row){
   return Object.fromEntries(liteKeys.filter(key=>row?.[key]!=null).map(key=>[key,row[key]]));

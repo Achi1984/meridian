@@ -122,6 +122,8 @@ export function liquidationNotice(monitor, now) {
   const stress=monitor.liteStress;
   if(usable&&!complete&&Number.isSafeInteger(stress?.at)&&stress.at<=at&&now-stress.at<900000&&
      Array.isArray(stress.warnings)&&stress.warnings.length){
+    if(Array.isArray(stress.assumed)&&stress.assumed.some(id=>stress.warnings.includes(id)))
+      result.detail+=' Annahme für BTC COIN-M: Gewinn und Verlust in BTC.';
     result.detail+=' Futures Lite · Modellwarnung: 10 % Gegenbewegung könnten den Einsatz aufbrauchen. Liquidationspreis in Pionex prüfen.';
     result.expiresAt=Math.min(result.expiresAt,stress.at+900000);
   }

@@ -233,7 +233,8 @@ async function deliverDevice(pool, key, monitor, keys, send, now) {
         }
         const pendingStress=[...plan.active].filter(k=>k.startsWith('stress:')&&!plan.delivered.has(k));
         if(pendingStress.length){
-          await send(subscription,JSON.stringify({type:'lite-stress'}),{
+          const assumed=monitor.liteStress.assumed?.some(id=>pendingStress.includes('stress:'+id));
+          await send(subscription,JSON.stringify({type:'lite-stress',...(assumed?{assumed:true}:{})}),{
             vapidDetails:{subject:SUBJECT,publicKey:keys.publicKey,privateKey:keys.privateKey},
             TTL:Math.ceil((monitor.liteStress.at+900000-checkTime)/1000),
             urgency:'high',topic:'meridian-stress',timeout:5000

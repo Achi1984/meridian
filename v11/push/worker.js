@@ -21,7 +21,7 @@ self.addEventListener('push', event => {
   const stress=alert?.type==='lite-stress';
   if(stress){
     title='Futures Lite · Modellwarnung';
-    body='Bei 10 % Gegenbewegung könnte der Einsatz aufgebraucht sein. Liquidationspreis in Pionex prüfen.';
+    body=(alert.assumed?'Annahme: PnL in BTC. ':'')+'Bei 10 % Gegenbewegung könnte der Einsatz aufgebraucht sein. Liquidationspreis in Pionex prüfen.';
   }
   const lite=alert?.type==='lite-change';
   if(lite){
