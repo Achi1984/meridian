@@ -1,0 +1,54 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+import lab
+from alternate import trade_mark
+from datetime import datetime,timezone
+
+
+class ResearchTest(unittest.TestCase):
+    def test_strict_grid(self):
+        candles=[[str(i*lab.BAR),'1','2','1','2','3','0','0','1'] for i in range(32)]
+        rate=[{'instId':lab.MARKET,'fundingTime':'0','realizedRate':'0.0001'}]
+        with patch('lab.time.sleep'), patch('lab.get', side_effect=[candles,rate]):
+            bars, charges=lab.history(0,lab.STEP)
+            self.assertEqual((len(bars),charges),(32,{0:.0001}))
+        with patch('lab.time.sleep'), patch('lab.get', side_effect=[candles[:-1],rate]):
+            with self.assertRaises(ValueError):
+                lab.history(0,lab.STEP)
+
+    def test_journal(self):
+        bars=[dict(time=i*lab.BAR,open=100,close=100,low=99,high=101,volume=1) for i in range(960)]
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            with patch('lab.history',return_value=(bars,{})):
+                lab.main(root/'empty',root,True)
+            data=json.loads((root/'report.json').read_text())
+            self.assertEqual(data['trials'],18)
+            self.assertEqual(len(data['research']['rows']),18)
+            self.assertIsNone(data['research']['rows'][-1]['net'])
+            self.assertEqual(data['research']['split'],7*lab.DAY)
+            with patch('lab.history',side_effect=ValueError('bad')):
+                lab.main(root/'empty',root,True)
+            self.assertEqual(len((root/'trials.jsonl').read_text().splitlines()),19)
+            self.assertFalse(json.loads((root/'report.json').read_text())['research']['rows'])
+            (root/'STOP').touch()
+            with patch('lab.history') as h:
+                lab.main(root/'empty',root,True)
+                h.assert_not_called()
+
+    def test_alternate_trade(self):
+        t=datetime.now(timezone.utc)
+        addr='0x'+'1'*40
+        events=[dict(attributes={'block_timestamp':t.isoformat(),'volume_in_usd':100,
+                                 side+'_token_address':addr,'price_'+side+'_in_usd':10})
+                for side in ['from','to']]
+        def check():
+            return trade_mark(dict(data=events),'ethereum',addr,'pool',10,t)
+        self.assertEqual(check()['price'],10)
+        events[1]['attributes']['price_to_in_usd']=15
+        self.assertIsNone(check())
+        events.pop()
+        self.assertIsNone(check())
