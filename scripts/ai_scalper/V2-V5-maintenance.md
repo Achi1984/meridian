@@ -1,3 +1,5 @@
+> Überholt. Für den gemeinsamen Dienst gilt die [Wartungsanleitung für den Gesamtbestand](legacy-maintenance.md). Den alten Einzelstart unten nicht parallel ausführen.
+
 # V2–V5 im Wartungsfenster aktivieren
 
 Stand 20.12.2026. Nur vorbereitet. Das Speichern der Startkonfiguration startet den gemeinsamen Container neu. Erst im ausdrücklich freigegebenen Wartungsfenster durchführen. Kein GitHub-Deployment nötig. Die bisherige stündliche Kontrolle bleibt bis zur erfolgreichen Abnahme aktiv.

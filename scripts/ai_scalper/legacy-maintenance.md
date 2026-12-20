@@ -36,3 +36,19 @@ Die geschützte Worker-Kopie lädt den letzten gültigen Stand und ergänzt alle
 - Zwei fortschreitende Speicherstände abwarten. Die Prüfung wiederholen und die Konten, offenen Positionen, Gebühren und ursprünglichen Startzeiten kontrollieren. V2–V5 separat auf Fortschritt prüfen. Die stündliche Rückfallebene bleibt bis zur erfolgreichen Abnahme erhalten.
 - Bei Fehlern den letzten gültigen Stand, Vergleichsreferenzen, Archiv und Logs erhalten. Bei einem defekten aktuellen Speicherstand wird die vorherige Generation geprüft. Fehlen beide oder fehlt der Anschluss zum Ledger, keine neuen Konten initialisieren. Die Erstrekonstruktion aus dem Archiv nur getrennt prüfen. Das Archiv endet spätestens beim Wechsel.
 - Rückkehr zu Default configuration würde erneut starten und alte Beobachter neu initialisieren. Nur nach gesonderter Entscheidung mit gesicherten Daten durchführen. Bei einem Imagewechsel müssen Startbefehl und Kompatibilität der Module erneut geprüft werden.
+
+## Wiederaufnahme der Vorbereitung nach einer Unterbrechung
+
+Diese Befehle gelten ausschließlich für die getrennte Sicherung während der Übergangszeit bei intakter ursprünglicher Sitzung und nach Prüfsummenabgleich. Keinen neuen Kontenlauf starten. Falls sich der Startzeitpunkt der laufenden Beobachter geändert hat, zuerst den alten Zustand separat rekonstruieren und gegenüber dem neuen Zeitraum abgrenzen. Keinesfalls Referenzen austauschen.
+
+- Bei ausgefallenem Archiv zuerst die letzte bestätigte Sekunde in history.sqlite und die erste noch verfügbare Sekunde des Ledgers abgleichen. Nur bei vorhandenem Anschluss das Archivskript wieder aufrufen.
+- Für den Wiederanlauf der Sicherung muss entweder eine gültige Generation oder das vollständige Archiv einschließlich der drei ursprünglichen Referenzen vorliegen. Die Ausgabe des ersten Wiederaufbaus kann wegen der niedrigen CPU-Priorität einige Minuten dauern. Zwei fortlaufende Meldungen über gesicherte Zustände abwarten. Die Sperrdateien nicht löschen.
+- Die zusätzliche Archivierung braucht nach erfolgreicher Umstellung nicht mehr zu starten. Der geschützte Worker führt die regelmäßige Sicherung selbst nach. Bei unerklärten Lücken oder fehlenden Generationen die Ursache separat prüfen.
+
+```sh
+cd /data/legacy-protect-20261220
+# Nur bei ausgefallenem Übergangsarchiv
+nohup /usr/bin/setpriv --reuid=10001 --regid=10001 --clear-groups /usr/bin/env -i PATH=/usr/local/bin:/usr/bin:/bin /usr/local/bin/python -Bu archive.py </dev/null >>archive.log 2>&1 &
+# Nur bei ausgefallener Zustandssicherung in der Übergangszeit
+nohup /usr/bin/setpriv --reuid=10001 --regid=10001 --clear-groups /usr/bin/env -i PATH=/usr/local/bin:/usr/bin:/bin PYTHONPATH=/app:/data/scalper-v1/maker-volume-v3 /usr/local/bin/python -Bu legacy_recovery.py </dev/null >>warm.log 2>&1 &
+```

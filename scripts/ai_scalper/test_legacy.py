@@ -132,3 +132,45 @@ class Legacy(unittest.TestCase):
         ref['status.json']['maker']['equity']+=1
         (root/'status.json').write_text(json.dumps(ref['status.json']))
         with self.assertRaises(ValueError):audit(root,folder,self.t)
+
+    def test_two_worker_boots(self):
+        import asyncio
+        import service
+        from legacy_runtime import Runtime
+        root=self.d/'live'
+        staging=self.d/'mirror'
+        staging.mkdir()
+        (root/'maker-volume-v3').mkdir(parents=True)
+        ledger=service.Ledger(root,init=True)
+        try:
+            for i in range(1,304):
+                g=self.step(i)
+                ledger.tick(g)
+                if i==299:r.persist(staging,self.a,self.t)
+            self.assertTrue(self.a[0].depth_test.pos)
+            (root/'maker-volume-v3/status.json').write_text(json.dumps({'historicalThrough':self.t}))
+        finally:
+            ledger.close()
+        for start,end in ((304,310),(310,375)):
+            ledger=service.Ledger(root)
+            try:
+                with patch('legacy_runtime.subprocess.Popen') as spawn:
+                    spawn.return_value.poll.return_value=None
+                    obs=Runtime(ledger,staging)
+                    self.assertEqual(pack(obs.state),pack(self.a))
+                    async def stream():
+                        for i in range(start,end):
+                            yield self.step(i)
+                    with patch.object(service,'batches',stream):
+                        asyncio.run(service.serve(ledger,limit=end-start,observer=obs))
+                    self.assertEqual(pack(obs.state),pack(self.a))
+                    spawn.assert_called_once()
+                    self.assertFalse(obs.failed)
+                    self.assertEqual(ledger.arena.ts,self.t)
+                    self.assertEqual(json.loads((root/'status.json').read_text())['maker'],self.a[0].summary())
+            finally:
+                ledger.close()
+        saved=json.loads((root/'maker-volume-v3/status.json').read_text())
+        self.assertEqual(saved['start'],r.START)
+        self.assertEqual(saved['historicalThrough'],r.START+302)
+        self.assertGreater(saved['asof'],saved['historicalThrough'])
