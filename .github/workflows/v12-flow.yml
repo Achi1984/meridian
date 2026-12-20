@@ -1,0 +1,20 @@
+name: V12 public tape sample
+on:
+  pull_request:
+    paths: ['scripts/v12/flow_probe.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sample:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0,1,2]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 scripts/v12/flow_probe.py ${{ matrix.shard }}

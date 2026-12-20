@@ -160,7 +160,7 @@ def _short_cadence(bars,costs,mask,asset):
                 rejected=dict(rejected),spot_short_proxy=False)
 
 
-def run(symbol,start,end):
+def run(symbol,start,end,series_out=None):
     if symbol in ('ETH','SOL'):
         symbol += '-USDT-SWAP'
     if (symbol not in MARKETS or type(start)!=int or type(end)!=int or start%DAY
@@ -168,6 +168,8 @@ def run(symbol,start,end):
         raise ValueError('expected ETH/SOL and 42 completed UTC days')
     bars,rates,tick,hours = _load(symbol,start,end)
     costs = dict(fee_bps=5,slip_bps=2,tick=tick,funding=rates)
+    if series_out is not None:
+        series_out[symbol] = (bars,costs)
     mask = permits(bars,costs)
     asset = symbol.split('-')[0]
     results = []
