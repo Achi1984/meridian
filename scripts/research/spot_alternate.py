@@ -148,7 +148,9 @@ def collect_marks(client, rows, stale, observations, now):
     if chains:
         offset = slot % len(chains)
         chains = chains[offset:]+chains[:offset]
-    for chain in chains[:4]:
+    # Scan all supported networks while within the shared deadline.
+    evidence = defaultdict(int)
+    for chain in chains:
         dex, network = CHAINS[chain]
         keys = sorted(groups[chain])
         start = slot % len(keys)
@@ -158,22 +160,29 @@ def collect_marks(client, rows, stale, observations, now):
             if not isinstance(pairs, list):
                 raise ValueError()
             for ident in batch.values():
-                reasons[ident] = "no_active_pool"
+                reasons[ident] = "no_matching_base_pool"
             for pair in pairs:
                 key = address(chain, (pair.get("baseToken") or {}).get("address"))
                 pool = address(chain, pair.get("pairAddress"))
                 liquidity = positive((pair.get("liquidity") or {}).get("usd"))
                 price = positive(pair.get("priceUsd"))
                 tx = (pair.get("txns") or {}).get("h1") or {}
-                if (pair.get("chainId") != dex or key not in batch or not pool or liquidity < 10000
-                        or not price or not positive(tx.get("buys")) or not positive(tx.get("sells"))):
+                if pair.get("chainId") != dex or key not in batch or not pool or not price:
                     continue
                 ident = batch[key]
+                evidence[ident] = max(evidence[ident], 1)
+                if liquidity < 10000:
+                    continue
+                evidence[ident] = 2
+                if not positive(tx.get("buys")) or not positive(tx.get("sells")):
+                    continue
                 if ident not in pools or liquidity > pools[ident][0]:
                     pools[ident] = (liquidity, chain, network, key, pool, price)
         except Exception:
             for ident in batch.values():
                 reasons[ident] = "dex_unavailable"
+    for ident, level in evidence.items():
+        reasons[ident] = "liquidity_unconfirmed_or_low" if level == 1 else "no_two_way_hour"
     candidates = sorted(pools)
     for ident in candidates:
         reasons[ident] = "pending_trade_check"
