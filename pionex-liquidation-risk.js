@@ -120,12 +120,13 @@ function liteEvidence(row, envelope, accounts, marks, checked) {
   return {bot:{symbol,side,liquidationPrice},mark,pid};
 }
 
-export async function assessPionexLiquidation(snapshot, {fetchImpl = fetch, now = Date.now} = {}) {
+export async function assessPionexLiquidation(snapshot, {fetchImpl = fetch, now = Date.now, onMarks} = {}) {
   const feed = snapshot?.walletBotRisk;
   const bots = Array.isArray(feed?.bots) ? feed.bots : [];
   const positions = Array.isArray(snapshot?.futuresPositions) ? snapshot.futuresPositions : [];
   const liteRows = (snapshot?.wallet?.botEntries ?? []).filter(r=>r?.buOrderType==='futures_lite');
   const marks = bots.length || liteRows.length ? await loadMarks(fetchImpl, now) : new Map();
+  onMarks?.(marks);
   const checked = now();
   const details = new Map();
   for (const envelope of snapshot?.walletBotProbe?.details ?? []) {
@@ -217,6 +218,7 @@ export async function assessPionexLiquidation(snapshot, {fetchImpl = fetch, now 
       } else if (assessedKeys.includes('position:'+item.pid)) {
         liteCoverage.checked++;
         liteCoverage.linked++;
+        assessedKeys.push('linkedLite:'+id);
         unknownCount--;
       } else record('LITE_ID');
     }

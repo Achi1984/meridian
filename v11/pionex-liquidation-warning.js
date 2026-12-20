@@ -111,6 +111,14 @@ export function liquidationNotice(monitor, now) {
   }
   if (usable && Number.isSafeInteger(monitor.checkedCount) && monitor.checkedCount >= 0)
     result.detail += ' Geprüft: ' + monitor.checkedCount + '.';
+  if (usable && Array.isArray(monitor.references)) for (const ref of monitor.references) {
+    if (!Number.isFinite(ref?.expiresAt) || ref.expiresAt<=now || ref.kind!=='reference') continue;
+    result.expiresAt=Math.min(result.expiresAt,ref.expiresAt);
+    const gap=Number.isFinite(ref.distancePct)?percent.format(ref.distancePct)+' %':'Kurs fehlt';
+    result.detail+=' '+ref.symbol+' '+ref.direction+' · manueller Vergleich bis '+vienna.format(ref.expiresAt)+
+      ' Wien · USDT-M statt COIN-M · Referenz '+price.format(ref.referencePrice)+' USDT · Abstand '+gap+
+      (Number.isFinite(ref.distancePct)&&ref.distancePct<10?' · Warnschwelle unterschritten.':'.');
+  }
   const lite=monitor.liteCoverage;
   if (usable && Number.isSafeInteger(lite?.total) && lite.total>0 &&
       Number.isSafeInteger(lite.checked) && lite.checked>=0 && lite.checked<=lite.total)

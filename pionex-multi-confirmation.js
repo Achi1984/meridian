@@ -18,7 +18,10 @@ export function carryMultiConfirmations(previous,next){
   for(const [id,row] of uniqueMultiRows(next)){
     const prior=before.get(id);
     if(!row||!prior?.manualTerms||prior.investmentToken!==row.investmentToken||prior.cateType!==row.cateType)continue;
-    if(compatible(row,prior.manualTerms))row.manualTerms=prior.manualTerms;
+    if(compatible(row,prior.manualTerms)){
+      row.manualTerms={...prior.manualTerms};
+      if(row.manualTerms.reference?.investment!==row.investmentAmount)delete row.manualTerms.reference;
+    }
   }
 }
 
@@ -108,11 +111,46 @@ export function confirmMultiTerms(current,body,time=Date.now()){
     seen.add(entry.id);
     const row=rows.get(entry.id);
     if(!row||row.investmentToken!==entry.coin||(row.manualTerms?.confirmedAt??null)!==entry.previous||!compatible(row,entry))return {status:409,error:'position_changed'};
-    updates.push([row,{side:entry.side,leverage:entry.leverage,confirmedAt:new Date(time).toISOString()}]);
+    const note={side:entry.side,leverage:entry.leverage,confirmedAt:new Date(time).toISOString()};
+    if(entry.reference!=null){
+      const {price,investment,observedAt}=entry.reference;
+      if(row.cateType!=='inverse'||!Number.isFinite(price)||price<=0||!Number.isFinite(investment)||
+         investment<=0||investment!==row.investmentAmount||!Number.isSafeInteger(observedAt)||
+         observedAt>time||time-observedAt>=3600000||account.wallet.botPaginationComplete!==true||
+         account.wallet.botScopeCategoriesVerified!==true)return {status:409,error:'reference_changed'};
+      note.reference={price,investment,observedAt};
+    }
+    updates.push([row,note]);
   }
   for(const [row,note] of updates)row.manualTerms=note;
+  if(Array.isArray(current.pionexLiquidationMonitor?.references))
+    current.pionexLiquidationMonitor.references=current.pionexLiquidationMonitor.references.filter(r=>!seen.has(r.id));
   current.privateRevision++;
   current.privateUpdatedAt=new Date(time).toISOString();
   current.privateUpdateSource='pionex_multi_confirmation';
   return {status:200,ok:true,count:updates.length};
+}
+
+// Separate, time-limited comparison. Never contributes to exchange coverage.
+export function compareMultiReferences(snapshot,report,marks){
+  const at=Date.parse(report?.checkedAt);
+  const rows=[];
+  if(!Number.isFinite(at)||snapshot?.walletStatus!=='OK'||snapshot.wallet?.botPaginationComplete!==true||
+     snapshot.wallet.botScopeCategoriesVerified!==true||snapshot.walletBotRisk?.supportedScope?.identityComplete!==true||
+     !(snapshot.walletObservedAt<=at && at-snapshot.walletObservedAt<900000))return rows;
+  for(const [id,row] of uniqueMultiRows(snapshot)){
+    const note=row?.manualTerms,ref=note?.reference;
+    if(!ref||row.termsConflict||report.assessedKeys?.includes('linkedLite:'+id)||row.liteConflict||row.cateType!=='inverse'||!compatible(row,note)||
+       row.investmentAmount!==ref.investment||!Number.isFinite(ref.price)||ref.price<=0||
+       !(ref.observedAt<=at && at<ref.observedAt+3600000)||
+       !['LONG','SHORT'].includes(note.side)||!/^[A-Z0-9]{1,16}$/.test(row.investmentToken)||
+       report.assessedKeys?.includes('bot:'+id)||report.liteCoverage?.checked===report.liteCoverage?.total)continue;
+    const symbol=row.investmentToken+'_USDT_PERP';
+    const markPrice=marks?.get(symbol);
+    const valid=Number.isFinite(markPrice)&&markPrice>0;
+    const distancePct=valid?Number(((note.side==='LONG'?1:-1)*(markPrice-ref.price)/markPrice*100).toPrecision(14)):null;
+    rows.push({kind:'reference',id,confirmedAt:note.confirmedAt,symbol,direction:note.side,markPrice:valid?markPrice:null,
+      referencePrice:ref.price,expiresAt:ref.observedAt+3600000,distancePct:Number.isFinite(distancePct)?distancePct:null});
+  }
+  return rows;
 }

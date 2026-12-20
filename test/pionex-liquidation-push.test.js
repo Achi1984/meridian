@@ -91,3 +91,23 @@ test('expired subscription is removed; key endpoint only returns public VAPID ke
   assert.equal(status,200);
   assert.deepEqual(Object.keys(data),['publicKey']);
 });
+
+test('manual comparisons are separate from confirmed alerts and expire independently',async()=>{
+  const {client}=enrolledDevice(), sent=[];
+  const ref={kind:'reference',id:'a',symbol:'ETH_USDT_PERP',direction:'LONG',referencePrice:91,
+    distancePct:9,expiresAt:now+600000};
+  for(const offset of [0,60000,120000]){
+    await dispatchLiquidationPush(client,{...monitor,references:[ref],checkedAt:new Date(now+offset).toISOString()},
+      {now:()=>now+offset,send:async(_,payload)=>sent.push(JSON.parse(payload))});
+  }
+  assert.deepEqual(sent.map(x=>x.type),['liquidation-risk','manual-reference']);
+  assert.equal(sent[1].liquidationPrice,undefined);
+  assert.equal(deliveryPlan({}, {...monitor,alerts:[],references:[ref]},ref.expiresAt).send,false);
+});
+
+test('renewed manual threshold can trigger even on partial coverage',()=>{
+  const ref={kind:'reference',id:'a',confirmedAt:'new',distancePct:5,expiresAt:now+1000};
+  const plan=deliveryPlan({delivered:['reference:a:old']},{...monitor,alerts:[],references:[ref]},now);
+  assert.equal(plan.send,true);
+  assert.equal(plan.delivered.size,0);
+});
