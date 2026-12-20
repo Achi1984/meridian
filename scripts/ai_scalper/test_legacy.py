@@ -108,3 +108,27 @@ class Legacy(unittest.TestCase):
             x.retry=0
             with self.assertLogs(level='ERROR'):x.monitor()
             self.assertEqual(spawn.call_count,2)
+
+    def test_audit(self):
+        from service import Ledger
+        from legacy_check import audit
+        root=self.d/'live'
+        folder=self.d/'check'
+        folder.mkdir()
+        (root/'maker-volume-v3').mkdir(parents=True)
+        ledger=Ledger(root,init=True)
+        self.addCleanup(ledger.close)
+        for i in range(1,10):
+            g=self.step(i)
+            ledger.tick(g)
+            if i in (3,6):r.persist(folder,self.a,self.t)
+        m,s,v,f=self.a
+        ref={'status.json':dict(asof=self.t,maker=m.summary(),sentinel=s.summary()),'comparison-v1.json':f.summary(),'maker-volume-v3/status.json':dict(v.summary(),historicalThrough=self.t)}
+        for name,val in ref.items():
+            (root/name).write_text(json.dumps(val))
+        before=(root/'ledger.sqlite').read_bytes()
+        self.assertEqual(audit(root,folder,self.t)['verifiedThrough'],self.t)
+        self.assertEqual(before,(root/'ledger.sqlite').read_bytes())
+        ref['status.json']['maker']['equity']+=1
+        (root/'status.json').write_text(json.dumps(ref['status.json']))
+        with self.assertRaises(ValueError):audit(root,folder,self.t)
