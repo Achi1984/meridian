@@ -35,6 +35,7 @@ class ScannerTest(unittest.TestCase):
         self.assertEqual(d, original)
         self.assertEqual((out['fresh'], out['stale'], out['alternate']), (1,999,1))
         self.assertEqual(out['complete'], 1)
+        self.assertEqual(out['results']['101']['amihud_5m'],0)
         self.assertEqual(out['results']['101']['last15m'], [END-4*scanner.STEP,2,3,1,2,30])
 
     @patch('scanner._get')

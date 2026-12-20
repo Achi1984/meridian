@@ -193,6 +193,8 @@ def additions(bars,rates,out,report,records,journal):
     costs=dict(COST,funding={t:v for t,v in rates.items() if start<=t<end})
     meta=report['desk']=dict(start=start,end=end,markets={},errors={})
 
+    books,series_data = [],{}
+
     def add(result,factor,source,tick):
         phase='desk' if factor==1 else 'desk_stress'
         name=result['variant']
@@ -222,7 +224,7 @@ def additions(bars,rates,out,report,records,journal):
         journal.append(dict(phase='desk',market='BTC',outcome='blocked',reason=type(exc).__name__))
     for asset in ('ETH','SOL'):
         try:
-            market=desk.transfer.run(asset,start,end)
+            market=desk.transfer.run(asset,start,end,series_data)
             series=market.pop('results')
             meta['markets'][asset]=market
             for result in series:
@@ -230,6 +232,13 @@ def additions(bars,rates,out,report,records,journal):
         except Exception as exc:
             meta['errors'][asset]=type(exc).__name__+(' '+str(exc)[:65] if isinstance(exc,ValueError) else '')
             journal.append(dict(phase='desk',market=asset,outcome='blocked',reason=type(exc).__name__))
+    try:
+        import quant
+        quant.study(bars,costs,books,series_data.get('ETH-USDT-SWAP'),out,report,records,journal,digest)
+    except Exception as exc:
+        meta['errors']['LS15-25'] = type(exc).__name__
+        journal.append(dict(phase='quant',outcome='blocked',reason=type(exc).__name__))
+        print('LS15-25 blocked',type(exc).__name__,str(exc)[:100])
     print('Desk',encode(meta),encode([[r['variant'],r['trades'],r['net']] for r in report['rows']
                                       if r['phase'].startswith('desk')]))
 

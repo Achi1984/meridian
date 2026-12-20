@@ -32,3 +32,8 @@ offener Bewertung, Kennzahlen ohne besten Trade nur für geschlossene Trades.
 Keine automatische Freigabe. Datenzweig v12-maker-data, Ordner maker-output.
 report.json enthält Kennzahlen, development.json und forward.json enthalten
 Einzelentscheidungen und Trades. Die Historie des Zweigs protokolliert die Läufe.
+
+Die Kennungen x1 und x2 bezeichnen die beiden Kostenannahmen. Ein Tag
+ohne Signal ist ein gültiger Beobachtungstag. Bei einem fehlenden Archiv
+für einen passiven Einstieg pausiert der Vergleich aller Varianten bis
+der betroffene Tag gemeinsam ausgewertet werden kann.
