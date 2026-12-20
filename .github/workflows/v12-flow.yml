@@ -1,7 +1,5 @@
 name: V12 public tape sample
 on:
-  pull_request:
-    paths: ['scripts/v12/flow_probe.py']
   workflow_dispatch:
 permissions:
   contents: read

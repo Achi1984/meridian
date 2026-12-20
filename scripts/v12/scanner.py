@@ -52,7 +52,9 @@ def _observe(asset, end):
     end15 = end // (3 * STEP) * (3 * STEP)
     span = [bars[t] for t in range(end15 - 3 * STEP, end15, STEP)]
     volume = math.fsum(b[5] for b in span)
-    return dict(symbol=symbol, rank=asset['rank'], bars5m=ordered,
+    from flow import amihud
+    impact = amihud([dict(close=x[4],volume=x[5],quote_volume=x[5]) for x in ordered])
+    return dict(symbol=symbol, rank=asset['rank'], bars5m=ordered,amihud_5m=impact,
                 last15m=[span[0][0], span[0][1], max(b[2] for b in span),
                          min(b[3] for b in span), span[-1][4], volume])
 

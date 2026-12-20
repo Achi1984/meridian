@@ -141,6 +141,8 @@ function render(report){
   const card=add(grid,'div','');card.className='card';add(card,'small',label);add(card,'strong',fmt(value));
  }
  el('details').textContent='Rang 101–1.000 · '+fmt(s.mapped)+' zugeordnet · '+fmt(s.attempted)+' geprüft · '+fmt(s.complete)+' vollständig, davon '+fmt((s.expanded_ids||[]).filter(id=>Object.hasOwn(s.results||{},id)).length)+' zusätzlich bestätigt. Alternative Kurse (nur Diagnose) · '+fmt(s.alternate)+(s.status?' · '+s.status:'')+(Number.isFinite(s.source_ms)?' · Quelle vom '+new Date(s.source_ms).toLocaleString('de-AT',{timeZone:'Europe/Vienna',timeZoneName:'short'}):'');
+ const liquid=Object.values(s.results||{}).filter(x=>Number.isFinite(x?.amihud_5m));
+ if(liquid.length)el('details').textContent+=' · LS20 Amihud für '+liquid.length+' Märkte berechnet (5 Min., nur Diagnose).';
  const labels={ticker_page_failed:'Tickerseite nicht verfügbar',missing_ranks:'Fehlende Ränge',ambiguous_identity:'Identitätskonflikt',invalid_universe:'Ungültige Rangliste',invalid_snapshot_time:'Ungültiger Zeitstempel',unverified_mapping:'Ungeprüfte Zuordnung',missing_instruments:'Instrumentendaten fehlen',inactive_or_ambiguous:'Inaktiv oder mehrdeutig',capacity:'Kapazitätsgrenze',gap:'Kerzenlücke',malformed:'Datenfehler',provider:'Quellenfehler'};
  el('warnings').textContent=Object.entries(s.errors||{}).filter(([,n])=>n>0).map(([k,n])=>(Object.hasOwn(labels,k)?labels[k]:k)+' ('+fmt(n)+')').join(' · ');
  rows=research.rows;phase=['holdout','train','stress'].find(k=>rows.some(r=>r.phase===k))||'holdout';draw();

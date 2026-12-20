@@ -143,6 +143,16 @@ def study(bars,costs,books,eth,out,report,records,journal,digest):
             summary['errors']['LS22'] = str(exc)[:70]
             results.update(pairs.run(bars,None,costs,None,factor))
         results.update(portfolio(bars,costs,factor,results['LS21']))
+        ref = results['LS11-ref']
+        if ref['status']=='ok':
+            for name in ('LS15','LS16','LS17','LS18','LS20'):
+                result = results[name]
+                if result['status']=='ok':
+                    ignored = [trade for trade in ref['trades']
+                               if not features[trade['entry_time']]['checks'][name]]
+                    result['comparison'] = dict(
+                        skipped_closed=len(ignored),skipped_net=sum(t['net'] for t in ignored),
+                        equity_delta=result['equity']-ref['equity'])
         for name in ['LS11-ref']+['LS'+str(n) for n in range(15,26)]+['Equal']:
             r = results.get(name)
             row = dict(variant=name,phase=phase,trades=None,net=None,drawdown=None)

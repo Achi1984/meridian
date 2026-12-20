@@ -145,3 +145,69 @@ Die tägliche Aktualisierung liest zusätzlich höchstens einen fehlenden
 UTC-Tag aus den OKX-Archiven (Modul 4 UTC und Modul 1 UTC+8). Bei Lücken
 bleibt das Gesamtergebnis für L2 gesperrt. Abdeckung und Einzelentscheidungen
 stehen in output/ls11.json und output/trades.json auf v12-data.
+
+### LS15 bis LS25 · nur Entwicklung
+
+Das Labor wertet ausschließlich die ersten 42 vollen UTC-Tage des Fensters
+aus. Die bisherigen Vorwärtskonten und ihre Prüfsummen bleiben unverändert.
+Keine Live-Ausführung, keine Parameterwahl am Prüfzeitraum. Alle Ergebnisse
+sind explorativ. Verschachtelte Tagesfenster sind keine unabhängigen Tests.
+Je Variante 1.000 simulierte USDT. Im Stress verdoppeln sich Gebühren und
+Slippage, das historische Funding bleibt unverändert.
+
+LS11-ref verwendet dieselben Orders und denselben Replay wie LS11. Die
+Varianten ändern jeweils eine Bedingung, LS17 kombiniert zwei. Fehlende
+Messwerte oder benötigte Bücher sperren das Gesamtergebnis. Bei null Trades
+und keiner offenen Position bleibt das Nettofeld leer. In trades.json stehen
+unter features die Einzelentscheidungen je Zeitstempel und unter comparison
+die geschlossenen, weggefilterten Referenztrades als Anzahl und Nettosumme
+sowie die Differenz der Konten einschließlich offener Positionen.
+
+* LS15 zählt aggressive Käufe und Verkäufe der letzten abgeschlossenen
+  BTC-Swap-Viertelstunde in 50 gleich großen Volumenabschnitten. Kein
+  Einstieg bei VPIN über 0,30. LS16 verlangt mindestens 0,90 Bit Shannon-
+  Entropie der signierten Ungleichgewichte mit Grenzen −0,5, 0 und +0,5.
+  LS17 verlangt beides. Die Schwellen sind Testannahmen. Das Trade-Archiv
+  wird nach Zeit und numerischer Trade-ID sortiert. Mindestens 50 Prints,
+  keine Lücke über 60 Sekunden, Abgleich mit dem Kerzenvolumen in Kontrakten.
+  flow.json hält geprüfte Fenster. Höchstens zwei fehlende UTC+8-Archive
+  pro Nacht. Der separate Workflow V12 public tape sample reproduziert die
+  Messwerte an den fixierten Zeitpunkten von ls11_evidence.json.
+* LS18 prüft den Sweep als Gegenbewegung bei H unter 0,45. R/S über 256
+  Logrenditen, Blockgrößen 8, 16, 32, 64. Ohne Schätzwert kein Einstieg.
+* LS19 vergrößert den Stopabstand um eine halbe Parkinson-Standardabweichung
+  über 14 Kerzen, nach außen auf Ticks gerundet. Ziel weiterhin 2R und
+  geplantes Risiko höchstens 0,5 % pro Einstieg, Kurslücken vorbehalten.
+* LS20 vergleicht den Amihud-Wert der letzten Stunde mit dem doppelten
+  Median der vorhergehenden 24 Stunden. BTC-Umsatz näherungsweise aus
+  Kontrakten × 0,01 BTC × Schlusskurs. Zusätzlich liefert der Scanner
+  amihud_5m für elf Renditen aus zwölf Kerzen mit echtem Quotierungsumsatz.
+  Das ist eine Diagnose, keine Prognose für die Ausführung einer Order.
+* LS21 schätzt täglich aus 192 BTC-Logpreisen die Rückkehr zum Mittelwert.
+  Zeitlimit zwei Halbwertszeiten. Kontrolle ohne dieses Limit unter
+  diagnostics.control. LS22 verwendet 384 synchronisierte BTC/ETH-Kerzen,
+  ein geschätztes Hedgeverhältnis und einen vereinfachten Engle-Granger-
+  Filter ohne zusätzliche Verzögerungen. Kein Nachweis stabiler Kointegration.
+  Beide Varianten steigen ab |z| 2 und unter 4 zum nächsten Open ein,
+  schließen bei Rückkehr bis 0,5, Divergenz ab 4 oder nach 96 Kerzen.
+  Stop je Leg 2 %. Beide Legs tragen Kosten und Funding.
+* LS23–25 vergleichen LS07, LS08 und LS21 anhand täglicher Nettorenditen
+  einschließlich offener Positionen. Alle vier Portfolios halten 14 Tage
+  Cash. Equal gewichtet anschließend gleich. LS23 skaliert auf 1 % tägliche
+  historische CVaR95 der Gleichgewichtung, LS24 nutzt ein Viertel des
+  empirischen Kelly-Anteils mit maximal 25 % je Strategie, LS25 verwendet
+  32 gekoppelte Bayesian-Bootstrap-Ziehungen mit Drawdown-Abzug, Cash und
+  maximal 40 % je Strategie. LS24/25 brauchen fünf aktive Tage je Strategie.
+  Kurze Stichprobe, keine weiteren Umschichtungskosten, Drawdown nur auf
+  Tagesbasis. Virtuelle Gewichte haben keinen Zugriff auf Paperkonten.
+
+Offline prüfen mit `python3 -m unittest discover -s scripts/v12`.
+
+Die 23 archivierten Messfenster in flow_evidence.json stammen aus
+[GitHub Actions 50642249730](https://github.com/Achi1984/meridian/actions/runs/50642249730).
+Sie werden nur bei gleicher Signalzeit und passendem Kontraktvolumen genutzt.
+Der manuelle Workflow kann diese Daten erneut lesen. 1.938.356 Einzeltrades
+sind Messwerte, die Anzahl unabhängiger Strategieentscheidungen ist wesentlich
+kleiner. Die feste Entwicklungsstichprobe vom 21.10. bis 01.12.2026 UTC
+einschließlich ergab 12 abgeschlossene LS11-Trades. Kein Nachjustieren der
+Grenzwerte anhand dieses Ergebnisses.

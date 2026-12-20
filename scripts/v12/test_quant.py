@@ -54,3 +54,28 @@ class QuantTest(unittest.TestCase):
         self.assertIsNone(records['quant-LS22'])
         self.assertEqual(records['quant-LS25']['equity'],1000)
         json.dumps(records,allow_nan=False)
+
+    def test_pinned_input_and_volume_retry(self):
+        here = Path(__file__).parent
+        times = {item['at'] for item in json.loads((here/'ls11_evidence.json').read_text())['results']}
+        rows = json.loads((here/'flow_evidence.json').read_text())['results']
+        self.assertEqual(set(map(int,rows)),times)
+        for t in times:
+            r = rows[str(t)]
+            self.assertTrue(flow._valid(r,t))
+            self.assertEqual(sum(r['classes']),flow.BUCKETS)
+            self.assertAlmostEqual(r['entropy'], -sum(x/50*math.log2(x/50)
+                                                       for x in r['classes'] if x))
+        with patch.object(flow.archive,'_file') as load:
+            self.assertEqual(flow.refresh(times,rows),rows)
+            load.assert_not_called()
+
+    def test_missing_is_not_a_zero_or_a_rejection(self):
+        at = 2*DAY
+        orders = {at:(191,1,100,99)}
+        features = {at:quant.filters(self.bars,191,at,{})}
+        results = dict(quant.book_tests(self.bars,self.costs,orders,{},features,1))
+        self.assertEqual(results['LS15']['status'],'blocked')
+        self.assertEqual(results['LS15']['missing_features'],[at])
+        self.assertEqual(results['LS15']['filtered'],0)
+        self.assertEqual(results['LS11-ref']['status'],'blocked')
