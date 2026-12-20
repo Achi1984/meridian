@@ -299,6 +299,9 @@ def collect(client, now=None):
                 if valid_rank:
                     rank_counts[rank] += 1
                 if not valid_id or not valid_rank:
+                    if "rejected" not in detail:
+                        detail["rejected"] = {"index": index, "rank": rank if valid_rank else None,
+                                              "id": ascii(ident)[:100] if isinstance(ident, str) else None}
                     if detail["status"] == "ok":
                         detail["status"] = "stale"
                     continue
