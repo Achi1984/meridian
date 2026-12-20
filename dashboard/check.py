@@ -52,7 +52,7 @@ with sync_playwright() as p:
             assert not errors,errors
             print('PASS',w,flush=True)
         finally:
-            print(errors,flush=True)
+            print(errors,'report requests',len(hits),page.locator('#market-stamp').text_content(),flush=True)
             page.screenshot(path=out/f'{w}-end.png')
             page.close()
     browser.close()

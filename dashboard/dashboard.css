@@ -33,3 +33,5 @@ body{background:#080f1a}
 @media(max-width:370px){#app #nav button span:last-child{font-size:10px}.market-pulse .counts b{font-size:17px}}
 
 .market-pulse [hidden]{display:none!important}
+#app #view-command.accounts-only>#market-pulse{display:block;order:-1}
+#app #view-command.accounts-only>.account-total{order:-2}
