@@ -9,6 +9,7 @@ from fractions import Fraction
 from hashlib import sha256
 from pathlib import Path
 
+import top100_runner_fee_maker as passive
 from top100_runner_breadth import update as update_breadth
 from top100_runner_capacity import track as track_capacity
 from top100_runner_coverage import update_coverage
@@ -39,7 +40,7 @@ def books(symbol):
     return spec, book
 
 
-def observe_exits(state, fetch, current):
+def observe_exits(state, fetch, current, fee=FEE):
     positions = state["positions"]
     cash = Fraction(state["cashUSDT"])
     for symbol, pos in list(positions.items()):
@@ -61,11 +62,11 @@ def observe_exits(state, fetch, current):
             if at <= pos.get("lastExitQuote", {}).get("at", pos["entryAt"]):
                 raise Unavailable("nonadvancing_book")
             previous_at = pos.get("lastExitQuote", {}).get("at", pos["entryAt"])
-            proceeds = consume(bids, qty) * (1 - FEE)
+            proceeds = consume(bids, qty) * (1 - fee)
             pos["lastExitQuote"] = dict(at=at, netUSDT=display(proceeds),
                                         previousFullSizeAt=previous_at, bid=display(bids[0][0]), ask=display(asks[0][0]),
                                         fullSizeBase=display(qty),
-                                        grossUSDT=display(proceeds / (1-FEE)))
+                                        grossUSDT=display(proceeds / (1-fee)))
             peak = max(Fraction(pos["peakNetUSDT"]), proceeds)
             pos["peakNetUSDT"] = display(peak)
             cost = Fraction(pos["costUSDT"])
@@ -88,14 +89,18 @@ def observe_exits(state, fetch, current):
     state["cashUSDT"] = display(cash)
 
 
-def advance(state, events, now, fetch=books, current=clock, series=None, *, cost_limit_bps=None, chronological=False):
+def advance(state, events, now, fetch=books, current=clock, series=None, *, cost_limit_bps=None, chronological=False, taker_bps=FEE_BPS, maker=False):
     update_shadow(state, now)
     before = len(state["closed"])
-    observe_exits(state, fetch, current)
+    observe_exits(state, fetch, current, Fraction(taker_bps)/10000)
     # A cached purchase must not spend cash or capacity released by a later book.
     if chronological:
         for trade in state["closed"][before:]:
             state["lastFillMs"] = max(state.get("lastFillMs", 0), trade["exitAt"])
+    pending = {}
+    if maker:
+        pending = state.setdefault("pending", {})
+        passive.settle(state, now, fetch, current)
     positions = state["positions"]
     cash = Fraction(state["cashUSDT"])
     for event in sorted(events, key=lambda e: (e["detectedAt"], e["eventId"])):
@@ -117,8 +122,12 @@ def advance(state, events, now, fetch=books, current=clock, series=None, *, cost
                     market.get("quote") != "USDT" or symbol != str(market.get("base"))+"-USDT" or
                     not re.fullmatch(r"[A-Z0-9]{1,24}-USDT", symbol)):
                 raise Unavailable("unverified_okx_usdt_market")
+            if symbol in pending or any(p["asset"] == event["id"] for p in pending.values()):
+                raise Unavailable("limit_pending")
             if symbol in positions or any(p["asset"] == event["id"] for p in positions.values()):
                 raise Unavailable("already_held")
+            if maker and (len(positions)+len(pending) >= 5 or cash < 100*(1+len(pending))):
+                raise Unavailable("portfolio_limit")
             if len(positions) >= 5 or cash < 100:
                 decision["capacityAtSkip"] = dict(slotsFull=len(positions) >= 5, cashBelowBudget=cash < 100,
                     cashUSDT=display(cash), openPositions=len(positions),
@@ -129,7 +138,7 @@ def advance(state, events, now, fetch=books, current=clock, series=None, *, cost
             spec, book = fetch(symbol)
             decision["entryBookReturned"] = True
             received = current()
-            probe = rehearse(symbol, spec, book, received, "100", FEE_BPS)
+            probe = rehearse(symbol, spec, book, received, "100", taker_bps)
             if probe["bookTimeMs"] < detected:
                 raise Unavailable("outside_entry_window")
             if chronological and probe["bookTimeMs"] < state.get("lastFillMs", 0):
@@ -143,6 +152,9 @@ def advance(state, events, now, fetch=books, current=clock, series=None, *, cost
                 buyFeeBase=probe["buyFeeBase"], sellFeeUSDT=probe["sellFeeQuote"])
             if received-detected > 15*MINUTE:
                 raise Unavailable("outside_entry_window")
+            if maker:
+                passive.place(state, decision, event, symbol, spec, book, received, cost_limit_bps)
+                continue
             if net < cost * Fraction("0.99"):
                 raise Unavailable("round_trip_cost_above_one_percent")
             if cost_limit_bps is not None and (cost-net)*10000 > cost*cost_limit_bps:
