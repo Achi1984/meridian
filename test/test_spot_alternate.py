@@ -110,3 +110,64 @@ class AlternateTests(unittest.TestCase):
                            {"contractRegistry":client.contract_cache})
         next_scan.get.assert_not_called()
         self.assertEqual(result["registry"]["error"], "RateLimited")
+
+    def test_independent_prices_are_reference_only(self):
+        from spot_alternate import secondary_report
+        from spot_discovery import CG
+        import copy
+        self.rows[0]["name"] = "Example"
+        before = copy.deepcopy(self.rows)
+        source = dict(id="abc-example", rank=23, name="Example", symbol="ABC", last_updated=self.stamp,
+                      quotes={"USD":dict(price=1.2, volume_24h=500, market_cap=12000)})
+        client = Mock(blocked={CG})
+        client.get.side_effect = [[source], TimeoutError()]
+        result = secondary_report(client, self.rows, {"staleAssets":["coin"]}, {})
+        self.assertEqual(result["coinpaprika"]["staleMatches"]["coin"]["priceUsd"], 1.2)
+        self.assertFalse(result["marks"])
+        self.assertEqual(self.rows, before)
+        self.assertEqual(result["registry"]["fallback"]["error"], "TimeoutError")
+
+    def test_reject_ambiguous_stale_or_illiquid_references(self):
+        from spot_independent import reference
+        self.rows[0]["name"] = "Example"
+        src = dict(id="abc-example", rank=23, name="Example", symbol="ABC", last_updated=self.stamp,
+                   quotes={"USD":dict(price=1.2, volume_24h=500, market_cap=12000)})
+        for case in ([src, dict(src, id="other", rank=24)], [dict(src, name="Other")],
+                     [dict(src, last_updated=iso(self.now-timedelta(hours=1)))],
+                     [dict(src, last_updated=iso(self.now+timedelta(minutes=5)))],
+                     [dict(src, quotes={"USD":dict(price=1, volume_24h=0, market_cap=3)})],
+                     [dict(src, rank=True)], [src, dict(src, id="other", symbol="xyz")]):
+            client = Mock()
+            client.get.return_value = case
+            self.assertFalse(reference(client, self.rows, ["coin"])["staleMatches"])
+        client.get.return_value = [src]
+        self.rows[0]["_ambiguousRankOrId"] = True
+        self.assertFalse(reference(client, self.rows, ["coin"])["staleMatches"])
+
+    def test_registry_fallback_requires_real_two_way_trades_and_reuses_only_identity(self):
+        from spot_alternate import secondary_report
+        from spot_discovery import CG
+        item = dict(gecko_id="coin", symbol="ABC", address="ethereum:"+self.token)
+        c = Mock(blocked={CG})
+        c.get.side_effect = [TimeoutError(), [item], [self.pair], {"data":self.trades}]
+        result = secondary_report(c, self.rows, {"staleAssets":["coin"]}, {})
+        self.assertEqual(result["marks"]["coin"]["identitySource"], "defillama")
+        self.assertNotIn("at", c.contract_cache)
+        self.assertNotIn("price", str(c.contract_cache))
+        second = Mock(blocked={CG})
+        second.get.side_effect = [TimeoutError(), [self.pair], {"data":self.trades[:1]}]
+        repeat = secondary_report(second, self.rows, {"staleAssets":["coin"]}, {},
+                                  {"contractRegistry":c.contract_cache})
+        self.assertEqual(second.get.call_count, 3)
+        self.assertFalse(repeat["marks"])
+
+    def test_conflicting_contracts_and_wrong_chain_are_rejected(self):
+        from spot_independent import contract_catalog
+        item = dict(gecko_id="coin", symbol="ABC", address="ethereum:"+self.token)
+        c = Mock()
+        for case in ([item, dict(item, gecko_id="another")],
+                     [item, dict(item, address="ethereum:"+self.pool)],
+                     [dict(item, address=self.token, chain="Base")],
+                     [dict(item, symbol="unknown")], [dict(item, gecko_id="other")]):
+            c.get.return_value = case
+            self.assertFalse(contract_catalog(c, self.rows, self.now)["contracts"])
