@@ -525,6 +525,10 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(coverage["pages"][0]["httpStatus"], 403)
 
 
+if __name__ == "__main__":
+    unittest.main()
+
+
 class FinalBoundaryTests(unittest.TestCase):
     def test_full_page_retry_only_when_complete_and_unique(self):
         for duplicate, missing in ((673, 752), (750, 903)):
@@ -558,7 +562,3 @@ class FinalBoundaryTests(unittest.TestCase):
                     self.assertEqual(len(assets), 1000 if mode == "fixed" else 999)
                     self.assertEqual(missing in {a["market_cap_rank"] for a in assets}, mode == "fixed")
                     self.assertEqual(bool(coverage["pages"][-1].get("refetched")), mode == "fixed")
-
-
-if __name__ == "__main__":
-    unittest.main()
