@@ -88,15 +88,23 @@ function inverseStress(snapshot,row,prior,at,reset){
       (r.buOrderId!=null&&r.buOrderId!==row.buOrderId)||
       (r.buOrderType!=null&&r.buOrderType!=='futures_lite'))||
       new Set(sources.map(r=>r.positionId).filter(Boolean)).size>1)return {points:[],result:null};
-  if(!current||reset||row.profitToken!==row.investmentToken||
+  // The BTC COIN-M app presents PnL in BTC. A missing wallet unit is
+  // a scenario assumption only. Never override an explicit different token.
+  const assumed=row.profitToken==null&&row.investmentToken==='BTC';
+  if(!current||reset||(!assumed&&row.profitToken!==row.investmentToken)||
      Math.abs(current.time-at)>60000)return {points:[],result:null};
-  const points=(prior?.points??[]).filter(p=>at-p.time<=3600000);
+  const points=(prior?.points??[]).filter(p=>at-p.time<=3600000&&p.assumed===assumed);
   if(at-points.at(-1)?.time>900000)points.length=0;
-  if(!points.length||at-points.at(-1).time>=60000)points.push({...current,time:at});
+  if(!points.length||at-points.at(-1).time>=60000)points.push({...current,time:at,assumed});
   else return {points,result:null};
   if(points.length>12)points.shift();
   const exposure=estimateFromSamples(points);
   if(!exposure)return {points,result:null};
+  if(assumed){
+    const ratio=Math.abs(exposure)/current.price/row.investmentAmount;
+    if(!Number.isFinite(ratio)||ratio<0.1||ratio>25||Math.abs(current.profit)>row.investmentAmount*2)
+      return {points,result:null};
+  }
   const side=exposure>0?'LONG':'SHORT';
   if([row.positionSide,row.manualTerms?.side,...sources.flatMap(r=>[r.positionSide,r.positionDirection])]
     .some(s=>s&&String(s).toUpperCase()!==side))return {points:[],result:null};
@@ -118,7 +126,7 @@ function trackLite(state,snapshot,report,rows){
      !Number.isSafeInteger(at)||!(at<=checked && checked-at<900000)||at<=old?.at)return;
   const before=new Map((old?.rows??[]).map(r=>[r.id,r]));
   const samples=[],summary={tracked:0,explicit:0,changed:0};
-  const stress={at,tested:[],warnings:[],reset:[]};
+  const stress={at,tested:[],warnings:[],reset:[],assumed:[]};
   let event=null;
   for(const [id,row] of rows){
     if(!row||!row.cateType||!row.investmentToken||row.liteConflict||row.termsConflict||
@@ -148,6 +156,7 @@ function trackLite(state,snapshot,report,rows){
       prior!=null&&margin!==(prior.margin??null));
     if(covered||invested||changed)stress.reset.push(id);
     if(!covered){
+      if(points.length&&row.profitToken==null)stress.assumed.push(id);
       if(result!=null)stress.tested.push(id);
       if(result===true)stress.warnings.push(id);
     }
@@ -158,6 +167,7 @@ function trackLite(state,snapshot,report,rows){
   if(rows.size&&report.coverageComplete===false){
     report.liteStress=stress;
     summary.nativeUnits=samples.filter(s=>rows.get(s.id).profitToken===s.token).length;
+    summary.assumedUnits=stress.assumed.length;
     summary.stressTested=stress.tested.length;
     summary.stressWarnings=stress.warnings.length;
     summary.stressSamples=Math.max(0,...samples.map(s=>s.points.length));

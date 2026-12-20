@@ -181,3 +181,11 @@ test('stress push excludes order data, survives gaps, rearms after a tested reco
   assert.equal(deliveryPlan({delivered:['bot:a']},{...monitor,
     liteStress:{at:now-900000,tested:['X'],warnings:['X']}},now).send,false);
 });
+
+test('stress push flags assumed unit without including the order identifier',async()=>{
+  const {client}=enrolledDevice(), sent=[];
+  await dispatchLiquidationPush(client,{...monitor,status:'PARTIAL',alerts:[],
+    liteStress:{at:now,tested:['private'],warnings:['private'],assumed:['private']}},
+    {now:()=>now,send:async(_,payload)=>sent.push(JSON.parse(payload))});
+  assert.deepEqual(sent.at(-1),{type:'lite-stress',assumed:true});
+});
