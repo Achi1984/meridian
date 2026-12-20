@@ -1,6 +1,6 @@
 {
   "startedAt": 1797012120369,
-  "asOf": 1797799959569,
+  "asOf": 1797799977149,
   "paperOnly": true,
   "initialCashUSDT": "1000",
   "slotsPerArm": 5,
@@ -45,28 +45,28 @@
       "marks": {
         "ARB-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797799959156,
-          "ageMs": 413,
+          "quoteAt": 1797799976706,
+          "ageMs": 443,
           "reason": null,
           "netUSDT": "98.176006677636"
         },
         "MORPHO-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797799959454,
-          "ageMs": 115,
+          "quoteAt": 1797799977004,
+          "ageMs": 145,
           "reason": null,
-          "netUSDT": "98.785107353"
+          "netUSDT": "98.785043481"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "-3.038124245364",
-      "liquidationEquityUSDT": "998.47136260550124",
+      "unrealizedUSDT": "-3.038188117364",
+      "liquidationEquityUSDT": "998.47129873350124",
       "closed": 38,
       "open": 2,
-      "netUSDT": "-1.52863739449876",
+      "netUSDT": "-1.52870126649876",
       "bestAsset": "lighter",
-      "netExBestAssetUSDT": "-12.31186702829876",
+      "netExBestAssetUSDT": "-12.31193090029876",
       "observedMaxDrawdownUSDT": "32.4636376913586",
       "missingValuations": 2
     },
@@ -76,28 +76,28 @@
       "marks": {
         "ARB-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797799959156,
-          "ageMs": 413,
+          "quoteAt": 1797799976706,
+          "ageMs": 443,
           "reason": null,
           "netUSDT": "98.176006677636"
         },
         "MORPHO-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797799959454,
-          "ageMs": 115,
+          "quoteAt": 1797799977004,
+          "ageMs": 145,
           "reason": null,
-          "netUSDT": "98.785107353"
+          "netUSDT": "98.785043481"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "-3.038124245364",
-      "liquidationEquityUSDT": "991.16768948646634",
+      "unrealizedUSDT": "-3.038188117364",
+      "liquidationEquityUSDT": "991.16762561446634",
       "closed": 38,
       "open": 2,
-      "netUSDT": "-8.83231051353366",
+      "netUSDT": "-8.83237438553366",
       "bestAsset": "lighter",
-      "netExBestAssetUSDT": "-17.47109329433366",
+      "netExBestAssetUSDT": "-17.47115716633366",
       "observedMaxDrawdownUSDT": "35.39583644047286",
       "missingValuations": 3
     }
@@ -399,5 +399,5 @@
       "already_held": 2
     }
   },
-  "sourceRevision": "5d6bfaf252a1f6f79272c161dd16f333f398b19a"
+  "sourceRevision": "f8962f9729fdd9038630e13c14b2adc9cae2cc39"
 }
