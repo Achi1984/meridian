@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {scalperSnapshot,scalperHealth,scalperGapLabel} from '../v11/scalper-cards.js';
+import {mountScalpers,scalperSnapshot,scalperHealth,scalperGapLabel} from '../v11/scalper-cards.js';
 
 function sample(){
   return {mode:'paper',asof:1800000000,gaps:2,bots:['S3','S1','S2'].map(id=>({
@@ -52,4 +52,67 @@ test('the shared cumulative gap count is independent of current worker health',(
   assert.equal(scalperHealth(v,false,v.asof*1000),'Aktuell');
   assert.equal(scalperGapLabel(v.gaps),'10 Datenlücken insgesamt · alle 3 Scalper');
   assert.match(scalperGapLabel(1),/^1 Datenlücke /);
+});
+
+function extended(){
+  const asof=Math.floor(Date.now()/1000);
+  return {...sample(),asof,gapStats:{last:asof-20,events24h:1,missed24h:5,missed:13,max:8},
+    sentinel:{version:1,mode:'paper',start:asof-500,asof,state:'Offen',window:301,gaps:0,
+      signals:2,approved:1,rejected:1,vetoes:1,trades:0,wins:0,net:1.75,equity:1001.75,
+      open:{symbol:'BTC',side:'long',entry:80000,ts:asof-1},
+      recent:[{ts:asof-1,symbol:'BTC',side:'long',score:93,decision:'Freigabe',reason:'Risiko geprüft'},
+        {ts:asof-25,symbol:'SOL',side:'short',score:89,decision:'Veto',reason:'Buchtiefe'}],
+      shadow:{net:-7.1,trades:1,wins:0,open:0,skipped:0}}};
+}
+
+test('Sentinel and virtual trades stay outside the three account totals',()=>{
+  const v=scalperSnapshot(extended());
+  assert.equal(v.open,0);assert.equal(v.net,0);assert.equal(v.sentinel.net,1.75);
+  assert.equal(v.sentinel.shadow.net,-7.1);assert.equal(v.gapStats.events24h,1);
+  assert.equal(scalperSnapshot(sample()).invalidSentinel,false);
+});
+
+test('bad optional diagnostics are isolated from the main balances',()=>{
+  for(const change of [s=>s.mode='live',s=>s.start=null,s=>s.asof--,s=>s.net=0,s=>s.shadow=null,
+    s=>s.recent[0].reason='<script>',s=>s.recent[1].symbol='BAD',s=>s.recent[0].score=101,
+    s=>s.open.entry=0,s=>s.approved++,s=>s.recent[0]=null]){
+    const d=extended();change(d.sentinel);d.gapStats.max=100;
+    const v=scalperSnapshot(d);
+    assert.equal(v.sentinel,null);assert.equal(v.invalidSentinel,true);
+    assert.equal(v.gapStats,null);assert.equal(v.bots.length,3);
+  }
+});
+
+test('the panel clears risk decisions after data stops, failed reads or legacy responses',async t=>{
+  let refresh,source=extended();
+  class Element {
+    children=[];style={};classList={toggle(){}};isConnected=true;
+    append(...nodes){this.children.push(...nodes)}
+    replaceChildren(...nodes){this.children=nodes}
+    set textContent(value){this.replaceChildren(value)}
+    get textContent(){return this.hidden?'':this.children.map(n=>n.textContent??n).join('')}
+    get childElementCount(){return this.children.filter(n=>n instanceof Element).length}
+    attachShadow(){return this.shadowRoot=new Element()}
+    setAttribute(){} remove(){}
+    addEventListener(name,fn){if(name==='click')refresh=fn}
+  }
+  const doc=globalThis.document,container=new Element();
+  globalThis.document={createElement:()=>new Element(),createElementNS:()=>new Element(),
+    addEventListener(){},removeEventListener(){}};
+  t.after(()=>{if(doc===undefined)delete globalThis.document;else globalThis.document=doc});
+  const destroy=mountScalpers(container,async()=>source);
+  try{
+    await new Promise(resolve=>setImmediate(resolve));
+    const section=container.children[0].shadowRoot.children[1];
+    for(const text of ['Meridian Sentinel','1.001,75','Freigabe · Risiko geprüft','Veto · Buchtiefe',
+      '−7,10 USDT','BTC LONG','24 h · 1 Lücke · 5 s'])assert.ok(section.textContent.includes(text),text);
+    source=null;await refresh();
+    assert.doesNotMatch(section.textContent,/Freigabe|freigegeben/);
+    source={...extended(),error:'Data unavailable'};await refresh();
+    assert.match(section.textContent,/Keine aktuelle Entscheidung/);
+    assert.doesNotMatch(section.textContent,/Freigabe|freigegeben/);
+    source={...sample(),asof:source.asof};await refresh();
+    assert.doesNotMatch(section.textContent,/Sentinel|24 h/);
+    assert.match(section.textContent,/Orderflow/);
+  }finally{destroy()}
 });
