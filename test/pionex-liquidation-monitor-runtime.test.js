@@ -192,9 +192,9 @@ function litePoll(state,n,fields={},complete=true,assessedKeys=[]){
   const at=Date.parse(first)+60000*n, iso=new Date(at).toISOString();
   const list=fields===null?[]:[{buOrderType:'futures_lite',buOrderId:'X',cateType:'inverse',
     investmentAmount:'2',investmentToken:'BTC',dynamicMarginToken:'BTC',...fields}];
-  return mergePionexAccountState(state,{attemptAt:iso,status:'OK',snapshot:{walletObservedAt:at,
+  return mergePionexAccountState(state,{attemptAt:iso,status:'OK',snapshot:{updatedAt:iso,walletObservedAt:at,
     walletStatus:'OK',walletBotRisk:{supportedScope:{identityComplete:true}},
-    wallet:{botPaginationComplete:complete,botScopeCategoriesVerified:true,
+    wallet:{prices:{BTC:{priceInUsd:fields?.px??null}},botPaginationComplete:complete,botScopeCategoriesVerified:true,
       botEntries:normalizeWalletBotEntries([{type:'TRADING_BOT',list}])}},
     liquidationMonitor:{checkedAt:iso,status:'PARTIAL',alerts:[],assessedKeys,coverageComplete:false}});
 }
@@ -238,4 +238,27 @@ test('older references cannot be restored after margin moves or conflicts',async
   next.wallet.botEntries[0].liteConflict=true;
   carryMultiConfirmations(old,next);
   assert.equal(next.wallet.botEntries[0].manualTerms.reference,undefined);
+});
+
+test('inverse stress is independent from exchange coverage and restarts on a margin change',()=>{
+  function run(sign,amount,extra={}){
+    let state={};
+    for(const [i,px] of [100,102,99,100].entries()){
+      state=litePoll(state,i,{px,profitToken:'BTC',profit:sign*1000*(1/100-1/px),
+        investmentAmount:amount,dynamicMargin:1,...extra});
+    }
+    return state;
+  }
+  const state=run(1,1),monitor=state.pionexLiquidationMonitor;
+  assert.deepEqual(monitor.liteStress.warnings,['X']);
+  assert.deepEqual(monitor.alerts,[]);
+  assert.equal(monitor.coverageComplete,false);
+  assert.deepEqual(run(-1,1).pionexLiquidationMonitor.liteStress.warnings,[]);
+  assert.deepEqual(run(-1,0.8).pionexLiquidationMonitor.liteStress.warnings,['X']);
+  for(const extra of [{profitToken:'USD'},{profitToken:null},{positionSide:'SHORT'},{status:'closed'},{buOrderData:{positionSide:'SHORT'}}])
+    assert.deepEqual(run(1,1,extra).pionexLiquidationMonitor.liteStress.tested,[]);
+  const next=litePoll(state,4,{px:101,investmentAmount:1,dynamicMargin:2,profitToken:'BTC',profit:0});
+  assert.deepEqual(next.pionexLiquidationMonitor.liteStress.reset,['X']);
+  assert.equal(next.pionexLiquidationMonitor.liteTracking.stressSamples,0);
+  assert.deepEqual(next.pionexLiquidationMonitor.liteStress.tested,[]);
 });

@@ -167,3 +167,17 @@ test('margin notices deduplicate independently of a breach and ongoing gap',asyn
   assert.deepEqual(sent.map(x=>x.type),['liquidation-risk','coverage-missing','lite-change','lite-change']);
   assert.deepEqual(sent[2],{type:'lite-change',kind:'margin'});
 });
+
+test('stress push excludes order data, survives gaps, rearms after a tested recovery',async()=>{
+  const {client}=enrolledDevice(), sent=[];
+  for(const i of [0,1,2,3,4]){
+    const time=now+i*60000;
+    await dispatchLiquidationPush(client,{...monitor,status:'ALERT_PARTIAL',
+      liteStress:{at:time,tested:i===1?[]:['X'],warnings:i===3?[]:['X']},checkedAt:new Date(time).toISOString()},
+      {now:()=>time,send:async(_,payload)=>sent.push(JSON.parse(payload))});
+  }
+  assert.deepEqual(sent.map(x=>x.type),['liquidation-risk','coverage-missing','lite-stress','lite-stress']);
+  assert.deepEqual(sent[2],{type:'lite-stress'});
+  assert.equal(deliveryPlan({delivered:['bot:a']},{...monitor,
+    liteStress:{at:now-900000,tested:['X'],warnings:['X']}},now).send,false);
+});

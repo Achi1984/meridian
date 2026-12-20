@@ -132,6 +132,17 @@ export function deliveryPlan(device, monitor, time=Date.parse(monitor.checkedAt)
     assessed.add(id);
     if(row.distancePct<10)active.add(id);
   }
+  const stress=monitor.liteStress;
+  if(monitor.coverageComplete===false&&['PARTIAL','ALERT_PARTIAL'].includes(monitor.status)&&
+      Number.isSafeInteger(stress?.at)&&stress.at<=time&&time-stress.at<900000&&
+      Array.isArray(stress.tested)&&Array.isArray(stress.warnings)){
+    if(Array.isArray(stress.reset))for(const id of stress.reset)assessed.add('stress:'+id);
+    for(const id of stress.tested){
+      if(typeof id!=='string'||!id)continue;
+      assessed.add('stress:'+id);
+      if(stress.warnings.includes(id))active.add('stress:'+id);
+    }
+  }
   const change=monitor.liteChange;
   if(Number.isSafeInteger(change?.at)&&['margin','investment'].includes(change.kind)&&
      change.at<=time&&time-change.at<900000&&monitor.coverageComplete===false)
@@ -219,6 +230,15 @@ async function deliverDevice(pool, key, monitor, keys, send, now) {
             TTL:900,urgency:'high',topic:'meridian-coverage',timeout:5000
           });
           plan.delivered.add('coverage:missing');
+        }
+        const pendingStress=[...plan.active].filter(k=>k.startsWith('stress:')&&!plan.delivered.has(k));
+        if(pendingStress.length){
+          await send(subscription,JSON.stringify({type:'lite-stress'}),{
+            vapidDetails:{subject:SUBJECT,publicKey:keys.publicKey,privateKey:keys.privateKey},
+            TTL:Math.ceil((monitor.liteStress.at+900000-checkTime)/1000),
+            urgency:'high',topic:'meridian-stress',timeout:5000
+          });
+          for(const k of pendingStress)plan.delivered.add(k);
         }
         const changeId='lite:'+monitor.liteChange?.at;
         if(plan.active.has(changeId)&&!plan.delivered.has(changeId)){

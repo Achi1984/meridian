@@ -119,6 +119,12 @@ export function liquidationNotice(monitor, now) {
       ' Wien · USDT-M statt COIN-M · Referenz '+price.format(ref.referencePrice)+' USDT · Abstand '+gap+
       (Number.isFinite(ref.distancePct)&&ref.distancePct<10?' · Warnschwelle unterschritten.':'.');
   }
+  const stress=monitor.liteStress;
+  if(usable&&!complete&&Number.isSafeInteger(stress?.at)&&stress.at<=at&&now-stress.at<900000&&
+     Array.isArray(stress.warnings)&&stress.warnings.length){
+    result.detail+=' Futures Lite · Modellwarnung: 10 % Gegenbewegung könnten den Einsatz aufbrauchen. Liquidationspreis in Pionex prüfen.';
+    result.expiresAt=Math.min(result.expiresAt,stress.at+900000);
+  }
   const change=monitor.liteChange;
   if(usable&&!complete&&Number.isSafeInteger(change?.at)&&change.at<=at&&now-change.at<900000){
     result.detail+=' Futures Lite · '+(change.kind==='margin'?'Dynamische Margin':'Einsatz')+
