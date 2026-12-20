@@ -5,6 +5,7 @@ import logging
 from pathlib import Path
 
 from comparison import Trial
+from challenger import Challenger
 from runner import save
 
 
@@ -14,6 +15,8 @@ class Forward:
     def __init__(self, path):
         self.path = Path(path) / "comparison-v1.json"
         self.trials = [Trial(False), Trial(True)]
+        self.candidate = Challenger()
+        self.candidate_error = None
         self.start = None
         self.error = None
         self.last = None
@@ -25,6 +28,8 @@ class Forward:
             "start": self.start,
             "observed": self.last,
             "error": self.error,
+            "candidate": None if self.candidate_error else self.candidate.snapshot(),
+            "candidate_error": self.candidate_error,
             "runs": [
                 {
                     "filtered": t.filtered,
@@ -60,6 +65,13 @@ class Forward:
             for trial in self.trials:
                 trial.step(group, cache)
                 del trial.arena.log[:-20]
+            if not self.candidate_error:
+                try:
+                    self.candidate.step(group, cache)
+                    del self.candidate.arena.log[:-20]
+                except Exception as exc:
+                    self.candidate_error = type(exc).__name__
+                    logging.error("challenger halted: %s", self.candidate_error)
             if first or self.last // 60 != self.saved // 60:
                 save(self.path, self.summary())
                 self.saved = self.last

@@ -96,3 +96,51 @@ benötigt neue Bücher nach Übergabe der letzten gültigen Gruppe. Nach Lücken
 beginnt der Vorlauf neu. Die Statistik zählt bis zur letzten verarbeiteten
 Sekunde einschließlich Neustartlücken. Eine laufende Unterbrechung wird erst
 bei Wiederaufnahme messbar. /status.json bleibt intern.
+
+### Originaltrades und Kandidat risk-confirm-v2
+
+Im Worker liest `python -B attribution.py /data/scalper-v1/ledger.sqlite`
+die gebuchten Abschlüsse im konsistenten Nur-Lese-Snapshot. Die Einzelzeilen
+enthalten Zeit, Bot, Richtung, Kosten, erstes Veto und zusätzlich die
+Scout-Bestätigung zum ursprünglichen Signal. Nach Ablauf des 24h-Buchfensters
+bleiben die betreffenden Ergebnisse unbekannt. Das ist eine Filteranalyse,
+keine Simulation eines Sentinel-Gesamtkontos. Vollständige Berichte nur
+privat auf dem Volume ablegen, nie in Git oder öffentlichen Logs.
+
+Der prospektive Test in comparison-v1.json führt drei weitere isolierte
+Konten im Feld candidate. Zweifache Risikoprüfung bei Signal und Ausführung.
+S1 und S3 benötigen zusätzlich eine 60s-Bewegung mindestens in Höhe der
+geschätzten Hin- und Rückkosten sowie eine gleichgerichtete 10s-Bewegung.
+S2 bleibt eine Umkehrstrategie. Die ursprüngliche Symbolpriorität bleibt
+erhalten. Kein Nachrücken bei einem Veto. gateBlocks zählt nur zusätzliche
+Sperren, rejected enthält auch verworfene Ausführungen. bookedCosts erfasst
+gebuchte Fills. Equity bewertet inklusive geschätzter Schließungskosten.
+Ein Vergleich ist nur bei gleichem asof und ohne Auswertungsfehler zulässig.
+Der Test startet wie die beiden Kontrollen bei jedem Worker-Neustart neu.
+
+### Privater Lesecheck für Meridian 11
+
+In der autorisierten Northflank-Sitzung des Gateway-Dienstes achi-meridian
+im App-Verzeichnis ausführen. Die Anmeldung bleibt im Gateway-Prozess.
+Es werden weder Passwort noch Portfolio-Inhalte ausgegeben. Kein neuer
+Endpunkt und kein Ersatz für die visuelle Browserprüfung.
+
+```sh
+node --input-type=module -e '
+import {scalperSnapshot} from "./v11/scalper-cards.js";
+const base="http://127.0.0.1:"+Number(process.env.PORT||10000)+"/api/private/";
+const get=(path,auth)=>fetch(base+path,{redirect:"error",signal:AbortSignal.timeout(8000),
+ headers:auth?{authorization:"Bearer "+process.env.MERIDIAN_READ_TOKEN.trim()}:{}});
+const lock=await get("scalpers",false);
+await lock.body?.cancel();
+if(lock.status!==401||!process.env.MERIDIAN_READ_TOKEN?.trim())throw Error("Read check unavailable");
+const login=await get("portfolio-history?range=1w",true);
+await login.body?.cancel();
+if(!login.ok)throw Error("Login failed");
+const r=await get("scalpers",true);
+if(!r.ok)throw Error("Scalpers unavailable");
+const v=scalperSnapshot(await r.json());
+if(!v.sentinel||!v.gapStats||v.halted||v.sentinel.state==="Datenstopp"||
+ Math.abs(Date.now()/1000-v.asof)>30)throw Error("Incomplete or stale");
+console.log(v.asof,v.bots.map(b=>[b.id,b.state,b.trades]),v.open,v.net,v.sentinel.state,v.gapStats.events24h)'
+```
