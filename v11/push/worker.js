@@ -13,10 +13,17 @@ self.addEventListener('push', event => {
       ' · Liquidationskurs ' + number(alert.liquidationPrice);
     if (alert.count > 1) body += ' · Weitere neue Warnungen: ' + (alert.count - 1);
   }
+  const comparison=alert?.type==='manual-reference';
+  if(comparison){
+    title='Meridian · Manueller Preisvergleich';
+    body=alert.symbol+' '+alert.direction+' · USDT-M statt COIN-M · '+
+      (alert.expiresAt>Date.now()?'unter 10 % Abstand zur manuellen Referenz.':'Referenz abgelaufen.')+
+      ' Liquidationspreis in Pionex prüfen.';
+  }
   event.waitUntil(self.registration.showNotification(title, {
     body,
     icon: '../../icon-192.png',
-    tag: 'meridian-liquidation-risk'
+    tag: comparison?'meridian-reference':'meridian-liquidation-risk'
   }));
 });
 

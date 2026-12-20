@@ -124,3 +124,29 @@ test('Lite fallback uses complete running list, verifies identity and never prin
     if(mode==='valid')assert.equal(s.liteSources.matched,1);
   }
 });
+
+test('private reference is bound to the confirmed order and investment, expires, never grants coverage',async()=>{
+  const {compareMultiReferences,confirmMultiTerms,carryMultiConfirmations}=await import('../pionex-multi-confirmation.js');
+  const at=Date.parse(first);
+  const position={buOrderType:'futures_lite',buOrderId:'test',investmentToken:'ETH',cateType:'inverse',investmentAmount:2};
+  const snapshot={updatedAt:first,walletObservedAt:at,walletStatus:'OK',walletBotRisk:{supportedScope:{identityComplete:true}},
+    wallet:{botPaginationComplete:true,botScopeCategoriesVerified:true,botEntries:[position]}};
+  const report={checkedAt:first,coverageComplete:false,liteCoverage:{total:1,checked:0}};
+  const entry={id:'test',coin:'ETH',side:'LONG',leverage:3,previous:null,reference:{investment:2,price:91,observedAt:at}};
+  const state={privateRevision:1,pionexAccount:snapshot,pionexAccountSync:{status:'OK'}};
+  const save=reference=>confirmMultiTerms(state,{entries:[{...entry,reference}],snapshotAt:first},at);
+  for(const patch of [{price:-1},{investment:1},{observedAt:at+1},{observedAt:at-3600000}])
+    assert.equal(save({...entry.reference,...patch}).status,409);
+  assert.equal(save(entry.reference).status,200);
+  const marks=new Map([['ETH_USDT_PERP',100]]);
+  assert.equal(compareMultiReferences(snapshot,report,marks)[0].distancePct,9);
+  assert.equal(compareMultiReferences(snapshot,report,new Map())[0].distancePct,null);
+  assert.equal(report.coverageComplete,false);
+  const other=structuredClone(snapshot);
+  other.wallet.botEntries[0].investmentAmount=3;
+  delete other.wallet.botEntries[0].manualTerms;
+  carryMultiConfirmations(snapshot,other);
+  assert.equal(other.wallet.botEntries[0].manualTerms.reference,undefined);
+  snapshot.walletObservedAt=Date.parse(third);
+  assert.deepEqual(compareMultiReferences(snapshot,{...report,checkedAt:third},marks),[]);
+});

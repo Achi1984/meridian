@@ -186,7 +186,16 @@ function mountAccountPanels(doc,root,access,now,refresh){
       }
       side.setAttribute('aria-label','Richtung '+row.asset);
       lever.type='number';lever.step='any';lever.placeholder='Hebel';lever.setAttribute('aria-label','Hebel '+row.asset);
-      line.append(side,lever);box.append(line);fields.push({row,side,lever});
+      line.append(side,lever);
+      const ref=el('input'),observed=el('input');
+      if(row.inverse){
+        ref.type='number';ref.step='any';ref.min='0';ref.placeholder='Preis in USDT';
+        observed.type='datetime-local';
+        const label=el('label','Optionaler Liq.-Referenzpreis '),stamp=el('label','Ablesezeit (Gerätezeit) ');
+        label.append(ref);stamp.append(observed);line.append(label,stamp);
+        line.append(el('small','Ab dem nächsten Abruf im gemeinsamen Depot. Vergleich mit USDT-M statt COIN-M, 60 Min. ab Ablesung. Unter 10 % bei aktivem Push. Bei Marginänderung neu bestätigen. Leer speichern entfernt die Referenz.'));
+      }
+      box.append(line);fields.push({row,side,lever,ref,observed});
     }
     const keyLabel=el('label','Meridian-Schreibschlüssel '),key=el('input');
     key.type='password';key.autocomplete='off';key.required=true;keyLabel.append(key);
@@ -210,9 +219,16 @@ function mountAccountPanels(doc,root,access,now,refresh){
     box.onsubmit=async event=>{
       event.preventDefault();
       if(saveRequest||!access.isUnlocked())return;
-      const entries=fields.filter(f=>f.side.value).map(({row,side,lever})=>({
+      if(fields.some(f=>f.ref.value && (!f.observed.value||!f.side.value||!(f.ref.valueAsNumber>0)))){
+        saveStatus.textContent='Richtung, positiven Referenzpreis und Ablesezeit prüfen.';return;
+      }
+      const entries=fields.filter(f=>f.side.value).map(({row,side,lever,ref,observed})=>({
+        ...(ref.value?{reference:{price:ref.valueAsNumber,investment:row.investment,observedAt:new Date(observed.value).getTime()}}:{}),
         id:row.id,coin:row.coin,side:side.value,leverage:lever.valueAsNumber,previous:row.manualTerms?.confirmedAt??null
       }));
+      if(entries.some(e=>e.reference && !(e.reference.observedAt<=now() && now()-e.reference.observedAt<3600000))){
+        saveStatus.textContent='Ablesung muss innerhalb der letzten 60 Minuten liegen.';return;
+      }
       if(!entries.length||entries.some(e=>!Number.isFinite(e.leverage)||e.leverage<=0)){
         saveStatus.textContent='Für jede gewählte Position einen positiven Hebel eintragen.';return;
       }
@@ -322,7 +338,7 @@ function mountAccountPanels(doc,root,access,now,refresh){
         }
       }
       if(multi.positions.length){
-        const edit=el('button','Richtung und Hebel bestätigen');edit.type='button';
+        const edit=el('button','Richtung und Hebel bestätigen · Referenzpreis');edit.type='button';
         edit.onclick=()=>editTerms(multi.positions,a.updatedAt);positions.append(edit);
       }
       const quantity=new Intl.NumberFormat('de-AT',{maximumSignificantDigits:8});

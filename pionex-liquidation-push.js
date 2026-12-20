@@ -110,14 +110,29 @@ export async function liquidationPushRoute(req, pathname, pool, readJsonBody) {
   }
 }
 
-export function deliveryPlan(device, monitor) {
+function referenceKey(row){return 'reference:'+row.id+':'+(row.confirmedAt??row.expiresAt);}
+
+function comparisons(monitor,time){
+  if(!Array.isArray(monitor.references))return [];
+  return monitor.references.filter(r=>r?.kind==='reference' && typeof r.id==='string' &&
+    Number.isFinite(r.distancePct) && Number.isFinite(r.expiresAt) && r.expiresAt>time);
+}
+
+export function deliveryPlan(device, monitor, time=Date.parse(monitor.checkedAt)) {
   const active = new Set(monitor.alerts.filter(alert => typeof alert.id === 'string' &&
     ['bot', 'position'].includes(alert.kind) && Number.isFinite(alert.distancePct) &&
     alert.distancePct < 10).map(alert => alert.kind + ':' + alert.id));
   const delivered = new Set(device.delivered || []);
   // A missing/unpriced row in a partial poll does not resolve an earlier alert.
   const assessed = new Set(monitor.assessedKeys || []);
+  for(const row of comparisons(monitor,time)){
+    const id=referenceKey(row);
+    assessed.add(id);
+    if(row.distancePct<10)active.add(id);
+  }
   for (const id of delivered) {
+    if(id.startsWith('reference:') && Array.isArray(monitor.references) &&
+        !monitor.references.some(r=>r.expiresAt>time&&referenceKey(r)===id))delivered.delete(id);
     if (!active.has(id) && (monitor.coverageComplete || assessed.has(id))) delivered.delete(id);
   }
   return {send: [...active].some(id => !delivered.has(id)), delivered, active};
@@ -131,7 +146,8 @@ async function deliverDevice(pool, key, monitor, keys, send, now) {
     const device = rows[0]?.value;
     if (!device || Date.parse(monitor.checkedAt) <= (device.lastCheck || 0)) return;
     if (now() - Date.parse(monitor.checkedAt) > MAX_AGE_MS) return;
-    const plan = deliveryPlan(device, monitor);
+    const checkTime=now();
+    const plan = deliveryPlan(device, monitor,checkTime);
     if (plan.send) {
       const subscription = normalizeSubscription(device.subscription);
       if (!subscription) throw Error('push_subscription_invalid');
@@ -140,14 +156,22 @@ async function deliverDevice(pool, key, monitor, keys, send, now) {
           const id = alert.kind + ':' + alert.id;
           return plan.active.has(id) && !plan.delivered.has(id);
         }).sort((a, b) => a.distancePct - b.distancePct);
-        const {symbol, direction, markPrice, liquidationPrice, distancePct} = newlyTriggered[0];
-        const payload = {type: 'liquidation-risk', symbol, direction, markPrice, liquidationPrice,
+        // Confirmed alerts always take priority. Never mark an unsent comparison as delivered.
+        const refs=comparisons(monitor,checkTime).filter(r=>r.distancePct<10&&!plan.delivered.has(referenceKey(r)))
+          .sort((a,b)=>a.distancePct-b.distancePct);
+        const first=newlyTriggered[0]??refs[0];
+        const comparison=first.kind==='reference';
+        const {symbol, direction, markPrice, liquidationPrice, distancePct} = first;
+        const payload = comparison?{type:'manual-reference',symbol,direction,distancePct,
+          referencePrice:first.referencePrice,expiresAt:first.expiresAt}:{type: 'liquidation-risk', symbol, direction, markPrice, liquidationPrice,
           distancePct, thresholdPct: monitor.thresholdPct ?? 10, count: newlyTriggered.length};
         await send(subscription, JSON.stringify(payload), {
           vapidDetails: {subject: SUBJECT, publicKey: keys.publicKey, privateKey: keys.privateKey},
-          TTL: 900, urgency: 'high', topic: 'meridian-liquidation', timeout: 5000
+          TTL: comparison?Math.min(900,Math.floor((first.expiresAt-checkTime)/1000)):900,
+          urgency: 'high', topic: comparison?'meridian-reference':'meridian-liquidation', timeout: 5000
         });
-        for (const id of plan.active) plan.delivered.add(id);
+        if(comparison)plan.delivered.add(referenceKey(first));
+        else for (const id of plan.active) if(!id.startsWith('reference:'))plan.delivered.add(id);
       } catch (error) {
         if ([404, 410].includes(error.statusCode)) {
           await db.query('DELETE FROM meridian_state WHERE key=$1', [key]);

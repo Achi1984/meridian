@@ -1,6 +1,6 @@
 import {dispatchLiquidationPush} from './pionex-liquidation-push.js';
 import {assessPionexLiquidation} from './pionex-liquidation-risk.js';
-import {syncMultiConfirmations} from './pionex-multi-confirmation.js';
+import {syncMultiConfirmations,compareMultiReferences} from './pionex-multi-confirmation.js';
 import {dispatchAssetWatchMirror} from './asset-watch-runtime-dispatch.js';
 import pg from 'pg';
 import {pionexReadGet} from './pionex-read-client.js';
@@ -244,7 +244,7 @@ function multiPositionTerms(row,detail){
       if(multiplier.test(token))addLeverage(token.slice(0,-1));
     }
   }
-  return {positionSide:sides.size===1?[...sides][0]:null,leverage:leverages.size===1?[...leverages][0]:null};
+  return {...(sides.size>1||leverages.size>1?{termsConflict:true}:{}),positionSide:sides.size===1?[...sides][0]:null,leverage:leverages.size===1?[...leverages][0]:null};
 }
 const liteKeys=['status','positionId','symbol','contractSymbol','positionSide','positionDirection',
   'liquidationPrice','markPrice','markPriceUpdateTime'];
@@ -681,9 +681,9 @@ export async function runPionexAccountReadOnce({
       return {ok:false,reason:'missing_credentials'};
     }
     const snapshot=await fetchPionexReadSnapshot({apiKey:creds.apiKey,apiSecret:creds.apiSecret,fetchImpl,now});
-    let liquidationMonitor;
+    let liquidationMonitor,referenceMarks;
     try {
-      liquidationMonitor=await assessPionexLiquidation(snapshot,{fetchImpl,now});
+      liquidationMonitor=await assessPionexLiquidation(snapshot,{fetchImpl,now,onMarks:marks=>{referenceMarks=marks;}});
     } catch {
       // A failure in the risk check must not suppress the successful portfolio refresh.
       liquidationMonitor=unavailableLiquidationCheck(new Date(now()).toISOString());
@@ -693,7 +693,14 @@ export async function runPionexAccountReadOnce({
       const next=mergePionexAccountState(current,{
         snapshot,liquidationMonitor,status:'OK',attemptAt:at,successAt:at,configured:true
       });
-      if (next.pionexLiquidationMonitor.attemptAt===at) committedMonitor=next.pionexLiquidationMonitor;
+      if (next.pionexLiquidationMonitor.attemptAt===at){
+        committedMonitor=next.pionexLiquidationMonitor;
+        if(liquidationMonitor.status!=='UNAVAILABLE'){
+          const references=compareMultiReferences(snapshot,liquidationMonitor,referenceMarks);
+          committedMonitor.references=references;
+          liquidationMonitor.references=references;
+        }
+      }
       return next;
     });
     if (applied && committedMonitor && committedMonitor.status!=='UNAVAILABLE') {
