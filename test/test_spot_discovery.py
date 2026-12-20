@@ -446,6 +446,70 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(found["coin-1"]["market"]["quote"], "USDT")
         self.assertEqual(intervals(Fake(), [row(1), row(2)], NOW), {})
 
+    def test_provider_underscore_and_displaced_boundary(self):
+        data = pages()
+        data[2][197]["id"] = "ubs_umint_eth"
+        class Displaced(Pages):
+            calls = 0
+
+            def get(self, root, path, params=None):
+                values = super().get(root, path, params)
+                if params["page"] == 4:
+                    self.calls += 1
+                    if self.calls == 1:
+                        values[-2]["market_cap_rank"] = 1001
+                return values
+        client = Displaced(data)
+        rows, cov = collect(client, NOW)
+        self.assertEqual(client.calls, 2)
+        self.assertEqual(rows[697]["id"], "ubs_umint_eth")
+        self.assertEqual(cov["rankCoverage"]["status"], "complete")
+        self.assertTrue(cov["pages"][-1]["refetched"])
+        data[2][197]["id"] = "../invalid"
+        rows, cov = collect(Pages(data), NOW)
+        self.assertEqual(cov["uniqueAssets"], 999)
+        self.assertEqual(cov["rankCoverage"]["status"], "partial")
+
+    def test_stale_batch_requires_unique_matching_fresh_quote(self):
+        class Refresh(Pages):
+            def get(self, root, path, params=None):
+                if "ids" not in params:
+                    return super().get(root, path, params)
+                self.request = params["ids"]
+                return [dict(row(1), current_price=11), dict(row(2), symbol="wrong"),
+                        dict(row(3), market_cap_rank=4), row(4, NOW + timedelta(seconds=1)),
+                        row(5), row(5), row(7, NOW - timedelta(hours=2))]
+
+        data = pages()
+        for item in data[0][:7]:
+            item["last_updated"] = iso(NOW - timedelta(hours=1))
+        client = Refresh(data)
+        rows, cov = collect(client, NOW)
+        self.assertEqual(client.request, ",".join("coin-" + str(i) for i in range(1, 8)))
+        self.assertEqual(rows[0]["current_price"], 11)
+        self.assertEqual(cov["staleAssets"], ["coin-" + str(i) for i in range(2, 8)])
+        self.assertEqual(cov["status"], "partial")
+        self.assertEqual(cov["rankCoverage"]["status"], "complete")
+
+    def test_stale_refresh_preserves_rank_clock_and_fails_closed(self):
+        data = pages()
+        data[2][197]["last_updated"] = iso(NOW - timedelta(hours=2))
+        for response, status in (([row(698)], "complete"), (None, "partial"),
+                                 (RateLimited("blocked"), "partial")):
+            class Refresh(Pages):
+                def get(self, root, path, params=None):
+                    if "ids" not in params:
+                        return super().get(root, path, params)
+                    if isinstance(response, Exception):
+                        raise response
+                    return response
+            rows, cov = collect(Refresh(data), NOW)
+            self.assertEqual(cov["status"], status)
+            self.assertEqual(rows[697]["_pageObservedAt"], iso(NOW))
+            report, _ = build(rows, cov, {}, None, NOW)
+            self.assertEqual(report["coverage"]["priceFreshness"]["current"],
+                             1000 if status == "complete" else 999)
+
     def test_rate_limit_stops_further_provider_requests(self):
         error = HTTPError(CG, 429, "rate limited", {}, None)
         with patch("spot_discovery.urlopen", side_effect=error) as request, patch("spot_discovery.time.sleep"):
