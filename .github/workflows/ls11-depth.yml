@@ -6,10 +6,21 @@ permissions:
   contents: read
 jobs:
   sample:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0,1,2,3]
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: python3 scripts/ls11/probe.py
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: snapshot
+          ref: 48779eb9113c64458835c1c730163958bbb647fc
+          sparse-checkout: output/history.json
+          sparse-checkout-cone-mode: false
+      - run: PYTHONPATH=scripts/v12 python3 scripts/ls11/probe.py snapshot/output/history.json ${{ matrix.shard }}
