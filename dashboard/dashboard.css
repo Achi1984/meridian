@@ -47,3 +47,40 @@ body{background:#080f1a}
  #app #view-command.accounts-only>#meridian-today{grid-column:2;grid-row:2;align-self:start}
 }
 #app .version-panel{max-height:42dvh;overflow-y:auto}
+.quick-links{display:none}
+@media(max-width:850px){
+ #app .topbar .header-inner{display:flex;flex-direction:row;align-items:center;gap:4px}
+ #app .topbar .header-actions{margin-left:auto;display:flex;gap:5px}
+ #app .topbar .brand{font-size:13px;letter-spacing:.055em}
+ #app .topbar .version-toggle,#app .topbar .app-access-lock{padding:5px 8px;min-height:44px;font-size:12px}
+ #app .topbar{padding:calc(4px + env(safe-area-inset-top,0px)) 12px 4px}
+ #app .view h1{font-size:1.35rem;line-height:1.25;margin:0 0 8px}
+ #app .view :is(.account-trades,.ledger-manual,.depot-history,#bot-read-root,#command-bots-heading,#paper-status-panel,#ai-scalper-panel,#whale-copy,#okx-overview,#spot-discovery-section,#strategy-archive){scroll-margin-top:calc(66px + env(safe-area-inset-top,0px))}
+ #app .view>.quick-links{display:flex;gap:5px;flex-wrap:wrap;margin:0 0 10px}
+ #app .quick-links:has(>button:not([hidden])){min-height:44px}
+ #app .quick-links>button{flex:1 1 auto;padding:6px 5px;border:1px solid #33526b;border-radius:10px;background:#102537;color:#bfe7ff;font:600 13px/1.2 system-ui;min-height:44px;min-width:44px}
+ #app .quick-links button:focus-visible{outline:2px solid #65e4c6}
+ #app .quick-links button[hidden]{display:none}
+ #app #view-bots:not([hidden]){display:flex;flex-direction:column;min-width:0}
+ #view-bots>*{min-width:0}
+ #view-bots>#pionex-liquidation-status{order:-4}
+ #view-bots>#bots-heading{order:-3}
+ #view-bots>.quick-links{order:-2}
+ #view-bots>[aria-labelledby="bots-status-heading"]{order:-1}
+ #view-bots>#ai-scalper-panel{order:2!important}
+ #view-bots>#whale-copy{order:3}
+ #view-bots>p.caption{order:4}
+ #app #view-command>.market-pulse{padding:11px 13px;margin:2px 0 8px}
+ .market-pulse .counts{margin:5px 0}
+ .market-pulse .counts b{font-size:18px}
+ .market-pulse small{margin-top:5px;line-height:1.35}
+ #app .account-total,#app #view-depot>.card,#app #view-bots>.card{padding:12px;border-radius:14px}
+ #app .view .card .card{padding:10px}
+ #app .view .card{overflow-wrap:anywhere}
+ #app .view .bot-asset-group{margin:7px 0}
+ #app #nav{padding-block:5px calc(5px + env(safe-area-inset-bottom,0px))}
+ #app #nav button{min-height:49px}
+ #app-main{padding:12px 12px calc(90px + env(safe-area-inset-bottom,0px))}
+ #app .view :is(input,select,textarea){max-width:100%;font-size:16px}
+}
+@media(max-width:350px){#app .quick-links>button{font-size:12px;padding-inline:4px}#app .brand span{display:none}}
