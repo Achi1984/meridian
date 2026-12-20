@@ -84,10 +84,13 @@ function liteEvidence(row, envelope, accounts, marks, checked) {
       detail.buOrderId !== id || envelope.wallet.buOrderType !== 'futures_lite')))
     return {reason:'LITE_ID'};
   if (detail && !fresh(envelope.observedAt,checked)) return {reason:'TIME'};
-  const nested = detail?.buOrderData;
-  if ((nested?.buOrderId != null && nested.buOrderId !== id) ||
-      (nested?.buOrderType != null && nested.buOrderType !== 'futures_lite')) return {reason:'LITE_ID'};
-  const sources = [row.liteRisk, detail, detail?.buOrderData].filter(Boolean);
+  if (row.liteConflict) return {reason:'LITE_ID'};
+  if (row.liteOrder && !fresh(row.liteOrder.observedAt,checked)) return {reason:'TIME'};
+  const nested = [detail?.buOrderData,row.liteNested,row.liteOrder?.nested].filter(Boolean);
+  if (nested.some(n=>(n.buOrderId != null && n.buOrderId !== id) ||
+      (n.buOrderType != null && n.buOrderType !== 'futures_lite'))) return {reason:'LITE_ID'};
+  const sources = [row.liteRisk,detail,row.liteOrder?.fields,...nested].filter(Boolean);
+  if (sources.some(s=>s.status!=null && String(s.status).toLowerCase()!=='running')) return {reason:'LITE_ID'};
   const fields = (...names) => sources.flatMap(source => names.map(name => source[name]))
     .filter(x => x != null && x !== '');
   const ids = new Set(fields('positionId'));
