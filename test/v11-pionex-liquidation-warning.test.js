@@ -100,3 +100,10 @@ test('legacy snapshot attributes verified Lite exclusions only to a matching and
   }
   assert.equal(data.pionexLiquidationMonitor.unknownReasons,undefined);
 });
+
+test('Lite counts and specific failure are visible for current reads only',()=>{
+  const data={...monitor,status:'PARTIAL',coverageComplete:false,unknownCount:1,
+    liteCoverage:{checked:0,total:1},unknownReasons:{LITE_SYMBOL:1}};
+  assert.match(liquidationNotice(data,now).detail,/Futures Lite: 0 von 1 geprüft.*Kontrakt nicht bestätigt/);
+  assert.doesNotMatch(liquidationNotice(data,now+1800000).detail,/Futures Lite/);
+});

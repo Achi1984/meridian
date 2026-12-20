@@ -28,6 +28,11 @@ function breachLabel(row) {
 
 const reasons = new Map([
   ['FUTURES_LITE','Futures Lite außerhalb der Grid-Prüfung'],
+  ['LITE_ID','Futures Lite · Zuordnung nicht eindeutig'],
+  ['LITE_SYMBOL','Futures Lite · Kontrakt nicht bestätigt'],
+  ['LITE_SIDE','Futures Lite · Richtung nicht bestätigt'],
+  ['LITE_BOUND','Futures Lite · Liquidationspreis fehlt oder widerspricht sich'],
+  ['LITE_MARK','Futures Lite · kein aktueller Markpreis'],
   ['BOT_OMITTED','Bot-Einträge ohne auswertbaren Datensatz'],
   ['POSITION_OMITTED','Futures-Positionen ohne auswertbaren Datensatz'],
   ['TIME','Zeitstempel fehlt, ist ungültig oder veraltet'],
@@ -106,6 +111,10 @@ export function liquidationNotice(monitor, now) {
   }
   if (usable && Number.isSafeInteger(monitor.checkedCount) && monitor.checkedCount >= 0)
     result.detail += ' Geprüft: ' + monitor.checkedCount + '.';
+  const lite=monitor.liteCoverage;
+  if (usable && Number.isSafeInteger(lite?.total) && lite.total>0 &&
+      Number.isSafeInteger(lite.checked) && lite.checked>=0 && lite.checked<=lite.total)
+    result.detail += ' Futures Lite: '+lite.checked+' von '+lite.total+' geprüft.';
   if (!complete && Number.isSafeInteger(monitor.unknownCount) && monitor.unknownCount > 0)
     result.detail += ' Ohne belastbare Daten: ' + monitor.unknownCount + '.';
   if (usable && ['PARTIAL','ALERT_PARTIAL'].includes(monitor.status) && monitor.unknownCount > 0) {
