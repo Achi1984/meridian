@@ -185,6 +185,11 @@ def update(study, discovery, series, events, revision, now, clock, fetch, advanc
         summaries[arm] = account
     cohort = advance_v2(study, eligible, now, shared, lambda: receipt_at[0], series, advance)
     end = clock()
+    fees = advance_v2(study, eligible, now, shared, lambda: receipt_at[0], series, advance, fees=True)
+    fees['asOf'] = clock()
+    for acc in fees['accounts'].values():
+        acc['asOf'] = fees['asOf']
+    fees['summary'] = {k:summarize(a) for k,a in fees['accounts'].items()}
     for acc in cohort['accounts'].values():
         acc['asOf'] = end
     cohort['summary'] = {k:summarize(a) for k,a in cohort['accounts'].items()}
@@ -203,14 +208,28 @@ V2 = {'control': (False, None), 'breadth60': (True, None),
       'cost50': (False, 50), 'combined': (True, 50)}
 
 
-def advance_v2(study, events, now, fetch, receipt_time, series, advance):
-    cohort = study.setdefault('runnerV2', dict(startedAt=now, accounts={},
+FEE_ARMS = {'lowFee': (False, 50), 'lowFeeStrict': (False, 30), 'makerEntry': (False, 30)}
+
+
+def advance_v2(study, events, now, fetch, receipt_time, series, advance, *, fees=False):
+    if fees:
+        cohort = study.setdefault('runnerFees', dict(startedAt=now, accounts={},
+            rules=dict(minPeers=MIN_PEERS, initialUSDT=1000, slots=5, ticketUSDT=100,
+                       makerEntryBps=8, takerBps=10, makerTTLms=600000,
+                       maxRoundTripBps={k:v[1] for k,v in FEE_ARMS.items()})))
+    else:
+        cohort = study.setdefault('runnerV2', dict(startedAt=now, accounts={},
         rules=dict(minPeers=MIN_PEERS, strongBreadthPct=60, maxRoundTripBps=50,
                    feeBpsPerSide=20, initialUSDT=1000, slots=5, ticketUSDT=100)))
     start = cohort['startedAt']
-    for name, (strong, limit) in V2.items():
+    for name, (strong, limit) in (FEE_ARMS if fees else V2).items():
         state = cohort['accounts'].setdefault(name, dict(startedAt=start, cashUSDT='1000',
             positions={}, closed=[], decisions={}, feeBpsPerSide='20'))
+        options = {}
+        if fees:
+            state.pop('feeBpsPerSide', None)
+            state.update(entryFeeBps=8 if name == 'makerEntry' else 10, exitFeeBps=10)
+            options = dict(taker_bps='10', maker=name == 'makerEntry')
         accepted = []
         for event in events:
             key, asset = event['eventId'], event['id']
@@ -230,5 +249,5 @@ def advance_v2(study, events, now, fetch, receipt_time, series, advance):
                                                status='skipped', reason=reason)
             else:
                 accepted.append(event)
-        advance(state, accepted, now, fetch, receipt_time, series, cost_limit_bps=limit, chronological=True)
+        advance(state, accepted, now, fetch, receipt_time, series, cost_limit_bps=limit, chronological=True, **options)
     return cohort

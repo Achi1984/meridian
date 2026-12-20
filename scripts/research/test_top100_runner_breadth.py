@@ -120,3 +120,60 @@ class RunnerV2Test(unittest.TestCase):
             self.assertEqual(report['closed'], 1)
             self.assertEqual(report['open'], 0)
             self.assertLess(float(report['netUSDT']), 0)
+
+
+class FeeComparison(unittest.TestCase):
+    def setUp(self):
+        self.s = {}
+        self.step(T)
+        self.s['snapshots'][-1]['votes'] = dict.fromkeys(FLOATING, True)
+
+    def step(self, at, events=(), bid='0.999'):
+        def moving_book(symbol):
+            from fractions import Fraction
+            spec, book = feed(at,bid)(symbol)
+            book['asks'][0][0] = format(float(Fraction(bid)+Fraction('0.001')), '.3f')
+            return spec, book
+        update(self.s, dict(observedAt=iso(at), assets=[]), {}, events, 'r', at,
+               lambda:at, moving_book, advance)
+        return self.s['runnerFees']['accounts']
+
+    def test_fee_gate_and_original(self):
+        a = self.step(T+1000, [signal(T+1000)], '0.998')
+        self.assertEqual(len(a['lowFee']['positions']), 1)
+        self.assertFalse(a['lowFeeStrict']['positions'])
+        self.assertEqual(self.s['runnerV2']['accounts']['control']['feeBpsPerSide'], '20')
+        self.assertFalse(self.s['runnerV2']['accounts']['cost50']['positions'])
+        self.assertEqual(len(a['makerEntry']['pending']), 1)
+        self.assertEqual(a['makerEntry']['cashUSDT'], '1000')
+
+    def test_maker_touch_not_fill_then_cross_and_stop(self):
+        from fractions import Fraction as F
+        a = self.step(T+1000, [signal(T+1000)])
+        self.assertEqual(len(a['lowFeeStrict']['positions']), 1)
+        self.step(T+2000, bid='0.998')
+        m = a['makerEntry']
+        self.assertFalse(m['positions'])
+        # A newer fill on a different market cannot invalidate reserved funds.
+        m['lastFillMs'] = T+3001
+        self.step(T+3000, bid='0.997')
+        self.assertEqual(m['lastFillMs'], T+3001)
+        self.assertFalse(m['pending'])
+        p = m['positions']['ALGO-USDT']
+        self.assertEqual(p['entryAt'], T+3000)
+        q = p['entryQuote']
+        self.assertEqual(F(q['buyFeeBase']), F(q['buyBase'])*F('0.0008'))
+        self.step(T+4000, bid='0.90')
+        for k,b in a.items():
+            t, = b['closed']
+            self.assertEqual(F(t['netPnlUSDT']), F(t['sellBase'])*F('0.90')*F('0.999')-F(t['costUSDT']))
+            self.assertEqual(F(b['cashUSDT']), 1000+F(t['netPnlUSDT']))
+        t, = self.s['runnerV2']['accounts']['control']['closed']
+        self.assertEqual(F(t['netPnlUSDT']), F(t['sellBase'])*F('0.90')*F('0.998')-F(t['costUSDT']))
+
+    def test_expiry_without_fill_or_fee(self):
+        m = self.step(T+1000, [signal(T+1000)])['makerEntry']
+        self.step(T+602000, bid='0.94')
+        self.assertFalse(m['positions'] or m['pending'] or m['closed'])
+        self.assertEqual(m['cashUSDT'], '1000')
+        self.assertEqual(m['decisions'][str(T+1000)]['status'], 'expired')
