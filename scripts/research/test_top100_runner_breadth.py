@@ -68,3 +68,55 @@ class ScanCounts(unittest.TestCase):
         self.assertEqual((counts['freshPriceAnd24hVolume'],counts['breakoutCondition'],counts['newBreakoutEvents']), (1,1,0))
         counts = scan_coverage(scan,[signal()],{str(T):dict(entryProbeStarted=True,status='skipped')},'revision')
         self.assertEqual((counts['entryProbeStarted'],counts['entryBookReturned'],counts['paperEntries']), (1,0,0))
+
+
+class RunnerV2Test(unittest.TestCase):
+    def run_pair(self, rising, bid):
+        study = {'startedAt': T-10000}
+        calls = []
+        def step(at, events):
+            def fetch(symbol):
+                calls.append(symbol)
+                return feed(at, bid)(symbol)
+            update(study, dict(observedAt=iso(at), assets=[]), {}, events, 'r', at,
+                   lambda: at, fetch, advance)
+        step(T, [])
+        study['snapshots'][-1]['votes'] = {str(i): i < rising for i in range(20)}
+        events = [signal(T-1), signal(T+1000)]
+        step(T+1000, events)
+        self.assertEqual(calls, ['ALGO-USDT'])
+        arms = study['runnerV2']['accounts']
+        for account in arms.values():
+            self.assertNotIn(str(T-1), account['decisions'])
+        step(T+2000, events)
+        self.assertEqual(len(calls), 2)
+        return [len(a['positions']) for a in arms.values()]
+
+    def test_isolated_cost_and_breadth(self):
+        self.assertEqual(self.run_pair(11, '0.999'), [1,0,1,0])
+        self.assertEqual(self.run_pair(12, '0.998'), [1,1,0,0])
+        self.assertEqual(self.run_pair(11, '0.998'), [1,0,0,0])
+        self.assertEqual(self.run_pair(12, '0.999'), [1,1,1,1])
+
+    def test_cached_entry_before_last_fill_rejected(self):
+        state = dict(startedAt=T, cashUSDT="1000", positions={}, closed=[], decisions={},
+                     lastFillMs=T+100)
+        advance(state, [signal(T)], T+200, feed(T+50), lambda: T+200, chronological=True)
+        self.assertEqual(state['decisions'][str(T)]['reason'], 'book_before_last_fill')
+        self.assertFalse(state['positions'])
+        self.assertEqual(state['cashUSDT'], '1000')
+
+    def test_existing_study_starts_new_cohort_without_backfill(self):
+        study = dict(startedAt=T-5000)
+        scan = dict(observedAt=iso(T), assets=[])
+        update(study, scan, {}, [signal(T-1)], 'rev', T, lambda:T, feed(T), advance)
+        self.assertEqual(study['summary']['original']['open'], 1)
+        self.assertEqual(study['runnerV2']['startedAt'], T)
+        self.assertTrue(all(not a['decisions'] for a in study['runnerV2']['accounts'].values()))
+        study['snapshots'][-1]['votes'] = dict.fromkeys(FLOATING, True)
+        update(study, scan, {}, [signal(T+1000)], 'rev', T+1000, lambda:T+1000, feed(T+1000), advance)
+        update(study, scan, {}, [], 'rev', T+2000, lambda:T+2000, feed(T+2000,'0.93'), advance)
+        for report in study['runnerV2']['summary'].values():
+            self.assertEqual(report['closed'], 1)
+            self.assertEqual(report['open'], 0)
+            self.assertLess(float(report['netUSDT']), 0)

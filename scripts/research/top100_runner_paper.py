@@ -88,9 +88,14 @@ def observe_exits(state, fetch, current):
     state["cashUSDT"] = display(cash)
 
 
-def advance(state, events, now, fetch=books, current=clock, series=None):
+def advance(state, events, now, fetch=books, current=clock, series=None, *, cost_limit_bps=None, chronological=False):
     update_shadow(state, now)
+    before = len(state["closed"])
     observe_exits(state, fetch, current)
+    # A cached purchase must not spend cash or capacity released by a later book.
+    if chronological:
+        for trade in state["closed"][before:]:
+            state["lastFillMs"] = max(state.get("lastFillMs", 0), trade["exitAt"])
     positions = state["positions"]
     cash = Fraction(state["cashUSDT"])
     for event in sorted(events, key=lambda e: (e["detectedAt"], e["eventId"])):
@@ -127,6 +132,8 @@ def advance(state, events, now, fetch=books, current=clock, series=None):
             probe = rehearse(symbol, spec, book, received, "100", FEE_BPS)
             if probe["bookTimeMs"] < detected:
                 raise Unavailable("outside_entry_window")
+            if chronological and probe["bookTimeMs"] < state.get("lastFillMs", 0):
+                raise Unavailable("book_before_last_fill")
             cost = 100 - Fraction(probe["unspentQuote"])
             net = Fraction(probe["netSaleQuote"])
             decision["firstExecutableQuote"] = dict(at=probe["bookTimeMs"],
@@ -138,10 +145,14 @@ def advance(state, events, now, fetch=books, current=clock, series=None):
                 raise Unavailable("outside_entry_window")
             if net < cost * Fraction("0.99"):
                 raise Unavailable("round_trip_cost_above_one_percent")
+            if cost_limit_bps is not None and (cost-net)*10000 > cost*cost_limit_bps:
+                raise Unavailable("round_trip_cost_above_study_limit")
             positions[symbol] = dict(asset=event["id"], symbol=symbol, eventId=event["eventId"],
                                      entryAt=probe["bookTimeMs"], costUSDT=display(cost), exitQuoteFailures=[],
                                      sellBase=probe["sellBase"], peakNetUSDT=display(net),
                                      stopNetUSDT=display(cost*Fraction("0.97")), entryQuote=probe)
+            if chronological:
+                state["lastFillMs"] = probe["bookTimeMs"]
             cash -= cost
             decision["status"] = "paper_entry"
         except (ValueError, KeyError, OSError, IndexError, TypeError) as exc:

@@ -1,4 +1,4 @@
-"""Three independent, forward-only spot accounts using identical executable book receipts."""
+"""Independent, forward-only spot accounts using identical executable book receipts."""
 from collections import defaultdict
 from fractions import Fraction
 
@@ -183,7 +183,11 @@ def update(study, discovery, series, events, revision, now, clock, fetch, advanc
         receipt_at[0] = now
         advance(account, accepted, now, shared, lambda: receipt_at[0], series)
         summaries[arm] = account
+    cohort = advance_v2(study, eligible, now, shared, lambda: receipt_at[0], series, advance)
     end = clock()
+    for acc in cohort['accounts'].values():
+        acc['asOf'] = end
+    cohort['summary'] = {k:summarize(a) for k,a in cohort['accounts'].items()}
     for acc in summaries.values():
         acc['asOf'] = end
     study.update(asOf=end, sourceRevision=revision, summary={k:summarize(a) for k,a in summaries.items()})
@@ -192,3 +196,39 @@ def update(study, discovery, series, events, revision, now, clock, fetch, advanc
     if not scans or scan['observedAt'] > scans[-1]['observedAt']:
         scans.append(scan)
         del scans[:-288]
+
+
+# New cohort, separate from the original three accounts. No replay of older signals.
+V2 = {'control': (False, None), 'breadth60': (True, None),
+      'cost50': (False, 50), 'combined': (True, 50)}
+
+
+def advance_v2(study, events, now, fetch, receipt_time, series, advance):
+    cohort = study.setdefault('runnerV2', dict(startedAt=now, accounts={},
+        rules=dict(minPeers=MIN_PEERS, strongBreadthPct=60, maxRoundTripBps=50,
+                   feeBpsPerSide=20, initialUSDT=1000, slots=5, ticketUSDT=100)))
+    start = cohort['startedAt']
+    for name, (strong, limit) in V2.items():
+        state = cohort['accounts'].setdefault(name, dict(startedAt=start, cashUSDT='1000',
+            positions={}, closed=[], decisions={}, feeBpsPerSide='20'))
+        accepted = []
+        for event in events:
+            key, asset = event['eventId'], event['id']
+            at = millis(event['detectedAt'])
+            if at < start or key in state['decisions']:
+                continue
+            vote = study.get('breadthDecisions', {}).get(key, {})
+            reason = None
+            if asset in DOLLAR_PEGS:
+                reason = 'usd_peg'
+            elif vote.get('reason') != 'passed':
+                reason = vote.get('reason', 'missing_vote')
+            elif strong and 5*vote['rising'] < 3*vote['peers']:
+                reason = 'breadth_below_60pct'
+            if reason:
+                state['decisions'][key] = dict(asset=asset, detectedAt=at,
+                                               status='skipped', reason=reason)
+            else:
+                accepted.append(event)
+        advance(state, accepted, now, fetch, receipt_time, series, cost_limit_bps=limit, chronological=True)
+    return cohort
