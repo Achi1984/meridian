@@ -1,6 +1,6 @@
 {
   "startedAt": 1797012120369,
-  "asOf": 1797774747411,
+  "asOf": 1797775053483,
   "paperOnly": true,
   "initialCashUSDT": "1000",
   "slotsPerArm": 5,
@@ -45,42 +45,42 @@
       "marks": {
         "MORPHO-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797774746159,
-          "ageMs": 1252,
+          "quoteAt": 1797775052609,
+          "ageMs": 874,
           "reason": null,
-          "netUSDT": "98.9241086932"
+          "netUSDT": "98.874643921"
         },
         "PEPE-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797774746508,
-          "ageMs": 903,
+          "quoteAt": 1797775052858,
+          "ageMs": 625,
           "reason": null,
-          "netUSDT": "99.628638382056"
+          "netUSDT": "99.5838333360274"
         },
         "PUMP-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797774746855,
-          "ageMs": 556,
+          "quoteAt": 1797775053105,
+          "ageMs": 378,
           "reason": null,
-          "netUSDT": "100.91790471"
+          "netUSDT": "100.7442078"
         },
         "VVV-USDT": {
-          "source": "entry_round_trip",
-          "quoteAt": 1797774747259,
-          "ageMs": 152,
+          "source": "full_size_exit",
+          "quoteAt": 1797775053359,
+          "ageMs": 124,
           "reason": null,
-          "netUSDT": "99.539577888"
+          "netUSDT": "99.50175269"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "-0.985173990044",
-      "liquidationEquityUSDT": "1005.39669904120784",
+      "unrealizedUSDT": "-1.2909659162726",
+      "liquidationEquityUSDT": "1005.09090711497924",
       "closed": 35,
       "open": 4,
-      "netUSDT": "5.39669904120784",
+      "netUSDT": "5.09090711497924",
       "bestAsset": "lighter",
-      "netExBestAssetUSDT": "-5.38653059259216",
+      "netExBestAssetUSDT": "-5.69232251882076",
       "observedMaxDrawdownUSDT": "27.642262328429",
       "missingValuations": 2
     },
@@ -90,42 +90,42 @@
       "marks": {
         "MORPHO-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797774746159,
-          "ageMs": 1252,
+          "quoteAt": 1797775052609,
+          "ageMs": 874,
           "reason": null,
-          "netUSDT": "98.9241086932"
+          "netUSDT": "98.874643921"
         },
         "PEPE-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797774746508,
-          "ageMs": 903,
+          "quoteAt": 1797775052858,
+          "ageMs": 625,
           "reason": null,
-          "netUSDT": "99.628638382056"
+          "netUSDT": "99.5838333360274"
         },
         "PUMP-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797774746855,
-          "ageMs": 556,
+          "quoteAt": 1797775053105,
+          "ageMs": 378,
           "reason": null,
-          "netUSDT": "100.91790471"
+          "netUSDT": "100.7442078"
         },
         "VVV-USDT": {
-          "source": "entry_round_trip",
-          "quoteAt": 1797774747259,
-          "ageMs": 152,
+          "source": "full_size_exit",
+          "quoteAt": 1797775053359,
+          "ageMs": 124,
           "reason": null,
-          "netUSDT": "99.539577888"
+          "netUSDT": "99.50175269"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "-0.985173990044",
-      "liquidationEquityUSDT": "998.09302592217294",
+      "unrealizedUSDT": "-1.2909659162726",
+      "liquidationEquityUSDT": "997.78723399594434",
       "closed": 35,
       "open": 4,
-      "netUSDT": "-1.90697407782706",
+      "netUSDT": "-2.21276600405566",
       "bestAsset": "lighter",
-      "netExBestAssetUSDT": "-10.54575685862706",
+      "netExBestAssetUSDT": "-10.85154878485566",
       "observedMaxDrawdownUSDT": "30.99026138183246",
       "missingValuations": 3
     }
@@ -427,5 +427,5 @@
       "already_held": 2
     }
   },
-  "sourceRevision": "e95cd41ad784faf61e2fae4e46ec42f2c9d81f0c"
+  "sourceRevision": "1a7daf33d0acca36bb54ea6f778b237fbd0b2226"
 }
