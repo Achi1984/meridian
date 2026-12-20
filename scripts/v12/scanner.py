@@ -11,7 +11,7 @@ from urllib.request import Request, urlopen
 
 STEP = 300_000
 HOUR = 12 * STEP
-CAP = 72
+CAP = 120
 API = 'https://eea.okx.com/api/v5/'
 
 
@@ -144,7 +144,10 @@ def scan(discovery, now_ms, *, expand=False):
         out['errors']['invalid_snapshot_time'] = 1
         return out
 
-    if expand and 'missing_ranks' not in out:
+    # Candidate identities come from a single observed row plus a verified
+    # exchange instrument. Missing ranks stay missing. Keep ambiguous rows in
+    # the conflict check, then discard them before requesting any candles.
+    if expand:
         assets, conflicts = _expand(assets, now_ms, out, errors)
         blocked.update(conflicts)
     marks = (coverage.get('alternatePrices') or {}).get('marks') or {}
@@ -224,11 +227,22 @@ def scan(discovery, now_ms, *, expand=False):
 
 
 def prioritize(candidates, now_ms):
+    """Keep the original mappings first without starving new markets at capacity."""
+    if len(candidates) <= CAP:
+        return list(candidates)
     original = [a for a in candidates if not a.get('v12_new')]
     additional = [a for a in candidates if a.get('v12_new')]
-    fixed, rotating = (original,additional) if len(original)<CAP else ([],original)
-    if not rotating:
-        return fixed
-    slots = CAP-len(fixed)
-    start = (now_ms//HOUR*slots)%len(rotating)
-    return fixed+(rotating[start:]+rotating[:start])[:slots]
+    # Reserve one batch for additional names even if original mappings fill all slots.
+    primary = min(len(original), CAP - min(4, len(additional)))
+
+    def rotate(group, slots, step):
+        if len(group) <= slots:
+            return group
+        ordered = sorted(group, key=lambda a: a['id'])
+        start = (step * slots) % len(ordered)
+        return (ordered[start:] + ordered[:start])[:slots]
+
+    hour = now_ms // HOUR
+    # Page selection cycles every three hours. Advance extra slots between
+    # repeats of the same pair of pages, even when the window divides the pool.
+    return rotate(original, primary, hour) + rotate(additional, CAP-primary, hour//3)

@@ -93,17 +93,60 @@ class ScannerTest(unittest.TestCase):
         self.assertEqual((out['conflicts'],out['attempted']), (['101'],0))
         page.side_effect = [[dict(row,last_fetch_at='2026-12-19T13:06:00Z')], []]
         self.assertEqual(scanner.scan(d,NOW,expand=True)['attempted'],0)
-        page.reset_mock()
+
+    @patch('scanner._page')
+    @patch('scanner._get')
+    def test_partial_expansion_blocks_conflicting_ids_and_ranks(self, get, page):
+        d = universe()
+        d['assets'].pop(500)
+        d['coverage'].update(rankCoverage=dict(status='partial'),
+                             duplicateIds=['102'], duplicateRanks=[103])
+        entries = []
+        for i,base in [(102,'X'),(103,'Y'),(104,'Z')]:
+            d['assets'][i-1]['symbol'] = base
+            entries.append(dict(base=base,coin_id=str(i),market={'identifier':'okex'},
+                                target_coin_id='tether',target='USDT',is_stale=False,
+                                is_anomaly=False,last_fetch_at=STAMP))
+        original = copy.deepcopy(d)
+        page.side_effect = [entries,[]]
+        get.side_effect = [[LIVE]+[dict(LIVE,baseCcy=b,instId=b+'-USDT') for b in 'XYZ'],
+                           bars(),bars()]
+        out = scanner.scan(d, NOW, expand=True)
+        self.assertEqual(d,original)
+        self.assertEqual(out['status'],'Unvollständig, nur Beobachtung')
+        self.assertEqual(out['missing_ranks'],[501])
+        self.assertEqual(out['errors']['ambiguous_identity'],2)
+        self.assertEqual(out['expanded_ids'],['104'])
+        self.assertEqual(set(out['results']),{'101','104'})
+        self.assertEqual(out['fresh'],1)
+        self.assertEqual(get.call_count,3)
+        self.assertEqual(page.call_count,2)
+
+    @patch('scanner._page')
+    @patch('scanner._get')
+    def test_stale_partial_never_requests_tickers(self, get, page):
+        d = universe()
         d['assets'].pop()
-        scanner.scan(d,NOW,expand=True)
+        self.assertFalse(scanner.scan(d,NOW+scanner.HOUR,expand=True)['attempted'])
         page.assert_not_called()
+        get.assert_not_called()
+
 
 class Priority(unittest.TestCase):
     def test_existing_before_extra(self):
         old = [dict(id=i) for i in range(35)]
-        extra = [dict(id=i+35,v12_new=True) for i in range(50)]
+        extra = [dict(id=i+35,v12_new=True) for i in range(150)]
         a = scanner.prioritize(extra+old,0)
-        b = scanner.prioritize(extra+old,scanner.HOUR)
+        b = scanner.prioritize(extra+old,3*scanner.HOUR)
         self.assertEqual(a[:35],old)
-        self.assertEqual(len(a),72)
-        self.assertEqual(len({i['id'] for i in a+b}),85)
+        self.assertEqual(len(a),120)
+        self.assertEqual(len({i['id'] for i in a+b}),185)
+
+    def test_overflow_rotates_both_groups(self):
+        old = [dict(id=i) for i in range(130)]
+        extra = [dict(id=i+130,v12_new=True) for i in range(8)]
+        a = scanner.prioritize(extra+old,0)
+        b = scanner.prioritize(extra+old,3*scanner.HOUR)
+        self.assertEqual(len(a),120)
+        self.assertEqual(sum(bool(x.get('v12_new')) for x in a),4)
+        self.assertEqual(len({x['id'] for x in a+b}),138)
