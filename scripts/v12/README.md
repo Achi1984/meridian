@@ -1,0 +1,67 @@
+# Meridian V12 | Strategielabor
+
+Dieses Verzeichnis arbeitet unabhängig von V11, Cubrik und allen Börsenkonten.
+Der lokale M11-Supervisor bleibt auf seine synthetischen Testreihen begrenzt.
+Der neue Supervisor lab.py führt das Protokoll ausschließlich für V12.
+Keine Orders, keine Zugangsdaten, keine automatische Übernahme von Ergebnissen.
+
+## Betrieb
+
+Der Workflow v12-research liest spot-discovery.json von paper-dashboard-data.
+Er prüft stündlich zur Minute 17 bis zu 48 verifizierte OKX-Spotmärkte der
+Ränge 101–1000 auf zwölf lückenlose, geschlossene 5-Minuten-Kerzen. Die
+letzte vollständige UTC-Viertelstunde wird separat aggregiert. Verspätete
+Läufe können Lücken zwischen den Stunden erzeugen. Das ist keine Garantie für
+durchgehende Überwachung. Alternative CEX-/DEX-Marken bleiben rein diagnostisch.
+Sie verwenden eigene Verbindungen und können keinen primären Kurs ersetzen.
+
+Nur main schreibt per Fast-forward nach v12-data unter output/. Das dortige
+index.html lässt sich lokal öffnen und über Bericht öffnen mit report.json laden.
+Die zwei Dateien liegen auch im Actions-Artefakt v12-report. Die Git-Historie
+archiviert die Eingabedaten, Rohtrades und stündlichen Scans. trials.jsonl
+sammelt Versuche inkl. gesperrter Läufe. Ein abgebrochener Workflow ist nur
+in Actions dokumentiert. Bei gesperrten Läufen sind ältere Rohdaten nur Archiv.
+Ein STOP in scripts/v12 auf main oder output auf v12-data pausiert die
+Simulation beim nächsten Lauf. Marktbeobachtung und V11 laufen getrennt.
+
+## Festgelegtes Forschungsprotokoll
+
+Um 01:17 UTC, beim ersten Lauf und manuellen oder Code-Starts werden 60 volle
+UTC-Tage BTC-USDT-SWAP mit 15-Minuten-Kerzen geladen. 42 Tage Entwicklung,
+18 Tage separater Test mit eigenem Startkapital 1.000 USDT, erneut mit
+doppelten Kosten. Die rollierenden Fenster überlappen sich. Pro Tag entstehen
+keine unabhängigen neuen Stichproben. Gebühren 5 bp und Slippage 2 bp je
+Seite sind Modellwerte. Funding nach realisierten 8h-Raten, zum Eröffnungskurs
+approximiert. Bei abweichendem Intervall oder Lücke wird die Serie verworfen.
+Kontinuierliche Stückzahlen ohne Börsenrundung und ohne Orderbuchsimulation.
+
+Ein Bruch des letzten abgeschlossenen 4h-Tiefs mit Schluss darüber in der
+ersten bis dritten 15m-Kerze aktiviert Long. Short analog. Einstieg zum
+nächsten Open. Stop 0,1 USDT hinter dem Extrem. Bei Mehrdeutigkeit Stop zuerst.
+LS01 Long, LS02 beide Richtungen, LS03 zusätzlich EMA200 auf 15m, LS04
+Volumen über dem Mittel der vorigen 20 Kerzen, LS05 je halb bei 1R/3R,
+sonst Ziel 2R. LS06 nutzt ausschließlich unabhängige Bull- und Bear-Voten.
+bull.json und bear.json getrennt prüfen lassen. Nur nach Herkunftsprüfung
+beide Antwortlisten zusammen als responses.json hier per geprüftem Commit
+bereitstellen. Fehlende Voten sperren die Wertung. Historische Meinungen
+sind rückblickend. Keine automatische Agentenanbindung.
+
+risk.allow prüft pro Konto geplantes Trade-Risiko 0,5 %, Gesamt 2,5 %,
+Gruppe 1,5 %, Tagesverlust 3 %, Wochenverlust 6 %, Drawdown 10 %.
+Im BTC-Vergleich läuft nur eine Position je Konto. Kurslücken und Funding
+können den geplanten Verlust übersteigen. Das Modul verändert keine Fremdkonten.
+Die Vorwärtskohorte für LS01–05 beginnt am ersten vollständigen UTC-Tag nach
+der Aktivierung. Sie speichert täglich nur neue abgeschlossene Tage und prüft
+alte Trades auf Abweichung. Änderungen an Regeln sperren die Fortschreibung.
+Es handelt sich um nachträgliche Kerzensimulation ohne Ausführungsbestätigung.
+Nur die fünf festen Regelvarianten werden verglichen. Kein automatischer
+Strategiewechsel oder selbst erzeugter Code. Walk-forward auf Trainingsdaten,
+Marktphasen und 1.000 Block-Bootstrap-Simulationen dienen der Diagnose.
+Die Qualifikation erfordert zusätzlich eine unabhängige Prüfung und mindestens
+30 Tage valide Vorwärtsdaten. Die Tabelle trifft keine Handelsentscheidung.
+
+## Test
+
+Im Repository python3 -m unittest discover -s scripts/v12 ausführen.
+Für einen lokalen Test python3 scripts/v12/lab.py spot-discovery.json output --nightly
+mit einer Kopie des veröffentlichten Snapshots in einem getrennten Arbeitsbereich.

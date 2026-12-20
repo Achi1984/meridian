@@ -10,6 +10,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
+from forward_cohort import extend
 from analysis_stats import evaluate, forward
 from debate import votes_for, export_packets, import_votes
 from scanner import scan
@@ -168,6 +169,16 @@ def main(snapshot, out, nightly):
             bars, rates = history(end-60*DAY,end)
             research, records = experiment(bars,rates,cache,journal,read(HERE/'responses.json',[]))
             report['research'] = dict(research,as_of=stamp)
+            try:
+                frozen = digest([(HERE/p).read_text() for p in ('sweep.py','risk.py','forward_cohort.py')])
+                state = extend(read(out/'forward.json',{}),bars,rates,frozen,COST)
+                (out/'forward.json').write_text(encode(state))
+                research['rows'].extend(measure(v,'forward') for v in state['accounts'].values())
+                report['research']['forward_start'] = state['start']
+            except ValueError as exc:
+                report['research']['forward_error'] = str(exc)
+            print('BTC comparison',encode([{k:r[k] for k in ('phase','variant','trades','net','drawdown','pf','status')}
+                                            for r in research['rows'] if r['phase'] in ('holdout','stress')]))
             for name, value in [('debate',cache),('trades',records),('bull',export_packets(cache,'bull')),
                                 ('bear',export_packets(cache,'bear')),('history',dict(bars=bars,rates=rates))]:
                 (out/(name+'.json')).write_text(encode(value))
@@ -189,3 +200,8 @@ def main(snapshot, out, nightly):
 if __name__ == '__main__':
     import sys
     main(Path(sys.argv[1]),Path(sys.argv[2]),'--nightly' in sys.argv)
+    data = read(Path(sys.argv[2])/'report.json',{})
+    if os.getenv('GITHUB_EVENT_NAME')=='pull_request' and (
+            data['scanner'].get('ranked') != 1000 or not data['scanner'].get('complete')
+            or not data['research'].get('rows') or any(r['status'].startswith('Fehler') for r in data['research']['rows'])):
+        raise SystemExit('Missing scanner or research evidence')

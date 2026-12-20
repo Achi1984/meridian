@@ -74,7 +74,7 @@ td:before{content:attr(data-label);color:var(--dim);text-align:left;flex-shrink:
 </div>
 <p id="summary" aria-live="polite"></p>
 <table id="results" aria-label="Strategievergleich in USDT"><thead><tr></tr></thead><tbody></tbody></table>
-<p>Netto und Ergebnis ohne besten Trade in USDT nach modellierten Kosten. Der Drawdown zeigt den maximalen relativen Rückgang vom bisherigen Höchststand. Der Profitfaktor setzt Gewinne ins Verhältnis zu Verlusten.</p>
+<p>Netto in USDT inklusive offener Positionen zum simulierten Ausstieg. Ohne besten Trade zählen nur abgeschlossene Positionen. Gebühren 5 und Slippage 2 Basispunkte je Seite, im Stresstest jeweils doppelt. Funding nach historischen Raten. Der Drawdown zeigt den maximalen relativen Rückgang vom bisherigen Höchststand. Der Profitfaktor setzt Gewinne ins Verhältnis zu Verlusten.</p>
 </section>
 </div>
 <footer><p>Die Sortierung ist keine Freigabe. Prüfe Stichprobengröße, unabhängigen Prüfzeitraum und Stresstest gemeinsam. Ein Strich kennzeichnet fehlende oder nicht berechenbare Werte.</p></footer>
@@ -84,7 +84,7 @@ td:before{content:attr(data-label);color:var(--dim);text-align:left;flex-shrink:
 const el=id=>document.getElementById(id);
 const fmt=(n,d=0)=>Number.isFinite(n)?n.toLocaleString('de-AT',{minimumFractionDigits:d,maximumFractionDigits:d}):'–';
 const headers=['Variante','Trades','Netto','Ohne besten Trade','Drawdown','Profitfaktor','Status'];
-const phases={holdout:'Prüfzeitraum',train:'Entwicklung',stress:'Stresstest'};
+const phases={holdout:'Prüfzeitraum',train:'Entwicklung',stress:'Stresstest',forward:'Vorwärtstest'};
 const add=(parent,tag,text)=>{const node=document.createElement(tag);node.textContent=text;parent.append(node);return node};
 let rows=[],phase='holdout',selection=0;
 headers.forEach(name=>add(document.querySelector('thead tr'),'th',name).scope='col');
@@ -119,7 +119,8 @@ function render(report){
  if(!report?.as_of||!Number.isFinite(+stamp)||!s||typeof s!=='object'||!Array.isArray(research?.rows)||research.rows.some(r=>typeof r?.variant!=='string'||!Object.hasOwn(phases,r.phase)))throw Error();
  el('stamp').textContent='Berichtsstand · '+stamp.toLocaleString('de-AT',{timeZone:'Europe/Vienna',timeZoneName:'short'});
  el('trials').textContent='Protokollierte Versuche · '+fmt(report.trials);
- el('status').textContent=research.status??'';
+ el('status').textContent=(research.status??'')+(research.as_of?' · Berechnet '+new Date(research.as_of).toLocaleString('de-AT',{timeZone:'Europe/Vienna'}):'')+
+ (research.forward_start?' · Vorwärtstest ab '+new Date(research.forward_start).toISOString().slice(0,10)+' UTC':'')+(research.forward_error?' · Vorwärtstest gesperrt: '+research.forward_error:'');
  const grid=el('metrics');grid.replaceChildren();
  for(const [label,value] of [['Erfasst',s.ranked],['Aktuelle Kurse',s.fresh],['Veraltet',s.stale],['Kerzenpaare Rang 101–1.000',s.complete]]){
   const card=add(grid,'div','');card.className='card';add(card,'small',label);add(card,'strong',fmt(value));
