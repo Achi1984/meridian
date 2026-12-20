@@ -1,7 +1,6 @@
 name: LS11 public depth
 on:
-  pull_request:
-    paths: ['scripts/ls11/**', '.github/workflows/ls11-depth.yml']
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:

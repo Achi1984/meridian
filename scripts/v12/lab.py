@@ -187,6 +187,53 @@ def experiment(bars, rates, cache, journal, responses=()):
                 status='BTC-USDT-SWAP · 60 Tage, rollierend · Gebühren und Slippage modelliert · keine Freigabe'), records
 
 
+def additions(bars,rates,out,report,records,journal):
+    import desk
+    start,end=bars[0]['time'],bars[-1]['time']+BAR
+    costs=dict(COST,funding={t:v for t,v in rates.items() if start<=t<end})
+    meta=report['desk']=dict(start=start,end=end,markets={},errors={})
+
+    def add(result,factor,source,tick):
+        phase='desk' if factor==1 else 'desk_stress'
+        name=result['variant']
+        row=measure(result,phase)
+        row['status']='Nur Entwicklung'
+        if name in ('LS11','LS12','LS11-OHLC'):
+            row.update(busy=result.get('busy',0),attempts=result['attempts'],fills=result['fills'],counts=result.get('counts',{}))
+            row['status']=('Kerzenmodell' if name.endswith('OHLC') else
+                           'L2 unvollständig' if result['status']!='ok' else 'L2-Simulation')
+            if result['status']!='ok':
+                row['trades']=None
+        records[phase+'-'+name]=result
+        report['rows'].append(row)
+        journal.append(dict(phase=phase,variant=name,start=start,end=end,data=source,tick=tick,
+                            fee=5*factor,slip=2*factor,maker_bps=2*factor if 'attempts' in result else None,
+                            outcome=row.copy()))
+    try:
+        seed=read(HERE/'ls11_evidence.json',{})['results']
+        prior=read(out/'ls11.json',[])
+        books=desk.refresh(bars,costs,seed+prior)
+        (out/'ls11.json').write_text(encode(books))
+        source=digest([bars,costs,books])
+        for factor,result in desk.btc(bars,costs,books):
+            add(result,factor,source,COST['tick'])
+    except Exception as exc:
+        meta['errors']['BTC']=type(exc).__name__
+        journal.append(dict(phase='desk',market='BTC',outcome='blocked',reason=type(exc).__name__))
+    for asset in ('ETH','SOL'):
+        try:
+            market=desk.transfer.run(asset,start,end)
+            series=market.pop('results')
+            meta['markets'][asset]=market
+            for result in series:
+                add(result,result['factor'],market['data'],market['tick'])
+        except Exception as exc:
+            meta['errors'][asset]=type(exc).__name__+(' '+str(exc)[:65] if isinstance(exc,ValueError) else '')
+            journal.append(dict(phase='desk',market=asset,outcome='blocked',reason=type(exc).__name__))
+    print('Desk',encode(meta),encode([[r['variant'],r['trades'],r['net']] for r in report['rows']
+                                      if r['phase'].startswith('desk')]))
+
+
 def main(snapshot, out, nightly):
     out.mkdir(exist_ok=True)
     now = datetime.now(timezone.utc)
@@ -236,6 +283,12 @@ def main(snapshot, out, nightly):
                     research['rows'].extend(measure(v,'forward') for v in cohort['accounts'].values())
                 except Exception as exc:
                     report['research']['challenger_error'] = str(exc)[:100]
+            if len(bars)==60*96:
+                try:
+                    additions(bars[:42*96],rates,out,report['research'],records,journal)
+                except Exception as exc:
+                    report['research']['desk']=dict(errors={'desk':type(exc).__name__})
+                    journal.append(dict(phase='desk',outcome='blocked',reason=type(exc).__name__))
             print('Challengers',encode([r for r in research['rows'] if r['variant'] in NAMES]))
             print('BTC comparison',encode([{k:r[k] for k in ('phase','variant','trades','net','drawdown','pf','status')}
                                             for r in research['rows'] if r['phase'] in ('holdout','stress')]))
