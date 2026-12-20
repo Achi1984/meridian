@@ -84,7 +84,10 @@ function observeDirections(previous,next){
 function inverseStress(snapshot,row,prior,at,reset){
   const current=sample(snapshot,row);
   const sources=[row.liteRisk,row.liteNested,row.liteOrder?.fields,row.liteOrder?.nested,row.liteAccount].filter(Boolean);
-  if(sources.some(r=>(r.status!=null&&String(r.status).toLowerCase()!=='running')||
+  const detail=snapshot.walletBotProbe?.details?.find(d=>d.wallet?.buOrderId===row.buOrderId)?.detail;
+  if(detail)sources.push(detail,detail.buOrderData??{});
+  if(sources.some(r=>(r.profitToken!=null&&r.profitToken!==row.investmentToken)||
+      (r.status!=null&&String(r.status).toLowerCase()!=='running')||
       (r.buOrderId!=null&&r.buOrderId!==row.buOrderId)||
       (r.buOrderType!=null&&r.buOrderType!=='futures_lite'))||
       new Set(sources.map(r=>r.positionId).filter(Boolean)).size>1)return {points:[],result:null};
