@@ -89,7 +89,7 @@ def measure(result, phase):
     values = [t['net'] for t in trades]
     loss = -sum(min(v,0) for v in values)
     pf = sum(max(v,0) for v in values)/loss if loss else None
-    return dict(variant=variant, phase=phase, trades=len(values), pf=pf,
+    return dict(variant=variant, phase=phase, trades=len(values), pf=pf, no_losses=not loss and sum(values)>0,
                 net=result['equity']-1000, open=result['open'], drawdown=result['drawdown'],
                 ex_best=sum(values)-max(values,default=0), **evaluate(trades),
                 status='Stichprobe < 100' if len(values)<100 else 'Forschung')
@@ -99,14 +99,19 @@ def experiment(bars, rates, cache, journal, responses=()):
     start, end = bars[0]['time'], bars[-1]['time']+BAR
     cut = start + (end-start)*7//10//DAY*DAY
     rows, records, closed = [], {}, {}
+    vote_error = None
     if responses:
-        import_votes(cache, [r for r in responses if cache.get(str(r['time']),{}).get('responses',{}).get(r['role']) != r])
+        try:
+            import_votes(cache, [r for r in responses if cache.get(str(r['time']),{}).get('responses',{}).get(r['role']) != r])
+        except (ValueError,TypeError,KeyError,AttributeError) as e:
+            vote_error = type(e).__name__
+    all_votes = votes_for(bars,cache) if not vote_error else {}
     for phase, lo, hi, factor in [('train',start,cut,1),('holdout',cut,end,1),('stress',cut,end,2)]:
         subset = [b for b in bars if lo <= b['time'] < hi]
         charges = {k:v for k,v in rates.items() if lo <= k < hi}
         costs = dict(COST, fee_bps=COST['fee_bps']*factor, slip_bps=COST['slip_bps']*factor,
                      funding=charges)
-        votes = votes_for(subset, cache) if phase != 'train' else {}
+        votes = {t:v for t,v in all_votes.items() if lo<=t<hi}
         data_id = digest([subset,charges])
         for variant in VARIANTS:
             key = phase+'-'+variant
@@ -131,12 +136,12 @@ def experiment(bars, rates, cache, journal, responses=()):
         if r['phase']!='holdout' or r['trades']<100:
             continue
         stress = next(s for s in rows if s['phase']=='stress' and s['variant']==r['variant'])
-        ok = (r['variant']==choice and r['net']>0 and r['ex_best']>0 and (r['pf'] or 0)>=1.2
+        ok = (r['variant']==choice and r['net']>0 and r['ex_best']>0 and (r['no_losses'] or (r['pf'] or 0)>=1.2)
               and r['drawdown']<=.15 and stress['net'] is not None and stress['net']>0
               and all(k in r['regimes'] for k in ('up','down','flat')))
         r['status'] = 'Nur Prüfkandidat' if ok else 'Nicht qualifiziert'
     return dict(rows=rows, start=start, end=end, split=cut, training_choice=choice,
-                costs=COST, walk_forward=walk,
+                costs=COST, walk_forward=walk, vote_error=vote_error,
                 status='BTC-USDT-SWAP · 60 Tage, rollierend · Gebühren und Slippage modelliert · keine Freigabe'), records
 
 
@@ -150,7 +155,7 @@ def main(snapshot, out, nightly):
     try:
         discovery = read(snapshot,{})
         scanner = scan(discovery,ms)
-        if scanner['ranked'] and 'invalid_snapshot_time' not in scanner['errors']:
+        if scanner['ranked'] == 1000 and not scanner.get('status') and 'invalid_snapshot_time' not in scanner['errors']:
             try:
                 extra = diagnose(discovery)
                 scanner.update(alternate=len(extra['marks']), secondary=extra)
@@ -160,6 +165,8 @@ def main(snapshot, out, nightly):
         scanner = dict(errors={type(exc).__name__:1})
     report['scanner'] = scanner
     journal = []
+    if ms%DAY >= 3600000 and report['research'].get('end') != ms//DAY*DAY:
+        nightly = True
     if (HERE/'STOP').exists() or (out/'STOP').exists():
         report['research'] = dict(rows=[],status='STOP · keine neue Simulation')
     elif nightly:
@@ -201,7 +208,7 @@ if __name__ == '__main__':
     import sys
     main(Path(sys.argv[1]),Path(sys.argv[2]),'--nightly' in sys.argv)
     data = read(Path(sys.argv[2])/'report.json',{})
-    if os.getenv('GITHUB_EVENT_NAME')=='pull_request' and (
+    if os.getenv('GITHUB_EVENT_NAME')=='pull_request' and not (HERE/'STOP').exists() and (
             data['scanner'].get('ranked') != 1000 or not data['scanner'].get('complete')
             or not data['research'].get('rows') or any(r['status'].startswith('Fehler') for r in data['research']['rows'])):
         raise SystemExit('Missing scanner or research evidence')

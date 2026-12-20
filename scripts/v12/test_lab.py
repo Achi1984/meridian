@@ -52,3 +52,16 @@ class ResearchTest(unittest.TestCase):
         self.assertIsNone(check())
         events.pop()
         self.assertIsNone(check())
+
+    def test_loss_free(self):
+        value = lab.measure(dict(status='ok',variant='LS01',equity=1100,drawdown=0,open=0,
+                                 trades=[dict(exit_time=i,net=1) for i in range(100)]),'holdout')
+        self.assertTrue(value['no_losses'])
+        self.assertIsNone(value['pf'])
+
+    def test_votes_scope(self):
+        bars=[dict(time=i*lab.BAR,open=100,close=100,low=99,high=101,volume=1) for i in range(960)]
+        with patch('lab.votes_for',return_value={0:True,8*lab.DAY:False}), patch('lab.run',wraps=lab.run) as simulate:
+            lab.experiment(bars,{},{},[])
+        self.assertEqual(simulate.call_args_list[5].args[3],{0:True})
+        self.assertEqual(simulate.call_args_list[11].args[3],{8*lab.DAY:False})

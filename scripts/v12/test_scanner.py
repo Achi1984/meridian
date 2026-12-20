@@ -61,3 +61,14 @@ class ScannerTest(unittest.TestCase):
             self.assertFalse(scanner.scan(universe(), NOW)['complete'])
         get.side_effect = [OSError('provider')]
         self.assertEqual(scanner.scan(universe(), NOW)['errors']['missing_instruments'], 1)
+
+    @patch('scanner._get')
+    def test_partial_never_invents_missing_rank(self, get):
+        d = universe()
+        d['assets'].pop(500)
+        d['coverage']['rankCoverage']['status']='partial'
+        get.side_effect = [[LIVE],bars()]
+        out=scanner.scan(d,NOW)
+        self.assertEqual((out['ranked'],out['missing_ranks'],out['complete']),(999,[501],1))
+        d['coverage']['duplicateIds']=['101']
+        self.assertEqual(scanner.scan(d,NOW)['attempted'],0)

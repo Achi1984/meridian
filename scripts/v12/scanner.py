@@ -65,14 +65,21 @@ def scan(discovery, now_ms):
     errors = Counter()
     assets = discovery.get('assets') or []
     coverage = discovery.get('coverage') or {}
-    if (len(assets) != 1000 or coverage.get('rankCoverage', {}).get('status') != 'complete'
+    if (not 0 < len(assets) <= 1000 or coverage.get('rankCoverage', {}).get('status') not in ('complete','partial')
             or any(not isinstance(a, dict) or type(a.get('rank')) is not int
                    or not isinstance(a.get('id'), str) or not a['id'] for a in assets)
-            or len({a['id'] for a in assets}) != 1000
-            or {a['rank'] for a in assets} != set(range(1, 1001))):
+            or len({a['id'] for a in assets}) != len(assets)
+            or len({a['rank'] for a in assets}) != len(assets)
+            or any(not 1 <= a['rank'] <= 1000 for a in assets)):
         out['errors']['invalid_universe'] = 1
         return out
     out['ranked'] = len(assets)
+    blocked = set(coverage.get('duplicateIds',[]))
+    ambiguous = set(coverage.get('duplicateRanks',[]))
+    if len(assets) < 1000 or coverage['rankCoverage']['status'] != 'complete' or blocked or ambiguous:
+        out['status'] = 'Unvollständig, nur Beobachtung'
+        out['missing_ranks'] = sorted(set(range(1,1001)) - {a['rank'] for a in assets})
+        errors['missing_ranks'] = len(out['missing_ranks'])
     if not 0 <= now_ms - source <= HOUR // 2:
         out['stale'] = len(assets)
         out['errors']['invalid_snapshot_time'] = 1
@@ -94,6 +101,9 @@ def scan(discovery, now_ms):
         m = (a.get('intervals') or {}).get('market') or {}
         if m.get('exchange') == 'okx':
             symbols[m.get('symbol')] += 1
+        if a['id'] in blocked or a['rank'] in ambiguous:
+            errors['ambiguous_identity'] += 1
+            continue
         if a['rank'] <= 100:
             continue
         base = str(a.get('symbol') or '').upper()

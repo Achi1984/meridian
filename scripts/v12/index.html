@@ -107,7 +107,7 @@ function draw(){
  const body=document.querySelector('tbody');body.replaceChildren();
  for(const r of subset){
   const tr=body.insertRow();
-  [r.variant,fmt(r.trades),fmt(r.net,2),fmt(r.ex_best,2),Number.isFinite(r.drawdown)?fmt(r.drawdown*100,2)+' %':'–',fmt(r.pf,2),r.status??'–'].forEach((value,i)=>{
+  [r.variant,fmt(r.trades),fmt(r.net,2),fmt(r.ex_best,2),Number.isFinite(r.drawdown)?fmt(r.drawdown*100,2)+' %':'–',r.no_losses?'Keine Verluste':fmt(r.pf,2),r.status??'–'].forEach((value,i)=>{
    const cell=add(tr,'td',value);cell.dataset.label=headers[i];
    if(i===2||i===3){const n=i===2?r.net:r.ex_best;cell.className=n>0?'pos':n<0?'neg':''}
   });
@@ -120,13 +120,13 @@ function render(report){
  el('stamp').textContent='Berichtsstand · '+stamp.toLocaleString('de-AT',{timeZone:'Europe/Vienna',timeZoneName:'short'});
  el('trials').textContent='Protokollierte Versuche · '+fmt(report.trials);
  el('status').textContent=(research.status??'')+(research.as_of?' · Berechnet '+new Date(research.as_of).toLocaleString('de-AT',{timeZone:'Europe/Vienna'}):'')+
- (research.forward_start?' · Vorwärtstest ab '+new Date(research.forward_start).toISOString().slice(0,10)+' UTC':'')+(research.forward_error?' · Vorwärtstest gesperrt: '+research.forward_error:'');
+ (research.forward_start?' · Vorwärtstest ab '+new Date(research.forward_start).toISOString().slice(0,10)+' UTC':'')+(research.vote_error?' · Voten ungültig':'')+(research.forward_error?' · Vorwärtstest gesperrt: '+research.forward_error:'');
  const grid=el('metrics');grid.replaceChildren();
  for(const [label,value] of [['Erfasst',s.ranked],['Aktuelle Kurse',s.fresh],['Veraltet',s.stale],['Kerzenpaare Rang 101–1.000',s.complete]]){
   const card=add(grid,'div','');card.className='card';add(card,'small',label);add(card,'strong',fmt(value));
  }
  el('details').textContent='Rang 101–1.000 · '+fmt(s.mapped)+' zugeordnet · '+fmt(s.attempted)+' geprüft · '+fmt(s.complete)+' vollständig. Alternative Kurse (nur Diagnose) · '+fmt(s.alternate)+(s.status?' · '+s.status:'')+(Number.isFinite(s.source_ms)?' · Quelle vom '+new Date(s.source_ms).toLocaleString('de-AT',{timeZone:'Europe/Vienna',timeZoneName:'short'}):'');
- const labels={invalid_universe:'Ungültige Rangliste',invalid_snapshot_time:'Ungültiger Zeitstempel',unverified_mapping:'Ungeprüfte Zuordnung',missing_instruments:'Instrumentendaten fehlen',inactive_or_ambiguous:'Inaktiv oder mehrdeutig',capacity:'Kapazitätsgrenze',gap:'Kerzenlücke',malformed:'Datenfehler',provider:'Quellenfehler'};
+ const labels={missing_ranks:'Fehlende Ränge',ambiguous_identity:'Identitätskonflikt',invalid_universe:'Ungültige Rangliste',invalid_snapshot_time:'Ungültiger Zeitstempel',unverified_mapping:'Ungeprüfte Zuordnung',missing_instruments:'Instrumentendaten fehlen',inactive_or_ambiguous:'Inaktiv oder mehrdeutig',capacity:'Kapazitätsgrenze',gap:'Kerzenlücke',malformed:'Datenfehler',provider:'Quellenfehler'};
  el('warnings').textContent=Object.entries(s.errors||{}).filter(([,n])=>n>0).map(([k,n])=>(Object.hasOwn(labels,k)?labels[k]:k)+' ('+fmt(n)+')').join(' · ');
  rows=research.rows;phase=['holdout','train','stress'].find(k=>rows.some(r=>r.phase===k))||'holdout';draw();
  el('notice').textContent='';el('data').hidden=false;
