@@ -107,3 +107,9 @@ test('Lite counts and specific failure are visible for current reads only',()=>{
   assert.match(liquidationNotice(data,now).detail,/Futures Lite: 0 von 1 geprüft.*Kontrakt nicht bestätigt/);
   assert.doesNotMatch(liquidationNotice(data,now+1800000).detail,/Futures Lite/);
 });
+
+test('recent margin change is separate from coverage and expires',()=>{
+  const data={...monitor,status:'PARTIAL',coverageComplete:false,liteChange:{at:now,kind:'margin'}};
+  assert.match(liquidationNotice(data,now).detail,/Dynamische Margin geändert/);
+  assert.doesNotMatch(liquidationNotice(data,now+900000).detail,/Margin geändert/);
+});

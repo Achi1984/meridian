@@ -186,3 +186,56 @@ test('independent account detail requires explicit Lite linkage and valid curren
     assert.doesNotMatch(JSON.stringify(s.liteSources),/p1|BTC|private-id/);
   }
 });
+
+import {mergePionexAccountState,normalizeWalletBotEntries} from '../pionex-account-read-sync.js';
+function litePoll(state,n,fields={},complete=true,assessedKeys=[]){
+  const at=Date.parse(first)+60000*n, iso=new Date(at).toISOString();
+  const list=fields===null?[]:[{buOrderType:'futures_lite',buOrderId:'X',cateType:'inverse',
+    investmentAmount:'2',investmentToken:'BTC',dynamicMarginToken:'BTC',...fields}];
+  return mergePionexAccountState(state,{attemptAt:iso,status:'OK',snapshot:{walletObservedAt:at,
+    walletStatus:'OK',walletBotRisk:{supportedScope:{identityComplete:true}},
+    wallet:{botPaginationComplete:complete,botScopeCategoriesVerified:true,
+      botEntries:normalizeWalletBotEntries([{type:'TRADING_BOT',list}])}},
+    liquidationMonitor:{checkedAt:iso,status:'PARTIAL',alerts:[],assessedKeys,coverageComplete:false}});
+}
+
+test('margin deltas invalidate references even with unchanged investment and survive wallet outages',()=>{
+  let state=litePoll({},0,{dynamicMargin:'1'});
+  assert.equal(state.pionexLiquidationMonitor.liteChange,undefined);
+  state.pionexAccount.wallet.botEntries[0].manualTerms={side:'LONG',reference:{investment:2}};
+  state=litePoll(state,1,null,false);
+  state=litePoll(state,2,{dynamicMargin:'0.8',dynamicMarginToken:'ETH'});
+  assert.equal(state.pionexLiquidationMonitor.liteTracking.explicit,0);
+  state=litePoll(state,3,{dynamicMargin:'0.5'});
+  assert.equal(state.pionexLiquidationMonitor.liteChange.kind,'margin');
+  assert.equal(state.pionexMultiNotes[0].manualTerms.reference,undefined);
+  const retry=litePoll(state,4,{dynamicMargin:'0.50'});
+  assert.deepEqual(retry.pionexLiquidationMonitor.liteChange,state.pionexLiquidationMonitor.liteChange);
+  assert.equal(litePoll(retry,19,{dynamicMargin:0.5}).pionexLiquidationMonitor.liteChange,undefined);
+  assert.equal(litePoll(retry,5,{dynamicMargin:1}).pionexMultiNotes[0].manualTerms.reference,undefined);
+});
+
+test('investment change is distinct, closure retires samples and verified coverage suppresses gap notices',()=>{
+  const base=litePoll({},0), changed=litePoll(base,1,{investmentAmount:3});
+  assert.equal(changed.pionexLiquidationMonitor.liteChange.kind,'investment');
+  assert.deepEqual(litePoll(changed,0),changed);
+  assert.equal(litePoll(changed,2,{},true,['linkedLite:X']).pionexLiquidationMonitor.liteChange,undefined);
+  assert.equal(litePoll(changed,2,{buOrderId:'Y'}).pionexLiquidationMonitor.liteChange,undefined);
+  assert.equal(litePoll(litePoll(changed,2,null),3).pionexLiquidationMonitor.liteChange,undefined);
+});
+
+test('older references cannot be restored after margin moves or conflicts',async()=>{
+  const {confirmMultiTerms,carryMultiConfirmations}=await import('../pionex-multi-confirmation.js');
+  const state=litePoll(litePoll({},0,{dynamicMargin:1}),1,{dynamicMargin:2});
+  const time=Date.parse(first)+120000;
+  state.pionexAccount.updatedAt=new Date(time).toISOString();
+  const entry={id:'X',coin:'BTC',side:'LONG',leverage:2,previous:null,
+    reference:{price:100,investment:2,observedAt:Date.parse(first)}};
+  assert.equal(confirmMultiTerms(state,{entries:[entry],snapshotAt:first},time).status,409);
+  const old=state.pionexAccount;
+  old.wallet.botEntries[0].manualTerms={side:'LONG',reference:{investment:2}};
+  const next=litePoll({},2,{dynamicMargin:2}).pionexAccount;
+  next.wallet.botEntries[0].liteConflict=true;
+  carryMultiConfirmations(old,next);
+  assert.equal(next.wallet.botEntries[0].manualTerms.reference,undefined);
+});

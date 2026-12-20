@@ -18,6 +18,11 @@ self.addEventListener('push', event => {
     title='Meridian · Überwachung unvollständig';
     body='Vollständige Abdeckung nicht bestätigt. Bitte die Liquidationsabstände direkt in Pionex prüfen.';
   }
+  const lite=alert?.type==='lite-change';
+  if(lite){
+    title='Futures Lite · '+(alert.kind==='margin'?'Dynamische Margin':'Einsatz')+' geändert';
+    body='Liquidationsabstand unbestätigt. Bitte direkt in Pionex prüfen.';
+  }
   const comparison=alert?.type==='manual-reference';
   if(comparison){
     title='Meridian · Manueller Preisvergleich';
@@ -28,7 +33,7 @@ self.addEventListener('push', event => {
   event.waitUntil(self.registration.showNotification(title, {
     body,
     icon: '../../icon-192.png',
-    tag: gap?'meridian-coverage':comparison?'meridian-reference':'meridian-liquidation-risk'
+    tag: lite?'meridian-lite':gap?'meridian-coverage':comparison?'meridian-reference':'meridian-liquidation-risk'
   }));
 });
 

@@ -360,6 +360,8 @@ export function normalizeWalletBotEntries(detail=[],multiDetails=new Map()){
         cateType:text(row?.cateType),
         baseList:Array.isArray(row?.baseList)?row.baseList.map(x=>text(x)).filter(Boolean):[],
         ...(String(row?.buOrderType).toLowerCase()==='futures_lite'?{
+          dynamicMargin:row.dynamicMarginToken && row.dynamicMarginToken===row.investmentToken
+            ?optionalWalletNumber(row.dynamicMargin):null,
           liteRisk:liteFields(row),liteNested:nestedLite(row),
           liteAlt:[row,row.buOrderData].some(obj=>Object.keys(obj??{}).some(k=>k!=='liquidationPrice' && /liquid|liqprice|bankrupt|riskprice|forcedclose/i.test(k))),
           ...multiPositionTerms(row,multiDetails.get(buOrderId)),
@@ -660,7 +662,8 @@ export function mergeLiquidationCheck(previous, check, attemptAt) {
 export function mergePionexAccountState(current,{snapshot=null,liquidationMonitor=null,status,error=null,attemptAt,successAt=null,configured=false}={}){
   const base=current==null?{}:JSON.parse(JSON.stringify(current));
   if(snapshot){
-    syncMultiConfirmations(base,snapshot);
+    if(Date.parse(base.pionexLiquidationMonitor?.attemptAt)>Date.parse(attemptAt))return base;
+    syncMultiConfirmations(base,snapshot,liquidationMonitor);
     base.pionexAccount=snapshot;
   }
   if (liquidationMonitor) {
@@ -783,6 +786,7 @@ export async function runPionexAccountReadOnce({
       walletBotCategoryCount:snapshot.wallet?.botCategoryCount??0,
       walletBotReportedCount:snapshot.wallet?.botReportedCount??0,
       walletBotListCount:snapshot.wallet?.botListCount??0,
+      liteTracking:committedMonitor?.liteTracking??null,
       walletBotCandidateCount:snapshot.walletBotProbe?.candidateCount??0,
       walletBotDetailSuccessCount:snapshot.walletBotProbe?.successCount??0,
       walletBotDetailFailureCount:snapshot.walletBotProbe?.failureCount??0,
