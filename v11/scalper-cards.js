@@ -16,6 +16,42 @@ const tone = x => num(x)>0?'up':num(x)<0?'down':'';
 const count = n => Number.isSafeInteger(n) && n>=0;
 const positive = n => Number.isFinite(n) && n>0;
 
+const decisionReasons = new Map([
+  ['Freigabe',['Risiko geprüft']],
+  ['Beobachten',['Score unter 85']],
+  ['Veto',['Kosten','Spread','Buchtiefe','Funding','Tageslimit','Position aktiv','Handelspause','Datenlücke']]
+]);
+const instrument = p => ['BTC','ETH','SOL'].includes(p?.symbol) && ['long','short'].includes(p.side);
+const tradeLabel = p => p.symbol+(p.side==='long'?' LONG':' SHORT');
+
+// Both extensions are optional. A malformed diagnostic must not hide the three main accounts.
+function sentinelSnapshot(s,asof) {
+  const sh=s?.shadow;
+  if(s?.mode!=='paper'||s.version!==1||!count(s.start)||s.start<1||s.start>asof||s.asof!==asof||
+    !['Vorlauf','Bereit','Offen','Tageslimit','Datenstopp'].includes(s.state)||
+    ![s.window,s.gaps,s.signals,s.approved,s.rejected,s.vetoes,s.trades,s.wins,
+      sh?.trades,sh?.wins,sh?.open,sh?.skipped].every(count)||
+    s.window>301||s.signals!==s.approved+s.rejected||s.vetoes>s.rejected||
+    s.wins>s.trades||sh.wins>sh.trades||![s.equity,s.net,sh.net].every(Number.isFinite)||
+    Math.abs(s.equity-1000-s.net)>=.01||!Array.isArray(s.recent)||s.recent.length>5||
+    s.recent.length>s.signals) return null;
+  const validTime=t=>count(t)&&t>=s.start&&t<=asof;
+  const p=s.open;
+  if(p!==null && (!instrument(p)||!positive(p.entry)||!validTime(p.ts))) return null;
+  if(s.state==='Offen' && !p) return null;
+  if(!s.recent.every((r,i)=>instrument(r)&&validTime(r.ts)&&(!i||r.ts<=s.recent[i-1].ts)&&
+    count(r.score)&&r.score<=100&&decisionReasons.get(r.decision)?.includes(r.reason))) return null;
+  return s;
+}
+
+function gapSnapshot(g,gaps,asof) {
+  if(!g||![g.missed,g.max,g.events24h,g.missed24h].every(count)||
+    g.events24h>gaps||g.missed24h>g.missed||g.max>g.missed||g.missed<gaps||
+    g.events24h>g.missed24h||(!gaps&&(g.last!==null||g.missed))||
+    (gaps&&(!count(g.last)||!g.last||g.last>asof||!g.max))) return null;
+  return g;
+}
+
 export function scalperSnapshot(data) {
   function check(ok) { if (!ok) throw Error('Ungültiger Scalper-Stand'); }
   check(data?.mode==='paper' && count(data.asof) && data.asof>0 && data.asof<1e11 &&
@@ -38,7 +74,9 @@ export function scalperSnapshot(data) {
   });
   const warmup=bots.some(b=>b.state==='Vorlauf')&&count(data.window)&&data.window<301
     ?301-data.window:null;
-  return {bots,warmup,asof:data.asof,gaps:data.gaps,halted:!!data.error||bots.some(b=>b.state==='Datenstopp'),
+  const sentinel=sentinelSnapshot(data.sentinel,data.asof);
+  return {sentinel,invalidSentinel:data.sentinel!=null&&!sentinel,gapStats:gapSnapshot(data.gapStats,data.gaps,data.asof),
+    bots,warmup,asof:data.asof,gaps:data.gaps,halted:!!data.error||bots.some(b=>b.state==='Datenstopp'),
     open:bots.filter(b=>b.position).length,net:bots.reduce((sum,b)=>sum+b.net,0)};
 }
 
@@ -97,6 +135,26 @@ footer{padding-top:10px}
 .meta strong{font-size:16px}
 .stale article{background:#121c29;border-color:#374251}
 .stale .meta,.stale footer{color:var(--amber)}
+.gap-details{color:var(--dim);font-size:12px}
+.gap-details summary{padding:0;min-height:44px;display:flex;align-items:center;color:var(--blue)}
+.gap-details .title{flex:1}
+.gap-details p{padding:0 0 8px}
+.sentinel{margin-top:10px;border-color:#355171;background:linear-gradient(130deg,#142d41,#101b2c)}
+.sentinel summary{font-size:13px}
+.sentinel .name{font-size:16px;letter-spacing:-.25px}
+.sentinel .title{gap:9px}
+.sentinel .state{color:#7fe8cf;font-size:12px}
+.sentinel .state.warn,.stale .sentinel .state{color:var(--amber)}
+.sentinel .pair{margin:8px 0}
+.sentinel .pair b,.sentinel .pair span:first-child b{font-size:17px}
+.sentinel .line{font-size:12px}
+.sentinel .line small{color:#bed1e8}
+.sentinel .journal{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:5px}
+.journal>div{border:1px solid var(--edge);background:#0e1929;border-radius:9px;padding:8px;display:grid;gap:3px}
+.sentinel .breakdown{font-size:12px}
+.sentinel .breakdown strong{font-size:13px}
+.sentinel .latest{display:flex;align-items:baseline;gap:4px 8px;flex-wrap:wrap;margin-top:5px;font-size:12px}
+.sentinel .latest b{font-weight:700}
 [hidden]{display:none!important}
 @container(max-width:710px){.grid{grid-template-columns:minmax(0,1fr)}}
 @container(max-width:440px){
@@ -166,6 +224,69 @@ function createCard(id,grid) {
   };
 }
 
+function createDiagnostics(section) {
+  const gaps=el('details','','gap-details'),gapTitle=el('summary'),gapLabel=el('span','','title'),gapText=el('p');
+  gapTitle.append(gapLabel);gaps.append(gapTitle,gapText);
+  const card=el('article','','sentinel'),details=el('details'),summary=el('summary');
+  const title=el('span','','title'),state=el('span'),pair=el('span','','pair'),equity=el('b'),net=el('b');
+  title.append(el('b','Meridian Sentinel','name'),el('span','PAPER','badge'),state);
+  for(const [label,value] of [['Eigenes Konto · USDT',equity],['Netto-PnL',net]]) {
+    const block=el('span');block.append(el('small',label),value);pair.append(block);
+  }
+  const counts=el('span','','line'),latest=el('span','','latest'),position=el('span','','line');
+  summary.append(title,pair,counts,position,latest);
+  const body=el('div','','breakdown'),stats=el('div'),timeline=el('div','','journal'),history=el('div');
+  const session=row(stats,'Seit Neustart'),fills=row(stats,'Gewinne / Trades'),miss=row(stats,'Lücken seit Start');
+  history.append(el('strong','Abgelehnte Signale · Simulation'));
+  const missed=row(history,'Netto der Abschlüsse'),evaluated=row(history,'Gewinne / Abschlüsse'),
+    pending=row(history,'Offen / übersprungen');
+  history.append(el('p','Virtuelle Einzeltrades mit je 1.000 USDT Basis können sich zeitlich überschneiden. Die Summe zählt zu keinem Konto.'));
+  body.append(stats,el('p','Der regelbasierte Scout sucht Signale. Die separate Risikoprüfung kann jeden Einstieg ablehnen. Die Ausführung erfolgt separat.'),
+    timeline,history,el('p','Das Sentinel-Konto startet bei jedem Neustart mit 1.000 USDT und ist vom Gesamt-PnL der drei Scalper getrennt.'));
+  details.append(summary,body);card.append(details);
+  const unavailable=el('p','','warn');
+  section.append(gaps,card,unavailable);
+  function decision(node,r) {
+    node.append(el('small',stamp.format(r.ts*1000)+' Wien'),el('b',tradeLabel(r)+' · '+r.score+'/100'),
+      el('span',r.decision+' · '+r.reason,r.decision==='Veto'?'warn':r.decision==='Freigabe'?'up':'muted'));
+  }
+  return (view,stale)=>{
+    const g=view?.gapStats,s=view?.sentinel;
+    gaps.hidden=!g;
+    if(g) {
+      gapLabel.textContent='24 h · '+g.events24h+(g.events24h===1?' Lücke':' Lücken')+' · '+g.missed24h+' s fehlen';
+      gapText.textContent=g.last?'Letzte Lücke bis '+stamp.format(g.last*1000)+' Wien · insgesamt '+g.missed+' s · längste '+g.max+' s.':'Keine Datenlücken erfasst.';
+    }
+    unavailable.hidden=!view?.invalidSentinel;
+    unavailable.textContent=unavailable.hidden?'':'Meridian Sentinel · Kein bestätigter Stand';
+    card.hidden=!s;
+    latest.replaceChildren();timeline.replaceChildren();
+    if(!s)return;
+    const halted=stale||s.state==='Datenstopp',sh=s.shadow;
+    state.textContent=s.state==='Datenstopp'?'Datenstopp':halted?'Letzter Stand':s.state==='Vorlauf'?'Vorlauf '+s.window+'/301':s.state;
+    state.className='state'+(halted||s.state==='Tageslimit'?' warn':'');
+    equity.textContent=show(s.equity);net.textContent=signed(s.net);net.className=tone(s.net);
+    counts.replaceChildren(el('small','Scout · '+s.signals+' Signale'),el('small',s.rejected+' abgelehnt'),
+      el('b',s.vetoes+' Risikovetos',s.vetoes?'warn':'muted'));
+    position.hidden=!s.open;
+    position.textContent=s.open?tradeLabel(s.open)+' · Einstieg '+price(s.open.entry)+' USDT':'';
+    session(stamp.format(s.start*1000)+' Wien');fills(s.wins+' / '+s.trades);miss(String(s.gaps));
+    if(halted){
+      latest.textContent='Keine aktuelle Entscheidung · '+stamp.format(s.asof*1000)+' Wien';
+    }else{
+      counts.append(el('small',s.approved+' freigegeben'));
+      if(s.recent.length)decision(latest,s.recent[0]);
+      else latest.textContent='Noch keine Entscheidung';
+      for(const r of s.recent.slice(1)){
+        const item=el('div');decision(item,r);timeline.append(item);
+      }
+    }
+    timeline.hidden=!timeline.childElementCount;
+    missed(sh.trades?signed(sh.net)+' USDT':'—',sh.trades?tone(sh.net):'');
+    evaluated(sh.wins+' / '+sh.trades);pending(sh.open+' / '+sh.skipped);
+  };
+}
+
 const mounted=new WeakMap();
 export function mountScalpers(container,readStatus) {
   if(mounted.has(container)) return mounted.get(container);
@@ -186,12 +307,14 @@ export function mountScalpers(container,readStatus) {
   meta.append(summary,total);
   const grid=el('div','','grid'),footer=el('footer'),cards=ids.map(id=>createCard(id,grid));
   footer.append(when,gapsInfo,progress);section.append(head,meta,grid,footer);root.append(el('style',css),section);container.append(host);
+  const diagnostics=createDiagnostics(section);
   let view=null,failed=false,busy=false,disposed=false,visible=false;
   function paint() {
     const label=scalperHealth(view,failed),stale=label!=='Aktuell';
     section.classList.toggle('stale',stale);
     if(health.textContent!==label) health.textContent=label;
     grid.hidden=footer.hidden=meta.hidden=!view;
+    diagnostics(view,stale);
     if(!view)return;
     const {open,net,asof,gaps}=view;
     when.textContent=stamp.format(asof*1000)+' Wien';
