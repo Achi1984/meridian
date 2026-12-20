@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meridian V12 · Strategielabor</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--base:#0a111c;--panel:#111e2d;--line:#283c51;--text:#f2f7ff;--dim:#b3c5da;--mint:#56e4c2;--red:#ff9899;--gold:#ffcc7b}
+body{margin:0;background:var(--base);color:var(--text);font:16px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1120px,94%);margin:0 auto;padding:24px 0}
+header,.flex{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid var(--line);padding-bottom:18px}
+.brand{font-weight:800;letter-spacing:.14em}
+b,.pos{color:var(--mint)}.neg{color:var(--red)}
+h1{font-size:clamp(1.7rem,5vw,2.4rem);margin:1em 0 0;letter-spacing:-.03em}
+h2{font-size:1.15rem;margin:0}
+p,small,th{color:var(--dim)}p{margin:.5em 0;font-size:.925rem}
+section{margin:26px 0}
+button,select,.file{display:inline-flex;align-items:center;border:1px solid #49627c;background:var(--panel);color:var(--text);font:inherit;font-size:.9rem;min-height:44px;border-radius:8px;padding:8px 12px;cursor:pointer}
+.file{position:relative;overflow:hidden}
+input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+:focus-visible,.file:focus-within{outline:3px solid var(--gold);outline-offset:3px}
+button:hover,.file:hover,select:hover{border-color:var(--mint)}
+button[aria-pressed=true]{color:var(--base);background:var(--mint);font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}
+.card,table{background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.card{padding:16px}
+strong{display:block;font-size:1.6rem;letter-spacing:-.03em}
+#notice{color:var(--gold);overflow-wrap:anywhere}
+#stamp,#details,td{overflow-wrap:anywhere}
+#phases{display:flex;gap:6px;flex-wrap:wrap}
+table{width:100%;border-spacing:0;margin:16px 0;text-align:right;font-size:.93rem;overflow:hidden}
+th,td{padding:12px 9px;border-bottom:1px solid var(--line)}
+th{font-size:.83rem;font-weight:600}
+td:first-child,th:first-child{text-align:left}
+td:last-child{max-width:180px}
+tr:last-child td{border-bottom:0}
+tbody tr:hover{background:#19293b}
+footer{border-top:1px solid var(--line);padding-top:10px}
+@media(max-width:850px){
+.grid{grid-template-columns:1fr 1fr}.card{padding:10px}
+table,tbody,tr,td{display:block}table{border:none;background:none}
+thead{position:absolute;clip-path:inset(100%);height:1px;width:1px;overflow:hidden}
+tr{margin-bottom:14px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+td,td:first-child{display:flex;justify-content:space-between;text-align:right;gap:10px;padding:7px 12px;border:0}
+td:first-child{font-weight:700;border-bottom:1px solid var(--line);padding:10px 12px}
+td:last-child{max-width:none}
+td:before{content:attr(data-label);color:var(--dim);text-align:left;flex-shrink:0;max-width:55%}
+}
+</style>
+<main>
+<header><div class="brand">MERIDIAN <b>V12</b></div><label class="file">Bericht öffnen<input type="file" id="file" accept=".json,application/json" aria-label="JSON-Bericht öffnen"></label></header>
+<h1>Strategielabor</h1>
+<p>Historische Simulation · Keine Orders · Bestehende Paperkonten bleiben getrennt.</p>
+<p role="status" id="notice">Bericht wird geladen …</p>
+<div id="data" hidden>
+<div class="flex"><small id="stamp"></small><small id="trials"></small></div>
+<section aria-label="Datenqualität">
+<h2>Marktabdeckung</h2>
+<div class="grid" id="metrics"></div>
+<p id="details"></p><p id="warnings" class="neg"></p>
+</section>
+<section>
+<h2>BTC · Liquiditätssweep</h2>
+<p id="status"></p>
+<div class="flex">
+<div id="phases" role="group" aria-label="Testphase"></div>
+<select id="sort" aria-label="Sortierung">
+<option value="net">Netto absteigend</option>
+<option value="drawdown">Drawdown aufsteigend</option>
+<option value="ex_best">Ohne besten Trade absteigend</option>
+<option value="variant">Variante A–Z</option>
+</select>
+</div>
+<p id="summary" aria-live="polite"></p>
+<table id="results" aria-label="Strategievergleich in USDT"><thead><tr></tr></thead><tbody></tbody></table>
+<p>Netto in USDT inklusive offener Positionen zum simulierten Ausstieg. Ohne besten Trade zählen nur abgeschlossene Positionen. Gebühren 5 und Slippage 2 Basispunkte je Seite, im Stresstest jeweils doppelt. Funding nach historischen Raten. Der Drawdown zeigt den maximalen relativen Rückgang vom bisherigen Höchststand. Der Profitfaktor setzt Gewinne ins Verhältnis zu Verlusten.</p>
+</section>
+</div>
+<footer><p>Die Sortierung ist keine Freigabe. Prüfe Stichprobengröße, unabhängigen Prüfzeitraum und Stresstest gemeinsam. Ein Strich kennzeichnet fehlende oder nicht berechenbare Werte.</p></footer>
+</main>
+<script>
+'use strict';
+const el=id=>document.getElementById(id);
+const fmt=(n,d=0)=>Number.isFinite(n)?n.toLocaleString('de-AT',{minimumFractionDigits:d,maximumFractionDigits:d}):'–';
+const headers=['Variante','Trades','Netto','Ohne besten Trade','Drawdown','Profitfaktor','Status'];
+const phases={holdout:'Prüfzeitraum',train:'Entwicklung',stress:'Stresstest',forward:'Vorwärtstest'};
+const add=(parent,tag,text)=>{const node=document.createElement(tag);node.textContent=text;parent.append(node);return node};
+let rows=[],phase='holdout',selection=0;
+headers.forEach(name=>add(document.querySelector('thead tr'),'th',name).scope='col');
+for(const [id,title] of Object.entries(phases)){
+ const b=add(el('phases'),'button',title);
+ b.value=id;b.onclick=()=>{phase=id;draw()};
+}
+el('sort').onchange=draw;
+function draw(){
+ for(const b of el('phases').children)b.setAttribute('aria-pressed',String(b.value===phase));
+ const key=el('sort').value;
+ const subset=rows.filter(r=>r.phase===phase);
+ subset.sort((a,b)=>{
+   if(key==='variant')return a.variant.localeCompare(b.variant);
+   const v=n=>Number.isFinite(n)?(key==='drawdown'?n:-n):Infinity;
+   return v(a[key])-v(b[key])||a.variant.localeCompare(b.variant);
+ });
+ el('summary').textContent=phases[phase]+' · '+(subset.length?subset.length+' Varianten':'Keine Ergebnisse verfügbar');
+ el('results').hidden=!subset.length;
+ const body=document.querySelector('tbody');body.replaceChildren();
+ for(const r of subset){
+  const tr=body.insertRow();
+  [r.variant,fmt(r.trades),fmt(r.net,2),fmt(r.ex_best,2),Number.isFinite(r.drawdown)?fmt(r.drawdown*100,2)+' %':'–',r.no_losses?'Keine Verluste':fmt(r.pf,2),r.status??'–'].forEach((value,i)=>{
+   const cell=add(tr,'td',value);cell.dataset.label=headers[i];
+   if(i===2||i===3){const n=i===2?r.net:r.ex_best;cell.className=n>0?'pos':n<0?'neg':''}
+  });
+ }
+}
+function render(report){
+ const stamp=new Date(report?.as_of);
+ const research=report?.research,s=report?.scanner;
+ if(!report?.as_of||!Number.isFinite(+stamp)||!s||typeof s!=='object'||!Array.isArray(research?.rows)||research.rows.some(r=>typeof r?.variant!=='string'||!Object.hasOwn(phases,r.phase)))throw Error();
+ el('stamp').textContent='Berichtsstand · '+stamp.toLocaleString('de-AT',{timeZone:'Europe/Vienna',timeZoneName:'short'});
+ el('trials').textContent='Protokollierte Versuche · '+fmt(report.trials);
+ el('status').textContent=(research.status??'')+(research.as_of?' · Berechnet '+new Date(research.as_of).toLocaleString('de-AT',{timeZone:'Europe/Vienna'}):'')+
+ (research.forward_start?' · Vorwärtstest ab '+new Date(research.forward_start).toISOString().slice(0,10)+' UTC':'')+(research.vote_error?' · Voten ungültig':'')+(research.forward_error?' · Vorwärtstest gesperrt: '+research.forward_error:'');
+ const grid=el('metrics');grid.replaceChildren();
+ for(const [label,value] of [['Erfasst',s.ranked],['Aktuelle Kurse',s.fresh],['Veraltet',s.stale],['Kerzenpaare Rang 101–1.000',s.complete]]){
+  const card=add(grid,'div','');card.className='card';add(card,'small',label);add(card,'strong',fmt(value));
+ }
+ el('details').textContent='Rang 101–1.000 · '+fmt(s.mapped)+' zugeordnet · '+fmt(s.attempted)+' geprüft · '+fmt(s.complete)+' vollständig. Alternative Kurse (nur Diagnose) · '+fmt(s.alternate)+(s.status?' · '+s.status:'')+(Number.isFinite(s.source_ms)?' · Quelle vom '+new Date(s.source_ms).toLocaleString('de-AT',{timeZone:'Europe/Vienna',timeZoneName:'short'}):'');
+ const labels={missing_ranks:'Fehlende Ränge',ambiguous_identity:'Identitätskonflikt',invalid_universe:'Ungültige Rangliste',invalid_snapshot_time:'Ungültiger Zeitstempel',unverified_mapping:'Ungeprüfte Zuordnung',missing_instruments:'Instrumentendaten fehlen',inactive_or_ambiguous:'Inaktiv oder mehrdeutig',capacity:'Kapazitätsgrenze',gap:'Kerzenlücke',malformed:'Datenfehler',provider:'Quellenfehler'};
+ el('warnings').textContent=Object.entries(s.errors||{}).filter(([,n])=>n>0).map(([k,n])=>(Object.hasOwn(labels,k)?labels[k]:k)+' ('+fmt(n)+')').join(' · ');
+ rows=research.rows;phase=['holdout','train','stress'].find(k=>rows.some(r=>r.phase===k))||'holdout';draw();
+ el('notice').textContent='';el('data').hidden=false;
+}
+const fail=()=>{el('data').hidden=true;el('notice').textContent='Kein lesbarer V12-Bericht. Bitte report.json über „Bericht öffnen“ auswählen.'};
+el('file').onchange=async e=>{
+ const file=e.target.files[0];if(!file)return;
+ const token=++selection;
+ try{const t=await file.text();if(token===selection)render(JSON.parse(t))}catch{if(token===selection)fail()}
+ e.target.value='';
+};
+if(location.protocol==='file:')el('notice').textContent='Wähle die zugehörige report.json über „Bericht öffnen“.';
+else fetch('report.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error();return r.json()}).then(r=>{if(!selection)render(r)}).catch(()=>{if(!selection)fail()});
+</script>
+</html>
