@@ -111,3 +111,16 @@ test('renewed manual threshold can trigger even on partial coverage',()=>{
   assert.equal(plan.send,true);
   assert.equal(plan.delivered.size,0);
 });
+
+test('coverage gap notifies once, confirmed breaches take precedence and verified recovery rearms',async()=>{
+  const {client}=enrolledDevice(), sent=[];
+  for(const [i,status] of ['ALERT_PARTIAL','PARTIAL','PARTIAL','OK','PARTIAL'].entries()){
+    const time=now+i*60000;
+    const r=await dispatchLiquidationPush(client,{...monitor,status,alerts:i===0?[alert]:[],
+      coverageComplete:status==='OK',checkedAt:new Date(time).toISOString()},
+      {now:()=>time,send:async(_,payload)=>sent.push(JSON.parse(payload))});
+    assert.equal(r.registered,1);
+  }
+  assert.deepEqual(sent.map(x=>x.type),['liquidation-risk','coverage-missing','coverage-missing']);
+  assert.deepEqual(Object.keys(sent[1]),['type']);
+});

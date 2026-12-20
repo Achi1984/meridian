@@ -125,6 +125,8 @@ export function deliveryPlan(device, monitor, time=Date.parse(monitor.checkedAt)
   const delivered = new Set(device.delivered || []);
   // A missing/unpriced row in a partial poll does not resolve an earlier alert.
   const assessed = new Set(monitor.assessedKeys || []);
+  if(monitor.coverageComplete===false && ['PARTIAL','ALERT_PARTIAL','UNAVAILABLE'].includes(monitor.status))
+    active.add('coverage:missing');
   for(const row of comparisons(monitor,time)){
     const id=referenceKey(row);
     assessed.add(id);
@@ -160,18 +162,27 @@ async function deliverDevice(pool, key, monitor, keys, send, now) {
         const refs=comparisons(monitor,checkTime).filter(r=>r.distancePct<10&&!plan.delivered.has(referenceKey(r)))
           .sort((a,b)=>a.distancePct-b.distancePct);
         const first=newlyTriggered[0]??refs[0];
-        const comparison=first.kind==='reference';
-        const {symbol, direction, markPrice, liquidationPrice, distancePct} = first;
-        const payload = comparison?{type:'manual-reference',symbol,direction,distancePct,
-          referencePrice:first.referencePrice,expiresAt:first.expiresAt}:{type: 'liquidation-risk', symbol, direction, markPrice, liquidationPrice,
-          distancePct, thresholdPct: monitor.thresholdPct ?? 10, count: newlyTriggered.length};
-        await send(subscription, JSON.stringify(payload), {
-          vapidDetails: {subject: SUBJECT, publicKey: keys.publicKey, privateKey: keys.privateKey},
-          TTL: comparison?Math.min(900,Math.floor((first.expiresAt-checkTime)/1000)):900,
-          urgency: 'high', topic: comparison?'meridian-reference':'meridian-liquidation', timeout: 5000
-        });
-        if(comparison)plan.delivered.add(referenceKey(first));
-        else for (const id of plan.active) if(!id.startsWith('reference:'))plan.delivered.add(id);
+        if(first){
+          const comparison=first.kind==='reference';
+          const {symbol, direction, markPrice, liquidationPrice, distancePct} = first;
+          const payload = comparison?{type:'manual-reference',symbol,direction,distancePct,
+            referencePrice:first.referencePrice,expiresAt:first.expiresAt}:{type: 'liquidation-risk', symbol, direction, markPrice, liquidationPrice,
+            distancePct, thresholdPct: monitor.thresholdPct ?? 10, count: newlyTriggered.length};
+          await send(subscription, JSON.stringify(payload), {
+            vapidDetails: {subject: SUBJECT, publicKey: keys.publicKey, privateKey: keys.privateKey},
+            TTL: comparison?Math.min(900,Math.floor((first.expiresAt-checkTime)/1000)):900,
+            urgency: 'high', topic: comparison?'meridian-reference':'meridian-liquidation', timeout: 5000
+          });
+          if(comparison)plan.delivered.add(referenceKey(first));
+          else for (const id of plan.active) if(!id.startsWith('reference:') && id!=='coverage:missing')plan.delivered.add(id);
+        }
+        if(plan.active.has('coverage:missing')&&!plan.delivered.has('coverage:missing')){
+          await send(subscription,JSON.stringify({type:'coverage-missing'}),{
+            vapidDetails:{subject:SUBJECT,publicKey:keys.publicKey,privateKey:keys.privateKey},
+            TTL:900,urgency:'high',topic:'meridian-coverage',timeout:5000
+          });
+          plan.delivered.add('coverage:missing');
+        }
       } catch (error) {
         if ([404, 410].includes(error.statusCode)) {
           await db.query('DELETE FROM meridian_state WHERE key=$1', [key]);
@@ -199,7 +210,7 @@ export async function dispatchLiquidationPush(pool, monitor, {now = Date.now, se
   const age = now() - Date.parse(monitor?.checkedAt);
   if (!pool || !Number.isFinite(age) || age < 0 || age > MAX_AGE_MS || !Array.isArray(monitor?.alerts)) return;
   const devices = await pool.query(DEVICE_QUERY, [DEVICE_PREFIX]);
-  if (!devices.rowCount) return;
+  if (!devices.rowCount) return {registered:0};
   const keys = await applicationKeys(pool);
   // Sequential sends bound database connections and keep polling independent of client count.
   let failed = false;
@@ -211,4 +222,5 @@ export async function dispatchLiquidationPush(pool, monitor, {now = Date.now, se
     }
   }
   if (failed) throw Error('push_delivery_incomplete');
+  return {registered:devices.rowCount};
 }

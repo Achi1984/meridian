@@ -13,6 +13,11 @@ self.addEventListener('push', event => {
       ' · Liquidationskurs ' + number(alert.liquidationPrice);
     if (alert.count > 1) body += ' · Weitere neue Warnungen: ' + (alert.count - 1);
   }
+  const gap=alert?.type==='coverage-missing';
+  if(gap){
+    title='Meridian · Überwachung unvollständig';
+    body='Vollständige Abdeckung nicht bestätigt. Bitte die Liquidationsabstände direkt in Pionex prüfen.';
+  }
   const comparison=alert?.type==='manual-reference';
   if(comparison){
     title='Meridian · Manueller Preisvergleich';
@@ -23,7 +28,7 @@ self.addEventListener('push', event => {
   event.waitUntil(self.registration.showNotification(title, {
     body,
     icon: '../../icon-192.png',
-    tag: comparison?'meridian-reference':'meridian-liquidation-risk'
+    tag: gap?'meridian-coverage':comparison?'meridian-reference':'meridian-liquidation-risk'
   }));
 });
 
