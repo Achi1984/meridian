@@ -150,3 +150,39 @@ test('private reference is bound to the confirmed order and investment, expires,
   snapshot.walletObservedAt=Date.parse(third);
   assert.deepEqual(compareMultiReferences(snapshot,{...report,checkedAt:third},marks),[]);
 });
+
+test('independent account detail requires explicit Lite linkage and valid current data',async()=>{
+  const {fetchPionexReadSnapshot}=await import('../pionex-account-read-sync.js');
+  const {assessPionexLiquidation}=await import('../pionex-liquidation-risk.js');
+  const at=Date.parse(first);
+  for(const mode of ['id','order','unrelated','stale','oldMark','conflict','duplicate','closed','offline']){
+    const lite={buOrderType:'futures_lite',buOrderId:'test'};
+    const p={positionId:'p1',positionSide:'LONG',netSize:'1',markPrice:100,liquidationPrice:95,symbol:'BTC_USDT_PERP'};
+    if(mode==='order')Object.assign(p,lite);
+    else if(mode!=='unrelated')lite.positionId=p.positionId;
+    if(mode==='conflict')p.buOrderId='different';
+    if(mode==='closed')p.netSize=0;
+    if(mode==='oldMark')p.markPriceUpdateTime=at-900001;
+    const fetchImpl=async(input,opts)=>{
+      assert.equal(opts.method,'GET');
+      const path=new URL(input).pathname;
+      let timestamp=at,data={};
+      if(path.endsWith('/positions'))data={positions:[]};
+      if(path.endsWith('/balancesFull'))data={botAccount:{detail:[{type:'FUTURES_LITE',
+        count:1,hasMore:false,list:[lite]}]}};
+      if(path.endsWith('/futuresGrid/order'))throw Error('unsupported');
+      if(path==='/uapi/v1/account/detail'){
+        if(mode==='offline')throw Error('unavailable');
+        if(mode==='stale')timestamp-=900001;
+        data={positions:mode==='duplicate'?[p,p]:[p]};
+      }
+      return {ok:true,text:async()=>JSON.stringify({result:true,timestamp,data})};
+    };
+    const options={apiKey:'test',apiSecret:'test',now:()=>at,fetchImpl};
+    const s=await fetchPionexReadSnapshot(options);
+    const r=await assessPionexLiquidation(s,options);
+    assert.equal(r.status,['id','order'].includes(mode)?'ALERT':'PARTIAL',mode);
+    if(r.status==='ALERT')assert.equal(r.alerts[0].distancePct,5);
+    assert.doesNotMatch(JSON.stringify(s.liteSources),/p1|BTC|private-id/);
+  }
+});

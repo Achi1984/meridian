@@ -257,6 +257,40 @@ function nestedLite(row){
   return {buOrderId:nested.buOrderId,buOrderType:nested.buOrderType,...liteFields(nested)};
 }
 
+// Independent account read. A market or a matching amount is never an ID.
+async function reconcileAccountDetail(rows,options,stats){
+  stats.accountDetail='UNAVAILABLE';
+  stats.detailMatches=0;
+  try{
+    const start=options.now();
+    const response=await pionexReadGet('/uapi/v1/account/detail',{}, {...options,timeoutMs:5000});
+    const positions=response.data?.positions,observedAt=response.timestamp??start;
+    if(!Array.isArray(positions))return;
+    if(!Number.isSafeInteger(observedAt)||observedAt>options.now()||options.now()-observedAt>900000){
+      stats.accountDetail='STALE';return;
+    }
+    stats.accountDetail='OK';
+    stats.detailPositions=positions.length;
+    for(const row of rows){
+      const ids=[row.liteRisk,row.liteNested,row.liteOrder?.fields,row.liteOrder?.nested]
+        .map(x=>x?.positionId).filter(x=>typeof x==='string'&&x.trim());
+      const matches=positions.filter(p=>p && (ids.includes(p.positionId) ||
+        (p.buOrderType==='futures_lite' && p.buOrderId===row.buOrderId)));
+      if(!matches.length)continue;
+      const p=matches[0];
+      if(matches.length!==1||typeof p.positionId!=='string'||!p.positionId.trim()||
+         positions.filter(x=>x?.positionId===p.positionId).length!==1||
+         (p.buOrderType!=null && p.buOrderType!=='futures_lite')||
+         (p.buOrderId!=null && p.buOrderId!==row.buOrderId)||
+         !['LONG','SHORT'].includes(p.positionSide)||!num(p.netSize)){
+        row.liteConflict=true;continue;
+      }
+      row.liteAccount={...liteFields(p),observedAt,markPriceUpdateTime:p.markPriceUpdateTime??observedAt};
+      stats.detailMatches++;
+    }
+  }catch{ /* The wallet and independently assessed positions remain available. */ }
+}
+
 // A failed grid lookup is normal for other products. Try the read-only list,
 // without guessing a venue product filter. Never join on coin or direction.
 async function supplementLite(wallet,options){
@@ -291,10 +325,15 @@ async function supplementLite(wallet,options){
         row.liteOrder={observedAt,fields:liteFields(order),nested:nestedLite(order)};
         stats.matched++;
       }
-    }catch{stats.list='UNAVAILABLE';}
+    }catch(error){
+      stats.list=error?.message==='missing_list'?'NO_RESULTS_ARRAY':
+        /^pionex_read_http_\d{3}$/.test(error?.message)?'HTTP_ERROR':
+        error?.message?.startsWith('pionex_read_api_')?'API_ERROR':'UNAVAILABLE';
+    }
   }
+  if(pending.length)await reconcileAccountDetail(pending,options,stats);
   // Aggregate presence only. No raw fields, instruments, IDs or prices in logs.
-  const count=(...keys)=>rows.filter(r=>[r.liteRisk,r.liteNested,r.liteOrder?.fields,r.liteOrder?.nested]
+  const count=(...keys)=>rows.filter(r=>[r.liteRisk,r.liteNested,r.liteOrder?.fields,r.liteOrder?.nested,r.liteAccount]
     .some(source=>keys.some(k=>source?.[k]!=null))).length;
   return {...stats,contracts:count('symbol','contractSymbol'),sides:count('positionSide','positionDirection'),
     boundaries:count('liquidationPrice'),positionLinks:count('positionId'),alternateRiskFields:rows.filter(r=>r.liteAlt).length};
@@ -703,9 +742,12 @@ export async function runPionexAccountReadOnce({
       }
       return next;
     });
-    if (applied && committedMonitor && committedMonitor.status!=='UNAVAILABLE') {
+    let pushStatus=null;
+    if (applied && committedMonitor) {
       try {
-        await notify(liquidationMonitor);
+        const result=await notify(liquidationMonitor);
+        if(Number.isSafeInteger(result?.registered))pushStatus=result.registered;
+
       } catch {
         console.warn('[PIONEX_LIQUIDATION] notification delivery unavailable');
       }
@@ -727,6 +769,7 @@ export async function runPionexAccountReadOnce({
       walletBotCandidateCount:snapshot.walletBotProbe?.candidateCount??0,
       walletBotDetailSuccessCount:snapshot.walletBotProbe?.successCount??0,
       walletBotDetailFailureCount:snapshot.walletBotProbe?.failureCount??0,
+      registeredPushDevices:pushStatus,
       liteSources:snapshot.liteSources,
       liquidationCoverage:applied && committedMonitor && {
         checkedAt:committedMonitor.checkedAt,complete:committedMonitor.coverageComplete,
@@ -745,9 +788,18 @@ export async function runPionexAccountReadOnce({
   }catch(e){
     const msg=String(e?.message||e);
     try{
-      if(env.DATABASE_URL)await updateState(env,current=>mergePionexAccountState(current,{
-        status:'ERROR',error:msg,attemptAt:at,configured:creds.ok,liquidationMonitor:unavailableLiquidationCheck(at)
-      }));
+      if(env.DATABASE_URL){
+        const failure=unavailableLiquidationCheck(at);
+        let committed=false;
+        const saved=await updateState(env,current=>{
+          const next=mergePionexAccountState(current,{
+            status:'ERROR',error:msg,attemptAt:at,configured:creds.ok,liquidationMonitor:failure
+          });
+          committed=next.pionexLiquidationMonitor.attemptAt===at;
+          return next;
+        });
+        if(saved&&committed)await notify(failure);
+      }
     }catch{}
     return {ok:false,reason:msg};
   }finally{running=false}

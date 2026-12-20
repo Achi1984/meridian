@@ -89,7 +89,8 @@ function liteEvidence(row, envelope, accounts, marks, checked) {
   const nested = [detail?.buOrderData,row.liteNested,row.liteOrder?.nested].filter(Boolean);
   if (nested.some(n=>(n.buOrderId != null && n.buOrderId !== id) ||
       (n.buOrderType != null && n.buOrderType !== 'futures_lite'))) return {reason:'LITE_ID'};
-  const sources = [row.liteRisk,detail,row.liteOrder?.fields,...nested].filter(Boolean);
+  if(row.liteAccount && (!fresh(row.liteAccount.observedAt,checked)||!fresh(row.liteAccount.markPriceUpdateTime,checked)))return {reason:'TIME'};
+  const sources = [row.liteRisk,row.liteAccount,detail,row.liteOrder?.fields,...nested].filter(Boolean);
   if (sources.some(s=>s.status!=null && String(s.status).toLowerCase()!=='running')) return {reason:'LITE_ID'};
   const fields = (...names) => sources.flatMap(source => names.map(name => source[name]))
     .filter(x => x != null && x !== '');
