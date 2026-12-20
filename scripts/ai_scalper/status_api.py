@@ -90,6 +90,17 @@ def maker_view(data):
             return None
     if data.get("error"):
         row["state"] = "Datenstopp"
+    try:
+        v = fields(m["depth"], "version asof start state net realized baseRealized fees trades "
+                   "wins partialExits reduced skipped filled qty symbol side baseMarked")
+        if (v["asof"] == row["asof"] and v["start"] == row["start"] and
+                all(x is None or type(x) in (str,int,float,bool) for x in v.values())
+                and len(json.dumps(v,allow_nan=False)) < 1200):
+            if data.get("error"):
+                v.update(state="Datenstopp", net=None)
+            row["depth"] = v
+    except (KeyError, TypeError, ValueError):
+        pass
     return row if len(json.dumps(row, allow_nan=False)) < 4096 else None
 
 

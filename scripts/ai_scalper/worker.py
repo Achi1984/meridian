@@ -60,11 +60,11 @@ class Guard:
 async def run(db):
     guard = Guard(db.db)
     from sentinel import Sentinel
-    from maker import Maker
+    from maker_depth import PairedMaker
 
     observer = Forward(db.path)
     db.sentinel = Sentinel()
-    db.maker = Maker()
+    db.maker = PairedMaker()
     task = None
     last = None
     first_seen = False
@@ -97,6 +97,7 @@ async def run(db):
                             "seconds": a.count,
                             "gaps": db.gaps,
                             "gapStats": db.gap_stats(),
+                            "depth": (db.maker_status() or {}).get("depth"),
                             "makerChecks": dict(db.maker.checks) if db.maker else {},
                             "makerWindows": {s:len(h) for s,h in db.maker.hist.items()} if db.maker else {},
                             "observationOnly": db.maker.observed_only if db.maker else {},

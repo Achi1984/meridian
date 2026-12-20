@@ -194,3 +194,33 @@ Der Vorlauf im Dashboard zeigt das längste Fenster. Bereit bedeutet,
 dass mindestens ein Markt genügend Historie hat. Im Minutenbericht zeigen
 makerWindows, observationOnly und makerChecks den Fortschritt je Markt,
 die Zahl der reinen Beobachtungen und die Gründe für abgewiesene Signale.
+
+### Paralleler Maker-Tiefentest
+
+PairedMaker führt den vorhandenen Maker unverändert weiter. Seine tatsächlich
+platzierten Limits liefern V2 Preis, Zeit und Obergrenze. Beide Konten starten pro
+Prozess mit 1.000 USDT. V2 kann bei Restposition, Handelspause, Tageslimit oder
+unvollständiger Tiefe verzichten. V2 nimmt höchstens die V1-Füllung, ihre eigene
+Ordergröße und damit höchstens die belegte Menge. Keine zweite Order am Markt.
+
+Vorab gewählte Modellwerte: V2 riskiert rechnerisch höchstens 0,25 % inklusive
+Kostenpuffer und begrenzt die Menge zusätzlich auf 20 % des Minimums der letzten
+fünf ausführbaren Sekundenbücher auf der Ausstiegsseite (jeweils fünf Stufen).
+Unter dem Doppelten der Restmenge wird eine Reduktion für das nächste
+ausführbare Buch vorgemerkt. Sie umfasst bis zur halben Position, begrenzt
+auf ein Viertel der sichtbaren Tiefe, auf Lots gerundet (mindestens ein
+verfügbares Lot). Bei Stop, Ziel, Zeitlimit, Tageslimit oder Datenlücke wird
+die ganze Restposition zur Schließung vorgemerkt und gegebenenfalls über
+mehrere Bücher abgewickelt. Keine doppelte Volumennutzung je Exit-Tick.
+
+Die Kontoanzeige bewertet zum simulierten Ausstieg inklusive Gebühren.
+Reicht die Tiefe dafür nicht, bleibt der Vergleich bis zur nächsten
+belastbaren Bewertung offen. Spread und Slippage sind in den Ausführungspreisen
+enthalten. Gebuchte Gebühren enthalten auch offene Positionen. Vollständig
+geschlossene Trades werden erst mit dem letzten Lot realisiert. Ungeklärtes
+Funding stoppt die Variante. Ausführungen sind simuliert, die genaue
+Warteschlangenposition und Marktreaktion sind nicht beobachtbar.
+
+Read-only Replay im Worker mit zwei inklusiven Unix-Sekunden desselben Laufs:
+python -B replay_depth.py /data/scalper-v1/ledger.sqlite START ENDE
+Nur für die aktuelle Feedversion mit executionReady und Tradepreisen.
