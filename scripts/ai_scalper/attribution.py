@@ -96,12 +96,16 @@ def audit(path):
     uri = Path(path).resolve().as_uri() + "?mode=ro"
     with closing(sqlite3.connect(uri, uri=True)) as db:
         db.execute("PRAGMA query_only=ON")
-        db.execute("BEGIN")
+        # No long transaction or streaming cursor: the worker uses SQLite
+        # rollback journals. Pin the immutable close records by ledger time.
+        # Ticks may expire while reading; such windows stay unknown.
         state = json.loads(db.execute("SELECT doc FROM state WHERE id=1").fetchone()[0])
         require(state["version"] == 1, "unsupported ledger")
         cash = {b["id"]: 1000. for b in state["bots"]}
         rows = []
-        for ts, bot, raw in db.execute("SELECT ts,bot,doc FROM trades ORDER BY ts,bot"):
+        trades = db.execute("SELECT ts,bot,doc FROM trades WHERE ts<=? ORDER BY ts,bot",
+                            (state["ts"],)).fetchall()
+        for ts, bot, raw in trades:
             trade = json.loads(raw)
             require(trade["ts"] == ts and trade["bot"] == bot, "trade mismatch")
             rows.append(assess(db, trade, cash[bot]))

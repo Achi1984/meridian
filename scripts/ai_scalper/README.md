@@ -100,7 +100,7 @@ bei Wiederaufnahme messbar. /status.json bleibt intern.
 ### Originaltrades und Kandidat risk-confirm-v2
 
 Im Worker liest `python -B attribution.py /data/scalper-v1/ledger.sqlite`
-die gebuchten Abschlüsse im konsistenten Nur-Lese-Snapshot. Die Einzelzeilen
+die gebuchten Abschlüsse bis zum festgehaltenen Ledger-Zeitpunkt ohne lange Lesesperre. Die Einzelzeilen
 enthalten Zeit, Bot, Richtung, Kosten, erstes Veto und zusätzlich die
 Scout-Bestätigung zum ursprünglichen Signal. Nach Ablauf des 24h-Buchfensters
 bleiben die betreffenden Ergebnisse unbekannt. Das ist eine Filteranalyse,

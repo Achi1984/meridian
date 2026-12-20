@@ -90,5 +90,14 @@ class AttributionTests(unittest.TestCase):
             audit(self.path)
 
 
-if __name__ == "__main__":
-    unittest.main()
+
+    def test_worker_can_commit_during_each_assessment(self):
+        from unittest.mock import patch
+        from attribution import assess
+        self.db.execute("PRAGMA busy_timeout=0")
+        def concurrent(reader, trade, cash):
+            with self.db:
+                self.db.execute("INSERT INTO ticks VALUES (?,?)", (1000+trade["ts"], "[]"))
+            return assess(reader, trade, cash)
+        with patch("attribution.assess", concurrent):
+            self.assertEqual(len(audit(self.path)["rows"]), 2)
