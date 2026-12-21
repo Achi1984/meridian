@@ -26,10 +26,20 @@ jobs:
             scripts/basket96
             scripts/reversal240
           persist-credentials: false
-      - run: python3 -u scripts/rotation126/fetch126.py
+      - if: github.event.pull_request.number == 2206
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 50857812261
+          name: panel126
+          path: panel
+      - if: github.event_name == 'workflow_dispatch'
+        run: python3 -u scripts/rotation126/fetch126.py
+      - if: github.event.pull_request.number == 2206 || github.event_name == 'workflow_dispatch'
+        run: python3 scripts/rotation126/repair126.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: panel126
-          path: panel
+          name: repair126
+          path: panel/repair.json
           retention-days: 30
