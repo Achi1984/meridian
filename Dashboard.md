@@ -1,0 +1,23 @@
+# V12.116 · Young Short · adaptive · Paper
+
+2026-12-21 17:15 UTC · observing · 480 Minuten · keine Echtgeldaufträge
+
+Start 1.000 USDT · Equity 1000.00 · Netto +0.00 · maximaler Rückgang 0.00 %
+
+Gebühren und Ausführungskosten 0.00 · Funding gezahlt +0.00 · Netto bei doppelten Handelskosten +0.00 USDT
+
+Jung im Monatskorb NIGHT · mit Kursdaten NIGHT
+
+Offen 0 · wartend 0 · geschlossen 0 · blockiert 0 · verpasste Intervalle 0
+
+## Marktbarometer · bear
+
+Letzter UTC-Tag 2026-12-20 · BTC 0/100 · Altcoins 14.63/100 · 41 Märkte
+
+Über 200-Tage-Linie 7.32 % · stärker als BTC über 90 Tage 58.54 %
+
+[BTC Fear & Greed von Alternative.me](https://alternative.me/crypto/fear-and-greed-index/) · 14 · separate Tagesmessung ohne Einfluss auf die Orders
+
+Marktphase und Fundingfilter laufen als Kontrollmessung. Kontolimits greifen bei Kerzenschluss. Nur adaptive hat einen Einzelstopp.
+
+[Kontodaten](state.json) · [Läufe](https://github.com/Achi1984/meridian/actions/workflows/young120.yml)
