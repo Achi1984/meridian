@@ -1,9 +1,11 @@
 {
-  "asOf": "2026-12-20T04:09:53Z",
-  "ok": true,
-  "alarms": [],
+  "asOf": "2026-12-21T04:09:55Z",
+  "ok": false,
+  "alarms": [
+    "Aurum XAU/USD: Short-Order mit 11 statt ~1,1 Lots gesendet, abgelehnt"
+  ],
   "notes": [
-    "D2: Shorts SOL, DOGE, XRP per Signal geschlossen, −1.163 USD realisiert"
+    "Northflank: 12 Neustarts / 0 Fehlversuche in 24 h"
   ],
   "positions": [
     {
@@ -50,11 +52,11 @@
     }
   ],
   "exposure": {
-    "cryptoNetUsd": -1401,
-    "cryptoNetPctEquity": -1.39,
+    "cryptoNetUsd": -1369,
+    "cryptoNetPctEquity": -1.36,
     "byAgent": {
       "D2": 0,
-      "MT": -1401
+      "MT": -1369
     }
   },
   "mt": {
@@ -64,13 +66,13 @@
         "market": "BTC",
         "instrument": "BTC/USDC",
         "targetUsd": -682,
-        "actualUsd": -696
+        "actualUsd": -683
       },
       {
         "market": "ETH",
         "instrument": "ETH/USDC",
         "targetUsd": -682,
-        "actualUsd": -705
+        "actualUsd": -686
       },
       {
         "market": "SOL",
@@ -88,13 +90,13 @@
         "market": "Silber",
         "instrument": "XAG/USDT",
         "targetUsd": -956,
-        "actualUsd": -947
+        "actualUsd": -951
       },
       {
         "market": "Öl",
         "instrument": "CL/USDT",
         "targetUsd": 332,
-        "actualUsd": 332
+        "actualUsd": 333
       },
       {
         "market": "S&P 500",

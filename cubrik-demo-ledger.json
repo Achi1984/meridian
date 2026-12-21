@@ -1,7 +1,7 @@
 {
   "id": "MERIDIAN-AURUM-CUBRIK-DEMO",
   "account": "demo",
-  "asOf": 1797739793355,
+  "asOf": 1797826195195,
   "source": "cubrik Demo-Konto, Zuordnung über Agent-Runs und Trade-History (Claude-Check)",
   "agents": [
     {
@@ -57,7 +57,7 @@
       "name": "MT Multi-Asset-Trend (9 Perps, wöchentlich)",
       "trades": 0,
       "realizedUsd": -31.98,
-      "openUsd": -23.32,
+      "openUsd": 5.48,
       "status": "Aktiv seit 17.12. · 2x Hebel · 7 von 9 Zielen (SOL folgt 22.12., EWY unter Schwelle)"
     }
   ],
@@ -82,6 +82,16 @@
       },
       "total": 635.56,
       "totalExFull": -1218.15
+    },
+    {
+      "date": "2026-12-21",
+      "agents": {
+        "d2-donchian": -1162.85,
+        "aurum": 0.0,
+        "mt-multi-asset": -26.5
+      },
+      "total": 664.36,
+      "totalExFull": -1189.35
     }
   ]
 }
