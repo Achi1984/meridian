@@ -23,14 +23,14 @@ jobs:
             scripts/reversal240
           persist-credentials: false
       - run: python3 -m unittest discover -s scripts/lab108
-      - if: github.event_name == 'pull_request' && github.head_ref == 'research/altcoin-coverage108'
+      - if: github.event_name == 'pull_request' && github.event.pull_request.number == 2202
         uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
           run-id: 50839860755
           name: panel108
           path: historical
-      - if: github.event_name == 'pull_request' && github.head_ref == 'research/altcoin-coverage108'
+      - if: github.event_name == 'pull_request' && github.event.pull_request.number == 2202
         run: python3 -u scripts/lab108/refresh108.py historical
       - if: github.event_name != 'pull_request'
         run: python3 -u scripts/lab108/data108.py historical
@@ -41,11 +41,17 @@ jobs:
           path: historical
           retention-days: 7
           compression-level: 1
-      - if: github.event_name != 'pull_request' || github.head_ref == 'research/altcoin-coverage108'
+      - if: github.event_name != 'pull_request' || github.event.pull_request.number == 2202
         run: |
           python3 -u scripts/lab108/replay108.py historical results
+          python3 scripts/lab108/robust108.py historical results
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            for file in results.csv coverage.csv RESULTS.md sensitivity.csv ranks.json; do
+              diff -u "scripts/lab108/$file" "results/$file"
+            done
+          fi
           cat results/RESULTS.md >> "$GITHUB_STEP_SUMMARY"
-      - if: github.event_name != 'pull_request' || github.head_ref == 'research/altcoin-coverage108'
+      - if: github.event_name != 'pull_request' || github.event.pull_request.number == 2202
         uses: actions/upload-artifact@v4
         with:
           name: results108

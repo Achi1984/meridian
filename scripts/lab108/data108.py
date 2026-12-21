@@ -126,12 +126,22 @@ def rank(volumes,i):
     return [c for c,v in sorted(pairs,key=lambda x:(-x[1],x[0]))[:100]]
 
 
-def market(folder,c,months):
+def market(folder,c,months,existing=None):
     symbol=WRAPPERS.get(c,c)+'USDT'
     files,errors={},{}
     bars=[None]*((END-START)//BAR)
     rates,missing={},[]
-    for i in sorted(months):
+    if existing is not None:
+        raw=(folder/(c+'.json')).read_bytes()
+        if sha256(raw).hexdigest()!=existing['sha256'] or symbol!=existing['symbol']:
+            raise ValueError('archived market changed '+c)
+        saved=json.loads(raw)
+        bars=saved['bars']
+        rates={int(k):v for k,v in saved['rates'].items()}
+        missing=saved['gaps']
+        files=existing['sources'].copy()
+    archived=set(existing['months']) if existing else set()
+    for i in sorted(set(months)-archived):
         lo,hi=DATES[i:i+2]
         try:
             chunk={}
@@ -172,7 +182,7 @@ def market(folder,c,months):
     raw=json.dumps(data,allow_nan=False,separators=(',',':')).encode()
     (folder/(c+'.json')).write_bytes(raw)
     return c,dict(sha256=sha256(raw).hexdigest(),symbol=symbol,sources=files,
-                  bars=count,funding=len(rates),gaps=missing,months=sorted(months)),errors
+                  bars=count,funding=len(rates),gaps=missing,months=sorted(archived.union(months))),errors
 
 
 def main(folder):

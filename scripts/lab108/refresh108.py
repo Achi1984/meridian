@@ -23,18 +23,17 @@ def refresh(folder):
     for c in set(m['markets'])-set(wanted)-set(m['candidates']):
         del m['markets'][c]
         m['excluded'].pop(c,None)
-    needs={c:months.union(m['markets'].get(c,{}).get('months',[]))
+    needs={c:months.difference(m['markets'].get(c,{}).get('months',[]))
            for c,months in wanted.items()
            if not months.issubset(m['markets'].get(c,{}).get('months',[]))}
     print('Updated market windows',len(needs))
     with ThreadPoolExecutor(12) as pool:
-        for c,item,err in pool.map(lambda c:market(folder,c,needs[c]),sorted(needs)):
+        for c,item,err in pool.map(lambda c:market(folder,c,needs[c],m['markets'].get(c)),sorted(needs)):
             if not item:
                 raise ValueError('no data '+c)
             m['markets'][c]=item
-            m['excluded'].pop(c,None)
             if err:
-                m['excluded'][c]=err
+                m['excluded'].setdefault(c,{}).update({str(k):v for k,v in err.items()})
     m['universe_size']=len(vol)
     (folder/'manifest.json').write_text(json.dumps(m,sort_keys=True,indent=2)+'\n')
     Path('results').mkdir(exist_ok=True)
