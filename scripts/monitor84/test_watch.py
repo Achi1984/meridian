@@ -1,4 +1,3 @@
-from base64 import b64encode
 import json
 from pathlib import Path
 import tempfile
@@ -19,7 +18,7 @@ def fake(endpoint):
                market=name.split('-')[0].upper()+'-USDT-SWAP',initial=1000,closed=0,
                net=0,equity=1000,position=None,observed_until=NOW,next=NOW,
                role='forward' if name in FORWARD else 'paper')
-    return {'content':b64encode(json.dumps(state).encode()).decode()}
+    return state
 
 
 class Watch(unittest.TestCase):
@@ -35,6 +34,23 @@ class Watch(unittest.TestCase):
     def test_retry(self,call,sleep):
         self.assertEqual(fetch('path'),{})
         self.assertEqual(call.call_count,3)
+
+    @patch.dict('os.environ',{'GITHUB_REPOSITORY':'unit/test'})
+    @patch('watch.subprocess.check_output')
+    def test_deadline(self,call):
+        with patch('watch.time.monotonic',side_effect=[0]+[241]*18):
+            with tempfile.TemporaryDirectory() as d:
+                root=Path(d)
+                checks=collect(root)
+                self.assertEqual(len(render(root,NOW,checks)[1]),9)
+                call.assert_not_called()
+
+    @patch.dict('os.environ',{'GITHUB_REPOSITORY':'unit/test'})
+    @patch('watch.subprocess.check_output')
+    def test_large_raw(self,call):
+        call.return_value=json.dumps({'data':'x'*1100000}).encode()
+        self.assertEqual(len(fetch('contents/state.json')['data']),1100000)
+        self.assertIn('Accept: application/vnd.github.raw+json',call.call_args.args[0])
 
     def test_history(self):
         with tempfile.TemporaryDirectory() as d:

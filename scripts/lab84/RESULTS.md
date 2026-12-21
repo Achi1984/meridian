@@ -1,6 +1,6 @@
 # V12.79–82 · Reversal mit identischen Einstiegen
 
-Die feste Haltedauer von 480 Minuten hat im zweiten Fenster den höchsten Gesamtertrag, im ersten den größten Verlust der drei festen Regeln. Die zusätzlichen Ausstiege schwächen das 480-Minuten-Ergebnis im zweiten Fenster. Für eine Umstellung fehlt ein unabhängiger Vorwärtstest.
+Die feste Haltedauer von 480 Minuten hat im zweiten Fenster den höchsten Gesamtertrag, im ersten den größten Verlust der drei festen Regeln. [Ohne den besten Einstiegstag](README.md) fällt die 480-Minuten-Summe bei doppelten Handelskosten im zweiten Fenster ins Minus. Die zusätzlichen Ausstiege schwächen das 480-Minuten-Ergebnis im zweiten Fenster. Für eine Umstellung fehlt ein unabhängiger Vorwärtstest.
 
 ## V12.79 · Eigenschaften vor dem Einstieg
 
@@ -45,7 +45,7 @@ Alle 46 Märkte, davon 45 mit Signalen im zweiten Fenster. Jede Regel erhält di
 
 ## Methode und Grenzen
 
-Archiv 17409008188 vom 22.10. bis 20.12.2026 UTC. Die ersten 100 Viertelstunden dienen als Vorlauf. Kalibrierung bis einschließlich 02.12., anschließende Auswertung ab 03.12. Trades mit unvollständigem 480-Minuten-Horizont bleiben in allen Varianten außen vor. Keine Wiederanlage vor Ablauf von 480 Minuten. Damit entfallen einige Einstiege der früheren 240-Minuten-Studie. Die Ergebnisse sind Summen paralleler Signale mit je 1.000 USDT nominal und keine Kontorenditen.
+Archiv 17409008188 (SHA-256 `5dba9b5517ea388bb595a3708ed431cf150dafe72906ee36badc9065f68dcebe`) vom 22.10. bis 20.12.2026 UTC. Die ersten 100 Viertelstunden dienen als Vorlauf. Kalibrierung bis einschließlich 02.12., anschließende Auswertung ab 03.12. Trades mit unvollständigem 480-Minuten-Horizont bleiben in allen Varianten außen vor. Keine Wiederanlage vor Ablauf von 480 Minuten. Damit entfallen einige Einstiege der früheren 240-Minuten-Studie. Die Ergebnisse sind Summen paralleler Signale mit je 1.000 USDT nominal und keine Kontorenditen.
 
 Je Seite 0,07 % inklusive angenommener Slippage. Funding aus historischen Raten zum Kerzenöffnungskurs als Näherung nach Einstieg bis einschließlich Ausstieg. Positive Fundingwerte sind Kosten. Nur abgeschlossene Kerzen lösen Signale aus. Ausführung zur nächsten Eröffnung. Gaps können die Verlustschwelle überschreiten.
 

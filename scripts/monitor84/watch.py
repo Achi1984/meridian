@@ -14,20 +14,31 @@ ACCOUNTS = {**dashboard.BOTS, **EXTRA}
 FORWARD = {'etc-240','ltc-240'}
 
 
-def fetch(endpoint):
+def fetch(endpoint, deadline=None):
+    if deadline is None:
+        deadline = time.monotonic()+60
+    headers = ['-H', 'Accept: application/vnd.github.raw+json'] if endpoint.startswith('contents/') else []
     repo = os.environ['GITHUB_REPOSITORY']
     for delay in (0,1,3):
+        if time.monotonic()+delay >= deadline:
+            break
         time.sleep(delay)
+        remaining = deadline-time.monotonic()
+        if remaining <= 0:
+            break
         try:
             return json.loads(subprocess.check_output(
-                ['gh','api','repos/'+repo+'/'+endpoint], timeout=15))
+                ['gh','api',*headers,'repos/'+repo+'/'+endpoint], timeout=min(15,remaining)))
         except (subprocess.SubprocessError, ValueError):
             continue
     raise ValueError('GitHub API')
 
 
-def collect(root, get=fetch):
-    from base64 import b64decode
+def collect(root, get=None):
+    if get is None:
+        deadline = time.monotonic()+240
+        def get(endpoint):
+            return fetch(endpoint,deadline)
     checks = {}
     for name in ACCOUNTS:
         path = root/'ledgers'/name/'state.json'
@@ -35,7 +46,7 @@ def collect(root, get=fetch):
         path.unlink(missing_ok=True)
         try:
             raw = get('contents/state.json?ref=v12-'+name)
-            path.write_bytes(b64decode(raw['content']))
+            path.write_text(json.dumps(raw,allow_nan=False))
         except (ValueError,TypeError,KeyError):
             pass
         try:
