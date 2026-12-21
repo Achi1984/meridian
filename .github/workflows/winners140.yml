@@ -27,6 +27,7 @@ jobs:
             scripts/maker136
             scripts/paper133
             scripts/winners140
+            scripts/reversal240
             scripts/v12
             scripts/basket96
             scripts/reversal240
@@ -66,6 +67,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/winners140/collect.py
+      - name: Read additional public research files
+        id: snapshots
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/winners140/sources145.py
+      - name: Diagnose idle paper windows without account writes
+        continue-on-error: true
+        timeout-minutes: 2
+        run: python3 scripts/winners140/windows142.py
       - name: Render snapshot
         env:
           CAPTURE: ${{ steps.capture.outcome }}
@@ -76,6 +87,22 @@ jobs:
             if [[ -f ledger/maker136.json ]]; then cp ledger/maker136.json result/; fi
           fi
           python3 scripts/winners140/board.py
+      - name: Build isolated forward index and extended report
+        id: extension
+        if: steps.snapshots.outcome == 'success'
+        continue-on-error: true
+        run: python3 scripts/winners140/extend.py
+      - name: Keep existing observations even when an extension fails
+        env:
+          EXTENSION: ${{ steps.extension.outcome }}
+        run: |
+          set -euo pipefail
+          if [[ "$EXTENSION" == success ]]; then
+            cp expanded/{report.json,Dashboard.md,portfolio.json} result/
+          else
+            echo "::warning::Winners extension unavailable"
+            printf '\n**Zusatzbericht fehlt. Das virtuelle Portfolio wurde nicht fortgeschrieben.**\n' >> result/Dashboard.md
+          fi
           cat result/Dashboard.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
@@ -90,6 +117,9 @@ jobs:
           import json
           r=json.load(open('result/report.json'))
           assert len(r['accounts'])==25 and not {'invalid','missing'}.intersection(r['counts'])
+          assert len(r['legacy'])==7 and any(x['health']=='fresh' for x in r['legacy'])
+          assert r['portfolio']['version']=='V12.145' and len(r['activity']['rows'])==25
+          assert r['filters']['history']
           assert r['original']['reconciled'] and r['shadow']['fresh']
           PY
   publish:
@@ -122,6 +152,10 @@ jobs:
           test "$(git rev-parse HEAD)" = "$(cat ../result/base)"
           cp ../result/{Dashboard.md,report.json} .
           git add Dashboard.md report.json
+          if [[ -f ../result/portfolio.json ]]; then
+            cp ../result/portfolio.json .
+            git add portfolio.json
+          fi
           if [[ -f ../result/maker136.json ]]; then
             cp ../result/maker136.json .
             git add maker136.json

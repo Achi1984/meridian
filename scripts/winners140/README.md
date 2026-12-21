@@ -45,3 +45,40 @@ events (Liste der V12.103-Blockereignisse). Optional result/maker136.json.
 Schreibt nur unter result/. Für den automatischen Abruf nutzt collect.py
 die GitHub CLI mit Leserechten und einen lokalen Checkout des Originalarchivs
 unter original/. Die PR-Probe veröffentlicht keinen Kontostand.
+
+## V12.141–145
+
+Der Zusatzbericht läuft im vorhandenen Winners-Workflow. Die bisherige
+Beobachtung kann auch bei Ausfall eines Zusatzmoduls publizieren. Die letzte
+Portfoliodatei bleibt dabei bestehen. Ein fehlgeschlagener Abruf einzelner
+Quellen begründet weder einen Gewinn noch einen Null-Trade.
+
+* V12.141 vergleicht historische BTC-Entwicklungsläufe mit dem archivierten
+  LS11-Referenzlauf. Kosten sind in den Nettowerten bereits enthalten.
+  Entscheidungen mit fehlenden Merkmalen werden getrennt gezählt.
+* V12.142 misst Einstiege und Lücken. Für inaktive Reversal-Konten fragt
+  windows142.py öffentliche 15-Minuten-Kerzen und Funding ab. Je Markt wird
+  nur die erste verfehlte Bedingung pro Fenster gezählt. Der Abgleich des
+  gespeicherten Fingerabdrucks betrifft die letzten 97 Kerzen. Die Auswertung
+  erfasst höchstens den letzten Tag und ersetzt kein Originalereignis.
+* V12.143 zeigt vier BTC-Varianten und drei Top-100-Reihen separat. Ohne
+  Funding-Beleg gibt es nur ein Teilergebnis. Ohne aktuelle Bewertung der
+  gesamten offenen Position bleibt das Gesamtergebnis unbekannt.
+* V12.144 verwendet die erfassten zehn Preisstufen beider Seiten von ETH,
+  SOL und LTC für hypothetische 100- und 1.000-USDT-Rundreisen. Die Gebühren
+  sind Modellannahmen und die einzelnen Buchstände keine Live-Angebote.
+* V12.145 führt einen virtuellen Index ohne Orders in portfolio.json.
+  1.000 USDT, drei gleiche Startanteile, keine Kreditaufnahme. Die erste
+  Beobachtung je UTC-Tag wählt nach Stressgewinn geteilt durch Startkapital.
+  Unterschiedliche Laufzeiten können diese Reihenfolge beeinflussen.
+  Voraussetzungen sind 30 Abschlüsse, positiver realisierter, Gesamt- und
+  Stressgewinn, unter 15 % maximaler Rückgang sowie ein aktueller, freier
+  Paperstand ohne Sperre oder Signallücke. Phasenstrategien benötigen V12.139.
+  Die sieben Vergleichskonten und Vorwärtstests bleiben separat.
+  Erst ein neuer, weiterhin qualifizierter Stand ohne Position oder Order
+  ab dem Auswahlzeitpunkt setzt die Basis. Anschließend zählen anteilige
+  Änderungen der bereits kostenbereinigten Werte. Es werden keine Trades
+  kopiert. Bei Lücken wird kein aktueller Indexwert behauptet. Ein Rückgang
+  von 15 % sperrt weitere Aufnahmen. Offene Engagements bleiben bis zum
+  nächsten erfassten leeren Kontostand im Index. Die Beobachtungsfrequenz
+  begrenzt die Erkennung zwischenzeitlicher Positionswechsel.
