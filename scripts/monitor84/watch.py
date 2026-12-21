@@ -1,4 +1,4 @@
-"""Read-only supervision of nine ledgers. Only the dashboard publisher can write."""
+"""Read-only supervision of Reversal ledgers. Only the dashboard publisher can write."""
 from pathlib import Path
 import json
 import os
@@ -9,9 +9,13 @@ import dashboard
 
 EXTRA = {'ena-240': ('V12.73',240,1797846300000),
          'etc-240': ('V12.74',240,1797846300000),
-         'ltc-240': ('V12.74',240,1797846300000)}
+         'ltc-240': ('V12.74',240,1797846300000),
+         'ena-480': ('V12.85',480,1797856200000),
+         'ltc-480': ('V12.86',480,1797856200000),
+         'icp-480': ('V12.87',480,1797856200000),
+         'etc-480': ('V12.87',480,1797856200000)}
 ACCOUNTS = {**dashboard.BOTS, **EXTRA}
-FORWARD = {'etc-240','ltc-240'}
+FORWARD = {'etc-240','ltc-240','icp-480','etc-480'}
 
 
 def fetch(endpoint, deadline=None):
@@ -101,9 +105,9 @@ def render(root, now, checks):
         url = 'https://github.com/Achi1984/meridian/actions/workflows/'+name+'.yml'
         summary.append(f'| [{name}]({url}) | {kind} | {status} |')
     headline = ('**Prüfung erforderlich**\n\n'+'\n'.join('- '+a for a in alerts) if alerts
-                else '**Alle neun Datenstände geprüft. Keine Alarmschwelle erreicht.**')
+                else f'**Alle {len(ACCOUNTS)} Datenstände geprüft. Keine Alarmschwelle erreicht.**')
     page = page.replace('# Meridian · Reversal-Paperkonten',
-                        '# Meridian · Reversal · 7 Paperbots und 2 Vorwärtstests\n\n'+headline)
+                        f'# Meridian · Reversal · {len(ACCOUNTS)-len(FORWARD)} Paperbots und {len(FORWARD)} Vorwärtstests\n\n'+headline)
     page += '\n'+'\n'.join(summary)+'\n\nDie Laufanzeige umfasst auch Nebenjobs. Der nächste reguläre Lauf setzt beim letzten gespeicherten Stand fort. Nach zwei erfolglosen Planläufen, unprüfbaren oder über 60 Minuten alten Daten löst die Überwachung Alarm aus. [Fehlerbehebung](https://github.com/Achi1984/meridian/blob/main/scripts/monitor84/README.md)\n'
     (root/'board'/'Dashboard.md').write_text(page)
     return page,alerts
