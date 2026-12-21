@@ -1,39 +1,41 @@
 from urllib.request import urlopen,Request
 from concurrent.futures import ThreadPoolExecutor
 import json
-urls = [
-'https://public.api.bsky.app/xrpc/app.bsky.feed.searchPosts?q=%24BTC&limit=100&sort=latest',
-'https://api.coingecko.com/api/v3/search/trending',
-'https://api.coingecko.com/api/v3/coins/categories',
-'https://eth.blockscout.com/api/v2/tokens/0xdAC17F958D2ee523a2206206994597C13D831ec7/transfers',
-'https://eth.blockscout.com/api/v2/addresses/0x28C6c06298d514Db089934071355E5743bf21d60/token-transfers?type=ERC-20',
-'https://www.reddit.com/r/CryptoCurrency/new.json?limit=100',
-'https://defillama.com/unlocks',
-'https://api.llama.fi/emission/optimism',
+urls=[
+'https://api.coinmarketcap.com/data-api/v3/token-unlock/listing?start=1&limit=500',
+'https://api.coinmarketcap.com/data-api/v3/token-unlock/detail?cryptoId=4847',
+'https://api.stocktwits.com/api/2/streams/symbol/JUP.X.json',
+'https://api.stocktwits.com/api/2/streams/symbol/SOL.X.json',
+'https://api.stocktwits.com/api/2/streams/trending.json',
+'https://www.okx.com/api/v5/public/funding-rate-history?instId=JUP-USDT-SWAP&limit=400',
+'https://www.okx.com/api/v5/market/history-mark-price-candles?instId=JUP-USDT-SWAP&bar=1H&limit=100',
+'https://ethereum-rpc.publicnode.com',
+'https://eth.drpc.org',
+'https://eth.llamarpc.com',
+'https://api.blockchair.com/ethereum/blocks?limit=1',
+'https://mempool.space/api/blocks/tip/hash',
+'https://api.blockcypher.com/v1/eth/main/addrs/28c6c06298d514db089934071355e5743bf21d60',
 'https://api.coinmarketcap.com/data-api/v3/token-unlock/listing?start=1&limit=100',
-'https://tokenunlocks.org/api/token/mamo.json',
-'https://fapi.binance.com/fapi/v1/klines?symbol=JUPUSDT&interval=1d&limit=10',
-'https://fapi.binance.com/fapi/v1/fundingRate?symbol=JUPUSDT&limit=10',
-'https://www.okx.com/api/v5/market/history-candles?instId=JUP-USDT-SWAP&bar=1Dutc',
-'https://www.okx.com/api/v5/public/funding-rate-history?instId=JUP-USDT-SWAP',
-'https://api.stocktwits.com/api/2/streams/symbol/BTC.X.json',
-'https://api.alternative.me/fng/',
-'https://api.coinpaprika.com/v1/tags',
-'https://dropstab.com/vesting',
-'https://cryptorank.io/token-unlock',
-'https://api.dexscreener.com/token-boosts/latest/v1',
+'https://api.stocktwits.com/api/2/trending/symbols.json',
+'https://api.etherscan.io/v2/api?chainid=1&module=account&action=tokentx&address=0x28c6c06298d514db089934071355e5743bf21d60&page=1&offset=5&sort=desc'
 ]
-def check(url):
+def probe(i):
     try:
-        with urlopen(Request(url,headers={'User-Agent':'MeridianResearch/1.0','Accept':'application/json'}),timeout=10) as res:
-            raw=res.read(16_000_000)
-        try:
-            a=json.loads(raw)
-            info=str(a)[:380] if 'bsky' not in url else str(len(a['posts']))
-        except ValueError:
-            info=str((raw.find(b'__NEXT_DATA__'),raw.find(b'unlockDate'),raw.find(b'nextUnlock')))
-        print("probe",urls.index(url),len(raw),info)
-    except Exception as e:
-        print("probe",urls.index(url),repr(e))
+        rpc=i in (7,8,9)
+        def get(method,params):
+            data=json.dumps(dict(jsonrpc="2.0",method=method,params=params,id=1)).encode() if rpc else None
+            req=Request(urls[i],data,headers={'User-Agent':'MeridianResearch/1.0','Accept':'application/json','Content-Type':'application/json'})
+            with urlopen(req,timeout=10) as res: return json.load(res)
+        a=get("eth_blockNumber",[])
+        if rpc and a.get('result'):
+            b=int(a['result'],16)
+            a=get("eth_getLogs",[dict(fromBlock=hex(b-90),toBlock=hex(b-6),address='0xdac17f958d2ee523a2206206994597c13d831ec7',topics=['0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef',None,'0x'+'0'*24+'28c6c06298d514db089934071355e5743bf21d60'])])
+        if i in (0,13) and a.get('data'):
+            x=a['data']['tokenUnlockList']
+            print("probe",i,len(x),str(x[0])[:2300])
+        elif i in (2,3,4):
+            print("probe",i,len(a.get("messages",[])),list(a),list(a.get("messages",[{}])[0]),a.get("messages",[{}])[0].get('created_at'))
+        else: print("probe",i,len(a.get('data',[]) or []),str(a)[:520])
+    except Exception as e: print("probe",i,repr(e))
 with ThreadPoolExecutor(4) as pool:
-    list(pool.map(check,urls))
+    list(pool.map(probe,range(len(urls))))
