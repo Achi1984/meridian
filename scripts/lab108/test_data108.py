@@ -49,3 +49,8 @@ class History(TestCase):
                  +'</ListBucketResult>')
         with patch.object(d,'get',return_value=payload.encode()):
             self.assertEqual(len(d.directory()),160)
+
+    def test_asset_exclusions(self):
+        for c in ('SNDK','MU','NATGAS','DELL','TQQQ','AXTI','SAMSUNG','MINIMAX'):
+            self.assertIn(c,d.SKIP)
+        self.assertTrue(set(d.CORE).isdisjoint(d.SKIP))
