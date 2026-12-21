@@ -1,0 +1,18 @@
+name: MR observe
+on:
+  pull_request:
+    paths: ['scripts/mr_observe/**', '.github/workflows/mr-observe.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/mr_observe
+          persist-credentials: false
+      - run: python3 scripts/mr_observe/observe.py
