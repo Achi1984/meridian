@@ -3,7 +3,7 @@ from datetime import datetime, timezone, timedelta
 from pathlib import Path
 import json,re,time
 from urllib.request import Request,urlopen
-from data108 import DATES
+from data108 import DATES,SKIP
 
 def fetch(t):
     dt=datetime.fromtimestamp(t/1000,timezone.utc)-timedelta(days=2)
@@ -28,7 +28,7 @@ def fetch(t):
             visit(json.loads(s))
     if not tables: raise ValueError('no public table '+d)
     rows=tables[0]
-    print(d,len(rows),list(rows[0]),str(rows[0].get('quote'))[:100])
+    print(d,len(rows))
     out=[]
     for r in rows:
         quote=r.get('quote',{}).get('USD',{}) or next((q for q in r.get('quotes',[]) if q.get('name')=='USD'),{})
@@ -39,6 +39,24 @@ def fetch(t):
     if not out[0][-1]: raise ValueError('missing cap '+str(rows[0])[:950])
     return dict(date=d,source=url,rows=out)
 
+def select(data):
+    result={}
+    for t in DATES[1:25]:
+        table=data[str(t)]
+        assert datetime.strptime(table['date'],'%Y%m%d').replace(tzinfo=timezone.utc).timestamp()*1000+86400000<t
+        members={}
+        for rank,c,slug,added,mc in sorted(table['rows'],key=lambda x:-(x[4] or 0)):
+            c=c.upper()
+            if c in SKIP or c in {'RLUSD','GRAM'} or not c.isascii() or not c.isalnum() or not mc:
+                continue
+            c={'BONK':'1000BONK','FLOKI':'1000FLOKI','RAY':'RAYSOL'}.get(c,c)
+            if c in members: raise ValueError('duplicate cap symbol '+c)
+            members[c]=[rank,slug,added,mc]
+            if len(members)==50: break
+        if len(members)!=50: raise ValueError('short table')
+        result[t]=dict(date=table['date'],source=table['source'],members=members)
+    return result
+
 if __name__=='__main__':
     folder=Path('caps')
     folder.mkdir(exist_ok=True)
@@ -46,10 +64,10 @@ if __name__=='__main__':
     for t in DATES[1:25]:
         for attempt in range(3):
             try:
-                data[t]=fetch(t)
+                data[str(t)]=fetch(t)
                 break
             except OSError:
                 if attempt==2: raise
                 time.sleep(3)
         time.sleep(1)
-    (folder/'tables.json').write_text(json.dumps(data,separators=(',',':'))+'\n')
+    (folder/'cap50.json').write_text(json.dumps(select(data),separators=(',',':'))+'\n')
