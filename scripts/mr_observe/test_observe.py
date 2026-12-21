@@ -89,3 +89,43 @@ class Monitoring(unittest.TestCase):
         row, = schedule([],items,100)
         self.assertIsNone(row["slug"])
         self.assertEqual(row["amount"],50)
+
+    def test_censoring_and_overlap(self):
+        stamp = datetime.fromtimestamp(99990,timezone.utc).isoformat()
+        posts = [dict(id=i,user={'id':i},created_at=stamp,body=str(i)) for i in range(30)]
+        history = [dict(authors=1,time=100000-i*3600,censored=i>6) for i in range(1,11)]
+        self.assertIsNone(attention(posts[:8],100000,history)['spike'])
+        self.assertIsNone(attention(posts,100000,history[:6])['spike'])
+        self.assertIsNone(attention(posts[:8],100000,history[:3]*2)['baseline'])
+
+    def test_control(self):
+        from study import controls
+        p = {t:100 for t in range(10*DAY,30*DAY,DAY)}
+        f = {t:0 for t in range(10*DAY,30*DAY,8*H)}
+        row = dict(sample='cliff',token='sui',day=20*DAY,**compare(p,f,20*DAY))
+        self.assertEqual(controls([row],{})['cliff'],{})
+        ctrl = controls([row],{'BTC':dict(price=p,rates=f)})
+        self.assertEqual(ctrl['cliff']['before']['excess_mean'],0)
+
+    def test_stale_chain(self):
+        from unittest.mock import patch
+        from sources import chain
+        tip = dict(result=dict(number=hex(200),timestamp=hex(50)))
+        with patch('sources.read',return_value=tip) as get, patch('sources.time.time',return_value=5000):
+            with self.assertRaises(ValueError):
+                chain(199)
+            self.assertEqual(get.call_count,2)
+            with self.assertRaises(ValueError):
+                chain(200)
+
+    def test_funding_pages(self):
+        from unittest.mock import patch
+        from study import rates
+        today = 100*DAY
+        def page(sym,url):
+            end = int(url.split('&after=')[1])//1000 if '&after=' in url else today+H
+            return [dict(fundingTime=str(t*1000),realizedRate='0.001',instId='SUI-USDT-SWAP')
+                    for t in range(end-H,end-401*H,-H)]
+        with patch('study.okx',side_effect=page) as get:
+            self.assertIn(today-67*DAY,rates('SUI',today))
+            self.assertEqual(get.call_count,5)

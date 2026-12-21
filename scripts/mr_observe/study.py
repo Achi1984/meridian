@@ -36,8 +36,17 @@ def prices(sym):
     return {int(r[0])//1000:float(r[1]) for r in data if r[-1]=='1' and float(r[5])>0}
 
 
-def rates(sym):
-    data = okx(sym,'public/funding-rate-history?limit=400')
+def rates(sym, today):
+    endpoint = 'public/funding-rate-history?limit=400'
+    data = okx(sym,endpoint)
+    for _ in range(4):
+        oldest = min(int(x['fundingTime']) for x in data)
+        if oldest <= (today-67*DAY)*1000:
+            break
+        page = okx(sym,endpoint+'&after='+str(oldest))
+        if min(int(x['fundingTime']) for x in page)>=oldest:
+            break
+        data.extend(page)
     return {int(r['fundingTime'])//1000:float(r['realizedRate']) for r in data
             if r['instId']==sym+'-USDT-SWAP' and r['realizedRate']}
 
@@ -108,3 +117,30 @@ def sectors(market, today):
                 vs_btc_7d=median(x[2] for x in valid)-perf('BTC',7),
                 positive=sum(x[2]>0 for x in valid)))
     return sorted(groups,key=lambda g:-g['vs_btc_7d'])
+
+
+def controls(results, market):
+    from statistics import mean
+    output = {}
+    for sample in sorted({r['sample'] for r in results}):
+        rows = [r for r in results if r['sample']==sample]
+        matched = []
+        for r in rows:
+            try:
+                btc = compare(market['BTC']['price'], market['BTC']['rates'],r['day'])
+            except (KeyError,ValueError):
+                continue
+            r['btc'] = btc
+            matched.append(r)
+        output[sample] = {}
+        for window in ('before','after'):
+            if not matched:
+                continue
+            net = [r[window]['short'] for r in matched]
+            control = [r['btc'][window]['short'] for r in matched]
+            delta = [v-c for v,c in zip(net,control)]
+            output[sample][window] = dict(n=len(net),tokens=len(set(r['token'] for r in matched)),
+                short_mean=mean(net),short_median=median(net),btc_mean=mean(control),
+                excess_mean=mean(delta),excess_median=median(delta),wins=sum(x>0 for x in net),
+                beat_btc=sum(x>0 for x in delta))
+    return output

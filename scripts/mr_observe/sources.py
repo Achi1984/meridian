@@ -1,6 +1,7 @@
 """Public reads. Store aggregate attention only, no posts or user IDs."""
 import json
 import math
+import time
 import re
 from collections import Counter
 from datetime import datetime
@@ -34,12 +35,18 @@ def attention(messages, now, prior):
         texts.add(body)
         authors.add(m['user']['id'])
     censored = min(times) > now-3600 and len(messages) >= 30
-    samples = [v['authors'] for v in prior if 3600 <= now-v['time'] <= 86400
-               and not v['censored']]
-    baseline = median(samples) if len(samples) >= 6 else None
-    flag = None if baseline is None else len(authors) >= max(5, 3*baseline)
+    references = []
+    boundary = now-3600
+    for v in sorted(prior, key=lambda x:x['time'], reverse=True):
+        if now-86400 <= v['time'] <= boundary:
+            references.append(v)
+            boundary = v['time']-3600
+    samples = [v['authors'] for v in references if not v['censored']]
+    coverage = len(samples)/len(references) if references else 0
+    baseline = median(samples) if len(samples)>=6 and coverage>=.8 else None
+    flag = None if baseline is None or censored else len(authors) >= max(5, 3*baseline)
     return dict(time=now, posts=len(ids), authors=len(authors), censored=censored,
-                baseline=baseline, reference_windows=len(samples), spike=flag)
+                baseline=baseline, coverage=coverage, reference_windows=len(samples), spike=flag)
 
 
 def stream(symbol, now, history):
@@ -84,7 +91,7 @@ def chain(cursor):
                 return data['result']
             tip = rpc('eth_getBlockByNumber',['finalized',False])
             end = int(tip['number'],16)
-            if cursor and end < cursor:
+            if end <= cursor or not 0 <= time.time()-int(tip['timestamp'],16) <= 1800:
                 raise ValueError('lagging node')
             start = max((cursor or end-300)+1, end-599)
             logs = []

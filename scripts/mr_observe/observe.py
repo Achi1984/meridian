@@ -2,12 +2,11 @@
 from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
-from statistics import median
 import json
 import time
 
 from sources import chain, stream, llama, cliffs
-from study import DAY, GROUPS, MARKETS, midnight, prices, rates, sectors, evaluate
+from study import DAY, GROUPS, MARKETS, midnight, prices, rates, sectors, evaluate, controls
 
 OUT = Path('out')
 INPUT = Path('input')
@@ -57,6 +56,9 @@ def run():
     now = int(time.time())
     today = now//DAY*DAY
     errors = {}
+    if (INPUT/'reset').exists():
+        errors['history'] = 'archive expired; new series'
+    state.setdefault('started',now)
     report = ['# Meridian Research · '+daystr(now)+' UTC','']
     def attempt(label, func, *args):
         try:
@@ -98,14 +100,17 @@ def run():
     save('attention.json',current)
     report.extend(['## MR04 · Stocktwits',
         f"{len(current)}/{len(SOCIAL)} Streams · {sum(v['censored'] for v in current.values())} am Seitenlimit · {sum(v['baseline'] is not None for v in current.values())} mit Vergleichswert",
-        'Spitzen: '+(', '.join(s for s,v in current.items() if v['spike']) or 'keine bestätigt'),
+        'Spitzen: '+(', '.join(s for s,v in current.items() if v['spike']) or 'keine markiert'),
         'Autoren in 60 Minuten, maximal 30 Beiträge pro Stream.',''])
     wallet = attempt('wallet',chain,state['chain'][-1]['end'] if state['chain'] else 0)
     report.append('## MR05 · Binance 14 auf Ethereum')
     if wallet:
         state['chain'] = (state['chain']+[wallet])[-168:]
         report.append(f"Blöcke {wallet['start']}–{wallet['end']} · Lücke {wallet['missing']} · {len(wallet['logs'])} Transfers · {wallet['large']} ab 100.000 Einheiten")
-        report.append(str(wallet['totals']))
+        for asset in ('USDT','USDC'):
+            inbound = wallet['totals'].get(asset+'_in',0)
+            outbound = wallet['totals'].get(asset+'_out',0)
+            report.append(f"- {asset} · Eingang {inbound:.2f} · Ausgang {outbound:.2f} · Saldo {inbound-outbound:+.2f}")
     else:
         report.append('Keine aktuelle Messung')
     report.append('')
@@ -139,16 +144,18 @@ def run():
         p = attempt('price/'+sym,prices,sym)
         if p:
             market[sym] = dict(price=p)
-            if sym in needed:
-                f = attempt('funding/'+sym,rates,sym)
+            if sym in needed or sym=='BTC':
+                f = attempt('funding/'+sym,rates,sym,today)
                 if f:
                     market[sym]['rates'] = f
         time.sleep(.23)
     save('market.json',market)
     results, missing = evaluate(samples,market,today)
+    matched = controls(results,market)
+    save('controls.json',matched)
     save('comparison.json',dict(asof=today,results=results,missing=missing))
     report.extend(['## MR03.2 · Netto je 100 USDT, Mittelwert',
-        'Rückblick und vorab erfasste Termine getrennt. Finanzierung auf Referenznominal. Keine Kontorendite.',
+        'Rückblick und vorab erfasste Termine getrennt. Annahme je Seite 5 bp Gebühren und 3 bp Slippage, Stress doppelt. Funding auf 100 USDT. Keine Kontorendite.',
         '| Gruppe | Fenster | n | Long | Short | Long Stress | Short Stress |',
         '|---|---|---:|---:|---:|---:|---:|'])
     for sample in samples:
@@ -157,7 +164,11 @@ def run():
             values = [f'{sum(x[k] for x in parts)/len(parts):+.3f}' if parts else '–'
                       for k in ('long','short','long_stress','short_stress')]
             report.append('| '+' | '.join([sample,period,str(len(parts))]+values)+' |')
+    for sample,windows in matched.items():
+        for period,values in windows.items():
+            report.append(f"- {sample} {period} · Short minus BTC-Short {values['excess_mean']:+.3f} USDT · besser bei {values['beat_btc']}/{values['n']}")
     report.extend([f'Unvollständige Paare: {len(missing)}','', '## MR06 · Sektoren'])
+    report.append('Vergleich bis '+daystr(today-DAY)+' 00:00 UTC')
     bar = INPUT/'barometer.json'
     context = attempt('market126',json.loads,bar.read_text()) if bar.exists() else None
     if context and 0<=time.time()-context['fetched']/1000<=30*3600:
