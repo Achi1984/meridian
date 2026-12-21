@@ -1,7 +1,8 @@
 name: V12.108 Two years
 on:
-  pull_request:
-    paths: ['scripts/lab108/**', '.github/workflows/history108.yml']
+  push:
+    branches: ['research/maker-103-108']
+    paths: ['scripts/lab108/data108.py']
   workflow_dispatch:
 permissions:
   contents: read
