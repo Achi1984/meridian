@@ -20,3 +20,19 @@ Der Vergleichszeitraum reicht von Dezember 2024 bis einschließlich November 202
 Der Rückblick simuliert Maker-Ausführungen anhand von Kerzen. Er enthält keine Liquidationslogik und keine historischen Warteschlangen. Ein negatives Endkapital bei extremen Short-Verlusten ist ein rechnerisches Scheitern. Stress hält Ausführungen und Größen fest. Die Altersgrenze bezieht sich auf das Aufnahmedatum bei CoinMarketCap. Ungleiche Gruppengrößen, die Abhängigkeit von einzelnen Coins und die Mehrfachauswahl begrenzen die Aussagekraft.
 
 Die Zusatzskripte audit114.py und focus114.py verwenden die Module und den Python-Suchpfad des genannten Quellstands. Aufruf jeweils mit Datenverzeichnis und Zielverzeichnis als Argumenten. In halts.csv steht der letzte Abschluss oder Bewertungszeitpunkt in UTC. Nur halted=1 kennzeichnet einen endgültigen Stopp. In focus.csv bezeichnet removed die ausgelassenen Coins. Die bei Originalbelegung erzielten Einzelbeiträge unterscheiden sich vom Effekt einer vollständigen Neuberechnung.
+
+## Wie empfindlich ist die Altersgrenze?
+
+Die Hauptauswertung verwendet 365 Tage seit Aufnahme bei CoinMarketCap. Diese nachträgliche [Zusatzprüfung](age.csv) ändert nur den Grenzwert. Maker-Shorts im monatlichen Kapitalisierungskorb über 24 Monate, netto in USDT.
+
+| Alter unter | Feste 480 Minuten | Mit Stop und variabler Größe |
+|---|---:|---:|
+| 180 Tagen | +521,99 | +480,06 |
+| 270 Tagen | −33,48 | −360,72 |
+| 365 Tagen | +3.060,38 | +1.519,76 |
+| 450 Tagen | +1.338,57 | +1.657,04 |
+| 540 Tagen | +67,64 | +713,72 |
+
+Der Vorteil ist empfindlich gegenüber dem Grenzwert. Ein zukünftiger Test sollte die Grenze vorab festschreiben und die Regel auch bei schwachen Ergebnissen beibehalten. age114.py verwendet denselben Aufruf wie focus114.py. Die drei Zusatzrechnungen zu Handelsstopps, Einzelbeiträgen und Altersgrenzen liefen separat vom GitHub-Vergleich der sechs Hauptdateien.
+
+Bei den Handelskosten sind 0,07 % pro Taker-Ausführung einschließlich angenommener Slippage und 0,02 % pro Maker-Einstieg angesetzt. Es gibt keine zusätzliche Schätzung für den Einfluss großer Orders. Die Spalte Sperre erfasst den endgültigen Stopp. Vorübergehende Tagespausen stehen in halts.csv unter daily und in results.csv unter daily_halts.
