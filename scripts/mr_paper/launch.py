@@ -64,12 +64,14 @@ def market(sym,p):
             if actual:
                 raise ValueError('unexpected early settlement')
         else:
-            if cadence<step and (due-first)%cadence==0:
-                step = cadence
-            expected = set(range(first,due,step))
-            if (due-first)%step or set(actual)!=expected:
+            # The next forecast applies after due. Prefer the previously
+            # recorded schedule if it accounts for every realized row.
+            for interval in (step, min(step,cadence)):
+                if (due-first)%interval==0 and set(actual)==set(range(first,due,interval)):
+                    cost = funding(data,first,due-interval,interval)
+                    break
+            else:
                 raise ValueError('unverified schedule change')
-            cost = funding(data,first,due-step,step)
     return dict(bid=bid,ask=ask,time=stamp,next=due,cadence=cadence,rates=cost,volume=volume)
 
 

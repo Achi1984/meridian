@@ -133,7 +133,19 @@ class Paper(unittest.TestCase):
         p=dict(updated=D+3600,next=D+8*3600,cadence=28800)
         with patch('launch.api',side_effect=[[current],[q],rows]),patch('launch.time.time',return_value=now):
             self.assertAlmostEqual(market('SUI',p)['rates'],.002)
-        for missing in (rows[:1],rows[1:],rows+[dict(fundingTime=(D+9*3600)*1000,realizedRate='.001')]):
+        for missing in ([],rows[1:],rows+[dict(fundingTime=(D+9*3600)*1000,realizedRate='.001')]):
             with patch('launch.api',side_effect=[[current],[q],missing]),patch('launch.time.time',return_value=now):
                 with self.assertRaises(ValueError):
                     market('SUI',p)
+
+    def test_upcoming_change_is_not_retroactive(self):
+        now=D+8*3600+720
+        current=dict(ts=now*1000,fundingTime=(D+16*3600)*1000,nextFundingTime=(D+20*3600)*1000)
+        q=dict(ts=now*1000,bidPx='100',askPx='100.1',volCcy24h='20000')
+        rows=[dict(fundingTime=(D+8*3600)*1000,realizedRate='.001')]
+        p=dict(updated=D+3600,next=D+8*3600,cadence=28800)
+        with patch('launch.api',side_effect=[[current],[q],rows]),patch('launch.time.time',return_value=now):
+            result=market('SUI',p)
+            self.assertAlmostEqual(result['rates'],.001)
+            self.assertEqual(result['next'],D+16*3600)
+            self.assertEqual(result['cadence'],14400)
