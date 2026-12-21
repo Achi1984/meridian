@@ -2,10 +2,10 @@
   "version": "V12.153",
   "created": 1797886345184,
   "launch": 1797886800000,
-  "last": 1797886800000,
+  "last": 1797890400000,
   "initial": 1000,
-  "archive_sha256": "03340b2bdda8fca1dea0d92233fcf80d69748931a790179fc47f0c1ca6290c00",
-  "prefix": "65e04ed9db4b2ecace26ff4b0654cfddb7888f69714263f7e1c756ced620c21c",
+  "archive_sha256": "541f0601cb36af1bc686573cf9547c1db77688546001a99ffeb0d3dbcddfb6e7",
+  "prefix": "516daa51a68e1653151b533f104ac11699135643864336f26359c09b5867be46",
   "origin": "55fb3d9527606ba1009fd1264c0eea1d23ccf2a1322b42abbd95f9e0244b9d7a",
   "history": {
     "start": 1795291200000,
@@ -109,6 +109,107 @@
       }
     }
   },
-  "forward": null,
-  "status": "waiting"
+  "forward": {
+    "start": 1797886800000,
+    "end": 1797890400000,
+    "markets": {
+      "BTC": {
+        "compound": {
+          "net": 0.0,
+          "realized": 0.0,
+          "stress": 0.0,
+          "fees": 0.0,
+          "slippage": 0.0,
+          "funding": 0.0,
+          "closed": 0,
+          "open": 0,
+          "dd": 0.0
+        },
+        "fixed": {
+          "net": 0.0,
+          "realized": 0.0,
+          "stress": 0.0,
+          "fees": 0.0,
+          "slippage": 0.0,
+          "funding": 0.0,
+          "closed": 0,
+          "open": 0,
+          "dd": 0.0
+        }
+      },
+      "ICP": {
+        "compound": {
+          "net": 0.0,
+          "realized": 0.0,
+          "stress": 0.0,
+          "fees": 0.0,
+          "slippage": 0.0,
+          "funding": 0.0,
+          "closed": 0,
+          "open": 0,
+          "dd": 0.0
+        },
+        "fixed": {
+          "net": 0.0,
+          "realized": 0.0,
+          "stress": 0.0,
+          "fees": 0.0,
+          "slippage": 0.0,
+          "funding": 0.0,
+          "closed": 0,
+          "open": 0,
+          "dd": 0.0
+        }
+      },
+      "ETC": {
+        "compound": {
+          "net": 0.0,
+          "realized": 0.0,
+          "stress": 0.0,
+          "fees": 0.0,
+          "slippage": 0.0,
+          "funding": 0.0,
+          "closed": 0,
+          "open": 0,
+          "dd": 0.0
+        },
+        "fixed": {
+          "net": 0.0,
+          "realized": 0.0,
+          "stress": 0.0,
+          "fees": 0.0,
+          "slippage": 0.0,
+          "funding": 0.0,
+          "closed": 0,
+          "open": 0,
+          "dd": 0.0
+        }
+      }
+    },
+    "totals": {
+      "compound": {
+        "net": 0.0,
+        "realized": 0.0,
+        "stress": 0.0,
+        "fees": 0.0,
+        "slippage": 0.0,
+        "funding": 0.0,
+        "equity": 1000.0,
+        "closed": 0,
+        "open": 0
+      },
+      "fixed": {
+        "net": 0.0,
+        "realized": 0.0,
+        "stress": 0.0,
+        "fees": 0.0,
+        "slippage": 0.0,
+        "funding": 0.0,
+        "equity": 1000.0,
+        "closed": 0,
+        "open": 0
+      }
+    }
+  },
+  "status": "observing"
 }
