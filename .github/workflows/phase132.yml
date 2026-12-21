@@ -1,40 +1,119 @@
-name: V12.132 Paper and connectivity
+name: V12.132 Phase Paper
 on:
   pull_request:
     paths: ['scripts/phase132/**', '.github/workflows/phase132.yml']
+  push:
+    branches: [main]
+    paths: ['scripts/phase132/**', '.github/workflows/phase132.yml']
+  schedule:
+    - cron: '9 0,1,2 * * *'
   workflow_dispatch:
 permissions:
   contents: read
-  actions: read
+concurrency:
+  group: phase132-${{ github.ref }}
+  cancel-in-progress: false
+env:
+  PYTHONPATH: scripts/phase132:scripts/rotation126:scripts/young120:scripts/maker108:scripts/lab114:scripts/lab108:scripts/lab102:scripts/basket96:scripts/reversal240:scripts
 jobs:
-  research:
+  simulate:
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [switch, bull]
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-    env:
-      PYTHONPATH: scripts/phase132:scripts/rotation126:scripts/young120:scripts/maker108:scripts/lab114:scripts/lab108:scripts/lab102:scripts/basket96:scripts/reversal240:scripts
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
           sparse-checkout: |
-            scripts/phase132
-            scripts/alt_lab
-            scripts/lab102
-            scripts/lab108
-            scripts/lab114
-            scripts/rotation126
-            scripts/young120
             scripts/maker108
+            scripts/young120
+            scripts/phase132
+            scripts/rotation126
+            scripts/lab114
+            scripts/lab108
+            scripts/lab102
+            scripts/alt_lab
             scripts/basket96
             scripts/reversal240
+            scripts/v12
           persist-credentials: false
       - run: |
-          for url in https://achi1984.github.io/meridian/{dashboard/,v12/} https://raw.githubusercontent.com/Achi1984/meridian/v12-data/output/report.json https://p01--achi-meridian--ttvk44grdlp7.code.run/{health,gateway-health} https://api.coingecko.com/api/v3/global https://api.coinpaprika.com/v1/global https://api.coinlore.net/api/global/; do
-            curl -LsS --max-time 12 -o /dev/null -w "%{http_code} %{url_effective} %{size_download}\n" "$url" || true
-          done
-      - run: |
-          python3 - <<'PY'
-          from feed132 import *
-          t=OKX().now()//DAY*DAY
-          o,r,s,p,d=collect(t,{'ETH'})
-          print(o,r,s,p,d['missing'],d['count'])
-          PY
+          python3 -m unittest discover -s scripts/phase132
+      - uses: actions/checkout@v4
+        with:
+          ref: v12-data
+          path: control
+          sparse-checkout: /output/STOP
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: v12-phase-${{ matrix.variant }}
+          path: ledger
+          persist-credentials: false
+      - name: Simulate daily 14-day paper positions
+        run: |
+          set -eu
+          test ! -f scripts/v12/STOP
+          test ! -f scripts/reversal240/STOP
+          test ! -f scripts/basket96/STOP
+          test ! -f scripts/maker108/STOP
+          test ! -f control/output/STOP
+          test ! -f ledger/STOP
+          test ! -f scripts/phase132/STOP
+          python3 scripts/phase132/launch132.py ${{ matrix.variant }}
+          cat result/Dashboard.md >> "$GITHUB_STEP_SUMMARY"
+          git -C ledger rev-parse HEAD > result/previous
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phase132-${{ matrix.variant }}
+          path: result
+          retention-days: 7
+  publish:
+    needs: simulate
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [switch, bull]
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v12-phase-${{ matrix.variant }}
+          path: ledger
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase132-${{ matrix.variant }}
+          path: result
+      - uses: actions/checkout@v4
+        with:
+          ref: v12-data
+          path: control
+          sparse-checkout: /output/STOP
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Persist only the isolated paper state, never force
+        run: |
+          set -eu
+          test ! -f control/output/STOP
+          cd ledger
+          test "$(git rev-parse HEAD)" = "$(cat ../result/previous)"
+          test ! -f STOP
+          cp ../result/{state.json,Dashboard.md} .
+          if ! grep -Fxq '[]' ../result/events.json; then
+            mkdir -p events
+            cp ../result/events.json "events/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.json"
+            git add events
+          fi
+          git add state.json Dashboard.md
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "Meridian Phase Paper"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git commit -m "Phase ${{ matrix.variant }} checkpoint $GITHUB_RUN_ID"
+          git push origin HEAD:refs/heads/v12-phase-${{ matrix.variant }}
