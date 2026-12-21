@@ -2,14 +2,22 @@ name: MR observe
 on:
   pull_request:
     paths: ['scripts/mr_observe/**', '.github/workflows/mr-observe.yml']
+  push:
+    branches: [main]
+    paths: ['scripts/mr_observe/**', '.github/workflows/mr-observe.yml']
   workflow_dispatch:
+  schedule:
+    - cron: '47 * * * *'
 permissions:
   contents: read
   actions: read
+concurrency:
+  group: mr-observe-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
