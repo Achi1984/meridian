@@ -1,0 +1,35 @@
+name: V12.121–125 Rotation study
+on:
+  pull_request:
+    paths: ['scripts/rotation126/**', 'scripts/young120/**', '.github/workflows/rotation126.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      PYTHONPATH: scripts/rotation126:scripts/young120:scripts/maker108:scripts/lab114:scripts/lab108:scripts/lab102:scripts/basket96:scripts/reversal240:scripts
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts/alt_lab
+            scripts/lab102
+            scripts/lab108
+            scripts/lab114
+            scripts/rotation126
+            scripts/young120
+            scripts/maker108
+            scripts/basket96
+            scripts/reversal240
+          persist-credentials: false
+      - run: python3 -u scripts/rotation126/fetch126.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: panel126
+          path: panel
+          retention-days: 30
