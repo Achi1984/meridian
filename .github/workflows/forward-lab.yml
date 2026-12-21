@@ -83,6 +83,7 @@ jobs:
           sparse-checkout: |
             scripts/forward_lab
             scripts/alt_lab
+            scripts/night_lab
             scripts/v12
           persist-credentials: false
       - run: python3 scripts/forward_lab/depth.py ${{ matrix.coin }}
