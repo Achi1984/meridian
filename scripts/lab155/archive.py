@@ -17,7 +17,7 @@ SYMBOL='ALGOUSDT'
 
 def month(start):
     date=datetime.fromtimestamp(start/1000,timezone.utc)
-    return date.replace(day=1)
+    return date.replace(day=1,hour=0,minute=0,second=0,microsecond=0)
 
 
 def url(dt,kind):

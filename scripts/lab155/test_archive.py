@@ -7,6 +7,7 @@ class ArchiveTest(unittest.TestCase):
     def test_calendar(self):
         dates=sorted({month(t) for t in range(START,END,DAY)})
         self.assertEqual(len(dates),13)
+        self.assertEqual(month(START+BAR),month(START))
         self.assertTrue(url(dates[0],'15m').endswith('ALGOUSDT-15m-2025-11.zip'))
         self.assertEqual(url(dates[-1],'fundingRate'),src.source('ALGOUSDT',11,'fundingRate'))
         self.assertEqual(END-START,367*DAY)
