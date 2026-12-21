@@ -1,0 +1,46 @@
+name: V12.108 Two years
+on:
+  pull_request:
+    paths: ['scripts/lab108/**', '.github/workflows/history108.yml']
+  push:
+    branches: ['research/maker-103-108']
+    paths: ['scripts/lab108/data108.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  history:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      PYTHONPATH: scripts/lab108:scripts/lab102:scripts/basket96:scripts/reversal240:scripts
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts/alt_lab
+            scripts/lab102
+            scripts/lab108
+            scripts/basket96
+            scripts/reversal240
+          persist-credentials: false
+      - run: python3 -m unittest discover -s scripts/lab108
+      - if: github.event_name != 'pull_request'
+        run: python3 -u scripts/lab108/data108.py historical
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: panel108
+          path: historical
+          retention-days: 7
+          compression-level: 1
+      - if: github.event_name != 'pull_request'
+        run: |
+          python3 -u scripts/lab108/replay108.py historical results
+          cat results/RESULTS.md >> "$GITHUB_STEP_SUMMARY"
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: results108
+          path: results
+          retention-days: 30

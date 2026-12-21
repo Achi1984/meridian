@@ -1,0 +1,115 @@
+name: V12.103 Maker 5000 Paper
+on:
+  pull_request:
+    paths: ['scripts/maker108/**', '.github/workflows/maker108.yml']
+  push:
+    branches: [main]
+    paths: ['scripts/maker108/**', '.github/workflows/maker108.yml']
+  schedule:
+    - cron: '1,16,31,46 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: maker108-${{ github.ref }}
+  cancel-in-progress: false
+env:
+  PYTHONPATH: scripts/maker108
+jobs:
+  simulate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts/maker108
+            scripts/monitor84
+            scripts/basket96
+            scripts/reversal240
+            scripts/v12
+          persist-credentials: false
+      - run: |
+          python3 -m unittest discover -s scripts/maker108
+      - uses: actions/checkout@v4
+        with:
+          ref: v12-data
+          path: control
+          sparse-checkout: /output/STOP
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: v12-maker108
+          path: ledger
+          persist-credentials: false
+      - name: Verify public swap tape and funding integration
+        if: github.event_name == 'pull_request'
+        run: |
+          python3 - <<'PY'
+          from feed108 import OKX
+          f = OKX()
+          end = (f.now()-120000)//900000*900000
+          print(len(f.instruments()), f.bars('ETH',end)[-1], f.book('ETH')['T'])
+          print(f.funding('ETH',end-28800000+1,end))
+          print('observed trades',len(f.trades('ETH',end-30000,end-1)))
+          PY
+      - name: Simulate confirmed portfolio 15m candles for 480m hold
+        run: |
+          set -eu
+          test ! -f scripts/v12/STOP
+          test ! -f scripts/reversal240/STOP
+          test ! -f scripts/basket96/STOP
+          test ! -f scripts/maker108/STOP
+          test ! -f control/output/STOP
+          test ! -f ledger/STOP
+          python3 scripts/maker108/launch108.py
+          cat result/Dashboard.md >> "$GITHUB_STEP_SUMMARY"
+          git -C ledger rev-parse HEAD > result/previous
+      - uses: actions/upload-artifact@v4
+        with:
+          name: maker108-snapshot
+          path: result
+          retention-days: 7
+  publish:
+    needs: simulate
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v12-maker108
+          path: ledger
+      - uses: actions/download-artifact@v4
+        with:
+          name: maker108-snapshot
+          path: result
+      - uses: actions/checkout@v4
+        with:
+          ref: v12-data
+          path: control
+          sparse-checkout: /output/STOP
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Persist only the isolated paper state, never force
+        run: |
+          set -eu
+          test ! -f control/output/STOP
+          cd ledger
+          test "$(git rev-parse HEAD)" = "$(cat ../result/previous)"
+          test ! -f STOP
+          cp ../result/{state.json,depth.json,Dashboard.md} .
+          if ! grep -Fxq '[]' ../result/events.json; then
+            mkdir -p events
+            cp ../result/events.json "events/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.json"
+            git add events
+          fi
+          git add state.json depth.json Dashboard.md
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "Meridian Maker Paper"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git commit -m "Maker 5000 checkpoint $GITHUB_RUN_ID"
+          git push origin HEAD:refs/heads/v12-maker108
