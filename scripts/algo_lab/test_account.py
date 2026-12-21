@@ -23,6 +23,21 @@ class Account(unittest.TestCase):
         self.assertAlmostEqual(events[-1]['funding'],1)
         self.assertIsNone(s['position'])
 
+    def test_optional_failure(self):
+        from unittest.mock import patch
+        expected,_=self.run_to(self.s,5)
+        with patch("research.alternatives",side_effect=ValueError("test")):
+            actual,events=self.run_to(self.s,5)
+        self.assertEqual(actual,expected)
+        self.assertIsNone(events[-1]['shadow'])
+        self.assertEqual(events[-1]['shadow_error'],'ValueError')
+
+    def test_warmup(self):
+        warm,_=self.run_to(self.s,-1)
+        first,_=self.run_to(warm,1)
+        self.assertTrue(first['tail'])
+        self.assertEqual(self.run_to(first,5)[0],self.run_to(self.s,5)[0])
+
     def test_restart(self):
         a,_=self.run_to(self.s,2)
         self.assertTrue(a['position'])

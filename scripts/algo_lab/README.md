@@ -44,3 +44,5 @@ mit 2 bp Einstiegskosten. Fehlende Modelle bedeuten keine simulierte Füllung.
 Gesonderte Orderbuchprobe mit 1 s Verzögerung, mindestens 50 % Bid-Anteil
 über fünf Stufen und maximal 10 bp Spread. Die beiden Stichproben belegen
 keine eigene Ausführung. Alle Alternativen bleiben ohne Einfluss auf das Konto.
+
+Funding wird nach dem Einstieg bis einschließlich Ausstieg gebucht. Fehler der optionalen Vergleichsrechnung erscheinen als shadow_error im Abschlussereignis, das Konto wird unabhängig davon fortgeschrieben.

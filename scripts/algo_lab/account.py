@@ -84,10 +84,17 @@ def advance(state,bars,rates,hours,tick=.00001):
                 s['cash']+=gross-fee
                 s['net']+=net
                 s['closed']+=1
-                from research import alternatives
-                shadow=alternatives(bars,rates,j-4,tick)
+                shadow_error=None
+                try:
+                    from research import alternatives
+                    shadow=alternatives(deepcopy(bars[max(0,j-101):j+1]),rates.copy(),min(j,101)-4,tick)
+                    json.dumps(shadow,allow_nan=False)
+                except Exception as exc:
+                    # Optional research must never prevent settlement.
+                    shadow=None
+                    shadow_error=type(exc).__name__
                 events.append(dict(**p,action='exit',exit_time=t,price=x,
-                                   gross=gross,exit_fee=fee,net=net,shadow=shadow))
+                                   gross=gross,exit_fee=fee,net=net,shadow=shadow,shadow_error=shadow_error))
                 s['position']=None
         if not s['position'] and s['cash']>0 and signal(bars,j):
             amount=min(1000,s['cash'])
