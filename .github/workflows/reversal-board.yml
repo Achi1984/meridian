@@ -1,0 +1,86 @@
+name: V12 Reversal Dashboard
+on:
+  pull_request:
+    paths: ['scripts/reversal240/**', '.github/workflows/reversal-board.yml']
+  push:
+    branches: [main]
+    paths: ['scripts/reversal240/**', '.github/workflows/reversal-board.yml']
+  schedule:
+    - cron: '13,28,43,58 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: reversal-board-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/reversal240
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: v12-reversal-board
+          path: board
+          persist-credentials: false
+      - name: Read only the six paper snapshots
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          if test "$GITHUB_EVENT_NAME" = push; then
+            for attempt in {1..12}; do
+              if gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GITHUB_REPOSITORY/contents/state.json?ref=v12-algo-240" | grep -q observed_until &&
+                 gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GITHUB_REPOSITORY/contents/state.json?ref=v12-icp-240" | grep -q observed_until; then break; fi
+              sleep 5
+            done
+          fi
+          for name in algo-paper icp-paper algo-120 icp-120 algo-240 icp-240; do
+            mkdir -p "ledgers/$name"
+            if gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GITHUB_REPOSITORY/contents/state.json?ref=v12-$name" > snapshot; then
+              mv snapshot "ledgers/$name/state.json"
+            fi
+          done
+          test ! -f board/STOP
+          python3 scripts/reversal240/dashboard.py
+          git -C board rev-parse HEAD > board/previous
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reversal-dashboard
+          path: |
+            board/Dashboard.md
+            board/history.json
+            board/previous
+          retention-days: 7
+  publish:
+    needs: report
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v12-reversal-board
+          path: board
+      - uses: actions/download-artifact@v4
+        with:
+          name: reversal-dashboard
+          path: result
+      - run: |
+          set -eu
+          cd board
+          test ! -f STOP
+          test "$(git rev-parse HEAD)" = "$(cat ../result/previous)"
+          cp ../result/{Dashboard.md,history.json} .
+          git add Dashboard.md history.json
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "Meridian Reversal Dashboard"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git commit -m "Reversal dashboard $GITHUB_RUN_ID"
+          git push origin HEAD:refs/heads/v12-reversal-board
