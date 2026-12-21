@@ -2,10 +2,24 @@
 from pathlib import Path
 from datetime import date
 import json,sys
+from urllib.request import urlopen,Request
 import cap114,bar120
-from engine120 import advance,BAR
+from engine120 import advance,BAR,HOLD
 from feed108 import OKX
 from bar120 import month,dt,DAY
+
+def sentiment(end):
+    req=Request('https://api.alternative.me/fng/?limit=3&format=json',
+                headers={'User-Agent':'Meridian-Research/1.0'})
+    with urlopen(req,timeout=6) as response:
+        rows=json.load(response)['data']
+    for row in rows:
+        t=int(row['timestamp'])*1000
+        value=int(row['value'])
+        if 0<=value<=100 and 0<=end-t<DAY:
+            return dict(day=t,value=value)
+    return {}
+
 
 def snapshot(t):
     table=cap114.fetch(t)
@@ -40,10 +54,21 @@ def observe(s,f):
     live=f.instruments()
     required=set(s['positions'])|set(s['pending'])
     if required-live.keys(): raise ValueError('missing held contract')
+    recovery=[]
+    previous=s['observed_until']
+    if required and end-previous>97*BAR:
+        # No entry can survive beyond this point. Only replay actual exposure.
+        until=previous+HOLD
+        history={c:f.bars(c,until,97) for c in sorted(required)}
+        s,recovery=advance(s,until,history,f,[])
+        if s['positions'] or s['pending']:
+            raise ValueError('incomplete recovery')
+        s['missed']+=1
+        recovery.append(dict(action='missed',windows=1,until=until,reason='recovery'))
+        required=set()
     bars={}
     for c in sorted(required|({'BTC'}|set(names))&live.keys()):
-        count=max(97,(end-s['observed_until'])//BAR) if c in required else 97
-        try: bars[c]=f.bars(c,end,count)
+        try: bars[c]=f.bars(c,end,97)
         except (ValueError,OSError):
             if c in required: raise
     eligible=sorted(set(names)&bars.keys())
@@ -55,11 +80,16 @@ def observe(s,f):
             if b['day']>end: raise ValueError('cutoff')
         except Exception:
             b=dict(phase='unknown')
+    mood=s.get('sentiment',{})
+    if mood.get('day',0)<=end-DAY:
+        try: mood=sentiment(end)
+        except Exception: mood={}
+    updated['sentiment']=mood
     for e in events:
         if e['action'] in ('post','blocked'):
             e.update(phase=b['phase'],bear_shadow=b['phase']=='bear')
     updated.update(caps=caps,cap_error=error,young=names,eligible=eligible,barometer=b)
-    return updated,events
+    return updated,recovery+events
 
 def board(s):
     b=s['barometer']
@@ -82,6 +112,8 @@ Offen {len(s['positions'])} · wartend {len(s['pending'])} · geschlossen {s['cl
 Letzter UTC-Tag {b.get('asof')} · BTC {b.get('btc')}/100 · Altcoins {b.get('alts')}/100 · {b.get('count')} Märkte
 
 Über 200-Tage-Linie {b.get('above200')} % · stärker als BTC über 90 Tage {b.get('beat_btc90')} %
+
+[BTC Fear & Greed von Alternative.me](https://alternative.me/crypto/fear-and-greed-index/) · {s['sentiment'].get('value','–')} · separate Tagesmessung ohne Einfluss auf die Orders
 
 Marktphase und Fundingfilter laufen als Kontrollmessung. Kontolimits greifen bei Kerzenschluss. Nur adaptive hat einen Einzelstopp.
 
