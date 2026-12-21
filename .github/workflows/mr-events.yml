@@ -3,15 +3,39 @@ on:
   pull_request:
     paths: ['scripts/mr_events/**', '.github/workflows/mr-events.yml']
   workflow_dispatch:
+  schedule:
+    - cron: '23 */3 * * *'
 permissions:
   contents: read
+  actions: read
+concurrency:
+  group: mr-events-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 6
     steps:
       - uses: actions/checkout@v4
         with:
           sparse-checkout: scripts/mr_events
           persist-credentials: false
+      - run: python3 -m unittest discover -s scripts/mr_events -v
+      - name: Restore last successful main capture only
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          prev=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/mr-events.yml/runs?branch=main&status=success&per_page=50" --jq '[.workflow_runs[] | select(.event=="schedule" or .event=="workflow_dispatch")][0].id // empty')
+          if [[ -n "$prev" ]]; then
+            gh run download "$prev" -n mr-events --dir out
+            test -s out/events.db
+          fi
       - run: python3 scripts/mr_events/research.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mr-events
+          path: out/
+          if-no-files-found: error
+          retention-days: 30

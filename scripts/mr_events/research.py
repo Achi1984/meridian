@@ -1,29 +1,127 @@
+"""Public research snapshots only. No account or execution dependencies."""
 import json
+import math
+import time
+from datetime import date, datetime
+from pathlib import Path
 from urllib.request import Request, urlopen
 
+from archive import connect, ingest, as_of
+
+TOKEN = "https://tokenunlocks.org/api/"
+BINANCE = ("https://www.binance.com/bapi/composite/v1/public/cms/article/list/query"
+           "?type=1&pageNo=1&pageSize=20&catalogId=")
 URLS = {
-    "help": "https://www.okx.com/help/category/announcements",
-    "binance": "https://www.binance.com/bapi/composite/v1/public/cms/article/list/query?type=1&pageNo=1&pageSize=10&catalogId=48",
-    "llama": "https://api.llama.fi/emissions",
-    "sui": "https://sui-circulation.suiexplorer.com/api/sui_circulation",
-    "okxus": "https://us.okx.com/api/v5/support/announcements",
-    "spot": "https://api.exchange.coinbase.com/products",
     "okx": "https://www.okx.com/api/v5/support/announcements",
-    "calendar": "https://tokenunlocks.org/api/unlocks.json",
-    "supply": "https://tokenunlocks.org/api/tokens.json",
-    "changes": "https://tokenunlocks.org/api/supply-events.json",
+    "binance_new": BINANCE + "48",
+    "binance_delist": BINANCE + "161",
+    "calendar": TOKEN + "unlocks.json",
+    "changes": TOKEN + "supply-events.json",
 }
 
 
 def fetch(url):
-    with urlopen(Request(url, headers={"User-Agent":"MeridianResearch/1.0", "Accept":"application/json", "Accept-Language": "en-US"}), timeout=8) as res:
+    headers = {"User-Agent": "MeridianResearch/1.0", "Accept": "application/json",
+               "Accept-Language": "en-US"}
+    with urlopen(Request(url, headers=headers), timeout=20) as res:
         return json.loads(res.read(32_000_000))
 
 
-if __name__ == "__main__":
-    for key, url in URLS.items():
+def number(value):
+    if type(value) not in (int, float) or not math.isfinite(value) or value < 0:
+        raise ValueError("invalid supply")
+    return value
+
+
+def parse(feed, data, now):
+    if feed == "okx":
+        if data["code"] != "0":
+            raise ValueError("OKX rejected request")
+        for r in data["data"][0]["details"]:
+            if not r["url"].startswith("https://www.okx.com/") or not r["title"]:
+                raise ValueError("invalid announcement")
+            yield r["url"], dict(kind="notice", source=r["url"], title=r["title"],
+                                 category=r["annType"], published_ms=int(r["pTime"]))
+    elif feed.startswith("binance_"):
+        if data["code"] != "000000":
+            raise ValueError("Binance rejected request")
+        for group in data["data"]["catalogs"]:
+            if str(group["catalogId"]) != URLS[feed].split("=")[-1]:
+                raise ValueError("wrong catalog")
+            for r in group["articles"]:
+                if not r["code"].isalnum() or not r["title"]:
+                    raise ValueError("invalid article")
+                yield r["code"], dict(kind="notice", title=r["title"],
+                                      category=group["catalogName"],
+                                      published_ms=int(r["releaseDate"]),
+                                      source="https://www.binance.com/en/support/announcement/detail/" + r["code"])
+    else:
+        if feed == "calendar":
+            updated = datetime.fromisoformat(data["updated"].replace("Z", "+00:00"))
+            if not updated.tzinfo or not 0 <= now - updated.timestamp() <= 172800:
+                raise ValueError("stale or future calendar")
+            data = data["events"]
+        for r in data:
+            day = date.fromisoformat(r["date"]).isoformat()
+            if not r["id"] or not r["symbol"]:
+                raise ValueError("missing token identity")
+            key = r["id"] + ":" + day
+            row = dict(day=day, token=r["id"], symbol=r["symbol"], source=URLS[feed])
+            if feed == "calendar":
+                ratio = r.get("pctCirc")
+                row.update(kind="scheduled_unlock", amount=number(r["amount"]),
+                           pct_of_circulating=None if ratio is None else 100 * number(ratio))
+            else:
+                before, after = number(r["from"]), number(r["to"])
+                row.update(kind="reported_supply_change", before=before, after=after,
+                           pct_change=100*(after-before)/before if before else None)
+            yield key, row
+
+
+def capture(db, feed, data, now):
+    records = list(parse(feed, data, now))
+    if feed == "calendar" and records:
+        present = {key for key, _ in records}
+        for old in as_of(db, now):
+            if (old["feed"] == feed and old["kind"] == "scheduled_unlock"
+                    and old["identity"] not in present):
+                records.append((old["identity"], dict(kind="no_longer_listed",
+                                                       source=URLS[feed])))
+    ingest(db, feed, now, records)
+
+
+def run(out, read=fetch):
+    out.mkdir(exist_ok=True)
+    db = connect(out / "events.db")
+    status = {}
+    for feed, url in URLS.items():
         try:
-            data = fetch(url)
-            print(key, len(data), repr(data)[:1050])
+            data = read(url)
+            now = int(time.time())
+            capture(db, feed, data, now)
+            count = db.execute("SELECT records FROM checks WHERE feed=? AND observed=?",
+                               (feed, now)).fetchone()[0]
+            status[feed] = dict(observed=now, records=count)
         except Exception as exc:
-            print(key, repr(exc))
+            now = int(time.time())
+            error = type(exc).__name__ + " " + str(exc)[:120]
+            with db:
+                db.execute("INSERT OR REPLACE INTO checks VALUES(?,?,NULL,?)",
+                           (feed, now, error))
+            status[feed] = dict(observed=now, error=error)
+        print("MR", feed, repr(status[feed]))
+    rows = list(as_of(db, int(time.time())))
+    db.close()
+    with (out / "events.jsonl").open("w") as f:
+        for row in rows:
+            row["feed_failed"] = "error" in status[row["feed"]]
+            f.write(json.dumps(row, allow_nan=False) + "\n")
+    (out / "status.json").write_text(json.dumps(status, indent=2))
+    if all("error" in s for s in status.values()):
+        raise RuntimeError("no usable feeds")
+    if any("error" in s for s in status.values()):
+        print("::warning::Incomplete MR capture; inspect status.json")
+
+
+if __name__ == "__main__":
+    run(Path("out"))

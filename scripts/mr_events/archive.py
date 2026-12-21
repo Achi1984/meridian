@@ -45,12 +45,13 @@ def ingest(db, feed, observed, records):
 
 
 def as_of(db, cutoff):
-    for feed, key, first, seen, raw in db.execute("""
-        SELECT feed,identity,MIN(observed) OVER (PARTITION BY feed,identity),
-               observed,payload FROM events WHERE observed<=?
-        ORDER BY feed,identity,observed DESC
-    """, (cutoff,)):
-        if seen == db.execute("SELECT MAX(observed) FROM events WHERE feed=? "
-                              "AND identity=? AND observed<=?", (feed,key,cutoff)).fetchone()[0]:
-            yield dict(json.loads(raw), feed=feed, identity=key, first_seen=first,
-                       version_seen=seen)
+    sql = """
+        SELECT feed,identity,first,observed,payload FROM (
+            SELECT *,MIN(observed) OVER w AS first,MAX(observed) OVER w AS latest
+            FROM events WHERE observed<=?
+            WINDOW w AS (PARTITION BY feed,identity)
+        ) WHERE observed=latest ORDER BY feed,identity
+    """
+    for feed, key, first, seen, raw in db.execute(sql, (cutoff,)):
+        yield dict(json.loads(raw), feed=feed, identity=key, first_seen=first,
+                   version_seen=seen)
