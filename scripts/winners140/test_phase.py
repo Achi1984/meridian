@@ -43,6 +43,11 @@ class PhaseTest(unittest.TestCase):
                                  'unavailable')
         self.assertEqual(select(receipt(), [], NOW+30*audit.HOUR+1)['status'], 'unavailable')
 
+    def test_numeric_source_with_failed_signal_gate(self):
+        for status in ('Kalender unvollständig','Kalender veraltet','Keine aktuelle Bärenphase',
+                       'Älterer Forschungsstand','Quelle fehlt'):
+            self.assertFalse(select(receipt(),[account(source_status=status)],NOW)['selected'])
+
     def test_bad_receipt(self):
         bad = receipt()
         bad['raw'] += ' '

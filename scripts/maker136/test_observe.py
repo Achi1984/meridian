@@ -12,6 +12,8 @@ class Fake:
         self.quantity=110
         self.lag=0
         self.gap=False
+        self.tick_size=.01
+        self.failure=False
 
     def now(self):
         return self.t
@@ -20,7 +22,7 @@ class Fake:
         self.t += round(1000*seconds)
 
     def instruments(self):
-        return COINS
+        return [] if self.failure else COINS
 
     def bars(self,c,end,count):
         bars=[dict(time=end-i*BAR, low=98, open=98, close=98.5,
@@ -31,7 +33,7 @@ class Fake:
         return bars
 
     def _contract(self,c):
-        return dict(instId=c+'-USDT-SWAP',ctVal=1,tick=.01,lot=1,minimum=1)
+        return dict(instId=c+'-USDT-SWAP',ctVal=1,tick=self.tick_size,lot=1,minimum=1)
 
     def tick(self,c): return .01
     def lot(self,c): return 1
@@ -112,6 +114,42 @@ class TestObserver(unittest.TestCase):
         r=self.run_at(T+12*HOUR+30000)
         self.assertEqual(r['detail'],'entry tape changed')
         self.assertIsNone(r['net_usdt'])
+
+    def test_contract_reversion_is_terminal(self):
+        for delay in (35000, 2*BAR, HOLD+1000, HOLD+BAR):
+            with self.subTest(delay=delay):
+                self.setUp()
+                self.run_at(T+30000)
+                if delay>BAR:
+                    self.run_at(T+BAR+30000)
+                if delay>HOLD+1000:
+                    self.run_at(T+HOLD+1000)
+                self.feed.tick_size=.02
+                r=self.run_at(T+delay)
+                self.assertEqual(r['detail'],'contract changed')
+                self.assertNotIn('decision',r)
+                self.assertFalse(self.raw['exits'])
+                self.feed.tick_size=.01
+                self.run_at(T+HOLD+2*BAR)
+                r=self.run_at(T+12*HOUR+30000)
+                self.assertEqual(r['detail'],'contract changed')
+                self.assertIsNone(r['net_usdt'])
+
+    def test_saved_exit_on_panel_failure(self):
+        self.run_at(T+30000)
+        self.run_at(T+BAR+30000)
+        self.feed.failure=True
+        row=self.run_at(T+HOLD+1000)
+        self.assertIn('exit_book',row)
+        self.assertIn('panel_error',self.state)
+        self.assertEqual(self.state['observed_until'],T+BAR)
+        self.assertEqual(self.state['engine']['observed_until'],T+BAR)
+        self.feed.failure=False
+        row=self.run_at(T+12*HOUR+30000)
+        self.assertNotIn('panel_error',self.state)
+        self.assertEqual(row['status'],'closed_modeled')
+        self.assertEqual(row['exit_ms'],T+HOLD+1000)
+        self.assertEqual(row['exit_notional_usdt'],1000.)
 
     def test_gap(self):
         self.feed.gap=True

@@ -37,3 +37,9 @@ a historical trade. No promotion or order execution.
   decision inputs, observed book samples and settlement evidence. The state
   pins the uncompressed canonical JSON hash. Archive retention limits replay.
   Unknown, pending and unvalued opportunities must stay in coverage counts.
+* The contract must remain verifiable and identical on every observed pending
+  tick, including after exit while awaiting settlements. A mismatch or missing
+  contract is terminal. A failed candle panel preserves earlier exit evidence
+  and the previous cutoff, with panel_error until a successful refresh.
+  Valued fills report exit_ms (observed receipt UTC ms) and exit_notional_usdt
+  for independent reconciliation.

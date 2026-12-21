@@ -28,6 +28,14 @@ def source_id(value):
     return isinstance(value, str) and re.fullmatch('[1-9][0-9]*', value)
 
 
+def signal_gap(row):
+    status = row.get('source_status', '').split(' · ')[0]
+    return (row.get('signal_source') in (None, 'unavailable') or
+            status in ('Quelle fehlt', 'Kalender veraltet', 'Kalender unvollständig',
+                       'Älterer Forschungsstand', 'Keine aktuelle Bärenphase',
+                       'Sektordaten fehlen oder sind veraltet'))
+
+
 def ledger(s, bot, now):
     """Reconcile closed and marked trades from their own costs and signed funding."""
     held, closed = s['positions'], s['closed']
@@ -121,7 +129,7 @@ def report(bundle, now_ms):
             warnings.append('includes_open_marks')
         if r['risk_status']:
             warnings.append('risk_pause_or_halt')
-        if r.get('signal_source') == 'unavailable':
+        if r['family']=='mr' and signal_gap(r):
             warnings.append('missing_signal_source')
         if r['stress_total_usdt'] is None:
             warnings.append('stress_unavailable')

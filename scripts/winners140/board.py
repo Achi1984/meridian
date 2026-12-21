@@ -28,8 +28,8 @@ def build(inputs, observer, now):
         until = observer['observed_until']
         if observer['version']!='V12.136' or observer['source']!='independent_shadow' or not 0 < until <= now:
             raise ValueError('invalid observer version or timestamp')
-        data['shadow'] = dict(group(observer['rows'],now,True), until=until,
-                              missed=observer.get('missed'), fresh=now-until<=3600000)
+        data['shadow'] = dict(group(observer['rows'],now,True,until), until=until,
+                              missed=observer.get('missed'), panel_error=bool(observer.get('panel_error')), fresh=not observer.get('panel_error') and now-until<=3600000)
     return data
 
 
@@ -90,11 +90,14 @@ def render(d):
     if d.get('capture_failed'):
         lines += ['**Datenabruf fehlgeschlagen.** Letzter verfügbarer Beobachtungsstand.', '']
     if shadow:
+        if shadow['panel_error']:
+            lines += ['**Marktdaten unvollständig.** Der letzte bestätigte Kerzenstand bleibt gültig.', '']
         lines += [f"**Separate Beobachtung** · {stamp(shadow['until'])} · "
                   f"{'aktuell' if shadow['fresh'] else 'veraltet'} · verpasste Zeitfenster {shadow['missed']}",
                   '', summary(shadow['reasons']), '',
                   f"Bewertete Ausführungen {shadow['valued']} · ohne Füllung {shadow['excluded'].get('no_fill',0)} · "
-                  f"offen oder unbelegt {shadow['excluded'].get('unvalued_or_pending',0)}", '',
+                  f"offen oder unbelegt {shadow['excluded'].get('unvalued_or_pending',0)} · "
+                  f"ungültige Herkunft oder Zeit {shadow['excluded'].get('unverified_source_or_time',0)}", '',
                   '| Positive Alternativen | Vermiedene Verluste | Differenz | Stress |',
                   '|---:|---:|---:|---:|',
                   '| '+' | '.join(fmt(shadow[k]) for k in ('foregone_positive_usdt','avoided_loss_usdt',

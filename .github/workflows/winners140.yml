@@ -114,8 +114,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          for branch in v12-data v12-maker108; do
-            gh api "repos/$GITHUB_REPOSITORY/git/trees/$branch?recursive=1" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert not d["truncated"] and not any(x["path"] in ("STOP","output/STOP") for x in d["tree"])'
+          for branch in v12-data v12-maker108 main; do
+            gh api "repos/$GITHUB_REPOSITORY/git/trees/$branch?recursive=1" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert not d["truncated"] and not any(x["path"] in ("STOP","output/STOP","scripts/v12/STOP","scripts/maker108/STOP","scripts/basket96/STOP","scripts/reversal240/STOP","scripts/winners140/STOP","scripts/maker136/STOP") for x in d["tree"])'
           done
           cd ledger
           test ! -f STOP

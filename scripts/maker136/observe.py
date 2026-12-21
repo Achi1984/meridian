@@ -159,10 +159,22 @@ def finish(row, status, detail):
     row.pop('exit_book', None)
 
 
+def contract_ok(row, feed):
+    # Invalidating the pending candidate is permanent, even if OKX later reverts.
+    try:
+        if feed._contract(row['coin']) == row['decision']['contract']:
+            return True
+        reason = 'contract changed'
+    except (OSError,ValueError,KeyError,TypeError):
+        reason = 'contract unavailable'
+    finish(row,'filled_unvalued' if 'first_fill_ms' in row else 'unknown',reason)
+    return False
+
+
 def exits(rows, feed, evidence):
     # This must precede all slow panel and history downloads.
     for row in rows:
-        if 'decision' not in row or 'exit_book' in row:
+        if 'decision' not in row or not contract_ok(row,feed) or 'exit_book' in row:
             continue
         horizon = row['signal']+HOLD
         now = feed.now()
@@ -173,6 +185,9 @@ def exits(rows, feed, evidence):
             continue
         try:
             book = feed.book(row['coin'])
+            contract = row['decision']['contract']
+            require(book['instId']==contract['instId'] and book['ctVal']==contract['ctVal'],
+                    'exit contract mismatch')
             evidence.append(dict(coin=row['coin'], signal=row['signal'], exit_book=book))
             require(horizon<=book['T']<=book['time']<=horizon+30000
                     and ordered(row['decision']['placement_book'],book), 'exit time or sequence')
@@ -193,7 +208,8 @@ def settle(row, feed, evidence):
     packet = dict(row['decision'])
     c, spec = row['coin'], packet['contract']
     require(digest(packet)==row['decision_sha256'], 'decision changed')
-    require(feed._contract(c)==spec, 'contract changed')
+    if not contract_ok(row,feed):
+        return
     if 'first_fill_ms' in row:
         packet['exit_book'] = row['exit_book']
         packet['funding'] = funding(feed,c,row['first_fill_ms'],row['exit_book']['time'])
@@ -213,7 +229,8 @@ def settle(row, feed, evidence):
         row.update(net_usdt=verdict['alternative_net_usdt'], stress_usdt=verdict['stress_net_usdt'])
         if verdict['status']=='closed_modeled':
             row.update(fees_usdt=verdict['fees_usdt'], funding_paid_usdt=verdict['funding_paid_usdt'],
-                       funding_mark=PROXY, entry_notional_usdt=verdict['entry_notional_usdt'])
+                       funding_mark=PROXY, entry_notional_usdt=verdict['entry_notional_usdt'],
+                       exit_notional_usdt=verdict['exit_notional_usdt'], exit_ms=packet['exit_book']['time'])
     finish(row,verdict['status'],verdict['reason'])
 
 
@@ -239,10 +256,18 @@ def observe(previous, feed, pause=time.sleep):
     exits(rows,feed,evidence['exits'])
     if end>state['observed_until']:
         pause(max(0,(end+30000-feed.now())/1000))
-        bars, coverage = panel(feed,end,state['engine'])
-        engine, new = decisions(state['engine'],end,bars,feed,pause,evidence)
-        rows.extend(new)
-        state.update(engine=engine, coverage=coverage, missed=engine['missed'], observed_until=end)
+        try:
+            bars, coverage = panel(feed,end,state['engine'])
+            engine, new = decisions(state['engine'],end,bars,feed,pause,evidence)
+        except (OSError,ValueError,KeyError,TypeError,IndexError) as err:
+            if previous is None:
+                raise
+            # A confirmed exit must survive an unrelated failure to open a new window.
+            state['panel_error'] = evidence['panel_error'] = type(err).__name__+': '+str(err)[:160]
+        else:
+            rows.extend(new)
+            state.update(engine=engine, coverage=coverage, missed=engine['missed'], observed_until=end)
+            state.pop('panel_error',None)
     for row in rows:
         try:
             settle(row,feed,evidence['settlements'])

@@ -11,6 +11,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from paper133 import audit
+from accounts import signal_gap
 
 MIN_CLOSED = 30
 SWITCH = 'v12-phase-switch'
@@ -54,7 +55,7 @@ def _check(branch, rows, now):
             or row.get('health') != 'fresh' or not audit.integer(observed, 1)
             or observed > now):
         return 'Kein aktueller, geprüfter Paperstand'
-    if branch == BEAR and row.get('signal_source') in (None, 'unavailable'):
+    if branch == BEAR and signal_gap(row):
         return 'Signalquelle fehlt'
     if row.get('risk_status') is not None:
         return 'Risikopause'
