@@ -51,14 +51,25 @@ def market(sym,p):
     if not (0<bid<=ask and isfinite(ask) and isfinite(volume)):
         raise ValueError('bad quote')
     cost = 0.
-    if p and p['next']!=due:
+    if p:
         data = api('public/funding-rate-history?limit=400',sym)
-        # Reconstruct the expected time grid from the last observed schedule.
-        # Never advance across a missing record by assuming a longer period.
-        step = p['cadence']
-        if step not in INTERVALS or due<=p['next'] or (due-p['next'])%step or due-step>stamp:
-            raise ValueError('unverified schedule change')
-        cost = funding(data,p['next'],due-step,step)
+        # Compare ALL settlements since the prior mark, including any outside
+        # the forecast. Reconstruct a shorter interval only if fully observed.
+        actual = [int(x['fundingTime'])//1000 for x in data
+                  if p['updated'] < int(x['fundingTime'])//1000 <= stamp]
+        first, step = p['next'], p['cadence']
+        if step not in INTERVALS or due<first or len(set(actual))!=len(actual):
+            raise ValueError('inconsistent funding cursor')
+        if due==first:
+            if actual:
+                raise ValueError('unexpected early settlement')
+        else:
+            if cadence<step and (due-first)%cadence==0:
+                step = cadence
+            expected = set(range(first,due,step))
+            if (due-first)%step or set(actual)!=expected:
+                raise ValueError('unverified schedule change')
+            cost = funding(data,first,due-step,step)
     return dict(bid=bid,ask=ask,time=stamp,next=due,cadence=cadence,rates=cost,volume=volume)
 
 
