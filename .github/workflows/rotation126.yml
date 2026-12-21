@@ -43,3 +43,14 @@ jobs:
           name: repair126
           path: panel/repair.json
           retention-days: 30
+      - run: python3 -m unittest discover -s scripts/rotation126
+      - if: github.event.pull_request.number == 2206 || github.event_name == 'workflow_dispatch'
+        run: |
+          python3 scripts/rotation126/study126.py panel result126
+          cat result126/Study.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('result126/Study.md') != ''
+        with:
+          name: study126
+          path: result126
+          retention-days: 30
