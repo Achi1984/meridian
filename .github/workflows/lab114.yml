@@ -1,0 +1,58 @@
+name: V12.114 Direction and risk
+on:
+  pull_request:
+    paths: ['scripts/lab114/**', '.github/workflows/lab114.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      PYTHONPATH: scripts/lab114:scripts/lab108:scripts/lab102:scripts/basket96:scripts/reversal240:scripts
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts/alt_lab
+            scripts/lab102
+            scripts/lab108
+            scripts/lab114
+            scripts/basket96
+            scripts/reversal240
+          persist-credentials: false
+      - run: python3 -m unittest discover -s scripts/lab114
+
+      - if: github.event.pull_request.number == 2203
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 50839860755
+          name: panel108
+          path: historical
+      - if: github.event.pull_request.number == 2203
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 50847596321
+          name: delta114
+          path: additions
+      - if: github.event.pull_request.number == 2203
+        run: cp additions/*.json historical/
+      - if: github.event_name == 'workflow_dispatch'
+        run: |
+          python3 scripts/lab114/extend114.py historical additions
+          cp additions/manifest.json historical/
+      - if: github.event.pull_request.number == 2203 || github.event_name == 'workflow_dispatch'
+        run: |
+          python3 -u scripts/lab114/report114.py historical result
+          cat result/RESULTS.md >> "$GITHUB_STEP_SUMMARY"
+          cat result/causes.md >> "$GITHUB_STEP_SUMMARY"
+      - if: always() && hashFiles('result/results.csv') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: result114
+          path: result
+          retention-days: 30
