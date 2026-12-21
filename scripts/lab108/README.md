@@ -19,3 +19,11 @@ python3 scripts/lab108/replay108.py historical results
 ```
 
 Der Zielordner für den Abruf muss leer sein. Für identische Wiederholungen das unveränderte Datenpaket panel108 verwenden. Die Auswertung schreibt RESULTS.md, results.csv und coverage.csv.
+
+## Korrigierter Datenstand
+
+[Ergebnisse](RESULTS.md) · [72 Vergleiche](results.csv) · [Monatliche Abdeckung](coverage.csv) · [Ranglisten](ranks.json) · [Sensitivität](sensitivity.csv)
+
+Maßgeblich für die Volumenrangliste ist der [bereinigte Lauf](https://github.com/Achi1984/meridian/actions/runs/50843005802). Der erste Lauf enthielt weitere Aktien-, ETF- und Rohstoffkürzel. Zur Wiederholung mit dem ursprünglichen Datenpaket vor der Berechnung einmal `python3 scripts/lab108/refresh108.py historical` ausführen. Dabei werden nur zusätzliche benötigte Monatsfenster und ihr Kontext neu geladen. Ein frischer Abruf mit data108.py enthält den erweiterten Ausschluss bereits. Die symbolbasierte Klassifikation bleibt eine Näherung.
+
+`python3 scripts/lab108/robust108.py historical results` berechnet die feste Maker-Variante mit Umsatzfilter erneut unter Ausschluss jeweils eines Marktes. Frei gewordene Plätze dürfen erneut belegt werden. Die Zweijahresrechnung ohne PIEVERSE und BTW ist eine nachträgliche Sensitivitätsprüfung. Die Rechnung ohne JST, M und XMR beschränkt die Binance-Auswahl auf die gemeinsame Teilmenge mit den beim ersten OKX-Lauf verfügbaren Märkten. Die letzten zwei Zeilen prüfen die Abweichung vom V12.102-Jahreslauf ohne Umsatzfilter. BTW war damals mangels vollständiger Historie ausgeschlossen.

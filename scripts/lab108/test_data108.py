@@ -49,3 +49,29 @@ class History(TestCase):
                  +'</ListBucketResult>')
         with patch.object(d,'get',return_value=payload.encode()):
             self.assertEqual(len(d.directory()),160)
+
+    def test_asset_exclusions(self):
+        for c in ('SNDK','MU','NATGAS','DELL','TQQQ','AXTI','SAMSUNG','MINIMAX'):
+            self.assertIn(c,d.SKIP)
+        self.assertTrue(set(d.CORE).isdisjoint(d.SKIP))
+
+    def test_extend_without_refetching_archived_month(self):
+        def generate(url,files):
+            files[url]='checked'
+            if 'fundingRate' in url:
+                return [[t,8,.01] for t in range(d.START,d.TEST,32*d.BAR)]
+            return [[t,1,1,1,1,10,t+d.BAR-1,10] for t in range(d.START,d.TEST,d.BAR)]
+        with TemporaryDirectory() as work:
+            folder=Path(work)
+            with patch.object(d,'rows',side_effect=generate):
+                _,meta,_=d.market(folder,'ETH',{0})
+            with patch.object(d,'rows',side_effect=d.Absent('unavailable')) as fetch:
+                _,new,errors=d.market(folder,'ETH',{0,1},meta)
+                self.assertEqual(fetch.call_count,1)
+                self.assertIn('2024-12',fetch.call_args.args[0])
+                self.assertIn(1,errors)
+                self.assertEqual(new['months'],[0,1])
+                for field in ('sources','bars','funding','sha256','gaps'):
+                    self.assertEqual(meta[field],new[field])
+                (folder/'ETH.json').write_text('{}')
+                self.assertRaises(ValueError,d.market,folder,'ETH',{2},new)
