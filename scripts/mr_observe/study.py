@@ -26,7 +26,9 @@ def midnight(day):
 def okx(symbol, path):
     inst = symbol+'-USDT-SWAP'
     result = read('https://www.okx.com/api/v5/'+path+'&instId='+inst)
-    if result['code'] != '0' or not result['data']:
+    if result['code'] != '0' or not isinstance(result['data'],list):
+        raise ValueError('invalid OKX response')
+    if not result['data'] and '&after=' not in path:
         raise ValueError('missing OKX data')
     return result['data']
 
@@ -44,7 +46,7 @@ def rates(sym, today):
         if oldest <= (today-67*DAY)*1000:
             break
         page = okx(sym,endpoint+'&after='+str(oldest))
-        if min(int(x['fundingTime']) for x in page)>=oldest:
+        if not page or min(int(x['fundingTime']) for x in page)>=oldest:
             break
         data.extend(page)
     return {int(r['fundingTime'])//1000:float(r['realizedRate']) for r in data

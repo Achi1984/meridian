@@ -129,3 +129,15 @@ class Monitoring(unittest.TestCase):
         with patch('study.okx',side_effect=page) as get:
             self.assertIn(today-67*DAY,rates('SUI',today))
             self.assertEqual(get.call_count,5)
+
+    def test_recent_listing(self):
+        from unittest.mock import patch
+        from study import rates
+        page = dict(code='0',data=[dict(fundingTime='8640000000',realizedRate='0.001',
+                                       instId='SUI-USDT-SWAP')])
+        with patch('study.read',side_effect=[page,dict(code='0',data=[])]) as get:
+            self.assertEqual(rates('SUI',101*DAY),{100*DAY:.001})
+            self.assertEqual(get.call_count,2)
+        with patch('study.read',return_value=dict(code='0',data=[])):
+            with self.assertRaises(ValueError):
+                rates('SUI',101*DAY)
