@@ -1,0 +1,16 @@
+name: V12.108 Two years
+on:
+  pull_request:
+    paths: ['scripts/lab108/**', '.github/workflows/history108.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  availability:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for url in 'https://fapi.binance.com/fapi/v1/time' 'https://fapi.binance.com/fapi/v1/depth?symbol=ETHUSDT&limit=100' 'https://www.okx.com/api/v5/market/books?instId=ETH-USDT-SWAP&sz=20' 'https://data.binance.vision/?prefix=data/futures/um/monthly/klines/&delimiter=/'; do
+            curl -sS --max-time 10 "$url" -o sample -w '%{http_code} ' && head -c 150 sample
+            echo
+          done
