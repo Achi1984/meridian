@@ -43,16 +43,16 @@ def signals(s, data, now):
         return [], 'Kalender unvollständig'
     if observed >= s.get('seen',0):
         s['seen'] = observed
-        frozen = {k:v for k,v in s['calendar'].items() if v['day']<=now}
+        frozen = {k:v for k,v in s['calendar'].items() if v['day']<=observed}
         for e in cal['events']:
             symbol = MARKETS.get(e['token'])
             day = midnight(e['day'])
-            if not symbol or not now<day<=observed+15*DAY:
+            if not symbol or not observed<day<=observed+15*DAY:
                 continue
             key = e['token']+':'+e['day']
             previous = s['calendar'].get(key,{})
             frozen[key] = dict(day=day,symbol=symbol,seen=observed,
-                               first=previous.get('first',now))
+                               first=previous.get('first',observed))
         s['calendar'] = frozen
     else:
         return [], 'Älterer Forschungsstand'
@@ -116,6 +116,7 @@ def advance(state, bot, data, now, market):
         q = market(sym,p)
         p['funding'] -= p['side']*SIZE*q['rates']
         p['next'] = q['next']
+        p['cadence'] = q['cadence']
         p['updated'] = q['time']
         mark(p,q['bid'] if p['side']==1 else q['ask'])
         if q['time']>=p['due']:
@@ -145,7 +146,7 @@ def advance(state, bot, data, now, market):
         entry = q['ask'] if side==1 else q['bid']
         p = dict(symbol=sym,side=side,key=key,at=q['time'],entry=entry,
                  qty=SIZE/entry,due=due or q['time']+7*DAY,source=s['source'],
-                 next=q['next'],funding=0.,updated=q['time'])
+                 next=q['next'],cadence=q['cadence'],funding=0.,updated=q['time'])
         mark(p,q['bid'] if side==1 else q['ask'])
         held[sym] = p
         s['used'].append(key)

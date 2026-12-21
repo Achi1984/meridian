@@ -19,13 +19,15 @@ def api(path, sym):
     return result['data']
 
 
-def funding(rows, first, through):
+INTERVALS = {3600,7200,14400,21600,28800}
+
+
+def funding(rows, first, through, cadence):
     rates = {int(r['fundingTime'])//1000:float(r['realizedRate']) for r in rows
              if r['realizedRate'] and first<=int(r['fundingTime'])//1000<=through}
     if not rates or min(rates)!=first or max(rates)!=through:
         raise ValueError('missing settlement')
-    ordered = sorted(rates)
-    if any(b-a not in (3600,7200,14400,28800) for a,b in zip(ordered,ordered[1:])):
+    if cadence not in INTERVALS or set(rates)!=set(range(first,through+1,cadence)):
         raise ValueError('funding gap')
     if not all(map(isfinite,rates.values())):
         raise ValueError('invalid rate')
@@ -38,6 +40,9 @@ def market(sym,p):
     now = int(time.time())
     stamp = int(quote['ts'])//1000
     due = int(current['fundingTime'])//1000
+    cadence = int(current['nextFundingTime'])//1000-due
+    if cadence not in INTERVALS:
+        raise ValueError('unsupported settlement cadence')
     if (not 0<=now-stamp<=90 or not 0<=now-int(current['ts'])//1000<=180
             or not now<due<=now+8*3600 or (p and stamp<=p['updated'])):
         raise ValueError('stale ticker or settlement')
@@ -48,11 +53,13 @@ def market(sym,p):
     cost = 0.
     if p and p['next']!=due:
         data = api('public/funding-rate-history?limit=400',sym)
-        stamps = [int(x['fundingTime'])//1000 for x in data if int(x['fundingTime'])//1000<=stamp]
-        if not stamps or due-max(stamps) not in (3600,7200,14400,28800):
-            raise ValueError('missing latest settlement')
-        cost = funding(data,p['next'],max(stamps))
-    return dict(bid=bid,ask=ask,time=stamp,next=due,rates=cost,volume=volume)
+        # Reconstruct the expected time grid from the last observed schedule.
+        # Never advance across a missing record by assuming a longer period.
+        step = p['cadence']
+        if step not in INTERVALS or due<=p['next'] or (due-p['next'])%step or due-step>stamp:
+            raise ValueError('unverified schedule change')
+        cost = funding(data,p['next'],due-step,step)
+    return dict(bid=bid,ask=ask,time=stamp,next=due,cadence=cadence,rates=cost,volume=volume)
 
 
 def display(s):

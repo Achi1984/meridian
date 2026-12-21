@@ -35,3 +35,8 @@ STOP im Kontobranch oder v12-data/output verhindert die Fortschreibung.
 
 Tests aus dem Stammverzeichnis mit
 `PYTHONPATH=scripts/mr_observe python3 -m unittest discover -s scripts/mr_paper`.
+
+Kalenderkorrekturen werden nach Beobachtungszeit eingeordnet, auch bei Empfang
+nach Mitternacht. Funding-Termine werden mit dem vorher beobachteten OKX-Intervall
+(1, 2, 4, 6 oder 8 Stunden) abgeglichen. Nicht rekonstruierbare Änderungen oder
+fehlende Zahlungen stoppen ausschließlich die betroffene Kontofortschreibung.

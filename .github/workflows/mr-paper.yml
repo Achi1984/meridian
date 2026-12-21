@@ -30,6 +30,15 @@ jobs:
           test ! -f scripts/v12/STOP
           test ! -f scripts/mr_paper/STOP
           PYTHONPATH=scripts/mr_observe python3 -m unittest discover -s scripts/mr_paper -v
+      - name: Public quote and funding readback (PR only)
+        if: github.event_name == 'pull_request'
+        run: |
+          PYTHONPATH=scripts/mr_observe:scripts/mr_paper python3 - <<'PYTHON'
+          from launch import market, api
+          ticker = market('SUI', None)
+          history = api('public/funding-rate-history?limit=400','SUI')
+          print('Public SUI quote',ticker,'settlements',len(history))
+          PYTHON
       - name: Freeze shared observation from main
         env:
           GH_TOKEN: ${{ github.token }}

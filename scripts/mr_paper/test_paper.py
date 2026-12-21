@@ -20,7 +20,7 @@ def snapshot(t, phase='bear', spike=True):
 
 
 def tick(s,t,data,price=100,rate=0,volume=2000000):
-    return advance(s,s['bot'],data,t,lambda sym,p:dict(time=t,next=t+3600,ask=price,
+    return advance(s,s['bot'],data,t,lambda sym,p:dict(time=t,cadence=3600,next=t+3600,ask=price,
                    bid=price,rates=rate,volume=volume))
 
 
@@ -90,15 +90,37 @@ class Paper(unittest.TestCase):
 
     def test_funding_gaps(self):
         r=[dict(fundingTime=t*1000,realizedRate='.001') for t in (3600,7200,10800)]
-        self.assertAlmostEqual(funding(r,3600,10800),.003)
+        self.assertAlmostEqual(funding(r,3600,10800,3600),.003)
         with self.assertRaises(ValueError):
-            funding(r[1:],3600,10800)
+            funding(r[1:],3600,10800,3600)
 
     def test_ticker(self):
-        current=dict(ts=D*1000,fundingTime=(D+3600)*1000)
+        current=dict(ts=D*1000,nextFundingTime=(D+7200)*1000,fundingTime=(D+3600)*1000)
         q=dict(ts=D*1000,bidPx='100',askPx='100.1',volCcy24h='20000')
         with patch('launch.api',side_effect=[[current],[q]]),patch('launch.time.time',return_value=D):
             self.assertEqual(market('SUI',None)['volume'],2000000)
         with patch('launch.api',side_effect=[[current],[q]]),patch('launch.time.time',return_value=D+120):
             with self.assertRaises(ValueError):
                 market('SUI',None)
+
+    def test_midnight_revision(self):
+        for bot in ('MR08','MR09'):
+            s=tick(seed(bot),D-3500,snapshot(D-3500))
+            data=snapshot(D-780)
+            data['calendar']['events']=[]
+            s=tick(s,D+720,data)
+            self.assertFalse(tick(s,D+DAY,snapshot(D+DAY))['positions'])
+
+    def test_missing_middle(self):
+        r=[dict(fundingTime=t*1000,realizedRate='.001') for t in (3600,10800)]
+        with self.assertRaises(ValueError):
+            funding(r,3600,10800,3600)
+
+    def test_six_hours(self):
+        current=dict(ts=D*1000,fundingTime=(D+21600)*1000,nextFundingTime=(D+43200)*1000)
+        q=dict(ts=D*1000,bidPx='100',askPx='100.1',volCcy24h='20000')
+        r=[dict(fundingTime=t*1000,realizedRate='.001') for t in (D-21600,D)]
+        with patch('launch.api',side_effect=[[current],[q],r]),patch('launch.time.time',return_value=D):
+            result=market('SUI',dict(updated=D-25000,next=D-21600,cadence=21600))
+            self.assertAlmostEqual(result['rates'],.002)
+            self.assertEqual(result['cadence'],21600)
