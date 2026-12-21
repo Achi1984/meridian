@@ -23,4 +23,34 @@ jobs:
         with:
           sparse-checkout: scripts/mr_observe
           persist-credentials: false
+      - run: python3 -m unittest discover -s scripts/mr_observe -v
+      - name: Read main archives without writing to other workflows
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          latest_run() {
+            gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$1.yml/runs?branch=main&status=success&per_page=50" --jq '[.workflow_runs[] | select(.event=="schedule" or .event=="push" or .event=="workflow_dispatch")][0].id // empty'
+          }
+          src=$(latest_run mr-events)
+          test -n "$src"
+          gh run download "$src" -n mr-events --dir input
+          echo "$src" > input/run
+          if [[ "$GITHUB_REF" == refs/heads/main ]]; then
+            prior=$(latest_run mr-observe)
+            if [[ -n "$prior" ]]; then
+              gh run download "$prior" -n mr-observe --dir previous
+              test -s previous/state.json
+            fi
+          fi
+          if ! gh api "repos/$GITHUB_REPOSITORY/contents/barometer.json?ref=v12-market126" --jq .content | base64 -d > input/barometer.json; then
+            rm -f input/barometer.json
+          fi
       - run: python3 scripts/mr_observe/observe.py
+      - run: cat out/report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mr-observe
+          path: out/
+          retention-days: 60
+          if-no-files-found: error

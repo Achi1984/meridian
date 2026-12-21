@@ -103,3 +103,22 @@ def chain(cursor):
         except Exception as exc:
             last = exc
     raise last
+
+
+def llama(slug=''):
+    if not re.fullmatch('[a-z0-9-]*',slug):
+        raise ValueError('bad slug')
+    url = 'https://defillama.com/unlocks'+('/'+slug if slug else '')
+    html = read(url, raw=True)
+    tag = re.search(rb'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>',html,re.S)
+    return json.loads(tag[1])['props']['pageProps']
+
+
+def cliffs(events):
+    by_time = Counter()
+    for e in events or []:
+        if e.get('kind')=='scheduled' and e.get('unlockType')=='cliff':
+            amount, = e['noOfTokens']
+            if amount>0 and math.isfinite(amount):
+                by_time[int(e['timestamp'])] += amount
+    return sorted(by_time.items())
