@@ -10,12 +10,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 18
     env:
-      PYTHONPATH: scripts/basket96:scripts/reversal240:scripts:scripts/v12
+      PYTHONPATH: scripts/basket96:scripts/monitor84:scripts/reversal480:scripts/reversal240:scripts:scripts/v12
     steps:
       - uses: actions/checkout@v4
         with:
           sparse-checkout: |
             scripts/basket96
+            scripts/monitor84
+            scripts/reversal480
             scripts/reversal240
           persist-credentials: false
       - run: python3 -m unittest discover -s scripts/basket96
