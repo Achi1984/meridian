@@ -23,6 +23,7 @@ class Archives(TestCase):
         with self.assertRaises(ValueError):
             funding([START+70_000,8,.01])
         validate_grid({0:8,8*HOUR:8,12*HOUR:4},0,16*HOUR)
+        validate_grid({0:4,4*HOUR:4,8*HOUR:8},0,16*HOUR)
         for bad in ({},{0:8},{0:4,8*HOUR:4}):
             with self.assertRaises(ValueError):
                 validate_grid(bad,0,16*HOUR)

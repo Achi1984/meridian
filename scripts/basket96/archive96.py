@@ -125,6 +125,9 @@ def market(coin):
             rates[t],intervals[t] = r,h
     if len(bars)!=(END-START)//BAR:
         raise ValueError(coin+' incomplete candles')
+    for a,b in zip(sorted(intervals),sorted(intervals)[1:]):
+        if intervals[a]!=intervals[b] or (b-a)!=intervals[b]*HOUR:
+            print(coin,'cadence',a,intervals[a],b,intervals[b],(b-a)/HOUR,flush=True)
     validate_grid(intervals,START,END)
     print(coin,len(bars),'bars',len(rates),'funding events',flush=True)
     return dict(bars=bars,rates=rates),dict(sources=files,bars=len(bars),funding=len(rates))
@@ -135,9 +138,11 @@ def validate_grid(intervals,start,end):
         raise ValueError('missing opening settlement')
     last = start
     for t in sorted(intervals)[1:]:
-        # A changed cadence must agree with the interval reported at the
-        # new settlement. Ambiguous changes require separate inspection.
-        if t-last!=intervals[t]*HOUR:
+        # At a changeover a boundary print can already quote the next
+        # interval. Accept the old grid only at a shared boundary.
+        transition = (intervals[last]!=intervals[t] and t-last==intervals[last]*HOUR
+                      and t%(max(intervals[last],intervals[t])*HOUR)==0)
+        if t-last!=intervals[t]*HOUR and not transition:
             raise ValueError('funding gap or ambiguous transition '+str(t))
         last = t
     if last+intervals[last]*HOUR!=end:
