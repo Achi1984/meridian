@@ -17,6 +17,9 @@ class Protocol(unittest.TestCase):
         r=hold(bars,{0:.01,H:.001},0,2*H)
         self.assertAlmostEqual(r['net'],-2.6)
         self.assertAlmostEqual(r['stress'],-4.2)
+        passive=hold(bars,{0:.01,H:.001},0,2*H,-1)
+        self.assertAlmostEqual(passive['net'],-.6)
+        self.assertAlmostEqual(passive['funding'],1)
 
     def test_resets(self):
         r=dict(curve=[1]*24,net=1,top3=[1],closed=1,open=0,funding=0,fees=0,slippage=0,

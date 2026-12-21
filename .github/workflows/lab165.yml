@@ -86,7 +86,10 @@ jobs:
           cd ledger
           test ! -f STOP
           test "$(git rev-parse HEAD)" = "$(cat ../result/base)"
-          test ! -f report.json
+          if [[ -f report.json ]]; then
+            echo "Frozen report already published. Replay is available as an artifact."
+            exit 0
+          fi
           cp ../result/{Dashboard.md,report.json,moods.csv} .
           git add Dashboard.md report.json moods.csv
           git config user.name "Meridian Paper Lab"

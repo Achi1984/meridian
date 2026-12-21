@@ -22,14 +22,14 @@ RULES={'control':(0,0,0,0),'maker':(1,0,0,0),'strict':(2,0,0,0),
        'filtered':(0,1,1,1),'combined':(2,1,1,1)}
 NAMES=dict(control='Kontrolle',maker='Maker',strict='Maker streng',quality='Qualität',
            btc='BTC-Phase',exit='Ausstieg',filtered='Beide Filter + Ausstieg',
-           combined='Zusätzlich Maker streng',cash='Pause',hold='Halten',choice='Auswahl')
+           combined='Zusätzlich Maker streng',cash='Pause',hold='Long halten',passive='Short halten',choice='Auswahl')
 
 
 def stamp(t):
     return datetime.fromtimestamp(t/1000,timezone.utc).strftime('%Y-%m-%d')
 
 
-def hold(bars,rates,start,end):
+def hold(bars,rates,start,end,side=1):
     hist=short._hourly(bars,start,end)
     entry=hist[start][0]
     qty=1000/entry
@@ -37,9 +37,9 @@ def hold(bars,rates,start,end):
     funding=0.
     for t,(o,_,_,c) in hist.items():
         if t!=start:
-            funding-=qty*o*rates.get(t,0.)
+            funding-=side*qty*o*rates.get(t,0.)
         costs=qty*(entry+c)*.0008
-        curve.append(qty*(c-entry)-costs+funding)
+        curve.append(side*qty*(c-entry)-costs+funding)
     return dict(curve=curve,net=curve[-1],stress=curve[-1]-costs,fees=costs,funding=funding,
                 closed=0,open=1,top3=[])
 
@@ -47,7 +47,7 @@ def hold(bars,rates,start,end):
 def sample(data,start,end):
     hours=(end-start)//H
     full=set(range(start,end,H))
-    rows={k:[] for k in (*RULES,'hold')}
+    rows={k:[] for k in (*RULES,'hold','passive')}
     for coin in COINS:
         bars,rates,_=data[coin]
         quality,regime,moods=signals.filters(bars,data['BTC'][0],start,end)
@@ -61,6 +61,7 @@ def sample(data,start,end):
                         raise ValueError(f'control drift {coin} {field}')
             rows[k].append(r)
         rows['hold'].append(hold(bars,rates,start,end))
+        rows['passive'].append(hold(bars,rates,start,end,-1))
     result={}
     for k,legs in rows.items():
         r=portfolio.equal(legs,hours)
@@ -111,7 +112,7 @@ def compact(rows):
 
 def study(data):
     windows=[]
-    paths={k:[] for k in (*RULES,'hold','choice')}
+    paths={k:[] for k in (*RULES,'hold','passive','choice')}
     phases={}
     for i in range(4):
         start=END-(4-i)*30*D
@@ -126,7 +127,7 @@ def study(data):
     totals={k:summary(v) for k,v in paths.items()}
     for k,r in totals.items():
         r['screen']=bool(k in RULES and k!='maker' and r['closed']>=30 and r['t'] is not None
-                         and r['t']>3 and r['net']>max(0,totals['hold']['net']) and r['dd']<totals['hold']['dd']
+                         and r['t']>3 and r['net']>max(0,totals['hold']['net'],totals['passive']['net']) and r['dd']<totals['hold']['dd']
                          and min(r['stress'],r['without3'])>0)
     return dict(windows=windows,totals=totals,counts=dict(Counter(phases.values())),
                 sources={c:data[c][2] for c in COINS}),phases
@@ -146,14 +147,15 @@ def render(doc):
                      f"{r['dd']:.2f} | {r['fees']+r['slippage']:.2f} | {r['funding']:+.2f} | {fills} | {r['positive']}/4 | {t} |")
     lines+=['','## Auswahl vor jedem Test','',
             'Mindestens 30 geschlossene Trades und positiv netto, bei doppelten Handelskosten sowie ohne drei größte '
-            'geschlossene Gewinner. Höchstes Stress-Netto gewinnt. Nur strenge Maker-Ausführung zur Auswahl zugelassen. '
+            'geschlossene Gewinner. Höchstes Stress-Netto gewinnt. Von den Maker-Szenarien ist nur die strenge Ausführung zugelassen. '
             'Keine qualifizierte Variante bedeutet Pause. Jeder Test beginnt ohne Positionen. Offene Positionen werden '
             'mit Ausstiegsreserve bewertet. Ohne 3 verändert die übrigen Positionen nicht.', '',
-            '| Von UTC | Bis exklusiv | Wahl | Netto | Kontrolle | Maker streng | Qualität | BTC-Phase | Ausstieg | Halten |',
+            '| Von UTC | Bis exklusiv | Wahl | Netto | Kontrolle | Maker streng | Qualität | BTC-Phase | Ausstieg | Long halten |',
             '|---|---|---|---:|---:|---:|---:|---:|---:|---:|']
     for w in doc['windows']:
+        flag=' (Maker-Modell)' if w['choice'] in ('strict','combined') else ''
         values=' | '.join(f"{w['test'][k]['net']:+.2f}" for k in (w['choice'],'control','strict','quality','btc','exit','hold'))
-        lines.append(f"| {w['start']} | {w['end_exclusive']} | {NAMES[w['choice']]} | {values} |")
+        lines.append(f"| {w['start']} | {w['end_exclusive']} | {NAMES[w['choice']]}{flag} | {values} |")
     passed=[NAMES[k] for k,v in doc['totals'].items() if v['screen']]
     lines+=['','## Maker je Markt und Fenster','',
             'Aufträge, die verfallen, bleiben ohne Ertrag. Werte je Markt auf 1.000 USDT normiert. '
@@ -165,15 +167,15 @@ def render(doc):
             ref=w['test']['control']['markets'][c]['net']
             lines.append(f"| {w['start']} | {c} | {r['attempts']} | {r['posted']} | {r['fills']} | {r['net']:+.2f} | {ref:+.2f} |")
     lines+=['','## Gegenprüfung','',
-            'Acht vorab festgelegte Signal- und Ausführungsvarianten plus Halten und Auswahl mit Pause. '
+            'Acht vorab festgelegte Signal- und Ausführungsvarianten plus zwei Haltevergleiche und Auswahl mit Pause. '
             'Gebühren sind Modellannahmen. Alle Kontrollen werden je Fenster gegen V12.159 abgeglichen.',
             'Rechnerische Vorauswahl · '+(', '.join(passed) or 'keine Variante')+'. '
             'Zusätzlich zu den Auswahlkriterien sind t > 3 auf täglichen Nettoänderungen mit Newey-West-Korrektur '
-            '(5 Verzögerungen), mehr Netto und kleinerer Rückgang als beim Halten erforderlich. '
+            '(5 Verzögerungen), mehr Netto als beide Haltevarianten sowie kleinerer Rückgang als beim Long-Halten erforderlich. '
             'Explorativ, keine Korrektur für frühere Versuche und keine automatische Freigabe.',
             '', '## Regeln und Grenzen','',
             '- Gebühren und Slippage je Taker-Seite 5 + 3 Basispunkte. Maker-Einstieg 2 + 0. Funding zum '
-            'Eröffnungskurs mit historischer Rate. Halten bildet Long-Perpetuals mit 8 Basispunkten je Seite ab.',
+            'Eröffnungskurs mit historischer Rate. Halten bildet Long- und Short-Perpetuals mit 8 Basispunkten je Seite ab.',
             '- Maker-Limit 5 Basispunkte über dem letzten Schluss, oberhalb der Eröffnung und unter dem Stopp. '
             'Erstes 15-Minuten-Hoch muss das Limit überschreiten, streng um weitere 5 Basispunkte. '
             'Stopptreffer nach Überschreitung zählen auch im strengen Szenario. Keine Messung realer Warteschlangen, '
