@@ -1,10 +1,10 @@
 name: V12 Reversal Dashboard
 on:
   pull_request:
-    paths: ['scripts/reversal240/**', 'scripts/monitor84/**', 'scripts/lab84/**', 'scripts/basket96/**', '.github/workflows/reversal-board.yml']
+    paths: ['scripts/reversal240/**', 'scripts/monitor84/**', 'scripts/lab84/**', 'scripts/basket96/**', 'scripts/corr97/**', '.github/workflows/reversal-board.yml']
   push:
     branches: [main]
-    paths: ['scripts/reversal240/**', 'scripts/monitor84/**', 'scripts/lab84/**', 'scripts/basket96/**', '.github/workflows/reversal-board.yml']
+    paths: ['scripts/reversal240/**', 'scripts/monitor84/**', 'scripts/lab84/**', 'scripts/basket96/**', 'scripts/corr97/**', '.github/workflows/reversal-board.yml']
   schedule:
     - cron: '13,28,43,58 * * * *'
   workflow_dispatch:
@@ -29,6 +29,7 @@ jobs:
             scripts/monitor84
             scripts/lab84
             scripts/basket96
+            scripts/corr97
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
@@ -44,13 +45,13 @@ jobs:
         id: monitor
         env:
           GH_TOKEN: ${{ github.token }}
-          PYTHONPATH: scripts/monitor84:scripts/reversal240
+          PYTHONPATH: scripts/basket96:scripts/monitor84:scripts/reversal240
         run: |
           set -eu
           test ! -f board/STOP
           if test "$GITHUB_EVENT_NAME" = push; then
             timeout 90s bash -c '
-              for coin in algo-480 portfolio-5000; do
+              for coin in corr-5000; do
                 for attempt in {1..12}; do
                   if gh api -H "Accept: application/vnd.github.raw+json" "repos/$GITHUB_REPOSITORY/contents/state.json?ref=v12-$coin" | grep -q observed_until; then break; fi
                   sleep 5
@@ -58,7 +59,7 @@ jobs:
               done
             ' || echo "Readiness check incomplete, validating all ledgers"
           fi
-          python3 scripts/basket96/ranking96.py
+          python3 scripts/corr97/board97.py
           git -C board rev-parse HEAD > board/previous
       - uses: actions/upload-artifact@v4
         with:

@@ -1,7 +1,7 @@
 name: V12 Annual 480m comparison
 on:
   pull_request:
-    paths: ['scripts/lab102/panel102.py', '.github/workflows/annual102.yml']
+    paths: ['scripts/lab102/**', '.github/workflows/annual102.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,6 +22,13 @@ jobs:
           persist-credentials: false
       - run: python3 -m unittest discover -s scripts/lab102
       - run: python3 scripts/lab102/panel102.py historical
+      - run: |
+          python3 scripts/lab102/report102.py historical annual
+          python3 scripts/lab102/attribution102.py historical annual
+          diff -u scripts/lab102/CONCENTRATION.md annual/CONCENTRATION.md
+          cat annual/RESULTS.md >> "$GITHUB_STEP_SUMMARY"
+          diff -u scripts/lab102/results.csv annual/results.csv
+          diff -u scripts/lab102/RESULTS.md annual/RESULTS.md
       - uses: actions/upload-artifact@v4
         if: always()
         with:
