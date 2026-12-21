@@ -47,6 +47,7 @@ if __name__=='__main__':
         raise ValueError('unsupported symbol')
     MARKET=coin+'-USDT-SWAP'
     archive.MARKET=flow.MARKET=MARKET
+    flow.VERSION=coin.lower()+'-taker-15m-50-v1'
     archive._file=_file
     flow._metrics=signed
     windows=json.loads(Path(__file__).with_name('windows.json').read_text())[coin]
@@ -62,3 +63,14 @@ if __name__=='__main__':
     Path('flow.json').write_text(json.dumps(passed,allow_nan=False))
     if not passed:
         raise ValueError('no matched volume')
+    # Frozen one-hour Taker trades from run 50729407618. No slot replacement.
+    controls=json.loads(Path(__file__).with_name('control.json').read_text())[coin]
+    if set(controls)!=set(windows):
+        raise ValueError('control times')
+    for rule in ('matched','selling','down','both'):
+        cases=[controls[t] for t,v in passed.items()
+               if (rule not in ('selling','both') or v['imbalance']<0) and
+                  (rule not in ('down','both') or controls[t]['down'])]
+        print('CONTROL',coin,rule,len(cases),
+              round(math.fsum(x['net'] for x in cases),2),
+              round(math.fsum(x['stress'] for x in cases),2))
