@@ -1,0 +1,34 @@
+name: V12.120 Regime comparison
+on:
+  pull_request:
+    paths: ['scripts/lab120/**', '.github/workflows/lab120.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      PYTHONPATH: scripts/young120:scripts/lab120:scripts/maker108:scripts/lab114:scripts/lab108:scripts/lab102:scripts/basket96:scripts/reversal240:scripts
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts/alt_lab
+            scripts/lab102
+            scripts/lab108
+            scripts/lab114
+            scripts/lab120
+            scripts/young120
+            scripts/maker108
+            scripts/basket96
+            scripts/reversal240
+          persist-credentials: false
+      - run: python3 -u scripts/lab120/daily120.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: daily120
+          path: daily
+          retention-days: 14
