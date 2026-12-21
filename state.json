@@ -1,15 +1,17 @@
 {
-  "version": "V12.49",
+  "cash": 1000,
+  "closed": 0,
+  "equity": 1000,
+  "initial": 1000,
+  "live": false,
   "market": "ALGO-USDT-SWAP",
   "mode": "paper",
-  "start": 1797836400000,
-  "next": 1797836400000,
-  "initial": 1000,
-  "cash": 1000,
-  "equity": 1000,
-  "position": null,
-  "closed": 0,
   "net": 0,
-  "live": false,
-  "tail": null
+  "next": 1797836400000,
+  "observed_until": 1797835500000,
+  "position": null,
+  "start": 1797836400000,
+  "status": "warmup",
+  "tail": null,
+  "version": "V12.49"
 }
