@@ -51,7 +51,7 @@ jobs:
           test ! -f board/STOP
           if test "$GITHUB_EVENT_NAME" = push; then
             timeout 90s bash -c '
-              for coin in corr-5000; do
+              for coin in corr-5000 algo-480 portfolio-5000; do
                 for attempt in {1..12}; do
                   if gh api -H "Accept: application/vnd.github.raw+json" "repos/$GITHUB_REPOSITORY/contents/state.json?ref=v12-$coin" | grep -q observed_until; then break; fi
                   sleep 5

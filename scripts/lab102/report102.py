@@ -67,6 +67,7 @@ def study(prepared,changes):
 
 def report(meta,results,changes):
     lines=['# V12.98–102 · Zwölf Monate Reversal','',
+           '**Im Jahreslauf verloren alle 15 Varianten der fünf bisherigen Coins.** Das neue OKX-Paperportfolio prüft die Regel mit 0,75 und Taker unabhängig. Die beste Maker-Variante im breiten Korb wurde rückblickend ausgewählt. [Einzelbeiträge und Stress](CONCENTRATION.md) zeigen ihre Abhängigkeit von wenigen Gewinnen. Die monatliche Auswahl blieb in allen 15 Rechnungen negativ.','',
            'Binance USD-M vom 01.12.2025 bis 30.11.2026 UTC. 5.000 USDT je unabhängiger Rechnung, höchstens 1.000 je Position, maximal fünf Coins gleichzeitig. Netto inklusive offener Positionen nach geschätztem Ausstieg. Stress verdoppelt Gebühren und Slippage bei gleichen Ausführungen. DD in Prozent. Beträge in USDT.','',
            f"Vollständige Kerzen für {len(meta['markets'])} Märkte. Die Top 50 stammen aus einer nachträglichen Rangliste vom 21.12.2026 mit Veraltungswarnung. Die Auswahl ist verzerrt. Keine historische Indexzusammensetzung. [Methoden](README.md) · [Alle Varianten](results.csv) · [Abdeckung](coverage.json)",'']
     for window,group,title in [('year','core','ALGO, ICP, ENA, LTC und ETC'),('year','broad','Verfügbare Top-50-Märkte'),('march','rotate','Monatliche Auswahl von März bis November')]:

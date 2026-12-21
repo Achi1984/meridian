@@ -22,5 +22,7 @@ class Board(TestCase):
             self.assertIn('Equity 5000.00',page)
             self.assertFalse(alerts)
             self.assertTrue(render(root,START+3600001,get)[1])
+            ranking.side_effect=lambda *a:('Neuer Titel',[])
+            self.assertIn('V12.97',render(root,START,get)[0])
             s['mode']='fixed'
             self.assertTrue(render(root,START,get)[1])

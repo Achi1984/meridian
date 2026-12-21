@@ -35,7 +35,10 @@ def render(root,now,get=None):
     if warning:
         alerts.append(warning)
         page='**'+warning+'**\n\n'+page
-    page=page.replace('## V12.96 ·','\n'.join(lines)+'\n\n## V12.96 ·')
+    if '## V12.96 ·' not in page:
+        page+='\n\n'+'\n'.join(lines)+'\n'
+    else:
+        page=page.replace('## V12.96 ·','\n'.join(lines)+'\n\n## V12.96 ·')
     (root/'board/Dashboard.md').write_text(page)
     return page,alerts
 

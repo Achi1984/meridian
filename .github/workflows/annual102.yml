@@ -25,6 +25,7 @@ jobs:
       - run: |
           python3 scripts/lab102/report102.py historical annual
           python3 scripts/lab102/attribution102.py historical annual
+          python3 scripts/lab102/reconcile102.py historical annual/results.csv
           diff -u scripts/lab102/CONCENTRATION.md annual/CONCENTRATION.md
           cat annual/RESULTS.md >> "$GITHUB_STEP_SUMMARY"
           diff -u scripts/lab102/results.csv annual/results.csv
