@@ -172,6 +172,19 @@ class StudyTest(unittest.TestCase):
         self.assertEqual(r['reason'],'exit depth insufficient')
         self.assertIsNone(r['alternative_net_usdt'])
 
+    def test_settlement_at_exit_or_during_receipt(self):
+        for delay in (0, 100):
+            for rate in (-.001, .001):
+                p=packet()
+                p['exit_book']['time']=EXIT+delay
+                p['funding'].update(interval_ms=8*HOUR,previous_due_ms=SIGNAL,
+                    end_ms=EXIT+delay,next_due_ms=EXIT+8*HOUR,settlements=[
+                        dict(fundingTime=EXIT,fundingRate=rate,markPrice=105)])
+                result=shadow(p)
+                self.assertEqual(result['status'], 'filled_unvalued')
+                self.assertEqual(result['reason'], 'exit/funding ordering unknown')
+                self.assertIsNone(result['alternative_net_usdt'])
+
     def test_funding_cost_and_double_fee_only(self):
         p=packet(); first=PLACEMENT+100; due=SIGNAL+2*HOUR
         p['funding'].update(interval_ms=8*HOUR,previous_due_ms=due-8*HOUR,

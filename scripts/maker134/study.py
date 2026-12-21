@@ -124,7 +124,7 @@ def tape_fills(tape, inst, ct, start, stop, limit, ahead, wanted, lot, tick):
     return result
 
 
-def funding_cost(receipt, inst, ct, fills, exit_time):
+def funding_cost(receipt, inst, ct, fills, exit_exchange, exit_time):
     start=fills[0][0]
     need(isinstance(receipt,dict) and receipt.get('complete') is True
          and receipt.get('instId')==inst and num(receipt.get('ctVal'))==ct
@@ -144,6 +144,7 @@ def funding_cost(receipt, inst, ct, fills, exit_time):
     cost=D(0)
     for r in rows:
         t=ms(r['fundingTime'])
+        need(t < exit_exchange, 'exit/funding ordering unknown')
         need(not any(at==t for at,_ in fills), 'fill/funding ordering unknown')
         rate=num(r.get('fundingRate'),signed=True)
         need(abs(rate)<1, 'invalid funding rate')
@@ -245,7 +246,7 @@ def shadow(packet):
         need(horizon<=exit_b['T']<=exit_time<=horizon+30000,
              'exit not at frozen horizon')
         out=exit_value(exit_b,qty)
-        paid=funding_cost(packet['funding'],inst,ct,fills,exit_time)
+        paid=funding_cost(packet['funding'],inst,ct,fills,exit_b['T'],exit_time)
         entry=qty*bid; fee=entry*MAKER_D+out*TAKER_D
         net=out-entry-fee-paid
         return dict(verdict,status='closed_modeled',reason='complete supplied evidence',
