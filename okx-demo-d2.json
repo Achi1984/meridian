@@ -1,63 +1,15 @@
 {
- "asOf": "2026-12-20T00:41:01+00:00",
+ "asOf": "2026-12-21T00:50:21+00:00",
  "id": "MERIDIAN-D2-OKX-DEMO",
  "mode": "live",
  "venue": "OKX EEA demo (x-simulated-trading)",
- "actions": [
-  {
-   "coin": "XRP",
-   "kind": "exit",
-   "body": {
-    "instId": "XRP-USD_UM_XPERP-310801",
-    "tdMode": "cross",
-    "side": "buy",
-    "ordType": "market",
-    "sz": "21172",
-    "reduceOnly": true,
-    "clOrdId": "MD2XRP20261220X310801"
-   },
-   "sent": true,
-   "ordId": "4201849192916828160",
-   "sCode": "0"
-  },
-  {
-   "coin": "DOGE",
-   "kind": "exit",
-   "body": {
-    "instId": "DOGE-USD_UM_XPERP-310516",
-    "tdMode": "cross",
-    "side": "buy",
-    "ordType": "market",
-    "sz": "31140",
-    "reduceOnly": true,
-    "clOrdId": "MD2DOGE20261220X310516"
-   },
-   "sent": true,
-   "ordId": "4201849221706530816",
-   "sCode": "0"
-  }
- ],
+ "actions": [],
  "notes": [
   "keine X-Perp im Demo-Konto: SOL, AVAX"
  ],
  "errors": [],
- "positions": [
-  {
-   "coin": "DOGE",
-   "instId": "DOGE-USD_UM_XPERP-310516",
-   "pos": "-31140",
-   "avgPx": "0.044115104046243",
-   "upl": "-1826.3285999999296"
-  },
-  {
-   "coin": "XRP",
-   "instId": "XRP-USD_UM_XPERP-310801",
-   "pos": "-21172",
-   "avgPx": "0.7190114301908183",
-   "upl": "-1502.9699999999966"
-  }
- ],
- "equityUsd": "398868.40457179793",
+ "positions": [],
+ "equityUsd": "396252.4716845927",
  "instruments": {
   "BTC": "BTC-USD_UM_XPERP-310328",
   "ETH": "ETH-USD_UM_XPERP-310328",
