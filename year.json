@@ -1,0 +1,1177 @@
+{
+  "manifest": {
+    "bars": 35232,
+    "end_exclusive": 1796083200000,
+    "exchange": "Binance USD-M",
+    "funding": 1101,
+    "instrument": "ALGOUSDT",
+    "intervals_hours": {
+      "8": 1101
+    },
+    "sources": {
+      "https://data.binance.vision/data/futures/um/monthly/fundingRate/ALGOUSDT/ALGOUSDT-fundingRate-2025-11.zip": "548d8edf3889ec3319461d497190b96c25d4f13722a1b79c2db573a3de9629e3",
+      "https://data.binance.vision/data/futures/um/monthly/fundingRate/ALGOUSDT/ALGOUSDT-fundingRate-2025-12.zip": "d9ecdfa1b0c212cecf4901200ccb4976d60358c9a58a26b37e5dd2e27d461b90",
+      "https://data.binance.vision/data/futures/um/monthly/fundingRate/ALGOUSDT/ALGOUSDT-fundingRate-2026-01.zip": "0b3bf45f0b673b49e788427fc77725042a97b1a5eac04102ac0f4c988319adf1",
+      "https://data.binance.vision/data/futures/um/monthly/fundingRate/ALGOUSDT/ALGOUSDT-fundingRate-2026-02.zip": "b8001f49c6a3f05b78a409ed057948e052754fa6d245d02efade12c3bf6a7f3f",
+      "https://data.binance.vision/data/futures/um/monthly/fundingRate/ALGOUSDT/ALGOUSDT-fundingRate-2026-03.zip": "47b63bc70f911d4c38b927d6eea8b81b4ff9f5fde6b12ad2b7d28dba093fb2c5",
+      "https://data.binance.vision/data/futures/um/monthly/fundingRate/ALGOUSDT/ALGOUSDT-fundingRate-2026-04.zip": "f6274c98e7ff848dcd0dca97f1823f8a7984d00ea8184da0049099a8e734caa5",
+      "https://data.binance.vision/data/futures/um/monthly/fundingRate/ALGOUSDT/ALGOUSDT-fundingRate-2026-05.zip": "295d0f7ebad44a596ef3d45cebd499dd12a267bc9f6a8f7e67608f592fda067e",
+      "https://data.binance.vision/data/futures/um/monthly/fundingRate/ALGOUSDT/ALGOUSDT-fundingRate-2026-06.zip": "20da1e96fdf23dcc98c161cd8202f7b6aea5c7f27fad440fd9b4537641550f8f",
+      "https://data.binance.vision/data/futures/um/monthly/fundingRate/ALGOUSDT/ALGOUSDT-fundingRate-2026-07.zip": "f2946d63461c7b4aaeff8ce54d3ee2121ddba16db4e42f8bee73cf5a828a97fc",
+      "https://data.binance.vision/data/futures/um/monthly/fundingRate/ALGOUSDT/ALGOUSDT-fundingRate-2026-08.zip": "e1d994049b6c9ee7a86dcd644c1e8c550ecdda36b23d41b2c47ef6ab7727a146",
+      "https://data.binance.vision/data/futures/um/monthly/fundingRate/ALGOUSDT/ALGOUSDT-fundingRate-2026-09.zip": "3b77ff0df7cbeaa95c6dff7e17c15734354c12a7436f5276ca80b0942b126fc4",
+      "https://data.binance.vision/data/futures/um/monthly/fundingRate/ALGOUSDT/ALGOUSDT-fundingRate-2026-10.zip": "8a116d9186e77b94998164beb360476f2dd515e457f86d77813bc42bac85d90b",
+      "https://data.binance.vision/data/futures/um/monthly/fundingRate/ALGOUSDT/ALGOUSDT-fundingRate-2026-11.zip": "6c9d589a41aa3362f9b80208a2a265a812d105088231f18cdb6a66cdb6a3fc67",
+      "https://data.binance.vision/data/futures/um/monthly/klines/ALGOUSDT/15m/ALGOUSDT-15m-2025-11.zip": "9df27a5048b7b0447031e87300a660b35386880e72bfb42b6018694a2d27efb4",
+      "https://data.binance.vision/data/futures/um/monthly/klines/ALGOUSDT/15m/ALGOUSDT-15m-2025-12.zip": "a444f944266cd9d4a046938b012df801c9d5fe057724656113ae5604b34a0ed4",
+      "https://data.binance.vision/data/futures/um/monthly/klines/ALGOUSDT/15m/ALGOUSDT-15m-2026-01.zip": "dbdefa946126eefa3c6576791f6d0a676a91111baa34cf14c6aa80cecd05913f",
+      "https://data.binance.vision/data/futures/um/monthly/klines/ALGOUSDT/15m/ALGOUSDT-15m-2026-02.zip": "7729dadb9cbfecc2c53ca680f806f7e842761464991f3a2680cff46f4d18e06a",
+      "https://data.binance.vision/data/futures/um/monthly/klines/ALGOUSDT/15m/ALGOUSDT-15m-2026-03.zip": "1c2aebb79d098998c4f24d22c880d5efc51d19d852b89b75423794d23477bc93",
+      "https://data.binance.vision/data/futures/um/monthly/klines/ALGOUSDT/15m/ALGOUSDT-15m-2026-04.zip": "b0100242c8ba1c06e96acba00a3eef2b071d8feee9b275d16963ef67e295dd38",
+      "https://data.binance.vision/data/futures/um/monthly/klines/ALGOUSDT/15m/ALGOUSDT-15m-2026-05.zip": "b5b8a8fcb9094805776de3b8d8c7d70d1d9b7b3ff8a39caa107507bb0f9fb8fe",
+      "https://data.binance.vision/data/futures/um/monthly/klines/ALGOUSDT/15m/ALGOUSDT-15m-2026-06.zip": "8ed2f226c0c495e953c25c536d4386ee20bb6a7cb78e9165a8df6ba4a4649d97",
+      "https://data.binance.vision/data/futures/um/monthly/klines/ALGOUSDT/15m/ALGOUSDT-15m-2026-07.zip": "54e71b060fae3883ad6a6646008b6ceaa09bc710e151cf83591566d3962f88ae",
+      "https://data.binance.vision/data/futures/um/monthly/klines/ALGOUSDT/15m/ALGOUSDT-15m-2026-08.zip": "23b225bcaeddc98de30d53d0d0183199f5e5076df7b4ee0a3fd99877dfb0168c",
+      "https://data.binance.vision/data/futures/um/monthly/klines/ALGOUSDT/15m/ALGOUSDT-15m-2026-09.zip": "2f3a437e5c43b78f9c59e397012f83285a4ae0269da41b541aa76de4a9fb15a1",
+      "https://data.binance.vision/data/futures/um/monthly/klines/ALGOUSDT/15m/ALGOUSDT-15m-2026-10.zip": "869e695686beb1599ad08a1ffd6398a28e14222da16b5cc4365e2a57c5c3266f",
+      "https://data.binance.vision/data/futures/um/monthly/klines/ALGOUSDT/15m/ALGOUSDT-15m-2026-11.zip": "04898791a348d48e00fd5cbf4b125511796d3a6c9ce731bdfa9155d3319283ff"
+    },
+    "start": 1764374400000
+  },
+  "windows": {
+    "180": {
+      "0.5": {
+        "fixed": {
+          "closed": 268,
+          "dd": 42.65758945988015,
+          "fees": 267.20492560401306,
+          "funding": -0.7213792545871334,
+          "net": -350.1261247390518,
+          "open": 0,
+          "realized": -350.1261247390518,
+          "removed": [
+            {
+              "at": 1791438300000,
+              "exit_time": 1791452700000,
+              "fees": 0.997809741273195,
+              "funding": -0.04843640945741418,
+              "net": 112.31646333873489,
+              "reason": "time",
+              "stress": 111.31865359746169
+            },
+            {
+              "at": 1790588700000,
+              "exit_time": 1790603100000,
+              "fees": 0.9740148229092029,
+              "funding": 0.0,
+              "net": 57.08616794928713,
+              "reason": "time",
+              "stress": 56.112153126377926
+            },
+            {
+              "at": 1789907400000,
+              "exit_time": 1789921800000,
+              "fees": 0.9071917079922402,
+              "funding": -0.06271818474326228,
+              "net": 47.80318878699905,
+              "reason": "time",
+              "stress": 46.89599707900681
+            }
+          ],
+          "resized_stress_without3": -768.1835038207441,
+          "resized_without3": -525.2777064522463,
+          "signals": 475,
+          "stress": -617.3310503430648,
+          "stress_without3": -831.6578541459112,
+          "trailing_exits": 0,
+          "wins": 107,
+          "without3": -567.3319448140729
+        },
+        "trail": {
+          "closed": 291,
+          "dd": 45.96050662380573,
+          "fees": 299.40671783259705,
+          "funding": -0.8218647678200361,
+          "net": -394.9063019484382,
+          "open": 0,
+          "realized": -394.9063019484382,
+          "removed": [
+            {
+              "at": 1791438300000,
+              "exit_time": 1791452700000,
+              "fees": 0.961801038724281,
+              "funding": -0.04668844871044458,
+              "net": 108.26321555770006,
+              "reason": "time",
+              "stress": 107.30141451897579
+            },
+            {
+              "at": 1790588700000,
+              "exit_time": 1790603100000,
+              "fees": 0.9853922147239923,
+              "funding": 0.0,
+              "net": 57.75298706198195,
+              "reason": "time",
+              "stress": 56.76759484725795
+            },
+            {
+              "at": 1789907400000,
+              "exit_time": 1789921800000,
+              "fees": 0.9761906641977073,
+              "funding": -0.06748838848769922,
+              "net": 51.43899156224226,
+              "reason": "time",
+              "stress": 50.46280089804455
+            }
+          ],
+          "resized_stress_without3": -831.9510594797762,
+          "resized_without3": -557.9888974072271,
+          "signals": 475,
+          "stress": -694.3130197810353,
+          "stress_without3": -908.8448300453136,
+          "trailing_exits": 70,
+          "wins": 119,
+          "without3": -612.3614961303625
+        }
+      },
+      "1.0": {
+        "fixed": {
+          "closed": 177,
+          "dd": 35.141783117788215,
+          "fees": 186.93460718852728,
+          "funding": -0.4922038936712123,
+          "net": -225.9733642701363,
+          "open": 0,
+          "realized": -225.9733642701363,
+          "removed": [
+            {
+              "at": 1791438300000,
+              "exit_time": 1791452700000,
+              "fees": 1.0689726033621563,
+              "funding": -0.05189084910029064,
+              "net": 120.32676897144557,
+              "reason": "time",
+              "stress": 119.25779636808342
+            },
+            {
+              "at": 1790588700000,
+              "exit_time": 1790603100000,
+              "fees": 1.0606050479960285,
+              "funding": 0.0,
+              "net": 62.161146292336326,
+              "reason": "time",
+              "stress": 61.1005412443403
+            },
+            {
+              "at": 1789907400000,
+              "exit_time": 1789921800000,
+              "fees": 0.986485670522031,
+              "funding": -0.06820012791707628,
+              "net": 51.98147241446937,
+              "reason": "time",
+              "stress": 50.994986743947344
+            }
+          ],
+          "resized_stress_without3": -601.7636734013112,
+          "resized_without3": -434.58613468161195,
+          "signals": 284,
+          "stress": -412.9079714586636,
+          "stress_without3": -644.2612958150346,
+          "trailing_exits": 0,
+          "wins": 69,
+          "without3": -460.4427519483876
+        },
+        "trail": {
+          "closed": 192,
+          "dd": 37.023291702887605,
+          "fees": 210.65674415349798,
+          "funding": -0.47225922642335694,
+          "net": -180.50741961952824,
+          "open": 0,
+          "realized": -180.50741961952824,
+          "removed": [
+            {
+              "at": 1791438300000,
+              "exit_time": 1791452700000,
+              "fees": 0.9780964517631228,
+              "funding": -0.04747947255555147,
+              "net": 110.09747622429893,
+              "reason": "time",
+              "stress": 109.11937977253581
+            },
+            {
+              "at": 1790588700000,
+              "exit_time": 1790603100000,
+              "fees": 1.0185324187899558,
+              "funding": 0.0,
+              "net": 59.695305813900575,
+              "reason": "time",
+              "stress": 58.67677339511062
+            },
+            {
+              "at": 1789907400000,
+              "exit_time": 1789921800000,
+              "fees": 1.0413654821749119,
+              "funding": -0.0719942126023722,
+              "net": 54.873286761895095,
+              "reason": "time",
+              "stress": 53.831921279720184
+            }
+          ],
+          "resized_stress_without3": -591.2278951865634,
+          "resized_without3": -401.3740017670748,
+          "signals": 284,
+          "stress": -391.1641637730262,
+          "stress_without3": -612.7922382203928,
+          "trailing_exits": 52,
+          "wins": 73,
+          "without3": -405.1734884196228
+        }
+      },
+      "1.5": {
+        "fixed": {
+          "closed": 116,
+          "dd": 37.43490280489258,
+          "fees": 124.05276174789999,
+          "funding": -0.2781523243106205,
+          "net": -252.3488641737271,
+          "open": 0,
+          "realized": -252.3488641737271,
+          "removed": [
+            {
+              "at": 1790580600000,
+              "exit_time": 1790595000000,
+              "fees": 0.9852933965166443,
+              "funding": -0.06615799224321,
+              "net": 70.28641483573044,
+              "reason": "time",
+              "stress": 69.3011214392138
+            },
+            {
+              "at": 1789907400000,
+              "exit_time": 1789921800000,
+              "fees": 0.9726694431115637,
+              "funding": -0.06724495086293147,
+              "net": 51.25344577863472,
+              "reason": "time",
+              "stress": 50.28077633552316
+            },
+            {
+              "at": 1791446400000,
+              "exit_time": 1791460800000,
+              "fees": 0.9287652833931703,
+              "funding": 0.0,
+              "net": 38.44161499642388,
+              "reason": "time",
+              "stress": 37.51284971303071
+            }
+          ],
+          "resized_stress_without3": -520.8591979185464,
+          "resized_without3": -407.0879609683751,
+          "signals": 170,
+          "stress": -376.4016259216271,
+          "stress_without3": -533.4963734093948,
+          "trailing_exits": 0,
+          "wins": 44,
+          "without3": -412.3303397845161
+        },
+        "trail": {
+          "closed": 122,
+          "dd": 35.65215293023339,
+          "fees": 133.38790622517226,
+          "funding": -0.03337923408502477,
+          "net": -202.19613263400754,
+          "open": 0,
+          "realized": -202.19613263400754,
+          "removed": [
+            {
+              "at": 1790580600000,
+              "exit_time": 1790595000000,
+              "fees": 0.9908344040914301,
+              "funding": -0.06653004582384725,
+              "net": 70.68168548139413,
+              "reason": "time",
+              "stress": 69.6908510773027
+            },
+            {
+              "at": 1789907400000,
+              "exit_time": 1789921800000,
+              "fees": 1.0026135767865454,
+              "funding": -0.06931512157906473,
+              "net": 52.83130971027962,
+              "reason": "time",
+              "stress": 51.828696133493075
+            },
+            {
+              "at": 1791446400000,
+              "exit_time": 1791456300000,
+              "fees": 0.9629699838724926,
+              "funding": 0.0,
+              "net": 48.26581276911786,
+              "reason": "trail",
+              "stress": 47.30284278524537
+            }
+          ],
+          "resized_stress_without3": -497.02809063322115,
+          "resized_without3": -375.0156162464889,
+          "signals": 170,
+          "stress": -335.5840388591798,
+          "stress_without3": -504.40642885522095,
+          "trailing_exits": 35,
+          "wins": 44,
+          "without3": -373.97494059479914
+        }
+      },
+      "2.0": {
+        "fixed": {
+          "closed": 71,
+          "dd": 24.64768229358568,
+          "fees": 89.51026909971021,
+          "funding": -1.0828139737466373,
+          "net": 44.89255099353911,
+          "open": 0,
+          "realized": 44.89255099353911,
+          "removed": [
+            {
+              "at": 1790588700000,
+              "exit_time": 1790603100000,
+              "fees": 1.2489062116077474,
+              "funding": 0.0,
+              "net": 73.19731494003547,
+              "reason": "time",
+              "stress": 71.94840872842772
+            },
+            {
+              "at": 1789907400000,
+              "exit_time": 1789921800000,
+              "fees": 1.1279449209786756,
+              "funding": -0.0779798330506456,
+              "net": 59.435468296125066,
+              "reason": "time",
+              "stress": 58.30752337514639
+            },
+            {
+              "at": 1795427100000,
+              "exit_time": 1795441500000,
+              "fees": 1.4121434127844261,
+              "funding": 0.0,
+              "net": 53.97373516392953,
+              "reason": "time",
+              "stress": 52.56159175114511
+            }
+          ],
+          "resized_stress_without3": -233.61350088731618,
+          "resized_without3": -152.37225344104027,
+          "signals": 100,
+          "stress": -44.617718106171104,
+          "stress_without3": -227.43524196089032,
+          "trailing_exits": 0,
+          "wins": 26,
+          "without3": -141.71396740655095
+        },
+        "trail": {
+          "closed": 74,
+          "dd": 21.723663140526583,
+          "fees": 95.31119254307428,
+          "funding": -0.8400531165909098,
+          "net": 56.592441688791794,
+          "open": 0,
+          "realized": 56.592441688791794,
+          "removed": [
+            {
+              "at": 1790580600000,
+              "exit_time": 1790595000000,
+              "fees": 1.2467668278143988,
+              "funding": -0.08371474975397662,
+              "net": 88.93875750410572,
+              "reason": "time",
+              "stress": 87.69199067629133
+            },
+            {
+              "at": 1789907400000,
+              "exit_time": 1789921800000,
+              "fees": 1.216034193744663,
+              "funding": -0.08406983501446876,
+              "net": 64.07720840358422,
+              "reason": "time",
+              "stress": 62.86117420983956
+            },
+            {
+              "at": 1791446400000,
+              "exit_time": 1791456300000,
+              "fees": 1.2775953620877645,
+              "funding": 0.0,
+              "net": 64.03541083725656,
+              "reason": "trail",
+              "stress": 62.7578154751688
+            }
+          ],
+          "resized_stress_without3": -257.40160536242684,
+          "resized_without3": -172.0571326385169,
+          "signals": 100,
+          "stress": -38.71875085428249,
+          "stress_without3": -252.0297312155822,
+          "trailing_exits": 25,
+          "wins": 26,
+          "without3": -160.4589350561547
+        }
+      }
+    },
+    "365": {
+      "0.5": {
+        "fixed": {
+          "closed": 528,
+          "dd": 63.9169029773639,
+          "fees": 434.2234471192786,
+          "funding": 0.44014637152956926,
+          "net": -599.6773339596126,
+          "open": 0,
+          "realized": -599.6773339596126,
+          "removed": [
+            {
+              "at": 1791438300000,
+              "exit_time": 1791452700000,
+              "fees": 0.6146513516444443,
+              "funding": -0.029836854973790124,
+              "net": 69.18700344114552,
+              "reason": "time",
+              "stress": 68.57235208950108
+            },
+            {
+              "at": 1765287900000,
+              "exit_time": 1765302300000,
+              "fees": 1.3366229330283,
+              "funding": -0.0961030208969342,
+              "net": 46.1638175347239,
+              "reason": "time",
+              "stress": 44.827194601695595
+            },
+            {
+              "at": 1775179800000,
+              "exit_time": 1775194200000,
+              "fees": 0.982726255734362,
+              "funding": 0.0,
+              "net": 36.92677959375414,
+              "reason": "time",
+              "stress": 35.94405333801978
+            }
+          ],
+          "resized_stress_without3": -1084.8011120643082,
+          "resized_without3": -691.0482305009498,
+          "signals": 976,
+          "stress": -1033.9007810788912,
+          "stress_without3": -1183.2443811081077,
+          "trailing_exits": 0,
+          "wins": 219,
+          "without3": -751.9549345292362
+        },
+        "trail": {
+          "closed": 575,
+          "dd": 68.92784543586149,
+          "fees": 458.4158332417445,
+          "funding": -0.09040590298285214,
+          "net": -660.0547901955713,
+          "open": 0,
+          "realized": -660.0547901955713,
+          "removed": [
+            {
+              "at": 1791438300000,
+              "exit_time": 1791452700000,
+              "fees": 0.540345498477464,
+              "funding": -0.02622984596174548,
+              "net": 60.82291328661021,
+              "reason": "time",
+              "stress": 60.282567788132745
+            },
+            {
+              "at": 1765287900000,
+              "exit_time": 1765302300000,
+              "fees": 1.3296108611404038,
+              "funding": -0.0955988538094771,
+              "net": 45.92163703701256,
+              "reason": "time",
+              "stress": 44.59202617587216
+            },
+            {
+              "at": 1775179800000,
+              "exit_time": 1775194200000,
+              "fees": 0.9620291774982521,
+              "funding": 0.0,
+              "net": 36.14906917663661,
+              "reason": "time",
+              "stress": 35.18703999913836
+            }
+          ],
+          "resized_stress_without3": -1154.3729089017884,
+          "resized_without3": -737.6449474104759,
+          "signals": 976,
+          "stress": -1118.4706234373157,
+          "stress_without3": -1258.532257400459,
+          "trailing_exits": 150,
+          "wins": 235,
+          "without3": -802.9484096958306
+        }
+      },
+      "1.0": {
+        "fixed": {
+          "closed": 373,
+          "dd": 56.23919314269741,
+          "fees": 340.15589338620254,
+          "funding": 0.5142849484271537,
+          "net": -483.02845134259144,
+          "open": 0,
+          "realized": -483.02845134259144,
+          "removed": [
+            {
+              "at": 1791438300000,
+              "exit_time": 1791452700000,
+              "fees": 0.7139656398405185,
+              "funding": -0.03465784171009782,
+              "net": 80.36611820399973,
+              "reason": "time",
+              "stress": 79.65215256415921
+            },
+            {
+              "at": 1775179800000,
+              "exit_time": 1775194200000,
+              "fees": 1.1054682341314204,
+              "funding": 0.0,
+              "net": 41.53891441433297,
+              "reason": "time",
+              "stress": 40.43344618020155
+            },
+            {
+              "at": 1790588700000,
+              "exit_time": 1790603100000,
+              "fees": 0.7083769587067941,
+              "funding": 0.0,
+              "net": 41.51736204112259,
+              "reason": "time",
+              "stress": 40.808985082415795
+            }
+          ],
+          "resized_stress_without3": -934.1656216225954,
+          "resized_without3": -614.2674897680861,
+          "signals": 597,
+          "stress": -823.184344728794,
+          "stress_without3": -984.0789285555707,
+          "trailing_exits": 0,
+          "wins": 157,
+          "without3": -646.4508460020468
+        },
+        "trail": {
+          "closed": 400,
+          "dd": 61.37678375395149,
+          "fees": 352.1714745625054,
+          "funding": 0.42451805481045524,
+          "net": -505.28131049483267,
+          "open": 0,
+          "realized": -505.28131049483267,
+          "removed": [
+            {
+              "at": 1791438300000,
+              "exit_time": 1791452700000,
+              "fees": 0.5904661084316964,
+              "funding": -0.028662837228097402,
+              "net": 66.46463977773122,
+              "reason": "time",
+              "stress": 65.87417366929952
+            },
+            {
+              "at": 1775179800000,
+              "exit_time": 1775194200000,
+              "fees": 1.062670399762381,
+              "funding": 0.0,
+              "net": 39.930749182546684,
+              "reason": "time",
+              "stress": 38.8680787827843
+            },
+            {
+              "at": 1790588700000,
+              "exit_time": 1790603100000,
+              "fees": 0.6148768585657629,
+              "funding": 0.0,
+              "net": 36.03740188611822,
+              "reason": "time",
+              "stress": 35.42252502755245
+            }
+          ],
+          "resized_stress_without3": -963.3702503834567,
+          "resized_without3": -630.8712105007328,
+          "signals": 597,
+          "stress": -857.4527850573381,
+          "stress_without3": -997.6175625369744,
+          "trailing_exits": 118,
+          "wins": 151,
+          "without3": -647.7141013412288
+        }
+      },
+      "1.5": {
+        "fixed": {
+          "closed": 249,
+          "dd": 53.94708744292998,
+          "fees": 234.32249610345428,
+          "funding": 0.2955006320704747,
+          "net": -455.5068602010167,
+          "open": 0,
+          "realized": -455.5068602010167,
+          "removed": [
+            {
+              "at": 1790580600000,
+              "exit_time": 1790595000000,
+              "fees": 0.7175612653883696,
+              "funding": -0.048180991365032226,
+              "net": 51.187604572854376,
+              "reason": "time",
+              "stress": 50.47004330746601
+            },
+            {
+              "at": 1775179800000,
+              "exit_time": 1775194200000,
+              "fees": 1.0603352178129468,
+              "funding": 0.0,
+              "net": 39.84300272349474,
+              "reason": "time",
+              "stress": 38.78266750568179
+            },
+            {
+              "at": 1789907400000,
+              "exit_time": 1789921800000,
+              "fees": 0.7083675977848128,
+              "funding": -0.048972592532105466,
+              "net": 37.32643244992056,
+              "reason": "time",
+              "stress": 36.618064852135745
+            }
+          ],
+          "resized_stress_without3": -786.0549220581775,
+          "resized_without3": -565.8836469681645,
+          "signals": 362,
+          "stress": -689.829356304471,
+          "stress_without3": -815.7001319697546,
+          "trailing_exits": 0,
+          "wins": 106,
+          "without3": -583.8638999472864
+        },
+        "trail": {
+          "closed": 262,
+          "dd": 53.348238298774234,
+          "fees": 253.7110164691649,
+          "funding": 0.24130052402596983,
+          "net": -428.7343998224806,
+          "open": 0,
+          "realized": -428.7343998224806,
+          "removed": [
+            {
+              "at": 1790580600000,
+              "exit_time": 1790595000000,
+              "fees": 0.7094846661982391,
+              "funding": -0.04763868428324195,
+              "net": 50.611456185839536,
+              "reason": "time",
+              "stress": 49.9019715196413
+            },
+            {
+              "at": 1775179800000,
+              "exit_time": 1775194200000,
+              "fees": 1.1337653596596837,
+              "funding": 0.0,
+              "net": 42.60220310884143,
+              "reason": "time",
+              "stress": 41.468437749181746
+            },
+            {
+              "at": 1789907400000,
+              "exit_time": 1789921800000,
+              "fees": 0.7179191153586401,
+              "funding": -0.049632931287956324,
+              "net": 37.82973621004257,
+              "reason": "time",
+              "stress": 37.11181709468393
+            }
+          ],
+          "resized_stress_without3": -783.1509509157186,
+          "resized_without3": -544.5383590082276,
+          "signals": 362,
+          "stress": -682.4454162916455,
+          "stress_without3": -810.9276426551526,
+          "trailing_exits": 84,
+          "wins": 98,
+          "without3": -559.7777953272041
+        }
+      },
+      "2.0": {
+        "fixed": {
+          "closed": 155,
+          "dd": 49.811639608195144,
+          "fees": 144.78010031663985,
+          "funding": -0.4715369322384624,
+          "net": -310.31269796926716,
+          "open": 0,
+          "realized": -310.31269796926716,
+          "removed": [
+            {
+              "at": 1790588700000,
+              "exit_time": 1790603100000,
+              "fees": 0.8240605382019395,
+              "funding": 0.0,
+              "net": 48.29747677111185,
+              "reason": "time",
+              "stress": 47.47341623290991
+            },
+            {
+              "at": 1789907400000,
+              "exit_time": 1789921800000,
+              "fees": 0.7442471580370075,
+              "funding": -0.05145310560181201,
+              "net": 39.217055321822784,
+              "reason": "time",
+              "stress": 38.47280816378578
+            },
+            {
+              "at": 1775179800000,
+              "exit_time": 1775194200000,
+              "fees": 0.9570965869850981,
+              "funding": 0.0,
+              "net": 35.96372286921617,
+              "reason": "time",
+              "stress": 35.006626282231075
+            }
+          ],
+          "resized_stress_without3": -575.1217015183836,
+          "resized_without3": -440.20714488108604,
+          "signals": 214,
+          "stress": -455.092798285907,
+          "stress_without3": -576.0456489648337,
+          "trailing_exits": 0,
+          "wins": 56,
+          "without3": -433.79095293141796
+        },
+        "trail": {
+          "closed": 162,
+          "dd": 48.37151644243327,
+          "fees": 154.6153166018604,
+          "funding": -0.537298581381917,
+          "net": -309.42776227313846,
+          "open": 0,
+          "realized": -309.42776227313846,
+          "removed": [
+            {
+              "at": 1790580600000,
+              "exit_time": 1790595000000,
+              "fees": 0.8146424055874799,
+              "funding": -0.054699550550510574,
+              "net": 58.1129379982927,
+              "reason": "time",
+              "stress": 57.29829559270522
+            },
+            {
+              "at": 1789907400000,
+              "exit_time": 1789921800000,
+              "fees": 0.794561580215748,
+              "funding": -0.054931564672431876,
+              "net": 41.86830290370618,
+              "reason": "time",
+              "stress": 41.07374132349043
+            },
+            {
+              "at": 1791446400000,
+              "exit_time": 1791456300000,
+              "fees": 0.8347858925338051,
+              "funding": 0.0,
+              "net": 41.840992207575006,
+              "reason": "trail",
+              "stress": 41.006206315041204
+            }
+          ],
+          "resized_stress_without3": -606.9832617919055,
+          "resized_without3": -459.0188364742399,
+          "signals": 214,
+          "stress": -464.04307887499886,
+          "stress_without3": -603.4213221062357,
+          "trailing_exits": 55,
+          "wins": 52,
+          "without3": -451.2499953827123
+        }
+      }
+    },
+    "90": {
+      "0.5": {
+        "fixed": {
+          "closed": 142,
+          "dd": 22.36780417487797,
+          "fees": 198.21472624523807,
+          "funding": -2.2339165606276947,
+          "net": 52.72554502343296,
+          "open": 0,
+          "realized": 52.72554502343296,
+          "removed": [
+            {
+              "at": 1791438300000,
+              "exit_time": 1791452700000,
+              "fees": 1.5209589507749954,
+              "funding": -0.07383150059615057,
+              "net": 171.20371065576563,
+              "reason": "time",
+              "stress": 169.68275170499064
+            },
+            {
+              "at": 1790588700000,
+              "exit_time": 1790603100000,
+              "fees": 1.46096062100752,
+              "funding": 0.0,
+              "net": 85.6256408183068,
+              "reason": "time",
+              "stress": 84.16468019729929
+            },
+            {
+              "at": 1789907400000,
+              "exit_time": 1789921800000,
+              "fees": 1.4133433249568585,
+              "funding": -0.0977106900111338,
+              "net": 74.4741350571687,
+              "reason": "time",
+              "stress": 73.06079173221184
+            }
+          ],
+          "resized_stress_without3": -424.6044452127992,
+          "resized_without3": -260.4147735445709,
+          "signals": 265,
+          "stress": -145.4891812218051,
+          "stress_without3": -472.3974048563069,
+          "trailing_exits": 0,
+          "wins": 62,
+          "without3": -278.57794150780813
+        },
+        "trail": {
+          "closed": 156,
+          "dd": 26.81151295364247,
+          "fees": 204.81476092172215,
+          "funding": -2.06549912645382,
+          "net": -126.86333276156847,
+          "open": 0,
+          "realized": -126.86333276156847,
+          "removed": [
+            {
+              "at": 1791438300000,
+              "exit_time": 1791452700000,
+              "fees": 1.378287043436108,
+              "funding": -0.06690581663447782,
+              "net": 155.14413197331208,
+              "reason": "time",
+              "stress": 153.76584492987598
+            },
+            {
+              "at": 1790588700000,
+              "exit_time": 1790603100000,
+              "fees": 1.409234318843924,
+              "funding": 0.0,
+              "net": 82.59400690139475,
+              "reason": "time",
+              "stress": 81.18477258255082
+            },
+            {
+              "at": 1789907400000,
+              "exit_time": 1789921800000,
+              "fees": 1.3924339707164488,
+              "funding": -0.096265133652363,
+              "net": 73.37234609750031,
+              "reason": "time",
+              "stress": 71.97991212678386
+            }
+          ],
+          "resized_stress_without3": -538.179596492893,
+          "resized_without3": -369.51735223790354,
+          "signals": 265,
+          "stress": -331.6780936832906,
+          "stress_without3": -638.6086233225012,
+          "trailing_exits": 37,
+          "wins": 64,
+          "without3": -437.9738177337756
+        }
+      },
+      "1.0": {
+        "fixed": {
+          "closed": 100,
+          "dd": 15.294264429839522,
+          "fees": 139.89398169749202,
+          "funding": -2.143819040201693,
+          "net": 155.79609401687802,
+          "open": 0,
+          "realized": 155.79609401687802,
+          "removed": [
+            {
+              "at": 1791438300000,
+              "exit_time": 1791452700000,
+              "fees": 1.5209589507749954,
+              "funding": -0.07383150059615057,
+              "net": 171.20371065576563,
+              "reason": "time",
+              "stress": 169.68275170499064
+            },
+            {
+              "at": 1790588700000,
+              "exit_time": 1790603100000,
+              "fees": 1.46096062100752,
+              "funding": 0.0,
+              "net": 85.6256408183068,
+              "reason": "time",
+              "stress": 84.16468019729929
+            },
+            {
+              "at": 1789907400000,
+              "exit_time": 1789921800000,
+              "fees": 1.4296947332344923,
+              "funding": -0.09884113535816945,
+              "net": 75.3357494766379,
+              "reason": "time",
+              "stress": 73.9060547434034
+            }
+          ],
+          "resized_stress_without3": -299.272178744979,
+          "resized_without3": -180.40339387642945,
+          "signals": 168,
+          "stress": 15.902112319385992,
+          "stress_without3": -311.85137432630734,
+          "trailing_exits": 0,
+          "wins": 44,
+          "without3": -176.3690069338323
+        },
+        "trail": {
+          "closed": 109,
+          "dd": 18.76131708645182,
+          "fees": 150.8461126537695,
+          "funding": -1.7623948693729412,
+          "net": 123.99141768466907,
+          "open": 0,
+          "realized": 123.99141768466907,
+          "removed": [
+            {
+              "at": 1791438300000,
+              "exit_time": 1791452700000,
+              "fees": 1.3403085069731704,
+              "funding": -0.06506223477049947,
+              "net": 150.86915376668975,
+              "reason": "time",
+              "stress": 149.52884525971658
+            },
+            {
+              "at": 1790588700000,
+              "exit_time": 1790603100000,
+              "fees": 1.3940841712003256,
+              "funding": 0.0,
+              "net": 81.70606982641704,
+              "reason": "time",
+              "stress": 80.31198565521672
+            },
+            {
+              "at": 1789907400000,
+              "exit_time": 1789921800000,
+              "fees": 1.4219577643824317,
+              "funding": -0.09830624440012671,
+              "net": 74.92806080464518,
+              "reason": "time",
+              "stress": 73.50610304026276
+            }
+          ],
+          "resized_stress_without3": -308.3586511717245,
+          "resized_without3": -182.59160619506883,
+          "signals": 168,
+          "stress": -26.85469496910042,
+          "stress_without3": -330.2016289242965,
+          "trailing_exits": 29,
+          "wins": 45,
+          "without3": -183.51186671308287
+        }
+      },
+      "1.5": {
+        "fixed": {
+          "closed": 62,
+          "dd": 17.456345826597087,
+          "fees": 86.39800631846695,
+          "funding": -1.6402480998178595,
+          "net": 99.18986409068299,
+          "open": 0,
+          "realized": 99.18986409068299,
+          "removed": [
+            {
+              "at": 1790580600000,
+              "exit_time": 1790595000000,
+              "fees": 1.4415065921134782,
+              "funding": -0.0967906435552454,
+              "net": 102.83061946819454,
+              "reason": "time",
+              "stress": 101.38911287608106
+            },
+            {
+              "at": 1789907400000,
+              "exit_time": 1789921800000,
+              "fees": 1.4185455268560772,
+              "funding": -0.09807034129201803,
+              "net": 74.74825775615898,
+              "reason": "time",
+              "stress": 73.3297122293029
+            },
+            {
+              "at": 1791446400000,
+              "exit_time": 1791460800000,
+              "fees": 1.3644317797786034,
+              "funding": 0.0,
+              "net": 56.47386062440777,
+              "reason": "time",
+              "stress": 55.109428844629164
+            }
+          ],
+          "resized_stress_without3": -208.20236448666645,
+          "resized_without3": -135.29439344075527,
+          "signals": 99,
+          "stress": 12.791857772216034,
+          "stress_without3": -217.0363961777971,
+          "trailing_exits": 0,
+          "wins": 27,
+          "without3": -134.8628737580783
+        },
+        "trail": {
+          "closed": 66,
+          "dd": 15.391657991652197,
+          "fees": 92.00526700687685,
+          "funding": -1.3732458378309609,
+          "net": 142.85108497652737,
+          "open": 0,
+          "realized": 142.85108497652737,
+          "removed": [
+            {
+              "at": 1790580600000,
+              "exit_time": 1790595000000,
+              "fees": 1.420825453579096,
+              "funding": -0.09540199870329007,
+              "net": 101.3553197377368,
+              "reason": "time",
+              "stress": 99.93449428415771
+            },
+            {
+              "at": 1789907400000,
+              "exit_time": 1789921800000,
+              "fees": 1.433375668159099,
+              "funding": -0.09909561470867005,
+              "net": 75.52971115592074,
+              "reason": "time",
+              "stress": 74.09633548776164
+            },
+            {
+              "at": 1791446400000,
+              "exit_time": 1791456300000,
+              "fees": 1.385098569018611,
+              "funding": 0.0,
+              "net": 69.42366773487862,
+              "reason": "trail",
+              "stress": 68.03856916586001
+            }
+          ],
+          "resized_stress_without3": -184.53557248120703,
+          "resized_without3": -106.49782788407845,
+          "signals": 99,
+          "stress": 50.845817969650525,
+          "stress_without3": -191.22358096812883,
+          "trailing_exits": 22,
+          "wins": 27,
+          "without3": -103.45761365200877
+        }
+      },
+      "2.0": {
+        "fixed": {
+          "closed": 41,
+          "dd": 10.881401583997462,
+          "fees": 56.80594738663818,
+          "funding": -1.1398589991071602,
+          "net": 244.62582334289579,
+          "open": 0,
+          "realized": 244.62582334289579,
+          "removed": [
+            {
+              "at": 1790588700000,
+              "exit_time": 1790603100000,
+              "fees": 1.46096062100752,
+              "funding": 0.0,
+              "net": 85.6256408183068,
+              "reason": "time",
+              "stress": 84.16468019729929
+            },
+            {
+              "at": 1789907400000,
+              "exit_time": 1789921800000,
+              "fees": 1.363566237765348,
+              "funding": -0.0942693792904175,
+              "net": 71.85120158531309,
+              "reason": "time",
+              "stress": 70.48763534754774
+            },
+            {
+              "at": 1790572500000,
+              "exit_time": 1790586900000,
+              "fees": 1.4048279258866079,
+              "funding": -0.09670561825041153,
+              "net": 61.73486155291886,
+              "reason": "time",
+              "stress": 60.33003362703225
+            }
+          ],
+          "resized_stress_without3": -33.488188004432935,
+          "resized_without3": 16.41808435728413,
+          "signals": 65,
+          "stress": 187.8198759562576,
+          "stress_without3": -27.162473215621674,
+          "trailing_exits": 0,
+          "wins": 17,
+          "without3": 25.414119386357015
+        },
+        "trail": {
+          "closed": 44,
+          "dd": 10.24412000446292,
+          "fees": 61.114617055160636,
+          "funding": -1.0485461169830181,
+          "net": 213.34327218383225,
+          "open": 0,
+          "realized": 213.34327218383225,
+          "removed": [
+            {
+              "at": 1790580600000,
+              "exit_time": 1790595000000,
+              "fees": 1.4457849102215328,
+              "funding": -0.09707791325298955,
+              "net": 103.13581550665887,
+              "reason": "time",
+              "stress": 101.69003059643734
+            },
+            {
+              "at": 1789907400000,
+              "exit_time": 1789921800000,
+              "fees": 1.4074673880759574,
+              "funding": -0.0973044604440099,
+              "net": 74.16451084263542,
+              "reason": "time",
+              "stress": 72.75704345455947
+            },
+            {
+              "at": 1791446400000,
+              "exit_time": 1791456300000,
+              "fees": 1.4519587464023025,
+              "funding": 0.0,
+              "net": 72.77482182831562,
+              "reason": "trail",
+              "stress": 71.32286308191333
+            }
+          ],
+          "resized_stress_without3": -94.79871750954963,
+          "resized_without3": -41.71889985022083,
+          "signals": 65,
+          "stress": 152.22865512867162,
+          "stress_without3": -93.5412820042385,
+          "trailing_exits": 16,
+          "wins": 18,
+          "without3": -36.73187599377766
+        }
+      }
+    }
+  }
+}
