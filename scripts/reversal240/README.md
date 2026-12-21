@@ -1,9 +1,0 @@
-# V12.67–72 · Vier Stunden Haltedauer
-
-[Dashboard](https://github.com/Achi1984/meridian/blob/v12-reversal-board/Dashboard.md) · [Studie](RESULTS.md) · [Varianten](variants.csv)
-
-V12.67 und V12.68 starten am 21.12.2026 um 09:30 UTC getrennt auf v12-algo-240 und v12-icp-240. Je 1.000 simulierte USDT. Das inverse Exhaustion-Signal bezieht sich ausschließlich auf abgeschlossene Kerzen. Long zum Folge-Open, Ausstieg 16 Viertelstunden später, kein initialer Stop. Eine Position je Konto. Nominalbetrag höchstens 1.000 USDT oder niedrigerer realisierter Kontostand. Keine Orders oder Börsenschlüssel. Gebühr und Schlupf zusammen 7 Basispunkte je Seite, realisiertes Funding nach Einstieg bis einschließlich Ausstieg. Meldungen frühestens nach Bestätigung der Ausführungskerze, Ausfälle werden nachgerechnet. Revisionsprüfung der letzten 97 Kerzen samt Funding. Bei einem Abruffenster über 58 Tagen ist manuelle Wiederherstellung erforderlich. Lokaler STOP auf dem jeweiligen Datenzweig hält neue Buchungen an. Globaler STOP vor Berechnung, bereits laufende Jobs können noch abschließen.
-
-V12.69 und V12.70 rechnen bei jedem Abschluss die alternativen Ausstiege unter alternatives mit dem tatsächlichen Einstiegsbetrag nach. Ein Fehler dort wird als research_error protokolliert und ändert den Zeitausstieg nicht. Kein Wiedereinstieg vor dem Referenzausstieg. V12.71 verwendet im Archiv konstante 1.000 USDT, unabhängig vom bisherigen Gewinn oder Verlust. Reproduktion mit python scripts/reversal240/study.py final.zip aus Archiv 17409008188. Tests mit python -m unittest discover -s scripts/reversal240.
-
-V12.72 liest die sechs Datenzweige. Nur der getrennte Zweig v12-reversal-board erhält die Übersicht und die Hochstände ab der ersten Messung. Ausbleibende oder fehlerhafte Daten sind kein Nachweis für null Gewinn oder Verlust.
