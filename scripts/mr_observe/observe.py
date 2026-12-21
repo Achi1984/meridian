@@ -36,7 +36,7 @@ def schedule(base, data, now):
             if stamp >= now:
                 calendar.append(dict(token=project['gecko_id'],day=daystr(stamp),
                     source='DefiLlama',symbol=project.get('tSymbol'),amount=amount,
-                    timestamp=stamp,slug=project['protocolSlug']))
+                    timestamp=stamp,slug=project.get('protocolSlug')))
     return calendar
 
 
@@ -118,7 +118,7 @@ def run():
             samples['supply'][r['token']].add(midnight(r['day']))
     for r in state['pins'].values():
         samples['forward'][r['token']].add(midnight(r['day']))
-    mapping = {p['gecko_id']:p['protocolSlug'] for p in projects if p.get('gecko_id') in MARKETS}
+    mapping = {p['gecko_id']:p['protocolSlug'] for p in projects if p.get('protocolSlug') and p.get('gecko_id') in MARKETS}
     for token, slug in mapping.items():
         def historic():
             page = llama(slug)

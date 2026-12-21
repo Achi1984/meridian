@@ -82,3 +82,10 @@ class Monitoring(unittest.TestCase):
         self.assertEqual(rows['hash:0x1']['direction'],'in')
         with self.assertRaises(ValueError):
             transfers([dict(log,removed=True)],10,14)
+
+    def test_calendar_without_page(self):
+        items = [dict(gecko_id='sui',upcomingEvent=[dict(kind='scheduled',unlockType='cliff',
+                                                        noOfTokens=[50],timestamp=200)])]
+        row, = schedule([],items,100)
+        self.assertIsNone(row["slug"])
+        self.assertEqual(row["amount"],50)
