@@ -1,0 +1,30 @@
+name: V12 Annual 480m comparison
+on:
+  pull_request:
+    paths: ['scripts/lab102/panel102.py', '.github/workflows/annual102.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  annual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      PYTHONPATH: scripts/lab102:scripts/basket96:scripts/reversal240:scripts
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts/alt_lab
+            scripts/lab102
+            scripts/basket96
+            scripts/reversal240
+          persist-credentials: false
+      - run: python3 -m unittest discover -s scripts/lab102
+      - run: python3 scripts/lab102/panel102.py historical
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: annual-data
+          path: historical
+          retention-days: 14
