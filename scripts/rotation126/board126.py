@@ -7,6 +7,7 @@ from bar120 import DAY,dt,month,names,OKX as ALIAS
 from feed108 import OKX
 from fetch126 import cap
 from model126 import indicator
+from alerts132 import dominance,enrich,panel
 
 def optional(url,selector):
     try:
@@ -42,11 +43,11 @@ def collect(f):
         closes=dict(pool.map(lambda c:read(f,c,day),coins))
     mood=optional('https://api.alternative.me/fng/?limit=5&format=json',
                   lambda x:{int(r['timestamp'])*1000:int(r['value']) for r in x['data'] if 0<=int(r['value'])<=100}) or {}
-    dom=optional('https://api.coingecko.com/api/v3/global',lambda x:global_share(x,now))
+    dom=dominance(now,optional)
     prior=indicator(closes,caps,mood,day-DAY,None,None)
     week=indicator(closes,caps,mood,day-7*DAY,None,None)
     b=indicator(closes,caps,mood,day,prior,week)
-    b.update(fetched=now,global_share=dom,fear_today=mood.get(day),source=caps[k]['source'])
+    b.update(fetched=now,**dom,fear_today=mood.get(day),source=caps[k]['source'])
     return b
 
 def fmt(v):
@@ -73,12 +74,16 @@ Abruf {dt(b['fetched']):%d.%m.%Y %H:%M} UTC · Nach 30 Stunden als veraltet beha
 | ETH/BTC in 30 Tagen | {fmt(b['ethbtc30'])} % |
 | Stärker als BTC in 90 Tagen | {fmt(b['beat_btc90'])} % |
 | Relative Marktphase im Meridian-Korb | {season} |
-| [BTC-Dominanz gesamt](https://www.coingecko.com/) bei Abruf | {fmt(b['global_share'])} % |
+| BTC-Dominanz gesamt · {b['provider']} · {dt(b['provider_ms']).strftime('%d.%m. %H:%M UTC') if b['provider_ms'] else 'kein aktueller Wert'} | {fmt(b['global_share'])} % |
 | [BTC-Anteil Top 100]({b['source']}) vor Monatsbeginn | {fmt(b['dom100'])} % |
 | Veränderung zum Vormonat | {fmt(b['dom_change'])} Pp. |
 | [Fear & Greed](https://alternative.me/crypto/fear-and-greed-index/) heute | {fmt(b['fear_today'])} |
 
-**Frühe Erholung möglich · {early}**
+**Frühe Erholung möglich · {early} · {b['passed']}/4**
+
+{panel(b)}
+
+[Wechselkonto](https://github.com/Achi1984/meridian/blob/v12-phase-switch/Dashboard.md) · [Bullenmarkt-Long](https://github.com/Achi1984/meridian/blob/v12-phase-bull/Dashboard.md)
 
 Beobachtung bei fallendem BTC über 30 Tage, steigendem ETH/BTC, mindestens 10 Prozentpunkten mehr Coins über der 50-Tage-Linie in einer Woche und mindestens der Hälfte stärker als BTC über 90 Tage. Kein Orderauftrag. Fehlende Werte erscheinen als Strich.
 
@@ -86,7 +91,8 @@ Beobachtung bei fallendem BTC über 30 Tage, steigendem ETH/BTC, mindestens 10 P
 """
 
 if __name__=='__main__':
-    b=collect(OKX())
+    path=Path('ledger/barometer.json')
+    b=enrich(collect(OKX()),json.loads(path.read_text()) if path.exists() else {})
     out=Path('result')
     out.mkdir()
     (out/'Dashboard.md').write_text(board(b))

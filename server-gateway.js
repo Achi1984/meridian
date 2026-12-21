@@ -805,6 +805,11 @@ const server=http.createServer(async(req,res)=>{
       return writeJson(res,200,await readPionexHistory(pool(),{rangeMs:portfolioHistoryRangeMs(u.searchParams.get("range"))}),origin||"");
     }
     if(req.method==="GET"&&u.pathname==="/api/private/portfolio-history"){
+      // Existing protected path. A login must not fetch a week of private history.
+      if(req.headers.accept==="application/vnd.meridian.access+json"){
+        if(!authorizedRead(req))return writeJson(res,401,{error:"read_token_required"},origin||"");
+        return writeJson(res,200,{verified:true},origin||"");
+      }
       return writeJson(res,200,await readPortfolioHistory(pool(),{rangeMs:portfolioHistoryRangeMs(u.searchParams.get('range')),limit:2200}),origin||"");
     }
     if(req.method==="GET"&&u.pathname==="/api/activity-summary"){
