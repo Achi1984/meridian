@@ -1,0 +1,132 @@
+name: V12.136–140 Winners
+on:
+  pull_request:
+    paths: ['scripts/maker136/**','scripts/winners140/**','.github/workflows/winners140.yml']
+  push:
+    branches: [main]
+    paths: ['scripts/maker136/**','scripts/winners140/**','.github/workflows/winners140.yml']
+  schedule:
+    - cron: '13,28,43,58 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: winners140-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  observe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts/maker108
+            scripts/maker134
+            scripts/maker136
+            scripts/paper133
+            scripts/winners140
+            scripts/v12
+            scripts/basket96
+            scripts/reversal240
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: v12-winners140
+          path: ledger
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: v12-data
+          path: control
+          sparse-checkout: /output/STOP
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: v12-maker108
+          path: original
+          persist-credentials: false
+      - name: Check controls and offline fixtures
+        run: |
+          set -euo pipefail
+          for flag in scripts/{v12,basket96,reversal240,maker108,maker136,winners140}/STOP control/output/STOP original/STOP ledger/STOP; do
+            test ! -f "$flag"
+          done
+          python3 -m unittest discover -s scripts/maker136
+          python3 -m unittest discover -s scripts/winners140
+          mkdir result
+          git -C ledger rev-parse HEAD > result/base
+      - name: Independent public observation
+        id: capture
+        continue-on-error: true
+        run: python3 scripts/maker136/observe.py --state ledger/maker136.json --out result/maker136.json
+      - name: Assemble public snapshots
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/winners140/collect.py
+      - name: Render snapshot
+        env:
+          CAPTURE: ${{ steps.capture.outcome }}
+        run: |
+          set -euo pipefail
+          if [[ "$CAPTURE" != success ]]; then
+            rm -f result/maker136.json
+            if [[ -f ledger/maker136.json ]]; then cp ledger/maker136.json result/; fi
+          fi
+          python3 scripts/winners140/board.py
+          cat result/Dashboard.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: winners-${{ github.run_attempt }}
+          path: result
+          retention-days: 30
+      - name: Require a complete PR rehearsal
+        if: github.event_name == 'pull_request'
+        run: |
+          test "${{ steps.capture.outcome }}" = success
+          python3 - <<'PY'
+          import json
+          r=json.load(open('result/report.json'))
+          assert len(r['accounts'])==25 and not {'invalid','missing'}.intersection(r['counts'])
+          assert r['original']['reconciled'] and r['shadow']['fresh']
+          PY
+  publish:
+    needs: observe
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v12-winners140
+          path: ledger
+      - uses: actions/download-artifact@v4
+        with:
+          name: winners-${{ github.run_attempt }}
+          path: result
+      - name: Publish only the observation branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for branch in v12-data v12-maker108 main; do
+            gh api "repos/$GITHUB_REPOSITORY/git/trees/$branch?recursive=1" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert not d["truncated"] and not any(x["path"] in ("STOP","output/STOP","scripts/v12/STOP","scripts/maker108/STOP","scripts/basket96/STOP","scripts/reversal240/STOP","scripts/winners140/STOP","scripts/maker136/STOP") for x in d["tree"])'
+          done
+          cd ledger
+          test ! -f STOP
+          test "$(git rev-parse HEAD)" = "$(cat ../result/base)"
+          cp ../result/{Dashboard.md,report.json} .
+          git add Dashboard.md report.json
+          if [[ -f ../result/maker136.json ]]; then
+            cp ../result/maker136.json .
+            git add maker136.json
+          fi
+          git config user.name "Meridian Winners"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git commit -m "Winners snapshot $GITHUB_RUN_ID"
+          git push origin HEAD:refs/heads/v12-winners140
