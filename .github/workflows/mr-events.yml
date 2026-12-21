@@ -1,0 +1,17 @@
+name: MR events
+on:
+  pull_request:
+    paths: ['scripts/mr_events/**', '.github/workflows/mr-events.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/mr_events
+          persist-credentials: false
+      - run: python3 scripts/mr_events/research.py
