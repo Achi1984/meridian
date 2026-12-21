@@ -4,6 +4,8 @@
 
 364 bullische, 436 bärische, 823 neutrale und 203 unklare Tage. Frühwarnung an 15 Tagen.
 
+Fear & Greed verfügbar für 1825 von 1826 Tagen. Ohne Wert bleibt die Regel fear inaktiv. Doppelte Kosten betreffen Gebühren und Ausführung bei unverändertem Funding.
+
 ## Was folgte auf die erste Warnung?
 
 Nur das erste Signal pro 30 Tagen mit vollständigem Nachlauf. Veränderung zwischen Schlusskursen über 30 Tage, ohne Handelskosten. Altcoins als Median des festen Testkorbs.
