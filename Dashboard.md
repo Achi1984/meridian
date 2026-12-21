@@ -1,6 +1,6 @@
 # Meridian · Strategievergleich
 
-**Daten bis 21.12.2026 22:00 UTC** · Nur Paper · USDT · Stundenabschluss exklusiv
+**Daten bis 21.12.2026 23:00 UTC** · Nur Paper · USDT · Stundenabschluss exklusiv
 
 ## V12.150 · Eigenständiges Kombi-Portfolio
 
@@ -36,8 +36,8 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 
 | Markt / Regel | Zu | Offen | Netto | Stress | Kosten | Funding | Max. DD % |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| ICP/0.5 | 0 | 1 | +0,69 | -0,71 | 1.40 | +0,00 | 0.07 |
-| ICP/1 | 0 | 1 | +0,69 | -0,71 | 1.40 | +0,00 | 0.07 |
+| ICP/0.5 | 0 | 1 | +3,48 | +2,08 | 1.40 | +0,00 | 0.14 |
+| ICP/1 | 0 | 1 | +3,48 | +2,08 | 1.40 | +0,00 | 0.14 |
 | ALGO/0.5 | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
 | ALGO/1 | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
 | ALGO/1.5 | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
@@ -66,8 +66,8 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 
 | Schwelle | Märkte | Zu gesamt | Ø Netto | Ø Stress |
 |---|---:|---:|---:|---:|
-| 0.5 | 5 | 0 | +0,14 | -0,14 |
-| 1 | 5 | 0 | +0,14 | -0,14 |
+| 0.5 | 5 | 0 | +0,70 | +0,42 |
+| 1 | 5 | 0 | +0,70 | +0,42 |
 | 1.5 | 5 | 0 | +0,00 | +0,00 |
 | 2 | 5 | 0 | +0,00 | +0,00 |
 | adaptive | 5 | 0 | +0,00 | +0,00 |
@@ -90,8 +90,8 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 | ETC/fixed | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
 | LTC/compound | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
 | LTC/fixed | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
-| ETH/compound | 0 | 1 | -3,41 | -4,33 | 0.93 | +0,00 | 0.34 |
-| ETH/fixed | 0 | 1 | -3,41 | -4,33 | 0.93 | +0,00 | 0.34 |
+| ETH/compound | 1 | 0 | -5,00 | -5,93 | 0.93 | +0,00 | 0.50 |
+| ETH/fixed | 1 | 0 | -5,00 | -5,93 | 0.93 | +0,00 | 0.50 |
 
 ## Historischer Vergleich über 30 Tage
 
