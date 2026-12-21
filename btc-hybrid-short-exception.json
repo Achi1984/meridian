@@ -4,9 +4,9 @@
   "announcedAt": 1796805338473,
   "start": 1797066000000,
   "end": 1799485200000,
-  "through": 1797840000000,
+  "through": 1797843600000,
   "phase": "forward",
-  "asOf": 1797841959839,
+  "asOf": 1797845522079,
   "publication": {
     "announcementVersion": "43725c4f75a5f0e4f4bd0818630f57a5e267d197d7e8af70010fab83cd5ac61f",
     "remoteCommit": "e816f61a04d367f72713a06bd087822afc0cebea",
@@ -135,19 +135,19 @@
           "compound": 0.01149404386500245,
           "fixed": 0.01125862878604835
         },
-        "fundingPerBTC": 1.314663834355103,
+        "fundingPerBTC": 4.189009806916897,
         "unverifiedFundingHours": []
       },
       "compound": {
         "balance": 1020.9097469530061,
-        "equity": 1027.0739295203368,
+        "equity": 1034.9763344268645,
         "peak": 1041.7750474808363,
         "drawdown": 0.02002860461890066,
         "closed": 6
       },
       "fixed": {
         "balance": 1021.1339853887814,
-        "equity": 1027.1719163476425,
+        "equity": 1034.9124682721522,
         "peak": 1041.497747387875,
         "drawdown": 0.01955238218245492,
         "closed": 6
@@ -284,7 +284,7 @@
       ],
       "sign": -1,
       "decision": {
-        "closeMs": 1797840000000,
+        "closeMs": 1797843600000,
         "reason": "Position gehalten"
       }
     }
@@ -1473,6 +1473,10 @@
     ],
     [
       1797841959836,
+      1797868800000
+    ],
+    [
+      1797845522076,
       1797868800000
     ]
   ],
@@ -7736,6 +7740,35 @@
           "fundingVerified": false
         }
       }
+    },
+    {
+      "hour": 1797840000000,
+      "through": 1797843600000,
+      "observedAt": 1797845522076,
+      "accounts": {
+        "control": {
+          "realizedNet": -0.4804999478087666,
+          "openNet": 0.0,
+          "totalNet": -0.4804999478087666,
+          "maxDrawdown": 0.018207025425381884,
+          "closed": 4,
+          "openSide": 0,
+          "closedTradesWithUnverifiedFunding": 0,
+          "openUnverifiedFundingHours": [],
+          "fundingVerified": true
+        },
+        "exception": {
+          "realizedNet": 20.909746953006106,
+          "openNet": 14.066587473858363,
+          "totalNet": 34.97633442686447,
+          "maxDrawdown": 0.02002860461890066,
+          "closed": 6,
+          "openSide": -1,
+          "closedTradesWithUnverifiedFunding": 1,
+          "openUnverifiedFundingHours": [],
+          "fundingVerified": false
+        }
+      }
     }
   ],
   "dataBatches": [
@@ -9197,6 +9230,15 @@
       "observedAt": 1797841959836,
       "sha256": "17ae3ebee35ab2c45733832a852b9aa1c744baebb66039496a165ebcef8d4737",
       "fundingReceipts": {}
+    },
+    {
+      "from": 1797840000000,
+      "through": 1797843600000,
+      "observedAt": 1797845522076,
+      "sha256": "0030e47ba2c50ebb0111cd9ea3ed937146956a0b44de24abd6bb1f565fd61608",
+      "fundingReceipts": {
+        "1797840000000": 6.25419337919e-05
+      }
     }
   ],
   "announcementVersion": "43725c4f75a5f0e4f4bd0818630f57a5e267d197d7e8af70010fab83cd5ac61f",
@@ -9214,8 +9256,8 @@
     },
     "exception": {
       "realizedNet": 20.909746953006106,
-      "openNet": 6.164182567330727,
-      "totalNet": 27.073929520336833,
+      "openNet": 14.066587473858363,
+      "totalNet": 34.97633442686447,
       "maxDrawdown": 0.02002860461890066,
       "closed": 6,
       "openSide": -1,
