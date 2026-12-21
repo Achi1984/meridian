@@ -145,6 +145,7 @@ def run(root,out):
     lines=['# Meridian · Erholung und Marktwechsel','',
            '1. Dezember 2021 bis 30. November 2026 UTC · Binance USD-M · Start je 1.000 USDT','',
            f"{counts['bull']} bullische, {counts['bear']} bärische, {counts['neutral']} neutrale und {counts['unknown']} unklare Tage. Frühwarnung an {sum(x['watch'] for x in phases.values())} Tagen.",'',
+           f"Fear & Greed verfügbar für {sum(x['fear'] is not None for x in phases.values())} von {len(phases)} Tagen. Ohne Wert bleibt die Regel fear inaktiv. Doppelte Kosten betreffen Gebühren und Ausführung bei unverändertem Funding.",'',
            '## Was folgte auf die erste Warnung?','',
            'Nur das erste Signal pro 30 Tagen mit vollständigem Nachlauf. Veränderung zwischen Schlusskursen über 30 Tage, ohne Handelskosten. Altcoins als Median des festen Testkorbs.','',
            '| Warnung | BTC % | Altcoins % |','|---|---:|---:|']

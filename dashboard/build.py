@@ -22,7 +22,7 @@ change('<span aria-label="Version 11">11</span><small>NEXT GENERATION</small>','
 change('11 · Vorschau B20.11<small>Versionsverlauf ▾</small>','Versionen ▾')
 change('<h1 id="command-heading">Command</h1>','<h1 id="command-heading">Übersicht</h1>')
 change('<a class="command-open-strategies" href="../v12/">V12 · Strategielabor öffnen</a>','')
-change('      <section id="command-portfolio"', '''      <a class="market-pulse" href="https://github.com/Achi1984/meridian/blob/v12-market126/Dashboard.md" target="_blank" rel="noopener noreferrer">
+change('      <section id="command-portfolio"', '''      <a id="market126" class="market-pulse" href="https://github.com/Achi1984/meridian/blob/v12-market126/Dashboard.md" target="_blank" rel="noopener noreferrer">
         <span class="topline"><span>Marktbarometer</span><span>Zum Tagesbericht ↗</span></span>
         <small>BTC und Altcoins · Marktbreite · Frühe Erholung</small>
       </a>
