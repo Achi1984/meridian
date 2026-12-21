@@ -24,15 +24,35 @@ jobs:
             scripts/reversal240
           persist-credentials: false
       - run: python3 -m unittest discover -s scripts/lab114
-      - uses: actions/download-artifact@v4
+
+      - if: github.event.pull_request.number == 2203
+        uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
           run-id: 50839860755
           name: panel108
           path: historical
-      - run: python3 -u scripts/lab114/extend114.py historical delta
-      - uses: actions/upload-artifact@v4
+      - if: github.event.pull_request.number == 2203
+        uses: actions/download-artifact@v4
         with:
+          github-token: ${{ github.token }}
+          run-id: 50847596321
           name: delta114
-          path: delta
-          retention-days: 10
+          path: additions
+      - if: github.event.pull_request.number == 2203
+        run: cp additions/*.json historical/
+      - if: github.event_name == 'workflow_dispatch'
+        run: |
+          python3 scripts/lab114/extend114.py historical additions
+          cp additions/manifest.json historical/
+      - if: github.event.pull_request.number == 2203 || github.event_name == 'workflow_dispatch'
+        run: |
+          python3 -u scripts/lab114/report114.py historical result
+          cat result/RESULTS.md >> "$GITHUB_STEP_SUMMARY"
+          cat result/causes.md >> "$GITHUB_STEP_SUMMARY"
+      - if: always() && hashFiles('result/results.csv') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: result114
+          path: result
+          retention-days: 30

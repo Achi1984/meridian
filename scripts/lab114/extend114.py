@@ -1,5 +1,5 @@
 """Re-use verified V12.108 windows; download only missing markets and months."""
-from data108 import DATES, SKIP, market, archive96, get
+from data108 import START, TEST, END, DATES, SKIP, market, archive96, get
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import json,sys,shutil
@@ -9,7 +9,13 @@ ROOT=Path(__file__).parent
 def extend(folder,out):
     archive96.download=get
     out.mkdir(exist_ok=True)
-    m=json.loads((folder/'manifest.json').read_text())
+    if (folder/'manifest.json').exists():
+        m=json.loads((folder/'manifest.json').read_text())
+    else:
+        folder.mkdir(exist_ok=True)
+        if any(folder.iterdir()):
+            raise ValueError('fresh folder required')
+        m=dict(markets={},excluded={},start=START,test_start=TEST,end_exclusive=END)
     vol=json.loads((ROOT.parent/'lab108/ranks.json').read_text())
     cap=json.loads((ROOT/'cap50.json').read_text())
     wanted={}
