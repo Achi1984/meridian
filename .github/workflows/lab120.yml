@@ -1,0 +1,72 @@
+name: V12.120 Regime comparison
+on:
+  pull_request:
+    paths: ['scripts/lab120/**', 'scripts/young120/**', '.github/workflows/lab120.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      PYTHONPATH: scripts/young120:scripts/lab120:scripts/maker108:scripts/lab114:scripts/lab108:scripts/lab102:scripts/basket96:scripts/reversal240:scripts
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts/alt_lab
+            scripts/lab102
+            scripts/lab108
+            scripts/lab114
+            scripts/lab120
+            scripts/young120
+            scripts/maker108
+            scripts/basket96
+            scripts/reversal240
+          persist-credentials: false
+      - run: |
+          python3 -m unittest discover -s scripts/young120
+          python3 -m unittest discover -s scripts/lab120
+      - if: github.event.pull_request.number == 2204
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 50839860755
+          name: panel108
+          path: historical
+      - if: github.event.pull_request.number == 2204
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 50847596321
+          name: delta114
+          path: additions
+      - if: github.event.pull_request.number == 2204
+        run: cp additions/*.json historical/
+      - if: github.event_name == 'workflow_dispatch'
+        run: |
+          python3 scripts/lab114/extend114.py historical additions
+          cp additions/manifest.json historical/
+          python3 scripts/lab120/daily120.py
+      - if: github.event.pull_request.number == 2204
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 50853297457
+          name: daily120
+          path: daily
+      - if: github.event.pull_request.number == 2204 || github.event_name == 'workflow_dispatch'
+        run: |
+          mkdir -p report120
+          python3 scripts/young120/bar120.py daily/daily120.json scripts/lab114/cap50.json report120
+          python3 scripts/lab120/study120.py historical report120
+          python3 scripts/lab120/winners120.py historical report120
+          cat report120/{barometer,WINNERS}.md >> "$GITHUB_STEP_SUMMARY"
+      - if: hashFiles('report120/verdicts.csv') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: report120
+          path: report120
+          retention-days: 30

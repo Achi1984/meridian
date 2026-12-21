@@ -33,7 +33,7 @@ def number(value):
     return value
 
 
-def parse(feed, data, now):
+def parse(feed, data, now, supply=None):
     if feed == "okx":
         if data["code"] != "0":
             raise ValueError("OKX rejected request")
@@ -69,7 +69,13 @@ def parse(feed, data, now):
             row = dict(day=day, token=r["id"], symbol=r["symbol"], source=URLS[feed])
             if feed == "calendar":
                 ratio = r.get("pctCirc")
-                row.update(kind="scheduled_unlock", amount=number(r["amount"]),
+                amount = number(r["amount"])
+                circ = (supply or {}).get(r["id"])
+                if circ and ratio is not None and not math.isclose(
+                        amount / number(circ), number(ratio), rel_tol=0.001, abs_tol=1e-12):
+                    raise ValueError("unexpected pctCirc unit")
+                row.update(kind="scheduled_unlock", amount=amount,
+                           raw_pctCirc=ratio, circulating=circ,
                            pct_of_circulating=None if ratio is None else 100 * number(ratio))
             else:
                 before, after = number(r["from"]), number(r["to"])
@@ -78,14 +84,15 @@ def parse(feed, data, now):
             yield key, row
 
 
-def capture(db, feed, data, now):
-    records = list(parse(feed, data, now))
+def capture(db, feed, data, now, supply=None):
+    records = list(parse(feed, data, now, supply))
     if feed == "calendar" and records:
         present = {key for key, _ in records}
         for old in as_of(db, now):
             if (old["feed"] == feed and old["kind"] == "scheduled_unlock"
                     and old["identity"] not in present):
-                records.append((old["identity"], dict(kind="no_longer_listed",
+                records.append((old["identity"], dict(kind="no_longer_listed", day=old["day"],
+                                                       token=old["token"], symbol=old["symbol"],
                                                        source=URLS[feed])))
     ingest(db, feed, now, records)
 
@@ -97,8 +104,14 @@ def run(out, read=fetch):
     for feed, url in URLS.items():
         try:
             data = read(url)
+            supply = None
+            if feed == "calendar":
+                tokens = read(TOKEN + "tokens.json")
+                if tokens["updated"] != data["updated"]:
+                    raise ValueError("different token and calendar snapshot")
+                supply = {t["id"]: t["circulating"] for t in tokens["tokens"]}
             now = int(time.time())
-            capture(db, feed, data, now)
+            capture(db, feed, data, now, supply)
             count = db.execute("SELECT records FROM checks WHERE feed=? AND observed=?",
                                (feed, now)).fetchone()[0]
             status[feed] = dict(observed=now, records=count)
@@ -114,7 +127,6 @@ def run(out, read=fetch):
     db.close()
     with (out / "events.jsonl").open("w") as f:
         for row in rows:
-            row["feed_failed"] = "error" in status[row["feed"]]
             f.write(json.dumps(row, allow_nan=False) + "\n")
     (out / "status.json").write_text(json.dumps(status, indent=2))
     if all("error" in s for s in status.values()):

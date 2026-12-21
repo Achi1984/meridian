@@ -48,3 +48,44 @@ class Events(unittest.TestCase):
                  annType="announcements-delistings", pTime="1000")
         _, row = next(parse("okx", dict(code="0", data=[dict(details=[r])]), self.now))
         self.assertEqual(row["kind"], "notice")
+
+    def test_partial_outage_and_restore(self):
+        import json
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        from unittest.mock import patch
+        from research import run, URLS, TOKEN
+        with TemporaryDirectory() as tmp, patch("builtins.print"):
+            out = Path(tmp)
+            data = {URLS["calendar"]: self.snap, TOKEN+"tokens.json":
+                    dict(updated=self.snap["updated"], tokens=[dict(id="coin", circulating=100)])}
+            with patch("research.time.time", return_value=self.now):
+                run(out, data.__getitem__)
+            data = {URLS["changes"]: [dict(self.row, **{"from": 10, "to": 12})]}
+            with patch("research.time.time", return_value=self.now+5):
+                run(out, data.__getitem__)
+            rows = {r["feed"]:r for r in map(json.loads, (out/"events.jsonl").read_text().splitlines())}
+            self.assertTrue(rows["calendar"]["feed_failed"])
+            self.assertFalse(rows["changes"]["feed_failed"])
+            self.assertEqual(rows["calendar"]["first_seen"], self.now)
+            with self.assertRaises(RuntimeError):
+                run(out, {}.__getitem__)
+
+    def test_binance_catalog(self):
+        article = dict(code="a123", title="Listing", releaseDate=1000)
+        cat = dict(catalogId=48, catalogName="New", articles=[article])
+        data = dict(code="000000", data=dict(catalogs=[cat]))
+        self.assertEqual(next(parse("binance_new", data, self.now))[0], "a123")
+        with self.assertRaises(ValueError):
+            list(parse("binance_delist", data, self.now))
+
+    def test_wrong_unit_and_same_second(self):
+        with self.assertRaises(ValueError):
+            capture(self.db, "calendar", self.snap, self.now, {"coin":10000})
+        capture(self.db, "calendar", self.snap, self.now, {"coin":100})
+        self.row["amount"] = 10
+        import sqlite3
+        with self.assertRaises(sqlite3.IntegrityError):
+            capture(self.db, "calendar", self.snap, self.now)
+        row, = as_of(self.db, self.now)
+        self.assertEqual(row["amount"], 5)

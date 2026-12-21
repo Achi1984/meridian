@@ -45,6 +45,10 @@ def ingest(db, feed, observed, records):
 
 
 def as_of(db, cutoff):
+    health = dict(db.execute("""
+        SELECT feed,error IS NOT NULL FROM checks c WHERE observed=(
+            SELECT MAX(observed) FROM checks WHERE feed=c.feed AND observed<=?)
+    """, (cutoff,)))
     sql = """
         SELECT feed,identity,first,observed,payload FROM (
             SELECT *,MIN(observed) OVER w AS first,MAX(observed) OVER w AS latest
@@ -54,4 +58,4 @@ def as_of(db, cutoff):
     """
     for feed, key, first, seen, raw in db.execute(sql, (cutoff,)):
         yield dict(json.loads(raw), feed=feed, identity=key, first_seen=first,
-                   version_seen=seen)
+                   version_seen=seen, feed_failed=health.get(feed, True))
