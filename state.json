@@ -1,16 +1,18 @@
 {
-  "version": "V12.62",
-  "market": "ICP-USDT-SWAP",
-  "mode": "paper",
-  "start": 1797843600000,
-  "next": 1797843600000,
-  "initial": 1000,
   "cash": 1000,
-  "equity": 1000,
-  "position": null,
   "closed": 0,
-  "net": 0,
+  "equity": 1000,
+  "initial": 1000,
   "live": false,
+  "market": "ICP-USDT-SWAP",
+  "minutes": 120,
+  "mode": "paper",
+  "net": 0,
+  "next": 1797843600000,
+  "observed_until": 1797843600000,
+  "position": null,
+  "start": 1797843600000,
+  "status": "warmup",
   "tail": null,
-  "minutes": 120
+  "version": "V12.62"
 }
