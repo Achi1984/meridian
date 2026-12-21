@@ -1,0 +1,33 @@
+variant,days,trials,net,benchmark_net,dd_pct,benchmark_dd_pct,t,excess_t,threshold,verdict,failed
+long_adaptive_w0_f0_b0,730,32,-609.74551935,-809.84837999,64.18696007,82.18430163,-3.37935947,1.12135757,3.93163919,reject,cash_t excess_t net cost_data unseen registry verifier forward risk
+long_adaptive_w0_f0_b1,730,32,-101.40663093,-809.84837999,15.31176229,82.18430163,-1.11682006,2.52310697,3.93163919,reject,cash_t excess_t net cost_data unseen registry verifier forward risk
+long_adaptive_w0_f1_b0,730,32,-589.00740737,-809.84837999,62.264704,82.18430163,-3.22659318,1.22731063,3.93163919,reject,cash_t excess_t net cost_data unseen registry verifier forward risk
+long_adaptive_w0_f1_b1,730,32,-117.77100417,-809.84837999,16.88437845,82.18430163,-1.39694238,2.49971866,3.93163919,reject,cash_t excess_t net cost_data unseen registry verifier forward risk
+long_adaptive_w1_f0_b0,730,32,-110.35341819,-809.84837999,14.4566435,82.18430163,-1.08521408,2.5640732,3.93163919,reject,cash_t excess_t net cost_data unseen registry verifier forward risk
+long_adaptive_w1_f0_b1,730,32,-133.24813695,-809.84837999,14.56150881,82.18430163,-1.6905916,2.45589661,3.93163919,reject,cash_t excess_t net cost_data unseen registry verifier forward risk
+long_adaptive_w1_f1_b0,730,32,-110.84393095,-809.84837999,14.46039369,82.18430163,-1.0850207,2.56354299,3.93163919,reject,cash_t excess_t net cost_data unseen registry verifier forward risk
+long_adaptive_w1_f1_b1,730,32,-134.49605124,-809.84837999,14.68451969,82.18430163,-1.88823363,2.4637146,3.93163919,reject,cash_t excess_t net cost_data unseen registry verifier forward risk
+long_fixed_w0_f0_b0,730,32,-995.31721146,-809.84837999,99.62776248,82.18430163,-3.50786074,-2.48257312,3.93163919,reject,cash_t excess_t net drawdown cost_data unseen registry verifier forward risk
+long_fixed_w0_f0_b1,730,32,-211.06482073,-809.84837999,24.91949572,82.18430163,-1.31417867,2.29498837,3.93163919,reject,cash_t excess_t net cost_data unseen registry verifier forward risk
+long_fixed_w0_f1_b0,730,32,-993.26264623,-809.84837999,99.43960266,82.18430163,-3.35398001,-2.27704632,3.93163919,reject,cash_t excess_t net drawdown cost_data unseen registry verifier forward risk
+long_fixed_w0_f1_b1,730,32,-245.70430549,-809.84837999,28.36279347,82.18430163,-1.62268001,2.23058812,3.93163919,reject,cash_t excess_t net cost_data unseen registry verifier forward risk
+long_fixed_w1_f0_b0,730,32,-123.5114634,-809.84837999,14.68708344,82.18430163,-0.87527227,2.59194795,3.93163919,reject,cash_t excess_t net cost_data unseen registry verifier forward risk
+long_fixed_w1_f0_b1,730,32,-140.87534618,-809.84837999,14.59971172,82.18430163,-1.94727733,2.45416968,3.93163919,reject,cash_t excess_t net cost_data unseen registry verifier forward risk
+long_fixed_w1_f1_b0,730,32,-120.8031116,-809.84837999,14.42346631,82.18430163,-0.92398812,2.55505931,3.93163919,reject,cash_t excess_t net cost_data unseen registry verifier forward risk
+long_fixed_w1_f1_b1,730,32,-140.87534618,-809.84837999,14.59971172,82.18430163,-1.94727733,2.45416968,3.93163919,reject,cash_t excess_t net cost_data unseen registry verifier forward risk
+short_adaptive_w0_f0_b0,730,32,296.98017623,-809.84837999,21.53310588,82.18430163,1.24449811,2.51239032,3.93163919,reject,cash_t excess_t cost_data unseen registry verifier forward risk
+short_adaptive_w0_f0_b1,730,32,-20.84428011,-809.84837999,14.16998207,82.18430163,-0.05503769,2.46214817,3.93163919,reject,cash_t excess_t net cost_data unseen registry verifier forward risk
+short_adaptive_w0_f1_b0,730,32,192.87228338,-809.84837999,21.33549416,82.18430163,0.92936048,2.43686887,3.93163919,reject,cash_t excess_t cost_data unseen registry verifier forward risk
+short_adaptive_w0_f1_b1,730,32,-69.93892832,-809.84837999,18.12532239,82.18430163,-0.48281699,2.42558735,3.93163919,reject,cash_t excess_t net cost_data unseen registry verifier forward risk
+short_adaptive_w1_f0_b0,730,32,38.11718953,-809.84837999,13.86110044,82.18430163,0.33664155,2.49539624,3.93163919,reject,cash_t excess_t cost_data unseen registry verifier forward risk
+short_adaptive_w1_f0_b1,730,32,-130.65041489,-809.84837999,13.95827598,82.18430163,-1.33231517,2.34441116,3.93163919,reject,cash_t excess_t net cost_data unseen registry verifier forward risk
+short_adaptive_w1_f1_b0,730,32,33.45461065,-809.84837999,13.90316352,82.18430163,0.3057577,2.48894689,3.93163919,reject,cash_t excess_t cost_data unseen registry verifier forward risk
+short_adaptive_w1_f1_b1,730,32,-130.56562406,-809.84837999,13.94988402,82.18430163,-1.33402936,2.34850665,3.93163919,reject,cash_t excess_t net cost_data unseen registry verifier forward risk
+short_fixed_w0_f0_b0,730,32,443.82410849,-809.84837999,36.24095778,82.18430163,1.17563445,2.30013399,3.93163919,reject,cash_t excess_t cost_data unseen registry verifier forward risk
+short_fixed_w0_f0_b1,730,32,199.99176973,-809.84837999,19.39732629,82.18430163,0.90264118,2.60182751,3.93163919,reject,cash_t excess_t cost_data unseen registry verifier forward risk
+short_fixed_w0_f1_b0,730,32,292.791264,-809.84837999,39.83569069,82.18430163,0.87540778,2.13239129,3.93163919,reject,cash_t excess_t cost_data unseen registry verifier forward risk
+short_fixed_w0_f1_b1,730,32,7.98412625,-809.84837999,26.70160564,82.18430163,0.27067327,2.41909677,3.93163919,reject,cash_t excess_t cost_data unseen registry verifier forward risk
+short_fixed_w1_f0_b0,730,32,-9.75134477,-809.84837999,13.31105881,82.18430163,0.00572412,2.35923221,3.93163919,reject,cash_t excess_t net cost_data unseen registry verifier forward risk
+short_fixed_w1_f0_b1,730,32,100.99090987,-809.84837999,13.74831717,82.18430163,0.53339592,2.47539706,3.93163919,reject,cash_t excess_t cost_data unseen registry verifier forward risk
+short_fixed_w1_f1_b0,730,32,-14.36056446,-809.84837999,14.27958309,82.18430163,-0.01773345,2.3260859,3.93163919,reject,cash_t excess_t net cost_data unseen registry verifier forward risk
+short_fixed_w1_f1_b1,730,32,-56.91670843,-809.84837999,13.69849277,82.18430163,-0.16782683,2.37052525,3.93163919,reject,cash_t excess_t net cost_data unseen registry verifier forward risk
