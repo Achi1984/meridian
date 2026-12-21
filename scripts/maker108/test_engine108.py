@@ -82,6 +82,15 @@ class EngineTest(unittest.TestCase):
         self.assertAlmostEqual(s['equity_stress'],5000+s['realized']-fees)
         self.assertEqual(events[-1]['at'], START+HOLD)
 
+    def test_multiple_partial_prints(self):
+        self.feed.ticks = [
+            dict(a=i,T=START+35000+i,m=True,p=99.95,q=q)
+            for i,q in enumerate([5.01, .1, .2],1)]
+        s,ev = advance(self.s,START+BAR,{'A':bars(START+BAR,False)},self.feed)
+        self.assertAlmostEqual(s['positions']['A']['qty'],.3)
+        self.assertEqual(s['positions']['A']['at'],START+35002)
+        self.assertEqual(s['partials'],1)
+
     def test_through(self):
         self.feed.ticks = [dict(a=20,T=START+45000,m=True,p=99.90,q=20)]
         s,_ = advance(self.s,START+BAR,{'A':bars(START+BAR,False)},self.feed)

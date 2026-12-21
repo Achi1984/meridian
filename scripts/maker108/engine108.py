@@ -8,7 +8,18 @@ from copy import deepcopy
 from math import fsum, isclose, isfinite
 from statistics import median
 from decimal import Decimal
-from paper import BAR, FEE, signal
+# Freeze V12.103 independently of later edits to other bots.
+BAR = 900_000
+FEE = .0007
+
+
+def signal(bars,i):
+    if i<97:
+        raise ValueError('insufficient lookback')
+    b=bars[i-1]
+    return (b['high']>=1.02*bars[i-4]['open'] and b['close']<b['open'] and
+            b['close']<=.995*b['high'] and
+            b['volume']>=1.5*median(x['volume'] for x in bars[i-97:i-1]))
 
 MAKER = .0002
 HOLD = 32 * BAR
@@ -269,5 +280,15 @@ def advance(state, end, bars, feed):
     s['net'] = s['equity']-5000
     s['peak'] = max(s['peak'], s['equity'])
     s['max_dd'] = max(s['max_dd'], 100*(1-s['equity']/s['peak']))
+    for key,delta in (
+        ('funding', fsum(e['paid'] for e in events if e['action']=='funding')),
+        ('cost', fsum(e['fee'] if e['action']=='fill' else e['cost']-e['position']['amount']*MAKER
+                     for e in events if e['action'] in ('fill','exit'))),
+        ('realized', fsum(e['net'] for e in events if e['action']=='exit'))):
+        if not same(s[key]-state[key],delta):
+            raise ValueError('event discrepancy '+key)
+    for key,action in [('closed','exit'),('orders','post'),('fills','fill'),('expired','expired')]:
+        if s[key]-state[key] != sum(e['action']==action for e in events):
+            raise ValueError('event count '+key)
     validate(s)
     return s, events

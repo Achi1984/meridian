@@ -24,6 +24,11 @@ def observe(state, feed):
 
     def read(coin):
         try:
+            if coin in required and end-state['observed_until'] > 97*BAR:
+                count = (end-state['observed_until'])//BAR
+                if count > 288:
+                    raise ValueError('manual reconciliation needed')
+                return coin, feed.bars(coin, end, count)
             return coin, feed.bars(coin, end)
         except (ValueError, OSError):
             if coin in required:
@@ -39,7 +44,7 @@ def observe(state, feed):
         if coin in bars:
             try:
                 ob = feed.book(coin)
-                sample[coin] = dict(time=ob['time'], T=ob['T'], bids=ob['bids'][:10], asks=ob['asks'][:10])
+                sample[coin] = dict(time=ob['time'], T=ob['T'], seqId=ob.get('seqId'), bids=ob['bids'][:10], asks=ob['asks'][:10])
             except (ValueError, OSError):
                 continue
     if not sample and not required:
@@ -58,6 +63,8 @@ def board(s, sample):
              '', '| Start USDT | Equity USDT | Netto USDT | Offen | Maker wartet | Abschlüsse |',
              '|---:|---:|---:|---:|---:|---:|',
              f"| 5000 | {s['equity']:.2f} | {s['equity']-5000:+.2f} | {len(s['positions'])} | {len(s['pending'])} | {s['closed']} |",
+             '', f"Kosten bisher {s['cost']:.2f} USDT · Funding gezahlt {s['funding']:+.2f} USDT · Max. Rückgang {s['max_dd']:.2f} % · Netto bei doppelten Handelskosten {s['equity_stress']-5000:+.2f} USDT",
+             '', f"Aufträge {s['orders']} · Ausführungen {s['fills']} · davon teilweise {s['partials']} · verfallen {s['expired']} · blockiert {s['blocked']} · verpasste Zeitfenster {s['missed']}",
              '', '## Kontrollmessung am Orderbuch', '',
              '| Markt | Geld | Brief | Spread in Basispunkten |', '|---|---:|---:|---:|']
     for coin, ob in sample.items():
