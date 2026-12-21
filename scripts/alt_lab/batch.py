@@ -6,6 +6,8 @@ import json
 from math import fsum
 import re
 import time
+import threading
+from urllib.error import HTTPError
 from night import DAY, IDEAS, replay
 from model import compare, VARIANTS
 from gates import evaluate
@@ -60,7 +62,34 @@ def study(btc, bars, rates, tick, hours, coin):
 
 
 def main():
-    from transfer import _load
+    import transfer
+    # Keep rate limiting local to this batch. Retry pages rather than entire symbols.
+    original=transfer._get
+    lock=threading.Lock()
+    due=0.
+    def paced(symbol, endpoint, **params):
+        nonlocal due
+        if endpoint=='market/history-candles':
+            params['limit']=300
+        for attempt in range(6):
+            with lock:
+                time.sleep(max(0,due-time.monotonic()))
+                due=time.monotonic()+.18
+            try:
+                return original(symbol,endpoint,**params)
+            except HTTPError as exc:
+                if exc.code!=429 or attempt==5:
+                    raise
+                exc.close()
+                with lock:
+                    due=max(due,time.monotonic()+min(20,2**(attempt+1)))
+            except ValueError:
+                if params.get('limit')!=300:
+                    raise
+                params['limit']=100
+        raise ValueError('no data')
+    transfer._get=paced
+    _load=transfer._load
     btc=json.loads(Path('archive/output/history.json').read_text())['bars']
     start=btc[0]['time']
     OUT.mkdir(exist_ok=True)
