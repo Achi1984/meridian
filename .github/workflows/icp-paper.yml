@@ -26,7 +26,6 @@ jobs:
         with:
           sparse-checkout: |
             scripts/icp_lab
-            scripts/algo_lab
             scripts/v12
           persist-credentials: false
       - run: python3 -m unittest discover -s scripts/icp_lab
@@ -51,7 +50,7 @@ jobs:
           f=pathlib.Path('ledger/forward.json')
           t=(int(time.time()*1000)-90000)//BAR*BAR
           last=json.loads(f.read_text())['until'] if f.exists() else 0
-          if t>=START+BAR and last<END and (last//DAY<t//DAY or t>=END):
+          if t>=START and last<END and (last//DAY<t//DAY or t>=END):
               print('due=yes')
           PYTHON
       - name: Simulate confirmed ICP candles
@@ -112,7 +111,6 @@ jobs:
         with:
           sparse-checkout: |
             scripts/icp_lab
-            scripts/algo_lab
             scripts/v12
           persist-credentials: false
       - uses: actions/checkout@v4

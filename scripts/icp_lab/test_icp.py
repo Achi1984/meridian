@@ -16,6 +16,18 @@ class Account(unittest.TestCase):
         rates={x['time']:.001 for x in b if not x['time']%(DAY//3)}
         return advance(state,b,rates,8)
 
+    def test_revised_funding(self):
+        def replay(state,n,value):
+            b=self.b[:self.i+n]
+            rates={x['time']:.001 for x in b if not x['time']%(4*BAR)}
+            rates[START+BAR]=value
+            return advance(state,b,rates,1)
+        old,_=replay(self.s,2,.001)
+        self.assertAlmostEqual(replay(old,5,.001)[0]['cash'],997.60)
+        with self.assertRaisesRegex(ValueError,'revision'):
+            replay(old,5,.002)
+        self.assertAlmostEqual(replay(self.s,5,.002)[0]['cash'],996.60)
+
     def test_roundtrip(self):
         s,events=self.run_to(self.s,5)
         self.assertAlmostEqual(s['cash'],998.60)

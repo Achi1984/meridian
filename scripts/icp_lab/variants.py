@@ -13,8 +13,7 @@ from pathlib import Path
 import sys
 import zipfile
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from algo_lab.account import BAR, DAY, FEE, signal
+from icp import BAR, DAY, FEE, signal
 
 ARCHIVE = '5dba9b5517ea388bb595a3708ed431cf150dafe72906ee36badc9065f68dcebe'
 MINUTES = (15, 30, 45, 60, 90, 120)

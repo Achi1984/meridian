@@ -28,6 +28,11 @@ def digest(bars):
     return sha256(json.dumps(bars,sort_keys=True,allow_nan=False).encode()).hexdigest()
 
 
+def fingerprint(bars,rates):
+    # Match the exact timestamps included in the rolling 97-bar checkpoint.
+    return digest([bars, {b['time']:rates[b['time']] for b in bars if b['time'] in rates}])
+
+
 def validate(s):
     if (s['market']!=MARKET or s['mode']!='paper' or s['live'] is not False
             or s['version']!='V12.55' or s['initial']!=1000 or s['start']!=START
@@ -66,7 +71,7 @@ def advance(state,bars,rates,hours,tick=.00001):
                 or not all(isfinite(b[k]) for k in ('open','close','volume','high','low'))):
             raise ValueError('invalid series')
     i=(s['next']-first)//BAR
-    if s['tail'] and (end<s['next'] or digest(bars[i-97:i])!=s['tail']):
+    if s['tail'] and (end<s['next'] or fingerprint(bars[i-97:i],rates)!=s['tail']):
         raise ValueError('archive revision or stale data')
     events=[]
     for j in range(i,len(bars)):
@@ -98,7 +103,7 @@ def advance(state,bars,rates,hours,tick=.00001):
         s['equity']=s['cash']+(p['qty']*(s['mark']*(1-FEE)-p['entry']) if p else 0)
         s['next']=t+BAR
     if end>START:
-        s['tail']=digest(bars[-97:])
+        s['tail']=fingerprint(bars[-97:],rates)
     validate(s)
     return s,events
 
