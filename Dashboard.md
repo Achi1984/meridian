@@ -1,6 +1,6 @@
 # Meridian · Winners
 
-**21.12.2026 19:36 UTC** · Paper & Vorwärtstests · USDT
+**21.12.2026 19:47 UTC** · Paper & Vorwärtstests · USDT
 
 **23 von 25 aktuell** · 0 offen · 0 abgeschlossen
 
@@ -66,7 +66,7 @@ Archiv und Kontozähler stimmen überein.
 
 Die Originalereignisse belegen keine hypothetischen Ausführungen.
 
-**Separate Beobachtung** · 21.12.2026 19:30 UTC · aktuell · verpasste Zeitfenster 0
+**Separate Beobachtung** · 21.12.2026 19:45 UTC · aktuell · verpasste Zeitfenster 0
 
 keine
 
