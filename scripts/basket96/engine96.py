@@ -126,14 +126,16 @@ def settle(s,bars,rates,i,t,events):
             del s['positions'][coin]
 
 
-def enter(s,bars,i,t,events):
+def enter(s,bars,i,t,events,excluded):
     mode = s['mode']
     held = s['positions']
     candidates = sorted((-strength(bars[c],i),c) for c in COINS
                         if c not in held and signal(bars[c],i))
     for neg,c in candidates:
         reason = None
-        if mode in ('btc','combined') and bars['BTC'][i-1]['close']<.99*bars['BTC'][i-16]['open']:
+        if any(t<gap<=t+s['minutes']*60000 for gap in excluded.get(c,())):
+            reason = 'unknown funding'
+        elif mode in ('btc','combined') and bars['BTC'][i-1]['close']<.99*bars['BTC'][i-16]['open']:
             reason = 'btc'
         elif mode in ('corr','combined') and any(correlated(bars[c],bars[d],i) for d in held):
             reason = 'corr'
@@ -154,7 +156,7 @@ def enter(s,bars,i,t,events):
         events.append(dict(action='entry',coin=c,volume_multiple=-neg,**p))
 
 
-def advance(state,bars,rates):
+def advance(state,bars,rates,excluded=None):
     """Apply confirmed aligned bars once. Return a new state plus entry/exit/block events."""
     validate(state)
     s = deepcopy(state)
@@ -164,7 +166,7 @@ def advance(state,bars,rates):
     for i in range(start,n):
         t = bars['BTC'][i]['time']
         settle(s,bars,rates,i,t,events)
-        enter(s,bars,i,t,events)
+        enter(s,bars,i,t,events,excluded or {})
         s['equity'] = s['cash']
         s['equity_cost'] = s['cost']
         for c,p in sorted(s['positions'].items()):

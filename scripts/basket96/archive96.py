@@ -128,9 +128,33 @@ def market(coin):
     for a,b in zip(sorted(intervals),sorted(intervals)[1:]):
         if intervals[a]!=intervals[b] or (b-a)!=intervals[b]*HOUR:
             print(coin,'cadence',a,intervals[a],b,intervals[b],(b-a)/HOUR,flush=True)
+    excluded=[]
+    if coin=='ENA' and 1782273600000 not in intervals:
+        # Single documented gap. Reconcile against public exchange settlements
+        # only when matching neighbours establish the identity and times.
+        t=1782273600000
+        if intervals.get(t-4*HOUR)!=4 or intervals.get(t+4*HOUR)!=4:
+            raise ValueError('unexpected ENA cadence')
+        url=f'https://fapi.binance.com/fapi/v1/fundingRate?symbol=ENAUSDT&startTime={t-4*HOUR}&endTime={t+4*HOUR+60000}&limit=10'
+        try:
+            raw=download(url)
+            data=json.loads(raw)
+            if not isinstance(data,list) or len(data)!=3:
+                raise ValueError('no matching triple')
+            for pos,row in enumerate(data):
+                at,h,value=funding([row['fundingTime'],4,row['fundingRate']])
+                if row['symbol']!=symbol or at!=t+(pos-1)*4*HOUR or (at!=t and value!=rates[at]):
+                    raise ValueError('settlement mismatch')
+            rates[t]=float(data[1]['fundingRate'])
+            files[url]=sha256(raw).hexdigest()
+            print('Funding confirmed by API',t,flush=True)
+        except (ValueError,RuntimeError,KeyError,TypeError):
+            excluded.append(t)
+            print('Quarantine all ENA entries crossing',t,flush=True)
+        intervals[t]=4  # validate all OTHER scheduled points, never add a zero rate
     validate_grid(intervals,START,END)
     print(coin,len(bars),'bars',len(rates),'funding events',flush=True)
-    return dict(bars=bars,rates=rates),dict(sources=files,bars=len(bars),funding=len(rates))
+    return dict(bars=bars,rates=rates),dict(sources=files,bars=len(bars),funding=len(rates),excluded=excluded)
 
 
 def validate_grid(intervals,start,end):

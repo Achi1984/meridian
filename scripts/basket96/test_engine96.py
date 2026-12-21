@@ -70,3 +70,11 @@ class Basket(TestCase):
         self.b['ENA'][98]['time']+=BAR
         with self.assertRaises(ValueError):
             self.until(s,10)
+
+    def test_quarantine(self):
+        self.trigger('ENA')
+        self.trigger('ICP')
+        s,events=advance(seed(self.start),self.b,self.r,{'ENA':[self.start+32*BAR]})
+        self.assertEqual(s['blocked'],1)
+        self.assertEqual(s['closed'],1)
+        self.assertTrue(any(x.get('reason')=='unknown funding' for x in events))
