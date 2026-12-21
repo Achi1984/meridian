@@ -82,6 +82,9 @@ def simulate(rule,hold,bars,pay,signals,phases,start=START,end=END,protect=False
                 price=bars[c][t][0]
                 amount=min(1000.,1000+net)*weight
                 fee=amount*COST
+                if protect and liquidation-2*fee <= max(.85*(1000+peak),.97*(1000+path[-1]))-1000:
+                    continue
+                liquidation-=2*fee
                 fees+=fee
                 net-=fee
                 held[c]=(side,t,price,amount/price,-fee)
