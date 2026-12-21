@@ -1,0 +1,40 @@
+name: V12.132 Paper and connectivity
+on:
+  pull_request:
+    paths: ['scripts/phase132/**', '.github/workflows/phase132.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      PYTHONPATH: scripts/phase132:scripts/rotation126:scripts/young120:scripts/maker108:scripts/lab114:scripts/lab108:scripts/lab102:scripts/basket96:scripts/reversal240:scripts
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts/phase132
+            scripts/alt_lab
+            scripts/lab102
+            scripts/lab108
+            scripts/lab114
+            scripts/rotation126
+            scripts/young120
+            scripts/maker108
+            scripts/basket96
+            scripts/reversal240
+          persist-credentials: false
+      - run: |
+          for url in https://achi1984.github.io/meridian/{dashboard/,v12/} https://raw.githubusercontent.com/Achi1984/meridian/v12-data/output/report.json https://p01--achi-meridian--ttvk44grdlp7.code.run/{health,gateway-health} https://api.coingecko.com/api/v3/global https://api.coinpaprika.com/v1/global https://api.coinlore.net/api/global/; do
+            curl -LsS --max-time 12 -o /dev/null -w "%{http_code} %{url_effective} %{size_download}\n" "$url" || true
+          done
+      - run: |
+          python3 - <<'PY'
+          from feed132 import *
+          t=OKX().now()//DAY*DAY
+          o,r,s,p,d=collect(t,{'ETH'})
+          print(o,r,s,p,d['missing'],d['count'])
+          PY
