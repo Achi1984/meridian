@@ -225,12 +225,13 @@ def study(meta,data,signals):
     return results,coverage
 
 
-def report(rows,coverage):
+def report(rows,coverage,meta):
     lines=['# V12.105–108 · 24 Monate Reversal nach Kosten','',
            'Binance USD-M, 01.12.2024 bis 30.11.2026 UTC. Pro Rechnung 5.000 USDT, höchstens fünf Long-Positionen zu je maximal 1.000 USDT. Korrelation ab 0,65 über 96 abgeschlossene Viertelstundenrenditen sperrt neue Einstiege. Beide Jahre starten in den Einzelrechnungen separat mit 5.000 USDT. Der Zweijahreslauf ist durchgehend.','',
            'Taker kostet 0,07 % pro Seite inklusive angenommener Slippage. Maker kostet 0,02 % beim Einstieg und verlangt Durchhandel unter das Limit 0,05 % unter dem letzten Schluss. Queue verlangt zusätzlich 0,05 % Durchhandel. Bei sofort ausführbarem Limit am Open verfällt die Order, sonst spätestens nach 15 Minuten. Beide Modelle simulieren volle Ausführungen. Historische Orderbücher, Tickgrößen, Teilfüllungen und Latenz fehlen.','',
            'Alle Ausstiege erfolgen als Taker, spätestens nach 32 Kerzen ab Auftrag. Trail aktiviert ab +3 % auf Schlusskursbasis und verkauft nach 1 % Rücklauf vom höchsten Schluss zum nächsten Open. Volumenfilter bei mindestens 100.000 USDT in der Signalkerze und 10 Mio. USDT in den letzten 96 Kerzen inklusive Signal. Reale Spread- und Tiefenfilter sind nur im Vorwärtstest möglich.','',
            'Netto inklusive offener Positionen nach Ausstiegskosten und Funding ab dem ersten Termin nach Einstieg bis einschließlich Ausstieg, jeweils zum Open angenähert. Stress verdoppelt Handelskosten bei gleichen Ausführungen. DD misst den maximalen Rückgang in Prozent auf Viertelstundenschlüssen. Ohne Top 3 entfernt die größten positiven Abschlüsse ohne Neubelegung. Zahlen in USDT.','',
+           f"Rangquelle {meta['source']} · {meta['universe_size']} geprüfte Kontrakte · {meta['rank_errors']} Fehler in den Rangdaten · {len(meta['markets'])} Märkte mit Intraday-Daten. Berücksichtigt werden USDT-Kontrakte mit ASCII-Symbol, vollständigem Vormonatsumsatz und näherungsweisem Ausschluss von Indizes, stabilen und gedeckten Werten. Die Ersatzliste bei fehlendem Archivindex ist rückblickend ausgewählt.",'',
            'Die statische Auswahl vom 21.12.2026 ist rückblickend und hat eine Veraltungswarnung. Der zweite Korb verwendet Vormonatsvolumen im verfügbaren Archiv. Unvollständige Historien, fehlendes Funding und Ausschlüsse im geplanten Haltefenster können beide Vergleiche verzerren. Fehlende Monate und Lücken werden nicht aufgefüllt. Die Auswahl der stärksten Variante unter vielen Versuchen ist explorativ.','']
     for group,title in [('static50','Statische Top 50'),('volume100','Monatliche Volumenrangliste bis Rang 100')]:
         lines+=['## '+title,'','| Einstieg | Volumen | Exit | Fills | Netto 24 M | Stress | DD % | Ohne Top 3 | Jahr 1 | Jahr 2 |',
@@ -249,7 +250,8 @@ def report(rows,coverage):
 
 
 def main(folder,out):
-    rows,coverage=study(*load(folder))
+    meta,data,signals=load(folder)
+    rows,coverage=study(meta,data,signals)
     out.mkdir(exist_ok=True,parents=True)
     for name,records in [('results',rows),('coverage',coverage)]:
         with (out/(name+'.csv')).open('w',newline='') as f:
@@ -257,7 +259,7 @@ def main(folder,out):
             writer.writeheader()
             for row in records:
                 writer.writerow({k:round(v,5) if type(v)==float else v for k,v in row.items()})
-    (out/'RESULTS.md').write_text(report(rows,coverage))
+    (out/'RESULTS.md').write_text(report(rows,coverage,meta))
 
 
 if __name__=='__main__':
