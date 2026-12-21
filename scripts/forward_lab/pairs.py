@@ -9,7 +9,7 @@ import json
 import zipfile
 import sys
 from night import factory, BAR, DAY, IDEAS
-from verify_pairs import verify
+from verify_pairs import verify, diagnoses
 
 START=int(datetime(2026,12,21,6,15,tzinfo=timezone.utc).timestamp()*1000)
 END=START+30*DAY
@@ -75,6 +75,7 @@ def replay(btc,bars,rates,start_index,cuts=()):
                 for reverse in (False,True):
                     rows.append(trade(bars,rates,i,idea,side,delay,reverse))
     verify(bars,rates,rows)
+    diagnoses(bars,rates,rows)
     return rows
 
 

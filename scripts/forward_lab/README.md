@@ -33,3 +33,9 @@ sind historische Diagnosefenster. Sie sind keine neuen Vorwärtsdaten.
   Fehlende Daten blockieren die Gesamtwertung. Kein Livehandel, keine
   Botzugriffe. Der STOP-Check gilt beim Start. Der erste Lauf vor dem
   ersten vollständigen Sechserpaket ist nur ein technischer Starttest.
+
+Eine vollständige Gruppe benötigt nach der Entscheidung sieben bestätigte
+Kerzen einschließlich der Kerze des letzten Exit-Open. Spätere Änderungen
+der Börsendaten können die neu berechneten Zahlen verändern. Die Regeldatei
+erfasst auch mittelbare Importe des Marktlesers. Die Kontrolle rechnet die
+Zwischenwerte und den zusätzlichen Ausstieg separat nach.

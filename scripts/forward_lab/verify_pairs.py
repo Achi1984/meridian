@@ -73,3 +73,35 @@ def verify(bars, rates, rows):
         return _check(bars, rates, rows)
     except (KeyError, TypeError, IndexError, ArithmeticError, AttributeError) as exc:
         raise ValueError('invalid replay input') from exc
+
+
+def diagnoses(bars, rates, rows):
+    """Independently mark three interim opens and the exploratory close rule."""
+    for r in rows:
+        k=r['i']+r['delay']
+        direction=r['side']
+        start=bars[k]['open']
+        balance=0.
+        marks=[]
+        first=None
+        for offset in (1,2,3):
+            current=bars[k+offset]
+            value=1000*current['open']/start
+            balance+=value*rates.get(current['time'],0)
+            marks.append(direction*(value-1000-balance)-.0007*(value+1000))
+            if first is None and direction*(bars[k+offset-1]['close']-start)>=.005*start:
+                first=marks[-1]
+        if not isclose(max(marks),r['interim'],abs_tol=1e-8):
+            raise ValueError('bad interim')
+        if not isclose(first if first is not None else r['net'],r['exit_test'],abs_tol=1e-8):
+            raise ValueError('bad close rule')
+        if r['net']>=0:
+            expected='not_loss'
+        elif max(marks)>0:
+            expected='gave_back'
+        elif r['net']+r['cost']>=0:
+            expected='costs'
+        else:
+            expected='intrabar_only' if r['mfe']>0 else 'adverse'
+        if r['reason']!=expected:
+            raise ValueError('bad diagnosis')
