@@ -11,7 +11,7 @@ from threading import Lock
 import time
 from urllib.error import HTTPError
 from urllib.parse import urlencode
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 BAR = 900_000
 HOUR = 4 * BAR
@@ -46,7 +46,7 @@ class OKX:
         self._next = {}
 
     def _get(self, path, **params):
-        url = 'https://www.okx.com/api/v5/' + path + '?' + urlencode(params)
+        url = 'https://www.okx.com/api/v5/' + path + ('?' + urlencode(params) if params else '')
         for attempt in range(3):
             with self._lock:
                 now = time.monotonic()
@@ -54,7 +54,7 @@ class OKX:
                 self._next[path] = due + (0.06 if path == 'market/candles' else 0.12)
             time.sleep(due - now)
             try:
-                with urlopen(url, timeout=9) as response:
+                with urlopen(Request(url,headers={'User-Agent':'Meridian-Paper/1.0','Accept':'application/json'}), timeout=9) as response:
                     packet = json.load(response)
                 if packet.get('code') == '0' and isinstance(packet.get('data'), list):
                     return packet['data']
