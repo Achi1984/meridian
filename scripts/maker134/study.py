@@ -46,7 +46,7 @@ def num(x, *, zero=False, signed=False):
     return v
 
 
-def prices(book, inst, ct, tick, *, age):
+def prices(book, inst, ct, tick, *, age, close=None):
     need(isinstance(book,dict) and book.get('instId') == inst
          and num(book.get('ctVal')) == ct, 'book identity')
     t, ex = ms(book.get('time')), ms(book.get('T'))
@@ -63,10 +63,10 @@ def prices(book, inst, ct, tick, *, age):
         b = {**book, **{k:[[float(num(p)),float(num(q))] for p,q in book[k]]
                         for k in ('bids','asks')}}
         # Validates ordering and uncrossed market using the existing inspector.
-        a = inspect_book(b, b['bids'][0][0], float(tick))
+        a = inspect_book(b, b['bids'][0][0] if close is None else float(close), float(tick))
     except (ValueError,TypeError,KeyError,OverflowError) as exc:
         raise EvidenceError('invalid orderbook') from exc
-    return b, a
+    return book, a
 
 
 def archive_event(e):
@@ -85,7 +85,7 @@ def book_gate(a):
          'spread/depth gate')
 
 
-def tape_fills(tape, inst, ct, start, stop, limit, ahead, wanted, lot):
+def tape_fills(tape, inst, ct, start, stop, limit, ahead, wanted, lot, tick):
     """Build conservative lot-rounded fills. Do not infer queue depletion from
     a lower print; use only explicitly observed aggressive-sell quantities."""
     need(isinstance(tape,dict) and tape.get('complete') is True
@@ -102,6 +102,7 @@ def tape_fills(tape, inst, ct, start, stop, limit, ahead, wanted, lot):
              and start<=t<stop and type(r.get('m')) is bool,
              'trade order or time')
         p,q=num(r.get('p')),num(r.get('q'),zero=True)
+        need(p % tick==0, 'trade off tick')
         prev_id,prev_time=ident,t
         # Validate all rows even if desired size already filled.
         if not r['m'] or p>limit or q==0 or accumulated==wanted:
@@ -193,11 +194,14 @@ def shadow(packet):
         need(isinstance(c,dict) and c.get('instId')==inst, 'contract evidence missing')
         tick,lot,minimum,ct=map(num,(c.get('tick'),c.get('lot'),c.get('minimum'),c.get('ctVal')))
         need(bid % tick==0, 'candidate off tick')
-        b,a=prices(packet.get('decision_book'),inst,ct,tick,age=30000)
+        close=num(packet.get('signal_close'))
+        b,original=prices(packet.get('decision_book'),inst,ct,tick,age=30000,close=close)
         need(b['time']==at and b['T']==ex, 'original book time mismatch')
-        need(num(packet.get('signal_close'))>0,'signal close missing')
-        original=inspect_book(b,float(num(packet['signal_close'])),float(tick))
-        for key in ('bid','ask','limit','deepest','bid_usdt','ask_usdt','queue','spread_bp'):
+        need(num(b['bids'][0][0])==bid and num(b['asks'][0][0])==ask
+             and num(b['bids'][-1][0])==num(e.get('deepest'))
+             and (close*D('.9995')//tick)*tick==old_limit
+             and num(original['limit'])==old_limit, 'original exact price mismatch')
+        for key in ('bid_usdt','ask_usdt','queue','spread_bp'):
             need(same(original[key],float(num(e.get(key),zero=key in ('queue','spread_bp')))),
                  'original audit/book mismatch')
         book_gate(original)
@@ -220,12 +224,12 @@ def shadow(packet):
         need(at+1000<=t<=at+2000 and placement['T']>=at+1000 and t+1<stop,
              'placement time or expiry')
         book_gate(pa)
-        need(bid<num(pa['ask']), 'would cross at placement')
+        need(bid<num(placement['asks'][0][0]), 'would cross at placement')
         queue=[num(q) for p,q in placement['bids'] if num(p)==bid]
         need(len(queue)==1, 'queue at candidate price unknown')
         verdict.update(alternative_limit_usdt=float(bid),quantity_requested=float(wanted),
                        queue_ahead_base=float(queue[0]),placement_ms=t,expiry_ms=stop)
-        fills=tape_fills(packet.get('entry_tape'),inst,ct,t+1,stop,bid,queue[0],wanted,lot)
+        fills=tape_fills(packet.get('entry_tape'),inst,ct,t+1,stop,bid,queue[0],wanted,lot,tick)
         qty=sum((q for _,q in fills),D(0))
         verdict.update(modeled_fill_qty=float(qty),partial=0<qty<wanted)
         if qty==0:

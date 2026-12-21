@@ -132,6 +132,33 @@ class StudyTest(unittest.TestCase):
         p=packet([trade(PLACEMENT+100,110),trade(PLACEMENT+99,1,a=2)])
         self.assertEqual(shadow(p)['reason'],'trade order or time')
 
+    def test_off_tick_tape_is_unknown_even_after_enough_volume(self):
+        for prints in ([trade(PLACEMENT+100,110,p='99.995')],
+                       [trade(PLACEMENT+100,110),trade(PLACEMENT+101,1,p='99.995',a=2)]):
+            r=shadow(packet(prints))
+            self.assertEqual(r['status'],'unknown')
+            self.assertEqual(r['reason'],'trade off tick')
+            self.assertIsNone(r['alternative_net_usdt'])
+
+    def test_original_bid_cannot_shift_by_one_small_tick(self):
+        p=packet()
+        p['contract']['tick']='0.00000001'
+        p['event'].update(inspect_book(p['decision_book'],100.10,.00000001))
+        p['event']['bid']='100.00000001'
+        p['placement_book']['bids'][0][0]='100.00000001'
+        r=shadow(p)
+        self.assertEqual(r['status'],'unknown')
+        self.assertEqual(r['reason'],'original exact price mismatch')
+
+    def test_original_ask_limit_and_deepest_must_match_exactly(self):
+        for key in ('ask','limit','deepest'):
+            p=packet()
+            p['contract']['tick']='0.00000001'
+            p['event'].update(inspect_book(p['decision_book'],100.10,.00000001))
+            from decimal import Decimal
+            p['event'][key]=str(Decimal(str(p['event'][key]))+Decimal('.00000001'))
+            self.assertEqual(shadow(p)['reason'],'original exact price mismatch')
+
     def test_missing_exit_is_unvalued(self):
         p=packet();del p['exit_book']
         r=shadow(p)

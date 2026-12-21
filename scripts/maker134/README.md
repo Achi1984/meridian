@@ -23,6 +23,12 @@ at that exact price is known. Missing price level is unknown (not zero queue).
 No cancellation/replacement loop, no entry after original expiry.
 Only aggressive sell prints at/under the frozen bid, strictly after the
 placement observation and before original expiry, can consume queue and fill.
+All tape prices must be on the observed tick grid, even after modeled fill.
+Observed base quantities may be fractional; only candidate fills round down
+to whole candidate lots. Exact Decimal prices from the original book must
+match the archived bid, ask, deepest bid and calculated limit; tolerances
+apply only to derived aggregate audit metrics. Raw Decimal book levels price
+queue and exit, never their float projections.
 No candle-touch proxy; prints under the level do not automatically erase
 queue. Accumulate observed quantity before counting whole lots. A fill
 at an equal placement timestamp is ambiguous and rejected. Partial fills
