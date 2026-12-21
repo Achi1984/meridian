@@ -1,0 +1,113 @@
+name: V12 ALGO Reversal Paper
+on:
+  pull_request:
+    paths: ['scripts/algo_lab/**', '.github/workflows/algo-paper.yml']
+  push:
+    branches: [main]
+    paths: ['scripts/algo_lab/**', '.github/workflows/algo-paper.yml']
+  schedule:
+    - cron: '4,19,34,49 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: algo-paper-${{ github.ref }}
+  cancel-in-progress: false
+env:
+  PYTHONPATH: scripts/algo_lab:scripts/alt_lab:scripts/night_lab:scripts/v12
+jobs:
+  simulate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts/algo_lab
+            scripts/v12
+          persist-credentials: false
+      - run: python3 -m unittest discover -s scripts/algo_lab
+      - uses: actions/checkout@v4
+        with:
+          ref: v12-data
+          path: control
+          sparse-checkout: /output/STOP
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: v12-algo-paper
+          path: ledger
+          persist-credentials: false
+      - name: Simulate confirmed ALGO candles
+        run: |
+          set -eu
+          test ! -f scripts/v12/STOP
+          test ! -f scripts/algo_lab/STOP
+          test ! -f control/output/STOP
+          test ! -f ledger/STOP
+          python3 scripts/algo_lab/account.py
+          git -C ledger rev-parse HEAD > result/previous
+      - uses: actions/upload-artifact@v4
+        with:
+          name: algo-snapshot
+          path: result
+          retention-days: 7
+  publish:
+    needs: simulate
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v12-algo-paper
+          path: ledger
+      - uses: actions/download-artifact@v4
+        with:
+          name: algo-snapshot
+          path: result
+      - name: Persist only the isolated paper state, never force
+        run: |
+          set -eu
+          cd ledger
+          test "$(git rev-parse HEAD)" = "$(cat ../result/previous)"
+          test ! -f STOP
+          cp ../result/state.json state.json
+          if ! grep -Fxq '[]' ../result/events.json; then
+            mkdir -p events
+            cp ../result/events.json "events/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.json"
+            git add events
+          fi
+          git add state.json
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "Meridian ALGO Paper"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git commit -m "ALGO paper checkpoint $GITHUB_RUN_ID"
+          git push origin HEAD:refs/heads/v12-algo-paper
+  orderbook:
+    needs: simulate
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        window: [early, late]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts/algo_lab
+            scripts/alt_lab
+            scripts/night_lab
+            scripts/v12
+          persist-credentials: false
+      - run: python3 scripts/algo_lab/book_test.py ${{ matrix.window }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: algo-book-${{ matrix.window }}
+          path: evidence.json
+          retention-days: 30
