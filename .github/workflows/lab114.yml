@@ -1,0 +1,30 @@
+name: V12.114 Direction and risk
+on:
+  pull_request:
+    paths: ['scripts/lab114/**', '.github/workflows/lab114.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      PYTHONPATH: scripts/lab114:scripts/lab108:scripts/lab102:scripts/basket96:scripts/reversal240:scripts
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts/alt_lab
+            scripts/lab102
+            scripts/lab108
+            scripts/lab114
+            scripts/basket96
+            scripts/reversal240
+          persist-credentials: false
+      - run: python3 -u scripts/lab114/cap114.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cap114
+          path: caps
+          retention-days: 7
