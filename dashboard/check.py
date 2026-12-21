@@ -33,6 +33,8 @@ with sync_playwright() as p:
             page.fill('#app-access-password','screenshot-test')
             page.press('#app-access-password','Enter')
             page.wait_for_selector('#market-pulse .counts')
+            assert page.locator('#market126').is_visible(), ('missing market link',w)
+            assert page.locator('#market126').get_attribute('href').endswith('/v12-market126/Dashboard.md')
             assert hits and not any(hits)
             page.screenshot(path=out/f'{w}-home.png')
             page.click('#market-pulse')
