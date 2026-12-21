@@ -100,7 +100,17 @@ def analyze(receipt,now_ms,previous=None):
         return result
     result.update(source_blob_sha=receipt['blob_sha'],asof=data['asOf'])
     cached=(previous or {}).get('repairs',{})
-    remaining=5
+    # Retain queue order across runs. Newly observed gaps join at the back.
+    pending={}
+    for side in ('Short','Long'):
+        for trade in data['bots'][side]['trades']:
+            if not trade.get('unverifiedFundingHours'):
+                continue
+            key=f"{side}-{trade['entryBar']}-{trade['exitBar']}"
+            if key not in cached:
+                pending[key]=trade
+    queue=list(dict.fromkeys([k for k in (previous or {}).get('retry_queue',[]) if k in pending]+list(pending)))
+    attempts=set(queue[:5])
     for side,sign in [('Short',-1),('Long',1)]:
         bot=data['bots'][side]
         pos=bot['position']
@@ -115,8 +125,7 @@ def analyze(receipt,now_ms,previous=None):
             try:
                 proof=cached.get(key,{}).get('evidence')
                 if proof is None:
-                    check(remaining>0 and t.get('unverifiedFundingHours'))
-                    remaining-=1
+                    check(key in attempts)
                     proof=acquire(t,now_ms)
                 item=reconcile(t,sign,proof,now_ms)
             except ERRORS:
@@ -136,6 +145,7 @@ def analyze(receipt,now_ms,previous=None):
             result['rows'].append(dict(side=side, mode=mode, closed=len(trades), covered=len(verified),
                 journal_subset=subset, booked_unchecked=archived, funding_adjustment=delta,
                 repaired_net=repaired, doubled_fee_net=repaired-fees if repaired is not None else None))
+    result['retry_queue']=[k for k in queue[5:]+queue[:5] if k not in result['repairs']]
     result['status']='incomplete' if result['unresolved'] else 'reconciled'
     return result
 

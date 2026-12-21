@@ -87,6 +87,28 @@ class RepairTest(unittest.TestCase):
         proof['observed']=NOW+1
         self.assertRaises(ValueError,reconcile,t,1,proof,NOW)
 
+    def test_failed_shorts_cannot_starve_later_trades(self):
+        data=json.loads(ledger()['raw'])
+        short=data['bots']['Short']
+        trade=short['trades'][0]
+        short['trades']=[dict(trade,entryBar=T+i*5*HOUR, exitBar=T+(i*5+4)*HOUR,
+                              unverifiedFundingHours=[T+(i*5+2)*HOUR]) for i in range(6)]
+        for mode in ('fixed','compound'):
+            balance=1000+6*trade['net'][mode]
+            short[mode].update(closed=6,balance=balance,equity=balance,peak=balance)
+        later=T+50*HOUR
+        data.update(cursor=later,asOf=later)
+        raw=json.dumps(data)
+        receipt=dict(raw=raw,blob_sha=legacy.audit.blob_sha(raw))
+        with patch('repair.acquire',side_effect=OSError()) as get:
+            first=analyze(receipt,later)
+            self.assertEqual(get.call_count,5)
+            get.reset_mock()
+            again=analyze(receipt,later,first)
+            self.assertEqual(get.call_count,5)
+            self.assertIn(short['trades'][5],[a.args[0] for a in get.call_args_list])
+            self.assertEqual(len(again['unresolved']),6)
+
     def test_blob_identity(self):
         self.assertEqual(analyze(dict(ledger(),blob_sha='0'*40),NOW)['status'],'invalid')
         self.assertEqual(analyze(ledger(),NOW-1)['status'],'invalid')
