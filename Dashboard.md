@@ -1,16 +1,14 @@
 # Meridian · Strategievergleich
 
-**Daten bis 21.12.2026 21:00 UTC** · Nur Paper · USDT · Stundenabschluss exklusiv
+**Daten bis 21.12.2026 22:00 UTC** · Nur Paper · USDT · Stundenabschluss exklusiv
 
 ## V12.150 · Eigenständiges Kombi-Portfolio
 
 Start 21.12.2026 21:00 UTC · 1.000 USDT · 50 % Reversal, 50 % Short. Freie Anteile bleiben unverzinst.
 
-Wartet auf den ersten vollständigen Stundenabschluss nach Start.
-
 | Kontowert | Netto | Stress netto | Freier Anteil |
 |---:|---:|---:|---:|
-| +1000,00 | +0,00 | +0,00 | 100% |
+| +1000,00 | +0,00 | +0,00 | 50% |
 
 | Richtung | Bester Kandidat | 21 Tage Stress | 9 Tage netto | 9 Tage Stress | Aufnahme |
 |---|---|---:|---:|---:|---|
@@ -34,7 +32,66 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 
 ## Vorwärtsvergleich
 
-Noch keine bewertbaren Zeitfenster.
+### V12.146/147 · Reversal, Schwellen in Prozent
+
+| Markt / Regel | Zu | Offen | Netto | Stress | Kosten | Funding | Max. DD % |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| ICP/0.5 | 0 | 1 | +0,69 | -0,71 | 1.40 | +0,00 | 0.07 |
+| ICP/1 | 0 | 1 | +0,69 | -0,71 | 1.40 | +0,00 | 0.07 |
+| ALGO/0.5 | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
+| ALGO/1 | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
+| ALGO/1.5 | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
+| ALGO/2 | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
+| ALGO/adaptive | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
+| ICP/1.5 | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
+| ICP/2 | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
+| ICP/adaptive | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
+| ENA/0.5 | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
+| ENA/1 | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
+| ENA/1.5 | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
+| ENA/2 | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
+| ENA/adaptive | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
+| ETC/0.5 | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
+| ETC/1 | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
+| ETC/1.5 | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
+| ETC/2 | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
+| ETC/adaptive | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
+| LTC/0.5 | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
+| LTC/1 | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
+| LTC/1.5 | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
+| LTC/2 | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
+| LTC/adaptive | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
+
+**Mittelwert je Konto** · gleich gewichtet über die verfügbaren Märkte.
+
+| Schwelle | Märkte | Zu gesamt | Ø Netto | Ø Stress |
+|---|---:|---:|---:|---:|
+| 0.5 | 5 | 0 | +0,14 | -0,14 |
+| 1 | 5 | 0 | +0,14 | -0,14 |
+| 1.5 | 5 | 0 | +0,00 | +0,00 |
+| 2 | 5 | 0 | +0,00 | +0,00 |
+| adaptive | 5 | 0 | +0,00 | +0,00 |
+
+### V12.148 · Short
+
+| Markt / Regel | Zu | Offen | Netto | Stress | Kosten | Funding | Max. DD % |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| BTC/compound | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
+| BTC/fixed | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
+| SOL/compound | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
+| SOL/fixed | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
+| ALGO/compound | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
+| ALGO/fixed | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
+| ICP/compound | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
+| ICP/fixed | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
+| ENA/compound | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
+| ENA/fixed | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
+| ETC/compound | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
+| ETC/fixed | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
+| LTC/compound | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
+| LTC/fixed | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
+| ETH/compound | 0 | 1 | -3,41 | -4,33 | 0.93 | +0,00 | 0.34 |
+| ETH/fixed | 0 | 1 | -3,41 | -4,33 | 0.93 | +0,00 | 0.34 |
 
 ## Historischer Vergleich über 30 Tage
 
