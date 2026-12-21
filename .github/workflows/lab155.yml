@@ -1,0 +1,103 @@
+name: V12.151-155 Robustness
+on:
+  pull_request:
+    paths: ['scripts/lab155/**', '.github/workflows/lab155.yml']
+  push:
+    branches: [main]
+    paths: ['scripts/lab155/**', '.github/workflows/lab155.yml']
+  schedule:
+    - cron: '27 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: lab155-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  simulate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts/lab155
+            scripts/lab150
+            scripts/basket96
+            scripts/maker108
+            scripts/v12
+            scripts/research
+            scripts/paper133
+            scripts/winners140
+            scripts/reversal240
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: v12-lab155
+          path: ledger
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: v12-lab150
+          path: source
+          persist-credentials: false
+      - name: Check controls, record source and parent
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for flag in scripts/{lab155,v12,reversal240}/STOP ledger/STOP source/STOP; do test ! -f "$flag"; done
+          gh api "repos/$GITHUB_REPOSITORY/git/trees/v12-data?recursive=1" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert not d["truncated"] and not any(x["path"] in ("STOP","output/STOP") for x in d["tree"])'
+          mkdir result
+          git -C ledger rev-parse HEAD > result/base
+      - name: Run isolated regressions
+        run: python3 -m unittest discover -s scripts/lab155 -v
+      - name: Replay public instruments and evaluate locked allocations
+        run: |
+          set -euo pipefail
+          python3 -u scripts/lab155/research.py
+          python3 scripts/lab155/board.py
+          cat result/Dashboard.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lab155-${{ github.run_attempt }}
+          path: result
+          retention-days: 14
+  publish:
+    needs: simulate
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v12-lab155
+          path: ledger
+      - uses: actions/download-artifact@v4
+        with:
+          name: lab155-${{ github.run_attempt }}
+          path: result
+      - name: Append only on v12-lab155
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for branch in v12-data main; do
+            gh api "repos/$GITHUB_REPOSITORY/git/trees/$branch?recursive=1" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert not d["truncated"] and not any(x["path"] in ("STOP","output/STOP","scripts/v12/STOP","scripts/lab155/STOP","scripts/reversal240/STOP") for x in d["tree"])'
+          done
+          cd ledger
+          test ! -f STOP
+          test "$(git rev-parse HEAD)" = "$(cat ../result/base)"
+          for file in year.json screen.json; do
+            if [[ -f "$file" ]]; then cmp "$file" "../result/$file"; fi
+          done
+          cp ../result/{Dashboard.md,year.json,screen.json,trio.json} .
+          git add Dashboard.md year.json screen.json trio.json
+          git config user.name "Meridian Paper Lab"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git commit -m "Lab 155 paper snapshot $GITHUB_RUN_ID"
+          git push origin HEAD:refs/heads/v12-lab155
