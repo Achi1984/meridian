@@ -1,11 +1,11 @@
 {
-  "asOf": "2026-12-21T04:09:55Z",
+  "asOf": "2026-12-22T04:09:50Z",
   "ok": false,
   "alarms": [
-    "Aurum XAU/USD: Short-Order mit 11 statt ~1,1 Lots gesendet, abgelehnt"
+    "Aurum XAU/USD: 1,1 Lots = 10-fache Größe, Risiko bis Stop ~6.400 statt ~600 USD"
   ],
   "notes": [
-    "Northflank: 12 Neustarts / 0 Fehlversuche in 24 h"
+    "Northflank: 13 Neustarts / 0 Fehlversuche in 24 h"
   ],
   "positions": [
     {
@@ -49,14 +49,20 @@
       "side": "short",
       "agent": "MT",
       "stop": null
+    },
+    {
+      "symbol": "XAU/USD",
+      "side": "short",
+      "agent": "Aurum",
+      "stop": 3702.99
     }
   ],
   "exposure": {
-    "cryptoNetUsd": -1369,
-    "cryptoNetPctEquity": -1.36,
+    "cryptoNetUsd": -1373,
+    "cryptoNetPctEquity": -1.31,
     "byAgent": {
       "D2": 0,
-      "MT": -1369
+      "MT": -1373
     }
   },
   "mt": {
@@ -66,7 +72,7 @@
         "market": "BTC",
         "instrument": "BTC/USDC",
         "targetUsd": -682,
-        "actualUsd": -683
+        "actualUsd": -687
       },
       {
         "market": "ETH",
@@ -84,13 +90,13 @@
         "market": "Gold",
         "instrument": "XAUT/USDT",
         "targetUsd": -1736,
-        "actualUsd": -1717
+        "actualUsd": -1697
       },
       {
         "market": "Silber",
         "instrument": "XAG/USDT",
         "targetUsd": -956,
-        "actualUsd": -951
+        "actualUsd": -921
       },
       {
         "market": "Öl",
@@ -102,13 +108,13 @@
         "market": "S&P 500",
         "instrument": "SPY/USDT",
         "targetUsd": -698,
-        "actualUsd": -707
+        "actualUsd": -710
       },
       {
         "market": "Nasdaq 100",
         "instrument": "QQQ/USDT",
         "targetUsd": -454,
-        "actualUsd": -462
+        "actualUsd": -460
       },
       {
         "market": "Südkorea",
