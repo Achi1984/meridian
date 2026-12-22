@@ -16,18 +16,16 @@ jobs:
         with:
           python-version: "3.12"
       - run: |
-          for q in "forex%20factory" "economic%20calendar"; do
-            curl -sSL "https://www.kaggle.com/api/v1/datasets/list?search=$q" -o "$q.data"
+          for f in seyyedalimajedi/forexfactory-news-csv randelltsen/forex-factory-entire-dataset-till-2024-08-16; do
+            curl -fsSL "https://www.kaggle.com/api/v1/datasets/download/$f" -o "${f##*/}.data" || true
           done
-          for sym in XAUUSD EURUSD; do
-            curl -sSL "https://datafeed.dukascopy.com/datafeed/$sym/2025/05/11/BID_candles_min_1.bi5" -o "$sym.data"
+          curl -fsSL https://raw.githubusercontent.com/amedrycki/ForexFactoryScraper/708acbcf48840e70d9c904a1a1d547463a79133a/forex_factory_history.csv -o archive.data
+          curl -fsSL https://raw.githubusercontent.com/janickfarrell/forfac/6324d6b0400eb5cc960bb449910ad76e589e73bd/forexfactory_calendar.csv -o current.data
+          for q in dukascopy XAUUSD EURUSD; do
+            curl -fsSL "https://huggingface.co/api/datasets?search=$q" -o "$q.data"
           done
-          for q in cpi empsit; do
-            curl -sSL "https://www.bls.gov/bls/news-release/$q.htm" -o "$q.data"
-          done
-          curl -sSL 'https://huggingface.co/api/datasets?search=economic-calendar' -o hf.data
       - uses: actions/upload-artifact@v4
         with:
-          name: sample
+          name: archives
           path: '*.data'
-          retention-days: 3
+          retention-days: 2
