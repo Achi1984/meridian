@@ -82,42 +82,48 @@ Yahoo-Tageskurse mit Anpassungen, 10 bzw. 20 Basispunkte je Seite inklusive mode
 
 | Gruppe | Regel | Netto | Doppelt | Rückgang % | Besser | Über SMA | Sonst |
 |---|---|---:|---:|---:|---:|---:|---:|
-| Aktien | Halten | 588,26 | 585,08 | 46,50 | – | 128,43 | 459,83 |
-| Aktien | Trend | -73,91 | -189,25 | 33,42 | 0/4 | -7,98 | -56,95 |
-| Aktien | Momentum | -35,65 | -114,06 | 37,61 | 0/4 | 69,27 | 29,77 |
-| Aktien | Ausbruch | 53,54 | 5,39 | 27,70 | 1/4 | 53,45 | 40,08 |
-| Branchen | Halten | 545,66 | 542,57 | 36,07 | – | 99,10 | 450,03 |
-| Branchen | Trend | 302,10 | 161,81 | 15,42 | 1/9 | 67,14 | 205,31 |
-| Branchen | Momentum | 193,50 | 99,54 | 23,27 | 1/9 | 32,72 | 123,60 |
-| Branchen | Ausbruch | 103,55 | 43,45 | 12,99 | 1/9 | 2,82 | 140,59 |
-| Länder | Halten | 95,24 | 93,05 | 46,80 | – | 105,94 | 34,93 |
-| Länder | Trend | -93,90 | -204,36 | 30,55 | 0/3 | -1,86 | -92,05 |
-| Länder | Momentum | 22,41 | -52,42 | 26,58 | 0/3 | 60,37 | -39,20 |
-| Länder | Ausbruch | 99,92 | 44,19 | 12,84 | 1/3 | 74,94 | 14,68 |
-| SPY | Halten | 896,79 | 893,00 | 33,72 | – | 168,93 | 727,86 |
-| SPY | Trend | 387,61 | 273,26 | 13,02 | 0/1 | 72,15 | 315,46 |
-| SPY | Momentum | 331,56 | 254,01 | 13,19 | 0/1 | 64,59 | 266,97 |
-| SPY | Ausbruch | 324,45 | 254,83 | 8,83 | 0/1 | 61,50 | 262,95 |
+| Aktien | Halten | 588,26 | 585,08 | 46,50 | – | 459,83 | 128,43 |
+| Aktien | Trend | -73,91 | -189,25 | 33,42 | 0/4 | -56,95 | -7,98 |
+| Aktien | Momentum | -35,65 | -114,06 | 37,61 | 0/4 | 29,77 | 69,27 |
+| Aktien | Ausbruch | 53,54 | 5,39 | 27,70 | 1/4 | 40,08 | 53,45 |
+| Branchen | Halten | 545,66 | 542,57 | 36,07 | – | 450,03 | 99,10 |
+| Branchen | Trend | 302,10 | 161,81 | 15,42 | 1/9 | 205,31 | 67,14 |
+| Branchen | Momentum | 193,50 | 99,54 | 23,27 | 1/9 | 123,60 | 32,72 |
+| Branchen | Ausbruch | 103,55 | 43,45 | 12,99 | 1/9 | 140,59 | 2,82 |
+| Länder | Halten | 95,24 | 93,05 | 46,80 | – | 34,93 | 105,94 |
+| Länder | Trend | -93,90 | -204,36 | 30,55 | 0/3 | -92,05 | -1,86 |
+| Länder | Momentum | 22,41 | -52,42 | 26,58 | 0/3 | -39,20 | 60,37 |
+| Länder | Ausbruch | 99,92 | 44,19 | 12,84 | 1/3 | 14,68 | 74,94 |
+| SPY | Halten | 896,79 | 893,00 | 33,72 | – | 727,86 | 168,93 |
+| SPY | Trend | 387,61 | 273,26 | 13,02 | 0/1 | 315,46 | 72,15 |
+| SPY | Momentum | 331,56 | 254,01 | 13,19 | 0/1 | 266,97 | 64,59 |
+| SPY | Ausbruch | 324,45 | 254,83 | 8,83 | 0/1 | 262,95 | 61,50 |
 ### 2022–2025
 
 | Gruppe | Regel | Netto | Doppelt | Rückgang % | Besser | Über SMA | Sonst |
 |---|---|---:|---:|---:|---:|---:|---:|
-| Aktien | Halten | 958,76 | 954,85 | 33,70 | – | 216,78 | 923,36 |
-| Aktien | Trend | 242,85 | 131,82 | 28,28 | 0/4 | 88,11 | 430,03 |
-| Aktien | Momentum | 363,05 | 282,75 | 31,12 | 1/4 | -9,84 | 335,77 |
-| Aktien | Ausbruch | 333,34 | 272,38 | 19,45 | 1/4 | 164,20 | 324,98 |
-| Branchen | Halten | 345,11 | 342,42 | 25,26 | – | 112,63 | 219,32 |
-| Branchen | Trend | 3,55 | -99,19 | 20,54 | 0/9 | -18,07 | 42,18 |
-| Branchen | Momentum | 6,70 | -74,41 | 21,11 | 0/9 | -37,79 | 57,17 |
-| Branchen | Ausbruch | 206,65 | 145,51 | 14,88 | 1/9 | 62,74 | 79,13 |
-| Länder | Halten | 351,24 | 348,54 | 39,97 | – | 56,38 | 322,26 |
-| Länder | Trend | 223,23 | 84,91 | 23,26 | 1/3 | 138,97 | 7,69 |
-| Länder | Momentum | 36,57 | -45,04 | 20,30 | 0/3 | 92,33 | 9,09 |
-| Länder | Ausbruch | 174,21 | 119,17 | 23,19 | 0/3 | 157,49 | 16,71 |
-| SPY | Halten | 510,53 | 507,51 | 24,50 | – | 108,85 | 401,68 |
-| SPY | Trend | 89,35 | -16,29 | 20,05 | 0/1 | -14,96 | 104,31 |
-| SPY | Momentum | 109,92 | 22,54 | 16,91 | 0/1 | -62,65 | 172,57 |
-| SPY | Ausbruch | 297,31 | 236,51 | 9,29 | 0/1 | 144,02 | 153,29 |
+| Aktien | Halten | 958,76 | 954,85 | 33,70 | – | 923,36 | 216,78 |
+| Aktien | Trend | 242,85 | 131,82 | 28,28 | 0/4 | 430,03 | 88,11 |
+| Aktien | Momentum | 363,05 | 282,75 | 31,12 | 1/4 | 335,77 | -9,84 |
+| Aktien | Ausbruch | 333,34 | 272,38 | 19,45 | 1/4 | 324,98 | 164,20 |
+| Branchen | Halten | 345,11 | 342,42 | 25,26 | – | 219,32 | 112,63 |
+| Branchen | Trend | 3,55 | -99,19 | 20,54 | 0/9 | 42,18 | -18,07 |
+| Branchen | Momentum | 6,70 | -74,41 | 21,11 | 0/9 | 57,17 | -37,79 |
+| Branchen | Ausbruch | 206,65 | 145,51 | 14,88 | 1/9 | 79,13 | 62,74 |
+| Länder | Halten | 351,24 | 348,54 | 39,97 | – | 322,26 | 56,38 |
+| Länder | Trend | 223,23 | 84,91 | 23,26 | 1/3 | 7,69 | 138,97 |
+| Länder | Momentum | 36,57 | -45,04 | 20,30 | 0/3 | 9,09 | 92,33 |
+| Länder | Ausbruch | 174,21 | 119,17 | 23,19 | 0/3 | 16,71 | 157,49 |
+| SPY | Halten | 510,53 | 507,51 | 24,50 | – | 401,68 | 108,85 |
+| SPY | Trend | 89,35 | -16,29 | 20,05 | 0/1 | 104,31 | -14,96 |
+| SPY | Momentum | 109,92 | 22,54 | 16,91 | 0/1 | 172,57 | -62,65 |
+| SPY | Ausbruch | 297,31 | 236,51 | 9,29 | 0/1 | 153,29 | 144,02 |
+
+Die Phasen sind unterschiedlich lang. 2018–2021 lag SPY an 881 Handelstagen über dem Mittel und an 127 darunter oder gleich. 2022–2025 waren es 741 und 262. Die Beiträge messen keine Erträge pro Tag. Bei doppelten Kosten schlug der Ausbruch bei keinem Instrument in beiden Abschnitten das Halten.
+
+[136 Ergebniszeilen](equity-2257.json) · SHA-256 der Eingabe im GitHub-Artefakt `c77d16c8c66b2c9d15b94e0473533e2ad00a9455c82483cf58f97933eba1437b`. Die Kursdatei ist nur befristet im Lauf verfügbar.
+
+**Datenempfindlichkeit.** Im [Gegencheck](https://github.com/Achi1984/meridian/issues/942#issuecomment-7959323983) kippten drei sehr knappe SMA20-Signale zwischen zwei Kursabrufen (XLB, XLE, XLF). Der Branchenmedian für Trend 2018–2021 von 302,10 USD ist daher empfindlich. Die Anzahl der Vergleiche mit Vorsprung vor Halten blieb gleich.
 
 **Einordnung.** Halten führt in sieben von acht Gruppenvergleichen beim Median des Nettoertrags. Nur bei den drei Länderfonds 2018–2021 lag der Ausbruch im Median knapp vor Halten. Bei doppelten Kosten drehte sich die Reihenfolge. Der Ausbruch reduziert den maximalen Rückgang bei SPY in beiden Zeiträumen deutlich. Die historischen Ergebnisse begründen keine Änderung am laufenden ETF-Vorwärtstest.
 
