@@ -1,26 +1,27 @@
 {
-  "cash": 999.2001421464107,
-  "closed": 0,
-  "equity": 982.8749822316984,
+  "cash": 982.6382373845059,
+  "closed": 1,
+  "equity": 982.6382373845059,
   "initial": 1000,
   "live": false,
-  "mark": 41.55,
+  "mark": 41.61,
   "market": "LTC-USDT-SWAP",
   "minutes": 480,
   "mode": "paper",
-  "net": 0,
-  "next": 1797966900000,
-  "observed_until": 1797966900000,
-  "position": {
-    "at": 1797938100000,
-    "entry": 42.21,
-    "entry_fee": 0.7,
-    "funding": 0.09985785358919687,
-    "qty": 23.69106846718787
-  },
+  "net": -17.361762615493998,
+  "next": 1797967800000,
+  "observed_until": 1797967800000,
+  "pending": [
+    {
+      "amount": 1000.0,
+      "at": 1797938100000,
+      "net": -17.361762615493998
+    }
+  ],
+  "position": null,
   "role": "paper",
   "start": 1797856200000,
   "status": "observing",
-  "tail": "271b4798c70f88ea13fa2f6064d4a6b713e33eb0ea3620b38ed5723773d54602",
+  "tail": "731bf39378ca4b13dc2a84c848728f91fb1a630f81ea9697fcea63afc9489bca",
   "version": "V12.86"
 }
