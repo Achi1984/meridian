@@ -4,6 +4,7 @@ on:
     paths: ['scripts/events/**', '.github/workflows/events.yml']
 permissions:
   contents: read
+  actions: read
 jobs:
   minute:
     timeout-minutes: 20
@@ -15,19 +16,28 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Fetch frozen snapshots
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17594207327/zip" > crypto.zip
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17595930950/zip" > markets.zip
+          unzip crypto.zip crypto.json
+          unzip markets.zip fx.json index.json
       - run: |
-          for f in ES/1min/ES_1min_2025-06-20_2026-10-09 NQ/1min/NQ_1min_{2024-06-21_2024-12-31,2025-01-01_2025-12-31,2026-01-01_2026-10-08}; do
-            curl -fsSL --retry 2 "https://raw.githubusercontent.com/kfccolonel1/BARS/b8f2d8ab36e44c289036ce093bf7c9f04073a7d9/${f}_stitched.csv" -o bars
-            sha256sum bars >> hashes.txt
-            cp bars "${f##*/}.csv"
-          done
-          diff scripts/events/hashes.txt hashes.txt
-          pip install pyarrow==20.0.0 numpy
-          python scripts/events/intraday.py
+          python -m unittest discover -s scripts/events -v
+          python scripts/events/report.py
+          for name in primary surprises conditional summary reactions; do diff scripts/events/$name.csv $name.csv; done
+          sha256sum -c scripts/events/outputs.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: markets
+          name: macro-evaluation
           path: |
-            index.json
-            fx.json
+            ledger.csv
+            coverage.csv
+            summary.csv
+            reactions.csv
+            conditional.csv
+            primary.csv
+            surprises.csv
           retention-days: 30
