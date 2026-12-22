@@ -64,6 +64,12 @@ def replay(bars, first, end, bull, mode, fee):
     return dict(net=cash-1000,dd=dd,cost=costs,trades=trades,weak=phase[0],strong=phase[1])
 
 
+def envelope(o,h,l,c):
+    if not (0 < l <= h and o > 0 and c > 0 and all(map(isfinite,(o,h,l,c)))):
+        raise ValueError('bad prices')
+    return o,max(h,o,c),min(l,o,c),c
+
+
 def download(symbol):
     import yfinance as yf
     for attempt in range(3):
@@ -74,9 +80,11 @@ def download(symbol):
             for stamp,row in df.iterrows():
                 d = stamp.date().isoformat()
                 o,h,l,c = map(float,(row.Open,row.High,row.Low,row.Close))
-                if d in data or not (0 < l <= min(o,c) <= max(o,c) <= h and isfinite(h)):
+                if d in data:
                     raise ValueError('invalid bar '+d)
-                data[d] = (o,h,l,c)
+                data[d] = envelope(o,h,l,c)
+                if data[d] != (o,h,l,c):
+                    print('RANGE',symbol,d,o,h,l,c)
             if not data:
                 raise ValueError('empty')
             return data

@@ -32,3 +32,9 @@ class Test(unittest.TestCase):
         self.b[50] = (100,102,99,101)
         self.assertTrue(signal(self.b,51,'momentum')[0])
         self.assertFalse(signal(self.b,51,'momentum')[1])
+
+    def test_inconsistent_high_low(self):
+        from fit import envelope
+        self.assertEqual(envelope(102,101,99,98),(102,102,98,98))
+        with self.assertRaises(ValueError):
+            envelope(2,1,3,2)
