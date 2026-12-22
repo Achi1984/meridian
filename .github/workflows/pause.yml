@@ -19,14 +19,22 @@ jobs:
           for f in ES/1min/ES_1min_2025-06-20_2026-10-09 NQ/1min/NQ_1min_{2024-06-21_2024-12-31,2025-01-01_2025-12-31,2026-01-01_2026-10-08}; do
             curl -fsSL --retry 2 "https://raw.githubusercontent.com/kfccolonel1/BARS/b8f2d8ab36e44c289036ce093bf7c9f04073a7d9/${f}_stitched.csv" -o bars
             sha256sum bars >> hashes.txt
-            awk -F, 'NR==1 || substr($1,12,5) ~ /^(16:59|18:|19:|22:59)/' bars > "${f##*/}.csv"
+            awk -F, 'NR==1 || substr($1,12,5) ~ /^(16:59|17:|18:|19:|22:59)/' bars > "${f##*/}.csv"
           done
           diff scripts/pause/hashes.txt hashes.txt
-          python scripts/pause/collect.py
+          python -m unittest discover -s scripts/pause -v
+          python scripts/pause/study.py
+          diff scripts/pause/summary.csv summary.csv
+          diff scripts/pause/sunday_summary.csv sunday_summary.csv
       - uses: actions/upload-artifact@v4
         with:
-          name: inputs
+          name: session-results
           path: |
-            ??_1min_*.csv
-            crypto.json
-          retention-days: 7
+            coverage.csv
+            weekdays.csv
+            trades.csv
+            diagnostics.csv
+            summary.csv
+            panels.csv
+            sunday_*.csv
+          retention-days: 30
