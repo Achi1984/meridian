@@ -1,6 +1,6 @@
 # Meridian · Status
 
-**Zuerst lesen.** Gemeinsamer Stand für Christoph, ChatGPT und Claude. Höchstens eine Seite, Altes löschen statt anhängen. Regeln: [AGENTS.md](AGENTS.md). Stand 22.12.2026, 08:00 Wien.
+**Zuerst lesen.** Gemeinsamer Stand für Christoph, ChatGPT und Claude. Höchstens eine Seite, Altes löschen statt anhängen. Regeln: [AGENTS.md](AGENTS.md). Stand 22.12.2026, 09:30 Wien.
 
 ## Zuständig
 
@@ -16,7 +16,7 @@ Maßgeblich sind immer die [offenen PRs](https://github.com/Achi1984/meridian/pu
 
 | Aufgabe | Wer | Wo |
 |---|---|---|
-| Status-Datei und Bauaufträge an Claude | Claude | #2235, wartet auf Christophs Freigabe |
+| Erster Testlauf der Bauaufträge | Claude | Issue mit Titel `[CLAUDE] Testauftrag` |
 
 ## Offen, noch ohne Umsetzung
 
