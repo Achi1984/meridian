@@ -1,0 +1,103 @@
+name: V12.177-179 Volume history
+on:
+  pull_request:
+    paths: ['scripts/lab180/**', '.github/workflows/lab180.yml']
+  push:
+    branches: [main]
+    paths: ['scripts/lab180/**', '.github/workflows/lab180.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: lab180-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  simulate:
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [annual, twenty]
+    runs-on: ubuntu-latest
+    timeout-minutes: 32
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts/lab180
+            scripts/lab175
+            scripts/lab170
+            scripts/lab160
+            scripts/lab155
+            scripts/lab150
+            scripts/basket96
+            scripts/maker108
+            scripts/v12
+            scripts/research
+            scripts/paper133
+            scripts/winners140
+            scripts/reversal240
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: v12-lab180
+          path: ledger
+          persist-credentials: false
+      - name: Check controls, record source and parent
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for flag in scripts/{lab180,v12,reversal240}/STOP ledger/STOP; do test ! -f "$flag"; done
+          gh api "repos/$GITHUB_REPOSITORY/git/trees/v12-data?recursive=1" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert not d["truncated"] and not any(x["path"] in ("STOP","output/STOP") for x in d["tree"])'
+          mkdir result
+          git -C ledger rev-parse HEAD > result/base
+      - name: Run isolated regressions
+        run: python3 -m unittest discover -s scripts/lab180 -v
+      - name: Replay public instruments and evaluate locked allocations
+        run: |
+          set -euo pipefail
+          python3 -u scripts/lab180/study.py ${{ matrix.mode }}
+          cat result/${{ matrix.mode }}.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lab180-${{ matrix.mode }}
+          path: result
+          retention-days: 14
+  publish:
+    needs: simulate
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v12-lab180
+          path: ledger
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: lab180-*
+          path: result
+      - name: Append only on v12-lab180
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for branch in v12-data main; do
+            gh api "repos/$GITHUB_REPOSITORY/git/trees/$branch?recursive=1" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert not d["truncated"] and not any(x["path"] in ("STOP","output/STOP","scripts/v12/STOP","scripts/lab180/STOP","scripts/reversal240/STOP") for x in d["tree"])'
+          done
+          cd ledger
+          test ! -f STOP
+          for mode in annual twenty; do
+            folder="../result/lab180-$mode"
+            test "$(git rev-parse HEAD)" = "$(cat "$folder/base")"
+            cp "$folder/$mode.md" "$folder/$mode.json" .
+            git add "$mode.md" "$mode.json"
+          done
+          git config user.name "Meridian Paper Lab"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git commit -m "Volume history $GITHUB_RUN_ID"
+          git push origin HEAD:refs/heads/v12-lab180
