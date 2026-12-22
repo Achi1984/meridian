@@ -93,15 +93,17 @@ def market(symbol):
 
 
 def parse(packet,received,started):
-    check(packet['arg']==ARG and isinstance(packet['data'],list))
+    if not all(packet['arg'].get(k)==v for k,v in ARG.items()) or not isinstance(packet['data'],list):
+        raise ValueError('unexpected argument or data')
     for group in packet['data']:
         symbol=group['instId']
         check(group['instType']=='SWAP' and symbol.endswith('-SWAP'))
         for event in group['details']:
             check(event['side'] in ('buy','sell'))
-            ts=fresh(event['ts'],received,30000)
+            ts=int(event['ts'])
             if ts<started:
                 continue
+            fresh(ts,received,30000)
             yield dict(symbol=symbol,ts=ts,side=event['side'],contracts=number(event['sz']),
                        bk_px=number(event['bkPx']),received=received)
 
@@ -109,7 +111,8 @@ def parse(packet,received,started):
 def sample(ws,seconds=50):
     ws.send(json.dumps(dict(op='subscribe',args=[ARG])))
     ack=json.loads(ws.recv(timeout=5))
-    check(ack.get('event')=='subscribe' and ack.get('arg')==ARG)
+    if ack.get('event')!='subscribe' or not all(ack.get('arg',{}).get(k)==v for k,v in ARG.items()):
+        raise ValueError('subscription '+str(ack)[:220])
     started=now()
     end=time.monotonic()+seconds
     events,other=[],[]
@@ -127,7 +130,11 @@ def sample(ws,seconds=50):
             raw=ws.recv(timeout=4)
         if raw=='pong':
             continue
-        for row in parse(json.loads(raw),now(),started):
+        try:
+            rows=list(parse(json.loads(raw),now(),started))
+        except (ValueError,TypeError,KeyError) as err:
+            raise ValueError('invalid public data '+str(raw)[:280]) from err
+        for row in rows:
             key=tuple(row[k] for k in ('symbol','ts','side','contracts','bk_px'))
             if key not in seen:
                 seen.add(key)
@@ -146,7 +153,7 @@ def stream():
                 with connect('wss://'+server+'/ws/v5/public',open_timeout=4,close_timeout=1) as ws:
                     return dict(sample(ws),server=server)
             except Exception as exc:
-                errors.append(type(exc).__name__)
+                errors.append(type(exc).__name__+str(exc)[:330])
                 if now()-started>10000:
                     break
     except ImportError:
@@ -157,7 +164,49 @@ def stream():
 
 def capture():
     started=now()
-    sample_result=stream()
+    with ThreadPoolExecutor(2) as workers:
+        second=workers.submit(bybit)
+        sample_result=stream()
+        independent=second.result()
     with ThreadPoolExecutor(3) as pool:
         markets=dict(zip(SYMBOLS,pool.map(market,SYMBOLS.values())))
-    return dict(started=started,ended=now(),markets=markets,liquidations=sample_result)
+    return dict(started=started,ended=now(),markets=markets,liquidations=sample_result,bybit=independent)
+
+
+def bybit_rows(packet,start,received):
+    for item in packet['data']:
+        symbol=item['s']
+        check(symbol in ('BTCUSDT','ETHUSDT','SOLUSDT') and packet['topic']=='allLiquidation.'+symbol)
+        check(item['S'] in ('Buy','Sell'))
+        if int(item['T'])<start:
+            continue
+        yield dict(symbol=symbol,ts=fresh(item['T'],received,30000),received=received,
+                   position='long' if item['S']=='Buy' else 'short',
+                   size=number(item['v']),bankruptcy_price=number(item['p']))
+
+
+def bybit():
+    start=now()
+    events=[]
+    try:
+        from websockets.sync.client import connect
+        with connect('wss://stream.bybit.com/v5/public/linear',open_timeout=5,close_timeout=2) as ws:
+            args=['allLiquidation.'+c+'USDT' for c in SYMBOLS]
+            ws.send(json.dumps(dict(op='subscribe',args=args)))
+            ack=json.loads(ws.recv(timeout=6))
+            check(ack.get('op')=='subscribe' and ack.get('success') is True)
+            start=now()
+            until=time.monotonic()+50
+            while time.monotonic()<until:
+                try:
+                    packet=json.loads(ws.recv(timeout=max(.001,min(15,until-time.monotonic()))))
+                except TimeoutError:
+                    if time.monotonic()<until:
+                        ws.send('{"op":"ping"}')
+                    continue
+                if packet.get('op') in ('ping','pong'):
+                    continue
+                events.extend(bybit_rows(packet,start,now()))
+        return dict(started=start,ended=now(),status='ok' if events else 'empty',events=events,count=len(events))
+    except Exception as exc:
+        return dict(started=start,ended=now(),status='error',events=[],count=None,error=type(exc).__name__)

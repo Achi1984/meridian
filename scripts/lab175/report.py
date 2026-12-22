@@ -117,6 +117,8 @@ def render(doc):
     liq=live['liquidations']
     lines.append(f"Start {time.strftime('%Y-%m-%d %H:%M:%S UTC',time.gmtime(live['started']/1000))} · Liquidationen {liq['status']} · BTC/ETH/SOL {liq['count']} · andere {liq['other_count']}. "
                  'Nur veröffentlichte Ereignisse im Messfenster, kein vollständiger Tageswert. Keine Rückübertragung in die Historie.')
+    lines.append(f"Bybit separat · {live['bybit']['status']} · BTC/ETH/SOL {live['bybit']['count']}. "
+                 'Fehler bedeuten fehlende Daten, leere Stichproben bedeuten keine empfangenen Ereignisse.')
     lines+=['','| Markt | OI USD | Buchanteil Bid % | Taker-Käufe % | Historische Buch- / Umsatz- / OI-Punkte |',
             '|---|---:|---:|---:|---|']
     for c,r in live['markets'].items():
@@ -142,7 +144,7 @@ if __name__=='__main__':
         for c in MARKETS:
             panel[c],ok[c]=tasks[c].result()
         snap=live.result()
-    print('Sample',snap['liquidations']['status'],snap['liquidations'].get('errors'),snap['liquidations']['count'],{c:r['status'] for c,r in snap['markets'].items()})
+    print('Sample',snap['bybit']['status'],snap['bybit']['count'],snap['liquidations']['status'],snap['liquidations'].get('errors'),snap['liquidations']['count'],{c:r['status'] for c,r in snap['markets'].items()})
     doc,trades=compare(panel,inputs,end)
     doc.update(end=end,created=now,run=os.environ['GITHUB_RUN_ID'],commit=os.environ['GITHUB_SHA'],
                flow=snap,okx=ok,archives=archives)

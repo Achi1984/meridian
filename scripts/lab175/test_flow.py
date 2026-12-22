@@ -47,3 +47,12 @@ class FeedTests(unittest.TestCase):
             sample=flow.stream()
         self.assertEqual(sample['status'],'error')
         self.assertIsNone(sample['count'])
+
+class Independent(unittest.TestCase):
+    def test_bybit(self):
+        packet=dict(topic='allLiquidation.BTCUSDT',data=[dict(s='BTCUSDT',S='Buy',T=T,p='90000',v='1')])
+        self.assertEqual(list(flow.bybit_rows(packet,T,T))[0]['position'],'long')
+        self.assertEqual(list(flow.bybit_rows(packet,T+1,T+1)),[])
+        packet['topic']='allLiquidation.ETHUSDT'
+        with self.assertRaises(ValueError):
+            list(flow.bybit_rows(packet,T,T))
