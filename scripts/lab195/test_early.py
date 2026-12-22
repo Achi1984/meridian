@@ -8,6 +8,27 @@ def bars(n):
 
 
 class Cases(unittest.TestCase):
+    def test_stress_and_top_three_are_separate(self):
+        slots = [dict(coin='ETH',flow={'oi_change':.1},breakout=False,gap_above=False,
+                      trades={'flow':dict(net=v,cost=1,gross=v+1,funding=0,reason='time')})
+                 for v in (8,4,3,2,-1)]
+        s=e.summary(slots,'flow')
+        self.assertEqual((s['count'],s['net'],s['stress'],s['without3']),(5,16,11,1))
+        self.assertEqual(s['by_coin']['ETH'],16)
+
+    def test_common_clock_survives_early_stop_and_missing_oi(self):
+        b=bars(129)
+        for i in (96,98,112):
+            b[i]['volume']=3
+        b[97]['low']=98
+        t=97*e.BAR
+        f={t:dict(buy_share=.6,oi_change=None),t+16*e.BAR:dict(buy_share=.6,oi_change=.02)}
+        slots=e.evaluate('ETH',b,{t-e.BAR:0},f,t,t+32*e.BAR)
+        self.assertEqual([x['at'] for x in slots],[t,t+16*e.BAR])
+        self.assertEqual(slots[0]['trades']['volume']['reason'],'stop')
+        self.assertEqual(e.summary(slots,'flow')['count'],1)
+        self.assertEqual(e.summary(slots,'volume')['missing_oi'],1)
+
     def test_inside(self):
         b=bars(97)
         self.assertIsNone(e.signal(b))
