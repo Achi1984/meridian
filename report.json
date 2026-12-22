@@ -1,0 +1,837 @@
+{
+  "prior": {
+    "momentum": {
+      "gross": -6.198139135489291,
+      "cost": 13.15985668808064,
+      "funding": -0.08470235165329068,
+      "net": -19.442698175223224,
+      "count": 33,
+      "stress": -32.602554863303865,
+      "without3": -23.12519320177408,
+      "dd": 1.990843267110487,
+      "attempts": 33,
+      "blocked": 0,
+      "markets": {
+        "ETH": {
+          "gross": -0.0690497131631751,
+          "cost": 3.9862335064208185,
+          "funding": -0.03741576693417486,
+          "net": -4.09269898651817,
+          "count": 10,
+          "stress": -8.07893249293899,
+          "without3": -5.928691695487534
+        },
+        "SOL": {
+          "gross": -6.129089422326116,
+          "cost": 9.17362318165982,
+          "funding": -0.04728658471911583,
+          "net": -15.349999188705054,
+          "count": 23,
+          "stress": -24.523622370364876,
+          "without3": -18.55535730988678
+        }
+      }
+    },
+    "momentum_gate": {
+      "gross": -6.198139135489291,
+      "cost": 13.15985668808064,
+      "funding": -0.08470235165329068,
+      "net": -19.442698175223224,
+      "count": 33,
+      "stress": -32.602554863303865,
+      "without3": -23.12519320177408,
+      "dd": 1.990843267110487,
+      "attempts": 33,
+      "blocked": 0,
+      "markets": {
+        "ETH": {
+          "gross": -0.0690497131631751,
+          "cost": 3.9862335064208185,
+          "funding": -0.03741576693417486,
+          "net": -4.09269898651817,
+          "count": 10,
+          "stress": -8.07893249293899,
+          "without3": -5.928691695487534
+        },
+        "SOL": {
+          "gross": -6.129089422326116,
+          "cost": 9.17362318165982,
+          "funding": -0.04728658471911583,
+          "net": -15.349999188705054,
+          "count": 23,
+          "stress": -24.523622370364876,
+          "without3": -18.55535730988678
+        }
+      }
+    },
+    "claude": {
+      "gross": 3.5256369620617924,
+      "cost": 9.171217991535316,
+      "funding": 0.05141929547559324,
+      "net": -5.5941617339979315,
+      "count": 23,
+      "stress": -14.765379725533247,
+      "without3": -8.643075710915754,
+      "dd": 0.8374103300524238,
+      "attempts": 23,
+      "blocked": 0,
+      "markets": {
+        "ETH": {
+          "gross": 0.12986558376430432,
+          "cost": 4.389942457032331,
+          "funding": 0.02356924933505796,
+          "net": -4.236507623932969,
+          "count": 11,
+          "stress": -8.626450080965299,
+          "without3": -5.34753935239822
+        },
+        "SOL": {
+          "gross": 3.3957713782974883,
+          "cost": 4.781275534502986,
+          "funding": 0.02785004614053528,
+          "net": -1.3576541100649626,
+          "count": 12,
+          "stress": -6.138929644567948,
+          "without3": -4.4065680869827855
+        }
+      }
+    },
+    "claude_gate": {
+      "gross": 2.5719953999964504,
+      "cost": 8.370735790442518,
+      "funding": 0.051356535915906734,
+      "net": -5.747383854530162,
+      "count": 21,
+      "stress": -14.11811964497268,
+      "without3": -8.796297831447985,
+      "dd": 0.8371755263424929,
+      "attempts": 26,
+      "blocked": 5,
+      "markets": {
+        "ETH": {
+          "gross": -0.823775978301038,
+          "cost": 3.5894602559395326,
+          "funding": 0.023506489775371456,
+          "net": -4.3897297444652,
+          "count": 9,
+          "stress": -7.979190000404732,
+          "without3": -5.066835824186282
+        },
+        "SOL": {
+          "gross": 3.3957713782974883,
+          "cost": 4.781275534502986,
+          "funding": 0.02785004614053528,
+          "net": -1.3576541100649626,
+          "count": 12,
+          "stress": -6.138929644567948,
+          "without3": -4.4065680869827855
+        }
+      }
+    },
+    "codex": {
+      "gross": -0.12048630228871637,
+      "cost": 10.362847536893,
+      "funding": 0.05078141272345591,
+      "net": -10.43255242645826,
+      "count": 26,
+      "stress": -20.795399963351258,
+      "without3": -15.162649529417454,
+      "dd": 1.3777103939477287,
+      "attempts": 26,
+      "blocked": 0,
+      "markets": {
+        "ETH": {
+          "gross": -1.6513415583637159,
+          "cost": 3.5903189106682376,
+          "funding": 0.0063315078007369265,
+          "net": -5.235328961231216,
+          "count": 9,
+          "stress": -8.825647871899454,
+          "without3": -7.66951683623385
+        },
+        "SOL": {
+          "gross": 1.5308552560749995,
+          "cost": 6.772528626224762,
+          "funding": 0.04444990492271899,
+          "net": -5.197223465227044,
+          "count": 17,
+          "stress": -11.969752091451806,
+          "without3": -9.072046856053827
+        }
+      }
+    },
+    "codex_gate": {
+      "gross": -1.339985744543684,
+      "cost": 7.970722528295889,
+      "funding": 0.04347198321851852,
+      "net": -9.267236289621055,
+      "count": 20,
+      "stress": -17.237958817916944,
+      "without3": -12.602103246723576,
+      "dd": 1.2750695891947994,
+      "attempts": 28,
+      "blocked": 8,
+      "markets": {
+        "ETH": {
+          "gross": -1.3922627391403162,
+          "cost": 2.390292768773953,
+          "funding": 0.007663468985435815,
+          "net": -3.774892038928834,
+          "count": 6,
+          "stress": -6.165184807702786,
+          "without3": -4.224658031534326
+        },
+        "SOL": {
+          "gross": 0.052276994596632154,
+          "cost": 5.580429759521936,
+          "funding": 0.035808514233082706,
+          "net": -5.492344250692221,
+          "count": 14,
+          "stress": -11.072774010214157,
+          "without3": -8.827211207794742
+        }
+      }
+    }
+  },
+  "test": {
+    "momentum": {
+      "gross": -2.811830907622157,
+      "cost": 15.62169298305822,
+      "funding": 0.05126065461677588,
+      "net": -18.3822632360636,
+      "count": 39,
+      "stress": -34.00395621912182,
+      "without3": -29.277148961923523,
+      "dd": 2.1913125928657573,
+      "attempts": 39,
+      "blocked": 0,
+      "markets": {
+        "ETH": {
+          "gross": -3.986215197070327,
+          "cost": 5.617992094718595,
+          "funding": -0.003354175030820751,
+          "net": -9.607561466819742,
+          "count": 14,
+          "stress": -15.225553561538337,
+          "without3": -14.509184323758161
+        },
+        "SOL": {
+          "gross": 1.1743842894481697,
+          "cost": 10.003700888339626,
+          "funding": 0.05461482964759663,
+          "net": -8.774701769243858,
+          "count": 25,
+          "stress": -18.778402657583484,
+          "without3": -19.669587495103777
+        }
+      }
+    },
+    "momentum_gate": {
+      "gross": -2.811830907622157,
+      "cost": 15.62169298305822,
+      "funding": 0.05126065461677588,
+      "net": -18.3822632360636,
+      "count": 39,
+      "stress": -34.00395621912182,
+      "without3": -29.277148961923523,
+      "dd": 2.1913125928657573,
+      "attempts": 39,
+      "blocked": 0,
+      "markets": {
+        "ETH": {
+          "gross": -3.986215197070327,
+          "cost": 5.617992094718595,
+          "funding": -0.003354175030820751,
+          "net": -9.607561466819742,
+          "count": 14,
+          "stress": -15.225553561538337,
+          "without3": -14.509184323758161
+        },
+        "SOL": {
+          "gross": 1.1743842894481697,
+          "cost": 10.003700888339626,
+          "funding": 0.05461482964759663,
+          "net": -8.774701769243858,
+          "count": 25,
+          "stress": -18.778402657583484,
+          "without3": -19.669587495103777
+        }
+      }
+    },
+    "claude": {
+      "gross": -3.092178084723249,
+      "cost": 12.815085636421834,
+      "funding": -0.00592429178943801,
+      "net": -15.913188012934523,
+      "count": 32,
+      "stress": -28.728273649356357,
+      "without3": -20.98596353683437,
+      "dd": 2.028568739333758,
+      "attempts": 32,
+      "blocked": 0,
+      "markets": {
+        "ETH": {
+          "gross": -0.13553879633135518,
+          "cost": 7.198713720295669,
+          "funding": 0.019030241024391797,
+          "net": -7.3152222756026335,
+          "count": 18,
+          "stress": -14.513935995898303,
+          "without3": -10.617487135558843
+        },
+        "SOL": {
+          "gross": -2.9566392883918935,
+          "cost": 5.616371916126166,
+          "funding": -0.024954532813829807,
+          "net": -8.597965737331888,
+          "count": 14,
+          "stress": -14.214337653458054,
+          "without3": -13.01977018563691
+        }
+      }
+    },
+    "claude_gate": {
+      "gross": -5.7335261736849255,
+      "cost": 10.817427580195924,
+      "funding": -0.011982026232575008,
+      "net": -16.562935780113424,
+      "count": 27,
+      "stress": -27.380363360309346,
+      "without3": -21.63571130401327,
+      "dd": 2.0087045712613327,
+      "attempts": 34,
+      "blocked": 7,
+      "markets": {
+        "ETH": {
+          "gross": -2.06456086153912,
+          "cost": 5.604081910094623,
+          "funding": 0.00853386432399609,
+          "net": -7.660108907309748,
+          "count": 14,
+          "stress": -13.264190817404371,
+          "without3": -10.41613009348502
+        },
+        "SOL": {
+          "gross": -3.668965312145805,
+          "cost": 5.213345670101301,
+          "funding": -0.020515890556571097,
+          "net": -8.902826872803676,
+          "count": 13,
+          "stress": -14.116172542904977,
+          "without3": -13.324631321108697
+        }
+      }
+    },
+    "codex": {
+      "gross": -3.798531028930346,
+      "cost": 11.594594620095487,
+      "funding": -0.016215737679680826,
+      "net": -15.409341386705515,
+      "count": 29,
+      "stress": -27.003936006801002,
+      "without3": -21.820217526288694,
+      "dd": 1.7531916219448052,
+      "attempts": 29,
+      "blocked": 0,
+      "markets": {
+        "ETH": {
+          "gross": -7.074304621759903,
+          "cost": 6.007782521622346,
+          "funding": 0.009601170168006712,
+          "net": -13.072485973214244,
+          "count": 15,
+          "stress": -19.080268494836588,
+          "without3": -16.26072754254163
+        },
+        "SOL": {
+          "gross": 3.2757735928295566,
+          "cost": 5.586812098473141,
+          "funding": -0.02581690784768754,
+          "net": -2.336855413491271,
+          "count": 14,
+          "stress": -7.923667511964412,
+          "without3": -8.567358380819522
+        }
+      }
+    },
+    "codex_gate": {
+      "gross": -10.57825505483216,
+      "cost": 9.595508075246665,
+      "funding": -0.013604692671889181,
+      "net": -20.187367822750716,
+      "count": 24,
+      "stress": -29.78287589799738,
+      "without3": -24.258392748702228,
+      "dd": 2.0855427161559414,
+      "attempts": 31,
+      "blocked": 7,
+      "markets": {
+        "ETH": {
+          "gross": -7.1082881149771975,
+          "cost": 4.398027835123462,
+          "funding": 0.010822605795450581,
+          "net": -11.49549334430521,
+          "count": 11,
+          "stress": -15.89352117942867,
+          "without3": -14.014608861673118
+        },
+        "SOL": {
+          "gross": -3.469966939854963,
+          "cost": 5.197480240123204,
+          "funding": -0.024427298467339764,
+          "net": -8.691874478445506,
+          "count": 13,
+          "stress": -13.88935471856871,
+          "without3": -12.590259867318935
+        }
+      }
+    }
+  },
+  "volume": {
+    "all": {
+      "signals": 318,
+      "gross": 1.508087975603657,
+      "cost": 25.19001331827151,
+      "funding": 0.12144161474874295,
+      "net": -23.560483727919117,
+      "count": 189,
+      "stress": -48.75049704619063,
+      "without3": -43.94734214294843
+    },
+    "buy_control": {
+      "signals": 318,
+      "gross": 1.508087975603657,
+      "cost": 25.19001331827151,
+      "funding": 0.12144161474874295,
+      "net": -23.560483727919117,
+      "count": 189,
+      "stress": -48.75049704619063,
+      "without3": -43.94734214294843
+    },
+    "buy": {
+      "signals": 199,
+      "gross": 14.615978816434692,
+      "cost": 18.925483893859948,
+      "funding": 0.10039858050487259,
+      "net": -4.209106496920387,
+      "count": 142,
+      "stress": -23.134590390780335,
+      "without3": -22.016762538825162
+    },
+    "control": {
+      "signals": 318,
+      "gross": 1.508087975603657,
+      "cost": 25.19001331827151,
+      "funding": 0.12144161474874295,
+      "net": -23.560483727919117,
+      "count": 189,
+      "stress": -48.75049704619063,
+      "without3": -43.94734214294843
+    },
+    "book": {
+      "signals": 64,
+      "gross": 5.282758320841166,
+      "cost": 7.598088683023931,
+      "funding": 0.031501943176298064,
+      "net": -2.2838284190064675,
+      "count": 57,
+      "stress": -9.8819171020304,
+      "without3": -16.099690303908822
+    },
+    "oi": {
+      "signals": 23,
+      "gross": 10.86038827097952,
+      "cost": 2.7904731416205806,
+      "funding": 0.024412454169629946,
+      "net": 8.09432758352857,
+      "count": 21,
+      "stress": 5.303854441907989,
+      "without3": -5.7215343013737865
+    }
+  },
+  "end": 1797811200000,
+  "created": 1797918247665,
+  "run": "50983557030",
+  "commit": "71644abecbfd52f303b0e6717ccdc31b0342929b",
+  "flow": {
+    "started": 1797918247666,
+    "ended": 1797918299187,
+    "markets": {
+      "BTC": {
+        "status": "ok",
+        "symbol": "BTC-USDT-SWAP",
+        "observed": 1797918299158,
+        "oi_ts": 1797918298800,
+        "book_ts": 1797918298957,
+        "oi_contracts": 3121432.6600000123,
+        "oi_usd": 1401938414.8837855,
+        "ask": 44903.0,
+        "bid": 44902.9,
+        "spread_bps": 0.02227025173146638,
+        "bid_depth": 280.54,
+        "ask_depth": 1805.16,
+        "bid_fraction": 0.1345064007287721,
+        "trades": 100,
+        "trade_first": 1797918292362,
+        "trade_last": 1797918296812,
+        "buy_fraction": 0.0889310139517361
+      },
+      "ETH": {
+        "status": "ok",
+        "symbol": "ETH-USDT-SWAP",
+        "observed": 1797918299152,
+        "oi_ts": 1797918298805,
+        "book_ts": 1797918298959,
+        "oi_contracts": 6687669.680000011,
+        "oi_usd": 979797109.4774415,
+        "ask": 1465.0,
+        "bid": 1464.99,
+        "spread_bps": 0.06825961863344862,
+        "bid_depth": 297.78,
+        "ask_depth": 5358.46,
+        "bid_fraction": 0.052646280921601625,
+        "trades": 100,
+        "trade_first": 1797918296400,
+        "trade_last": 1797918298530,
+        "buy_fraction": 0.005595571254274843
+      },
+      "SOL": {
+        "status": "ok",
+        "symbol": "SOL-USDT-SWAP",
+        "observed": 1797918299187,
+        "oi_ts": 1797918298809,
+        "book_ts": 1797918299004,
+        "oi_contracts": 2853918.290000003,
+        "oi_usd": 162530646.61550015,
+        "ask": 56.94,
+        "bid": 56.93,
+        "spread_bps": 1.7563888644942496,
+        "bid_depth": 42315.01,
+        "ask_depth": 58652.93,
+        "bid_fraction": 0.4190935261232427,
+        "trades": 100,
+        "trade_first": 1797918292378,
+        "trade_last": 1797918297680,
+        "buy_fraction": 0.007884274754424637
+      }
+    },
+    "liquidations": {
+      "status": "ok",
+      "started": 1797918248620,
+      "ended": 1797918298620,
+      "events": [],
+      "other": [
+        {
+          "symbol": "ZHONGJI-USDT-SWAP",
+          "ts": 1797918275815,
+          "side": "sell",
+          "contracts": 2.82,
+          "bk_px": 62.34,
+          "received": 1797918276820
+        }
+      ],
+      "count": 0,
+      "other_count": 1,
+      "server": "ws.okx.com"
+    },
+    "bybit": {
+      "started": 1797918248093,
+      "ended": 1797918298186,
+      "status": "empty",
+      "events": [],
+      "count": 0
+    }
+  },
+  "okx": {
+    "BTC": {
+      "hours": 8,
+      "bars": 5376,
+      "funding": 168,
+      "sha256": "6e132dfd366ee3484790fc2e71dc448d1eaf5582b436eb290f5136400eee1331"
+    },
+    "ETH": {
+      "hours": 8,
+      "bars": 5376,
+      "funding": 168,
+      "sha256": "1d7e8686261b42837a44f30669efd1300fbc338f88180fe0b37c66a23974d6ba"
+    },
+    "SOL": {
+      "hours": 8,
+      "bars": 5376,
+      "funding": 168,
+      "sha256": "8737121d8e6607bb764408b5cb0759217d7bb8b847e61e3a6671001af33d28b1"
+    }
+  },
+  "archives": {
+    "BTC": {
+      "coverage": {
+        "bid_share": 2304,
+        "buy_share": 2304,
+        "oi_change": 2304
+      },
+      "expected": 2304,
+      "errors": {
+        "https://data.binance.vision/data/futures/um/daily/liquidationSnapshot/BTCUSDT/BTCUSDT-liquidationSnapshot-2026-12-20.zip": "HTTPError HTTP Error 404: Not Found"
+      },
+      "files": {
+        "https://data.binance.vision/data/futures/um/daily/klines/BTCUSDT/15m/BTCUSDT-15m-2026-11-26.zip": "76918e0bc2e79e3590b5816d5c7759538a5698d3c4008baa895f198dd151976f",
+        "https://data.binance.vision/data/futures/um/daily/metrics/BTCUSDT/BTCUSDT-metrics-2026-11-26.zip": "7ed645bb21b4e6ed8886e4a58a5b35af587fd082a6ed42f4ad0932135e954b41",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/BTCUSDT/BTCUSDT-bookDepth-2026-11-26.zip": "e29a51de41f8c39a8bb2b05947ef19365baa3f35f96e5837f5d60be427784c08",
+        "https://data.binance.vision/data/futures/um/daily/klines/BTCUSDT/15m/BTCUSDT-15m-2026-11-27.zip": "c7a7e19d431c00f19d70e6ec30c8994d7efe580970fe41df6616c7beb02cfab3",
+        "https://data.binance.vision/data/futures/um/daily/metrics/BTCUSDT/BTCUSDT-metrics-2026-11-27.zip": "7d60c4673cd7033f61112a3c86129a91e8817b98d658769ed1c97adfb635790d",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/BTCUSDT/BTCUSDT-bookDepth-2026-11-27.zip": "09faebad145766bb1c163f9229f2381bb0ab7b6e80e7d25e0aa81fafb6d00650",
+        "https://data.binance.vision/data/futures/um/daily/klines/BTCUSDT/15m/BTCUSDT-15m-2026-11-28.zip": "92c4e0219d943ea2e804c2de0bdd83571b134682d0f04ce474f45932e0bfaf56",
+        "https://data.binance.vision/data/futures/um/daily/metrics/BTCUSDT/BTCUSDT-metrics-2026-11-28.zip": "eb3e77f64e10287d75bcf506b9b4382e9a7217fe8f09bdd99748c34c71f9efda",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/BTCUSDT/BTCUSDT-bookDepth-2026-11-28.zip": "c7bd6bff557e22bd1f540a935e13c6053c79b67649c785c98b7c78afad65fb4e",
+        "https://data.binance.vision/data/futures/um/daily/klines/BTCUSDT/15m/BTCUSDT-15m-2026-11-29.zip": "cc8a5c5b459190a1ff852c5525da4bdc89d0b5c8c08f14137d7d2aa6d0443db6",
+        "https://data.binance.vision/data/futures/um/daily/metrics/BTCUSDT/BTCUSDT-metrics-2026-11-29.zip": "1ac5185e23957f5d391ee01c04f5167f17cd2911213813673df4fd39b04c03d5",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/BTCUSDT/BTCUSDT-bookDepth-2026-11-29.zip": "10bb22f9481399e14ebdd027f470f02d49f30053f194a22c468eb4c5f25294ca",
+        "https://data.binance.vision/data/futures/um/daily/klines/BTCUSDT/15m/BTCUSDT-15m-2026-11-30.zip": "93b0aaad49b5d13cffc621322a796ab4e75a8d17fdb0a1cacc2a2b461e2bbae0",
+        "https://data.binance.vision/data/futures/um/daily/metrics/BTCUSDT/BTCUSDT-metrics-2026-11-30.zip": "fdea264d2c2165cbcad466a28c44afb5408d152913c05dca0c2d5e70efa616e4",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/BTCUSDT/BTCUSDT-bookDepth-2026-11-30.zip": "69c06dc88e49211d6a83322ed4b90b74eee9d7f20b7897eba82d9e0274cd5bdb",
+        "https://data.binance.vision/data/futures/um/daily/klines/BTCUSDT/15m/BTCUSDT-15m-2026-12-01.zip": "2779291069aafd8b535ce607fdf24be40c47e49e8da6e64a1c894634ea481dc5",
+        "https://data.binance.vision/data/futures/um/daily/metrics/BTCUSDT/BTCUSDT-metrics-2026-12-01.zip": "45f09cd15510217e67d89e7a67d6f879d4527a6b1b21dbc9759d926c6c9b6ae1",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/BTCUSDT/BTCUSDT-bookDepth-2026-12-01.zip": "4f4a18e9ea8697d1f458cf60834cff13ee534da765d9ff8ec5683b7e94b9baf7",
+        "https://data.binance.vision/data/futures/um/daily/klines/BTCUSDT/15m/BTCUSDT-15m-2026-12-02.zip": "f86c4b041f84b0f81a715c849cb2665caaa4f3f1ef249b367c4674d72764bcbe",
+        "https://data.binance.vision/data/futures/um/daily/metrics/BTCUSDT/BTCUSDT-metrics-2026-12-02.zip": "5dfc7b0c7946f0030c29c1ab43eb47cdbd452501298ee0e9936c5da7e6a256cb",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/BTCUSDT/BTCUSDT-bookDepth-2026-12-02.zip": "61e9b7c9d2f8460913cea05e4b30e8e6e76005dc7677255d46a3f527e64e3610",
+        "https://data.binance.vision/data/futures/um/daily/klines/BTCUSDT/15m/BTCUSDT-15m-2026-12-03.zip": "56154162c39ff5e327afd1230097d3fcff0bab448c8ce88718b80c69dc5d79c4",
+        "https://data.binance.vision/data/futures/um/daily/metrics/BTCUSDT/BTCUSDT-metrics-2026-12-03.zip": "8a823a33a5d9897e24203210cc99231a0e2d96d492a8489c736210a7269e9bee",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/BTCUSDT/BTCUSDT-bookDepth-2026-12-03.zip": "739a6647c1a32292be6c3a76cb13725ea07e24eacc78a1583efcc52d797523c9",
+        "https://data.binance.vision/data/futures/um/daily/klines/BTCUSDT/15m/BTCUSDT-15m-2026-12-04.zip": "6ad2be49e64c345d270fd572e09c2e017666c0df0ee61c2dd63e4f83eaabb4de",
+        "https://data.binance.vision/data/futures/um/daily/metrics/BTCUSDT/BTCUSDT-metrics-2026-12-04.zip": "5806028161b53c2419e7c5d40890a6ff30f3b7330a2d11b6edd8af1e9a1d7acc",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/BTCUSDT/BTCUSDT-bookDepth-2026-12-04.zip": "11d80bb504aa870335e3308ffe30d7b819c0cbf119efb1904c9238b21bf7ceec",
+        "https://data.binance.vision/data/futures/um/daily/klines/BTCUSDT/15m/BTCUSDT-15m-2026-12-05.zip": "9f7776acce9a9d8d34b2a4cd6cea20ef6ccdc22ca737fd8fdaf1f93c14a3158f",
+        "https://data.binance.vision/data/futures/um/daily/metrics/BTCUSDT/BTCUSDT-metrics-2026-12-05.zip": "7cf5be3bff1e025d74627d6cd23662f5d8ed2103a42cb367d3ddf190c7b148cc",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/BTCUSDT/BTCUSDT-bookDepth-2026-12-05.zip": "b60d558bcf34c9f90d8b599cae0ecc55bf08d47c844200d909fd49bd5dfdfdfb",
+        "https://data.binance.vision/data/futures/um/daily/klines/BTCUSDT/15m/BTCUSDT-15m-2026-12-06.zip": "ee9f2efe0754cb7457b1ce0d58898932746914da814e984671a395b91dceba70",
+        "https://data.binance.vision/data/futures/um/daily/metrics/BTCUSDT/BTCUSDT-metrics-2026-12-06.zip": "ccf56e20347bd221170529ec87439fd1101e7cd18e3766b492366718081b8ac5",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/BTCUSDT/BTCUSDT-bookDepth-2026-12-06.zip": "ac12ceeaa9480102ec5ebaa3bbee5907fa78b9f2caa146cc529a122dd3d4d7fc",
+        "https://data.binance.vision/data/futures/um/daily/klines/BTCUSDT/15m/BTCUSDT-15m-2026-12-07.zip": "b2012a4bc6616b5f8e26cb307a9b2c892cf7b6690d754cca39763bb0e8e6a820",
+        "https://data.binance.vision/data/futures/um/daily/metrics/BTCUSDT/BTCUSDT-metrics-2026-12-07.zip": "7adff15d085addf73fd85d1a1694875c9cbe4a7f7417293c9052cf1a798b6681",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/BTCUSDT/BTCUSDT-bookDepth-2026-12-07.zip": "90c94c44143792538b141d0a63f2556fb30476685920ac46580cc407e857aa32",
+        "https://data.binance.vision/data/futures/um/daily/klines/BTCUSDT/15m/BTCUSDT-15m-2026-12-08.zip": "21c281a60411f9f66118e6a6ad13aaab7c36c1369abc2d7ef4bcc22e520a6c54",
+        "https://data.binance.vision/data/futures/um/daily/metrics/BTCUSDT/BTCUSDT-metrics-2026-12-08.zip": "04b50645e6daaac42e9b9ac66b43201e705c45c10dc1f3216d298442a019ca7a",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/BTCUSDT/BTCUSDT-bookDepth-2026-12-08.zip": "2a18b9691f22e67b3ce43d10c3d8a3ad6279265a65cf69b8ac644fb5d7338dfb",
+        "https://data.binance.vision/data/futures/um/daily/klines/BTCUSDT/15m/BTCUSDT-15m-2026-12-09.zip": "d680454164a421ac7b5ee6436fc9c9a4df60d9bb9bfbba649cd2013b2d4f4fa4",
+        "https://data.binance.vision/data/futures/um/daily/metrics/BTCUSDT/BTCUSDT-metrics-2026-12-09.zip": "e3e4dc976d8452a0a29ecaecc38bb8d4a658b808322a727ecfdee168f0eab6ae",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/BTCUSDT/BTCUSDT-bookDepth-2026-12-09.zip": "a7b5090d765d49804e73919d8cf6a018f5cbdce739323c2ed5603206902d0c70",
+        "https://data.binance.vision/data/futures/um/daily/klines/BTCUSDT/15m/BTCUSDT-15m-2026-12-10.zip": "079205a337e325acbe4bcc34d1e4dd1ae4888662c041f607fde3319bf48f6b04",
+        "https://data.binance.vision/data/futures/um/daily/metrics/BTCUSDT/BTCUSDT-metrics-2026-12-10.zip": "9d5bc15b655c12796e37aff2da5c1751e603fb3040845a01c3bb5481da4777a2",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/BTCUSDT/BTCUSDT-bookDepth-2026-12-10.zip": "6ed61b01c9be76d5bf716e8e9e8bde9fac91fc5c8ce94057f60505ab13720f28",
+        "https://data.binance.vision/data/futures/um/daily/klines/BTCUSDT/15m/BTCUSDT-15m-2026-12-11.zip": "c54e32c722213989f2a70724158d0b6bfd6eb53ea80517ca55ceb235237b6d31",
+        "https://data.binance.vision/data/futures/um/daily/metrics/BTCUSDT/BTCUSDT-metrics-2026-12-11.zip": "9f986eeb7bfd1c74f3d0aa8d1e336dd78781c607415790a9253d05a3ec5fa740",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/BTCUSDT/BTCUSDT-bookDepth-2026-12-11.zip": "55dc56f7f1fe2f595c13baf37d08fa95cb4fef8331b6b3fab40a79f86b30cfdb",
+        "https://data.binance.vision/data/futures/um/daily/klines/BTCUSDT/15m/BTCUSDT-15m-2026-12-12.zip": "3e3d1ba854452aeabe7b8e4bf7bcc19a012e36ffdc526988c19153118ae8f924",
+        "https://data.binance.vision/data/futures/um/daily/metrics/BTCUSDT/BTCUSDT-metrics-2026-12-12.zip": "584e11ef583e0b92580c6eaa24152125bf112dbd66708ea6732e507622954849",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/BTCUSDT/BTCUSDT-bookDepth-2026-12-12.zip": "36725ccfa9a0a4ab523d6dd6d78a87cdc8bc26f1a92dd4217eb80c6e52448139",
+        "https://data.binance.vision/data/futures/um/daily/klines/BTCUSDT/15m/BTCUSDT-15m-2026-12-13.zip": "e0f1ebfd57c96f3e2e962ba50ba92f64ac6f495d74e8e93f63093da02e6e1c61",
+        "https://data.binance.vision/data/futures/um/daily/metrics/BTCUSDT/BTCUSDT-metrics-2026-12-13.zip": "755ece88ff7d0dcef612fd6967a068630a3d0c47103f282fb8d23bed9d7d41fc",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/BTCUSDT/BTCUSDT-bookDepth-2026-12-13.zip": "fd03fd7575270b449c83c89f6b7ff8a2cbee178bc9e140fb8b74a8adc68a3450",
+        "https://data.binance.vision/data/futures/um/daily/klines/BTCUSDT/15m/BTCUSDT-15m-2026-12-14.zip": "eb2bb74b1a621900c15ab10327bdb60144cce1b22f1f9542e1516d14d546106e",
+        "https://data.binance.vision/data/futures/um/daily/metrics/BTCUSDT/BTCUSDT-metrics-2026-12-14.zip": "a2a78dbbf2ffe0bf06906190d89eaedd4079bb36e594e881055894ff3e970e5a",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/BTCUSDT/BTCUSDT-bookDepth-2026-12-14.zip": "7fe280609eb1953233d9807be150848483ed0ae4290a1f199a4ca99fab686cec",
+        "https://data.binance.vision/data/futures/um/daily/klines/BTCUSDT/15m/BTCUSDT-15m-2026-12-15.zip": "690aeba021a568646f7ac9ac6c8492a0d0345e81276dfaaf2d79d505b08a2146",
+        "https://data.binance.vision/data/futures/um/daily/metrics/BTCUSDT/BTCUSDT-metrics-2026-12-15.zip": "277b827b9b5b35ea3c37965b58cafb7f61cec43c759a2eb5dfc2f4acac5df042",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/BTCUSDT/BTCUSDT-bookDepth-2026-12-15.zip": "17c00ac7b74c20316b8123e69f0ba99277f90a3480008e093e5808e05cddb864",
+        "https://data.binance.vision/data/futures/um/daily/klines/BTCUSDT/15m/BTCUSDT-15m-2026-12-16.zip": "4b0d8d9310d2322f91260f5a9e8ced88775f590f1d7969a55f031959ac3fe30a",
+        "https://data.binance.vision/data/futures/um/daily/metrics/BTCUSDT/BTCUSDT-metrics-2026-12-16.zip": "8e0fa836a3189834680c5a692082a03fb36b3960765865b52d5beb3b0daacef1",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/BTCUSDT/BTCUSDT-bookDepth-2026-12-16.zip": "12cd29183e5d5af5d7c2592232e9f202e06945b51bc579167cc5a546ecc54665",
+        "https://data.binance.vision/data/futures/um/daily/klines/BTCUSDT/15m/BTCUSDT-15m-2026-12-17.zip": "a859a86fe3de267c8a11c4ac5487c83c90d2ce0a0904d8a41c3c672290f3929f",
+        "https://data.binance.vision/data/futures/um/daily/metrics/BTCUSDT/BTCUSDT-metrics-2026-12-17.zip": "e600508f5a636c37280aaf82f10ad2fb27abe5b20c9be5538599c6a57a7bdd0e",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/BTCUSDT/BTCUSDT-bookDepth-2026-12-17.zip": "20d32fb8ec09d8b0e8966efcd5c7d81485f95a9d1bf8175b2085321cd29f73c5",
+        "https://data.binance.vision/data/futures/um/daily/klines/BTCUSDT/15m/BTCUSDT-15m-2026-12-18.zip": "0748f3fc2e0ed59403c2c2b02c7c8a060a236401d6574c2b700654127efd2dda",
+        "https://data.binance.vision/data/futures/um/daily/metrics/BTCUSDT/BTCUSDT-metrics-2026-12-18.zip": "4ca825ab5c08b76e1cc56afda44f428df5225e561b14d7533fd86369edfa7800",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/BTCUSDT/BTCUSDT-bookDepth-2026-12-18.zip": "cb1ce85f07f7950b5d95b1e3bde94b67614ecdaf2cc3c2d9f1441d5a51849e50",
+        "https://data.binance.vision/data/futures/um/daily/klines/BTCUSDT/15m/BTCUSDT-15m-2026-12-19.zip": "25a81965026706718d41fda6120168d587225623e6eca35aeca07b7f1d2010a1",
+        "https://data.binance.vision/data/futures/um/daily/metrics/BTCUSDT/BTCUSDT-metrics-2026-12-19.zip": "89ab5d3129284e5b73c184f0138afe7e2f06e791fd25a40365f9e4db7d4b23ee",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/BTCUSDT/BTCUSDT-bookDepth-2026-12-19.zip": "86dd6da0353cd377ec88571fa5ffd16427a293a2c76019f13516bbdb6f40d2fb",
+        "https://data.binance.vision/data/futures/um/daily/klines/BTCUSDT/15m/BTCUSDT-15m-2026-12-20.zip": "4dea4089f82132ff6a37526e5f36c32cbea3d58c0329a28c6db401a4fcfdb038",
+        "https://data.binance.vision/data/futures/um/daily/metrics/BTCUSDT/BTCUSDT-metrics-2026-12-20.zip": "6ad499ea1d7196a71c7ab50cbde9e101e6dad706271fc12b39c14708fce20e38",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/BTCUSDT/BTCUSDT-bookDepth-2026-12-20.zip": "ac7b8ee00f10875d15bce0f5ae020283ee7c46c1fa8680b40122ccded129018a"
+      },
+      "liquidation_probe": {},
+      "rule": "Binance USD-M als externes Signal. Letztes gemeinsames −1/+1-%-Band vor Einstieg (Bid/Ask nach Vorzeichen, höchstens 90 s alt, beide Seiten aktiv), Anteil der Taker-Käufe in der abgeschlossenen Viertelstunde, OI-Änderung von −20 bis −5 Minuten. Lücken bleiben offen."
+    },
+    "ETH": {
+      "coverage": {
+        "bid_share": 2304,
+        "buy_share": 2304,
+        "oi_change": 2304
+      },
+      "expected": 2304,
+      "errors": {
+        "https://data.binance.vision/data/futures/um/daily/liquidationSnapshot/ETHUSDT/ETHUSDT-liquidationSnapshot-2026-12-20.zip": "HTTPError HTTP Error 404: Not Found"
+      },
+      "files": {
+        "https://data.binance.vision/data/futures/um/daily/klines/ETHUSDT/15m/ETHUSDT-15m-2026-11-26.zip": "4367a41fc086fb083d137030a7b19b8d13298d881479f8f572db27f02bca10c0",
+        "https://data.binance.vision/data/futures/um/daily/metrics/ETHUSDT/ETHUSDT-metrics-2026-11-26.zip": "53db25dd5325bc88fb36a52594aca38fb7e40e468aa5ce9b9da2a74dd04279ab",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/ETHUSDT/ETHUSDT-bookDepth-2026-11-26.zip": "6d9b44c00eed81684dc8d41a9274ae07315b1724fa9a314e50079ce1dca8181b",
+        "https://data.binance.vision/data/futures/um/daily/klines/ETHUSDT/15m/ETHUSDT-15m-2026-11-27.zip": "b4b31e9998455c235ceb34b7a8c503c656cc38e68d0fc527b7b7a906703f5061",
+        "https://data.binance.vision/data/futures/um/daily/metrics/ETHUSDT/ETHUSDT-metrics-2026-11-27.zip": "c374fbc9b5c5121e4325526fb28c11697a797e298a8f81edf7baa3bbdd0db4e6",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/ETHUSDT/ETHUSDT-bookDepth-2026-11-27.zip": "46f6f569ee17bb145feab572f11e3d59a20d30e35e16e8456a49d8dfb39e653c",
+        "https://data.binance.vision/data/futures/um/daily/klines/ETHUSDT/15m/ETHUSDT-15m-2026-11-28.zip": "0c2e7c2ce7eeb2b967e0ace1897a337a1ffb297c5b3241d62a334220dbd06277",
+        "https://data.binance.vision/data/futures/um/daily/metrics/ETHUSDT/ETHUSDT-metrics-2026-11-28.zip": "d33c9fa456273bbf33e201a891443e0c0622eab7132b5aedb2cc7288091344cd",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/ETHUSDT/ETHUSDT-bookDepth-2026-11-28.zip": "68aed93c5a7f1da8ee9bf0992d38154c0f60d841988235ca4f77bcf75d8a86f7",
+        "https://data.binance.vision/data/futures/um/daily/klines/ETHUSDT/15m/ETHUSDT-15m-2026-11-29.zip": "e7be0cb440529703a4355bea08096b3f336d26f3f5ab938b5e972370bcbe2553",
+        "https://data.binance.vision/data/futures/um/daily/metrics/ETHUSDT/ETHUSDT-metrics-2026-11-29.zip": "fd5a55f7d67ca7e58ac15190fb938695ebce5b449ef8106915bc04f6424b59b6",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/ETHUSDT/ETHUSDT-bookDepth-2026-11-29.zip": "991a5da3ef9969896f808ef29cb03dddaf3aee9a9d96f638036df7db06dd34e0",
+        "https://data.binance.vision/data/futures/um/daily/klines/ETHUSDT/15m/ETHUSDT-15m-2026-11-30.zip": "1d579cb4d2a198a3f75a849b11961a8c3083819e816ed4d06f3a9cada2ee1d63",
+        "https://data.binance.vision/data/futures/um/daily/metrics/ETHUSDT/ETHUSDT-metrics-2026-11-30.zip": "812038d7d27e2baed11fdee2cbec8d2b852b6cfac5985eb1cb0b084df106db72",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/ETHUSDT/ETHUSDT-bookDepth-2026-11-30.zip": "b077221ba36a97ac7847ee44ca801a7d13cb1b61c7ba81b4ecf930bf77883f6f",
+        "https://data.binance.vision/data/futures/um/daily/klines/ETHUSDT/15m/ETHUSDT-15m-2026-12-01.zip": "d05fb33a6a21e69a6b7395d80e0d6f7ab5725e7172b84dcc2b7264e7d099ea11",
+        "https://data.binance.vision/data/futures/um/daily/metrics/ETHUSDT/ETHUSDT-metrics-2026-12-01.zip": "417aab094bca1fbb2ac447dc71240058fe565bef8df25c27aff40f1f68c8bf12",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/ETHUSDT/ETHUSDT-bookDepth-2026-12-01.zip": "51f83e7bc24a618a988ce968ccc4f6711c495d1d583f3d83dac9f483b36ad48a",
+        "https://data.binance.vision/data/futures/um/daily/klines/ETHUSDT/15m/ETHUSDT-15m-2026-12-02.zip": "f2c206c6d44df8811020ce755d781fb3273ab4752a48810a010c300006b140dd",
+        "https://data.binance.vision/data/futures/um/daily/metrics/ETHUSDT/ETHUSDT-metrics-2026-12-02.zip": "3702e8d2c2f139cef8f50295313a29d83d89622513311f650210cfb12d9aced1",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/ETHUSDT/ETHUSDT-bookDepth-2026-12-02.zip": "09f27c372878af14ee4831e0558bb471f69e680123561f220390d72bdb0cd4ea",
+        "https://data.binance.vision/data/futures/um/daily/klines/ETHUSDT/15m/ETHUSDT-15m-2026-12-03.zip": "978aa8b554f15afc1773acfb5f59d74567d0b7568ded20ea3fc983cde386bb2d",
+        "https://data.binance.vision/data/futures/um/daily/metrics/ETHUSDT/ETHUSDT-metrics-2026-12-03.zip": "415278741e9fff6e166a89fadfee3e7926884f8a5a7be9b762a27b436e8f6c3c",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/ETHUSDT/ETHUSDT-bookDepth-2026-12-03.zip": "6c2d7dac5ddb619bb0513650aa9913171839ab85ce1c93230f49b3c063ce57d5",
+        "https://data.binance.vision/data/futures/um/daily/klines/ETHUSDT/15m/ETHUSDT-15m-2026-12-04.zip": "5add5f416ef61924679e7845c508bf73a5141469798c4b645e6ffb77aa3deb91",
+        "https://data.binance.vision/data/futures/um/daily/metrics/ETHUSDT/ETHUSDT-metrics-2026-12-04.zip": "64574ec3d316d6b8a4e8076d1664ebef29fce3a3641bc37493f85780e5dc1a97",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/ETHUSDT/ETHUSDT-bookDepth-2026-12-04.zip": "447710a8621bcd0fee1f879c53be9241cec81b133a57195bdb0faec71a4f5cb0",
+        "https://data.binance.vision/data/futures/um/daily/klines/ETHUSDT/15m/ETHUSDT-15m-2026-12-05.zip": "961056483a5d489add4fe1dc6f28ab6c52f49c196df50ef6eb5d864ab077d251",
+        "https://data.binance.vision/data/futures/um/daily/metrics/ETHUSDT/ETHUSDT-metrics-2026-12-05.zip": "f602e5cd9c7bad102ac15b01a9f0b030702cd0fe670191ff08ac89089f1922a2",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/ETHUSDT/ETHUSDT-bookDepth-2026-12-05.zip": "57c29f3f45e88fd45b2a86153dd35b8ebb87e236bae0d372ee89e51ed52d68c8",
+        "https://data.binance.vision/data/futures/um/daily/klines/ETHUSDT/15m/ETHUSDT-15m-2026-12-06.zip": "f5768f25e18c735a389f91b11be776748ea89ca61f54ba117604aea9ccd75c8c",
+        "https://data.binance.vision/data/futures/um/daily/metrics/ETHUSDT/ETHUSDT-metrics-2026-12-06.zip": "8cc033d67c9367ade992fd8895faa1d839a7726d03745af679d59a19c9bafa20",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/ETHUSDT/ETHUSDT-bookDepth-2026-12-06.zip": "80c6dddb2db41560483d7edd7d35f046d71087091158fec04b494498870c8ff6",
+        "https://data.binance.vision/data/futures/um/daily/klines/ETHUSDT/15m/ETHUSDT-15m-2026-12-07.zip": "592f34d06f5788e2691d8955f3adcc91081be7a273d7aa75026e29cdbae1d465",
+        "https://data.binance.vision/data/futures/um/daily/metrics/ETHUSDT/ETHUSDT-metrics-2026-12-07.zip": "00240a627b04ea9b550d630c89bfb670423def799c7bb19685bf0ff1924344ac",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/ETHUSDT/ETHUSDT-bookDepth-2026-12-07.zip": "490c4e079fcf391e7441676e20cf80593b0d98efcf3dbd0221fbd89c94bb3841",
+        "https://data.binance.vision/data/futures/um/daily/klines/ETHUSDT/15m/ETHUSDT-15m-2026-12-08.zip": "aa42987eec49bbf198fdafa1ca751a8952fd94e9a3451c619b9b8091f98d17fc",
+        "https://data.binance.vision/data/futures/um/daily/metrics/ETHUSDT/ETHUSDT-metrics-2026-12-08.zip": "16549f34979a9343544cfbbebd1758dc9b64980cbc5fa7c7fabd45eb086e48c6",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/ETHUSDT/ETHUSDT-bookDepth-2026-12-08.zip": "bf656fac8aa4e59a68ed265984ec5eccc540569844a110e235d5f77e735bf6d4",
+        "https://data.binance.vision/data/futures/um/daily/klines/ETHUSDT/15m/ETHUSDT-15m-2026-12-09.zip": "0f55e1b9fbbfb4a156aefdb776598db20f4445a7dc7a8850bc06d728a10c51b3",
+        "https://data.binance.vision/data/futures/um/daily/metrics/ETHUSDT/ETHUSDT-metrics-2026-12-09.zip": "0aedc5ba039b8b70c963fa95c9327bc4556f6a48865b14fc3d1d7f6c8f0e7170",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/ETHUSDT/ETHUSDT-bookDepth-2026-12-09.zip": "380596f2f360794468847e010f67c3f32a32f248315a58ddcc3c78ea2d77f897",
+        "https://data.binance.vision/data/futures/um/daily/klines/ETHUSDT/15m/ETHUSDT-15m-2026-12-10.zip": "8de249edb78e101637cff9cd09d1318cf134b842feae7a788e508c2a98089838",
+        "https://data.binance.vision/data/futures/um/daily/metrics/ETHUSDT/ETHUSDT-metrics-2026-12-10.zip": "473428b5a68f8fc7965b50c80caaed58656deeafc6709721c472a7d6ed7ac608",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/ETHUSDT/ETHUSDT-bookDepth-2026-12-10.zip": "664e42365a8f2641a14dddc23bc87cd31268f3d0ad44b1d4562e70b94c3adaa5",
+        "https://data.binance.vision/data/futures/um/daily/klines/ETHUSDT/15m/ETHUSDT-15m-2026-12-11.zip": "c203bcd334f430ca2d582264bf8e09cb6b5b570828067f5223e75d90d16b21c9",
+        "https://data.binance.vision/data/futures/um/daily/metrics/ETHUSDT/ETHUSDT-metrics-2026-12-11.zip": "fb43b9355242c6dc0b4d75e4094903f195fafc83438d10db80d7a73e4ed82dfd",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/ETHUSDT/ETHUSDT-bookDepth-2026-12-11.zip": "a51e5272c79196692e86842c2b982ec7090d63c8c4078e9de29db65fe8925001",
+        "https://data.binance.vision/data/futures/um/daily/klines/ETHUSDT/15m/ETHUSDT-15m-2026-12-12.zip": "240909070ac3a143396cadec054649f4b8874af1f1ca569b7088a7ba05878b9c",
+        "https://data.binance.vision/data/futures/um/daily/metrics/ETHUSDT/ETHUSDT-metrics-2026-12-12.zip": "5e405cc601e9dc767fded0c0f784f67156d883beaaff5e44198e5458b74e2d64",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/ETHUSDT/ETHUSDT-bookDepth-2026-12-12.zip": "2428d234d48a691ac495eb477db893996318a6700f508532ad4ed8b993b81367",
+        "https://data.binance.vision/data/futures/um/daily/klines/ETHUSDT/15m/ETHUSDT-15m-2026-12-13.zip": "147fccb5bdb5588f4228801f59a5ff8e7a30255ad63e53ec19d6de9775aad73e",
+        "https://data.binance.vision/data/futures/um/daily/metrics/ETHUSDT/ETHUSDT-metrics-2026-12-13.zip": "e31ff64abfab1f45684c6e1940ab98fa8fa80774368ad09a1e99a93190beed49",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/ETHUSDT/ETHUSDT-bookDepth-2026-12-13.zip": "406180799bd3018ecaef66643a7039f3abe7fdabff4dd2c64cbf880626dd1085",
+        "https://data.binance.vision/data/futures/um/daily/klines/ETHUSDT/15m/ETHUSDT-15m-2026-12-14.zip": "a3e21bc9c28e8fb0210d76d40ae7c60eaec1372b7068f8bdbd31fea58055f282",
+        "https://data.binance.vision/data/futures/um/daily/metrics/ETHUSDT/ETHUSDT-metrics-2026-12-14.zip": "c61e159844a1138b0ea8805466c5723da1edd96506f6646cffe4cd3905f3b580",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/ETHUSDT/ETHUSDT-bookDepth-2026-12-14.zip": "d7a67f05acfed60649c6e5dea35b29b51b44bc3c0f2c68ed3668ac3b45925c8c",
+        "https://data.binance.vision/data/futures/um/daily/klines/ETHUSDT/15m/ETHUSDT-15m-2026-12-15.zip": "0102c7debb10055a250feb31027fe2db4c90c32eee55af436bce1a8f6a457574",
+        "https://data.binance.vision/data/futures/um/daily/metrics/ETHUSDT/ETHUSDT-metrics-2026-12-15.zip": "c425caca92b06b9179f2b9889323eeb19d2013b7cbc94fe6b53376c9e3706e09",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/ETHUSDT/ETHUSDT-bookDepth-2026-12-15.zip": "728a557f12da479769d20df95b8d13fb4fac71cdbb98430ac821bf018e9122bf",
+        "https://data.binance.vision/data/futures/um/daily/klines/ETHUSDT/15m/ETHUSDT-15m-2026-12-16.zip": "f15134f9828d2e40b53a937dc5271f1be237a2589947800e89baaf7a24f4dc42",
+        "https://data.binance.vision/data/futures/um/daily/metrics/ETHUSDT/ETHUSDT-metrics-2026-12-16.zip": "e08e16ace857d5b980f416efb187ed8333e718a6c88dccbb72324910dc6b7fe2",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/ETHUSDT/ETHUSDT-bookDepth-2026-12-16.zip": "293cf0447f1113580c68c55d9bab0930041f80bf048d6ac4d7d14c833d1d7b42",
+        "https://data.binance.vision/data/futures/um/daily/klines/ETHUSDT/15m/ETHUSDT-15m-2026-12-17.zip": "e95d940cef195838cae3a6ced3902c3315f7e10292eeb811062dd712ba6499ea",
+        "https://data.binance.vision/data/futures/um/daily/metrics/ETHUSDT/ETHUSDT-metrics-2026-12-17.zip": "e3e6c43b44ac26aab244a9aef3404790c10ea7a69d0828380668509ee08541bf",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/ETHUSDT/ETHUSDT-bookDepth-2026-12-17.zip": "6e0093ff976f46f2879123c1c1a4db8587b6ddeb93721c53eedbccced5482a8c",
+        "https://data.binance.vision/data/futures/um/daily/klines/ETHUSDT/15m/ETHUSDT-15m-2026-12-18.zip": "2cc00bed602c3dd53ed08198cd3bda32208d8e8683c31a34a6ca67f37e306022",
+        "https://data.binance.vision/data/futures/um/daily/metrics/ETHUSDT/ETHUSDT-metrics-2026-12-18.zip": "c975b82a60c994783e6e29a7a79703b66fe7da9126d3bab65774195e601b9ddb",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/ETHUSDT/ETHUSDT-bookDepth-2026-12-18.zip": "c8e87074cc682a2e911f8faeb631ede5e00d944aac1b0300e4c26e91de8ae540",
+        "https://data.binance.vision/data/futures/um/daily/klines/ETHUSDT/15m/ETHUSDT-15m-2026-12-19.zip": "9b732b7d8922a6c6bf12d8477c8ab546bfeb8c7910b490eda4013315a67d047b",
+        "https://data.binance.vision/data/futures/um/daily/metrics/ETHUSDT/ETHUSDT-metrics-2026-12-19.zip": "8e08725524dc373d4a44440a536582ae4189b8cf30d62a564acdf3d7b8ef3263",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/ETHUSDT/ETHUSDT-bookDepth-2026-12-19.zip": "40aeda35e810de1ea2f5a154cd8b558e9c3caf9a9900d754da3b6450ebaf117c",
+        "https://data.binance.vision/data/futures/um/daily/klines/ETHUSDT/15m/ETHUSDT-15m-2026-12-20.zip": "654e55eb004818397596fe17c5804c2bb695e28e623d186b4783e02942cc6bd1",
+        "https://data.binance.vision/data/futures/um/daily/metrics/ETHUSDT/ETHUSDT-metrics-2026-12-20.zip": "987b57cbf13d1bc0d8f28ac1b0afa728057ac8f976e74a6941496b6798fcf41b",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/ETHUSDT/ETHUSDT-bookDepth-2026-12-20.zip": "d8029c2bb609c755e42d5d122db3b0b151161c48f70eb99462008bfff0cb8c8c"
+      },
+      "liquidation_probe": {},
+      "rule": "Binance USD-M als externes Signal. Letztes gemeinsames −1/+1-%-Band vor Einstieg (Bid/Ask nach Vorzeichen, höchstens 90 s alt, beide Seiten aktiv), Anteil der Taker-Käufe in der abgeschlossenen Viertelstunde, OI-Änderung von −20 bis −5 Minuten. Lücken bleiben offen."
+    },
+    "SOL": {
+      "coverage": {
+        "bid_share": 2304,
+        "buy_share": 2304,
+        "oi_change": 2304
+      },
+      "expected": 2304,
+      "errors": {
+        "https://data.binance.vision/data/futures/um/daily/liquidationSnapshot/SOLUSDT/SOLUSDT-liquidationSnapshot-2026-12-20.zip": "HTTPError HTTP Error 404: Not Found"
+      },
+      "files": {
+        "https://data.binance.vision/data/futures/um/daily/klines/SOLUSDT/15m/SOLUSDT-15m-2026-11-26.zip": "a4fce9f44265f1cb166a5633fa3edc13dd2b11b521e21c3d4707558ef9feeb5b",
+        "https://data.binance.vision/data/futures/um/daily/metrics/SOLUSDT/SOLUSDT-metrics-2026-11-26.zip": "ff913d439f9089610c8a93ea69386d2c568f3e9bc92cc01a8cc028f0de29d26d",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/SOLUSDT/SOLUSDT-bookDepth-2026-11-26.zip": "d0e9cc01fd7973677323bec4d92976a925d6694f8f2618267632d3e8a2a3fd7e",
+        "https://data.binance.vision/data/futures/um/daily/klines/SOLUSDT/15m/SOLUSDT-15m-2026-11-27.zip": "cc89d2f5d7d6e636f34aec09044d15c815830b3d30247f3992455eff44defb17",
+        "https://data.binance.vision/data/futures/um/daily/metrics/SOLUSDT/SOLUSDT-metrics-2026-11-27.zip": "0ecbe7a573de338e56fd06166ec76493ce5a574b14b18d28a086898dec23c6dd",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/SOLUSDT/SOLUSDT-bookDepth-2026-11-27.zip": "21b96a753508689ce14f72f2984a7a6a5543e5f417d5bcdb8b79c64113442108",
+        "https://data.binance.vision/data/futures/um/daily/klines/SOLUSDT/15m/SOLUSDT-15m-2026-11-28.zip": "e74ec5a8bd4b62de24562c4e5e0111ef8f2dacc51f7ca6aaf02966b2b8bde110",
+        "https://data.binance.vision/data/futures/um/daily/metrics/SOLUSDT/SOLUSDT-metrics-2026-11-28.zip": "c214c20169fb5151e6c6c87d20ec0800911eff3a215972052ab45fdbb55b84ff",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/SOLUSDT/SOLUSDT-bookDepth-2026-11-28.zip": "ededda19fe17a0416aa5d1541fbe5b88ee8bb643ac7ad69fa080b7665a4f628c",
+        "https://data.binance.vision/data/futures/um/daily/klines/SOLUSDT/15m/SOLUSDT-15m-2026-11-29.zip": "1fd580ff39b48697b68564f07cf4edea45855ab82cfe0db9f89a150b995f9a20",
+        "https://data.binance.vision/data/futures/um/daily/metrics/SOLUSDT/SOLUSDT-metrics-2026-11-29.zip": "05ffc04981b0b574a32c03be19663d1d20560394eb05de78fbb4037c4a38ddde",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/SOLUSDT/SOLUSDT-bookDepth-2026-11-29.zip": "23aaf0e934823a9a462c774e078a01126967c70ea20bb530de9dfe30b1b0b564",
+        "https://data.binance.vision/data/futures/um/daily/klines/SOLUSDT/15m/SOLUSDT-15m-2026-11-30.zip": "d88aab9ed19f5af43e5b2662e3306ec62540545d3cfb203be1f253d686b02327",
+        "https://data.binance.vision/data/futures/um/daily/metrics/SOLUSDT/SOLUSDT-metrics-2026-11-30.zip": "8a2f56739e08788cf84c086cda96e4bf1058af4a3c99a61191e943412bc9184c",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/SOLUSDT/SOLUSDT-bookDepth-2026-11-30.zip": "f8b3303506fe3fbcc6c60a7a9890459ef0d5cd34a288c0cee7012418acc0803c",
+        "https://data.binance.vision/data/futures/um/daily/klines/SOLUSDT/15m/SOLUSDT-15m-2026-12-01.zip": "433ed98b1e1a273ec6eaa94b6946b996353d4b846b8f96ca6b7607a077ba8f4e",
+        "https://data.binance.vision/data/futures/um/daily/metrics/SOLUSDT/SOLUSDT-metrics-2026-12-01.zip": "ea2c82d1ef21e3505aa0ff3c6877407f24157b869cd86089e0c9279c322a7866",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/SOLUSDT/SOLUSDT-bookDepth-2026-12-01.zip": "0e3376edb056fe9cbf2d9360e1fe61d32573cd74390798f66c64a683d2d1d1b8",
+        "https://data.binance.vision/data/futures/um/daily/klines/SOLUSDT/15m/SOLUSDT-15m-2026-12-02.zip": "3511219991503de9e4981d1abf2e9131d518d65ddcd541f09fcc6c5f947526d1",
+        "https://data.binance.vision/data/futures/um/daily/metrics/SOLUSDT/SOLUSDT-metrics-2026-12-02.zip": "0b3acffcc19048a6c6120aaa80124cc00de0de849a80bab3fc3dae73f66e6f21",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/SOLUSDT/SOLUSDT-bookDepth-2026-12-02.zip": "aad80beb5a92bc561d3cbe9b1c23f5dfd9a4fb48efd2581fa535434ddec71f96",
+        "https://data.binance.vision/data/futures/um/daily/klines/SOLUSDT/15m/SOLUSDT-15m-2026-12-03.zip": "83b7bc2b8868dcef11fa2bf37cdf771668aa3560925cf80eb3b495c7ce82620a",
+        "https://data.binance.vision/data/futures/um/daily/metrics/SOLUSDT/SOLUSDT-metrics-2026-12-03.zip": "b629ae1b9023b9c627eb34f279ca53b49fc4120a636b7295575b048a338bc373",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/SOLUSDT/SOLUSDT-bookDepth-2026-12-03.zip": "ba89ef6ab42778bd302e203669b39e451648413720afc5093d2b76b802ea3c71",
+        "https://data.binance.vision/data/futures/um/daily/klines/SOLUSDT/15m/SOLUSDT-15m-2026-12-04.zip": "e97e7be0b1a5cdc288013b6c54d93baa074fc32068015991f46b389dec70ede3",
+        "https://data.binance.vision/data/futures/um/daily/metrics/SOLUSDT/SOLUSDT-metrics-2026-12-04.zip": "a5e89084e6e302de1eba62fd698b66296545c9032422360194f74173c103aace",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/SOLUSDT/SOLUSDT-bookDepth-2026-12-04.zip": "b62609d50131f59366c1d718ae06312b1e5f04cb2fb65f5b6c28f850fe3d5570",
+        "https://data.binance.vision/data/futures/um/daily/klines/SOLUSDT/15m/SOLUSDT-15m-2026-12-05.zip": "b439063dc28470312e082cbc86ec50ee93f11146211cc801c467ff52f224e8a9",
+        "https://data.binance.vision/data/futures/um/daily/metrics/SOLUSDT/SOLUSDT-metrics-2026-12-05.zip": "4c0d0fa36e64675606017e3f966b13dfe817df3077e22d15aad322214b4a4b7d",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/SOLUSDT/SOLUSDT-bookDepth-2026-12-05.zip": "1ff452bffc069fe76fb2be586578178e619d2d456b419b7f022065fe939a884f",
+        "https://data.binance.vision/data/futures/um/daily/klines/SOLUSDT/15m/SOLUSDT-15m-2026-12-06.zip": "461dcce4b22e24c751280741a84643af086d0d57159bf6e2a4157e31b28e67bf",
+        "https://data.binance.vision/data/futures/um/daily/metrics/SOLUSDT/SOLUSDT-metrics-2026-12-06.zip": "5b6ee97a392af7954ac22d941cf138178dd680741922454e8e30f32b0e6f53ec",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/SOLUSDT/SOLUSDT-bookDepth-2026-12-06.zip": "0d9ff97d07389bac58c35cb754934c35751f982dea27c709d7826fc957b54d49",
+        "https://data.binance.vision/data/futures/um/daily/klines/SOLUSDT/15m/SOLUSDT-15m-2026-12-07.zip": "b576286a02a1002c5371aa4c094d620c956a1ab86de21e1cc7dd906cff238ba0",
+        "https://data.binance.vision/data/futures/um/daily/metrics/SOLUSDT/SOLUSDT-metrics-2026-12-07.zip": "7dcea8ec38eae84415a45d6ed9277e0110e0d1b2ac44588673799a6ae764757e",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/SOLUSDT/SOLUSDT-bookDepth-2026-12-07.zip": "f83a80d3cdb0b4f7bfe3f40ed4bc985da6664e2854adc7c4a7539296a6e45cbe",
+        "https://data.binance.vision/data/futures/um/daily/klines/SOLUSDT/15m/SOLUSDT-15m-2026-12-08.zip": "d891f961308ecde3252105a5089334c292fd7cd913867b6bdf3afe30c9034c5b",
+        "https://data.binance.vision/data/futures/um/daily/metrics/SOLUSDT/SOLUSDT-metrics-2026-12-08.zip": "fe4ea48b534cccb354f9a40e96f76b93dcf73b2111218db19266b4e17184048f",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/SOLUSDT/SOLUSDT-bookDepth-2026-12-08.zip": "c592d6df0ef7d798ffa53bf58e7d42067f358eb7c2c03b9607ca33d2e2f8a5ea",
+        "https://data.binance.vision/data/futures/um/daily/klines/SOLUSDT/15m/SOLUSDT-15m-2026-12-09.zip": "a49aef743b6fde3996e4fe1f815d362645d8bffdd5b077b65b9cf5e4029aaf96",
+        "https://data.binance.vision/data/futures/um/daily/metrics/SOLUSDT/SOLUSDT-metrics-2026-12-09.zip": "c186e777430ab497b952a3104f742e310f2e13b4613040c487ffab5d087a3e2d",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/SOLUSDT/SOLUSDT-bookDepth-2026-12-09.zip": "cf19deb22509bd350a0f43796ea54900f934d82a974e6ad1dbe06fe1ae39abfe",
+        "https://data.binance.vision/data/futures/um/daily/klines/SOLUSDT/15m/SOLUSDT-15m-2026-12-10.zip": "921f4fc4fa241dfdc5bc22092c673a2b9e08da57be4dab292ee634e332794d46",
+        "https://data.binance.vision/data/futures/um/daily/metrics/SOLUSDT/SOLUSDT-metrics-2026-12-10.zip": "f1aed5383917e1e92891141a25abe7c10cdfb79093c9e80fbc945f2aa7e2bd47",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/SOLUSDT/SOLUSDT-bookDepth-2026-12-10.zip": "7ee40db8534e524541d3b0856e030d0798683dcff37a7eb0dc8e219663f8ea88",
+        "https://data.binance.vision/data/futures/um/daily/klines/SOLUSDT/15m/SOLUSDT-15m-2026-12-11.zip": "60a1a78cf1568789a6cf498181d03b97f3896357ae7b60c3b2fecb451f97864f",
+        "https://data.binance.vision/data/futures/um/daily/metrics/SOLUSDT/SOLUSDT-metrics-2026-12-11.zip": "444d8f685943cb8da8643e0142da88b4e6600b21ae7cf01750a9393d2a33847d",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/SOLUSDT/SOLUSDT-bookDepth-2026-12-11.zip": "8d2223ccbf3e9c4df1e59dfd767aaf2bc8206be8b5c6dbaaf03dfc00296e3d31",
+        "https://data.binance.vision/data/futures/um/daily/klines/SOLUSDT/15m/SOLUSDT-15m-2026-12-12.zip": "11f85e29d4f03a0ed2c6bd8799c7b0e8ed8e3878a9f37b6c0769ed4ed47e1afd",
+        "https://data.binance.vision/data/futures/um/daily/metrics/SOLUSDT/SOLUSDT-metrics-2026-12-12.zip": "1801f1eb169e0b635e38bf9b97a53e6e2ca9dcc459814ea9da02219ec7c03d92",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/SOLUSDT/SOLUSDT-bookDepth-2026-12-12.zip": "502bb122b5b2d773a1b70b0101c1f3db4b0e52f711a8d371d5eaccd390de43ed",
+        "https://data.binance.vision/data/futures/um/daily/klines/SOLUSDT/15m/SOLUSDT-15m-2026-12-13.zip": "f032f62732b9632894d6de4b783a9b02df42250471f79cc91d02b779b717be7e",
+        "https://data.binance.vision/data/futures/um/daily/metrics/SOLUSDT/SOLUSDT-metrics-2026-12-13.zip": "400008c7cbce4dc9a32487955a3dac479ef40df1fc9a81061011e102248b5eab",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/SOLUSDT/SOLUSDT-bookDepth-2026-12-13.zip": "1f7dc4c6a9ce5f1785ac3e56adfff8b2a3ba17c4b9e1efa8a00475a8b61a29ec",
+        "https://data.binance.vision/data/futures/um/daily/klines/SOLUSDT/15m/SOLUSDT-15m-2026-12-14.zip": "cd8865a24db6e74ed208d3c11a4c24a435125a5eb86aeaac47d454114d2698c3",
+        "https://data.binance.vision/data/futures/um/daily/metrics/SOLUSDT/SOLUSDT-metrics-2026-12-14.zip": "70c979d2a792ce2db4b13d2e1072d6339b956bd7a0e46b0663a21f2e23991bf8",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/SOLUSDT/SOLUSDT-bookDepth-2026-12-14.zip": "db21d98b01943781d75906f11a59e7bf4ec0d56a8843d1ab0f9b55cd5ea1c72c",
+        "https://data.binance.vision/data/futures/um/daily/klines/SOLUSDT/15m/SOLUSDT-15m-2026-12-15.zip": "fe4778f3505fc04321652691fc321a8574bd96b98569da4f8557b4a3caf4f2fa",
+        "https://data.binance.vision/data/futures/um/daily/metrics/SOLUSDT/SOLUSDT-metrics-2026-12-15.zip": "6a68626e46ee660ca92406de900bb92cb77df69938929f24a889f465a4e817a3",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/SOLUSDT/SOLUSDT-bookDepth-2026-12-15.zip": "8f6d1d12e5e8c4279cbe44dbf457bfe5cb86e985ba861ef8b59298ea848a055e",
+        "https://data.binance.vision/data/futures/um/daily/klines/SOLUSDT/15m/SOLUSDT-15m-2026-12-16.zip": "00402c15e63b4de5f19d2034594a1c30310f2ec0b9f92af1464f04cd89810739",
+        "https://data.binance.vision/data/futures/um/daily/metrics/SOLUSDT/SOLUSDT-metrics-2026-12-16.zip": "c9061d2b55508ec9d34d54e080fdbbbf956d22f74dccfe2c7bbab1de850e15f4",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/SOLUSDT/SOLUSDT-bookDepth-2026-12-16.zip": "519f556406413106c9b46f36078c5a71fef79e0159a45846376e470e078529ce",
+        "https://data.binance.vision/data/futures/um/daily/klines/SOLUSDT/15m/SOLUSDT-15m-2026-12-17.zip": "4a6713535ce40139a84fa07907367af8d96572e837d1a9acc730016afa7f0672",
+        "https://data.binance.vision/data/futures/um/daily/metrics/SOLUSDT/SOLUSDT-metrics-2026-12-17.zip": "245187153c3986a7ba50a9f985debc692c17c27388f54df0463ef99eb45c82ef",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/SOLUSDT/SOLUSDT-bookDepth-2026-12-17.zip": "008f07e154692d8495238a9130c0ff262d2d67d2c71a12f576d38a5a7b1181cd",
+        "https://data.binance.vision/data/futures/um/daily/klines/SOLUSDT/15m/SOLUSDT-15m-2026-12-18.zip": "fa16f4fd38f8d022fd97c6aba9a131ec214adc0a20628d741d8b3fec63c09be9",
+        "https://data.binance.vision/data/futures/um/daily/metrics/SOLUSDT/SOLUSDT-metrics-2026-12-18.zip": "9a22832f98c904014623a4f3559bae7513bbec2dc6034a0fe863b49e632a3483",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/SOLUSDT/SOLUSDT-bookDepth-2026-12-18.zip": "f58b340f53ad9834e151d511a380f0debf30eeb5ed05dc62b72f6ef984d463e5",
+        "https://data.binance.vision/data/futures/um/daily/klines/SOLUSDT/15m/SOLUSDT-15m-2026-12-19.zip": "f697d14ae34cf858f71af8de76f84e8be7afebb1c29bb9d33d1d32a4b8d1437c",
+        "https://data.binance.vision/data/futures/um/daily/metrics/SOLUSDT/SOLUSDT-metrics-2026-12-19.zip": "a6c7c7c992e5381b522e896def18d50b9f0880d7865221a1c68ede349ffe3845",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/SOLUSDT/SOLUSDT-bookDepth-2026-12-19.zip": "653bd9bd2e72e90243fb0aa33a1dbf1153e21aa6cffedc84342bded52e213a75",
+        "https://data.binance.vision/data/futures/um/daily/klines/SOLUSDT/15m/SOLUSDT-15m-2026-12-20.zip": "a31eeb9ba236d7eee6c6156a02d029a06a079c34d0a3f2ee9da37179fe9d3c7b",
+        "https://data.binance.vision/data/futures/um/daily/metrics/SOLUSDT/SOLUSDT-metrics-2026-12-20.zip": "e916affea9a73510896393d028555590a56be8d64a9c46a9204423a10e8e0d25",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/SOLUSDT/SOLUSDT-bookDepth-2026-12-20.zip": "61a156bdbb6036396ed090e37cf3e3550a433385dcabe35c5003746a737deb9c"
+      },
+      "liquidation_probe": {},
+      "rule": "Binance USD-M als externes Signal. Letztes gemeinsames −1/+1-%-Band vor Einstieg (Bid/Ask nach Vorzeichen, höchstens 90 s alt, beide Seiten aktiv), Anteil der Taker-Käufe in der abgeschlossenen Viertelstunde, OI-Änderung von −20 bis −5 Minuten. Lücken bleiben offen."
+    }
+  }
+}
