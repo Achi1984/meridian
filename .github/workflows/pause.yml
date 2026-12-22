@@ -26,6 +26,8 @@ jobs:
           python scripts/pause/study.py
           diff scripts/pause/summary.csv summary.csv
           diff scripts/pause/sunday_summary.csv sunday_summary.csv
+          test "$(grep -c ,NQ,ok coverage.csv)" = 453
+          test "$(grep -c ,ES,ok coverage.csv)" = 261
       - uses: actions/upload-artifact@v4
         with:
           name: session-results

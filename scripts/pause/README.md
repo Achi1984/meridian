@@ -4,7 +4,7 @@
 
 ## Montag bis Donnerstag
 
-[Alle 120 Ergebniszeilen](summary.csv). Mittel pro Trade in Basispunkten des Kontraktwerts. NQ ab 24.06.2024, ES ab 23.06.2025, beide bis 08.10.2026. 454 bzw. 261 vollständige Ereignisse. Die frühen Abschnitte haben unterschiedliche Länge.
+[Alle 120 Ergebniszeilen](summary.csv). Mittel pro Trade in Basispunkten des Kontraktwerts. NQ ab 24.06.2024, ES ab 23.06.2025, beide bis 08.10.2026. 453 bzw. 261 vollständige Ereignisse. Am 06.10.2026 enthält die NQ-Quelle mindestens einen Kurs während der angenommenen Pause. Dieser Termin entfällt. Die frühen Abschnitte haben unterschiedliche Länge.
 
 | NQ Fortsetzung | n früh / 2026 | Netto früh / 2026 | Doppelt früh / 2026 | Doppelt ohne Top 3 früh / 2026 |
 |---|---:|---:|---:|---:|

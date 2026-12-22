@@ -3,6 +3,11 @@ from study import window,interest,signal,weekday,weekend,NY
 from datetime import datetime
 
 class Session(TestCase):
+    def test_middle_of_break(self):
+        bars={60*i:1 for i in [-1,*range(60,137)]}
+        bars[59*60]=1
+        self.assertEqual(window(bars,0),"no pause")
+
     def test_partial(self):
         bars={60*i:1 for i in [-1,*range(60,137)]}
         self.assertEqual(window(bars,0),'ok')
