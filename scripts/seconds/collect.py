@@ -1,5 +1,10 @@
 """Public Bybit linear L2, replay from daily snapshot through final target."""
-import csv, sys, struct, zlib, hashlib, urllib.request, orjson
+import csv, sys, struct, zlib, hashlib, urllib.request
+try:
+    import orjson as decoder
+except ImportError:
+    import json as decoder
+import json
 from datetime import datetime
 from zoneinfo import ZoneInfo
 from concurrent.futures import ThreadPoolExecutor
@@ -25,7 +30,7 @@ def replay(rows, coin, start):
     valid=False
     last=u=None
     for row in rows:
-        rec=orjson.loads(row)
+        rec=decoder.loads(row)
         t=rec['ts']
         d=rec['data']
         if d['s']!=coin:
@@ -75,5 +80,5 @@ if __name__=='__main__':
     jobs=[(r['day'],coin) for r in csv.DictReader(open('calendar.csv')) if r['day']>='2024' and r['score'] not in ('','0') for coin in ('BTCUSDT','ETHUSDT')]
     with ThreadPoolExecutor(3) as pool, open(f'books{i}.jsonl','wb') as out:
         for record in pool.map(fetch,jobs[i::4]):
-            out.write(orjson.dumps(record,option=orjson.OPT_NON_STR_KEYS)+b'\n')
+            out.write(json.dumps(record,separators=(",",":")).encode()+b'\n')
             out.flush()
