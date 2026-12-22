@@ -64,6 +64,27 @@ def evaluate(rows, start, end, calendar):
                 delta=f"{-removed if removed else 0:.6f}")
 
 
+def v12_rows(path, calendar):
+    if hashlib.sha256(path.read_bytes()).hexdigest() != '76d62fb865e4c5ff9de1d0d7c23202008551f890ab5f8a347849ed384eb37ae1':
+        raise ValueError("V12 ledger mismatch")
+    for rule, item in sorted(json.loads(path.read_text()).items()):
+        trades = item.get("trades", [])
+        if not trades:
+            continue
+        removed = []
+        for t in trades:
+            if not (t['signal_time'] <= t['entry_time'] <= t['exit_time'] and math.isfinite(t['net'])):
+                raise ValueError("Invalid V12 trade")
+            if blocked(t['entry_time'], calendar):
+                removed.append(t)
+        net = math.fsum(t['net'] for t in trades)
+        missed = math.fsum(t['net'] for t in removed)
+        yield dict(rule=rule, trades=len(trades), blocked=len(removed),
+                   blocked_utc_ms='|'.join(str(t['entry_time']) for t in removed),
+                   net=f"{net:.6f}", excluded_net=f"{missed:.6f}",
+                   filtered_net=f"{net-missed:.6f}", delta=f"{-missed if missed else 0:.6f}")
+
+
 def main(folder):
     with (HERE / "calendar.csv").open(newline="") as src:
         calendar = {r["day"] for r in csv.DictReader(src) if r["kind"] in {"CPI", "NFP"}}
@@ -75,6 +96,11 @@ def main(folder):
         writer = csv.DictWriter(dest, fieldnames=list(results[0]), lineterminator="\n")
         writer.writeheader()
         writer.writerows(results)
+    extra = list(v12_rows(folder / "v12.json", calendar))
+    with (HERE / "filter_v12.csv").open("w", newline="") as dest:
+        writer = csv.DictWriter(dest, fieldnames=list(extra[0]), lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(extra)
 
 
 if __name__ == "__main__":
