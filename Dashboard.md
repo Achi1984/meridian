@@ -2,7 +2,7 @@
 
 **Alle 14 Datenstände geprüft. Keine Alarmschwelle erreicht.**
 
-Abruf 22.12. 01:50 CET · Wiener Zeit · Beträge in USDT
+Abruf 22.12. 02:00 CET · Wiener Zeit · Beträge in USDT
 
 | Konto | Status | Daten bis | Equity | Netto | Abschlüsse | Offen | DD | Max. DD | DD seit |
 |---|---|---|---:|---:|---:|---|---:|---:|---|
@@ -16,10 +16,10 @@ Abruf 22.12. 01:50 CET · Wiener Zeit · Beträge in USDT
 | [ETC 240 min · V12.74](https://github.com/Achi1984/meridian/blob/v12-etc-240/state.json) | aktuell | 22.12. 01:45 CET | 1000.00 | +0.00 | 0 | – | 0.00 % | 0.00 % | 21.12. 12:45 CET |
 | [LTC 240 min · V12.74](https://github.com/Achi1984/meridian/blob/v12-ltc-240/state.json) | aktuell | 22.12. 01:45 CET | 1000.00 | +0.00 | 0 | – | 0.00 % | 0.00 % | 21.12. 12:45 CET |
 | [ENA 480 min · V12.85](https://github.com/Achi1984/meridian/blob/v12-ena-480/state.json) | aktuell | 22.12. 01:45 CET | 1000.00 | +0.00 | 0 | – | 0.00 % | 0.00 % | 21.12. 13:15 CET |
-| [LTC 480 min · V12.86](https://github.com/Achi1984/meridian/blob/v12-ltc-480/state.json) | aktuell | 22.12. 01:30 CET | 1000.00 | +0.00 | 0 | – | 0.00 % | 0.00 % | 21.12. 13:15 CET |
-| [ICP 480 min · V12.87](https://github.com/Achi1984/meridian/blob/v12-icp-480/state.json) | aktuell | 22.12. 01:30 CET | 1000.00 | +0.00 | 0 | – | 0.00 % | 0.00 % | 21.12. 13:15 CET |
-| [ETC 480 min · V12.87](https://github.com/Achi1984/meridian/blob/v12-etc-480/state.json) | aktuell | 22.12. 01:30 CET | 1000.00 | +0.00 | 0 | – | 0.00 % | 0.00 % | 21.12. 13:15 CET |
-| [ALGO 480 min · V12.91](https://github.com/Achi1984/meridian/blob/v12-algo-480/state.json) | aktuell | 22.12. 01:30 CET | 1000.00 | +0.00 | 0 | – | 0.00 % | 0.00 % | 21.12. 13:30 CET |
+| [LTC 480 min · V12.86](https://github.com/Achi1984/meridian/blob/v12-ltc-480/state.json) | aktuell | 22.12. 01:45 CET | 1000.00 | +0.00 | 0 | – | 0.00 % | 0.00 % | 21.12. 13:15 CET |
+| [ICP 480 min · V12.87](https://github.com/Achi1984/meridian/blob/v12-icp-480/state.json) | aktuell | 22.12. 01:45 CET | 1000.00 | +0.00 | 0 | – | 0.00 % | 0.00 % | 21.12. 13:15 CET |
+| [ETC 480 min · V12.87](https://github.com/Achi1984/meridian/blob/v12-etc-480/state.json) | aktuell | 22.12. 01:45 CET | 1000.00 | +0.00 | 0 | – | 0.00 % | 0.00 % | 21.12. 13:15 CET |
+| [ALGO 480 min · V12.91](https://github.com/Achi1984/meridian/blob/v12-algo-480/state.json) | aktuell | 22.12. 01:45 CET | 1000.00 | +0.00 | 0 | – | 0.00 % | 0.00 % | 21.12. 13:30 CET |
 
 Netto erfasst abgeschlossene Trades nach Kosten und Funding. Equity enthält auch offene Positionen. Daten älter als 60 Minuten sind als veraltet markiert.
 
