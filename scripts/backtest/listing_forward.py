@@ -1,7 +1,8 @@
 """P2 Listing-Short – forward paper test of the unchanged pre-registered rule (issue #2105, 18.12.2026).
 
 Paper only: no exchange account, no orders. Public data from data.binance.vision.
-Rule (identical to listing_short.py, main variant):
+Trading rule as in listing_short.py, main variant. Unlike the day-level backtest,
+the forward ledger excludes payments after the stop and flags uncertain funding.
 - A new Binance USDT-M perp is detected when its first daily kline file appears (listing day = day 0).
 - Entry short at the open of day 2. Fixed stop 40 % above entry (intrabar, exit at max(open, stop)).
 - Exit at the close of day 31 (30 trading days). Risk 0.6 % of the account to the stop = 1.5 % notional.
@@ -21,6 +22,7 @@ import sys
 import urllib.parse
 import urllib.request
 import zipfile
+import zlib
 
 COST = 2 * (1 + 10 + 1) / 1e4
 STOP, ENTRY_DAY, HOLD, FRAC = 0.40, 2, 30, 0.006 / 0.40
@@ -33,7 +35,7 @@ KL = "https://data.binance.vision/" + DAILY + "{s}/1d/{s}-1d-{d}.zip"
 MINUTES = "https://data.binance.vision/" + DAILY + "{s}/1m/{s}-1m-{d}.zip"
 DAY = 86400000
 MINUTE = 60000
-STOP_FUNDING_RULE = "first-hit-minute-v1"
+STOP_FUNDING_RULE = "first-hit-minute-v2"
 
 
 def s3_list(prefix, delimiter="/"):
@@ -105,7 +107,7 @@ def funding(sym, start_ms, end_ms, *, stop=None, exit_price=None):
     """Calendar-day close or first stop minute. Never guess event ordering within a minute."""
     events = {}
     intervals = {}
-    total, y, m = 0.0, *dt.datetime.fromtimestamp(start_ms / 1000, dt.timezone.utc).timetuple()[:2]
+    y, m = dt.datetime.fromtimestamp(start_ms / 1000, dt.timezone.utc).timetuple()[:2]
     end = dt.datetime.fromtimestamp(end_ms / 1000, dt.timezone.utc)
     while (y, m) <= (end.year, end.month):
         rows = zip_rows(FR.format(s=sym, y=y, m=m))
@@ -114,11 +116,15 @@ def funding(sym, start_ms, end_ms, *, stop=None, exit_price=None):
         for row in rows:
             stamp = ms(row[0])
             if start_ms <= stamp < end_ms + DAY:
+                # Normalize sub-minute publication jitter on the UTC grid.
+                if stamp % 3600000 >= MINUTE:
+                    return None
+                stamp -= stamp % MINUTE
                 rate = float(row[2])
                 if stamp in events or not math.isfinite(rate):
                     return None
                 interval = float(row[1]) * 3600000
-                if not 0 < interval <= DAY:
+                if not 0 < interval <= DAY or interval % 3600000:
                     return None
                 intervals[stamp] = interval
                 events[stamp] = rate
@@ -132,16 +138,19 @@ def funding(sym, start_ms, end_ms, *, stop=None, exit_price=None):
         cutoff = first_stop_minute(sym, end_ms, stop, exit_price)
         if cutoff is None or any(cutoff <= stamp < cutoff + MINUTE for stamp in events):
             return None
-    # Reject unexplained archive gaps. Allow small timestamp jitter at settlement.
+    # Entry at UTC midnight includes its settlement. A stop needs evidence
+    # through its entire minute, even when the expected row is absent.
     stamps = sorted(events)
-    if stamps[0] - start_ms >= intervals[stamps[0]] and start_ms + intervals[stamps[0]] <= cutoff:
+    limit = cutoff if stop is None else cutoff + MINUTE
+    if stamps[0] != start_ms:
         return None
     for a, b in zip(stamps, stamps[1:]):
         if a >= cutoff:
             break
-        if b - a > max(intervals[a], intervals[b]) + MINUTE and a + intervals[a] < cutoff:
+        expected = a + min(intervals[a], intervals[b])
+        if expected < b and expected < limit:
             return None
-    if stamps[-1] + intervals[stamps[-1]] < cutoff - MINUTE:
+    if stamps[-1] + intervals[stamps[-1]] < limit:
         return None
     return sum(rate for stamp, rate in events.items() if stamp < cutoff)
 
@@ -149,8 +158,8 @@ def funding(sym, start_ms, end_ms, *, stop=None, exit_price=None):
 
 def update_trade(t, today_ms):
     # Earlier versions included every payment on a stop day. Reprice those cached exits.
-    verified_stop = t.get("status") == "stopped" and t.get("fundingRule") == STOP_FUNDING_RULE
-    if (t.get("status") == "closed" or verified_stop) and t.get("fundingFinal") and not t.get("gapDays"):
+    if (t.get("status") in ("closed", "stopped") and t.get("fundingRule") == STOP_FUNDING_RULE
+            and t.get("fundingFinal") and t.get("gapDays") == []):
         return t
     if (t.get("status") in ("closed", "stopped") and t.get("gapDays") == []
             and all(k in t for k in ("entryDate", "lastDate", "move", "day"))
@@ -207,11 +216,12 @@ def settle(t, start_ms, end_ms):
     if status != "open":
         try:
             options = {}
+            t["fundingRule"] = STOP_FUNDING_RULE
             if status == "stopped":
-                t["fundingRule"] = STOP_FUNDING_RULE
                 options = {"stop": t["entry"] * (1 + STOP), "exit_price": t["price"]}
             fund = funding(t["symbol"], start_ms, end_ms, **options)
-        except (ValueError, KeyError, IndexError, TypeError, OSError, zipfile.BadZipFile) as exc:
+        except (ValueError, KeyError, IndexError, TypeError, OSError, zipfile.BadZipFile,
+                zlib.error, csv.Error, EOFError, OverflowError) as exc:
             # Preserve the exit, but clear any cached unverified funding and recompute net.
             t["error"] = str(exc)[:200]
     t["fundingFinal"] = fund is not None
