@@ -1,0 +1,33 @@
+name: Macro events
+on:
+  pull_request:
+    paths: ['scripts/events/**', '.github/workflows/events.yml']
+permissions:
+  contents: read
+jobs:
+  minute:
+    timeout-minutes: 8
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: |
+          for q in "forex%20factory" "economic%20calendar"; do
+            curl -sSL "https://www.kaggle.com/api/v1/datasets/list?search=$q" -o "$q.data"
+          done
+          for sym in XAUUSD EURUSD; do
+            curl -sSL "https://datafeed.dukascopy.com/datafeed/$sym/2025/05/11/BID_candles_min_1.bi5" -o "$sym.data"
+          done
+          for q in cpi empsit; do
+            curl -sSL "https://www.bls.gov/bls/news-release/$q.htm" -o "$q.data"
+          done
+          curl -sSL 'https://huggingface.co/api/datasets?search=economic-calendar' -o hf.data
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sample
+          path: '*.data'
+          retention-days: 3
