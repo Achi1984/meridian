@@ -1,6 +1,6 @@
 # Meridian · Winners
 
-**22.12.2026 01:18 UTC** · Paper & Vorwärtstests · USDT
+**22.12.2026 01:33 UTC** · Paper & Vorwärtstests · USDT
 
 **25 von 25 aktuell** · 0 offen · 0 abgeschlossen
 
@@ -58,31 +58,31 @@ Mit Kerzendaten nachgerechnet · 16 Konten. Je Marktfenster zählt die erste ver
 
 | Konto | Laufzeit h | Alter h | Einstiege | Pro Tag | Abgelehnt | Verpasst | Befund |
 |---|---:|---:|---:|---:|---:|---:|---|
-| ALGO-PAPER | 18,0 | 0,3 | 0 | – | – | – | 72 Marktfenster · 72 × Anstieg unter 2 % |
-| ALGO-120 | 16,2 | 0,1 | 0 | – | – | – | 65 Marktfenster · 65 × Anstieg unter 2 % |
-| ALGO-240 | 15,5 | 0,3 | 0 | – | – | – | 62 Marktfenster · 62 × Anstieg unter 2 % |
-| ICP-PAPER | 16,5 | 0,1 | 0 | – | – | – | 66 Marktfenster · 66 × Anstieg unter 2 % |
-| ICP-120 | 16,2 | 0,1 | 0 | – | – | – | 65 Marktfenster · 65 × Anstieg unter 2 % |
-| ICP-240 | 15,5 | 0,3 | 0 | – | – | – | 62 Marktfenster · 62 × Anstieg unter 2 % |
-| ENA-240 | 15,2 | 0,3 | 0 | – | – | – | 61 Marktfenster · 61 × Anstieg unter 2 % |
-| ETC-240 | 15,2 | 0,3 | 0 | – | – | – | 61 Marktfenster · 61 × Anstieg unter 2 % |
-| LTC-240 | 15,2 | 0,3 | 0 | – | – | – | 61 Marktfenster · 61 × Anstieg unter 2 % |
-| ENA-480 | 12,8 | 0,1 | 0 | – | – | – | 51 Marktfenster · 51 × Anstieg unter 2 % |
-| LTC-480 | 12,8 | 0,1 | 0 | – | – | – | 51 Marktfenster · 51 × Anstieg unter 2 % |
-| ICP-480 | 12,8 | 0,1 | 0 | – | – | – | 51 Marktfenster · 51 × Anstieg unter 2 % |
-| ETC-480 | 12,5 | 0,3 | 0 | – | – | – | 50 Marktfenster · 50 × Anstieg unter 2 % |
-| ALGO-480 | 12,2 | 0,3 | 0 | – | – | – | 49 Marktfenster · 49 × Anstieg unter 2 % |
-| PORTFOLIO-5000 | 12,2 | 0,3 | 0 | – | 0 | – | 245 Marktfenster · 245 × Anstieg unter 2 % |
-| CORR-5000 | 9,2 | 0,3 | 0 | – | 0 | – | 185 Marktfenster · 185 × Anstieg unter 2 % |
-| MAKER108 | 9,0 | 0,3 | 0 | – | 6 | 1 | Einstiege abgelehnt |
-| YOUNG-FIXED | 7,8 | 0,3 | 0 | – | 0 | 2 | 1/1 handelbar · NIGHT · kein Einstieg belegt |
-| YOUNG-ADAPTIVE | 7,8 | 0,3 | 0 | – | 0 | 2 | 1/1 handelbar · NIGHT · kein Einstieg belegt |
-| PHASE-SWITCH | 0,0 | 1,3 | 0 | – | – | 0 | Kein eindeutiger Grund dokumentiert |
-| PHASE-BULL | 0,0 | 1,3 | 0 | – | – | 0 | Kein eindeutiger Grund dokumentiert |
-| MR07 | 5,8 | 0,8 | 0 | – | – | – | Kein passender Termin · nächster möglicher Beginn 24.12.2026 00:00 UTC |
-| MR08 | 5,8 | 0,8 | 0 | – | – | – | Kein passender Termin · nächster möglicher Beginn 24.12.2026 00:00 UTC |
-| MR09 | 5,8 | 0,8 | 0 | – | – | – | Kein passender Termin · nächster möglicher Beginn 24.12.2026 00:00 UTC |
-| MR10 | 5,8 | 0,8 | 0 | – | – | – | AI · Autorensignal fehlt |
+| ALGO-PAPER | 18,2 | 0,3 | 0 | – | – | – | 73 Marktfenster · 73 × Anstieg unter 2 % |
+| ALGO-120 | 16,2 | 0,3 | 0 | – | – | – | 65 Marktfenster · 65 × Anstieg unter 2 % |
+| ALGO-240 | 15,8 | 0,3 | 0 | – | – | – | 63 Marktfenster · 63 × Anstieg unter 2 % |
+| ICP-PAPER | 16,5 | 0,3 | 0 | – | – | – | 66 Marktfenster · 66 × Anstieg unter 2 % |
+| ICP-120 | 16,2 | 0,3 | 0 | – | – | – | 65 Marktfenster · 65 × Anstieg unter 2 % |
+| ICP-240 | 15,8 | 0,3 | 0 | – | – | – | 63 Marktfenster · 63 × Anstieg unter 2 % |
+| ENA-240 | 15,5 | 0,3 | 0 | – | – | – | 62 Marktfenster · 62 × Anstieg unter 2 % |
+| ETC-240 | 15,5 | 0,3 | 0 | – | – | – | 62 Marktfenster · 62 × Anstieg unter 2 % |
+| LTC-240 | 15,5 | 0,3 | 0 | – | – | – | 62 Marktfenster · 62 × Anstieg unter 2 % |
+| ENA-480 | 12,8 | 0,3 | 0 | – | – | – | 51 Marktfenster · 51 × Anstieg unter 2 % |
+| LTC-480 | 12,8 | 0,3 | 0 | – | – | – | 51 Marktfenster · 51 × Anstieg unter 2 % |
+| ICP-480 | 12,8 | 0,3 | 0 | – | – | – | 51 Marktfenster · 51 × Anstieg unter 2 % |
+| ETC-480 | 12,8 | 0,3 | 0 | – | – | – | 51 Marktfenster · 51 × Anstieg unter 2 % |
+| ALGO-480 | 12,5 | 0,3 | 0 | – | – | – | 50 Marktfenster · 50 × Anstieg unter 2 % |
+| PORTFOLIO-5000 | 12,5 | 0,3 | 0 | – | 0 | – | 250 Marktfenster · 250 × Anstieg unter 2 % |
+| CORR-5000 | 9,5 | 0,3 | 0 | – | 0 | – | 190 Marktfenster · 190 × Anstieg unter 2 % |
+| MAKER108 | 9,2 | 0,3 | 0 | – | 6 | 1 | Einstiege abgelehnt |
+| YOUNG-FIXED | 8,0 | 0,3 | 0 | – | 0 | 2 | 1/1 handelbar · NIGHT · kein Einstieg belegt |
+| YOUNG-ADAPTIVE | 8,0 | 0,3 | 0 | – | 0 | 2 | 1/1 handelbar · NIGHT · kein Einstieg belegt |
+| PHASE-SWITCH | 0,0 | 1,6 | 0 | – | – | 0 | Kein eindeutiger Grund dokumentiert |
+| PHASE-BULL | 0,0 | 1,6 | 0 | – | – | 0 | Kein eindeutiger Grund dokumentiert |
+| MR07 | 6,5 | 0,2 | 0 | – | – | – | Kein passender Termin · nächster möglicher Beginn 24.12.2026 00:00 UTC |
+| MR08 | 6,5 | 0,2 | 0 | – | – | – | Kein passender Termin · nächster möglicher Beginn 24.12.2026 00:00 UTC |
+| MR09 | 6,5 | 0,2 | 0 | – | – | – | Kein passender Termin · nächster möglicher Beginn 24.12.2026 00:00 UTC |
+| MR10 | 6,5 | 0,2 | 0 | – | – | – | Layer 2 · Autorensignal fehlt |
 
 Laufzeit vom Start bis zur letzten Beobachtung einschließlich möglicher Lücken. Alter seit dieser Beobachtung. Einstiege sind offene plus abgeschlossene Trades. Tagesraten erst ab 24 Stunden. Ein Strich bedeutet fehlende oder nicht anwendbare Daten.
 
@@ -93,26 +93,15 @@ Verpasste Zeitfenster belegen keinen entgangenen Gewinn. MR-Befunde betreffen de
 
 ## V12.141 · BTC-Einstiegsfilter
 
-Entwicklungsdaten · letzter LS11-Ausstieg 02.12.2026 UTC · je 1.000 USDT simuliert. Netto inklusive modellierter Gebühren, Slippage und Funding. Stress verdoppelt Gebühren und Slippage.
-
-| Modell | Trades | Netto | Δ LS11 | Stress | Gewinn verpasst | Verlust vermieden | Unklar |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| LS11 | 13 | 25,43 | – | 14,46 | – | – | – |
-| LS15 VPIN | 0 | 0,00 | -25,43 | 0,00 | 55,75 | 30,32 | 0 |
-| LS16 Entropie | 13 | 25,43 | 0,00 | 14,46 | 0,00 | 0,00 | 0 |
-| LS17 VPIN + Entropie | 0 | 0,00 | -25,43 | 0,00 | 55,75 | 30,32 | 0 |
-| LS18 Hurst | 0 | 0,00 | -25,43 | 0,00 | 55,75 | 25,32 | 1 |
-| LS20 Amihud | 12 | 17,65 | -7,78 | 8,48 | 7,79 | 0,00 | 0 |
-
-Δ vergleicht ganze Modellläufe. Entgangene Gewinne und vermiedene Verluste bewerten nur abgelehnte LS11-Abschlüsse mit bekannten Eingangsmerkmalen. Andere Positionsgrößen und Folgeeinstiege verändern die Differenz. Keine Wertung als laufende Paper-Trades.
+Kein prüfbarer historischer Vergleich.
 
 ## V12.144 · Liquidität und Kosten
 
 | Markt | UTC | Spread bp | Tiefe USDT | Kosten 100 | Kosten 1.000 | Hinweis |
 |---|---|---:|---:|---:|---:|---|
-| ETH | 22.12. 01:07 | 0,07 | 55980,54 | 0,14 | 1,41 | Stichprobe |
-| SOL | 22.12. 01:07 | 1,73 | 1156751,43 | 0,16 | 1,57 | Stichprobe |
-| LTC | 22.12. 01:07 | 2,41 | 122160,91 | 0,16 | 1,64 | Stichprobe |
+| ETH | 22.12. 01:20 | 0,07 | 149242,23 | 0,14 | 1,41 | Stichprobe |
+| SOL | 22.12. 01:20 | 1,73 | 769168,24 | 0,16 | 1,57 | Stichprobe |
+| LTC | 22.12. 01:20 | 2,40 | 90495,66 | 0,16 | 1,78 | Stichprobe |
 
 Sofortiger Kauf und Verkauf im selben Buch, je 7 bp Taker-Gebühr, inklusive Spread und sichtbarer Preisstufen. Tiefe der dünneren Seite bis 20 bp, maximal zehn Stufen. Hinweise bei mehr als 8 bp Spread oder unter 5.000 USDT belegter Tiefe. Momentaufnahme ohne Handelsfreigabe.
 
@@ -120,7 +109,7 @@ Unabhängige passive Beobachtung · 0 bewertete Fälle · Netto – USDT · Stre
 
 ## Marktphase
 
-**Bärenmarkt** · Daten bis 2026-12-20 · Nur Beobachtung
+**Bärenmarkt** · Daten bis 2026-12-21 · Nur Beobachtung
 
 Kein ausreichender Nachweis nach Kosten
 
@@ -178,11 +167,11 @@ Archiv und Kontozähler stimmen überein.
 
 Die Originalereignisse belegen keine hypothetischen Ausführungen.
 
-**Separate Beobachtung** · 22.12.2026 01:15 UTC · aktuell · verpasste Zeitfenster 1
+**Separate Beobachtung** · 22.12.2026 01:30 UTC · aktuell · verpasste Zeitfenster 1
 
-marketable × 1
+marketable × 2
 
-Bewertete Ausführungen 0 · ohne Füllung 0 · offen oder unbelegt 1 · ungültige Herkunft oder Zeit 0
+Bewertete Ausführungen 0 · ohne Füllung 0 · offen oder unbelegt 2 · ungültige Herkunft oder Zeit 0
 
 | Positive Alternativen | Vermiedene Verluste | Differenz | Stress |
 |---:|---:|---:|---:|
