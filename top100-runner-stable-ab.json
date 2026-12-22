@@ -1,6 +1,6 @@
 {
   "startedAt": 1797012120369,
-  "asOf": 1797913683564,
+  "asOf": 1797913947892,
   "paperOnly": true,
   "initialCashUSDT": "1000",
   "slotsPerArm": 5,
@@ -45,22 +45,22 @@
       "marks": {
         "VVV-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797913683405,
-          "ageMs": 159,
+          "quoteAt": 1797913947755,
+          "ageMs": 137,
           "reason": null,
-          "netUSDT": "98.17942764"
+          "netUSDT": "97.91603548"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "-1.81799736",
-      "liquidationEquityUSDT": "980.73791380251324",
+      "unrealizedUSDT": "-2.08138952",
+      "liquidationEquityUSDT": "980.47452164251324",
       "closed": 43,
       "open": 1,
-      "netUSDT": "-19.26208619748676",
+      "netUSDT": "-19.52547835748676",
       "bestAsset": "lighter",
-      "netExBestAssetUSDT": "-30.04531583128676",
-      "observedMaxDrawdownUSDT": "49.9098561682226",
+      "netExBestAssetUSDT": "-30.30870799128676",
+      "observedMaxDrawdownUSDT": "50.1732483282226",
       "missingValuations": 2
     },
     "excludeUsdStablecoins": {
@@ -69,22 +69,22 @@
       "marks": {
         "VVV-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797913683405,
-          "ageMs": 159,
+          "quoteAt": 1797913947755,
+          "ageMs": 137,
           "reason": null,
-          "netUSDT": "98.17942764"
+          "netUSDT": "97.91603548"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "-1.81799736",
-      "liquidationEquityUSDT": "973.43424068347834",
+      "unrealizedUSDT": "-2.08138952",
+      "liquidationEquityUSDT": "973.17084852347834",
       "closed": 43,
       "open": 1,
-      "netUSDT": "-26.56575931652166",
+      "netUSDT": "-26.82915147652166",
       "bestAsset": "lighter",
-      "netExBestAssetUSDT": "-35.20454209732166",
-      "observedMaxDrawdownUSDT": "52.84205491733686",
+      "netExBestAssetUSDT": "-35.46793425732166",
+      "observedMaxDrawdownUSDT": "53.10544707733686",
       "missingValuations": 3
     }
   },
@@ -385,5 +385,5 @@
       "already_held": 2
     }
   },
-  "sourceRevision": "939bea8323b8ef7f19a2d4ec89475cc547a062f5"
+  "sourceRevision": "5319ef579e2472b6b4f713e76b1cefd789c337c3"
 }
