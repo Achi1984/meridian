@@ -28,6 +28,8 @@ jobs:
           pip install pyarrow==20.0.0
           python -m unittest discover -s scripts/micro -v
           python scripts/micro/study.py
+          diff scripts/micro/summary.csv summary.csv
+          diff scripts/micro/audit.csv audit.csv
       - uses: actions/upload-artifact@v4
         with:
           name: micro-results
@@ -36,4 +38,5 @@ jobs:
             summary.csv
             coverage.csv
             comparison.csv
+            audit.csv
           retention-days: 30

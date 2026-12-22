@@ -125,5 +125,26 @@ def older_es():
     return series
 
 
+
+
+def audit(markets):
+    starts={x['day']:s for x,s in features()}
+    rows=[]
+    with (HERE/'legacy.csv').open() as f:
+        for r in csv.DictReader(f):
+            t=starts[r['day']]
+            series=markets[r['market']]
+            if t not in series or t+600 not in series:
+                continue
+            actual,ten=series[t][0],series[t+600][0]
+            hourly,daily=float(r['sun_open']),float(r['mon_open'])
+            rows.append(dict(day=r['day'],market=r['market'],minute0=actual,minute10=ten,
+                             hourly=hourly,daily=daily,hour_at_zero=hourly==actual,
+                             hour_at_ten=hourly==ten,day_at_zero=daily==actual))
+    save('audit',rows)
+
+
 if __name__=='__main__':
-    study({'BARS':stitched(),'TGT':{'NQ':older_nq()},'HF':{'ES':older_es()}})
+    bars=stitched()
+    study({'BARS':bars,'TGT':{'NQ':older_nq()},'HF':{'ES':older_es()}})
+    audit(bars)
