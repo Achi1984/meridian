@@ -17,10 +17,11 @@ Maßgeblich sind immer die [offenen PRs](https://github.com/Achi1984/meridian/pu
 ## Offen, noch ohne Umsetzung
 
 - **Aurum handelt mit 10-facher Größe (Demo).** Eröffnet mit 1,1 statt rund 0,11 Lots. Zuständig Claude, wartet auf Christophs Freigabe. Ergebnisse dieses Trades nicht als Strategieleistung werten.
-- **P2 Listing-Short:** Korrekturen #2143 (Datenlücken) und #2144 (Funding nach Stop) sind noch nicht gemergt. Zuständig ChatGPT.
 - **Vorschlag, nicht entschieden:** Reversal-Konten und V12.176 pausieren, Daten behalten. Jahrestests negativ (V12.151, V12.156, V12.177).
 
 ## Entschieden
+
+- P2 Listing-Short (#2143, #2144) prüft Tageslücken und Funding bis zum Stopp. Ungeklärte Abrechnungen bleiben vorläufig. Keine Änderung der Handelsregel.
 
 - Nur Paper und Demo. PR #2102 wird nie gemergt.
 - Neue cubrik-Agents starten nur nach bestandenem, vorab festgelegtem Backtest und mit Christophs Freigabe.
