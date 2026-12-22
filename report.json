@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "mode": "read_only_paper_snapshot",
-  "as_of_ms": 1797932871415,
+  "as_of_ms": 1797933853139,
   "counts": {
     "fresh": 25
   },
@@ -13,32 +13,33 @@
       "family": "single",
       "role": "paper",
       "health": "fresh",
-      "source_blob_sha": "4ba59e60784fc4b98af7736e3429ff448e4ea9a1",
+      "source_blob_sha": "1966aab4b22318a2b43d7c0b12d5e9649c50da7c",
       "source_status": "observing",
       "start_ms": 1797836400000,
-      "observed_ms": 1797931800000,
+      "observed_ms": 1797932700000,
       "heartbeat_ms": null,
       "initial_usdt": 1000,
-      "equity_usdt": 1000,
-      "total_net_usdt": 0,
+      "equity_usdt": 981.5433760047632,
+      "total_net_usdt": -18.456623995236782,
       "realized_net_usdt": 0,
       "reported_cost_usdt": null,
       "reported_funding_usdt": null,
       "stress_total_usdt": null,
       "max_drawdown_pct": null,
       "closed": 0,
-      "open": 0,
+      "open": 1,
       "pending": null,
       "blocked": null,
       "missed": null,
       "risk_status": null,
       "coverage": null,
-      "activity": "no_closed_or_open_trades",
+      "activity": "has_open_position",
       "warnings": [
         "no_closed_trades",
+        "includes_open_marks",
         "stress_unavailable"
       ],
-      "return_pct": 0.0
+      "return_pct": -1.8456623995236783
     },
     {
       "branch": "v12-algo-120",
@@ -46,32 +47,33 @@
       "family": "single",
       "role": "paper",
       "health": "fresh",
-      "source_blob_sha": "44864a6b274b2a8b2b177a8921a7a46bbaf8a0a9",
+      "source_blob_sha": "12cd1fb4625466d3ae7cb939ba9295407b86fafb",
       "source_status": "observing",
       "start_ms": 1797843600000,
-      "observed_ms": 1797931800000,
+      "observed_ms": 1797932700000,
       "heartbeat_ms": null,
       "initial_usdt": 1000,
-      "equity_usdt": 1000,
-      "total_net_usdt": 0,
+      "equity_usdt": 981.5433760047632,
+      "total_net_usdt": -18.456623995236782,
       "realized_net_usdt": 0,
       "reported_cost_usdt": null,
       "reported_funding_usdt": null,
       "stress_total_usdt": null,
       "max_drawdown_pct": null,
       "closed": 0,
-      "open": 0,
+      "open": 1,
       "pending": null,
       "blocked": null,
       "missed": null,
       "risk_status": null,
       "coverage": null,
-      "activity": "no_closed_or_open_trades",
+      "activity": "has_open_position",
       "warnings": [
         "no_closed_trades",
+        "includes_open_marks",
         "stress_unavailable"
       ],
-      "return_pct": 0.0
+      "return_pct": -1.8456623995236783
     },
     {
       "branch": "v12-algo-240",
@@ -79,32 +81,33 @@
       "family": "single",
       "role": "paper",
       "health": "fresh",
-      "source_blob_sha": "fe3e7046fd50e26d2155955fe658734dd5af2dca",
+      "source_blob_sha": "acd209543130dee14225339ad0fdab5b0179040d",
       "source_status": "observing",
       "start_ms": 1797845400000,
-      "observed_ms": 1797931800000,
+      "observed_ms": 1797932700000,
       "heartbeat_ms": null,
       "initial_usdt": 1000,
-      "equity_usdt": 1000,
-      "total_net_usdt": 0,
+      "equity_usdt": 981.5433760047632,
+      "total_net_usdt": -18.456623995236782,
       "realized_net_usdt": 0,
       "reported_cost_usdt": null,
       "reported_funding_usdt": null,
       "stress_total_usdt": null,
       "max_drawdown_pct": null,
       "closed": 0,
-      "open": 0,
+      "open": 1,
       "pending": null,
       "blocked": null,
       "missed": null,
       "risk_status": null,
       "coverage": null,
-      "activity": "no_closed_or_open_trades",
+      "activity": "has_open_position",
       "warnings": [
         "no_closed_trades",
+        "includes_open_marks",
         "stress_unavailable"
       ],
-      "return_pct": 0.0
+      "return_pct": -1.8456623995236783
     },
     {
       "branch": "v12-icp-paper",
@@ -112,10 +115,10 @@
       "family": "single",
       "role": "paper",
       "health": "fresh",
-      "source_blob_sha": "63fd7bdf3c82b8d5fb38c6a35b473e7ea6127eb0",
+      "source_blob_sha": "52a455207f265c6f35933fe5ce7bdb340212d06e",
       "source_status": "observing",
       "start_ms": 1797842700000,
-      "observed_ms": 1797931800000,
+      "observed_ms": 1797932700000,
       "heartbeat_ms": null,
       "initial_usdt": 1000,
       "equity_usdt": 1000,
@@ -145,10 +148,10 @@
       "family": "single",
       "role": "paper",
       "health": "fresh",
-      "source_blob_sha": "ca387e954bb1b072c658ce3ce8b7fbd62bfeea34",
+      "source_blob_sha": "732520208ea99f778f9b2c931719302dab53c95a",
       "source_status": "observing",
       "start_ms": 1797843600000,
-      "observed_ms": 1797931800000,
+      "observed_ms": 1797932700000,
       "heartbeat_ms": null,
       "initial_usdt": 1000,
       "equity_usdt": 1000,
@@ -178,10 +181,10 @@
       "family": "single",
       "role": "paper",
       "health": "fresh",
-      "source_blob_sha": "6e9a757e4e9ff23776793fbda0c49e62600b2f46",
+      "source_blob_sha": "99c143b686a8c733370dce074071507119ea5986",
       "source_status": "observing",
       "start_ms": 1797845400000,
-      "observed_ms": 1797931800000,
+      "observed_ms": 1797932700000,
       "heartbeat_ms": null,
       "initial_usdt": 1000,
       "equity_usdt": 1000,
@@ -211,10 +214,10 @@
       "family": "single",
       "role": "paper",
       "health": "fresh",
-      "source_blob_sha": "cefa7d49df29589879d2cc0328958492b14c11b4",
+      "source_blob_sha": "5b53ee68d981ab46bb2e5d593c9ed3f78781fb71",
       "source_status": "observing",
       "start_ms": 1797846300000,
-      "observed_ms": 1797931800000,
+      "observed_ms": 1797932700000,
       "heartbeat_ms": null,
       "initial_usdt": 1000,
       "equity_usdt": 1000,
@@ -244,10 +247,10 @@
       "family": "single",
       "role": "forward",
       "health": "fresh",
-      "source_blob_sha": "1e66a3205c1e399ee36e628dd860b32fe1ddfc34",
+      "source_blob_sha": "8764dff0509c560728e551252df6b6e3380d8f42",
       "source_status": "observing",
       "start_ms": 1797846300000,
-      "observed_ms": 1797931800000,
+      "observed_ms": 1797932700000,
       "heartbeat_ms": null,
       "initial_usdt": 1000,
       "equity_usdt": 1000,
@@ -277,10 +280,10 @@
       "family": "single",
       "role": "forward",
       "health": "fresh",
-      "source_blob_sha": "0f4bd45f929ace7e21ae7cf96ef7eebbcdcf0786",
+      "source_blob_sha": "d6770799a344a1060701dd1664bcf0e7ab4c3a1e",
       "source_status": "observing",
       "start_ms": 1797846300000,
-      "observed_ms": 1797931800000,
+      "observed_ms": 1797932700000,
       "heartbeat_ms": null,
       "initial_usdt": 1000,
       "equity_usdt": 1000,
@@ -310,10 +313,10 @@
       "family": "single",
       "role": "paper",
       "health": "fresh",
-      "source_blob_sha": "7e91cf28a6714727942df3872265ef193a05940d",
+      "source_blob_sha": "0db60d594c55232b32e9d0ef38f40d46153470a7",
       "source_status": "observing",
       "start_ms": 1797856200000,
-      "observed_ms": 1797931800000,
+      "observed_ms": 1797932700000,
       "heartbeat_ms": null,
       "initial_usdt": 1000,
       "equity_usdt": 1000,
@@ -343,10 +346,10 @@
       "family": "single",
       "role": "paper",
       "health": "fresh",
-      "source_blob_sha": "e3987af275ac8177aff174fd05ba5bcc7818a07f",
+      "source_blob_sha": "2a613129f1e1b67ee5fd177a299d2a779f00e613",
       "source_status": "observing",
       "start_ms": 1797856200000,
-      "observed_ms": 1797931800000,
+      "observed_ms": 1797932700000,
       "heartbeat_ms": null,
       "initial_usdt": 1000,
       "equity_usdt": 1000,
@@ -376,10 +379,10 @@
       "family": "single",
       "role": "forward",
       "health": "fresh",
-      "source_blob_sha": "aad564400715cd2adc9859e6926f942152dd009b",
+      "source_blob_sha": "03af1de46ea448a90f1be06e5a14eaf0558346fc",
       "source_status": "observing",
       "start_ms": 1797856200000,
-      "observed_ms": 1797931800000,
+      "observed_ms": 1797932700000,
       "heartbeat_ms": null,
       "initial_usdt": 1000,
       "equity_usdt": 1000,
@@ -409,10 +412,10 @@
       "family": "single",
       "role": "forward",
       "health": "fresh",
-      "source_blob_sha": "5d238f15df7d6d59fdf54e971010c6b8563521b3",
+      "source_blob_sha": "0735705cab41b71cc8499e32c829baef5a48f498",
       "source_status": "observing",
       "start_ms": 1797856200000,
-      "observed_ms": 1797931800000,
+      "observed_ms": 1797933600000,
       "heartbeat_ms": null,
       "initial_usdt": 1000,
       "equity_usdt": 1000,
@@ -442,32 +445,33 @@
       "family": "single",
       "role": "forward",
       "health": "fresh",
-      "source_blob_sha": "282036b302d64e264f7e2ee8242484063c7f65e6",
+      "source_blob_sha": "d56d0e6c59e7058557c6ffa58b2550b61a0ae90d",
       "source_status": "observing",
       "start_ms": 1797857100000,
-      "observed_ms": 1797931800000,
+      "observed_ms": 1797932700000,
       "heartbeat_ms": null,
       "initial_usdt": 1000,
-      "equity_usdt": 1000,
-      "total_net_usdt": 0,
+      "equity_usdt": 981.5433760047632,
+      "total_net_usdt": -18.456623995236782,
       "realized_net_usdt": 0,
       "reported_cost_usdt": null,
       "reported_funding_usdt": null,
       "stress_total_usdt": null,
       "max_drawdown_pct": null,
       "closed": 0,
-      "open": 0,
+      "open": 1,
       "pending": null,
       "blocked": null,
       "missed": null,
       "risk_status": null,
       "coverage": null,
-      "activity": "no_closed_or_open_trades",
+      "activity": "has_open_position",
       "warnings": [
         "no_closed_trades",
+        "includes_open_marks",
         "stress_unavailable"
       ],
-      "return_pct": 0.0
+      "return_pct": -1.8456623995236783
     },
     {
       "branch": "v12-portfolio-5000",
@@ -475,31 +479,32 @@
       "family": "basket",
       "role": "paper",
       "health": "fresh",
-      "source_blob_sha": "fb66ae3944551164b5e8c4ccf6462d8abd06da94",
+      "source_blob_sha": "76e5675be9659d8b2c6318b17a4ffd47bd9700f3",
       "source_status": "observing",
       "start_ms": 1797857100000,
-      "observed_ms": 1797931800000,
+      "observed_ms": 1797932700000,
       "heartbeat_ms": null,
       "initial_usdt": 5000,
-      "equity_usdt": 5000,
-      "total_net_usdt": 0,
+      "equity_usdt": 4981.543376004764,
+      "total_net_usdt": -18.45662399523644,
       "realized_net_usdt": 0,
       "reported_cost_usdt": 0,
       "reported_funding_usdt": 0,
-      "stress_total_usdt": 0,
-      "max_drawdown_pct": 0,
+      "stress_total_usdt": -19.844675994839235,
+      "max_drawdown_pct": 0.3691324799047324,
       "closed": 0,
-      "open": 0,
+      "open": 1,
       "pending": null,
       "blocked": 0,
       "missed": null,
       "risk_status": null,
       "coverage": null,
-      "activity": "no_closed_or_open_trades",
+      "activity": "has_open_position",
       "warnings": [
-        "no_closed_trades"
+        "no_closed_trades",
+        "includes_open_marks"
       ],
-      "return_pct": 0.0
+      "return_pct": -0.3691324799047288
     },
     {
       "branch": "v12-corr-5000",
@@ -507,31 +512,32 @@
       "family": "basket",
       "role": "paper",
       "health": "fresh",
-      "source_blob_sha": "c656e43257ded4dfb198b031a1afdd5db35b7f35",
+      "source_blob_sha": "14749b424901bcd224405277bdd9f5ebe6522b53",
       "source_status": "observing",
       "start_ms": 1797867900000,
-      "observed_ms": 1797931800000,
+      "observed_ms": 1797932700000,
       "heartbeat_ms": null,
       "initial_usdt": 5000,
-      "equity_usdt": 5000,
-      "total_net_usdt": 0,
+      "equity_usdt": 4981.543376004764,
+      "total_net_usdt": -18.45662399523644,
       "realized_net_usdt": 0,
       "reported_cost_usdt": 0,
       "reported_funding_usdt": 0,
-      "stress_total_usdt": 0,
-      "max_drawdown_pct": 0,
+      "stress_total_usdt": -19.844675994839235,
+      "max_drawdown_pct": 0.3691324799047324,
       "closed": 0,
-      "open": 0,
+      "open": 1,
       "pending": null,
       "blocked": 0,
       "missed": null,
       "risk_status": null,
       "coverage": null,
-      "activity": "no_closed_or_open_trades",
+      "activity": "has_open_position",
       "warnings": [
-        "no_closed_trades"
+        "no_closed_trades",
+        "includes_open_marks"
       ],
-      "return_pct": 0.0
+      "return_pct": -0.3691324799047288
     },
     {
       "branch": "v12-maker108",
@@ -539,23 +545,23 @@
       "family": "maker",
       "role": "paper",
       "health": "fresh",
-      "source_blob_sha": "d4cab887746a03647be5aa189cce4edf037ebb80",
+      "source_blob_sha": "f57c7bfbf60bce0e93e8130fdad2f77d0b9edfab",
       "source_status": "observing",
       "start_ms": 1797868800000,
-      "observed_ms": 1797931800000,
+      "observed_ms": 1797932700000,
       "heartbeat_ms": null,
       "initial_usdt": 5000,
-      "equity_usdt": 4981.152431515971,
-      "total_net_usdt": -18.84756848402867,
+      "equity_usdt": 4960.428148675972,
+      "total_net_usdt": -39.5718513240281,
       "realized_net_usdt": 0.0,
       "reported_cost_usdt": 0.3987258,
       "reported_funding_usdt": -0.3017405759713476,
-      "stress_total_usdt": -20.62967754402871,
+      "stress_total_usdt": -41.33944322402749,
       "max_drawdown_pct": 1.0937317250031775,
       "closed": 0,
       "open": 2,
-      "pending": 0,
-      "blocked": 13,
+      "pending": 1,
+      "blocked": 14,
       "missed": 1,
       "risk_status": null,
       "coverage": {
@@ -567,7 +573,7 @@
         "no_closed_trades",
         "includes_open_marks"
       ],
-      "return_pct": -0.3769513696805734
+      "return_pct": -0.791437026480562
     },
     {
       "branch": "v12-young-fixed",
@@ -575,10 +581,10 @@
       "family": "young",
       "role": "paper",
       "health": "fresh",
-      "source_blob_sha": "b58e5c4520e9dfdc3378d0fda747e238229a6466",
+      "source_blob_sha": "7ff1c7a6f3f360bb1c75b3735f71f16f04a6a1e3",
       "source_status": "observing",
       "start_ms": 1797873300000,
-      "observed_ms": 1797931800000,
+      "observed_ms": 1797932700000,
       "heartbeat_ms": null,
       "initial_usdt": 1000,
       "equity_usdt": 1000.0,
@@ -610,10 +616,10 @@
       "family": "young",
       "role": "paper",
       "health": "fresh",
-      "source_blob_sha": "75c43e7f27f9b872c1cfb66b9cfa52646312581f",
+      "source_blob_sha": "0451130f1dd3074f2f773173f1e66e6da1565c9d",
       "source_status": "observing",
       "start_ms": 1797873300000,
-      "observed_ms": 1797931800000,
+      "observed_ms": 1797932700000,
       "heartbeat_ms": null,
       "initial_usdt": 1000,
       "equity_usdt": 1000.0,
@@ -865,26 +871,28 @@
   },
   "barometer_blob_sha": "67c7529ebe211580fc4ec7d2109c107dbb1ca083",
   "original": {
-    "blocks": 13,
+    "blocks": 14,
     "reasons": {
       "marketable": 4,
       "volume": 7,
       "queue unknown": 1,
-      "depth": 1
+      "depth": 1,
+      "correlation": 1
     },
     "excluded": {
       "original_without_receipts": 4,
-      "other_gate": 9
+      "other_gate": 10
     },
     "coins": {
-      "SKY": 1,
-      "QNT": 2,
-      "ALGO": 1,
       "ONDO": 2,
-      "CC": 4,
-      "ZEC": 1,
+      "VVV": 1,
+      "SKY": 1,
       "WLD": 1,
-      "VVV": 1
+      "QNT": 2,
+      "CC": 4,
+      "ALGO": 1,
+      "NEAR": 1,
+      "ZEC": 1
     },
     "valued": 0,
     "foregone_positive_usdt": null,
@@ -907,12 +915,12 @@
       "other_gate": 6
     },
     "coins": {
-      "PIEVERSE": 1,
       "ONDO": 1,
       "CC": 3,
-      "ZEC": 1,
       "WLD": 1,
-      "NEAR": 1
+      "PIEVERSE": 1,
+      "NEAR": 1,
+      "ZEC": 1
     },
     "valued": 0,
     "foregone_positive_usdt": null,
@@ -920,84 +928,57 @@
     "delta_usdt": null,
     "stress_delta_usdt": null,
     "examples": [],
-    "until": 1797932700000,
+    "until": 1797933600000,
     "missed": 2,
     "panel_error": false,
     "fresh": true
   },
   "capture_failed": false,
   "activity": {
-    "as_of_ms": 1797932871415,
+    "as_of_ms": 1797933853139,
     "fresh": 25,
     "rows": [
       {
         "branch": "v12-algo-paper",
         "health": "fresh",
-        "age_ms": 1071415,
-        "span_ms": 95400000,
-        "entries": 0,
-        "entries_per_day": 0.0,
+        "age_ms": 1153139,
+        "span_ms": 96300000,
+        "entries": 1,
+        "entries_per_day": 0.897196261682243,
         "blocked": null,
         "missed": null,
-        "reason": "reconstructed",
-        "detail": "96 Marktfenster · 94 × Anstieg unter 2 % · 2 × keine rote Kerze",
-        "replay": {
-          "first": 1797845400000,
-          "until": 1797931800000,
-          "counts": {
-            "Anstieg unter 2 %": 94,
-            "keine rote Kerze": 2
-          },
-          "windows": 96
-        }
+        "reason": "traded",
+        "detail": "1 offen, 0 abgeschlossen"
       },
       {
         "branch": "v12-algo-120",
         "health": "fresh",
-        "age_ms": 1071415,
-        "span_ms": 88200000,
-        "entries": 0,
-        "entries_per_day": 0.0,
+        "age_ms": 1153139,
+        "span_ms": 89100000,
+        "entries": 1,
+        "entries_per_day": 0.9696969696969697,
         "blocked": null,
         "missed": null,
-        "reason": "reconstructed",
-        "detail": "96 Marktfenster · 94 × Anstieg unter 2 % · 2 × keine rote Kerze",
-        "replay": {
-          "first": 1797845400000,
-          "until": 1797931800000,
-          "counts": {
-            "Anstieg unter 2 %": 94,
-            "keine rote Kerze": 2
-          },
-          "windows": 96
-        }
+        "reason": "traded",
+        "detail": "1 offen, 0 abgeschlossen"
       },
       {
         "branch": "v12-algo-240",
         "health": "fresh",
-        "age_ms": 1071415,
-        "span_ms": 86400000,
-        "entries": 0,
-        "entries_per_day": 0.0,
+        "age_ms": 1153139,
+        "span_ms": 87300000,
+        "entries": 1,
+        "entries_per_day": 0.9896907216494846,
         "blocked": null,
         "missed": null,
-        "reason": "reconstructed",
-        "detail": "96 Marktfenster · 94 × Anstieg unter 2 % · 2 × keine rote Kerze",
-        "replay": {
-          "first": 1797845400000,
-          "until": 1797931800000,
-          "counts": {
-            "Anstieg unter 2 %": 94,
-            "keine rote Kerze": 2
-          },
-          "windows": 96
-        }
+        "reason": "traded",
+        "detail": "1 offen, 0 abgeschlossen"
       },
       {
         "branch": "v12-icp-paper",
         "health": "fresh",
-        "age_ms": 1071415,
-        "span_ms": 89100000,
+        "age_ms": 1153139,
+        "span_ms": 90000000,
         "entries": 0,
         "entries_per_day": 0.0,
         "blocked": null,
@@ -1005,8 +986,8 @@
         "reason": "reconstructed",
         "detail": "96 Marktfenster · 96 × Anstieg unter 2 %",
         "replay": {
-          "first": 1797845400000,
-          "until": 1797931800000,
+          "first": 1797846300000,
+          "until": 1797932700000,
           "counts": {
             "Anstieg unter 2 %": 96
           },
@@ -1016,8 +997,8 @@
       {
         "branch": "v12-icp-120",
         "health": "fresh",
-        "age_ms": 1071415,
-        "span_ms": 88200000,
+        "age_ms": 1153139,
+        "span_ms": 89100000,
         "entries": 0,
         "entries_per_day": 0.0,
         "blocked": null,
@@ -1025,8 +1006,8 @@
         "reason": "reconstructed",
         "detail": "96 Marktfenster · 96 × Anstieg unter 2 %",
         "replay": {
-          "first": 1797845400000,
-          "until": 1797931800000,
+          "first": 1797846300000,
+          "until": 1797932700000,
           "counts": {
             "Anstieg unter 2 %": 96
           },
@@ -1036,8 +1017,8 @@
       {
         "branch": "v12-icp-240",
         "health": "fresh",
-        "age_ms": 1071415,
-        "span_ms": 86400000,
+        "age_ms": 1153139,
+        "span_ms": 87300000,
         "entries": 0,
         "entries_per_day": 0.0,
         "blocked": null,
@@ -1045,8 +1026,8 @@
         "reason": "reconstructed",
         "detail": "96 Marktfenster · 96 × Anstieg unter 2 %",
         "replay": {
-          "first": 1797845400000,
-          "until": 1797931800000,
+          "first": 1797846300000,
+          "until": 1797932700000,
           "counts": {
             "Anstieg unter 2 %": 96
           },
@@ -1056,225 +1037,198 @@
       {
         "branch": "v12-ena-240",
         "health": "fresh",
-        "age_ms": 1071415,
-        "span_ms": 85500000,
+        "age_ms": 1153139,
+        "span_ms": 86400000,
         "entries": 0,
-        "entries_per_day": null,
+        "entries_per_day": 0.0,
         "blocked": null,
         "missed": null,
         "reason": "reconstructed",
-        "detail": "95 Marktfenster · 95 × Anstieg unter 2 %",
+        "detail": "96 Marktfenster · 96 × Anstieg unter 2 %",
         "replay": {
           "first": 1797846300000,
-          "until": 1797931800000,
+          "until": 1797932700000,
           "counts": {
-            "Anstieg unter 2 %": 95
+            "Anstieg unter 2 %": 96
           },
-          "windows": 95
+          "windows": 96
         }
       },
       {
         "branch": "v12-etc-240",
         "health": "fresh",
-        "age_ms": 1071415,
-        "span_ms": 85500000,
+        "age_ms": 1153139,
+        "span_ms": 86400000,
         "entries": 0,
-        "entries_per_day": null,
+        "entries_per_day": 0.0,
         "blocked": null,
         "missed": null,
         "reason": "reconstructed",
-        "detail": "95 Marktfenster · 94 × Anstieg unter 2 % · 1 × keine rote Kerze",
+        "detail": "96 Marktfenster · 94 × Anstieg unter 2 % · 2 × keine rote Kerze",
         "replay": {
           "first": 1797846300000,
-          "until": 1797931800000,
+          "until": 1797932700000,
           "counts": {
             "Anstieg unter 2 %": 94,
-            "keine rote Kerze": 1
+            "keine rote Kerze": 2
           },
-          "windows": 95
+          "windows": 96
         }
       },
       {
         "branch": "v12-ltc-240",
         "health": "fresh",
-        "age_ms": 1071415,
-        "span_ms": 85500000,
+        "age_ms": 1153139,
+        "span_ms": 86400000,
         "entries": 0,
-        "entries_per_day": null,
+        "entries_per_day": 0.0,
         "blocked": null,
         "missed": null,
         "reason": "reconstructed",
-        "detail": "95 Marktfenster · 95 × Anstieg unter 2 %",
+        "detail": "96 Marktfenster · 96 × Anstieg unter 2 %",
         "replay": {
           "first": 1797846300000,
-          "until": 1797931800000,
+          "until": 1797932700000,
           "counts": {
-            "Anstieg unter 2 %": 95
+            "Anstieg unter 2 %": 96
           },
-          "windows": 95
+          "windows": 96
         }
       },
       {
         "branch": "v12-ena-480",
         "health": "fresh",
-        "age_ms": 1071415,
-        "span_ms": 75600000,
+        "age_ms": 1153139,
+        "span_ms": 76500000,
         "entries": 0,
         "entries_per_day": null,
         "blocked": null,
         "missed": null,
         "reason": "reconstructed",
-        "detail": "84 Marktfenster · 84 × Anstieg unter 2 %",
+        "detail": "85 Marktfenster · 85 × Anstieg unter 2 %",
         "replay": {
           "first": 1797856200000,
-          "until": 1797931800000,
+          "until": 1797932700000,
           "counts": {
-            "Anstieg unter 2 %": 84
+            "Anstieg unter 2 %": 85
           },
-          "windows": 84
+          "windows": 85
         }
       },
       {
         "branch": "v12-ltc-480",
         "health": "fresh",
-        "age_ms": 1071415,
-        "span_ms": 75600000,
+        "age_ms": 1153139,
+        "span_ms": 76500000,
         "entries": 0,
         "entries_per_day": null,
         "blocked": null,
         "missed": null,
         "reason": "reconstructed",
-        "detail": "84 Marktfenster · 84 × Anstieg unter 2 %",
+        "detail": "85 Marktfenster · 85 × Anstieg unter 2 %",
         "replay": {
           "first": 1797856200000,
-          "until": 1797931800000,
+          "until": 1797932700000,
           "counts": {
-            "Anstieg unter 2 %": 84
+            "Anstieg unter 2 %": 85
           },
-          "windows": 84
+          "windows": 85
         }
       },
       {
         "branch": "v12-icp-480",
         "health": "fresh",
-        "age_ms": 1071415,
-        "span_ms": 75600000,
+        "age_ms": 1153139,
+        "span_ms": 76500000,
         "entries": 0,
         "entries_per_day": null,
         "blocked": null,
         "missed": null,
         "reason": "reconstructed",
-        "detail": "84 Marktfenster · 84 × Anstieg unter 2 %",
+        "detail": "85 Marktfenster · 85 × Anstieg unter 2 %",
         "replay": {
           "first": 1797856200000,
-          "until": 1797931800000,
+          "until": 1797932700000,
           "counts": {
-            "Anstieg unter 2 %": 84
+            "Anstieg unter 2 %": 85
           },
-          "windows": 84
+          "windows": 85
         }
       },
       {
         "branch": "v12-etc-480",
         "health": "fresh",
-        "age_ms": 1071415,
-        "span_ms": 75600000,
+        "age_ms": 253139,
+        "span_ms": 77400000,
         "entries": 0,
         "entries_per_day": null,
         "blocked": null,
         "missed": null,
         "reason": "reconstructed",
-        "detail": "84 Marktfenster · 83 × Anstieg unter 2 % · 1 × keine rote Kerze",
+        "detail": "86 Marktfenster · 84 × Anstieg unter 2 % · 2 × keine rote Kerze",
         "replay": {
           "first": 1797856200000,
-          "until": 1797931800000,
+          "until": 1797933600000,
           "counts": {
-            "Anstieg unter 2 %": 83,
-            "keine rote Kerze": 1
+            "Anstieg unter 2 %": 84,
+            "keine rote Kerze": 2
           },
-          "windows": 84
+          "windows": 86
         }
       },
       {
         "branch": "v12-algo-480",
         "health": "fresh",
-        "age_ms": 1071415,
-        "span_ms": 74700000,
-        "entries": 0,
+        "age_ms": 1153139,
+        "span_ms": 75600000,
+        "entries": 1,
         "entries_per_day": null,
         "blocked": null,
         "missed": null,
-        "reason": "reconstructed",
-        "detail": "83 Marktfenster · 81 × Anstieg unter 2 % · 2 × keine rote Kerze",
-        "replay": {
-          "first": 1797857100000,
-          "until": 1797931800000,
-          "counts": {
-            "Anstieg unter 2 %": 81,
-            "keine rote Kerze": 2
-          },
-          "windows": 83
-        }
+        "reason": "traded",
+        "detail": "1 offen, 0 abgeschlossen"
       },
       {
         "branch": "v12-portfolio-5000",
         "health": "fresh",
-        "age_ms": 1071415,
-        "span_ms": 74700000,
-        "entries": 0,
+        "age_ms": 1153139,
+        "span_ms": 75600000,
+        "entries": 1,
         "entries_per_day": null,
         "blocked": 0,
         "missed": null,
-        "reason": "reconstructed",
-        "detail": "415 Marktfenster · 412 × Anstieg unter 2 % · 3 × keine rote Kerze",
-        "replay": {
-          "first": 1797857100000,
-          "until": 1797931800000,
-          "counts": {
-            "Anstieg unter 2 %": 412,
-            "keine rote Kerze": 3
-          },
-          "windows": 415
-        }
+        "reason": "traded",
+        "detail": "1 offen, 0 abgeschlossen"
       },
       {
         "branch": "v12-corr-5000",
         "health": "fresh",
-        "age_ms": 1071415,
-        "span_ms": 63900000,
-        "entries": 0,
+        "age_ms": 1153139,
+        "span_ms": 64800000,
+        "entries": 1,
         "entries_per_day": null,
         "blocked": 0,
         "missed": null,
-        "reason": "reconstructed",
-        "detail": "355 Marktfenster · 352 × Anstieg unter 2 % · 3 × keine rote Kerze",
-        "replay": {
-          "first": 1797867900000,
-          "until": 1797931800000,
-          "counts": {
-            "Anstieg unter 2 %": 352,
-            "keine rote Kerze": 3
-          },
-          "windows": 355
-        }
+        "reason": "traded",
+        "detail": "1 offen, 0 abgeschlossen"
       },
       {
         "branch": "v12-maker108",
         "health": "fresh",
-        "age_ms": 1071415,
-        "span_ms": 63000000,
+        "age_ms": 1153139,
+        "span_ms": 63900000,
         "entries": 2,
         "entries_per_day": null,
-        "blocked": 13,
+        "blocked": 14,
         "missed": 1,
-        "reason": "traded",
-        "detail": "2 offen, 0 abgeschlossen"
+        "reason": "pending",
+        "detail": "1 Order(n) warten auf Ausführung"
       },
       {
         "branch": "v12-young-fixed",
         "health": "fresh",
-        "age_ms": 1071415,
-        "span_ms": 58500000,
+        "age_ms": 1153139,
+        "span_ms": 59400000,
         "entries": 0,
         "entries_per_day": null,
         "blocked": 0,
@@ -1285,8 +1239,8 @@
       {
         "branch": "v12-young-adaptive",
         "health": "fresh",
-        "age_ms": 1071415,
-        "span_ms": 58500000,
+        "age_ms": 1153139,
+        "span_ms": 59400000,
         "entries": 0,
         "entries_per_day": null,
         "blocked": 0,
@@ -1297,7 +1251,7 @@
       {
         "branch": "v12-phase-switch",
         "health": "fresh",
-        "age_ms": 35271415,
+        "age_ms": 36253139,
         "span_ms": 0,
         "entries": 0,
         "entries_per_day": null,
@@ -1309,7 +1263,7 @@
       {
         "branch": "v12-phase-bull",
         "health": "fresh",
-        "age_ms": 35271415,
+        "age_ms": 36253139,
         "span_ms": 0,
         "entries": 0,
         "entries_per_day": null,
@@ -1321,7 +1275,7 @@
       {
         "branch": "mr-paper-mr07",
         "health": "fresh",
-        "age_ms": 1795415,
+        "age_ms": 2777139,
         "span_ms": 52265000,
         "entries": 0,
         "entries_per_day": null,
@@ -1333,7 +1287,7 @@
       {
         "branch": "mr-paper-mr08",
         "health": "fresh",
-        "age_ms": 1796415,
+        "age_ms": 2778139,
         "span_ms": 52263000,
         "entries": 0,
         "entries_per_day": null,
@@ -1345,7 +1299,7 @@
       {
         "branch": "mr-paper-mr09",
         "health": "fresh",
-        "age_ms": 1784415,
+        "age_ms": 2766139,
         "span_ms": 52274000,
         "entries": 0,
         "entries_per_day": null,
@@ -1357,7 +1311,7 @@
       {
         "branch": "mr-paper-mr10",
         "health": "fresh",
-        "age_ms": 1790415,
+        "age_ms": 2772139,
         "span_ms": 52267000,
         "entries": 0,
         "entries_per_day": null,
@@ -1367,12 +1321,12 @@
         "detail": "Layer 2 · Autorensignal fehlt"
       }
     ],
-    "zero_entries": 24,
-    "under_one_day": 19,
+    "zero_entries": 18,
+    "under_one_day": 16,
     "unknown_cause": 4,
     "blocked_accounts": 1,
     "missed_accounts": 3,
-    "reconstructed": 16
+    "reconstructed": 10
   },
   "legacy": [
     {
@@ -1484,20 +1438,20 @@
       "path": "top100-runner-paper.json",
       "health": "fresh",
       "initial_usdt": 1000,
-      "total_net_usdt": -1.300250958272045,
+      "total_net_usdt": -1.240620458272133,
       "realized_net_usdt": -4.494927329471949,
       "stress_total_usdt": null,
       "max_drawdown_pct": null,
-      "return_pct": -0.1300250958272045,
+      "return_pct": -0.1240620458272133,
       "closed": 62,
       "open": 2,
       "warnings": [],
       "eligible": false,
       "start_ms": 1796500247460,
-      "observed_ms": 1797932848754,
+      "observed_ms": 1797933770739,
       "covered_closed": 62,
       "covered_realized_usdt": -4.494927329471949,
-      "source_blob_sha": "6733e8ba604bc9eb9228c87785864b7a8288e21e"
+      "source_blob_sha": "821af93642126510e458e34ee6127051eaeb11f8"
     },
     {
       "branch": "legacy-baseline",
@@ -1506,20 +1460,20 @@
       "path": "top100-runner-stable-ab-state.json",
       "health": "fresh",
       "initial_usdt": 1000,
-      "total_net_usdt": -17.260601380686694,
+      "total_net_usdt": -17.31704686348678,
       "realized_net_usdt": -20.513198957486736,
       "stress_total_usdt": null,
       "max_drawdown_pct": null,
-      "return_pct": -1.7260601380686693,
+      "return_pct": -1.731704686348678,
       "closed": 44,
       "open": 2,
       "warnings": [],
       "eligible": false,
       "start_ms": 1797012120369,
-      "observed_ms": 1797932850651,
+      "observed_ms": 1797933772897,
       "covered_closed": 44,
       "covered_realized_usdt": -20.513198957486736,
-      "source_blob_sha": "eff922f4d4d7043608985bd3094a452b90945856"
+      "source_blob_sha": "eb7778ea570966ef064ef0bae1e8c5d50c2dd415"
     },
     {
       "branch": "legacy-excludeUsdStablecoins",
@@ -1528,52 +1482,52 @@
       "path": "top100-runner-stable-ab-state.json",
       "health": "fresh",
       "initial_usdt": 1000,
-      "total_net_usdt": -24.564274499721705,
+      "total_net_usdt": -24.620719982521678,
       "realized_net_usdt": -27.816872076521648,
       "stress_total_usdt": null,
       "max_drawdown_pct": null,
-      "return_pct": -2.4564274499721703,
+      "return_pct": -2.462071998252168,
       "closed": 44,
       "open": 2,
       "warnings": [],
       "eligible": false,
       "start_ms": 1797012120369,
-      "observed_ms": 1797932850651,
+      "observed_ms": 1797933772897,
       "covered_closed": 44,
       "covered_realized_usdt": -27.816872076521648,
-      "source_blob_sha": "eff922f4d4d7043608985bd3094a452b90945856"
+      "source_blob_sha": "eb7778ea570966ef064ef0bae1e8c5d50c2dd415"
     }
   ],
   "filters": {
     "history": null,
     "depth": {
       "ETH": {
-        "time": 1797932045668,
-        "spread_bp": 0.06823120827228964,
-        "min_depth": 20285.51895,
+        "time": 1797932921168,
+        "spread_bp": 0.06831791056496114,
+        "min_depth": 157853.06981000002,
         "taker_cost": {
-          "100": 0.1406818321381641,
-          "1000": 1.4068183213814422
+          "100": 0.14068269854824553,
+          "1000": 1.4068269854824553
         },
         "flags": []
       },
       "SOL": {
-        "time": 1797932045811,
-        "spread_bp": 1.7426156661144916,
-        "min_depth": 735381.4527,
+        "time": 1797932921312,
+        "spread_bp": 1.74383119713977,
+        "min_depth": 1000277.5817,
         "taker_cost": {
-          "100": 0.1574124411918473,
-          "1000": 1.5741244119184445
+          "100": 0.15742458587620403,
+          "1000": 1.5742458587619552
         },
         "flags": []
       },
       "LTC": {
-        "time": 1797932045966,
-        "spread_bp": 2.4047132379476053,
-        "min_depth": 80575.276,
+        "time": 1797932921467,
+        "spread_bp": 2.4064492840825693,
+        "min_depth": 75658.648,
         "taker_cost": {
-          "100": 0.164027410435215,
-          "1000": 1.81850587913462
+          "100": 0.16404475457170958,
+          "1000": 1.8368313625211323
         },
         "flags": []
       }
@@ -1584,12 +1538,12 @@
       "stress_delta_usdt": null
     },
     "passive_fee_bp": 9.0,
-    "depth_sha": "4e64ee6d7cedab9acdc65401fa8e7348ebf8018f"
+    "depth_sha": "ebeaefd7d92b41a4f1a10392a5b50c7d628873ba"
   },
   "portfolio": {
     "version": "V12.145",
     "start": 1797882633247,
-    "last": 1797932871415,
+    "last": 1797933853139,
     "day": 20809,
     "peak": 1000.0,
     "max_dd": 0.0,
