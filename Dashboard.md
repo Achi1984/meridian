@@ -1,6 +1,6 @@
 # Meridian · Strategievergleich
 
-**Daten bis 22.12.2026 01:00 UTC** · Nur Paper · USDT · Stundenabschluss exklusiv
+**Daten bis 22.12.2026 02:00 UTC** · Nur Paper · USDT · Stundenabschluss exklusiv
 
 ## V12.150 · Eigenständiges Kombi-Portfolio
 
@@ -59,15 +59,15 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 | LTC/1.5 | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
 | LTC/2 | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
 | LTC/adaptive | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
-| ICP/0.5 | 0 | 1 | -2,65 | -4,05 | 1.40 | +0,14 | 0.89 |
-| ICP/1 | 0 | 1 | -2,65 | -4,05 | 1.40 | +0,14 | 0.89 |
+| ICP/0.5 | 1 | 0 | -4,74 | -6,14 | 1.40 | +0,14 | 0.96 |
+| ICP/1 | 1 | 0 | -4,74 | -6,14 | 1.40 | +0,14 | 0.96 |
 
 **Mittelwert je Konto** · gleich gewichtet über die verfügbaren Märkte.
 
 | Schwelle | Märkte | Zu gesamt | Ø Netto | Ø Stress |
 |---|---:|---:|---:|---:|
-| 0.5 | 5 | 0 | -0,53 | -0,81 |
-| 1 | 5 | 0 | -0,53 | -0,81 |
+| 0.5 | 5 | 1 | -0,95 | -1,23 |
+| 1 | 5 | 1 | -0,95 | -1,23 |
 | 1.5 | 5 | 0 | +0,00 | +0,00 |
 | 2 | 5 | 0 | +0,00 | +0,00 |
 | adaptive | 5 | 0 | +0,00 | +0,00 |
@@ -76,8 +76,6 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 
 | Markt / Regel | Zu | Offen | Netto | Stress | Kosten | Funding | Max. DD % |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| ALGO/compound | 0 | 1 | +1,14 | +0,82 | 0.32 | +0,00 | 0.00 |
-| ALGO/fixed | 0 | 1 | +1,14 | +0,82 | 0.32 | +0,00 | 0.00 |
 | BTC/compound | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
 | BTC/fixed | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
 | SOL/compound | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
@@ -86,10 +84,12 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 | ICP/fixed | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
 | ENA/compound | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
 | ENA/fixed | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
-| ETC/compound | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
-| ETC/fixed | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
 | LTC/compound | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
 | LTC/fixed | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
+| ALGO/compound | 0 | 1 | -0,43 | -0,75 | 0.32 | +0,00 | 0.16 |
+| ALGO/fixed | 0 | 1 | -0,43 | -0,75 | 0.32 | +0,00 | 0.16 |
+| ETC/compound | 0 | 1 | -2,54 | -3,53 | 0.99 | +0,00 | 0.25 |
+| ETC/fixed | 0 | 1 | -2,54 | -3,53 | 0.99 | +0,00 | 0.25 |
 | ETH/compound | 1 | 0 | -5,00 | -5,93 | 0.93 | +0,00 | 0.50 |
 | ETH/fixed | 1 | 0 | -5,00 | -5,93 | 0.93 | +0,00 | 0.50 |
 
