@@ -1,0 +1,39 @@
+name: V12.191-195 early volume and public depth
+on:
+  pull_request:
+    paths: ['scripts/lab195/**', '.github/workflows/lab195.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        panel: [older, recent, book]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check controls
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for flag in scripts/{lab195,lab190,lab185,lab180,v12,reversal240}/STOP; do test ! -f "$flag"; done
+          for branch in v12-data v12-lab180; do
+            gh api "repos/$GITHUB_REPOSITORY/git/trees/$branch?recursive=1" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert not d["truncated"] and not any(x["path"] in ("STOP","output/STOP") for x in d["tree"])'
+          done
+      - run: python3 -m unittest discover -s scripts/lab195 -v
+      - if: matrix.panel == 'book'
+        run: python3 -u scripts/lab195/book.py
+      - if: matrix.panel != 'book'
+        run: python3 -u scripts/lab195/early.py ${{ matrix.panel }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: research195-${{ matrix.panel }}
+          path: ${{ matrix.panel }}.json
+          if-no-files-found: error
+          retention-days: 14
