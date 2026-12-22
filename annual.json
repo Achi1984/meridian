@@ -10,7 +10,7 @@
       "bars": 35808,
       "funding": 1119,
       "files": 757,
-      "digest": "35a066ec8891b48cc978ac2910aa4ca3fb0358edb97bd55a6c68f8d3bff66083",
+      "digest": "feb2c5c41e7dcb9d491f4b81a91f4d7c9ad3eee5f6796ffe641b0208bfdcf7ef",
       "errors": {
         "https://data.binance.vision/data/futures/um/daily/bookDepth/BTCUSDT/BTCUSDT-bookDepth-2026-10-08.zip": "HTTPError HTTP Error 404: Not Found"
       },
@@ -20,6 +20,41 @@
         "bid_share": 34141,
         "oi_change": 35040,
         "complete": 34141
+      },
+      "windows": {
+        "90": {
+          "expected": 8640,
+          "complete": 8061,
+          "book_missing": {
+            "spread": 13,
+            "static": 369,
+            "stale": 1,
+            "no_pair": 100,
+            "file_error": 96
+          }
+        },
+        "180": {
+          "expected": 17280,
+          "complete": 16701,
+          "book_missing": {
+            "spread": 13,
+            "static": 369,
+            "stale": 1,
+            "no_pair": 100,
+            "file_error": 96
+          }
+        },
+        "365": {
+          "expected": 35040,
+          "complete": 34141,
+          "book_missing": {
+            "static": 394,
+            "stale": 296,
+            "spread": 13,
+            "no_pair": 100,
+            "file_error": 96
+          }
+        }
       }
     },
     "ETH": {
@@ -31,7 +66,7 @@
       "bars": 35808,
       "funding": 1119,
       "files": 757,
-      "digest": "acdbc6ea6748675fcffcb4a281c554d35fcc74efad62b0ff027fcc314f087a1e",
+      "digest": "72c41380b2dd8fdeaa4a6e77451727df27149b0f63ab3a2c86833a394cb6a920",
       "errors": {
         "https://data.binance.vision/data/futures/um/daily/bookDepth/ETHUSDT/ETHUSDT-bookDepth-2026-10-08.zip": "HTTPError HTTP Error 404: Not Found"
       },
@@ -41,6 +76,41 @@
         "bid_share": 33789,
         "oi_change": 35040,
         "complete": 33789
+      },
+      "windows": {
+        "90": {
+          "expected": 8640,
+          "complete": 7759,
+          "book_missing": {
+            "static": 666,
+            "spread": 18,
+            "stale": 1,
+            "no_pair": 100,
+            "file_error": 96
+          }
+        },
+        "180": {
+          "expected": 17280,
+          "complete": 16399,
+          "book_missing": {
+            "static": 666,
+            "spread": 18,
+            "stale": 1,
+            "no_pair": 100,
+            "file_error": 96
+          }
+        },
+        "365": {
+          "expected": 35040,
+          "complete": 33789,
+          "book_missing": {
+            "static": 741,
+            "stale": 296,
+            "spread": 18,
+            "no_pair": 100,
+            "file_error": 96
+          }
+        }
       }
     },
     "SOL": {
@@ -52,7 +122,7 @@
       "bars": 35808,
       "funding": 1119,
       "files": 756,
-      "digest": "91c877173a326e17ed7df1be007b3b71067b1256428363a0e3ff5e2f7cc92d16",
+      "digest": "15eba2cf21bdf9da114f42e7b77ba9963472729b509bc93cda58b57b575ff316",
       "errors": {
         "https://data.binance.vision/data/futures/um/daily/bookDepth/SOLUSDT/SOLUSDT-bookDepth-2026-01-14.zip": "HTTPError HTTP Error 404: Not Found",
         "https://data.binance.vision/data/futures/um/daily/bookDepth/SOLUSDT/SOLUSDT-bookDepth-2026-10-08.zip": "HTTPError HTTP Error 404: Not Found"
@@ -63,6 +133,41 @@
         "bid_share": 33915,
         "oi_change": 35040,
         "complete": 33915
+      },
+      "windows": {
+        "90": {
+          "expected": 8640,
+          "complete": 7931,
+          "book_missing": {
+            "spread": 9,
+            "static": 503,
+            "stale": 1,
+            "no_pair": 100,
+            "file_error": 96
+          }
+        },
+        "180": {
+          "expected": 17280,
+          "complete": 16571,
+          "book_missing": {
+            "spread": 9,
+            "static": 503,
+            "stale": 1,
+            "no_pair": 100,
+            "file_error": 96
+          }
+        },
+        "365": {
+          "expected": 35040,
+          "complete": 33915,
+          "book_missing": {
+            "static": 528,
+            "stale": 296,
+            "file_error": 192,
+            "spread": 9,
+            "no_pair": 100
+          }
+        }
       }
     }
   },
@@ -121,16 +226,16 @@
         }
       },
       "oi": {
-        "net": -12.324112232702939,
-        "cost": 5.870549069286087,
-        "gross": -6.423752403394897,
+        "net": -10.9417788993696,
+        "cost": 5.738215735952753,
+        "gross": -5.173752403394892,
         "funding": -0.029810760021954198,
-        "dd": 1.6311254357253335,
-        "signals": 44,
-        "count": 44,
+        "dd": 1.4932291047932922,
+        "signals": 43,
+        "count": 43,
         "early": 0,
-        "stress": -18.194661301989026,
-        "without3": -17.444516765265664,
+        "stress": -16.679994635322352,
+        "without3": -16.062183431932326,
         "per_market": {
           "BTC": {
             "net": -0.9367690033665822,
@@ -141,22 +246,22 @@
             "count": 13
           },
           "SOL": {
-            "net": -3.6692602057506236,
-            "count": 23
+            "net": -2.286926872417285,
+            "count": 22
           }
         }
       },
       "early": {
-        "net": -10.529121858229443,
-        "cost": 5.868569798680403,
-        "gross": -4.632807592263684,
+        "net": -9.146788524896104,
+        "cost": 5.736236465347069,
+        "gross": -3.3828075922636787,
         "funding": -0.027744467285356966,
-        "dd": 1.3567065561360891,
-        "signals": 44,
-        "count": 44,
+        "dd": 1.218810225204059,
+        "signals": 43,
+        "count": 43,
         "early": 17,
-        "stress": -16.397691656909846,
-        "without3": -16.487041714306066,
+        "stress": -14.883024990243173,
+        "without3": -15.10470838097273,
         "per_market": {
           "BTC": {
             "net": 0.77439368348392,
@@ -167,8 +272,34 @@
             "count": 13
           },
           "SOL": {
-            "net": -3.2687356060165818,
-            "count": 23
+            "net": -1.886402272683243,
+            "count": 22
+          }
+        }
+      },
+      "reverse": {
+        "net": -0.12247266342111096,
+        "cost": 5.743325734723421,
+        "gross": 5.588425306501529,
+        "funding": 0.032427764800780925,
+        "dd": 0.8417204518685661,
+        "signals": 43,
+        "count": 43,
+        "early": 0,
+        "stress": -5.865798398144532,
+        "without3": -9.965000696432789,
+        "per_market": {
+          "BTC": {
+            "net": 1.2611727404114657,
+            "count": 8
+          },
+          "ETH": {
+            "net": 1.389407332853434,
+            "count": 13
+          },
+          "SOL": {
+            "net": -2.7730527366860107,
+            "count": 22
           }
         }
       }
@@ -227,16 +358,16 @@
         }
       },
       "oi": {
-        "net": -28.940988746885665,
-        "cost": 15.071571344135288,
-        "gross": -13.749145600345502,
+        "net": -27.558655413552327,
+        "cost": 14.939238010801954,
+        "gross": -12.499145600345496,
         "funding": -0.12027180240487305,
-        "dd": 3.0524111365133555,
-        "signals": 118,
-        "count": 113,
+        "dd": 2.914177803180018,
+        "signals": 117,
+        "count": 112,
         "early": 0,
-        "stress": -44.01256009102095,
-        "without3": -35.93464277575045,
+        "stress": -42.49789342435428,
+        "without3": -34.55230944241711,
         "per_market": {
           "BTC": {
             "net": -1.3243466512147204,
@@ -247,22 +378,22 @@
             "count": 32
           },
           "SOL": {
-            "net": -12.743666807303535,
-            "count": 55
+            "net": -11.361333473970197,
+            "count": 54
           }
         }
       },
       "early": {
-        "net": -19.042941963357027,
-        "cost": 15.070419366578095,
-        "gross": -3.8944042765075855,
+        "net": -17.660608630023688,
+        "cost": 14.938086033244762,
+        "gross": -2.64440427650758,
         "funding": -0.07811832027134331,
-        "dd": 1.9670159685781896,
-        "signals": 118,
-        "count": 113,
+        "dd": 1.8287826352448522,
+        "signals": 117,
+        "count": 112,
         "early": 48,
-        "stress": -34.113361329935124,
-        "without3": -26.60096167717645,
+        "stress": -32.59869466326845,
+        "without3": -25.218628343843108,
         "per_market": {
           "BTC": {
             "net": 3.4786569746850873,
@@ -273,8 +404,34 @@
             "count": 32
           },
           "SOL": {
-            "net": -7.548408208852936,
-            "count": 55
+            "net": -6.166074875519597,
+            "count": 54
+          }
+        }
+      },
+      "reverse": {
+        "net": -3.1434263260722037,
+        "cost": 14.951864445115087,
+        "gross": 11.687953248924996,
+        "funding": 0.12048487011788507,
+        "dd": 1.7476299805769702,
+        "signals": 117,
+        "count": 112,
+        "early": 0,
+        "stress": -18.09529077118729,
+        "without3": -13.456545406533891,
+        "per_market": {
+          "BTC": {
+            "net": -2.3315954266820342,
+            "count": 26
+          },
+          "ETH": {
+            "net": 1.8311274244997255,
+            "count": 32
+          },
+          "SOL": {
+            "net": -2.6429583238898955,
+            "count": 54
           }
         }
       }
@@ -333,16 +490,16 @@
         }
       },
       "oi": {
-        "net": -46.69581752938832,
-        "cost": 28.131602139023876,
-        "gross": -18.329449890769702,
+        "net": -45.31348419605498,
+        "cost": 27.99926880569054,
+        "gross": -17.0794498907697,
         "funding": -0.2347654995947395,
-        "dd": 5.7618288867797185,
-        "signals": 227,
-        "count": 211,
+        "dd": 5.624952053117571,
+        "signals": 226,
+        "count": 210,
         "early": 0,
-        "stress": -74.8274196684122,
-        "without3": -58.74025860380944,
+        "stress": -73.31275300174552,
+        "without3": -57.35792527047609,
         "per_market": {
           "BTC": {
             "net": -1.8032411917411804,
@@ -353,22 +510,22 @@
             "count": 61
           },
           "SOL": {
-            "net": -24.336916953092892,
-            "count": 100
+            "net": -22.954583619759553,
+            "count": 99
           }
         }
       },
       "early": {
-        "net": -34.50633756957892,
-        "cost": 28.2664744057496,
-        "gross": -6.078148236342866,
+        "net": -33.12400423624558,
+        "cost": 28.13414107241627,
+        "gross": -4.8281482363428605,
         "funding": -0.16171492748644764,
-        "dd": 4.448881417830652,
-        "signals": 227,
-        "count": 212,
+        "dd": 4.311988382553222,
+        "signals": 226,
+        "count": 211,
         "early": 87,
-        "stress": -62.77281197532852,
-        "without3": -44.686866789054676,
+        "stress": -61.25814530866185,
+        "without3": -43.30453345572134,
         "per_market": {
           "BTC": {
             "net": 1.7001671451794627,
@@ -379,13 +536,39 @@
             "count": 61
           },
           "SOL": {
-            "net": -13.13787809158549,
-            "count": 101
+            "net": -11.755544758252151,
+            "count": 100
+          }
+        }
+      },
+      "reverse": {
+        "net": -20.07096832017102,
+        "cost": 28.53575186637609,
+        "gross": 8.234711746065102,
+        "funding": 0.2300718001399694,
+        "dd": 2.4350559138480943,
+        "signals": 226,
+        "count": 214,
+        "early": 0,
+        "stress": -48.60672018654711,
+        "without3": -30.858819350330283,
+        "per_market": {
+          "BTC": {
+            "net": -10.659701136128177,
+            "count": 50
+          },
+          "ETH": {
+            "net": -3.167834828820038,
+            "count": 62
+          },
+          "SOL": {
+            "net": -6.243432355222805,
+            "count": 102
           }
         }
       }
     }
   },
-  "run": "50986960701",
-  "commit": "036533bd483b78e4222449a9a0d1ec02fafe5e40"
+  "run": "51015787068",
+  "commit": "7ac92fefa773c2e7af46fe8c8389c2afa61341cc"
 }
