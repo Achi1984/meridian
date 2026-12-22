@@ -49,8 +49,8 @@ def replay(rows, coin, start):
                     book.pop(px,None)
         while targets and t>=start+targets[0]:
             key=targets.pop(0)
-            b=sorted(bids.items(),key=lambda x:float(x[0]),reverse=True)[:10]
-            a=sorted(asks.items(),key=lambda x:float(x[0]))[:10]
+            b=sorted(bids.items(),key=lambda x:float(x[0]),reverse=True)
+            a=sorted(asks.items(),key=lambda x:float(x[0]))
             ok=bool(valid and last and t-last<=1000 and t-start-key<=1000 and a and b and float(b[0][0])<float(a[0][0]))
             quotes[key]=dict(ok=ok,valid=valid,ts=t,prev=last,u=d['u'],b=b,a=a)
         if not targets:

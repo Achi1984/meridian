@@ -5,13 +5,9 @@ on:
 permissions:
   contents: read
 jobs:
-  archive:
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [0,1,2,3]
-    timeout-minutes: 22
+  depth:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -21,11 +17,15 @@ jobs:
           python-version: "3.12"
       - run: |
           cd scripts/seconds
-          python -m pip install --only-binary=:all: orjson==3.10.18 || echo "stdlib decoder"
-          python collect.py ${{ matrix.part }}
+          python -m pip install --only-binary=:all: orjson==3.10.18
+          python - <<'PY'
+          from collect import *
+          with ThreadPoolExecutor(3) as pool, open('extra.jsonl','w') as f:
+              for rec in pool.map(fetch,[(day,'ETHUSDT') for day in open('extend.txt').read().splitlines()]):
+                  print(json.dumps(rec),file=f)
+          PY
       - uses: actions/upload-artifact@v4
-        if: always()
         with:
-          name: books-${{ matrix.part }}
-          path: scripts/seconds/books*.jsonl
+          name: extra
+          path: scripts/seconds/extra.jsonl
           retention-days: 30
