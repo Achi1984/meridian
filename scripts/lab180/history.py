@@ -5,6 +5,7 @@ verified prices and funding are usable. Missing order flow remains unknown.
 The archive digest commits to the sorted URL and SHA-256 pairs.
 """
 from concurrent.futures import ThreadPoolExecutor
+from collections import Counter
 from datetime import datetime,timezone
 from hashlib import sha256
 import json
@@ -73,6 +74,11 @@ def validate(parts,start,end):
     if len(bars)*BAR!=end-start:
         raise ValueError('incomplete price panel')
     src.validate_grid(hours,start,end)
+    # This study cannot disambiguate a missing print from a cadence change.
+    times=sorted(hours)
+    for prev,t in zip(times,times[1:]):
+        if t-prev != hours[t]*src.HOUR:
+            raise ValueError(f'ambiguous funding transition {prev} -> {t}')
     return bars,buy,rates,files
 
 
@@ -82,9 +88,25 @@ def daily(task):
     kind,data,hashes,errors=depth.part(task)
     if errors:
         kind,data,hashes,errors=depth.part(task)
+    rejected={}
     if kind=='bookDepth':
-        data=depth.bids(data)
-    return kind,data,hashes,errors
+        day=task[2]
+        data=depth.bids(data,rejected)
+        for t in range(day+BAR,day+DAY+BAR,BAR):
+            if t not in data:
+                rejected.setdefault(t,'file_error' if errors else 'no_pair')
+    return kind,data,hashes,errors,rejected
+
+
+def diagnostics(rows,rejected,start,end):
+    missing=Counter()
+    complete=0
+    for t in range(start,end,BAR):
+        row=rows[t]
+        if row['bid_share'] is None:
+            missing[rejected[t]]+=1
+        complete+=None not in row.values()
+    return dict(expected=(end-start)//BAR,complete=complete,book_missing=dict(missing))
 
 
 def features(buy,bids,oi,start,end):
@@ -104,12 +126,13 @@ def load(coin):
         raise ValueError('unsupported symbol')
     symbol=coin+'USDT'
     dates=sorted({month(t) for t in range(START,END,DAY)})
-    errors,bids,oi={},{},{}
+    errors,bids,oi,rejected={},{},{},{}
     with ThreadPoolExecutor(8) as pool:
         bars,buy,rates,files=validate(pool.map(monthly,[(symbol,d) for d in dates]),START,END)
         # One prior UTC day supplies the first book and lagged OI observations.
         tasks=[(symbol,k,t) for t in range(FIRST-DAY,END,DAY) for k in ('metrics','bookDepth')]
-        for kind,data,hashes,failed in pool.map(daily,tasks):
+        for kind,data,hashes,failed,reasons in pool.map(daily,tasks):
+            rejected.update(reasons)
             (bids if kind=='bookDepth' else oi).update(data)
             errors.update(failed)
             if not failed:
@@ -119,5 +142,6 @@ def load(coin):
     evidence=dict(exchange='Binance USD-M',symbol=symbol,start=START,test_start=FIRST,
                   end_exclusive=END,bars=len(bars),funding=len(rates),files=len(files),
                   digest=digest,errors=errors,expected=len(rows),coverage=coverage)
+    evidence['windows']={str(n):diagnostics(rows,rejected,END-n*DAY,END) for n in (90,180,365)}
     print('V177',coin,coverage,len(errors),'failed days/files',flush=True)
     return bars,rates,rows,evidence
