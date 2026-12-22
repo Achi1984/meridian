@@ -1,0 +1,28 @@
+name: Release seconds
+on:
+  pull_request:
+    paths: ['scripts/seconds/**', '.github/workflows/seconds.yml']
+permissions:
+  contents: read
+jobs:
+  minute:
+    timeout-minutes: 8
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: |
+          for f in 2024-01-11_BTCUSDT_ob500 2025-06-11_BTCUSDT_ob500 2025-09-11_BTCUSDT_ob200 2026-03-11_BTCUSDT_ob200 2026-09-11_BTCUSDT_ob200; do
+            curl -LsS --max-filesize 5000000 -r 0-499999 -D "$f.hdr" "https://quote-saver.bycsi.com/orderbook/linear/BTCUSDT/$f.data.zip" -o "$f.part" || true
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: format
+          path: |
+            *.hdr
+            *.part
+          retention-days: 2
