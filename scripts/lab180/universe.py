@@ -37,6 +37,9 @@ def ranked(api):
     instruments=api.instruments()
     tickers=api._get('market/tickers',instType='SWAP')
     active={row['instId'] for row in tickers if row['instType']=='SWAP'}
+    crypto={row['instId'] for row in api._get('public/instruments',instType='SWAP')
+            if str(row.get('instCategory'))=='1'}
+    active.intersection_update(crypto)
     end=api.now()//BAR*BAR
     candidates=sorted(c for c,s in instruments.items() if s in active and c not in STABLE)
     skipped={}

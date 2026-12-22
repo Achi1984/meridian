@@ -63,6 +63,15 @@ class Paper(unittest.TestCase):
         out=step(out,'BTC',self.bars+[bar(T),bar(T+BAR,95.)],{},None,{},T+2*BAR)
         self.assertEqual(out['journal'][0]['price'],95.)
 
+    def test_bad_volume_preserves_exit(self):
+        state=self.launch()
+        self.minutes[-1]['low']=90.
+        new=bar(T)
+        new['volume']=0
+        out=step(state,'BTC',self.bars+[new],{},None,{},T+BAR,self.minutes)
+        self.assertEqual(totals(out)['closed'],1)
+        self.assertEqual(totals(out)['open'],0)
+
     def test_cascade(self):
         self.assertEqual(totals(self.launch(0))['open'],0)
         self.assertEqual(totals(self.launch(-1,False))['open'],0)

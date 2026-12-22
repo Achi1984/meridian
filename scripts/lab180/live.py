@@ -29,6 +29,9 @@ def cascade(coin,liq,bybit):
                                        (bybit,coin+'USDT','position','long')]:
         if channel['status']!='ok':
             continue
+        valid=('sell','buy') if key=='side' else ('long','short')
+        if any(e.get(key) not in valid for e in channel['events'] if e['symbol']==symbol):
+            return 0
         for sign in (1,-1):
             times=sorted({e['ts'] for e in channel['events'] if e['symbol']==symbol and
                           (e[key]==positive)==(sign==1)})
@@ -69,6 +72,8 @@ def data(state,coin,end):
             minutes[key]=sorted([dict(time=int(r[0]),open=float(r[1]),high=float(r[2]),low=float(r[3]),close=float(r[4]))
                                  for r in rows if lo<=int(r[0])<hi and r[8]=='1'],key=lambda x:x['time'])
     b,r,_,_=transfer._load(symbol,first,end)
+    if transfer._interval(r,first,end) not in (1,2,4,8):
+        raise ValueError('funding gap')
     return b,r,minutes
 
 
@@ -95,8 +100,11 @@ def process(state):
             for key in ACCOUNTS:
                 shadow=key=='cascade'
                 flags=conditions(previous,s,shadow)
-                new[key]=step(state[key],c,bars,rates,s,flags,now,
-                              entry_minutes=minutes.get(key),cascade_side=vote if shadow else None)
+                try:
+                    new[key]=step(state[key],c,bars,rates,s,flags,now,
+                                  entry_minutes=minutes.get(key),cascade_side=vote if shadow else None)
+                except ValueError as exc:
+                    errors[c]='ALARM '+key+' · Verlauf prüfen · '+str(exc)[:80]
             state.update(new)
             if s.get('status')=='ok':
                 if not previous or s['oi_ts']//BAR>previous['oi_ts']//BAR:
@@ -138,6 +146,8 @@ def render(state):
             '', 'Kaskadenvergleich · mindestens zwei gleichgerichtete Liquidationszeitpunkte an einer Börse '
             'in 50 Sekunden. Gegenbewegung bei sinkendem OI und bestätigtem Taker- und Buchanteil. '
             'Widersprüchliche Richtungen sperren den Einstieg.',
+            '', 'Die Stoppkosten sind Modellwerte. Größere Slippage ist möglich. '
+            'Bei fehlenden Minuten bleibt die Bewertung bis zur vollständigen Nachlieferung auf dem letzten Stand.',
             '', 'Einstieg zum beobachteten Geld- oder Briefkurs, 5 bp Gebühr und 3 bp Slippage je Seite, '
             'realisierte Fundingraten zum Kerzenbeginn, Stress mit doppelten Handelskosten. '
             'Stopp 1,5 % mit ungünstigem Eröffnungssprung, Ausstieg zum Ende der 16. Viertelstunde. '

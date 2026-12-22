@@ -10,7 +10,7 @@ import history
 from history import BAR,DAY
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'lab170'))
 import nightly
-from hunter import signals
+from paper import _side
 from risk170 import exit_fill
 
 NAMES={'all':'Alle Ausbrüche','matched':'Vollständige Daten','oi':'Volumen + Buch + OI','early':'Zusätzlich früher Ausstieg'}
@@ -67,7 +67,14 @@ def simulate(c,bars,rates,hits,start,end,amount,features):
 
 
 def account(c,bars,rates,features,start,end,amount):
-    raw=signals('volume',c,{c:(bars,rates)},start,end)
+    i=(start-bars[0]['time'])//BAR
+    if i<97 or [b['time'] for b in bars[i-97:i+(end-start)//BAR]]!=list(range(start-97*BAR,end,BAR)):
+        raise ValueError('volume history')
+    raw={}
+    for j,t in enumerate(range(start,end,BAR),i):
+        side=_side(bars[j-97:j])
+        if side:
+            raw[t]=side
     valid={t:s for t,s in raw.items() if None not in features[t].values()}
     hits={t:s for t,s in valid.items() if confirmed(features[t],s)}
     out={}

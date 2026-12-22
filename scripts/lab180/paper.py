@@ -137,6 +137,9 @@ def step(state,coin,bars,rates,snapshot,confirm,now_ms,entry_minutes=None,cascad
         m['skipped']+=1
         m['note']='Verspätet'
     else:
+        if cascade_side is None and not all(isfinite(b['volume']) and b['volume']>0 for b in bars[-97:]):
+            m['note']='Volumen fehlt, Einstieg gesperrt'
+            return out
         side=_side(bars) if cascade_side is None else cascade_side
         if side:
             m['signals']+=1

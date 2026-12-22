@@ -9,6 +9,8 @@ class Live(unittest.TestCase):
         b=dict(status='empty',events=[])
         self.assertEqual(cascade('BTC',a,b),1)
         self.assertEqual(cascade('ETH',a,b),0)
+        broken=dict(status='ok',events=[dict(e,side='unknown') for e in a['events']])
+        self.assertEqual(cascade('BTC',broken,b),0)
         b=dict(status='ok',events=[dict(symbol='BTCUSDT',position='short',ts=t) for t in (1,2)])
         self.assertEqual(cascade('BTC',a,b),0)
 
@@ -29,3 +31,11 @@ class Live(unittest.TestCase):
         obs[BAR]=dict(bid_share=.4,buy_share=.4,oi_change=.01)
         result=simulate(*args,obs)[0][0]
         self.assertEqual((result['price'],result['reason']),(101,'flow'))
+
+    def test_expanded_universe(self):
+        from study import account
+        bars=[dict(time=i*BAR,open=100,high=101,low=99,close=100,volume=1) for i in range(99)]
+        bars[96].update(close=102,high=102,volume=3)
+        f={i*BAR:dict(bid_share=.6,buy_share=.6,oi_change=.01) for i in range(97,99)}
+        result=account('DOGE',bars,{},f,97*BAR,99*BAR,50)
+        self.assertEqual(result['oi'][2],1)

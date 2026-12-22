@@ -6,9 +6,9 @@ import universe as u
 class Ranking(unittest.TestCase):
     def test_quote_not_contracts(self):
         api=Mock()
-        names=['BTC','USDC','DOGE','SOL']
+        names=['BTC','USDC','DOGE','SOL','SOXL']
         api.instruments.return_value={c:c+'-USDT-SWAP' for c in names}
-        api._get.return_value=[dict(instId=c+'-USDT-SWAP',instType='SWAP',vol24h=n*1000)
+        api._get.return_value=[dict(instId=c+'-USDT-SWAP',instType='SWAP',instCategory='1' if c!='SOXL' else '2',vol24h=n*1000)
                                for n,c in enumerate(names)]
         api.now.return_value=100*u.DAY+5
         api.bars.side_effect=lambda c,t,n:[dict(quote={'BTC':20,'DOGE':1,'SOL':0}[c])]*n
