@@ -4,6 +4,7 @@ on:
     paths: ['scripts/opening/**', '.github/workflows/opening-study.yml']
 permissions:
   contents: read
+  actions: read
 jobs:
   reproduce:
     runs-on: ubuntu-latest
@@ -15,11 +16,20 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install yfinance==0.2.66 exchange-calendars==4.11.3 pandas==2.2.3
-      - run: python -u scripts/opening/fetch.py
-      - if: always()
-        uses: actions/upload-artifact@v4
+      - name: Fetch frozen inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17586465869/zip" > opening.zip
+          unzip opening.zip opening.json
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17572037400/zip" > original.zip
+      - run: |
+          python -m unittest discover -s scripts/opening -v
+          python scripts/opening/study.py
+          python scripts/opening/stock_filter.py original.zip
+          for name in summary coverage filter; do diff -u scripts/opening/$name.csv $name.csv; done
+      - uses: actions/upload-artifact@v4
         with:
-          name: opening-source
-          path: opening.json
+          name: opening-results
+          path: '*.csv'
           retention-days: 30
