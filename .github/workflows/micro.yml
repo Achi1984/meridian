@@ -13,19 +13,15 @@ jobs:
         with:
           persist-credentials: false
       - run: |
-          for f in ES/1min/ES_1min_2025-06-20_2026-10-09 NQ/1min/NQ_1min_{2024-06-21_2024-12-31,2025-01-01_2025-12-31,2026-01-01_2026-10-08}; do
-            curl -fsSL --retry 2 "https://raw.githubusercontent.com/kfccolonel1/BARS/b8f2d8ab36e44c289036ce093bf7c9f04073a7d9/${f}_stitched.csv" -o bars
-            sha256sum bars >> hashes.txt
-            awk -F, 'NR==1 || substr($1,12,2)=="18" || substr($1,12,2)=="19"' bars > "${f##*/}.csv"
+          curl -fsSL --retry 2 'https://www.kaggle.com/api/v1/datasets/download/tgtanalytics/nq-futures-1min-bar-2022-2025?datasetVersionNumber=1' -o nq.zip
+          for q in "ES%201min" "ES%20minute" "e-mini" "sp500%20futures"; do
+            curl -sSL "https://www.kaggle.com/api/v1/datasets/list?search=$q" -o "$q.data" || true
           done
-          for q in "ES%20futures" "NQ%20futures"; do
-            curl -sSL "https://www.kaggle.com/api/v1/datasets/list?search=$q" -o "$q.json" || true
-          done
+          curl -sSL 'https://huggingface.co/api/datasets?search=futures&limit=500' -o hf.data
       - uses: actions/upload-artifact@v4
         with:
-          name: minutes
+          name: history
           path: |
-            ??_1min_*.csv
-            *futures.json
-            hashes.txt
+            nq.zip
+            *.data
           retention-days: 3
