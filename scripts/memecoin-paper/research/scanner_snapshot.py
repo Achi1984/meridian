@@ -48,7 +48,14 @@ def snapshot(collect=scan, read_context=daily_context):
     def record(kind, **fields):
         if kind == 'scannerCandidate':
             row = fields.pop('row')
+            # Only publish fields already observed by this scan. Never refresh
+            # timestamps or infer holder concentration from trade counts.
+            pct = row.get('holderTop10Pct')
+            if type(pct) not in (int, float) or not isfinite(pct) or not 0 <= pct <= 100:
+                pct = None
             candidates.append(dict(mint=row['mint'], symbol=row.get('symbol'),
+                                   liquidityUsd=row.get('liquidity'), quoteAt=fields.get('quoteAt'),
+                                   holderTop10Pct=pct, holderUpdatedAt=row.get('holderUpdatedAt'),
                                    **{key: fields.get(key) for key in
                                       ('asOf','windows','ranks','reasons','netResaleUsdc','earliest30mAt',
                                        'solanaNewcomerPeers','peerPriority','shortlistRank')}))

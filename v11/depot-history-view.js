@@ -25,6 +25,8 @@ export function createDepotHistoryView(root,{onRange,pionexOnly=false}={}){
     const coord=p=>[12+(p.timestamp-model.start)/(model.end-model.start)*296,132-(p.totalUsd-base)/span*112];
     for(const segment of model.segments){
       const line=d.createElementNS(ns,'polyline');line.setAttribute('points',segment.map(p=>coord(p).join(',')).join(' '));line.setAttribute('fill','none');line.setAttribute('stroke','currentColor');line.setAttribute('stroke-width','2');svg.append(line);
+      // Keep isolated readings visible without covering dense curves in markers.
+      if(segment.length>24)continue;
       for(const p of segment){const c=d.createElementNS(ns,'circle'),[x,y]=coord(p);c.setAttribute('cx',x);c.setAttribute('cy',y);c.setAttribute('r','2');c.setAttribute('fill','currentColor');svg.append(c);}
     }
     const axis=d.createElementNS(ns,'line');
@@ -33,12 +35,18 @@ export function createDepotHistoryView(root,{onRange,pionexOnly=false}={}){
     for(const [time,x,anchor] of [[model.start,12,'start'],[(model.start+model.end)/2,160,'middle'],[model.end,308,'end']]){
       const tick=d.createElementNS(ns,'text');
       tick.setAttribute('x',x);tick.setAttribute('y',162);tick.setAttribute('text-anchor',anchor);tick.setAttribute('fill','currentColor');tick.setAttribute('font-size','10');
-      tick.textContent=new Date(time).toLocaleString('de-AT',range==='1w'?{day:'2-digit',month:'2-digit'}:{hour:'2-digit',minute:'2-digit'});svg.append(tick);
+      tick.textContent=new Date(time).toLocaleString('de-AT',range==='1w'?{day:'2-digit',month:'2-digit'}:range==='1d'?{weekday:'short',hour:'2-digit',minute:'2-digit'}:{hour:'2-digit',minute:'2-digit'});svg.append(tick);
     }
     const notes=el('details');notes.className='metric-notes';notes.append(el('summary','Messdetails'));
     notes.append(el('p','Zeitachse: '+new Date(model.start).toLocaleString('de-AT')+' bis '+new Date(model.end).toLocaleString('de-AT')+' (lokale Zeit). Vorhandene Messungen: '+new Date(model.points[0].timestamp).toLocaleString('de-AT')+' bis '+new Date(model.points.at(-1).timestamp).toLocaleString('de-AT')+'.'));
     if(pionexOnly)notes.append(el('p','Nur bestätigtes Pionex-Eigenkapital. Zeitachse: Quellenzeit; Speicherung erfolgt später. Kein Gesamtvermögen.'));
-    output.append(svg,el('p',`${model.points.length} Messpunkte · Min. ${money(low)} · Max. ${money(high)}`));
+    const stats=el('p');stats.className='depot-history-stats';
+    stats.append(el('span',model.points.length+' Messpunkte'),el('span','Min. '+money(low)),el('span','Max. '+money(high)));
+    output.append(svg,stats);
+    if(model.segments.length>1){
+      const warning=el('p','Verlauf unterbrochen · Die Kurve verbindet keine getrennten Messreihen.');
+      warning.className='coverage-warning';output.append(warning);
+    }
     output.append(notes);
     const first=model.points[0],last=model.points.at(-1);
     notes.append(el('p',`Erster Punkt: ${new Date(first.timestamp).toLocaleString('de-AT')} · ${money(first.totalUsd)}`),el('p',`Letzter gespeicherter Verlaufspunkt (lokale Zeit): ${new Date(last.timestamp).toLocaleString('de-AT')} · ${money(last.totalUsd)}`));
@@ -48,4 +56,3 @@ export function createDepotHistoryView(root,{onRange,pionexOnly=false}={}){
   }
   return {render};
 }
-

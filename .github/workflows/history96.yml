@@ -1,0 +1,32 @@
+name: V12 Six-month portfolio research
+on:
+  pull_request:
+    paths: ['scripts/basket96/**', '.github/workflows/history96.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  history:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    env:
+      PYTHONPATH: scripts/basket96:scripts/monitor84:scripts/reversal480:scripts/reversal240:scripts:scripts/v12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts/basket96
+            scripts/monitor84
+            scripts/reversal480
+            scripts/reversal240
+          persist-credentials: false
+      - run: python3 -m unittest discover -s scripts/basket96
+      - run: python3 scripts/basket96/archive96.py historical
+      - run: |
+          python3 scripts/basket96/backtest96.py historical historical
+          cat historical/RESULTS.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: six-month
+          path: historical
+          retention-days: 30

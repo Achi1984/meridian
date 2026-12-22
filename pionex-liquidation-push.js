@@ -110,17 +110,82 @@ export async function liquidationPushRoute(req, pathname, pool, readJsonBody) {
   }
 }
 
-export function deliveryPlan(device, monitor) {
+function referenceKey(row){return 'reference:'+row.id+':'+(row.confirmedAt??row.expiresAt);}
+
+function comparisons(monitor,time){
+  if(!Array.isArray(monitor.references))return [];
+  return monitor.references.filter(r=>r?.kind==='reference' && typeof r.id==='string' &&
+    Number.isFinite(r.distancePct) && Number.isFinite(r.expiresAt) && r.expiresAt>time);
+}
+
+export function deliveryPlan(device, monitor, time=Date.parse(monitor.checkedAt)) {
   const active = new Set(monitor.alerts.filter(alert => typeof alert.id === 'string' &&
     ['bot', 'position'].includes(alert.kind) && Number.isFinite(alert.distancePct) &&
     alert.distancePct < 10).map(alert => alert.kind + ':' + alert.id));
   const delivered = new Set(device.delivered || []);
   // A missing/unpriced row in a partial poll does not resolve an earlier alert.
   const assessed = new Set(monitor.assessedKeys || []);
+  if(monitor.coverageComplete===false && ['PARTIAL','ALERT_PARTIAL','UNAVAILABLE'].includes(monitor.status))
+    active.add('coverage:missing');
+  for(const row of comparisons(monitor,time)){
+    const id=referenceKey(row);
+    assessed.add(id);
+    if(row.distancePct<10)active.add(id);
+  }
+  const stress=monitor.liteStress;
+  if(monitor.coverageComplete===false&&['PARTIAL','ALERT_PARTIAL'].includes(monitor.status)&&
+      Number.isSafeInteger(stress?.at)&&stress.at<=time&&time-stress.at<900000&&
+      Array.isArray(stress.tested)&&Array.isArray(stress.warnings)){
+    if(Array.isArray(stress.reset))for(const id of stress.reset)assessed.add('stress:'+id);
+    for(const id of stress.tested){
+      if(typeof id!=='string'||!id)continue;
+      assessed.add('stress:'+id);
+      if(stress.warnings.includes(id))active.add('stress:'+id);
+    }
+  }
+  const change=monitor.liteChange;
+  if(Number.isSafeInteger(change?.at)&&['margin','investment'].includes(change.kind)&&
+     change.at<=time&&time-change.at<900000&&monitor.coverageComplete===false)
+    active.add('lite:'+change.at);
   for (const id of delivered) {
+    if(id.startsWith('lite:')){
+      if(!(Number(id.slice(5))+900000>time))delivered.delete(id);
+      continue;
+    }
+    if(id.startsWith('reference:') && Array.isArray(monitor.references) &&
+        !monitor.references.some(r=>r.expiresAt>time&&referenceKey(r)===id))delivered.delete(id);
     if (!active.has(id) && (monitor.coverageComplete || assessed.has(id))) delivered.delete(id);
   }
   return {send: [...active].some(id => !delivered.has(id)), delivered, active};
+}
+
+// Only bounded categories leave the process. Never log subscription data or response bodies.
+export function pushFailure(error){
+  if(error?.statusCode===400){
+    let reason='';
+    try{reason=JSON.parse(error.body).reason;}catch{}
+    if(['BadWebPushRequest','BadWebPushTopic','BadTopic','BadTTL','BadTtl','BadPriority',
+        'BadVapidJwt','BadVapidPublicKey','BadAuthorizationHeader','InvalidPushSubscription',
+        'BadDeviceToken','BadJwtToken','BadUrgency','BadCryptoKey','BadContentEncoding',
+        'BadEncryption','InvalidProviderToken','BadVapidSubject','BadVapidToken','BadToken',
+        'BadPayload','InvalidRegistration','InvalidParameters','BadMessageId'].includes(reason))
+      return 'HTTP_400_'+reason;
+    if(/vapid|jwt|authorization/i.test(error.body))return 'HTTP_400_AUTH';
+    if(/topic|urgency|ttl/i.test(error.body))return 'HTTP_400_HEADERS';
+    if(/unregistered|registration|subscription|token/i.test(error.body))return 'HTTP_400_SUBSCRIPTION';
+    if(/encrypt|content.encoding|payload/i.test(error.body))return 'HTTP_400_ENCODING';
+  }
+  if(Number.isInteger(error?.statusCode)&&error.statusCode>=400&&error.statusCode<=599)
+    return 'HTTP_'+error.statusCode;
+  const code=error?.code;
+  if(['ENOTFOUND','ECONNRESET','EAI_AGAIN','ETIMEDOUT','ECONNREFUSED','ENETUNREACH',
+      'EHOSTUNREACH','CERT_HAS_EXPIRED','ERR_INVALID_ARG_TYPE','ERR_INVALID_URL','42883',
+      '42P01','42501','22P02','42703','23505','57014'].includes(code))return code;
+  if(error?.message==='push_subscription_invalid')return 'SUBSCRIPTION';
+  if(error?.message==='push_store_unavailable')return 'STORAGE';
+  if(/vapid/i.test(error?.message??''))return 'VAPID_CONFIG';
+  if(/timed out|timeout/i.test(error?.message??''))return 'TIMEOUT';
+  return 'OTHER';
 }
 
 async function deliverDevice(pool, key, monitor, keys, send, now) {
@@ -131,7 +196,8 @@ async function deliverDevice(pool, key, monitor, keys, send, now) {
     const device = rows[0]?.value;
     if (!device || Date.parse(monitor.checkedAt) <= (device.lastCheck || 0)) return;
     if (now() - Date.parse(monitor.checkedAt) > MAX_AGE_MS) return;
-    const plan = deliveryPlan(device, monitor);
+    const checkTime=now();
+    const plan = deliveryPlan(device, monitor,checkTime);
     if (plan.send) {
       const subscription = normalizeSubscription(device.subscription);
       if (!subscription) throw Error('push_subscription_invalid');
@@ -140,14 +206,50 @@ async function deliverDevice(pool, key, monitor, keys, send, now) {
           const id = alert.kind + ':' + alert.id;
           return plan.active.has(id) && !plan.delivered.has(id);
         }).sort((a, b) => a.distancePct - b.distancePct);
-        const {symbol, direction, markPrice, liquidationPrice, distancePct} = newlyTriggered[0];
-        const payload = {type: 'liquidation-risk', symbol, direction, markPrice, liquidationPrice,
-          distancePct, thresholdPct: monitor.thresholdPct ?? 10, count: newlyTriggered.length};
-        await send(subscription, JSON.stringify(payload), {
-          vapidDetails: {subject: SUBJECT, publicKey: keys.publicKey, privateKey: keys.privateKey},
-          TTL: 900, urgency: 'high', topic: 'meridian-liquidation', timeout: 5000
-        });
-        for (const id of plan.active) plan.delivered.add(id);
+        // Confirmed alerts always take priority. Never mark an unsent comparison as delivered.
+        const refs=comparisons(monitor,checkTime).filter(r=>r.distancePct<10&&!plan.delivered.has(referenceKey(r)))
+          .sort((a,b)=>a.distancePct-b.distancePct);
+        const first=newlyTriggered[0]??refs[0];
+        if(first){
+          const comparison=first.kind==='reference';
+          const {symbol, direction, markPrice, liquidationPrice, distancePct} = first;
+          const payload = comparison?{type:'manual-reference',symbol,direction,distancePct,
+            referencePrice:first.referencePrice,expiresAt:first.expiresAt}:{type: 'liquidation-risk', symbol, direction, markPrice, liquidationPrice,
+            distancePct, thresholdPct: monitor.thresholdPct ?? 10, count: newlyTriggered.length};
+          await send(subscription, JSON.stringify(payload), {
+            vapidDetails: {subject: SUBJECT, publicKey: keys.publicKey, privateKey: keys.privateKey},
+            TTL: comparison?Math.min(900,Math.floor((first.expiresAt-checkTime)/1000)):900,
+            urgency: 'high', topic: comparison?'meridian-reference':'meridian-liquidation', timeout: 5000
+          });
+          if(comparison)plan.delivered.add(referenceKey(first));
+          else for (const id of plan.active) if(id.startsWith('bot:')||id.startsWith('position:'))plan.delivered.add(id);
+        }
+        if(plan.active.has('coverage:missing')&&!plan.delivered.has('coverage:missing')){
+          await send(subscription,JSON.stringify({type:'coverage-missing'}),{
+            vapidDetails:{subject:SUBJECT,publicKey:keys.publicKey,privateKey:keys.privateKey},
+            TTL:900,urgency:'high',topic:'meridian-coverage',timeout:5000
+          });
+          plan.delivered.add('coverage:missing');
+        }
+        const pendingStress=[...plan.active].filter(k=>k.startsWith('stress:')&&!plan.delivered.has(k));
+        if(pendingStress.length){
+          const assumed=monitor.liteStress.assumed?.some(id=>pendingStress.includes('stress:'+id));
+          await send(subscription,JSON.stringify({type:'lite-stress',...(assumed?{assumed:true}:{})}),{
+            vapidDetails:{subject:SUBJECT,publicKey:keys.publicKey,privateKey:keys.privateKey},
+            TTL:Math.ceil((monitor.liteStress.at+900000-checkTime)/1000),
+            urgency:'high',topic:'meridian-stress',timeout:5000
+          });
+          for(const k of pendingStress)plan.delivered.add(k);
+        }
+        const changeId='lite:'+monitor.liteChange?.at;
+        if(plan.active.has(changeId)&&!plan.delivered.has(changeId)){
+          await send(subscription,JSON.stringify({type:'lite-change',kind:monitor.liteChange.kind}),{
+            vapidDetails:{subject:SUBJECT,publicKey:keys.publicKey,privateKey:keys.privateKey},
+            TTL:Math.ceil((monitor.liteChange.at+900000-checkTime)/1000),
+            urgency:'high',topic:'meridian-lite',timeout:5000
+          });
+          plan.delivered.add(changeId);
+        }
       } catch (error) {
         if ([404, 410].includes(error.statusCode)) {
           await db.query('DELETE FROM meridian_state WHERE key=$1', [key]);
@@ -155,7 +257,7 @@ async function deliverDevice(pool, key, monitor, keys, send, now) {
         }
         // Persist observed recoveries/this sample's time. Keep unsent IDs eligible next cycle.
         if (!await saveDelivery(db, key, device, monitor, plan)) throw Error('push_store_unavailable');
-        return false;
+        return pushFailure(error);
       }
     }
     await saveDelivery(db, key, device, monitor, plan);
@@ -175,16 +277,32 @@ export async function dispatchLiquidationPush(pool, monitor, {now = Date.now, se
   const age = now() - Date.parse(monitor?.checkedAt);
   if (!pool || !Number.isFinite(age) || age < 0 || age > MAX_AGE_MS || !Array.isArray(monitor?.alerts)) return;
   const devices = await pool.query(DEVICE_QUERY, [DEVICE_PREFIX]);
-  if (!devices.rowCount) return;
+  if (!devices.rowCount) return {registered:0};
   const keys = await applicationKeys(pool);
   // Sequential sends bound database connections and keep polling independent of client count.
-  let failed = false;
+  const failures=[];
+  let accepted=0,compact=0;
+  async function transmit(subscription,body,options){
+    try{
+      await send(subscription,body,options);
+    }catch(error){
+      // A definitive rejection only. Keep the same recipient, VAPID and encrypted payload.
+      if(!['HTTP_400','HTTP_400_HEADERS','HTTP_400_BadWebPushTopic','HTTP_400_BadTopic',
+           'HTTP_400_BadWebPushRequest','HTTP_400_BadUrgency','HTTP_400_BadPriority'].includes(pushFailure(error)))throw error;
+      await send(subscription,body,{vapidDetails:options.vapidDetails,TTL:options.TTL,timeout:options.timeout});
+      compact++;
+    }
+    accepted++;
+  }
   for (const {key} of devices.rows) {
     try {
-      if ((await deliverDevice(pool, key, monitor, keys, send, now)) === false) failed = true;
-    } catch {
-      failed = true;
+      const result=await deliverDevice(pool,key,monitor,keys,transmit,now);
+      if(typeof result==='string')failures.push(result);
+    } catch(error) {
+      failures.push(pushFailure(error));
     }
   }
-  if (failed) throw Error('push_delivery_incomplete');
+  if(failures.length)throw Object.assign(Error('push_delivery_incomplete'),
+    {registered:devices.rowCount,failures,accepted,compact});
+  return {registered:devices.rowCount,accepted,compact};
 }

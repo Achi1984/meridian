@@ -183,7 +183,7 @@ class PublisherTests(unittest.TestCase):
 
     def test_diagnostic_is_read_only_and_handles_no_ranked_data(self):
         coverage = {"status": "unavailable", "uniqueAssets": 0, "staleAssets": [], "pages": []}
-        with patch.object(pub, "collect", return_value=([], coverage)), \
+        with patch.object(pub.Client, "get", side_effect=TimeoutError), patch.object(pub, "collect", return_value=([], coverage)), \
                 patch.object(pub, "intervals") as intervals, patch.object(pub, "snapshot") as snapshot:
             result = pub.diagnose()
         intervals.assert_not_called()
@@ -196,7 +196,7 @@ class PublisherTests(unittest.TestCase):
         coverage = {"status": "partial", "uniqueAssets": 5, "staleAssets": [], "pages": []}
         observations = {row["id"]: {"market": {}, "fiveMinute": {"bars": [1]},
                                      "fifteenMinute": {"bars": [1, 2, 3]}} for row in rows}
-        with patch.object(pub, "collect", return_value=(rows, coverage)), \
+        with patch.object(pub.Client, "get", side_effect=TimeoutError), patch.object(pub, "collect", return_value=(rows, coverage)), \
                 patch.object(pub, "intervals", return_value=observations):
             result = pub.diagnose()
         self.assertEqual([example["rank"] for example in result["examples"]], [1, 2, 3])
@@ -516,6 +516,54 @@ class PublisherTests(unittest.TestCase):
         self.assertEqual(loaded[pub.WARNING_STATE]["watchlist"], warning["watchlist"])
         self.assertNotIn(pub.SAMPLED_ASSESSMENT, files)
         self.assertNotIn("artifactBlob", loaded[pub.SAMPLED_ASSESSMENT_STATE])
+
+    def test_registry_rate_limit_and_delay_follow_primary_refresh_and_build(self):
+        from spot_discovery import RateLimited
+        clock = self.now
+        calls = []
+        data = pages(clock)
+        fresh = data[0][0].copy()
+        for row in data[0][:2]:
+            row["last_updated"] = iso(clock - timedelta(hours=2))
+        data[0][2]["last_updated"] = iso(clock - timedelta(seconds=1790))
+
+        class Clock(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return clock
+
+        def request(client, root, path, params=None, **kwargs):
+            nonlocal clock
+            if root != CG:
+                raise TimeoutError("optional provider unavailable")
+            if path == "/coins/list":
+                calls.append("registry")
+                clock += timedelta(seconds=22)
+                client.blocked.add(CG)
+                raise RateLimited("429")
+            if "ids" in params:
+                calls.append("refresh")
+                return [] if CG in client.blocked else [fresh]
+            return data[params["page"] - 1]
+
+        def markets(client, *args, **kwargs):
+            calls.append("blocked" if CG in client.blocked else "markets")
+            return {}
+
+        def primary(*args):
+            calls.append("build")
+            return build(*args)
+
+        git = Git({})
+        with self.patches(git), patch.object(pub.Client, "get", request), \
+                patch.object(pub, "intervals", markets), patch.object(pub, "build", primary), \
+                patch.object(pub, "datetime", Clock):
+            pub.run("owner/repo")
+        report = json.loads(git.blobs[git.trees[git.head][pub.REPORT]])
+        self.assertEqual(calls, ["refresh", "markets", "build", "registry"])
+        self.assertEqual(report["observedAt"], iso(self.now))
+        self.assertEqual(report["coverage"]["staleAssets"], ["coin-2"])
+        self.assertEqual(report["coverage"]["alternatePrices"]["marks"], {})
 
     def test_sampled_observer_errors_do_not_block_core_publication(self):
         state = {"schemaVersion": 1, "baselineAt": None, "assets": {}, "signals": [],

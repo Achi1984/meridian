@@ -160,7 +160,9 @@ export function mountCommandChart(card,value,note,access,now) {
       if(counts.has(code))lines.push(label+': '+counts.get(code));
     }
     if(unknown)lines.push('Ursache unbekannt: '+unknown);
-    diagnosisTitle.textContent='Lücken im Archiv · '+(missing+incomplete)+' × 5 min';
+    const affected=missing+incomplete;
+    diagnosisTitle.textContent='Archiv · '+affected+(affected===1?' Intervall':' Intervalle')+' à 5 min betroffen';
+    lines.push('Ein fehlender oder unvollständiger Messwert zählt pro 5-Minuten-Intervall einmal. Mehrere Intervalle können eine einzige Lücke in der Kurve bilden.');
     diagnosisList.replaceChildren(...lines.map(text=>element('li','',text)));
   }
   function draw(){
@@ -287,7 +289,7 @@ export function mountCommandChart(card,value,note,access,now) {
     detail.textContent=gap?describeGap(gapSelection,slots,previousStart,previousEnd):
       focus?stamp(focus[0])+' Wien · '+money.format(focus[1]):
       'Tief '+money.format(min)+' · Hoch '+money.format(max);
-    if(gaps&&!gap)detail.textContent+=' · '+gaps+(gaps===1?' Datenlücke':' Datenlücken');
+    if(gaps&&!gap)detail.textContent+=' · '+gaps+(gaps===1?' Datenlücke':' Datenlücken')+' in der Kurve';
     if(failed)detail.textContent+=' · Aktualisierung fehlgeschlagen';
 
   }
@@ -344,4 +346,3 @@ export function mountCommandChart(card,value,note,access,now) {
     void load();draw();
   },dispose(){clearInterval(timer);observer.disconnect();clear();}};
 }
-

@@ -160,7 +160,7 @@ def rank_coverage(rows, coverage, now):
                 and 0 <= (now - observed).total_seconds() <= FRESH_SECONDS
                 for index, page in enumerate(pages))
         and len(rows) == 1000
-        and all(isinstance(ident, str) and re.fullmatch(r"[a-z0-9-]+", ident)
+        and all(isinstance(ident, str) and re.fullmatch(r"[a-z0-9_-]+", ident)
                 and type(rank) is int and 1 <= rank <= 1000
                 for ident, rank in zip(ids, ranks))
         and len(set(ids)) == 1000
@@ -180,7 +180,7 @@ class Client:
         self.last = {}
         self.blocked = set()
 
-    def get(self, root, path, params=None):
+    def get(self, root, path, params=None, *, timeout=15):
         # Per-provider minimum spacing, including failed requests. No retries on 429.
         if root in self.blocked:
             raise RateLimited("provider rate limited")
@@ -189,7 +189,7 @@ class Client:
         self.last[root] = time.monotonic()
         url = root + path + ("?" + urlencode(params) if params else "")
         try:
-            with urlopen(Request(url, headers={"User-Agent": "Meridian-discovery/1", "Accept": "application/json"}), timeout=15) as response:
+            with urlopen(Request(url, headers={"User-Agent": "Meridian-discovery/1", "Accept": "application/json"}), timeout=timeout) as response:
                 return json.load(response)
         except HTTPError as exc:
             if exc.code in (418, 429):
@@ -239,11 +239,56 @@ def candles(rows, now):
         return None, None
 
 
+def refresh_stale(client, assets, stale, now):
+    """One bounded lookup. Preserve rank provenance and require fresh provider data."""
+    wanted = set(stale)
+    by_id = {}
+    length = 0
+    for row in assets:
+        ident = row["id"]
+        if ident not in wanted or row.get("_ambiguousRankOrId"):
+            continue
+        if len(by_id) >= 100 or length + len(ident) > 1600:
+            break
+        by_id[ident] = row
+        length += len(ident) + 3
+    if not by_id:
+        return set()
+    try:
+        quotes = client.get(CG, "/coins/markets", {"vs_currency": "usd", "ids": ",".join(by_id),
+                                                   "page": 1, "per_page": 100, "sparkline": "false"})
+    except (OSError, ValueError, RateLimited):
+        return set()
+    checked = now or datetime.now(timezone.utc)
+    if not isinstance(quotes, list) or len(quotes) > len(by_id):
+        return set()
+    valid = [q for q in quotes if isinstance(q, dict) and isinstance(q.get("id"), str)]
+    counts = Counter(q["id"] for q in valid)
+    recovered = set()
+    for quote in valid:
+        ident = quote["id"]
+        row = by_id.get(ident)
+        stamp = parse(quote.get("last_updated"))
+        if (row is None or counts[ident] != 1 or stamp is None
+                or not 0 <= (checked - stamp).total_seconds() <= FRESH_SECONDS
+                or type(quote.get("market_cap_rank")) is not int
+                or quote["market_cap_rank"] != row["market_cap_rank"]
+                or not row.get("symbol") or quote.get("symbol") != row["symbol"]
+                or not number(quote.get("current_price"))):
+            continue
+        for field in ("last_updated", "current_price", "market_cap", "total_volume",
+                      "price_change_percentage_24h"):
+            row[field] = quote.get(field)
+        recovered.add(ident)
+    return recovered
+
+
 def collect(client, now=None):
     pages, assets, ids, ranks, duplicates, stale = [], [], set(), set(), [], []
     id_counts, rank_counts = Counter(), Counter()
     raw_rows, outside, complete_input = [], [], True
     limited = False
+    retried = False
     for page in range(1, PAGES + 1):
         detail = {"page": page, "status": "ok", "expectedCount": PAGE_SIZE, "count": 0,
                   "received": 0, "accepted": 0, "error": None, "schemaDiagnostic": None,
@@ -251,9 +296,43 @@ def collect(client, now=None):
         try:
             if limited:
                 raise ValueError("provider rate limited")
-            rows = client.get(CG, "/coins/markets", {"vs_currency": "usd", "order": "market_cap_desc",
-                              "per_page": PAGE_SIZE, "page": page, "sparkline": "false"})
+            params = {"vs_currency": "usd", "order": "market_cap_desc",
+                      "per_page": PAGE_SIZE, "page": page, "sparkline": "false"}
+            rows = client.get(CG, "/coins/markets", params)
             sampled_at = now or datetime.now(timezone.utc)
+            # A changing market-cap boundary can displace a rank. Never splice snapshots.
+            # A page may repeat a prior ID, rank or both as the ranking moves.
+            # Retry only on the last page to protect all scheduled page calls.
+            # Only accept a fully validated set of ranks and IDs.
+            cross_boundary = (
+                page == PAGES and ranks == set(range(1, (page-1)*PAGE_SIZE+1))
+                and isinstance(rows, list) and len(rows) == PAGE_SIZE
+                and all(isinstance(r, dict) and type(r.get("market_cap_rank")) is int
+                        and isinstance(r.get("id"), str) for r in rows)
+                and len({r["id"] for r in rows}) == PAGE_SIZE
+                and any(r["market_cap_rank"] in ranks or r["id"] in ids for r in rows))
+            if (not retried and isinstance(rows, list) and len(rows) == PAGE_SIZE
+                    and (cross_boundary or any(isinstance(r, dict) and (r.get("market_cap_rank") is None
+                            or type(r["market_cap_rank"]) is int and r["market_cap_rank"] > 1000)
+                            for r in rows))):
+                retried = True
+                try:
+                    retry = client.get(CG, "/coins/markets", params)
+                except RateLimited:
+                    limited = True
+                    retry = None
+                except (OSError, ValueError):
+                    retry = None
+                expected = set(range((page - 1) * PAGE_SIZE + 1, page * PAGE_SIZE + 1))
+                if (isinstance(retry, list) and len(retry) == PAGE_SIZE
+                        and all(isinstance(r, dict) and type(r.get("market_cap_rank")) is int
+                                and isinstance(r.get("id"), str) and re.fullmatch(r"[a-z0-9_-]+", r["id"])
+                                and r["id"] not in ids for r in retry)
+                        and len({r["id"] for r in retry}) == PAGE_SIZE
+                        and {r["market_cap_rank"] for r in retry} == expected):
+                    rows = retry
+                    sampled_at = now or datetime.now(timezone.utc)
+                    detail["refetched"] = True
             detail["observedAt"] = iso(sampled_at)
             if not isinstance(rows, list):
                 complete_input = False
@@ -281,7 +360,7 @@ def collect(client, now=None):
                             "expected": "object", "received": type(row).__name__, "index": index}
                     continue
                 ident, rank = row.get("id"), row.get("market_cap_rank")
-                valid_id = isinstance(ident, str) and re.fullmatch(r"[a-z0-9-]+", ident)
+                valid_id = isinstance(ident, str) and re.fullmatch(r"[a-z0-9_-]+", ident)
                 valid_rank = type(rank) is int and 1 <= rank <= 1000
                 symbol = row.get("symbol")
                 valid_symbol = isinstance(symbol, str) and bool(symbol.strip())
@@ -299,6 +378,9 @@ def collect(client, now=None):
                 if valid_rank:
                     rank_counts[rank] += 1
                 if not valid_id or not valid_rank:
+                    if "rejected" not in detail:
+                        detail["rejected"] = {"index": index, "rank": rank if valid_rank else None,
+                                              "id": ascii(ident)[:100] if isinstance(ident, str) else None}
                     if detail["status"] == "ok":
                         detail["status"] = "stale"
                     continue
@@ -328,13 +410,23 @@ def collect(client, now=None):
                 limited = True
             detail["error"] = "rate_limited" if limited else type(exc).__name__
         pages.append(detail)
-    complete = len(ids) == 1000 and ranks == set(range(1, 1001)) and all(p["status"] == "ok" for p in pages)
     symbols = {}
     for row in assets:
         if id_counts[row["id"]] > 1 or rank_counts[row["market_cap_rank"]] > 1:
             row["_ambiguousRankOrId"] = True
         if isinstance(row.get("symbol"), str):
             symbols.setdefault(row["symbol"].lower(), []).append(row["id"])
+    if stale and not limited:
+        recovered = refresh_stale(client, assets, stale, now)
+        if recovered:
+            stale = [ident for ident in stale if ident not in recovered]
+            stale_ids = set(stale)
+            stale_pages = {r["_page"] for r in assets if r["id"] in stale_ids}
+            for page in pages:
+                if (page["status"] == "stale" and page["accepted"] == PAGE_SIZE
+                        and page["page"] not in stale_pages):
+                    page["status"] = "ok"
+    complete = len(ids) == 1000 and ranks == set(range(1, 1001)) and all(p["status"] == "ok" for p in pages)
     manifest = conflict_manifest(raw_rows, pages, complete_input, outside)
     coverage = {"status": "complete" if complete else ("partial" if assets else "unavailable"),
                 "pages": pages, "uniqueAssets": len(ids), "duplicateIds": duplicates,

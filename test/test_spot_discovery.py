@@ -411,6 +411,7 @@ class DiscoveryTests(unittest.TestCase):
         data = pages()
         rows, cov = collect(Pages(data), NOW)
         with patch("publish_spot_discovery.snapshot", return_value=("head", None, None)), \
+                patch("publish_spot_discovery.Client.get", side_effect=TimeoutError), \
                 patch("publish_spot_discovery.collect", return_value=(rows, cov)), \
                 patch("publish_spot_discovery.intervals", return_value={}), \
                 patch("publish_spot_discovery.tree_entries", return_value={}), \
@@ -446,6 +447,70 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(found["coin-1"]["market"]["quote"], "USDT")
         self.assertEqual(intervals(Fake(), [row(1), row(2)], NOW), {})
 
+    def test_provider_underscore_and_displaced_boundary(self):
+        data = pages()
+        data[2][197]["id"] = "ubs_umint_eth"
+        class Displaced(Pages):
+            calls = 0
+
+            def get(self, root, path, params=None):
+                values = super().get(root, path, params)
+                if params["page"] == 4:
+                    self.calls += 1
+                    if self.calls == 1:
+                        values[-2]["market_cap_rank"] = 1001
+                return values
+        client = Displaced(data)
+        rows, cov = collect(client, NOW)
+        self.assertEqual(client.calls, 2)
+        self.assertEqual(rows[697]["id"], "ubs_umint_eth")
+        self.assertEqual(cov["rankCoverage"]["status"], "complete")
+        self.assertTrue(cov["pages"][-1]["refetched"])
+        data[2][197]["id"] = "../invalid"
+        rows, cov = collect(Pages(data), NOW)
+        self.assertEqual(cov["uniqueAssets"], 999)
+        self.assertEqual(cov["rankCoverage"]["status"], "partial")
+
+    def test_stale_batch_requires_unique_matching_fresh_quote(self):
+        class Refresh(Pages):
+            def get(self, root, path, params=None):
+                if "ids" not in params:
+                    return super().get(root, path, params)
+                self.request = params["ids"]
+                return [dict(row(1), current_price=11), dict(row(2), symbol="wrong"),
+                        dict(row(3), market_cap_rank=4), row(4, NOW + timedelta(seconds=1)),
+                        row(5), row(5), row(7, NOW - timedelta(hours=2))]
+
+        data = pages()
+        for item in data[0][:7]:
+            item["last_updated"] = iso(NOW - timedelta(hours=1))
+        client = Refresh(data)
+        rows, cov = collect(client, NOW)
+        self.assertEqual(client.request, ",".join("coin-" + str(i) for i in range(1, 8)))
+        self.assertEqual(rows[0]["current_price"], 11)
+        self.assertEqual(cov["staleAssets"], ["coin-" + str(i) for i in range(2, 8)])
+        self.assertEqual(cov["status"], "partial")
+        self.assertEqual(cov["rankCoverage"]["status"], "complete")
+
+    def test_stale_refresh_preserves_rank_clock_and_fails_closed(self):
+        data = pages()
+        data[2][197]["last_updated"] = iso(NOW - timedelta(hours=2))
+        for response, status in (([row(698)], "complete"), (None, "partial"),
+                                 (RateLimited("blocked"), "partial")):
+            class Refresh(Pages):
+                def get(self, root, path, params=None):
+                    if "ids" not in params:
+                        return super().get(root, path, params)
+                    if isinstance(response, Exception):
+                        raise response
+                    return response
+            rows, cov = collect(Refresh(data), NOW)
+            self.assertEqual(cov["status"], status)
+            self.assertEqual(rows[697]["_pageObservedAt"], iso(NOW))
+            report, _ = build(rows, cov, {}, None, NOW)
+            self.assertEqual(report["coverage"]["priceFreshness"]["current"],
+                             1000 if status == "complete" else 999)
+
     def test_rate_limit_stops_further_provider_requests(self):
         error = HTTPError(CG, 429, "rate limited", {}, None)
         with patch("spot_discovery.urlopen", side_effect=error) as request, patch("spot_discovery.time.sleep"):
@@ -463,3 +528,68 @@ class DiscoveryTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FinalBoundaryTests(unittest.TestCase):
+    def test_overlap_on_earlier_page_or_repeated_id_and_rank(self):
+        for page, prior, missing, same_id in ((3, 500, 673, False), (4, 748, 752, True),
+                                              (2, 249, 251, True)):
+            with self.subTest(page=page):
+                data = pages()
+                broken = copy.deepcopy(data[page-1])
+                target = broken[(missing-1) % 250]
+                target["market_cap_rank"] = prior
+                if same_id:
+                    target["id"] = f"coin-{prior}"
+                calls = []
+
+                def get(root, path, params):
+                    current = params["page"]
+                    calls.append(current)
+                    return broken if current == page and calls.count(current) == 1 else data[current-1]
+
+                client = Pages(data)
+                client.get = get
+                assets, coverage = collect(client, NOW)
+                if page < 4:
+                    self.assertEqual(calls, [1, 2, 3, 4])
+                    self.assertEqual(len(assets), 999)
+                    continue
+                self.assertEqual(len(calls), 5)
+                self.assertEqual(len(assets), 1000)
+                self.assertTrue(coverage["pages"][page-1]["refetched"])
+                self.assertEqual(coverage["duplicateIds"], [])
+
+
+    def test_full_page_retry_only_when_complete_and_unique(self):
+        for duplicate, missing in ((673, 752), (750, 903)):
+            for mode in ("fixed", "duplicate_id", "still_missing", "limited"):
+                with self.subTest(duplicate=duplicate, mode=mode):
+                    data = pages()
+                    broken = copy.deepcopy(data[3])
+                    broken[missing-751]["market_cap_rank"] = duplicate
+                    retry = copy.deepcopy(data[3])
+                    if mode == "duplicate_id":
+                        retry[0]["id"] = data[0][0]["id"]
+                    if mode == "still_missing":
+                        retry = broken
+                    client = Pages(data)
+                    calls = []
+
+                    def get(root, path, params):
+                        page = params["page"]
+                        calls.append(page)
+                        if page != 4:
+                            return data[page-1]
+                        if calls.count(4) == 1:
+                            return broken
+                        if mode == "limited":
+                            raise RateLimited("429")
+                        return retry
+
+                    client.get = get
+                    assets, coverage = collect(client, NOW)
+                    self.assertEqual(calls, [1, 2, 3, 4, 4])
+                    self.assertEqual(len(assets), 1000 if mode == "fixed" else 999)
+                    self.assertEqual(missing in {a["market_cap_rank"] for a in assets}, mode == "fixed")
+                    self.assertEqual(bool(coverage["pages"][-1].get("refetched")), mode == "fixed")

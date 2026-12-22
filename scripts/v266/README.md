@@ -1,0 +1,7 @@
+# V12.66 · Northflank
+
+Dieser Betriebsstand ersetzt die frühere manuelle Kontrolle für die stündliche Aufgabe. Die Aufgabe liest ausschließlich die Dienstprotokolle des aktuellen meridian-ai-scalper. Der Filter lautet V266PULSE. Jede Minute erscheinen Serverzeit, Datenzeit, die vier einzelnen Datenzeiten V2 bis V5 und die kumulativ fehlenden Sekunden. Zwei fortschreitende aktuelle Meldungen mit jeweils fünf identischen Datenzeiten belegen den Fortschritt. Bei ERROR, unveränderten Datenzeiten, fehlender Meldung über 180 Sekunden oder neuem Datenverlust prüfen. Aus einem laufenden Container allein folgt kein gesunder Vergleich.
+
+Die beiden Python-Dateien entsprechen dem Stand auf dem persistenten Volume in /data/maker-v2-v5-20261220. Der bestehende Dienst wurde nicht neu gestartet. Der erste Leser wurde getrennt unter UID 10001 gestartet und schreibt nur in das Dienstprotokoll. Die Änderung an watch.py startet diesen Leser nach der bestehenden Exklusivsperre beim nächsten regulären Start. Die vorherige Wächterdatei bleibt als watch.py.before266 gesichert. Die bisherige Wiederherstellung und Handelslogik bleiben unverändert. heartbeat266.lock schützt vor doppelten Lesern. Bei Ausfall des Lesers meldet die externe Kontrolle das fehlende Lebenszeichen. Die Wartung des Dienstes bleibt gesondert zu planen. Kein Deployment aus diesem Verzeichnis.
+
+Nur die Tests lokal ausführen mit python -m unittest discover -s scripts/v266. watch.py benötigt die separaten Bestandsmodule des Dienstes.

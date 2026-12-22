@@ -295,7 +295,11 @@ test('workflow keeps original reviewer policy and authority, using supported cla
   const workflow = await readFile(path.join(ROOT, '.github/workflows/claude-mailbox-review.yml'), 'utf8');
   const step = /      - name: Prepare explicitly pinned review images\n[\s\S]*?(?=      - name: Run Claude mailbox reviewer)/;
   assert.ok(workflow.indexOf('Prepare explicitly pinned review images') < workflow.indexOf('Run Claude mailbox reviewer'));
+  // Permit exactly one static model selection in its intended argument position.
+  const selector = "            ${{ contains(github.event.comment.body, '[opus-5.6]') && '--model claude-opus-5-6' || '' }}\n";
+  assert.equal(workflow.split(selector).length, 2);
+  assert.ok(workflow.includes('            --max-turns 35\n' + selector + '            --disallowedTools Edit,Write\n'));
   // Trusted main 1afdbf9, without requiring that history in CI's shallow checkout.
-  assert.equal(sha256(workflow.replace(step, '').replace(' ${{ steps.pinned_images.outputs.context }}', '')), '3cfcc51189d2d1dabef0cf0cc3a5b69a190f313ed393709fd941c2d50d2cdaf3');
+  assert.equal(sha256(workflow.replace(selector, '').replace(step, '').replace(' ${{ steps.pinned_images.outputs.context }}', '')), '3cfcc51189d2d1dabef0cf0cc3a5b69a190f313ed393709fd941c2d50d2cdaf3');
   assert.doesNotMatch(workflow, /\$\{\{\s*github\.event\.comment\.body\s*\}\}/);
 });

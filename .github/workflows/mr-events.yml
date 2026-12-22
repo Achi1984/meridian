@@ -1,0 +1,55 @@
+name: MR events
+on:
+  push:
+    branches: [main]
+    paths: ['scripts/mr_events/**', '.github/workflows/mr-events.yml']
+  pull_request:
+    paths: ['scripts/mr_events/**', '.github/workflows/mr-events.yml']
+  workflow_dispatch:
+  schedule:
+    - cron: '23 */3 * * *'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: mr-events-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/mr_events
+          persist-credentials: false
+      - run: python3 -m unittest discover -s scripts/mr_events -v
+      - name: Restore latest retained main capture only
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/mr-events.yml/runs?branch=main&status=completed&per_page=100" --jq '.workflow_runs[] | select(.event=="push" or .event=="schedule" or .event=="workflow_dispatch") | .id')
+          for prev in $runs; do
+            state=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$prev/artifacts" --jq '.artifacts[] | select(.name=="mr-events") | if .expired then "expired" else "available" end')
+            if [[ "$state" == expired ]]; then break; fi
+            if [[ "$state" != available ]]; then continue; fi
+            gh run download "$prev" -n mr-events --dir previous
+            test -s previous/events.db
+            python3 -c 'import sqlite3; db=sqlite3.connect("file:previous/events.db?mode=ro", uri=True); assert db.execute("pragma integrity_check").fetchall()==[("ok",)]; db.execute("select 1 from events limit 1")'
+            mkdir out
+            cp previous/events.db out/events.db
+            break
+          done
+          if [[ ! -s out/events.db ]]; then
+            echo "::warning::New archive generation. No retained main snapshot available."
+          fi
+      - run: python3 scripts/mr_events/research.py
+      - uses: actions/upload-artifact@v4
+        if: always() && hashFiles('out/status.json') != ''
+        with:
+          name: mr-events
+          path: out/
+          if-no-files-found: error
+          retention-days: 30

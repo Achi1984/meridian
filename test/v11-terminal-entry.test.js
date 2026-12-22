@@ -30,7 +30,10 @@ function restoreHunks(source,patch){
   }
   return lines.join('\n');
 }
-const globalHtml=restoreCommandShell(restoreHunks(html,readFileSync(new URL('./fixtures/v11/restore-asset-shell.patch',import.meta.url),'utf8')))
+// Exact V12 navigation-only delta: assert the reviewed link, then restore the historical bytes.
+const v12ResearchLink='<a class="command-open-strategies" href="../v12/">V12 · Strategielabor öffnen</a>';
+assert.equal(html.split(v12ResearchLink).length-1,1,'one exact V12 research link');
+const globalHtml=restoreCommandShell(restoreHunks(html.replace(v12ResearchLink,''),readFileSync(new URL('./fixtures/v11/restore-asset-shell.patch',import.meta.url),'utf8')))
   .replace("        <details>\n          <summary class=\"card-head\"><span class=\"card-kicker\">RISIKOSTATUS</span><span class=\"limited\">UNBEKANNT</span></summary>\n        <h2>Keine bestätigte Risikoprüfung</h2>\n        <p>Fehlende Daten sind keine Entwarnung.</p>\n        </details>\n", "        <div class=\"card-head\"><span class=\"card-kicker\">RISIKOSTATUS</span><span class=\"limited\">UNBEKANNT</span></div>\n\n")
   .replace("          <p>LESEANSICHT · KEINE HANDELSSTEUERUNG</p>\n", '')
   .replace("    </div>\n    <section id=\"version-panel\" class=\"version-panel\" aria-labelledby=\"version-history-heading\" hidden>\n","    </div>\n    <nav class=\"terminal-entry\" aria-label=\"M11-Strategien\">\n      <a class=\"strategy-entry-link\" href=\"#view-strategies\" data-open-strategies>Strategien öffnen</a>\n    </nav>\n    <section id=\"version-panel\" class=\"version-panel\" aria-labelledby=\"version-history-heading\" hidden>\n").replace("        <div class=\"card-head\"><span class=\"card-kicker\">RISIKOSTATUS</span><span class=\"limited\">UNBEKANNT</span></div>\n\n      </section>\n","        <div class=\"card-head\"><span class=\"card-kicker\">RISIKOSTATUS</span><span class=\"limited\">UNBEKANNT</span></div>\n        <h2>Keine bestätigte Risikoprüfung</h2>\n        <p>Fehlende Daten sind keine Entwarnung.</p>\n      </section>\n").replace("      </details>\n\n    </section>\n","      </details>\n      <p class=\"section-footer\">MERIDIAN 11 · LESEANSICHT · KEINE HANDELSSTEUERUNG</p>\n    </section>\n");
@@ -981,7 +984,7 @@ test('Terminal öffnen preserves the reviewed history-close baseline and stays o
   assert.equal(gitBlob(restored),preimageBlob,'all source bytes except terminal-entry insertions, the checked viewport pair and exact Depot/revision deltas must match the reviewed history-close baseline');
 });
 
-const moduleNames=['whale-copy-dashboard.js','pionex-liquidation-warning.js','spot-discovery.js','command-chart.js','okx-overview.js','paper-status.js','meridian-today.js','okx-demo-report.js','paper-group-pnl.js','holder-comparison.js','top100-report.js','solana-eight-hour.js','solana-meme-report.js','ledger-manual-client.js','ledger-manual-model.js','ledger-manual-view.js','paper-advisor-view.js','paper-bot-report-bootstrap.js','paper-cockpit-controller.js','paper-cockpit-model.js','paper-cockpit-view.js','paper-report-connector.js','paper-run-clock.js','paper-readiness.js','paper-readiness-view.js','release-update.js','ledger-review-client.js','ledger-review-model.js','ledger-review-view.js','app-access-bootstrap.js','app-access.js','agent-status-bootstrap.js','agent-status-client.js','bot-read-bootstrap.js','bot-read-client.js','bot-read-view.js','bot-read-model.js','bot-overview-model.js','depot-read-bootstrap.js','depot-read-client.js','depot-read-model.js','depot-read-view.js','depot-history-model.js','pionex-history-model.js','depot-history-view.js','depot-current-model.js','depot-portfolio-state.js','spot-paper-bot-overview-controller.js','spot-paper-bot-overview-model.js','spot-paper-bot-overview-view.js','spot-paper-cockpit-controller.js','spot-paper-cockpit-model.js','spot-paper-cockpit-view.js','spot-paper-host8h-controller.js','spot-paper-host8h-model.js','spot-paper-host8h-view.js','spot-paper-paired-controller.js','spot-paper-paired-model.js','spot-paper-paired-progress-config.js','spot-paper-paired-progress-connector.js','spot-paper-paired-report-connector.js','spot-paper-paired-view.js','spot-paper-report-connector.js','spot-paper-three-way-controller.js','spot-paper-three-way-model.js','spot-paper-three-way-reader.js','spot-paper-three-way-view.js','strategy-workspace-bootstrap.js','strategy-catalog.js','research-evidence.js','strategy-arena.js','arena-inspection-report.js','arena-historical-result.js','arena-historical-export.js','arena-result-view.js'];
+const moduleNames=['scalper-cards.js','whale-copy-dashboard.js','pionex-liquidation-warning.js','spot-discovery.js','command-chart.js','okx-overview.js','paper-status.js','meridian-today.js','okx-demo-report.js','paper-group-pnl.js','holder-comparison.js','top100-report.js','solana-eight-hour.js','solana-meme-report.js','ledger-manual-client.js','ledger-manual-model.js','ledger-manual-view.js','paper-advisor-view.js','paper-bot-report-bootstrap.js','paper-cockpit-controller.js','paper-cockpit-model.js','paper-cockpit-view.js','paper-report-connector.js','paper-run-clock.js','paper-readiness.js','paper-readiness-view.js','release-update.js','ledger-review-client.js','ledger-review-model.js','ledger-review-view.js','app-access-bootstrap.js','app-access.js','agent-status-bootstrap.js','agent-status-client.js','bot-read-bootstrap.js','bot-read-client.js','bot-read-view.js','bot-read-model.js','bot-overview-model.js','depot-read-bootstrap.js','depot-read-client.js','depot-read-model.js','depot-read-view.js','depot-history-model.js','pionex-history-model.js','depot-history-view.js','depot-current-model.js','depot-portfolio-state.js','spot-paper-bot-overview-controller.js','spot-paper-bot-overview-model.js','spot-paper-bot-overview-view.js','spot-paper-cockpit-controller.js','spot-paper-cockpit-model.js','spot-paper-cockpit-view.js','spot-paper-host8h-controller.js','spot-paper-host8h-model.js','spot-paper-host8h-view.js','spot-paper-paired-controller.js','spot-paper-paired-model.js','spot-paper-paired-progress-config.js','spot-paper-paired-progress-connector.js','spot-paper-paired-report-connector.js','spot-paper-paired-view.js','spot-paper-report-connector.js','spot-paper-three-way-controller.js','spot-paper-three-way-model.js','spot-paper-three-way-reader.js','spot-paper-three-way-view.js','strategy-workspace-bootstrap.js','strategy-catalog.js','research-evidence.js','strategy-arena.js','arena-inspection-report.js','arena-historical-result.js','arena-historical-export.js','arena-result-view.js'];
 function deploymentServer(){
   const inlineScript=html.match(/<script>([\s\S]*?)<\/script>/i)?.[1];
   assert.ok(inlineScript,'actual UI-only navigation script');
@@ -991,9 +994,11 @@ function deploymentServer(){
   const policies=new Map(),requests=[],modules=new Map(),pending=new Set();
   let reads=0,aborts=0,depotReads=0,depotAborts=0,authReads=0,mode='fresh';
   const endpoint='/meridian/__test/bot-snapshot',depotEndpoint='/meridian/__test/portfolio-history',pionexEndpoint='/meridian/__test/pionex-history',currentEndpoint='/meridian/__test/depot-current',priceEndpoint='/meridian/__test/depot-prices',authEndpoint='/meridian/__test/app-access',host8hEndpoint='/meridian/__test/host8h-report';
+  const scalperEndpoint='/meridian/__test/scalpers';
   const commandEndpoint='/meridian/__test/command-history';
   for(const name of moduleNames){
     let body=readFileSync(new URL('../v11/'+name,import.meta.url),'utf8');
+    if(name==='scalper-cards.js')body=body.replace('https://p01--achi-meridian--ttvk44grdlp7.code.run/api/private/scalpers',scalperEndpoint);
     if(name==='command-chart.js')body=body.replace('https://p01--achi-meridian--ttvk44grdlp7.code.run/api/private/command-history',commandEndpoint);
     if(name==='bot-read-client.js'){
       const production='https://p01--achi-meridian--ttvk44grdlp7.code.run/api/private/asset-watch';
@@ -1042,6 +1047,7 @@ function deploymentServer(){
       path.startsWith('/meridian/scripts/spot-paper-paired-progress/')||
       path.startsWith('/meridian/scripts/spot-paper-research/'))&&url.search==='?v=B20-M11-FIX11';
     if(request.method!=='GET'||(url.search&&!versionedModule)){response.writeHead(404);response.end();return;}
+    if(path===scalperEndpoint){response.writeHead(request.headers.authorization?503:401);response.end('{}');return;}
     if(path===commandEndpoint){
       response.writeHead(request.headers.authorization?200:401,{'Content-Type':'application/json','Cache-Control':'no-store'});
       response.end(JSON.stringify({private:true,points:[]}));return;
@@ -1115,7 +1121,7 @@ function deploymentServer(){
         path.startsWith('/meridian/scripts/spot-paper-paired-report/')||
         path.startsWith('/meridian/scripts/spot-paper-paired-progress/')||
         path.startsWith('/meridian/scripts/spot-paper-research/')?'?v=B20-M11-FIX11':'')).join(' '):"'none'";
-    const policy=`default-src 'none'; script-src ${scriptSource}; style-src 'unsafe-inline'${preview?' '+origin+statusCssPath:''}; connect-src ${preview?origin+commandEndpoint+' '+origin+endpoint+' '+origin+depotEndpoint+' '+origin+pionexEndpoint+' '+origin+currentEndpoint+' '+origin+priceEndpoint+' '+origin+authEndpoint+' '+origin+host8hEndpoint+' '+origin+'/meridian/v11/index.html '+origin+'/meridian/docs/strategy-lab/campaign-20261013.json':"'none'"}; worker-src 'none'; child-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; manifest-src 'none'`;
+    const policy=`default-src 'none'; script-src ${scriptSource}; style-src 'unsafe-inline'${preview?' '+origin+statusCssPath:''}; connect-src ${preview?origin+scalperEndpoint+' '+origin+commandEndpoint+' '+origin+endpoint+' '+origin+depotEndpoint+' '+origin+pionexEndpoint+' '+origin+currentEndpoint+' '+origin+priceEndpoint+' '+origin+authEndpoint+' '+origin+host8hEndpoint+' '+origin+'/meridian/v11/index.html '+origin+'/meridian/docs/strategy-lab/campaign-20261013.json':"'none'"}; worker-src 'none'; child-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; manifest-src 'none'`;
     policies.set(path,policy);
     response.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Content-Security-Policy':policy});response.end(preview?html:terminal);
   });
@@ -1123,7 +1129,7 @@ function deploymentServer(){
     server.once('error',reject);server.listen(0,'127.0.0.1',()=>resolve({
       base:`http://127.0.0.1:${server.address().port}/meridian/`,policies,requests,
       metrics:()=>({reads,aborts,depotReads,depotAborts,authReads,pending:pending.size}),setMode:value=>{mode=value;},
-      allowedPaths:new Set(['/meridian/v11/','/meridian/v11/index.html','/meridian/v10/',commandEndpoint,endpoint,depotEndpoint,pionexEndpoint,currentEndpoint,priceEndpoint,authEndpoint,host8hEndpoint,statusCssPath,...modules.keys()]),
+      allowedPaths:new Set(['/meridian/v11/','/meridian/v11/index.html','/meridian/v10/',scalperEndpoint,commandEndpoint,endpoint,depotEndpoint,pionexEndpoint,currentEndpoint,priceEndpoint,authEndpoint,host8hEndpoint,statusCssPath,...modules.keys()]),
       close:()=>new Promise((done,fail)=>{for(const response of pending)response.destroy();server.close(error=>error?fail(error):done());server.closeAllConnections();})
     }));
   });

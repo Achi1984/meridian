@@ -29,6 +29,7 @@ test('one bounded existing read verifies the shared credential before unlocking'
   assert.equal(request.options.credentials,'omit');
   assert.equal(request.options.cache,'no-store');
   assert.equal(request.options.headers.authorization,'Bearer '+PASSWORD);
+  assert.equal(request.options.headers.accept,'application/vnd.meridian.access+json');
   assert.equal(h.access.getToken(),PASSWORD);
   assert.equal(h.access.isUnlocked(),true);
   assert.equal(clears,1,'provision clears readers before the new credential is installed');

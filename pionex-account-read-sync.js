@@ -1,6 +1,6 @@
-import {dispatchLiquidationPush} from './pionex-liquidation-push.js';
+import {dispatchLiquidationPush,pushFailure} from './pionex-liquidation-push.js';
 import {assessPionexLiquidation} from './pionex-liquidation-risk.js';
-import {syncMultiConfirmations} from './pionex-multi-confirmation.js';
+import {syncMultiConfirmations,compareMultiReferences} from './pionex-multi-confirmation.js';
 import {dispatchAssetWatchMirror} from './asset-watch-runtime-dispatch.js';
 import pg from 'pg';
 import {pionexReadGet} from './pionex-read-client.js';
@@ -244,8 +244,108 @@ function multiPositionTerms(row,detail){
       if(multiplier.test(token))addLeverage(token.slice(0,-1));
     }
   }
-  return {positionSide:sides.size===1?[...sides][0]:null,leverage:leverages.size===1?[...leverages][0]:null};
+  return {...(sides.size>1||leverages.size>1?{termsConflict:true}:{}),positionSide:sides.size===1?[...sides][0]:null,leverage:leverages.size===1?[...leverages][0]:null};
 }
+const liteKeys=['profitToken','status','positionId','symbol','contractSymbol','positionSide','positionDirection',
+  'liquidationPrice','markPrice','markPriceUpdateTime'];
+function liteFields(row){
+  return Object.fromEntries(liteKeys.filter(key=>row?.[key]!=null).map(key=>[key,row[key]]));
+}
+function nestedLite(row){
+  const nested=row?.buOrderData;
+  if(!nested)return null;
+  return {buOrderId:nested.buOrderId,buOrderType:nested.buOrderType,...liteFields(nested)};
+}
+
+// Independent account read. A market or a matching amount is never an ID.
+async function reconcileAccountDetail(rows,options,stats){
+  stats.accountDetail='UNAVAILABLE';
+  stats.detailMatches=0;
+  try{
+    const start=options.now();
+    const response=await pionexReadGet('/uapi/v1/account/detail',{}, {...options,timeoutMs:5000});
+    const positions=response.data?.positions,observedAt=response.timestamp??start;
+    if(!Array.isArray(positions)){
+      stats.accountDetail=response.data?.positions===null?'NULL_POSITIONS':'NO_POSITIONS_ARRAY';
+      return;
+    }
+    if(!Number.isSafeInteger(observedAt)||observedAt>options.now()||options.now()-observedAt>900000){
+      stats.accountDetail='STALE';return;
+    }
+    stats.accountDetail='OK';
+    stats.detailPositions=positions.length;
+    for(const row of rows){
+      const ids=[row.liteRisk,row.liteNested,row.liteOrder?.fields,row.liteOrder?.nested]
+        .map(x=>x?.positionId).filter(x=>typeof x==='string'&&x.trim());
+      const matches=positions.filter(p=>p && (ids.includes(p.positionId) ||
+        (p.buOrderType==='futures_lite' && p.buOrderId===row.buOrderId)));
+      if(!matches.length)continue;
+      const p=matches[0];
+      if(matches.length!==1||typeof p.positionId!=='string'||!p.positionId.trim()||
+         positions.filter(x=>x?.positionId===p.positionId).length!==1||
+         (p.buOrderType!=null && p.buOrderType!=='futures_lite')||
+         (p.buOrderId!=null && p.buOrderId!==row.buOrderId)||
+         !['LONG','SHORT'].includes(p.positionSide)||!num(p.netSize)){
+        row.liteConflict=true;continue;
+      }
+      row.liteAccount={...liteFields(p),observedAt,markPriceUpdateTime:p.markPriceUpdateTime??observedAt};
+      stats.detailMatches++;
+    }
+  }catch(error){
+    stats.accountDetail=/^pionex_read_http_[45][0-9]{2}$/.test(error?.message)?'HTTP_'+error.message.slice(-3):
+      error?.message?.startsWith('pionex_read_api_')?'API_ERROR':error?.name==='TimeoutError'?'TIMEOUT':'UNAVAILABLE';
+  }
+}
+
+// A failed grid lookup is normal for other products. Try the read-only list,
+// without guessing a venue product filter. Never join on coin or direction.
+async function supplementLite(wallet,options){
+  const rows=wallet.botEntries.filter(r=>r.buOrderType==='futures_lite');
+  if(!rows.length)return;
+  const pending=rows.filter(r=>r.buOrderId);
+  const stats={list:'NOT_NEEDED',matched:0};
+  if(pending.length){
+    const orders=[];
+    let pageToken;
+    try{
+      for(let page=0;page<3;page++){
+        const start=options.now();
+        const response=await pionexReadGet('/api/v1/bot/orders',
+          {status:'running',...(pageToken?{pageToken}:{})},{...options,timeoutMs:4000});
+        if(response.data?.results===null)throw Error('null_list');
+        if(!Array.isArray(response.data?.results))throw Error('missing_list');
+        for(const order of response.data.results)
+          if(order?.buOrderId && pending.some(r=>r.buOrderId===order.buOrderId))
+            orders.push({order,observedAt:response.timestamp??start});
+        pageToken=response.data.nextPageToken;
+        if(!pageToken)break;
+        if(typeof pageToken!=='string')throw Error('invalid_page');
+      }
+      stats.list=pageToken?'TRUNCATED':'COMPLETE';
+      if(!pageToken)for(const row of pending){
+        const matches=orders.filter(x=>x.order.buOrderId===row.buOrderId);
+        if(matches.length>1){row.liteConflict=true;continue;}
+        if(!matches.length)continue;
+        const {order,observedAt}=matches[0];
+        if(order.buOrderType!=='futures_lite' || [order.status,order.buOrderData?.status]
+            .some(s=>s!=null && s!=='running')){row.liteConflict=true;continue;}
+        row.liteOrder={observedAt,fields:liteFields(order),nested:nestedLite(order)};
+        stats.matched++;
+      }
+    }catch(error){
+      stats.list=error?.message==='null_list'?'NULL_RESULTS':error?.message==='missing_list'?'NO_RESULTS_ARRAY':
+        /^pionex_read_http_\d{3}$/.test(error?.message)?'HTTP_ERROR':
+        error?.message?.startsWith('pionex_read_api_')?'API_ERROR':'UNAVAILABLE';
+    }
+  }
+  if(pending.length)await reconcileAccountDetail(pending,options,stats);
+  // Aggregate presence only. No raw fields, instruments, IDs or prices in logs.
+  const count=(...keys)=>rows.filter(r=>[r.liteRisk,r.liteNested,r.liteOrder?.fields,r.liteOrder?.nested,r.liteAccount]
+    .some(source=>keys.some(k=>source?.[k]!=null))).length;
+  return {...stats,contracts:count('symbol','contractSymbol'),sides:count('positionSide','positionDirection'),
+    boundaries:count('liquidationPrice'),positionLinks:count('positionId'),alternateRiskFields:rows.filter(r=>r.liteAlt).length};
+}
+
 export function normalizeWalletBotEntries(detail=[],multiDetails=new Map()){
   const out=[];
   for(const category of Array.isArray(detail)?detail:[]){
@@ -260,6 +360,10 @@ export function normalizeWalletBotEntries(detail=[],multiDetails=new Map()){
         cateType:text(row?.cateType),
         baseList:Array.isArray(row?.baseList)?row.baseList.map(x=>text(x)).filter(Boolean):[],
         ...(String(row?.buOrderType).toLowerCase()==='futures_lite'?{
+          dynamicMargin:row.dynamicMarginToken && row.dynamicMarginToken===row.investmentToken
+            ?optionalWalletNumber(row.dynamicMargin):null,
+          liteRisk:liteFields(row),liteNested:nestedLite(row),
+          liteAlt:[row,row.buOrderData].some(obj=>Object.keys(obj??{}).some(k=>k!=='liquidationPrice' && /liquid|liqprice|bankrupt|riskprice|forcedclose/i.test(k))),
           ...multiPositionTerms(row,multiDetails.get(buOrderId)),
           profitToken:text(row?.profitToken)
         }:{}),
@@ -282,10 +386,12 @@ export async function probeWalletBotDetails(entries=[],{apiKey,apiSecret,fetchIm
     if(!id||seen.has(id)){failures.push({buOrderId:id||null,reason:id?'duplicate_id':'missing_id'});continue;}
     seen.add(id);
     try{
+      const requestedAt=now();
       const j=await pionexReadGet(PIONEX_FUTURES_GRID_DETAIL_PATH,{buOrderId:id},{apiKey,apiSecret,fetchImpl,now});
       const data=j?.data;
       if(!data||typeof data!=='object')throw new Error('detail_invalid');
-      details.push({wallet:row,detail:data});
+      details.push({wallet:row,detail:data,...(row.buOrderType==='futures_lite'
+        ?{observedAt:j.timestamp??requestedAt}:{})});
     }catch(e){
       failures.push({buOrderId:id,reason:String(e?.message||e).slice(0,120)});
     }
@@ -495,6 +601,7 @@ export async function fetchPionexReadSnapshot({apiKey,apiSecret,fetchImpl=fetch,
     }
     if(multiDetails.size)wallet.botEntries=normalizeWalletBotEntries(walletResult.value.data.botAccount.detail,multiDetails);
   }
+  const liteSources=walletBotProbe?await supplementLite(wallet,{apiKey,apiSecret,fetchImpl,now}):undefined;
   const spotBalances=normalizeSpotBalances(spot?.data||{});
   const at=new Date(now()).toISOString();
   const walletBotRisk=walletBotProbe?buildWalletBotRisk(walletBotProbe,at,wallet?.prices||{}):null;
@@ -511,6 +618,8 @@ export async function fetchPionexReadSnapshot({apiKey,apiSecret,fetchImpl=fetch,
     futuresPositionsComplete:Array.isArray(rawPositions) && rawPositions.length===normalizedPositions.length,
     futuresPositionOmittedCount:Array.isArray(rawPositions) ? rawPositions.length-normalizedPositions.length : null,
     wallet,
+    liteSources,
+    walletObservedAt:walletResult.ok ? (walletResult.value.timestamp ?? positionsRequestedAt) : null,
     walletBotProbe,
     walletBotRisk,
     walletStatus:walletResult.ok?'OK':'ERROR',
@@ -553,7 +662,8 @@ export function mergeLiquidationCheck(previous, check, attemptAt) {
 export function mergePionexAccountState(current,{snapshot=null,liquidationMonitor=null,status,error=null,attemptAt,successAt=null,configured=false}={}){
   const base=current==null?{}:JSON.parse(JSON.stringify(current));
   if(snapshot){
-    syncMultiConfirmations(base,snapshot);
+    if(Date.parse(base.pionexLiquidationMonitor?.attemptAt)>Date.parse(attemptAt))return base;
+    syncMultiConfirmations(base,snapshot,liquidationMonitor);
     base.pionexAccount=snapshot;
   }
   if (liquidationMonitor) {
@@ -620,9 +730,9 @@ export async function runPionexAccountReadOnce({
       return {ok:false,reason:'missing_credentials'};
     }
     const snapshot=await fetchPionexReadSnapshot({apiKey:creds.apiKey,apiSecret:creds.apiSecret,fetchImpl,now});
-    let liquidationMonitor;
+    let liquidationMonitor,referenceMarks;
     try {
-      liquidationMonitor=await assessPionexLiquidation(snapshot,{fetchImpl,now});
+      liquidationMonitor=await assessPionexLiquidation(snapshot,{fetchImpl,now,onMarks:marks=>{referenceMarks=marks;}});
     } catch {
       // A failure in the risk check must not suppress the successful portfolio refresh.
       liquidationMonitor=unavailableLiquidationCheck(new Date(now()).toISOString());
@@ -632,14 +742,34 @@ export async function runPionexAccountReadOnce({
       const next=mergePionexAccountState(current,{
         snapshot,liquidationMonitor,status:'OK',attemptAt:at,successAt:at,configured:true
       });
-      if (next.pionexLiquidationMonitor.attemptAt===at) committedMonitor=next.pionexLiquidationMonitor;
+      if (next.pionexLiquidationMonitor.attemptAt===at){
+        committedMonitor=next.pionexLiquidationMonitor;
+        if(liquidationMonitor.status!=='UNAVAILABLE'){
+          const references=compareMultiReferences(snapshot,liquidationMonitor,referenceMarks);
+          committedMonitor.references=references;
+          liquidationMonitor.references=references;
+        }
+      }
       return next;
     });
-    if (applied && committedMonitor && committedMonitor.status!=='UNAVAILABLE') {
+    let pushStatus=null,acceptedPushMessages=null,compactPushMessages=null;
+    if (applied && committedMonitor) {
       try {
-        await notify(liquidationMonitor);
-      } catch {
-        console.warn('[PIONEX_LIQUIDATION] notification delivery unavailable');
+        const result=await notify(liquidationMonitor);
+        if(Number.isSafeInteger(result?.registered)){
+          pushStatus=result.registered;
+          acceptedPushMessages=result.accepted??0;
+          compactPushMessages=result.compact??0;
+        }
+
+      } catch(error) {
+        const batch=error?.message==='push_delivery_incomplete' && Array.isArray(error.failures);
+        if(batch){
+          pushStatus=error.registered;
+          acceptedPushMessages=error.accepted;
+          compactPushMessages=error.compact;
+        }
+        console.warn('[PIONEX_LIQUIDATION] delivery unavailable',batch?error.failures.join(','):pushFailure(error));
       }
     }
     const strictLiveReady=applied&&snapshot?.walletBotRisk?.detailsComplete===true;
@@ -656,9 +786,17 @@ export async function runPionexAccountReadOnce({
       walletBotCategoryCount:snapshot.wallet?.botCategoryCount??0,
       walletBotReportedCount:snapshot.wallet?.botReportedCount??0,
       walletBotListCount:snapshot.wallet?.botListCount??0,
+      liteTracking:committedMonitor?.liteTracking??null,
       walletBotCandidateCount:snapshot.walletBotProbe?.candidateCount??0,
       walletBotDetailSuccessCount:snapshot.walletBotProbe?.successCount??0,
       walletBotDetailFailureCount:snapshot.walletBotProbe?.failureCount??0,
+      registeredPushDevices:pushStatus,acceptedPushMessages,compactPushMessages,
+      liteSources:snapshot.liteSources,
+      liquidationCoverage:applied && committedMonitor && {
+        checkedAt:committedMonitor.checkedAt,complete:committedMonitor.coverageComplete,
+        checked:committedMonitor.checkedCount,unknown:committedMonitor.unknownCount,
+        reasons:committedMonitor.unknownReasons,lite:committedMonitor.liteCoverage
+      },
       walletBotRiskRows:snapshot.walletBotRisk?.botCount??0,
       walletBotRiskSupportedRows:snapshot.walletBotRisk?.supportedRows??0,
       walletBotRiskRejectedCount:snapshot.walletBotRisk?.rejectedCount??0,
@@ -671,9 +809,18 @@ export async function runPionexAccountReadOnce({
   }catch(e){
     const msg=String(e?.message||e);
     try{
-      if(env.DATABASE_URL)await updateState(env,current=>mergePionexAccountState(current,{
-        status:'ERROR',error:msg,attemptAt:at,configured:creds.ok,liquidationMonitor:unavailableLiquidationCheck(at)
-      }));
+      if(env.DATABASE_URL){
+        const failure=unavailableLiquidationCheck(at);
+        let committed=false;
+        const saved=await updateState(env,current=>{
+          const next=mergePionexAccountState(current,{
+            status:'ERROR',error:msg,attemptAt:at,configured:creds.ok,liquidationMonitor:failure
+          });
+          committed=next.pionexLiquidationMonitor.attemptAt===at;
+          return next;
+        });
+        if(saved&&committed)await notify(failure);
+      }
     }catch{}
     return {ok:false,reason:msg};
   }finally{running=false}

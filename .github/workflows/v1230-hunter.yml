@@ -1,0 +1,37 @@
+name: V12.30 BTC Hunter
+on:
+  pull_request:
+    paths: ['scripts/hunter/**', '.github/workflows/v1230-hunter.yml']
+  push:
+    branches: [main]
+    paths: ['scripts/hunter/**', '.github/workflows/v1230-hunter.yml']
+  schedule:
+    - cron: '51 4 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/hunter
+          persist-credentials: false
+      - run: python3 -m unittest discover -s scripts/hunter
+      - uses: actions/checkout@v4
+        with:
+          ref: v12-data
+          path: archive
+          sparse-checkout: output
+          persist-credentials: false
+      - run: |
+          test ! -f archive/output/STOP
+          git -C archive rev-parse HEAD >> "$GITHUB_STEP_SUMMARY"
+          python3 scripts/hunter/hunt.py archive/output/history.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hunter
+          path: hunter.json
+          retention-days: 30

@@ -95,7 +95,7 @@ export function createAppAccess({fetchImpl=globalThis.fetch,now=Date.now,schedul
       const operation=(async()=>{
         const response=await fetchImpl(VERIFY_ENDPOINT,{method:'GET',redirect:'error',credentials:'omit',
           cache:'no-store',referrerPolicy:'no-referrer',signal:controller.signal,
-          headers:{accept:'application/json',authorization:'Bearer '+candidate}});
+          headers:{accept:'application/vnd.meridian.access+json',authorization:'Bearer '+candidate}});
         if(controller.signal.aborted)throw new Error('unavailable');
         if(response.status===401||response.status===403)return 'rejected';
         await readBounded(response,controller.signal);
