@@ -32,6 +32,9 @@ class HistoryTests(unittest.TestCase):
         load(bars,rates[:1]+switched)
         with self.assertRaisesRegex(ValueError,'ambiguous funding'):
             load(bars,rates[:1]+switched[1:])
+        for old in (1,2,4):
+            with self.assertRaisesRegex(ValueError,'ambiguous funding'):
+                load(bars,[(0,old,0.)]+rates[1:])
         for b,r in [(bars[:-1],rates),(bars[1:],rates),(bars,rates[:-1]),
                     (bars,rates+rates[:1]),(bars,rates[::2])]:
             self.assertRaises(ValueError,load,b,r)
@@ -52,15 +55,24 @@ class HistoryTests(unittest.TestCase):
             self.assertEqual(list(h.daily(task)[4].values()),['file_error']*96)
 
     def test_load_prior_day(self):
-        bars=[dict(time=i*h.BAR) for i in range(96)]
-        part=(bars,{b['time']:.6 for b in bars},[(i*h.src.HOUR,8,0.) for i in (0,8,16)],{})
+        # A valid pair in the final bucket of the pre-roll day belongs to FIRST.
         def fake(task):
-            return task[1],{},{},{'failed':'error'}
-        with patch.multiple(h,START=0,FIRST=0,END=h.DAY), patch.object(h,'monthly',return_value=part), \
-                patch.object(h.depth,'part',side_effect=fake), patch.object(h,'diagnostics',return_value={}):
+            _,kind,day=task
+            if kind=='bookDepth' and day==h.FIRST-h.DAY:
+                data={(h.FIRST-i*1000,s):(i,100*i) for i in range(1,11) for s in (-1,1)}
+                return kind,data,{},{}
+            if kind=='bookDepth' and day==h.END-120*h.DAY:
+                return kind,{},{},{'failed':'error'}
+            return kind,{},{},{}
+        with patch.object(h,'validate',return_value=([],{},{},{})), \
+                patch.object(h,'monthly',return_value=None),patch.object(h.depth,'part',side_effect=fake):
             _,_,rows,e=h.load('BTC')
-        self.assertIsNone(rows[0]['bid_share'])
-        self.assertEqual(e['coverage']['bid_share'],0)
+        self.assertEqual(rows[h.FIRST]['bid_share'],.5)
+        self.assertEqual(e['coverage']['bid_share'],1)
+        for n in (90,180,365):
+            missing=e['windows'][str(n)]['book_missing']
+            self.assertEqual(missing.get('file_error',0),96 if n>=180 else 0)
+            self.assertEqual(sum(missing.values()),96*n-int(n==365))
 
     def test_monthly(self):
         t=h.START

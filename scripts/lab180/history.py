@@ -77,7 +77,7 @@ def validate(parts,start,end):
     # This study cannot disambiguate a missing print from a cadence change.
     times=sorted(hours)
     for prev,t in zip(times,times[1:]):
-        if t-prev != hours[t]*src.HOUR:
+        if t-prev != hours[t]*src.HOUR or t-prev > hours[prev]*src.HOUR:
             raise ValueError(f'ambiguous funding transition {prev} -> {t}')
     return bars,buy,rates,files
 
