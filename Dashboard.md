@@ -1,6 +1,6 @@
 # MR10 · Sektor-Long mit Social-Signal
 
-Paper · 2026-12-22T11:15:32+00:00 · MR-Daten 51038085569
+Paper · 2026-12-22T12:20:29+00:00 · MR-Daten 51049758966
 
 Start 1.000 USDT · Equity 1000.00 · Netto +0.00
 Kosten inkl. Ausstiegsreserve 0.000 · Funding +0.000 · Netto bei doppelten Kosten +0.000
