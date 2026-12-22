@@ -1,0 +1,44 @@
+name: Status-Eintrag
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, edited, synchronize, reopened, ready_for_review]
+
+permissions:
+  pull-requests: read
+
+concurrency:
+  group: status-eintrag-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  status:
+    name: Status-Eintrag
+    if: github.event.pull_request.head.ref != 'paper-dashboard-data'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Require STATUS.md change or explicit reason
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BODY: ${{ github.event.pull_request.body }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          if printf '%s\n' "$BODY" | tr -d '\r' | grep -qE '^STATUS: keine Änderung (–|-) .{3,}'; then
+            echo "Begründung in der Beschreibung gefunden"; exit 0
+          fi
+          gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$NUMBER/files?per_page=100" --jq '.[].filename' > files.txt
+          if grep -qx 'STATUS.md' files.txt; then echo "STATUS.md ist angepasst"; exit 0; fi
+          echo "::error::STATUS.md anpassen oder in der PR-Beschreibung ergänzen: STATUS: keine Änderung – <Grund>"
+          exit 1
+
+  auftragspruefung:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 test/test_claude_auftrag.py
