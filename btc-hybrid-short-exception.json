@@ -4,9 +4,9 @@
   "announcedAt": 1796805338473,
   "start": 1797066000000,
   "end": 1799485200000,
-  "through": 1797922800000,
+  "through": 1797926400000,
   "phase": "forward",
-  "asOf": 1797924972559,
+  "asOf": 1797928413209,
   "publication": {
     "announcementVersion": "43725c4f75a5f0e4f4bd0818630f57a5e267d197d7e8af70010fab83cd5ac61f",
     "remoteCommit": "e816f61a04d367f72713a06bd087822afc0cebea",
@@ -1608,6 +1608,10 @@
     [
       1797924972556,
       1797926400000
+    ],
+    [
+      1797928413206,
+      1797955200000
     ]
   ],
   "scheduleErrors": [],
@@ -8537,6 +8541,35 @@
           "fundingVerified": false
         }
       }
+    },
+    {
+      "hour": 1797922800000,
+      "through": 1797926400000,
+      "observedAt": 1797928413206,
+      "accounts": {
+        "control": {
+          "realizedNet": -2.1224190398030487,
+          "openNet": 0.0,
+          "totalNet": -2.1224190398030487,
+          "maxDrawdown": 0.01981982500483559,
+          "closed": 5,
+          "openSide": 0,
+          "closedTradesWithUnverifiedFunding": 0,
+          "openUnverifiedFundingHours": [],
+          "fundingVerified": true
+        },
+        "exception": {
+          "realizedNet": 32.496852390775075,
+          "openNet": 0.0,
+          "totalNet": 32.496852390775075,
+          "maxDrawdown": 0.02002860461890066,
+          "closed": 7,
+          "openSide": 0,
+          "closedTradesWithUnverifiedFunding": 1,
+          "openUnverifiedFundingHours": [],
+          "fundingVerified": false
+        }
+      }
     }
   ],
   "dataBatches": [
@@ -10150,6 +10183,13 @@
       "through": 1797922800000,
       "observedAt": 1797924972556,
       "sha256": "87f59c9a5ae5b5680e00d3993bdaaa3f6aa6a25e3d15f4c88a45dd45c6ede948",
+      "fundingReceipts": {}
+    },
+    {
+      "from": 1797922800000,
+      "through": 1797926400000,
+      "observedAt": 1797928413206,
+      "sha256": "32f6b20b1694eea766ac6f743cc8a6e8dde963ccea6b1bbd3f4926aadf9f42a9",
       "fundingReceipts": {}
     }
   ],
