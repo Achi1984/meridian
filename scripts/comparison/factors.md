@@ -2,7 +2,7 @@
 
 [Vorabfestlegung](https://github.com/Achi1984/meridian/issues/2272#issuecomment-7963495639) · [Alle Ergebnisse](factors.csv)
 
-In 140 US-Sitzungen 2022–2025 mit SPY-Verlusten ab 1 % verlor SPY im Mittel 1,78 %, BTC 2,33 %, ETH 3,52 % und GLD 0,05 %. BTC fiel in 53,57 % dieser Intervalle stärker als SPY, ETH in 62,86 %. Ein ETH-Short ab dem nächsten gemeinsamen Handelstag hätte nach Modellkosten im Mittel 83,32 Basispunkte verloren. Der schlechteste solche Handel verlor 18,70 % des Nominals. In beiden Fenstern lag jede der 16 Richtungen schon bei einfachen Kosten im Mittel pro Trade unter null, jeweils auch long und short getrennt.
+In 140 US-Sitzungen 2022–2025 mit SPY-Verlusten ab 1 % verlor SPY im Mittel 1,78 %, BTC 2,33 %, ETH 3,52 % und GLD 0,05 %. BTC fiel in 53,57 % dieser Intervalle stärker als SPY, ETH in 62,86 %. Ein ETH-Short ab dem nächsten gemeinsamen Handelstag hätte nach Modellkosten im Mittel 83,33 Basispunkte verloren. Der schlechteste solche Handel verlor 18,70 % des Nominals. In beiden Fenstern lag jede der 16 Richtungen schon bei einfachen Kosten im Mittel pro Trade unter null, jeweils auch long und short getrennt.
 
 ## Leseschlüssel
 
