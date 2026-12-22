@@ -16,6 +16,9 @@ from risk170 import exit_fill
 NAMES={'all':'Alle Ausbrüche','matched':'Vollständige Daten','oi':'Volumen + Buch + OI','early':'Zusätzlich früher Ausstieg'}
 
 
+NAMES['reverse']='Gegenrichtung Volumen + Buch + OI (explorativ)'
+
+
 def confirmed(row,side):
     return (None not in row.values() and side*(row['buy_share']-.5)>=.049999999
             and side*(row['bid_share']-.5)>0 and row['oi_change']>0)
@@ -78,7 +81,8 @@ def account(c,bars,rates,features,start,end,amount):
     valid={t:s for t,s in raw.items() if None not in features[t].values()}
     hits={t:s for t,s in valid.items() if confirmed(features[t],s)}
     out={}
-    for mode,candidates in [('all',raw),('matched',valid),('oi',hits),('early',hits)]:
+    for mode,candidates in [('all',raw),('matched',valid),('oi',hits),('early',hits),
+                            ('reverse',{t:-s for t,s in hits.items()})]:
         args=(c,bars,rates,candidates,start,end,amount)
         rows,curve=simulate(*args,features) if mode=='early' else nightly.simulate(*args)
         if len(curve)*BAR!=end-start or not isclose(curve[-1],fsum(r['net'] for r in rows),abs_tol=1e-8):
@@ -150,6 +154,15 @@ def render(doc,kind):
                 '|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|']
         for k,r in w.items():
             lines.append(f"| {NAMES[k]} | {r['signals']} | {r['count']} | {r['early']} | {r['gross']:+.2f} | {r['cost']:.2f} | {r['funding']:+.2f} | {r['net']:+.2f} | {r['stress']:+.2f} | {r['without3']:+.2f} | {r['dd']:.2f} |")
+        if long:
+            lines+=['','Vollständige Messpunkte und fehlende Buchwerte nach erstem Ausschlussgrund',
+                    '', '| Markt | Vollständig | Dateifehler | Kein Paar | Veraltet | Zu wenige | Statisch | Spread |',
+                    '|---|---:|---:|---:|---:|---:|---:|---:|']
+            for coin,source in doc['sources'].items():
+                d=source['windows'][n]
+                counts=[str(d['book_missing'].get(k,0)) for k in
+                        ('file_error','no_pair','stale','sparse','static','spread')]
+                lines.append(f"| {coin} | {d['complete']}/{d['expected']} | "+' | '.join(counts)+' |')
     return '\n'.join(lines+['',f'[Quellen und Einzelergebnisse]({kind}.json)',''])
 
 

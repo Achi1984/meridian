@@ -14,10 +14,6 @@
 
 Maßgeblich sind immer die [offenen PRs](https://github.com/Achi1984/meridian/pulls). Hier steht nur, was dort nicht erkennbar ist.
 
-| Aufgabe | Wer | Wo |
-|---|---|---|
-| Erster Testlauf der Bauaufträge | Claude | Issue mit Titel `[CLAUDE] Testauftrag` |
-
 ## Offen, noch ohne Umsetzung
 
 - **Aurum handelt mit 10-facher Größe (Demo).** Eröffnet mit 1,1 statt rund 0,11 Lots. Zuständig Claude, wartet auf Christophs Freigabe. Ergebnisse dieses Trades nicht als Strategieleistung werten.

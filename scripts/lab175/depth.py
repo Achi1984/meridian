@@ -126,7 +126,7 @@ def part(task):
         return kind,{},hashes,{path:type(e).__name__+' '+str(e)[:140]}
 
 
-def bids(depth):
+def bids(depth, rejected=None):
     # Reject static bands (binance-public-data issue 496) using only
     # observations inside each preceding 15m interval, never a future day.
     intervals={}
@@ -138,9 +138,18 @@ def bids(depth):
     for decision,rows in intervals.items():
         rows.sort()
         t,bid,ask=rows[-1]
-        if (decision-t>90000 or len(rows)<10 or
-                min(len({x[i] for x in rows}) for i in (1,2))<5 or
-                not 1<=((ask[1]/ask[0])/(bid[1]/bid[0]))<=1.021):
+        reason=None
+        if decision-t>90000:
+            reason='stale'
+        elif len(rows)<10:
+            reason='sparse'
+        elif min(len({x[i] for x in rows}) for i in (1,2))<5:
+            reason='static'
+        elif not 1<=((ask[1]/ask[0])/(bid[1]/bid[0]))<=1.021:
+            reason='spread'
+        if reason:
+            if rejected is not None:
+                rejected[decision]=reason
             continue
         result[decision]=bid[1]/(bid[1]+ask[1])
     return result

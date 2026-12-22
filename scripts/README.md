@@ -17,12 +17,12 @@
 | [lab114/](lab114/README.md) | V12.26, V12.92, V12.97, V12.103, V12.108–114 | Ursachen der Verluste und Gegenprobe, Vergleich mit zehn Bildern | Berichte nur auf Branch v12-report114, [Stand](lab114/DESK.md): größte Lücke zwischen Forschung und Freigabe |
 | [lab120/](lab120/) | V12.114, V12.120 | Winners-Gate und Tagesstudie (Forschungscode ohne README) | Ergebnis nicht im Repo |
 | [lab150/](lab150/README.md) | V12.67, V12.146–150 | Isolierte Paper-Experimente, Registrierung #2220 | Ergebnis nicht im Repo (Berichte auf Branch v12-lab150) |
-| [lab155/](lab155/) | V12.150–155 | Robustheitsprüfung, ALGO und Trio | Ergebnis nicht im Repo |
-| [lab160/](lab160/) | V12.147–148, V12.155–156, V12.159 | Historischer Vergleich Long- und Short-Regeln | Ergebnis nicht im Repo |
-| [lab165/](lab165/) | V12.159, V12.161–162 | Rückblick auf Short-Regeln | Ergebnis nicht im Repo |
-| [lab170/](lab170/) | V12.166, V12.168–170 | Nächtliche Diagnose, Filter und Risiko | Ergebnis nicht im Repo |
-| [lab175/](lab175/) | V12.170–173 | Relative Stärke, Tiefe, Fluss, Kandidatenvergleich | Ergebnis nicht im Repo |
-| [lab180/](lab180/) | V12.173, V12.176–180 | Binance-Panel, Live- und Paper-Vergleich | Ergebnis nicht im Repo |
+| [lab155/](lab155/) | V12.150–155 | Robustheitsprüfung, ALGO und Trio | ALGO 365 Tage, 2 % Schwelle −310,31 USDT netto, doppelte Kosten −455,09 [v12-lab155](https://github.com/Achi1984/meridian/blob/9277cc924d05ac01655275224e7cf8173a9f9980/Dashboard.md) |
+| [lab160/](lab160/) | V12.147–148, V12.155–156, V12.159 | Historischer Vergleich Long- und Short-Regeln | Short fix 365 Tage −84,08 USDT netto, 90 Tage +5,85, bei doppelten Kosten über 90 Tage −20,05 [v12-lab160](https://github.com/Achi1984/meridian/blob/81ceba34add9c43b634d14f9e112c6d425e3c108/Dashboard.md) |
+| [lab165/](lab165/) | V12.159, V12.161–162 | Rückblick auf Short-Regeln | Vier historische 30-Tage-Tests, Maker −26,03 USDT netto, Kontrolle −15,94 [v12-lab165](https://github.com/Achi1984/meridian/blob/20cf7bf8cb0fd1942ddfa35b4e1818ab87d7dbc9/Dashboard.md) |
+| [lab170/](lab170/) | V12.166, V12.168–170 | Nächtliche Diagnose, Filter und Risiko | 24 Tage bis 21.12.2026 exklusiv, 0 von 5 qualifiziert, 7/7 Störungstests bestanden [v12-lab170](https://github.com/Achi1984/meridian/blob/777fe65c006e53d3bd337a7c31a9f9a74224387c/Dashboard.md) |
+| [lab175/](lab175/) | V12.170–173 | Relative Stärke, Tiefe, Fluss, Kandidatenvergleich | 24 Tage bis 21.12.2026 exklusiv, Claude −15,91 USDT netto, Codex −15,41 (je ohne Hürde) [v12-lab175](https://github.com/Achi1984/meridian/blob/a9aa5d884131e6f5eb3dde27c1590446a742d58d/Dashboard.md) |
+| [lab180/](lab180/) | V12.173, V12.176–180 | Binance-Panel, Live- und Paper-Vergleich | 365 Tage V12.177, Volumen + Buch + OI −45,31 USDT netto, Gegenrichtung −20,07 [v12-lab180](https://github.com/Achi1984/meridian/blob/e15f7613acd46d2f8a044e4966fbf520646be652/annual.md), [20 Märkte](https://github.com/Achi1984/meridian/blob/e15f7613acd46d2f8a044e4966fbf520646be652/twenty.md) 24 Tage, früher Ausstieg −3,83 USDT netto |
 | [lab84/](lab84/README.md) | V12.79–80 | Abhängigkeit vom besten Einzeltag | [Ergebnisse](lab84/RESULTS.md): 480 Min. fällt ohne besten Tag bei doppelten Kosten ins Minus, keine Umstellung ohne Vorwärtstest |
 | [lab90/](lab90/) | V12.88 | Haltedauer und Abhängigkeit von Einzelgewinnen | [Ergebnisse](lab90/RESULTS.md): historischer Vergleich ohne unabhängige Bestätigung |
 | [maker108/](maker108/README.md) | V12.101, V12.103 | Eigenständiger Maker-Vorwärtstest, 5.000 USDT | Ergebnis nicht im Repo |
