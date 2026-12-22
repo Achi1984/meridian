@@ -16,8 +16,7 @@ Maßgeblich sind immer die [offenen PRs](https://github.com/Achi1984/meridian/pu
 
 | Aufgabe | Wer | Wo |
 |---|---|---|
-| Modellauswahl für Claude-Reviews | ChatGPT | #2234 |
-| Status-Datei und Bauaufträge an Claude | Claude | Branch `claude/status-und-auftraege` |
+| Status-Datei und Bauaufträge an Claude | Claude | #2235, wartet auf Christophs Freigabe |
 
 ## Offen, noch ohne Umsetzung
 
