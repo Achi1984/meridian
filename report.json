@@ -2,7 +2,7 @@
   "version": "V12.150",
   "cutoff": 1797883200000,
   "launch": 1797886800000,
-  "end": 1797897600000,
+  "end": 1797901200000,
   "universe": [
     "BTC",
     "ETH",
@@ -11603,18 +11603,18 @@
         "signals": 0,
         "entries": 0,
         "wins": 0,
-        "last_threshold_pct": 2.0,
+        "last_threshold_pct": 1.998521547272062,
         "recent": [],
         "position": null
       },
       "ICP/0.5": {
-        "net": 1.3893928820655992,
-        "stress": -0.012561060711790972,
-        "fees": 1.4019539427773902,
-        "funding": 0.0,
+        "net": -2.65006379008176,
+        "stress": -4.049086818693064,
+        "fees": 1.3990230286113048,
+        "funding": 0.14463265095103964,
         "closed": 0,
         "open": 1,
-        "dd": 0.34698217866473424,
+        "dd": 0.8877605820319268,
         "realized": 0.0,
         "signals": 1,
         "entries": 1,
@@ -11626,17 +11626,17 @@
           "entry": 1.433,
           "qty": 697.8367062107467,
           "threshold_pct": 0.5,
-          "funding": 0.0
+          "funding": 0.14463265095103964
         }
       },
       "ICP/1": {
-        "net": 1.3893928820655992,
-        "stress": -0.012561060711790972,
-        "fees": 1.4019539427773902,
-        "funding": 0.0,
+        "net": -2.65006379008176,
+        "stress": -4.049086818693064,
+        "fees": 1.3990230286113048,
+        "funding": 0.14463265095103964,
         "closed": 0,
         "open": 1,
-        "dd": 0.34698217866473424,
+        "dd": 0.8877605820319268,
         "realized": 0.0,
         "signals": 1,
         "entries": 1,
@@ -11648,7 +11648,7 @@
           "entry": 1.433,
           "qty": 697.8367062107467,
           "threshold_pct": 1.0,
-          "funding": 0.0
+          "funding": 0.14463265095103964
         }
       },
       "ICP/1.5": {
@@ -11695,7 +11695,7 @@
         "signals": 0,
         "entries": 0,
         "wins": 0,
-        "last_threshold_pct": 1.401731419843058,
+        "last_threshold_pct": 1.3235358249291003,
         "recent": [],
         "position": null
       },
@@ -11775,7 +11775,7 @@
         "signals": 0,
         "entries": 0,
         "wins": 0,
-        "last_threshold_pct": 1.5091107063887728,
+        "last_threshold_pct": 1.3835696770896584,
         "recent": [],
         "position": null
       },
@@ -11855,7 +11855,7 @@
         "signals": 0,
         "entries": 0,
         "wins": 0,
-        "last_threshold_pct": 1.1098591762665297,
+        "last_threshold_pct": 1.0392640545659837,
         "recent": [],
         "position": null
       },
@@ -11935,7 +11935,7 @@
         "signals": 0,
         "entries": 0,
         "wins": 0,
-        "last_threshold_pct": 1.2028486868681179,
+        "last_threshold_pct": 1.1667276660553259,
         "recent": [],
         "position": null
       }
@@ -12048,30 +12048,58 @@
         "trades": []
       },
       "ALGO/compound": {
-        "net": 0.0,
-        "stress": 0.0,
-        "fees": 0.0,
-        "slippage": 0.0,
+        "net": 1.1396006281984599,
+        "stress": 0.8185607530579659,
+        "fees": 0.2006501136719194,
+        "slippage": 0.12039019966083636,
         "funding": 0.0,
         "closed": 0,
-        "open": 0,
+        "open": 1,
         "dd": 0.0,
         "realized": 0.0,
-        "signals": 0,
-        "trades": []
+        "signals": 1,
+        "trades": [
+          {
+            "entry_ms": 1797897600000,
+            "end_ms": 1797901200000,
+            "closed": false,
+            "qty": 2086.6299164731763,
+            "entry": 0.096481047,
+            "exit_or_mark": 0.095838743,
+            "net": 1.1396006281984599,
+            "fees": 0.2006501136719194,
+            "slippage": 0.12039019966083636,
+            "funding": 0.0,
+            "stress": 0.8185607530579659
+          }
+        ]
       },
       "ALGO/fixed": {
-        "net": 0.0,
-        "stress": 0.0,
-        "fees": 0.0,
-        "slippage": 0.0,
+        "net": 1.1396006281984599,
+        "stress": 0.8185607530579659,
+        "fees": 0.2006501136719194,
+        "slippage": 0.12039019966083636,
         "funding": 0.0,
         "closed": 0,
-        "open": 0,
+        "open": 1,
         "dd": 0.0,
         "realized": 0.0,
-        "signals": 0,
-        "trades": []
+        "signals": 1,
+        "trades": [
+          {
+            "entry_ms": 1797897600000,
+            "end_ms": 1797901200000,
+            "closed": false,
+            "qty": 2086.6299164731763,
+            "entry": 0.096481047,
+            "exit_or_mark": 0.095838743,
+            "net": 1.1396006281984599,
+            "fees": 0.2006501136719194,
+            "slippage": 0.12039019966083636,
+            "funding": 0.0,
+            "stress": 0.8185607530579659
+          }
+        ]
       },
       "ICP/compound": {
         "net": 0.0,
@@ -12192,8 +12220,8 @@
     "short_slippage": 0.0,
     "total_costs": 0.0
   },
-  "observed": 1797899523518,
-  "archive_sha256": "93e53bda2d7ce8bcac3bd7c50100d11e63a311336d00c7f2cb21964f58b04dd1",
+  "observed": 1797902169183,
+  "archive_sha256": "bb7d56f2a7a4713d6925e08cde84539b84ceb23d19876d31f0bd804423ef4bb4",
   "selection_id": "d89284b594999ed86e6060953c76231fd9fe61e19fb0d07929db8a9dfd1ef73a",
   "repair": {
     "status": "reconciled",
@@ -12395,8 +12423,8 @@
       "Short": [],
       "Long": []
     },
-    "source_blob_sha": "937bcc57f7f3dc1f9fe4a146f06ad08ca27db7cf",
-    "asof": 1797898166201,
+    "source_blob_sha": "8aaf930d9244c84630819fd8c415f4a7823d63c2",
+    "asof": 1797901751012,
     "retry_queue": []
   }
 }

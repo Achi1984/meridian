@@ -1,6 +1,6 @@
 # Meridian · Strategievergleich
 
-**Daten bis 22.12.2026 00:00 UTC** · Nur Paper · USDT · Stundenabschluss exklusiv
+**Daten bis 22.12.2026 01:00 UTC** · Nur Paper · USDT · Stundenabschluss exklusiv
 
 ## V12.150 · Eigenständiges Kombi-Portfolio
 
@@ -36,8 +36,6 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 
 | Markt / Regel | Zu | Offen | Netto | Stress | Kosten | Funding | Max. DD % |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| ICP/0.5 | 0 | 1 | +1,39 | -0,01 | 1.40 | +0,00 | 0.35 |
-| ICP/1 | 0 | 1 | +1,39 | -0,01 | 1.40 | +0,00 | 0.35 |
 | ALGO/0.5 | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
 | ALGO/1 | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
 | ALGO/1.5 | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
@@ -61,13 +59,15 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 | LTC/1.5 | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
 | LTC/2 | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
 | LTC/adaptive | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
+| ICP/0.5 | 0 | 1 | -2,65 | -4,05 | 1.40 | +0,14 | 0.89 |
+| ICP/1 | 0 | 1 | -2,65 | -4,05 | 1.40 | +0,14 | 0.89 |
 
 **Mittelwert je Konto** · gleich gewichtet über die verfügbaren Märkte.
 
 | Schwelle | Märkte | Zu gesamt | Ø Netto | Ø Stress |
 |---|---:|---:|---:|---:|
-| 0.5 | 5 | 0 | +0,28 | -0,00 |
-| 1 | 5 | 0 | +0,28 | -0,00 |
+| 0.5 | 5 | 0 | -0,53 | -0,81 |
+| 1 | 5 | 0 | -0,53 | -0,81 |
 | 1.5 | 5 | 0 | +0,00 | +0,00 |
 | 2 | 5 | 0 | +0,00 | +0,00 |
 | adaptive | 5 | 0 | +0,00 | +0,00 |
@@ -76,12 +76,12 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 
 | Markt / Regel | Zu | Offen | Netto | Stress | Kosten | Funding | Max. DD % |
 |---|---:|---:|---:|---:|---:|---:|---:|
+| ALGO/compound | 0 | 1 | +1,14 | +0,82 | 0.32 | +0,00 | 0.00 |
+| ALGO/fixed | 0 | 1 | +1,14 | +0,82 | 0.32 | +0,00 | 0.00 |
 | BTC/compound | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
 | BTC/fixed | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
 | SOL/compound | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
 | SOL/fixed | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
-| ALGO/compound | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
-| ALGO/fixed | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
 | ICP/compound | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
 | ICP/fixed | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
 | ENA/compound | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
