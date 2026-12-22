@@ -12,34 +12,28 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - run: |
-          pip install pyarrow
-          python - <<'PY'
-          import json, urllib.request as u, pyarrow.parquet as pq, csv
-          for i,(repo,rev) in enumerate([('Khanhpham1992/es-futures-1m','3e05c0408e59cec1b4ec8ca6f26e5ab058a95e09'),('msj-21/es-futures-1m','a4dbb444e0e40ebd1f5cf8232042473d80055648')]):
-              with open(str(i)+'.info','w') as f:
-                  try:
-                      files=json.load(u.urlopen(f'https://huggingface.co/api/datasets/{repo}/tree/{rev}?recursive=true'))
-                      print(str(files)[:1600],file=f)
-                      for j,x in enumerate([x for x in files if x['path'].endswith('.parquet') and x['size']<300000000][:6]):
-                          u.urlretrieve(f'https://huggingface.co/datasets/{repo}/resolve/{rev}/'+x['path'],'es.parquet')
-                          p=pq.ParquetFile('es.parquet')
-                          print(x['path'],p.schema.names,p.metadata.num_rows,file=f)
-                          with open(f'{i}-{j}.sample','w') as out:
-                              w=csv.writer(out)
-                              w.writerow(p.schema.names)
-                              for batch in p.iter_batches():
-                                  rows=batch.to_pylist()
-                                  print(str(rows[0])[:200],file=f)
-                                  for r in rows:
-                                      t=next((v for v in r.values() if hasattr(v,'weekday')),None)
-                                      if t and t.weekday()==6 and t.year>=2022: w.writerow(r.values())
-                  except Exception as e: print(type(e),str(e)[:120],file=f)
-          PY
+          for f in ES/1min/ES_1min_2025-06-20_2026-10-09 NQ/1min/NQ_1min_{2024-06-21_2024-12-31,2025-01-01_2025-12-31,2026-01-01_2026-10-08}; do
+            curl -fsSL --retry 2 "https://raw.githubusercontent.com/kfccolonel1/BARS/b8f2d8ab36e44c289036ce093bf7c9f04073a7d9/${f}_stitched.csv" -o bars
+            sha256sum bars >> hashes.txt
+            awk -F, 'NR==1 || substr($1,12,2)=="18" || substr($1,12,2)=="19"' bars > "${f##*/}.csv"
+          done
+          diff scripts/micro/hashes.txt hashes.txt
+          curl -fsSL --retry 2 'https://www.kaggle.com/api/v1/datasets/download/tgtanalytics/nq-futures-1min-bar-2022-2025?datasetVersionNumber=1' -o nq.zip
+          curl -fsSL --retry 2 https://huggingface.co/datasets/Khanhpham1992/es-futures-1m/resolve/3e05c0408e59cec1b4ec8ca6f26e5ab058a95e09/es_continuous_1m.parquet -o es.parquet
+
+          pip install pyarrow==20.0.0
+          python -m unittest discover -s scripts/micro -v
+          python scripts/micro/study.py
       - uses: actions/upload-artifact@v4
         with:
-          name: coverage
+          name: micro-results
           path: |
-            *.info
-            *.sample
-          retention-days: 3
+            ledger.csv
+            summary.csv
+            coverage.csv
+            comparison.csv
+          retention-days: 30
