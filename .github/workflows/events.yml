@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   minute:
-    timeout-minutes: 8
+    timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -16,17 +16,18 @@ jobs:
         with:
           python-version: "3.12"
       - run: |
-          for f in qleap/dukascopy-ticks-ohlcv AlexGus1/dukascopy-data THULab/xauusd_1m saif101/HistData_2003-2025_EURUSD-1m Henrik404/dukascopy-ticks; do
-            curl -sSL "https://huggingface.co/api/datasets/$f" -o "${f##*/}.data"
+          for f in ES/1min/ES_1min_2025-06-20_2026-10-09 NQ/1min/NQ_1min_{2024-06-21_2024-12-31,2025-01-01_2025-12-31,2026-01-01_2026-10-08}; do
+            curl -fsSL --retry 2 "https://raw.githubusercontent.com/kfccolonel1/BARS/b8f2d8ab36e44c289036ce093bf7c9f04073a7d9/${f}_stitched.csv" -o bars
+            sha256sum bars >> hashes.txt
+            cp bars "${f##*/}.csv"
           done
+          diff scripts/events/hashes.txt hashes.txt
+          pip install pyarrow==20.0.0 numpy
+          python scripts/events/intraday.py
       - uses: actions/upload-artifact@v4
         with:
-          name: inventory
-          path: '*.data'
-          retention-days: 3
-      - run: python scripts/events/prices.py
-      - uses: actions/upload-artifact@v4
-        with:
-          name: crypto
-          path: crypto.json
+          name: markets
+          path: |
+            index.json
+            fx.json
           retention-days: 30
