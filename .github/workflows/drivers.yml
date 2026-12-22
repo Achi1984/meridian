@@ -1,0 +1,23 @@
+name: Nasdaq drivers
+on:
+  pull_request:
+    paths: ['scripts/drivers/**', '.github/workflows/drivers.yml']
+permissions:
+  contents: read
+jobs:
+  minute:
+    timeout-minutes: 8
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python scripts/drivers/collect.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: perp-inputs
+          path: perps.json
+          retention-days: 30
