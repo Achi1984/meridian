@@ -16,16 +16,17 @@ jobs:
         with:
           python-version: "3.12"
       - run: |
-          for f in seyyedalimajedi/forexfactory-news-csv randelltsen/forex-factory-entire-dataset-till-2024-08-16; do
-            curl -fsSL "https://www.kaggle.com/api/v1/datasets/download/$f" -o "${f##*/}.data" || true
-          done
-          curl -fsSL https://raw.githubusercontent.com/amedrycki/ForexFactoryScraper/708acbcf48840e70d9c904a1a1d547463a79133a/forex_factory_history.csv -o archive.data
-          curl -fsSL https://raw.githubusercontent.com/janickfarrell/forfac/6324d6b0400eb5cc960bb449910ad76e589e73bd/forexfactory_calendar.csv -o current.data
-          for q in dukascopy XAUUSD EURUSD; do
-            curl -fsSL "https://huggingface.co/api/datasets?search=$q" -o "$q.data"
+          for f in qleap/dukascopy-ticks-ohlcv AlexGus1/dukascopy-data THULab/xauusd_1m saif101/HistData_2003-2025_EURUSD-1m Henrik404/dukascopy-ticks; do
+            curl -sSL "https://huggingface.co/api/datasets/$f" -o "${f##*/}.data"
           done
       - uses: actions/upload-artifact@v4
         with:
-          name: archives
+          name: inventory
           path: '*.data'
-          retention-days: 2
+          retention-days: 3
+      - run: python scripts/events/prices.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: crypto
+          path: crypto.json
+          retention-days: 30
