@@ -1,6 +1,6 @@
 {
   "startedAt": 1797012120369,
-  "asOf": 1797961218828,
+  "asOf": 1797961357912,
   "paperOnly": true,
   "initialCashUSDT": "1000",
   "slotsPerArm": 5,
@@ -45,19 +45,19 @@
       "marks": {
         "CC-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797961218707,
-          "ageMs": 121,
+          "quoteAt": 1797961357757,
+          "ageMs": 155,
           "reason": null,
-          "netUSDT": "103.244434825"
+          "netUSDT": "103.21122388"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "3.244484425",
-      "liquidationEquityUSDT": "975.89338062271324",
+      "unrealizedUSDT": "3.21127348",
+      "liquidationEquityUSDT": "975.86016967771324",
       "closed": 46,
       "open": 1,
-      "netUSDT": "-24.10661937728676",
+      "netUSDT": "-24.13983032228676",
       "bestAsset": "canton-network",
       "netExBestAssetUSDT": "-35.13464466508676",
       "observedMaxDrawdownUSDT": "58.1512564990226",
@@ -69,21 +69,21 @@
       "marks": {
         "CC-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797961218707,
-          "ageMs": 121,
+          "quoteAt": 1797961357757,
+          "ageMs": 155,
           "reason": null,
-          "netUSDT": "103.244434825"
+          "netUSDT": "103.21122388"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "3.244484425",
-      "liquidationEquityUSDT": "968.58970750367834",
+      "unrealizedUSDT": "3.21127348",
+      "liquidationEquityUSDT": "968.55649655867834",
       "closed": 46,
       "open": 1,
-      "netUSDT": "-31.41029249632166",
+      "netUSDT": "-31.44350344132166",
       "bestAsset": "lighter",
-      "netExBestAssetUSDT": "-40.04907527712166",
+      "netExBestAssetUSDT": "-40.08228622212166",
       "observedMaxDrawdownUSDT": "61.08345524813686",
       "missingValuations": 3
     }
@@ -385,5 +385,5 @@
       "already_held": 2
     }
   },
-  "sourceRevision": "40aaf6e375ce9fc967ad1af6742061a496325126"
+  "sourceRevision": "22aee8174ae0f643b9d6e5a012ba757545826f15"
 }
