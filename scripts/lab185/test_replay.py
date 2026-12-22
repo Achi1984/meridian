@@ -7,6 +7,18 @@ def bars(n):
 
 
 class Cases(unittest.TestCase):
+    def test_missing_funding(self):
+        import run
+        from unittest.mock import patch
+        def absent(*args):
+            raise RuntimeError('unavailable') from run.HTTPError('url',404,'missing',{},None)
+        with patch.object(run.src,'rows',side_effect=absent):
+            self.assertIsNone(run.funding('BTCUSDT',0,BAR,{}))
+        fill=trade('maker',1,99.5,bars(16),None)
+        self.assertEqual(fill,('fill',None))
+        with self.assertRaises(ValueError):
+            summarize([dict(outcomes={'maker':fill})],'maker')
+
     def test_limit(self):
         b=bars(16)
         for side in (-1,1):

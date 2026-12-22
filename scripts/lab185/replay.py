@@ -27,15 +27,23 @@ def decisions(past, flow):
     return sides
 
 
+def fill(mode, side, limit, first):
+    if mode == 'taker':
+        return 'fill'
+    if side * (first['open'] - limit) <= 0:
+        return 'cross'
+    extreme = first['low' if side == 1 else 'high']
+    if side * (limit - extreme) <= (limit * .0002 if mode == 'deep' else 0):
+        return 'miss'
+    return 'fill'
+
+
 def trade(mode, side, limit, bars, rates):
     first = bars[0]
     maker = mode != 'taker'
-    if maker:
-        if side * (first['open'] - limit) <= 0:
-            return 'cross', None
-        extreme = first['low' if side == 1 else 'high']
-        if side * (limit - extreme) <= (limit * .0002 if mode == 'deep' else 0):
-            return 'miss', None
+    status = fill(mode, side, limit, first)
+    if status != 'fill' or rates is None:
+        return status, None
     entry = limit if maker else first['open']
     qty = NOTIONAL / entry
     funding = 0.
@@ -71,14 +79,21 @@ def replay(bars, rates, features, start, end):
     return slots
 
 
+def counts(slots, mode):
+    outcomes = [s['outcomes'][mode][0] for s in slots if mode in s['outcomes']]
+    return dict(signals=len(outcomes), fills=outcomes.count('fill'),
+                cross=outcomes.count('cross'), missed=outcomes.count('miss'))
+
+
 def summarize(slots, mode):
     outcomes = [s['outcomes'][mode] for s in slots if mode in s['outcomes']]
     trades = [r for _,r in outcomes if r is not None]
+    stats = counts(slots, mode)
+    if len(trades) != stats['fills']:
+        raise ValueError('funding unavailable')
     totals = {k:fsum(t[k] for t in trades) for k in ('gross','funding','cost','net')}
     winners = sorted((t['net'] for t in trades if t['net'] > 0), reverse=True)
-    return dict(**totals, signals=len(outcomes), fills=len(trades),
-                cross=sum(reason=='cross' for reason,_ in outcomes),
-                missed=sum(reason=='miss' for reason,_ in outcomes),
+    return dict(**totals, **stats,
                 stress=totals['net']-totals['cost'], without3=totals['net']-fsum(winners[:3]),
                 gross_bp=totals['gross']*10000/(NOTIONAL*len(slots)) if slots else None)
 

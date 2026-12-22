@@ -14,6 +14,8 @@ OHLC-Näherung ohne Queue, Latenz, Teilfüllungen oder Post-only-Nachweis.
 Kostenmodell in Basispunkten je Seite: Maker 2, Taker 5+3 Slippage, Ausstieg
 immer Taker. Keine bestätigte Kontogebühr. Historisches Funding an folgenden
 Kerzenöffnungen. Dezember setzt durchgehend achtstündige Abrechnung voraus.
+Fehlt das Monatsarchiv (404), erscheinen nur Ausführungszahlen. Nach
+Veröffentlichung kann der Lauf manuell wiederholt werden.
 
 182 verlangt eine mediane 24h-Kerzenspanne von mindestens 20 bp als
 Kostenpuffer. 183 folgt ab ±2 % Tagesbewegung dem Trend, sonst invers.
