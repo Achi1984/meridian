@@ -1,19 +1,25 @@
 {
-  "cash": 1000,
+  "cash": 999.3,
   "closed": 0,
-  "equity": 1000,
+  "equity": 999.9359625668449,
   "initial": 1000,
   "live": false,
-  "mark": 1.496,
+  "mark": 1.498,
   "market": "ICP-USDT-SWAP",
   "minutes": 240,
   "mode": "paper",
   "net": 0,
-  "next": 1797979500000,
-  "observed_until": 1797979500000,
-  "position": null,
+  "next": 1797980400000,
+  "observed_until": 1797980400000,
+  "position": {
+    "at": 1797979500000,
+    "entry": 1.496,
+    "entry_fee": 0.7,
+    "funding": 0.0,
+    "qty": 668.4491978609626
+  },
   "start": 1797845400000,
   "status": "observing",
-  "tail": "85df014f61aa46df3de920ba33039cbcf67f5006ddd8757ad0c6dce9b878f7ce",
+  "tail": "957ba3cee4f8658d5c79da8bc8eece77972b95a2d2d9660fb12eb7ed998fac0e",
   "version": "V12.68"
 }
