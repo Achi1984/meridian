@@ -15,9 +15,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python scripts/drivers/collect.py
+      - run: python scripts/drivers/marks.py
       - uses: actions/upload-artifact@v4
         with:
           name: perp-inputs
-          path: perps.json
+          path: marks.json
           retention-days: 30
