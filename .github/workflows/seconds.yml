@@ -5,27 +5,35 @@ on:
 permissions:
   contents: read
 jobs:
-  depth:
+  replay:
+    timeout-minutes: 5
     runs-on: ubuntu-latest
-    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
       - run: |
           cd scripts/seconds
-          python -m pip install --only-binary=:all: orjson==3.10.18
-          python - <<'PY'
-          from collect import *
-          with ThreadPoolExecutor(3) as pool, open('extra.jsonl','w') as f:
-              for rec in pool.map(fetch,[(day,'ETHUSDT') for day in open('extend.txt').read().splitlines()]):
-                  print(json.dumps(rec),file=f)
-          PY
+          python -m unittest discover -v
+          sha256sum -c inputs.sha256
+          python report.py
+          sha256sum -c outputs.sha256
+          git diff --exit-code -- summary.csv
+      - name: Replay locked ledgers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd scripts/seconds
+          for pair in 777fe65c006e53d3bd337a7c31a9f9a74224387c:journal.csv a9aa5d884131e6f5eb3dde27c1590446a742d58d:trades.json; do
+            gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GITHUB_REPOSITORY/contents/${pair#*:}?ref=${pair%:*}" > "$RUNNER_TEMP/${pair#*:}"
+          done
+          python filter.py "$RUNNER_TEMP"
+          git diff --exit-code -- filter.csv
       - uses: actions/upload-artifact@v4
         with:
-          name: extra
-          path: scripts/seconds/extra.jsonl
+          name: release-study
+          path: |
+            scripts/seconds/ledger.csv
+            scripts/seconds/filter.csv
+            scripts/seconds/summary.csv
           retention-days: 30
