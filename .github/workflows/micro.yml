@@ -13,15 +13,33 @@ jobs:
         with:
           persist-credentials: false
       - run: |
-          curl -fsSL --retry 2 'https://www.kaggle.com/api/v1/datasets/download/tgtanalytics/nq-futures-1min-bar-2022-2025?datasetVersionNumber=1' -o nq.zip
-          for q in "ES%201min" "ES%20minute" "e-mini" "sp500%20futures"; do
-            curl -sSL "https://www.kaggle.com/api/v1/datasets/list?search=$q" -o "$q.data" || true
-          done
-          curl -sSL 'https://huggingface.co/api/datasets?search=futures&limit=500' -o hf.data
+          pip install pyarrow
+          python - <<'PY'
+          import json, urllib.request as u, pyarrow.parquet as pq, csv
+          for i,(repo,rev) in enumerate([('Khanhpham1992/es-futures-1m','3e05c0408e59cec1b4ec8ca6f26e5ab058a95e09'),('msj-21/es-futures-1m','a4dbb444e0e40ebd1f5cf8232042473d80055648')]):
+              with open(str(i)+'.info','w') as f:
+                  try:
+                      files=json.load(u.urlopen(f'https://huggingface.co/api/datasets/{repo}/tree/{rev}?recursive=true'))
+                      print(str(files)[:1600],file=f)
+                      for j,x in enumerate([x for x in files if x['path'].endswith('.parquet') and x['size']<300000000][:6]):
+                          u.urlretrieve(f'https://huggingface.co/datasets/{repo}/resolve/{rev}/'+x['path'],'es.parquet')
+                          p=pq.ParquetFile('es.parquet')
+                          print(x['path'],p.schema.names,p.metadata.num_rows,file=f)
+                          with open(f'{i}-{j}.sample','w') as out:
+                              w=csv.writer(out)
+                              w.writerow(p.schema.names)
+                              for batch in p.iter_batches():
+                                  rows=batch.to_pylist()
+                                  print(str(rows[0])[:200],file=f)
+                                  for r in rows:
+                                      t=next((v for v in r.values() if hasattr(v,'weekday')),None)
+                                      if t and t.weekday()==6 and t.year>=2022: w.writerow(r.values())
+                  except Exception as e: print(type(e),str(e)[:120],file=f)
+          PY
       - uses: actions/upload-artifact@v4
         with:
-          name: history
+          name: coverage
           path: |
-            nq.zip
-            *.data
+            *.info
+            *.sample
           retention-days: 3
