@@ -1,0 +1,887 @@
+{
+  "end": 1797811200000,
+  "sources": {
+    "BTC": {
+      "files": 75,
+      "digest": "6ed04fa20f432cabd99b62e9a88a804ba33693ff1a8c8142591e6388ac8d304a",
+      "expected": 2304,
+      "coverage": {
+        "bid_share": 2304,
+        "buy_share": 2304,
+        "oi_change": 2304,
+        "complete": 2304
+      },
+      "okx_digest": "1166f9d42e10dedc43f32722f1cef3715f399c8598debeb8db82d4b71676c489",
+      "funding_hours": 8,
+      "bars": 3072,
+      "funding": 96,
+      "rule": "Aktuell liquide OKX-USDT-Swaps nach tats\u00e4chlichem USDT-Umsatz der letzten 96 abgeschlossenen Viertelstunden. Nur vollst\u00e4ndige OKX- und Binance-USDT-Daten. R\u00fcckblickende Auswahl mit \u00dcberlebens- und Auswahlverzerrung, kein historischer Index.",
+      "rank": 1,
+      "eligible_rank": 1,
+      "rank_end": 1797919200000,
+      "turnover_usdt": 6755112258.1457,
+      "ranked": 287,
+      "rank_digest": "7c6c4c9fd30acade45092dd3ed71013ceee108a35facecefb6c0d61a9280b55f",
+      "excluded": {}
+    },
+    "ETH": {
+      "files": 75,
+      "digest": "57565943d1fbb3f13e2f3fe35994cf0f930e155e8d3bf3a3e1c095d287fe68ec",
+      "expected": 2304,
+      "coverage": {
+        "bid_share": 2304,
+        "buy_share": 2304,
+        "oi_change": 2304,
+        "complete": 2304
+      },
+      "okx_digest": "7f3a15fbc5a4be69ea9af3ae65e2352c7143b8a67f6623fd45ef721aa843f21b",
+      "funding_hours": 8,
+      "bars": 3072,
+      "funding": 96,
+      "rule": "Aktuell liquide OKX-USDT-Swaps nach tats\u00e4chlichem USDT-Umsatz der letzten 96 abgeschlossenen Viertelstunden. Nur vollst\u00e4ndige OKX- und Binance-USDT-Daten. R\u00fcckblickende Auswahl mit \u00dcberlebens- und Auswahlverzerrung, kein historischer Index.",
+      "rank": 2,
+      "eligible_rank": 2,
+      "rank_end": 1797919200000,
+      "turnover_usdt": 5905304979.08241,
+      "ranked": 287,
+      "rank_digest": "7c6c4c9fd30acade45092dd3ed71013ceee108a35facecefb6c0d61a9280b55f",
+      "excluded": {}
+    },
+    "ZEC": {
+      "files": 75,
+      "digest": "1a96a81d4fc4a71e5766ed0d9f0a714a95e3d7900af950c24fe7aa566af6fddc",
+      "expected": 2304,
+      "coverage": {
+        "bid_share": 2304,
+        "buy_share": 2304,
+        "oi_change": 2304,
+        "complete": 2304
+      },
+      "okx_digest": "f54667563362363cf78777101dd560cd9ae440ab53a9604aee94fea3c31cdb13",
+      "funding_hours": 8,
+      "bars": 3072,
+      "funding": 96,
+      "rule": "Aktuell liquide OKX-USDT-Swaps nach tats\u00e4chlichem USDT-Umsatz der letzten 96 abgeschlossenen Viertelstunden. Nur vollst\u00e4ndige OKX- und Binance-USDT-Daten. R\u00fcckblickende Auswahl mit \u00dcberlebens- und Auswahlverzerrung, kein historischer Index.",
+      "rank": 3,
+      "eligible_rank": 3,
+      "rank_end": 1797919200000,
+      "turnover_usdt": 689486267.9022,
+      "ranked": 287,
+      "rank_digest": "7c6c4c9fd30acade45092dd3ed71013ceee108a35facecefb6c0d61a9280b55f",
+      "excluded": {}
+    },
+    "SOL": {
+      "files": 75,
+      "digest": "87e0780daab6e97a6f4f9930853466dad811b1a27b3aa1316132c0286dcdadd4",
+      "expected": 2304,
+      "coverage": {
+        "bid_share": 2304,
+        "buy_share": 2304,
+        "oi_change": 2304,
+        "complete": 2304
+      },
+      "okx_digest": "37d0f1e62c8172a818785a7c01fd21e4983b0c22abba1e2682df3aa597794cda",
+      "funding_hours": 8,
+      "bars": 3072,
+      "funding": 96,
+      "rule": "Aktuell liquide OKX-USDT-Swaps nach tats\u00e4chlichem USDT-Umsatz der letzten 96 abgeschlossenen Viertelstunden. Nur vollst\u00e4ndige OKX- und Binance-USDT-Daten. R\u00fcckblickende Auswahl mit \u00dcberlebens- und Auswahlverzerrung, kein historischer Index.",
+      "rank": 4,
+      "eligible_rank": 4,
+      "rank_end": 1797919200000,
+      "turnover_usdt": 680455389.1985999,
+      "ranked": 287,
+      "rank_digest": "7c6c4c9fd30acade45092dd3ed71013ceee108a35facecefb6c0d61a9280b55f",
+      "excluded": {}
+    },
+    "HOME": {
+      "files": 75,
+      "digest": "0600795a1a2da162cf4b3c1f4e5d5bf2d8801c595cf880bfd59f228394babeb0",
+      "expected": 2304,
+      "coverage": {
+        "bid_share": 2304,
+        "buy_share": 2304,
+        "oi_change": 2304,
+        "complete": 2304
+      },
+      "okx_digest": "3978bdd0f2a817bcf98dbeb438a6338ab570acc19bda96ec7e834910f23e62a9",
+      "funding_hours": 4,
+      "bars": 3072,
+      "funding": 192,
+      "rule": "Aktuell liquide OKX-USDT-Swaps nach tats\u00e4chlichem USDT-Umsatz der letzten 96 abgeschlossenen Viertelstunden. Nur vollst\u00e4ndige OKX- und Binance-USDT-Daten. R\u00fcckblickende Auswahl mit \u00dcberlebens- und Auswahlverzerrung, kein historischer Index.",
+      "rank": 5,
+      "eligible_rank": 5,
+      "rank_end": 1797919200000,
+      "turnover_usdt": 339015879.736,
+      "ranked": 287,
+      "rank_digest": "7c6c4c9fd30acade45092dd3ed71013ceee108a35facecefb6c0d61a9280b55f",
+      "excluded": {}
+    },
+    "INIT": {
+      "files": 75,
+      "digest": "64ee7084077c18ccc28f41e01fedbd6101989fe4b4bd31027530441f2f22329b",
+      "expected": 2304,
+      "coverage": {
+        "bid_share": 2304,
+        "buy_share": 2304,
+        "oi_change": 2304,
+        "complete": 2304
+      },
+      "okx_digest": "f81bbd67f1ce705523b538dd713ef69a66ee98eebc696cc25b3c774976c41aa3",
+      "funding_hours": 4,
+      "bars": 3072,
+      "funding": 192,
+      "rule": "Aktuell liquide OKX-USDT-Swaps nach tats\u00e4chlichem USDT-Umsatz der letzten 96 abgeschlossenen Viertelstunden. Nur vollst\u00e4ndige OKX- und Binance-USDT-Daten. R\u00fcckblickende Auswahl mit \u00dcberlebens- und Auswahlverzerrung, kein historischer Index.",
+      "rank": 7,
+      "eligible_rank": 6,
+      "rank_end": 1797919200000,
+      "turnover_usdt": 192115758.5399,
+      "ranked": 287,
+      "rank_digest": "7c6c4c9fd30acade45092dd3ed71013ceee108a35facecefb6c0d61a9280b55f",
+      "excluded": {
+        "BTW": "ValueError incomplete or changing settlement schedule"
+      }
+    },
+    "XRP": {
+      "files": 75,
+      "digest": "b3149621a2e023dec9e8189596f99cb2c7ebea787224950bf0cfcaf20e605687",
+      "expected": 2304,
+      "coverage": {
+        "bid_share": 2304,
+        "buy_share": 2304,
+        "oi_change": 2304,
+        "complete": 2304
+      },
+      "okx_digest": "be77748f33be364b5f50dee32d67285584bd3efe2c5f0d2bf55c2b61de5aedb6",
+      "funding_hours": 8,
+      "bars": 3072,
+      "funding": 96,
+      "rule": "Aktuell liquide OKX-USDT-Swaps nach tats\u00e4chlichem USDT-Umsatz der letzten 96 abgeschlossenen Viertelstunden. Nur vollst\u00e4ndige OKX- und Binance-USDT-Daten. R\u00fcckblickende Auswahl mit \u00dcberlebens- und Auswahlverzerrung, kein historischer Index.",
+      "rank": 8,
+      "eligible_rank": 7,
+      "rank_end": 1797919200000,
+      "turnover_usdt": 180300318.443,
+      "ranked": 287,
+      "rank_digest": "7c6c4c9fd30acade45092dd3ed71013ceee108a35facecefb6c0d61a9280b55f",
+      "excluded": {
+        "BTW": "ValueError incomplete or changing settlement schedule"
+      }
+    },
+    "HYPE": {
+      "files": 75,
+      "digest": "c81ac608d6c485fc7496c2580e1eb209b81165c60207790d33ef6e5befdb12f2",
+      "expected": 2304,
+      "coverage": {
+        "bid_share": 2304,
+        "buy_share": 2304,
+        "oi_change": 2304,
+        "complete": 2304
+      },
+      "okx_digest": "7acc0ce2848391f4378d17a3426ad5a946581b4abe9f49bd352244d1ce300376",
+      "funding_hours": 8,
+      "bars": 3072,
+      "funding": 96,
+      "rule": "Aktuell liquide OKX-USDT-Swaps nach tats\u00e4chlichem USDT-Umsatz der letzten 96 abgeschlossenen Viertelstunden. Nur vollst\u00e4ndige OKX- und Binance-USDT-Daten. R\u00fcckblickende Auswahl mit \u00dcberlebens- und Auswahlverzerrung, kein historischer Index.",
+      "rank": 9,
+      "eligible_rank": 8,
+      "rank_end": 1797919200000,
+      "turnover_usdt": 163878588.5116,
+      "ranked": 287,
+      "rank_digest": "7c6c4c9fd30acade45092dd3ed71013ceee108a35facecefb6c0d61a9280b55f",
+      "excluded": {
+        "BTW": "ValueError incomplete or changing settlement schedule"
+      }
+    },
+    "STRK": {
+      "files": 75,
+      "digest": "8dc16d06f4f3e94b6206d3453a0d4e78c85d9b216475647de97f1447bc34288d",
+      "expected": 2304,
+      "coverage": {
+        "bid_share": 2304,
+        "buy_share": 2304,
+        "oi_change": 2304,
+        "complete": 2304
+      },
+      "okx_digest": "f5e07052dda2ac3512ce08f11de0fe59871a7040448ad222604e14012dac0a93",
+      "funding_hours": 4,
+      "bars": 3072,
+      "funding": 192,
+      "rule": "Aktuell liquide OKX-USDT-Swaps nach tats\u00e4chlichem USDT-Umsatz der letzten 96 abgeschlossenen Viertelstunden. Nur vollst\u00e4ndige OKX- und Binance-USDT-Daten. R\u00fcckblickende Auswahl mit \u00dcberlebens- und Auswahlverzerrung, kein historischer Index.",
+      "rank": 10,
+      "eligible_rank": 9,
+      "rank_end": 1797919200000,
+      "turnover_usdt": 144323083.62932,
+      "ranked": 287,
+      "rank_digest": "7c6c4c9fd30acade45092dd3ed71013ceee108a35facecefb6c0d61a9280b55f",
+      "excluded": {
+        "BTW": "ValueError incomplete or changing settlement schedule"
+      }
+    },
+    "DOGE": {
+      "files": 75,
+      "digest": "babd4e04391094c5173e70a42c50fa8c4576a71848ee4c20347254f2702fba62",
+      "expected": 2304,
+      "coverage": {
+        "bid_share": 2304,
+        "buy_share": 2304,
+        "oi_change": 2304,
+        "complete": 2304
+      },
+      "okx_digest": "2eb5995e3c70c2bd71e792c456ab8bb959f70fad07fe4aa2be56b4e45ee58755",
+      "funding_hours": 8,
+      "bars": 3072,
+      "funding": 96,
+      "rule": "Aktuell liquide OKX-USDT-Swaps nach tats\u00e4chlichem USDT-Umsatz der letzten 96 abgeschlossenen Viertelstunden. Nur vollst\u00e4ndige OKX- und Binance-USDT-Daten. R\u00fcckblickende Auswahl mit \u00dcberlebens- und Auswahlverzerrung, kein historischer Index.",
+      "rank": 11,
+      "eligible_rank": 10,
+      "rank_end": 1797919200000,
+      "turnover_usdt": 130164550.6928,
+      "ranked": 287,
+      "rank_digest": "7c6c4c9fd30acade45092dd3ed71013ceee108a35facecefb6c0d61a9280b55f",
+      "excluded": {
+        "BTW": "ValueError incomplete or changing settlement schedule"
+      }
+    },
+    "ONDO": {
+      "files": 75,
+      "digest": "9e28504e3f3ba781f015f5a4201f1c9914f9a0efcc9b5c284d320803a927cb62",
+      "expected": 2304,
+      "coverage": {
+        "bid_share": 2304,
+        "buy_share": 2304,
+        "oi_change": 2304,
+        "complete": 2304
+      },
+      "okx_digest": "38c94a1e27b04833c84547a1e9ba4817751642bde4a1eff592e0f1576ce7a432",
+      "funding_hours": 8,
+      "bars": 3072,
+      "funding": 96,
+      "rule": "Aktuell liquide OKX-USDT-Swaps nach tats\u00e4chlichem USDT-Umsatz der letzten 96 abgeschlossenen Viertelstunden. Nur vollst\u00e4ndige OKX- und Binance-USDT-Daten. R\u00fcckblickende Auswahl mit \u00dcberlebens- und Auswahlverzerrung, kein historischer Index.",
+      "rank": 13,
+      "eligible_rank": 11,
+      "rank_end": 1797919200000,
+      "turnover_usdt": 90610566.894,
+      "ranked": 287,
+      "rank_digest": "7c6c4c9fd30acade45092dd3ed71013ceee108a35facecefb6c0d61a9280b55f",
+      "excluded": {
+        "BTW": "ValueError incomplete or changing settlement schedule",
+        "PEPE": "ValueError 15m HTTPError HTTP Error 404: Not Found"
+      }
+    },
+    "WLD": {
+      "files": 75,
+      "digest": "21636fecd9d609ad71a9a2e1440862e3bf55e261112a86c3aab031f9098586e8",
+      "expected": 2304,
+      "coverage": {
+        "bid_share": 2304,
+        "buy_share": 2304,
+        "oi_change": 2304,
+        "complete": 2304
+      },
+      "okx_digest": "3d9ed394260706b1bd0a7735fcf7bdff0a8c3e2ee966b73b8b984b225fb9fac1",
+      "funding_hours": 8,
+      "bars": 3072,
+      "funding": 96,
+      "rule": "Aktuell liquide OKX-USDT-Swaps nach tats\u00e4chlichem USDT-Umsatz der letzten 96 abgeschlossenen Viertelstunden. Nur vollst\u00e4ndige OKX- und Binance-USDT-Daten. R\u00fcckblickende Auswahl mit \u00dcberlebens- und Auswahlverzerrung, kein historischer Index.",
+      "rank": 14,
+      "eligible_rank": 12,
+      "rank_end": 1797919200000,
+      "turnover_usdt": 59338029.0048,
+      "ranked": 287,
+      "rank_digest": "7c6c4c9fd30acade45092dd3ed71013ceee108a35facecefb6c0d61a9280b55f",
+      "excluded": {
+        "BTW": "ValueError incomplete or changing settlement schedule",
+        "PEPE": "ValueError 15m HTTPError HTTP Error 404: Not Found"
+      }
+    },
+    "NEAR": {
+      "files": 75,
+      "digest": "fe4326f1f3dd57279dc9bba2a9c43705f0be1cb4abde21aa34b40d680329fbb8",
+      "expected": 2304,
+      "coverage": {
+        "bid_share": 2304,
+        "buy_share": 2304,
+        "oi_change": 2304,
+        "complete": 2304
+      },
+      "okx_digest": "a60671ba510f7f7cb8b18c89afd55b8ced9a448c5341f93bbcb0edddf7035393",
+      "funding_hours": 8,
+      "bars": 3072,
+      "funding": 96,
+      "rule": "Aktuell liquide OKX-USDT-Swaps nach tats\u00e4chlichem USDT-Umsatz der letzten 96 abgeschlossenen Viertelstunden. Nur vollst\u00e4ndige OKX- und Binance-USDT-Daten. R\u00fcckblickende Auswahl mit \u00dcberlebens- und Auswahlverzerrung, kein historischer Index.",
+      "rank": 15,
+      "eligible_rank": 13,
+      "rank_end": 1797919200000,
+      "turnover_usdt": 51800250.349,
+      "ranked": 287,
+      "rank_digest": "7c6c4c9fd30acade45092dd3ed71013ceee108a35facecefb6c0d61a9280b55f",
+      "excluded": {
+        "BTW": "ValueError incomplete or changing settlement schedule",
+        "PEPE": "ValueError 15m HTTPError HTTP Error 404: Not Found"
+      }
+    },
+    "TRUMP": {
+      "files": 75,
+      "digest": "8e4049eea72bb58998a559b888010406ddf64f87c7f1d2c30d07e5cbb7664097",
+      "expected": 2304,
+      "coverage": {
+        "bid_share": 2304,
+        "buy_share": 2304,
+        "oi_change": 2304,
+        "complete": 2304
+      },
+      "okx_digest": "1ef9507343ae3a11b054b9cbed2899a13127d865a99feef15eebc03c2537050d",
+      "funding_hours": 4,
+      "bars": 3072,
+      "funding": 192,
+      "rule": "Aktuell liquide OKX-USDT-Swaps nach tats\u00e4chlichem USDT-Umsatz der letzten 96 abgeschlossenen Viertelstunden. Nur vollst\u00e4ndige OKX- und Binance-USDT-Daten. R\u00fcckblickende Auswahl mit \u00dcberlebens- und Auswahlverzerrung, kein historischer Index.",
+      "rank": 16,
+      "eligible_rank": 14,
+      "rank_end": 1797919200000,
+      "turnover_usdt": 46907619.80577,
+      "ranked": 287,
+      "rank_digest": "7c6c4c9fd30acade45092dd3ed71013ceee108a35facecefb6c0d61a9280b55f",
+      "excluded": {
+        "BTW": "ValueError incomplete or changing settlement schedule",
+        "PEPE": "ValueError 15m HTTPError HTTP Error 404: Not Found"
+      }
+    },
+    "MMT": {
+      "files": 75,
+      "digest": "58377f501d6de2bb5106aba7bb448aab60833e07ee9de7ff4ac0ab7729bea6b3",
+      "expected": 2304,
+      "coverage": {
+        "bid_share": 2304,
+        "buy_share": 2304,
+        "oi_change": 2304,
+        "complete": 2304
+      },
+      "okx_digest": "89e5cab6cbed2310a964aab66bab6ffa174fa1f6e438bc5b4c6174836b84c92a",
+      "funding_hours": 4,
+      "bars": 3072,
+      "funding": 192,
+      "rule": "Aktuell liquide OKX-USDT-Swaps nach tats\u00e4chlichem USDT-Umsatz der letzten 96 abgeschlossenen Viertelstunden. Nur vollst\u00e4ndige OKX- und Binance-USDT-Daten. R\u00fcckblickende Auswahl mit \u00dcberlebens- und Auswahlverzerrung, kein historischer Index.",
+      "rank": 17,
+      "eligible_rank": 15,
+      "rank_end": 1797919200000,
+      "turnover_usdt": 46274634.048,
+      "ranked": 287,
+      "rank_digest": "7c6c4c9fd30acade45092dd3ed71013ceee108a35facecefb6c0d61a9280b55f",
+      "excluded": {
+        "BTW": "ValueError incomplete or changing settlement schedule",
+        "PEPE": "ValueError 15m HTTPError HTTP Error 404: Not Found"
+      }
+    },
+    "UNI": {
+      "files": 75,
+      "digest": "0c537ef1f205b5cfcd5434af8b209c66ef28eb42cb58bc004ed1100a5cc08623",
+      "expected": 2304,
+      "coverage": {
+        "bid_share": 2304,
+        "buy_share": 2304,
+        "oi_change": 2304,
+        "complete": 2304
+      },
+      "okx_digest": "739f9f7cbfb9a1e6ca243650e4d21091fd28df3e0b3dbcd00b44a0bede936208",
+      "funding_hours": 8,
+      "bars": 3072,
+      "funding": 96,
+      "rule": "Aktuell liquide OKX-USDT-Swaps nach tats\u00e4chlichem USDT-Umsatz der letzten 96 abgeschlossenen Viertelstunden. Nur vollst\u00e4ndige OKX- und Binance-USDT-Daten. R\u00fcckblickende Auswahl mit \u00dcberlebens- und Auswahlverzerrung, kein historischer Index.",
+      "rank": 18,
+      "eligible_rank": 16,
+      "rank_end": 1797919200000,
+      "turnover_usdt": 43919786.756,
+      "ranked": 287,
+      "rank_digest": "7c6c4c9fd30acade45092dd3ed71013ceee108a35facecefb6c0d61a9280b55f",
+      "excluded": {
+        "BTW": "ValueError incomplete or changing settlement schedule",
+        "PEPE": "ValueError 15m HTTPError HTTP Error 404: Not Found"
+      }
+    },
+    "PIEVERSE": {
+      "files": 75,
+      "digest": "76009f4c6cdbc29cdacd8de5cca98b295007acaefa7da1650380d3c570eb1f9d",
+      "expected": 2304,
+      "coverage": {
+        "bid_share": 2304,
+        "buy_share": 2304,
+        "oi_change": 2304,
+        "complete": 2304
+      },
+      "okx_digest": "e533141e208514639c68c158118af23a878fad2ec6d032e22610dc7bcf36f410",
+      "funding_hours": 4,
+      "bars": 3072,
+      "funding": 192,
+      "rule": "Aktuell liquide OKX-USDT-Swaps nach tats\u00e4chlichem USDT-Umsatz der letzten 96 abgeschlossenen Viertelstunden. Nur vollst\u00e4ndige OKX- und Binance-USDT-Daten. R\u00fcckblickende Auswahl mit \u00dcberlebens- und Auswahlverzerrung, kein historischer Index.",
+      "rank": 19,
+      "eligible_rank": 17,
+      "rank_end": 1797919200000,
+      "turnover_usdt": 38378837.3606,
+      "ranked": 287,
+      "rank_digest": "7c6c4c9fd30acade45092dd3ed71013ceee108a35facecefb6c0d61a9280b55f",
+      "excluded": {
+        "BTW": "ValueError incomplete or changing settlement schedule",
+        "PEPE": "ValueError 15m HTTPError HTTP Error 404: Not Found"
+      }
+    },
+    "BCH": {
+      "files": 75,
+      "digest": "1b2864c572cd34833feddec05aec1bd78fa3bf5c0d6833eea34c489bc133f3a3",
+      "expected": 2304,
+      "coverage": {
+        "bid_share": 2304,
+        "buy_share": 2304,
+        "oi_change": 2304,
+        "complete": 2304
+      },
+      "okx_digest": "fc9f596632aa945a67a93bf1e5d2b28fccf65bb54d157160fc1ea63a7eb08a03",
+      "funding_hours": 8,
+      "bars": 3072,
+      "funding": 96,
+      "rule": "Aktuell liquide OKX-USDT-Swaps nach tats\u00e4chlichem USDT-Umsatz der letzten 96 abgeschlossenen Viertelstunden. Nur vollst\u00e4ndige OKX- und Binance-USDT-Daten. R\u00fcckblickende Auswahl mit \u00dcberlebens- und Auswahlverzerrung, kein historischer Index.",
+      "rank": 20,
+      "eligible_rank": 18,
+      "rank_end": 1797919200000,
+      "turnover_usdt": 37956092.775299996,
+      "ranked": 287,
+      "rank_digest": "7c6c4c9fd30acade45092dd3ed71013ceee108a35facecefb6c0d61a9280b55f",
+      "excluded": {
+        "BTW": "ValueError incomplete or changing settlement schedule",
+        "PEPE": "ValueError 15m HTTPError HTTP Error 404: Not Found"
+      }
+    },
+    "RIVER": {
+      "files": 75,
+      "digest": "c6e37f6b9b6a224bb93548f5338022fbf831e8dfcd91297507125257b3b78da9",
+      "expected": 2304,
+      "coverage": {
+        "bid_share": 2304,
+        "buy_share": 2304,
+        "oi_change": 2304,
+        "complete": 2304
+      },
+      "okx_digest": "2a03dece60dfd45b150f41be087054517f8d0f0179f9c7a5a21495279571c7bf",
+      "funding_hours": 4,
+      "bars": 3072,
+      "funding": 192,
+      "rule": "Aktuell liquide OKX-USDT-Swaps nach tats\u00e4chlichem USDT-Umsatz der letzten 96 abgeschlossenen Viertelstunden. Nur vollst\u00e4ndige OKX- und Binance-USDT-Daten. R\u00fcckblickende Auswahl mit \u00dcberlebens- und Auswahlverzerrung, kein historischer Index.",
+      "rank": 21,
+      "eligible_rank": 19,
+      "rank_end": 1797919200000,
+      "turnover_usdt": 34131027.09062,
+      "ranked": 287,
+      "rank_digest": "7c6c4c9fd30acade45092dd3ed71013ceee108a35facecefb6c0d61a9280b55f",
+      "excluded": {
+        "BTW": "ValueError incomplete or changing settlement schedule",
+        "PEPE": "ValueError 15m HTTPError HTTP Error 404: Not Found"
+      }
+    },
+    "SUI": {
+      "files": 75,
+      "digest": "7aa37663054068f89557bb0a5de34e7e43342d6673fdba65d11580440c4d34bc",
+      "expected": 2304,
+      "coverage": {
+        "bid_share": 2304,
+        "buy_share": 2304,
+        "oi_change": 2304,
+        "complete": 2304
+      },
+      "okx_digest": "432aa59fe526893b13112ed236edd1cf7a852ab3d5e9518e5f68e23bda198578",
+      "funding_hours": 8,
+      "bars": 3072,
+      "funding": 96,
+      "rule": "Aktuell liquide OKX-USDT-Swaps nach tats\u00e4chlichem USDT-Umsatz der letzten 96 abgeschlossenen Viertelstunden. Nur vollst\u00e4ndige OKX- und Binance-USDT-Daten. R\u00fcckblickende Auswahl mit \u00dcberlebens- und Auswahlverzerrung, kein historischer Index.",
+      "rank": 22,
+      "eligible_rank": 20,
+      "rank_end": 1797919200000,
+      "turnover_usdt": 30970851.6681,
+      "ranked": 287,
+      "rank_digest": "7c6c4c9fd30acade45092dd3ed71013ceee108a35facecefb6c0d61a9280b55f",
+      "excluded": {
+        "BTW": "ValueError incomplete or changing settlement schedule",
+        "PEPE": "ValueError 15m HTTPError HTTP Error 404: Not Found"
+      }
+    }
+  },
+  "windows": {
+    "24": {
+      "all": {
+        "net": -23.101543138515858,
+        "cost": 24.012870315488737,
+        "gross": 0.9023044041636423,
+        "funding": 0.009022772809241372,
+        "dd": 3.024202667321807,
+        "signals": 2071,
+        "count": 1201,
+        "early": 0,
+        "stress": -47.11441345400459,
+        "without3": -32.81682208840951,
+        "per_market": {
+          "BTC": {
+            "net": -0.46543947488735027,
+            "count": 64
+          },
+          "ETH": {
+            "net": -1.1337085158903737,
+            "count": 63
+          },
+          "ZEC": {
+            "net": -2.760624805392376,
+            "count": 61
+          },
+          "SOL": {
+            "net": -1.9349245684101435,
+            "count": 62
+          },
+          "HOME": {
+            "net": -0.938868878992194,
+            "count": 59
+          },
+          "INIT": {
+            "net": 3.859535108498388,
+            "count": 64
+          },
+          "XRP": {
+            "net": -1.0528078021093734,
+            "count": 58
+          },
+          "HYPE": {
+            "net": -0.7379742525327435,
+            "count": 59
+          },
+          "STRK": {
+            "net": 1.7832643849209424,
+            "count": 59
+          },
+          "DOGE": {
+            "net": -2.026465524751077,
+            "count": 62
+          },
+          "ONDO": {
+            "net": -0.682414021879617,
+            "count": 57
+          },
+          "WLD": {
+            "net": -0.12976736684672666,
+            "count": 56
+          },
+          "NEAR": {
+            "net": -1.9441781814291124,
+            "count": 58
+          },
+          "TRUMP": {
+            "net": -6.355357334710471,
+            "count": 69
+          },
+          "MMT": {
+            "net": -2.9624889239615584,
+            "count": 53
+          },
+          "UNI": {
+            "net": 0.1838173485763092,
+            "count": 54
+          },
+          "PIEVERSE": {
+            "net": -5.069541932665268,
+            "count": 56
+          },
+          "BCH": {
+            "net": 0.38962643319490103,
+            "count": 59
+          },
+          "RIVER": {
+            "net": 1.4855058459942083,
+            "count": 64
+          },
+          "SUI": {
+            "net": -2.6087306752422217,
+            "count": 64
+          }
+        }
+      },
+      "matched": {
+        "net": -23.101543138515858,
+        "cost": 24.012870315488737,
+        "gross": 0.9023044041636423,
+        "funding": 0.009022772809241372,
+        "dd": 3.024202667321807,
+        "signals": 2071,
+        "count": 1201,
+        "early": 0,
+        "stress": -47.11441345400459,
+        "without3": -32.81682208840951,
+        "per_market": {
+          "BTC": {
+            "net": -0.46543947488735027,
+            "count": 64
+          },
+          "ETH": {
+            "net": -1.1337085158903737,
+            "count": 63
+          },
+          "ZEC": {
+            "net": -2.760624805392376,
+            "count": 61
+          },
+          "SOL": {
+            "net": -1.9349245684101435,
+            "count": 62
+          },
+          "HOME": {
+            "net": -0.938868878992194,
+            "count": 59
+          },
+          "INIT": {
+            "net": 3.859535108498388,
+            "count": 64
+          },
+          "XRP": {
+            "net": -1.0528078021093734,
+            "count": 58
+          },
+          "HYPE": {
+            "net": -0.7379742525327435,
+            "count": 59
+          },
+          "STRK": {
+            "net": 1.7832643849209424,
+            "count": 59
+          },
+          "DOGE": {
+            "net": -2.026465524751077,
+            "count": 62
+          },
+          "ONDO": {
+            "net": -0.682414021879617,
+            "count": 57
+          },
+          "WLD": {
+            "net": -0.12976736684672666,
+            "count": 56
+          },
+          "NEAR": {
+            "net": -1.9441781814291124,
+            "count": 58
+          },
+          "TRUMP": {
+            "net": -6.355357334710471,
+            "count": 69
+          },
+          "MMT": {
+            "net": -2.9624889239615584,
+            "count": 53
+          },
+          "UNI": {
+            "net": 0.1838173485763092,
+            "count": 54
+          },
+          "PIEVERSE": {
+            "net": -5.069541932665268,
+            "count": 56
+          },
+          "BCH": {
+            "net": 0.38962643319490103,
+            "count": 59
+          },
+          "RIVER": {
+            "net": 1.4855058459942083,
+            "count": 64
+          },
+          "SUI": {
+            "net": -2.6087306752422217,
+            "count": 64
+          }
+        }
+      },
+      "oi": {
+        "net": -6.183369374254448,
+        "cost": 4.6215742232695565,
+        "gross": -1.5857168303621139,
+        "funding": 0.023921679377223542,
+        "dd": 1.1443809503429714,
+        "signals": 263,
+        "count": 231,
+        "early": 0,
+        "stress": -10.804943597524005,
+        "without3": -9.260098208948852,
+        "per_market": {
+          "BTC": {
+            "net": 0.11142509408589087,
+            "count": 3
+          },
+          "ETH": {
+            "net": 0.0035065354332568903,
+            "count": 6
+          },
+          "ZEC": {
+            "net": -1.0213136198359396,
+            "count": 11
+          },
+          "SOL": {
+            "net": 1.0992175080101378,
+            "count": 12
+          },
+          "HOME": {
+            "net": -0.5734246594777128,
+            "count": 11
+          },
+          "INIT": {
+            "net": 0.09161447689460558,
+            "count": 6
+          },
+          "XRP": {
+            "net": -0.5434358159476957,
+            "count": 13
+          },
+          "HYPE": {
+            "net": -0.8756572038407043,
+            "count": 15
+          },
+          "STRK": {
+            "net": -0.5422311190802763,
+            "count": 12
+          },
+          "DOGE": {
+            "net": -0.7968644039640534,
+            "count": 12
+          },
+          "ONDO": {
+            "net": 0.9037421183373799,
+            "count": 9
+          },
+          "WLD": {
+            "net": -0.4049054057831236,
+            "count": 13
+          },
+          "NEAR": {
+            "net": 0.25443042497876167,
+            "count": 17
+          },
+          "TRUMP": {
+            "net": -1.6255405697219651,
+            "count": 19
+          },
+          "MMT": {
+            "net": -0.7961156786313229,
+            "count": 12
+          },
+          "UNI": {
+            "net": 0.954689841652143,
+            "count": 17
+          },
+          "PIEVERSE": {
+            "net": -1.0408383823963951,
+            "count": 11
+          },
+          "BCH": {
+            "net": 0.2900565848645042,
+            "count": 13
+          },
+          "RIVER": {
+            "net": -1.6596999999999964,
+            "count": 8
+          },
+          "SUI": {
+            "net": -0.01202509983194219,
+            "count": 11
+          }
+        }
+      },
+      "early": {
+        "net": -3.8305705590051415,
+        "cost": 4.764427515363368,
+        "gross": 0.933208138361322,
+        "funding": 0.0006488179969061286,
+        "dd": 0.8417701462213212,
+        "signals": 263,
+        "count": 238,
+        "early": 73,
+        "stress": -8.59499807436851,
+        "without3": -7.56829965516817,
+        "per_market": {
+          "BTC": {
+            "net": 0.07483617514417204,
+            "count": 3
+          },
+          "ETH": {
+            "net": -0.1352578995003944,
+            "count": 6
+          },
+          "ZEC": {
+            "net": -1.5846905867076595,
+            "count": 12
+          },
+          "SOL": {
+            "net": -0.012454895043783509,
+            "count": 13
+          },
+          "HOME": {
+            "net": -0.5585536257985315,
+            "count": 11
+          },
+          "INIT": {
+            "net": 1.0509022462984963,
+            "count": 6
+          },
+          "XRP": {
+            "net": -0.5084780645387865,
+            "count": 14
+          },
+          "HYPE": {
+            "net": -0.291036088653907,
+            "count": 16
+          },
+          "STRK": {
+            "net": -0.4646785730254938,
+            "count": 12
+          },
+          "DOGE": {
+            "net": -0.3189525955634001,
+            "count": 12
+          },
+          "ONDO": {
+            "net": 1.4173782484712314,
+            "count": 9
+          },
+          "WLD": {
+            "net": 0.3090100156535409,
+            "count": 13
+          },
+          "NEAR": {
+            "net": 0.08036640923568729,
+            "count": 18
+          },
+          "TRUMP": {
+            "net": -1.729449033996884,
+            "count": 20
+          },
+          "MMT": {
+            "net": -0.7764773138514481,
+            "count": 12
+          },
+          "UNI": {
+            "net": 0.8009048032145331,
+            "count": 18
+          },
+          "PIEVERSE": {
+            "net": -0.7191083670068723,
+            "count": 11
+          },
+          "BCH": {
+            "net": 0.057520118208951844,
+            "count": 13
+          },
+          "RIVER": {
+            "net": -0.6851432115424521,
+            "count": 8
+          },
+          "SUI": {
+            "net": 0.16279167999785857,
+            "count": 11
+          }
+        }
+      }
+    }
+  },
+  "run": "50986960701",
+  "commit": "036533bd483b78e4222449a9a0d1ec02fafe5e40"
+}

@@ -1,0 +1,391 @@
+{
+  "end": 1796083200000,
+  "sources": {
+    "BTC": {
+      "exchange": "Binance USD-M",
+      "symbol": "BTCUSDT",
+      "start": 1763856000000,
+      "test_start": 1764547200000,
+      "end_exclusive": 1796083200000,
+      "bars": 35808,
+      "funding": 1119,
+      "files": 757,
+      "digest": "35a066ec8891b48cc978ac2910aa4ca3fb0358edb97bd55a6c68f8d3bff66083",
+      "errors": {
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/BTCUSDT/BTCUSDT-bookDepth-2026-10-08.zip": "HTTPError HTTP Error 404: Not Found"
+      },
+      "expected": 35040,
+      "coverage": {
+        "buy_share": 35040,
+        "bid_share": 34141,
+        "oi_change": 35040,
+        "complete": 34141
+      }
+    },
+    "ETH": {
+      "exchange": "Binance USD-M",
+      "symbol": "ETHUSDT",
+      "start": 1763856000000,
+      "test_start": 1764547200000,
+      "end_exclusive": 1796083200000,
+      "bars": 35808,
+      "funding": 1119,
+      "files": 757,
+      "digest": "acdbc6ea6748675fcffcb4a281c554d35fcc74efad62b0ff027fcc314f087a1e",
+      "errors": {
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/ETHUSDT/ETHUSDT-bookDepth-2026-10-08.zip": "HTTPError HTTP Error 404: Not Found"
+      },
+      "expected": 35040,
+      "coverage": {
+        "buy_share": 35040,
+        "bid_share": 33789,
+        "oi_change": 35040,
+        "complete": 33789
+      }
+    },
+    "SOL": {
+      "exchange": "Binance USD-M",
+      "symbol": "SOLUSDT",
+      "start": 1763856000000,
+      "test_start": 1764547200000,
+      "end_exclusive": 1796083200000,
+      "bars": 35808,
+      "funding": 1119,
+      "files": 756,
+      "digest": "91c877173a326e17ed7df1be007b3b71067b1256428363a0e3ff5e2f7cc92d16",
+      "errors": {
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/SOLUSDT/SOLUSDT-bookDepth-2026-01-14.zip": "HTTPError HTTP Error 404: Not Found",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/SOLUSDT/SOLUSDT-bookDepth-2026-10-08.zip": "HTTPError HTTP Error 404: Not Found"
+      },
+      "expected": 35040,
+      "coverage": {
+        "buy_share": 35040,
+        "bid_share": 33915,
+        "oi_change": 35040,
+        "complete": 33915
+      }
+    }
+  },
+  "windows": {
+    "90": {
+      "all": {
+        "net": -75.30268907290242,
+        "cost": 85.9635950858262,
+        "gross": 10.86410273796771,
+        "funding": -0.20319672504393865,
+        "dd": 8.291543615526976,
+        "signals": 1256,
+        "count": 645,
+        "early": 0,
+        "stress": -161.26628415872864,
+        "without3": -89.2217709119304,
+        "per_market": {
+          "BTC": {
+            "net": -34.35441182238725,
+            "count": 211
+          },
+          "ETH": {
+            "net": -23.41464542207037,
+            "count": 229
+          },
+          "SOL": {
+            "net": -17.533631828444804,
+            "count": 205
+          }
+        }
+      },
+      "matched": {
+        "net": -68.25781494609754,
+        "cost": 79.83680134339723,
+        "gross": 11.75523404883435,
+        "funding": -0.1762476515346639,
+        "dd": 7.59222814851509,
+        "signals": 1169,
+        "count": 599,
+        "early": 0,
+        "stress": -148.09461628949475,
+        "without3": -82.17689678512554,
+        "per_market": {
+          "BTC": {
+            "net": -32.53033028570186,
+            "count": 202
+          },
+          "ETH": {
+            "net": -16.846219384952757,
+            "count": 207
+          },
+          "SOL": {
+            "net": -18.881265275442924,
+            "count": 190
+          }
+        }
+      },
+      "oi": {
+        "net": -12.324112232702939,
+        "cost": 5.870549069286087,
+        "gross": -6.423752403394897,
+        "funding": -0.029810760021954198,
+        "dd": 1.6311254357253335,
+        "signals": 44,
+        "count": 44,
+        "early": 0,
+        "stress": -18.194661301989026,
+        "without3": -17.444516765265664,
+        "per_market": {
+          "BTC": {
+            "net": -0.9367690033665822,
+            "count": 8
+          },
+          "ETH": {
+            "net": -7.718083023585733,
+            "count": 13
+          },
+          "SOL": {
+            "net": -3.6692602057506236,
+            "count": 23
+          }
+        }
+      },
+      "early": {
+        "net": -10.529121858229443,
+        "cost": 5.868569798680403,
+        "gross": -4.632807592263684,
+        "funding": -0.027744467285356966,
+        "dd": 1.3567065561360891,
+        "signals": 44,
+        "count": 44,
+        "early": 17,
+        "stress": -16.397691656909846,
+        "without3": -16.487041714306066,
+        "per_market": {
+          "BTC": {
+            "net": 0.77439368348392,
+            "count": 8
+          },
+          "ETH": {
+            "net": -8.034779935696783,
+            "count": 13
+          },
+          "SOL": {
+            "net": -3.2687356060165818,
+            "count": 23
+          }
+        }
+      }
+    },
+    "180": {
+      "all": {
+        "net": -214.4820138030232,
+        "cost": 178.00022211904772,
+        "gross": -35.825089684060764,
+        "funding": -0.6567019999147014,
+        "dd": 21.861010963044038,
+        "signals": 2628,
+        "count": 1335,
+        "early": 0,
+        "stress": -392.4822359220709,
+        "without3": -231.2783170912138,
+        "per_market": {
+          "BTC": {
+            "net": -77.87513864091193,
+            "count": 438
+          },
+          "ETH": {
+            "net": -64.0372526872829,
+            "count": 460
+          },
+          "SOL": {
+            "net": -72.56962247482838,
+            "count": 437
+          }
+        }
+      },
+      "matched": {
+        "net": -207.43713967621832,
+        "cost": 171.87342837661876,
+        "gross": -34.93395837319412,
+        "funding": -0.6297529264054266,
+        "dd": 21.159484342549483,
+        "signals": 2541,
+        "count": 1289,
+        "early": 0,
+        "stress": -379.3105680528371,
+        "without3": -224.23344296440894,
+        "per_market": {
+          "BTC": {
+            "net": -76.05105710422653,
+            "count": 429
+          },
+          "ETH": {
+            "net": -57.46882665016529,
+            "count": 438
+          },
+          "SOL": {
+            "net": -73.9172559218265,
+            "count": 422
+          }
+        }
+      },
+      "oi": {
+        "net": -28.940988746885665,
+        "cost": 15.071571344135288,
+        "gross": -13.749145600345502,
+        "funding": -0.12027180240487305,
+        "dd": 3.0524111365133555,
+        "signals": 118,
+        "count": 113,
+        "early": 0,
+        "stress": -44.01256009102095,
+        "without3": -35.93464277575045,
+        "per_market": {
+          "BTC": {
+            "net": -1.3243466512147204,
+            "count": 26
+          },
+          "ETH": {
+            "net": -14.87297528836741,
+            "count": 32
+          },
+          "SOL": {
+            "net": -12.743666807303535,
+            "count": 55
+          }
+        }
+      },
+      "early": {
+        "net": -19.042941963357027,
+        "cost": 15.070419366578095,
+        "gross": -3.8944042765075855,
+        "funding": -0.07811832027134331,
+        "dd": 1.9670159685781896,
+        "signals": 118,
+        "count": 113,
+        "early": 48,
+        "stress": -34.113361329935124,
+        "without3": -26.60096167717645,
+        "per_market": {
+          "BTC": {
+            "net": 3.4786569746850873,
+            "count": 26
+          },
+          "ETH": {
+            "net": -14.973190729189177,
+            "count": 32
+          },
+          "SOL": {
+            "net": -7.548408208852936,
+            "count": 55
+          }
+        }
+      }
+    },
+    "365": {
+      "all": {
+        "net": -407.2987392187463,
+        "cost": 369.5571245467569,
+        "gross": -36.76557131874206,
+        "funding": -0.9760433532473354,
+        "dd": 42.7785311410416,
+        "signals": 5513,
+        "count": 2772,
+        "early": 0,
+        "stress": -776.8558637655032,
+        "without3": -424.7719198052488,
+        "per_market": {
+          "BTC": {
+            "net": -137.82558708723624,
+            "count": 919
+          },
+          "ETH": {
+            "net": -132.87035205185686,
+            "count": 947
+          },
+          "SOL": {
+            "net": -136.60280007965318,
+            "count": 906
+          }
+        }
+      },
+      "matched": {
+        "net": -406.8015435618985,
+        "cost": 360.50405778385175,
+        "gross": -45.275120314186196,
+        "funding": -1.0223654638604913,
+        "dd": 42.500832152024,
+        "signals": 5357,
+        "count": 2704,
+        "early": 0,
+        "stress": -767.3056013457502,
+        "without3": -424.274724148401,
+        "per_market": {
+          "BTC": {
+            "net": -128.48926843225343,
+            "count": 900
+          },
+          "ETH": {
+            "net": -134.65467827020515,
+            "count": 919
+          },
+          "SOL": {
+            "net": -143.65759685943988,
+            "count": 885
+          }
+        }
+      },
+      "oi": {
+        "net": -46.69581752938832,
+        "cost": 28.131602139023876,
+        "gross": -18.329449890769702,
+        "funding": -0.2347654995947395,
+        "dd": 5.7618288867797185,
+        "signals": 227,
+        "count": 211,
+        "early": 0,
+        "stress": -74.8274196684122,
+        "without3": -58.74025860380944,
+        "per_market": {
+          "BTC": {
+            "net": -1.8032411917411804,
+            "count": 50
+          },
+          "ETH": {
+            "net": -20.555659384554247,
+            "count": 61
+          },
+          "SOL": {
+            "net": -24.336916953092892,
+            "count": 100
+          }
+        }
+      },
+      "early": {
+        "net": -34.50633756957892,
+        "cost": 28.2664744057496,
+        "gross": -6.078148236342866,
+        "funding": -0.16171492748644764,
+        "dd": 4.448881417830652,
+        "signals": 227,
+        "count": 212,
+        "early": 87,
+        "stress": -62.77281197532852,
+        "without3": -44.686866789054676,
+        "per_market": {
+          "BTC": {
+            "net": 1.7001671451794627,
+            "count": 50
+          },
+          "ETH": {
+            "net": -23.06862662317289,
+            "count": 61
+          },
+          "SOL": {
+            "net": -13.13787809158549,
+            "count": 101
+          }
+        }
+      }
+    }
+  },
+  "run": "50986960701",
+  "commit": "036533bd483b78e4222449a9a0d1ec02fafe5e40"
+}
