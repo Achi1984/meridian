@@ -28,9 +28,51 @@ class HistoryTests(unittest.TestCase):
         def load(b,r):
             return h.validate([(b,fractions,r,{})],0,h.DAY)
         self.assertEqual(len(load(bars,rates)[2]),3)
+        switched=[(i*h.src.HOUR,4,0.) for i in range(4,24,4)]
+        load(bars,rates[:1]+switched)
+        with self.assertRaisesRegex(ValueError,'ambiguous funding'):
+            load(bars,rates[:1]+switched[1:])
+        for old in (1,2,4):
+            with self.assertRaisesRegex(ValueError,'ambiguous funding'):
+                load(bars,[(0,old,0.)]+rates[1:])
         for b,r in [(bars[:-1],rates),(bars[1:],rates),(bars,rates[:-1]),
                     (bars,rates+rates[:1]),(bars,rates[::2])]:
             self.assertRaises(ValueError,load,b,r)
+
+    def test_book_reasons_and_midnight(self):
+        task=('BTCUSDT','bookDepth',0)
+        failure=('bookDepth',{}, {}, {'url':'error'})
+        raw={(h.DAY-1000,s):(1,100) for s in (-1,1)}
+        with patch.object(h.depth,'part',side_effect=[failure,('bookDepth',raw,{}, {})]):
+            _,data,_,errors,reasons=h.daily(task)
+        self.assertFalse(errors)
+        self.assertEqual(reasons[h.DAY],'sparse')
+        self.assertNotIn(0,reasons)
+        rows,_=h.features({},data,{},h.DAY-h.BAR,h.DAY+h.BAR)
+        self.assertEqual(h.diagnostics(rows,reasons,h.DAY-h.BAR,h.DAY+h.BAR)['book_missing'],
+                         {'no_pair':1,'sparse':1})
+        with patch.object(h.depth,'part',return_value=failure):
+            self.assertEqual(list(h.daily(task)[4].values()),['file_error']*96)
+
+    def test_load_prior_day(self):
+        # A valid pair in the final bucket of the pre-roll day belongs to FIRST.
+        def fake(task):
+            _,kind,day=task
+            if kind=='bookDepth' and day==h.FIRST-h.DAY:
+                data={(h.FIRST-i*1000,s):(i,100*i) for i in range(1,11) for s in (-1,1)}
+                return kind,data,{},{}
+            if kind=='bookDepth' and day==h.END-120*h.DAY:
+                return kind,{},{},{'failed':'error'}
+            return kind,{},{},{}
+        with patch.object(h,'validate',return_value=([],{},{},{})), \
+                patch.object(h,'monthly',return_value=None),patch.object(h.depth,'part',side_effect=fake):
+            _,_,rows,e=h.load('BTC')
+        self.assertEqual(rows[h.FIRST]['bid_share'],.5)
+        self.assertEqual(e['coverage']['bid_share'],1)
+        for n in (90,180,365):
+            missing=e['windows'][str(n)]['book_missing']
+            self.assertEqual(missing.get('file_error',0),96 if n>=180 else 0)
+            self.assertEqual(sum(missing.values()),96*n-int(n==365))
 
     def test_monthly(self):
         t=h.START

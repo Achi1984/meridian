@@ -39,3 +39,5 @@ class Live(unittest.TestCase):
         f={i*BAR:dict(bid_share=.6,buy_share=.6,oi_change=.01) for i in range(97,99)}
         result=account('DOGE',bars,{},f,97*BAR,99*BAR,50)
         self.assertEqual(result['oi'][2],1)
+        self.assertEqual(result['reverse'][2],1)
+        self.assertEqual(result['reverse'][0][0]['side'],-result['oi'][0][0]['side'])
