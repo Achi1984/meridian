@@ -36,13 +36,13 @@ OKX wie V12.170 mit 1,5 % Stopp und vier Stunden Höchstdauer. Kauf- bzw. Verkau
 
 ## V12.171 · Öffentliche OKX-Stichprobe
 
-Start 2026-12-22 05:44:07 UTC · Liquidationen ok · BTC/ETH/SOL 0 · andere 1. Nur veröffentlichte Ereignisse im Messfenster, kein vollständiger Tageswert. Keine Rückübertragung in die Historie.
+Start 2026-12-22 08:55:05 UTC · Liquidationen ok · BTC/ETH/SOL 0 · andere 3. Nur veröffentlichte Ereignisse im Messfenster, kein vollständiger Tageswert. Keine Rückübertragung in die Historie.
 Bybit separat · empty · BTC/ETH/SOL 0. Fehler bedeuten fehlende Daten, leere Stichproben bedeuten keine empfangenen Ereignisse.
 
 | Markt | OI USD | Buchanteil Bid % | Taker-Käufe % | Historische Buch- / Umsatz- / OI-Punkte |
 |---|---:|---:|---:|---|
-| BTC | 1401938415 | 13.5 | 8.9 | 2304 / 2304 / 2304 von je 2304 |
-| ETH | 979797109 | 5.3 | 0.6 | 2304 / 2304 / 2304 von je 2304 |
-| SOL | 162530647 | 41.9 | 0.8 | 2304 / 2304 / 2304 von je 2304 |
+| BTC | 1433836794 | 22.7 | 82.8 | 2304 / 2304 / 2304 von je 2304 |
+| ETH | 1010939519 | 54.1 | 7.2 | 2304 / 2304 / 2304 von je 2304 |
+| SOL | 163100779 | 56.5 | 31.2 | 2304 / 2304 / 2304 von je 2304 |
 
-[Prüfdaten](report.json) · [Einzeltrades](trades.json) · [Lauf](https://github.com/Achi1984/meridian/actions/runs/50983557030)
+[Prüfdaten](report.json) · [Einzeltrades](trades.json) · [Lauf](https://github.com/Achi1984/meridian/actions/runs/51015786959)
