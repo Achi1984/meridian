@@ -526,6 +526,83 @@ export function mountSolanaReport(section) {
   return ()=>{void refreshSwing({worker:section.open});return refreshStatus();};
 }
 
+// Scanner schema 1 has overlapping unique-wallet counts, not independent
+// buyer cohorts. Missing evidence is never imputed or rescaled to 100.
+export function solanaScout(c, now) {
+  const full = n => c.windows?.[n]?.observedMinutes === n ? c.windows[n] : null;
+  const five = full(5), ten = full(10), thirty = full(30);
+  const recent = five?.volumeUsd, total = ten?.volumeUsd;
+  const volume = Number.isFinite(recent) && recent >= 0 && Number.isFinite(total) && total >= recent
+    ? recent > total - recent : null;
+  const momentum = Number.isFinite(five?.changePct) && Number.isFinite(thirty?.changePct)
+    ? five.changePct > 0 && thirty.changePct > 0 : null;
+  const checks = [
+    ['Pool ab 5.000 USD und Rückfluss ab 19 von 20 USDC', 20, resaleEvidence(c, now)],
+    ['Entwickler-Wallet und Tokenrisiko', 20, null],
+    ['Volumen höher als in den fünf Minuten davor', 15, volume],
+    ['Wachstum unabhängiger Käufer', 15, null],
+    ['Top 10 halten unter 25 %', 10, holderEvidence(c, now)],
+    ['Kurs über 5 und 30 Minuten im Plus', 10, momentum],
+    ['Soziale Aufmerksamkeit', 10, null]
+  ];
+  const sum = predicate => checks.reduce((n, [, weight, pass]) => n + (predicate(pass) ? weight : 0), 0);
+  return {checks, points: sum(pass => pass === true), coverage: sum(pass => pass !== null)};
+}
+
+function resaleEvidence(c, now) {
+  if (!count(c.quoteAt) || c.quoteAt < c.asOf || c.quoteAt > now || now - c.quoteAt > 300 ||
+      !Number.isFinite(c.liquidityUsd) || !Number.isFinite(c.netResaleUsdc)) return null;
+  return c.liquidityUsd >= 5000 && c.netResaleUsdc >= 19;
+}
+
+function holderEvidence(c, now) {
+  const stamp = typeof c.holderUpdatedAt === 'string' && /(?:Z|[+-]\d\d:\d\d)$/.test(c.holderUpdatedAt)
+    ? Date.parse(c.holderUpdatedAt) / 1000 : NaN;
+  const pct = c.holderTop10Pct;
+  if (!Number.isFinite(stamp) || stamp > now || now - stamp > 300 ||
+      !Number.isFinite(pct) || pct < 0 || pct > 100) return null;
+  return pct < 25;
+}
+
+// Re-evaluate raw evidence without consuming Scout points or trusting a
+// shortlist rank. Schema 1 cannot establish developer or LP safety.
+export function solanaVeto(scan, c, now, failed) {
+  const issues = [];
+  if (failed || scan.warnings?.length || scan.schema !== 1) issues.push('Quelle eingeschränkt');
+  if (!count(scan.asOf) || c.asOf !== scan.asOf || scan.asOf > now || now - scan.asOf >= 1800)
+    issues.push('Scan veraltet oder Zeitstempel unklar');
+  if (c.reasons?.length) issues.push('Scanner hat Einwände');
+  const resale = resaleEvidence(c, now), holder = holderEvidence(c, now);
+  if (!resale) issues.push(resale === null ? 'Pool oder aktuelle Rückverkaufsquote fehlt' : 'Liquidität oder Rückfluss zu niedrig');
+  if (!holder) issues.push(holder === null ? 'Aktuelle Halterdaten fehlen' : 'Top 10 halten mindestens 25 %');
+  issues.push('Entwickler-Wallet, Tokenrechte und Liquiditätsbindung ungeprüft');
+  return issues;
+}
+
+function renderSentinel(root, scan, failed, add, mint) {
+  const now = Math.floor(Date.now()/1000);
+  const rows = scan.candidates.map(c => ({c, ...solanaScout(c, now), veto:solanaVeto(scan, c, now, failed)}))
+    .sort((a,b) => b.points - a.points || b.coverage - a.coverage);
+  add(root,'h4','Meridian Sentinel · Solana');
+  add(root,'p','Scout prüft sieben Kriterien. Die Risikoprüfung kann unabhängig vom Punktestand sperren. Nur Analyse, keine Orders.');
+  if (!rows.length) return void add(root,'p','Keine Kandidaten im Scan.');
+  add(root,'p',rows.length + ' geprüft · ' + rows.filter(row => row.veto.length).length + ' gesperrt');
+  add(root,'small','Ab 70 Punkten beobachten, ab 85 für einen Paper-Test prüfen. Fehlende Nachweise bringen keine Punkte. Veto hat Vorrang.');
+  for (const row of rows) {
+    const details = add(root,'details','');
+    const label = row.veto.length ? 'Veto' : row.points >= 85 ? 'Paper-Kandidat' : row.points >= 70 ? 'Beobachten' : 'Abgelehnt';
+    add(details,'summary',(row.c.symbol || row.c.mint.slice(0,8)) + ' · ' + row.points + '/100 · ' + label);
+    mint(details,row.c);
+    add(details,'span',' · Scout · ' + row.coverage + ' von 100 Punkten prüfbar');
+    const list = add(details,'ul','');
+    for (const [title,weight,pass] of row.checks)
+      add(list,'li',title + ' · ' + (pass === null ? 'unbekannt' : pass ? '+' + weight : '0') + ' / ' + weight);
+    add(details,'strong','Unabhängige Risikoprüfung · ' + label);
+    const issues = add(details,'ul','');
+    for (const reason of row.veto) add(issues,'li',reason);
+  }
+}
+
 export function mountLiveScanner(section) {
   const lamp = strategyLamp(section);
   const doc = section.ownerDocument;
@@ -581,6 +658,7 @@ export function mountLiveScanner(section) {
       (age >= 30 ? ' · Daten veraltet' : '') + (failed ? ' · Aktualisierung fehlgeschlagen' : '') +
       (latest.warnings.length ? ' · Datenquelle eingeschränkt' : '');
     result.replaceChildren();
+    renderSentinel(result, latest, failed, add, mint);
     const more = add(result,'details','');
     add(more,'summary','Marktdetails');
     const market = latest.dailyMarketContext;
@@ -656,7 +734,8 @@ export function mountLiveScanner(section) {
           !Array.isArray(s.candidates) || s.sampled !== s.candidates.length ||
           !s.candidates.every(c => typeof c.mint === 'string' && c.ranks && c.windows &&
             Array.isArray(c.reasons) && Object.keys(c.ranks).every(k => c.windows[k]))) throw Error('format');
-      if (!latest || s.asOf >= latest.asOf) latest = s;
+      if (latest && s.asOf < latest.asOf) throw Error('older scan');
+      latest = s;
       failed = false;
     } catch { failed = true; }
     finally { pending = false; render(); }

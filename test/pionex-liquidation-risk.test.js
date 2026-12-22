@@ -117,3 +117,102 @@ test('legacy inverse alias requires explicit native contract, with linked mark o
   data.symbol = 'BTC_USDT_PERP';
   assert.deepEqual((await check(s, [])).assessedKeys, ['position:p1']);
 });
+
+test('one reason per unknown without leaking order data or masking partial alerts', async()=>{
+  const s=fixture({...grid,side:'NEUTRAL',liquidationLowerBound:95});
+  s.walletBotRisk.apiRows=4;
+  s.walletBotRisk.supportedScope.excludedRows=2;
+  s.futuresPositionOmittedCount=1;
+  const r=await check(s);
+  assert.equal(r.status,'ALERT_PARTIAL');
+  assert.equal(r.unknownCount,5);
+  assert.deepEqual(r.unknownReasons,{FUTURES_LITE:2,BOT_OMITTED:1,POSITION_OMITTED:1,BOUNDARY:1});
+  assert.equal(r.alerts[0].distancePct,5);
+  assert.deepEqual(r.assessedKeys,['position:p1']);
+  s.walletBotRisk.supportedScope.exclusionsVerified=false;
+  assert.equal((await check(s)).unknownReasons.BOT_OMITTED,3);
+});
+
+test('missing marks, identity, side and stale reads remain distinct',async()=>{
+  const s=fixture();
+  s.futuresPositions=[{...pos,markPrice:null}];
+  assert.deepEqual((await check(s,[])).unknownReasons,{BOT_MARK:1,POSITION_MARK:1});
+  s.futuresPositions=[{...pos,positionId:null}];
+  assert.deepEqual((await check(s)).unknownReasons,{IDENTITY:1});
+  s.futuresPositions=[{...pos,side:'UNKNOWN'}];
+  assert.deepEqual((await check(s)).unknownReasons,{SIDE:1});
+  s.snapshotAt=null;
+  assert.deepEqual((await check(s)).unknownReasons,{TIME:2});
+});
+
+function liteFixture(liteRisk, mixed=false) {
+  const s=fixture();
+  s.walletObservedAt=time;
+  s.wallet={botEntries:[{buOrderId:'lite',buOrderType:'futures_lite',liteRisk}]};
+  s.walletBotRisk.supportedScope.excludedRows=1;
+  if (mixed) s.walletBotRisk.apiRows++;
+  else {
+    s.walletBotRisk.bots=[];
+    s.walletBotRisk.detailsComplete=false;
+    s.walletBotProbe.details=[];
+    s.futuresPositions=[];
+  }
+  return s;
+}
+const native={symbol:pos.symbol,positionSide:'LONG',liquidationPrice:'91'};
+test('Lite-only mark, long and short thresholds and coverage',async()=>{
+  for (const [positionSide,liquidationPrice,status] of [
+    ['LONG',91,'ALERT'],['SHORT',109,'ALERT'],['LONG',90,'OK'],['SHORT',110,'OK']
+  ]) {
+    const r=await check(liteFixture({...native,positionSide,liquidationPrice}));
+    assert.equal(r.status,status);
+    assert.deepEqual(r.liteCoverage,{total:1,checked:1,linked:0});
+    assert.deepEqual(r.assessedKeys,['bot:lite']);
+    assert.equal(r.unknownCount,0);
+  }
+});
+test('Lite joins one assessed account ID without duplicate counts or alerts',async()=>{
+  const s=liteFixture({positionId:'p1'},true);
+  const r=await check(s);
+  assert.equal(r.status,'ALERT');
+  assert.equal(r.checkedCount,2);
+  assert.equal(r.alerts.length,2);
+  assert.equal(r.liteCoverage.linked,1);
+  s.wallet.botEntries[0].liteRisk.positionSide='LONG';
+  assert.equal((await check(s)).status,'ALERT_PARTIAL');
+  s.wallet.botEntries[0].liteRisk={positionId:'p1'};
+  s.futuresPositions.push(pos);
+  assert.equal((await check(s)).coverageComplete,false);
+});
+test('Lite rejects missing, stale, conflicting or mismatched evidence',async()=>{
+  for(const mutate of [
+    s=>delete s.wallet.botEntries[0].liteRisk.symbol,
+    s=>delete s.wallet.botEntries[0].liteRisk.positionSide,
+    s=>delete s.wallet.botEntries[0].liteRisk.liquidationPrice,
+    s=>s.walletObservedAt-=900001,
+    s=>s.walletBotRisk.paginationComplete=false,
+    s=>s.walletBotProbe.details.push({wallet:s.wallet.botEntries[0],detail:{buOrderType:'futures_grid',buOrderId:'lite'}}),
+    s=>s.walletBotProbe.details.push({wallet:s.wallet.botEntries[0],detail:{buOrderType:'futures_lite',buOrderId:'other'}})
+  ]) {
+    const s=liteFixture({...native});mutate(s);
+    assert.equal((await check(s)).coverageComplete,false);
+  }
+  const s=liteFixture({...native,markPrice:100,markPriceUpdateTime:time-900001});
+  assert.deepEqual((await check(s,[])).unknownReasons,{LITE_MARK:1});
+});
+
+test('Lite detail must be current and internally consistent even during partial grid reads',async()=>{
+  const s=liteFixture({},true);
+  const envelope={wallet:s.wallet.botEntries[0],observedAt:time,
+    detail:{buOrderId:'lite',buOrderType:'futures_lite',buOrderData:{...native,buOrderId:'other'}}};
+  s.walletBotProbe.details.push(envelope);
+  assert.deepEqual((await check(s)).unknownReasons,{LITE_ID:1});
+  delete envelope.detail.buOrderData.buOrderId;
+  envelope.observedAt=time-900001;
+  assert.deepEqual((await check(s)).unknownReasons,{TIME:1});
+  envelope.observedAt=time;
+  s.walletBotRisk.supportedScope.identityComplete=false;
+  const r=await check(s);
+  assert.equal(r.status,'ALERT_PARTIAL');
+  assert.ok(r.alerts.some(a=>a.id==='lite'));
+});

@@ -74,7 +74,7 @@ def atr(bars, i, n=14):
     return sum(trs) / n
 
 
-def run(bars, with_funding=True, cost_mult=1.0, allow=None, n=20, m=10):
+def run(bars, with_funding=True, cost_mult=1.0, allow=None, n=20, m=10, *, events=None):
     eq, pos, trades = 1.0, None, []
     pending = None  # ("open", side, stop) or ("close",)
     for i in range(max(n, m, 15) + 1, len(bars)):
@@ -87,8 +87,12 @@ def run(bars, with_funding=True, cost_mult=1.0, allow=None, n=20, m=10):
                 if dist > 0 and (side == 1 and stop < o or side == -1 and stop > o):
                     frac = min(RISK / dist, LEV)
                     pos = {"side": side, "entry": o, "stop": stop, "frac": frac, "eq0": eq, "fund": 0.0, "d": d}
+                    if events is not None:
+                        events.append((d, "entry", pos["side"], pos["entry"], pos["stop"]))
                     eq -= eq * frac * COST * cost_mult / 2
             elif pending[0] == "close" and pos:
+                if events is not None:
+                    events.append((d, "exit_at_open", pos["side"], pos["entry"], pos["stop"]))
                 eq = close(pos, o, eq, trades, cost_mult)
                 pos = None
             pending = None
@@ -100,6 +104,8 @@ def run(bars, with_funding=True, cost_mult=1.0, allow=None, n=20, m=10):
             hit = (pos["side"] == 1 and l <= pos["stop"]) or (pos["side"] == -1 and h >= pos["stop"])
             if hit:
                 px = min(o, pos["stop"]) if pos["side"] == 1 else max(o, pos["stop"])
+                if events is not None:
+                    events.append((d, "stop", pos["side"], pos["entry"], pos["stop"]))
                 eq = close(pos, px, eq, trades, cost_mult)
                 pos = None
                 continue
@@ -117,6 +123,8 @@ def run(bars, with_funding=True, cost_mult=1.0, allow=None, n=20, m=10):
             a = atr(bars, i)
             pending = ("open", side, c - side * 2 * a)
     run.last_pos = pos
+    # A close signal on the last bar has no execution price yet.
+    run.pending_exit = pending == ("close",)
     return eq, trades
 
 

@@ -95,7 +95,7 @@ def _bulk_okx(data, now):
         if not isinstance(ticker, dict):
             continue
         ident, base = ticker.get("coin_id"), ticker.get("base")
-        if (not isinstance(ident, str) or not re.fullmatch(r"[a-z0-9-]{1,200}", ident)
+        if (not isinstance(ident, str) or not re.fullmatch(r"[a-z0-9_-]{1,200}", ident)
                 or not isinstance(base, str) or not re.fullmatch(r"[A-Z0-9]{1,32}", base)
                 or ticker.get("target") != "USDT" or not _base_identity(ticker, ident, now)
                 or not isinstance(ticker.get("market"), dict) or ticker["market"].get("identifier") != "okex"):
@@ -389,7 +389,7 @@ def intervals(client, assets, state, now=None, slot_ms=None, okx_page_experiment
     history = history if isinstance(history, dict) else {}
     history = dict(list(history.items())[-1000:])
     rows = sorted((r for r in assets if isinstance(r, dict) and isinstance(r.get("id"), str)
-                   and re.fullmatch(r"[a-z0-9-]+", r["id"])
+                   and re.fullmatch(r"[a-z0-9_-]+", r["id"])
                    and type(r.get("market_cap_rank")) is int and 1 <= r["market_cap_rank"] <= 1000),
                   key=lambda r: r["market_cap_rank"])
     ranked_bases = {row["id"]: row["symbol"].upper() for row in rows
@@ -398,13 +398,13 @@ def intervals(client, assets, state, now=None, slot_ms=None, okx_page_experiment
     # Pending detections can be enriched even if absent from the current ranked pages.
     for event in state.get("signals", []):
         if (isinstance(event, dict) and isinstance(event.get("id"), str)
-                and re.fullmatch(r"[a-z0-9-]+", event["id"])
+                and re.fullmatch(r"[a-z0-9_-]+", event["id"])
                 and (not event.get("market") or not event.get("quote"))):
             ids.add(event["id"])
     ranked = {r["id"] for r in rows}
     pending = sorted(ids - ranked)
     retained_cache = [(ident, value) for ident, value in cache.items()
-                      if isinstance(ident, str) and re.fullmatch(r"[a-z0-9-]+", ident)
+                      if isinstance(ident, str) and re.fullmatch(r"[a-z0-9_-]+", ident)
                       and ident != QUOTE_COIN_ID and isinstance(value, dict)]
     retained_cache.sort(key=lambda item: (item[0] in ids, item[1].get("checkedAt", "")), reverse=True)
     cache = dict(retained_cache[:1100])
@@ -601,7 +601,7 @@ def intervals(client, assets, state, now=None, slot_ms=None, okx_page_experiment
             pairs = [(ident, base) for pair in value["pairs"]
                      if isinstance(pair, (list, tuple)) and len(pair) == 2
                      for ident, base in [pair]
-                     if isinstance(ident, str) and re.fullmatch(r"[a-z0-9-]{1,200}", ident)
+                     if isinstance(ident, str) and re.fullmatch(r"[a-z0-9_-]{1,200}", ident)
                      and isinstance(base, str) and re.fullmatch(r"[A-Z0-9]{1,32}", base)]
             pages[page] = {"checkedAt": value.get("checkedAt"),
                            "observedAt": value.get("observedAt"), "pairs": pairs}
@@ -612,7 +612,7 @@ def intervals(client, assets, state, now=None, slot_ms=None, okx_page_experiment
             pairs = [(ident, base) for pair in pairs
                      if isinstance(pair, (list, tuple)) and len(pair) == 2
                      for ident, base in [pair]
-                     if isinstance(ident, str) and re.fullmatch(r"[a-z0-9-]{1,200}", ident)
+                     if isinstance(ident, str) and re.fullmatch(r"[a-z0-9_-]{1,200}", ident)
                      and isinstance(base, str) and re.fullmatch(r"[A-Z0-9]{1,32}", base)]
             pages["1"] = {"checkedAt": legacy_bulk.get("checkedAt"),
                           "observedAt": legacy_bulk.get("observedAt"), "pairs": pairs}

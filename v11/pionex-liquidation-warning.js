@@ -26,6 +26,52 @@ function breachLabel(row) {
     ' · Markpreis ' + price.format(row.markPrice) + ' · Liquidation ' + price.format(row.liquidationPrice);
 }
 
+const reasons = new Map([
+  ['FUTURES_LITE','Futures Lite außerhalb der Grid-Prüfung'],
+  ['LITE_ID','Futures Lite · Zuordnung nicht eindeutig'],
+  ['LITE_SYMBOL','Futures Lite · Kontrakt nicht bestätigt'],
+  ['LITE_SIDE','Futures Lite · Richtung nicht bestätigt'],
+  ['LITE_BOUND','Futures Lite · Liquidationspreis fehlt oder widerspricht sich'],
+  ['LITE_MARK','Futures Lite · kein aktueller Markpreis'],
+  ['BOT_OMITTED','Bot-Einträge ohne auswertbaren Datensatz'],
+  ['POSITION_OMITTED','Futures-Positionen ohne auswertbaren Datensatz'],
+  ['TIME','Zeitstempel fehlt, ist ungültig oder veraltet'],
+  ['IDENTITY','Kennung fehlt'],
+  ['BOT_MARK','Markpreis für Bot nicht eindeutig bestätigt'],
+  ['POSITION_MARK','Markpreis für Position nicht eindeutig bestätigt'],
+  ['SIDE','Richtung unklar'],
+  ['BOUNDARY','Liquidationsgrenze fehlt oder ist ungültig'],
+  ['DISTANCE','Abstand nicht berechenbar']
+]);
+
+// Older gateways have no reason counts. Only attribute a verified exclusion
+// when the exact same successful read accounts for every unknown row.
+export function monitorForSnapshot(data) {
+  const monitor = data?.pionexLiquidationMonitor ?? null;
+  const sync = data?.pionexAccountSync, account = data?.pionexAccount;
+  const feed = account?.walletBotRisk, scope = feed?.supportedScope;
+  if (!monitor || monitor.unknownReasons != null || sync?.status !== 'OK' ||
+      !Number.isFinite(Date.parse(monitor.attemptAt)) || monitor.attemptAt !== sync.lastAttemptAt ||
+      monitor.attemptAt !== sync.lastSuccessAt || scope?.exclusionsVerified !== true ||
+      !Number.isSafeInteger(scope.excludedRows) || scope.excludedRows <= 0 ||
+      scope.excludedRows !== monitor.unknownCount || feed.unsupportedRows !== scope.excludedRows ||
+      !Number.isSafeInteger(feed.normalizedRows) || feed.normalizedRows < 0 ||
+      feed.apiRows !== feed.normalizedRows + scope.excludedRows ||
+      account.futuresPositionOmittedCount !== 0 || account.futuresPositionsComplete !== true ||
+      !Number.isSafeInteger(account.futuresPositionCount) || account.futuresPositionCount < 0 ||
+      monitor.checkedCount !== feed.normalizedRows + account.futuresPositionCount) return monitor;
+  return {...monitor, unknownReasons:{FUTURES_LITE:scope.excludedRows}};
+}
+
+function reasonText(monitor) {
+  const counts = monitor.unknownReasons;
+  if (!counts || typeof counts !== 'object' || Array.isArray(counts)) return '';
+  const entries = Object.entries(counts);
+  if (!entries.every(([key,n]) => reasons.has(key) && Number.isSafeInteger(n) && n > 0) ||
+      entries.reduce((sum,[,n]) => sum+n,0) !== monitor.unknownCount) return '';
+  return entries.map(([key,n]) => n+' × '+reasons.get(key)).join(' · ');
+}
+
 export function liquidationNotice(monitor, now) {
   const unknown = 'Liquidationsüberwachung unvollständig';
   const at = Date.parse(monitor?.checkedAt);
@@ -65,8 +111,38 @@ export function liquidationNotice(monitor, now) {
   }
   if (usable && Number.isSafeInteger(monitor.checkedCount) && monitor.checkedCount >= 0)
     result.detail += ' Geprüft: ' + monitor.checkedCount + '.';
+  if (usable && Array.isArray(monitor.references)) for (const ref of monitor.references) {
+    if (!Number.isFinite(ref?.expiresAt) || ref.expiresAt<=now || ref.kind!=='reference') continue;
+    result.expiresAt=Math.min(result.expiresAt,ref.expiresAt);
+    const gap=Number.isFinite(ref.distancePct)?percent.format(ref.distancePct)+' %':'Kurs fehlt';
+    result.detail+=' '+ref.symbol+' '+ref.direction+' · manueller Vergleich bis '+vienna.format(ref.expiresAt)+
+      ' Wien · USDT-M statt COIN-M · Referenz '+price.format(ref.referencePrice)+' USDT · Abstand '+gap+
+      (Number.isFinite(ref.distancePct)&&ref.distancePct<10?' · Warnschwelle unterschritten.':'.');
+  }
+  const stress=monitor.liteStress;
+  if(usable&&!complete&&Number.isSafeInteger(stress?.at)&&stress.at<=at&&now-stress.at<900000&&
+     Array.isArray(stress.warnings)&&stress.warnings.length){
+    if(Array.isArray(stress.assumed)&&stress.assumed.some(id=>stress.warnings.includes(id)))
+      result.detail+=' Annahme für BTC COIN-M: Gewinn und Verlust in BTC.';
+    result.detail+=' Futures Lite · Modellwarnung: 10 % Gegenbewegung könnten den Einsatz aufbrauchen. Liquidationspreis in Pionex prüfen.';
+    result.expiresAt=Math.min(result.expiresAt,stress.at+900000);
+  }
+  const change=monitor.liteChange;
+  if(usable&&!complete&&Number.isSafeInteger(change?.at)&&change.at<=at&&now-change.at<900000){
+    result.detail+=' Futures Lite · '+(change.kind==='margin'?'Dynamische Margin':'Einsatz')+
+      ' geändert um '+vienna.format(change.at)+' Wien. Liquidationsabstand in Pionex prüfen.';
+    result.expiresAt=Math.min(result.expiresAt,change.at+900000);
+  }
+  const lite=monitor.liteCoverage;
+  if (usable && Number.isSafeInteger(lite?.total) && lite.total>0 &&
+      Number.isSafeInteger(lite.checked) && lite.checked>=0 && lite.checked<=lite.total)
+    result.detail += ' Futures Lite: '+lite.checked+' von '+lite.total+' geprüft.';
   if (!complete && Number.isSafeInteger(monitor.unknownCount) && monitor.unknownCount > 0)
     result.detail += ' Ohne belastbare Daten: ' + monitor.unknownCount + '.';
+  if (usable && ['PARTIAL','ALERT_PARTIAL'].includes(monitor.status) && monitor.unknownCount > 0) {
+    const explanation = reasonText(monitor);
+    if (explanation) result.detail += ' '+explanation+'.';
+  }
   return result;
 }
 
@@ -77,9 +153,11 @@ export function mountPionexLiquidationWarning(doc, parent, now = Date.now) {
   section.setAttribute('aria-label', 'Pionex-Liquidationsüberwachung');
   parent.prepend(section);
   let timer;
-  function update(monitor) {
+  function update(monitor, snapshot) {
+    if (snapshot && snapshot.pionexLiquidationMonitor === monitor) monitor = monitorForSnapshot(snapshot);
     clearTimeout(timer);
     const notice = liquidationNotice(monitor, now());
+    section.setAttribute('data-tone', notice.alerts.length ? 'danger' : notice.title === 'Liquidationsüberwachung unvollständig' ? 'warn' : 'quiet');
     const heading = doc.createElement('strong');
     heading.textContent = notice.title;
     heading.setAttribute('role', notice.alerts.length ? 'alert' : 'status');

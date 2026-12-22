@@ -1,3 +1,4 @@
+import {readScalpers} from "./scalper-status.js";
 import {liquidationPushRoute} from './pionex-liquidation-push.js';
 import {createFibClock, companionSchedules} from './okx-fib-clock.mjs';
 import {confirmMultiTerms} from './pionex-multi-confirmation.js';
@@ -746,6 +747,11 @@ const server=http.createServer(async(req,res)=>{
     if(isProtected(u.pathname)&&!authorizedRead(req)){
       return writeJson(res,401,{error:"read_token_required"},origin||"");
     }
+    if(u.pathname==="/api/private/scalpers"){
+      if(req.method!=="GET")return writeJson(res,405,{error:"read_only"},origin||"");
+      try{return writeJson(res,200,await readScalpers(),origin||"");}
+      catch{return writeJson(res,503,{error:"scalpers_unavailable"},origin||"");}
+    }
     if(u.pathname.startsWith("/api/private/liquidation-push/")){
       const [code,body]=await liquidationPushRoute(req,u.pathname,pool(),readJsonBody);
       return writeJson(res,code,body,origin||"");
@@ -799,6 +805,11 @@ const server=http.createServer(async(req,res)=>{
       return writeJson(res,200,await readPionexHistory(pool(),{rangeMs:portfolioHistoryRangeMs(u.searchParams.get("range"))}),origin||"");
     }
     if(req.method==="GET"&&u.pathname==="/api/private/portfolio-history"){
+      // Existing protected path. A login must not fetch a week of private history.
+      if(req.headers.accept==="application/vnd.meridian.access+json"){
+        if(!authorizedRead(req))return writeJson(res,401,{error:"read_token_required"},origin||"");
+        return writeJson(res,200,{verified:true},origin||"");
+      }
       return writeJson(res,200,await readPortfolioHistory(pool(),{rangeMs:portfolioHistoryRangeMs(u.searchParams.get('range')),limit:2200}),origin||"");
     }
     if(req.method==="GET"&&u.pathname==="/api/activity-summary"){
@@ -836,3 +847,8 @@ for (const clock of [fibClock, ...strategyClocks.map(([,clock]) => clock)]) {
   setInterval(clock.tick, 15_000).unref();
 }
 server.listen(EXTERNAL_PORT,"0.0.0.0",()=>console.log(`[GATEWAY] MERIDIAN ${String(RELEASE.version||RELEASE.ui||"?")} / ${String(RELEASE.buildId||"?")} on :${EXTERNAL_PORT} -> internal :${INTERNAL_PORT}`));
+
+// One internal readiness probe. Never log the account data or credentials.
+setTimeout(()=>readScalpers().then(data=>{
+  console.info('[SCALPER] S1 S2 S3 paper status, age seconds',Math.round(Date.now()/1000-data.asof),data.error?'halted':'ok');
+}).catch(()=>console.warn('[SCALPER] private status unavailable')),8000).unref();

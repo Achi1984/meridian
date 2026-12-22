@@ -1,0 +1,54 @@
+name: V12.40 matched trade tape
+on:
+  pull_request:
+    paths: ['scripts/alt_flow/**', '.github/workflows/alt-flow.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  current-stop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: control
+          sparse-checkout: /scripts/v12/STOP
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: v12-data
+          path: state
+          sparse-checkout: /output/STOP
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - run: |
+          set -eu
+          git -C control ls-tree -r --name-only HEAD -- scripts/v12/STOP > current
+          git -C state ls-tree -r --name-only HEAD -- output/STOP >> current
+          test ! -s current
+  tape:
+    needs: current-stop
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    strategy:
+      fail-fast: false
+      matrix:
+        coin: [ETH, SOL]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts/alt_flow
+            scripts/v12
+          persist-credentials: false
+      - run: |
+          test ! -f scripts/v12/STOP
+          PYTHONPATH=scripts/v12 python3 -u scripts/alt_flow/probe.py ${{ matrix.coin }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flow-${{ matrix.coin }}
+          path: flow.json
+          retention-days: 30
