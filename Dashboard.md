@@ -1,6 +1,6 @@
 # Meridian · Strategievergleich
 
-**Daten bis 22.12.2026 02:00 UTC** · Nur Paper · USDT · Stundenabschluss exklusiv
+**Daten bis 22.12.2026 03:00 UTC** · Nur Paper · USDT · Stundenabschluss exklusiv
 
 ## V12.150 · Eigenständiges Kombi-Portfolio
 
@@ -21,8 +21,8 @@ Auswahl vor Start fixiert. Pro Richtung höchster Stressgewinn unter den zuläss
 
 | Variante | Belegt / Zu | Belegte Teilmenge | Gebucht¹ | Δ Funding | Neu berechnet | 2× Gebühren |
 |---|---:|---:|---:|---:|---:|---:|
-| Short compound | 10 / 11 | +53,8173 | +49,4349 | +0,0000 | +49,4349 | +44,4958 |
-| Short fixed | 10 / 11 | +53,5992 | +49,2168 | +0,0000 | +49,2168 | +44,3792 |
+| Short compound | 11 / 12 | +52,0934 | +47,7110 | +0,0000 | +47,7110 | +42,5004 |
+| Short fixed | 11 / 12 | +51,9565 | +47,5740 | +0,0000 | +47,5740 | +42,4778 |
 | Long compound | 0 / 1 | – | -2,6727 | +0,0000 | -2,6727 | -2,8951 |
 | Long fixed | 0 / 1 | – | -2,6727 | +0,0000 | -2,6727 | -2,8951 |
 
@@ -86,12 +86,12 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 | ENA/fixed | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
 | LTC/compound | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
 | LTC/fixed | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
-| ALGO/compound | 0 | 1 | -0,43 | -0,75 | 0.32 | +0,00 | 0.16 |
-| ALGO/fixed | 0 | 1 | -0,43 | -0,75 | 0.32 | +0,00 | 0.16 |
-| ETC/compound | 0 | 1 | -2,54 | -3,53 | 0.99 | +0,00 | 0.25 |
-| ETC/fixed | 0 | 1 | -2,54 | -3,53 | 0.99 | +0,00 | 0.25 |
+| ALGO/compound | 0 | 1 | -1,62 | -1,94 | 0.32 | +0,00 | 0.28 |
+| ALGO/fixed | 0 | 1 | -1,62 | -1,94 | 0.32 | +0,00 | 0.28 |
 | ETH/compound | 1 | 0 | -5,00 | -5,93 | 0.93 | +0,00 | 0.50 |
 | ETH/fixed | 1 | 0 | -5,00 | -5,93 | 0.93 | +0,00 | 0.50 |
+| ETC/compound | 1 | 0 | -5,00 | -5,99 | 0.99 | +0,00 | 0.50 |
+| ETC/fixed | 1 | 0 | -5,00 | -5,99 | 0.99 | +0,00 | 0.50 |
 
 ## Historischer Vergleich über 30 Tage
 
