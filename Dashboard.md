@@ -1,6 +1,6 @@
 # V12.115 · Young Short · fixed · Paper
 
-2026-12-21 23:45 UTC · observing · 480 Minuten · keine Echtgeldaufträge
+2026-12-22 00:15 UTC · observing · 480 Minuten · keine Echtgeldaufträge
 
 Start 1.000 USDT · Equity 1000.00 · Netto +0.00 · maximaler Rückgang 0.00 %
 
@@ -8,15 +8,15 @@ Gebühren und Ausführungskosten 0.00 · Funding gezahlt +0.00 · Netto bei dopp
 
 Jung im Monatskorb NIGHT · mit Kursdaten NIGHT
 
-Offen 0 · wartend 0 · geschlossen 0 · blockiert 0 · verpasste Intervalle 0
+Offen 0 · wartend 0 · geschlossen 0 · blockiert 0 · verpasste Intervalle 1
 
 ## Marktbarometer · bear
 
-Letzter UTC-Tag 2026-12-20 · BTC 0/100 · Altcoins 14.63/100 · 41 Märkte
+Letzter UTC-Tag 2026-12-21 · BTC 0/100 · Altcoins 14.29/100 · 42 Märkte
 
-Über 200-Tage-Linie 7.32 % · stärker als BTC über 90 Tage 58.54 %
+Über 200-Tage-Linie 9.52 % · stärker als BTC über 90 Tage 50.0 %
 
-[BTC Fear & Greed von Alternative.me](https://alternative.me/crypto/fear-and-greed-index/) · 14 · separate Tagesmessung ohne Einfluss auf die Orders
+[BTC Fear & Greed von Alternative.me](https://alternative.me/crypto/fear-and-greed-index/) · 12 · separate Tagesmessung ohne Einfluss auf die Orders
 
 Marktphase und Fundingfilter laufen als Kontrollmessung. Kontolimits greifen bei Kerzenschluss. Nur adaptive hat einen Einzelstopp.
 
