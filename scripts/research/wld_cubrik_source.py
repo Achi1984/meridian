@@ -37,7 +37,8 @@ def reference(forward):
                 pending=forward["pending"])
 
 
-def build(forward, bars, funding):
+def archive(forward, bars, funding):
+    """Full JSON file on GitHub, never a single Cubrik instruction."""
     start, end = forward["start_ms"], forward["next_ms"]
     first = start - CHANNEL * STEP
     rows = [[b[0], *b[1:5]] for b in bars]
@@ -54,10 +55,62 @@ def build(forward, bars, funding):
                  settlements=settlements, meridianReference=reference(forward),
                  note="bars are [openMs,open,high,low,close], confirmed only; "
                       "recompute the full ledger from startUTC each run")
+    encode(block)  # Reject non-finite numeric values before publication.
+    return block
+
+
+def build(forward, bars, funding):
+    """Single-instruction callers retain the original fail-closed limit."""
+    block = archive(forward, bars, funding)
     text = encode(block)
     if len(text) > MAX_CHARS:
         raise ValueError(f"Cubrik source block too large: {len(text)} characters")
     return block
+
+
+def pages(block):
+    """Lossless transport for a reader that explicitly reassembles all parts."""
+    raw = encode(block)
+    digest = hashlib.sha256(raw.encode()).hexdigest()
+    width = MAX_CHARS - 128
+    count = (len(raw) + width - 1) // width
+    for i in range(count):
+        page = f"WLD1 {digest} {i+1}/{count}\n" + raw[i*width:(i+1)*width]
+        if len(page) > MAX_CHARS:
+            raise ValueError("Page overflow")
+        yield page
+
+
+def reassemble(parts):
+    parts = list(parts)
+    if not parts:
+        raise ValueError("Missing source")
+    digest = parts[0].partition("\n")[0].split()[1] if parts[0].startswith("WLD1 ") and len(parts[0].split()) >= 2 else ""
+    payload = []
+    for i, part in enumerate(parts, 1):
+        header, sep, body = part.partition("\n")
+        if (len(part) > MAX_CHARS or not sep or not body or
+                header != f"WLD1 {digest} {i}/{len(parts)}"):
+            raise ValueError("Missing, mixed, or out-of-order WLD page")
+        payload.append(body)
+    raw = "".join(payload)
+    if digest != hashlib.sha256(raw.encode()).hexdigest():
+        raise ValueError("Corrupt WLD source")
+    return json.loads(raw)
+
+
+def publish(path, state, bars, rates):
+    block = archive(state, bars, rates)
+    parts = list(pages(block))
+    if reassemble(parts) != block:
+        raise ValueError("WLD transport round trip failed")
+    raw = encode(block)
+    if len(raw) >= 900000:
+        raise ValueError("WLD archive approaching GitHub Contents read limit")
+    path.write_text(raw + "\n")
+    print(f"WLD full JSON: {len(raw)} chars, {len(parts)} Cubrik transport page(s)")
+    if len(parts) > 1:
+        print("::warning::WLD archive exceeds one instruction. Reassemble all pages before use.")
 
 
 if __name__ == "__main__":
@@ -69,4 +122,4 @@ if __name__ == "__main__":
     begin, stop = state["start_ms"], state["next_ms"]
     candles = completed_bars(begin - CHANNEL * STEP, stop)
     rates, _ = settled_funding(begin, stop, [], symbol=SYMBOL)
-    args.output.write_text(encode(build(state, candles, rates)) + "\n")
+    publish(args.output, state, candles, rates)
