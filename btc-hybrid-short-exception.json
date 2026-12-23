@@ -4,9 +4,9 @@
   "announcedAt": 1796805338473,
   "start": 1797066000000,
   "end": 1799485200000,
-  "through": 1798041600000,
+  "through": 1798045200000,
   "phase": "forward",
-  "asOf": 1798043463794,
+  "asOf": 1798046824767,
   "publication": {
     "announcementVersion": "43725c4f75a5f0e4f4bd0818630f57a5e267d197d7e8af70010fab83cd5ac61f",
     "remoteCommit": "e816f61a04d367f72713a06bd087822afc0cebea",
@@ -1809,6 +1809,10 @@
     ],
     [
       1798043463790,
+      1798070400000
+    ],
+    [
+      1798046824765,
       1798070400000
     ]
   ],
@@ -9696,6 +9700,35 @@
           "fundingVerified": false
         }
       }
+    },
+    {
+      "hour": 1798041600000,
+      "through": 1798045200000,
+      "observedAt": 1798046824765,
+      "accounts": {
+        "control": {
+          "realizedNet": -2.1224190398030487,
+          "openNet": 0.0,
+          "totalNet": -2.1224190398030487,
+          "maxDrawdown": 0.01981982500483559,
+          "closed": 5,
+          "openSide": 0,
+          "closedTradesWithUnverifiedFunding": 0,
+          "openUnverifiedFundingHours": [],
+          "fundingVerified": true
+        },
+        "exception": {
+          "realizedNet": 28.440995809184642,
+          "openNet": 0.0,
+          "totalNet": 28.440995809184642,
+          "maxDrawdown": 0.02002860461890066,
+          "closed": 9,
+          "openSide": 0,
+          "closedTradesWithUnverifiedFunding": 1,
+          "openUnverifiedFundingHours": [],
+          "fundingVerified": false
+        }
+      }
     }
   ],
   "dataBatches": [
@@ -11514,6 +11547,15 @@
       "observedAt": 1798043463790,
       "sha256": "8a66897708535daef67eccb66e5580985039e91fe6a0043c0bcfedffc2b5baf2",
       "fundingReceipts": {}
+    },
+    {
+      "from": 1798041600000,
+      "through": 1798045200000,
+      "observedAt": 1798046824765,
+      "sha256": "1bcabedb26da94aea00aa99999cfc319b952b53c3b0f412c4b8eb2fb23f6fbc2",
+      "fundingReceipts": {
+        "1798041600000": 0.0001
+      }
     }
   ],
   "announcementVersion": "43725c4f75a5f0e4f4bd0818630f57a5e267d197d7e8af70010fab83cd5ac61f",
