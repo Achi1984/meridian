@@ -65,3 +65,14 @@ class TestFade(unittest.TestCase):
         for x in rows[:15]:
             x['stress']=-1
         self.assertEqual(summarize(rows)['passes'],0)
+
+    def test_book_rejects_gaps_and_crossing(self):
+        import json
+        from collect import replay
+        def event(t,u,px):
+            return json.dumps(dict(ts=t,type='snapshot' if u==1 else 'delta',
+                data=dict(s='BTC',u=u,b=[[px,10]],a=[[100,10]]))).encode()
+        before=event(-2500,1,99)
+        for after in (event(-1800,3,99),event(-1800,2,100),event(-1400,2,99)):
+            with self.assertRaisesRegex(ValueError,'gap or crossed'):
+                replay([before,after],'BTC',0)
