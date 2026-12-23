@@ -12,9 +12,18 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: cd scripts/adaptive && python collect.py
+      - run: |
+          cd scripts/adaptive
+          python -m unittest discover -v
+          cat part*.jsonl > data.jsonl
+          sha256sum -c inputs.sha256
+          python study.py
+          sha256sum -c outputs.sha256
+          git diff --exit-code -- summary.csv
       - uses: actions/upload-artifact@v4
         with:
-          name: adaptive-data
-          path: scripts/adaptive/data.jsonl
+          name: adaptive-study
+          path: |
+            scripts/adaptive/ledger.csv
+            scripts/adaptive/summary.csv
           retention-days: 30
