@@ -1,6 +1,6 @@
 # Meridian · Winners
 
-**23.12.2026 12:22 UTC** · Paper & Vorwärtstests · USDT
+**23.12.2026 12:35 UTC** · Paper & Vorwärtstests · USDT
 
 **25 von 25 aktuell** · 1 offen · 43 abgeschlossen
 
@@ -58,31 +58,31 @@ Mit Kerzendaten nachgerechnet · 0 Konten. Je Marktfenster zählt die erste verf
 
 | Konto | Laufzeit h | Alter h | Einstiege | Pro Tag | Abgelehnt | Verpasst | Befund |
 |---|---:|---:|---:|---:|---:|---:|---|
-| ALGO-PAPER | 53,2 | 0,1 | 5 | 2,25 | – | – | 0 offen, 5 abgeschlossen |
-| ALGO-120 | 51,2 | 0,1 | 4 | 1,87 | – | – | 0 offen, 4 abgeschlossen |
-| ALGO-240 | 50,8 | 0,1 | 3 | 1,42 | – | – | 0 offen, 3 abgeschlossen |
-| ICP-PAPER | 51,5 | 0,1 | 1 | 0,47 | – | – | 0 offen, 1 abgeschlossen |
-| ICP-120 | 51,2 | 0,1 | 1 | 0,47 | – | – | 0 offen, 1 abgeschlossen |
-| ICP-240 | 50,8 | 0,1 | 1 | 0,47 | – | – | 0 offen, 1 abgeschlossen |
-| ENA-240 | 50,5 | 0,1 | 1 | 0,48 | – | – | 0 offen, 1 abgeschlossen |
-| ETC-240 | 50,5 | 0,1 | 1 | 0,48 | – | – | 0 offen, 1 abgeschlossen |
-| LTC-240 | 50,5 | 0,1 | 1 | 0,48 | – | – | 0 offen, 1 abgeschlossen |
-| ENA-480 | 47,8 | 0,1 | 1 | 0,50 | – | – | 0 offen, 1 abgeschlossen |
-| LTC-480 | 47,8 | 0,1 | 1 | 0,50 | – | – | 0 offen, 1 abgeschlossen |
-| ICP-480 | 47,8 | 0,1 | 1 | 0,50 | – | – | 0 offen, 1 abgeschlossen |
-| ETC-480 | 47,8 | 0,1 | 1 | 0,50 | – | – | 0 offen, 1 abgeschlossen |
-| ALGO-480 | 47,2 | 0,4 | 2 | 1,02 | – | – | 0 offen, 2 abgeschlossen |
-| PORTFOLIO-5000 | 47,5 | 0,1 | 6 | 3,03 | 0 | – | 0 offen, 6 abgeschlossen |
-| CORR-5000 | 44,5 | 0,1 | 5 | 2,70 | 1 | – | 0 offen, 5 abgeschlossen |
-| MAKER108 | 44,0 | 0,4 | 8 | 4,36 | 66 | 2 | 0 offen, 8 abgeschlossen |
-| YOUNG-FIXED | 43,0 | 0,1 | 0 | 0,00 | 4 | 12 | Einstiege abgelehnt |
-| YOUNG-ADAPTIVE | 43,0 | 0,1 | 0 | 0,00 | 4 | 12 | Einstiege abgelehnt |
-| PHASE-SWITCH | 24,0 | 12,4 | 0 | 0,00 | – | 0 | Kein eindeutiger Grund dokumentiert |
-| PHASE-BULL | 24,0 | 12,4 | 0 | 0,00 | – | 0 | Kein eindeutiger Grund dokumentiert |
-| MR07 | 40,5 | 1,1 | 0 | 0,00 | – | – | Signalquelle oder Marktphase nicht aktuell |
-| MR08 | 41,6 | 0,0 | 0 | 0,00 | – | – | Signalquelle oder Marktphase nicht aktuell |
-| MR09 | 41,6 | 0,0 | 0 | 0,00 | – | – | Signalquelle oder Marktphase nicht aktuell |
-| MR10 | 41,6 | 0,0 | 1 | 0,58 | – | – | 1 offen, 0 abgeschlossen |
+| ALGO-PAPER | 53,2 | 0,3 | 5 | 2,25 | – | – | 0 offen, 5 abgeschlossen |
+| ALGO-120 | 51,5 | 0,1 | 4 | 1,86 | – | – | 0 offen, 4 abgeschlossen |
+| ALGO-240 | 51,0 | 0,1 | 3 | 1,41 | – | – | 0 offen, 3 abgeschlossen |
+| ICP-PAPER | 51,8 | 0,1 | 1 | 0,46 | – | – | 0 offen, 1 abgeschlossen |
+| ICP-120 | 51,5 | 0,1 | 1 | 0,47 | – | – | 0 offen, 1 abgeschlossen |
+| ICP-240 | 51,0 | 0,1 | 1 | 0,47 | – | – | 0 offen, 1 abgeschlossen |
+| ENA-240 | 50,8 | 0,1 | 1 | 0,47 | – | – | 0 offen, 1 abgeschlossen |
+| ETC-240 | 50,8 | 0,1 | 1 | 0,47 | – | – | 0 offen, 1 abgeschlossen |
+| LTC-240 | 50,8 | 0,1 | 1 | 0,47 | – | – | 0 offen, 1 abgeschlossen |
+| ENA-480 | 48,0 | 0,1 | 1 | 0,50 | – | – | 0 offen, 1 abgeschlossen |
+| LTC-480 | 48,0 | 0,1 | 1 | 0,50 | – | – | 0 offen, 1 abgeschlossen |
+| ICP-480 | 48,0 | 0,1 | 1 | 0,50 | – | – | 0 offen, 1 abgeschlossen |
+| ETC-480 | 47,8 | 0,3 | 1 | 0,50 | – | – | 0 offen, 1 abgeschlossen |
+| ALGO-480 | 47,5 | 0,3 | 2 | 1,01 | – | – | 0 offen, 2 abgeschlossen |
+| PORTFOLIO-5000 | 47,8 | 0,1 | 6 | 3,02 | 0 | – | 0 offen, 6 abgeschlossen |
+| CORR-5000 | 44,8 | 0,1 | 5 | 2,68 | 1 | – | 0 offen, 5 abgeschlossen |
+| MAKER108 | 44,2 | 0,3 | 8 | 4,34 | 66 | 2 | 0 offen, 8 abgeschlossen |
+| YOUNG-FIXED | 43,2 | 0,1 | 0 | 0,00 | 4 | 12 | Einstiege abgelehnt |
+| YOUNG-ADAPTIVE | 43,2 | 0,1 | 0 | 0,00 | 4 | 12 | Einstiege abgelehnt |
+| PHASE-SWITCH | 24,0 | 12,6 | 0 | 0,00 | – | 0 | Kein eindeutiger Grund dokumentiert |
+| PHASE-BULL | 24,0 | 12,6 | 0 | 0,00 | – | 0 | Kein eindeutiger Grund dokumentiert |
+| MR07 | 41,6 | 0,2 | 0 | 0,00 | – | – | Signalquelle oder Marktphase nicht aktuell |
+| MR08 | 41,6 | 0,2 | 0 | 0,00 | – | – | Signalquelle oder Marktphase nicht aktuell |
+| MR09 | 41,6 | 0,2 | 0 | 0,00 | – | – | Signalquelle oder Marktphase nicht aktuell |
+| MR10 | 41,6 | 0,2 | 1 | 0,58 | – | – | 1 offen, 0 abgeschlossen |
 
 Laufzeit vom Start bis zur letzten Beobachtung einschließlich möglicher Lücken. Alter seit dieser Beobachtung. Einstiege sind offene plus abgeschlossene Trades. Tagesraten erst ab 24 Stunden. Ein Strich bedeutet fehlende oder nicht anwendbare Daten.
 
@@ -110,9 +110,9 @@ Entwicklungsdaten · letzter LS11-Ausstieg 04.12.2026 UTC · je 1.000 USDT simul
 
 | Markt | UTC | Spread bp | Tiefe USDT | Kosten 100 | Kosten 1.000 | Hinweis |
 |---|---|---:|---:|---:|---:|---|
-| ETH | 23.12. 12:09 | 0,07 | 245953,50 | 0,14 | 1,41 | Stichprobe |
-| SOL | 23.12. 12:09 | 1,69 | 1385528,33 | 0,16 | 1,57 | Stichprobe |
-| LTC | 23.12. 12:09 | 2,39 | 96634,77 | 0,16 | 1,75 | Stichprobe |
+| ETH | 23.12. 12:23 | 0,07 | 353917,09 | 0,14 | 1,41 | Stichprobe |
+| SOL | 23.12. 12:23 | 1,69 | 1117888,57 | 0,16 | 1,57 | Stichprobe |
+| LTC | 23.12. 12:23 | 2,39 | 95079,81 | 0,16 | 1,64 | Stichprobe |
 
 Sofortiger Kauf und Verkauf im selben Buch, je 7 bp Taker-Gebühr, inklusive Spread und sichtbarer Preisstufen. Tiefe der dünneren Seite bis 20 bp, maximal zehn Stufen. Hinweise bei mehr als 8 bp Spread oder unter 5.000 USDT belegter Tiefe. Momentaufnahme ohne Handelsfreigabe.
 
@@ -178,7 +178,7 @@ Archiv und Kontozähler stimmen überein.
 
 Die Originalereignisse belegen keine hypothetischen Ausführungen.
 
-**Separate Beobachtung** · 23.12.2026 12:15 UTC · aktuell · verpasste Zeitfenster 3
+**Separate Beobachtung** · 23.12.2026 12:30 UTC · aktuell · verpasste Zeitfenster 3
 
 capacity × 3, correlation × 18, depth × 10, late × 1, marketable × 7, queue unknown × 6, volume × 15
 
