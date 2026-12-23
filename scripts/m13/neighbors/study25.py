@@ -25,25 +25,31 @@ def build(r,daily):
     try:
         prior=np.array([daily[c,d-timedelta(days=i)] for i in range(15,0,-1)])
         x=daily[c,d]
-        y=daily[c,d+timedelta(days=5)]
     except KeyError: return 'daily'
     vol=float(np.clip(2*np.std(prior[1:]/prior[:-1]-1,ddof=1),.08,.30))
     a=np.asarray(r['bars'])
-    if a.shape!=(7200,4) or not np.isfinite(a).all() or a.min()<=0 or a[0,0]!=x: return 'bars'
-    rates=r['rates']
-    if not rates or rates[0][0]!=0 or rates[-1][0]!=7200: return 'funding bounds'
-    paid=np.zeros(7201)
-    for prev,(m,gap,rate,mark) in zip(rates,rates[1:]):
-        if gap not in (1,2,4,8) or m-prev[0]!=60*gap or mark<=0: return 'funding gap'
-        paid[m]=rate*mark/x
-    p=np.r_[a[:,0],y]/x
+    if not len(a) or a.ndim!=2 or a.shape[1]!=4 or a[0,0]!=x: return 'bars'
     level=1-side*vol
     hits=np.flatnonzero(a[:,2]<=x*level*(1+1e-13) if side==1 else a[:,1]>=x*level*(1-1e-13))
-    stop=(7200,p[-1],'time')
+    t=int(hits[0])+1 if len(hits) else 7200
+    if len(a)<t or not np.isfinite(a[:t]).all() or a[:t].min()<=0: return 'bar gap'
+    y=a[t,0] if t<len(a) else daily.get((c,d+timedelta(days=t//1440))) if t%1440==0 else None
+    if not y or not math.isfinite(y) or y<=0: return 'exit missing'
+    p=np.r_[a[:t,0],y]/x
+    stop=(t,p[-1],'time')
     if len(hits):
-        t=int(hits[0])+1
         stop=(t,(min if side==1 else max)(level,p[t-1],p[t]),'stop')
-    hit=np.flatnonzero(side*(a[:,3]-x*(1+side*vol))>=0)
+    rates=r['rates']
+    if not rates or rates[0][0]!=0: return 'funding bounds'
+    paid=np.zeros(t+1)
+    for prev,(m,gap,rate,mark) in zip(rates,rates[1:]):
+        if prev[0]>=t: break
+        if gap not in (1,2,4,8) or m-prev[0]!=60*gap: return 'funding gap'
+        if m>t: break
+        if not mark or mark<=0 or not math.isfinite(mark*rate): return 'funding mark'
+        paid[m]=rate*mark/x
+    if rates[-1][0]<t and t-rates[-1][0]>=60: return 'funding end'
+    hit=np.flatnonzero(side*(a[:t,3]-x*(1+side*vol))>=0)
     part=int(hit[0])+2 if len(hit) and hit[0]+2<7200 else None
     return SimpleNamespace(coin=c,day=d,side=side,price=p,funding=paid.cumsum(),vol=vol,
                            stop=stop,part=part,alarm=None,oi=None)
@@ -57,15 +63,22 @@ def inputs(root,ref=None):
     for i in range(8):
         with (root/f'days{i}.csv').open() as f:
             for c,d,x,_,v in csv.reader(f):
+                if d=="missing": continue
                 key=c,date.fromisoformat(d)
                 if key in need and float(v)>0: daily[key]=float(x)
     cohorts=defaultdict(list)
     misses=[]; audit=[]
+    patches={}
+    for prefix in ('neighbor_oi','neighbor_extra'):
+        for i in range(8):
+            with gzip.open(root/f'{prefix}{i}.gz','rt') as f:
+                for r in map(json.loads,f): patches[r['coin'],r['day']]=r
     for i in range(8):
         with gzip.open(root/f'neighbor{i}.gz','rt') as f:
             for r in map(json.loads,f):
                 c,d,a=r['coin'],r['day'],r['age']
                 wanted.remove((c,d,a))
+                if a==60 or r['errors']: r=patches.pop((c,d))
                 if a==60:
                     s=base.pop((c,d),None)
                     if s is None:
@@ -92,6 +105,7 @@ def inputs(root,ref=None):
                         continue
                 cohorts[a].append(s)
     assert not wanted and not base
+    assert any(r['oi_pct'] is not None for r in audit)
     write('oi.csv',audit)
     if misses: write('excluded.csv',misses)
     return cohorts,daily

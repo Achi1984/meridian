@@ -64,6 +64,13 @@ def extract(row):
 
 if __name__=='__main__':
     i=int(sys.argv[1])
-    with open('jobs.csv') as f: jobs=[r for r in csv.reader(f) if r[2]!='60' and r[0] in ('BNXUSDT','币安人生USDT','OPGUSDT','ANCUSDT')][i::8]
-    with ThreadPoolExecutor(5) as pool,gzip.open(f'neighbor_extra{i}.gz','wt',compresslevel=3) as out:
+    batch=sys.argv[2]
+    assert 0<=i<8 and batch in ('prices','oi','extra')
+    def include(r):
+        if batch=='oi': return r[2]=='60'
+        if batch=='extra': return r[2]!='60' and r[0] in ('BNXUSDT','币安人生USDT','OPGUSDT','ANCUSDT')
+        return True
+    suffix={'prices':'','oi':'_oi','extra':'_extra'}[batch]
+    with open('jobs.csv') as f: jobs=[r for r in csv.reader(f) if include(r)][i::8]
+    with ThreadPoolExecutor(5) as pool,gzip.open(f'neighbor{suffix}{i}.gz','wt',compresslevel=3) as out:
         for r in pool.map(extract,jobs): print(json.dumps(r,separators=(',',':')),file=out)

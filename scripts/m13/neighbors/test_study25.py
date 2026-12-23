@@ -25,9 +25,25 @@ class Tests(unittest.TestCase):
         bars[16][0]=85
         x=build(r,daily)
         self.assertEqual((x.stop,x.part),((16,.85,'stop'),17))
-        self.assertAlmostEqual(x.funding[-1],.015)
+        self.assertAlmostEqual(x.funding[-1],0.)
         r['age']=55
         bars[16][0]=120
         self.assertEqual(build(r,daily).stop,(16,1.2,'stop'))
-        del r['rates'][2]
+        del daily['X',day+timedelta(days=5)]
+        r['bars']=bars[:17]
+        self.assertEqual(build(r,daily).stop,(16,1.2,'stop'))
+        del r['rates'][1]
         self.assertEqual(build(r,daily),'funding gap')
+
+class Archive(unittest.TestCase):
+    def test_metric_text(self):
+        import io,zipfile
+        from unittest.mock import patch
+        from collect2355 import fetch
+        raw=io.BytesIO()
+        with zipfile.ZipFile(raw,'w') as archive:
+            archive.writestr('x.csv','create_time,sum_open_interest\n2025-01-01 00:00:00,123.4\n')
+        raw.seek(0)
+        with patch('urllib.request.urlopen',return_value=raw):
+            self.assertEqual(fetch('TESTUSDT','2025-01-01','metrics'),[('2025-01-01 00:00:00','123.4')])
+        fetch.cache_clear()
