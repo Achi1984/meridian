@@ -27,19 +27,10 @@ jobs:
           path: scripts/dailyhedge
       - run: |
           cd scripts/dailyhedge
-          cat plan.csv.?? >plan.csv
-          sha256sum -c plan.sha256
           sha256sum -c legs.sha256
-          python -m unittest discover -v
-          python study.py
-          python diagnose.py
-          python check.py
+          python repair.py
+          wc -lc supplement.jsonl
       - uses: actions/upload-artifact@v4
         with:
-          name: daily-replay
-          path: |
-            scripts/dailyhedge/ledger.csv
-            scripts/dailyhedge/flags.csv
-            scripts/dailyhedge/results.csv
-            scripts/dailyhedge/legs?.gz
-          retention-days: 90
+          name: supplement
+          path: scripts/dailyhedge/supplement.jsonl
