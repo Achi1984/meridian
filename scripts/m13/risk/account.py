@@ -15,8 +15,9 @@ class Position:
     ratios: np.ndarray
     pnl: np.ndarray
     reason: str
+    partial: int | None = None
 
-def simulate(signals,daily,rule,weighted,bp,selector=None):
+def simulate(signals,daily,rule,weighted,bp,selector=None,exits=None):
     fee=bp/10000
     guard=Guard()
     bytime=defaultdict(list)
@@ -31,9 +32,17 @@ def simulate(signals,daily,rule,weighted,bp,selector=None):
         j=t-p.start
         value=p.pnl[j]-extra*p.ratios[j]*p.exposure
         cash+=value
+        exit_ratio=p.ratios[j]
+        carry=p.signal.funding[j]
+        part=p.partial if p.partial is not None and p.partial<=j else None
+        if part is not None:
+            exit_ratio+=.5*p.signal.price[part]
+            carry=.5*(carry+p.signal.funding[part])
         closed.append(dict(day=p.signal.day,coin=p.signal.coin,minutes=j,reason=reason,
-            amount=p.exposure,planned=p.risk,net=value,fees=fee*p.exposure*(1+p.ratios[j]),
-            funding=p.signal.funding[j]*p.exposure,penalty=extra*p.ratios[j]*p.exposure))
+            amount=p.exposure,planned=p.risk,net=value,fees=fee*p.exposure*(1+exit_ratio),
+            funding=carry*p.exposure,penalty=extra*p.ratios[j]*p.exposure))
+        if exits is not None:
+            closed[-1].update(partial=part,exit_ratio=exit_ratio)
     for midnight in range(min(bytime),max(bytime)+7201,1440):
         batch=sorted(bytime.get(midnight,[]),key=lambda x:x.coin)
         if halted:
@@ -72,10 +81,18 @@ def simulate(signals,daily,rule,weighted,bp,selector=None):
                 continue
             if guard.fill(key,amount,amount)!="filled": raise ValueError("unprotected")
             t,price,why=s.stops[rule]
+            part=None
+            if exits is not None:
+                t,price,why,part=exits(s,t,price,why)
+                if part is not None and not 0<part<t: raise ValueError("partial timing")
             ratios=s.price[:t+1].copy()
             ratios[-1]=price
             pnl=amount*(1-ratios+s.funding[:t+1]-fee*(1+ratios))
-            live.append(Position(s,midnight,midnight+t,amount,amount*(stop+fee*(2+stop)),ratios,pnl,why))
+            if part is not None:
+                # Realized half stays in equity until final settlement. Only remaining half needs margin.
+                pnl[part:]=.5*(pnl[part:]+pnl[part])
+                ratios[part:]*=.5
+            live.append(Position(s,midnight,midnight+t,amount,amount*(stop+fee*(2+stop)),ratios,pnl,why,part))
             max_open=max(max_open,len(live))
         start=midnight
         while live and start<midnight+1440:
