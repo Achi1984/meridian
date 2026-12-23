@@ -1,0 +1,28 @@
+name: Historical equity comparison
+on:
+  pull_request:
+    paths: ['scripts/equity_fit/**', '.github/workflows/equity-fit.yml']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s scripts/equity_fit -v
+      - run: python -m pip install yfinance==0.2.66 exchange-calendars==4.11.3 pandas==2.2.3
+      - run: python -u scripts/equity_fit/fit.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: equity-research
+          path: |
+            results.json
+            inputs.json
+          retention-days: 7
