@@ -15,6 +15,12 @@ class TestReplay(unittest.TestCase):
     def sim(self, rule, fee=0.):
         return simulate(1000, self.weights, self.legs, rule, fee)
 
+    def test_sale_one_minute_before_hedge_fill(self):
+        self.m[1, 1439:1441] = .97
+        t = self.sim("hedge_scale")
+        self.assertEqual(t["thirds"], 1)
+        self.assertEqual(t["hedges"], 4)
+
     def test_roundtrip(self):
         self.assertAlmostEqual(self.sim(48, .001)['net'], -.6)
         self.assertAlmostEqual(self.sim(96, .002)['net'], -1.2)

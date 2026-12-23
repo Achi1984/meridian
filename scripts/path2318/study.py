@@ -123,7 +123,7 @@ def simulate(cash, weights, legs, rule, fee):
     while t < horizon:
         # Scan the path up through the next mandatory fill. At t > 0 include
         # the post-trade mark, but never charge that minute's funding twice.
-        limit = min(horizon, ((t//1440)+1)*1440+1) if dynamic else horizon
+        limit = min(horizon, ((max(0,t-1)//1440)+1)*1440+1) if dynamic else horizon
         start = max(1, t)
         span = slice(start, limit+1)
         exposure = abs(pos) @ m[:, span]

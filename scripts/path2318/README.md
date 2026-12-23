@@ -2,7 +2,7 @@
 
 [Vorabplan #2318](https://github.com/Achi1984/meridian/issues/2318) · [Vorstudie #2317](https://github.com/Achi1984/meridian/pull/2317) · [Rohdaten](https://github.com/Achi1984/meridian/actions/runs/51401045542)
 
-**Keine Änderung am Betrieb.** Keine Variante erfüllt in beiden Zeiträumen die Kriterien. Das frühe Ergebnis ist nach doppelten Ausführungskosten und ohne die fünf besten Wochen durchgehend negativ. 2027 bleibt reserviert.
+**Keine Änderung am Betrieb.** In jedem der beiden Zeiträume verfehlen sämtliche Varianten die Kriterien. Das frühe Ergebnis ist nach doppelten Ausführungskosten und ohne die fünf besten Wochen durchgehend negativ. 2027 bleibt reserviert.
 
 ## Woher kommt der Unterschied bei 96 Stunden?
 
@@ -65,3 +65,25 @@ python study.py
 python attribution.py
 python check.py
 ```
+
+## Gegenprüfung zu #942
+
+Die fehlenden Wochen verändern den 96-h-Vergleich auch bei den anderen Gruppen. Vor und nach Einschränkung auf vollständige Minutenpfade ergibt sich folgendes Bild in USDT.
+
+|Gruppe|Ursprünglich|Minutenstichprobe|Weggelassene Wochen im alten Lauf|
+|---|---:|---:|---:|
+|Montag früh|14,78|6,00|+8,83|
+|Montag spät|69,73|90,62|−19,59|
+|Paare früh|23,72|23,87|−0,05|
+|Paare spät|62,79|66,65|−3,69|
+
+Die Neuberechnung der Größen erklärt die verbleibenden Differenzen. Der Beitrag innerhalb der Marktphasen bei der Montagsregel steigt allein durch diese Auswahl von +24,75 auf +51,92. Der Minuten-Einstandsschutz verschlechtert die späte Montagsregel von +29,68 auf −0,20 USDT. 25 von 36 Ausstiegen schließen negativ gegenüber 23 von 29 bei Stundenprüfung.
+
+Veränderung spät minus früh für die 96-h-Minutenstichprobe, jeweils in USDT. Kosten und gezahltes Funding werden vom Brutto abgezogen.
+
+|Gruppe|Brutto|Gebühr und Slippage|Funding gezahlt|Netto|
+|---|---:|---:|---:|---:|
+|Montag|+85,61|+1,90|−0,91|+84,62|
+|Paare|+38,69|−5,36|+1,26|+42,79|
+
+Ein Teilverkauf genau um Mitternacht darf den ETH-Ausgleich eine Minute später nicht verdrängen. Der zusätzliche Grenztest scheiterte vor der Korrektur. Alle 596 historischen Kombinationen aus Teilverkauf und dynamischer Absicherung hatten bereits vier Ausgleiche. Der zweite Rechenweg (python audit.py nach study.py) verwendet dieselben aufbereiteten Kurse und Einstiege und bewertet den Bestand Minute für Minute.

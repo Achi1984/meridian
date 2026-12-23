@@ -31,6 +31,7 @@ jobs:
           sha256sum -c inputs.sha256
           python -m unittest discover -v
           python study.py
+          python audit.py
           python attribution.py
           python check.py
       - uses: actions/upload-artifact@v4
