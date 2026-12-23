@@ -33,7 +33,7 @@ import calendar
 
 def get(kind,month):
     freq='1m/' if 'klines' in kind.lower() else ''
-    spec='1m-' if freq else ''
+    spec='1m-' if freq else 'fundingRate-'
     raw=zipped(f'futures/um/monthly/{kind}/{coin}/{freq}{coin}-{spec}{month}.zip')
     if not raw:
         raise ValueError((coin,kind,month))
