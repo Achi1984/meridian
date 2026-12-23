@@ -1,6 +1,6 @@
 # V12.116 · Young Short · adaptive · Paper
 
-2026-12-23 11:45 UTC · observing · 480 Minuten · keine Echtgeldaufträge
+2026-12-23 12:15 UTC · observing · 480 Minuten · keine Echtgeldaufträge
 
 Start 1.000 USDT · Equity 1000.00 · Netto +0.00 · maximaler Rückgang 0.00 %
 
@@ -8,7 +8,7 @@ Gebühren und Ausführungskosten 0.00 · Funding gezahlt +0.00 · Netto bei dopp
 
 Jung im Monatskorb NIGHT · mit Kursdaten NIGHT
 
-Offen 0 · wartend 0 · geschlossen 0 · blockiert 4 · verpasste Intervalle 11
+Offen 0 · wartend 0 · geschlossen 0 · blockiert 4 · verpasste Intervalle 12
 
 ## Marktbarometer · bear
 
