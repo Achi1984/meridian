@@ -1,6 +1,6 @@
 # Meridian · Strategievergleich
 
-**Daten bis 23.12.2026 07:00 UTC** · Nur Paper · USDT · Stundenabschluss exklusiv
+**Daten bis 23.12.2026 08:00 UTC** · Nur Paper · USDT · Stundenabschluss exklusiv
 
 ## V12.150 · Eigenständiges Kombi-Portfolio
 
