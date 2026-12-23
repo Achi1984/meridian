@@ -1,0 +1,24 @@
+name: Rotation study
+on:
+  pull_request:
+    paths: ['scripts/rotation/**', '.github/workflows/rotation.yml']
+permissions:
+  contents: read
+jobs:
+  collect:
+    strategy:
+      fail-fast: false
+      matrix:
+        asset: [context, BTCDOMUSDT, BTCUSDT, ETHUSDT, SOLUSDT, XRPUSDT]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: cd scripts/rotation && python collect.py ${{ matrix.asset }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rot-${{ matrix.asset }}
+          path: scripts/rotation/${{ matrix.asset }}.json
+          retention-days: 30
