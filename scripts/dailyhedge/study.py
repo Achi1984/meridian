@@ -57,6 +57,12 @@ def load():
             for d,c,q,p,t,oi in map(json.loads,f):
                 assert (d,c) not in windows
                 windows[d,c]=[q,p,t,oi]
+    with open('supplement.jsonl') as f:
+        for d,c,q,p in map(json.loads,f):
+            w=windows[d,c]
+            assert len(p) in (13,721) and len(q)==2 and len(p)>=len(w[1])
+            assert all(not old or old==new for old,new in zip(w[0],q))
+            w[:2]=[q,p]
     assert len(groups)==1809 and len(windows)==len(groups)*6
     days,gaps,flags=[],[],[]
     for d,rows in groups.items():

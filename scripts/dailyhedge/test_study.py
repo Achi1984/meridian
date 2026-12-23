@@ -60,3 +60,9 @@ class Model(unittest.TestCase):
         self.assertAlmostEqual(log[1]['nominal'],199.92)
         log=account(rows,1,False,'base',.001,['2022-01-01'])[1]
         self.assertAlmostEqual(log[0]['nominal'],200)
+
+    def test_fill(self):
+        from repair import fill
+        self.assertEqual(fill([None,3,None],[2,4,None]),[2,3,None])
+        with self.assertRaises(ValueError):
+            fill([1,2],[1])
