@@ -1,6 +1,6 @@
 # Meridian · Winners
 
-**23.12.2026 17:03 UTC** · Paper & Vorwärtstests · USDT
+**23.12.2026 17:17 UTC** · Paper & Vorwärtstests · USDT
 
 **25 von 25 aktuell** · 1 offen · 43 abgeschlossen
 
@@ -28,9 +28,9 @@ Je 1.000 USDT Startkapital. Varianten überschneiden sich und werden separat aus
 | [BTC Short fixed](https://github.com/Achi1984/meridian/blob/paper-dashboard-data/btc-compound-paper.json) | – | +51,96 | +47,86 | 11 / 12 | 0 | aktuell · Fundinglücke |
 | [BTC Long compound](https://github.com/Achi1984/meridian/blob/paper-dashboard-data/btc-compound-paper.json) | – | – | – | 0 / 1 | 0 | aktuell · archiviert · Fundinglücke |
 | [BTC Long fixed](https://github.com/Achi1984/meridian/blob/paper-dashboard-data/btc-compound-paper.json) | – | – | – | 0 / 1 | 0 | aktuell · archiviert · Fundinglücke |
-| [Top 100](https://github.com/Achi1984/meridian/blob/paper-dashboard-data/top100-runner-paper.json) | -21,70 | -21,84 | – | 68 / 68 | 4 | aktuell |
-| [Top 100 A · alle](https://github.com/Achi1984/meridian/blob/paper-dashboard-data/top100-runner-stable-ab-state.json) | -37,24 | -37,44 | – | 50 / 50 | 4 | aktuell |
-| [Top 100 B · ohne USD-Stablecoins](https://github.com/Achi1984/meridian/blob/paper-dashboard-data/top100-runner-stable-ab-state.json) | -44,55 | -44,75 | – | 50 / 50 | 4 | aktuell |
+| [Top 100](https://github.com/Achi1984/meridian/blob/paper-dashboard-data/top100-runner-paper.json) | -21,99 | -21,84 | – | 68 / 68 | 4 | aktuell |
+| [Top 100 A · alle](https://github.com/Achi1984/meridian/blob/paper-dashboard-data/top100-runner-stable-ab-state.json) | -37,42 | -37,44 | – | 50 / 50 | 4 | aktuell |
+| [Top 100 B · ohne USD-Stablecoins](https://github.com/Achi1984/meridian/blob/paper-dashboard-data/top100-runner-stable-ab-state.json) | -44,72 | -44,75 | – | 50 / 50 | 4 | aktuell |
 
 Realisiert mit Beleg umfasst nur Abschlüsse mit nachvollzogener Gebührenrechnung und bei BTC bestätigter Funding-Abdeckung laut Journal. Lücken, ungeprüfte offene BTC-Bewertungen und fehlende aktuelle Verkaufskurse lassen das Gesamtergebnis offen. Die Vergleichskonten bleiben außerhalb der Portfolioauswahl.
 
@@ -58,31 +58,31 @@ Mit Kerzendaten nachgerechnet · 0 Konten. Je Marktfenster zählt die erste verf
 
 | Konto | Laufzeit h | Alter h | Einstiege | Pro Tag | Abgelehnt | Verpasst | Befund |
 |---|---:|---:|---:|---:|---:|---:|---|
-| ALGO-PAPER | 57,8 | 0,3 | 5 | 2,08 | – | – | 0 offen, 5 abgeschlossen |
-| ALGO-120 | 55,8 | 0,3 | 4 | 1,72 | – | – | 0 offen, 4 abgeschlossen |
-| ALGO-240 | 55,2 | 0,3 | 3 | 1,30 | – | – | 0 offen, 3 abgeschlossen |
-| ICP-PAPER | 56,0 | 0,3 | 1 | 0,43 | – | – | 0 offen, 1 abgeschlossen |
-| ICP-120 | 55,8 | 0,3 | 1 | 0,43 | – | – | 0 offen, 1 abgeschlossen |
-| ICP-240 | 55,2 | 0,3 | 1 | 0,43 | – | – | 0 offen, 1 abgeschlossen |
-| ENA-240 | 55,0 | 0,3 | 1 | 0,44 | – | – | 0 offen, 1 abgeschlossen |
-| ETC-240 | 55,0 | 0,3 | 1 | 0,44 | – | – | 0 offen, 1 abgeschlossen |
-| LTC-240 | 55,0 | 0,3 | 1 | 0,44 | – | – | 0 offen, 1 abgeschlossen |
-| ENA-480 | 52,2 | 0,3 | 1 | 0,46 | – | – | 0 offen, 1 abgeschlossen |
-| LTC-480 | 52,2 | 0,3 | 1 | 0,46 | – | – | 0 offen, 1 abgeschlossen |
-| ICP-480 | 52,2 | 0,3 | 1 | 0,46 | – | – | 0 offen, 1 abgeschlossen |
-| ETC-480 | 52,2 | 0,3 | 1 | 0,46 | – | – | 0 offen, 1 abgeschlossen |
-| ALGO-480 | 52,0 | 0,3 | 2 | 0,92 | – | – | 0 offen, 2 abgeschlossen |
-| PORTFOLIO-5000 | 52,0 | 0,3 | 6 | 2,77 | 0 | – | 0 offen, 6 abgeschlossen |
-| CORR-5000 | 49,0 | 0,3 | 5 | 2,45 | 1 | – | 0 offen, 5 abgeschlossen |
-| MAKER108 | 48,8 | 0,3 | 8 | 3,94 | 72 | 2 | 0 offen, 8 abgeschlossen |
-| YOUNG-FIXED | 47,5 | 0,3 | 0 | 0,00 | 4 | 12 | Einstiege abgelehnt |
-| YOUNG-ADAPTIVE | 47,5 | 0,3 | 0 | 0,00 | 4 | 12 | Einstiege abgelehnt |
-| PHASE-SWITCH | 24,0 | 17,1 | 0 | 0,00 | – | 0 | Kein eindeutiger Grund dokumentiert |
-| PHASE-BULL | 24,0 | 17,1 | 0 | 0,00 | – | 0 | Kein eindeutiger Grund dokumentiert |
-| MR07 | 45,5 | 0,8 | 0 | 0,00 | – | – | Kein passender Termin · nächster möglicher Beginn 24.12.2026 00:00 UTC |
-| MR08 | 45,5 | 0,8 | 0 | 0,00 | – | – | Kein passender Termin · nächster möglicher Beginn 24.12.2026 00:00 UTC |
-| MR09 | 45,5 | 0,8 | 0 | 0,00 | – | – | Kein passender Termin · nächster möglicher Beginn 24.12.2026 00:00 UTC |
-| MR10 | 45,5 | 0,8 | 1 | 0,53 | – | – | 1 offen, 0 abgeschlossen |
+| ALGO-PAPER | 58,0 | 0,3 | 5 | 2,07 | – | – | 0 offen, 5 abgeschlossen |
+| ALGO-120 | 56,0 | 0,3 | 4 | 1,71 | – | – | 0 offen, 4 abgeschlossen |
+| ALGO-240 | 55,5 | 0,3 | 3 | 1,30 | – | – | 0 offen, 3 abgeschlossen |
+| ICP-PAPER | 56,2 | 0,3 | 1 | 0,43 | – | – | 0 offen, 1 abgeschlossen |
+| ICP-120 | 56,0 | 0,3 | 1 | 0,43 | – | – | 0 offen, 1 abgeschlossen |
+| ICP-240 | 55,5 | 0,3 | 1 | 0,43 | – | – | 0 offen, 1 abgeschlossen |
+| ENA-240 | 55,2 | 0,3 | 1 | 0,43 | – | – | 0 offen, 1 abgeschlossen |
+| ETC-240 | 55,2 | 0,3 | 1 | 0,43 | – | – | 0 offen, 1 abgeschlossen |
+| LTC-240 | 55,2 | 0,3 | 1 | 0,43 | – | – | 0 offen, 1 abgeschlossen |
+| ENA-480 | 52,5 | 0,3 | 1 | 0,46 | – | – | 0 offen, 1 abgeschlossen |
+| LTC-480 | 52,5 | 0,3 | 1 | 0,46 | – | – | 0 offen, 1 abgeschlossen |
+| ICP-480 | 52,5 | 0,3 | 1 | 0,46 | – | – | 0 offen, 1 abgeschlossen |
+| ETC-480 | 52,8 | 0,0 | 1 | 0,45 | – | – | 0 offen, 1 abgeschlossen |
+| ALGO-480 | 52,2 | 0,3 | 2 | 0,92 | – | – | 0 offen, 2 abgeschlossen |
+| PORTFOLIO-5000 | 52,2 | 0,3 | 6 | 2,76 | 0 | – | 0 offen, 6 abgeschlossen |
+| CORR-5000 | 49,2 | 0,3 | 5 | 2,44 | 1 | – | 0 offen, 5 abgeschlossen |
+| MAKER108 | 49,0 | 0,3 | 8 | 3,92 | 72 | 2 | 1 Order(n) warten auf Ausführung |
+| YOUNG-FIXED | 47,8 | 0,3 | 0 | 0,00 | 4 | 12 | Einstiege abgelehnt |
+| YOUNG-ADAPTIVE | 47,8 | 0,3 | 0 | 0,00 | 4 | 12 | Einstiege abgelehnt |
+| PHASE-SWITCH | 24,0 | 17,3 | 0 | 0,00 | – | 0 | Kein eindeutiger Grund dokumentiert |
+| PHASE-BULL | 24,0 | 17,3 | 0 | 0,00 | – | 0 | Kein eindeutiger Grund dokumentiert |
+| MR07 | 46,5 | 0,0 | 0 | 0,00 | – | – | Kein passender Termin · nächster möglicher Beginn 24.12.2026 00:00 UTC |
+| MR08 | 46,5 | 0,0 | 0 | 0,00 | – | – | Kein passender Termin · nächster möglicher Beginn 24.12.2026 00:00 UTC |
+| MR09 | 46,5 | 0,0 | 0 | 0,00 | – | – | Kein passender Termin · nächster möglicher Beginn 24.12.2026 00:00 UTC |
+| MR10 | 46,5 | 0,0 | 1 | 0,52 | – | – | 1 offen, 0 abgeschlossen |
 
 Laufzeit vom Start bis zur letzten Beobachtung einschließlich möglicher Lücken. Alter seit dieser Beobachtung. Einstiege sind offene plus abgeschlossene Trades. Tagesraten erst ab 24 Stunden. Ein Strich bedeutet fehlende oder nicht anwendbare Daten.
 
@@ -110,9 +110,9 @@ Entwicklungsdaten · letzter LS11-Ausstieg 04.12.2026 UTC · je 1.000 USDT simul
 
 | Markt | UTC | Spread bp | Tiefe USDT | Kosten 100 | Kosten 1.000 | Hinweis |
 |---|---|---:|---:|---:|---:|---|
-| ETH | 23.12. 16:48 | 0,07 | 255390,11 | 0,14 | 1,41 | Stichprobe |
-| SOL | 23.12. 16:48 | 1,70 | 1132318,82 | 0,16 | 1,57 | Stichprobe |
-| LTC | 23.12. 16:48 | 2,38 | 88275,67 | 0,16 | 1,84 | Stichprobe |
+| ETH | 23.12. 17:06 | 0,07 | 116465,14 | 0,14 | 1,41 | Stichprobe |
+| SOL | 23.12. 17:06 | 1,70 | 1090116,88 | 0,16 | 1,57 | Stichprobe |
+| LTC | 23.12. 17:06 | 2,37 | 97156,45 | 0,16 | 1,64 | Stichprobe |
 
 Sofortiger Kauf und Verkauf im selben Buch, je 7 bp Taker-Gebühr, inklusive Spread und sichtbarer Preisstufen. Tiefe der dünneren Seite bis 20 bp, maximal zehn Stufen. Hinweise bei mehr als 8 bp Spread oder unter 5.000 USDT belegter Tiefe. Momentaufnahme ohne Handelsfreigabe.
 
@@ -156,7 +156,7 @@ Gesamtnetto enthält offene Bewertungen. Stress verdoppelt die ausgewiesenen Han
 | [MR07](https://github.com/Achi1984/meridian/blob/mr-paper-mr07/state.json) | 0,00 | 0,00 | 0,00 | 0,00 | 0 / 0 | aktuell |
 | [MR08](https://github.com/Achi1984/meridian/blob/mr-paper-mr08/state.json) | 0,00 | 0,00 | 0,00 | 0,00 | 0 / 0 | aktuell |
 | [MR09](https://github.com/Achi1984/meridian/blob/mr-paper-mr09/state.json) | 0,00 | 0,00 | 0,00 | 0,00 | 0 / 0 | aktuell |
-| [MR10](https://github.com/Achi1984/meridian/blob/mr-paper-mr10/state.json) | 12,53 | 1,25 | 12,36 | 0,89 | 1 / 0 | aktuell |
+| [MR10](https://github.com/Achi1984/meridian/blob/mr-paper-mr10/state.json) | 10,26 | 1,03 | 10,09 | 0,89 | 1 / 0 | aktuell |
 
 ### Vorwärtstests
 
@@ -178,7 +178,7 @@ Archiv und Kontozähler stimmen überein.
 
 Die Originalereignisse belegen keine hypothetischen Ausführungen.
 
-**Separate Beobachtung** · 23.12.2026 17:00 UTC · aktuell · verpasste Zeitfenster 3
+**Separate Beobachtung** · 23.12.2026 17:15 UTC · aktuell · verpasste Zeitfenster 3
 
 capacity × 3, correlation × 18, depth × 12, late × 1, marketable × 7, queue unknown × 6, volume × 18
 
