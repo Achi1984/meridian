@@ -5,15 +5,25 @@ on:
 permissions:
   contents: read
 jobs:
-  collect:
+  replay:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: cd scripts/pairs && python collect.py
+      - run: |
+          cd scripts/pairs
+          cat part*.csv > prices.csv
+          sha256sum -c inputs.sha256
+          python -m unittest discover -v
+          python study.py
+          sha256sum -c outputs.sha256
+          git diff --exit-code -- summary.csv gaps.csv
       - uses: actions/upload-artifact@v4
         with:
-          name: pair-hours
-          path: scripts/pairs/hours.csv
+          name: pairs-study
+          path: |
+            scripts/pairs/ledger.csv
+            scripts/pairs/summary.csv
+            scripts/pairs/gaps.csv
           retention-days: 30
