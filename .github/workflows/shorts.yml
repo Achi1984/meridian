@@ -1,0 +1,32 @@
+name: Shorts study
+on:
+  pull_request:
+    paths: ['scripts/shorts/**', '.github/workflows/shorts.yml']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          cd scripts/shorts
+          cat windows.jsonl.* > windows.jsonl
+          cat ranking.csv.* > ranking.csv
+          sha256sum -c inputs.sha256
+          python -m unittest discover -v
+          python study.py
+          sha256sum -c outputs.sha256
+          git diff --exit-code -- summary.csv effects.csv gaps.csv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shorts-study
+          path: |
+            scripts/shorts/ledger.csv
+            scripts/shorts/summary.csv
+            scripts/shorts/effects.csv
+            scripts/shorts/ranking.csv
+            scripts/shorts/gaps.csv
+          retention-days: 30
