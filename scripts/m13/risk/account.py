@@ -16,7 +16,7 @@ class Position:
     pnl: np.ndarray
     reason: str
 
-def simulate(signals,daily,rule,weighted,bp):
+def simulate(signals,daily,rule,weighted,bp,selector=None):
     fee=bp/10000
     guard=Guard()
     bytime=defaultdict(list)
@@ -39,6 +39,8 @@ def simulate(signals,daily,rule,weighted,bp):
         if halted:
             blocks['halted_entries']+=len(batch)
             continue
+        if selector is not None:
+            batch=selector(batch,blocks)
         opening=cash+sum(p.pnl[midnight-p.start] for p in live)
         for s in batch:
             if len(live)>=3:
@@ -114,4 +116,4 @@ def simulate(signals,daily,rule,weighted,bp):
         ex5=cash-1000-sum(max(0,v) for _,v in weeks.most_common(5)),max_open=max_open,
         max_margin=margin_max,day_halts=daily_halts,halted=halted,liquidations=liquidations,
         over_plan=sum(t['net']< -t['planned']-1e-8 for t in closed),
-        **{k:blocks[k] for k in ('depth','capacity','correlation','missing_corr','risk','halted_entries')}),closed
+        **{k:blocks[k] for k in (('missing','squeeze') if selector is not None else ())+('depth','capacity','correlation','missing_corr','risk','halted_entries')}),closed
