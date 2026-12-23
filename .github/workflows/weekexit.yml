@@ -1,0 +1,23 @@
+name: Weekly exits
+on:
+  pull_request:
+    paths: ['scripts/weekexit/**', '.github/workflows/weekexit.yml']
+permissions:
+  contents: read
+jobs:
+  collect:
+    strategy:
+      fail-fast: false
+      matrix:
+        i: [0,1,2,3]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: cd scripts/weekexit && python collect.py ${{ matrix.i }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: weekexit-${{ matrix.i }}
+          path: scripts/weekexit/weekexit*.gz
+          retention-days: 90
