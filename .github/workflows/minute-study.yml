@@ -1,0 +1,35 @@
+name: Minute study
+on:
+  pull_request:
+    paths: ['scripts/intraday/**', '.github/workflows/minute-study.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  reproduce:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Fetch frozen input
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17583472364/zip" > original.zip
+          unzip original.zip inputs.json
+      - name: Compare both tables
+        run: |
+          python -m unittest discover -s scripts/intraday -v
+          python scripts/intraday/report.py
+          diff -u scripts/intraday/lag.csv lag.csv
+          diff -u scripts/intraday/screen.csv screen.csv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: minute-results
+          path: '*.csv'
+          retention-days: 30
