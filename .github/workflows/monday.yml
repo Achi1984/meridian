@@ -1,0 +1,32 @@
+name: Monday hedge
+on:
+  pull_request:
+    paths: ['scripts/monday/**', '.github/workflows/monday.yml']
+permissions:
+  contents: read
+jobs:
+  collect:
+    strategy:
+      fail-fast: false
+      matrix:
+        i: [0,1,2,3]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: frozen
+          ref: cce866b485c3136133876a0d81c34758f3d38aa2
+          sparse-checkout: scripts/dailyhedge
+          persist-credentials: false
+      - run: |
+          cat frozen/scripts/dailyhedge/plan.csv.?? > scripts/monday/plan.csv
+          cd scripts/monday
+          python fetch.py ${{ matrix.i }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: monday-${{ matrix.i }}
+          path: scripts/monday/monday*.gz
+          retention-days: 90
