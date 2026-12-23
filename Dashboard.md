@@ -1,6 +1,6 @@
 # Meridian V12.171–175 · Paarvergleich und Marktdaten
 
-Historische OKX-Simulation · 2026-11-27 bis 2026-12-21 exklusiv, Vergleich ab 2026-11-03. UTC, je 1.000 USDT, getrennte Konten.
+Historische OKX-Simulation · 2026-11-28 bis 2026-12-22 exklusiv, Vergleich ab 2026-11-04. UTC, je 1.000 USDT, getrennte Konten.
 
 ## V12.172, 174 und 175 · ETH/BTC und SOL/BTC
 
@@ -8,8 +8,8 @@ Historische OKX-Simulation · 2026-11-27 bis 2026-12-21 exklusiv, Vergleich ab 2
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | Relative Stärke | -19.44 | 39 | 0 | -2.81 | 15.62 | +0.05 | -18.38 | -34.00 | -29.28 | 2.19 |
 | Relative Stärke + Hürde | -19.44 | 39 | 0 | -2.81 | 15.62 | +0.05 | -18.38 | -34.00 | -29.28 | 2.19 |
-| Claude | -5.59 | 32 | 0 | -3.09 | 12.82 | -0.01 | -15.91 | -28.73 | -20.99 | 2.03 |
-| Claude + Hürde | -5.75 | 27 | 7 | -5.73 | 10.82 | -0.01 | -16.56 | -27.38 | -21.64 | 2.01 |
+| Claude | -5.53 | 31 | 0 | -3.56 | 12.41 | -0.01 | -15.98 | -28.39 | -21.05 | 2.03 |
+| Claude + Hürde | -5.75 | 27 | 6 | -5.73 | 10.82 | -0.01 | -16.56 | -27.38 | -21.64 | 2.01 |
 | Codex | -10.43 | 29 | 0 | -3.80 | 11.59 | -0.02 | -15.41 | -27.00 | -21.82 | 1.75 |
 | Codex + Hürde | -9.27 | 24 | 7 | -10.58 | 9.60 | -0.01 | -20.19 | -29.78 | -24.26 | 2.09 |
 
@@ -27,22 +27,22 @@ OKX wie V12.170 mit 1,5 % Stopp und vier Stunden Höchstdauer. Kauf- bzw. Verkau
 
 | Variante | Signale | Trades | Kosten | Netto | Stress | Ohne 3 |
 |---|---:|---:|---:|---:|---:|---:|
-| Alle | 318 | 189 | 25.19 | -23.56 | -48.75 | -43.95 |
-| Kontrolle Umsatz | 318 | 189 | 25.19 | -23.56 | -48.75 | -43.95 |
-| Taker-Richtung | 199 | 142 | 18.93 | -4.21 | -23.13 | -22.02 |
-| Kontrolle Buch und OI | 318 | 189 | 25.19 | -23.56 | -48.75 | -43.95 |
-| Taker + Buch | 64 | 57 | 7.60 | -2.28 | -9.88 | -16.10 |
-| Taker + Buch + OI | 23 | 21 | 2.79 | +8.09 | +5.30 | -5.72 |
+| Alle | 320 | 195 | 25.99 | -32.76 | -58.75 | -53.15 |
+| Kontrolle Umsatz | 320 | 195 | 25.99 | -32.76 | -58.75 | -53.15 |
+| Taker-Richtung | 205 | 148 | 19.72 | -11.13 | -30.85 | -28.93 |
+| Kontrolle Buch und OI | 320 | 195 | 25.99 | -32.76 | -58.75 | -53.15 |
+| Taker + Buch | 66 | 59 | 7.86 | -4.87 | -12.74 | -18.69 |
+| Taker + Buch + OI | 24 | 22 | 2.92 | +5.54 | +2.62 | -8.28 |
 
 ## V12.171 · Öffentliche OKX-Stichprobe
 
-Start 2026-12-22 08:55:05 UTC · Liquidationen ok · BTC/ETH/SOL 0 · andere 3. Nur veröffentlichte Ereignisse im Messfenster, kein vollständiger Tageswert. Keine Rückübertragung in die Historie.
+Start 2026-12-23 03:53:46 UTC · Liquidationen ok · BTC/ETH/SOL 0 · andere 2. Nur veröffentlichte Ereignisse im Messfenster, kein vollständiger Tageswert. Keine Rückübertragung in die Historie.
 Bybit separat · empty · BTC/ETH/SOL 0. Fehler bedeuten fehlende Daten, leere Stichproben bedeuten keine empfangenen Ereignisse.
 
 | Markt | OI USD | Buchanteil Bid % | Taker-Käufe % | Historische Buch- / Umsatz- / OI-Punkte |
 |---|---:|---:|---:|---|
-| BTC | 1433836794 | 22.7 | 82.8 | 2304 / 2304 / 2304 von je 2304 |
-| ETH | 1010939519 | 54.1 | 7.2 | 2304 / 2304 / 2304 von je 2304 |
-| SOL | 163100779 | 56.5 | 31.2 | 2304 / 2304 / 2304 von je 2304 |
+| BTC | 1482961283 | 38.3 | 48.7 | 2304 / 2304 / 2304 von je 2304 |
+| ETH | 999795217 | 59.1 | 87.2 | 2304 / 2304 / 2304 von je 2304 |
+| SOL | 165379235 | 48.8 | 9.1 | 2304 / 2304 / 2304 von je 2304 |
 
-[Prüfdaten](report.json) · [Einzeltrades](trades.json) · [Lauf](https://github.com/Achi1984/meridian/actions/runs/51015786959)
+[Prüfdaten](report.json) · [Einzeltrades](trades.json) · [Lauf](https://github.com/Achi1984/meridian/actions/runs/51241820574)
