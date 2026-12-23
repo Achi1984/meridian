@@ -1,0 +1,41 @@
+name: Minute hedge
+on:
+  pull_request:
+    paths: ['scripts/path2318/**', '.github/workflows/path2318.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51401045542
+          pattern: path?
+          path: scripts/path2318
+          merge-multiple: true
+      - run: |
+          python -m pip install numpy==2.3.5
+          cd scripts/path2318
+          python prepare.py
+          sha256sum -c inputs.sha256
+          python -m unittest discover -v
+          python study.py
+          python audit.py
+          python attribution.py
+          python check.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: minute-replay
+          path: scripts/path2318/*.csv
+          retention-days: 90
