@@ -1,0 +1,17 @@
+name: M13 read-only instrument check
+on:
+  push:
+    branches: [research/m13-recheck]
+    paths: ['.github/workflows/m13-confirm.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/v12
+      - run: PYTHONPATH=scripts/v12 python confirm.py
