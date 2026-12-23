@@ -11,10 +11,12 @@
 |Bisherige Regel verlängert|14,78|69,73|4,00|59,16|12,05|−30,29|3,76|
 |Bisherige nur bei ETH-Stärke|24,40|33,32|3,47|28,06|−14,67|−6,45|−18,11|
 |Long|41,16|10,24|1,86|8,50|−14,33|−7,93|−15,62|
-|Short|33,91|37,61|5,22|28,48|−17,18|−28,48|−20,33|
+|Short|33,91|37,61|5,22|33,68|−17,18|−28,48|−20,33|
 |Beide Richtungen|76,46|48,23|5,22|42,47|−7,12|−6,66|−12,01|
 |Gegen ETH|23,72|62,79|2,62|51,08|12,19|−43,18|2,65|
 |Gegen BTC|−1,14|52,30|3,62|40,72|7,28|−61,09|−2,55|
+
+Laut [Gegenrechnung](https://github.com/Achi1984/meridian/issues/942#issuecomment-8001571325) wird der späte kombinierte Stress beim Weglassen eines einzelnen Termins in 15 von 52 Fällen bei der verlängerten Referenz und in 15 von 45 Fällen beim ETH-Paar null oder negativ.
 
 Die ETH-Paare reduzieren im späten Block den Drawdown, bleiben aber unter der verlängerten Referenz. Früh hängt ihr Ergebnis von wenigen Gewinntagen ab. In zwölf Stunden bringt dieselbe Paarregel +13,45 / +8,91 gegenüber +4,69 / +28,40. In [#2313](https://github.com/Achi1984/meridian/pull/2313) lagen die Referenzwerte bei +4,85 / +26,01 auf 29 / 51 Terminen mit anderen Abdeckungsanforderungen und Minutenbewertung. Hier 28 / 53 aktive Termine bei zwölf Stunden, 28 / 52 bei 96 Stunden. results.csv enthält sämtliche Varianten. passed vergleicht strikt gegen die jeweilige Referenz, die sich selbst nicht schlagen kann. Gefordert sind je Block 30 aktive Montage, positives und höheres Netto, DD höchstens wie Referenz, keine Liquidation, positiver Stress.
 
