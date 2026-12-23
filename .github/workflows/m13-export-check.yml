@@ -1,0 +1,34 @@
+name: M13 WLD isolated export check
+on:
+  push:
+    branches: [research/m13-audit]
+    paths: ['.github/workflows/m13-export-check.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 1f7304bb03aa54dd8a1cc793b8c17f6040fcc579
+          persist-credentials: false
+          sparse-checkout: scripts/research
+      - uses: actions/checkout@v4
+        with:
+          ref: paper-dashboard-data
+          persist-credentials: false
+          path: snapshot
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /wld-breakout-forward.json
+      - run: |
+          python3 -m unittest discover -s scripts/research -p 'test_wld_cubrik_source.py'
+          python3 scripts/research/wld_cubrik_source.py --forward snapshot/wld-breakout-forward.json --output sample.json
+          python3 - <<'PY'
+          import json
+          s=json.load(open('sample.json'))
+          assert s['throughExclusive']==json.load(open('snapshot/wld-breakout-forward.json'))['next_ms']
+          print(s['throughExclusiveUTC'],len(s['bars']),len(s['settlements']))
+          PY
