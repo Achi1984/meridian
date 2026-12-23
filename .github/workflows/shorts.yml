@@ -5,20 +5,15 @@ on:
 permissions:
   contents: read
 jobs:
-  archive:
-    strategy:
-      fail-fast: false
-      matrix:
-        i: [0,1,2,3,4,5,6,7]
+  metadata:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: cd scripts/shorts && python archive.py ${{ matrix.i }}
+      - run: cd scripts/shorts && python classify.py
       - uses: actions/upload-artifact@v4
         with:
-          name: symbols-${{ matrix.i }}
-          path: scripts/shorts/days*.csv
+          name: shorts-types
+          path: scripts/shorts/types.json
           retention-days: 30
