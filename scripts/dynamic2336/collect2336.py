@@ -37,8 +37,8 @@ def extract(row):
             eth=[v[0] for v in series('ETHUSDT',[1])]
             months=sorted({t[:7] for t in dates})
             def monthly(kind):
-                return {int(r[0]):r for m in months for r in fetch('ETHUSDT',m,kind)
-                        if start<=int(r[0])<=start+432000000}
+                return {int(r[0])//1000*1000:r for m in months for r in fetch('ETHUSDT',m,kind)
+                        if start<=int(r[0])//1000*1000<=start+432000000}
             marks=monthly('markPriceKlines')
             events=[[(t-start)//60000,int(r[1]),float(r[2]),float(marks[t][1])] for t,r in sorted(monthly('fundingRate').items())]
             assert [v[0] for v in events]==list(range(0,7201,480))
