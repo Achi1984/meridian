@@ -2,7 +2,7 @@
 
 **Alle 14 Datenstände geprüft. Keine Alarmschwelle erreicht.**
 
-Abruf 23.12. 01:51 CET · Wiener Zeit · Beträge in USDT
+Abruf 23.12. 02:00 CET · Wiener Zeit · Beträge in USDT
 
 | Konto | Status | Daten bis | Equity | Netto | Abschlüsse | Offen | DD | Max. DD | DD seit |
 |---|---|---|---:|---:|---:|---|---:|---:|---|
@@ -17,9 +17,9 @@ Abruf 23.12. 01:51 CET · Wiener Zeit · Beträge in USDT
 | [LTC 240 min · V12.74](https://github.com/Achi1984/meridian/blob/v12-ltc-240/state.json) | aktuell | 23.12. 01:45 CET | 992.92 | -7.08 | 1 | – | 0.76 % | 1.02 % | 21.12. 12:45 CET |
 | [ENA 480 min · V12.85](https://github.com/Achi1984/meridian/blob/v12-ena-480/state.json) | aktuell | 23.12. 01:45 CET | 956.23 | +0.00 | 0 | Long | 4.38 % | 4.38 % | 21.12. 13:15 CET |
 | [LTC 480 min · V12.86](https://github.com/Achi1984/meridian/blob/v12-ltc-480/state.json) | aktuell | 23.12. 01:45 CET | 982.64 | -17.36 | 1 | – | 1.78 % | 2.68 % | 21.12. 13:15 CET |
-| [ICP 480 min · V12.87](https://github.com/Achi1984/meridian/blob/v12-icp-480/state.json) | aktuell | 23.12. 01:30 CET | 973.79 | +0.00 | 0 | Long | 2.62 % | 2.62 % | 21.12. 13:15 CET |
-| [ETC 480 min · V12.87](https://github.com/Achi1984/meridian/blob/v12-etc-480/state.json) | aktuell | 23.12. 01:30 CET | 977.99 | +0.00 | 0 | Long | 2.20 % | 2.20 % | 21.12. 13:15 CET |
-| [ALGO 480 min · V12.91](https://github.com/Achi1984/meridian/blob/v12-algo-480/state.json) | aktuell | 23.12. 01:30 CET | 1064.60 | +36.97 | 1 | Long | 0.90 % | 1.85 % | 21.12. 13:30 CET |
+| [ICP 480 min · V12.87](https://github.com/Achi1984/meridian/blob/v12-icp-480/state.json) | aktuell | 23.12. 01:45 CET | 974.45 | +0.00 | 0 | Long | 2.55 % | 2.62 % | 21.12. 13:15 CET |
+| [ETC 480 min · V12.87](https://github.com/Achi1984/meridian/blob/v12-etc-480/state.json) | aktuell | 23.12. 01:45 CET | 979.77 | +0.00 | 0 | Long | 2.02 % | 2.20 % | 21.12. 13:15 CET |
+| [ALGO 480 min · V12.91](https://github.com/Achi1984/meridian/blob/v12-algo-480/state.json) | aktuell | 23.12. 01:45 CET | 1064.50 | +36.97 | 1 | Long | 0.91 % | 1.85 % | 21.12. 13:30 CET |
 
 Netto erfasst abgeschlossene Trades nach Kosten und Funding. Equity enthält auch offene Positionen. Daten älter als 60 Minuten sind als veraltet markiert.
 
