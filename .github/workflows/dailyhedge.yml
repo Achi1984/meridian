@@ -1,0 +1,28 @@
+name: Daily hedge
+on:
+  pull_request:
+    paths: ['scripts/dailyhedge/**', '.github/workflows/dailyhedge.yml']
+permissions:
+  contents: read
+jobs:
+  collect:
+    strategy:
+      fail-fast: false
+      matrix:
+        i: [0,1,2,3,4,5,6,7]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          cd scripts/dailyhedge
+          cat plan.csv.?? >plan.csv
+          sha256sum -c plan.sha256
+          python collect.py ${{ matrix.i }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: daily-${{ matrix.i }}
+          path: scripts/dailyhedge/legs*.gz
+          retention-days: 30
