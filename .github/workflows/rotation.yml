@@ -5,15 +5,28 @@ on:
 permissions:
   contents: read
 jobs:
-  recover:
+  replay:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: cd scripts/rotation && python recover.py
+      - run: |
+          cd scripts/rotation
+          cat part*.csv > daily.csv
+          sha256sum -c inputs.sha256
+          python -m unittest discover -v
+          python study.py
+          sha256sum -c outputs.sha256
+          git diff --exit-code -- summary.csv effects.csv gaps.csv compare.csv
       - uses: actions/upload-artifact@v4
         with:
-          name: rot-patches
-          path: scripts/rotation/patches.jsonl
+          name: rotation-study
+          path: |
+            scripts/rotation/ledger.csv
+            scripts/rotation/summary.csv
+            scripts/rotation/effects.csv
+            scripts/rotation/gaps.csv
+            scripts/rotation/compare.csv
           retention-days: 30
