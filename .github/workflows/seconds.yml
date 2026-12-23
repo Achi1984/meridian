@@ -1,0 +1,41 @@
+name: Release seconds
+on:
+  pull_request:
+    paths: ['scripts/seconds/**', '.github/workflows/seconds.yml']
+permissions:
+  contents: read
+jobs:
+  replay:
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          cd scripts/seconds
+          python -m unittest discover -v
+          sha256sum -c inputs.sha256
+          python report.py
+          sha256sum -c outputs.sha256
+          git diff --exit-code -- summary.csv
+      - name: Replay locked ledgers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd scripts/seconds
+          for pair in 777fe65c006e53d3bd337a7c31a9f9a74224387c:journal.csv a9aa5d884131e6f5eb3dde27c1590446a742d58d:trades.json; do
+            gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GITHUB_REPOSITORY/contents/${pair#*:}?ref=${pair%:*}" > "$RUNNER_TEMP/${pair#*:}"
+          done
+          gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GITHUB_REPOSITORY/contents/output/trades.json?ref=2713c5b42b2fefa8e2b6d566ac13fa475238b890" > "$RUNNER_TEMP/v12.json"
+          python filter.py "$RUNNER_TEMP"
+          git diff --exit-code -- filter.csv filter_v12.csv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-study
+          path: |
+            scripts/seconds/ledger.csv
+            scripts/seconds/filter.csv
+            scripts/seconds/filter_v12.csv
+            scripts/seconds/summary.csv
+          retention-days: 30
