@@ -1,0 +1,30 @@
+name: Flow study
+on:
+  pull_request:
+    paths: ['scripts/flow/**', '.github/workflows/flow.yml']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          cd scripts/flow
+          python -m unittest discover -v
+          sha256sum -c inputs.sha256
+          python report.py
+          sha256sum -c outputs.sha256
+          git diff --exit-code -- primary.csv summary.csv pairs.csv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flow-study
+          path: |
+            scripts/flow/ledger.csv
+            scripts/flow/summary.csv
+            scripts/flow/pairs.csv
+            scripts/flow/primary.csv
+          retention-days: 30
