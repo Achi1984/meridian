@@ -39,21 +39,31 @@ def extract(row):
             except Exception as e: data['errors'].append(str(e)[:100])
         return data
     try:
-        bars=[r for t in days[:5] for r in fetch(c,t)]
-        assert len(bars)==7200 and all(int(r[0])==start*1000+60000*i for i,r in enumerate(bars))
+        bars=[]
+        for t in days[:5]:
+            try: bars.extend(fetch(c,t))
+            except Exception as exc:
+                data['errors'].append(repr(exc)[:100])
+                break
+        assert all(int(r[0])==start*1000+60000*i for i,r in enumerate(bars))
         months=sorted({x[:7] for x in days})
         def monthly(k):
-            return {int(r[0])//1000:r for m in months for r in fetch(c,m,k)
-                    if start<=int(r[0])//1000<=start+432000}
+            out={}
+            for m in sorted(months):
+                try:
+                    out.update({int(r[0])//1000:r for r in fetch(c,m,k)
+                                if start<=int(r[0])//1000<=start+432000})
+                except Exception as exc: data['errors'].append(repr(exc)[:100])
+            return out
         rates=monthly('fundingRate')
         marks=monthly('markPriceKlines')
-        data['rates']=[[(t-start)//60,int(r[1]),float(r[2]),float(marks[t][1])] for t,r in sorted(rates.items())]
+        data['rates']=[[(t-start)//60,int(r[1]),float(r[2]),float(marks[t][1]) if t in marks else None] for t,r in sorted(rates.items())]
         data['bars']=[[float(r[k]) for k in (1,2,3,4)] for r in bars]
     except Exception as e: data['errors'].append(repr(e)[:100])
     return data
 
 if __name__=='__main__':
     i=int(sys.argv[1])
-    with open('jobs.csv') as f: jobs=[r for r in csv.reader(f) if r[2]=='60'][i::8]
-    with ThreadPoolExecutor(5) as pool,gzip.open(f'neighbor_oi{i}.gz','wt',compresslevel=3) as out:
+    with open('jobs.csv') as f: jobs=[r for r in csv.reader(f) if r[2]!='60' and r[0] in ('BNXUSDT','币安人生USDT','OPGUSDT','ANCUSDT')][i::8]
+    with ThreadPoolExecutor(5) as pool,gzip.open(f'neighbor_extra{i}.gz','wt',compresslevel=3) as out:
         for r in pool.map(extract,jobs): print(json.dumps(r,separators=(',',':')),file=out)
