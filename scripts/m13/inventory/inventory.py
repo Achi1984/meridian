@@ -1,6 +1,7 @@
 """Read-only inventory of segregated snapshots. Run in directory containing tmp/ inputs."""
 import csv, json, re, datetime as dt, pathlib
 from zoneinfo import ZoneInfo
+from quality import incomplete, listing_status
 root=pathlib.Path('tmp')
 def read(p):
     return json.loads((root/(p+'.json')).read_text(encoding='utf-8'))
@@ -30,8 +31,8 @@ for line in read('v12-reversal-board').splitlines():
         ddmap[p[0].split('/state.json')[0].split('/')[-1]]=(float(p[3]),float(p[8].split()[0]),p[2])
 act={r['branch']:r for r in w['activity']['rows']}
 for r in w['accounts']+w['legacy']:
-    if r['health']!='fresh' and r.get('initial_usdt') is None:
-        add('00 Unvollständig',r['branch'],'https://github.com/Achi1984/meridian/blob/v12-winners140/report.json',w['as_of_ms'],note='Keine auswertbaren Kontodaten',state=r['health'])
+    if incomplete(r):
+        add('00 Unvollständig',r['branch'],'https://github.com/Achi1984/meridian/blob/v12-winners140/report.json',capital=r.get('initial_usdt'),note='Keine auswertbaren Kontodaten',state=r.get('health') or 'unvollständig')
         continue
     b=r['branch']; a=act.get(b,{})
     note=a.get('detail','')
@@ -87,7 +88,8 @@ p='meridian-forward';x=read(p)
 for n,r in x['variants'].items():
     add('11 Trend-Beobachtung',n,p,x['asOf'],x['forwardStart'],note='Veraltete Kerzen '+str(sum(c['barStatus']=='stale' for c in r['coins'].values()))+'/'+str(len(r['coins']))+' · kein Portfolioergebnis',currency='%')
 p='meridian-forward-listing';x=read(p);r=x['summary']
-add('12 Listing Vorwärtstest',x['id'],p,x['asOf'],x['start'],ret=r['realizedPctAccount']+r['openPctAccount'],closed=r['closed'],opened=r['open'],note='Listings '+str(r['listings']),currency='%')
+status,details=listing_status(r)
+add('12 Listing Vorwärtstest',x['id'],p,x['asOf'],x['start'],ret=r['realizedPctAccount']+r['openPctAccount'],closed=r['closed'],opened=r['open'],note=details,state=status,currency='%')
 p='okx-demo-d2';x=read(p);add('13 Demo OKX',x['id'],p,x['asOf'],eq=float(x['equityUsd']),opened=len(x['positions']),currency='USD',note='Kontowert, kein Agentenergebnis')
 p='btc-regime-hybrid';x=read(p)
 for n,r in x['forward']['accounts'].items():
