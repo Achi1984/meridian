@@ -1,0 +1,45 @@
+name: Daily hedge
+on:
+  pull_request:
+    paths: ['scripts/dailyhedge/**', '.github/workflows/dailyhedge.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy==2.3.5
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 51366966348
+          github-token: ${{ github.token }}
+          pattern: daily-*
+          merge-multiple: true
+          path: scripts/dailyhedge
+      - run: |
+          cd scripts/dailyhedge
+          cat plan.csv.?? >plan.csv
+          sha256sum -c plan.sha256
+          sha256sum -c legs.sha256
+          python -m unittest discover -v
+          python study.py
+          python diagnose.py
+          python check.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: daily-replay
+          path: |
+            scripts/dailyhedge/ledger.csv
+            scripts/dailyhedge/flags.csv
+            scripts/dailyhedge/results.csv
+            scripts/dailyhedge/legs?.gz
+          retention-days: 90
