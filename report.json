@@ -2,7 +2,7 @@
   "version": "V12.150",
   "cutoff": 1797883200000,
   "launch": 1797886800000,
-  "end": 1798020000000,
+  "end": 1798023600000,
   "universe": [
     "BTC",
     "ETH",
@@ -12004,7 +12004,7 @@
         "signals": 2,
         "entries": 2,
         "wins": 0,
-        "last_threshold_pct": 1.6665151531760176,
+        "last_threshold_pct": 1.6720179898114949,
         "recent": [
           {
             "at": 1797908400000,
@@ -12306,7 +12306,7 @@
         "signals": 2,
         "entries": 1,
         "wins": 0,
-        "last_threshold_pct": 1.7315258946995415,
+        "last_threshold_pct": 1.7036856067934,
         "recent": [
           {
             "at": 1797978600000,
@@ -12324,13 +12324,13 @@
         "position": null
       },
       "LTC/0.5": {
-        "net": -57.58929724365325,
-        "stress": -64.39365821570706,
-        "fees": 6.804360972053816,
+        "net": -61.85049369807674,
+        "stress": -68.65186974316359,
+        "fees": 6.801376045086842,
         "funding": -0.09675116331437017,
         "closed": 4,
         "open": 1,
-        "dd": 5.806477591073811,
+        "dd": 6.1850493698076825,
         "realized": -58.064775910738156,
         "signals": 8,
         "entries": 5,
@@ -12395,13 +12395,13 @@
         }
       },
       "LTC/1": {
-        "net": -64.12487752428444,
-        "stress": -69.53771789363432,
-        "fees": 5.412840369349884,
+        "net": -68.35652275285919,
+        "stress": -73.76639889559044,
+        "fees": 5.409876142731249,
         "funding": -0.09608019789214382,
         "closed": 3,
         "open": 1,
-        "dd": 6.459705876595667,
+        "dd": 6.83565227528592,
         "realized": -64.59705876595666,
         "signals": 4,
         "entries": 4,
@@ -12535,7 +12535,7 @@
         "signals": 3,
         "entries": 3,
         "wins": 0,
-        "last_threshold_pct": 1.6773003993244926,
+        "last_threshold_pct": 1.6938263570460643,
         "recent": [
           {
             "at": 1797908400000,
@@ -13049,8 +13049,8 @@
     "short_slippage": 0.0,
     "total_costs": 2.8510231354291204
   },
-  "observed": 1798020916690,
-  "archive_sha256": "759b789a3cf17fbb0c98376d72d45ba0e8a5958e9477ed19a86f633985e31513",
+  "observed": 1798024413342,
+  "archive_sha256": "655f9e3a3ff8112c792a6865634e897f129186698cbfaf6c7b26d68642a02842",
   "selection_id": "d89284b594999ed86e6060953c76231fd9fe61e19fb0d07929db8a9dfd1ef73a",
   "repair": {
     "status": "reconciled",
@@ -13252,8 +13252,8 @@
       "Short": [],
       "Long": []
     },
-    "source_blob_sha": "dd626b12a1441a5a268f846e9436ad6a6e8ab9d2",
-    "asof": 1798020572527,
+    "source_blob_sha": "821284bafc4b9c1ddc962347fea7aef3fee5e10e",
+    "asof": 1798024167160,
     "retry_queue": []
   }
 }
