@@ -7,27 +7,24 @@ permissions:
 jobs:
   replay:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      actions: read
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          cd scripts/flow
-          for id in 17628574563 17628363576 17628358657 17628018375; do
-            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > raw.zip
-            unzip raw.zip 'data*.json'
-          done
       - run: |
           cd scripts/flow
-          python liquid.py
+          python -m unittest discover -v
+          sha256sum -c inputs.sha256
+          python report.py
+          sha256sum -c outputs.sha256
+          git diff --exit-code -- primary.csv summary.csv pairs.csv
       - uses: actions/upload-artifact@v4
         with:
-          name: liquid
-          path: scripts/flow/liquid.json
+          name: flow-study
+          path: |
+            scripts/flow/ledger.csv
+            scripts/flow/summary.csv
+            scripts/flow/pairs.csv
+            scripts/flow/primary.csv
           retention-days: 30
