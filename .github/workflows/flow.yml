@@ -5,22 +5,29 @@ on:
 permissions:
   contents: read
 jobs:
-  archive:
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [0,1,2,3]
-    timeout-minutes: 30
+  replay:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd scripts/flow
+          for id in 17628574563 17628363576 17628358657 17628018375; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > raw.zip
+            unzip raw.zip 'data*.json'
+          done
       - run: |
           cd scripts/flow
-          python collect.py ${{ matrix.part }}
+          python liquid.py
       - uses: actions/upload-artifact@v4
         with:
-          name: flow-${{ matrix.part }}
-          path: scripts/flow/data*.json
+          name: liquid
+          path: scripts/flow/liquid.json
           retention-days: 30
