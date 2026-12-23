@@ -1,0 +1,39 @@
+name: Top hundred
+on:
+  pull_request:
+    paths: ['scripts/edge/**', '.github/workflows/edge.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51413021718
+          pattern: quarter?
+          path: scripts/edge
+          merge-multiple: true
+      - run: |
+          cd scripts/edge
+          sha256sum -c inputs.sha256
+          python -m unittest discover -v
+          python funding.py > funding.json
+          python rotation.py
+          python study.py
+          python check.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: edge-replay
+          path: |
+            scripts/edge/*.csv
+            scripts/edge/funding.json
+          retention-days: 90
