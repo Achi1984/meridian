@@ -145,6 +145,13 @@ def leg(data,t,c,s,h):
         elif k-last>=8:
             raise Gap('funding gap '+c)
         path.append(mark(p))
+    # Audit coverage only. No rate after the exit is charged or used by signals.
+    following = {**history, **data.get((end-end%24+24,c),{}).get('rates',{})}
+    next_hour = min((k for k in following if k>end),default=None)
+    if next_hour is not None:
+        implied = next_hour-following[next_hour][0]
+        if last<implied<=end:
+            raise Gap('unclear final funding '+c)
     path.append(mark(exit_price))
     return path
 

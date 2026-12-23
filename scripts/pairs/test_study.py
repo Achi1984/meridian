@@ -69,6 +69,14 @@ class TestPairs(unittest.TestCase):
         with self.assertRaises(Gap):
             leg(self.data,0,'BTC',1,6)
 
+    def test_interval_change_after_exit(self):
+        self.data[24,'SOL']['rates']={24:(4,-.02),28:(2,.01)}
+        self.data[0,'SOL']['rates'][20]=(4,-.02)
+        with self.assertRaisesRegex(Gap,'unclear final funding'):
+            leg(self.data,0,'SOL',1,6)
+        self.data[24,'SOL']['rates'][28]=(4,.01)
+        self.assertAlmostEqual(leg(self.data,0,'SOL',1,6)[-1][2],-.02)
+
     def test_same_hour_close(self):
         self.data[24,'ETH']['rates'][44]=(4,.01)
         self.data[24,'ETH']['enter']=110
