@@ -19,6 +19,10 @@ Volatilitätsstopp ohne Tiefengewichtung bei neuem Start bis Ende 2023 +45,42 un
 
 Ergebniszerlegung nach dem Test, keine weitere Handelsregel. Beim Volatilitätsstopp sind 107 Signale durch volle Plätze und 58 durch Korrelation ausgeschlossen. Die alte Einzelrechnung für alle 549 Einstiege ergab +237,02 USDT bei je 100 USDT. Die tatsächlich ausgewählten 384 Einstiege zu ebenfalls je 100 USDT ergeben +67,62. Erst mit den tatsächlich zulässigen Größen verbleiben +22,92. Die 100-USDT-Gegenrechnungen sind keine freigegebenen Kontoverläufe. 53 Verluste überschritten den geplanten Betrag einschließlich modellierter Ausführungskosten. Schlechtester Trade BLURUSDT am 27.06.2023 mit −8,32 bei geplant 5,45. Funding und Kurssprünge sind durch das Einstiegsbudget nicht gedeckelt.
 
+### Verlustüberschreitungen und Gewinnwochen
+
+Nachträgliche Diagnose mit `python attribution.py` aus den archivierten Zeilen für den Volatilitätsstopp ohne Tiefengewichtung bei 10 Basispunkten je Seite. Die 53 Überschreitungen summieren sich auf 13,32 USDT über dem jeweiligen Plan. Bei 43 wäre das Budget auch ohne Funding überschritten worden. Bei BLUR fiel kein Funding an. Die fünf besten Einstiegswochen trugen zusammen 120,38 USDT bei. Ohne sie verbleiben −97,45 USDT bereits bei einfachen Kosten. Das belegt eine hohe Konzentration in dieser Stichprobe. Eine Aussage zur statistischen Signifikanz gegenüber anderen Trendfolgern erfordert einen separaten Vergleich auf identischen Daten.
+
 ## Modell und Grenzen
 
 - M13.06 und 07. 549 vollständig belegte Tag-60-Einstiege aus #2339, 120 Stunden ab 00 UTC. Gleichzeitige Einstiege alphabetisch. Vor neuen Positionen werden fällige Ausstiege abgerechnet. Minütliche Bewertung einschließlich Ausstiegsreserve. Tageswechsel nach Abrechnung des Mitternachtskurses. Ab 3 % Tagesverlust wird bis zum nächsten UTC-Tag gesperrt. Ab 5 bzw. 10 % Rückgang vom Höchststand sinkt das Einzelrisiko auf die Hälfte bzw. ein Viertel. Ab 15 % Glattstellung und dauerhafter Stopp.
