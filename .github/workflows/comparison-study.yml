@@ -1,0 +1,31 @@
+name: Portfolio and transmission
+on:
+  pull_request:
+    paths: ['scripts/comparison/**', '.github/workflows/comparison-study.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  reproduce:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch frozen inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17572037400/zip" > original.zip
+      - name: Reproduce
+        run: |
+          python3 -m unittest discover -s scripts/comparison -v
+          python3 scripts/comparison/compare.py original.zip
+          python3 scripts/comparison/transmission.py original.zip
+          diff -u scripts/comparison/portfolios.csv portfolios.csv
+          diff -u scripts/comparison/factors.csv factors.csv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: comparison-ledgers
+          path: '*.csv'
+          retention-days: 30
