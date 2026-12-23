@@ -1,6 +1,6 @@
 # V12.115 · Young Short · fixed · Paper
 
-2026-12-23 23:30 UTC · observing · 480 Minuten · keine Echtgeldaufträge
+2026-12-23 23:45 UTC · observing · 480 Minuten · keine Echtgeldaufträge
 
 Start 1.000 USDT · Equity 1000.00 · Netto +0.00 · maximaler Rückgang 0.00 %
 
