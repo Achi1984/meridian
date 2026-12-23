@@ -14,9 +14,9 @@ def fetch(c,d,kind='klines'):
             url='https://data.binance.vision/data/futures/um/'+urllib.parse.quote(name)
             with urllib.request.urlopen(url,timeout=18) as res:
                 z=zipfile.ZipFile(io.BytesIO(res.read()))
-            rows=csv.reader(z.read(z.namelist()[0]).decode('utf-8-sig').splitlines())
-            if kind=='metrics': return [(r['create_time'],r['sum_open_interest']) for r in csv.DictReader(rows)]
-            return [r for r in rows if r and r[0].isdigit()]
+            lines=z.read(z.namelist()[0]).decode('utf-8-sig').splitlines()
+            if kind=='metrics': return [(r['create_time'],r['sum_open_interest']) for r in csv.DictReader(lines)]
+            return [r for r in csv.reader(lines) if r and r[0].isdigit()]
         except Exception as exc:
             if getattr(exc,'code',0)==404 or attempt==3: raise
             time.sleep(2**attempt)
@@ -54,6 +54,6 @@ def extract(row):
 
 if __name__=='__main__':
     i=int(sys.argv[1])
-    with open('jobs.csv') as f: jobs=list(csv.reader(f))[i::8]
-    with ThreadPoolExecutor(5) as pool,gzip.open(f'neighbor{i}.gz','wt',compresslevel=3) as out:
+    with open('jobs.csv') as f: jobs=[r for r in csv.reader(f) if r[2]=='60'][i::8]
+    with ThreadPoolExecutor(5) as pool,gzip.open(f'neighbor_oi{i}.gz','wt',compresslevel=3) as out:
         for r in pool.map(extract,jobs): print(json.dumps(r,separators=(',',':')),file=out)
