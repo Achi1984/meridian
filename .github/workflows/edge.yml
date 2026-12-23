@@ -1,0 +1,38 @@
+name: Top hundred
+on:
+  pull_request:
+    paths: ['scripts/edge/**', '.github/workflows/edge.yml']
+permissions:
+  contents: read
+jobs:
+  collect:
+    strategy:
+      fail-fast: false
+      matrix:
+        i: [0,1,2,3,4,5,6,7]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          cd scripts/edge
+          python collect.py ${{ matrix.i }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: quarter${{ matrix.i }}
+          path: scripts/edge/quarter*.gz
+          retention-days: 90
+  cases:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          cd scripts/edge
+          python cases.py > cases.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cases
+          path: scripts/edge/cases.json
