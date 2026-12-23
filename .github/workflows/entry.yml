@@ -1,0 +1,22 @@
+name: Entry study
+on:
+  pull_request:
+    paths: ['scripts/entry/**', '.github/workflows/entry.yml']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: cd scripts/entry && python collect.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: entry-data
+          path: |
+            scripts/entry/external.jsonl
+            scripts/entry/chart*.json
+          retention-days: 30
