@@ -1,0 +1,24 @@
+name: Historical listing inputs 2336
+on:
+  push:
+    branches: [research/dynamic2336]
+    paths: ['scripts/dynamic2336/collect2336.py', '.github/workflows/collect2336.yml']
+permissions:
+  contents: read
+jobs:
+  archive:
+    strategy:
+      matrix:
+        i: [0,1,2,3,4,5,6,7]
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: cd scripts/dynamic2336 && python3 collect2336.py ${{ matrix.i }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: raw-${{ matrix.i }}
+          path: scripts/dynamic2336/raw*.gz
+          retention-days: 30
