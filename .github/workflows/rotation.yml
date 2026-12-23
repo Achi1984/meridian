@@ -5,20 +5,15 @@ on:
 permissions:
   contents: read
 jobs:
-  collect:
-    strategy:
-      fail-fast: false
-      matrix:
-        asset: [context, BTCDOMUSDT, BTCUSDT, ETHUSDT, SOLUSDT, XRPUSDT]
+  recover:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: cd scripts/rotation && python collect.py ${{ matrix.asset }}
+      - run: cd scripts/rotation && python recover.py
       - uses: actions/upload-artifact@v4
         with:
-          name: rot-${{ matrix.asset }}
-          path: scripts/rotation/${{ matrix.asset }}.json
+          name: rot-patches
+          path: scripts/rotation/patches.jsonl
           retention-days: 30
