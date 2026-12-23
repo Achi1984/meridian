@@ -1,0 +1,37 @@
+name: Rotation pressure
+on:
+  pull_request:
+    paths: ['scripts/pressure/**', '.github/workflows/pressure.yml']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy==2.3.5
+      - run: |
+          cd scripts/pressure
+          cat signals.csv.?? >signals.csv
+          cat context.csv.?? >context.csv
+          for i in 0 1 2 3; do cat raw$i.?? | base64 -d >pressure$i.gz; done
+          sha256sum -c inputs.sha256
+          python -m unittest discover -v
+          python study.py
+          python diagnose.py
+          python check.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pressure-replay
+          path: |
+            scripts/pressure/ledger.csv
+            scripts/pressure/results.csv
+            scripts/pressure/features.csv
+          retention-days: 90
