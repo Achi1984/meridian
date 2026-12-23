@@ -1,6 +1,6 @@
 {
   "startedAt": 1797012120369,
-  "asOf": 1798045670773,
+  "asOf": 1798045957403,
   "paperOnly": true,
   "initialCashUSDT": "1000",
   "slotsPerArm": 5,
@@ -37,7 +37,7 @@
     "usdtb",
     "usual-usd"
   ],
-  "eligibleEvents": 514,
+  "eligibleEvents": 516,
   "arms": {
     "baseline": {
       "cashUSDT": "562.55730649073724",
@@ -45,42 +45,42 @@
       "marks": {
         "ASTER-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1798045669253,
-          "ageMs": 1520,
+          "quoteAt": 1798045956153,
+          "ageMs": 1250,
           "reason": null,
           "netUSDT": "98.3488066032"
         },
         "ENA-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1798045669709,
-          "ageMs": 1064,
+          "quoteAt": 1798045956559,
+          "ageMs": 844,
           "reason": null,
-          "netUSDT": "100.5747864218"
+          "netUSDT": "100.541996533"
         },
         "ONDO-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1798045670152,
-          "ageMs": 621,
+          "quoteAt": 1798045956902,
+          "ageMs": 501,
           "reason": null,
-          "netUSDT": "99.4107404792"
+          "netUSDT": "99.47389851"
         },
         "WLD-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1798045670609,
-          "ageMs": 164,
+          "quoteAt": 1798045957259,
+          "ageMs": 144,
           "reason": null,
-          "netUSDT": "102.3701754478"
+          "netUSDT": "101.6591273938"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "0.705347452",
-      "liquidationEquityUSDT": "963.26181544273724",
+      "unrealizedUSDT": "0.02466754",
+      "liquidationEquityUSDT": "962.58113553073724",
       "closed": 50,
       "open": 4,
-      "netUSDT": "-36.73818455726276",
+      "netUSDT": "-37.41886446926276",
       "bestAsset": "lighter",
-      "netExBestAssetUSDT": "-47.52141419106276",
+      "netExBestAssetUSDT": "-48.20209410306276",
       "observedMaxDrawdownUSDT": "69.6311653351986",
       "missingValuations": 2
     },
@@ -90,42 +90,42 @@
       "marks": {
         "ASTER-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1798045669253,
-          "ageMs": 1520,
+          "quoteAt": 1798045956153,
+          "ageMs": 1250,
           "reason": null,
           "netUSDT": "98.3488066032"
         },
         "ENA-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1798045669709,
-          "ageMs": 1064,
+          "quoteAt": 1798045956559,
+          "ageMs": 844,
           "reason": null,
-          "netUSDT": "100.5747864218"
+          "netUSDT": "100.541996533"
         },
         "ONDO-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1798045670152,
-          "ageMs": 621,
+          "quoteAt": 1798045956902,
+          "ageMs": 501,
           "reason": null,
-          "netUSDT": "99.4107404792"
+          "netUSDT": "99.47389851"
         },
         "WLD-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1798045670609,
-          "ageMs": 164,
+          "quoteAt": 1798045957259,
+          "ageMs": 144,
           "reason": null,
-          "netUSDT": "102.3701754478"
+          "netUSDT": "101.6591273938"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "0.705347452",
-      "liquidationEquityUSDT": "955.95814232370234",
+      "unrealizedUSDT": "0.02466754",
+      "liquidationEquityUSDT": "955.27746241170234",
       "closed": 50,
       "open": 4,
-      "netUSDT": "-44.04185767629766",
+      "netUSDT": "-44.72253758829766",
       "bestAsset": "lighter",
-      "netExBestAssetUSDT": "-52.68064045709766",
+      "netExBestAssetUSDT": "-53.36132036909766",
       "observedMaxDrawdownUSDT": "72.56336408431286",
       "missingValuations": 3
     }
@@ -427,5 +427,5 @@
       "already_held": 2
     }
   },
-  "sourceRevision": "a2e8a94843cabad90df3acfdd163e83796d5b9a8"
+  "sourceRevision": "b7c5fbb22b096e2e7f62de6c347970b89daa0485"
 }
