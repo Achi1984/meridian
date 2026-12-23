@@ -5,19 +5,30 @@ on:
 permissions:
   contents: read
 jobs:
-  collect:
-    strategy:
-      fail-fast: false
-      matrix:
-        i: [0,1,2,3]
+  replay:
     runs-on: ubuntu-latest
+    env:
+      OPENBLAS_NUM_THREADS: '1'
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: cd scripts/weekexit && python collect.py ${{ matrix.i }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy==2.3.5
+      - run: |
+          cd scripts/weekexit
+          for i in 0 1 2 3; do cat raw$i.?? | base64 -d >weekexit$i.gz; done
+          sha256sum -c inputs.sha256
+          python -m unittest discover -v
+          python study.py
+          python check.py
       - uses: actions/upload-artifact@v4
         with:
-          name: weekexit-${{ matrix.i }}
-          path: scripts/weekexit/weekexit*.gz
+          name: weekexit-replay
+          path: |
+            scripts/weekexit/ledger.csv
+            scripts/weekexit/results.csv
+            scripts/weekexit/profile.csv
           retention-days: 90
