@@ -7,14 +7,24 @@ permissions:
 jobs:
   replay:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: cd scripts/exits && python collect.py
+      - run: |
+          cd scripts/exits
+          python -m unittest discover -v
+          cat window*.jsonl > bars.jsonl
+          sha256sum -c inputs.sha256
+          python report.py
+          sha256sum -c outputs.sha256
+          git diff --exit-code -- paths.csv summary.csv
       - uses: actions/upload-artifact@v4
         with:
-          name: exit-bars
-          path: scripts/exits/bars.jsonl
+          name: exits-study
+          path: |
+            scripts/exits/ledger.csv
+            scripts/exits/summary.csv
+            scripts/exits/paths.csv
           retention-days: 30
