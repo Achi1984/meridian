@@ -1,0 +1,24 @@
+name: Shorts study
+on:
+  pull_request:
+    paths: ['scripts/shorts/**', '.github/workflows/shorts.yml']
+permissions:
+  contents: read
+jobs:
+  archive:
+    strategy:
+      fail-fast: false
+      matrix:
+        i: [0,1,2,3,4,5,6,7]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: cd scripts/shorts && python archive.py ${{ matrix.i }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: symbols-${{ matrix.i }}
+          path: scripts/shorts/days*.csv
+          retention-days: 30
