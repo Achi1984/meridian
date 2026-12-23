@@ -1,0 +1,37 @@
+name: Weekend study
+on:
+  pull_request:
+    paths: ['scripts/weekend/**', '.github/workflows/weekend-study.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  reproduce:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Fetch frozen inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17586465869/zip" > opening.zip
+          unzip opening.zip opening.json
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17587074024/zip" > source.zip
+          unzip source.zip source.json
+      - run: |
+          python -m unittest discover -s scripts/weekend -v
+          python scripts/weekend/panels.py
+          python scripts/weekend/beta.py
+          python scripts/weekend/audit.py
+          for name in summary coverage alignment timing; do diff -u scripts/weekend/$name.csv $name.csv; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: weekend-results
+          path: '*.csv'
+          retention-days: 30
