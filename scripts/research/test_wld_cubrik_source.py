@@ -60,3 +60,34 @@ class CubrikSource(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ArchiveTransport(unittest.TestCase):
+    def test_long_archive(self):
+        import tempfile
+        from pathlib import Path
+        from wld_cubrik_source import archive, pages, publish, reassemble
+        end = START + 1200 * STEP
+        rates = {START: (-.00003, .23)}
+        state, rows = forward(end), bars(end)
+        data = archive(state, rows, rates)
+        parts = list(pages(data))
+        self.assertGreater(len(parts), 1)
+        self.assertTrue(all(len(p) <= MAX_CHARS for p in parts))
+        self.assertEqual(reassemble(parts), data)
+        self.assertEqual(len(data["bars"]), 1200 + CHANNEL)
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / 'source.json'
+            publish(path, state, rows, rates)
+            self.assertEqual(json.loads(path.read_text()), data)
+        for bad in ([], parts[1:], parts[::-1], parts + [parts[-1]], [*parts[:-1], parts[-1]+'!']):
+            with self.assertRaises(ValueError):
+                reassemble(bad)
+
+    def test_gap_in_archive(self):
+        from wld_cubrik_source import archive
+        end = START + 1200 * STEP
+        rows = bars(end)
+        del rows[400]
+        with self.assertRaises(ValueError):
+            archive(forward(end), rows, {})
