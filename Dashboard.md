@@ -42,11 +42,11 @@ Ab 1 % Schlussgewinn gilt frühestens ab der nächsten Kerze der höhere Wert au
 
 ## V12.153 · Short-Portfolio
 
-Start 21.12.2026 21:00 UTC · Daten bis 23.12.2026 15:00 UTC · 1.000 USDT, drei gleiche Startanteile.
+Start 21.12.2026 21:00 UTC · Daten bis 23.12.2026 16:00 UTC · 1.000 USDT, drei gleiche Startanteile.
 
 Compound riskiert 0,5 % des jeweiligen Kontostands, der Vergleich einen festen Betrag von 5/3 USDT je Markt. Beide rechnen mit je 5 bp Gebühr und 3 bp Slippage pro Seite, einschließlich Ausstiegsreserve. Positives Funding ist eine Gutschrift. Stress verdoppelt Gebühren und Slippage bei gleicher Menge.
 
-### Vorwärtslauf · 21.12.2026 21:00 UTC bis 23.12.2026 15:00 UTC
+### Vorwärtslauf · 21.12.2026 21:00 UTC bis 23.12.2026 16:00 UTC
 
 | Markt | Modell | Zu | Offen | Netto | Stress | Kosten | Funding |
 |---|---|---:|---:|---:|---:|---:|---:|
