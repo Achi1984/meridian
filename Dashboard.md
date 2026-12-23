@@ -1,21 +1,21 @@
 # Meridian · Volumen und Open Interest
 
-Papierstart 2026-12-22 06:06:13 UTC · Stand 2026-12-23 20:19:52 UTC · Lauf 154.
+Papierstart 2026-12-22 06:06:13 UTC · Stand 2026-12-23 20:35:33 UTC · Lauf 155.
 
 | Konto | Start | Wert | Netto | Realisiert | Stress | Kosten | Funding | Offen | Zu |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | V12.176 Paper | 1000 | 998.62 | -1.38 | -1.38 | -1.64 | 0.27 | -0.02 | 0 | 2 |
-| V12.180 Schattenvergleich | 1000 | 1000.50 | +0.50 | +0.57 | -0.44 | 0.94 | -0.01 | 1 | 6 |
+| V12.180 Schattenvergleich | 1000 | 1000.45 | +0.45 | +0.57 | -0.49 | 0.94 | -0.01 | 1 | 6 |
 
 Getrennte Ergebnisse in USDT. Keine Addition. Offene Positionen enthalten eine Ausstiegsreserve. Bei Datenfehlern gilt der letzte bestätigte Stand.
 
 | Markt | Letzte Kerzengrenze | Volumen | Signale | Gesperrt | Verpasst | Kaskade |
 |---|---|---|---:|---:|---:|---|
-| BTC | 2026-12-23 20:15:00 UTC | Kein Signal | 9 | 9 | 11 | Kein Signal |
-| ETH | 2026-12-23 20:15:00 UTC | Kein Signal | 10 | 9 | 11 | Offen |
-| SOL | 2026-12-23 20:15:00 UTC | Kein Signal | 3 | 2 | 10 | Kein Signal |
+| BTC | 2026-12-23 20:30:00 UTC | Kein Signal | 9 | 9 | 11 | Kein Signal |
+| ETH | 2026-12-23 20:30:00 UTC | Kein Signal | 10 | 9 | 11 | Offen |
+| SOL | 2026-12-23 20:30:00 UTC | Kein Signal | 3 | 2 | 10 | Kein Signal |
 
-Liquidationsstichproben · OKX empty · Bybit empty. Jeweils etwa 50 Sekunden je Lauf. Ausfälle zählen nicht als Nullmessung.
+Liquidationsstichproben · OKX ok · Bybit ok. Jeweils etwa 50 Sekunden je Lauf. Ausfälle zählen nicht als Nullmessung.
 
 OKX USDT-Swaps zu je einem Drittel, je Einstieg maximal 25 % des Startanteils. 6-Stunden-Ausbruch und mindestens doppeltes Medianvolumen der vorigen 24 Stunden. Aktueller OKX-Takeranteil mindestens 55 % in Signalrichtung, Mehrheit auf derselben Buchseite (20 Ebenen), steigendes OI in Kontrakten gegenüber der letzten Messung (Abstand 5–25 Minuten). Die historische V12.173 nutzte dagegen Binance-Archivdaten. Kein Einstieg nach mehr als zehn Minuten Verspätung.
 
@@ -25,4 +25,4 @@ Die Stoppkosten sind Modellwerte. Größere Slippage ist möglich. Bei fehlenden
 
 Einstieg zum beobachteten Geld- oder Briefkurs, 5 bp Gebühr und 3 bp Slippage je Seite, realisierte Fundingraten zum Kerzenbeginn, Stress mit doppelten Handelskosten. Stopp 1,5 % mit ungünstigem Eröffnungssprung, Ausstieg zum Ende der 16. Viertelstunde. Die angebrochene Einstiegsminute kann den Stopp konservativ bis zu 60 Sekunden zu früh auslösen.
 
-[Konten und Journal](state.json) · [GitHub-Lauf](https://github.com/Achi1984/meridian/actions/runs/51429040235)
+[Konten und Journal](state.json) · [GitHub-Lauf](https://github.com/Achi1984/meridian/actions/runs/51432046973)
