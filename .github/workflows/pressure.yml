@@ -1,0 +1,27 @@
+name: Rotation pressure
+on:
+  pull_request:
+    paths: ['scripts/pressure/**', '.github/workflows/pressure.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  collect:
+    strategy:
+      fail-fast: false
+      matrix:
+        i: [0,1,2,3]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          cd scripts/pressure
+          cat signals.csv.?? > signals.csv
+          python pull.py ${{ matrix.i }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pressure-${{ matrix.i }}
+          path: scripts/pressure/pressure*.gz
+          retention-days: 90
