@@ -1,0 +1,26 @@
+name: Flow study
+on:
+  pull_request:
+    paths: ['scripts/flow/**', '.github/workflows/flow.yml']
+permissions:
+  contents: read
+jobs:
+  archive:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0,1,2,3]
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          cd scripts/flow
+          python collect.py ${{ matrix.part }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flow-${{ matrix.part }}
+          path: scripts/flow/data*.json
+          retention-days: 30
