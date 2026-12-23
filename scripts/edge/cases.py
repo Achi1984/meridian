@@ -53,7 +53,7 @@ def funding(sym,t):
 
 def oi(sym,t):
     data=fetch('rubik/stat/contracts/open-interest-history',sym,period='5m',
-               begin=t-6*BAR,end=t-BAR,limit=50)
+               begin=t-6*BAR,end=t,limit=50)
     series={int(r[0]):float(r[1]) for r in data}
     return dict(oi1h=series[t-BAR]/series[t-5*BAR]-1)
 
