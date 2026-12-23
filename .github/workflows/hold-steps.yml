@@ -1,0 +1,28 @@
+name: Historical step comparison
+on:
+  pull_request:
+    paths: ['scripts/hold_steps/**', '.github/workflows/hold-steps.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s scripts/hold_steps -v
+      - name: Reproduce fixed historical input
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17572037400/zip" > original.zip
+          python3 scripts/hold_steps/steps.py original.zip
+          diff -u scripts/hold_steps/comparison.csv comparison.csv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: step-comparison
+          path: steps.json
+          retention-days: 30
