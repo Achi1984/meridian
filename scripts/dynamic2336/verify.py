@@ -6,7 +6,7 @@ import sys
 a=pd.read_csv('ledger.csv')
 source=Path(sys.argv[1])
 b=pd.concat([pd.read_csv(source/f'cases{i}.csv') for i in range(2)])
-b=b[b.error.isna()].copy()
+b=b[b.error.isna()].reset_index(drop=True)
 b['fixed']=100*(1-b[['o','n']].assign(bound=b.x*1.1).max(axis=1)/b.x)+b.earned
 b.fixed-=.1*(1+b[['o','n']].assign(bound=b.x*1.1).max(axis=1)/b.x)
 b.loc[b.m.isna(),'fixed']=b.short
