@@ -1,19 +1,19 @@
 # Meridian · Volumen und Open Interest
 
-Papierstart 2026-12-22 06:06:13 UTC · Stand 2026-12-23 03:49:36 UTC · Lauf 88.
+Papierstart 2026-12-22 06:06:13 UTC · Stand 2026-12-23 04:09:18 UTC · Lauf 89.
 
 | Konto | Start | Wert | Netto | Realisiert | Stress | Kosten | Funding | Offen | Zu |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | V12.176 Paper | 1000 | 998.62 | -1.38 | -1.38 | -1.64 | 0.27 | -0.02 | 0 | 2 |
-| V12.180 Schattenvergleich | 1000 | 997.22 | -2.78 | -2.57 | -3.32 | 0.53 | +0.01 | 1 | 3 |
+| V12.180 Schattenvergleich | 1000 | 997.25 | -2.75 | -2.57 | -3.28 | 0.53 | +0.01 | 1 | 3 |
 
 Getrennte Ergebnisse in USDT. Keine Addition. Offene Positionen enthalten eine Ausstiegsreserve. Bei Datenfehlern gilt der letzte bestätigte Stand.
 
 | Markt | Letzte Kerzengrenze | Volumen | Signale | Gesperrt | Verpasst | Kaskade |
 |---|---|---|---:|---:|---:|---|
-| BTC | 2026-12-23 03:45:00 UTC | Kein Signal | 7 | 7 | 6 | Kein Signal |
-| ETH | 2026-12-23 03:45:00 UTC | Kein Signal | 7 | 6 | 6 | Offen |
-| SOL | 2026-12-23 03:45:00 UTC | Kein Signal | 2 | 1 | 5 | Kein Signal |
+| BTC | 2026-12-23 04:00:00 UTC | Kein Signal | 7 | 7 | 6 | Kein Signal |
+| ETH | 2026-12-23 04:00:00 UTC | Kein Signal | 7 | 6 | 6 | Offen |
+| SOL | 2026-12-23 04:00:00 UTC | Kein Signal | 2 | 1 | 5 | Kein Signal |
 
 Liquidationsstichproben · OKX empty · Bybit empty. Jeweils etwa 50 Sekunden je Lauf. Ausfälle zählen nicht als Nullmessung.
 
@@ -25,4 +25,4 @@ Die Stoppkosten sind Modellwerte. Größere Slippage ist möglich. Bei fehlenden
 
 Einstieg zum beobachteten Geld- oder Briefkurs, 5 bp Gebühr und 3 bp Slippage je Seite, realisierte Fundingraten zum Kerzenbeginn, Stress mit doppelten Handelskosten. Stopp 1,5 % mit ungünstigem Eröffnungssprung, Ausstieg zum Ende der 16. Viertelstunde. Die angebrochene Einstiegsminute kann den Stopp konservativ bis zu 60 Sekunden zu früh auslösen.
 
-[Konten und Journal](state.json) · [GitHub-Lauf](https://github.com/Achi1984/meridian/actions/runs/51241000460)
+[Konten und Journal](state.json) · [GitHub-Lauf](https://github.com/Achi1984/meridian/actions/runs/51244073532)
