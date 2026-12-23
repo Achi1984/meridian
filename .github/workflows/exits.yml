@@ -1,0 +1,20 @@
+name: Exit study
+on:
+  pull_request:
+    paths: ['scripts/exits/**', '.github/workflows/exits.yml']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: cd scripts/exits && python collect.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: exit-bars
+          path: scripts/exits/bars.jsonl
+          retention-days: 30
