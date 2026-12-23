@@ -79,3 +79,11 @@ class Tests(unittest.TestCase):
                 order = sorted((float(x['change']),x['symbol']) for x in rows)
                 self.assertEqual((order[0][1],order[-1][1]),(p['weak'],p['strong']))
         self.assertFalse(by_day)
+
+    def test_funding_transition(self):
+        for last in (1,3):
+            self.w[2] = [(i,1,.001) for i in range(last+1)]+[(4,4,.002),(8,4,.003)]
+            self.assertAlmostEqual(leg(self.w,-1,8)[-1][-1],-(last*.001+.005))
+        self.w[2] = [(0,1,.001),(8,4,.001)]
+        with self.assertRaises(Gap):
+            leg(self.w,-1,8)

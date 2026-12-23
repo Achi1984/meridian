@@ -58,7 +58,8 @@ def leg(w,side,h):
             raise Gap('mark')
         if k in events:
             interval,rate = events[k]
-            if k-last!=interval:
+            switch = events[last][0]!=interval and 0<k-last<interval and k%interval==0
+            if k-last!=interval and not switch:
                 raise Gap('irregular funding')
             paid += side*rate*m/q[0]
             last = k
@@ -137,6 +138,9 @@ def main():
             assert c not in windows[day] and len(w[0])==len(w[1])==169
             windows[day][c] = w
     assert len(plan)==len(windows)==260
+    with open('holes.csv') as f:
+        from collections import Counter
+        uncertain = Counter(x['day'] for x in csv.DictReader(f) if x['possible_top30']=='True')
     ledger,gaps,summary,effects = [],[],[],[]
     for r in plan:
         day = r['day']
@@ -147,6 +151,8 @@ def main():
             info = dict(day=day,block=r['block'],sample=sample,regime=phase(float(r['btc30'])),
                         weak=r['weak'],strong=r['strong'])
             try:
+                if uncertain[day]>1:
+                    raise Gap('mass archive gap')
                 h,results = simulate(r,ws,sample=='standalone')
             except Gap as exc:
                 gaps.append(dict(**info,reason=str(exc)))

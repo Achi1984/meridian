@@ -3,9 +3,11 @@ day,block,sample,regime,weak,strong,reason
 2021-12-08,early,matched,bear,TLMUSDT,LUNAUSDT,funding start
 2021-12-08,early,standalone,bear,TLMUSDT,LUNAUSDT,funding start
 2022-01-19,early,matched,sideways,LRCUSDT,DUSKUSDT,insufficient beta data
-2022-03-02,early,matched,bull,EGLDUSDT,API3USDT,insufficient beta data
+2022-03-02,early,matched,bull,EGLDUSDT,API3USDT,mass archive gap
+2022-03-02,early,standalone,bull,EGLDUSDT,API3USDT,mass archive gap
 2022-03-23,early,matched,sideways,LUNAUSDT,GMTUSDT,insufficient beta data
-2022-04-06,early,matched,bull,APEUSDT,ALPHAUSDT,insufficient beta data
+2022-04-06,early,matched,bull,APEUSDT,ALPHAUSDT,mass archive gap
+2022-04-06,early,standalone,bull,APEUSDT,ALPHAUSDT,mass archive gap
 2022-06-01,early,matched,bear,GALUSDT,BELUSDT,insufficient beta data
 2022-06-15,early,matched,bear,OPUSDT,UNFIUSDT,insufficient beta data
 2022-08-31,early,matched,bear,TRBUSDT,BLZUSDT,nonpositive beta
@@ -79,7 +81,6 @@ day,block,sample,regime,weak,strong,reason
 2025-06-30,late,matched,sideways,TRUMPUSDT,MYXUSDT,insufficient beta data
 2025-07-07,late,matched,sideways,MYXUSDT,HUSDT,insufficient beta data
 2025-07-14,late,matched,bull,HUSDT,HYPERUSDT,insufficient beta data
-2025-07-14,late,standalone,bull,HUSDT,HYPERUSDT,irregular funding
 2025-07-21,late,matched,bull,PUMPUSDT,CROSSUSDT,insufficient beta data
 2025-07-28,late,matched,bull,PUMPUSDT,SPKUSDT,insufficient beta data
 2025-08-11,late,matched,sideways,BNBUSDT,MYXUSDT,nonpositive beta
@@ -88,8 +89,6 @@ day,block,sample,regime,weak,strong,reason
 2025-09-08,late,matched,sideways,TAUSDT,MUSDT,nonpositive beta
 2025-09-15,late,matched,sideways,LINEAUSDT,MYXUSDT,insufficient beta data
 2025-09-22,late,matched,sideways,HIFIUSDT,AVNTUSDT,insufficient beta data
-2025-09-29,late,matched,sideways,IPUSDT,ALPINEUSDT,irregular funding
-2025-09-29,late,standalone,sideways,IPUSDT,ALPINEUSDT,irregular funding
 2025-10-06,late,matched,bull,ALPINEUSDT,AIAUSDT,insufficient beta data
 2025-10-13,late,matched,sideways,AIAUSDT,COAIUSDT,insufficient beta data
 2025-10-20,late,matched,sideways,ZECUSDT,BASUSDT,nonpositive beta
@@ -99,13 +98,10 @@ day,block,sample,regime,weak,strong,reason
 2025-11-24,late,matched,bear,DASHUSDT,BEATUSDT,insufficient beta data
 2025-12-08,late,matched,bear,TRADOORUSDT,1000LUNCUSDT,nonpositive beta
 2025-12-15,late,matched,sideways,STABLEUSDT,FOLKSUSDT,nonpositive beta
-2025-12-29,late,matched,sideways,LIGHTUSDT,SQDUSDT,irregular funding
-2025-12-29,late,standalone,sideways,LIGHTUSDT,SQDUSDT,irregular funding
 2026-01-05,late,matched,sideways,TAKEUSDT,RIVERUSDT,nonpositive beta
 2026-01-19,late,matched,bull,PIPPINUSDT,AXSUSDT,nonpositive beta
 2026-01-26,late,matched,sideways,ENAUSDT,RIVERUSDT,nonpositive beta
 2026-02-02,late,matched,bear,RIVERUSDT,BULLAUSDT,nonpositive beta
-2026-02-02,late,standalone,bear,RIVERUSDT,BULLAUSDT,irregular funding
 2026-02-09,late,matched,bear,BULLAUSDT,ARCUSDT,nonpositive beta
 2026-03-02,late,matched,bear,ARCUSDT,POWERUSDT,nonpositive beta
 2026-03-09,late,matched,sideways,POWERUSDT,SIGNUSDT,nonpositive beta
@@ -125,7 +121,6 @@ day,block,sample,regime,weak,strong,reason
 2026-07-20,late,matched,sideways,LABUSDT,AKEUSDT,nonpositive beta
 2026-07-27,late,matched,sideways,DEXEUSDT,BANKUSDT,nonpositive beta
 2026-08-03,late,matched,sideways,BANKUSDT,1000RATSUSDT,nonpositive beta
-2026-08-03,late,standalone,sideways,BANKUSDT,1000RATSUSDT,irregular funding
 2026-08-17,late,matched,sideways,BEATUSDT,AKEUSDT,nonpositive beta
 2026-08-31,late,matched,bull,TUTUSDT,BTRUSDT,nonpositive beta
 2026-09-07,late,matched,bull,BTRUSDT,BULLAUSDT,nonpositive beta
@@ -134,8 +129,6 @@ day,block,sample,regime,weak,strong,reason
 2026-10-12,late,matched,sideways,UNIUSDT,RLCUSDT,nonpositive beta
 2026-10-19,late,matched,sideways,STRKUSDT,AGTUSDT,nonpositive beta
 2026-10-26,late,matched,sideways,QUSDT,JCTUSDT,nonpositive beta
-2026-11-02,late,matched,sideways,QUSDT,AINUSDT,irregular funding
-2026-11-02,late,standalone,sideways,QUSDT,AINUSDT,irregular funding
 2026-11-09,late,matched,sideways,UAIUSDT,IDOLUSDT,nonpositive beta
 2026-11-16,late,matched,bear,IDOLUSDT,AKEUSDT,nonpositive beta
 2026-11-23,late,matched,bear,AKEUSDT,EVAAUSDT,nonpositive beta
