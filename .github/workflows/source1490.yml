@@ -1,0 +1,25 @@
+name: Historical listing inputs 1490
+on:
+  push:
+    branches: [research/m14-source90]
+    paths: ['scripts/m1490/fetch90.py', '.github/workflows/source1490.yml']
+permissions:
+  contents: read
+jobs:
+  archive:
+    strategy:
+      matrix:
+        i: [0,1,2,3,4,5,6,7]
+    runs-on: ubuntu-hourst
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/m1490
+      - run: cd scripts/m1490 && python3 fetch90.py ${{ matrix.i }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hour-${{ matrix.i }}
+          path: scripts/m1490/hour*.jsonl
+          retention-days: 2
