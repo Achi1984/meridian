@@ -1,6 +1,6 @@
 # V12.128 · Long im Bullenmarkt · Paper
 
-23.12.2026 00:32 UTC · observing · erster Termin 22.12.2026 um 00 Uhr UTC
+24.12.2026 00:32 UTC · observing · erster Termin 22.12.2026 um 00 Uhr UTC
 
 | Start | Equity | Netto | Doppelte Handelskosten | Max. Rückgang |
 |---:|---:|---:|---:|---:|
@@ -10,7 +10,7 @@ Kosten gebucht 0.00 USDT · Funding gezahlt +0.00 USDT · Netto inklusive Aussti
 
 Offen 0 · abgeschlossen 0 · Pausen 0 · verpasste Einstiegsfenster 0
 
-Letzter Kontotag 2026-12-23 · Signalphase bear aus Tagesdaten bis 2026-12-21 · 42 Altcoins
+Letzter Kontotag 2026-12-24 · Signalphase bear aus Tagesdaten bis 2026-12-22 · 42 Altcoins
 
 OKX-Simulation am UTC-Tagesanfang. Signale einen Tag verzögert. 5 % je Position bis 50 USDT, maximal drei Positionen. 14 Tage Haltedauer, früherer Ausstieg bei 3 % Tagesverlust oder 15 % Rückgang vom Hoch. Prüfung einmal täglich.
 
