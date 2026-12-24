@@ -1,6 +1,6 @@
 {
   "startedAt": 1797012120369,
-  "asOf": 1798141169986,
+  "asOf": 1798141412134,
   "paperOnly": true,
   "initialCashUSDT": "1000",
   "slotsPerArm": 5,
@@ -45,21 +45,21 @@
       "marks": {
         "STRK-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1798141169851,
-          "ageMs": 135,
+          "quoteAt": 1798141412001,
+          "ageMs": 133,
           "reason": null,
-          "netUSDT": "99.492405533776"
+          "netUSDT": "99.523260675824"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "-0.507593418224",
-      "liquidationEquityUSDT": "972.01793139163524",
+      "unrealizedUSDT": "-0.476738276176",
+      "liquidationEquityUSDT": "972.04878653368324",
       "closed": 60,
       "open": 1,
-      "netUSDT": "-27.98206860836476",
+      "netUSDT": "-27.95121346631676",
       "bestAsset": "ethena",
-      "netExBestAssetUSDT": "-40.47744248756476",
+      "netExBestAssetUSDT": "-40.44658734551676",
       "observedMaxDrawdownUSDT": "69.6311653351986",
       "missingValuations": 2
     },
@@ -69,21 +69,21 @@
       "marks": {
         "STRK-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1798141169851,
-          "ageMs": 135,
+          "quoteAt": 1798141412001,
+          "ageMs": 133,
           "reason": null,
-          "netUSDT": "99.492405533776"
+          "netUSDT": "99.523260675824"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "-0.507593418224",
-      "liquidationEquityUSDT": "964.71425827260034",
+      "unrealizedUSDT": "-0.476738276176",
+      "liquidationEquityUSDT": "964.74511341464834",
       "closed": 60,
       "open": 1,
-      "netUSDT": "-35.28574172739966",
+      "netUSDT": "-35.25488658535166",
       "bestAsset": "ethena",
-      "netExBestAssetUSDT": "-44.82446897319966",
+      "netExBestAssetUSDT": "-44.79361383115166",
       "observedMaxDrawdownUSDT": "72.56336408431286",
       "missingValuations": 3
     }
@@ -385,5 +385,5 @@
       "already_held": 2
     }
   },
-  "sourceRevision": "a17fce5b0a398fa3ee9225723aa15f92ca9e0149"
+  "sourceRevision": "7bdbb2d5233d876cdebf484d39d0c61672c727e9"
 }
