@@ -32,7 +32,7 @@ def collect(r):
                         if kind=='candlesticks': assert (ts-t)%60000==0
                         if kind=='candlesticks':
                             assert i not in out['bars'] and a[9]=='1'
-                            out['bars'][i]=[float(a[k]) for k in (1,2,4,5,7)]
+                            out['bars'][i]=[float(a[k]) for k in (1,2,4,5)] + [None if a[7] in ('None','') else float(a[7])]
                         else:
                             assert i not in out['rates']
                             out['rates'][i]=float(a[1])
