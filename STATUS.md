@@ -18,6 +18,8 @@ Maßgeblich sind immer die [offenen PRs](https://github.com/Achi1984/meridian/pu
 
 - **Vorschlag, nicht entschieden:** Reversal-Konten und V12.176 pausieren, Daten behalten. Jahrestests negativ (V12.151, V12.156, V12.177).
 
+- Größenwächter (#2364, Claude) ist gebaut, aber **noch nicht aktiv**. Der Einbau in den täglichen Soll-Ist-Wächter wartet auf Christophs Freigabe.
+
 ## Entschieden
 
 - M13.01 (#2250, #2340) am 22.12. freigegeben, am 23.12. als Anweisung für künftige Aurum-Demoeinstiege gespeichert und zurückgelesen. Höchstens 40.000 USD nominal und 40 % des Kontostands, kleinere Grenzen haben Vorrang. Frühere Größenabweichung separat bewerten. Kein technischer Broker-Limitnachweis, erste tatsächliche Anwendung noch offen.
@@ -39,6 +41,5 @@ cubrik-Agents, geplante Aufgaben, Northflank. Neueste zuerst, höchstens zehn Ei
 | Datum | Wer | Was |
 |---|---|---|
 | 23.12.2026 | Codex | Nur Aurum-Demo-Größenregel für neue Einstiege korrigiert, Bestand und Verwaltung unverändert. |
-| 24.12.2026 | Claude | Soll-Ist-Wächter prüft täglich 05:07 zusätzlich Aurum- und D2-Größen, nur lesend. #2358 |
 | 22.12.2026 | Automatik | MT umgeschichtet: SOL-Short eröffnet, SPY von Short auf Long |
 | 17.12.2026 | Claude | Full Risk pausiert, Aurum 0,6 % gestartet, MT gestartet, D3 pausiert |
