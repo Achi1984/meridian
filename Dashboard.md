@@ -1,6 +1,6 @@
 # Meridian · Strategievergleich
 
-**Daten bis 23.12.2026 23:00 UTC** · Nur Paper · USDT · Stundenabschluss exklusiv
+**Daten bis 24.12.2026 00:00 UTC** · Nur Paper · USDT · Stundenabschluss exklusiv
 
 ## V12.150 · Eigenständiges Kombi-Portfolio
 
@@ -59,14 +59,14 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 | ENA/1.5 | 2 | 0 | -67,45 | -70,10 | 2.65 | +0,10 | 8.27 |
 | ENA/2 | 2 | 0 | -67,45 | -70,10 | 2.65 | +0,10 | 8.27 |
 | ENA/adaptive | 2 | 0 | -67,45 | -70,10 | 2.65 | +0,10 | 8.27 |
+| LTC/0.5 | 6 | 0 | -76,03 | -84,12 | 8.09 | -0,10 | 8.32 |
 | LTC/1 | 4 | 0 | -76,37 | -81,78 | 5.40 | -0,10 | 7.64 |
-| LTC/0.5 | 5 | 1 | -82,36 | -90,45 | 8.09 | -0,10 | 8.32 |
 
 **Mittelwert je Konto** · gleich gewichtet über die verfügbaren Märkte.
 
 | Schwelle | Märkte | Zu gesamt | Ø Netto | Ø Stress |
 |---|---:|---:|---:|---:|
-| 0.5 | 5 | 16 | -18,44 | -23,11 |
+| 0.5 | 5 | 17 | -17,17 | -21,84 |
 | 1 | 5 | 14 | -20,44 | -24,29 |
 | 1.5 | 5 | 9 | -16,69 | -19,18 |
 | 2 | 5 | 8 | -20,02 | -22,23 |
