@@ -1,0 +1,22 @@
+name: Futures diagnostics 2450
+on:
+  push:
+    branches: [research/m14-source80]
+    paths: ['scripts/m1480/**', '.github/workflows/source1480.yml']
+permissions:
+  contents: read
+jobs:
+  sample:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/m1480
+      - run: cd scripts/m1480 && python3 first80.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: age
+          path: scripts/m1480/first.csv
+          retention-days: 1
