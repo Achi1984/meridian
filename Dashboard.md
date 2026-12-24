@@ -2,7 +2,7 @@
 
 **8.04 / 100** · Tagesdaten bis 2026-12-23 UTC · 42 auswertbare Altcoins
 
-Abruf 24.12.2026 01:26 UTC · Nach 30 Stunden als veraltet behandeln.
+Abruf 24.12.2026 13:24 UTC · Nach 30 Stunden als veraltet behandeln.
 
 | Messwert | Wert |
 |---|---:|
@@ -14,7 +14,7 @@ Abruf 24.12.2026 01:26 UTC · Nach 30 Stunden als veraltet behandeln.
 | ETH/BTC in 30 Tagen | 16.16 % |
 | Stärker als BTC in 90 Tagen | 52.38 % |
 | Relative Marktphase im Meridian-Korb | Gemischt |
-| BTC-Dominanz gesamt · CoinGecko · 24.12. 01:24 UTC | 53.76 % |
+| BTC-Dominanz gesamt · CoinGecko · 24.12. 13:16 UTC | 54.17 % |
 | [BTC-Anteil Top 100](https://coinmarketcap.com/historical/20261129/) vor Monatsbeginn | 59.31 % |
 | Veränderung zum Vormonat | -1.40 Pp. |
 | [Fear & Greed](https://alternative.me/crypto/fear-and-greed-index/) heute | 13.00 |
