@@ -28,9 +28,8 @@ def cohort():
     for bp in (10, 20):
         with (HERE.parent/'ok70'/f'Binance_both_{bp}.csv').open() as f:
             keys.update((r['coin'], r['day']) for r in csv.DictReader(f))
-    with (HERE.parent/'events2329.csv').open() as f:
-        allowed = {(r['coin'],r['day']) for r in csv.DictReader(f)
-                   if r['age']=='7' and r['phase']=='flat'}
+    with (HERE.parent/'seven/jobs.csv').open() as f:
+        allowed = {(c,d) for c,d,_ in csv.reader(f)}
     if not keys or not keys <= allowed:
         raise ValueError('unexpected instruments')
     return sorted(keys)
