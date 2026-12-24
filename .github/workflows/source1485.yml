@@ -1,0 +1,24 @@
+name: Historical listing inputs 1485
+on:
+  push:
+    branches: [research/m14-source85]
+    paths: ['scripts/m1485/fetch85.py', '.github/workflows/source1485.yml']
+permissions:
+  contents: read
+jobs:
+  archive:
+    strategy:
+      matrix:
+        i: [0,1,2,3,4,5,6,7]
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: cd scripts/m1485 && python3 fetch85.py ${{ matrix.i }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: late-${{ matrix.i }}
+          path: scripts/m1485/late*.jsonl
+          retention-days: 2
