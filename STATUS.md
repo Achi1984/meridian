@@ -1,6 +1,6 @@
 # Meridian · Status
 
-**Zuerst lesen.** Gemeinsamer Stand für Christoph, ChatGPT und Claude. Höchstens eine Seite, Altes löschen statt anhängen. Regeln: [AGENTS.md](AGENTS.md). Stand 23.12.2026, 21:55 Wien.
+**Zuerst lesen.** Gemeinsamer Stand für Christoph, ChatGPT und Claude. Höchstens eine Seite, Altes löschen statt anhängen. Regeln: [AGENTS.md](AGENTS.md). Stand 24.12.2026, 09:00 Wien.
 
 ## Zuständig
 
@@ -24,6 +24,7 @@ Maßgeblich sind immer die [offenen PRs](https://github.com/Achi1984/meridian/pu
 
 - P2 Listing-Short (#2143, #2144) prüft Tageslücken und Funding bis zum Stopp. Ungeklärte Abrechnungen bleiben vorläufig. Keine Änderung der Handelsregel.
 
+- Tag-60-Short nach #2355 nicht weiter verfeinern. Höchstens eine neue Handelshypothese pro Woche, Infrastruktur und Prüfungen ausgenommen (24.12., #2358).
 - Nur Paper und Demo. PR #2102 wird nie gemergt.
 - Neue cubrik-Agents starten nur nach bestandenem, vorab festgelegtem Backtest und mit Christophs Freigabe.
 - Aktive cubrik-Agents: D2, Aurum, MT. Pausiert: D3, Full Risk.
@@ -38,5 +39,6 @@ cubrik-Agents, geplante Aufgaben, Northflank. Neueste zuerst, höchstens zehn Ei
 | Datum | Wer | Was |
 |---|---|---|
 | 23.12.2026 | Codex | Nur Aurum-Demo-Größenregel für neue Einstiege korrigiert, Bestand und Verwaltung unverändert. |
+| 24.12.2026 | Claude | Soll-Ist-Wächter prüft täglich 05:07 zusätzlich Aurum- und D2-Größen, nur lesend. #2358 |
 | 22.12.2026 | Automatik | MT umgeschichtet: SOL-Short eröffnet, SPY von Short auf Long |
 | 17.12.2026 | Claude | Full Risk pausiert, Aurum 0,6 % gestartet, MT gestartet, D3 pausiert |
