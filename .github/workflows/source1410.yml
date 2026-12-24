@@ -1,0 +1,42 @@
+name: Spot diagnostics 2408
+on:
+  push:
+    branches: [research/m14-source10]
+    paths: ['scripts/m1410/**', '.github/workflows/source1410.yml']
+permissions:
+  contents: read
+jobs:
+  sample:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/m1410
+      - run: cd scripts/m1410 && python3 -m unittest test_collect && python3 collect.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: books
+          path: scripts/m1410/books.json
+          if-no-files-found: error
+          retention-days: 1
+      - name: Read existing paper snapshots
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          test "$(date +%Y)" -lt 2027
+          mkdir snapshots
+          for ref in algo-{120,240,480,paper} ena-{240,480} maker108 icp-{120,240,480,paper} etc-{240,480} ltc-{240,480}; do
+            git -c "http.extraheader=Authorization: Basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" fetch -q --depth=1 --no-tags origin "refs/heads/v12-$ref"
+            mkdir "snapshots/$ref"
+            git rev-parse FETCH_HEAD > "snapshots/$ref/revision"
+            git archive FETCH_HEAD state.json events | tar -xf - -C "snapshots/$ref"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: snapshots
+          path: snapshots
+          retention-days: 1
+          if-no-files-found: error
