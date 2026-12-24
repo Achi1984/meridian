@@ -1,8 +1,8 @@
 """M14.33 random exclusion diagnostics, plan #2423. No bot dependencies.
 
 Each control drops the same number of *signals*, not necessarily executions.
-Exits and funding post before entries. The cached net already includes both
-fees and funding. Quantiles interpolate linearly over sorted simulated nets.
+Exits post before entries. As in Replay.step, signed funding accrues in
+position collateral and enters free cash only at exit via the cached net. Quantiles interpolate linearly over sorted simulated nets.
 """
 import csv
 from collections import defaultdict
@@ -33,19 +33,13 @@ def prepare(rows):
             raise ValueError('scope, order or invalid trade')
         ids.add(row['id'])
         previous = (t, coin)
-        paid = 0.
-        flows = []
         stamps = set()
         for stamp, funding in row['funding']:
             if not t < stamp <= end or not isfinite(funding) or stamp in stamps:
                 raise ValueError('funding')
             stamps.add(stamp)
-            # Exit-time funding is already in net. No temporary debit needed.
-            if stamp < end:
-                flows.append((stamp, -funding))
-                paid += funding
-        prepared.append((t, coin, frozenset(row['blocks']) | {coin}, flows,
-                         end, COST + row['net'] + paid))
+        prepared.append((t, coin, frozenset(row['blocks']) | {coin},
+                         end, COST + row['net']))
     return prepared
 
 
@@ -53,13 +47,12 @@ def replay(prepared, removed):
     cash = 4000.
     opened, queue = set(), []
     count = 0
-    for i, (t, coin, blocks, flows, end, credit) in enumerate(prepared):
+    for i, (t, coin, blocks, end, credit) in enumerate(prepared):
         if i in removed:
             continue
         while queue and queue[0][0] <= t:
             _, closing, amount = heappop(queue)
-            if closing:
-                opened.remove(closing)
+            opened.remove(closing)
             cash += amount
         if len(opened) >= 4 or cash <= 1e-8 or not opened.isdisjoint(blocks):
             continue
@@ -67,8 +60,6 @@ def replay(prepared, removed):
         cash -= COST*scale
         count += 1
         opened.add(coin)
-        for stamp, movement in flows:
-            heappush(queue, (stamp, '', scale*movement))
         heappush(queue, (end, coin, credit*scale))
     return cash + sum(value for _, _, value in queue) - 4000., count
 

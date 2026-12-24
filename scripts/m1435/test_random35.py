@@ -20,12 +20,23 @@ class RandomTest(unittest.TestCase):
                         trade('A',START+14400)])
         self.assertAlmostEqual(replay(rows,set())[0],2.)
 
-    def test_funding_clipping(self):
-        rows = prepare([trade('A',funding=[[START+900,5]]),trade('B'),trade('C'),
-                        trade('D',START+900,net=100.), trade('E',START+900)])
+    def test_open_funding_does_not_change_free_cash(self):
+        for funding in (5., -5., 0.):
+            with self.subTest(funding=funding):
+                rows = prepare([trade('A',funding=[[START+900,funding]]),
+                                trade('B'),trade('C'),trade('D',START+900,net=100.),
+                                trade('E',START+900)])
+                net,n = replay(rows,set())
+                self.assertEqual(n,4)
+                self.assertAlmostEqual(net,3+100*(4000-3*COST)/COST)
+
+    def test_exit_net_includes_funding_once(self):
+        rows = prepare([trade('A',funding=[[START+900,5]],net=-5),
+                        trade('B',START+900),trade('C',START+900),
+                        trade('D',START+14400),trade('E',START+14400,net=100.)])
         net,n = replay(rows,set())
-        self.assertEqual(n,4)
-        self.assertAlmostEqual(net,3+100*(4000-3*COST-5)/COST)
+        self.assertEqual(n,5)
+        self.assertAlmostEqual(net,-5+3+100*(4000-5-3*COST)/COST)
 
     def test_strata(self):
         rows=[trade('A',conflict=True),trade('B'),trade('A',START+86400),
