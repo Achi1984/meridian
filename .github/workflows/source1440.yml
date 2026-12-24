@@ -1,0 +1,23 @@
+name: Futures diagnostics 2426
+on:
+  push:
+    branches: [research/m14-source40]
+    paths: ['scripts/m1440/**', '.github/workflows/source1440.yml']
+permissions:
+  contents: read
+jobs:
+  sample:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/m1440
+      - run: cd scripts/m1440 && python3 archive.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: raw
+          path: scripts/m1440/raw
+          retention-days: 1
