@@ -40,7 +40,7 @@ class EngineTest(unittest.TestCase):
         self.assertEqual(len(z), 4)
 
     def test_ledgers(self):
-        for n in ('1570', '1571', '1573', '1576A', '1576B', '1577', '1578'):
+        for n in ('70', '71', '73', '76A', '76B', '77', '78'):
             z = pd.read_csv(f'ledger_{n}.csv')
             self.assertLess(z.day.max(), '2026-11-26'); self.assertLessEqual(z.slots.max(), 4)
             np.testing.assert_allclose(z.net, z.price + z.credit - z.fees, atol=3e-8)
