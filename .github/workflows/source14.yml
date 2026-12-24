@@ -7,6 +7,9 @@ permissions:
   contents: read
 jobs:
   archive:
+    strategy:
+      matrix:
+        shard: [0,1,2,3,4,5,6,7]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -16,9 +19,10 @@ jobs:
           sparse-checkout: |
             scripts/m14
             scripts/m13/ok100
-      - run: cd scripts/m14 && python3 book14.py
+            scripts/m13/ok75
+      - run: cd scripts/m14 && python3 archive14.py ${{ matrix.shard }}
       - uses: actions/upload-artifact@v4
         with:
-          name: book14
-          path: scripts/m14/books.*
+          name: archive${{ matrix.shard }}
+          path: scripts/m14/archive*.jsonl
           if-no-files-found: error
