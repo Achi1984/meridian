@@ -1,0 +1,22 @@
+name: Futures diagnostics 2444
+on:
+  push:
+    branches: [research/m14-source70]
+    paths: ['scripts/m1470/**', '.github/workflows/source1470.yml']
+permissions:
+  contents: read
+jobs:
+  sample:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/m1470
+      - run: cd scripts/m1470 && python3 collect70.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: oi
+          path: scripts/m1470/oi.csv
+          retention-days: 1
