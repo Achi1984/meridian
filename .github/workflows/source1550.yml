@@ -1,0 +1,25 @@
+name: Historical listing inputs 1550
+on:
+  push:
+    branches: [research/m14-source1550]
+    paths: ['scripts/m1550/fetch50.py', '.github/workflows/source1550.yml']
+permissions:
+  contents: read
+jobs:
+  archive:
+    strategy:
+      matrix:
+        i: [0,1,2,3,4,5,6,7]
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/m1550
+      - run: cd scripts/m1550 && python3 fetch50.py ${{ matrix.i }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hour-${{ matrix.i }}
+          path: scripts/m1550/hour*.jsonl
+          retention-days: 2
