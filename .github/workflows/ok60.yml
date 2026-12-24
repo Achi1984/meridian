@@ -8,15 +8,19 @@ permissions:
 jobs:
   archive:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        i: [0,1,2,3,4,5,6,7]
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: cd scripts/m13/ok60 && python3 fetch60.py > probe.log
+      - run: cd scripts/m13/ok60 && python3 pull.py ${{ matrix.i }}
       - uses: actions/upload-artifact@v4
         with:
-          name: probe
+          name: bars-${{ matrix.i }}
           path: |
-            scripts/m13/ok60/probe.log
+            scripts/m13/ok60/ok*.gz
           retention-days: 30
