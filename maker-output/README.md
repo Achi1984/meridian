@@ -2,11 +2,28 @@
 
 Je 1.000 USDT. Modellierte Vollausführungen. Keine Live-Orders.
 
-Vorwärtstest ab 21.12.2026 UTC. Daten bis ausschließlich 21.12.2026 UTC.
+Vorwärtstest ab 21.12.2026 UTC. Daten bis ausschließlich 22.12.2026 UTC.
 
 ## Vorwärtstest
 
-Noch kein vollständiger Archivtag ausgewertet.
+| Variante | Trades | Offen | Netto USDT | Ohne besten Trade | Drawdown |
+|---|---:|---:|---:|---:|---:|
+| M-LS15-100ms-x1 | 1 | 0 | -5.00 | +0.00 | 0.50% |
+| M-LS15-100ms-x2 | 1 | 0 | -5.00 | +0.00 | 0.50% |
+| M-LS15-250ms-x1 | 1 | 0 | -5.00 | +0.00 | 0.50% |
+| M-LS15-250ms-x2 | 1 | 0 | -5.00 | +0.00 | 0.50% |
+| M-LS15-500ms-x1 | 1 | 0 | -5.00 | +0.00 | 0.50% |
+| M-LS15-500ms-x2 | 1 | 0 | -5.00 | +0.00 | 0.50% |
+| M-LS15-1000ms-x1 | 1 | 0 | -5.00 | +0.00 | 0.50% |
+| M-LS15-1000ms-x2 | 1 | 0 | -5.00 | +0.00 | 0.50% |
+| M-LS15-2000ms-x1 | 3 | 0 | -2.24 | -9.97 | 1.00% |
+| M-LS15-2000ms-x2 | 3 | 0 | -3.86 | -9.97 | 1.00% |
+| M-LS15-5000ms-x1 | 2 | 0 | +2.77 | -5.00 | 0.50% |
+| M-LS15-5000ms-x2 | 2 | 0 | +1.15 | -5.00 | 0.50% |
+| M-LS16-1000ms-x1 | 1 | 0 | -5.00 | +0.00 | 0.50% |
+| M-LS16-1000ms-x2 | 1 | 0 | -5.00 | +0.00 | 0.50% |
+| M-LS17-1000ms-x1 | 1 | 0 | -5.00 | +0.00 | 0.50% |
+| M-LS17-1000ms-x2 | 1 | 0 | -5.00 | +0.00 | 0.50% |
 
 ## Entwicklung · 21.10.–01.12.2026 UTC
 
