@@ -26,11 +26,23 @@ class Audit(unittest.TestCase):
     def test_proxy(self):
         a=np.ones((7201,4))
         r={'rates':{str(i):.001 for i in range(0,7201,480)}}
+        r['offset']=dict.fromkeys(r['rates'],0)
         a[479,2]=2
         a[480,2]=20
         self.assertAlmostEqual(funding(a,r)[-1],.016)
         del r['rates']['480']
         self.assertIsNone(funding(a,r))
+
+    def test_seconds(self):
+        a=np.ones((7201,4))
+        rates={str(i):0. for i in range(0,7201,480)}
+        rates.update({'0':.001,'480':-.01,'7200':.02})
+        flow=funding(a,{'rates':rates,'offset':dict.fromkeys(rates,9000)})
+        self.assertEqual(flow[0],0.)
+        self.assertEqual(flow[480],.001)
+        self.assertAlmostEqual(flow[-1],-.009)
+        self.assertEqual(half(flow,7200,{'480':9000}),481)
+        self.assertIsNone(half(flow,481,{'480':9000}))
 
     def test_no_promotion(self):
         self.assertEqual(len(read('family.csv')),100)

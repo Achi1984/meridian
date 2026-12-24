@@ -28,18 +28,18 @@ Andere Starttage verändern die Marktphasen. Der erste Vergleich belegt keinen V
 
 61 von 74 Pfaden mit verwendbarer Zahlungsreihe und gehandeltem Vor-Minuten-Schlusskurs an allen Abrechnungen. 13 bleiben reine Preisvergleiche. Fehlende Daten über den gesamten Zeitraum können die Auswahl rückblickend verzerren. Bei 16 gleichzeitigen Signalen greift die alphabetische Tagesbegrenzung. 45 Trades je 1.000-USDT-Konto mit dem Risikomodell aus half/shared.py. Keine Nachbesetzung anhand der Ergebnisse.
 
-OKX-Raten aus Monatsarchiven, je Zahlung mal Schlusskurs der Vor-Minute geteilt durch Einstieg. Historische Markpreise waren per REST nicht zugänglich. Sichtbare Zeitversätze in Millisekunden stehen in events.csv. Modellannahme ist die Abrechnungsminute, ohne Einstiegszahlung und einschließlich der Ausstiegsminute. Bei Zeitversatz kann die tatsächliche Zurechnung abweichen. Abstände von 1, 2, 4, 6 oder 8 Stunden prüfen Plausibilität, können einzelne fehlende Zahlungen nicht ausschließen. Bei kumuliert −0,5 % des Anfangsnominals einmalig die Hälfte zum nächsten Minutenopen schließen, sofern vor dem Stopp oder Zeitablauf.
+OKX-Raten aus Monatsarchiven, je Zahlung mal Schlusskurs der Vor-Minute geteilt durch Einstieg. Historische Markpreise waren per REST nicht zugänglich. Sichtbare Zeitversätze in Millisekunden stehen in events.csv. Zahlungen gelten im Intervall (Einstieg, Ausstieg]. Bei Sekundenversatz wird die Zahlung erst am nächsten Minutenopen sichtbar. Eine Halbierung ist frühestens am ersten Open strikt nach dem Zeitstempel möglich. Abstände von 1, 2, 4, 6 oder 8 Stunden prüfen Plausibilität, können einzelne fehlende Zahlungen nicht ausschließen. Bei kumuliert −0,5 % des Anfangsnominals einmalig die Hälfte zum nächsten Minutenopen schließen, sofern vor dem Stopp oder Zeitablauf.
 
 | Modell | Ergebnis | Max. Rückgang | 20 bp je Seite | 20 bp ohne fünf beste Wochen |
 |---|---:|---:|---:|---:|
 | Basis | +104,46 | 3,86 % | +97,68 | −19,86 |
 | Halbierung | +122,79 | 2,97 % | +115,54 | −2,89 |
 
-Standardkosten 10 bp je Seite. Bei negativem BTC-Vorlauf verbessert sich die Summe von +36,53 auf +49,73 USDT, sonst von +67,94 auf +73,05. Fünf von acht Eingriffen halfen. Nachträgliche Zerlegung bei festen Basisgrößen ergibt +17,12 direkt und +1,21 aus Folgegrößen (gerundet). Ohne die fünf besten Wochen der direkten Differenz bleiben −2,91. Die Tabellenwerte entfernen dagegen die fünf besten positiven Einstiegswochen je Konto. Keine Neuberechnung der Größen nach dem Entfernen.
+Standardkosten 10 bp je Seite. Bei negativem BTC-Vorlauf verbessert sich die Summe von +36,57 auf +49,78 USDT, sonst von +67,89 auf +73,01. Fünf von acht Eingriffen halfen. Nachträgliche Zerlegung bei festen Basisgrößen ergibt +17,12 direkt und +1,21 aus Folgegrößen (gerundet). Ohne die fünf besten Wochen der direkten Differenz bleiben −2,91. Die Tabellenwerte entfernen dagegen die fünf besten positiven Einstiegswochen je Konto. Keine Neuberechnung der Größen nach dem Entfernen.
 
 ## M13.60 · Entscheidung
 
-98 Vorgänger und zwei neue Konten. Vierwochen-Blockbootstrap mit 20.000 Ziehungen wie in registry/register.py. t von 1,56 und 1,85 unter 3, beide korrigierten p-Werte je 1,00 (Holm und Bonferroni). Nur 45 statt mindestens 100 Trades, frühes Teilfenster jeweils −10,00 USDT, beide Stresstests negativ. Fehlende Markpreise und Ausführungsnachweise sperren jede Freigabe zusätzlich. Als Nächstes historische Abrechnungswerte und Tiefe unabhängig belegen. Keine Anpassung der Schwellen.
+98 Vorgänger und zwei neue Konten. Vierwochen-Blockbootstrap mit 20.000 Ziehungen wie in registry/register.py. t von 1,56 und 1,85 unter 3, beide korrigierten p-Werte je 1,00 (Holm und Bonferroni). Nur 45 statt mindestens 100 Trades, frühes Teilfenster jeweils −10,03 USDT, beide Stresstests negativ. Fehlende Markpreise und Ausführungsnachweise sperren jede Freigabe zusätzlich. Als Nächstes historische Abrechnungswerte und Tiefe unabhängig belegen. Keine Anpassung der Schwellen.
 
 ## Reproduktion
 

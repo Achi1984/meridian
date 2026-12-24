@@ -32,15 +32,23 @@ def funding(a,r):
     if not times or times[0]!=0 or times[-1]!=7200 or not set(np.diff(times))<={60,120,240,360,480}:
         return None
     flows=np.zeros(7201)
-    for i in times[1:]:
+    for i in times:
+        offset=r['offset'][str(i)]
+        if not 0<=offset<60000: raise ValueError('invalid offset')
+        booked=i+int(offset>0)
+        if not 0<booked<=7200: continue
         rate=r['rates'][str(i)]
         if not np.isfinite(rate) or abs(rate)>1 or a[i-1,3]<=0: return None
-        flows[i]=rate*a[i-1,2]/a[0,0]
+        flows[booked]=rate*a[i-1,2]/a[0,0]
     return np.cumsum(flows)
 
-def half(flow,t):
+def half(flow,t,offsets=None):
     hit=np.flatnonzero(flow<=-.005)
-    return int(hit[0])+1 if len(hit) and hit[0]+1<t else None
+    if not len(hit): return None
+    j=int(hit[0])
+    # Delayed prints become visible at the next open, exact ones wait one minute.
+    when=j if (offsets or {}).get(str(j-1),0)>0 else j+1
+    return when if when<t else None
 
 def records():
     official={r['coin']:r['launch_utc'] for r in read('official.csv')}
@@ -84,7 +92,7 @@ def records():
         if flow is None or r['errors']:
             e['reason']='price_only'
             continue
-        part=half(flow,t)
+        part=half(flow,t,r['offset'])
         if part and a[part,3]<=0:
             e['reason']='no_partial_print'
             continue
