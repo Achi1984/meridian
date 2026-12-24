@@ -10,13 +10,13 @@
     "eigenlayer:2026-12-31": {
       "day": 1798675200,
       "first": 1797876411,
-      "seen": 1798066124,
+      "seen": 1798069684,
       "symbol": "EIGEN"
     },
     "ethena:2027-01-05": {
       "day": 1799107200,
       "first": 1797876411,
-      "seen": 1798066124,
+      "seen": 1798069684,
       "symbol": "ENA"
     },
     "humanity:2026-12-23": {
@@ -28,34 +28,55 @@
     "humanity:2026-12-25": {
       "day": 1798156800,
       "first": 1797876411,
-      "seen": 1798066124,
+      "seen": 1798069684,
       "symbol": "H"
     },
     "recall:2026-12-31": {
       "day": 1798675200,
       "first": 1797876411,
-      "seen": 1798066124,
+      "seen": 1798069684,
       "symbol": "RECALL"
     },
     "sui:2027-01-01": {
       "day": 1798761600,
       "first": 1797876411,
-      "seen": 1798066124,
+      "seen": 1798069684,
       "symbol": "SUI"
     }
   },
   "closed": [],
-  "equity": 1000,
+  "equity": 999.8128706966658,
   "halt": false,
   "initial": 1000,
-  "last": 1798067736,
-  "max_dd": 0,
+  "last": 1798072455,
+  "max_dd": 0.0001871293033341992,
   "paper": true,
   "peak": 1000,
-  "positions": {},
-  "seen": 1798066124,
-  "source": "51456902486",
+  "positions": {
+    "EIGEN": {
+      "at": 1798072455,
+      "cadence": 14400,
+      "cost": 0.16002168609379233,
+      "due": 1798675200,
+      "entry": 0.07378,
+      "funding": 0.0,
+      "gross": -0.027107617240452866,
+      "key": "eigenlayer:2026-12-31",
+      "mark": 0.0738,
+      "net": -0.1871293033342452,
+      "next": 1798084800,
+      "qty": 1355.3808620222283,
+      "side": -1,
+      "source": "51466822326",
+      "symbol": "EIGEN",
+      "updated": 1798072455
+    }
+  },
+  "seen": 1798069684,
+  "source": "51466822326",
   "start": 1797878811,
-  "status": "Kein passender Termin",
-  "used": []
+  "status": "Freigabefenster \u00b7 EIGEN er\u00f6ffnet \u00b7 RECALL \u00b7 Liquidit\u00e4t",
+  "used": [
+    "eigenlayer:2026-12-31"
+  ]
 }
