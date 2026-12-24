@@ -8,19 +8,15 @@ permissions:
 jobs:
   archive:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        i: [0,1,2,3,4,5,6,7]
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: cd scripts/m13/ok75 && python3 asks75.py ${{ matrix.i }}
+      - run: cd scripts/m13/ok75 && python3 scale75.py
       - uses: actions/upload-artifact@v4
         with:
-          name: asks-${{ matrix.i }}
+          name: scale
           path: |
-            scripts/m13/ok75/asks*.csv
+            scripts/m13/ok75/scale.csv
           retention-days: 30
