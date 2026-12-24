@@ -8,19 +8,15 @@ permissions:
 jobs:
   archive:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        i: [0,1,2,3]
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: cd scripts/m13/ok60 && python3 prints.py ${{ matrix.i }}
+      - run: cd scripts/m13/ok60 && python3 schema.py > schema.log
       - uses: actions/upload-artifact@v4
         with:
-          name: tape-${{ matrix.i }}
+          name: schema
           path: |
-            scripts/m13/ok60/tape*.csv
+            scripts/m13/ok60/schema.log
           retention-days: 30
