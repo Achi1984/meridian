@@ -18,6 +18,8 @@ def decompose(f):
         frozen=x.amount.copy()
         if mode!='funding':
             frozen=np.minimum(frozen,.01*a.depth)
+        wk=pd.to_datetime(delta.index.get_level_values('day')).to_period('W-SUN')
+        best_weeks=delta.groupby(wk).sum().nlargest(5).clip(lower=0).sum()
         size_change=(a.net*(frozen-x.amount)/a.amount).sum()
         drift=(a.net*(a.amount-frozen)/a.amount).sum()
         change=a.net.sum()-b.net.sum()
@@ -25,7 +27,9 @@ def decompose(f):
         rows.append(dict(mode=mode,change=change,missing_depth=removed.depth.isna().sum(),
             missing_effect=-removed.net[removed.depth.isna()].sum(),
             below_minimum_effect=-removed.net[removed.depth.notna()].sum(),
-            direct=delta.sum(),funding_component=(a.funding*x.amount/a.amount-x.funding).sum(),
+            direct=delta.sum(),direct_ex5weeks=delta.sum()-best_weeks,
+            direct_ex5trades=delta.sum()-delta.nlargest(5).clip(lower=0).sum(),
+            funding_component=(a.funding*x.amount/a.amount-x.funding).sum(),
             better=(delta>1e-7).sum(),worse=(delta< -1e-7).sum(),cap_effect=size_change,
             sizing_path=drift))
     return pd.DataFrame(rows)
