@@ -8,6 +8,13 @@ base_url=asks75.url
 def pro_url(coin,day):
     return base_url(coin,day).replace('/orderbook/L2/','/orderbook/pro/L2/')
 
+def write_groups(f,groups):
+    writer=csv.writer(f,lineterminator='\n')
+    writer.writerow(asks75.FIELDS)
+    for group in groups:
+        writer.writerows(group)
+        f.flush()
+
 if __name__=='__main__':
     i=int(sys.argv[1])
     shards=int(sys.argv[2]) if len(sys.argv)>2 else 8
@@ -16,8 +23,4 @@ if __name__=='__main__':
     asks75.url=pro_url
     with open('failed.csv') as src: data=asks75.jobs(src)
     with ThreadPoolExecutor(2) as pool,open(f'retry{i}.csv','w') as f:
-        writer=csv.writer(f,lineterminator='\\n')
-        writer.writerow(asks75.FIELDS)
-        for group in pool.map(asks75.collect,data[i::shards]):
-            writer.writerows(group)
-            f.flush()
+        write_groups(f,pool.map(asks75.collect,data[i::shards]))

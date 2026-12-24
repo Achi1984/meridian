@@ -30,3 +30,14 @@ class TestBook(unittest.TestCase):
         with self.assertRaises(ValueError): replay([snapshot(CUTOFF)],[CUTOFF+1])
         with self.assertRaises(ValueError):
             jobs(io.StringIO('venue,coin,day,minute\nOKX,AAAUSDT,2026-11-30,1440\n'))
+
+class RetryCSV(unittest.TestCase):
+    def test_roundtrip(self):
+        import csv
+        from retry75 import write_groups
+        from asks75 import FIELDS
+        f=io.StringIO()
+        a=['ABCUSDT','2024-01-15','123','','','','','','missing, archive']
+        b=['XYZUSDT','2024-01-16','456','1705400160000','1','2','3','digest','']
+        write_groups(f,[[a],[b]])
+        self.assertEqual(list(csv.reader(io.StringIO(f.getvalue()))),[FIELDS,a,b])
