@@ -68,7 +68,12 @@ def job(r):
                     i,off=divmod(int(a[8 if candle else 2])-t,60000)
                     if candle and -8640<=i<=7200:
                         if off or i in bars or a[9]!='1':raise ValueError('bar')
-                        bars[i]=list(map(float,a[1:8]))
+                        v=list(map(float,a[1:7]))
+                        if a[7] in ('None',''):
+                            if i < -1440: out['quote_proxy']=True
+                            v.append(v[5]*v[3])
+                        else: v.append(float(a[7]))
+                        bars[i]=v
                     if not candle and 0<=i<=7200:
                         out['rates'].append([i,off,float(a[1])])
             except Exception as e:
@@ -87,7 +92,7 @@ def job(r):
 
 if __name__=='__main__':
     i=int(sys.argv[1])
-    with open('jobs.csv') as f: jobs=list(csv.DictReader(f))
+    with open('retry.csv') as f: jobs=list(csv.DictReader(f))
     with ThreadPoolExecutor(3) as pool,open(f'ok{i}.jsonl','w') as f:
         for x in pool.map(job,jobs[i::8]):
             print(json.dumps(x,separators=(',',':'),allow_nan=False),file=f)
