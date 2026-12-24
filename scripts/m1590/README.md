@@ -39,7 +39,7 @@ Die zweite Hälfte wurde bei 56 % der Shorts ausgeführt. Das Warten kostet mehr
 | Dreifacher Umsatz | 6,9 % | 17,9 % | 2,3 |
 | Beides | 8,2 % | 7,2 % | 2,7 |
 
-Das Signal wirkt in jedem Jahr (2,5- bis 2,9-fach), trotzdem scheitern gut neun von zehn. Gehandelt verliert es: 1.005 von 1.243 Trades im Stopp, 67 % Rückgang. Der Betrag hängt an wenigen Trades: [sechs Fälle mit Datenlücke](runner_data_end.csv) zählen zum letzten bekannten Open und tragen +726 USDT bei, davon SYN allein 705. Ohne diese sechs Fälle vorab lag das Netto bei −1.627. **Die genaue Höhe ist daher nicht belastbar, die Ablehnung schon.** Der Universumsfilter ist weit und enthält auch Aktien- und Indexkontrakte.
+Das Signal wirkt in jedem Jahr (2,5- bis 2,9-fach), trotzdem scheitern gut neun von zehn. Gehandelt verliert es: 1.005 von 1.243 Trades im Stopp, 67 % Rückgang. Der Betrag hängt an wenigen Trades: [sechs Fälle mit Datenlücke](runner_data_end.csv) zählen zum letzten bekannten Open und tragen +726 USDT bei, davon SYN allein 705. Werden alle 55 Kandidaten mit Datenlücke vorab entfernt, liegt das Netto bei −1.627. **Die genaue Höhe ist daher nicht belastbar, die Ablehnung schon.** Der Universumsfilter ist weit und enthält auch Aktien- und Indexkontrakte.
 
 ## M15.87 · Ergänzung
 Wochenkorrelation von M15.77 und Runner-Long −0,14. Zwei halbe Konten ergeben 1.213 USDT bei 25 % Rückgang auf Wochenbasis. Niedrige Korrelation hilft nicht, wenn ein Teil verliert.
