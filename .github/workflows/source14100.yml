@@ -1,0 +1,25 @@
+name: Historical listing inputs 14100
+on:
+  push:
+    branches: [research/m14-source100]
+    paths: ['scripts/m14100/fetch100.py', '.github/workflows/source14100.yml']
+permissions:
+  contents: read
+jobs:
+  archive:
+    strategy:
+      matrix:
+        i: [0,1,2,3,4,5,6,7]
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/m14100
+      - run: cd scripts/m14100 && python3 fetch100.py ${{ matrix.i }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hour-${{ matrix.i }}
+          path: scripts/m14100/days*.jsonl
+          retention-days: 2
