@@ -1,0 +1,28 @@
+name: Futures diagnostics 2411
+on:
+  push:
+    branches: [research/m14-source15]
+    paths: ['scripts/m1415/**', '.github/workflows/source1415.yml']
+permissions:
+  contents: read
+jobs:
+  sample:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/m1415
+      - run: cd scripts/m1415 && python3 fetch.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: raw
+          path: scripts/m1415/raw
+          retention-days: 1
+      - run: cd scripts/m1415 && python3 -m unittest test_futures && python3 futures.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: futures
+          path: scripts/m1415/futures.json
+          retention-days: 1
