@@ -1,0 +1,24 @@
+name: Futures diagnostics 2441
+on:
+  push:
+    branches: [research/m14-source65]
+    paths: ['scripts/m1465/**', '.github/workflows/source1465.yml']
+permissions:
+  contents: read
+jobs:
+  sample:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/m1465
+            scripts/m1440
+      - run: cd scripts/m1465 && python3 fetch65.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: raw
+          path: scripts/m1465/raw
+          retention-days: 1
