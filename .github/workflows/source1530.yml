@@ -1,0 +1,25 @@
+name: Historical listing inputs 1530
+on:
+  push:
+    branches: [research/m14-source1530]
+    paths: ['scripts/m1530/fetch30.py', '.github/workflows/source1530.yml']
+permissions:
+  contents: read
+jobs:
+  archive:
+    strategy:
+      matrix:
+        i: [0,1,2,3,4,5,6,7]
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/m1530
+      - run: cd scripts/m1530 && python3 fetch30.py ${{ matrix.i }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: metrics-${{ matrix.i }}
+          path: scripts/m1530/metrics*.jsonl
+          retention-days: 2
