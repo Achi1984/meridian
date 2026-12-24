@@ -54,7 +54,9 @@ def size(ret):
     return min(1000.,25/vol) if vol else 1000.
 
 
-def combine(long,short):
+def combine(long,short,raw_long=None):
+    if raw_long is not None:
+        short={c:s for c,s in short.items() if c not in raw_long}
     return {c:1 if c in long else -1 for c in set(long)^set(short)}
 
 
@@ -137,7 +139,7 @@ def run(roots,basket):
         for i in range(97,len(b['BTC'])):
             long={c:1 for c,x in events.get(i,{}).items() if permit('pause',x,paused)}
             short=shorts.get(i,{})
-            mix=combine(long,short)
+            mix=combine(long,short,events.get(i,{}))
             for (k,f),a in accounts.items():
                 orders=mix if k=='mix' else short if k in ('short','riskS') else long
                 if not orders and not a.open:

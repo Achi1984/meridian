@@ -20,6 +20,7 @@ class ExitTest(unittest.TestCase):
         self.assertEqual(end(bars,0,1,'trail'),33)
 
     def test_risk(self):
+        self.assertEqual(combine({},{"A":-1},{"A":{}}),{})
         self.assertEqual(combine({'A','B'},{'A','C'}),{'B':1,'C':-1})
         self.assertEqual(size([0]*96),1000)
         self.assertAlmostEqual(size([.05]+[0]*95),500)
