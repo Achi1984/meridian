@@ -24,18 +24,9 @@ def hourly(key):
     raw=fetch('https://api.cryptohftdata.com/v1/download?file='+urllib.parse.quote(path))
     if isinstance(raw,str):return ['hft',c,str(t),raw]
     try:
-        if raw.startswith(b'{'):
-            payload=json.loads(raw)
-            url=payload.get('url') or payload.get('download_url')
-            if not url:return ['hft',c,str(t),'fields:'+','.join(payload.keys())]
-            host=urllib.parse.urlparse(url).hostname or ''
-            if not url.startswith('https://') or not host.endswith(('.amazonaws.com','.cryptohftdata.com','.cloudflarestorage.com')):
-                return ['hft',c,str(t),'host:'+host]
-            raw=fetch(url)
-            if isinstance(raw,str):return ['hft',c,str(t),raw]
-        if raw[:2]==b'\x1f\x8b':
-            import gzip
-            raw=gzip.decompress(raw)
+        if raw[:4]==bytes.fromhex('28b52ffd'):
+            import zstandard
+            raw=zstandard.ZstdDecompressor().decompress(raw,max_output_size=16000000)
         if raw[:4]!=b'PAR1':return ['hft',c,str(t),'format:'+raw[:8].hex()+':'+str(len(raw))]
         data=pq.ParquetFile(io.BytesIO(raw)).read()
         rows=[[x['event_time'],x['received_time'],x['side']] for x in data.to_pylist() if x['symbol']==c]
@@ -54,6 +45,5 @@ if __name__=='__main__':
             if str(t.date())>='2025-06-28':hours.add((c,t))
     with open('liq0.jsonl','w') as f,ThreadPoolExecutor(4) as pool:
         for x in pool.map(direct,sorted(days)):print(json.dumps(x),file=f)
-        for k in sorted(hours):
-            print(json.dumps(hourly(k)),file=f,flush=True)
-            time.sleep(1.05)
+        assert len(hours)<=36
+        for x in pool.map(hourly,sorted(hours)):print(json.dumps(x),file=f,flush=True)

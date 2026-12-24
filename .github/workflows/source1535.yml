@@ -20,7 +20,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: python3 -m pip install pyarrow==19.0.1
+      - run: python3 -m pip install pyarrow==19.0.1 zstandard==0.23.0
       - run: cd scripts/m1535 && python3 fetch35.py ${{ matrix.i }}
       - uses: actions/upload-artifact@v4
         with:
