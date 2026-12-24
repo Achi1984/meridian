@@ -76,7 +76,9 @@ def oi_report(groups, observations):
         key = coin, timestamp(t)
         if key in index:
             raise ValueError('duplicate OI observation')
-        index[key] = None if not earlier or not later else number(later) > number(earlier)
+        a,b = (float(x) if x else None for x in (earlier,later))
+        valid = all(v is not None and isfinite(v) and v > 0 for v in (a,b))
+        index[key] = b > a if valid else None
     target = [x for x in groups['old'] if x['key'][1] >= 1735689600]
     observed = [x for x in target if index.get(x['key']) is not None]
     complete = [x for x in observed if x['funding'] is not None]

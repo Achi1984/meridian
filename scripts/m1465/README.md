@@ -22,7 +22,7 @@ btc, eth und both vergleichen den Schluss der letzten abgeschlossenen 15-Minuten
 
 ### M14.63
 
-oi.csv nutzt nur old ab 2025. Alle 429 gebuchten Einstiege haben die beiden OI-Beobachtungen aus M14.20 (Kontraktmenge 65 bzw. 5 Minuten vor Einstieg) sowie Funding. Unter positivem Funding war der Mittelwert je 1.000 bei steigendem OI +4,09 und sonst −0,91 USDT. Bei nicht positivem Funding kehrt sich die Reihenfolge um (+5,75 bzw. +8,15). Kein eigener Filter, keine Hochrechnung auf andere Coins oder Jahre.
+oi.csv nutzt nur old ab 2025. Korrektur aus #2444 · 426 von 429 Einstiegen haben zwei positive OI-Beobachtungen aus M14.20 (Kontraktmenge 65 bzw. 5 Minuten vor Einstieg) sowie Funding. Drei Nullwerte wurden ausgeschlossen. Unter positivem Funding war der Mittelwert je 1.000 bei steigendem OI +4,22 und sonst −0,91 USDT. Bei nicht positivem Funding kehrt sich die Reihenfolge um (+5,75 bzw. +8,15). Kein eigener Filter, keine Hochrechnung auf andere Coins oder Jahre.
 
 ### M14.64 und M14.65
 
