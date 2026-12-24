@@ -1,0 +1,26 @@
+name: Historical inputs 2387
+on:
+  push:
+    branches: [research/m13-source75]
+    paths: ['scripts/m13/ok75/**', '.github/workflows/ok75.yml']
+permissions:
+  contents: read
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        i: [0,1,2,3]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: cd scripts/m13/ok75 && python3 book75.py ${{ matrix.i }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: books-${{ matrix.i }}
+          path: |
+            scripts/m13/ok75/books*.gz
+          retention-days: 30
