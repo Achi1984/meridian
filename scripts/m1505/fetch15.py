@@ -68,10 +68,10 @@ def job(r):  # legacy schema retry
                     i,off=divmod(int(a[8 if candle else 2])-t,60000)
                     if candle and -8640<=i<=7200:
                         if off or i in bars or a[9]!='1':raise ValueError('bar')
-                        v=list(map(float,a[1:7]))
+                        v=list(map(float,a[1:6]))+[float(a[6]) if a[6] not in ('None','') else None]
                         if a[7] in ('None',''):
                             if i < -1440: out['quote_proxy']=True
-                            v.append(v[5]*v[3])
+                            v.append((v[5] or 0.)*v[3])
                         else: v.append(float(a[7]))
                         bars[i]=v
                     if not candle and 0<=i<=7200:
@@ -80,7 +80,7 @@ def job(r):  # legacy schema retry
                 out['errors'].append([ym,k,str(e)[:80]])
     if len(bars)!=15841:return out
     out['volume']=sum(bars[i][6] for i in range(-8640,-1440))/5
-    factors=[v[5]/v[4] for i,v in bars.items() if i<0 and v[4]>0]
+    factors=[v[5]/v[4] for i,v in bars.items() if i<0 and v[4]>0 and v[5]]
     if factors and math.isclose(min(factors),max(factors),rel_tol=1e-6):
         out['factor']=statistics.median(factors)
     out['rates']=sorted([i,off,v,bars[i-1][3]] for i,off,v in out['rates'])
