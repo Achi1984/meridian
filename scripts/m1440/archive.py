@@ -10,7 +10,7 @@ MONTHS=[f'{y}-{m:02}' for y in [2022,2023,2024] for m in range(1,13)]
 
 def fetch(job):
     coin,month,kind=job
-    if month not in MONTHS:
+    if month not in MONTHS and month not in [f'{y}-{m:02}' for y in (2025,2026) for m in range(1,13) if (y,m)<(2026,12)]:
         raise ValueError('scope')
     symbol=coin+'USDT'
     prefix='klines/'+symbol+'/15m/' if kind=='15m' else 'fundingRate/'+symbol+'/'

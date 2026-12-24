@@ -15,7 +15,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             scripts/m1440
-      - run: cd scripts/m1440 && python3 archive.py
+      - run: cd scripts/m1440 && python3 cross.py
       - uses: actions/upload-artifact@v4
         with:
           name: raw
