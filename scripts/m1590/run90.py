@@ -96,7 +96,8 @@ used = {}
 def two_step(e, bp, slip):
     if e.side == 1: used[e.coin, e.day] = 1.; return plain(e, bp, slip)
     first = plain(e, bp, slip)
-    fill = first['hour'] > 24 and e.ohlc[24, 0] < e.ohlc[0, 0]
+    # Known at the open of hour 24: first half still open, no planned exit, price below entry.
+    fill = first['hour'] >= 24 and e.guard > 24 and e.ohlc[24, 0] < e.ohlc[0, 0]
     used[e.coin, e.day] = 1. if fill else .5
     if not fill:
         return dict(first, **{k: first[k] / 2 for k in ('marks', 'price', 'credit', 'fees', 'net')})
@@ -112,6 +113,7 @@ def simulate_short_horizon(e, bp, slip, last):
     e.ohlc = np.vstack([e.ohlc[:96], np.repeat([[e.extra['exit']] * 4], 25, 0)]); e.fund = np.r_[e.fund[:97], np.zeros(24)]
     return simulate(e, bp, slip, min(last, 96))
 z84, r84 = report('M15.84', two_step, core)
+for e in core: two_step(e, 7, 0)          # filled shares of the normal cost run
 z84['size'] *= [used[k] for k in zip(z84.coin, z84.day)]
 r84['per1000'] = 1000 * z84.net.sum() / z84['size'].sum(); r84.update(versus(z84, scale=True)); r84['notional'] = z84['size'].sum() / base['size'].sum()
 print('84 filled share of shorts', np.mean([used[k] == 1 for k in zip(z84.coin, z84.day)]))

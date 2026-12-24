@@ -37,16 +37,22 @@ status = Counter()
 def path(coin, day):
     bars, rates = raw[coin, day]
     a = np.array([b[:4] if b else [np.nan] * 4 for b in bars]); f = np.zeros(len(a))
-    apply_funding(f, rates, a[0, 0], checked=0)
+    apply_funding(f, rates, a[0, 0], a[:, 0], checked=0)
     f[0] = 0
     return a, f
 def ride(e, bp, slip):
-    """Hourly 10 % net cap, daily channel exit, at most 480 hours. None when data end early."""
+    """Hourly 10 % net cap, daily channel exit, at most 480 hours.
+
+    When data end first, the slot stays occupied up to the gap and the position is
+    closed at the last known open, flagged as data_end."""
     a, f = e.ohlc, e.fund; entry, fee, c, m = a[0, 0], bp / 1e4, 0., []
     opens = [op(days, e, d) for d in range(-10, 21)]
     for h in range(481):
         if h >= len(a) or not np.isfinite(a[h]).all() or not np.isfinite(f[h]):
-            return None
+            if h == 0: return None
+            px = a[h - 1, 0]; m[-1] -= fee * px / entry
+            status['data_end'] += bp == 7
+            return _pack(m, h - 1, px / entry, 1, c, fee, 'data_end')
         c -= f[h]; o, _, lo, _ = a[h]
         cap = entry * max(.9, (.9 + fee - c) / (1 - fee)); why = None
         if lo <= cap: px, why = min(o, cap) * (1 - slip / 1e4), 'stop'
@@ -64,12 +70,13 @@ for r in s.itertuples():
     a, f = path(r.coin, r.day)
     if not np.isfinite(a[0]).all() or abs(a[0, 0] / r.o - 1) > 1e-9: status['entry_mismatch'] += 1; continue
     e = Event(r.coin, r.day, int(r.age), 1, 480, a, f, float(r.ratio), extra=dict(exit=np.nan, core=False))
-    if ride(e, 7, 0) is None: status['incomplete_path'] += 1; continue
     ev.append(e)
 print('candidates', len(s), 'usable', len(ev), dict(status))
 z86, r86 = report('M15.86', ride, ev); r86.update(interval(weekly(z86), 99.))
 z86.to_csv('ledger_86.csv', index=False, float_format='%.8f')
 print(z86.reason.value_counts().to_dict(), z86.groupby(z86.day.str[:4]).net.agg(['size', 'sum']).round(0).to_dict())
+gap = z86[z86.reason == 'data_end']; print('data_end trades', len(gap), gap.net.sum())
+save(gap, 'runner_data_end')
 young = z86.age <= 90; print('age<=90', young.sum(), z86.net[young].sum(), 'older', z86.net[~young].sum())
 rows = [r86]
 

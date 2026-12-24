@@ -9,8 +9,8 @@
 | M15.70 | 554 | 3.211 | 7,2 % | 139 | 31 | −41 | Referenz |
 | M15.82 Gewinner-Shorts bis 240 h | 494 | 2.835 | 9,5 % | −80 | 35 | −187 | −1,44 (−8,41 bis 4,45) |
 | M15.83 Verlustfilter | 444 | 2.156 | 7,7 % | 230 | −26 | −62 | −4,03 (−11,83 bis 1,86) |
-| M15.84 Zweistufiger Einstieg | 554 | 2.042 | 7,5 % | 120 | −209 | −545 | −2,28 (−6,32 bis 1,16) |
-| M15.86 Runner-Long | 1.275 | −2.300 | 70,1 % | −946 | −7.887 | −21.772 | gegen Kasse −8,78 (−40,52 bis 24,92) |
+| M15.84 Zweistufiger Einstieg | 554 | 2.030 | 7,5 % | 108 | −222 | −558 | −2,35 (−6,40 bis 1,09) |
+| M15.86 Runner-Long | 1.243 | −700 | 67,5 % | 585 | −4.291 | −19.884 | gegen Kasse −2,67 (−33,97 bis 29,69) |
 | M15.88 K1 | 554 | 2.769 | 7,4 % | 304 | 318 | 210 | −1,19 (−7,68 bis 4,00) |
 
 Bei 84 und K1 ist die Wochendifferenz auf gleiches Nominal skaliert.
@@ -39,10 +39,10 @@ Die zweite Hälfte wurde bei 56 % der Shorts ausgeführt. Das Warten kostet mehr
 | Dreifacher Umsatz | 6,9 % | 17,9 % | 2,3 |
 | Beides | 8,2 % | 7,2 % | 2,7 |
 
-Das Signal wirkt in jedem Jahr (2,5- bis 2,9-fach), trotzdem scheitern gut neun von zehn. Gehandelt verliert es: 1.049 von 1.275 Trades im Stopp, 70 % Rückgang. 210 Kandidaten mit unvollständigem Kursweg fehlen, was das Ergebnis eher schönt. Der Universumsfilter ist weit und enthält auch Aktien- und Indexkontrakte.
+Das Signal wirkt in jedem Jahr (2,5- bis 2,9-fach), trotzdem scheitern gut neun von zehn. Gehandelt verliert es: 1.005 von 1.243 Trades im Stopp, 67 % Rückgang. Der Betrag hängt an wenigen Trades: [sechs Fälle mit Datenlücke](runner_data_end.csv) zählen zum letzten bekannten Open und tragen +726 USDT bei, davon SYN allein 705. Ohne diese sechs Fälle vorab lag das Netto bei −1.627. **Die genaue Höhe ist daher nicht belastbar, die Ablehnung schon.** Der Universumsfilter ist weit und enthält auch Aktien- und Indexkontrakte.
 
 ## M15.87 · Ergänzung
-Wochenkorrelation von M15.77 und Runner-Long −0,13. Zwei halbe Konten ergeben 413 USDT bei 28 % Rückgang auf Wochenbasis. Niedrige Korrelation hilft nicht, wenn ein Teil verliert.
+Wochenkorrelation von M15.77 und Runner-Long −0,14. Zwei halbe Konten ergeben 1.213 USDT bei 25 % Rückgang auf Wochenbasis. Niedrige Korrelation hilft nicht, wenn ein Teil verliert.
 
 ## M15.88 · Zurückgehaltene Fälle
 | Regel | 53 Fälle netto | je Trade (95 %) | davon 14 nach 10.09. |
@@ -78,6 +78,14 @@ Lesender Abgleich der [drei D2-Demotrades](paper.csv) vom 16. bis 20.12. mit Bö
 
 ## Wie viele neue Fälle braucht eine Entscheidung?
 Streuung je Trade rund 40 USDT, Mittel 5,26 (M15.70 ohne Schutz). Für 80 % Aussicht auf einen Nachweis bei einseitig 5 % sind rund 355 unabhängige Trades nötig, bei 239 Trades wie 2025 also etwa eineinhalb Jahre. Näherung ohne Berücksichtigung gemeinsamer Marktbewegungen.
+
+## Codex-Prüfung und Korrekturen
+Die erste Fassung wies für M15.86 −2.300 USDT aus. Drei Hinweise wurden umgesetzt:
+1. Nachkauf in M15.84 hängt nicht mehr vom späteren Stundenhoch ab.
+2. Positionen mit Datenlücke bleiben im Kontoverlauf, statt rückwirkend zu verschwinden.
+3. Füllanteile stammen aus dem normalen Kostenlauf.
+
+Dabei fiel ein weiterer eigener Fehler auf: Wechsel des Fundingintervalls und fehlende Markpreise galten als Datenlücke. Das traf vor allem stark steigende Coins. Ein fehlender Markpreis wird jetzt durch den Stundenkurs ersetzt. Das weicht vom Vorabplan ab, der dazu nichts festlegt. M15.76–83 und K1 blieben unverändert, keine Entscheidung ändert sich. Die korrigierte Fassung hat keine zweite Codex-Prüfung.
 
 ## Reproduktion
     python run90.py TAGE raw1580.jsonl.gz

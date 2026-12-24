@@ -25,7 +25,7 @@ Reihenfolge der Branches: research/m14-audit1575 → research/m15-audit1580 → 
 - Liquiditätsgröße (M15.78): höchstes Netto, scheitert im Gesamtstress.
 
 ## Gescheitert, nicht ohne neue Begründung wiederholen
-Long-Verlängerung bis 240/480 h · Short-Verlängerung bis 240 h · Verlustfilter mit elf Vorabmerkmalen (AUC 0,49) · zweistufiger Short-Einstieg · Runner-Long aus 20-Tage-Ausbruch plus dreifachem Umsatz (−2.300 USDT, 70 % Rückgang).
+Long-Verlängerung bis 240/480 h · Short-Verlängerung bis 240 h · Verlustfilter mit elf Vorabmerkmalen (AUC 0,49) · zweistufiger Short-Einstieg · Runner-Long aus 20-Tage-Ausbruch plus dreifachem Umsatz (−700 USDT, 67 % Rückgang, Höhe hängt an wenigen Trades).
 
 ## Favoriten für die Zukunft, eingefroren
 1. **M15.71** als robusteste Regel: bleibt ohne beste 5 % auch bei doppelten Kosten, spätem Einstieg und ungünstigem Funding positiv.
@@ -38,6 +38,8 @@ Keine weiteren Varianten auf den 507 Kontrakten.
 3. Stundenkerzen kennen keine Reihenfolge innerhalb der Stunde. Marginstaffeln und Teilausführung fehlen.
 4. OKX-Listingdaten fehlen für die zurückgehaltenen Fälle, der Squeeze-Schutz ist dort ungeprüft.
 5. Der offene PR-Bestand ist seit dem Register vom 23.12. stark gewachsen.
+
+6. Die Korrekturen nach der Codex-Prüfung von #2515 sind getestet, aber nicht erneut von Codex geprüft.
 
 ## Nächste Schritte
 1. **Kostenbereinigung der Demo-Auswertung** vor der Gold-Bewertung am 02.01. und der D2-Auswertung am 15.02. Nur Auswertung, keine Änderung an Agents.
