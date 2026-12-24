@@ -1,6 +1,6 @@
 # Meridian · Strategievergleich
 
-**Daten bis 24.12.2026 14:00 UTC** · Nur Paper · USDT · Stundenabschluss exklusiv
+**Daten bis 24.12.2026 15:00 UTC** · Nur Paper · USDT · Stundenabschluss exklusiv
 
 ## V12.150 · Eigenständiges Kombi-Portfolio
 
@@ -8,7 +8,7 @@ Start 21.12.2026 21:00 UTC · 1.000 USDT · 50 % Reversal, 50 % Short. Freie Ant
 
 | Kontowert | Netto | Stress netto | Freier Anteil |
 |---:|---:|---:|---:|
-| +1086,43 | +86,43 | +82,16 | 50% |
+| +1085,60 | +85,60 | +81,34 | 50% |
 
 | Richtung | Bester Kandidat | 21 Tage Stress | 9 Tage netto | 9 Tage Stress | Aufnahme |
 |---|---|---:|---:|---:|---|
@@ -36,15 +36,15 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 
 | Markt / Regel | Zu | Offen | Netto | Stress | Kosten | Funding | Max. DD % |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| ALGO/0.5 | 5 | 1 | +172,85 | +164,33 | 8.53 | -0,06 | 3.26 |
-| ALGO/1 | 5 | 1 | +172,85 | +164,33 | 8.53 | -0,06 | 3.26 |
+| ALGO/0.5 | 5 | 1 | +171,21 | +162,68 | 8.53 | -0,06 | 3.26 |
+| ALGO/1 | 5 | 1 | +171,21 | +162,68 | 8.53 | -0,06 | 3.26 |
 | ALGO/1.5 | 4 | 0 | +136,11 | +130,41 | 5.70 | -0,05 | 3.26 |
 | ALGO/adaptive | 4 | 0 | +77,53 | +71,87 | 5.66 | -0,11 | 1.85 |
 | ALGO/2 | 3 | 0 | +57,04 | +52,79 | 4.24 | -0,10 | 1.85 |
 | LTC/2 | 1 | 0 | -7,08 | -8,48 | 1.40 | +0,00 | 1.02 |
-| ENA/0.5 | 3 | 1 | -28,49 | -33,84 | 5.36 | +0,13 | 8.27 |
-| ENA/1 | 3 | 1 | -28,49 | -33,84 | 5.36 | +0,13 | 8.27 |
-| ENA/1.5 | 3 | 1 | -28,49 | -33,84 | 5.36 | +0,13 | 8.27 |
+| ENA/0.5 | 3 | 1 | -35,89 | -41,24 | 5.35 | +0,13 | 8.27 |
+| ENA/1 | 3 | 1 | -35,89 | -41,24 | 5.35 | +0,13 | 8.27 |
+| ENA/1.5 | 3 | 1 | -35,89 | -41,24 | 5.35 | +0,13 | 8.27 |
 | ETC/0.5 | 1 | 0 | -38,37 | -39,75 | 1.37 | -0,10 | 3.86 |
 | ETC/1 | 1 | 0 | -38,37 | -39,75 | 1.37 | -0,10 | 3.86 |
 | ETC/1.5 | 1 | 0 | -38,37 | -39,75 | 1.37 | -0,10 | 3.86 |
@@ -66,9 +66,9 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 
 | Schwelle | Märkte | Zu gesamt | Ø Netto | Ø Stress |
 |---|---:|---:|---:|---:|
-| 0.5 | 5 | 19 | -2,81 | -8,59 |
-| 1 | 5 | 16 | -6,08 | -11,04 |
-| 1.5 | 5 | 11 | -4,80 | -8,11 |
+| 0.5 | 5 | 19 | -4,62 | -10,40 |
+| 1 | 5 | 16 | -7,89 | -12,85 |
+| 1.5 | 5 | 11 | -6,28 | -9,59 |
 | 2 | 5 | 9 | -17,32 | -19,79 |
 | adaptive | 5 | 13 | -26,99 | -30,56 |
 
