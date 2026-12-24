@@ -1,0 +1,26 @@
+name: OKX historical inputs 2381
+on:
+  push:
+    branches: [research/m13-source65]
+    paths: ['scripts/m13/ok65/**', '.github/workflows/ok65.yml']
+permissions:
+  contents: read
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        i: [0,1,2,3]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: cd scripts/m13/ok65 && python3 quote65.py ${{ matrix.i }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bars-${{ matrix.i }}
+          path: |
+            scripts/m13/ok65/q*.gz
+          retention-days: 30
