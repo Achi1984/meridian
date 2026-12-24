@@ -4,16 +4,16 @@
   "announcedAt": 1796805338473,
   "start": 1797066000000,
   "end": 1799485200000,
-  "through": 1798124400000,
+  "through": 1798131600000,
   "phase": "forward",
-  "asOf": 1798126228586,
+  "asOf": 1798133236565,
   "publication": {
     "announcementVersion": "43725c4f75a5f0e4f4bd0818630f57a5e267d197d7e8af70010fab83cd5ac61f",
     "remoteCommit": "e816f61a04d367f72713a06bd087822afc0cebea",
     "observedAt": 1796861520302,
     "observedAtUtc": "2026-12-10T00:12:00.302Z"
   },
-  "publicationStatus": "remote_observation_unavailable_or_mismatched",
+  "publicationStatus": "verified",
   "announcementHistory": [],
   "rules": "Existing BTC regime hybrid; exception only for bearish shorts with 4h trend failing and a green pullback followed by a close below its low. Same original stop, trailing stop, sizing, 5bp fee and 3bp slippage.",
   "basis": "Hourly candle replay, not orders. Funding uses realized public receipts and hour-open notional; settlement mark prices are not observed. Unknown coverage is modeled as zero and explicitly flagged, not proof of zero; net, sizing and drawdown may be estimates. Catchups are retrospective modeled fills, not contemporaneous observations. No automatic adoption. Missing-data hours are unevaluated; missing signal count is unknown. Unverified funding is not retroactively corrected.",
@@ -655,6 +655,12 @@
       "from": 1798095600000,
       "through": 1798102800000,
       "observedAt": 1798104574504,
+      "hours": 2
+    },
+    {
+      "from": 1798124400000,
+      "through": 1798131600000,
+      "observedAt": 1798133236561,
       "hours": 2
     }
   ],
@@ -1938,6 +1944,10 @@
     [
       1798126228580,
       1798128000000
+    ],
+    [
+      1798133236561,
+      1798156800000
     ]
   ],
   "scheduleErrors": [],
@@ -10491,6 +10501,64 @@
           "fundingVerified": false
         }
       }
+    },
+    {
+      "hour": 1798124400000,
+      "through": 1798128000000,
+      "observedAt": 1798133236561,
+      "accounts": {
+        "control": {
+          "realizedNet": -2.1224190398030487,
+          "openNet": 0.0,
+          "totalNet": -2.1224190398030487,
+          "maxDrawdown": 0.01981982500483559,
+          "closed": 5,
+          "openSide": 0,
+          "closedTradesWithUnverifiedFunding": 0,
+          "openUnverifiedFundingHours": [],
+          "fundingVerified": true
+        },
+        "exception": {
+          "realizedNet": 24.770919599082845,
+          "openNet": 0.0,
+          "totalNet": 24.770919599082845,
+          "maxDrawdown": 0.02002860461890066,
+          "closed": 10,
+          "openSide": 0,
+          "closedTradesWithUnverifiedFunding": 1,
+          "openUnverifiedFundingHours": [],
+          "fundingVerified": false
+        }
+      }
+    },
+    {
+      "hour": 1798128000000,
+      "through": 1798131600000,
+      "observedAt": 1798133236561,
+      "accounts": {
+        "control": {
+          "realizedNet": -2.1224190398030487,
+          "openNet": 0.0,
+          "totalNet": -2.1224190398030487,
+          "maxDrawdown": 0.01981982500483559,
+          "closed": 5,
+          "openSide": 0,
+          "closedTradesWithUnverifiedFunding": 0,
+          "openUnverifiedFundingHours": [],
+          "fundingVerified": true
+        },
+        "exception": {
+          "realizedNet": 24.770919599082845,
+          "openNet": 0.0,
+          "totalNet": 24.770919599082845,
+          "maxDrawdown": 0.02002860461890066,
+          "closed": 10,
+          "openSide": 0,
+          "closedTradesWithUnverifiedFunding": 1,
+          "openUnverifiedFundingHours": [],
+          "fundingVerified": false
+        }
+      }
     }
   ],
   "dataBatches": [
@@ -12455,6 +12523,15 @@
       "observedAt": 1798126228580,
       "sha256": "7addb07ecfbbfc6c6110e800a231fcb29f28a744fe0111a39f845f05e2d4178f",
       "fundingReceipts": {}
+    },
+    {
+      "from": 1798124400000,
+      "through": 1798131600000,
+      "observedAt": 1798133236561,
+      "sha256": "1bebeb4fb7336f6f27864e45fafd031ffd0d8d84c901f8dcd00a1ded285dda57",
+      "fundingReceipts": {
+        "1798128000000": 0.0001
+      }
     }
   ],
   "announcementVersion": "43725c4f75a5f0e4f4bd0818630f57a5e267d197d7e8af70010fab83cd5ac61f",
