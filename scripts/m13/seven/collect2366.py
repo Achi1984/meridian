@@ -32,17 +32,7 @@ def extract(row):
             assert len(bars)==7200 and all(int(r[0])==start+60000*i for i,r in enumerate(bars))
             return [[float(r[k]) for k in idx] for r in bars]
         a=series(c,[1,2,3,4,7,10])
-        eth=events=[]
-        if hedge=='1':
-            eth=[v[0] for v in series('ETHUSDT',[1])]
-            months=sorted({t[:7] for t in dates})
-            def monthly(kind):
-                return {int(r[0])//1000*1000:r for m in months for r in fetch('ETHUSDT',m,kind)
-                        if start<=int(r[0])//1000*1000<=start+432000000}
-            marks=monthly('markPriceKlines')
-            events=[[(t-start)//60000,int(r[1]),float(r[2]),float(marks[t][1])] for t,r in sorted(monthly('fundingRate').items())]
-            assert [v[0] for v in events]==list(range(0,7201,480))
-        return [c,d,a,eth,events,'']
+        return [c,d,a,[],[],'']
     except Exception as exc:
         return [c,d,[],[],[],repr(exc)[:150]]
 
