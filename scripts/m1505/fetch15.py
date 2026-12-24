@@ -46,7 +46,7 @@ def snapshot(inst,d,t):
             pass
     return None
 
-def job(r):
+def job(r):  # legacy schema retry
     inst,d=r['inst'],r['day']
     if not ('2021-12-01'<=d<='2026-11-25' and inst.replace('-','').isalnum() and inst.endswith('-USDT-SWAP')):
         raise ValueError(d)
