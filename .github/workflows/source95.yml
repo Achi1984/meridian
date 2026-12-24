@@ -1,0 +1,27 @@
+name: Historical inputs 2399
+on:
+  push:
+    branches: [research/m13-source95]
+    paths: ['scripts/m13/ok95/**', '.github/workflows/source95.yml']
+permissions:
+  contents: read
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/m13/ok95
+            scripts/m13/ok85
+            scripts/m13/ok70
+            scripts/m13/ok60
+            scripts/m13/seven
+      - run: cd scripts/m13/ok95 && python3 collect95.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pre95
+          path: scripts/m13/ok95/pre95.csv
+          if-no-files-found: error
