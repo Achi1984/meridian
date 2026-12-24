@@ -1,0 +1,29 @@
+name: Historical listing inputs 1535
+on:
+  push:
+    branches: [research/m14-source1535]
+    paths: ['scripts/m1535/fetch35.py', '.github/workflows/source1535.yml']
+permissions:
+  contents: read
+jobs:
+  archive:
+    strategy:
+      matrix:
+        i: [0]
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/m1535
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python3 -m pip install pyarrow==19.0.1
+      - run: cd scripts/m1535 && python3 fetch35.py ${{ matrix.i }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: liq-${{ matrix.i }}
+          path: scripts/m1535/liq*.jsonl
+          retention-days: 2
