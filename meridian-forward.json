@@ -1,6 +1,6 @@
 {
- "asOf": "2026-12-23T03:46:23+00:00",
- "expectedBarDay": "2026-12-22",
+ "asOf": "2026-12-24T03:46:18+00:00",
+ "expectedBarDay": "2026-12-23",
  "forwardStart": "2026-12-16",
  "fundingIncluded": false,
  "source": "issue #2105, scripts/backtest/forward_tracker.py",
@@ -9,7 +9,7 @@
    "label": "Donchian 20/10",
    "coins": {
     "BTC": {
-     "lastBarDay": "2026-12-21",
+     "lastBarDay": "2026-12-22",
      "barStatus": "stale",
      "missingBarDays": 1,
      "pendingExit": null,
@@ -18,7 +18,7 @@
      "open": null
     },
     "ETH": {
-     "lastBarDay": "2026-12-21",
+     "lastBarDay": "2026-12-22",
      "barStatus": "stale",
      "missingBarDays": 1,
      "pendingExit": null,
@@ -27,7 +27,7 @@
      "open": null
     },
     "SOL": {
-     "lastBarDay": "2026-12-21",
+     "lastBarDay": "2026-12-22",
      "barStatus": "stale",
      "missingBarDays": 1,
      "pendingExit": null,
@@ -36,7 +36,7 @@
      "open": null
     },
     "XRP": {
-     "lastBarDay": "2026-12-21",
+     "lastBarDay": "2026-12-22",
      "barStatus": "stale",
      "missingBarDays": 1,
      "pendingExit": null,
@@ -45,7 +45,7 @@
      "open": null
     },
     "DOGE": {
-     "lastBarDay": "2026-12-21",
+     "lastBarDay": "2026-12-22",
      "barStatus": "stale",
      "missingBarDays": 1,
      "pendingExit": null,
@@ -54,7 +54,7 @@
      "open": null
     },
     "AVAX": {
-     "lastBarDay": "2026-12-21",
+     "lastBarDay": "2026-12-22",
      "barStatus": "stale",
      "missingBarDays": 1,
      "pendingExit": null,
@@ -70,7 +70,7 @@
    "label": "Donchian 40/15",
    "coins": {
     "BTC": {
-     "lastBarDay": "2026-12-21",
+     "lastBarDay": "2026-12-22",
      "barStatus": "stale",
      "missingBarDays": 1,
      "pendingExit": null,
@@ -79,7 +79,7 @@
      "open": null
     },
     "ETH": {
-     "lastBarDay": "2026-12-21",
+     "lastBarDay": "2026-12-22",
      "barStatus": "stale",
      "missingBarDays": 1,
      "pendingExit": null,
@@ -88,7 +88,7 @@
      "open": null
     },
     "SOL": {
-     "lastBarDay": "2026-12-21",
+     "lastBarDay": "2026-12-22",
      "barStatus": "stale",
      "missingBarDays": 1,
      "pendingExit": null,
@@ -99,11 +99,11 @@
       "entry": 54.86,
       "stop": 64.901429,
       "since": "2026-12-16",
-      "unrealizedPct": -0.19
+      "unrealizedPct": -0.33
      }
     },
     "XRP": {
-     "lastBarDay": "2026-12-21",
+     "lastBarDay": "2026-12-22",
      "barStatus": "stale",
      "missingBarDays": 1,
      "pendingExit": null,
@@ -114,11 +114,11 @@
       "entry": 0.7332,
       "stop": 0.847057,
       "since": "2026-12-17",
-      "unrealizedPct": -0.11
+      "unrealizedPct": -0.24
      }
     },
     "DOGE": {
-     "lastBarDay": "2026-12-21",
+     "lastBarDay": "2026-12-22",
      "barStatus": "stale",
      "missingBarDays": 1,
      "pendingExit": null,
@@ -127,7 +127,7 @@
      "open": null
     },
     "AVAX": {
-     "lastBarDay": "2026-12-21",
+     "lastBarDay": "2026-12-22",
      "barStatus": "stale",
      "missingBarDays": 1,
      "pendingExit": null,
@@ -143,7 +143,7 @@
    "label": "Donchian 20/10 + OI-Filter",
    "coins": {
     "BTC": {
-     "lastBarDay": "2026-12-21",
+     "lastBarDay": "2026-12-22",
      "barStatus": "stale",
      "missingBarDays": 1,
      "pendingExit": null,
@@ -152,7 +152,7 @@
      "open": null
     },
     "ETH": {
-     "lastBarDay": "2026-12-21",
+     "lastBarDay": "2026-12-22",
      "barStatus": "stale",
      "missingBarDays": 1,
      "pendingExit": null,
@@ -161,7 +161,7 @@
      "open": null
     },
     "SOL": {
-     "lastBarDay": "2026-12-21",
+     "lastBarDay": "2026-12-22",
      "barStatus": "stale",
      "missingBarDays": 1,
      "pendingExit": null,
@@ -170,7 +170,7 @@
      "open": null
     },
     "XRP": {
-     "lastBarDay": "2026-12-21",
+     "lastBarDay": "2026-12-22",
      "barStatus": "stale",
      "missingBarDays": 1,
      "pendingExit": null,
@@ -179,7 +179,7 @@
      "open": null
     },
     "DOGE": {
-     "lastBarDay": "2026-12-21",
+     "lastBarDay": "2026-12-22",
      "barStatus": "stale",
      "missingBarDays": 1,
      "pendingExit": null,
@@ -188,7 +188,7 @@
      "open": null
     },
     "AVAX": {
-     "lastBarDay": "2026-12-21",
+     "lastBarDay": "2026-12-22",
      "barStatus": "stale",
      "missingBarDays": 1,
      "pendingExit": null,
