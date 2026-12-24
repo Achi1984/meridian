@@ -1,0 +1,25 @@
+name: Historical listing inputs 1555
+on:
+  push:
+    branches: [research/m14-source1555]
+    paths: ['scripts/m1555/fetch55.py', '.github/workflows/source1555.yml']
+permissions:
+  contents: read
+jobs:
+  archive:
+    strategy:
+      matrix:
+        i: [0,1,2,3,4,5,6,7]
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/m1555
+      - run: cd scripts/m1555 && python3 fetch55.py ${{ matrix.i }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bundle-${{ matrix.i }}
+          path: scripts/m1555/bundle*.jsonl
+          retention-days: 2
