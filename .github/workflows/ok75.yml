@@ -8,15 +8,19 @@ permissions:
 jobs:
   archive:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        i: [0,1,2,3]
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: cd scripts/m13/ok75 && python3 scale75.py
+      - run: cd scripts/m13/ok75 && python3 retry75.py ${{ matrix.i }} 4
       - uses: actions/upload-artifact@v4
         with:
-          name: scale
+          name: retry-${{ matrix.i }}
           path: |
-            scripts/m13/ok75/scale.csv
+            scripts/m13/ok75/retry*.csv
           retention-days: 30
