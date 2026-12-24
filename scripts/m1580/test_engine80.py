@@ -29,9 +29,15 @@ class EngineTest(unittest.TestCase):
 
     def test_missing_settlement_is_not_zero(self):
         f = np.zeros(169)
-        apply_funding(f, [[h, 8, .001, 100.] for h in range(0, 169, 8) if h != 144], 100.)
+        apply_funding(f, [[h, 8, .001, 100.] for h in range(0, 169, 8) if h != 144], 100., np.full(169, 100.))
         self.assertTrue(np.isnan(f[144])); self.assertAlmostEqual(f[136], .001)
         self.assertTrue(np.isfinite(f[:121]).all())
+
+    def test_cadence_switch_and_missing_mark(self):
+        f = np.zeros(141)
+        rates = [[h, 8, .001, 100.] for h in range(0, 129, 8)] + [[h, 4, .001, None] for h in range(132, 141, 4)]
+        apply_funding(f, rates, 100., np.full(141, 110.))
+        self.assertTrue(np.isfinite(f).all()); self.assertAlmostEqual(f[132], .0011)
 
     def test_thirds_fill_next_open(self):
         o = [100.] + [90.] + [80.] + [70.] * 118
