@@ -1,10 +1,9 @@
 {
-  "asOf": "2026-12-23T04:09:45Z",
+  "asOf": "2026-12-24T04:09:39Z",
   "ok": true,
   "alarms": [],
   "notes": [
     "Aurum XAU/USD weiter rund 10-fach zu groß, Stop aber auf Einstand",
-    "Northflank: 5 Neustarts / 0 Fehlversuche in 24 h",
     "Ledger: MT-SPY-Schließung vom 22.12. über −14,60 USD fehlt in realizedUsd"
   ],
   "positions": [
@@ -64,11 +63,11 @@
     }
   ],
   "exposure": {
-    "cryptoNetUsd": -2023,
-    "cryptoNetPctEquity": -1.91,
+    "cryptoNetUsd": -2035,
+    "cryptoNetPctEquity": -1.97,
     "byAgent": {
       "D2": 0,
-      "MT": -2023
+      "MT": -2035
     }
   },
   "mt": {
@@ -78,49 +77,49 @@
         "market": "BTC",
         "instrument": "BTC/USDC",
         "targetUsd": -672,
-        "actualUsd": -705
+        "actualUsd": -706
       },
       {
         "market": "ETH",
         "instrument": "ETH/USDC",
         "targetUsd": -642,
-        "actualUsd": -691
+        "actualUsd": -696
       },
       {
         "market": "SOL",
         "instrument": "SOL/USDC",
         "targetUsd": -620,
-        "actualUsd": -627
+        "actualUsd": -633
       },
       {
         "market": "Gold",
         "instrument": "XAUT/USDT",
         "targetUsd": -1662,
-        "actualUsd": -1691
+        "actualUsd": -1707
       },
       {
         "market": "Silber",
         "instrument": "XAG/USDT",
         "targetUsd": -928,
-        "actualUsd": -911
+        "actualUsd": -932
       },
       {
         "market": "Öl",
         "instrument": "CL/USDT",
         "targetUsd": 338,
-        "actualUsd": 343
+        "actualUsd": 331
       },
       {
         "market": "S&P 500",
         "instrument": "SPY/USDT",
         "targetUsd": 656,
-        "actualUsd": 648
+        "actualUsd": 656
       },
       {
         "market": "Nasdaq 100",
         "instrument": "QQQ/USDT",
         "targetUsd": -434,
-        "actualUsd": -454
+        "actualUsd": -461
       },
       {
         "market": "Südkorea",
