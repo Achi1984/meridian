@@ -27,3 +27,15 @@ class AuditTest(unittest.TestCase):
         p=dict(at=1,entry=100,qty=10,entry_fee=.7,funding=-.1)
         a=analyze(dict(self.s,closed=0,position=p,mark=100,net=0,equity=998.7),[])
         self.assertAlmostEqual(a['open_net'],-1.3)
+
+    def test_variants(self):
+        v=dict(fixed=dict(net=-1.4),partial=dict(net=0))
+        e=dict(self.e,paired=v,alternatives=v)
+        d=analyze(self.s,[e])['trades'][0]['delta']
+        self.assertEqual(d['paired']['partial'],1.4)
+        self.assertEqual(d['alternatives']['partial'],1.4)
+        small=dict(self.e,qty=5,net=-.7,entry_fee=.35,exit_fee=.35,shadow=v)
+        s=dict(self.s,net=-.7,equity=999.3)
+        self.assertEqual(analyze(s,[small])['trades'][0]['delta']['shadow']['partial'],.7)
+        with self.assertRaises(ValueError):
+            analyze(s,[dict(small,alternatives=v)])

@@ -42,9 +42,15 @@ def analyze(s, events):
         trades.append(dict(coin=coin,at=at,exit=t,gross=gross,fee=fee,funding=p['funding'],
                            net=e['net'],per1000=e['net']*1000/(p['entry']*p['qty']),
                            selected=e.get('selected')))
-        if 'paired' in e and e['paired']:
-            equal(e['paired']['fixed']['net'],e['net'])
-            trades[-1]['delta']={k:v['net']-e['net'] for k,v in e['paired'].items()}
+        for source in ('paired','alternatives','shadow'):
+            variants=e.get(source)
+            if not variants:
+                continue
+            # Legacy shadow uses fixed 1000 USDT, even after losses.
+            scale=p['entry']*p['qty']/1000 if source=='shadow' else 1.
+            equal(variants['fixed']['net']*scale,e['net'])
+            trades[-1].setdefault('delta',{})[source]={
+                k:v['net']*scale-e['net'] for k,v in variants.items() if v is not None}
     trades.sort(key=lambda x:x['at'])
     check(len(trades)==s['closed'],'missing exits')
     matched=set()
