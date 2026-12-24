@@ -1,0 +1,30 @@
+name: Futures diagnostics 2417
+on:
+  push:
+    branches: [research/m14-source25]
+    paths: ['scripts/m1425/**', '.github/workflows/source1425.yml']
+permissions:
+  contents: read
+jobs:
+  sample:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/m1425
+            scripts/m1415
+      - run: cd scripts/m1425 && python3 download.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: raw
+          path: scripts/m1425/raw
+          retention-days: 1
+      - run: cd scripts/m1425 && python3 caps.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: caps
+          path: scripts/m1425/caps.csv
+          retention-days: 1
