@@ -1,0 +1,225 @@
+[
+ {
+  "resultRecordId": "result-lowvol-v1-discovery",
+  "resultIdentity": "workflow:github_actions:37129972221:UNKNOWN:DISCOVERY",
+  "strategyIdentity": "CROSS-SECTIONAL-LOW-VOLATILITY-V1-FROZEN",
+  "resultKind": "FEATURE_EVIDENCE",
+  "recordedOutcome": "DISCOVERY_FAIL_RESEARCH_STOP",
+  "strategyPnlCalculated": false,
+  "runIdentity": {
+   "provider": "github_actions",
+   "runId": "37129972221",
+   "runAttempt": "UNKNOWN"
+  },
+  "attemptRef": "attempt-lowvol-v1-discovery",
+  "sourceRefs": [
+   "lowvol_v1",
+   "evidence_review"
+  ]
+ },
+ {
+  "resultRecordId": "result-lowvol-v2-development",
+  "resultIdentity": "workflow:github_actions:37132394717:UNKNOWN:DEVELOPMENT",
+  "strategyIdentity": "LOW-VOLATILITY-RANK-WEIGHTED-V2-FROZEN",
+  "resultKind": "STRATEGY_PNL_RESULT",
+  "recordedOutcome": "DEVELOPMENT_PASS_HOLDOUT_REQUIRED",
+  "strategyPnlCalculated": true,
+  "runIdentity": {
+   "provider": "github_actions",
+   "runId": "37132394717",
+   "runAttempt": "UNKNOWN"
+  },
+  "attemptRef": "attempt-lowvol-v2-development",
+  "sourceRefs": [
+   "lowvol_v2_development",
+   "matrix",
+   "receipt_verification"
+  ]
+ },
+ {
+  "resultRecordId": "result-lowvol-v2-holdout",
+  "resultIdentity": "workflow:github_actions:37133809945:UNKNOWN:HISTORICAL_HOLDOUT",
+  "strategyIdentity": "LOW-VOLATILITY-RANK-WEIGHTED-V2-FROZEN",
+  "resultKind": "STRATEGY_PNL_RESULT",
+  "recordedOutcome": "HOLDOUT_PASS_PROSPECTIVE_PAPER_REVIEW_ONLY",
+  "strategyPnlCalculated": true,
+  "runIdentity": {
+   "provider": "github_actions",
+   "runId": "37133809945",
+   "runAttempt": "UNKNOWN"
+  },
+  "attemptRef": "attempt-lowvol-v2-holdout",
+  "sourceRefs": [
+   "lowvol_v2_holdout",
+   "matrix",
+   "receipt_verification"
+  ]
+ },
+ {
+  "resultRecordId": "result-crossvenue-v1-discovery",
+  "resultIdentity": "workflow:github_actions:36526460897:UNKNOWN:DISCOVERY",
+  "strategyIdentity": "CROSS-VENUE-FUNDING-SPREAD-V1-FROZEN",
+  "resultKind": "STRATEGY_PNL_RESULT",
+  "recordedOutcome": "DISCOVERY_PASS_HOLDOUT_REQUIRED",
+  "strategyPnlCalculated": true,
+  "runIdentity": {
+   "provider": "github_actions",
+   "runId": "36526460897",
+   "runAttempt": "UNKNOWN"
+  },
+  "attemptRef": "attempt-crossvenue-v1-discovery",
+  "sourceRefs": [
+   "crossvenue_v1_discovery",
+   "matrix",
+   "evidence_review"
+  ]
+ },
+ {
+  "resultRecordId": "result-crossvenue-v1-transfer",
+  "resultIdentity": "workflow:github_actions:36527605999:UNKNOWN:TRANSFER_HOLDOUT",
+  "strategyIdentity": "CROSS-VENUE-FUNDING-SPREAD-V1-FROZEN",
+  "resultKind": "STRATEGY_PNL_RESULT",
+  "recordedOutcome": "HOLDOUT_FAIL_RESEARCH_REDESIGN",
+  "strategyPnlCalculated": true,
+  "runIdentity": {
+   "provider": "github_actions",
+   "runId": "36527605999",
+   "runAttempt": "UNKNOWN"
+  },
+  "attemptRef": "attempt-crossvenue-v1-transfer",
+  "sourceRefs": [
+   "crossvenue_v1_transfer",
+   "matrix",
+   "evidence_review"
+  ]
+ },
+ {
+  "resultRecordId": "result-crossvenue-v2-validation",
+  "resultIdentity": "workflow:github_actions:36563826168:UNKNOWN:VALIDATION",
+  "strategyIdentity": "CROSS-VENUE-FUNDING-SPREAD-V2-FROZEN",
+  "resultKind": "STRATEGY_PNL_RESULT",
+  "recordedOutcome": "VALIDATION_FAIL_RESEARCH_REDESIGN",
+  "strategyPnlCalculated": true,
+  "runIdentity": {
+   "provider": "github_actions",
+   "runId": "36563826168",
+   "runAttempt": "UNKNOWN"
+  },
+  "attemptRef": "attempt-crossvenue-v2-validation",
+  "sourceRefs": [
+   "crossvenue_v2",
+   "matrix",
+   "evidence_review"
+  ]
+ },
+ {
+  "resultRecordId": "result-tsmom-v2-discovery",
+  "resultIdentity": "workflow:github_actions:36748128411:UNKNOWN:DISCOVERY",
+  "strategyIdentity": "PAPER-PROFIT-TSMOM-V2",
+  "resultKind": "STRATEGY_PNL_RESULT",
+  "recordedOutcome": "TSMOM_V2_DISCOVERY_FAIL",
+  "strategyPnlCalculated": true,
+  "runIdentity": {
+   "provider": "github_actions",
+   "runId": "36748128411",
+   "runAttempt": "UNKNOWN"
+  },
+  "attemptRef": "attempt-tsmom-v2-discovery",
+  "sourceRefs": [
+   "tsmom_v2",
+   "matrix",
+   "evidence_review"
+  ]
+ },
+ {
+  "resultRecordId": "result-breakout-v1-discovery",
+  "resultIdentity": "workflow:github_actions:37102449505:UNKNOWN:DISCOVERY",
+  "strategyIdentity": "PAPER-PROFIT-REGIME-TREND-BREAKOUT-V1",
+  "resultKind": "STRATEGY_PNL_RESULT",
+  "recordedOutcome": "REGIME_TREND_BREAKOUT_V1_DISCOVERY_PASS_HOLDOUT_REQUIRED",
+  "strategyPnlCalculated": true,
+  "runIdentity": {
+   "provider": "github_actions",
+   "runId": "37102449505",
+   "runAttempt": "UNKNOWN"
+  },
+  "attemptRef": "attempt-breakout-v1-discovery",
+  "sourceRefs": [
+   "breakout_v1_discovery",
+   "matrix"
+  ]
+ },
+ {
+  "resultRecordId": "result-breakout-v1-holdout",
+  "resultIdentity": "workflow:github_actions:37113947919:UNKNOWN:HISTORICAL_HOLDOUT",
+  "strategyIdentity": "PAPER-PROFIT-REGIME-TREND-BREAKOUT-V1",
+  "resultKind": "STRATEGY_PNL_RESULT",
+  "recordedOutcome": "REGIME_TREND_BREAKOUT_V1_HOLDOUT_FAIL",
+  "strategyPnlCalculated": true,
+  "runIdentity": {
+   "provider": "github_actions",
+   "runId": "37113947919",
+   "runAttempt": "UNKNOWN"
+  },
+  "attemptRef": "attempt-breakout-v1-holdout",
+  "sourceRefs": [
+   "breakout_v1_holdout",
+   "matrix",
+   "evidence_review"
+  ]
+ },
+ {
+  "resultRecordId": "result-takerflow-v1-development",
+  "resultIdentity": "workflow:github_actions:36609900324:UNKNOWN:DEVELOPMENT",
+  "strategyIdentity": "PERPETUAL-TAKER-ORDER-FLOW-V1-FROZEN",
+  "resultKind": "STRATEGY_PNL_RESULT",
+  "recordedOutcome": "DEVELOPMENT_FAIL_RESEARCH_REDESIGN",
+  "strategyPnlCalculated": true,
+  "runIdentity": {
+   "provider": "github_actions",
+   "runId": "36609900324",
+   "runAttempt": "UNKNOWN"
+  },
+  "attemptRef": "attempt-takerflow-v1-development",
+  "sourceRefs": [
+   "takerflow_v1",
+   "matrix"
+  ]
+ },
+ {
+  "resultRecordId": "result-takerflow-v2-feature-validation",
+  "resultIdentity": "workflow:github_actions:37115162706:UNKNOWN:FEATURE_VALIDATION",
+  "strategyIdentity": "PERPETUAL-TAKER-ORDER-FLOW-RELATIVE-STRENGTH-V2-FROZEN",
+  "resultKind": "DATA_VALIDATION_RESULT",
+  "recordedOutcome": "FEATURE_VALIDATION_FAIL_RESEARCH_STOP",
+  "strategyPnlCalculated": false,
+  "runIdentity": {
+   "provider": "github_actions",
+   "runId": "37115162706",
+   "runAttempt": "UNKNOWN"
+  },
+  "attemptRef": "attempt-takerflow-v2-feature-validation",
+  "sourceRefs": [
+   "takerflow_v2",
+   "matrix"
+  ]
+ },
+ {
+  "resultRecordId": "result-regime-grid-v2-discovery",
+  "resultIdentity": "workflow:github_actions:36547247431:UNKNOWN:DISCOVERY",
+  "strategyIdentity": "REGIME-GATED-GRID-V2-FROZEN",
+  "resultKind": "STRATEGY_PNL_RESULT",
+  "recordedOutcome": "DISCOVERY_FAIL_RESEARCH_REDESIGN",
+  "strategyPnlCalculated": true,
+  "runIdentity": {
+   "provider": "github_actions",
+   "runId": "36547247431",
+   "runAttempt": "UNKNOWN"
+  },
+  "attemptRef": "attempt-regime-grid-v2-discovery",
+  "sourceRefs": [
+   "regime_grid_v2",
+   "matrix"
+  ]
+ }
+]
