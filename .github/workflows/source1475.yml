@@ -1,0 +1,25 @@
+name: Futures diagnostics 2447
+on:
+  push:
+    branches: [research/m14-source75]
+    paths: ['scripts/m1475/**', '.github/workflows/source1475.yml']
+permissions:
+  contents: read
+jobs:
+  sample:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/m1475
+            scripts/m1440
+            scripts/m1470
+      - run: cd scripts/m1475 && python3 fetch75.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: raw
+          path: scripts/m1475/raw
+          retention-days: 1
