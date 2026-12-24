@@ -1,0 +1,24 @@
+name: Historical listing inputs 2366
+on:
+  push:
+    branches: [research/m13-path7]
+    paths: ['scripts/m13/seven/collect2366.py', '.github/workflows/collect2366.yml']
+permissions:
+  contents: read
+jobs:
+  archive:
+    strategy:
+      matrix:
+        i: [0,1,2,3,4,5,6,7]
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: cd scripts/m13/seven && python3 collect2366.py ${{ matrix.i }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: raw-${{ matrix.i }}
+          path: scripts/m13/seven/raw*.gz
+          retention-days: 30
