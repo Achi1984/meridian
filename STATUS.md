@@ -1,6 +1,6 @@
 # Meridian · Status
 
-**Zuerst lesen.** Gemeinsamer Stand für Christoph, ChatGPT und Claude. Höchstens eine Seite, Altes löschen statt anhängen. Regeln: [AGENTS.md](AGENTS.md). Stand 23.12.2026, 21:55 Wien.
+**Zuerst lesen.** Gemeinsamer Stand für Christoph, ChatGPT und Claude. Höchstens eine Seite, Altes löschen statt anhängen. Regeln: [AGENTS.md](AGENTS.md). Stand 24.12.2026, 09:00 Wien.
 
 ## Zuständig
 
@@ -18,12 +18,15 @@ Maßgeblich sind immer die [offenen PRs](https://github.com/Achi1984/meridian/pu
 
 - **Vorschlag, nicht entschieden:** Reversal-Konten und V12.176 pausieren, Daten behalten. Jahrestests negativ (V12.151, V12.156, V12.177).
 
+- Größenwächter (#2364, Claude) ist gebaut, aber **noch nicht aktiv**. Der Einbau in den täglichen Soll-Ist-Wächter wartet auf Christophs Freigabe.
+
 ## Entschieden
 
 - M13.01 (#2250, #2340) am 22.12. freigegeben, am 23.12. als Anweisung für künftige Aurum-Demoeinstiege gespeichert und zurückgelesen. Höchstens 40.000 USD nominal und 40 % des Kontostands, kleinere Grenzen haben Vorrang. Frühere Größenabweichung separat bewerten. Kein technischer Broker-Limitnachweis, erste tatsächliche Anwendung noch offen.
 
 - P2 Listing-Short (#2143, #2144) prüft Tageslücken und Funding bis zum Stopp. Ungeklärte Abrechnungen bleiben vorläufig. Keine Änderung der Handelsregel.
 
+- Tag-60-Short nach #2355 nicht weiter verfeinern. Höchstens eine neue Handelshypothese pro Woche, Infrastruktur und Prüfungen ausgenommen (24.12., #2358).
 - Nur Paper und Demo. PR #2102 wird nie gemergt.
 - Neue cubrik-Agents starten nur nach bestandenem, vorab festgelegtem Backtest und mit Christophs Freigabe.
 - Aktive cubrik-Agents: D2, Aurum, MT. Pausiert: D3, Full Risk.
