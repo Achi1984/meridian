@@ -1,6 +1,6 @@
 {
   "startedAt": 1797012120369,
-  "asOf": 1798141674318,
+  "asOf": 1798141767318,
   "paperOnly": true,
   "initialCashUSDT": "1000",
   "slotsPerArm": 5,
@@ -45,21 +45,21 @@
       "marks": {
         "STRK-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1798141674151,
+          "quoteAt": 1798141767151,
           "ageMs": 167,
           "reason": null,
-          "netUSDT": "99.66210881504"
+          "netUSDT": "99.554115817872"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "-0.33789013696",
-      "liquidationEquityUSDT": "972.18763467289924",
+      "unrealizedUSDT": "-0.445883134128",
+      "liquidationEquityUSDT": "972.07964167573124",
       "closed": 60,
       "open": 1,
-      "netUSDT": "-27.81236532710076",
+      "netUSDT": "-27.92035832426876",
       "bestAsset": "ethena",
-      "netExBestAssetUSDT": "-40.30773920630076",
+      "netExBestAssetUSDT": "-40.41573220346876",
       "observedMaxDrawdownUSDT": "69.6311653351986",
       "missingValuations": 2
     },
@@ -69,21 +69,21 @@
       "marks": {
         "STRK-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1798141674151,
+          "quoteAt": 1798141767151,
           "ageMs": 167,
           "reason": null,
-          "netUSDT": "99.66210881504"
+          "netUSDT": "99.554115817872"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "-0.33789013696",
-      "liquidationEquityUSDT": "964.88396155386434",
+      "unrealizedUSDT": "-0.445883134128",
+      "liquidationEquityUSDT": "964.77596855669634",
       "closed": 60,
       "open": 1,
-      "netUSDT": "-35.11603844613566",
+      "netUSDT": "-35.22403144330366",
       "bestAsset": "ethena",
-      "netExBestAssetUSDT": "-44.65476569193566",
+      "netExBestAssetUSDT": "-44.76275868910366",
       "observedMaxDrawdownUSDT": "72.56336408431286",
       "missingValuations": 3
     }
@@ -385,5 +385,5 @@
       "already_held": 2
     }
   },
-  "sourceRevision": "c524de3e2788058e90e44610b801702f40f3d799"
+  "sourceRevision": "d86afc9064723824d85e8d255664688085cf1c9b"
 }
