@@ -10,7 +10,7 @@ import pandas as pd
 
 HOURS, LIMIT = 480, datetime(2026, 12, 1, tzinfo=timezone.utc)
 
-@lru_cache(None)
+@lru_cache(3000)
 def table(kind, coin, month):
     if not '2021-12' <= month < '2026-12':
         raise ValueError(month)

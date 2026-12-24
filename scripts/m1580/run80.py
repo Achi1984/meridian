@@ -23,13 +23,14 @@ def extender(limit, channel):
         need = e.ohlc[120:limit + 1]
         key = (e.coin, e.day, limit)
         opens = [days[e.coin].get(shift(e.day, d), (math.nan,))[0] for d in range(-5, limit // 24 + 1)]
-        ok = len(e.ohlc) > limit and np.isfinite(need[:, 0]).all() and np.isfinite(need).all() \
-            and np.isfinite(e.fund[120:limit + 1]).all() and np.isfinite(opens).all()
-        skipped[key] = not ok
-        if not ok:
-            return None
+        skipped[key] = False
         entry, fee, m, c = e.ohlc[0, 0], bp / 1e4, list(marks), credit
         for h in range(120, limit + 1):
+            # Data are checked in time order; only a gap met before the exit counts.
+            if h >= len(e.ohlc) or not np.isfinite(e.ohlc[h]).all() or not np.isfinite(e.fund[h]) \
+                    or not np.isfinite(opens[h // 24 + 5]):
+                skipped[key] = True
+                return None
             if h > 120:
                 c -= e.fund[h]
             op, _, lo, _ = e.ohlc[h]
@@ -43,7 +44,7 @@ def extender(limit, channel):
             elif lo <= entry:
                 px, why = min(op, entry), 'breakeven'
             if why:
-                ref = extend_long(entry, need[:-1].tolist(), opens if channel else [1e-9] * 10 + opens[10:], limit)
+                ref = extend_long(entry, np.nan_to_num(need[:-1], nan=1e-9).tolist(), opens if channel else [1e-9] * 10 + opens[10:], limit)
                 # Without the channel the reference still sees later opens, so compare only the channel rule.
                 if channel and (ref[0], ref[2]) != (h, why):
                     raise ValueError((key, ref, h, why))

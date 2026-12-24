@@ -1,6 +1,6 @@
 import unittest
 import numpy as np, pandas as pd
-from engine80 import Event, simulate, thirds, account
+from engine80 import apply_funding, Event, simulate, thirds, account
 
 
 def event(opens, side=-1, day='2025-01-01', fund=None, coin='X'):
@@ -26,6 +26,12 @@ class EngineTest(unittest.TestCase):
         r = simulate(e, 7, 0)
         self.assertEqual((r['reason'], r['hour']), ('stop', 5))
         self.assertLess(r['net'], -.30)
+
+    def test_missing_settlement_is_not_zero(self):
+        f = np.zeros(169)
+        apply_funding(f, [[h, 8, .001, 100.] for h in range(0, 169, 8) if h != 144], 100.)
+        self.assertTrue(np.isnan(f[144])); self.assertAlmostEqual(f[136], .001)
+        self.assertTrue(np.isfinite(f[:121]).all())
 
     def test_thirds_fill_next_open(self):
         o = [100.] + [90.] + [80.] + [70.] * 118

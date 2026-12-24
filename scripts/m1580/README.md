@@ -54,4 +54,6 @@ Python 3.11+, NumPy, pandas. `fetch80.py ZIEL.jsonl.gz` lädt öffentliche Archi
     python -m unittest test_engine80
     python -m unittest check1580.test_reference
 
+**Codex-Prüfung.** Zwei Hinweise umgesetzt: übersprungene Fundingabrechnungen gelten als unbekannt statt null, Datenlücken nach Stunde 120 werden in zeitlicher Folge geprüft. Alle Ergebnisse blieben identisch.
+
 Grenzen: Stundenkerzen ohne Reihenfolge innerhalb der Stunde, Stopp stets vor günstigem Verlauf, keine Marginstaffeln, keine Teilausführung.

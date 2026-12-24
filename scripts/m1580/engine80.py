@@ -52,6 +52,22 @@ def shift(day, n):
     return str((pd.Timestamp(day) + pd.Timedelta(days=n)).date())
 
 
+def apply_funding(fund, rates, entry, checked=120):
+    """Fill settlements in place. NaN marks an unusable or skipped settlement.
+
+    Hours up to `checked` were already validated by the archived panels.
+    """
+    prev = None
+    for h, n, rate, mark in rates:
+        if h > 0:
+            fund[h] += rate * mark / entry if mark else np.nan
+        if prev is not None and h > checked and h - prev != n:
+            fund[min(prev + n, h)] = np.nan
+        prev = h
+    if prev is None or len(fund) - 1 - prev > 8:
+        fund[max(checked, prev or 0) + 1:] = np.nan
+
+
 def load(raw, days, panels='../m1485', signals='../m1575/signals.csv', eligible='../m1560/eligibility.csv'):
     """All archived D7/D30 events. `extra['core']` marks the 507 contracts."""
     x = pd.concat([pd.read_csv(p, float_precision='round_trip') for p in sorted(glob.glob(panels + '/panel????.csv'))])
@@ -75,9 +91,7 @@ def load(raw, days, panels='../m1485', signals='../m1575/signals.csv', eligible=
             a = np.array([b[:4] if b else [np.nan] * 4 for b in bars])
             q = np.array([b[4] if b else np.nan for b in bars])
             fund = np.zeros(len(a))
-            for h, n, rate, mark in rates:
-                if h > 0:
-                    fund[h] += rate * mark / r.entry if mark else np.nan
+            apply_funding(fund, rates, r.entry)
             events.append(Event(coin, day, age, side, guard.get((coin, day), 120), a, fund, float(r.volume),
                                 float(r.depth), r.phase, bool(kept),
                                 dict(core=coin in core, exit=float(r.exit), quote=q,
