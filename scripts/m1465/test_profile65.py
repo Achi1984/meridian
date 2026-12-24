@@ -29,6 +29,11 @@ class ProfileTest(unittest.TestCase):
         self.assertEqual(rows[0]['oi_n'], 3)
         self.assertIsNone(rows[1]['mean_per1000'])
 
+    def test_invalid_oi(self):
+        for a,b in [('0','10'), ('10','0'), ('nan','20'), ('2','-1')]:
+            rows = list(oi_report(parse([fill('A',1)]), [('A','1735689600',a,b)]))
+            self.assertEqual(rows[0]['complete_n'],0)
+
     def test_reject(self):
         with self.assertRaises(ValueError):
             parse([fill('A', 1), fill('A', 1)])
