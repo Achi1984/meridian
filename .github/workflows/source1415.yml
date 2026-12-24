@@ -14,15 +14,9 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: scripts/m1415
-      - run: cd scripts/m1415 && python3 fetch.py
+      - run: cd scripts/m1415 && python3 example.py
       - uses: actions/upload-artifact@v4
         with:
-          name: raw
-          path: scripts/m1415/raw
-          retention-days: 1
-      - run: cd scripts/m1415 && python3 -m unittest test_futures && python3 futures.py
-      - uses: actions/upload-artifact@v4
-        with:
-          name: futures
-          path: scripts/m1415/futures.json
+          name: case
+          path: scripts/m1415/case.json
           retention-days: 1
