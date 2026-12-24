@@ -8,19 +8,15 @@ permissions:
 jobs:
   archive:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        i: [0,1,2,3]
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: cd scripts/m13/ok80 && python3 grid80.py ${{ matrix.i }}
+      - run: cd scripts/m13/ok80 && python3 pre80.py
       - uses: actions/upload-artifact@v4
         with:
-          name: grid-${{ matrix.i }}
+          name: pre
           path: |
-            scripts/m13/ok80/grid*.csv
+            scripts/m13/ok80/pre.csv
           retention-days: 30
