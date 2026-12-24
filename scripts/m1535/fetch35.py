@@ -24,10 +24,23 @@ def hourly(key):
     raw=fetch('https://api.cryptohftdata.com/v1/download?file='+urllib.parse.quote(path))
     if isinstance(raw,str):return ['hft',c,str(t),raw]
     try:
+        if raw.startswith(b'{'):
+            payload=json.loads(raw)
+            url=payload.get('url') or payload.get('download_url')
+            if not url:return ['hft',c,str(t),'fields:'+','.join(payload.keys())]
+            host=urllib.parse.urlparse(url).hostname or ''
+            if not url.startswith('https://') or not host.endswith(('.amazonaws.com','.cryptohftdata.com','.cloudflarestorage.com')):
+                return ['hft',c,str(t),'host:'+host]
+            raw=fetch(url)
+            if isinstance(raw,str):return ['hft',c,str(t),raw]
+        if raw[:2]==b'\x1f\x8b':
+            import gzip
+            raw=gzip.decompress(raw)
+        if raw[:4]!=b'PAR1':return ['hft',c,str(t),'format:'+raw[:8].hex()+':'+str(len(raw))]
         data=pq.ParquetFile(io.BytesIO(raw)).read()
         rows=[[x['event_time'],x['received_time'],x['side']] for x in data.to_pylist() if x['symbol']==c]
         return ['hft',c,str(t),rows]
-    except Exception as e:return ['hft',c,str(t),type(e).__name__]
+    except Exception as e:return ['hft',c,str(t),type(e).__name__+':'+str(e)[:90]]
 
 if __name__=='__main__':
     days=set()
