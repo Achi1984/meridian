@@ -39,3 +39,14 @@ class Check(unittest.TestCase):
                 self.assertEqual(w.size().max(),1)
                 row=res[(res.venue==v)&(res.bp==bp)&(res['mode']=='weekly')].iloc[0]
                 self.assertAlmostEqual(row.ex5,f.net.sum()-w.sum().clip(lower=0).nlargest(5).sum())
+
+    def test_alarm_uses_turnover(self):
+        from study65 import alarm,np
+        a=np.ones((60,5))
+        a[-1,2]=1.06
+        a[-15:,3]=4
+        self.assertIsNone(alarm(a))
+        a[-15:,4]=2
+        self.assertEqual(alarm(a),60)
+        a[:,4]=np.nan
+        self.assertIsNone(alarm(a))

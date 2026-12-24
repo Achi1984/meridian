@@ -10,6 +10,7 @@ sys.path.insert(0,str(ROOT/'guard50'))
 import run50
 from shared import simulate
 from study import trigger
+from skeptic.reference import first_trigger
 from register import weekly,holm,test_matrix
 from independent65.reference import funding
 
@@ -43,18 +44,28 @@ def carry(r):
         if part is None and cumulative<=-.005: part=i+1
     return inc.cumsum(),part,payments
 
+def alarm(a):
+    # #2366 uses quote turnover. A missing series disables only the alarm.
+    if np.isnan(a[:,4]).all(): return None
+    if not np.isfinite(a[:,4]).all() or a[:,4].min()<0:
+        raise ValueError('incomplete turnover')
+    bars=a[:,[0,1,1,2,4]]
+    result=trigger(bars)
+    if result!=first_trigger(bars.tolist()): raise ValueError('alarm mismatch')
+    return result
+
 def signals_ok():
     out=[]; pay={}
     for r in paths():
-        a=np.array([r['bars'][str(i)][:4] for i in range(7201)])
-        if not np.isfinite(a).all() or a[:,:3].min()<=0: raise ValueError('bad prices')
+        a=np.array([r['bars'][str(i)] for i in range(7201)],float)
+        if not np.isfinite(a[:,:4]).all() or a[:,:3].min()<=0: raise ValueError('bad prices')
         x=a[0,0]
         hits=np.flatnonzero(a[:-1,1]>=x*1.1*(1-1e-13))
         t=int(hits[0])+1 if len(hits) else 7200
         y=max(1.1*x,a[t-1,0],a[t,0]) if len(hits) else a[t,0]
         flow,part,payments=carry(r)
         # Reuse the frozen 60-minute move and 15-minute volume ratio.
-        sq=trigger(a[:-1,[0,1,1,2,3]])
+        sq=alarm(a[:-1])
         coin=r['inst'].replace('-USDT-SWAP','USDT')
         pay[coin]=(x,payments)
         out.append(SimpleNamespace(coin=coin,day=date.fromisoformat(r['day']),age=7,
