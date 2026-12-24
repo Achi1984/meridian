@@ -10,13 +10,13 @@
     "eigenlayer:2026-12-31": {
       "day": 1798675200,
       "first": 1797876411,
-      "seen": 1798069684,
+      "seen": 1798073549,
       "symbol": "EIGEN"
     },
     "ethena:2027-01-05": {
       "day": 1799107200,
       "first": 1797876411,
-      "seen": 1798069684,
+      "seen": 1798073549,
       "symbol": "ENA"
     },
     "humanity:2026-12-23": {
@@ -28,54 +28,54 @@
     "humanity:2026-12-25": {
       "day": 1798156800,
       "first": 1797876411,
-      "seen": 1798069684,
+      "seen": 1798073549,
       "symbol": "H"
     },
     "recall:2026-12-31": {
       "day": 1798675200,
       "first": 1797876411,
-      "seen": 1798069684,
+      "seen": 1798073549,
       "symbol": "RECALL"
     },
     "sui:2027-01-01": {
       "day": 1798761600,
       "first": 1797876411,
-      "seen": 1798069684,
+      "seen": 1798073549,
       "symbol": "SUI"
     }
   },
   "closed": [],
-  "equity": 999.793014084507,
+  "equity": 1000.286366197183,
   "halt": false,
   "initial": 1000,
-  "last": 1798072437,
+  "last": 1798075081,
   "max_dd": 0.0002069859154929521,
   "paper": true,
-  "peak": 1000,
+  "peak": 1000.286366197183,
   "positions": {
     "H": {
       "at": 1798072437,
       "cadence": 14400,
-      "cost": 0.16003755868544603,
+      "cost": 0.15964319248826292,
       "due": 1798675200,
       "entry": 0.00426,
       "funding": 0.0,
-      "gross": -0.046948356807517966,
+      "gross": 0.4460093896713596,
       "key": "humanity:2026-12-23",
-      "mark": 0.004262,
-      "net": -0.206985915492964,
+      "mark": 0.004241,
+      "net": 0.2863661971830967,
       "next": 1798084800,
       "qty": 23474.17840375587,
       "side": -1,
       "source": "51466822326",
       "symbol": "H",
-      "updated": 1798072437
+      "updated": 1798075081
     }
   },
-  "seen": 1798069684,
-  "source": "51466822326",
+  "seen": 1798073549,
+  "source": "51477038329",
   "start": 1797878813,
-  "status": "Freigabefenster \u00b7 XNY \u00b7 ValueError \u00b7 H er\u00f6ffnet",
+  "status": "Freigabefenster \u00b7 XNY \u00b7 ValueError",
   "used": [
     "humanity:2026-12-23"
   ]
