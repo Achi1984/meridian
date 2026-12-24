@@ -59,9 +59,13 @@ def same(x, y, label):
 def check(row, bars, final, rates):
     mode, bp = row['mode'], int(row['bp'])
     n, reason, price = exit_at(bars, final, mode)
-    if row['reason'] == 'halt' and 0 < int(row['minutes']) < n:
-        n, reason = int(row['minutes']), 'halt'
-        price = bars[n][0]
+    # The portfolio supplies breach timing. Reprice the forced exit independently.
+    # At a tie the book already marks this position at its scheduled fill.
+    minute = int(row['minutes'])
+    if row['reason'] in ('day', 'peak', 'liquidation') and 0 <= minute <= n:
+        if minute < n:
+            price = bars[minute][0]
+        n, reason = minute, row['reason']
     if (n, reason) != (int(row['minutes']), row['reason']):
         raise ValueError(('exit', n, reason, row))
     size = float(row['amount'])
@@ -71,8 +75,9 @@ def check(row, bars, final, rates):
     charges = (size + price*units) * bp/10000
     paid = funding(rates, n, units)
     d = distance(mode)
+    penalty = .005 * units * price if reason == 'liquidation' else 0.
     expected = dict(planned=size*(d+(2+d)*bp/10000), fees=charges, funding=paid,
-                    net=size-units*price-charges+paid)
+                    penalty=penalty, net=size-units*price-charges+paid-penalty)
     for k, v in expected.items():
         same(row[k], v, (row['coin'], row['day'], mode, bp, k))
 

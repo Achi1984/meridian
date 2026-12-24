@@ -42,9 +42,44 @@ class CounterTests(unittest.TestCase):
 
     def test_fill(self):
         row = dict(mode='base', bp=10, amount=50, minutes=62, reason='time',
-                   planned=5.105, fees=.095, funding=.05, net=4.955,
+                   planned=5.105, fees=.095, funding=.05, net=4.955, penalty=0,
                    coin='synthetic', day='2025-01-01')
         check(row, bars(), 90, rates())
         row['net'] += .001
         with self.assertRaises(ValueError):
             check(row, bars(), 90, rates())
+
+    def test_account_exit_before_time(self):
+        data = bars()
+        data[60][0] = 106
+        for reason in ('day', 'peak', 'liquidation'):
+            with self.subTest(reason=reason):
+                penalty = .265 if reason == 'liquidation' else 0.
+                row = dict(mode='base', bp=10, amount=50, minutes=60, reason=reason,
+                           planned=5.105, fees=.103, funding=.05, penalty=penalty,
+                           net=-3.053-penalty, coin='synthetic', day='2025-01-01')
+                check(row, data, 90, rates())
+                row['penalty'] += .001
+                with self.assertRaises(ValueError):
+                    check(row, data, 90, rates())
+
+    def test_liquidation_at_stop_uses_stop_price(self):
+        data = bars()
+        data[0][1] = 111
+        row = dict(mode='base', bp=10, amount=50, minutes=1, reason='liquidation',
+                   planned=5.105, fees=.105, funding=0, penalty=.275,
+                   net=-5.38, coin='synthetic', day='2025-01-01')
+        check(row, data, 90, rates())
+        with self.assertRaisesRegex(ValueError, 'exit'):
+            check(dict(row, minutes=2), data, 90, rates())
+
+    def test_breach_on_entry_or_at_time_exit(self):
+        row = dict(mode='base', bp=10, amount=50, minutes=0, reason='peak',
+                   planned=5.105, fees=.1, funding=0, penalty=0,
+                   net=-.1, coin='synthetic', day='2025-01-01')
+        check(row, bars(), 90, rates())
+        check(dict(row, minutes=62, fees=.095, funding=.05, net=4.955),
+              bars(), 90, rates())
+        for invalid in (dict(row, minutes=-1), dict(row, reason='halt')):
+            with self.assertRaisesRegex(ValueError, 'exit'):
+                check(invalid, bars(), 90, rates())
