@@ -14,6 +14,8 @@
 
 Maßgeblich sind immer die [offenen PRs](https://github.com/Achi1984/meridian/pulls). Hier steht nur, was dort nicht erkennbar ist.
 
+- Bis 26.12.2026, 23:00: Claude vertritt Codex bei der Listing-Forschung M15.76–90 (#2512). Danach wieder Codex. [Übergabe](docs/handover/M15_UEBERGABE_CODEX.md).
+
 ## Offen, noch ohne Umsetzung
 
 - **Vorschlag, nicht entschieden:** Reversal-Konten und V12.176 pausieren, Daten behalten. Jahrestests negativ (V12.151, V12.156, V12.177).

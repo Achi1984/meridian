@@ -1,0 +1,46 @@
+# Übergabe an Codex · M15.76–90
+
+Stand 25.12.2026. Technische Vertretung durch Claude (Chat) im Auftrag von Christoph bis 26.12.2026, 23:00 MEZ. Danach liegt die Führung für Code, Datensammler und Backtests wieder bei Codex.
+
+## Entscheidung
+Keine Freigabe. Kein neuer Bot, keine Änderung an Bots, Vorwärtstests, Zeitplänen oder Betrieb, kein Merge, keine Echtgeldorder. 2027 ist unberührt. Für den D2-Abgleich wurden Dezemberkerzen 2026 und Demo-Trades nur gelesen.
+
+## Links
+| Inhalt | Plan | Agentenauftrag | Draft-PR | Bericht |
+|---|---|---|---|---|
+| M15.76–80 | #2510 | #2511 | #2512 | scripts/m1580/README.md |
+| M15.81–90 | #2513 | #2514 | #PR90 | scripts/m1590/README.md |
+
+Reihenfolge der Branches: research/m14-audit1575 → research/m15-audit1580 → research/m15-audit1590.
+
+## Was gesichert ist
+1. **M15.70, 71 und 73 sind richtig gerechnet.** Eine neue Engine mit neu geladenen Daten trifft alle 554 Buchungen.
+2. **Der Listingeffekt übertrifft Zufallskontrakte** an denselben Tagen, im bereits untersuchten Bestand (p rund 0,001 bis 0,002, nicht für frühere Versuche korrigiert).
+3. **Längeres Halten hilft nicht.** Für Longs liegen die Intervalle unter null, für Shorts ist die Punktschätzung negativ.
+
+## Was offen oder ohne ausreichende Evidenz ist
+- Unabhängige Bestätigung. 53 zurückgehaltene Fälle sind positiv, das Intervall enthält null. Die 14 Einstiege nach dem 10.09.2026 liegen bei null.
+- Größe nach Volatilität (M15.77): Gesamtstress 308 statt 31, wiederholt sich bei den zurückgehaltenen Fällen nicht.
+- Long-Ausbruch am Tag 30: nur 27 Trades.
+- Liquiditätsgröße (M15.78): höchstes Netto, scheitert im Gesamtstress.
+
+## Gescheitert, nicht ohne neue Begründung wiederholen
+Long-Verlängerung bis 240/480 h · Short-Verlängerung bis 240 h · Verlustfilter mit elf Vorabmerkmalen (AUC 0,49) · zweistufiger Short-Einstieg · Runner-Long aus 20-Tage-Ausbruch plus dreifachem Umsatz (−2.300 USDT, 70 % Rückgang).
+
+## Favoriten für die Zukunft, eingefroren
+1. **M15.71** als robusteste Regel: bleibt ohne beste 5 % auch bei doppelten Kosten, spätem Einstieg und ungünstigem Funding positiv.
+2. **M15.70** als Referenz mit dem höchsten Netto unter den drei Favoriten.
+Keine weiteren Varianten auf den 507 Kontrakten.
+
+## Offene Probleme
+1. **Demo-Konto bucht weder Gebühren noch Funding.** Ergebnisse von D2, Aurum und MT sind zu hoch.
+2. **Stoppausführung** ist die größte Schwachstelle: +200 bp je Stopp kosten M15.70 rund 1.360 USDT.
+3. Stundenkerzen kennen keine Reihenfolge innerhalb der Stunde. Marginstaffeln und Teilausführung fehlen.
+4. OKX-Listingdaten fehlen für die zurückgehaltenen Fälle, der Squeeze-Schutz ist dort ungeprüft.
+5. Der offene PR-Bestand ist seit dem Register vom 23.12. stark gewachsen.
+
+## Nächste Schritte
+1. **Kostenbereinigung der Demo-Auswertung** vor der Gold-Bewertung am 02.01. und der D2-Auswertung am 15.02. Nur Auswertung, keine Änderung an Agents.
+2. **Stoppausführung messen:** historische Minuten- oder Handelsdaten rund um die 235 gestoppten Shorts, reale Lücke statt Annahme. Kein neuer Parameter.
+3. **Prüfplan für 2027 einfrieren:** M15.70 und M15.71 unverändert, Auswertung erst bei rund 355 neuen Trades oder einem vorab festgelegten Termin. Ob daraus ein eigener Vorwärtstest wird, entscheidet Christoph.
+4. **PR-Register aktualisieren** und die Rotations- und Listingstudien als Archiv bündeln.
