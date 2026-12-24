@@ -2,7 +2,7 @@ name: Historical OKX 2375
 on:
   push:
     branches: [research/m13-archive55]
-    paths: ['scripts/m13/evidence55/archive.py', '.github/workflows/archive55.yml']
+    paths: ['scripts/m13/evidence55/windows.py', '.github/workflows/archive55.yml']
 permissions:
   contents: read
 jobs:
@@ -13,9 +13,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: cd scripts/m13/evidence55 && python3 archive.py
+      - run: cd scripts/m13/evidence55 && python3 windows.py
       - uses: actions/upload-artifact@v4
         with:
           name: archive55
-          path: scripts/m13/evidence55/prints.csv
+          path: scripts/m13/evidence55/windows.csv
           retention-days: 30
