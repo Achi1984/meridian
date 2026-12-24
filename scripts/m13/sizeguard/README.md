@@ -5,7 +5,7 @@ Punkt G aus [#2358](https://github.com/Achi1984/meridian/issues/2358), freigegeb
 | Agent | Prüfung | Grenze |
 |---|---|---|
 | Aurum | Ursprüngliches Nominal je Einstieg, Teilverkäufe eingerechnet | 40.000 USD und 40 % des Kontostands ([#2250](https://github.com/Achi1984/meridian/issues/2250)) |
-| Aurum | Mehr als eine neue Position gleichzeitig | Kein Aufstocken |
+| Aurum | Neuer Einstieg, während ein anderer noch offen war, auch wenn beide inzwischen geschlossen sind | Kein Aufstocken |
 | D2 | Verlust vom Einstieg bis zum Stop | 0,6 % des Kontostands, 10 % Toleranz |
 
 MT prüft der bestehende Soll-Ist-Wächter bereits gegen die Zieltabelle. Einstiege vor der Regel vom 23.12.2026, 20:53 UTC, sind nur ein Hinweis.

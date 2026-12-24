@@ -58,6 +58,25 @@ class Guard(unittest.TestCase):
         r = run([gold(5), gold(5, "2026-12-24T11:01:00Z")])
         self.assertEqual(len(r["alarms"]), 1)
 
+    def test_overlap_is_found_after_both_closed(self):
+        a = gold(5, "2026-12-24T10:00:00Z", closedAt="2026-12-24T12:00:00Z")
+        b = gold(5, "2026-12-24T11:00:00Z", closedAt="2026-12-24T13:00:00Z")
+        c = gold(5, "2026-12-24T12:00:00Z", closedAt="2026-12-24T13:00:00Z")
+        self.assertEqual(len(run(closed=[a, b])["alarms"]), 1)
+        self.assertEqual(run(closed=[a, c])["alarms"], [])
+
+    def test_new_entry_beside_old_position(self):
+        r = run([gold(77, "2026-12-21T09:05:07Z"), gold(5)])
+        self.assertEqual(len(r["alarms"]), 1)
+        self.assertIn("aufgestockt", r["alarms"][0])
+
+    def test_missing_symbol_raises(self):
+        bad = gold(110)
+        del bad["symbol"]
+        for kw in ({"opened": [bad]}, {"fut": [bad]}, {"closed": [bad]}):
+            with self.assertRaises(ValueError):
+                run(**kw)
+
     def test_d2_risk(self):
         self.assertEqual(run(fut=[d2(.3)])["alarms"], [])
         self.assertEqual(len(run(fut=[d2(3)])["alarms"]), 1)

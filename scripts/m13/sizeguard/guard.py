@@ -48,12 +48,18 @@ def rows(data, key):
     return data[key]
 
 
+def symbol(r):
+    if not isinstance(r.get("symbol"), str) or not r["symbol"]:
+        raise ValueError("Symbol fehlt")
+    return r["symbol"]
+
+
 def gold_entries(opened, closed):
     """Original size per entry: open rest plus all partial closes."""
     found = {}
     for items, is_open in ((opened, True), (closed, False)):
         for r in items:
-            if r.get("symbol") != "XAU/USD":
+            if symbol(r) != "XAU/USD":
                 continue
             start = when(r["openedAt"])
             e = found.setdefault((start, r["side"]),
@@ -78,27 +84,27 @@ def check(cfd_open, cfd_closed, fut_open, balance, now):
         raise ValueError("CFD-Historie unvollständig")
     checked = 0
 
-    new_open = 0.0
-    n_open = 0
-    for e in gold_entries(opened, closed):
+    entries = sorted(gold_entries(opened, closed), key=lambda e: e["start"])
+    for e in entries:
         if not e["open"] and now - e["end"] > dt.timedelta(hours=26):
             continue
         checked += 1
         new = e["start"] >= when(RULE_START)
-        if e["open"] and new:
-            new_open += e["notional"]
-            n_open += 1
+        # A new entry while any earlier one was still open, even if both are closed now
+        both = [x for x in entries if x is not e and x["start"] <= e["start"]
+                and (x["open"] or x["end"] > e["start"])]
+        if new and both:
+            total = e["notional"] + sum(x["notional"] for x in both)
+            alarms.append(f"Aurum aufgestockt am {day(e['start'])}: zusammen {usd(total)} USD")
         if e["notional"] > cap:
             text = f"{usd(e['notional'])} USD statt max. {usd(cap)}"
             if new:
                 alarms.append(f"Aurum zu groß: {text} (Einstieg {day(e['start'])})")
             elif e["open"]:
                 notes.append(f"Aurum-Altposition: {text}")
-    if n_open > 1:
-        alarms.append(f"Aurum hat {n_open} Positionen offen, zusammen {usd(new_open)} USD")
 
     for r in rows(fut_open, "positions"):
-        if r.get("symbol") not in D2_MARKETS:
+        if symbol(r) not in D2_MARKETS:
             continue
         checked += 1
         entry = num(r.get("entryPrice"), "Einstieg")
