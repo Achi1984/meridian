@@ -26,7 +26,7 @@ Das Demo-Konto bucht keine Gebühren und kein Funding. [Tabelle](demo_costs.csv)
 | Full Risk (pausiert) | 3 | 1.854 | 1.248 bei 5 bp · 1.006 bei 7 bp |
 | MT | 9 | −47 | −53 bei 5 bp · −56 bei 7 bp |
 
-Der wirkliche Gold-Spread ist **nicht bekannt**, die Spanne ist eine Annahme. Funding fehlt, bis das Dezemberarchiv im Januar erscheint. 17 Trades reichen für kein Urteil über die Strategien.
+**Korrektur 25.12.2026 (M16.02):** Das Demo-Konto füllt bereits zum Geld- und Briefkurs mit 2,3 bp Spread. Die Aurum-Spanne oben zieht ihn doppelt ab. Offen sind nur Provision und Finanzierung. Funding fehlt, bis das Dezemberarchiv im Januar erscheint. 17 Trades reichen für kein Urteil über die Strategien.
 
 **Codex-Prüfung.** Die Füllung rechnet jetzt mit der Kontraktmenge statt fest mit 250 USDT. Das Mittel blieb bei 7,8 bp.
 
