@@ -2,7 +2,7 @@
   "version": "V12.150",
   "cutoff": 1797883200000,
   "launch": 1797886800000,
-  "end": 1798196400000,
+  "end": 1798200000000,
   "universe": [
     "BTC",
     "ETH",
@@ -11823,7 +11823,7 @@
         "signals": 9,
         "entries": 4,
         "wins": 4,
-        "last_threshold_pct": 1.9326876515176894,
+        "last_threshold_pct": 1.9292747305900182,
         "recent": [
           {
             "at": 1797931800000,
@@ -12064,7 +12064,7 @@
         "signals": 2,
         "entries": 2,
         "wins": 0,
-        "last_threshold_pct": 1.332339191405127,
+        "last_threshold_pct": 1.3563777622656683,
         "recent": [
           {
             "at": 1797908400000,
@@ -12395,16 +12395,16 @@
         "position": null
       },
       "ETC/0.5": {
-        "net": -73.83798715687493,
-        "stress": -76.53460515208337,
-        "fees": 2.6966179952084364,
+        "net": -78.7712100433587,
+        "stress": -82.76190745611926,
+        "fees": 3.990697412760559,
         "funding": -0.19489822817738228,
         "closed": 2,
-        "open": 0,
-        "dd": 7.383798715687496,
+        "open": 1,
+        "dd": 8.004401866733502,
         "realized": -73.83798715687493,
-        "signals": 4,
-        "entries": 2,
+        "signals": 5,
+        "entries": 3,
         "wins": 0,
         "last_threshold_pct": 0.5,
         "recent": [
@@ -12433,7 +12433,13 @@
             "stress": -36.78938021127843
           }
         ],
-        "position": null
+        "position": {
+          "at": 1798196400000,
+          "entry": 5.09,
+          "qty": 181.95717344658644,
+          "threshold_pct": 0.5,
+          "funding": 0.0
+        }
       },
       "ETC/1": {
         "net": -73.83798715687493,
@@ -12558,7 +12564,7 @@
         "signals": 4,
         "entries": 2,
         "wins": 0,
-        "last_threshold_pct": 1.2998023807463817,
+        "last_threshold_pct": 1.3164069970517704,
         "recent": [
           {
             "at": 1797978600000,
@@ -12588,16 +12594,16 @@
         "position": null
       },
       "LTC/0.5": {
-        "net": -87.89788438476351,
-        "stress": -97.27856173509039,
-        "fees": 9.380677350326879,
+        "net": -91.10771443362023,
+        "stress": -101.76398077706943,
+        "fees": 10.656266343449197,
         "funding": -0.1890170743493892,
         "closed": 7,
-        "open": 0,
-        "dd": 8.789788438476354,
+        "open": 1,
+        "dd": 9.368489721628093,
         "realized": -87.89788438476351,
-        "signals": 10,
-        "entries": 7,
+        "signals": 11,
+        "entries": 8,
         "wins": 1,
         "last_threshold_pct": 0.5,
         "recent": [
@@ -12662,7 +12668,13 @@
             "stress": -13.15442654972845
           }
         ],
-        "position": null
+        "position": {
+          "at": 1798196400000,
+          "entry": 42.44,
+          "qty": 21.491567285938654,
+          "threshold_pct": 0.5,
+          "funding": 0.0
+        }
       },
       "LTC/1": {
         "net": -88.23816012839227,
@@ -12835,7 +12847,7 @@
         "signals": 4,
         "entries": 4,
         "wins": 0,
-        "last_threshold_pct": 1.2396187397306189,
+        "last_threshold_pct": 1.2603516548544251,
         "recent": [
           {
             "at": 1797908400000,
@@ -13413,8 +13425,8 @@
     "short_slippage": 0.0,
     "total_costs": 4.964725466782924
   },
-  "observed": 1798197182009,
-  "archive_sha256": "687cae139ecff66d6551d63a8897b1e71d27423d0ba5ee76105a74f7b4df20b4",
+  "observed": 1798201136635,
+  "archive_sha256": "b4d0724910fb2067f5c2127ca316632c2b9126ef1576805c680ccc5b43c5cd1c",
   "selection_id": "d89284b594999ed86e6060953c76231fd9fe61e19fb0d07929db8a9dfd1ef73a",
   "repair": {
     "status": "reconciled",
@@ -13616,8 +13628,8 @@
       "Short": [],
       "Long": []
     },
-    "source_blob_sha": "87b7b4fc1909a1eeed18683c539c589c44488b38",
-    "asof": 1798196951754,
+    "source_blob_sha": "a73423029624ef6e33907ab085cdeafed838294b",
+    "asof": 1798200550765,
     "retry_queue": []
   }
 }
