@@ -46,3 +46,5 @@ Beträge in USDT, 5.000 USDT Startkapital, 250 je Trade.
     python fetch94.py raw1594.jsonl.gz
     python run94.py raw1594.jsonl.gz
     python -m unittest test94
+
+**Codex-Prüfung.** Zwei Hinweise umgesetzt: Stille Stunden übernehmen nur noch einen schon bekannten Kurs, und Gruppen unter acht Wochen bekommen kein Intervall mehr. Neurechnung mit unveränderten Regeln: Alle Ergebnisse blieben identisch, nur das Scheinintervall für 2021 entfällt. Die Korrekturen hat Codex nicht erneut geprüft.

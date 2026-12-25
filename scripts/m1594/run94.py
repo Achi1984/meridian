@@ -18,17 +18,19 @@ def build(days, coin, first, age, last):
     f = date.fromisoformat(first); d = f + age * DAY
     get = lambda i: days.get(str(d + i * DAY))
     daily = {str(d - j * DAY): get(-j)[:2] for j in range(1, age + 1) if get(-j)}
-    path, prev = [], None
+    # Quiet hours carry the last price already known, never a later one.
+    before = get(-1)
+    path, prev = [], next((b[3] for b in reversed(before[2]) if b), None) if before else None
     for i in range(5):
         x = get(i)
         for b in (x[2] if x else [None] * 24):
             if b: prev = b[3]
-            elif x and (prev or i == 0):
-                p = prev if prev else x[0]          # no trade yet: the day's first price
-                b = [p] * 4
+            elif x and prev:
+                b = [prev] * 4
             path.append(b)
     end = get(5)
-    path.append([end[0]] * 4 if end else None)
+    last_price = end[2][0][0] if end and end[2][0] else prev
+    path.append([last_price] * 4 if end else None)
     return dict(coin=coin, first=first, age=age, day=str(d), daily=daily, bars=path,
                 rates=[[h, 8, 0., 1.] for h in range(0, 121, 8)], okx=None, oi=[None] * 120)
 
@@ -37,6 +39,7 @@ def block(z, seed=1594):
     """One-sided 95 % bound of the mean net per trade, circular four-week blocks of entry weeks."""
     first = pd.to_datetime(z.day).min().to_period('W').start_time
     w = ((pd.to_datetime(z.day) - first).dt.days // 7).to_numpy(); n = w.max() + 1
+    if n < 8: return np.nan, np.nan         # too short for four-week blocks
     s, c = np.bincount(w, z.net, n), np.bincount(w, minlength=n)
     i = ((np.random.default_rng(seed).integers(n, size=(5000, (n + 3) // 4, 1)) + np.arange(4)) % n).reshape(5000, -1)[:, :n]
     m = s[i].sum(1) / np.maximum(c[i].sum(1), 1)

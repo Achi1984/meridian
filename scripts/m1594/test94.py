@@ -25,7 +25,9 @@ class BuildTest(unittest.TestCase):
 
     def test_quiet_hours_carry_the_last_price(self):
         s = series(36); s['2024-01-31'][2] = [None, [100., 101., 99., 101.]] + [None] * 22
-        b = build(s, 'A', '2024-01-01', 30, '')['bars']; self.assertEqual((b[0], b[2]), ([100.] * 4, [101.] * 4))
+        s['2024-01-30'][2] = [[90.] * 4] + [None] * 23
+        s['2024-02-05'] = [777., 1000., [None] * 10 + [[777.] * 4] * 14]
+        b = build(s, 'A', '2024-01-01', 30, '')['bars']; self.assertEqual((b[0], b[2]), ([90.] * 4, [101.] * 4)); self.assertEqual(b[120], [100.] * 4)
 
 
 if __name__ == '__main__':
