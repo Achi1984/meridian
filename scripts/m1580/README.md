@@ -2,6 +2,8 @@
 
 25.12.2026 · Lead Claude (Chat) bis 26.12., 23:00 MEZ · [Vorabplan #2510](https://github.com/Achi1984/meridian/issues/2510) · [Referenz #2511](https://github.com/Achi1984/meridian/issues/2511)
 
+> **Nachtrag 25.12.2026 (M15.91):** Im Bestand steckten Aktienkontrakte. Ohne sie fällt M15.70 im Gesamtstress auf −42 USDT, M15.71 bleibt bei +90. Von den 14 jüngsten Fällen bleiben nur fünf. Gemessene Stoppkosten liegen im Mittel bei 7,8 bp (M15.92). Details: [M15.91](../m1591/README.md), [M15.92](../m1592/README.md).
+
 **M15.80 · Keine Freigabe.** Die Rechnung der drei Favoriten ist bestätigt, der Listingeffekt ist im untersuchten Bestand größer als Zufall und Markt. Die 14 jüngsten Fälle liegen aber bei null. Längeres Halten der Longs schadet. Größe nach Volatilität ist der beste neue Kandidat, der Vorteil gegenüber M15.70 ist statistisch nicht belegt.
 
 | Variante | Trades | Netto USDT | Rückgang | je 1.000 Nominal | Teiljahr 2026 | 14 + 50 bp | Gesamtstress | Ohne beste 5 % |
