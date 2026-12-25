@@ -27,6 +27,14 @@ class ForwardTest(unittest.TestCase):
         self.assertIsNone(collect91.allowed(date(2027, 2, 1), dict(released=True, start='2027-02-01')))
         self.assertFalse(json.load(open('config.json'))['released'])
 
+    def test_lock_covers_every_event(self):
+        off = dict(released=False, start=None); d = dict(first_entry='2026-01-01', last_month='2026-11', events=[dict(day='2026-05-01')])
+        replay91.check_lock(d, off)
+        self.assertRaises(PermissionError, replay91.check_lock, dict(d, events=[dict(day='2027-01-05')]), off)
+        self.assertRaises(PermissionError, replay91.check_lock, dict(d, last_month='2027-01'), off)
+        on = dict(released=True, start='2027-02-01')
+        self.assertRaises(PermissionError, replay91.check_lock, dict(d, first_entry='2027-02-01', last_month='2027-03', events=[dict(day='2027-01-20')]), on)
+
     def test_frozen_engine(self):
         self.assertEqual(replay91.engine_hash(), json.load(open('config.json'))['engine_sha256'])
 
@@ -62,7 +70,12 @@ class ForwardTest(unittest.TestCase):
     def test_delisting_closes_at_last_open(self):
         x = case(path=[100.] * 40 + [95.] * 81); x['bars'][50:] = [None] * 71
         r = plain(to_event(x, -1, 1., 120), 0, 0)
-        self.assertEqual((r['reason'], r['hour']), ('data_end', 49)); self.assertAlmostEqual(r['net'], .05)
+        self.assertEqual((r['reason'], r['hour']), ('data_end', 50)); self.assertAlmostEqual(r['net'], .05)
+        # A gap right after the entry neither removes the trade nor a stop seen in the first bar.
+        x['bars'][1:] = [None] * 120
+        r = plain(to_event(x, -1, 1., 120), 0, 0); self.assertEqual((r['reason'], r['hour']), ('data_end', 1))
+        x['bars'][0] = [100., 115., 100., 101.]
+        r = split(to_event(x, -1, 1., 120), 0, 0); self.assertEqual((r['reason'], r['hour']), ('stop', 0)); self.assertAlmostEqual(r['net'], -.10)
 
     def test_replay_is_idempotent_and_rejects_duplicates(self):
         xs = [case(f'{c}USDT') for c in 'ABCDEF']; k = known(*xs)

@@ -65,16 +65,18 @@ def to_event(x, side, volume, guard):
 
 
 def gap_safe(rule):
-    """Data that end before the exit close the position at the last known open."""
+    """A position is never dropped because of later gaps.
+
+    Exits before the first missing hour count as usual. Otherwise the position closes
+    at the last known close, flagged as data_end.
+    """
     def run(e, bp, slip):
         bad = np.flatnonzero(~(np.isfinite(e.ohlc).all(axis=1) & np.isfinite(e.fund)))
         if not len(bad): return rule(e, bp, slip)
-        last = int(bad[0]) - 1
-        if last < 1: return None
-        cut = Event(e.coin, e.day, e.age, e.side, min(e.guard, last), np.nan_to_num(e.ohlc, nan=e.ohlc[last, 0]),
-                    np.nan_to_num(e.fund), e.volume, extra=dict(e.extra, exit=e.ohlc[last, 0]))
-        r = rule(cut, bp, slip)
-        return dict(r, reason='data_end') if r['hour'] == last and e.guard > last and r['reason'] == 'warning' else r
+        k = int(bad[0]); last = e.ohlc[k - 1, 3]
+        a, f = e.ohlc.copy(), e.fund.copy(); a[k:], f[k:] = last, 0.
+        r = rule(Event(e.coin, e.day, e.age, e.side, min(e.guard, k), a, f, e.volume, extra=dict(e.extra, exit=last)), bp, slip)
+        return dict(r, reason='data_end') if r['hour'] == k and e.guard > k else r
     return run
 
 
@@ -96,17 +98,26 @@ def replay(data, classes):
     for name, rule in (('70', plain), ('71', split)):
         books[name] = {}
         for cost, bp in (('normal', 7), ('double', 14)):
-            items = [(e, r, 1.) for e in events if (r := rule(e, bp, 0)) is not None]
+            items = [(e, rule(e, bp, 0), 1.) for e in events]
             books[name][cost] = account(items, bp)
     return pd.DataFrame(log), books
+
+
+def check_lock(data, config):
+    """The header and every single event must respect the lock."""
+    from collect91 import allowed
+    from datetime import date
+    first = date.fromisoformat(data['first_entry'])
+    for d in [first] + [date.fromisoformat(x['day']) for x in data['events']]:
+        cut = allowed(d, config)
+        if d < first or cut and d >= cut: raise PermissionError(f'{d} is outside the allowed period')
+    if first < date(2027, 1, 1) and data['last_month'] > '2026-11': raise PermissionError('rehearsals end with November 2026')
 
 
 def main(source, out):
     data = json.loads(gzip.decompress(Path(source).read_bytes()))
     config = json.loads((HERE / 'config.json').read_text())
-    from collect91 import allowed
-    from datetime import date
-    allowed(date.fromisoformat(data['first_entry']), config)
+    check_lock(data, config)
     if engine_hash() != config['engine_sha256']: raise RuntimeError('engine80.py differs from the frozen version')
     classes = pd.read_csv(CLASSES).set_index(['coin', 'first'])['class'].to_dict()
     log, books = replay(data, classes)

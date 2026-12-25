@@ -45,3 +45,6 @@ Neue Kontrakte in classes.csv als crypto oder other eintragen, möglichst vor ih
 - Ein neu verwendetes altes Kürzel wird nicht als neues Listing erkannt (Beispiel ANT).
 - Vor 300 Trades zeigt report.json ab 2027 keine Ergebnisse. Die Buchungen selbst liegen trotzdem im Ordner.
 - Tests: python -m unittest test91
+
+## Codex-Prüfung
+Umgesetzt: Die Sperre prüft jeden einzelnen Einstiegstag, nicht nur den angegebenen Beginn. Datenlücken nach dem Einstieg entfernen keinen Trade mehr. Die Generalprobe blieb unverändert. Die Korrekturen selbst hat Codex nicht erneut geprüft.

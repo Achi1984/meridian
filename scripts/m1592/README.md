@@ -7,14 +7,14 @@
 
 | Verzögerung | Median | Mittel | 95.-Perzentil | Schlechtester |
 |---|---:|---:|---:|---:|
-| 0,5 s | −1,3 | −0,4 | 31 | 646 |
-| **2 s (Hauptfall)** | −1,1 | **7,8** | 67 | 652 |
-| 10 s | −0,5 | 3,7 | 108 | 544 |
-| 60 s | −7,9 | −0,8 | 170 | 750 |
+| 0,5 s | −1,2 | −0,4 | 31 | 646 |
+| **2 s (Hauptfall)** | −1,1 | **7,8** | 67 | 654 |
+| 10 s | −0,7 | 3,7 | 108 | 536 |
+| 60 s | −7,9 | −0,8 | 170 | 747 |
 
-**Vorab festgelegtes Kriterium erfüllt:** Das Mittel liegt mit 7,8 bp unter den 50 bp des Stresstests. Mit gemessener Ausführung bleibt M15.70 bei 3.182 statt 3.211 USDT, M15.71 bei 2.540 statt 2.565. Der Test mit +200 bp aus M15.89 ist damit eine Extremannahme, kein Erwartungswert.
+**Vorab festgelegtes Kriterium erfüllt:** Das Mittel liegt mit 7,8 bp unter den 50 bp des Stresstests. Mit gemessener Ausführung bleibt M15.70 bei 3.181 statt 3.211 USDT, M15.71 bei 2.540 statt 2.565. Der Test mit +200 bp aus M15.89 ist damit eine Extremannahme, kein Erwartungswert.
 
-Einzelne Ausreißer bleiben: fünf Stopps lagen über 450 bp daneben, alle 2025. Grenzen: Auslösung über den letzten Preis, 250 USDT je Order, eigene Marktwirkung und Ausfälle der Börse nicht enthalten.
+Einzelne Ausreißer bleiben: fünf Stopps lagen über 450 bp daneben, alle 2025. Grenzen: Auslösung über den letzten Preis, Menge der offenen Position, eigene Marktwirkung und Ausfälle der Börse nicht enthalten.
 
 ## M15.93 · Demo-Konto nach Kosten
 Das Demo-Konto bucht keine Gebühren und kein Funding. [Tabelle](demo_costs.csv), Stand 25.12.2026, virtuelles Geld.
@@ -27,6 +27,8 @@ Das Demo-Konto bucht keine Gebühren und kein Funding. [Tabelle](demo_costs.csv)
 | MT | 9 | −47 | −53 bei 5 bp · −56 bei 7 bp |
 
 Der wirkliche Gold-Spread ist **nicht bekannt**, die Spanne ist eine Annahme. Funding fehlt, bis das Dezemberarchiv im Januar erscheint. 17 Trades reichen für kein Urteil über die Strategien.
+
+**Codex-Prüfung.** Die Füllung rechnet jetzt mit der Kontraktmenge statt fest mit 250 USDT. Das Mittel blieb bei 7,8 bp.
 
     python stops92.py TAGE raw1580.jsonl.gz stops.csv
     python run92.py TAGE raw1580.jsonl.gz

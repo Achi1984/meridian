@@ -31,10 +31,11 @@ def trades(coin, day):
         time.sleep(1 + i)
     raise RuntimeError(url)
 
-def fill(rows, side, level, start, delays=DELAYS, need=250.):
+def fill(rows, side, level, start, need, delays=DELAYS):
     """rows: (ms, price, qty, buyer_is_maker) in time order from the stop hour on.
 
-    A short is closed by buying: only trades with an aggressive buyer count, and vice versa.
+    `need` is the contract quantity to close. A short is closed by buying: only trades
+    with an aggressive buyer count, and vice versa.
     """
     hit = next((i for i, r in enumerate(rows) if r[0] >= start and (r[1] >= level if side == -1 else r[1] <= level)), None)
     if hit is None: return None
@@ -43,9 +44,9 @@ def fill(rows, side, level, start, delays=DELAYS, need=250.):
         paid = got = 0.
         for ms, p, q, maker in rows[hit:]:
             if ms < t + d * 1000 or maker == (side == -1): continue
-            use = min(q, (need - paid) / p); paid += use * p; got += use
-            if paid >= need - 1e-9: break
-        out[d] = paid / got if paid >= need - 1e-6 else np.nan
+            use = min(q, need - got); paid += use * p; got += use
+            if got >= need * (1 - 1e-12): break
+        out[d] = paid / got if got >= need * (1 - 1e-9) else np.nan
     return t, rows[hit][1], out
 
 def measure(job):
@@ -61,7 +62,7 @@ def measure(job):
                 ms = int(r[5])
                 if ms >= stop: break
                 if ms >= start: rows.append((ms, float(r[1]), float(r[2]), r[6].lower() == 'true'))
-    res = fill(rows, e.side, level, start) if rows else None
+    res = fill(rows, e.side, level, start, BASE / e.ohlc[0, 0]) if rows else None
     out = dict(coin=e.coin, day=e.day, side=e.side, hour=hour, level=level, open=e.ohlc[hour, 0], trades=len(rows))
     if res:
         out.update(trigger_ms=res[0], trigger=res[1], **{f'fill_{d}': p for d, p in res[2].items()})
