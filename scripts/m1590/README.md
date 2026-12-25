@@ -2,6 +2,8 @@
 
 25.12.2026 · Lead Claude (Chat) · [Vorabplan #2513](https://github.com/Achi1984/meridian/issues/2513) · [Referenz #2514](https://github.com/Achi1984/meridian/issues/2514) · baut auf [#2512](https://github.com/Achi1984/meridian/pull/2512)
 
+> **Nachtrag 25.12.2026 (M15.91):** Im Bestand steckten Aktienkontrakte. Ohne sie fällt M15.70 im Gesamtstress auf −42 USDT, M15.71 bleibt bei +90. Von den 14 jüngsten Fällen bleiben nur fünf. Gemessene Stoppkosten liegen im Mittel bei 7,8 bp (M15.92). Details: [M15.91](../m1591/README.md), [M15.92](../m1592/README.md).
+
 **M15.90 · Keine Freigabe, kein neuer Bot.** Keine der fünf Hauptfragen brachte eine belegte Verbesserung. M15.70 hat weiter das höchste Netto, M15.71 hält Extrembedingungen am besten aus. Beide brauchen neue Daten, keine weiteren Varianten auf demselben Bestand.
 
 | Variante | Trades | Netto USDT | Rückgang | Teiljahr 2026 | Gesamtstress | Ohne beste 5 % | Differenz je Woche (99 %) |

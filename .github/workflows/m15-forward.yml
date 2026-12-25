@@ -1,0 +1,39 @@
+name: M15 forward replay (manual)
+on:
+  workflow_dispatch:
+    inputs:
+      first_entry:
+        description: First entry day, YYYY-MM-DD
+        required: true
+      last_month:
+        description: Last complete month, YYYY-MM
+        required: true
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: scripts/m1591
+    env:
+      FIRST: ${{ inputs.first_entry }}
+      LAST: ${{ inputs.last_month }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install numpy==2.3.5 pandas==2.3.3
+      - run: python -m unittest test91
+      - run: python collect91.py "$FIRST" "$LAST" events.json.gz
+      - run: python replay91.py events.json.gz out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: m15-forward
+          path: |
+            scripts/m1591/events.json.gz
+            scripts/m1591/out

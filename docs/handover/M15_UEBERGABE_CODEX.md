@@ -2,6 +2,8 @@
 
 Stand 25.12.2026. Technische Vertretung durch Claude (Chat) im Auftrag von Christoph bis 26.12.2026, 23:00 MEZ. Danach liegt die Führung für Code, Datensammler und Backtests wieder bei Codex.
 
+> **Nachtrag 25.12.2026 (M15.91):** Im Bestand steckten Aktienkontrakte. Ohne sie fällt M15.70 im Gesamtstress auf −42 USDT, M15.71 bleibt bei +90. Von den 14 jüngsten Fällen bleiben nur fünf. Gemessene Stoppkosten liegen im Mittel bei 7,8 bp (M15.92). Details: [M15.91](../../scripts/m1591/README.md), [M15.92](../../scripts/m1592/README.md).
+
 ## Entscheidung
 Keine Freigabe. Kein neuer Bot, keine Änderung an Bots, Vorwärtstests, Zeitplänen oder Betrieb, kein Merge, keine Echtgeldorder. 2027 ist unberührt. Für den D2-Abgleich wurden Dezemberkerzen 2026 und Demo-Trades nur gelesen.
 
@@ -41,8 +43,9 @@ Keine weiteren Varianten auf den 507 Kontrakten.
 
 6. Die Korrekturen nach der Codex-Prüfung von #2515 sind getestet, aber nicht erneut von Codex geprüft.
 
-## Nächste Schritte
-1. **Kostenbereinigung der Demo-Auswertung** vor der Gold-Bewertung am 02.01. und der D2-Auswertung am 15.02. Nur Auswertung, keine Änderung an Agents.
-2. **Stoppausführung messen:** historische Minuten- oder Handelsdaten rund um die 235 gestoppten Shorts, reale Lücke statt Annahme. Kein neuer Parameter.
-3. **Prüfplan für 2027 einfrieren:** M15.70 und M15.71 unverändert, Auswertung erst bei rund 355 neuen Trades oder einem vorab festgelegten Termin. Ob daraus ein eigener Vorwärtstest wird, entscheidet Christoph.
-4. **PR-Register aktualisieren** und die Rotations- und Listingstudien als Archiv bündeln.
+## Stand der nächsten Schritte
+1. **Erledigt:** Stoppausführung gemessen (M15.92). Demo-Ergebnisse nach Gebühren (M15.93), Funding folgt nach Erscheinen des Dezemberarchivs.
+2. **Vorbereitet, gesperrt:** Vorwärtstest M15.70/71 (M15.91, #2517). Start nur durch Christoph.
+3. **Offen:** Prüfung des Vorwärtsmoduls durch Codex im Draft-PR.
+4. **Offen:** Aktienkontrakte auch in älteren Studien und laufenden Listing-Tests mit Einstiegen ab 2026 ausschließen. Betroffene Studien sind noch nicht einzeln geprüft.
+5. **Offen:** PR-Register aktualisieren.
