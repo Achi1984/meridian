@@ -1,6 +1,6 @@
 {
   "startedAt": 1797012120369,
-  "asOf": 1798172914527,
+  "asOf": 1798173173801,
   "paperOnly": true,
   "initialCashUSDT": "1000",
   "slotsPerArm": 5,
@@ -45,35 +45,35 @@
       "marks": {
         "ENA-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1798172913553,
-          "ageMs": 974,
+          "quoteAt": 1798173173155,
+          "ageMs": 646,
           "reason": null,
-          "netUSDT": "100.32626536"
+          "netUSDT": "100.221133046"
         },
         "STRK-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1798172913958,
-          "ageMs": 569,
+          "quoteAt": 1798173173403,
+          "ageMs": 398,
           "reason": null,
-          "netUSDT": "100.20207380088"
+          "netUSDT": "100.032370519616"
         },
         "VVV-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1798172914357,
-          "ageMs": 170,
+          "quoteAt": 1798173173657,
+          "ageMs": 144,
           "reason": null,
-          "netUSDT": "98.28876852"
+          "netUSDT": "98.14011642"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "-1.17975307112",
-      "liquidationEquityUSDT": "968.29249223613924",
+      "unrealizedUSDT": "-1.603240766384",
+      "liquidationEquityUSDT": "967.86900454087524",
       "closed": 61,
       "open": 3,
-      "netUSDT": "-31.70750776386076",
+      "netUSDT": "-32.13099545912476",
       "bestAsset": "ethena",
-      "netExBestAssetUSDT": "-44.52978520306076",
+      "netExBestAssetUSDT": "-44.84814058432476",
       "observedMaxDrawdownUSDT": "69.6311653351986",
       "missingValuations": 2
     },
@@ -83,35 +83,35 @@
       "marks": {
         "ENA-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1798172913553,
-          "ageMs": 974,
+          "quoteAt": 1798173173155,
+          "ageMs": 646,
           "reason": null,
-          "netUSDT": "100.32626536"
+          "netUSDT": "100.221133046"
         },
         "STRK-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1798172913958,
-          "ageMs": 569,
+          "quoteAt": 1798173173403,
+          "ageMs": 398,
           "reason": null,
-          "netUSDT": "100.20207380088"
+          "netUSDT": "100.032370519616"
         },
         "VVV-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1798172914357,
-          "ageMs": 170,
+          "quoteAt": 1798173173657,
+          "ageMs": 144,
           "reason": null,
-          "netUSDT": "98.28876852"
+          "netUSDT": "98.14011642"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "-1.17975307112",
-      "liquidationEquityUSDT": "960.98881911710434",
+      "unrealizedUSDT": "-1.603240766384",
+      "liquidationEquityUSDT": "960.56533142184034",
       "closed": 61,
       "open": 3,
-      "netUSDT": "-39.01118088289566",
+      "netUSDT": "-39.43466857815966",
       "bestAsset": "ethena",
-      "netExBestAssetUSDT": "-48.87681168869566",
+      "netExBestAssetUSDT": "-49.19516706995966",
       "observedMaxDrawdownUSDT": "72.56336408431286",
       "missingValuations": 3
     }
@@ -413,5 +413,5 @@
       "already_held": 2
     }
   },
-  "sourceRevision": "1fa2d2a5ca72a42ec26ea2df1b68a0483b82cb6a"
+  "sourceRevision": "f7ce4c943f00bf23792e1f0dc107044c19be040b"
 }
