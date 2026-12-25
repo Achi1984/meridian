@@ -1,12 +1,12 @@
 # MR10 · Sektor-Long mit Social-Signal
 
-Paper · 2026-12-25T05:17:16+00:00 · MR-Daten 51727011742
+Paper · 2026-12-25T06:24:31+00:00 · MR-Daten 51734559739
 
-Start 1.000 USDT · Equity 1034.94 · Netto +34.94
-Kosten inkl. Ausstiegsreserve 0.188 · Funding -0.023 · Netto bei doppelten Kosten +34.749
+Start 1.000 USDT · Equity 1029.39 · Netto +29.39
+Kosten inkl. Ausstiegsreserve 0.184 · Funding -0.023 · Netto bei doppelten Kosten +29.210
 Maximaler Rückgang 0.89 % · Offen 1 · Geschlossen 0
 
 DeFi · kein bestätigtes Autorensignal
 
 ## Positionen
-- STRK · Long · offen · +34.937 USDT
+- STRK · Long · offen · +29.394 USDT
