@@ -4,6 +4,8 @@ Stand 25.12.2026. Technische Vertretung durch Claude (Chat) im Auftrag von Chris
 
 > **Nachtrag 25.12.2026 (M15.91):** Im Bestand steckten Aktienkontrakte. Ohne sie fällt M15.70 im Gesamtstress auf −42 USDT, M15.71 bleibt bei +90. Von den 14 jüngsten Fällen bleiben nur fünf. Gemessene Stoppkosten liegen im Mittel bei 7,8 bp (M15.92). Details: [M15.91](../../scripts/m1591/README.md), [M15.92](../../scripts/m1592/README.md).
 
+> **Nachtrag M15.94:** Auf 154 nie untersuchten Bybit-Coins bringt M15.71 nur 2,18 statt 4,58 USDT je Trade, Untergrenze −1,41. Vorzeichen bestätigt, Nachweis offen. Empfehlung: Listing-Linie nicht weiter ausbauen. [Bericht](../../scripts/m1594/README.md)
+
 ## Entscheidung
 Keine Freigabe. Kein neuer Bot, keine Änderung an Bots, Vorwärtstests, Zeitplänen oder Betrieb, kein Merge, keine Echtgeldorder. 2027 ist unberührt. Für den D2-Abgleich wurden Dezemberkerzen 2026 und Demo-Trades nur gelesen.
 
@@ -47,5 +49,5 @@ Keine weiteren Varianten auf den 507 Kontrakten.
 1. **Erledigt:** Stoppausführung gemessen (M15.92). Demo-Ergebnisse nach Gebühren (M15.93), Funding folgt nach Erscheinen des Dezemberarchivs.
 2. **Vorbereitet, gesperrt:** Vorwärtstest M15.70/71 (M15.91, #2517). Start nur durch Christoph.
 3. **Offen:** Prüfung des Vorwärtsmoduls durch Codex im Draft-PR.
-4. **Offen:** Aktienkontrakte auch in älteren Studien und laufenden Listing-Tests mit Einstiegen ab 2026 ausschließen. Betroffene Studien sind noch nicht einzeln geprüft.
+4. **Offen:** Aktienkontrakte auch in älteren Studien und laufenden Listing-Tests mit Einstiegen ab 2026 ausschließen. Betroffene Studien sind noch nicht einzeln geprüft. **Betroffen ist auch der laufende Vorwärtstest P2 Listing-Short:** listing_forward.py filtert nur Stablecoins, keine Aktienkontrakte. Er wurde nicht verändert. Vorschlag: bei der Auswertung am 16.06.2027 Coins und Aktien getrennt ausweisen.
 5. **Offen:** PR-Register aktualisieren.
