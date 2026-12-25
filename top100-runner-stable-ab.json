@@ -1,6 +1,6 @@
 {
   "startedAt": 1797012120369,
-  "asOf": 1798199879332,
+  "asOf": 1798200165342,
   "paperOnly": true,
   "initialCashUSDT": "1000",
   "slotsPerArm": 5,
@@ -37,7 +37,7 @@
     "usdtb",
     "usual-usd"
   ],
-  "eligibleEvents": 619,
+  "eligibleEvents": 620,
   "arms": {
     "baseline": {
       "cashUSDT": "563.12169541905124",
@@ -45,42 +45,42 @@
       "marks": {
         "ENA-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1798199878450,
-          "ageMs": 882,
+          "quoteAt": 1798200164200,
+          "ageMs": 1142,
           "reason": null,
-          "netUSDT": "100.416378772"
+          "netUSDT": "100.656681204"
         },
         "MORPHO-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1798199878703,
-          "ageMs": 629,
+          "quoteAt": 1798200164553,
+          "ageMs": 789,
           "reason": null,
-          "netUSDT": "100.5420576106"
+          "netUSDT": "100.0941576058"
         },
         "NIGHT-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1798199878953,
-          "ageMs": 379,
+          "quoteAt": 1798200164853,
+          "ageMs": 489,
           "reason": null,
-          "netUSDT": "100.0269353198"
+          "netUSDT": "100.6086793002"
         },
         "PI-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1798199879203,
-          "ageMs": 129,
+          "quoteAt": 1798200165203,
+          "ageMs": 139,
           "reason": null,
-          "netUSDT": "100.28321970384"
+          "netUSDT": "100.26004610392"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "1.27105546624",
-      "liquidationEquityUSDT": "964.39028682529124",
+      "unrealizedUSDT": "1.62202827392",
+      "liquidationEquityUSDT": "964.74125963297124",
       "closed": 63,
       "open": 4,
-      "netUSDT": "-35.60971317470876",
+      "netUSDT": "-35.25874036702876",
       "bestAsset": "ethena",
-      "netExBestAssetUSDT": "-48.52210402590876",
+      "netExBestAssetUSDT": "-48.41143365022876",
       "observedMaxDrawdownUSDT": "69.6311653351986",
       "missingValuations": 2
     },
@@ -90,42 +90,42 @@
       "marks": {
         "ENA-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1798199878450,
-          "ageMs": 882,
+          "quoteAt": 1798200164200,
+          "ageMs": 1142,
           "reason": null,
-          "netUSDT": "100.416378772"
+          "netUSDT": "100.656681204"
         },
         "MORPHO-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1798199878703,
-          "ageMs": 629,
+          "quoteAt": 1798200164553,
+          "ageMs": 789,
           "reason": null,
-          "netUSDT": "100.5420576106"
+          "netUSDT": "100.0941576058"
         },
         "NIGHT-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1798199878953,
-          "ageMs": 379,
+          "quoteAt": 1798200164853,
+          "ageMs": 489,
           "reason": null,
-          "netUSDT": "100.0269353198"
+          "netUSDT": "100.6086793002"
         },
         "PI-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1798199879203,
-          "ageMs": 129,
+          "quoteAt": 1798200165203,
+          "ageMs": 139,
           "reason": null,
-          "netUSDT": "100.28321970384"
+          "netUSDT": "100.26004610392"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "1.27105546624",
-      "liquidationEquityUSDT": "957.08661370625634",
+      "unrealizedUSDT": "1.62202827392",
+      "liquidationEquityUSDT": "957.43758651393634",
       "closed": 63,
       "open": 4,
-      "netUSDT": "-42.91338629374366",
+      "netUSDT": "-42.56241348606366",
       "bestAsset": "ethena",
-      "netExBestAssetUSDT": "-52.86913051154366",
+      "netExBestAssetUSDT": "-52.75846013586366",
       "observedMaxDrawdownUSDT": "72.56336408431286",
       "missingValuations": 3
     }
@@ -427,5 +427,5 @@
       "already_held": 2
     }
   },
-  "sourceRevision": "614c51427e18aa4a2bcb8f9335f8dc516e437fc6"
+  "sourceRevision": "1c98a78dc2891f36feaa0f41e90c06dd5e97dab6"
 }
