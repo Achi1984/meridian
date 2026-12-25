@@ -4,9 +4,9 @@
   "announcedAt": 1796805338473,
   "start": 1797066000000,
   "end": 1799485200000,
-  "through": 1798156800000,
+  "through": 1798160400000,
   "phase": "forward",
-  "asOf": 1798159414950,
+  "asOf": 1798162092259,
   "publication": {
     "announcementVersion": "43725c4f75a5f0e4f4bd0818630f57a5e267d197d7e8af70010fab83cd5ac61f",
     "remoteCommit": "e816f61a04d367f72713a06bd087822afc0cebea",
@@ -1975,6 +1975,10 @@
     ],
     [
       1798159414946,
+      1798185600000
+    ],
+    [
+      1798162092255,
       1798185600000
     ]
   ],
@@ -10790,6 +10794,35 @@
           "fundingVerified": false
         }
       }
+    },
+    {
+      "hour": 1798156800000,
+      "through": 1798160400000,
+      "observedAt": 1798162092255,
+      "accounts": {
+        "control": {
+          "realizedNet": -2.1224190398030487,
+          "openNet": 0.0,
+          "totalNet": -2.1224190398030487,
+          "maxDrawdown": 0.01981982500483559,
+          "closed": 5,
+          "openSide": 0,
+          "closedTradesWithUnverifiedFunding": 0,
+          "openUnverifiedFundingHours": [],
+          "fundingVerified": true
+        },
+        "exception": {
+          "realizedNet": 24.770919599082845,
+          "openNet": 0.0,
+          "totalNet": 24.770919599082845,
+          "maxDrawdown": 0.02002860461890066,
+          "closed": 10,
+          "openSide": 0,
+          "closedTradesWithUnverifiedFunding": 1,
+          "openUnverifiedFundingHours": [],
+          "fundingVerified": false
+        }
+      }
     }
   ],
   "dataBatches": [
@@ -12812,6 +12845,15 @@
       "observedAt": 1798159414946,
       "sha256": "0a635f2fc1b8c65b7cd0b3b6e642a62b545bfb4154996f6b653654c7f41c84ff",
       "fundingReceipts": {}
+    },
+    {
+      "from": 1798156800000,
+      "through": 1798160400000,
+      "observedAt": 1798162092255,
+      "sha256": "b07c1080731ec4511ca4140a1cba781002ea6ca4da5cea7c032cfbad0e8c3b7a",
+      "fundingReceipts": {
+        "1798156800000": 2.10254008487e-05
+      }
     }
   ],
   "announcementVersion": "43725c4f75a5f0e4f4bd0818630f57a5e267d197d7e8af70010fab83cd5ac61f",
