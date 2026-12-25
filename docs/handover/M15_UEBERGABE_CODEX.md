@@ -6,7 +6,7 @@ Stand 25.12.2026. Technische Vertretung durch Claude (Chat) im Auftrag von Chris
 
 > **Nachtrag M15.94:** Auf 154 nie untersuchten Bybit-Coins bringt M15.71 nur 2,18 statt 4,58 USDT je Trade, Untergrenze −1,41. Vorzeichen bestätigt, Nachweis offen. Empfehlung: Listing-Linie nicht weiter ausbauen. [Bericht](../../scripts/m1594/README.md)
 
-> **M16.01 Gold:** Die unveränderte Aurum-Regel verdient auf XAU/USD von 2010 bis 10/2025 nichts (581 Trades, −2,9 %, Profitfaktor 0,98). Als dauerhafter Vorteil widerlegt. [Bericht](../../scripts/m1601/README.md)
+> **M16.01 Gold:** Die unveränderte Aurum-Regel verdient auf XAU/USD von 2010 bis 10/2025 nichts (581 Trades, −0,3 %, Profitfaktor 1,00). Kein dauerhafter Vorteil. [Bericht](../../scripts/m1601/README.md)
 
 ## Entscheidung
 Keine Freigabe. Kein neuer Bot, keine Änderung an Bots, Vorwärtstests, Zeitplänen oder Betrieb, kein Merge, keine Echtgeldorder. 2027 ist unberührt. Für den D2-Abgleich wurden Dezemberkerzen 2026 und Demo-Trades nur gelesen.

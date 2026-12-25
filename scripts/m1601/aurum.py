@@ -42,24 +42,28 @@ def simulate(p, hourly=True, spread=1., slip=0., start=None, end=None, sig=None)
         entry = (mid['o'][i] + s * half['o'][i]) * (1 + s * slip)
         out = lambda k, j: mid[k][j] - s * half[k][j]                     # price at which the position can be closed
         gain = lambda x: s * (x / entry - 1)
-        stop, left, got, even, part = -STOP, 1., 0., False, False
+        stop, left, got, even, part, sold = -STOP, 1., 0., False, False, None
         for j in range(i, n):
             if j > i:
                 g = gain(out('o', j))
                 if g <= stop: got += left * (gain(out('o', j) * (1 - s * slip))); why = 'break-even' if even else 'stop'; break
                 if g >= GOAL: got += left * g; why = 'goal'; break
                 if hourly:
-                    if g >= PART and not part: got += SHARE * gain(out('o', j) * (1 - s * slip)); left -= SHARE; part = True
+                    if g >= PART and not part: got += SHARE * gain(out('o', j) * (1 - s * slip)); left -= SHARE; part, sold = True, t[j]
                     if g >= EVEN and not even: stop, even = 0., True
             best, worst = (gain(out('h', j)), gain(out('l', j))) if s == 1 else (gain(out('l', j)), gain(out('h', j)))
             if worst <= stop: got += left * (stop - slip); why = 'break-even' if even else 'stop'; break
             if not hourly:
-                if best >= PART and not part: got += SHARE * PART; left -= SHARE; part = True
-                if best >= EVEN and not even: stop, even = 0., True
+                if best >= PART and not part: got += SHARE * PART; left -= SHARE; part, sold = True, t[j]
+                fresh = best >= EVEN and not even
+                if fresh: stop, even = 0., True
             if best >= GOAL: got += left * GOAL; why = 'goal'; break
+            # A close behind the entry proves that the new break-even stop was hit in this bar.
+            if not hourly and fresh and gain(out('c', j)) <= 0: got += left * -slip; why = 'break-even'; break
         else: break                                                       # still open at the end of the data
         k = nights(t[i], t[j]); r = RATE[t[i].year]
-        fin = k * (-(r + 2.5) if s == 1 else (r - 2.5)) / 36000
+        held = k if sold is None else SHARE * nights(t[i], sold) + (1 - SHARE) * k      # sold part pays no further nights
+        fin = held * (-(r + 2.5) if s == 1 else (r - 2.5)) / 36000
         rows.append(dict(entry_time=t[i], exit_time=t[j], side=int(s), entry=entry, gross=got, nights=k, financing=fin, net=got + fin, reason=why, partial=part))
         i = j + 1 if why != 'open' else n
     return pd.DataFrame(rows)

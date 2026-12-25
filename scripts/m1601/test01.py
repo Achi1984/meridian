@@ -28,6 +28,15 @@ class AurumTest(unittest.TestCase):
     def test_spread_is_paid_twice(self):
         r = self.run_([100, 100, 97, 97], 1, half=1e-3); self.assertAlmostEqual(r.gross, 97 * .999 / (100 * 1.001) - 1)
 
+    def test_sold_part_pays_no_more_financing(self):
+        path = [100.] * 2 + [98.9] * 70 + [97., 95., 95.]            # Monday 00:00, part sold after two hours, goal two nights later
+        r = self.run_(path, -1); self.assertTrue(r.partial); self.assertEqual(r.nights, 5)
+        self.assertAlmostEqual(r.financing, .7 * 5 * (5.1 - 2.5) / 36000)
+
+    def test_new_break_even_stop_in_the_same_bar(self):
+        r = self.run_([100, 100, (100, 102, 99, 99), 98], 1, hourly=False)
+        self.assertEqual(r.reason, 'break-even'); self.assertAlmostEqual(r.gross, .003)
+
     def test_rollover(self):
         T = pd.Timestamp
         self.assertEqual(nights(T('2024-01-09 12:00'), T('2024-01-10 12:00')), 1)
