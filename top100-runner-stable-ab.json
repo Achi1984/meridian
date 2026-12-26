@@ -1,6 +1,6 @@
 {
   "startedAt": 1797012120369,
-  "asOf": 1798276047283,
+  "asOf": 1798276362310,
   "paperOnly": true,
   "initialCashUSDT": "1000",
   "slotsPerArm": 5,
@@ -40,50 +40,34 @@
   "eligibleEvents": 654,
   "arms": {
     "baseline": {
-      "cashUSDT": "850.77705806205124",
-      "realizedUSDT": "-49.22298289794876",
-      "marks": {
-        "PI-USDT": {
-          "source": "full_size_exit",
-          "quoteAt": 1798276047154,
-          "ageMs": 129,
-          "reason": null,
-          "netUSDT": "99.57383432782"
-        }
-      },
+      "cashUSDT": "950.33775106519124",
+      "realizedUSDT": "-49.66224893480876",
+      "marks": {},
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "-0.42612471218",
-      "liquidationEquityUSDT": "950.35089238987124",
-      "closed": 67,
-      "open": 1,
-      "netUSDT": "-49.64910761012876",
+      "unrealizedUSDT": "0",
+      "liquidationEquityUSDT": "950.33775106519124",
+      "closed": 68,
+      "open": 0,
+      "netUSDT": "-49.66224893480876",
       "bestAsset": "ethena",
-      "netExBestAssetUSDT": "-59.12216990332876",
+      "netExBestAssetUSDT": "-59.13531122800876",
       "observedMaxDrawdownUSDT": "82.6971075507646",
       "missingValuations": 2
     },
     "excludeUsdStablecoins": {
-      "cashUSDT": "843.47338494301634",
-      "realizedUSDT": "-56.52665601698366",
-      "marks": {
-        "PI-USDT": {
-          "source": "full_size_exit",
-          "quoteAt": 1798276047154,
-          "ageMs": 129,
-          "reason": null,
-          "netUSDT": "99.57383432782"
-        }
-      },
+      "cashUSDT": "943.03407794615634",
+      "realizedUSDT": "-56.96592205384366",
+      "marks": {},
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "-0.42612471218",
-      "liquidationEquityUSDT": "943.04721927083634",
-      "closed": 67,
-      "open": 1,
-      "netUSDT": "-56.95278072916366",
+      "unrealizedUSDT": "0",
+      "liquidationEquityUSDT": "943.03407794615634",
+      "closed": 68,
+      "open": 0,
+      "netUSDT": "-56.96592205384366",
       "bestAsset": "ethena",
-      "netExBestAssetUSDT": "-63.46919638896366",
+      "netExBestAssetUSDT": "-63.48233771364366",
       "observedMaxDrawdownUSDT": "85.62930629987886",
       "missingValuations": 3
     }
@@ -385,5 +369,5 @@
       "already_held": 2
     }
   },
-  "sourceRevision": "47829fda89d7f254257c82309ba29e2d2ad3ead0"
+  "sourceRevision": "5ff7f5a59f0b14515223e5a7e8177da4b4fd73c5"
 }
