@@ -1,0 +1,27 @@
+--- a/scripts/osiris/collector.mjs
++++ b/scripts/osiris/collector.mjs
+@@ -3,7 +3,7 @@
+ import {setTimeout as sleep} from 'node:timers/promises'
+ 
+ export const pairs = 'BTC ETH SOL XRP DOGE ADA AVAX LINK SUI APT NEAR INJ OP ARB WLD LTC BCH DOT UNI AAVE ATOM FIL TRX TON BNB HBAR ETC RENDER ICP POL'.split(' ').map(x=>x+'USDT')
+-export const period=1200000, end=Date.UTC(2027,0,1)
++export const period=1200000, end=Date.parse("2027-01-01T00:00:00+01:00")
+ export function classify(data,at) {
+   function read(g,k,min=-Infinity,max=Infinity) {
+     const t=data?.[g]?.timestamp, x=data?.[g]?.[k]
+@@ -23,6 +23,7 @@
+   return now>=Date.UTC(2026,11,26)&&now+15000<end&&now-last>=period
+ }
+ async function collect(){
++  if(Date.now()+15000>=end) return
+   const key=process.env.OSIRIS_API_KEY
+   if(!key?.startsWith('osk_')||!process.env.DATABASE_URL) throw Error('config')
+   const {Client}=createRequire(process.cwd()+'/package.json')('pg')
+@@ -43,6 +44,7 @@
+       await q('insert into meridian_osiris_v1(started,status) values($1,0)',[start])
+       let status=-1, rows=[]
+       try{
++        if(Date.now()+15000>=end) break
+         const r=await fetch('https://osiristrader.com/api/v1/metrics?symbols='+pairs.join(',')+'&interval=5m',
+           {headers:{Authorization:'Bearer '+key},redirect:'error',signal:AbortSignal.timeout(10000)})
+         status=r.status
