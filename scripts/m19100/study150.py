@@ -82,6 +82,15 @@ def diagnosis(longs,phase,first,data,flags,changes):
                 groups.append(dict(period=p,phase=label,rule=rule,events=len(sub),sold=len(sold),
                     helped=sum(x>0 for x in sold),delta=sum(sold),
                     without_largest=sum(sold)-max(sold,key=abs,default=0)))
+    timing=[]
+    for p,start,stop in PERIODS[1:2]+PERIODS[-1:]:
+        for k in (60,120,180):
+            for a in (True,False):
+                values=[r['early_minus_hold'] for r in rows if start<=r['entry']<stop
+                        and r['k']==k and r['A']==a]
+                timing.append(dict(period=p,k=k,A=a,n=len(values),early_better=sum(x>0 for x in values),
+                                   early_minus_hold=sum(values)))
+    write('timing150.csv',timing)
     write('events150.csv',rows)
     write('phase150.csv',groups)
 

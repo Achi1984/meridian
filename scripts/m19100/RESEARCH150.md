@@ -24,6 +24,17 @@ Die vier Bärenmarktverkäufe betreffen den 02.03.2025, 18.06.2026, 29.11.2026 u
 
 Die Phasentabelle verwendet Mengen des durchlaufenden Kontrollkontos. Der Kontovergleich berechnet dagegen verfügbare Plätze und Positionsgrößen nach jeder Ausführung neu. Daher hat M19.146 im Gesamtkonto 18 frühe Verkäufe einschließlich eines nachgerückten Trades. Die Spalte delta_parent in der Kontotabelle vergleicht M19.146–148 mit dem ungefilterten OI-Verkauf und M19.149 mit dem bisherigen Teilverkauf.
 
+### Zusatzdiagnose zum 60-Minuten-Verkauf
+
+Der in M19.143 beobachtete Wechsel bleibt auch innerhalb beider Gruppen bestehen. Die [Aufteilung nach Zeitpunkt](timing150.csv) nutzt dieselben Mengen wie die Phasentabelle. Positive Differenzen bedeuten, dass der frühere Verkauf besser gewesen wäre.
+
+| Kaufstärke nach 60 Minuten | Früher besser 2024–25 | Differenz USDT | Früher besser 2026 | Differenz USDT |
+|---|---:|---:|---:|---:|
+| A bestätigt, M19.146 hält | 0/5 | −128,98 | 3/3 | +18,86 |
+| A fehlt, M19.146 verkauft | 1/5 | −176,75 | 2/2 | +19,75 |
+
+Damit vermied die Regel fünf ungünstige Verkäufe in der früheren Periode, ließ aber 2026 drei günstige Verkäufe aus. Diese nachträgliche Aufteilung verändert keine Handelsregel.
+
 ## M19.149 · Was bringt eine dynamische Restposition?
 
 Nach 120 Minuten verkauft M19.139 die auf zehn ALGO abgerundete Hälfte, falls ALGO über dem Einstieg liegt und BTC und ETH über ihrem jeweiligen Signalschluss stehen. Nur nach diesem Teilverkauf prüft M19.149 ab Minute 240 stündlich, ob A und C gleichzeitig gelten. Beim ersten Fehlschlag wird verkauft, spätestens nach 480 Minuten zuzüglich Ausführungsverzug. Bei Adaptive änderte sich der letzte Verkauf bei sieben gemeinsamen Positionen. Eine weitere Position rückte nach. Der Kontogewinn lag 29,86 USDT unter dem bisherigen Teilverkauf.
