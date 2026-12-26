@@ -1,6 +1,6 @@
 # Meridian · Status
 
-**Zuerst lesen.** Gemeinsamer Stand für Christoph, ChatGPT und Claude. Höchstens eine Seite, Altes löschen statt anhängen. Regeln: [AGENTS.md](AGENTS.md). Stand 23.12.2026, 21:55 Wien.
+**Zuerst lesen.** Gemeinsamer Stand für Christoph, ChatGPT und Claude. Höchstens eine Seite, Altes löschen statt anhängen. Regeln: [AGENTS.md](AGENTS.md). Stand 26.12.2026, 21:35 Wien.
 
 ## Zuständig
 
@@ -37,6 +37,9 @@ cubrik-Agents, geplante Aufgaben, Northflank. Neueste zuerst, höchstens zehn Ei
 
 | Datum | Wer | Was |
 |---|---|---|
+| 26.12.2026 | Codex | #2660 · Ausfallwarnung stündlich, ALGO-Beobachter v3 mit Tiefe und zeitgleicher Referenz. Keine Botänderungen. |
+| 26.12.2026 | Codex | #2655 · Privater ALGO-Beobachter aktiv, separater Verlauf ab 21:07 Wien. Keine Änderung der Paperbots. |
+| 26.12.2026 | Codex | [ALGO-Paperübersicht](https://br-restless-bread-bhnctsrk-algostatus.compute.c-10.eu-central-1.aws.neon.tech/) öffentlich freigegeben (#2653). Nur Lesefunktion für die drei Simulationen, Sperre ab 2027 Wien. |
 | 23.12.2026 | Codex | Nur Aurum-Demo-Größenregel für neue Einstiege korrigiert, Bestand und Verwaltung unverändert. |
 | 22.12.2026 | Automatik | MT umgeschichtet: SOL-Short eröffnet, SPY von Short auf Long |
 | 17.12.2026 | Claude | Full Risk pausiert, Aurum 0,6 % gestartet, MT gestartet, D3 pausiert |

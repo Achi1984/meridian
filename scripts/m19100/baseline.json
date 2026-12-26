@@ -1,0 +1,181 @@
+{
+  "reference": "M19.78",
+  "first_signal_ms": 1647874800000,
+  "last_signal_ms": 1797758100000,
+  "signals": 123,
+  "input_digest": "53102d271bac59ff03c4457f9c8e3c7dbf269538ca4bf86e61565afbde0b0d3d",
+  "scope": "OKX ALGO, minute opens with volume, slippage included in bp. Fixed-cohort changes are paired timing stress, not paper fills or tradable account returns.",
+  "accounts": {
+    "Control": {
+      "rule": "wait",
+      "per_side_bp": {
+        "7": {
+          "trades": 115,
+          "net_usdt": 650.826699,
+          "wins": 68,
+          "fees_usdt": 159.153023,
+          "funding_usdt": -2.313544
+        },
+        "14": {
+          "trades": 115,
+          "net_usdt": 484.427469,
+          "wins": 65,
+          "fees_usdt": 314.027196,
+          "funding_usdt": -2.241079
+        }
+      },
+      "fixed_cohort": {
+        "entry_plus_1m": {
+          "delta_usdt": 25.561962,
+          "median_usdt": 0.0,
+          "worse": 56,
+          "extra_wait_zero_volume": 0
+        },
+        "entry_plus_2m": {
+          "delta_usdt": 7.91822,
+          "median_usdt": -0.168492,
+          "worse": 59,
+          "extra_wait_zero_volume": 0
+        },
+        "entry_plus_5m": {
+          "delta_usdt": -32.534217,
+          "median_usdt": 0.50826,
+          "worse": 52,
+          "extra_wait_zero_volume": 0
+        },
+        "exit_plus_1m": {
+          "delta_usdt": 14.080681,
+          "median_usdt": 0.0,
+          "worse": 44,
+          "extra_wait_zero_volume": 1
+        },
+        "exit_plus_2m": {
+          "delta_usdt": 24.435136,
+          "median_usdt": 0.0,
+          "worse": 53,
+          "extra_wait_zero_volume": 1
+        },
+        "exit_plus_5m": {
+          "delta_usdt": -27.176621,
+          "median_usdt": -0.295416,
+          "worse": 61,
+          "extra_wait_zero_volume": 1
+        }
+      }
+    },
+    "OI": {
+      "rule": "oi",
+      "per_side_bp": {
+        "7": {
+          "trades": 112,
+          "net_usdt": 1013.421556,
+          "wins": 64,
+          "fees_usdt": 157.577147,
+          "funding_usdt": -2.492772
+        },
+        "14": {
+          "trades": 112,
+          "net_usdt": 854.951053,
+          "wins": 60,
+          "fees_usdt": 315.125622,
+          "funding_usdt": -2.494314
+        }
+      },
+      "fixed_cohort": {
+        "entry_plus_1m": {
+          "delta_usdt": 32.687657,
+          "median_usdt": 0.0,
+          "worse": 53,
+          "extra_wait_zero_volume": 0
+        },
+        "entry_plus_2m": {
+          "delta_usdt": 9.416985,
+          "median_usdt": -0.134362,
+          "worse": 57,
+          "extra_wait_zero_volume": 0
+        },
+        "entry_plus_5m": {
+          "delta_usdt": -48.611111,
+          "median_usdt": 0.524882,
+          "worse": 51,
+          "extra_wait_zero_volume": 0
+        },
+        "exit_plus_1m": {
+          "delta_usdt": 25.207182,
+          "median_usdt": 0.0,
+          "worse": 48,
+          "extra_wait_zero_volume": 1
+        },
+        "exit_plus_2m": {
+          "delta_usdt": 12.675292,
+          "median_usdt": -0.229811,
+          "worse": 57,
+          "extra_wait_zero_volume": 1
+        },
+        "exit_plus_5m": {
+          "delta_usdt": -45.45751,
+          "median_usdt": -0.606974,
+          "worse": 62,
+          "extra_wait_zero_volume": 1
+        }
+      }
+    },
+    "Adaptive": {
+      "rule": "price_exit",
+      "per_side_bp": {
+        "7": {
+          "trades": 114,
+          "net_usdt": 1050.219053,
+          "wins": 66,
+          "fees_usdt": 160.404587,
+          "funding_usdt": -2.067059
+        },
+        "14": {
+          "trades": 114,
+          "net_usdt": 889.020366,
+          "wins": 63,
+          "fees_usdt": 320.78064,
+          "funding_usdt": -2.0686
+        }
+      },
+      "fixed_cohort": {
+        "entry_plus_1m": {
+          "delta_usdt": 29.250053,
+          "median_usdt": 0.0,
+          "worse": 55,
+          "extra_wait_zero_volume": 0
+        },
+        "entry_plus_2m": {
+          "delta_usdt": 8.303268,
+          "median_usdt": -0.135673,
+          "worse": 58,
+          "extra_wait_zero_volume": 0
+        },
+        "entry_plus_5m": {
+          "delta_usdt": -45.024975,
+          "median_usdt": 0.524882,
+          "worse": 52,
+          "extra_wait_zero_volume": 0
+        },
+        "exit_plus_1m": {
+          "delta_usdt": -4.097944,
+          "median_usdt": 0.0,
+          "worse": 53,
+          "extra_wait_zero_volume": 1
+        },
+        "exit_plus_2m": {
+          "delta_usdt": -16.857444,
+          "median_usdt": -0.334768,
+          "worse": 60,
+          "extra_wait_zero_volume": 1
+        },
+        "exit_plus_5m": {
+          "delta_usdt": -87.378493,
+          "median_usdt": -0.789995,
+          "worse": 67,
+          "extra_wait_zero_volume": 1
+        }
+      }
+    }
+  }
+}
