@@ -1,6 +1,6 @@
 # Meridian · Strategievergleich
 
-**Daten bis 26.12.2026 10:00 UTC** · Nur Paper · USDT · Stundenabschluss exklusiv
+**Daten bis 26.12.2026 11:00 UTC** · Nur Paper · USDT · Stundenabschluss exklusiv
 
 ## V12.150 · Eigenständiges Kombi-Portfolio
 
@@ -76,22 +76,22 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 
 | Markt / Regel | Zu | Offen | Netto | Stress | Kosten | Funding | Max. DD % |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| SOL/fixed | 1 | 1 | +12,09 | +10,26 | 1.84 | +0,04 | 1.34 |
-| SOL/compound | 1 | 1 | +12,05 | +10,22 | 1.83 | +0,04 | 1.34 |
+| SOL/fixed | 1 | 1 | +7,29 | +5,45 | 1.84 | +0,04 | 1.34 |
+| SOL/compound | 1 | 1 | +7,26 | +5,42 | 1.84 | +0,04 | 1.34 |
 | BTC/compound | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
 | BTC/fixed | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
-| ALGO/fixed | 1 | 1 | -0,28 | -1,14 | 0.85 | +0,02 | 0.68 |
-| ALGO/compound | 1 | 1 | -0,30 | -1,16 | 0.85 | +0,02 | 0.68 |
-| ENA/compound | 1 | 1 | -2,80 | -3,76 | 0.96 | -0,00 | 0.87 |
-| ENA/fixed | 1 | 1 | -2,80 | -3,76 | 0.96 | -0,00 | 0.87 |
+| ALGO/fixed | 1 | 1 | -0,38 | -1,23 | 0.85 | +0,02 | 0.68 |
+| ALGO/compound | 1 | 1 | -0,40 | -1,25 | 0.85 | +0,02 | 0.68 |
 | ICP/compound | 1 | 0 | -4,57 | -4,90 | 0.33 | +0,00 | 0.46 |
 | ICP/fixed | 1 | 0 | -4,57 | -4,90 | 0.33 | +0,00 | 0.46 |
-| ETH/compound | 2 | 0 | -5,36 | -6,74 | 1.38 | +0,01 | 0.72 |
-| ETH/fixed | 2 | 0 | -5,36 | -6,74 | 1.38 | +0,01 | 0.72 |
-| ETC/compound | 2 | 0 | -7,81 | -9,12 | 1.31 | +0,00 | 0.78 |
-| ETC/fixed | 2 | 0 | -7,83 | -9,14 | 1.31 | +0,00 | 0.78 |
-| LTC/compound | 3 | 1 | -13,68 | -16,51 | 2.82 | +0,06 | 1.51 |
-| LTC/fixed | 3 | 1 | -13,74 | -16,59 | 2.85 | +0,06 | 1.52 |
+| ENA/compound | 2 | 0 | -7,78 | -8,74 | 0.96 | -0,00 | 1.27 |
+| ENA/fixed | 2 | 0 | -7,79 | -8,75 | 0.97 | -0,00 | 1.27 |
+| ETH/compound | 3 | 0 | -10,33 | -12,53 | 2.19 | +0,01 | 1.22 |
+| ETH/fixed | 3 | 0 | -10,36 | -12,56 | 2.20 | +0,01 | 1.22 |
+| ETC/compound | 3 | 0 | -12,77 | -15,58 | 2.81 | +0,00 | 1.28 |
+| ETC/fixed | 3 | 0 | -12,83 | -15,65 | 2.83 | +0,00 | 1.28 |
+| LTC/compound | 3 | 1 | -16,86 | -19,69 | 2.83 | +0,06 | 1.71 |
+| LTC/fixed | 3 | 1 | -16,97 | -19,82 | 2.85 | +0,06 | 1.72 |
 
 ## Historischer Vergleich über 30 Tage
 
