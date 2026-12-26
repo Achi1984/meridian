@@ -1,0 +1,41 @@
+{
+  "Control": {
+    "trades": 115,
+    "overlap": 0,
+    "empty_at_target": 1,
+    "missing": 0,
+    "blocked_next_entry": 0,
+    "minute1_delta": 14.080681,
+    "scheduled_delta": 14.080681,
+    "overlap_effect": 0.0,
+    "conflicts": []
+  },
+  "OI": {
+    "trades": 112,
+    "overlap": 0,
+    "empty_at_target": 1,
+    "missing": 0,
+    "blocked_next_entry": 0,
+    "minute1_delta": 25.207182,
+    "scheduled_delta": 25.207182,
+    "overlap_effect": 0.0,
+    "conflicts": []
+  },
+  "Adaptive": {
+    "trades": 114,
+    "overlap": 1,
+    "empty_at_target": 1,
+    "missing": 0,
+    "blocked_next_entry": 0,
+    "minute1_delta": -4.097944,
+    "scheduled_delta": -3.311294,
+    "overlap_effect": 0.78665,
+    "conflicts": [
+      {
+        "signal": 1651530600000,
+        "lag": 5,
+        "vs_minute1": 0.78665
+      }
+    ]
+  }
+}
