@@ -18,3 +18,5 @@ Private Eingaben sind die aktuelle Zeile mit ledger sowie die Liste der Zeilen m
 * M19.95 · Eigene Gruppe im CSV-Format der Meridian-Rangliste 2319. Rang nach kumulativem Netto nur auf gemeinsam abgeschlossenen Signalen. Gleichstand hat denselben Rang. Bei null Paaren kein Rang. Die Basis bleibt erhalten. Der Export ist eine Momentaufnahme. Stress verdoppelt Gebühren bei identischen Mengen.
 
 Für das getrennte Deployment main.py, capture.py, audit.py, .neon/function.json und neon_functions 0.1.0 im ZIP-Stamm verwenden. schema.sql ist bereits angewendet. Ab Version 2 enthält sample.analysis die fortlaufende Auswertung oder analysis_error den Fehlertyp. Der erste Lauf wurde separat mit review.py geprüft. Rohdaten werden bei Auswertungsfehlern weiter erfasst.
+
+health.sql prüft den letzten fälligen Beobachterzeitpunkt getrennt vom Paperstand. Der Vergleich mit Claude (PR #2659, af175de1056833f51a6ffd17b805346c71c2094d) läuft mit PYTHONPATH=/pfad/zu/research/m1995_claude python compare_claude.py. Er vergleicht bei 10.000 synthetischen Fällen auch die Summe aus halbem Spread und Tiefenkosten mit dem Abstand zum Mittelkurs.
