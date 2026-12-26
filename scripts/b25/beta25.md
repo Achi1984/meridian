@@ -1,0 +1,18 @@
+# M18.25 · Vorwissen und Beta-Fenster
+
+Das Originalarchiv enthält 16.568 Ereignisse nach historischem Umsatzrang, Verlustgrenze, Verfügbarkeit eines Tages-Open und sechs Kalendertagen Abstand pro Symbol. beta25.py prüft ab dieser Grenze. Nicht erfasst sind Symbole, die aufgrund fehlender Daten bereits aus der Rangbildung herausfielen. Die statische Ausschlussliste ist kein historisch vollständiger Instrumentenstamm.
+
+| Einstiege UTC | Zu kurze Historie | Lücken | Beta verfügbar | Z > 0 unter Beta-Ausfällen |
+|---|---:|---:|---:|---:|
+| 01.12.2021–25.12.2023 | 228 | 219 | 4.774 | 203 |
+| 01.01.2024–24.11.2026 | 831 | 12 | 10.504 | 429 |
+
+Alle 1.290 Beta-Ausfälle aus 432 Symbolen sind mit dem ursprünglichen Datenbestand vor dem Einstieg reproduzierbar. 1.059 hatten weniger als 61 Kalendertage seit dem ersten beobachteten Open, 231 hatten trotz längerer Historie mindestens ein fehlendes Open. Alter im Archiv ist kein amtliches Listingalter. Alle 15.278 übrigen gemeinsamen BTC-/ETH-Betas wurden numerisch bestätigt. Die 30 logarithmischen Tagesrenditen verwenden 31 UTC-Eröffnungskurse D−61 bis D−31. Ein vollständiger Verlauf bis nach dem Einstieg ist dafür unnötig. Die Marktdaten können vor Einstieg entstanden und zugleich erst später im Archiv vervollständigt worden sein.
+
+Z ist die Änderung der einfachen 24-Stunden-Renditedifferenz ETH minus BTC aus D−3, D−2 und D−1. Alle 16.568 Werte sind verfügbar, sämtliche 15.127 gespeicherten Vorzeichen stimmen. Von den 151 zusätzlichen Ausfällen nach Beta waren 82 positiv, darunter 25 der 52 serienendnahen Fälle. Von sieben zunächst ungeklärten IDs sind sechs im separaten Audit-Ausschluss verzeichnet. Bei drei lag ein flaches Fenster und bei drei zusätzlich oder ausschließlich ein Rückstand von weniger als fünf Tagen zum Serienende vor. Für IPUSDT 15155 fehlt die benötigte Juli-Datei 2026 im ursprünglichen Minuten-Cache.
+
+Umsatzrang D−8 bis D−2, Verlust D−31 bis D−1, 14-Tage-Volatilität und paarweise 30-Tage-Korrelation bis D−1 sind zeitlich vorlaufend. Die Gebührenschätzung verwendet den Vortag bis 23:59 UTC. Ob sämtliche Werte bei Einreichung einer Order vor dem ersten Trade vorlagen, ist nicht dokumentiert. Die Kontodaten erfordern gültige Betas, auch wenn der ungehedgte Short den Koeffizienten anschließend nicht für die Größe verwendet. Die 151 nachgelagerten Ausfälle dürfen nicht pauschal als vorab erkennbare Handelssperren behandelt werden.
+
+excluded25.csv listet die 1.441 ursprünglichen Ausfälle. Block 0/1 früh/spät, band 0–3 aufsteigende Umsatzgruppen, phase 1/2/3 Bulle/Bär/seitwärts. near5 und path sind ausschließlich rückblickende Diagnosen. beta_dates.csv enthält betroffene Ereignisse je fehlendem Kalendertag, mit möglichen Mehrfachzählungen. Vor jedem Zugriff Europe/Vienna prüfen. Ab 01.01.2027 ohne Auswertung abbrechen.
+
+**Archivabgleich.** Zugriff auf die Tagesdateien unter https://data.binance.vision/data/futures/um/daily/klines/ mit 1-Minuten-Kerzen für die frühen Lücken. Von 202 Symboltagen lieferten 137 ein vollständiges UTC-Raster mit 1.440 Kerzen und positivem Tagesumsatz. Daraus werden bei 193 der 219 frühen Lückenfälle alle 31 Opens verfügbar, 77 davon mit Z > 0. Die Befunde zeigen Archivabhängigkeit. Sie bestätigen weder damalige Datenzustellung noch die korrekte Rangbildung mit vervollständigten Umsätzen. Keine automatische Ergänzung der Kontopfade. daily25.csv enthält beobachtete Opens und SHA-256 der ZIP-Dateien. Leere Felder können auch Abruffehler sein. Mit python beta25.py lokal prüfen, mit --refresh die öffentlichen Tagesdaten erneut anfordern. Bei lokaler Ausführung sind die ursprünglichen M13.44-Arbeitsdaten erforderlich.
