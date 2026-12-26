@@ -37,7 +37,7 @@ cubrik-Agents, geplante Aufgaben, Northflank. Neueste zuerst, höchstens zehn Ei
 
 | Datum | Wer | Was |
 |---|---|---|
-| 26.12.2026 | Codex | #2651 Separates Neon-Projekt meridian-algo-paper-199 angelegt. Tabellenfreigabe offen. Lokaler Beobachter seit 20:21 Wien. Kein bestätigter Dauerbetrieb. |
+| 26.12.2026 | Codex | #2651 Neon-Projekt meridian-algo-paper-199, Frankfurt. Tabelle public.algo_paper und Funktion algopaper freigegeben. 20:38 Wien Datenprobe fehlerfrei, lokaler Schreiber gesperrt und ALGO-Konten übernommen. Zeitplan algo-quarter ab :01/:16/:31/:46. [Betriebsstand](https://github.com/Achi1984/meridian/blob/paper-m199-algo/m199/BETRIEB.md). |
 | 26.12.2026 | Codex | #2646 ALGO Control, OI und Adaptive. Isolierte Simulation, je 1.000 USDT, eigener Viertelstundentakt nach Abnahme. [Journal und Stand](https://github.com/Achi1984/meridian/blob/paper-m199-algo/m199/ALGO.md). Keine Einstiege ab 31.12. 15 Uhr Wien, Sperre ab 01.01.2027 Wien. |
 | 23.12.2026 | Codex | Nur Aurum-Demo-Größenregel für neue Einstiege korrigiert, Bestand und Verwaltung unverändert. |
 | 22.12.2026 | Automatik | MT umgeschichtet: SOL-Short eröffnet, SPY von Short auf Long |
