@@ -1,6 +1,6 @@
 # Meridian · Strategievergleich
 
-**Daten bis 26.12.2026 14:00 UTC** · Nur Paper · USDT · Stundenabschluss exklusiv
+**Daten bis 26.12.2026 15:00 UTC** · Nur Paper · USDT · Stundenabschluss exklusiv
 
 ## V12.150 · Eigenständiges Kombi-Portfolio
 
@@ -76,12 +76,12 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 
 | Markt / Regel | Zu | Offen | Netto | Stress | Kosten | Funding | Max. DD % |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| SOL/fixed | 1 | 1 | +6,74 | +4,90 | 1.84 | +0,04 | 1.34 |
-| SOL/compound | 1 | 1 | +6,71 | +4,88 | 1.84 | +0,04 | 1.34 |
+| SOL/fixed | 1 | 1 | +8,16 | +6,32 | 1.84 | +0,04 | 1.34 |
+| SOL/compound | 1 | 1 | +8,13 | +6,29 | 1.84 | +0,04 | 1.34 |
 | BTC/compound | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
 | BTC/fixed | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
-| ALGO/fixed | 1 | 1 | -3,03 | -3,88 | 0.86 | +0,02 | 0.68 |
-| ALGO/compound | 1 | 1 | -3,03 | -3,89 | 0.85 | +0,02 | 0.68 |
+| ALGO/fixed | 1 | 1 | -3,70 | -4,56 | 0.86 | +0,02 | 0.68 |
+| ALGO/compound | 1 | 1 | -3,71 | -4,56 | 0.85 | +0,02 | 0.68 |
 | ICP/compound | 1 | 0 | -4,57 | -4,90 | 0.33 | +0,00 | 0.46 |
 | ICP/fixed | 1 | 0 | -4,57 | -4,90 | 0.33 | +0,00 | 0.46 |
 | ENA/compound | 2 | 0 | -7,78 | -8,74 | 0.96 | -0,00 | 1.27 |
@@ -90,8 +90,8 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 | ETH/fixed | 3 | 0 | -10,36 | -12,56 | 2.20 | +0,01 | 1.22 |
 | ETC/compound | 3 | 0 | -12,77 | -15,58 | 2.81 | +0,00 | 1.28 |
 | ETC/fixed | 3 | 0 | -12,83 | -15,65 | 2.83 | +0,00 | 1.28 |
-| LTC/compound | 3 | 1 | -16,86 | -19,69 | 2.83 | +0,06 | 1.71 |
-| LTC/fixed | 3 | 1 | -16,97 | -19,82 | 2.85 | +0,06 | 1.72 |
+| LTC/compound | 3 | 1 | -16,61 | -19,44 | 2.83 | +0,06 | 1.71 |
+| LTC/fixed | 3 | 1 | -16,71 | -19,56 | 2.85 | +0,06 | 1.72 |
 
 ## Historischer Vergleich über 30 Tage
 
