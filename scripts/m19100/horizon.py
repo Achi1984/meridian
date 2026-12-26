@@ -1,4 +1,4 @@
-"""M19.101 offline. Split the gross exit-price term of M19.99, in USDT."""
+"""M19.101 read-only. Split the gross exit-price term of M19.99, in USDT."""
 import math
 
 from audit import HORIZONS
