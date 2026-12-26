@@ -5,6 +5,8 @@ from urllib.request import build_opener,HTTPRedirectHandler,Request
 from datetime import datetime
 from neon_functions import parse_trigger_delivery, ScheduleTriggerInvocation,TriggerDeliveryError
 from execution import collect, compare
+from horizon import analyze
+from quality import enrich
 from audit import report,START
 from capture import guard,clock,LOCK,Q,M,capture
 
@@ -44,7 +46,19 @@ def observe(ms):
         if 'analysis' in sample:
             series={int(r['slot']):r['sample'].get('reference',{}) for r in prior}
             series[t]=sample['reference']
-            sample['comparison']=compare(state,series,clock())
+            now=clock()
+            try:
+                sample['comparison']=analyze(state,series,now)
+                sample['comparison_version']='M19.101'
+            except Exception as exc:
+                sample['horizon_error']=type(exc).__name__
+                sample['comparison']=compare(state,series,now)
+            if 'horizon_error' not in sample:
+                try:
+                    enrich(sample['comparison'],state,[r['sample'] for r in prior]+[sample],now)
+                    sample['quality_version']='M19.103'
+                except Exception as exc:
+                    sample['quality_error']=type(exc).__name__
     except Exception as exc:
         sample['comparison_error']=type(exc).__name__
     saved=sql("""INSERT INTO public.algo_observations(slot,source_version,status,sample)
@@ -86,3 +100,4 @@ async def app(scope,receive,send):
         print('ALGO error',type(e).__name__,getattr(e,'code',0))
         return await finish(503)
     return await finish(204)
+
