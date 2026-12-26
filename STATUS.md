@@ -1,6 +1,6 @@
 # Meridian · Status
 
-**Zuerst lesen.** Gemeinsamer Stand für Christoph, ChatGPT und Claude. Höchstens eine Seite, Altes löschen statt anhängen. Regeln: [AGENTS.md](AGENTS.md). Stand 23.12.2026, 21:55 Wien.
+**Zuerst lesen.** Gemeinsamer Stand für Christoph, ChatGPT und Claude. Höchstens eine Seite, Altes löschen statt anhängen. Regeln: [AGENTS.md](AGENTS.md). Stand 26.12.2026.
 
 ## Zuständig
 
@@ -37,6 +37,7 @@ cubrik-Agents, geplante Aufgaben, Northflank. Neueste zuerst, höchstens zehn Ei
 
 | Datum | Wer | Was |
 |---|---|---|
+| 26.12.2026 | Codex | #2646 ALGO Control, OI und Adaptive. Isolierte Simulation, je 1.000 USDT, eigener Viertelstundentakt nach Abnahme. [Journal und Stand](https://github.com/Achi1984/meridian/blob/paper-m199-algo/m199/ALGO.md). Keine Einstiege ab 31.12. 15 Uhr Wien, Sperre ab 01.01.2027 Wien. |
 | 23.12.2026 | Codex | Nur Aurum-Demo-Größenregel für neue Einstiege korrigiert, Bestand und Verwaltung unverändert. |
 | 22.12.2026 | Automatik | MT umgeschichtet: SOL-Short eröffnet, SPY von Short auf Long |
 | 17.12.2026 | Claude | Full Risk pausiert, Aurum 0,6 % gestartet, MT gestartet, D3 pausiert |
