@@ -1,0 +1,49 @@
+{
+  "proposals": [
+    {
+      "version": "m17.07-v1-ETH-USDT-surge",
+      "market": "ETH-USDT",
+      "partner": "BTC-USDT",
+      "rule": "surge",
+      "condition": "24h >= 5%, Volumen > 2 x Median der 42 Vorperioden",
+      "reason": "Kaufdruck hält an",
+      "entry": "Long am Open 4h nach Signal",
+      "exit": "24h nach Einstieg",
+      "stop": "Erstes 4h-Open mindestens 3% unter Einstieg, Ausführung zum Open",
+      "regime": "unfiltered",
+      "source": "research/data/btc-eth-reversion-v1-input.json.gz",
+      "sha256": "636b5287088bf11645e0cfbec1bf3c7fc6f117851305f82f5599d8f6e44e5c9e",
+      "sample": "2020-01-01/2024-01-01 UTC end exclusive",
+      "side_bp": 10,
+      "id": "6c9b9d5c4a8d9a9faefea0d3850a456d5301779e62e411912379f2c0d2dc7e43",
+      "n": 119,
+      "blocked": 114,
+      "mean_net": 0.005102398334011685,
+      "mean_stress": 0.0030952888261698303,
+      "baseline": 0.0005209317484215903,
+      "hold_net": 0.00830420963430787,
+      "gross": 0.0071095078418535376,
+      "mean_cost": 0.0020071095078418536,
+      "ex5_sum": 0.09562129047705914,
+      "positive_years": 3,
+      "posthoc_stress_ex5_sum": -0.13270265475865367,
+      "net_sum_2020": 0.42646927878163293,
+      "net_sum_2021": 0.21389958188863403,
+      "net_sum_2022": 0.06663881766196092,
+      "net_sum_2023": -0.09982227658483749,
+      "zero_context": 0,
+      "zero_execution": 0,
+      "verdict": "research_only",
+      "failed": ""
+    }
+  ],
+  "zero_volume": {
+    "BTC-USDT": [
+      "2022-12-18T12:00:00+00:00"
+    ],
+    "ETH-USDT": [
+      "2022-12-18T12:00:00+00:00"
+    ]
+  },
+  "winners": []
+}
