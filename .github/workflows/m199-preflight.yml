@@ -1,0 +1,17 @@
+name: M199 ALGO read-only preflight
+on:
+  push:
+    branches: ['paper/m199-preflight-2646']
+    paths: ['.github/workflows/m199-preflight.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/m199
+      - run: python3 -B scripts/m199/runner.py --accept
