@@ -1,0 +1,777 @@
+{
+ "wld": [
+  {
+   "signal_ms": 1797102000000,
+   "gate": true,
+   "side": -1,
+   "entry_ms": 1797102000000,
+   "exit_bar_ms": 1797127200000,
+   "entry_fill": 0.19960015,
+   "exit_fill": 0.20369394907649999,
+   "gross": -1.9499749874937515,
+   "slippage": 0.1010250125062391,
+   "fees": 0.1616408,
+   "funding_paid": 0.025015974550736102,
+   "net": -2.2376567745507265,
+   "reason": "stop",
+   "entry_receipt_ms": 1797104581103,
+   "entry_catchup": false,
+   "signal_observed_ms": 1797102982535,
+   "exit_receipt_ms": 1797130034438,
+   "exit_catchup": false
+  },
+  {
+   "signal_ms": 1797139800000,
+   "gate": true,
+   "side": 1,
+   "entry_ms": 1797139800000,
+   "exit_bar_ms": 1797226200000,
+   "entry_fill": 0.20580284999999998,
+   "exit_fill": 0.2082958,
+   "gross": 1.3119351845710632,
+   "slippage": 0.10060599257978523,
+   "fees": 0.16096906335359304,
+   "funding_paid": -0.04404410014845388,
+   "net": 1.0944042287861389,
+   "reason": "time",
+   "entry_receipt_ms": 1797143277111,
+   "entry_catchup": false,
+   "signal_observed_ms": 1797140619513,
+   "exit_receipt_ms": 1797230434579,
+   "exit_catchup": true
+  },
+  {
+   "signal_ms": 1797269400000,
+   "gate": true,
+   "side": -1,
+   "entry_ms": 1797269400000,
+   "exit_bar_ms": 1797314400000,
+   "entry_fill": 0.2022988,
+   "exit_fill": 0.19025595243599996,
+   "gross": 6.050025012506261,
+   "slippage": 0.09702501250624307,
+   "fees": 0.15523759999999998,
+   "funding_paid": 0.012734085843876702,
+   "net": 5.785028314156141,
+   "reason": "target",
+   "entry_receipt_ms": 1797272452938,
+   "entry_catchup": false,
+   "signal_observed_ms": 1797270224956,
+   "exit_receipt_ms": 1797316246690,
+   "exit_catchup": false
+  },
+  {
+   "signal_ms": 1797316200000,
+   "gate": true,
+   "side": -1,
+   "entry_ms": 1797316200000,
+   "exit_bar_ms": 1797325200000,
+   "entry_fill": 0.18840575,
+   "exit_fill": 0.19226995193250002,
+   "gross": -1.9499749874937606,
+   "slippage": 0.10102501250624199,
+   "fees": 0.1616408,
+   "funding_paid": -0.0013063214642270314,
+   "net": -2.211334478535776,
+   "reason": "stop",
+   "entry_receipt_ms": 1797319395060,
+   "entry_catchup": false,
+   "signal_observed_ms": 1797316246690,
+   "exit_receipt_ms": 1797327936373,
+   "exit_catchup": false
+  },
+  {
+   "signal_ms": 1797379200000,
+   "gate": true,
+   "side": -1,
+   "entry_ms": 1797379200000,
+   "exit_bar_ms": 1797390000000,
+   "entry_fill": 0.18620685,
+   "exit_fill": 0.19002595249350002,
+   "gross": -1.9499749874937626,
+   "slippage": 0.10102501250624221,
+   "fees": 0.1616408,
+   "funding_paid": 0,
+   "net": -2.212640800000005,
+   "reason": "stop",
+   "entry_receipt_ms": 1797381324790,
+   "entry_catchup": false,
+   "signal_observed_ms": 1797381324790,
+   "exit_receipt_ms": 1797392514640,
+   "exit_catchup": false
+  },
+  {
+   "signal_ms": 1797438600000,
+   "gate": true,
+   "side": -1,
+   "entry_ms": 1797438600000,
+   "exit_bar_ms": 1797438600000,
+   "entry_fill": 0.18210890000000002,
+   "exit_fill": 0.18584395353900002,
+   "gross": -1.9499749874937538,
+   "slippage": 0.10102501250624532,
+   "fees": 0.1616408,
+   "funding_paid": 0,
+   "net": -2.212640799999999,
+   "reason": "stop",
+   "entry_receipt_ms": 1797441149593,
+   "entry_catchup": false,
+   "signal_observed_ms": 1797439344662,
+   "exit_receipt_ms": 1797441149593,
+   "exit_catchup": false
+  },
+  {
+   "signal_ms": 1797503400000,
+   "gate": true,
+   "side": 1,
+   "entry_ms": 1797503400000,
+   "exit_bar_ms": 1797505200000,
+   "entry_fill": 0.20680335,
+   "exit_fill": 0.2025659493585,
+   "gross": -1.9500249875062428,
+   "slippage": 0.0989750124937546,
+   "fees": 0.1583608,
+   "funding_paid": 0,
+   "net": -2.2073607999999973,
+   "reason": "stop",
+   "entry_receipt_ms": 1797506037676,
+   "entry_catchup": false,
+   "signal_observed_ms": 1797504135584,
+   "exit_receipt_ms": 1797507708588,
+   "exit_catchup": false
+  },
+  {
+   "signal_ms": 1797514200000,
+   "gate": true,
+   "side": 1,
+   "entry_ms": 1797514200000,
+   "exit_bar_ms": 1797517800000,
+   "entry_fill": 0.21380685,
+   "exit_fill": 0.22652194336950002,
+   "gross": 6.049975012493755,
+   "slippage": 0.10297501249374333,
+   "fees": 0.16475760000000003,
+   "funding_paid": 0,
+   "net": 5.782242400000012,
+   "reason": "target",
+   "entry_receipt_ms": 1797516934666,
+   "entry_catchup": false,
+   "signal_observed_ms": 1797514920991,
+   "exit_receipt_ms": 1797520457911,
+   "exit_catchup": false
+  },
+  {
+   "signal_ms": 1797519600000,
+   "gate": true,
+   "side": 1,
+   "entry_ms": 1797519600000,
+   "exit_bar_ms": 1797525000000,
+   "entry_fill": 0.22621304999999997,
+   "exit_fill": 0.22157794460549998,
+   "gross": -1.9500249875062585,
+   "slippage": 0.09897501249373658,
+   "fees": 0.15836080000000002,
+   "funding_paid": -0.0047779928097930165,
+   "net": -2.2025828071902023,
+   "reason": "stop",
+   "entry_receipt_ms": 1797522148957,
+   "entry_catchup": false,
+   "signal_observed_ms": 1797520457911,
+   "exit_receipt_ms": 1797527596085,
+   "exit_catchup": false
+  },
+  {
+   "signal_ms": 1797624000000,
+   "gate": true,
+   "side": 1,
+   "entry_ms": 1797624000000,
+   "exit_bar_ms": 1797645600000,
+   "entry_fill": 0.23381684999999996,
+   "exit_fill": 0.2477219380695,
+   "gross": 6.049975012493746,
+   "slippage": 0.10297501249373359,
+   "fees": 0.1647576,
+   "funding_paid": -0.003573959960861111,
+   "net": 5.785816359960874,
+   "reason": "target",
+   "entry_receipt_ms": 1797626524824,
+   "entry_catchup": false,
+   "signal_observed_ms": 1797624865849,
+   "exit_receipt_ms": 1797648110949,
+   "exit_catchup": false
+  },
+  {
+   "signal_ms": 1797652800000,
+   "gate": true,
+   "side": 1,
+   "entry_ms": 1797652800000,
+   "exit_bar_ms": 1797658200000,
+   "entry_fill": 0.24922454999999996,
+   "exit_fill": 0.2640459339885,
+   "gross": 6.049975012493753,
+   "slippage": 0.10297501249373,
+   "fees": 0.16475760000000003,
+   "funding_paid": 0,
+   "net": 5.7822424000000225,
+   "reason": "target",
+   "entry_receipt_ms": 1797655343549,
+   "entry_catchup": false,
+   "signal_observed_ms": 1797653739550,
+   "exit_receipt_ms": 1797661226659,
+   "exit_catchup": false
+  },
+  {
+   "signal_ms": 1797663600000,
+   "gate": true,
+   "side": 1,
+   "entry_ms": 1797663600000,
+   "exit_bar_ms": 1797667200000,
+   "entry_fill": 0.2665332,
+   "exit_fill": 0.2610719347320001,
+   "gross": -1.9500249875062412,
+   "slippage": 0.09897501249373925,
+   "fees": 0.15836080000000002,
+   "funding_paid": -0.017916008772510667,
+   "net": -2.1894447912274697,
+   "reason": "stop",
+   "entry_receipt_ms": 1797666127512,
+   "entry_catchup": false,
+   "signal_observed_ms": 1797664446628,
+   "exit_receipt_ms": 1797669728297,
+   "exit_catchup": false
+  },
+  {
+   "signal_ms": 1797800400000,
+   "gate": true,
+   "side": -1,
+   "entry_ms": 1797800400000,
+   "exit_bar_ms": 1797883200000,
+   "entry_fill": 0.2428785,
+   "exit_fill": 0.22841994289499998,
+   "gross": 6.050025012506259,
+   "slippage": 0.09702501250625103,
+   "fees": 0.1552376,
+   "funding_paid": -0.007622396530234568,
+   "net": 5.805384796530243,
+   "reason": "target",
+   "entry_receipt_ms": 1797803035711,
+   "entry_catchup": false,
+   "signal_observed_ms": 1797801339413,
+   "exit_receipt_ms": 1797885714746,
+   "exit_catchup": false
+  },
+  {
+   "signal_ms": 1797885000000,
+   "gate": true,
+   "side": -1,
+   "entry_ms": 1797885000000,
+   "exit_bar_ms": 1797892200000,
+   "entry_fill": 0.2290854,
+   "exit_fill": 0.233783941554,
+   "gross": -1.949974987493758,
+   "slippage": 0.10102501250624732,
+   "fees": 0.1616408,
+   "funding_paid": 0,
+   "net": -2.2126408000000053,
+   "reason": "stop",
+   "entry_receipt_ms": 1797887690334,
+   "entry_catchup": false,
+   "signal_observed_ms": 1797885714746,
+   "exit_receipt_ms": 1797894861525,
+   "exit_catchup": false
+  },
+  {
+   "signal_ms": 1797930000000,
+   "gate": true,
+   "side": 1,
+   "entry_ms": 1797930000000,
+   "exit_bar_ms": 1797935400000,
+   "entry_fill": 0.2483241,
+   "exit_fill": 0.26309193422700006,
+   "gross": 6.049975012493763,
+   "slippage": 0.10297501249373714,
+   "fees": 0.1647576,
+   "funding_paid": 0,
+   "net": 5.782242400000026,
+   "reason": "target",
+   "entry_receipt_ms": 1797932552643,
+   "entry_catchup": false,
+   "signal_observed_ms": 1797931027454,
+   "exit_receipt_ms": 1797938038204,
+   "exit_catchup": false
+  },
+  {
+   "signal_ms": 1797937200000,
+   "gate": true,
+   "side": 1,
+   "entry_ms": 1797937200000,
+   "exit_bar_ms": 1797939000000,
+   "entry_fill": 0.26583284999999995,
+   "exit_fill": 0.2603859349035,
+   "gross": -1.9500249875062625,
+   "slippage": 0.09897501249372725,
+   "fees": 0.15836080000000002,
+   "funding_paid": 0,
+   "net": -2.20736079999999,
+   "reason": "stop",
+   "entry_receipt_ms": 1797939719980,
+   "entry_catchup": false,
+   "signal_observed_ms": 1797938038204,
+   "exit_receipt_ms": 1797941973501,
+   "exit_catchup": false
+  }
+ ],
+ "short": [
+  {
+   "entryBar": 1795896000000,
+   "exitBar": 1795928400000,
+   "entry": 59301.204300000005,
+   "exit": 59504.846099999995,
+   "unverifiedFundingHours": [
+    1795914000000,
+    1795917600000,
+    1795921200000,
+    1795924800000,
+    1795928400000
+   ],
+   "fees": {
+    "compound": 1.0017170123474206,
+    "fixed": 1.0017170123474206
+   },
+   "funding": {
+    "compound": 0.05329607892018298,
+    "fixed": 0.05329607892018298
+   },
+   "net": {
+    "compound": -4.3824456282678845,
+    "fixed": -4.3824456282678845
+   },
+   "entryKnownBy": 1795902205262,
+   "exitObservedAt": 1795936453254
+  },
+  {
+   "entryBar": 1796220000000,
+   "exitBar": 1796227200000,
+   "entry": 59804.65322,
+   "exit": 60152.040199999996,
+   "unverifiedFundingHours": [],
+   "fees": {
+    "compound": 0.7329476878770003,
+    "fixed": 0.7361739300986057
+   },
+   "funding": {
+    "compound": 0.048491093895004896,
+    "fixed": 0.048704538888533745
+   },
+   "net": {
+    "compound": -4.929596677963656,
+    "fixed": -4.951295461111466
+   },
+   "entryObservedAt": 1796224147077,
+   "exitObservedAt": 1796231339642
+  },
+  {
+   "entryBar": 1796256000000,
+   "exitBar": 1796259600000,
+   "entry": 58886.628710000005,
+   "exit": 59432.22432,
+   "unverifiedFundingHours": [],
+   "fees": {
+    "compound": 0.4845642276104183,
+    "fixed": 0.4891189237208856
+   },
+   "funding": {
+    "compound": 0,
+    "fixed": 0
+   },
+   "net": {
+    "compound": -4.953439788468843,
+    "fixed": -5
+   },
+   "entryObservedAt": 1796260138255,
+   "exitObservedAt": 1796263743988
+  },
+  {
+   "entryBar": 1796274000000,
+   "exitBar": 1796306400000,
+   "entry": 58649.99972,
+   "exit": 53475.59241181818,
+   "unverifiedFundingHours": [],
+   "fees": {
+    "compound": 0.32126653771443253,
+    "fixed": 0.3259158849353563
+   },
+   "funding": {
+    "compound": 0.0027834397727786258,
+    "fixed": 0.00282372152158522
+   },
+   "net": {
+    "compound": 29.333336598484216,
+    "fixed": 29.75784662671445
+   },
+   "entryObservedAt": 1796278160594,
+   "exitObservedAt": 1796310549379
+  },
+  {
+   "entryBar": 1796349600000,
+   "exitBar": 1796428800000,
+   "entry": 52505.84352,
+   "exit": 45725.60447636364,
+   "unverifiedFundingHours": [],
+   "fees": {
+    "compound": 0.21245871170047376,
+    "fixed": 0.2093049353871365
+   },
+   "funding": {
+    "compound": 0.02205830135668556,
+    "fixed": 0.0217308638617748
+   },
+   "net": {
+    "compound": 29.138717333814068,
+    "fixed": 28.706176837861282
+   },
+   "entryObservedAt": 1796353740927,
+   "exitObservedAt": 1796432935790
+  },
+  {
+   "entryBar": 1796464800000,
+   "exitBar": 1796526000000,
+   "entry": 44320.29992,
+   "exit": 44462.621149545455,
+   "unverifiedFundingHours": [],
+   "fees": {
+    "compound": 0.20090967601033566,
+    "fixed": 0.1924041482106114
+   },
+   "funding": {
+    "compound": 0.008478486341710377,
+    "fixed": 0.008119548919128052
+   },
+   "net": {
+    "compound": -0.8365575998589928,
+    "fixed": -0.8011418644749726
+   },
+   "entryObservedAt": 1796468946325,
+   "exitObservedAt": 1796530153453
+  },
+  {
+   "entryBar": 1796911200000,
+   "exitBar": 1797033600000,
+   "entry": 48107.36346000001,
+   "exit": 47105.88661863636,
+   "unverifiedFundingHours": [],
+   "fees": {
+    "compound": 0.3286281433854624,
+    "fixed": 0.31496797770784146
+   },
+   "funding": {
+    "compound": -0.015178467812438718,
+    "fixed": -0.014547540762447292
+   },
+   "net": {
+    "compound": 6.569379836046765,
+    "fixed": 6.296308832342854
+   },
+   "entryObservedAt": 1796915340388,
+   "exitObservedAt": 1797037752141
+  },
+  {
+   "entryBar": 1797213600000,
+   "exitBar": 1797328800000,
+   "entry": 47122.8589,
+   "exit": 45167.30067181818,
+   "unverifiedFundingHours": [],
+   "fees": {
+    "compound": 0.25795461164202177,
+    "fixed": 0.24568523964145464
+   },
+   "funding": {
+    "compound": 0.021271733892069416,
+    "fixed": 0.02025996358659776
+   },
+   "net": {
+    "compound": 10.695040843053746,
+    "fixed": 10.186341138755424
+   },
+   "entryObservedAt": 1797217736163,
+   "exitObservedAt": 1797332943273
+  },
+  {
+   "entryBar": 1797429600000,
+   "exitBar": 1797454800000,
+   "entry": 43766.96597,
+   "exit": 44112.66164772728,
+   "unverifiedFundingHours": [],
+   "fees": {
+    "compound": 0.32729359447561307,
+    "fixed": 0.3085828478699873
+   },
+   "funding": {
+    "compound": 0.0201511513247785,
+    "fixed": 0.018999148680627624
+   },
+   "net": {
+    "compound": -2.8821187835198647,
+    "fixed": -2.7173535844570624
+   },
+   "entryObservedAt": 1797433760662,
+   "exitObservedAt": 1797458954107
+  },
+  {
+   "entryBar": 1797760800000,
+   "exitBar": 1797771600000,
+   "entry": 46434.965330000006,
+   "exit": 46662.79464,
+   "unverifiedFundingHours": [],
+   "fees": {
+    "compound": 0.8972503539774528,
+    "fixed": 0.8482612992589874
+   },
+   "funding": {
+    "compound": 0,
+    "fixed": 0
+   },
+   "net": {
+    "compound": -5.2887615806665975,
+    "fixed": -5
+   },
+   "entryObservedAt": 1797764955307,
+   "exitObservedAt": 1797775757407
+  },
+  {
+   "entryBar": 1797778800000,
+   "exitBar": 1797789600000,
+   "entry": 46142.75302,
+   "exit": 46907.64989272727,
+   "unverifiedFundingHours": [],
+   "fees": {
+    "compound": 0.17409345797595685,
+    "fixed": 0.16541518917484496
+   },
+   "funding": {
+    "compound": 0.007618024769864768,
+    "fixed": 0.007238278928435476
+   },
+   "net": {
+    "compound": -3.0286563029220783,
+    "fixed": -2.8776828326463066
+   },
+   "entryObservedAt": 1797782965644,
+   "exitObservedAt": 1797793745143
+  },
+  {
+   "entryBar": 1797843600000,
+   "exitBar": 1797904800000,
+   "entry": 45261.01762,
+   "exit": 45502.969524090906,
+   "unverifiedFundingHours": [],
+   "fees": {
+    "compound": 0.2714991919237862,
+    "fixed": 0.25870989460765803
+   },
+   "funding": {
+    "compound": -0.00493153239422395,
+    "fixed": -0.004699226605146124
+   },
+   "net": {
+    "compound": -1.7239155365666838,
+    "fixed": -1.6427084133011642
+   },
+   "entryObservedAt": 1797847752377,
+   "exitObservedAt": 1797908953593
+  }
+ ],
+ "exception": [
+  {
+   "entryBar": 1797120000000,
+   "exitBar": 1797138000000,
+   "entry": 47588.7191,
+   "exit": 48174.74809,
+   "unverifiedFundingHours": [],
+   "fees": {
+    "compound": 0.3730751735115419,
+    "fixed": 0.3730751735115419
+   },
+   "funding": {
+    "compound": 0,
+    "fixed": 0
+   },
+   "net": {
+    "compound": -4.939176914445035,
+    "fixed": -4.939176914445035
+   },
+   "side": -1,
+   "exitReason": "stop"
+  },
+  {
+   "entryBar": 1797152400000,
+   "exitBar": 1797328800000,
+   "entry": 48216.23079,
+   "exit": 45167.30067181818,
+   "unverifiedFundingHours": [],
+   "fees": {
+    "compound": 0.44398758202157207,
+    "fixed": 0.4461914002852851
+   },
+   "funding": {
+    "compound": -0.0011536969894904241,
+    "fixed": -0.0011594235877088993
+   },
+   "net": {
+    "compound": 28.5468467028908,
+    "fixed": 28.68854449959222
+   },
+   "side": -1,
+   "exitReason": "stop"
+  },
+  {
+   "entryBar": 1797400800000,
+   "exitBar": 1797454800000,
+   "entry": 44721.37956,
+   "exit": 44112.66164772728,
+   "unverifiedFundingHours": [
+    1797411600000
+   ],
+   "fees": {
+    "compound": 0.4065487042363582,
+    "fixed": 0.39717238961328005
+   },
+   "funding": {
+    "compound": 0.02095808416690553,
+    "fixed": 0.020474723651921295
+   },
+   "net": {
+    "compound": 5.1860005203415005,
+    "fixed": 5.066394746156326
+   },
+   "side": -1,
+   "exitReason": "stop"
+  },
+  {
+   "entryBar": 1797498000000,
+   "exitBar": 1797501600000,
+   "entry": 44866.73594,
+   "exit": 44963.284940000005,
+   "unverifiedFundingHours": [],
+   "fees": {
+    "compound": 0.44614217203875484,
+    "fixed": 0.4336556346666165
+   },
+   "funding": {
+    "compound": 0,
+    "fixed": 0
+   },
+   "net": {
+    "compound": -1.4051663411573176,
+    "fixed": -1.365838828241978
+   },
+   "side": -1,
+   "exitReason": "stop"
+  },
+  {
+   "entryBar": 1797735600000,
+   "exitBar": 1797771600000,
+   "entry": 46633.305810000005,
+   "exit": 46921.54042227272,
+   "unverifiedFundingHours": [],
+   "fees": {
+    "compound": 0.49477166219472396,
+    "fixed": 0.4815818556310349
+   },
+   "funding": {
+    "compound": 0.011047463344329494,
+    "fixed": 0.010752955967159207
+   },
+   "net": {
+    "compound": -3.532423950056428,
+    "fixed": -3.43825528163368
+   },
+   "side": -1,
+   "exitReason": "stop"
+  },
+  {
+   "entryBar": 1797778800000,
+   "exitBar": 1797789600000,
+   "entry": 46142.75302,
+   "exit": 46907.64989272727,
+   "unverifiedFundingHours": [],
+   "fees": {
+    "compound": 0.16936134716392212,
+    "fixed": 0.16541518917484496
+   },
+   "funding": {
+    "compound": 0.007410955889741748,
+    "fixed": 0.007238278928435476
+   },
+   "net": {
+    "compound": -2.946333064567114,
+    "fixed": -2.8776828326463066
+   },
+   "side": -1,
+   "exitReason": "stop"
+  },
+  {
+   "entryBar": 1797800400000,
+   "exitBar": 1797904800000,
+   "entry": 46553.72969,
+   "exit": 45502.969524090906,
+   "unverifiedFundingHours": [],
+   "fees": {
+    "compound": 0.5290518694170488,
+    "fixed": 0.5182161018601792
+   },
+   "funding": {
+    "compound": 0.03867386862960719,
+    "fixed": 0.03788177039648482
+   },
+   "net": {
+    "compound": 11.58710543776894,
+    "fixed": 11.349784319673374
+   },
+   "side": -1,
+   "exitReason": "stop"
+  },
+  {
+   "entryBar": 1797940800000,
+   "exitBar": 1797951600000,
+   "entry": 45241.32353,
+   "exit": 45646.58987,
+   "unverifiedFundingHours": [],
+   "fees": {
+    "compound": 0.42180146580333344,
+    "fixed": 0.4085256674890973
+   },
+   "funding": {
+    "compound": 0,
+    "fixed": 0
+   },
+   "net": {
+    "compound": -4.183400337601239,
+    "fixed": -4.051731807137678
+   },
+   "side": -1,
+   "exitReason": "stop"
+  },
+  {
+   "entryBar": 1798034400000,
+   "exitBar": 1798038000000,
+   "entry": 46854.53942,
+   "exit": 46792.665407727276,
+   "unverifiedFundingHours": [],
+   "fees": {
+    "compound": 0.39680368693092355,
+    "fixed": 0.38587814458582503
+   },
+   "funding": {
+    "compound": 0,
+    "fixed": 0
+   },
+   "net": {
+    "compound": 0.12754375601073917,
+    "fixed": 0.12403198242333593
+   },
+   "side": -1,
+   "exitReason": "stop"
+  }
+ ]
+}
