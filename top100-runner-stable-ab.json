@@ -1,6 +1,6 @@
 {
   "startedAt": 1797012120369,
-  "asOf": 1798318950172,
+  "asOf": 1798319248546,
   "paperOnly": true,
   "initialCashUSDT": "1000",
   "slotsPerArm": 5,
@@ -37,7 +37,7 @@
     "usdtb",
     "usual-usd"
   ],
-  "eligibleEvents": 689,
+  "eligibleEvents": 690,
   "arms": {
     "baseline": {
       "cashUSDT": "846.87612353719124",
@@ -45,21 +45,21 @@
       "marks": {
         "TAO-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1798318950059,
-          "ageMs": 113,
+          "quoteAt": 1798319248409,
+          "ageMs": 137,
           "reason": null,
-          "netUSDT": "102.2226590718"
+          "netUSDT": "102.7515829042"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "2.2240260718",
-      "liquidationEquityUSDT": "949.09878260899124",
+      "unrealizedUSDT": "2.7529499042",
+      "liquidationEquityUSDT": "949.62770644139124",
       "closed": 69,
       "open": 1,
-      "netUSDT": "-50.90121739100876",
+      "netUSDT": "-50.37229355860876",
       "bestAsset": "ethena",
-      "netExBestAssetUSDT": "-60.37427968420876",
+      "netExBestAssetUSDT": "-59.84535585180876",
       "observedMaxDrawdownUSDT": "84.2933514341446",
       "missingValuations": 2
     },
@@ -69,21 +69,21 @@
       "marks": {
         "TAO-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1798318950059,
-          "ageMs": 113,
+          "quoteAt": 1798319248409,
+          "ageMs": 137,
           "reason": null,
-          "netUSDT": "102.2226590718"
+          "netUSDT": "102.7515829042"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "2.2240260718",
-      "liquidationEquityUSDT": "941.79510948995634",
+      "unrealizedUSDT": "2.7529499042",
+      "liquidationEquityUSDT": "942.32403332235634",
       "closed": 69,
       "open": 1,
-      "netUSDT": "-58.20489051004366",
+      "netUSDT": "-57.67596667764366",
       "bestAsset": "ethena",
-      "netExBestAssetUSDT": "-64.72130616984366",
+      "netExBestAssetUSDT": "-64.19238233744366",
       "observedMaxDrawdownUSDT": "87.22555018325886",
       "missingValuations": 3
     }
@@ -385,5 +385,5 @@
       "already_held": 2
     }
   },
-  "sourceRevision": "784d8acff5151c92e12c62bf17e9e4bec1e97fcb"
+  "sourceRevision": "8b8dc6409257fd224c4828b3646d6b4688613efb"
 }
