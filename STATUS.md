@@ -12,6 +12,8 @@
 
 ## In Arbeit
 
+- 26.12.2026 12:59 Wien, #2542: Osiris Node 20 (918014e) als separater nice/nohup-Prozess im bestehenden Container gestartet, keine Botänderung. 30 Paare alle mindestens 20 min, nur Beobachtung. Eigene Tabelle meridian_osiris_v1. Erster Lauf HTTP 200, 29/30 auswertbar. Kein automatischer Neustart nach Podwechsel. Stopp vor 2027 UTC. Bei 401/403/429 gesperrt.
+
 Maßgeblich sind immer die [offenen PRs](https://github.com/Achi1984/meridian/pulls). Hier steht nur, was dort nicht erkennbar ist.
 
 ## Offen, noch ohne Umsetzung
