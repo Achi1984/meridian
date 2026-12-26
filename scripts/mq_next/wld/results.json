@@ -1,0 +1,55 @@
+{
+  "confirmed_bars": 763,
+  "receipt_delay_min": [
+    0.7781666666666667,
+    14.040266666666668,
+    35.41316666666667
+  ],
+  "late": 18,
+  "quote_coverage": 0,
+  "executable_net": null,
+  "scenarios": {
+    "original": {
+      "signals": 42,
+      "closed": 18,
+      "open": false,
+      "net": 11.508976447929271,
+      "without_top3": -5.8672530227179855
+    },
+    "plus_30m": {
+      "signals": 42,
+      "closed": 17,
+      "open": false,
+      "net": 5.384843896177843,
+      "without_top3": -11.99140727736294
+    },
+    "plus_60m": {
+      "signals": 42,
+      "closed": 20,
+      "open": false,
+      "net": 12.338631190424591,
+      "without_top3": -5.025536488320645
+    },
+    "matched_next_open": {
+      "signals": 18,
+      "closed": 16,
+      "open": false,
+      "net": 7.574057073603707,
+      "without_top3": -9.802194099937076
+    },
+    "overlap_15m_original": {
+      "signals": 12,
+      "closed": 12,
+      "open": false,
+      "net": 8.756072451399012,
+      "without_top3": -8.597014622718026
+    },
+    "overlap_15m_next": {
+      "signals": 12,
+      "closed": 10,
+      "open": false,
+      "net": 13.10029400883866,
+      "without_top3": -4.252836549356889
+    }
+  }
+}
