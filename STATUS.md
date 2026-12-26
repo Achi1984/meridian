@@ -39,6 +39,7 @@ cubrik-Agents, geplante Aufgaben, Northflank. Neueste zuerst, höchstens zehn Ei
 
 | Datum | Wer | Was |
 |---|---|---|
+| 26.12.2026 | Codex | #2533 M17.08–09: ChatGPT-Morgenbericht aktiv 27.–31.12.2026, 07:30 Wien, feste Version 0cb7b86a, OKX Spot nur lesend. Keine Orders oder Botänderungen. |
 | 24.12.2026 | Codex | M13.30 Morgenprüfung lesend, 25.–31.12.2026 gegen 08 Uhr Wien. Keine Eingriffe in V12, Bots oder Vorwärtstests. #2359 |
 | 23.12.2026 | Codex | Nur Aurum-Demo-Größenregel für neue Einstiege korrigiert, Bestand und Verwaltung unverändert. |
 | 22.12.2026 | Automatik | MT umgeschichtet: SOL-Short eröffnet, SPY von Short auf Long |
