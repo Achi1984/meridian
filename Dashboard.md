@@ -1,6 +1,6 @@
 # Meridian · Strategievergleich
 
-**Daten bis 26.12.2026 07:00 UTC** · Nur Paper · USDT · Stundenabschluss exklusiv
+**Daten bis 26.12.2026 08:00 UTC** · Nur Paper · USDT · Stundenabschluss exklusiv
 
 ## V12.150 · Eigenständiges Kombi-Portfolio
 
@@ -36,8 +36,8 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 
 | Markt / Regel | Zu | Offen | Netto | Stress | Kosten | Funding | Max. DD % |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| ALGO/1 | 7 | 1 | +166,61 | +155,29 | 11.32 | -0,03 | 3.65 |
 | ALGO/0.5 | 8 | 0 | +163,35 | +152,03 | 11.32 | -0,03 | 3.26 |
+| ALGO/1 | 7 | 1 | +156,69 | +145,37 | 11.32 | -0,03 | 3.65 |
 | ALGO/1.5 | 5 | 0 | +112,57 | +105,48 | 7.08 | -0,05 | 3.26 |
 | ALGO/adaptive | 4 | 0 | +77,53 | +71,87 | 5.66 | -0,11 | 1.85 |
 | ALGO/2 | 3 | 0 | +57,04 | +52,79 | 4.24 | -0,10 | 1.85 |
@@ -67,7 +67,7 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 | Schwelle | Märkte | Zu gesamt | Ø Netto | Ø Stress |
 |---|---:|---:|---:|---:|
 | 0.5 | 5 | 28 | -18,57 | -26,21 |
-| 1 | 5 | 22 | -17,11 | -23,41 |
+| 1 | 5 | 22 | -19,09 | -25,40 |
 | 1.5 | 5 | 15 | -21,35 | -25,47 |
 | 2 | 5 | 9 | -17,32 | -19,79 |
 | adaptive | 5 | 15 | -36,48 | -40,58 |
@@ -76,12 +76,12 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 
 | Markt / Regel | Zu | Offen | Netto | Stress | Kosten | Funding | Max. DD % |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| SOL/fixed | 1 | 1 | +11,23 | +9,40 | 1.84 | +0,05 | 1.34 |
-| SOL/compound | 1 | 1 | +11,19 | +9,36 | 1.83 | +0,05 | 1.34 |
+| SOL/fixed | 1 | 1 | +10,25 | +8,41 | 1.84 | +0,05 | 1.34 |
+| SOL/compound | 1 | 1 | +10,21 | +8,38 | 1.84 | +0,05 | 1.34 |
+| ALGO/fixed | 1 | 1 | +0,89 | +0,03 | 0.85 | -0,01 | 0.68 |
+| ALGO/compound | 1 | 1 | +0,86 | +0,01 | 0.85 | -0,01 | 0.68 |
 | BTC/compound | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
 | BTC/fixed | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
-| ALGO/fixed | 1 | 1 | -2,41 | -3,27 | 0.86 | -0,01 | 0.68 |
-| ALGO/compound | 1 | 1 | -2,42 | -3,27 | 0.85 | -0,01 | 0.68 |
 | ENA/compound | 1 | 0 | -2,79 | -3,16 | 0.37 | -0,00 | 0.77 |
 | ENA/fixed | 1 | 0 | -2,79 | -3,16 | 0.37 | -0,00 | 0.77 |
 | ICP/compound | 1 | 0 | -4,57 | -4,90 | 0.33 | +0,00 | 0.46 |
