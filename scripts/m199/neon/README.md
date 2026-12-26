@@ -1,0 +1,5 @@
+# ALGO · Übergabeentwurf #2651
+
+Nicht ausgerollt. Für die isolierte Python-3.14-Funktion main:app die drei unveränderten Module paper.py, runner.py und feeds.py aus dem Elternordner neben main.py stellen. Abhängigkeit neon-functions==0.1.0. Lokale Prüfung mit python -B -m unittest check. Tests simulieren Datenbankzugriffe, Trigger und einen gleichzeitigen Schreibversuch. Keine Schlüssel in diesem Ordner.
+
+Die Funktion akzeptiert ausschließlich den Zeitplan algo-quarter am Pfad /observe. Der Zeitplan muss vor dem Jahreswechsel in Wien enden. Ab 31.12.2026 23:00 UTC sind Datenzugriffe gesperrt. Der bestehende Zustand einschließlich der Startzeit bleibt erhalten. Während der Vorprüfung bleibt active falsch und das Journal unverändert. Erst nach Freigabe und einer vollständigen Probe den bisherigen Schreiber anhalten, den letzten Stand abgleichen und die Aktivierung per Versionsvergleich durchführen. Bei Fehlern nicht neu initialisieren. Der in GitHub gespeicherte Schnappschuss ist kein garantierter aktueller Kontostand.
