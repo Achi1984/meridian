@@ -32,19 +32,25 @@ def summarize(case):
                 verdict='reject' if failed else 'research_only', failed='|'.join(failed))
 
 
-def build():
-    data = load()
-    trials, ledger = [], []
-    for case in scan(data):
-        symbol, rule = case['symbol'], case['rule']
-        key = f'm17.07-v1-{symbol}-{rule}'
-        spec = dict(version=key, market=symbol, partner=case['partner'], rule=rule,
+def definition(symbol, partner, rule):
+    key = f'm17.07-v1-{symbol}-{rule}'
+    spec = dict(version=key, market=symbol, partner=partner, rule=rule,
                     condition=RULES[rule][0], reason=RULES[rule][1],
                     entry='Long am Open 4h nach Signal', exit='24h nach Einstieg',
                     stop='Erstes 4h-Open mindestens 3% unter Einstieg, Ausführung zum Open',
                     regime='unfiltered', source=PRICES, sha256=PINS[PRICES],
                     sample='2020-01-01/2024-01-01 UTC end exclusive', side_bp=10)
-        spec['id'] = hashlib.sha256(json.dumps(spec, sort_keys=True).encode()).hexdigest()
+    spec['id'] = hashlib.sha256(json.dumps(spec, sort_keys=True).encode()).hexdigest()
+    return spec
+
+
+def build():
+    data = load()
+    trials, ledger = [], []
+    for case in scan(data):
+        symbol, rule = case['symbol'], case['rule']
+        spec = definition(symbol, case['partner'], rule)
+        key = spec['version']
         trials.append(dict(**spec, **summarize(case)))
         ledger.extend(dict(version=key, **t) for t in case['trades'])
     if len({x['id'] for x in trials}) != len(MARKETS)*len(RULES):
