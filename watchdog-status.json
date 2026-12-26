@@ -1,0 +1,132 @@
+{
+  "asOf": "2026-12-26T04:09:54Z",
+  "ok": true,
+  "alarms": [],
+  "notes": [
+    "D2: ETH-Long-Signal blockiert – MT-ETH-Position belegt das Positionslimit",
+    "Ledger: MT-SPY-Schließung vom 22.12. (−14,60 USD) fehlt in realizedUsd"
+  ],
+  "positions": [
+    {
+      "symbol": "BTC/USDC",
+      "side": "short",
+      "agent": "MT",
+      "stop": null
+    },
+    {
+      "symbol": "ETH/USDC",
+      "side": "short",
+      "agent": "MT",
+      "stop": null
+    },
+    {
+      "symbol": "XAUT/USDT",
+      "side": "short",
+      "agent": "MT",
+      "stop": null
+    },
+    {
+      "symbol": "XAG/USDT",
+      "side": "short",
+      "agent": "MT",
+      "stop": null
+    },
+    {
+      "symbol": "CL/USDT",
+      "side": "long",
+      "agent": "MT",
+      "stop": null
+    },
+    {
+      "symbol": "QQQ/USDT",
+      "side": "short",
+      "agent": "MT",
+      "stop": null
+    },
+    {
+      "symbol": "SOL/USDC",
+      "side": "short",
+      "agent": "MT",
+      "stop": null
+    },
+    {
+      "symbol": "SPY/USDT",
+      "side": "long",
+      "agent": "MT",
+      "stop": null
+    },
+    {
+      "symbol": "XRP/USDT",
+      "side": "long",
+      "agent": "D2",
+      "stop": 0.74344
+    }
+  ],
+  "exposure": {
+    "cryptoNetUsd": 4447,
+    "cryptoNetPctEquity": 4.36,
+    "byAgent": {
+      "D2": 6530,
+      "MT": -2083
+    }
+  },
+  "mt": {
+    "tableDate": "2026-12-22",
+    "rows": [
+      {
+        "market": "BTC",
+        "instrument": "BTC/USDC",
+        "targetUsd": -672,
+        "actualUsd": -732
+      },
+      {
+        "market": "ETH",
+        "instrument": "ETH/USDC",
+        "targetUsd": -642,
+        "actualUsd": -710
+      },
+      {
+        "market": "SOL",
+        "instrument": "SOL/USDC",
+        "targetUsd": -620,
+        "actualUsd": -640
+      },
+      {
+        "market": "Gold",
+        "instrument": "XAUT/USDT",
+        "targetUsd": -1662,
+        "actualUsd": -1710
+      },
+      {
+        "market": "Silber",
+        "instrument": "XAG/USDT",
+        "targetUsd": -928,
+        "actualUsd": -943
+      },
+      {
+        "market": "Öl",
+        "instrument": "CL/USDT",
+        "targetUsd": 338,
+        "actualUsd": 331
+      },
+      {
+        "market": "S&P 500",
+        "instrument": "SPY/USDT",
+        "targetUsd": 656,
+        "actualUsd": 658
+      },
+      {
+        "market": "Nasdaq 100",
+        "instrument": "QQQ/USDT",
+        "targetUsd": -434,
+        "actualUsd": -461
+      },
+      {
+        "market": "Südkorea",
+        "instrument": "EWY/USDT",
+        "targetUsd": -236,
+        "actualUsd": 0
+      }
+    ]
+  }
+}

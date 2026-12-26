@@ -1,0 +1,66 @@
+{
+ "asOf": "2026-12-26T00:41:47+00:00",
+ "id": "MERIDIAN-D2-OKX-DEMO",
+ "mode": "live",
+ "venue": "OKX EEA demo (x-simulated-trading)",
+ "actions": [
+  {
+   "coin": "ETH",
+   "kind": "entry",
+   "body": {
+    "instId": "ETH-USD_UM_XPERP-310328",
+    "tdMode": "cross",
+    "side": "buy",
+    "ordType": "market",
+    "sz": "13858",
+    "clOrdId": "MD2ETH20261226E",
+    "attachAlgoOrds": [
+     {
+      "slTriggerPx": "1413.37",
+      "slOrdPx": "-1",
+      "slTriggerPxType": "index"
+     }
+    ]
+   },
+   "sent": true,
+   "ordId": "4219245328266817537",
+   "sCode": "0"
+  },
+  {
+   "coin": "XRP",
+   "kind": "entry",
+   "body": {
+    "instId": "XRP-USD_UM_XPERP-310801",
+    "tdMode": "cross",
+    "side": "buy",
+    "ordType": "market",
+    "sz": "32873",
+    "clOrdId": "MD2XRP20261226E",
+    "attachAlgoOrds": [
+     {
+      "slTriggerPx": "0.744",
+      "slOrdPx": "-1",
+      "slTriggerPxType": "index"
+     }
+    ]
+   },
+   "sent": true,
+   "ordId": "4219245373129093121",
+   "sCode": "0"
+  }
+ ],
+ "notes": [
+  "keine X-Perp im Demo-Konto: SOL, AVAX",
+  "ETH: Signal Long am 2026-12-25, Schluss 1587.84, Stop 1413.3714",
+  "XRP: Signal Long am 2026-12-25, Schluss 0.81834, Stop 0.7448"
+ ],
+ "errors": [],
+ "positions": [],
+ "equityUsd": "402992.6549160533",
+ "instruments": {
+  "BTC": "BTC-USD_UM_XPERP-310328",
+  "ETH": "ETH-USD_UM_XPERP-310328",
+  "XRP": "XRP-USD_UM_XPERP-310801",
+  "DOGE": "DOGE-USD_UM_XPERP-310516"
+ }
+}

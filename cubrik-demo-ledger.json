@@ -1,0 +1,147 @@
+{
+  "id": "MERIDIAN-AURUM-CUBRIK-DEMO",
+  "account": "demo",
+  "asOf": 1798258194341,
+  "source": "cubrik Demo-Konto, Zuordnung über Agent-Runs und Trade-History (Claude-Check)",
+  "agents": [
+    {
+      "key": "aurum",
+      "name": "Aurum 0,6 % (Spot)",
+      "trades": 1,
+      "realizedUsd": 1547.81,
+      "openUsd": 0.0,
+      "status": "aktiv seit 17.12. 21:00 (ersetzt Full Risk)"
+    },
+    {
+      "key": "m5",
+      "name": "Aurum M5 (Spot)",
+      "trades": 0,
+      "realizedUsd": 0,
+      "openUsd": 0,
+      "status": "pausiert 15.12. (Duplikat, Credits sparen)"
+    },
+    {
+      "key": "v3",
+      "name": "V3 1h + Tagestrend (Spot)",
+      "trades": 0,
+      "realizedUsd": 0,
+      "openUsd": 0,
+      "status": "pausiert 15.12. (Robustheitstest nicht bestanden)"
+    },
+    {
+      "key": "full",
+      "name": "Full Risk 10 % (Perp)",
+      "trades": 1,
+      "realizedUsd": 1853.71,
+      "openUsd": 0,
+      "status": "pausiert 17.12. 21:00 · nach Einstand-Stop, ersetzt durch Aurum"
+    },
+    {
+      "key": "d2-donchian",
+      "name": "D2 Donchian 20/10 L+S (6 Perps)",
+      "trades": 3,
+      "realizedUsd": -1162.85,
+      "openUsd": -123.83,
+      "status": "SOL, DOGE, XRP Short offen"
+    },
+    {
+      "key": "d3-donchian-40-15",
+      "name": "D3-TP Donchian 40/15 gestaffelt (BNB, ADA, LINK)",
+      "trades": 0,
+      "realizedUsd": 0,
+      "openUsd": 0,
+      "status": "Pausiert seit 17.12. (Backtest auf BNB/ADA/LINK nicht bestanden)"
+    },
+    {
+      "key": "mt-multi-asset",
+      "name": "MT Multi-Asset-Trend (9 Perps, wöchentlich)",
+      "trades": 0,
+      "realizedUsd": -31.98,
+      "openUsd": -57.78,
+      "status": "Aktiv seit 17.12. · 2x Hebel · 7 von 9 Zielen (SOL folgt 22.12., EWY unter Schwelle)"
+    }
+  ],
+  "updatedAt": "2026-12-17T20:00:40Z",
+  "history": [
+    {
+      "date": "2026-12-19",
+      "agents": {
+        "d2-donchian": -1110.23,
+        "aurum": 0,
+        "mt-multi-asset": -73.81
+      },
+      "total": 669.67,
+      "totalExFull": -1184.04
+    },
+    {
+      "date": "2026-12-20",
+      "agents": {
+        "d2-donchian": -1162.85,
+        "aurum": 0.0,
+        "mt-multi-asset": -55.3
+      },
+      "total": 635.56,
+      "totalExFull": -1218.15
+    },
+    {
+      "date": "2026-12-21",
+      "agents": {
+        "d2-donchian": -1162.85,
+        "aurum": 0.0,
+        "mt-multi-asset": -26.5
+      },
+      "total": 664.36,
+      "totalExFull": -1189.35
+    },
+    {
+      "date": "2026-12-22",
+      "agents": {
+        "d2-donchian": -1162.85,
+        "aurum": 4085.95,
+        "mt-multi-asset": 18.81
+      },
+      "total": 4795.62,
+      "totalExFull": 2941.91
+    },
+    {
+      "date": "2026-12-23",
+      "agents": {
+        "d2-donchian": -1162.85,
+        "aurum": 5323.89,
+        "mt-multi-asset": 31.42
+      },
+      "total": 6046.17,
+      "totalExFull": 4192.46
+    },
+    {
+      "date": "2026-12-24",
+      "agents": {
+        "d2-donchian": -1162.85,
+        "aurum": 2520.71,
+        "mt-multi-asset": -28.78
+      },
+      "total": 3182.79,
+      "totalExFull": 1329.08
+    },
+    {
+      "date": "2026-12-25",
+      "agents": {
+        "d2-donchian": -1162.85,
+        "aurum": 1547.81,
+        "mt-multi-asset": -116.98
+      },
+      "total": 2121.69,
+      "totalExFull": 267.98
+    },
+    {
+      "date": "2026-12-26",
+      "agents": {
+        "d2-donchian": -1286.68,
+        "aurum": 1547.81,
+        "mt-multi-asset": -89.76
+      },
+      "total": 2025.08,
+      "totalExFull": 171.37
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 {
   "startedAt": 1797012120369,
-  "asOf": 1797069449990,
+  "asOf": 1798326463183,
   "paperOnly": true,
   "initialCashUSDT": "1000",
   "slotsPerArm": 5,
@@ -37,101 +37,353 @@
     "usdtb",
     "usual-usd"
   ],
-  "eligibleEvents": 13,
+  "eligibleEvents": 700,
   "arms": {
     "baseline": {
-      "cashUSDT": "700.00006926",
-      "realizedUSDT": "0",
+      "cashUSDT": "846.87612353719124",
+      "realizedUSDT": "-53.12524346280876",
       "marks": {
-        "LTC-USDT": {
+        "TAO-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797069449207,
-          "ageMs": 783,
+          "quoteAt": 1798326463057,
+          "ageMs": 126,
           "reason": null,
-          "netUSDT": "99.0428657032"
-        },
-        "OKB-USDT": {
-          "source": "full_size_exit",
-          "quoteAt": 1797069449554,
-          "ageMs": 436,
-          "reason": null,
-          "netUSDT": "99.28088118826"
-        },
-        "PI-USDT": {
-          "source": "full_size_exit",
-          "quoteAt": 1797069449858,
-          "ageMs": 132,
-          "reason": null,
-          "netUSDT": "104.8762080384"
+          "netUSDT": "102.674693591"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "3.20002418986",
-      "liquidationEquityUSDT": "1003.20002418986",
-      "closed": 0,
-      "open": 3,
-      "netUSDT": "3.20002418986",
-      "bestAsset": "pi-network",
-      "netExBestAssetUSDT": "-1.67619294854",
-      "observedMaxDrawdownUSDT": "4.73636031596",
-      "missingValuations": 0
+      "unrealizedUSDT": "2.676060591",
+      "liquidationEquityUSDT": "949.55081712819124",
+      "closed": 69,
+      "open": 1,
+      "netUSDT": "-50.44918287180876",
+      "bestAsset": "ethena",
+      "netExBestAssetUSDT": "-59.92224516500876",
+      "observedMaxDrawdownUSDT": "84.2933514341446",
+      "missingValuations": 2
     },
     "excludeUsdStablecoins": {
-      "cashUSDT": "700.00006926",
-      "realizedUSDT": "0",
+      "cashUSDT": "839.57245041815634",
+      "realizedUSDT": "-60.42891658184366",
       "marks": {
-        "LTC-USDT": {
+        "TAO-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1797069449207,
-          "ageMs": 783,
+          "quoteAt": 1798326463057,
+          "ageMs": 126,
           "reason": null,
-          "netUSDT": "99.0428657032"
-        },
-        "OKB-USDT": {
-          "source": "full_size_exit",
-          "quoteAt": 1797069449554,
-          "ageMs": 436,
-          "reason": null,
-          "netUSDT": "99.28088118826"
-        },
-        "PI-USDT": {
-          "source": "full_size_exit",
-          "quoteAt": 1797069449858,
-          "ageMs": 132,
-          "reason": null,
-          "netUSDT": "104.8762080384"
+          "netUSDT": "102.674693591"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "3.20002418986",
-      "liquidationEquityUSDT": "1003.20002418986",
-      "closed": 0,
-      "open": 3,
-      "netUSDT": "3.20002418986",
-      "bestAsset": "pi-network",
-      "netExBestAssetUSDT": "-1.67619294854",
-      "observedMaxDrawdownUSDT": "4.73636031596",
-      "missingValuations": 0
+      "unrealizedUSDT": "2.676060591",
+      "liquidationEquityUSDT": "942.24714400915634",
+      "closed": 69,
+      "open": 1,
+      "netUSDT": "-57.75285599084366",
+      "bestAsset": "ethena",
+      "netExBestAssetUSDT": "-64.26927165064366",
+      "observedMaxDrawdownUSDT": "87.22555018325886",
+      "missingValuations": 3
     }
   },
-  "replacements": [],
-  "realizedDeltaUSDT": "0",
-  "markedDeltaUSDT": "0",
-  "otherFilteredOnly": [],
+  "replacements": [
+    {
+      "asset": "ethena",
+      "baselineOpenEventIds": [
+        "discovery-2383329c0773c3c9f3fb8f18113cb7dd012601b007dc3894ac89bc2f1ef7a806",
+        "discovery-5d7be58083ef8a73c26a7538347ae62aed8c9543c3d3a760e1fac3aa9924af40",
+        "discovery-82e603411fc56b3c11ffd05e885ee1f1b5200edda173a62ede8db0d9f615cf3e",
+        "discovery-d25ace30d9ac918c25fdf28ed36531bb39eeb16fae253bda2d024a7fa8c4242a",
+        "discovery-f755a7000e4104d5c5cc9a1c1a58e6fbcf642a586714bed36d5fd3c6fe70e9ff"
+      ],
+      "baselineReason": "portfolio_limit",
+      "baselineStableHoldings": [
+        {
+          "asset": "ripple-usd",
+          "eventId": "discovery-d25ace30d9ac918c25fdf28ed36531bb39eeb16fae253bda2d024a7fa8c4242a",
+          "symbol": "RLUSD-USDT"
+        }
+      ],
+      "capacityClass": "fiveSlotsOnly",
+      "checkedAt": 1797484046091,
+      "detectedAt": 1797484016180,
+      "eventId": "discovery-a2d48a3572a7311d2a67d1185b55b0e9e631654ffcd385628e0a86184d6291bf",
+      "filteredOpenEventIds": [
+        "discovery-2383329c0773c3c9f3fb8f18113cb7dd012601b007dc3894ac89bc2f1ef7a806",
+        "discovery-5d7be58083ef8a73c26a7538347ae62aed8c9543c3d3a760e1fac3aa9924af40",
+        "discovery-82e603411fc56b3c11ffd05e885ee1f1b5200edda173a62ede8db0d9f615cf3e",
+        "discovery-f755a7000e4104d5c5cc9a1c1a58e6fbcf642a586714bed36d5fd3c6fe70e9ff"
+      ],
+      "symbol": "ENA-USDT",
+      "entryAt": 1797484046350,
+      "costUSDT": "99.9994635",
+      "exitAt": 1797570455458,
+      "realizedNetUSDT": "7.9568475872",
+      "openNetUSDT": null,
+      "status": "closed",
+      "exitReason": "timeout"
+    },
+    {
+      "asset": "tether-gold",
+      "baselineOpenEventIds": [
+        "discovery-6280b02bfa7de08211f249850b05e2e27a11dfeca18788a18a4dee0cb3f19a57",
+        "discovery-6bd18a837544269e54409249fa5777427c87f4f06335eab03f4413b3ecfec9fa",
+        "discovery-7c17b0a5a63592d73721c7677d7857322155b376eaadd02ea5c590e0e1f48292",
+        "discovery-943b758c052c9b3cc10d42c65486b34f7cc7ca32beeeb6044ddc367086a9b817",
+        "discovery-e5ab13bf357e946fedec27fec7e63076eb37e06c8ca07921a30e1dd801021437"
+      ],
+      "baselineReason": "portfolio_limit",
+      "baselineStableHoldings": [
+        {
+          "asset": "paypal-usd",
+          "eventId": "discovery-7c17b0a5a63592d73721c7677d7857322155b376eaadd02ea5c590e0e1f48292",
+          "symbol": "PYUSD-USDT"
+        }
+      ],
+      "capacityClass": "fiveSlotsOnly",
+      "checkedAt": 1797348154502,
+      "detectedAt": 1797348113270,
+      "eventId": "discovery-aa9db717495518bbf30ea096d058e5e6fb25e48f66c36b6d1822cc48930c7f5f",
+      "filteredOpenEventIds": [
+        "discovery-6280b02bfa7de08211f249850b05e2e27a11dfeca18788a18a4dee0cb3f19a57",
+        "discovery-6bd18a837544269e54409249fa5777427c87f4f06335eab03f4413b3ecfec9fa",
+        "discovery-943b758c052c9b3cc10d42c65486b34f7cc7ca32beeeb6044ddc367086a9b817",
+        "discovery-e5ab13bf357e946fedec27fec7e63076eb37e06c8ca07921a30e1dd801021437"
+      ],
+      "symbol": "XAUT-USDT",
+      "entryAt": 1797348154705,
+      "costUSDT": "99.998565",
+      "exitAt": 1797434568754,
+      "realizedNetUSDT": "-2.009687496",
+      "openNetUSDT": null,
+      "status": "closed",
+      "exitReason": "timeout"
+    }
+  ],
+  "realizedDeltaUSDT": "-7.3036731190349",
+  "markedDeltaUSDT": "-7.3036731190349",
+  "otherFilteredOnly": [
+    {
+      "asset": "bittensor",
+      "baselineOpenEventIds": [
+        "discovery-0ed1bd93cff6dcf12746ba82aacb6b4d8b0e9e3448adb47343727d9f1f317401",
+        "discovery-9b3c4094b569b14640097c3bbd28b69e0b809097d7cf7ad58a5595e000d2c489",
+        "discovery-c0395d918e8759b0caa97cd01f1984e8a3f4f135155ef0f7594cda7779a8d468",
+        "discovery-d20fc3e848fac4c2eedd08d4e541d2575b7834b21a26227e04e3442e54001dc1",
+        "discovery-f60c4355a0521ac3d7ced00f03cb01b1f7300ab3ad837816970ccf062abf0f12"
+      ],
+      "baselineReason": "portfolio_limit",
+      "baselineStableHoldings": [],
+      "capacityClass": "fiveSlotsOnly",
+      "checkedAt": 1797706055447,
+      "detectedAt": 1797706009618,
+      "eventId": "discovery-0398059023e5597672e85c854dd0d8a79f38e078c542f1b6100772644b8bdd29",
+      "filteredOpenEventIds": [
+        "discovery-0ed1bd93cff6dcf12746ba82aacb6b4d8b0e9e3448adb47343727d9f1f317401",
+        "discovery-294b7319e473a0e57db6f9af4248e3aec1b5598a40c9e4bb1c393703ad322a11",
+        "discovery-9b3c4094b569b14640097c3bbd28b69e0b809097d7cf7ad58a5595e000d2c489",
+        "discovery-d20fc3e848fac4c2eedd08d4e541d2575b7834b21a26227e04e3442e54001dc1"
+      ],
+      "symbol": "TAO-USDT"
+    },
+    {
+      "asset": "ondo-finance",
+      "baselineOpenEventIds": [
+        "discovery-1d5bbe1ac0c33a845d1f8932d25a227582c04984f1180b878cd8e4a2db311471",
+        "discovery-2fe6d66c7673c4a2e542f3562080694da562f44f70d53dc605bcf0d102c9032a",
+        "discovery-d20fc3e848fac4c2eedd08d4e541d2575b7834b21a26227e04e3442e54001dc1",
+        "discovery-daf736b624d7dbb7ed8e773adffdf7dc10dc514c5b9a26e3a0b448e17250001b",
+        "discovery-e131a93a3afc82fb22ea4fdfeed2a60e7e2fd0e1907b59d3534174a2046491a6"
+      ],
+      "baselineReason": "portfolio_limit",
+      "baselineStableHoldings": [],
+      "capacityClass": "fiveSlotsOnly",
+      "checkedAt": 1797654461084,
+      "detectedAt": 1797654417721,
+      "eventId": "discovery-294b7319e473a0e57db6f9af4248e3aec1b5598a40c9e4bb1c393703ad322a11",
+      "filteredOpenEventIds": [
+        "discovery-5fd5be65d35a9de5b400efac9684d91d41c5333a0f2a19031c24aa70b4de374d",
+        "discovery-d20fc3e848fac4c2eedd08d4e541d2575b7834b21a26227e04e3442e54001dc1",
+        "discovery-daf736b624d7dbb7ed8e773adffdf7dc10dc514c5b9a26e3a0b448e17250001b",
+        "discovery-e131a93a3afc82fb22ea4fdfeed2a60e7e2fd0e1907b59d3534174a2046491a6"
+      ],
+      "symbol": "ONDO-USDT"
+    },
+    {
+      "asset": "crypto-com-chain",
+      "baselineOpenEventIds": [
+        "discovery-1d5bbe1ac0c33a845d1f8932d25a227582c04984f1180b878cd8e4a2db311471",
+        "discovery-2fe6d66c7673c4a2e542f3562080694da562f44f70d53dc605bcf0d102c9032a",
+        "discovery-4bbac005325c28feef4d8b23d0998c95ab11829f0203e29111e13d9f8f4f8038",
+        "discovery-daf736b624d7dbb7ed8e773adffdf7dc10dc514c5b9a26e3a0b448e17250001b",
+        "discovery-e131a93a3afc82fb22ea4fdfeed2a60e7e2fd0e1907b59d3534174a2046491a6"
+      ],
+      "baselineReason": "portfolio_limit",
+      "baselineStableHoldings": [],
+      "capacityClass": "fiveSlotsOnly",
+      "checkedAt": 1797611272734,
+      "detectedAt": 1797611224413,
+      "eventId": "discovery-5495521d0fb02115b906e514259ab512afd95a7cb21744c7605897ff061a90bb",
+      "filteredOpenEventIds": [
+        "discovery-8832f10583a827df30a0396bc7ec22675d30910b4dd3bad78d6d38a6dee1ce5b",
+        "discovery-daf736b624d7dbb7ed8e773adffdf7dc10dc514c5b9a26e3a0b448e17250001b",
+        "discovery-e131a93a3afc82fb22ea4fdfeed2a60e7e2fd0e1907b59d3534174a2046491a6"
+      ],
+      "symbol": "CRO-USDT"
+    },
+    {
+      "asset": "lighter",
+      "baselineOpenEventIds": [
+        "discovery-3710dcb4e2020f4089111064028f59cc5d8aa4b986ff3de27ee067609965066a",
+        "discovery-6280b02bfa7de08211f249850b05e2e27a11dfeca18788a18a4dee0cb3f19a57",
+        "discovery-6bd18a837544269e54409249fa5777427c87f4f06335eab03f4413b3ecfec9fa",
+        "discovery-e5ab13bf357e946fedec27fec7e63076eb37e06c8ca07921a30e1dd801021437"
+      ],
+      "baselineReason": "already_held",
+      "baselineStableHoldings": [],
+      "capacityClass": null,
+      "checkedAt": 1797415935572,
+      "detectedAt": 1797415909453,
+      "eventId": "discovery-5f973e0254d31109623705060e7bb3914024f380a1f5bf24f2865b86414ad00a",
+      "filteredOpenEventIds": [
+        "discovery-6280b02bfa7de08211f249850b05e2e27a11dfeca18788a18a4dee0cb3f19a57",
+        "discovery-6bd18a837544269e54409249fa5777427c87f4f06335eab03f4413b3ecfec9fa",
+        "discovery-aa9db717495518bbf30ea096d058e5e6fb25e48f66c36b6d1822cc48930c7f5f",
+        "discovery-e5ab13bf357e946fedec27fec7e63076eb37e06c8ca07921a30e1dd801021437"
+      ],
+      "symbol": "LIT-USDT"
+    },
+    {
+      "asset": "venice-token",
+      "baselineOpenEventIds": [
+        "discovery-1d5bbe1ac0c33a845d1f8932d25a227582c04984f1180b878cd8e4a2db311471",
+        "discovery-2fe6d66c7673c4a2e542f3562080694da562f44f70d53dc605bcf0d102c9032a",
+        "discovery-4bbac005325c28feef4d8b23d0998c95ab11829f0203e29111e13d9f8f4f8038",
+        "discovery-daf736b624d7dbb7ed8e773adffdf7dc10dc514c5b9a26e3a0b448e17250001b",
+        "discovery-e131a93a3afc82fb22ea4fdfeed2a60e7e2fd0e1907b59d3534174a2046491a6"
+      ],
+      "baselineReason": "portfolio_limit",
+      "baselineStableHoldings": [],
+      "capacityClass": "fiveSlotsOnly",
+      "checkedAt": 1797618759095,
+      "detectedAt": 1797618714772,
+      "eventId": "discovery-5fd5be65d35a9de5b400efac9684d91d41c5333a0f2a19031c24aa70b4de374d",
+      "filteredOpenEventIds": [
+        "discovery-5495521d0fb02115b906e514259ab512afd95a7cb21744c7605897ff061a90bb",
+        "discovery-8832f10583a827df30a0396bc7ec22675d30910b4dd3bad78d6d38a6dee1ce5b",
+        "discovery-daf736b624d7dbb7ed8e773adffdf7dc10dc514c5b9a26e3a0b448e17250001b",
+        "discovery-e131a93a3afc82fb22ea4fdfeed2a60e7e2fd0e1907b59d3534174a2046491a6"
+      ],
+      "symbol": "VVV-USDT"
+    },
+    {
+      "asset": "canton-network",
+      "baselineOpenEventIds": [
+        "discovery-2383329c0773c3c9f3fb8f18113cb7dd012601b007dc3894ac89bc2f1ef7a806",
+        "discovery-4bbac005325c28feef4d8b23d0998c95ab11829f0203e29111e13d9f8f4f8038",
+        "discovery-82e603411fc56b3c11ffd05e885ee1f1b5200edda173a62ede8db0d9f615cf3e",
+        "discovery-c31c864acd91c96843ba195f49cee3aaff523bdad565e31bf1881ba974a670a4",
+        "discovery-f755a7000e4104d5c5cc9a1c1a58e6fbcf642a586714bed36d5fd3c6fe70e9ff"
+      ],
+      "baselineReason": "portfolio_limit",
+      "baselineStableHoldings": [],
+      "capacityClass": "fiveSlotsOnly",
+      "checkedAt": 1797550946569,
+      "detectedAt": 1797550915576,
+      "eventId": "discovery-8832f10583a827df30a0396bc7ec22675d30910b4dd3bad78d6d38a6dee1ce5b",
+      "filteredOpenEventIds": [
+        "discovery-2383329c0773c3c9f3fb8f18113cb7dd012601b007dc3894ac89bc2f1ef7a806",
+        "discovery-82e603411fc56b3c11ffd05e885ee1f1b5200edda173a62ede8db0d9f615cf3e",
+        "discovery-a2d48a3572a7311d2a67d1185b55b0e9e631654ffcd385628e0a86184d6291bf",
+        "discovery-f755a7000e4104d5c5cc9a1c1a58e6fbcf642a586714bed36d5fd3c6fe70e9ff"
+      ],
+      "symbol": "CC-USDT"
+    },
+    {
+      "asset": "venice-token",
+      "baselineOpenEventIds": [
+        "discovery-1d5bbe1ac0c33a845d1f8932d25a227582c04984f1180b878cd8e4a2db311471",
+        "discovery-2fe6d66c7673c4a2e542f3562080694da562f44f70d53dc605bcf0d102c9032a",
+        "discovery-4bbac005325c28feef4d8b23d0998c95ab11829f0203e29111e13d9f8f4f8038",
+        "discovery-daf736b624d7dbb7ed8e773adffdf7dc10dc514c5b9a26e3a0b448e17250001b",
+        "discovery-e131a93a3afc82fb22ea4fdfeed2a60e7e2fd0e1907b59d3534174a2046491a6"
+      ],
+      "baselineReason": "portfolio_limit",
+      "baselineStableHoldings": [],
+      "capacityClass": "fiveSlotsOnly",
+      "checkedAt": 1797611562279,
+      "detectedAt": 1797611521052,
+      "eventId": "discovery-bb8e30b58dc64a56b149af3c2f8ff45f4fde27fb0f3dad0f8b55f895944a7506",
+      "filteredOpenEventIds": [
+        "discovery-5495521d0fb02115b906e514259ab512afd95a7cb21744c7605897ff061a90bb",
+        "discovery-8832f10583a827df30a0396bc7ec22675d30910b4dd3bad78d6d38a6dee1ce5b",
+        "discovery-daf736b624d7dbb7ed8e773adffdf7dc10dc514c5b9a26e3a0b448e17250001b",
+        "discovery-e131a93a3afc82fb22ea4fdfeed2a60e7e2fd0e1907b59d3534174a2046491a6"
+      ],
+      "symbol": "VVV-USDT"
+    },
+    {
+      "asset": "aave",
+      "baselineOpenEventIds": [
+        "discovery-2383329c0773c3c9f3fb8f18113cb7dd012601b007dc3894ac89bc2f1ef7a806",
+        "discovery-82e603411fc56b3c11ffd05e885ee1f1b5200edda173a62ede8db0d9f615cf3e",
+        "discovery-c31c864acd91c96843ba195f49cee3aaff523bdad565e31bf1881ba974a670a4",
+        "discovery-f755a7000e4104d5c5cc9a1c1a58e6fbcf642a586714bed36d5fd3c6fe70e9ff"
+      ],
+      "baselineReason": "already_held",
+      "baselineStableHoldings": [],
+      "capacityClass": null,
+      "checkedAt": 1797538670091,
+      "detectedAt": 1797538625544,
+      "eventId": "discovery-fd62cbe0627c2cb1404370d59c36a6446f37ccd63c16cbad8d85550b9ff2e061",
+      "filteredOpenEventIds": [
+        "discovery-2383329c0773c3c9f3fb8f18113cb7dd012601b007dc3894ac89bc2f1ef7a806",
+        "discovery-82e603411fc56b3c11ffd05e885ee1f1b5200edda173a62ede8db0d9f615cf3e",
+        "discovery-a2d48a3572a7311d2a67d1185b55b0e9e631654ffcd385628e0a86184d6291bf",
+        "discovery-f755a7000e4104d5c5cc9a1c1a58e6fbcf642a586714bed36d5fd3c6fe70e9ff"
+      ],
+      "symbol": "AAVE-USDT"
+    },
+    {
+      "asset": "ethena",
+      "baselineOpenEventIds": [
+        "discovery-1d5bbe1ac0c33a845d1f8932d25a227582c04984f1180b878cd8e4a2db311471",
+        "discovery-204e018740928c5501814dba8df5854f67a82883777496888f0e29f8a0af6d12",
+        "discovery-4bbac005325c28feef4d8b23d0998c95ab11829f0203e29111e13d9f8f4f8038",
+        "discovery-9c301475cb72d6b805d6c032dc134974f1a6a99bfdefda7ec5945de29f75589d",
+        "discovery-c31c864acd91c96843ba195f49cee3aaff523bdad565e31bf1881ba974a670a4"
+      ],
+      "baselineReason": "portfolio_limit",
+      "baselineStableHoldings": [],
+      "capacityClass": "fiveSlotsOnly",
+      "checkedAt": 1797573440472,
+      "detectedAt": 1797573413044,
+      "eventId": "discovery-fde57952f5c93ada9027491eaaa58d2f9459428d9fed99140de25ba714fa0577",
+      "filteredOpenEventIds": [
+        "discovery-204e018740928c5501814dba8df5854f67a82883777496888f0e29f8a0af6d12",
+        "discovery-8832f10583a827df30a0396bc7ec22675d30910b4dd3bad78d6d38a6dee1ce5b",
+        "discovery-9c301475cb72d6b805d6c032dc134974f1a6a99bfdefda7ec5945de29f75589d"
+      ],
+      "symbol": "ENA-USDT"
+    }
+  ],
   "attribution": {
-    "replacementCount": 0,
-    "closedReplacementCount": 0,
-    "realizedReplacementNetUSDT": "0",
+    "replacementCount": 2,
+    "closedReplacementCount": 2,
+    "realizedReplacementNetUSDT": "5.9471600912",
     "openReplacementCount": 0,
     "openReplacementNetUSDT": "0",
-    "stableBaselineEntries": 0,
-    "stableBaselineClosed": 0,
-    "stableBaselineRealizedNetUSDT": "0",
+    "stableBaselineEntries": 2,
+    "stableBaselineClosed": 2,
+    "stableBaselineRealizedNetUSDT": "-0.79945506816",
     "stableBaselineOpenNetUSDT": "0",
-    "otherFilteredOnlyCount": 0,
-    "otherFilteredOnlyByReason": {}
+    "otherFilteredOnlyCount": 9,
+    "otherFilteredOnlyByReason": {
+      "portfolio_limit": 7,
+      "already_held": 2
+    }
   },
-  "sourceRevision": "677df90135ec4974d7d6b61b14e8280b52af3478"
+  "sourceRevision": "6f8a06e81085257f0a079961b1308e8a5c3347e6"
 }
