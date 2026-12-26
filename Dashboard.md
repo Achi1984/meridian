@@ -1,6 +1,6 @@
 # Meridian · Winners
 
-**26.12.2026 09:32 UTC** · Paper & Vorwärtstests · USDT
+**26.12.2026 09:46 UTC** · Paper & Vorwärtstests · USDT
 
 **25 von 25 aktuell** · 5 offen · 61 abgeschlossen
 
@@ -58,31 +58,31 @@ Mit Kerzendaten nachgerechnet · 0 Konten. Je Marktfenster zählt die erste verf
 
 | Konto | Laufzeit h | Alter h | Einstiege | Pro Tag | Abgelehnt | Verpasst | Befund |
 |---|---:|---:|---:|---:|---:|---:|---|
-| ALGO-PAPER | 122,2 | 0,3 | 5 | 0,98 | – | – | 0 offen, 5 abgeschlossen |
-| ALGO-120 | 120,2 | 0,3 | 4 | 0,80 | – | – | 0 offen, 4 abgeschlossen |
-| ALGO-240 | 119,8 | 0,3 | 3 | 0,60 | – | – | 0 offen, 3 abgeschlossen |
-| ICP-PAPER | 120,5 | 0,3 | 1 | 0,20 | – | – | 0 offen, 1 abgeschlossen |
-| ICP-120 | 120,2 | 0,3 | 1 | 0,20 | – | – | 0 offen, 1 abgeschlossen |
-| ICP-240 | 119,8 | 0,3 | 1 | 0,20 | – | – | 0 offen, 1 abgeschlossen |
-| ENA-240 | 119,5 | 0,3 | 3 | 0,60 | – | – | 0 offen, 3 abgeschlossen |
-| ETC-240 | 119,5 | 0,3 | 1 | 0,20 | – | – | 0 offen, 1 abgeschlossen |
-| LTC-240 | 119,5 | 0,3 | 1 | 0,20 | – | – | 0 offen, 1 abgeschlossen |
-| ENA-480 | 116,8 | 0,3 | 3 | 0,62 | – | – | 0 offen, 3 abgeschlossen |
-| LTC-480 | 116,8 | 0,3 | 1 | 0,21 | – | – | 0 offen, 1 abgeschlossen |
-| ICP-480 | 116,8 | 0,3 | 1 | 0,21 | – | – | 0 offen, 1 abgeschlossen |
-| ETC-480 | 116,8 | 0,3 | 1 | 0,21 | – | – | 0 offen, 1 abgeschlossen |
-| ALGO-480 | 116,5 | 0,3 | 2 | 0,41 | – | – | 0 offen, 2 abgeschlossen |
-| PORTFOLIO-5000 | 116,5 | 0,3 | 8 | 1,65 | 0 | – | 0 offen, 8 abgeschlossen |
-| CORR-5000 | 113,5 | 0,3 | 7 | 1,48 | 1 | – | 0 offen, 7 abgeschlossen |
-| MAKER108 | 113,2 | 0,3 | 18 | 3,81 | 125 | 5 | 0 offen, 18 abgeschlossen |
-| YOUNG-FIXED | 112,0 | 0,3 | 0 | 0,00 | 8 | 27 | Einstiege abgelehnt |
-| YOUNG-ADAPTIVE | 112,0 | 0,3 | 0 | 0,00 | 8 | 28 | Einstiege abgelehnt |
-| PHASE-SWITCH | 96,0 | 9,5 | 0 | 0,00 | – | 0 | Kein eindeutiger Grund dokumentiert |
-| PHASE-BULL | 96,0 | 9,5 | 0 | 0,00 | – | 0 | Kein eindeutiger Grund dokumentiert |
-| MR07 | 110,5 | 0,3 | 2 | 0,43 | – | – | 2 offen, 0 abgeschlossen |
-| MR08 | 110,5 | 0,3 | 1 | 0,22 | – | – | 1 offen, 0 abgeschlossen |
-| MR09 | 110,5 | 0,3 | 1 | 0,22 | – | – | 1 offen, 0 abgeschlossen |
-| MR10 | 110,5 | 0,3 | 1 | 0,22 | – | – | 1 offen, 0 abgeschlossen |
+| ALGO-PAPER | 122,5 | 0,3 | 5 | 0,98 | – | – | 0 offen, 5 abgeschlossen |
+| ALGO-120 | 120,5 | 0,3 | 4 | 0,80 | – | – | 0 offen, 4 abgeschlossen |
+| ALGO-240 | 120,0 | 0,3 | 3 | 0,60 | – | – | 0 offen, 3 abgeschlossen |
+| ICP-PAPER | 120,8 | 0,3 | 1 | 0,20 | – | – | 0 offen, 1 abgeschlossen |
+| ICP-120 | 120,5 | 0,3 | 1 | 0,20 | – | – | 0 offen, 1 abgeschlossen |
+| ICP-240 | 120,0 | 0,3 | 1 | 0,20 | – | – | 0 offen, 1 abgeschlossen |
+| ENA-240 | 119,8 | 0,3 | 3 | 0,60 | – | – | 0 offen, 3 abgeschlossen |
+| ETC-240 | 119,8 | 0,3 | 1 | 0,20 | – | – | 0 offen, 1 abgeschlossen |
+| LTC-240 | 119,8 | 0,3 | 1 | 0,20 | – | – | 0 offen, 1 abgeschlossen |
+| ENA-480 | 117,0 | 0,3 | 3 | 0,62 | – | – | 0 offen, 3 abgeschlossen |
+| LTC-480 | 117,0 | 0,3 | 1 | 0,21 | – | – | 0 offen, 1 abgeschlossen |
+| ICP-480 | 117,0 | 0,3 | 1 | 0,21 | – | – | 0 offen, 1 abgeschlossen |
+| ETC-480 | 117,2 | 0,0 | 1 | 0,20 | – | – | 0 offen, 1 abgeschlossen |
+| ALGO-480 | 116,8 | 0,3 | 2 | 0,41 | – | – | 0 offen, 2 abgeschlossen |
+| PORTFOLIO-5000 | 116,8 | 0,3 | 8 | 1,64 | 0 | – | 0 offen, 8 abgeschlossen |
+| CORR-5000 | 113,8 | 0,3 | 7 | 1,48 | 1 | – | 0 offen, 7 abgeschlossen |
+| MAKER108 | 113,5 | 0,3 | 18 | 3,81 | 125 | 5 | 0 offen, 18 abgeschlossen |
+| YOUNG-FIXED | 112,2 | 0,3 | 0 | 0,00 | 8 | 27 | Einstiege abgelehnt |
+| YOUNG-ADAPTIVE | 112,2 | 0,3 | 0 | 0,00 | 8 | 28 | Einstiege abgelehnt |
+| PHASE-SWITCH | 96,0 | 9,8 | 0 | 0,00 | – | 0 | Kein eindeutiger Grund dokumentiert |
+| PHASE-BULL | 96,0 | 9,8 | 0 | 0,00 | – | 0 | Kein eindeutiger Grund dokumentiert |
+| MR07 | 110,5 | 0,5 | 2 | 0,43 | – | – | 2 offen, 0 abgeschlossen |
+| MR08 | 110,5 | 0,5 | 1 | 0,22 | – | – | 1 offen, 0 abgeschlossen |
+| MR09 | 110,5 | 0,5 | 1 | 0,22 | – | – | 1 offen, 0 abgeschlossen |
+| MR10 | 110,5 | 0,5 | 1 | 0,22 | – | – | 1 offen, 0 abgeschlossen |
 
 Laufzeit vom Start bis zur letzten Beobachtung einschließlich möglicher Lücken. Alter seit dieser Beobachtung. Einstiege sind offene plus abgeschlossene Trades. Tagesraten erst ab 24 Stunden. Ein Strich bedeutet fehlende oder nicht anwendbare Daten.
 
@@ -110,9 +110,9 @@ Entwicklungsdaten · letzter LS11-Ausstieg 05.12.2026 UTC · je 1.000 USDT simul
 
 | Markt | UTC | Spread bp | Tiefe USDT | Kosten 100 | Kosten 1.000 | Hinweis |
 |---|---|---:|---:|---:|---:|---|
-| ETH | 26.12. 09:18 | 0,06 | 47320,75 | 0,14 | 1,41 | Stichprobe |
-| SOL | 26.12. 09:18 | 1,67 | 1049012,08 | 0,16 | 1,57 | Stichprobe |
-| LTC | 26.12. 09:18 | 2,39 | 96193,26 | 0,16 | 1,81 | Stichprobe |
+| ETH | 26.12. 09:34 | 0,06 | 314163,61 | 0,14 | 1,41 | Stichprobe |
+| SOL | 26.12. 09:34 | 1,67 | 1209421,61 | 0,16 | 1,57 | Stichprobe |
+| LTC | 26.12. 09:34 | 2,39 | 109162,83 | 0,16 | 1,65 | Stichprobe |
 
 Sofortiger Kauf und Verkauf im selben Buch, je 7 bp Taker-Gebühr, inklusive Spread und sichtbarer Preisstufen. Tiefe der dünneren Seite bis 20 bp, maximal zehn Stufen. Hinweise bei mehr als 8 bp Spread oder unter 5.000 USDT belegter Tiefe. Momentaufnahme ohne Handelsfreigabe.
 
@@ -178,11 +178,11 @@ Archiv und Kontozähler stimmen überein.
 
 Die Originalereignisse belegen keine hypothetischen Ausführungen.
 
-**Separate Beobachtung** · 26.12.2026 09:30 UTC · aktuell · verpasste Zeitfenster 7
+**Separate Beobachtung** · 26.12.2026 09:45 UTC · aktuell · verpasste Zeitfenster 7
 
-capacity × 11, correlation × 19, depth × 17, late × 1, marketable × 27, queue unknown × 11, volume × 28
+capacity × 11, correlation × 19, depth × 17, late × 1, marketable × 28, queue unknown × 11, volume × 28
 
-Bewertete Ausführungen 0 · ohne Füllung 11 · offen oder unbelegt 16 · ungültige Herkunft oder Zeit 0
+Bewertete Ausführungen 0 · ohne Füllung 11 · offen oder unbelegt 17 · ungültige Herkunft oder Zeit 0
 
 | Positive Alternativen | Vermiedene Verluste | Differenz | Stress |
 |---:|---:|---:|---:|
