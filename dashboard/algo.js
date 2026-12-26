@@ -5,21 +5,7 @@
  const names=['Control','OI','Adaptive'];
  const rules=['Ausstieg nach 4 h','Bei steigendem Open Interest und Kursstärke auf 8 h verlängern','Bei OI- und Kursstärke stündlich neu prüfen, maximal 8 h'];
  const lock=1798758000000;
- const source='https://raw.githubusercontent.com/Achi1984/meridian/paper-m199-algo/m199/ALGO.md';
- function parse(raw){
-   const data=JSON.parse(raw.split('```json\n')[1].split('\n```')[0]);
-   if(data.schema!=='ALGO-199.1')throw Error();
-   const accounts=names.map(n=>data.accounts[n]);
-   const trades=accounts.map(a=>new Map(a.trades.map(t=>[t.signal,t.net])));
-   const paired=[...trades[0].keys()].filter(t=>trades.every(m=>m.has(t)));
-   return {last:data.last,paused:data.paused,gap:!!data.market.errors.length,count:paired.length,
-     rows:accounts.map((a,i)=>{
-       const p=a.position;
-       if(trades[i].size!==a.trades.length||Math.abs(a.cash-1000-a.trades.reduce((v,t)=>v+t.net,0))>1e-6)throw Error();
-       return {cash:a.cash,closed:a.trades.length,net:paired.reduce((v,t)=>v+trades[i].get(t),0),
-         position:p?{qty:p.qty,ask:p.ask,due:p.signal+p.due*60000,warning:!!p.warning}:null};
-     })};
- }
+ const source='https://br-restless-bread-bhnctsrk-algostatus.compute.c-10.eu-central-1.aws.neon.tech/status';
  const money=n=>n.toLocaleString('de-AT',{minimumFractionDigits:2,maximumFractionDigits:2});
  const stamp=t=>new Date(t).toLocaleString('de-AT',{timeZone:'Europe/Vienna',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
  root.innerHTML=`<style>
@@ -47,7 +33,7 @@
    const stale=Date.now()-data.last>1200000;
    const note=[failed&&'Abruf fehlgeschlagen',stale&&'Veraltet',data.paused&&'Pausiert',data.gap&&'Datenlücke'].filter(Boolean);
    state.className=note.length?'':'ok';
-   state.textContent=[...note,'GitHub-Bericht','Prüfung '+stamp(data.last)+' Wien'].join(' · ');
+   state.textContent=[...note,'Neon · Paper','Prüfung '+stamp(data.last)+' Wien'].join(' · ');
    list.replaceChildren();
    data.rows.forEach((a,i)=>{
      const card=document.createElement('article');
@@ -72,7 +58,7 @@
    try{
      const res=await fetch(source,{credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:ctrl.signal});
      if(!res.ok)throw Error();
-     const d=parse(await res.text());
+     const d=await res.json();
      if(!Number.isSafeInteger(d.last)||d.last<=0||d.last>=lock||d.last>Date.now()+60000||d.last<(data?.last||0)||
        !Number.isSafeInteger(d.count)||d.count<0||typeof d.paused!=='boolean'||typeof d.gap!=='boolean'||d.rows.length!==3||
        !d.rows.every(a=>Number.isFinite(a.cash)&&Number.isFinite(a.net)&&Number.isSafeInteger(a.closed)&&a.closed>=d.count&&

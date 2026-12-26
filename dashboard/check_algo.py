@@ -1,6 +1,7 @@
 """Offline smoke tests. Synthetic trades only, including after the lock date."""
 from pathlib import Path
 import json, os
+from status.main import summary
 from playwright.sync_api import sync_playwright
 
 script=Path(__file__).with_name('algo.js').read_text()
@@ -11,6 +12,12 @@ accounts['Control']['trades'].append(dict(signal=2,net=7))
 accounts['Control']['cash']+=7
 accounts['Adaptive']['position']=dict(qty=123,ask=.105,signal=now-300000,due=240)
 sample=dict(schema='ALGO-199.1',market=dict(errors=[]),paused=False,last=now,accounts=accounts)
+def project(sample):
+    return summary(dict(active=True,ledger=chr(96)*3+'json\n'+json.dumps(sample)+'\n'+chr(96)*3))
+sample['private']='omitted'
+result=project(sample)
+assert result['count']==1 and [r['net'] for r in result['rows']]==[0,1,2]
+assert 'omitted' not in json.dumps(result) and 'trades' not in json.dumps(result)
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.getenv('TEST_CHROME'))
     for width in [320,390,430,1280]:
@@ -20,7 +27,7 @@ with sync_playwright() as pw:
         def intercept(route):
             hits.append(route.request)
             assert 'authorization' not in route.request.headers
-            route.fulfill(status=503 if len(hits)==2 else 200,body='\x60\x60\x60json\n'+json.dumps(sample)+'\n\x60\x60\x60',
+            route.fulfill(status=503 if len(hits)==2 else 200,json=result,
                           headers={'Access-Control-Allow-Origin':'*'})
         p.route('**/*',intercept)
         p.set_content('<main id="app" hidden><div id="view-bots"><div id="algo-paper"></div></div></main>')

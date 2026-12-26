@@ -67,3 +67,6 @@ with sync_playwright() as p:
             page.close()
     browser.close()
 http.shutdown()
+
+import subprocess, sys
+subprocess.run([sys.executable,"dashboard/check_algo.py"],check=True)
