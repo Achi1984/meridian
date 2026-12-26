@@ -1,0 +1,55 @@
+{
+  "checked_utc": "2026-12-26T16:45:00.863977+00:00",
+  "northflank": {
+    "age_s": 1569.864,
+    "failed": 0,
+    "last_deploy": "7c1b2280b8822e9b293723b5de4e24404b464f94",
+    "samples": 48,
+    "uptime_drops_at": [
+      "2026-12-26T12:21:34Z"
+    ]
+  },
+  "osiris": {
+    "heartbeat": "unknown",
+    "post_boot": "unknown",
+    "restart": "unknown",
+    "restart_precheck": "stop_no_lock"
+  },
+  "spot": {
+    "age_s": 176.772,
+    "coverage": "partial",
+    "fresh_at_capture": 949,
+    "missing_ranks": [],
+    "other": 51,
+    "repeated_ranks": 0,
+    "screen": {
+      "complete": 42,
+      "invalid_bar": 5,
+      "mapping": 1,
+      "stale": 51,
+      "unverified": 901
+    },
+    "sources_http": {
+      "binance": {
+        "451": 1
+      },
+      "coingecko": {
+        "429": 1
+      }
+    },
+    "unresolved": {
+      "no_matching_base_pool": 3,
+      "no_two_way_hour": 1,
+      "no_unique_supported_contract": 47
+    }
+  },
+  "v12": {
+    "age_s": 1414.168,
+    "attempted": 103,
+    "complete": 103,
+    "fresh": 948,
+    "ranked": 1000,
+    "source_lag_s": 261.468,
+    "stale": 52
+  }
+}
