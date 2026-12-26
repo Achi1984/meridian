@@ -1,6 +1,6 @@
 # Meridian · Strategievergleich
 
-**Daten bis 26.12.2026 22:00 UTC** · Nur Paper · USDT · Stundenabschluss exklusiv
+**Daten bis 26.12.2026 23:00 UTC** · Nur Paper · USDT · Stundenabschluss exklusiv
 
 ## V12.150 · Eigenständiges Kombi-Portfolio
 
@@ -42,8 +42,8 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 | ALGO/adaptive | 5 | 0 | +66,70 | +59,65 | 7.05 | -0,02 | 1.85 |
 | ALGO/2 | 4 | 0 | +46,21 | +40,57 | 5.64 | -0,01 | 2.63 |
 | LTC/2 | 1 | 0 | -7,08 | -8,48 | 1.40 | +0,00 | 1.02 |
-| ENA/0.5 | 5 | 0 | -30,04 | -36,74 | 6.70 | -0,00 | 8.27 |
-| ENA/1 | 5 | 0 | -30,04 | -36,74 | 6.70 | -0,00 | 8.27 |
+| ENA/0.5 | 5 | 1 | -27,41 | -35,47 | 8.06 | -0,00 | 8.27 |
+| ENA/1 | 5 | 1 | -27,41 | -35,47 | 8.06 | -0,00 | 8.27 |
 | ETC/2 | 1 | 0 | -38,37 | -39,75 | 1.37 | -0,10 | 3.86 |
 | ENA/1.5 | 4 | 0 | -40,03 | -45,37 | 5.35 | +0,03 | 8.27 |
 | ICP/1.5 | 1 | 0 | -44,25 | -45,62 | 1.37 | -0,10 | 4.63 |
@@ -66,8 +66,8 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 
 | Schwelle | Märkte | Zu gesamt | Ø Netto | Ø Stress |
 |---|---:|---:|---:|---:|
-| 0.5 | 5 | 29 | -22,60 | -30,78 |
-| 1 | 5 | 24 | -23,11 | -29,96 |
+| 0.5 | 5 | 29 | -22,07 | -30,53 |
+| 1 | 5 | 24 | -22,58 | -29,70 |
 | 1.5 | 5 | 16 | -23,52 | -27,91 |
 | 2 | 5 | 10 | -19,49 | -22,24 |
 | adaptive | 5 | 16 | -40,49 | -45,13 |
@@ -76,8 +76,8 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 
 | Markt / Regel | Zu | Offen | Netto | Stress | Kosten | Funding | Max. DD % |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| SOL/fixed | 1 | 1 | +9,86 | +8,02 | 1.84 | -0,01 | 1.34 |
-| SOL/compound | 1 | 1 | +9,83 | +7,99 | 1.84 | -0,01 | 1.34 |
+| SOL/fixed | 1 | 1 | +9,64 | +7,80 | 1.84 | -0,01 | 1.34 |
+| SOL/compound | 1 | 1 | +9,61 | +7,77 | 1.84 | -0,01 | 1.34 |
 | BTC/compound | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
 | BTC/fixed | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
 | ENA/compound | 2 | 0 | -7,78 | -8,74 | 0.96 | -0,00 | 1.27 |
