@@ -236,7 +236,7 @@
     ],
     "markets": {
       "BTC": {
-        "last": 1798327800000,
+        "last": 1798328700000,
         "position": null,
         "signals": 19,
         "blocked": 18,
@@ -244,7 +244,7 @@
         "note": "Kein Signal"
       },
       "ETH": {
-        "last": 1798327800000,
+        "last": 1798328700000,
         "position": null,
         "signals": 26,
         "blocked": 23,
@@ -252,7 +252,7 @@
         "note": "Kein Signal"
       },
       "SOL": {
-        "last": 1798327800000,
+        "last": 1798328700000,
         "position": null,
         "signals": 17,
         "blocked": 15,
@@ -839,7 +839,7 @@
     ],
     "markets": {
       "BTC": {
-        "last": 1798327800000,
+        "last": 1798328700000,
         "position": {
           "coin": "BTC",
           "side": 1,
@@ -869,11 +869,11 @@
             "trade_last": 1798319988754,
             "buy_fraction": 0.8303957244474228
           },
-          "gross": -0.025012387892116347,
-          "cost": 0.13331332342301963,
-          "net": -0.15832571131513598,
-          "price": 49294.1,
-          "marked": 1798327800000
+          "gross": -0.013520209671411583,
+          "cost": 0.1333225171655962,
+          "net": -0.14684272683700778,
+          "price": 49300.9,
+          "marked": 1798328700000
         },
         "signals": 42,
         "blocked": 36,
@@ -881,7 +881,7 @@
         "note": "Offen"
       },
       "ETH": {
-        "last": 1798327800000,
+        "last": 1798328700000,
         "position": {
           "coin": "ETH",
           "side": 1,
@@ -911,11 +911,11 @@
             "trade_last": 1798319988316,
             "buy_fraction": 0.8395498746430701
           },
-          "gross": 0.12328433706889778,
-          "cost": 0.13343196080298844,
-          "net": -0.010147623734090658,
-          "price": 1577.28,
-          "marked": 1798327800000
+          "gross": 0.17884165634887253,
+          "cost": 0.1334764066584124,
+          "net": 0.04536524969046013,
+          "price": 1578.33,
+          "marked": 1798328700000
         },
         "signals": 26,
         "blocked": 20,
@@ -923,7 +923,7 @@
         "note": "Offen"
       },
       "SOL": {
-        "last": 1798327800000,
+        "last": 1798328700000,
         "position": null,
         "signals": 12,
         "blocked": 7,
@@ -936,64 +936,64 @@
     "BTC": {
       "status": "ok",
       "symbol": "BTC-USDT-SWAP",
-      "observed": 1798328096103,
-      "oi_ts": 1798328095664,
-      "book_ts": 1798328095856,
-      "oi_contracts": 3437923.610000013,
-      "oi_usd": 1694896339.7300065,
-      "ask": 49297.6,
-      "bid": 49297.5,
-      "spread_bps": 0.020284983736219103,
-      "bid_depth": 80.82,
-      "ask_depth": 691.66,
-      "bid_fraction": 0.10462406793703395,
+      "observed": 1798328944240,
+      "oi_ts": 1798328943895,
+      "book_ts": 1798328944056,
+      "oi_contracts": 3436785.070000013,
+      "oi_usd": 1693723291.7675464,
+      "ask": 49268.1,
+      "bid": 49268.0,
+      "spread_bps": 0.02029712968111074,
+      "bid_depth": 264.9,
+      "ask_depth": 1205.9399999999998,
+      "bid_fraction": 0.18010116668026435,
       "trades": 100,
-      "trade_first": 1798328086021,
-      "trade_last": 1798328094537,
-      "buy_fraction": 0.46440637758334286
+      "trade_first": 1798328944114,
+      "trade_last": 1798328944114,
+      "buy_fraction": 0.0
     },
     "ETH": {
       "status": "ok",
       "symbol": "ETH-USDT-SWAP",
-      "observed": 1798328096104,
-      "oi_ts": 1798328095656,
-      "book_ts": 1798328095855,
-      "oi_contracts": 6807969.98000001,
-      "oi_usd": 1074338510.6638815,
-      "ask": 1578.07,
-      "bid": 1578.06,
-      "spread_bps": 0.06336874590077661,
-      "bid_depth": 1633.33,
-      "ask_depth": 5973.63,
-      "bid_fraction": 0.21471520817777404,
+      "observed": 1798328944234,
+      "oi_ts": 1798328943900,
+      "book_ts": 1798328944055,
+      "oi_contracts": 6818420.050000011,
+      "oi_usd": 1075823952.3291018,
+      "ask": 1577.14,
+      "bid": 1577.13,
+      "spread_bps": 0.06340611298329504,
+      "bid_depth": 6592.21,
+      "ask_depth": 1345.05,
+      "bid_fraction": 0.8305397580525269,
       "trades": 100,
-      "trade_first": 1798328086026,
-      "trade_last": 1798328094173,
-      "buy_fraction": 0.6328731147499115
+      "trade_first": 1798328941463,
+      "trade_last": 1798328943047,
+      "buy_fraction": 0.8840983965194668
     },
     "SOL": {
       "status": "ok",
       "symbol": "SOL-USDT-SWAP",
-      "observed": 1798328096113,
-      "oi_ts": 1798328095658,
-      "book_ts": 1798328095857,
-      "oi_contracts": 2866660.0400000024,
-      "oi_usd": 171942269.19920015,
-      "ask": 59.99,
-      "bid": 59.98,
-      "spread_bps": 1.667083437526901,
-      "bid_depth": 48958.67,
-      "ask_depth": 43073.99,
-      "bid_fraction": 0.5319706069562696,
-      "trades": 83,
-      "trade_first": 1798328038298,
-      "trade_last": 1798328094400,
-      "buy_fraction": 0.12465928568692144
+      "observed": 1798328944233,
+      "oi_ts": 1798328943895,
+      "book_ts": 1798328944057,
+      "oi_contracts": 2869783.0300000026,
+      "oi_usd": 172100888.30910015,
+      "ask": 59.97,
+      "bid": 59.96,
+      "spread_bps": 1.6676394563492054,
+      "bid_depth": 42788.51,
+      "ask_depth": 47376.93,
+      "bid_fraction": 0.4745555503305923,
+      "trades": 63,
+      "trade_first": 1798328894991,
+      "trade_last": 1798328940148,
+      "buy_fraction": 0.10327018676228086
     }
   },
-  "runs": 452,
-  "run": "52025586108",
-  "updated": 1798328096114,
+  "runs": 453,
+  "run": "52027151886",
+  "updated": 1798328944241,
   "errors": {},
   "votes": {
     "BTC": 0,
@@ -1001,95 +1001,119 @@
     "SOL": 0
   },
   "latest": {
-    "started": 1798328043762,
-    "ended": 1798328096113,
+    "started": 1798328892801,
+    "ended": 1798328944240,
     "markets": {
       "BTC": {
         "status": "ok",
         "symbol": "BTC-USDT-SWAP",
-        "observed": 1798328096103,
-        "oi_ts": 1798328095664,
-        "book_ts": 1798328095856,
-        "oi_contracts": 3437923.610000013,
-        "oi_usd": 1694896339.7300065,
-        "ask": 49297.6,
-        "bid": 49297.5,
-        "spread_bps": 0.020284983736219103,
-        "bid_depth": 80.82,
-        "ask_depth": 691.66,
-        "bid_fraction": 0.10462406793703395,
+        "observed": 1798328944240,
+        "oi_ts": 1798328943895,
+        "book_ts": 1798328944056,
+        "oi_contracts": 3436785.070000013,
+        "oi_usd": 1693723291.7675464,
+        "ask": 49268.1,
+        "bid": 49268.0,
+        "spread_bps": 0.02029712968111074,
+        "bid_depth": 264.9,
+        "ask_depth": 1205.9399999999998,
+        "bid_fraction": 0.18010116668026435,
         "trades": 100,
-        "trade_first": 1798328086021,
-        "trade_last": 1798328094537,
-        "buy_fraction": 0.46440637758334286
+        "trade_first": 1798328944114,
+        "trade_last": 1798328944114,
+        "buy_fraction": 0.0
       },
       "ETH": {
         "status": "ok",
         "symbol": "ETH-USDT-SWAP",
-        "observed": 1798328096104,
-        "oi_ts": 1798328095656,
-        "book_ts": 1798328095855,
-        "oi_contracts": 6807969.98000001,
-        "oi_usd": 1074338510.6638815,
-        "ask": 1578.07,
-        "bid": 1578.06,
-        "spread_bps": 0.06336874590077661,
-        "bid_depth": 1633.33,
-        "ask_depth": 5973.63,
-        "bid_fraction": 0.21471520817777404,
+        "observed": 1798328944234,
+        "oi_ts": 1798328943900,
+        "book_ts": 1798328944055,
+        "oi_contracts": 6818420.050000011,
+        "oi_usd": 1075823952.3291018,
+        "ask": 1577.14,
+        "bid": 1577.13,
+        "spread_bps": 0.06340611298329504,
+        "bid_depth": 6592.21,
+        "ask_depth": 1345.05,
+        "bid_fraction": 0.8305397580525269,
         "trades": 100,
-        "trade_first": 1798328086026,
-        "trade_last": 1798328094173,
-        "buy_fraction": 0.6328731147499115
+        "trade_first": 1798328941463,
+        "trade_last": 1798328943047,
+        "buy_fraction": 0.8840983965194668
       },
       "SOL": {
         "status": "ok",
         "symbol": "SOL-USDT-SWAP",
-        "observed": 1798328096113,
-        "oi_ts": 1798328095658,
-        "book_ts": 1798328095857,
-        "oi_contracts": 2866660.0400000024,
-        "oi_usd": 171942269.19920015,
-        "ask": 59.99,
-        "bid": 59.98,
-        "spread_bps": 1.667083437526901,
-        "bid_depth": 48958.67,
-        "ask_depth": 43073.99,
-        "bid_fraction": 0.5319706069562696,
-        "trades": 83,
-        "trade_first": 1798328038298,
-        "trade_last": 1798328094400,
-        "buy_fraction": 0.12465928568692144
+        "observed": 1798328944233,
+        "oi_ts": 1798328943895,
+        "book_ts": 1798328944057,
+        "oi_contracts": 2869783.0300000026,
+        "oi_usd": 172100888.30910015,
+        "ask": 59.97,
+        "bid": 59.96,
+        "spread_bps": 1.6676394563492054,
+        "bid_depth": 42788.51,
+        "ask_depth": 47376.93,
+        "bid_fraction": 0.4745555503305923,
+        "trades": 63,
+        "trade_first": 1798328894991,
+        "trade_last": 1798328940148,
+        "buy_fraction": 0.10327018676228086
       }
     },
     "liquidations": {
       "status": "ok",
-      "started": 1798328045378,
-      "ended": 1798328095378,
+      "started": 1798328893722,
+      "ended": 1798328943723,
       "events": [],
       "other": [
         {
-          "symbol": "RLS-USDT-SWAP",
-          "ts": 1798328083369,
+          "symbol": "INIT-USDT-SWAP",
+          "ts": 1798328904873,
           "side": "buy",
-          "contracts": 4468.0,
-          "bk_px": 0.0012469,
-          "received": 1798328089480
+          "contracts": 287.0,
+          "bk_px": 0.24706,
+          "received": 1798328906179
+        },
+        {
+          "symbol": "INIT-USDT-SWAP",
+          "ts": 1798328905059,
+          "side": "buy",
+          "contracts": 160.0,
+          "bk_px": 0.24708,
+          "received": 1798328909601
+        },
+        {
+          "symbol": "INIT-USDT-SWAP",
+          "ts": 1798328906112,
+          "side": "buy",
+          "contracts": 4.0,
+          "bk_px": 0.24719,
+          "received": 1798328910699
+        },
+        {
+          "symbol": "BTW-USDT-SWAP",
+          "ts": 1798328925945,
+          "side": "buy",
+          "contracts": 10.0,
+          "bk_px": 0.7416,
+          "received": 1798328930522
         }
       ],
       "count": 0,
-      "other_count": 1,
+      "other_count": 4,
       "server": "ws.okx.com"
     },
     "bybit": {
-      "started": 1798328044415,
-      "ended": 1798328094558,
+      "started": 1798328893410,
+      "ended": 1798328943515,
       "status": "empty",
       "events": [],
       "count": 0
     }
   },
-  "cutoff": 1798327800000,
+  "cutoff": 1798328700000,
   "totals": {
     "volume": {
       "net": -3.0025205293243147,
@@ -1102,14 +1126,14 @@
       "equity": 996.9974794706757
     },
     "cascade": {
-      "net": 0.7728155386034137,
-      "stress": -1.4982562201286302,
+      "net": 0.8398113965060927,
+      "stress": -1.4313140018239514,
       "funding": 0.010599366732426257,
-      "costs": 2.271071758732044,
+      "costs": 2.271125398330044,
       "closed": 15,
       "open": 2,
       "realized": 0.9412888736526404,
-      "equity": 1000.7728155386034
+      "equity": 1000.8398113965061
     }
   }
 }
