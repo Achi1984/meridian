@@ -1,7 +1,7 @@
 // Navigation within the current view. Destination panels arrive asynchronously.
 const destinations={
  depot:[['Verlauf','.depot-history'],['Trades','.account-trades'],['Ledger','.ledger-manual'],['Bots','#command-bots-heading']],
- bots:[['Pionex','#bot-read-root'],['Laufstatus','#paper-status-panel'],['Scalper','#ai-scalper-panel'],['Wallets','#whale-copy']],
+ bots:[['ALGO','#algo-paper'],['Pionex','#bot-read-root'],['Laufstatus','#paper-status-panel'],['Scalper','#ai-scalper-panel'],['Wallets','#whale-copy']],
  strategies:[['Positionen','#okx-overview'],['Scanner','#spot-discovery-section'],['Archiv','#strategy-archive']]
 };
 const main=document.getElementById('app-main');

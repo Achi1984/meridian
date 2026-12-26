@@ -95,6 +95,8 @@ const shadow=document.getElementById('lab-root').attachShadow({mode:'open'});
 shadow.append(document.getElementById('lab-content').content.cloneNode(true));
 '''
 module+=(folder/'phone.js').read_text()
+change('<h1 id="bots-heading">Bots</h1>', '<h1 id="bots-heading">Bots</h1><div id="algo-paper"></div>')
+module+='\n'+(folder/'algo.js').read_text()
 # Results first; retain every diagnostic, including data quality warnings.
 quality=body[body.index('<section aria-label="Datenqualität">'):body.index('</section>')+10]
 body=body.replace(quality,'').replace('<section><h2>Versuchsdetails',quality+'<section><h2>Versuchsdetails')
