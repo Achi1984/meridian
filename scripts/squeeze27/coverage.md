@@ -1,0 +1,15 @@
+# M18.27 · Indizien für Short-Eindeckungen
+
+Diagnose **nach** dem Einstieg. Von 853 ursprünglichen Buchungen mit einfacher Kostenrate und ohne Verzögerung waren 850 nach einer Stunde noch offen. Verwendet werden ausschließlich diese Positionen. Drei vorher beendete Trades gehen nicht als Nullbeobachtungen ein. Keine Optimierung und keine Änderung der Einstiegsregeln.
+
+Die Binance-USD-M-Reihe sum_open_interest in Kontrakteinheiten stammt aus den öffentlichen [Binance Vision-Tagesarchiven](https://data.binance.vision/?prefix=data/futures/um/daily/metrics/). oi1 ist das Verhältnis der beiden Messungen um exakt 01 und 00 UTC minus eins. Keine Ersetzung fehlender Messungen durch benachbarte Fünfminutenwerte. upcover ist 1 bei gleichzeitig gestiegenem Minuten-Open zwischen 00 und 01 UTC und gesunkenem OI, sonst 0. Bei unvollständiger Datenlage bleibt das Feld leer. Das Muster kann durch Eindeckungen entstehen. Auch andere Positionsauflösungen sind möglich. Eine fallende Zahl offener Kontrakte erfasst beide Seiten der Geschäfte. Die spätere Netto-Performance derselben Buchung enthält bereits den zur Definition benutzten Kursanstieg. Der Zusammenhang ist deshalb keine unabhängige Prognose.
+
+Separat liefern [öffentliche Tardis-Stichproben](https://datasets.tardis.dev/) Liquidationsmeldungen je Altcoin-Kontrakt für Monatserste. Für jede erfasste Buchung prüfen wir BUY-Meldungen in der ersten Stunde mit Ereignis- und Empfangszeit im UTC-Fenster [00, 01 Uhr). BUY bedeutet Kauf zur Schließung eines Shorts. Eine Meldung kann eine erzwungene Eindeckung anzeigen, belegt aber weder deren Marktauswirkung noch die Ursache des gesamten Kursverlaufs. Nicht beobachtete Meldungen schließen Liquidationen nicht aus. Die Monatsersten sind nicht repräsentativ.
+
+Die Dateien raw.csv und direct.csv enthalten SHA-256 der abgerufenen Archive. Ein Wiederholungslauf benötigt die lokalen M18.25-Eingaben im Arbeitsverzeichnis audited25. Vor jedem Zugriff Europe/Vienna prüfen, ab 01.01.2027 ohne Auswertung abbrechen. Zuerst python direct.py und dann python calc.py --fetch aus diesem Verzeichnis. Mit python calc.py lassen sich die archivierten Messpunkte ohne erneuten Netzabruf auswerten.
+
+## Direkter Abgleich
+
+Für alle 30 noch offenen Monatsersten-Buchungen liegen Tardis-Archive vor. Bei 12 davon wurde in der ersten Stunde mindestens eine Kaufliquidation gemeldet. 2025 waren dies vier von sieben, 2026 eine von fünf und 2021–2024 sieben von 18. Wegen der selektiven Abdeckung erlauben diese Beobachtungen keine Aussage darüber, in welchem Zeitraum tatsächlich mehr Zwangseindeckungen auftraten.
+
+846 von 850 nach einer Stunde offenen Positionen hatten eindeutige OI-Paare. Das Indiz erschien 2021–24 in 110 von 439 gültigen Fällen, 2025 in 44 von 204 und 2026 in 46 von 203. In der kleinen direkten Stichprobe gab es bei acht von zwölf Positionen mit Indiz und vier von 18 ohne Indiz mindestens eine BUY-Meldung. Das Indiz ist weder hinreichend noch notwendig für eine gemeldete Zwangseindeckung.
