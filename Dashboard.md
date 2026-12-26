@@ -1,6 +1,6 @@
 # Meridian · Strategievergleich
 
-**Daten bis 26.12.2026 20:00 UTC** · Nur Paper · USDT · Stundenabschluss exklusiv
+**Daten bis 26.12.2026 21:00 UTC** · Nur Paper · USDT · Stundenabschluss exklusiv
 
 ## V12.150 · Eigenständiges Kombi-Portfolio
 
@@ -46,13 +46,13 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 | ENA/1 | 5 | 0 | -30,04 | -36,74 | 6.70 | -0,00 | 8.27 |
 | ETC/2 | 1 | 0 | -38,37 | -39,75 | 1.37 | -0,10 | 3.86 |
 | ENA/1.5 | 4 | 0 | -40,03 | -45,37 | 5.35 | +0,03 | 8.27 |
-| ICP/0.5 | 4 | 0 | -44,03 | -49,58 | 5.54 | +0,05 | 5.07 |
 | ICP/1.5 | 1 | 0 | -44,25 | -45,62 | 1.37 | -0,10 | 4.63 |
 | ICP/2 | 1 | 0 | -44,25 | -45,62 | 1.37 | -0,10 | 4.63 |
+| ICP/0.5 | 4 | 1 | -44,71 | -51,59 | 6.88 | +0,05 | 5.07 |
 | ENA/2 | 3 | 0 | -53,95 | -57,92 | 3.97 | +0,10 | 8.27 |
 | ENA/adaptive | 3 | 0 | -53,95 | -57,92 | 3.97 | +0,10 | 8.27 |
-| ICP/adaptive | 2 | 0 | -55,54 | -58,29 | 2.75 | -0,10 | 6.34 |
-| ICP/1 | 3 | 0 | -60,02 | -64,15 | 4.13 | +0,05 | 6.65 |
+| ICP/adaptive | 2 | 1 | -56,21 | -60,28 | 4.07 | -0,10 | 6.34 |
+| ICP/1 | 3 | 1 | -60,68 | -66,13 | 5.45 | +0,05 | 6.65 |
 | LTC/1.5 | 3 | 0 | -61,21 | -65,29 | 4.08 | -0,19 | 6.17 |
 | ETC/1 | 2 | 0 | -73,84 | -76,53 | 2.70 | -0,19 | 7.38 |
 | ETC/1.5 | 2 | 0 | -73,84 | -76,53 | 2.70 | -0,19 | 7.38 |
@@ -66,11 +66,11 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 
 | Schwelle | Märkte | Zu gesamt | Ø Netto | Ø Stress |
 |---|---:|---:|---:|---:|
-| 0.5 | 5 | 29 | -20,73 | -28,65 |
-| 1 | 5 | 24 | -21,28 | -27,86 |
+| 0.5 | 5 | 29 | -20,87 | -29,06 |
+| 1 | 5 | 24 | -21,41 | -28,26 |
 | 1.5 | 5 | 16 | -23,52 | -27,91 |
 | 2 | 5 | 10 | -19,49 | -22,24 |
-| adaptive | 5 | 16 | -38,65 | -43,02 |
+| adaptive | 5 | 16 | -38,78 | -43,42 |
 
 ### V12.148 · Short
 
@@ -90,8 +90,8 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 | ETH/fixed | 3 | 0 | -10,36 | -12,56 | 2.20 | +0,01 | 1.22 |
 | ETC/compound | 3 | 0 | -12,77 | -15,58 | 2.81 | +0,00 | 1.28 |
 | ETC/fixed | 3 | 0 | -12,83 | -15,65 | 2.83 | +0,00 | 1.28 |
-| LTC/compound | 3 | 1 | -16,30 | -19,13 | 2.83 | +0,11 | 1.71 |
-| LTC/fixed | 3 | 1 | -16,40 | -19,25 | 2.85 | +0,12 | 1.72 |
+| LTC/compound | 4 | 0 | -18,60 | -21,43 | 2.83 | +0,11 | 1.88 |
+| LTC/fixed | 4 | 0 | -18,73 | -21,59 | 2.85 | +0,12 | 1.89 |
 
 ## Historischer Vergleich über 30 Tage
 
