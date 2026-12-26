@@ -1,0 +1,472 @@
+{
+  "historical": [
+    {
+      "sample": "core",
+      "version": "M15.70",
+      "n": 544,
+      "net": 3131.996274,
+      "ex_top": -119.932285,
+      "stress": -42.29378,
+      "reasons": [
+        "costs_verified",
+        "dsr",
+        "ex_top",
+        "holm",
+        "independent_review",
+        "no_windows",
+        "paper_matched",
+        "stress",
+        "t",
+        "untouched"
+      ]
+    },
+    {
+      "sample": "core",
+      "version": "M15.71",
+      "n": 544,
+      "net": 2492.605028,
+      "ex_top": 459.939958,
+      "stress": 90.164462,
+      "reasons": [
+        "costs_verified",
+        "dsr",
+        "holm",
+        "independent_review",
+        "no_windows",
+        "paper_matched",
+        "t",
+        "untouched"
+      ]
+    },
+    {
+      "sample": "core",
+      "version": "M15.73",
+      "n": 544,
+      "net": 2765.493881,
+      "ex_top": 364.004539,
+      "stress": 62.005523,
+      "reasons": [
+        "costs_verified",
+        "dsr",
+        "holm",
+        "independent_review",
+        "no_windows",
+        "paper_matched",
+        "t",
+        "untouched"
+      ]
+    },
+    {
+      "sample": "held_back",
+      "version": "M15.70",
+      "n": 43,
+      "net": 575.030845,
+      "ex_top": 32.861347,
+      "stress": -346.029968,
+      "reasons": [
+        "costs_verified",
+        "dsr",
+        "holm",
+        "independent_review",
+        "no_windows",
+        "paper_matched",
+        "stress",
+        "t",
+        "untouched"
+      ]
+    },
+    {
+      "sample": "held_back",
+      "version": "M15.71",
+      "n": 43,
+      "net": 320.829672,
+      "ex_top": -0.600612,
+      "stress": -305.714901,
+      "reasons": [
+        "costs_verified",
+        "dsr",
+        "ex_top",
+        "holm",
+        "independent_review",
+        "no_windows",
+        "paper_matched",
+        "stress",
+        "t",
+        "untouched"
+      ]
+    },
+    {
+      "sample": "held_back",
+      "version": "M15.73",
+      "n": 43,
+      "net": 438.507477,
+      "ex_top": -0.600612,
+      "stress": -305.714901,
+      "reasons": [
+        "costs_verified",
+        "dsr",
+        "ex_top",
+        "holm",
+        "independent_review",
+        "no_windows",
+        "paper_matched",
+        "stress",
+        "t",
+        "untouched"
+      ]
+    },
+    {
+      "sample": "bybit",
+      "version": "M15.71",
+      "n": 195,
+      "net": 425.6126,
+      "ex_top": -186.5525,
+      "stress": null,
+      "reasons": [
+        "costs_verified",
+        "dsr",
+        "ex_top",
+        "holm",
+        "independent_review",
+        "no_windows",
+        "paper_matched",
+        "stress",
+        "t",
+        "untouched"
+      ]
+    },
+    {
+      "sample": "bybit",
+      "version": "M15.70",
+      "n": 195,
+      "net": 311.8063,
+      "ex_top": -647.0906,
+      "stress": null,
+      "reasons": [
+        "costs_verified",
+        "dsr",
+        "ex_top",
+        "holm",
+        "independent_review",
+        "no_windows",
+        "paper_matched",
+        "stress",
+        "t",
+        "untouched"
+      ]
+    }
+  ],
+  "rehearsal": {
+    "BTC-USDT": {
+      "windows": [
+        {
+          "train_start": "2020-01-01",
+          "start": "2022-01-01",
+          "end": "2022-07-01",
+          "selected": "trend10",
+          "train_net": 2.9314627045309702,
+          "days": 181,
+          "net": -0.10982496909228712,
+          "dd": 0.23491978702384841,
+          "benchmark": -0.5693584601647473,
+          "benchmark_dd": 0.6024616957789928,
+          "benchmark_id": "BTC-USDT-hold",
+          "policy_version": "BTC-USDT-rolling-v1"
+        },
+        {
+          "train_start": "2020-07-01",
+          "start": "2022-07-01",
+          "end": "2023-01-01",
+          "selected": "trend10",
+          "train_net": 1.6619778318844136,
+          "days": 184,
+          "net": -0.33630535632196523,
+          "dd": 0.4019951668054097,
+          "benchmark": -0.17194008752499879,
+          "benchmark_dd": 0.3541866983081351,
+          "benchmark_id": "BTC-USDT-hold",
+          "policy_version": "BTC-USDT-rolling-v1"
+        },
+        {
+          "train_start": "2021-01-01",
+          "start": "2023-01-01",
+          "end": "2023-07-01",
+          "selected": "trend10",
+          "train_net": -0.19729796243646214,
+          "days": 181,
+          "net": 0.2296337035595426,
+          "dd": 0.26345724050371166,
+          "benchmark": 0.8381778281068046,
+          "benchmark_dd": 0.18873817669551207,
+          "benchmark_id": "BTC-USDT-hold",
+          "policy_version": "BTC-USDT-rolling-v1"
+        },
+        {
+          "train_start": "2021-07-01",
+          "start": "2023-07-01",
+          "end": "2024-01-01",
+          "selected": "trend10",
+          "train_net": -0.3268394588485646,
+          "days": 184,
+          "net": 0.18683432602111738,
+          "dd": 0.2158143949199116,
+          "benchmark": 0.38517383432294117,
+          "benchmark_dd": 0.19999364221568783,
+          "benchmark_id": "BTC-USDT-hold",
+          "policy_version": "BTC-USDT-rolling-v1"
+        },
+        {
+          "train_start": "2022-01-01",
+          "start": "2024-01-01",
+          "end": "2024-07-01",
+          "selected": "trend10",
+          "train_net": -0.1377969038370791,
+          "days": 182,
+          "net": 0.24097251439036027,
+          "dd": 0.201637169933373,
+          "benchmark": 0.4811006051097497,
+          "benchmark_dd": 0.20194355934313546,
+          "benchmark_id": "BTC-USDT-hold",
+          "policy_version": "BTC-USDT-rolling-v1"
+        },
+        {
+          "train_start": "2022-07-01",
+          "start": "2024-07-01",
+          "end": "2025-01-01",
+          "selected": "trend5",
+          "train_net": 0.22587979672336922,
+          "days": 184,
+          "net": 0.042319352177344394,
+          "dd": 0.18714716903097406,
+          "benchmark": 0.4878506513670917,
+          "benchmark_dd": 0.20930259822095898,
+          "benchmark_id": "BTC-USDT-hold",
+          "policy_version": "BTC-USDT-rolling-v1"
+        },
+        {
+          "train_start": "2023-01-01",
+          "start": "2025-01-01",
+          "end": "2025-07-01",
+          "selected": "trend5",
+          "train_net": 1.6193874353618178,
+          "days": 181,
+          "net": -0.04346053194302357,
+          "dd": 0.24610800644005948,
+          "benchmark": 0.14201779807566117,
+          "benchmark_dd": 0.2809852508152655,
+          "benchmark_id": "BTC-USDT-hold",
+          "policy_version": "BTC-USDT-rolling-v1"
+        },
+        {
+          "train_start": "2023-07-01",
+          "start": "2025-07-01",
+          "end": "2026-01-01",
+          "selected": "trend10",
+          "train_net": 1.058485013333633,
+          "days": 184,
+          "net": -0.13519563308720817,
+          "dd": 0.2511864868972902,
+          "benchmark": -0.18364623790596302,
+          "benchmark_dd": 0.3203479946654937,
+          "benchmark_id": "BTC-USDT-hold",
+          "policy_version": "BTC-USDT-rolling-v1"
+        },
+        {
+          "train_start": "2024-01-01",
+          "start": "2026-01-01",
+          "end": "2026-07-01",
+          "selected": "trend10",
+          "train_net": 0.499945518700633,
+          "days": 181,
+          "net": -0.07512452331247332,
+          "dd": 0.19538692601908658,
+          "benchmark": -0.33227827079773997,
+          "benchmark_dd": 0.39590571173560174,
+          "benchmark_id": "BTC-USDT-hold",
+          "policy_version": "BTC-USDT-rolling-v1"
+        }
+      ],
+      "review": {
+        "version": "BTC-USDT-rolling-v1",
+        "reasons": [
+          "benchmark",
+          "costs_verified",
+          "drawdown",
+          "dsr",
+          "ex_top",
+          "holm",
+          "independent_review",
+          "net",
+          "paper_matched",
+          "stress",
+          "t",
+          "untouched"
+        ],
+        "worst_excess": -0.608544124547262,
+        "max_dd": 0.4019951668054097
+      },
+      "uninterrupted_hold": 0.26583463669018037,
+      "compounded": {
+        "net": -0.14674945510881854,
+        "benchmark": 0.24554711957032027
+      },
+      "passed_windows": 0
+    },
+    "ETH-USDT": {
+      "windows": [
+        {
+          "train_start": "2020-01-01",
+          "start": "2022-01-01",
+          "end": "2022-07-01",
+          "selected": "trend10",
+          "train_net": 13.355571147707053,
+          "days": 181,
+          "net": -0.2996612159431169,
+          "dd": 0.36413086796214134,
+          "benchmark": -0.7092172565207315,
+          "benchmark_dd": 0.740059468131248,
+          "benchmark_id": "ETH-USDT-hold",
+          "policy_version": "ETH-USDT-rolling-v1"
+        },
+        {
+          "train_start": "2020-07-01",
+          "start": "2022-07-01",
+          "end": "2023-01-01",
+          "selected": "trend5",
+          "train_net": 4.146474008136361,
+          "days": 184,
+          "net": -0.3156669825486784,
+          "dd": 0.427511175357847,
+          "benchmark": 0.11435229241685474,
+          "benchmark_dd": 0.44438562526468595,
+          "benchmark_id": "ETH-USDT-hold",
+          "policy_version": "ETH-USDT-rolling-v1"
+        },
+        {
+          "train_start": "2021-01-01",
+          "start": "2023-01-01",
+          "end": "2023-07-01",
+          "selected": "trend5",
+          "train_net": 1.2189481939714244,
+          "days": 181,
+          "net": 0.47399524007717875,
+          "dd": 0.15108860851846673,
+          "benchmark": 0.6130252447613171,
+          "benchmark_dd": 0.22076371188520738,
+          "benchmark_id": "ETH-USDT-hold",
+          "policy_version": "ETH-USDT-rolling-v1"
+        },
+        {
+          "train_start": "2021-07-01",
+          "start": "2023-07-01",
+          "end": "2024-01-01",
+          "selected": "trend5",
+          "train_net": -0.062185215391173165,
+          "days": 184,
+          "net": 0.09340733706950166,
+          "dd": 0.1599458913964571,
+          "benchmark": 0.1779665055936419,
+          "benchmark_dd": 0.23219130261320553,
+          "benchmark_id": "ETH-USDT-hold",
+          "policy_version": "ETH-USDT-rolling-v1"
+        },
+        {
+          "train_start": "2022-01-01",
+          "start": "2024-01-01",
+          "end": "2024-07-01",
+          "selected": "trend10",
+          "train_net": -0.21787643900488918,
+          "days": 182,
+          "net": 0.7646017375093379,
+          "dd": 0.1633330817983284,
+          "benchmark": 0.5031125886623002,
+          "benchmark_dd": 0.29133056833296045,
+          "benchmark_id": "ETH-USDT-hold",
+          "policy_version": "ETH-USDT-rolling-v1"
+        },
+        {
+          "train_start": "2022-07-01",
+          "start": "2024-07-01",
+          "end": "2025-01-01",
+          "selected": "trend10",
+          "train_net": 0.9706699473134779,
+          "days": 184,
+          "net": 0.055354289427607783,
+          "dd": 0.13552980905035772,
+          "benchmark": -0.031165594838193922,
+          "benchmark_dd": 0.3707707577501351,
+          "benchmark_id": "ETH-USDT-hold",
+          "policy_version": "ETH-USDT-rolling-v1"
+        },
+        {
+          "train_start": "2023-01-01",
+          "start": "2025-01-01",
+          "end": "2025-07-01",
+          "selected": "trend10",
+          "train_net": 1.459642017238945,
+          "days": 181,
+          "net": -0.2255498429943803,
+          "dd": 0.28211691090628577,
+          "benchmark": -0.2572474256883427,
+          "benchmark_dd": 0.600344439472221,
+          "benchmark_id": "ETH-USDT-hold",
+          "policy_version": "ETH-USDT-rolling-v1"
+        },
+        {
+          "train_start": "2023-07-01",
+          "start": "2025-07-01",
+          "end": "2026-01-01",
+          "selected": "trend10",
+          "train_net": 0.5318014021781723,
+          "days": 184,
+          "net": 0.01108659214880281,
+          "dd": 0.48433652880277,
+          "benchmark": 0.19336273018602013,
+          "benchmark_dd": 0.42791686241072513,
+          "benchmark_id": "ETH-USDT-hold",
+          "policy_version": "ETH-USDT-rolling-v1"
+        },
+        {
+          "train_start": "2024-01-01",
+          "start": "2026-01-01",
+          "end": "2026-07-01",
+          "selected": "trend10",
+          "train_net": 0.4582326087666613,
+          "days": 181,
+          "net": -0.28248885405622826,
+          "dd": 0.324787436971688,
+          "benchmark": -0.4720153934808595,
+          "benchmark_dd": 0.532624904561939,
+          "benchmark_id": "ETH-USDT-hold",
+          "policy_version": "ETH-USDT-rolling-v1"
+        }
+      ],
+      "review": {
+        "version": "ETH-USDT-rolling-v1",
+        "reasons": [
+          "benchmark",
+          "costs_verified",
+          "drawdown",
+          "dsr",
+          "ex_top",
+          "holm",
+          "independent_review",
+          "net",
+          "paper_matched",
+          "stress",
+          "t",
+          "untouched"
+        ],
+        "worst_excess": -0.43001927496553316,
+        "max_dd": 0.48433652880277
+      },
+      "uninterrupted_hold": -0.5742043239951279,
+      "compounded": {
+        "net": -0.19181796120603545,
+        "benchmark": -0.5803915661010647
+      },
+      "passed_windows": 2
+    }
+  },
+  "winners": []
+}
