@@ -2,7 +2,8 @@
 
 import math
 from decimal import Decimal
-from numbers import Real
+from fractions import Fraction
+from numbers import Rational, Real
 
 
 def combine(a, b):
@@ -16,10 +17,23 @@ def combine(a, b):
             if (
                 isinstance(balance, bool)
                 or not isinstance(balance, (Real, Decimal))
-                or not math.isfinite(balance)
+                or (
+                    not isinstance(balance, Rational)
+                    and not (
+                        balance.is_finite()
+                        if isinstance(balance, Decimal)
+                        else math.isfinite(balance)
+                    )
+                )
                 or balance <= 0
             ):
                 raise ValueError("account balances must be positive finite numbers")
         if series[0] != 500:
             raise ValueError("each account must start at 500 USD")
-    return [left + right for left, right in zip(a, b)]
+    totals = []
+    for left, right in zip(a, b):
+        try:
+            totals.append(left + right)
+        except TypeError:
+            totals.append(Fraction(left) + Fraction(right))
+    return totals
