@@ -1,13 +1,13 @@
 <!doctype html>
 <html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
-<link rel="icon" href="meridian.svg"><title>Meridian Mobile · M1.1 · by Achi · Demo</title>
+<link rel="icon" href="meridian.svg"><title>Meridian Achi · M1.3 · Demo</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#192030;font:14px -apple-system,Inter,Arial,sans-serif;letter-spacing:-.25px}
 main{--bg:#f4f6fb;--fg:#101931;--muted:#637088;--card:white;--ac:#2859ef;--green:#007859;--red:#c13a4a;--line:#e4e9f2;--radius:23px;background:var(--bg);color:var(--fg);max-width:480px;margin:auto;height:100dvh;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
 .B{--bg:#090e15;--card:#111a25;--fg:#f1f5ff;--muted:#97a9be;--ac:#37e0b5;--green:#37e0b5;--red:#ff7786;--line:#233042;--radius:12px}
 .C{--bg:#0d1022;--card:#191f39;--fg:#fafaff;--muted:#adb6d5;--ac:#b3a5ff;--green:#5be6c5;--red:#ff8ca1;--line:#303555;--radius:24px;background:radial-gradient(ellipse at 90% 15%,#29234d,transparent 52%),var(--bg)}
 header,section,nav,.row,.pair,button,.brand{display:flex;align-items:center;justify-content:space-between}
-header{padding:10px 19px 6px}.brand{font-size:19px;font-weight:720;letter-spacing:-.8px;gap:8px}
+header{padding:10px 19px 6px}
 small,.small{font-size:12px;color:var(--muted);font-weight:500;letter-spacing:0}
 em{font:600 10px Inter,sans-serif;letter-spacing:1px;color:var(--muted);border:1px solid var(--line);border-radius:7px;padding:5px 7px}
 button{color:inherit;background:none;border:none;font:inherit;cursor:pointer;min-height:44px;min-width:44px;justify-content:center}
@@ -29,8 +29,7 @@ button.active{color:var(--ac)}
 .gauge{width:47%;text-align:center;position:relative}.gauge b{position:absolute;left:0;right:0;top:44%;font-size:28px}
 .markets{display:flex;gap:7px}.markets div{flex:1;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:12px}.markets b{display:block;margin-top:4px}
 
-.brand{font-size:15px;letter-spacing:2.4px;gap:12px}
-.brand small{display:block;color:var(--green);font:italic 16px Georgia,serif;letter-spacing:.3px}
+.brand{font-size:clamp(17px,5.5vw,23px);font-weight:700;letter-spacing:-.7px;gap:10px;white-space:nowrap}.brand span{color:var(--green)}@media(max-width:350px){.brand{gap:6px}.brand svg{width:30px}header{padding-inline:10px}}
 header{padding:10px 15px 9px 20px}em{margin-left:auto;margin-right:5px}
 .C{--bg:#0b1221;--card:#151f34;--line:#26334a;--radius:20px;--ac:#74ebd2;--green:#73efd0;--muted:#b4c3db}
 .C .hero{background:linear-gradient(125deg,#2c2d58,#192840);padding:15px 16px 7px}
@@ -47,7 +46,7 @@ h1{font-size:37px}.markets b{font-size:14px}
 @media(max-width:370px){article{padding-inline:10px}.row{gap:6px}.row svg{width:45px}}
 @media(min-height:830px){.graph{height:100px}.row{height:47px}.title{margin-top:9px}.panel{margin:7px 0}.markets div{padding:7px 10px}.C .hero{padding:12px 16px 5px}.gauge{width:37%}.gauge b{font-size:25px}header{padding-block:6px}}
 </style>
-<main class="C"><header><div class="brand"><svg width="37" height="37" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="mint" x2="0" y2="1"><stop stop-color="#a1ffe7"/><stop offset="1" stop-color="#46dabc"/></linearGradient></defs><path d="M4 20V32M12 9V32M20 24V32M28 15V32M36 7V32" stroke="url(#mint)" stroke-width="5.3" stroke-linecap="round"/></svg><div>MERIDIAN<small>by Achi</small></div></div><em>DEMO</em><button id="privacy" aria-label="Beträge ausblenden"></button></header>
+<main class="C"><header><div class="brand"><svg width="38" height="38" viewBox="0 0 40 40" aria-hidden="true"><g fill="#37e89a"><path d="M4 17V38" stroke="#37e89a" stroke-width="1.8" stroke-linecap="round"/><rect x="1" y="21" width="6" height="13" rx="1.4"/></g><g fill="#ff5368"><path d="M12 8V29" stroke="#ff5368" stroke-width="1.8" stroke-linecap="round"/><rect x="9" y="12" width="6" height="13" rx="1.4"/></g><g fill="#37e89a"><path d="M20 14V34" stroke="#37e89a" stroke-width="1.8" stroke-linecap="round"/><rect x="17" y="18" width="6" height="12" rx="1.4"/></g><g fill="#ff5368"><path d="M28 6V25" stroke="#ff5368" stroke-width="1.8" stroke-linecap="round"/><rect x="25" y="10" width="6" height="11" rx="1.4"/></g><g fill="#37e89a"><path d="M36 1V20" stroke="#37e89a" stroke-width="1.8" stroke-linecap="round"/><rect x="33" y="5" width="6" height="11" rx="1.4"/></g></svg><div>Meridian <span>Achi</span></div></div><em>DEMO</em><button id="privacy" aria-label="Beträge ausblenden"></button></header>
 <article></article><nav></nav></main>
 <script>
 const $=q=>document.querySelector(q), tabs=['Home','Bots','Märkte','Research','Alerts'];
