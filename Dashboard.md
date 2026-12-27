@@ -1,16 +1,16 @@
 # Meridian · Morgenbericht V12.170
 
-Auswertung 2026-12-26 UTC · Test 2026-12-01 bis 2026-12-25 exklusiv. Vergleich ab 2026-11-07. Je 24 Tage und 1.000 USDT, keine Übernahme von Gewinnen.
+Auswertung 2026-12-27 UTC · Test 2026-12-02 bis 2026-12-26 exklusiv. Vergleich ab 2026-11-08. Je 24 Tage und 1.000 USDT, keine Übernahme von Gewinnen.
 
 Weitere Prüfung · keine Variante qualifiziert. Kein automatischer Start.
 
 | Hypothese | Vorher | Signale | Trades | Brutto | Kosten | Funding | Netto | Stress | Ohne 3 | DD % | p Holm |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Gegenbewegung | +3.34 | 201 | 134 | +21.61 | 17.88 | +0.05 | +3.78 | -14.10 | -14.01 | 2.21 | 1.0000 |
-| Funding | +4.10 | 18 | 18 | +0.99 | 2.39 | +0.00 | -1.41 | -3.80 | -9.68 | 0.65 | 1.0000 |
+| Gegenbewegung | +1.75 | 199 | 132 | +22.02 | 17.61 | +0.05 | +4.45 | -13.16 | -13.34 | 2.21 | 1.0000 |
+| Funding | +3.19 | 18 | 18 | +0.51 | 2.40 | +0.00 | -1.88 | -4.28 | -10.15 | 0.60 | 1.0000 |
 | Preisdifferenz | +0.00 | 1 | 1 | -3.75 | 0.40 | +0.00 | -4.14 | -4.54 | -4.14 | 1.50 | 1.0000 |
 | Relative Stärke | -4.82 | 54 | 44 | +1.68 | 8.81 | +0.05 | -7.09 | -15.90 | -22.73 | 2.10 | 1.0000 |
-| Volumenausbruch | -45.96 | 336 | 190 | +1.93 | 25.33 | +0.08 | -23.33 | -48.66 | -43.71 | 5.09 | 1.0000 |
+| Volumenausbruch | -43.06 | 342 | 191 | +3.25 | 25.46 | +0.06 | -22.16 | -47.62 | -42.55 | 5.07 | 1.0000 |
 
 ## Fünf feste Regeln
 
@@ -28,4 +28,4 @@ Acht Dreitagesblöcke einschließlich Pausen. Einseitiger Vorzeichentest auf pos
 
 7/7 bestanden · Blitzcrash, Doppelauftrag nach Neustart, Veralteter Kurs, Falsche Zeitzone, Stopp verpasst, API-Zeitüberschreitung, Teilausführung
 
-[Daten und Prüfsummen](report.json) · [Simulierte Trades](journal.csv) · [GitHub-Lauf](https://github.com/Achi1984/meridian/actions/runs/51885372306)
+[Daten und Prüfsummen](report.json) · [Simulierte Trades](journal.csv) · [GitHub-Lauf](https://github.com/Achi1984/meridian/actions/runs/52045744727)
