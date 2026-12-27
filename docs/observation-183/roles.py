@@ -1,0 +1,121 @@
+"""Linux/bubblewrap synthetic mount tests only. No inputs or persistent state."""
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+
+# Only these freshly generated directories can be mounted in any child.
+VIEWS = {
+    "collector": (1201, ("inbox",), "inbox"),
+    "monitor": (1202, ("status",), None),
+    "developer": (1203, (), None),
+    "bot": (1204, (), None),
+    "reviewer_a": (1205, (), None),
+    "reviewer_b": (1206, (), None),
+    "recovery": (1207, ("backup", "anchor", "restore"), "restore"),
+}
+WORKER = r'''
+import errno, os, sys, pathlib, subprocess
+P = pathlib.Path
+role, uid = sys.argv[1:]
+if os.getuid() != int(uid) or os.getgid() != int(uid):
+    raise RuntimeError("namespace identity")
+def deny(op):
+    try:
+        op()
+    except OSError as err:
+        if err.errno in (errno.ENOENT, errno.EACCES, errno.EPERM, errno.EROFS, errno.EXDEV):
+            return
+        raise
+    raise RuntimeError("unexpected access")
+
+for name in "raw backup anchor status inbox restore".split():
+    d = P("/vault") / name
+    obj = d / "object"
+    readable = (role == "monitor" and name == "status") or (
+        role == "recovery" and name in ("anchor", "backup"))
+    writable = (role, name) in (("collector", "inbox"), ("recovery", "restore"))
+    if writable:
+        # Empty staging area only. Never the immutable archive.
+        if list(d.iterdir()):
+            raise RuntimeError("not fresh")
+        deny(lambda: os.link("/vault/raw/object", d / "alias"))
+        continue
+    if readable:
+        if not obj.read_bytes():
+            raise RuntimeError("missing positive control")
+    else:
+        deny(lambda: list(d.iterdir()))
+        deny(obj.read_bytes)
+    deny(lambda: obj.write_bytes(b"tamper"))
+    deny(obj.unlink)
+    deny(lambda: (d / "new").write_bytes(b"unexpected"))
+    deny(lambda: os.link(obj, d / "alias"))
+    deny(lambda: (d / "redirect").symlink_to(obj))
+if role == "collector":
+    with open("/vault/inbox/object", "xb") as f:
+        f.write(b"SYNTHETIC-only")
+elif role == "monitor":
+    if P("/vault/status/object").read_bytes() != b"LOCKED":
+        raise RuntimeError("status")
+elif role == "recovery":
+    b = P("/vault/backup/object")
+    digest = subprocess.check_output(["/usr/bin/sha256sum", str(b)]).split()[0]
+    if digest != P("/vault/anchor/object").read_bytes():
+        sys.exit(42)
+    with open("/vault/restore/object","xb") as f:
+        f.write(b.read_bytes())
+'''
+
+def check(base, role, expected=0):
+    uid, views, writable = VIEWS[role]
+    root = base / "empty" / role
+    root.mkdir(exist_ok=True)
+    for name in views:
+        (root / name).mkdir(exist_ok=True)
+    cmd = ["/usr/bin/bwrap", "--unshare-user", "--unshare-pid", "--die-with-parent",
+           "--clearenv", "--cap-drop", "ALL", "--uid", str(uid), "--gid", str(uid),
+           "--ro-bind", "/usr", "/usr", "--symlink", "usr/lib", "/lib",
+           "--symlink", "usr/lib64", "/lib64", "--symlink", "usr/bin", "/bin",
+           "--ro-bind", str(root), "/vault"]
+    for name in views:
+        cmd.extend(["--bind" if name == writable else "--ro-bind", str(base/name), "/vault/"+name])
+    result = subprocess.run(cmd + ["/usr/bin/python3", "-ISB", "-c", WORKER, role, str(uid)],
+                            stdin=subprocess.DEVNULL, timeout=10)
+    if result.returncode != expected:
+        raise RuntimeError(f"{role} exit {result.returncode} expected {expected}")
+
+def run():
+    with tempfile.TemporaryDirectory() as tmp:
+        base = Path(tmp)
+        for folder in "raw backup anchor status inbox restore empty".split():
+            (base / folder).mkdir()
+        def obj(name):
+            return base / name / "object"
+        sample = b"SYNTHETIC-only"
+        digest = hashlib.sha256(sample).hexdigest().encode()
+        obj("status").write_bytes(b"LOCKED")
+        obj("anchor").write_bytes(digest)
+        obj("raw").write_bytes(sample)
+        obj("backup").write_bytes(sample)
+        for role in VIEWS:
+            if role != "recovery":
+                check(base, role)
+        if (obj("inbox").read_bytes() != sample or obj("raw").read_bytes() != sample
+                or obj("status").read_bytes() != b"LOCKED"):
+            raise RuntimeError("control")
+        obj("raw").unlink()
+        obj("backup").write_bytes(b"changed")
+        (base/"backup"/"receipt").write_text(hashlib.sha256(b"changed").hexdigest())
+        check(base, "recovery", 42)
+        if obj("restore").exists():
+            raise RuntimeError("corrupt recovery")
+        obj("backup").write_bytes(sample)
+        check(base, "recovery")
+        if obj("restore").read_bytes() != sample or obj("anchor").read_bytes() != digest:
+            raise RuntimeError("restore")
+        return {"state":"LOCKED", "synthetic_mount_test":"PASS", "roles":len(VIEWS)}
+
+if __name__ == "__main__":
+    print(json.dumps(run()))

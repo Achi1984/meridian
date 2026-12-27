@@ -1,5 +1,7 @@
 # M19.183 · Vorbereitung der unabhängigen Beobachtung
 
+[Aktuelle Freigabematrix und statistische Gegenprüfung](MATRIX.md)
+
 **Gesperrt.** Stand 27.12.2026. Technische Probe im Arbeitsspeicher und mit temporären Testdateien. Siehe [Quellen, Rollenprobe und Prüfaufträge](NEXT.md). [Eingefrorene Regeln](../freeze-183/README.md) und [historischer Prüfbericht](../verification-183/README.md) bleiben unverändert. Dieses Paket hat keine Netzwerkschnittstelle, keine Zugangsdaten, keinen Zeitplan und keine Verbindung zu Bots. Eine Freigabe durch eine Umgebungsvariable, einen Parameter oder das Kalenderdatum ist ausgeschlossen.
 
 ## Probelauf
