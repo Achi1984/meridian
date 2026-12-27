@@ -36,6 +36,13 @@ enum Vault {
     }
 }
 
+enum RefreshPolicy {
+    static func fullReload(lastFull: Date?, now: Date = Date()) -> Bool {
+        guard let lastFull else { return true }
+        return now.timeIntervalSince(lastFull) >= 600
+    }
+}
+
 @MainActor final class Session: ObservableObject {
     @Published var opened = false
     @Published var busy = false
@@ -46,6 +53,7 @@ enum Vault {
     @Published var hidden = false
     @Published var last: Date?
     @Published var favorites = Set(UserDefaults.standard.stringArray(forKey: "favoriteIDs") ?? [])
+    private var lastFull: Date?
     private var expires = Date.distantPast
     private var generation = UUID()
     private var expiry: Task<Void,Never>?
@@ -64,7 +72,7 @@ enum Vault {
         expiry?.cancel()
         opened = false
         busy = false
-        reports = [:]; market = [:]; missing = []; last = nil; error = ""
+        reports = [:]; market = [:]; missing = []; last = nil; lastFull = nil; error = ""
     }
     func login(_ text: String?, save: Bool) async {
         guard !busy, !opened else { return }
@@ -77,7 +85,8 @@ enum Vault {
             else { password = try await Vault.unlock() }
             guard id == generation else { return }
             try await Reader.verify(password)
-            guard id == generation, Date() < Gate.cutoff else { return }
+            guard id == generation else { return }
+            guard Date() < Gate.cutoff else { lock(); error = "2027 ist gesperrt."; return }
             if save && !Vault.save(password) { error = "Biometrie konnte nicht eingerichtet werden." }
             expires = min(Date().addingTimeInterval(900), Gate.cutoff)
             expiry = Task { [weak self] in
@@ -103,9 +112,9 @@ enum Vault {
         guard let paths: [String:String] = try? Catalog.call("endpoints", []) else {
             error = "Quellenkatalog fehlt."; return
         }
-        let full = last == nil || force
+        let full = last == nil || force || RefreshPolicy.fullReload(lastFull: lastFull)
         let core = ["compound","watch","server","v12-winners140","v12-volume176","wld-breakout-forward"]
-        let keys = paths.keys.filter { full || core.contains($0) || reports[$0] == nil }
+        let keys = paths.keys.filter { full || core.contains($0) || reports[$0] == nil || missing.contains($0) }
         var failed = Set(missing)
         await withTaskGroup(of: (String,Report?).self) { group in
             for key in keys {
@@ -132,6 +141,8 @@ enum Vault {
                 if result == nil { failed.insert(coin) } else { failed.remove(coin) }
             }
         }
+        guard !Task.isCancelled, valid, generation == id else { return }
+        if full { lastFull = Date() }
         missing = failed.sorted()
         last = Date()
     }

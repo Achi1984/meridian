@@ -5,14 +5,14 @@ Erste native Beta mit SwiftUI, Swift Charts und iOS 17 als Mindestversion. Die A
 ## Betrieb
 
 - Vorhandenes Meridian-Passwort zum Entsperren. Der Client sendet es ausschließlich an den festgelegten HTTPS-Lesezugang und akzeptiert keine Umleitung. Das Passwort wird nur auf Wunsch im gerätegebundenen Schlüsselbund mit Biometrie hinterlegt. Bei Verlust des Zugangs den gespeicherten Eintrag auf dem Startbildschirm löschen.
-- Sitzung bis zu 15 Minuten. Ansichten werden bei Inaktivität verdeckt. Automatischer Abruf der Kernberichte etwa alle fünf Minuten bei offener App. Öffnen und manuelles Ziehen laden die gesamte Liste. Ältere Quellen bleiben mit ihrem ursprünglichen Datenstand sichtbar.
+- Sitzung bis zu 15 Minuten. Ansichten werden bei Inaktivität verdeckt. Automatischer Abruf der Kernberichte etwa alle fünf Minuten bei offener App. Fehlgeschlagene Quellen werden beim nächsten Abruf erneut angefragt. Alle zehn Minuten, nach der Anmeldung und beim manuellen Ziehen wird die gesamte Liste geladen. Ältere Quellen bleiben mit ihrem ursprünglichen Datenstand sichtbar.
 - Die Oberfläche zeigt Paper, Archiv, Demo, Marktbeobachtung und Vergleichsvarianten separat. Der V12-Vergleich summiert nur die ausgewiesenen V12-Paperkonten. Er ist kein Handelskonto. Die BTC-Short-Kennzahl bezieht sich auf realisierte Abschlüsse. Die Kerzen sind Spotmarktpreise. Binance benötigt passende Stundenkurse und kann regional fehlen.
 - Die Berichtsdaten stammen überwiegend aus öffentlich zugänglichen GitHub-Dateien. Die App-Anmeldung macht öffentliche Dateien nicht privat. Die Anzeige unter Alerts ist ein Abruf des Wächterberichts, ohne Push.
 - Die Zeitgrenze gilt ab 01.01.2027 00:00 UTC. Dann sperrt sich der Client wie M1.6 vollständig. Keine Änderung der Paperprozesse. Keine echten Zugangsdaten in Tests, Tickets oder Quellcode aufnehmen.
 
 ## Interner TestFlight-Test
 
-1. Auf einem vorhandenen Mac mit aktuellem Xcode das Projekt MeridianAchi.xcodeproj öffnen. Mit bash Release/check-mac.sh zunächst ohne Signatur bauen und die XCTest-Tests laufen lassen. Ein Xcode-Build steht noch aus.
+1. Auf einem vorhandenen Mac mit aktuellem Xcode das Projekt MeridianAchi.xcodeproj öffnen. Mit bash Release/check-mac.sh zunächst ohne Signatur bauen und die XCTest-Tests laufen lassen. Das Skript installiert die App im Simulator und prüft den Start, bevor die Tests laufen. Es erzeugt anschließend einen unsignierten Release-Build für iOS.
 2. Bestehende Apple-Developer-Mitgliedschaft und Rechte in App Store Connect prüfen. Keine Registrierung, Mitgliedschaft oder kostenpflichtige Rechenzeit ohne separate Freigabe. Die Bundle-ID at.meridianachi.mobile ist vorläufig. Verfügbarkeit und eindeutige App-ID vor der ersten Verteilung bestätigen.
 3. Im App-Target unter Signing & Capabilities das autorisierte Team wählen. In App Store Connect den iOS-App-Eintrag mit derselben Bundle-ID und einer freien SKU anlegen. Vorschlag MERIDIAN-ACHI-IOS-01, Deutsch, Version 1.0, Build 1.
 4. Zugriffsrechte, Datenschutzangaben, Serverprotokollierung und Exportfragen anhand des tatsächlichen Betriebs prüfen. Der Entwurf des Datenschutzmanifests berücksichtigt lokale Favoriten. Die Angaben sind vor Freigabe zu bestätigen.
