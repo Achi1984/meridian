@@ -119,14 +119,21 @@ def contains(tree, expression):
 def check_binding(source):
     tree = ast.parse(source)
     funcs = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
-    for function, expression in (
-        ("runs", "study185.route(dict(long=within(long), sideways=within(side)), slow, fast, 183)"),
-        ("analyze", "core.ledger(dict(algo=algo, long=rows), changes, bp, mode, dummy, False)"),
-        ("analyze", "ledger(sat)"),
-    ):
-        if not contains(funcs[function], expression):
-            raise ValueError("missing mode binding: " + expression)
+    route = "study185.route(dict(long=within(long), sideways=within(side)), slow, fast, 183)"
+    if not any(isinstance(n, ast.Assign) and
+               any(isinstance(t, ast.Name) and t.id == "sat" for t in n.targets)
+               and contains(n.value, route) for n in ast.walk(funcs["runs"])):
+        raise ValueError("missing satellite route")
     analyze = funcs["analyze"]
+    ledger = next((n for n in ast.walk(analyze) if isinstance(n, ast.FunctionDef)
+                   and n.name == "ledger"), None)
+    if ledger is None or [a.arg for a in ledger.args.args] != ["rows", "mode"] or [
+            ast.literal_eval(x) for x in ledger.args.defaults] != ["algo_long"]:
+        raise ValueError("missing ledger default")
+    if not any(isinstance(n, ast.Return) and contains(
+            n.value, "core.ledger(dict(algo=algo, long=rows), changes, bp, mode, dummy, False)")
+            for n in ast.walk(ledger)):
+        raise ValueError("missing unlimited ledger")
     if not any(isinstance(n, ast.Dict) and any(
         isinstance(k, ast.Constant) and k.value == "183"
         and contains(v, "ledger(sat)") for k, v in zip(n.keys, n.values))

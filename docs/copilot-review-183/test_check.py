@@ -61,6 +61,8 @@ def analyze():
             check.check_binding(source.replace("dummy, False", "dummy, True"))
         with self.assertRaises(ValueError):
             check.check_binding(source.replace("'183': ledger(sat)", "'194': ledger(sat)"))
+        with self.assertRaises(ValueError):
+            check.check_binding(source.replace("mode='algo_long'", "mode='long'"))
 
 
 if __name__ == "__main__":
