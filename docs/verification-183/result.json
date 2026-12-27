@@ -1,0 +1,82 @@
+{
+  "raw": {
+    "files": 577,
+    "candles": 511200,
+    "funding": 15975
+  },
+  "windows": [
+    {
+      "window": "early",
+      "bp": 7,
+      "signals": 185,
+      "entries": 181,
+      "skipped": 4,
+      "legs": 181,
+      "net": -166.601608,
+      "max_abs_difference": {
+        "qty": 9.094947017729282e-13,
+        "price_in": 0.0,
+        "price_out": 0.0,
+        "fees": 2.220446049250313e-16,
+        "funding": 1.9661355876721132e-14,
+        "net": 2.842170943040401e-14
+      },
+      "extra_ledger_checked": true
+    },
+    {
+      "window": "early",
+      "bp": 14,
+      "signals": 185,
+      "entries": 181,
+      "skipped": 4,
+      "legs": 181,
+      "net": -267.791341,
+      "max_abs_difference": {
+        "qty": 1.8189894035458565e-12,
+        "price_in": 0.0,
+        "price_out": 0.0,
+        "fees": 6.661338147750939e-16,
+        "funding": 1.8207657603852567e-14,
+        "net": 2.842170943040401e-14
+      },
+      "extra_ledger_checked": true
+    },
+    {
+      "window": "OKX",
+      "bp": 7,
+      "signals": 253,
+      "entries": 249,
+      "skipped": 4,
+      "legs": 255,
+      "net": 1420.496677,
+      "max_abs_difference": {
+        "qty": 1.1368683772161603e-13,
+        "price_in": 0.0,
+        "price_out": 0.0,
+        "fees": 1.1102230246251565e-16,
+        "funding": 3.9121483830228954e-14,
+        "net": 3.9968028886505635e-14
+      },
+      "extra_ledger_checked": true
+    },
+    {
+      "window": "OKX",
+      "bp": 14,
+      "signals": 253,
+      "entries": 249,
+      "skipped": 4,
+      "legs": 255,
+      "net": 1244.430046,
+      "max_abs_difference": {
+        "qty": 1.1368683772161603e-13,
+        "price_in": 0.0,
+        "price_out": 0.0,
+        "fees": 2.220446049250313e-16,
+        "funding": 3.907985046680551e-14,
+        "net": 3.907985046680551e-14
+      },
+      "extra_ledger_checked": true
+    }
+  ],
+  "release": false
+}
