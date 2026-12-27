@@ -1,5 +1,6 @@
 """BTC defensive weight from 200 chronologically ordered daily closes."""
 
+from collections.abc import Mapping, Set
 from decimal import Decimal
 from fractions import Fraction
 from itertools import islice
@@ -7,7 +8,9 @@ from numbers import Real
 
 
 def weight(closes):
-    """Return the weight using 200 completed closes, ending with yesterday."""
+    """Return the weight; caller supplies consecutive completed closes through yesterday."""
+    if isinstance(closes, (Mapping, Set)):
+        raise ValueError("closes must be chronologically ordered")
     try:
         values = list(islice(iter(closes), 201))
     except TypeError as exc:

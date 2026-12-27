@@ -23,7 +23,8 @@ class WeightTests(unittest.TestCase):
         self.assertEqual(weight([1e308] * 199 + [9e307]), 0.5)
 
     def test_invalid_length_or_input(self):
-        for closes in (None, [], [1] * 199, [1] * 201):
+        for closes in (None, [], [1] * 199, [1] * 201, set(range(1, 201)),
+                       dict.fromkeys(range(1, 201))):
             with self.subTest(closes=closes):
                 with self.assertRaises(ValueError):
                     weight(closes)
