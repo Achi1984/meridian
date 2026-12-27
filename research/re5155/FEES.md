@@ -1,0 +1,1 @@
+Vor dem ersten Ergebnis zusätzlich veröffentlichte Revolut-X-Tarife (0 Maker, 9 bp Taker plus dieselben 2 bp modellierte Marktfriktion) einmalig als Sensitivität auf Binance-Kursen. Beide Maker-Mengen und Taker 30 Minuten. Kein Test tatsächlicher Revolut-Ausführungen, keine Auswahl nach Ergebnis. Quelle https://www.revolut.com/de-AT/revolut-x/
