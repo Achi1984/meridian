@@ -1,0 +1,56 @@
+{
+  "examples": {
+    "limit": {
+      "status": "FULL",
+      "planned": 998,
+      "filled": 998,
+      "cost": 999397200,
+      "fees": 1397200
+    },
+    "jump": {
+      "status": "EMPTY",
+      "planned": 998,
+      "filled": 0,
+      "cost": 0,
+      "fees": 0
+    },
+    "partial": {
+      "status": "PARTIAL",
+      "planned": 998,
+      "filled": 40,
+      "cost": 40025500,
+      "fees": 28000
+    },
+    "empty": {
+      "status": "EMPTY",
+      "planned": 998,
+      "filled": 0,
+      "cost": 0,
+      "fees": 0
+    },
+    "micro": {
+      "status": "BUDGET",
+      "planned": 0,
+      "filled": 0,
+      "cost": 0,
+      "fees": 0
+    },
+    "exact": {
+      "status": "FULL",
+      "planned": 1,
+      "filled": 1,
+      "cost": 1001400,
+      "fees": 1400
+    }
+  },
+  "seed": 6501,
+  "counts": {
+    "EMPTY": 4539,
+    "BUDGET": 24013,
+    "FULL": 16734,
+    "PARTIAL": 4714
+  },
+  "matched": 50000,
+  "state": "OFFLINE_ONLY",
+  "release": false
+}
