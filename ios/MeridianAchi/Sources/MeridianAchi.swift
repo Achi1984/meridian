@@ -1,0 +1,340 @@
+import SwiftUI
+import Charts
+
+private let mint = Color(red: 0.32, green: 0.92, blue: 0.74)
+private let coral = Color(red: 1, green: 0.42, blue: 0.51)
+private let navy = Color(red: 0.037, green: 0.065, blue: 0.105)
+private let vienna = TimeZone(identifier: "Europe/Vienna")!
+private func number(_ value: Double?, _ unit: String = "", signed: Bool = false) -> String {
+    guard let value else { return "–" }
+    let text = value.formatted(.number.locale(Locale(identifier: "de_DE")).precision(.fractionLength(2)))
+    return (signed && value > 0 ? "+" : "") + text + (unit.isEmpty ? "" : " " + unit)
+}
+private func dateText(_ date: Date) -> String {
+    let f = DateFormatter()
+    f.locale = Locale(identifier: "de_AT")
+    f.timeZone = vienna
+    f.dateFormat = "dd.MM. HH:mm"
+    return f.string(from: date)
+}
+private func tone(_ x: Double?) -> Color {
+    guard let x, x != 0 else { return .secondary }
+    return x > 0 ? mint : coral
+}
+extension View {
+    func panel() -> some View {
+        padding(16).background(.white.opacity(0.055),in: RoundedRectangle(cornerRadius: 20))
+    }
+}
+@main struct MeridianAchi: App {
+    @StateObject private var session = Session()
+    @Environment(\.scenePhase) private var phase
+    var body: some Scene {
+        WindowGroup {
+            ZStack {
+                navy.ignoresSafeArea()
+                if session.opened { Dashboard() } else { Login() }
+                if phase != .active { navy.ignoresSafeArea().overlay(Brand()) }
+            }
+            .environmentObject(session)
+            .preferredColorScheme(.dark)
+            .tint(mint)
+            .onChange(of: phase) { _, value in
+                if value == .active && session.opened { Task { await session.refresh() } }
+            }
+            .task(id: phase) {
+                guard phase == .active else { return }
+                while !Task.isCancelled {
+                    do { try await Task.sleep(for: .seconds(15)) } catch { return }
+                    if session.opened && Date().timeIntervalSince(session.last ?? .distantPast) >= 300 {
+                        await session.refresh()
+                    }
+                }
+            }
+        }
+    }
+}
+
+struct Brand: View {
+    var body: some View {
+        HStack(spacing: 9) {
+            HStack(alignment: .bottom, spacing: 2) {
+                ForEach(0..<5, id: \.self) { i in
+                    let heights: [CGFloat] = [11,14,10,12,15]
+                    RoundedRectangle(cornerRadius: 1.3)
+                        .frame(width: 5, height: heights[i])
+                        .background(Rectangle().frame(width: 1.4, height: heights[i]+7))
+                        .foregroundStyle(i.isMultiple(of: 2) ? mint : coral)
+                        .padding(.bottom, CGFloat([2,8,5,12,16][i]))
+                }
+            }.accessibilityHidden(true)
+            HStack(spacing: 5) { Text("Meridian"); Text("Achi").foregroundStyle(mint) }
+                .font(.title3.bold()).minimumScaleFactor(0.75).lineLimit(1)
+        }
+    }
+}
+struct Login: View {
+    @EnvironmentObject var s: Session
+    @State private var password = ""
+    @State private var save = false
+    @State private var notice = ""
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                Brand().padding(.top, 70)
+                Text("Willkommen zurück").font(.largeTitle.bold())
+                Text("Dein persönlicher Lesezugang").foregroundStyle(.secondary)
+                SecureField("Meridian-Passwort", text: $password)
+                    .textContentType(.password).textInputAutocapitalization(.never).panel()
+                Toggle("Mit Face ID oder Touch ID entsperren", isOn: $save)
+                Text("Optional im Schlüsselbund dieses Geräts speichern. Automatische Sperre nach 15 Minuten.").font(.footnote).foregroundStyle(.secondary)
+                Button {
+                    let value = password
+                    password = ""
+                    Task { await s.login(value,save: save) }
+                } label: {
+                    Text("Öffnen").fontWeight(.bold).frame(maxWidth: .infinity).padding(.vertical,7)
+                }.buttonStyle(.borderedProminent).foregroundStyle(navy).disabled(password.isEmpty || s.busy)
+                Button { Task { await s.login(nil, save: false) } } label: {
+                    Label("Biometrisch entsperren",systemImage: "faceid")
+                }.disabled(s.busy)
+                Button("Gespeicherten Zugang entfernen") {
+                    notice = Vault.remove() ? "Zugang entfernt." : "Entfernen fehlgeschlagen."
+                }.font(.footnote).disabled(s.busy)
+                if s.busy { ProgressView() }
+                Text(s.error.isEmpty ? notice : s.error).foregroundStyle(.orange)
+            }.padding(24)
+        }
+        .background(LinearGradient(colors: [mint.opacity(0.11),navy], startPoint: .topTrailing,endPoint: .center))
+    }
+}
+
+struct Dashboard: View {
+    @EnvironmentObject var s: Session
+    var body: some View {
+        TabView {
+            page("Home", "house.fill") { Home() }
+            page("Bots", "cpu") { Bots() }
+            page("Märkte", "chart.xyaxis.line") { Market() }
+            page("Research", "flask") { Research() }
+            page("Alerts", "bell") { Alerts() }
+        }
+    }
+    private func page<Content: View>(_ name: String,_ icon: String,@ViewBuilder content: () -> Content) -> some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading,spacing: 16) {
+                    HStack {
+                        Brand()
+                        Spacer()
+                        Button { s.hidden.toggle() } label: { Image(systemName: s.hidden ? "eye.slash" : "eye").frame(width: 44,height: 44) }.accessibilityLabel("Sichtschutz")
+                        Button { s.lock() } label: { Image(systemName: "lock").frame(width: 40,height: 44) }.accessibilityLabel("Sperren")
+                    }
+                    HStack {
+                        Text("PAPER").foregroundStyle(mint).bold()
+                        Spacer()
+                        if s.busy { ProgressView() }
+                        Text(s.last.map { "Abruf " + dateText($0) } ?? "Noch kein Abruf")
+                    }.font(.caption).foregroundStyle(.secondary)
+                    if !s.error.isEmpty { Text(s.error).foregroundStyle(.orange) }
+                    if !s.missing.isEmpty { Text("Teilabruf · \(s.missing.count) Quellen fehlen oder sind veraltet").foregroundStyle(.orange).font(.footnote) }
+                    content()
+                }.padding(.horizontal,18).padding(.bottom,20).frame(maxWidth:.infinity,alignment:.leading)
+            }
+            .background(LinearGradient(colors:[Color(red:0.065,green:0.15,blue:0.18),navy],startPoint:.topTrailing,endPoint:.center).ignoresSafeArea())
+            .refreshable { await s.refresh(force: true) }
+            .navigationTitle(name).navigationBarTitleDisplayMode(.inline)
+        }.tabItem { Label(name,systemImage:icon) }
+    }
+}
+
+struct Home: View {
+    @EnvironmentObject var s: Session
+    var body: some View {
+        if let a = s.short {
+            VStack(alignment:.leading,spacing:6) {
+                Text("Paperkapital · BTC Short").foregroundStyle(.secondary)
+                Text(s.hidden ? "••••••" : number(a.equity,"USDT")).font(.system(size:36,weight:.bold,design:.rounded)).minimumScaleFactor(0.6).lineLimit(1)
+                Text(s.hidden ? "••••" : number(a.net,"USDT",signed:true)+" · realisiert seit Start").foregroundStyle(tone(a.net))
+                Text("Stand "+dateText(a.date)+" Wien").font(.caption).foregroundStyle(.secondary)
+            }
+            Market()
+            VStack(alignment:.leading,spacing:8) {
+                Text("Tagesbericht").bold()
+                if let through = a.through, let trades = a.trades {
+                    let end = Date(timeIntervalSince1970:through/1000)
+                    dailySummary(trades,end:end)
+                }
+                LabeledContent("Offene Positionen",value:a.open.map { String($0) } ?? "–")
+                LabeledContent("Abstand zum Hoch",value:s.hidden ? "••••" : number(a.drawdown,"%"))
+                Text(a.note ?? "").font(.caption).foregroundStyle(.orange)
+            }.panel()
+        } else if !s.busy { Text("BTC-Short-Bericht fehlt. Zum Aktualisieren nach unten ziehen.") }
+        Text("Favoriten").font(.title2.bold())
+        if s.favorites.isEmpty { Text("Unter Bots einen Stern auswählen.").foregroundStyle(.secondary) }
+        ForEach(s.accounts.filter { s.favorites.contains($0.id) }) { BotRow(a:$0) }
+        let basket = s.reports["v12-winners140"]?.rows.filter { $0.group == "V12" && $0.net != nil && $0.equity != nil } ?? []
+        if !basket.isEmpty {
+            let sum = basket.compactMap(\.net).reduce(0,+)
+            let capital = basket.compactMap(\.equity).reduce(0,+)-sum
+            VStack(alignment:.leading,spacing:8) {
+                Text("V12 · \(basket.count) Paperkonten").bold()
+                Text(s.hidden ? "••••" : number(sum,"USDT",signed:true)).foregroundStyle(tone(sum))
+                if capital > 0 { Text(s.hidden ? "••••" : number(100*sum/capital,"%",signed:true)) }
+                Text("Rechnerische Summe separater Varianten mit unterschiedlichen Startzeiten.").font(.caption).foregroundStyle(.secondary)
+            }.panel()
+        }
+    }
+    private func dailySummary(_ trades:[Trade],end:Date) -> Text {
+        var calendar = Calendar(identifier:.gregorian)
+        calendar.timeZone = vienna
+        let day = calendar.startOfDay(for:end)
+        let matches = trades.filter { Date(timeIntervalSince1970:$0.at/1000) >= day }
+        let pnl = matches.map(\.net).reduce(0,+)
+        return Text("\(matches.count) Abschlüsse · " + (s.hidden ? "••••" : number(pnl,"USDT",signed:true)))
+    }
+}
+
+struct Market: View {
+    @EnvironmentObject var s: Session
+    @State private var coin = "BTC"
+    @State private var hours = 24
+    var body: some View {
+        VStack(spacing:12) {
+            Picker("Spotmarkt",selection:$coin) { Text("BTC / USDT").tag("BTC"); Text("ETH / USDT").tag("ETH") }.pickerStyle(.segmented)
+            let rows = bars()
+            if let last = rows.last {
+                let low = rows.map(\.low).min() ?? 0
+                let high = rows.map(\.high).max() ?? 1
+                HStack { Text(number(last.close,"USDT")).bold(); Spacer(); Text("Binance Spot").font(.caption).foregroundStyle(.secondary) }
+                Chart(rows) { c in
+                    let color = c.close >= c.open ? mint : coral
+                    RuleMark(x:.value("Zeit",c.id),yStart:.value("Tief",c.low),yEnd:.value("Hoch",c.high)).foregroundStyle(color)
+                    RectangleMark(x:.value("Zeit",c.id),yStart:.value("Von",min(c.open,c.close)),yEnd:.value("Bis",max(c.open,c.close)),width:.fixed(6)).foregroundStyle(color)
+                }
+                .chartYScale(domain:low...max(low+0.01,high))
+                .frame(height:168)
+                .animation(.easeInOut(duration:0.23),value:hours)
+                .accessibilityLabel("Spotkurs in USDT")
+                Text("Bis "+dateText(last.id.addingTimeInterval(hours == 24 ? 3600 : 21600))+" Wien").font(.caption).foregroundStyle(.secondary)
+                Picker("Zeitraum",selection:$hours) { Text("24 Stunden").tag(24); Text("7 Tage").tag(168) }.pickerStyle(.segmented)
+                HStack {
+                    ForEach(["Short","BTC","ETH"],id:\.self) { key in
+                        let result = change(key)
+                        VStack(spacing:5) {
+                            Text(key == "Short" ? "BTC Short" : key).font(.caption).foregroundStyle(.secondary)
+                            Text(s.hidden ? "••••" : number(result,"%",signed:true)).foregroundStyle(tone(result)).font(.subheadline.bold())
+                        }.frame(maxWidth:.infinity)
+                    }
+                }.panel()
+                Text("Short realisiert, BTC und ETH als Kursänderung im selben Zeitraum.").font(.caption).foregroundStyle(.secondary)
+            } else { Text("Keine zeitgleichen Kursdaten.").foregroundStyle(.secondary) }
+        }
+    }
+    private func bars() -> [Candle] {
+        let data = Array((s.market[coin] ?? []).suffix(hours))
+        guard hours == 168, data.count == 168 else { return data }
+        return stride(from:0,to:168,by:6).map { i in
+            let part = data[i..<(i+6)]
+            return Candle(id:data[i].id,open:data[i].open,high:part.map(\.high).max()!,low:part.map(\.low).min()!,close:data[i+5].close)
+        }
+    }
+    private func change(_ key: String) -> Double? {
+        if key == "Short" {
+            guard let a=s.short, let through=a.through, let trades=a.trades, let net=a.net else { return nil }
+            let delta = trades.filter { $0.at > through-Double(hours)*3600000 }.map(\.net).reduce(0,+)
+            let initial = 1000+net-delta
+            return initial > 0 ? delta/initial*100 : nil
+        }
+        guard let rows=s.market[key],let first=rows.suffix(hours).first,let last=rows.last else { return nil }
+        return (last.close/first.open-1)*100
+    }
+}
+struct BotRow: View {
+    @EnvironmentObject var s: Session
+    let a: Account
+    var body: some View {
+        HStack {
+            NavigationLink {
+                List {
+                    Section(a.name) {
+                        LabeledContent("Gruppe",value:a.group)
+                        LabeledContent("Stand Wien",value:dateText(a.date))
+                        LabeledContent("Ergebnis",value:s.hidden ? "••••" : number(a.net,a.unit,signed:true))
+                        LabeledContent("Kontowert",value:s.hidden ? "••••" : number(a.equity,a.unit))
+                        LabeledContent("Offen",value:a.open.map { String($0) } ?? "–")
+                        LabeledContent("Abgeschlossen",value:a.closed.map { String($0) } ?? "–")
+                        if let note=a.note,!note.isEmpty { Text(s.hidden ? "••••" : note) }
+                    }
+                }.navigationTitle("Details")
+            } label: {
+                HStack {
+                    VStack(alignment:.leading,spacing:4) {
+                        Text(a.name).fontWeight(.semibold).foregroundStyle(.white)
+                        Text(a.group+" · "+dateText(a.date)).font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Text(s.hidden ? "••••" : number(a.net,a.unit,signed:true)).font(.subheadline.bold()).foregroundStyle(tone(a.net))
+                }
+            }
+            Button { s.star(a.id) } label: {
+                Image(systemName:s.favorites.contains(a.id) ? "star.fill":"star").foregroundStyle(.yellow).frame(width:44,height:44)
+            }.accessibilityLabel("Favorit "+a.name)
+        }.padding(.vertical,2)
+    }
+}
+struct Bots: View {
+    @EnvironmentObject var s: Session
+    @State private var search = ""
+    @State private var group = "Alle"
+    var body: some View {
+        let items = s.accounts.filter { (group == "Alle" || group == $0.group) && (search.isEmpty || $0.name.localizedCaseInsensitiveContains(search)) }
+        TextField("Bot suchen",text:$search).panel()
+        HStack {
+            Text("\(items.count) Einträge").bold()
+            Spacer()
+            Picker("Gruppe",selection:$group) {
+                ForEach(["Alle"]+Set(s.accounts.map(\.group)).sorted(),id:\.self) { Text($0).tag($0) }
+            }
+        }
+        LazyVStack(spacing:6) { ForEach(items) { BotRow(a:$0); Divider() } }
+        Text("Enthält auch Archive, Demo, Signale und Vergleiche. Fehlende Beträge bleiben offen.").font(.caption)
+    }
+}
+struct Research: View {
+    @EnvironmentObject var s: Session
+    @State private var phase = "forward"
+    var body: some View {
+        Picker("Testphase",selection:$phase) {
+            Text("Forward").tag("forward"); Text("Holdout").tag("holdout"); Text("Stress").tag("stress")
+        }.pickerStyle(.segmented)
+        if let report=s.reports["research"] {
+            Text("BTC-USDT · "+dateText(report.date)).foregroundStyle(.secondary)
+            ForEach(report.rows.filter { $0.group == phase }.sorted { ($0.net ?? -Double.infinity) > ($1.net ?? -Double.infinity) }) { row in
+                VStack(alignment:.leading,spacing:8) {
+                    LabeledContent(row.name,value:s.hidden ? "••••" : number(row.net,row.unit,signed:true)).bold()
+                    Text("Trades · "+(row.closed.map { String($0) } ?? "–"))
+                    if !s.hidden { Text(row.note ?? "").foregroundStyle(.secondary) }
+                }.panel()
+            }
+        } else { Text("Forschungsbericht fehlt.") }
+    }
+}
+struct Alerts: View {
+    @EnvironmentObject var s: Session
+    var body: some View {
+        Text("Wächter").font(.title2.bold())
+        if let r = s.reports["watch"] {
+            Text("Stand "+dateText(r.date)+" Wien")
+            Text("Gemeldete Alarme: "+(r.alarmCount.map { String($0) } ?? "–"))
+            ForEach(Array((r.messages ?? []).enumerated()),id:\.offset) { _,message in
+                Text(s.hidden ? "••••" : message).panel()
+            }
+        } else { Text("Kein Wächterbericht verfügbar.") }
+        Text("Berichtsansicht ohne Push. Quellen können verzögert sein.").foregroundStyle(.secondary)
+        if !s.missing.isEmpty { Text("Fehlende oder ältere Quellen").bold(); Text(s.missing.joined(separator:", ")) }
+        ForEach(s.reports.keys.sorted(),id:\.self) { key in
+            if let report=s.reports[key] { LabeledContent(key,value:dateText(report.date)).font(.caption) }
+        }
+    }
+}

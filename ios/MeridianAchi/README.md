@@ -1,0 +1,26 @@
+# Meridian Achi für iPhone
+
+Erste native Beta mit SwiftUI, Swift Charts und iOS 17 als Mindestversion. Die App hat keine eingebettete Website. JavaScriptCore führt den lokal mitgelieferten Parser aus M1.6 aus. Netzwerkantworten werden als Daten übergeben. Keine externen Pakete, kein Browser, keine Handelsfunktionen.
+
+## Betrieb
+
+- Vorhandenes Meridian-Passwort zum Entsperren. Der Client sendet es ausschließlich an den festgelegten HTTPS-Lesezugang und akzeptiert keine Umleitung. Das Passwort wird nur auf Wunsch im gerätegebundenen Schlüsselbund mit Biometrie hinterlegt. Bei Verlust des Zugangs den gespeicherten Eintrag auf dem Startbildschirm löschen.
+- Sitzung bis zu 15 Minuten. Ansichten werden bei Inaktivität verdeckt. Automatischer Abruf der Kernberichte etwa alle fünf Minuten bei offener App. Öffnen und manuelles Ziehen laden die gesamte Liste. Ältere Quellen bleiben mit ihrem ursprünglichen Datenstand sichtbar.
+- Die Oberfläche zeigt Paper, Archiv, Demo, Marktbeobachtung und Vergleichsvarianten separat. Der V12-Vergleich summiert nur die ausgewiesenen V12-Paperkonten. Er ist kein Handelskonto. Die BTC-Short-Kennzahl bezieht sich auf realisierte Abschlüsse. Die Kerzen sind Spotmarktpreise. Binance benötigt passende Stundenkurse und kann regional fehlen.
+- Die Berichtsdaten stammen überwiegend aus öffentlich zugänglichen GitHub-Dateien. Die App-Anmeldung macht öffentliche Dateien nicht privat. Die Anzeige unter Alerts ist ein Abruf des Wächterberichts, ohne Push.
+- Die Zeitgrenze gilt ab 01.01.2027 00:00 UTC. Dann sperrt sich der Client wie M1.6 vollständig. Keine Änderung der Paperprozesse. Keine echten Zugangsdaten in Tests, Tickets oder Quellcode aufnehmen.
+
+## Interner TestFlight-Test
+
+1. Auf einem vorhandenen Mac mit aktuellem Xcode das Projekt MeridianAchi.xcodeproj öffnen. Mit bash Release/check-mac.sh zunächst ohne Signatur bauen und die XCTest-Tests laufen lassen. Ein Xcode-Build steht noch aus.
+2. Bestehende Apple-Developer-Mitgliedschaft und Rechte in App Store Connect prüfen. Keine Registrierung, Mitgliedschaft oder kostenpflichtige Rechenzeit ohne separate Freigabe. Die Bundle-ID at.meridianachi.mobile ist vorläufig. Verfügbarkeit und eindeutige App-ID vor der ersten Verteilung bestätigen.
+3. Im App-Target unter Signing & Capabilities das autorisierte Team wählen. In App Store Connect den iOS-App-Eintrag mit derselben Bundle-ID und einer freien SKU anlegen. Vorschlag MERIDIAN-ACHI-IOS-01, Deutsch, Version 1.0, Build 1.
+4. Zugriffsrechte, Datenschutzangaben, Serverprotokollierung und Exportfragen anhand des tatsächlichen Betriebs prüfen. Der Entwurf des Datenschutzmanifests berücksichtigt lokale Favoriten. Die Angaben sind vor Freigabe zu bestätigen.
+5. In Xcode ein allgemeines iOS-Gerät wählen und Product → Archive ausführen. Alternativ mit bereits vorhandener Signatur bash Release/archive-local.sh und lokalen Variablen APPLE_TEAM_ID, BUNDLE_ID und BUILD_NUMBER. Das Skript lädt nichts hoch.
+6. Im Organizer das Archiv validieren. Erst nach Freigabe über App Store Connect als interne TestFlight-Beta hochladen. Nach der Verarbeitung unter TestFlight eine interne Gruppe auswählen, berechtigten Tester hinzufügen und Build zuweisen. Einladung am iPhone in TestFlight öffnen. Kein öffentlicher Testlink.
+
+## Prüfumfang
+
+Anmeldung, falsches Passwort, Face ID, Hintergrundschutz und automatische Sperre testen. BTC und ETH wechseln. ALGO 240 suchen und als Favorit markieren. Ausfall einzelner Quellen prüfen. Bei fehlenden Kursen und ungeprüftem Funding auf die Hinweise achten. Verifizieren, dass kein Auftrag an eine Börse ausgelöst wird und die Sperre 2027 greift.
+
+[Apple TestFlight](https://developer.apple.com/testflight/) · [Interne Tester](https://developer.apple.com/help/app-store-connect/test-a-beta-version/add-internal-testers/)

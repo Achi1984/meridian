@@ -1,0 +1,131 @@
+import Foundation
+import JavaScriptCore
+
+enum Failure: Error { case invalid, locked, denied }
+
+enum Gate {
+    static let cutoff = Date(timeIntervalSince1970: 1798761600)
+    static func permits(_ date: Date, now: Date = Date()) -> Bool {
+        date >= Date(timeIntervalSince1970: 1577836800) && date <= now && date < cutoff
+    }
+}
+
+struct Trade: Decodable {
+    let at: Double
+    let net: Double
+}
+
+struct Account: Identifiable, Decodable {
+    let id, name, group, unit: String
+    let note: String?
+    let at: Double
+    let net, equity, peak, through: Double?
+    let open, closed: Int?
+    let trades: [Trade]?
+    var date: Date { Date(timeIntervalSince1970: at / 1000) }
+    var drawdown: Double? {
+        guard let equity, let peak, peak > 0 else { return nil }
+        return 100 * (1 - equity / peak)
+    }
+}
+
+struct Report: Decodable {
+    let at: Double
+    let rows: [Account]
+    let messages: [String]?
+    let alarmCount: Int?
+    var date: Date { Date(timeIntervalSince1970: at / 1000) }
+}
+
+struct Candle: Identifiable {
+    let id: Date
+    let open, high, low, close: Double
+    static func decode(_ data: Data, from: Date, to: Date) throws -> [Candle] {
+        guard Gate.permits(from), Gate.permits(to), to > from,
+              let rows = try JSONSerialization.jsonObject(with: data) as? [[Any]],
+              rows.count * 3600 == Int(to.timeIntervalSince(from)) else { throw Failure.invalid }
+        return try rows.enumerated().map { index, row in
+            guard row.count >= 5, let raw = row[0] as? NSNumber else { throw Failure.invalid }
+            let date = Date(timeIntervalSince1970: raw.doubleValue / 1000)
+            let v = row[1...4].compactMap { Double(String(describing: $0)) }
+            guard date == from.addingTimeInterval(Double(index * 3600)), v.count == 4,
+                  v.allSatisfy({ $0.isFinite && $0 > 0 }),
+                  v[1] >= max(v[0],v[3]), v[2] <= min(v[0],v[3]) else { throw Failure.invalid }
+            return Candle(id: date, open: v[0], high: v[1], low: v[2], close: v[3])
+        }
+    }
+}
+
+// Create each context on the calling thread. Only bundled code is evaluated.
+enum Catalog {
+    static func call<T: Decodable>(_ name: String, _ arguments: [String]) throws -> T {
+        guard let url = Bundle.main.url(forResource: "Catalog", withExtension: "js"),
+              let js = JSContext() else { throw Failure.invalid }
+        js.evaluateScript(try String(contentsOf: url, encoding: .utf8))
+        guard js.exception == nil, let fn = js.objectForKeyedSubscript(name),
+              let value = fn.call(withArguments: arguments), js.exception == nil,
+              let text = value.toString() else { throw Failure.invalid }
+        return try JSONDecoder().decode(T.self, from: Data(text.utf8))
+    }
+    static func report(_ key: String, _ data: Data) throws -> Report {
+        guard let body = String(data: data, encoding: .utf8) else { throw Failure.invalid }
+        let r: Report = try call("decodeReport", [key, body])
+        guard Gate.permits(r.date), r.rows.allSatisfy({ Gate.permits($0.date) }) else { throw Failure.invalid }
+        return r
+    }
+}
+
+final class RedirectBlock: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+        completionHandler(nil)
+    }
+}
+
+enum Reader {
+    static let gateway = "p01--achi-meridian--ttvk44grdlp7.code.run"
+    static let session: URLSession = {
+        let c = URLSessionConfiguration.ephemeral
+        c.urlCache = nil
+        c.httpCookieStorage = nil
+        c.urlCredentialStorage = nil
+        c.timeoutIntervalForResource = 22
+        c.httpMaximumConnectionsPerHost = 4
+        return URLSession(configuration: c, delegate: RedirectBlock(), delegateQueue: nil)
+    }()
+    static func read(_ path: String, password: String? = nil) async throws -> Data {
+        guard Date() < Gate.cutoff, let url = URL(string: path), url.scheme == "https",
+              [gateway,"raw.githubusercontent.com","api.binance.com"].contains(url.host ?? ""),
+              url.user == nil, url.password == nil else { throw Failure.locked }
+        var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 14)
+        req.httpMethod = "GET"
+        if let password {
+            guard path == "https://\(gateway)/api/private/portfolio-history?range=1w",
+                  !password.isEmpty, password.count <= 4096,
+                  !password.contains("://"), password.rangeOfCharacter(from: .controlCharacters) == nil else { throw Failure.denied }
+            req.setValue("Bearer " + password, forHTTPHeaderField: "Authorization")
+            req.setValue("application/vnd.meridian.access+json", forHTTPHeaderField: "Accept")
+        }
+        let (data, response) = try await session.data(for: req)
+        guard let http = response as? HTTPURLResponse else { throw Failure.invalid }
+        if [401,403].contains(http.statusCode) { throw Failure.denied }
+        guard http.statusCode == 200, Date() < Gate.cutoff,
+              data.count <= (password == nil ? 8_388_608 : 524_288) else { throw Failure.invalid }
+        return data
+    }
+    static func verify(_ value: String) async throws {
+        let data = try await read("https://\(gateway)/api/private/portfolio-history?range=1w", password: value)
+        guard try JSONSerialization.jsonObject(with: data) is [String:Any] else { throw Failure.invalid }
+    }
+    static func load(_ key: String, _ path: String) async throws -> Report {
+        let data = try await read(path)
+        try Task.checkCancellation()
+        return try Catalog.report(key, data)
+    }
+    static func candles(_ symbol: String, end: Date) async throws -> [Candle] {
+        let start = end.addingTimeInterval(-168 * 3600)
+        guard Gate.permits(end), ["BTC","ETH"].contains(symbol) else { throw Failure.invalid }
+        let data = try await read("https://api.binance.com/api/v3/klines?interval=1h&limit=168&symbol=\(symbol)USDT&startTime=\(Int(start.timeIntervalSince1970)*1000)&endTime=\(Int(end.timeIntervalSince1970)*1000-1)")
+        return try Candle.decode(data, from: start, to: end)
+    }
+}
