@@ -1,0 +1,153 @@
+[
+  {
+    "agent": "Aurum",
+    "mode": "demo",
+    "account_ccy": "USD",
+    "quote_ccy": "USD",
+    "symbol": "XAUUSD",
+    "position": 3,
+    "step": "0.01",
+    "units_per_lot": "100",
+    "minimum_ticks": 1,
+    "pending": [
+      {
+        "id": "P",
+        "side": "add",
+        "ticks": 2,
+        "max_price": "3600"
+      }
+    ],
+    "events": [
+      {
+        "event": "1",
+        "time": 10,
+        "id": "A",
+        "action": "add",
+        "ticks": 8,
+        "snapshot": {
+          "asof": 10,
+          "complete": true,
+          "balance": "100000",
+          "other_caps_usd": [],
+          "mark": "3500",
+          "max_price": "3600"
+        }
+      },
+      {
+        "event": "2",
+        "time": 10,
+        "id": "B",
+        "action": "add",
+        "ticks": 2,
+        "snapshot": {
+          "asof": 10,
+          "complete": true,
+          "balance": "100000",
+          "other_caps_usd": [],
+          "mark": "3500",
+          "max_price": "3600"
+        }
+      },
+      {
+        "event": "3",
+        "time": 11,
+        "id": "A",
+        "action": "fill",
+        "ticks": 2
+      },
+      {
+        "event": "4",
+        "time": 12,
+        "id": "P",
+        "action": "cancel"
+      },
+      {
+        "event": "5",
+        "time": 12,
+        "id": "C",
+        "action": "add",
+        "ticks": 9,
+        "snapshot": {
+          "asof": 12,
+          "complete": true,
+          "balance": "90000",
+          "other_caps_usd": [
+            "35000"
+          ],
+          "mark": "3500",
+          "max_price": "3600"
+        }
+      },
+      {
+        "event": "6",
+        "time": 13,
+        "id": "D",
+        "action": "reduce",
+        "reduce_only": true,
+        "ticks": 7
+      },
+      {
+        "event": "7",
+        "time": 13,
+        "id": "E",
+        "action": "reduce",
+        "reduce_only": true,
+        "ticks": 1
+      },
+      {
+        "event": "8",
+        "time": 13,
+        "id": "F",
+        "action": "add",
+        "ticks": 3,
+        "snapshot": {
+          "asof": 13,
+          "complete": true,
+          "balance": "90000",
+          "other_caps_usd": [],
+          "mark": "3500",
+          "max_price": "3600"
+        }
+      },
+      {
+        "event": "9",
+        "time": 14,
+        "id": "D",
+        "action": "fill",
+        "ticks": 4
+      },
+      {
+        "event": "10",
+        "time": 15,
+        "id": "G",
+        "action": "add",
+        "ticks": 7,
+        "snapshot": {
+          "asof": 14,
+          "complete": true,
+          "balance": "90000",
+          "other_caps_usd": [],
+          "mark": "3500",
+          "max_price": "3600"
+        }
+      },
+      {
+        "event": "11",
+        "time": 15,
+        "id": "H",
+        "action": "add",
+        "ticks": 7,
+        "snapshot": {
+          "asof": 15,
+          "complete": true,
+          "balance": "90000",
+          "other_caps_usd": [
+            "31000"
+          ],
+          "mark": "3500",
+          "max_price": "3600"
+        }
+      }
+    ]
+  }
+]
