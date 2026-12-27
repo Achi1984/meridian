@@ -21,6 +21,12 @@ class VarianceSharesTest(unittest.TestCase):
     def test_two_samples_without_rounding(self):
         self.assertEqual(shares([0, 1], [0, 2]), (Fraction(1, 3), Fraction(2, 3)))
 
+    def test_numeric_sequences_and_decimal_values(self):
+        self.assertEqual(
+            shares((Decimal("0"), Decimal("0.1")), range(2)),
+            (Fraction(1, 11), Fraction(10, 11)),
+        )
+
     def test_extreme_finite_values_do_not_underflow_or_overflow(self):
         for scale in (1e-300, 1e300):
             with self.subTest(scale=scale):

@@ -7,7 +7,7 @@ from numbers import Real
 
 
 def shares(core, sat):
-    """Return each contribution's covariance with the total over total variance."""
+    """Return exact Fraction shares; floating-point inputs retain their exact values."""
     if any(
         not isinstance(values, Sequence) or isinstance(values, (str, bytes))
         for values in (core, sat)
