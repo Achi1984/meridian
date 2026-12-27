@@ -1,5 +1,7 @@
 # M19.183 · Zentrale Freigabematrix · 27.12.2026
 
+[Ergänzende Offline-Prüfungen und Langfristplanung](EVIDENCE.md)
+
 **GESPERRT.** Entscheidung bis 31.12.2026 um 18 Uhr Wien. Empfehlung an Christoph, keine Betriebsfreigabe. Diese Dokumentenprüfung deckt 10/10 Bereiche ab, davon 0 betrieblich abgenommen. Keine neuen Marktdaten oder Varianten. [Ausgangsstand 2cf10ba](https://github.com/Achi1984/meridian/tree/2cf10bab0fbf2f1f9878c2a7ecf9024de29b55f1/docs/observation-183) · [Regeln](../freeze-183/README.md) · [Prüfaufträge](https://github.com/Achi1984/meridian/issues/3031#issuecomment-8128376128).
 
 ## Abnahme vor einer Beobachtung
@@ -45,4 +47,4 @@ Ab 36.583 kein zulässiges n. Die diskrete Schwelle erklärt, weshalb die höchs
 
 ## Reproduktion
 
-Im Verzeichnis erst sha256sum -c SHA256SUMS, dann python3 -B -m unittest -q, python3 -B roles.py und python3 -B power_check.py ausführen. [Vorprüfungen](preflight.py) prüfen nur künstliche Belege für einen Tag und je ein Instrument. Die Prüfungen verifizieren keine Anbieteridentität und sind an keinen Bot angeschlossen. Die 30 bisherigen Tests werden durch sechs weitere ergänzt. Betrieb bleibt gesperrt.
+Im Verzeichnis erst sha256sum -c SHA256SUMS, dann python3 -B -m unittest -q, python3 -B roles.py und python3 -B power_check.py ausführen. [Vorprüfungen](preflight.py) prüfen nur künstliche Belege für einen Tag und je ein Instrument. Die Prüfungen verifizieren keine Anbieteridentität und sind an keinen Bot angeschlossen. Aktueller Umfang 47 Tests, zusätzlich separate Rollenprobe. Betrieb bleibt gesperrt.
