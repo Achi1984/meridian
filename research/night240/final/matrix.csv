@@ -1,0 +1,46 @@
+id,block,status,pr,evidence,check,result
+M19.211,A,getestet,2783,scripts/m19100/losses215.csv,test_loss,12 Basiskonten gegen Referenz
+M19.212,A,getestet,2783,scripts/m19100/weekly_early215.csv,test_accounts,ISO-Wochen nach Verkauf
+M19.213,A,getestet,2783,scripts/m19100/weekly_OKX215.csv,test_loss,18 gemeinsame Verlustwochen bei 14 bp
+M19.214,A,getestet,2783,scripts/m19100/phase215.csv,test_loss,Seitwärtsanteil der Rotation −381 USDT in Verlustwochen OKX 14 bp
+M19.215,A,getestet,2783,scripts/m19100/coverage215.csv,test_loss,72 Vergleiche mit sechs separaten Trendkonten
+M19.216,A,getestet,2783,scripts/m19100/carry220.py,test_signal_and_boundary,Montagsfilter und Kalenderkontrolle
+M19.217,A,getestet,2783,scripts/m19100/carry220.csv,test_accounting,Basis und Mengenrest getrennt
+M19.218,A,getestet,2790,research/night240/f/test_control240.py,test_carry (Control),21 Fundingtermine je Woche mit Open als Markpreisproxy
+M19.219,A,getestet,2783,scripts/m19100/carry220.csv,test_carry (Control),7 und 14 bp je Seite
+M19.220,A,getestet,2783,scripts/m19100/carry220.csv,test_risk,Alle 16 negativ. Ergänzende Bewertung offener Positionen in risk.csv
+M19.221,B,unvollständig,2790,research/night240/f/sample240.csv,test_hashes_and_overlap,Korrektur 55 gültige Tagespaare ohne Signalüberschneidung
+M19.222,B,getestet,2783,scripts/m19100/cascade225.py,test_exact_threshold,87 Preissignale ab 3 Prozent Kursverlust
+M19.223,B,getestet,2783,scripts/m19100/cascadetrades225.csv,test_delay_hold_reserve_overlap,15 Minuten nach Kerzenschluss
+M19.224,B,getestet,2783,scripts/m19100/cascadetrades225.csv,test_price,Eine Stunde Haltedauer und sechs blockierte Signale
+M19.225,B,getestet,2783,scripts/m19100/cascade225.csv,test_risk,Bei 14 bp alle vier Reste negativ
+M19.226,C,getestet,2783,scripts/m19100/books230.csv,test_raw_book,24 Buchstände für 123 Signale ohne zeitliche Übereinstimmung
+M19.227,C,getestet,2783,scripts/m19100/execution230.csv,test_book,Median 0.92383 bp
+M19.228,C,blockiert,2783,scripts/m19100/execution230.csv,test_missing_quotes,Fehlende Quotes erkannt. Keine historischen Fills zuordenbar
+M19.229,C,blockiert,2783,scripts/m19100/execution230.csv,test_old_quotes,Alte Quotes ausgeschlossen. Keine Sende- oder Empfangszeiten
+M19.230,C,blockiert,2783,scripts/m19100/execution230.csv,test_short_book,Unvollständige Tiefe verworfen. Ausführbare Menge unbekannt
+RE26,D,getestet,2784,research/re2635/catalog.csv,test_catalog,187 Einträge in elf Kategorien
+RE27,D,getestet,2784,research/re2635/catalog.csv,test_catalog,24 Live-Bots mit Commit
+RE28,D,umgesetzt,2784,research/re2635/catalog.md,Dokumentenabgleich RE01–25,Überschneidungen dokumentiert in PR 2784
+RE29,D,umgesetzt,2784,research/re2635/catalog.md,Drei verlinkte Quellstände geprüft (Dokumentation),Drei Quellprüfungen in PR 2784
+RE30,D,getestet,2786,research/night240/d/re40.csv,test_journal und replay.py,HA und DCA gegen EMA und Halten
+RE31,D,getestet,2786,research/night240/d/re40.csv,test_loss (Replay),Halbe Größe mit unverzinster Reserve
+RE32,D,getestet,2786,research/night240/d/re40.csv,test_loss (Replay),Kaufstopp nach erstem Verlust
+RE33,D,getestet,2786,research/night240/d/re40.csv,test_time,Maximal sieben Tage
+RE34,D,getestet,2786,research/night240/d/re40.csv,test_exact,Verlustausstieg ab 10 Prozent nach Schluss und Verzögerung
+RE35,D,getestet,2786,research/night240/d/re40.csv,test_exact,Gewinnausstieg ab 20 Prozent nach Schluss und Verzögerung
+RE36,D,getestet,2786,research/night240/d/replay.py,replay.py gegen trades.csv,1152 Abschlüsse unabhängig reproduziert
+RE37,D,getestet,2786,research/night240/d/replay.py,test_prefix und test_journal,Zeiten geprüft und fünf fehlende Slots je Coin
+RE38,D,getestet,2786,research/night240/d/re40.csv,test_journal,Kosten und Verzögerung in drei Szenarien
+RE39,D,getestet,2786,research/night240/d/re40.csv,test_stress und test_journal,Positive Trades und Wochen getrennt abgezogen
+RE40,D,getestet,2790,research/night240/f/test_cross240.py,test_journal,180 Zusatzfälle und keine Freigabe
+M19.231,E,getestet,2788,research/night240/e/portfolio235.csv,check235.py,48 Wochenkorrelationen
+M19.232,E,getestet,2788,research/night240/e/portfolio235.csv,check235.py,16 positive Beiträge in Verlustwochen vor Abzug
+M19.233,E,getestet,2788,research/night240/e/portfolio235.csv,check235.py,0 von 16 früh positiv nach gemeinsamen Top 5
+M19.234,E,getestet,2788,research/night240/e/portfolio235.csv,test_rebuild,Getrennte Hälften mit Losrundung der Basis
+M19.235,E,getestet,2788,research/night240/e/windows235.csv,test_decisions,112 Vergleiche und 0 von 8 robust
+M19.236,F,getestet,2790,research/night240/f/test_control240.py,test_sources und test_comparison,Abgleich der Blöcke A bis C
+M19.237,F,getestet,2790,research/night240/f/check235.py,test_simultaneous_and_five_negative_weeks,288 unabhängige Dezimalvergleiche
+M19.238,F,getestet,2790,research/night240/f/test_cross240.py,test_decisions und test_journal,180 Risiko-Szenarien und 448 Hürdenentscheidungen
+M19.239,F,getestet,2790,research/night240/f/README.md,test_gates,Ablehnungen und Messlücken
+M19.240,F,getestet,2790,research/night240/f/README.md,test_matrix,45 IDs vollständig und ohne Duplikate. Messlücken separat ausgewiesen
