@@ -1,0 +1,139 @@
+id,role,issue,issue_utc,evidence,source,rule,market,sample,cost,benchmark,data_sha256,net_source_units,verdict,duplicate_of,approval
+M13/risk-fixed-False,account,2346,2026-12-23T21:18:38Z,2365,m13/registry/registry.csv#1,risk-fixed-False,,through 2026-11-30,,,,-15.030907000,not_selected,,blocked
+M13/risk-fixed-True,account,2346,2026-12-23T21:18:38Z,2365,m13/registry/registry.csv#2,risk-fixed-True,,through 2026-11-30,,,,-25.787404360,not_selected,,blocked
+M13/risk-vol-False,account,2346,2026-12-23T21:18:38Z,2365,m13/registry/registry.csv#3,risk-vol-False,,through 2026-11-30,,,,22.924856530,not_selected,,blocked
+M13/risk-vol-True,account,2346,2026-12-23T21:18:38Z,2365,m13/registry/registry.csv#4,risk-vol-True,,through 2026-11-30,,,,-14.749940510,not_selected,,blocked
+M13/selection-depth,account,2349,2026-12-23T21:31:01Z,2365,m13/registry/registry.csv#5,selection-depth,,through 2026-11-30,,,,11.923714650,not_selected,,blocked
+M13/selection-guard,account,2349,2026-12-23T21:31:01Z,2365,m13/registry/registry.csv#6,selection-guard,,through 2026-11-30,,,,-6.472925240,not_selected,,blocked
+M13/selection-both,account,2349,2026-12-23T21:31:01Z,2365,m13/registry/registry.csv#7,selection-both,,through 2026-11-30,,,,-13.035948380,not_selected,,blocked
+M13/regime-P,account,2352,2026-12-23T21:37:55Z,2365,m13/registry/registry.csv#8,regime-P,,through 2026-11-30,,,,1.776400460,not_selected,,blocked
+M13/regime-S,account,2352,2026-12-23T21:37:55Z,2365,m13/registry/registry.csv#9,regime-S,,through 2026-11-30,,,,-51.112453780,not_selected,,blocked
+M13/regime-SP,account,2352,2026-12-23T21:37:55Z,2365,m13/registry/registry.csv#10,regime-SP,,through 2026-11-30,,,,-31.353405480,not_selected,,blocked
+M13/regime-M,account,2352,2026-12-23T21:37:55Z,2365,m13/registry/registry.csv#11,regime-M,,through 2026-11-30,,,,35.771862190,not_selected,,blocked
+M13/regime-MP,account,2352,2026-12-23T21:37:55Z,2365,m13/registry/registry.csv#12,regime-MP,,through 2026-11-30,,,,48.737175920,not_selected,,blocked
+M13/regime-MS,account,2352,2026-12-23T21:37:55Z,2365,m13/registry/registry.csv#13,regime-MS,,through 2026-11-30,,,,-49.011660540,not_selected,,blocked
+M13/regime-MSP,account,2352,2026-12-23T21:37:55Z,2365,m13/registry/registry.csv#14,regime-MSP,,through 2026-11-30,,,,5.896353970,not_selected,,blocked
+M13/neighbors-S55,account,2355,2026-12-23T21:46:18Z,2365,m13/registry/registry.csv#15,neighbors-S55,,through 2026-11-30,,,,18.306465020,not_selected,,blocked
+M13/neighbors-S65,account,2355,2026-12-23T21:46:18Z,2365,m13/registry/registry.csv#16,neighbors-S65,,through 2026-11-30,,,,19.060459220,not_selected,,blocked
+M13/neighbors-temporary,account,2355,2026-12-23T21:46:18Z,2365,m13/registry/registry.csv#17,neighbors-temporary,,through 2026-11-30,,,,44.301694830,not_selected,,blocked
+M13/neighbors-withOI,account,2355,2026-12-23T21:46:18Z,2365,m13/registry/registry.csv#18,neighbors-withOI,,through 2026-11-30,,,,38.071073170,not_selected,,blocked
+M13/neighbors-L90,account,2355,2026-12-23T21:46:18Z,2365,m13/registry/registry.csv#19,neighbors-L90,,through 2026-11-30,,,,11.254620130,not_selected,,blocked
+M13/neighbors-joint,account,2355,2026-12-23T21:46:18Z,2365,m13/registry/registry.csv#20,neighbors-joint,,through 2026-11-30,,,,92.628054050,not_selected,,blocked
+M13/validation-cap,account,2359,2026-12-24T07:25:42Z,2365,m13/registry/registry.csv#21,validation-cap,,through 2026-11-30,,,,48.117378725,not_selected,,blocked
+M13/7-all-long,event,2349,2026-12-23T21:31:01Z,2365,m13/registry/registry.csv#22,7-all-long,,through 2026-11-30,,,,-251.883678000,not_selected,,blocked
+M13/7-down-long,event,2349,2026-12-23T21:31:01Z,2365,m13/registry/registry.csv#23,7-down-long,,through 2026-11-30,,,,314.484902000,not_selected,,blocked
+M13/7-flat-long,event,2349,2026-12-23T21:31:01Z,2365,m13/registry/registry.csv#24,7-flat-long,,through 2026-11-30,,,,-1246.808074000,not_selected,,blocked
+M13/7-up-long,event,2349,2026-12-23T21:31:01Z,2365,m13/registry/registry.csv#25,7-up-long,,through 2026-11-30,,,,680.439494000,not_selected,,blocked
+M13/7-all-short,event,2349,2026-12-23T21:31:01Z,2365,m13/registry/registry.csv#26,7-all-short,,through 2026-11-30,,,,34.162412000,not_selected,,blocked
+M13/7-down-short,event,2349,2026-12-23T21:31:01Z,2365,m13/registry/registry.csv#27,7-down-short,,through 2026-11-30,,,,-367.331595000,not_selected,,blocked
+M13/7-flat-short,event,2349,2026-12-23T21:31:01Z,2365,m13/registry/registry.csv#28,7-flat-short,,through 2026-11-30,,,,1175.484500000,local_only,,blocked
+M13/7-up-short,event,2349,2026-12-23T21:31:01Z,2365,m13/registry/registry.csv#29,7-up-short,,through 2026-11-30,,,,-773.990493000,not_selected,,blocked
+M13/14-all-long,event,2349,2026-12-23T21:31:01Z,2365,m13/registry/registry.csv#30,14-all-long,,through 2026-11-30,,,,-522.398943000,not_selected,,blocked
+M13/14-down-long,event,2349,2026-12-23T21:31:01Z,2365,m13/registry/registry.csv#31,14-down-long,,through 2026-11-30,,,,-317.112367000,not_selected,,blocked
+M13/14-flat-long,event,2349,2026-12-23T21:31:01Z,2365,m13/registry/registry.csv#32,14-flat-long,,through 2026-11-30,,,,-639.483891000,not_selected,,blocked
+M13/14-up-long,event,2349,2026-12-23T21:31:01Z,2365,m13/registry/registry.csv#33,14-up-long,,through 2026-11-30,,,,434.197315000,not_selected,,blocked
+M13/14-all-short,event,2349,2026-12-23T21:31:01Z,2365,m13/registry/registry.csv#34,14-all-short,,through 2026-11-30,,,,304.050774000,not_selected,,blocked
+M13/14-down-short,event,2349,2026-12-23T21:31:01Z,2365,m13/registry/registry.csv#35,14-down-short,,through 2026-11-30,,,,265.493397000,not_selected,,blocked
+M13/14-flat-short,event,2349,2026-12-23T21:31:01Z,2365,m13/registry/registry.csv#36,14-flat-short,,through 2026-11-30,,,,565.581170000,not_selected,,blocked
+M13/14-up-short,event,2349,2026-12-23T21:31:01Z,2365,m13/registry/registry.csv#37,14-up-short,,through 2026-11-30,,,,-527.023793000,not_selected,,blocked
+M13/30-all-long,event,2349,2026-12-23T21:31:01Z,2365,m13/registry/registry.csv#38,30-all-long,,through 2026-11-30,,,,-611.857861000,not_selected,,blocked
+M13/30-down-long,event,2349,2026-12-23T21:31:01Z,2365,m13/registry/registry.csv#39,30-down-long,,through 2026-11-30,,,,-497.034052000,not_selected,,blocked
+M13/30-flat-long,event,2349,2026-12-23T21:31:01Z,2365,m13/registry/registry.csv#40,30-flat-long,,through 2026-11-30,,,,-73.777426000,not_selected,,blocked
+M13/30-up-long,event,2349,2026-12-23T21:31:01Z,2365,m13/registry/registry.csv#41,30-up-long,,through 2026-11-30,,,,-41.046383000,not_selected,,blocked
+M13/30-all-short,event,2349,2026-12-23T21:31:01Z,2365,m13/registry/registry.csv#42,30-all-short,,through 2026-11-30,,,,393.499444000,not_selected,,blocked
+M13/30-down-short,event,2349,2026-12-23T21:31:01Z,2365,m13/registry/registry.csv#43,30-down-short,,through 2026-11-30,,,,444.947205000,not_selected,,blocked
+M13/30-flat-short,event,2349,2026-12-23T21:31:01Z,2365,m13/registry/registry.csv#44,30-flat-short,,through 2026-11-30,,,,-3.253874000,not_selected,,blocked
+M13/30-up-short,event,2349,2026-12-23T21:31:01Z,2365,m13/registry/registry.csv#45,30-up-short,,through 2026-11-30,,,,-48.193887000,not_selected,,blocked
+M13/60-all-long,event,2349,2026-12-23T21:31:01Z,2365,m13/registry/registry.csv#46,60-all-long,,through 2026-11-30,,,,-882.107223000,not_selected,,blocked
+M13/60-down-long,event,2349,2026-12-23T21:31:01Z,2365,m13/registry/registry.csv#47,60-down-long,,through 2026-11-30,,,,-640.814934000,not_selected,,blocked
+M13/60-flat-long,event,2349,2026-12-23T21:31:01Z,2365,m13/registry/registry.csv#48,60-flat-long,,through 2026-11-30,,,,99.861370000,not_selected,,blocked
+M13/60-up-long,event,2349,2026-12-23T21:31:01Z,2365,m13/registry/registry.csv#49,60-up-long,,through 2026-11-30,,,,-341.153659000,not_selected,,blocked
+M13/60-all-short,event,2349,2026-12-23T21:31:01Z,2365,m13/registry/registry.csv#50,60-all-short,,through 2026-11-30,,,,663.700591000,not_selected,,blocked
+M13/60-down-short,event,2349,2026-12-23T21:31:01Z,2365,m13/registry/registry.csv#51,60-down-short,,through 2026-11-30,,,,577.241469000,not_selected,,blocked
+M13/60-flat-short,event,2349,2026-12-23T21:31:01Z,2365,m13/registry/registry.csv#52,60-flat-short,,through 2026-11-30,,,,-175.635355000,not_selected,,blocked
+M13/60-up-short,event,2349,2026-12-23T21:31:01Z,2365,m13/registry/registry.csv#53,60-up-short,,through 2026-11-30,,,,262.094477000,not_selected,,blocked
+M13/90-all-long,event,2349,2026-12-23T21:31:01Z,2365,m13/registry/registry.csv#54,90-all-long,,through 2026-11-30,,,,204.539389000,not_selected,,blocked
+M13/90-down-long,event,2349,2026-12-23T21:31:01Z,2365,m13/registry/registry.csv#55,90-down-long,,through 2026-11-30,,,,-38.419992000,not_selected,,blocked
+M13/90-flat-long,event,2349,2026-12-23T21:31:01Z,2365,m13/registry/registry.csv#56,90-flat-long,,through 2026-11-30,,,,187.708174000,not_selected,,blocked
+M13/90-up-long,event,2349,2026-12-23T21:31:01Z,2365,m13/registry/registry.csv#57,90-up-long,,through 2026-11-30,,,,55.251207000,not_selected,,blocked
+M13/90-all-short,event,2349,2026-12-23T21:31:01Z,2365,m13/registry/registry.csv#58,90-all-short,,through 2026-11-30,,,,-418.725464000,not_selected,,blocked
+M13/90-down-short,event,2349,2026-12-23T21:31:01Z,2365,m13/registry/registry.csv#59,90-down-short,,through 2026-11-30,,,,-22.323203000,not_selected,,blocked
+M13/90-flat-short,event,2349,2026-12-23T21:31:01Z,2365,m13/registry/registry.csv#60,90-flat-short,,through 2026-11-30,,,,-272.534529000,not_selected,,blocked
+M13/90-up-short,event,2349,2026-12-23T21:31:01Z,2365,m13/registry/registry.csv#61,90-up-short,,through 2026-11-30,,,,-123.867732000,not_selected,,blocked
+M13/trend-momentum30,event,2349,2026-12-23T21:31:01Z,2365,m13/registry/registry.csv#62,trend-momentum30,,through 2026-11-30,,,,600.896402000,not_selected,,blocked
+M13/trend-sma10_30,event,2349,2026-12-23T21:31:01Z,2365,m13/registry/registry.csv#63,trend-sma10_30,,through 2026-11-30,,,,478.163927000,not_selected,,blocked
+M13/paired-60-full-short,event,2352,2026-12-23T21:37:55Z,2365,m13/registry/registry.csv#64,paired-60-full-short,,through 2026-11-30,,,,462.038880000,not_selected,,blocked
+M13/paired-60-full-long,event,2352,2026-12-23T21:37:55Z,2365,m13/registry/registry.csv#65,paired-60-full-long,,through 2026-11-30,,,,-673.326242000,not_selected,,blocked
+M13/paired-60-down-short,event,2352,2026-12-23T21:37:55Z,2365,m13/registry/registry.csv#66,paired-60-down-short,,through 2026-11-30,,,,344.133487000,not_selected,,blocked
+M13/paired-60-down-long,event,2352,2026-12-23T21:37:55Z,2365,m13/registry/registry.csv#67,paired-60-down-long,,through 2026-11-30,,,,-403.367558000,not_selected,,blocked
+M13/paired-60-flat-short,event,2352,2026-12-23T21:37:55Z,2365,m13/registry/registry.csv#68,paired-60-flat-short,,through 2026-11-30,,,,-154.713165000,not_selected,,blocked
+M13/paired-60-flat-long,event,2352,2026-12-23T21:37:55Z,2365,m13/registry/registry.csv#69,paired-60-flat-long,,through 2026-11-30,,,,81.297569000,not_selected,,blocked
+M13/paired-60-up-short,event,2352,2026-12-23T21:37:55Z,2365,m13/registry/registry.csv#70,paired-60-up-short,,through 2026-11-30,,,,272.618558000,not_selected,,blocked
+M13/paired-60-up-long,event,2352,2026-12-23T21:37:55Z,2365,m13/registry/registry.csv#71,paired-60-up-long,,through 2026-11-30,,,,-351.256253000,not_selected,,blocked
+M13/paired-90-full-short,event,2352,2026-12-23T21:37:55Z,2365,m13/registry/registry.csv#72,paired-90-full-short,,through 2026-11-30,,,,-414.235693000,not_selected,,blocked
+M13/paired-90-full-long,event,2352,2026-12-23T21:37:55Z,2365,m13/registry/registry.csv#73,paired-90-full-long,,through 2026-11-30,,,,201.258264000,not_selected,,blocked
+M13/paired-90-flat-short,event,2352,2026-12-23T21:37:55Z,2365,m13/registry/registry.csv#74,paired-90-flat-short,,through 2026-11-30,,,,-270.571479000,not_selected,,blocked
+M13/paired-90-flat-long,event,2352,2026-12-23T21:37:55Z,2365,m13/registry/registry.csv#75,paired-90-flat-long,,through 2026-11-30,,,,186.548976000,not_selected,,blocked
+M13/paired-90-up-short,event,2352,2026-12-23T21:37:55Z,2365,m13/registry/registry.csv#76,paired-90-up-short,,through 2026-11-30,,,,-121.341011000,not_selected,,blocked
+M13/paired-90-up-long,event,2352,2026-12-23T21:37:55Z,2365,m13/registry/registry.csv#77,paired-90-up-long,,through 2026-11-30,,,,53.129280000,not_selected,,blocked
+M13/pair-full-long,pair,2352,2026-12-23T21:37:55Z,2365,m13/registry/registry.csv#78,pair-full-long,,through 2026-11-30,,,,663.297144000,not_selected,,blocked
+M13/pair-full-short,pair,2352,2026-12-23T21:37:55Z,2365,m13/registry/registry.csv#79,pair-full-short,,through 2026-11-30,,,,47.803187000,not_selected,,blocked
+M13/pair-down-long,pair,2352,2026-12-23T21:37:55Z,2365,m13/registry/registry.csv#80,pair-down-long,,through 2026-11-30,,,,243.666710000,not_selected,,blocked
+M13/pair-down-short,pair,2352,2026-12-23T21:37:55Z,2365,m13/registry/registry.csv#81,pair-down-short,,through 2026-11-30,,,,384.763592000,not_selected,,blocked
+M13/pair-flat-long,pair,2352,2026-12-23T21:37:55Z,2365,m13/registry/registry.csv#82,pair-flat-long,,through 2026-11-30,,,,42.430615000,not_selected,,blocked
+M13/pair-flat-short,pair,2352,2026-12-23T21:37:55Z,2365,m13/registry/registry.csv#83,pair-flat-short,,through 2026-11-30,,,,-425.505153000,not_selected,,blocked
+M13/pair-up-long,pair,2352,2026-12-23T21:37:55Z,2365,m13/registry/registry.csv#84,pair-up-long,,through 2026-11-30,,,,377.199819000,not_selected,,blocked
+M13/pair-up-short,pair,2352,2026-12-23T21:37:55Z,2365,m13/registry/registry.csv#85,pair-up-short,,through 2026-11-30,,,,88.544748000,not_selected,,blocked
+M13/alias/selection-base,alias,2349,2026-12-23T21:31:01Z,2365,m13/registry/repeats.csv#1,selection-base,,,,,,22.924856530,alias,M13/risk-vol-False,blocked
+M13/alias/regime-base,alias,2352,2026-12-23T21:37:55Z,2365,m13/registry/repeats.csv#2,regime-base,,,,,,22.924856530,alias,M13/risk-vol-False,blocked
+M13/alias/neighbors-S60,alias,2355,2026-12-23T21:46:18Z,2365,m13/registry/repeats.csv#3,neighbors-S60,,,,,,48.737175920,alias,M13/regime-MP,blocked
+M13/alias/validation-joint,alias,2359,2026-12-24T07:25:42Z,2365,m13/registry/repeats.csv#4,validation-joint,,,,,,92.628054050,alias,M13/neighbors-joint,blocked
+M13/alias/validation-base,alias,2359,2026-12-24T07:25:42Z,2365,m13/registry/repeats.csv#5,validation-base,,,,,,22.924856530,alias,M13/risk-vol-False,blocked
+M13/alias/validation-M,alias,2359,2026-12-24T07:25:42Z,2365,m13/registry/repeats.csv#6,validation-M,,,,,,35.771862190,alias,M13/regime-M,blocked
+M13/alias/validation-MP,alias,2359,2026-12-24T07:25:42Z,2365,m13/registry/repeats.csv#7,validation-MP,,,,,,48.737175920,alias,M13/regime-MP,blocked
+M13/alias/trend-long,alias,2349,2026-12-23T21:31:01Z,2365,m13/registry/repeats.csv#8,trend-long,,,,,,-882.107223000,alias,M13/60-all-long,blocked
+M13/alias/trend-short,alias,2349,2026-12-23T21:31:01Z,2365,m13/registry/repeats.csv#9,trend-short,,,,,,663.700591000,alias,M13/60-all-short,blocked
+M13/alias/available-60-full-short,alias,2352,2026-12-23T21:37:55Z,2365,m13/registry/repeats.csv#10,available-60-full-short,,,,,,663.700591000,alias,M13/60-all-short,blocked
+M13/alias/available-60-full-long,alias,2352,2026-12-23T21:37:55Z,2365,m13/registry/repeats.csv#11,available-60-full-long,,,,,,-882.107223000,alias,M13/60-all-long,blocked
+M13/alias/available-60-down-short,alias,2352,2026-12-23T21:37:55Z,2365,m13/registry/repeats.csv#12,available-60-down-short,,,,,,577.241469000,alias,M13/60-down-short,blocked
+M13/alias/available-60-down-long,alias,2352,2026-12-23T21:37:55Z,2365,m13/registry/repeats.csv#13,available-60-down-long,,,,,,-640.814934000,alias,M13/60-down-long,blocked
+M13/alias/available-60-flat-short,alias,2352,2026-12-23T21:37:55Z,2365,m13/registry/repeats.csv#14,available-60-flat-short,,,,,,-175.635355000,alias,M13/60-flat-short,blocked
+M13/alias/available-60-flat-long,alias,2352,2026-12-23T21:37:55Z,2365,m13/registry/repeats.csv#15,available-60-flat-long,,,,,,99.861370000,alias,M13/60-flat-long,blocked
+M13/alias/available-60-up-short,alias,2352,2026-12-23T21:37:55Z,2365,m13/registry/repeats.csv#16,available-60-up-short,,,,,,262.094477000,alias,M13/60-up-short,blocked
+M13/alias/available-60-up-long,alias,2352,2026-12-23T21:37:55Z,2365,m13/registry/repeats.csv#17,available-60-up-long,,,,,,-341.153659000,alias,M13/60-up-long,blocked
+M13/alias/available-90-full-short,alias,2352,2026-12-23T21:37:55Z,2365,m13/registry/repeats.csv#18,available-90-full-short,,,,,,-418.725464000,alias,M13/90-all-short,blocked
+M13/alias/available-90-full-long,alias,2352,2026-12-23T21:37:55Z,2365,m13/registry/repeats.csv#19,available-90-full-long,,,,,,204.539389000,alias,M13/90-all-long,blocked
+M13/alias/available-90-down-short,alias,2352,2026-12-23T21:37:55Z,2365,m13/registry/repeats.csv#20,available-90-down-short,,,,,,-22.323203000,alias,M13/90-down-short,blocked
+M13/alias/available-90-down-long,alias,2352,2026-12-23T21:37:55Z,2365,m13/registry/repeats.csv#21,available-90-down-long,,,,,,-38.419992000,alias,M13/90-down-long,blocked
+M13/alias/available-90-flat-short,alias,2352,2026-12-23T21:37:55Z,2365,m13/registry/repeats.csv#22,available-90-flat-short,,,,,,-272.534529000,alias,M13/90-flat-short,blocked
+M13/alias/available-90-flat-long,alias,2352,2026-12-23T21:37:55Z,2365,m13/registry/repeats.csv#23,available-90-flat-long,,,,,,187.708174000,alias,M13/90-flat-long,blocked
+M13/alias/available-90-up-short,alias,2352,2026-12-23T21:37:55Z,2365,m13/registry/repeats.csv#24,available-90-up-short,,,,,,-123.867732000,alias,M13/90-up-short,blocked
+M13/alias/available-90-up-long,alias,2352,2026-12-23T21:37:55Z,2365,m13/registry/repeats.csv#25,available-90-up-long,,,,,,55.251207000,alias,M13/90-up-long,blocked
+M13/alias/paired-90-down-short,alias,2352,2026-12-23T21:37:55Z,2365,m13/registry/repeats.csv#26,paired-90-down-short,,,,,,-22.323203000,alias,M13/90-down-short,blocked
+M13/alias/paired-90-down-long,alias,2352,2026-12-23T21:37:55Z,2365,m13/registry/repeats.csv#27,paired-90-down-long,,,,,,-38.419992000,alias,M13/90-down-long,blocked
+M15.94/M15.71 HAUPTTEST,primary,2520,2026-12-25T06:51:45Z,2525,ma_audit/trials.csv#1,M15.71 HAUPTTEST,Bybit USDT,2021-11-15/2025-12-31 listing,,,,425.6126,summary_except_dd,,blocked
+M15.94/M15.71 doppelte Kosten,diagnostic,2520,2026-12-25T06:51:45Z,2525,ma_audit/trials.csv#2,M15.71 doppelte Kosten,Bybit USDT,2021-11-15/2025-12-31 listing,,,,391.0651,inventory_only,,blocked
+M15.94/M15.71 Funding 5 USDT,diagnostic,2520,2026-12-25T06:51:45Z,2525,ma_audit/trials.csv#3,M15.71 Funding 5 USDT,Bybit USDT,2021-11-15/2025-12-31 listing,,,,-340.8974,summary_except_dd,,blocked
+M15.94/M15.71 ohne Fundingabzug,diagnostic,2520,2026-12-25T06:51:45Z,2525,ma_audit/trials.csv#4,M15.71 ohne Fundingabzug,Bybit USDT,2021-11-15/2025-12-31 listing,,,,634.1026,summary_except_dd,,blocked
+M15.94/M15.71 50 bp je Stopp,diagnostic,2520,2026-12-25T06:51:45Z,2525,ma_audit/trials.csv#5,M15.71 50 bp je Stopp,Bybit USDT,2021-11-15/2025-12-31 listing,,,,302.2666,inventory_only,,blocked
+M15.94/M15.70,diagnostic,2520,2026-12-25T06:51:45Z,2525,ma_audit/trials.csv#6,M15.70,Bybit USDT,2021-11-15/2025-12-31 listing,,,,311.8063,summary_except_dd,,blocked
+M15.94/M15.70 doppelte Kosten,diagnostic,2520,2026-12-25T06:51:45Z,2525,ma_audit/trials.csv#7,M15.70 doppelte Kosten,Bybit USDT,2021-11-15/2025-12-31 listing,,,,280.3005,inventory_only,,blocked
+M15.94/M15.71 nur Tag 7,diagnostic,2520,2026-12-25T06:51:45Z,2525,ma_audit/trials.csv#8,M15.71 nur Tag 7,Bybit USDT,2021-11-15/2025-12-31 listing,,,,229.4024,summary_except_dd,,blocked
+M15.94/M15.71 nur Tag 30 Short,diagnostic,2520,2026-12-25T06:51:45Z,2525,ma_audit/trials.csv#9,M15.71 nur Tag 30 Short,Bybit USDT,2021-11-15/2025-12-31 listing,,,,277.5031,summary_except_dd,,blocked
+M15.94/M15.71 nur Tag 30 Long,diagnostic,2520,2026-12-25T06:51:45Z,2525,ma_audit/trials.csv#10,M15.71 nur Tag 30 Long,Bybit USDT,2021-11-15/2025-12-31 listing,,,,-81.2928,summary_except_dd,,blocked
+M15.94/M15.71 Umsatz ab 1 Mio.,diagnostic,2520,2026-12-25T06:51:45Z,2525,ma_audit/trials.csv#11,M15.71 Umsatz ab 1 Mio.,Bybit USDT,2021-11-15/2025-12-31 listing,,,,350.2182,inventory_only,,blocked
+M15.94/M15.71 2021,diagnostic,2520,2026-12-25T06:51:45Z,2525,ma_audit/trials.csv#12,M15.71 2021,Bybit USDT,2021-11-15/2025-12-31 listing,,,,17.4944,summary_except_dd,,blocked
+M15.94/M15.71 2022,diagnostic,2520,2026-12-25T06:51:45Z,2525,ma_audit/trials.csv#13,M15.71 2022,Bybit USDT,2021-11-15/2025-12-31 listing,,,,192.9229,summary_except_dd,,blocked
+M15.94/M15.71 2023,diagnostic,2520,2026-12-25T06:51:45Z,2525,ma_audit/trials.csv#14,M15.71 2023,Bybit USDT,2021-11-15/2025-12-31 listing,,,,-68.6640,summary_except_dd,,blocked
+M15.94/M15.71 2024,diagnostic,2520,2026-12-25T06:51:45Z,2525,ma_audit/trials.csv#15,M15.71 2024,Bybit USDT,2021-11-15/2025-12-31 listing,,,,110.5841,summary_except_dd,,blocked
+M15.94/M15.71 2025,diagnostic,2520,2026-12-25T06:51:45Z,2525,ma_audit/trials.csv#16,M15.71 2025,Bybit USDT,2021-11-15/2025-12-31 listing,,,,173.2753,summary_except_dd,,blocked
+m17.07-v1-BTC-USDT-rebound,rule,2531,2026-12-26T06:55:57Z,2532,m17/research2531/trials.csv#1,24h <= -5%,BTC-USDT,2020-01-01/2024-01-01 UTC end exclusive,10 bp/side,baseline|hold_net,636b5287088bf11645e0cfbec1bf3c7fc6f117851305f82f5599d8f6e44e5c9e,0.0040763729213651526,reject,,blocked
+m17.07-v1-BTC-USDT-surge,rule,2531,2026-12-26T06:55:57Z,2532,m17/research2531/trials.csv#2,"24h >= 5%, Volumen > 2 x Median der 42 Vorperioden",BTC-USDT,2020-01-01/2024-01-01 UTC end exclusive,10 bp/side,baseline|hold_net,636b5287088bf11645e0cfbec1bf3c7fc6f117851305f82f5599d8f6e44e5c9e,-0.0014887345267069194,reject,,blocked
+m17.07-v1-BTC-USDT-lag,rule,2531,2026-12-26T06:55:57Z,2532,m17/research2531/trials.csv#3,24h-Rückstand zum Partner >= 4 Prozentpunkte,BTC-USDT,2020-01-01/2024-01-01 UTC end exclusive,10 bp/side,baseline|hold_net,636b5287088bf11645e0cfbec1bf3c7fc6f117851305f82f5599d8f6e44e5c9e,-0.005109130897337615,reject,,blocked
+m17.07-v1-BTC-USDT-lead,rule,2531,2026-12-26T06:55:57Z,2532,m17/research2531/trials.csv#4,"Partner 24h >= 4%, eigener Markt 0 bis 2%",BTC-USDT,2020-01-01/2024-01-01 UTC end exclusive,10 bp/side,baseline|hold_net,636b5287088bf11645e0cfbec1bf3c7fc6f117851305f82f5599d8f6e44e5c9e,-0.004218051290630093,reject,,blocked
+m17.07-v1-BTC-USDT-weekend,rule,2531,2026-12-26T06:55:57Z,2532,m17/research2531/trials.csv#5,"Sa/So UTC am Kerzenschluss, 24h <= -3%",BTC-USDT,2020-01-01/2024-01-01 UTC end exclusive,10 bp/side,baseline|hold_net,636b5287088bf11645e0cfbec1bf3c7fc6f117851305f82f5599d8f6e44e5c9e,0.000886667865110069,reject,,blocked
+m17.07-v1-ETH-USDT-rebound,rule,2531,2026-12-26T06:55:57Z,2532,m17/research2531/trials.csv#6,24h <= -5%,ETH-USDT,2020-01-01/2024-01-01 UTC end exclusive,10 bp/side,baseline|hold_net,636b5287088bf11645e0cfbec1bf3c7fc6f117851305f82f5599d8f6e44e5c9e,0.001978635655140467,reject,,blocked
+m17.07-v1-ETH-USDT-surge,rule,2531,2026-12-26T06:55:57Z,2532,m17/research2531/trials.csv#7,"24h >= 5%, Volumen > 2 x Median der 42 Vorperioden",ETH-USDT,2020-01-01/2024-01-01 UTC end exclusive,10 bp/side,baseline|hold_net,636b5287088bf11645e0cfbec1bf3c7fc6f117851305f82f5599d8f6e44e5c9e,0.005102398334011685,research_only,,blocked
+m17.07-v1-ETH-USDT-lag,rule,2531,2026-12-26T06:55:57Z,2532,m17/research2531/trials.csv#8,24h-Rückstand zum Partner >= 4 Prozentpunkte,ETH-USDT,2020-01-01/2024-01-01 UTC end exclusive,10 bp/side,baseline|hold_net,636b5287088bf11645e0cfbec1bf3c7fc6f117851305f82f5599d8f6e44e5c9e,-0.004179323841974453,reject,,blocked
+m17.07-v1-ETH-USDT-lead,rule,2531,2026-12-26T06:55:57Z,2532,m17/research2531/trials.csv#9,"Partner 24h >= 4%, eigener Markt 0 bis 2%",ETH-USDT,2020-01-01/2024-01-01 UTC end exclusive,10 bp/side,baseline|hold_net,636b5287088bf11645e0cfbec1bf3c7fc6f117851305f82f5599d8f6e44e5c9e,0.001691286134630968,reject,,blocked
+m17.07-v1-ETH-USDT-weekend,rule,2531,2026-12-26T06:55:57Z,2532,m17/research2531/trials.csv#10,"Sa/So UTC am Kerzenschluss, 24h <= -3%",ETH-USDT,2020-01-01/2024-01-01 UTC end exclusive,10 bp/side,baseline|hold_net,636b5287088bf11645e0cfbec1bf3c7fc6f117851305f82f5599d8f6e44e5c9e,-0.0001927183761125566,reject,,blocked

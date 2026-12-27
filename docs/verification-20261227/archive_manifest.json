@@ -1,0 +1,365 @@
+{
+  "cutoff_exclusive_ms": 1796083200000,
+  "files": [
+    {
+      "columns": [
+        "time",
+        "AdrActCnt",
+        "AdrBalCnt",
+        "AssetCompletionTime",
+        "AssetEODCompletionTime",
+        "BlkCnt",
+        "CapMVRVCur",
+        "CapMrktCurUSD",
+        "CapMrktEstUSD",
+        "FeeTotNtv",
+        "FlowInExNtv",
+        "FlowInExUSD",
+        "FlowOutExNtv",
+        "FlowOutExUSD",
+        "HashRate",
+        "IssTotNtv",
+        "IssTotUSD",
+        "PriceBTC",
+        "PriceUSD",
+        "ROI1yr",
+        "ROI30d",
+        "ReferenceRate",
+        "ReferenceRateETH",
+        "ReferenceRateEUR",
+        "ReferenceRateUSD",
+        "SplyCur",
+        "SplyExNtv",
+        "SplyExUSD",
+        "SplyExpFut10yr",
+        "TxCnt",
+        "TxTfrCnt",
+        "volume_reported_spot_usd_1d"
+      ],
+      "extract_sha256": "06495ff8e643432e6948b7b4686ce44fc106217287dabdc1b38351d9ddec46c3",
+      "first_ms": 1230940800000,
+      "gaps": null,
+      "last_ms": 1779580800000,
+      "rows": 6351,
+      "sha256": "06495ff8e643432e6948b7b4686ce44fc106217287dabdc1b38351d9ddec46c3",
+      "source": "btc.csv"
+    },
+    {
+      "columns": [
+        "observation_date",
+        "CBBTCUSD"
+      ],
+      "extract_sha256": "eef7021bec88ff38e458689ba85820539ef415fca08dcceb248d3708a4e72806",
+      "first_ms": 1417392000000,
+      "gaps": null,
+      "last_ms": 1795996800000,
+      "rows": 4383,
+      "sha256": "1db59e96aeacab5980353c235c3209605dc1e4404b236b3a4640d78302f726da",
+      "source": "coinbase.csv"
+    },
+    {
+      "columns": [
+        "time",
+        "open",
+        "close",
+        "volume",
+        "buy"
+      ],
+      "extract_sha256": "65b2d90af7500831b3c002e7a417779aea5c22741a330e5ba9bed96ca57d6665",
+      "first_ms": 1704067200000,
+      "gaps": 0,
+      "last_ms": 1796082300000,
+      "rows": 102240,
+      "sha256": "c445f1b464c342e36bd7a4311f76ed333e93f41c4ea11045c5e4e93129440864",
+      "source": "m193/ALGO_perp.npz"
+    },
+    {
+      "columns": [
+        "time",
+        "open",
+        "close",
+        "volume",
+        "buy"
+      ],
+      "extract_sha256": "98a44f2d3c6e4074b55e187520285620a403c02533950521d473df40858f6d57",
+      "first_ms": 1704067200000,
+      "gaps": 0,
+      "last_ms": 1796082300000,
+      "rows": 102240,
+      "sha256": "98d5e191d33ec1e40006b7bead15771db846b816b489fc5d4d2015da911c82e7",
+      "source": "m193/BTC_perp.npz"
+    },
+    {
+      "columns": [
+        "time",
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume"
+      ],
+      "extract_sha256": "2477df04b5b8068139eb1d98b485a83d72f2e9aa974d54916d49bd97961a51dc",
+      "first_ms": 1704067200000,
+      "funding": {
+        "first_ms": 1704067200000,
+        "gaps": null,
+        "last_ms": 1796054400000,
+        "rows": 3195
+      },
+      "gaps": 0,
+      "last_ms": 1796082300000,
+      "rows": 102240,
+      "sha256": "09ef8528e16373314a77c00d93ff72e775ce3de9cd62a97bb18d31527ea42155",
+      "source": "m193/ETH.json"
+    },
+    {
+      "columns": [
+        "time",
+        "open",
+        "close",
+        "volume",
+        "buy"
+      ],
+      "extract_sha256": "2a12d5dfb6c746c638c6d63b7d7683d9e76247f05063355c14ffe6264343bd93",
+      "first_ms": 1704067200000,
+      "gaps": 0,
+      "last_ms": 1796082300000,
+      "rows": 102240,
+      "sha256": "5a2bbd6fc71bb9bf67e53dc35ef00eae11d3b942128c87b824f0a0128ce3bfe0",
+      "source": "m193/ETH_perp.npz"
+    },
+    {
+      "columns": [
+        "time",
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume"
+      ],
+      "extract_sha256": "6e8aa1348b4cc113b791f6465f12734b6cc3b3d543fdd62943713d7c1e03212e",
+      "first_ms": 1609459200000,
+      "funding": {
+        "first_ms": 1630425600000,
+        "gaps": null,
+        "last_ms": 1796054400000,
+        "rows": 5427
+      },
+      "gaps": 0,
+      "last_ms": 1796082300000,
+      "rows": 207360,
+      "sha256": "a16a8cfddf24c3ad697e72efb4d7a372da33ac3a694dea135c3c0aa6c9173a3a",
+      "source": "m194/ALGO_bars.json"
+    },
+    {
+      "columns": [
+        "time",
+        "open",
+        "close",
+        "volume",
+        "buy"
+      ],
+      "extract_sha256": "622e3bc8fa14833c9bc8f95ca7ffe96baf5cba0b4ceea9a3bf47e2d4d6b34eb2",
+      "first_ms": 1609459200000,
+      "gaps": 0,
+      "last_ms": 1796082300000,
+      "rows": 207360,
+      "sha256": "fb0d0a2d5e92386874cf66703ef377a275cd29c77ba160c47f7c7e83806b13f6",
+      "source": "m194/ALGO_perp.npz"
+    },
+    {
+      "columns": [
+        "time",
+        "open",
+        "close",
+        "volume",
+        "buy"
+      ],
+      "extract_sha256": "bf78e737bfa180aff3c986c1276eba6f885a07d0539d9e007f737c740a17a05b",
+      "first_ms": 1609459200000,
+      "gaps": 0,
+      "last_ms": 1796083140000,
+      "rows": 3110400,
+      "sha256": "50d56a0515a8fa28012ebacb04755fd30110ab66b5304089dda94a2854a0b102",
+      "source": "m194/ALGO_perp_1m.npz"
+    },
+    {
+      "columns": [
+        "time",
+        "open",
+        "close",
+        "volume",
+        "buy"
+      ],
+      "extract_sha256": "fae6e7ba5f2fa7312ac860b0f0101bf2172c94a6f371acb4d882fb5e0b89836e",
+      "first_ms": 1609459200000,
+      "gaps": 0,
+      "last_ms": 1796082300000,
+      "rows": 207360,
+      "sha256": "b789eee745c4dd2b26903986797bd7c873208a50eeec8f7ad8258e558951669c",
+      "source": "m194/ALGO_spot.npz"
+    },
+    {
+      "columns": [
+        "time",
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume"
+      ],
+      "extract_sha256": "e5756fa1453776c36b169f54af26f28ac6b882e47cd5dbfcfafdf81fa04b2cb5",
+      "first_ms": 1704067200000,
+      "funding": {
+        "first_ms": 1704067200000,
+        "gaps": null,
+        "last_ms": 1796054400000,
+        "rows": 3195
+      },
+      "gaps": 0,
+      "last_ms": 1796082300000,
+      "rows": 102240,
+      "sha256": "1482336c954c1aa212e95357835e10de453d43944a4653f28fe285f81fe5936b",
+      "source": "m195transfer/ADA.json"
+    },
+    {
+      "columns": [
+        "time",
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume"
+      ],
+      "extract_sha256": "0b2d02a9ad4da1ab7f8ec2ca22437933b9ca17f769f4d1c401c1a242c7ae96ad",
+      "first_ms": 1704067200000,
+      "funding": {
+        "first_ms": 1704067200000,
+        "gaps": null,
+        "last_ms": 1796054400000,
+        "rows": 3195
+      },
+      "gaps": 0,
+      "last_ms": 1796082300000,
+      "rows": 102240,
+      "sha256": "fd6dd32553ae37d4bcd166e5ebabb2afbdd8780ae5a33d089e0021cfe3d974d0",
+      "source": "m195transfer/DOGE.json"
+    },
+    {
+      "columns": [
+        "time",
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume"
+      ],
+      "extract_sha256": "945262bd4bd6416809432a2e18cc134d6ca8a7a9c7a38a77d9c4a0648b8a8da9",
+      "first_ms": 1704067200000,
+      "funding": {
+        "first_ms": 1704067200000,
+        "gaps": null,
+        "last_ms": 1796054400000,
+        "rows": 3195
+      },
+      "gaps": 0,
+      "last_ms": 1796082300000,
+      "rows": 102240,
+      "sha256": "e499da4473c5291117df48dd869b90eb09dcfd26900b9009e01df5df301ca126",
+      "source": "m195transfer/SOL.json"
+    },
+    {
+      "columns": [
+        "time",
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume"
+      ],
+      "extract_sha256": "d222502f604156a35b27cf46c1b2e4b8e0b988f720ef8d293883dd263c452fb9",
+      "first_ms": 1704067200000,
+      "funding": {
+        "first_ms": 1704067200000,
+        "gaps": null,
+        "last_ms": 1796054400000,
+        "rows": 3195
+      },
+      "gaps": 0,
+      "last_ms": 1796082300000,
+      "rows": 102240,
+      "sha256": "19222e3082888c0cd3ae6b3eb0a43868a02ebbe1ed01046a01be1239b01d09b5",
+      "source": "m195transfer/XRP.json"
+    },
+    {
+      "columns": [
+        "date",
+        "ticker",
+        "open",
+        "close",
+        "adj_close"
+      ],
+      "extract_sha256": "0cc523e3d7ee0923e7e95562ea5f5cfd5f274054b8cad30a79f858b4a72f2be6",
+      "first_ms": 1357084800000,
+      "gaps": null,
+      "groups": [
+        {
+          "first_ms": 1357084800000,
+          "gaps": null,
+          "last_ms": 1795996800000,
+          "rows": 3499
+        },
+        {
+          "first_ms": 1357084800000,
+          "gaps": null,
+          "last_ms": 1795996800000,
+          "rows": 3499
+        },
+        {
+          "first_ms": 1357084800000,
+          "gaps": null,
+          "last_ms": 1795996800000,
+          "rows": 3499
+        }
+      ],
+      "last_ms": 1795996800000,
+      "rows": 10497,
+      "sha256": "d078a56d7b1c36ebe5119023adc65dbce778eabf29304529607d8be417e6b395",
+      "source": "prices.parquet"
+    },
+    {
+      "columns": [
+        "observation_date",
+        "DGS3MO"
+      ],
+      "extract_sha256": "ad1fe01f82d2368dd57b164cf0f41d895aa1ae43a2dd789d53507cd5f7b92703",
+      "first_ms": 1356998400000,
+      "gaps": null,
+      "last_ms": 1795996800000,
+      "rows": 3630,
+      "sha256": "ad1fe01f82d2368dd57b164cf0f41d895aa1ae43a2dd789d53507cd5f7b92703",
+      "source": "rates.csv"
+    }
+  ],
+  "full_manifest_sha256": "f306f68a0b96b799f1ab17112fb136b48bb1f1629fa0a5ccc66f8e88c464b50b",
+  "missing_checksums": [
+    "metrics-2022-05-04.zip",
+    "metrics-2023-02-11.zip",
+    "metrics-2026-03-12.zip"
+  ],
+  "missing_months": [
+    "BTCUSDT-15m-2022-01.zip",
+    "BTCUSDT-15m-2023-04.zip",
+    "BTCUSDT-15m-2023-07.zip",
+    "BTCUSDT-15m-2023-08.zip",
+    "BTCUSDT-15m-2023-09.zip",
+    "BTCUSDT-15m-2023-10.zip"
+  ],
+  "numpy": "2.3.5",
+  "pyarrow": "25.0.1",
+  "rights": "unverified",
+  "status": "partial_unreviewed",
+  "timezone": "UTC",
+  "total_files": 568,
+  "unordered_metric_zips": 79
+}
