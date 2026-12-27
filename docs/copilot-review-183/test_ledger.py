@@ -97,6 +97,30 @@ class LedgerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "sleeve budget"):
             verify([row], 7)
 
+    def test_eth_entry_reserve_uses_entry_fee_only(self):
+        entry = 1706746500000
+        qty = 500 / 1.0007
+        fees = qty * 0.0014
+        row = {
+            "entry": entry,
+            "exit": entry + DAY,
+            "symbol": "ETH",
+            "qty": qty,
+            "price_in": 1.0,
+            "price_out": 1.0,
+            "fees": fees,
+            "funding": 0,
+            "net": -fees,
+        }
+        self.assertEqual(verify([row], 7)[0], 1)
+
+        row_over = dict(row)
+        row_over["qty"] = qty + 1e-6
+        row_over["fees"] = row_over["qty"] * 0.0014
+        row_over["net"] = -row_over["fees"]
+        with self.assertRaisesRegex(ValueError, "sleeve budget"):
+            verify([row_over], 7)
+
     def test_sizes_new_entry_from_realized_balance(self):
         losing = exit_slice(START, START + DAY, "ALGO", 40, 10, 0.1)
         next_entry = exit_slice(START + DAY, START + 2 * DAY, "ALGO", 40, 10, 11)

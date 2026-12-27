@@ -93,7 +93,7 @@ def verify(rows, bp):
             raise ValueError("inconsistent entry")
         group["qty_parts"].append(qty)
         group["end"] = max(group["end"], exit_)
-        reserve = qty * price_in + fees
+        reserve = qty * price_in * (1 + bp / 10000)
         group["reserve_parts"].append(reserve)
         total_net.append(net)
         exits_at[exit_].append((key, reserve, net))
