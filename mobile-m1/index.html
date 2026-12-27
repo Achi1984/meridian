@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="meridian.svg"><title>Meridian Achi · M1.6 · Paper</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Meridian">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0b1325">
+<meta name="referrer" content="no-referrer">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--green:#55eac0;--red:#ff7788;--dim:#a1b0c1;--line:#ffffff13;--panel:#131e2a}
+body{margin:0;color:#f5f8ff;background:#060c13;font:14px -apple-system,BlinkMacSystemFont,Inter,Arial,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.2px}
+main{max-width:510px;margin:auto;height:100dvh;padding-top:env(safe-area-inset-top);display:flex;flex-direction:column;background:radial-gradient(ellipse 96% 49% at 92% 10%,#12363b88,transparent 85%),linear-gradient(155deg,#0d1926,#0b121e 64%,#09111b)}
+header,.brand,.pair,.row,.summary,.markets,.periods,nav,button,.return{display:flex;align-items:center}
+.pair,nav{justify-content:space-between}
+button{color:inherit;background:none;border:0;padding:0;min-height:44px;min-width:44px;font:inherit;letter-spacing:inherit;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:active{opacity:.72}button:focus-visible{outline:2px solid var(--green);outline-offset:-2px;border-radius:12px}
+header{padding:5px 12px 5px 20px}
+.brand{font-size:20px;letter-spacing:-.85px;font-weight:700;gap:9px;white-space:nowrap}
+.brand svg{width:32px;height:32px}.brand span,.up{color:var(--green)}.down{color:var(--red)}
+em{margin-left:auto;font:650 10px Inter,sans-serif;letter-spacing:1px;color:#c0ccda;border:1px solid #ffffff24;border-radius:7px;padding:4px 7px}
+#privacy{margin-left:4px;color:#cfdae5}
+article{flex:1;overflow:auto;scrollbar-width:none;padding:0 19px 16px}
+h1,h2,p{margin:0}h2{font-size:18px;letter-spacing:-.6px}
+small,.dim{font-size:12px;color:var(--dim);font-weight:500;letter-spacing:0}
+.hero{padding-top:10px}.hero .dim{font-size:13px}
+h1{font-size:clamp(37px,10.6vw,48px);font-weight:650;letter-spacing:-1.9px;line-height:1.24;margin:2px 0}
+h1 small{font-size:15px;letter-spacing:.3px;margin-left:9px;font-weight:600}
+.return{gap:9px;font-weight:600;color:var(--green);font-size:15px}
+.return b{font-size:13px;background:#48efb519;border-radius:8px;padding:4px 8px;font-weight:600}
+.graph{display:block;width:100%;height:clamp(130px,17dvh,177px);margin:7px 0 3px;cursor:crosshair;touch-action:pan-y}
+.plot{position:relative}.tip{position:absolute;top:3px;background:#1a2939;border:1px solid #ffffff25;border-radius:9px;padding:6px 9px;font-size:12px;pointer-events:none;box-shadow:0 5px 14px #0006}
+.periods{background:#ffffff08;border:1px solid var(--line);border-radius:15px}
+.periods button{flex:1;color:#b9c7d7;font-weight:550;font-size:13px;position:relative;isolation:isolate}
+.periods [aria-pressed=true]{color:#8efbe0}
+.periods [aria-pressed=true]:before{content:'';position:absolute;inset:4px;background:#1c3e42;border:1px solid #4dead222;border-radius:11px;z-index:-1}
+.market{margin:16px 0 9px;border-radius:21px;background:linear-gradient(120deg,#172736,#121e2c);border:1px solid #ffffff0f;padding:0 14px}
+.summary{width:100%;justify-content:start;gap:12px;text-align:left;padding:11px 0}
+.summary strong{font-size:16px;font-weight:620;letter-spacing:-.35px}.summary small{display:block;margin-top:4px}
+.gauge{width:55px;flex-shrink:0;display:block}
+.chev{margin-left:auto;color:var(--dim);font-size:22px;font-weight:400}
+.markets{width:100%;justify-content:space-between;border-top:1px solid var(--line);gap:6px;font-size:12px}
+.markets b{font-weight:600;margin-left:4px}
+.title{margin:13px 0 4px}.title button{min-height:44px;color:var(--dim);font-size:13px}
+.row{width:100%;min-height:54px;gap:11px;text-align:left;justify-content:start}
+.row+.row,.detail+.detail{border-top:1px solid var(--line)}
+.row .name{flex:1;font-weight:600;font-size:14px;letter-spacing:-.35px}
+.row small{display:block;margin-top:3px}.row b{font-size:15px;min-width:68px;text-align:right;font-weight:600}
+.coin{border-radius:50%;width:34px;height:34px;display:grid;place-items:center}
+.spark{width:61px}
+nav{border-top:1px solid var(--line);background:#101a27;padding:8px 10px max(9px,env(safe-area-inset-bottom))}
+nav button{width:20%;flex-direction:column;gap:5px;font-size:11px;font-weight:500;color:var(--dim)}
+nav .active{color:var(--green);position:relative}
+nav .active:before{content:'';position:absolute;top:-9px;width:28px;height:2px;background:var(--green);box-shadow:0 2px 14px #51f8c799}
+dialog,.card{color:inherit;border:1px solid var(--line);border-radius:22px;background:var(--panel);padding:17px}
+.card{margin-top:16px;line-height:1.6}.card p,dialog p{margin:10px 0;color:#c6d3e2;line-height:1.55}
+dialog{background:#142233;width:min(100%,510px);margin:auto auto 0;padding:12px 22px max(28px,env(safe-area-inset-bottom));border-radius:26px 26px 0 0}
+dialog::backdrop{background:#02060caf;backdrop-filter:blur(4px)}
+.detail{padding:13px 0}.detail span{color:#bac8d7}
+@media(max-height:830px){.hero{padding-top:3px}.graph{height:121px}.market{margin:11px 0 0}.row{min-height:49px}.summary{padding:8px 0}.title{margin-top:10px}.gauge{width:49px}}
+@media(max-width:375px){article{padding-inline:15px}.spark{width:44px}.row{gap:8px}.market{padding-inline:10px}.markets{font-size:11px}.brand{font-size:18px}.summary{gap:8px}}
+@media(max-width:350px){.spark{display:none}.markets span{display:grid;gap:2px}.markets b{margin:0}.summary small{font-size:11px}.brand{font-size:16px}}
+@media(prefers-reduced-motion:no-preference){dialog[open]{animation:enter .2s ease-out}@keyframes enter{from{transform:translateY(25px);opacity:0}}}
+em{color:#ecc888;letter-spacing:.5px}
+.data{font-size:12px;color:var(--dim);display:flex;align-items:center;justify-content:space-between}
+.data button{color:var(--green);font-weight:550}
+.hint{font-size:12px;color:var(--dim);line-height:1.55}
+.alert{color:#ffcb84}.card{padding:15px;margin-top:12px}.card h2{font-size:16px}
+.card p{margin:6px 0}.card+section{margin-top:13px}
+.bench{display:grid;grid-template-columns:repeat(3,1fr);margin:14px 0 0;background:#ffffff05;border:1px solid var(--line);border-radius:16px;padding:12px 0}
+.bench div{text-align:center}.bench div+div{border-left:1px solid var(--line)}.bench b{display:block;font-size:16px;margin-top:5px}
+.bench div:first-child small{color:var(--green)}
+.ticker{display:flex;align-items:center;justify-content:space-between;margin:9px 0 0}
+.ticker button{min-height:44px;color:#d7e3ed;font-size:13px;font-weight:600}
+.graph{height:clamp(125px,16dvh,185px);margin:0 0 5px}
+.hero{padding-top:2px}.hero h1{font-size:39px}
+.wrap{display:flex;align-items:center;border-bottom:1px solid var(--line)}.wrap .row{flex:1}
+.star{font-size:24px;color:var(--dim)}.star[aria-pressed=true]{color:#ffcf74}
+.detail{gap:10px;font-size:13px}.detail b{text-align:right}
+.row .name{display:grid;gap:2px}.row b{font-size:14px}.coin{font-weight:700;color:var(--green);background:#55eac019}
+.return{flex-wrap:wrap}.return.down{color:var(--red)}.return.down b{background:#ff778814}
+.note{padding:10px 12px;border-left:2px solid #53edc7;background:#53edc709;font-size:13px;line-height:1.5;color:#dce7ed;border-radius:0 11px 11px 0;margin-top:14px}
+section>button.pair{width:100%;text-align:left}
+dialog{max-height:85dvh;overflow:auto}
+.tabhead{margin:14px 0}
+@media(prefers-reduced-motion:no-preference){.graph,.bench,.note,.hero h1{animation:appear .28s ease-out}@keyframes appear{from{opacity:.35;transform:translateY(4px)}}}
+.hint.alert{margin:7px 0}.row .name{overflow-wrap:anywhere}.detail b{overflow-wrap:anywhere}.data button{flex-shrink:0}
+
+[hidden]{display:none!important}.covered #workspace,.covered dialog{visibility:hidden}
+#gate{padding:22px;justify-content:center;overflow:auto}
+#gate .brand{margin-bottom:26px;font-size:26px}
+#gate h2{margin-bottom:8px}#gate input,#enter,select,#search{background:#122334;color:white;border:1px solid #354658;width:100%;border-radius:13px;font-size:16px;padding:13px;margin:6px 0}
+#enter{background:#66ebc2;color:#071916;font-weight:650}
+#how{padding:14px 0;line-height:1.55}summary{color:var(--green);cursor:pointer}
+#lock{color:var(--dim);font-size:12px}
+#message{color:#ffcb84;min-height:20px}
+#workspace header{padding-right:14px}
+#workspace .brand{font-size:18px}
+#workspace em{font-size:9px}
+#workspace .brand svg{width:26px}
+@media(max-width:370px){#workspace em{display:none}#workspace .brand{margin-right:auto}}
+#onPush,#offPush{color:var(--green)}
+</style>
+<main id="gate"><div class="brand"><svg width="38" height="38" viewBox="0 0 40 40" aria-hidden="true"><g fill="#37e89a"><path d="M4 17V38" stroke="#37e89a" stroke-width="1.8" stroke-linecap="round"/><rect x="1" y="21" width="6" height="13" rx="1.4"/></g><g fill="#ff5368"><path d="M12 8V29" stroke="#ff5368" stroke-width="1.8" stroke-linecap="round"/><rect x="9" y="12" width="6" height="13" rx="1.4"/></g><g fill="#37e89a"><path d="M20 14V34" stroke="#37e89a" stroke-width="1.8" stroke-linecap="round"/><rect x="17" y="18" width="6" height="12" rx="1.4"/></g><g fill="#ff5368"><path d="M28 6V25" stroke="#ff5368" stroke-width="1.8" stroke-linecap="round"/><rect x="25" y="10" width="6" height="11" rx="1.4"/></g><g fill="#37e89a"><path d="M36 1V20" stroke="#37e89a" stroke-width="1.8" stroke-linecap="round"/><rect x="33" y="5" width="6" height="11" rx="1.4"/></g></svg><div>Meridian <span>Achi</span></div></div><form><h2>Meridian öffnen</h2><p class="hint">Persönlicher Lesezugang · M1.6</p>
+<label for="password">Meridian-Passwort</label><input id="password" type="password" required autocomplete="current-password">
+<button id="enter">Entsperren</button><p id="message" role="status"></p></form>
+<p class="hint">Automatische Sperre nach 15 Minuten. Die App speichert dein Passwort nicht.</p>
+<details id="how"><summary>Auf dem iPhone installieren</summary>In Safari über Teilen „Zum Home-Bildschirm“ wählen. „Als Web-App öffnen“ einschalten und „Hinzufügen“ antippen.</details></main>
+<main id="workspace" hidden><header><div class="brand"><svg width="38" height="38" viewBox="0 0 40 40" aria-hidden="true"><g fill="#37e89a"><path d="M4 17V38" stroke="#37e89a" stroke-width="1.8" stroke-linecap="round"/><rect x="1" y="21" width="6" height="13" rx="1.4"/></g><g fill="#ff5368"><path d="M12 8V29" stroke="#ff5368" stroke-width="1.8" stroke-linecap="round"/><rect x="9" y="12" width="6" height="13" rx="1.4"/></g><g fill="#37e89a"><path d="M20 14V34" stroke="#37e89a" stroke-width="1.8" stroke-linecap="round"/><rect x="17" y="18" width="6" height="12" rx="1.4"/></g><g fill="#ff5368"><path d="M28 6V25" stroke="#ff5368" stroke-width="1.8" stroke-linecap="round"/><rect x="25" y="10" width="6" height="11" rx="1.4"/></g><g fill="#37e89a"><path d="M36 1V20" stroke="#37e89a" stroke-width="1.8" stroke-linecap="round"/><rect x="33" y="5" width="6" height="11" rx="1.4"/></g></svg><div>Meridian <span>Achi</span></div></div><em>PAPER</em><button id="privacy" aria-label="Beträge ausblenden"></button><button id="lock">Sperren</button></header>
+<article></article><nav></nav><dialog aria-labelledby="sheetTitle"></dialog></main>
+<script type="module">
+import {appAccess as access} from '../v11/app-access.js'
+import {enablePush,disablePush} from '../v11/push/subscription.js'
+import {sources,parse,epoch} from './catalog.js'
+const $=q=>document.querySelector(q), tabs=['Home','Bots','Märkte','Research','Alerts'];
+const paths=['M3 10 12 3 21 10V21H15V14H9V21H3Z','M5 7H19Q21 7 21 9V18Q21 20 19 20H5Q3 20 3 18V9Q3 7 5 7M12 7V3M8 12V14M16 12V14','M3 20V4M3 20H22M6 15 11 9 15 12 22 5','M9 3H15M10 3V10L4 19Q3 21 6 21H18Q21 21 20 19L14 10V3M8 14H16','M4 17H20L18 14V9A6 6 0 0 0 6 9V14ZM10 21H14'];
+const eye='<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 12Q12 -4 22 12Q12 28 2 12Z"/><circle cx="12" cy="12" r="3"/>'
+const H=3600000, limit=Date.UTC(2027,0,1)
+const valid=t=>Number.isSafeInteger(t)&&t>Date.UTC(2020,0)&&t<limit&&t<=Date.now()+60000
+const time=t=>typeof t==='string'?Date.parse(t):t
+const stamp=t=>new Date(time(t)).toLocaleString('de-AT',{timeZone:'Europe/Vienna',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
+const num=Number.isFinite, fmt=n=>num(n)?n.toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2}):'–'
+const signed=n=>num(n)?(n>0?'+':'')+fmt(n):'–'
+const tone=n=>!num(n)||n===0?'':n>0?'up':'down'
+const detail=(a,b)=>`<div class="detail pair"><span>${a}</span><b>${b}</b></div>`
+const title=(a,b='')=>`<div class="pair tabhead"><h2>${a}</h2><small>${b}</small></div>`
+const card=(a,b)=>`<section class="card"><h2>${a}</h2>${b}</section>`
+const labels=['Tag','7 Tage','Seit Start']
+let hidden=false,period=2,current=0,token='BTC',phase='forward',pending=false,info='',candles=[]
+let favorites=[],temporary=false
+try{let fav=JSON.parse(localStorage.getItem('meridian-m15-stars'));if(Array.isArray(fav))favorites=fav.filter(x=>typeof x==='string')}catch{temporary=true}
+const mask=s=>hidden?'••••':s
+const pct=n=>mask(num(n)?signed(n)+' %':'–')
+const amount=(n,unit='USDT')=>mask(num(n)?signed(n)+' '+unit:'–')
+const check=(condition)=>{if(!condition)throw Error('Daten nicht prüfbar')}
+function validate(key,r){
+ const t=time(r?.asOf??r?.as_of)
+ check(valid(t))
+ if(key==='paper'){
+  check(r.start===1795888800000&&r.instrument==='BTC-USDT-SWAP'&&valid(r.start)&&valid(r.cursor)&&r.cursor<=t&&r.cursor-r.start>=168*H&&r.cursor%H===0)
+  for(const side of ['Short','Long']){
+   const b=r.bots[side],c=b.compound
+   check((b.position===null||typeof b.position==='object')&&num(c.equity)&&num(c.balance)&&num(c.peak)&&c.peak>0&&Array.isArray(b.trades)&&b.trades.length===c.closed)
+   check(b.trades.every(x=>num(x.net.compound)&&valid(x.exitBar)&&x.exitBar>=r.start&&x.exitBar<=r.cursor))
+   check(Math.abs(b.trades.reduce((a,x)=>a+x.net.compound,1000)-c.balance)<.02)
+  }
+ }else if(key==='cub')check(r.account==='demo'&&Array.isArray(r.agents)&&r.agents.every(a=>typeof a.name==='string'&&typeof a.key==='string'))
+ else if(key==='mt')check(r.mode==='paper'&&num(r.returnPct)&&r.curve.every(([d,v])=>valid(Date.parse(d))&&Date.parse(d)<=t&&num(v)&&v>0))
+ else if(key==='v12')check(valid(time(r.research.as_of))&&Array.isArray(r.research.rows)&&r.research.rows.every(x=>x&&typeof x.variant==='string')&&num(r.scanner.fresh)&&num(r.scanner.ranked))
+ else check(Array.isArray(r.alarms)&&Array.isArray(r.notes)&&r.exposure)
+ return r
+}
+function validateBars(m,p){
+ for(const k of ['BTC','ETH']){
+  const a=m.bars[k]
+  check(a.length===(p.cursor-p.start)/H&&a.every(([t,o,h,l,c],i)=>t===p.start+i*H&&[o,h,l,c].every(x=>num(x)&&x>0)&&h>=Math.max(o,c)&&l<=Math.min(o,c)))
+ }
+ return m
+}
+const base='https://raw.githubusercontent.com/Achi1984/meridian/'
+const files={paper:'btc-compound-paper',cub:'cubrik-demo-ledger',mt:'meridian-forward-mt',watch:'watchdog-status',v12:'output/report'}
+async function read(url){
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000)
+ try{
+ const res=await fetch(url,{method:'GET',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal:controller.signal})
+ check(res.ok);return url.endsWith('.md')?await res.text():await res.json()
+ }finally{clearTimeout(timer)}
+}
+async function prices(p){
+ const bars={}
+ await Promise.all(['BTC','ETH'].map(async k=>{
+ const rows=[]
+ for(let a=p.start;a<p.cursor;a+=1000*H){
+ const stop=Math.min(p.cursor,a+1000*H)
+ const data=await read('https://api.binance.com/api/v3/klines?symbol='+k+'USDT&interval=1h&limit=1000&startTime='+a+'&endTime='+(stop-1))
+ rows.push(...data.map(x=>[x[0],...x.slice(1,5).map(Number)]))
+ }
+ bars[k]=rows
+ }))
+ return validateBars({source:'Binance Spot',bars},p)
+}
+let serial=0,last=0,problems=[],filter='',category='',lastCatalog=0
+const reports=new Map(),D={}
+let M=null
+const unlocked=()=>access.isUnlocked()&&Date.now()<limit
+async function refresh(force=false){
+ if(pending)return;
+ if(!unlocked()||document.hidden||(!force&&Date.now()-last<30000))return
+ const id=serial,failed=[],full=force||Date.now()-lastCatalog>=15*60000
+ last=Date.now();pending=true;info='Aktualisiere …';render(false)
+ const active=()=>id===serial&&unlocked()
+ const jobs=Object.entries(files).map(([k,file])=>async()=>{
+ const r=validate(k,await read(base+(k==='v12'?'v12-data/':'paper-dashboard-data/')+file+'.json'))
+ if(!active())return
+ if(D[k])check(time(r.asOf??r.as_of)>=time(D[k].asOf??D[k].as_of))
+ if(k==='paper'){
+ if(D.paper)check(r.cursor>=D.paper.cursor)
+ if(!M||D.paper?.cursor!==r.cursor){
+ M=null
+ jobs.push(async()=>{const v=await prices(r);if(active())M=v})
+ jobs.at(-1).source='Referenzkurse'
+ }
+ }
+ D[k]=r
+ })
+ jobs.forEach((f,i)=>f.source=Object.values(files)[i])
+ for(const [key,url] of Object.entries(sources)){
+ if(!full&&reports.has(key)&&!['v12-winners140','v12-volume176','server','wld-breakout-forward'].includes(key))continue
+ const task=async()=>{
+ const value=parse(key,await read(url))
+ if(!active())return
+ check(value.at>=(reports.get(key)?.at??0))
+ reports.set(key,value)
+ }
+ task.source=key;jobs.push(task)
+ }
+ async function run(){
+ while(active()&&jobs.length){
+ const fn=jobs.shift()
+ try{await fn()}catch{failed.push(fn.source)}
+ if(active()&&D.paper&&current===0&&!document.querySelector('h1'))render(false)
+ }
+ }
+ try{await Promise.all(Array.from({length:5},run))}
+ finally{
+ if(active()){
+ pending=false;problems=failed
+ if(full)lastCatalog=Date.now()
+ info=failed.length?'Teilabruf · '+failed.length+' Quellen fehlen oder sind veraltet. Details unter Alerts.':''
+ render(false)
+ }else if(id===serial)access.lock()
+ }
+}
+function extra(){
+ return [...reports.values()].flatMap(r=>r.rows).map(a=>({
+ ...a,sub:a.group+' · '+stamp(a.at)+(Date.now()-a.at>86400000?' · alt':''),
+ more:detail('Kontowert',mask(num(a.equity)?fmt(a.equity)+' '+a.unit:'–'))+detail('Offen',a.open??'–')+detail('Geschlossen',a.closed??'–')+detail('Stand Wien',stamp(a.at))+'<p>'+mask(esc(a.note))+'</p><small>'+esc(a.key)+'</small>'
+ }))
+}
+function portfolio(){
+ const rows=reports.get('v12-winners140')?.rows.filter(a=>a.group==='V12'&&num(a.net)&&num(a.equity)&&a.equity>a.net)
+ if(!rows?.length)return ''
+ const start=rows.reduce((s,r)=>s+r.equity-r.net,0),net=rows.reduce((s,r)=>s+r.net,0)
+ return card('Papervergleich · '+rows.length+' V12-Konten',detail('Startkapital gesamt',mask(fmt(start)+' USDT'))+detail('Netto inkl. offener Bewertung',amount(net))+detail('Kapitalgewichtet',pct(100*net/start))+'<p class="hint">Rechnerische Summe separater Varianten mit eigenen Startzeiten. Kein gemeinsames Depot. Forward, Demo, Altvergleiche und das virtuelle Portfolio sind ausgeschlossen.</p>')
+}
+function model(){
+ const p=D.paper,b=p.bots.Short,end=p.cursor
+ const midnight=Date.parse(new Date(end+H).toISOString().slice(0,10)+'T00:00:00+01:00')
+ const start=[midnight,end-168*H,p.start][period]
+ const trades=b.trades.filter(x=>x.exitBar>start&&x.exitBar<=end)
+ const net=trades.reduce((a,x)=>a+x.net.compound,0),opening=b.compound.balance-net
+ const bars=k=>M?.bars[k].filter(x=>x[0]>=start&&x[0]<end)||[]
+ const change=k=>{const a=bars(k);return a.length?100*(a.at(-1)[4]/a[0][1]-1):null}
+ return {p,b,end,start,trades,net,perf:opening>0?100*net/opening:null,bars,change}
+}
+function chart(m){
+ const rows=m.bars(token)
+ if(!rows.length)return '<p class="hint">Keine zeitgleichen Referenzkurse verfügbar.</p>'
+ const chunk=Math.ceil(rows.length/30)
+ candles=[]
+ for(let j=0;j<rows.length;j+=chunk){
+ const a=rows.slice(j,j+chunk)
+ candles.push([a.at(-1)[0]+H,a[0][1],Math.max(...a.map(x=>x[2])),Math.min(...a.map(x=>x[3])),a.at(-1)[4]])
+ }
+ const lo=Math.min(...candles.map(x=>x[3])),hi=Math.max(...candles.map(x=>x[2])),dx=285/candles.length
+ const y=x=>112-102*(x-lo)/(hi-lo||1)
+ const grid=[hi,(hi+lo)/2,lo].map(n=>`<path d="M0 ${y(n)}h288" stroke="#ffffff1f" stroke-dasharray="3 4"/><text x="352" y="${y(n)+4}" text-anchor="end">${Math.round(n).toLocaleString('de-DE')}</text>`).join('')
+ const body=candles.map(([t,o,h,l,c],i)=>{
+ const x=(i+.5)*dx,color=c>=o?'#37e89a':'#ff5368'
+ return `<g class="candle" fill="${color}"><path stroke="${color}" stroke-width="1.45" d="M${x} ${y(h)}V${y(l)}"/><rect x="${x-dx*.31}" y="${y(Math.max(o,c))}" width="${dx*.62}" height="${Math.max(1.2,Math.abs(y(o)-y(c)))}" rx="1"/></g>`
+ }).join('')
+ const axis=[0,.5,1].map((q,i)=>`<text x="${285*q}" y="140" text-anchor="${['start','middle','end'][i]}">${new Date(m.start+(m.end-m.start)*q).toLocaleString('de-AT',period?{timeZone:'Europe/Vienna',day:'2-digit',month:'2-digit'}:{timeZone:'Europe/Vienna',hour:'2-digit',minute:'2-digit'})}</text>`).join('')
+ return `<div class="plot"><svg class="graph" role="img" aria-label="${token} in USDT · Kurskerzen" viewBox="0 0 353 146" preserveAspectRatio="none"><g fill="var(--dim)" font-size="12">${grid}${axis}</g>${body}</svg><output class="tip" hidden></output></div>`
+}
+function inspect(e){
+ const r=e.currentTarget.getBoundingClientRect(),x=(e.clientX-r.left)*353/r.width
+ const pt=candles[Math.min(candles.length-1,Math.max(0,Math.floor(x/285*candles.length)))],tip=$('.tip')
+ tip.hidden=false;tip.textContent=stamp(pt[0])+' · '+fmt(pt[4])+' USDT'
+}
+function accounts(){
+ return [...(D.paper?['Short','Long']:[]).map(k=>{
+ const b=D.paper.bots[k],c=b.compound
+ return {id:k,name:'BTC '+k,unit:'USDT',net:c.balance-1000,sub:k==='Long'?'Archiv · seit 28.11.':'Paper · seit 28.11.',more:detail('Kontowert',mask(fmt(c.equity)+' USDT'))+detail('Abgeschlossen',c.closed)+detail('Offene Position',b.position?'Ja':'Nein')+detail('Stand Wien',stamp(D.paper.asOf))}
+ }),...(D.cub?.agents||[]).map(a=>({id:'c-'+a.key,name:a.name.split(' (')[0],unit:'USD',net:a.realizedUsd,sub:'Cubrik · Demo',more:detail('Offenes Ergebnis',amount(a.openUsd,'USD'))+detail('Trades',num(a.trades)?a.trades:'–')+detail('Stand Wien',stamp(D.cub.asOf))+'<p>'+mask(esc(a.status??'Status fehlt'))+'</p>'})),...extra()]
+}
+function list(home){
+ const rows=accounts().filter(x=>!home||(favorites.length?favorites.includes(x.id):['Short','Long'].includes(x.id)))
+ return title(home?(favorites.length?'Favoriten':'Paperbots'):'Konten & Tests','Ergebnis · je Quelle')+(rows.map(a=>`<div class="wrap" data-group="${esc(a.group||'Kern')}" data-name="${esc(a.name.toLowerCase())}"><button class="row" data-bot="${esc(a.id)}"><span class="coin">${esc(a.name[0])}</span><span class="name">${esc(a.name)}<small>${a.sub}</small></span><b class="${tone(a.net)}">${amount(a.net,a.unit)}</b></button><button class="star" data-star="${esc(a.id)}" aria-label="Favorit ${esc(a.name)}" aria-pressed="${favorites.includes(a.id)}">${favorites.includes(a.id)?'★':'☆'}</button></div>`).join('')||'<p class="hint">Unter Bots mit ☆ auswählen.</p>')+(temporary?'<p class="hint">Speicher gesperrt · Favoriten nur für diese Sitzung.</p>':'')
+}
+function risk(m){
+ const c=m.b.compound,dd=100*(1-c.equity/c.peak)
+ return card('Risiko · BTC Short',detail('Abstand zum Höchststand',mask(fmt(dd)+' %'))+detail('Kapital gebunden',m.b.position===null?mask('0 USDT'):'Nicht gemeldet')+detail('Liquidationsabstand',m.b.position===null?'Keine Position':'Nicht gemeldet')+'<p class="hint">Stand '+stamp(m.p.asOf)+' · Wien</p>')
+}
+function research(){
+ const r=D.v12.research
+ const rows=r.rows.filter(x=>x.phase===phase&&num(x.net)).sort((a,b)=>b.net-a.net)
+ return title('Research','V12 · BTC-USDT')+'<div class="periods">'+['forward','holdout','stress'].map((k,i)=>`<button data-phase="${k}" aria-pressed="${phase===k}">${['Forward','Holdout','Stress'][i]}</button>`).join('')+'</div><p class="hint">Stand '+stamp(r.as_of)+' · Wien · Netto in USDT. Getrennte Testphasen, keine Handelsfreigabe.</p>'+rows.map(a=>`<section class="card"><div class="pair"><h2>${esc(a.variant)}</h2><b class="${tone(a.net)}">${amount(a.net)}</b></div>${detail('Trades',num(a.trades)?a.trades:'–')+detail('Max. Drawdown',mask(num(a.drawdown)?fmt(a.drawdown*100)+' %':'–'))+detail('Ohne besten Trade',amount(a.ex_best))}</section>`).join('')+(rows.length?'':'Keine Daten für diese Phase.')
+}
+function sheet(a,b){
+ const dialog=$('dialog')
+ dialog.innerHTML='<div class="pair"><h2 id="sheetTitle">'+esc(a)+'</h2><button aria-label="Schließen">✕</button></div>'+b
+ dialog.querySelector('button').onclick=()=>dialog.close()
+ dialog.showModal()
+}
+function render(reset=true){
+ if(!unlocked())return
+ const old=$('article').scrollTop
+ const data='<div class="data"><span>Auto · 5 Min. · '+(last?stamp(last):'–')+'</span><button id="refresh" '+(pending?'disabled':'')+'>'+(pending?'Lädt …':'↻ Abrufen')+'</button></div>'+(info?'<p class="hint alert">'+esc(info)+'</p>':'')
+ let home=list(true),market=card('Märkte','Kursbezug fehlt.'),riskBlock=''
+ let notice=''
+ if(D.paper){
+ const m=model(),c=m.b.compound
+ riskBlock=risk(m)
+ $('#privacy').innerHTML=eye+(hidden?'<path d="M2 2L22 22"/>':'')+'</svg>'
+ $('#privacy').setAttribute('aria-label',hidden?'Werte anzeigen':'Werte ausblenden')
+ const selector='<div class="periods">'+labels.map((t,i)=>`<button data-period="${i}" aria-pressed="${period===i}">${t}</button>`).join('')+'</div>'
+ const bench='<div class="bench">'+['BTC Short','BTC','ETH'].map((k,i)=>{const v=i?m.change(k):m.perf;return '<div><small>'+k+'</small><b class="'+tone(v)+'">'+pct(v)+'</b></div>'}).join('')+'</div>'
+ const graph=`<div class="ticker"><button id="ticker">${token} / USDT ⇄</button><small>${M?M.source+' · '+Math.ceil(m.bars(token).length/30)+' h¹':'Kurse fehlen'}</small></div>${chart(m)}${selector}`
+ const hero=`<section class="hero"><span class="dim">Paperkapital · BTC Short</span><h1>${mask(fmt(c.equity))}<small>USDT</small></h1><div class="return ${tone(m.net)}">${amount(m.net)}<b>${pct(m.perf)}</b><small>realisiert · ${labels[period]}</small></div></section>`
+ const today=m.b.trades.filter(x=>x.exitBar>Date.parse(new Date(m.end+H).toISOString().slice(0,10)+'T00:00:00+01:00')&&x.exitBar<=m.end)
+ const summary='<div class="note">'+(today.length?'Am Berichtstag '+today.length+' Abschlüsse · '+amount(today.reduce((s,t)=>s+t.net.compound,0)):'Am Berichtstag kein Abschluss.')+' '+(m.b.position===null?'Keine offene Position.':'Positionsstatus prüfen.')+' '+esc(m.b.decision?.reason||'')+'</div>'
+ const issues=m.b.trades.filter(t=>t.unverifiedFundingHours?.length).length
+ notice=issues?'<p class="hint alert">Funding teilweise ungeprüft · '+issues+' von '+m.b.trades.length+' Trades</p>':''
+ market=title('Märkte','Spot gegen USDT')+graph+bench+card('Vergleich',detail('Von',stamp(m.start))+detail('Bis',stamp(m.end))+'<p>¹ Wiener Zeit · Letzte Kerze ggf. verkürzt. BTC Short realisiert nach verbuchten Kosten. BTC und ETH zeigen die reine Kursänderung. Offene Ergebnisse fehlen im Vergleich.</p>'+notice)
+ if(D.v12)market+=card('V12 · Scanner',detail('Frisch beim Scan',D.v12.scanner.fresh+' / '+D.v12.scanner.ranked)+detail('Stand',stamp(D.v12.as_of)))
+ home='<small>BTC Short · '+stamp(m.p.asOf)+' Wien'+(Date.now()-m.p.asOf>H?' · veraltet':'')+'</small>'+hero+graph+bench+summary+notice+list(true)+portfolio()+riskBlock+'<p class="hint">¹ Letzte Kurskerze ggf. verkürzt. Tag = Berichtstag in Wien.</p>'
+ }
+ const w=D.watch
+ const alerts=title('Alerts','Nur Anzeige')+card('Liquidationswarnungen','<p id="pushMessage">Optional für dieses Gerät. Keine allgemeinen Handelssignale.</p><div class="pair"><button id="onPush">Push aktivieren</button><button id="offPush">Deaktivieren</button></div>')+card('Datenqualität',notice+'<p>'+esc(problems.join(', ')||'Keine gemeldeten Abruffehler')+'</p><p>Vordergrund alle 5 Minuten, ergänzende Berichte alle 15 Minuten. Quellen können älter sein.</p>')+(w?card('Wächter · '+stamp(w.asOf),detail('Alarme',w.alarms.length)+[...w.alarms,...w.notes].map(t=>'<p>'+mask(esc(typeof t==='string'?t:JSON.stringify(t)))+'</p>').join('')):'')+riskBlock
+ const mt=D.mt
+ const opts=['Alle','Kern',...new Set(extra().map(a=>a.group))]
+ const bots=title('Bot-Verzeichnis',accounts().length+' Einträge')+'<input id="search" aria-label="Bots suchen" placeholder="Bot suchen …"><select aria-label="Gruppe" id="group">'+opts.map(x=>'<option>'+x+'</option>').join('')+'</select><small id="count"></small>'+list(false)+portfolio()+riskBlock+(mt?card('MT · Vorwärtstest',detail('Seit '+esc(mt.firstAllocation),pct(mt.returnPct))+detail('Stand',stamp(mt.asOf))):'')
+ $('article').innerHTML=data+[home,bots,market,D.v12?research():card('Research','V12-Bericht ausständig'),alerts][current]
+ if(current===1){
+ const input=$('#search'),group=$('#group')
+ input.value=filter;group.value=opts.includes(category)?category:'Alle'
+ function apply(){
+ filter=input.value;category=group.value;let count=0
+ document.querySelectorAll('.wrap').forEach(el=>{
+ el.hidden=!(el.dataset.name.includes(filter.trim().toLowerCase())&&(category==='Alle'||category===el.dataset.group));if(!el.hidden)count++
+ })
+ $('#count').textContent=count+' Treffer · keine gemeinsame Kontosumme'
+ }
+ input.oninput=group.onchange=apply;apply()
+ }
+ $('article').scrollTop=reset?0:old
+ $('nav').innerHTML=tabs.map((t,i)=>`<button class="${i===current?'active':''}" aria-pressed="${i===current}"><svg width="22" height="22" viewBox="0 0 24 24"><path d="${paths[i]}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>${t}</button>`).join('')
+ document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>{current=i;render()})
+ document.querySelectorAll('[data-period]').forEach((b,i)=>b.onclick=()=>{period=i;render(false)})
+ document.querySelectorAll('[data-phase]').forEach(b=>b.onclick=()=>{phase=b.dataset.phase;render(false)})
+ document.querySelectorAll('[data-bot]').forEach(b=>b.onclick=()=>{const a=accounts().find(x=>x.id===b.dataset.bot);sheet(a.name,detail('Realisiert',amount(a.net,a.unit))+a.more)})
+ document.querySelectorAll('[data-star]').forEach(b=>b.onclick=()=>{
+ const id=b.dataset.star;favorites=favorites.includes(id)?favorites.filter(k=>k!==id):[...favorites,id]
+ try{localStorage.setItem('meridian-m15-stars',JSON.stringify(favorites))}catch{temporary=true}
+ render(false)
+ })
+ $('#refresh').onclick=refresh
+ if($('#ticker'))$('#ticker').onclick=()=>{token=token==='BTC'?'ETH':'BTC';render(false)}
+ const plotEl=$('.graph')
+ if(plotEl){plotEl.onpointerdown=inspect;plotEl.onpointermove=e=>{if(e.buttons)inspect(e)};plotEl.onpointerleave=plotEl.onpointercancel=()=>$('.tip').hidden=true}
+}
+$('#privacy').onclick=()=>{hidden=!hidden;render(false)}
+const gate=$('#gate'),form=$('form'),status=$('#message')
+function clear(){
+ serial++;pending=false;last=lastCatalog=0;reports.clear();M=null;problems=[];current=0;filter=category=info=''
+ for(const k of Object.keys(D))delete D[k]
+ $('dialog').close();$('dialog').innerHTML='';$('article').innerHTML='';$('nav').innerHTML=''
+ $('#workspace').hidden=true;gate.hidden=false;form.reset()
+}
+access.registerReader(clear)
+form.onsubmit=async e=>{
+ e.preventDefault()
+ if(Date.now()>=limit){status.textContent='2027 gesperrt.';return}
+ const input=$('#password'),v=input.value;input.value=''
+ status.textContent='Lesezugang wird geprüft …';$('#enter').disabled=true
+ const result=await access.verify(v)
+ $('#enter').disabled=false
+ if(result!=='unlocked'){status.textContent=result==='rejected'?'Passwort nicht akzeptiert.':'Lesezugang derzeit nicht erreichbar.';return}
+ status.textContent='';gate.hidden=true;$('#workspace').hidden=false
+ refresh(true)
+}
+$('#lock').onclick=()=>access.lock()
+window.addEventListener('pagehide',()=>access.lock())
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){document.body.classList.add('covered');return}
+ if(Date.now()>=limit)access.lock()
+ document.body.classList.remove('covered')
+ if(document.visibilityState==="visible")refresh()
+})
+window.addEventListener('pageshow',()=>{document.body.classList.remove('covered');refresh()})
+window.addEventListener('online',()=>refresh(true))
+setInterval(()=>{if(Date.now()>=limit){if(!gate.hidden)access.lock();return}
+ if(!document.hidden&&Date.now()-last>=300000)refresh()
+},10000)
+async function push(on){
+ const msg=$('#pushMessage')
+ if(!unlocked()||!msg)return
+ if(!('Notification' in window&&'serviceWorker' in navigator&&'PushManager' in window)){msg.textContent='Zum Aktivieren die App vom Home-Bildschirm öffnen.';return}
+ msg.textContent='Gerätefreigabe wird geprüft …'
+ try{
+ await (on?enablePush:disablePush)({access,notifications:window.Notification,workers:navigator.serviceWorker,scope:new URL('./',location.href).href})
+ msg.textContent=on?'Push-Anmeldung bestätigt.':'Gerät abgemeldet.'
+ }catch{msg.textContent='Keine Bestätigung. Bitte Berechtigung und Anmeldung prüfen.'}
+}
+document.addEventListener('click',e=>{
+ if(e.target.id==='onPush')push(true)
+ if(e.target.id==='offPush')push(false)
+})
+if(navigator.standalone||matchMedia('(display-mode: standalone)').matches)$('#how').hidden=true
+if(Date.now()>=limit){status.textContent='2027 gesperrt.';$('#enter').disabled=true}
+</script></html>
