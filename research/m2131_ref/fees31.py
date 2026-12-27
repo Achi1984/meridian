@@ -24,7 +24,11 @@ def _notionals(values):
 
 
 def fees(before, after, mult):
-    """Charge each absolute USD change above 1e-8, then apply mult."""
+    """Charge each absolute USD change above 1e-8, then apply mult.
+
+    Float inputs use their decimal string values. The result is a float, or
+    a Fraction when the total exceeds the range of a float.
+    """
     if isinstance(mult, bool) or not isinstance(mult, (Real, Decimal)):
         raise ValueError("mult must be 1 or 2")
     try:

@@ -21,7 +21,7 @@ class FeesTests(unittest.TestCase):
                 after = [0, 0, 0, 0]
                 after[index] = above
                 expected = above * 0.001 if index == 0 else above * 0.0003 + 0.35
-                self.assertAlmostEqual(fees([0, 0, 0, 0], after, 1), expected, places=14)
+                self.assertTrue(math.isclose(fees([0, 0, 0, 0], after, 1), expected, rel_tol=1e-15))
 
     def test_buys_and_sells_and_multiplier(self):
         before = [1000, 500, 300, 100]
