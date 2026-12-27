@@ -6,7 +6,12 @@ const SNAPSHOT_ORIGIN = "http://mobile-m1.test";
 const SNAPSHOT_URL = `${SNAPSHOT_ORIGIN}/index.html`;
 const STORAGE_ERROR = /storage|speicher|securityerror/i;
 
-async function createOfflinePage(browser, html, externalAttempts, {blockStorage = false} = {}) {
+async function createOfflinePage(
+  browser,
+  html,
+  externalAttempts,
+  {blockStorage = false, storageErrors} = {}
+) {
   const context = await browser.newContext({
     viewport: {width: 393, height: 844},
     isMobile: true,
@@ -34,6 +39,16 @@ async function createOfflinePage(browser, html, externalAttempts, {blockStorage 
   });
 
   const page = await context.newPage();
+  if (storageErrors) {
+    page.on("dialog", async dialog => {
+      storageErrors.push(dialog.message);
+      await dialog.dismiss();
+    });
+    page.on("pageerror", error => storageErrors.push(error.message));
+    page.on("console", message => {
+      if (message.type() === "error") storageErrors.push(message.text());
+    });
+  }
   if (blockStorage) {
     await page.addInitScript(() => {
       Object.defineProperty(window, "localStorage", {
@@ -114,19 +129,17 @@ async function checkFavorites(htmlPath) {
     assert.match(maskedAmount, /[•●*]/, "privacy mode must visibly mask the Home balance");
 
     const storageErrors = [];
-    const blocked = await createOfflinePage(browser, html, externalAttempts, {blockStorage: true});
+    const blocked = await createOfflinePage(browser, html, externalAttempts, {
+      blockStorage: true,
+      storageErrors
+    });
     blockedContext = blocked.context;
-    blocked.page.on("dialog", async dialog => {
-      storageErrors.push(dialog.message);
-      await dialog.dismiss();
-    });
-    blocked.page.on("pageerror", error => storageErrors.push(error.message));
-    blocked.page.on("console", message => {
-      if (message.type() === "error") storageErrors.push(message.text());
-    });
-    await openBots(blocked.page);
-    await blocked.page.locator("button[data-star]").first().click();
-    const visibleText = await blocked.page.locator("body").innerText();
+    let visibleText = await blocked.page.locator("body").innerText();
+    if (!STORAGE_ERROR.test([...storageErrors, visibleText].join("\n"))) {
+      await openBots(blocked.page);
+      await blocked.page.locator("button[data-star]").first().click();
+      visibleText = await blocked.page.locator("body").innerText();
+    }
     assert.ok(
       STORAGE_ERROR.test([...storageErrors, visibleText].join("\n")),
       "a blocked localStorage access must surface a storage error"
