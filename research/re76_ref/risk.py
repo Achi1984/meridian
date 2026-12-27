@@ -5,6 +5,16 @@ from numbers import Number
 from statistics import stdev
 
 
+def _volatility(series):
+    largest = max(map(abs, series))
+    if largest == 0:
+        return 0.0, 0
+    _, scale = math.frexp(largest)
+    scaled = [math.ldexp(value, -scale) for value in series]
+    mantissa, exponent = math.frexp(stdev(scaled))
+    return mantissa, exponent + scale
+
+
 def weight(a, b):
     """Return the capped ratio of sample volatilities over the last 252 days."""
     if not isinstance(a, list) or not isinstance(b, list):
@@ -27,11 +37,13 @@ def weight(a, b):
             converted.append(number)
         returns.append(converted[-252:])
 
-    try:
-        numerator = stdev(returns[0])
-        denominator = stdev(returns[1])
-    except OverflowError as exc:
-        raise ValueError("return volatility is not finite") from exc
+    numerator, numerator_exp = _volatility(returns[0])
+    denominator, denominator_exp = _volatility(returns[1])
     if denominator == 0:
         raise ValueError("denominator volatility must be nonzero")
-    return 1.0 if numerator >= denominator else numerator / denominator
+    if numerator == 0:
+        return 0.0
+    if numerator_exp > denominator_exp:
+        return 1.0
+    return min(1.0, math.ldexp(numerator / denominator,
+                               numerator_exp - denominator_exp))

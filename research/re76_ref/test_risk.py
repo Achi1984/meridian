@@ -40,6 +40,20 @@ class RiskWeightTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             weight(self.a, [0.01] * 252)
 
+    def test_finite_values_with_overflowing_standard_deviation(self):
+        extreme = [float.fromhex("0x1.fffffffffffffp+1023"),
+                   -float.fromhex("0x1.fffffffffffffp+1023")] * 126
+        self.assertEqual(weight(extreme, extreme), 1.0)
+        self.assertEqual(weight(extreme, [0.0, 5e-324] * 126), 1.0)
+        self.assertEqual(weight([0.0] * 252, extreme), 0.0)
+        with self.assertRaises(ValueError):
+            weight(extreme, [0.0] * 252)
+
+    def test_subnormal_volatility_does_not_round_to_zero(self):
+        tiny = [0.0] * 251 + [5e-324]
+        self.assertEqual(weight(tiny, tiny), 1.0)
+        self.assertEqual(weight([0.0] * 252, tiny), 0.0)
+
 
 if __name__ == "__main__":
     unittest.main()
