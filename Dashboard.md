@@ -1,12 +1,12 @@
 # MR10 · Sektor-Long mit Social-Signal
 
-Paper · 2026-12-27T09:16:42+00:00 · MR-Daten 52083668065
+Paper · 2026-12-27T10:15:54+00:00 · MR-Daten 52090361996
 
-Start 1.000 USDT · Equity 1030.96 · Netto +30.96
-Kosten inkl. Ausstiegsreserve 0.185 · Funding +0.129 · Netto bei doppelten Kosten +30.773
+Start 1.000 USDT · Equity 1030.30 · Netto +30.30
+Kosten inkl. Ausstiegsreserve 0.184 · Funding +0.129 · Netto bei doppelten Kosten +30.119
 Maximaler Rückgang 1.50 % · Offen 1 · Geschlossen 0
 
 Kein positiver Sektor stärker als BTC
 
 ## Positionen
-- STRK · Long · offen · +30.958 USDT
+- STRK · Long · offen · +30.303 USDT
