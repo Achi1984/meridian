@@ -7,7 +7,10 @@ from statistics import variance
 
 
 def weights(paths):
-    """Return each path's weight using the smallest sample volatility as target."""
+    """Return weights targeting the smallest sample volatility.
+
+    Weights too small for a float may round to zero.
+    """
     if not isinstance(paths, list) or not paths:
         raise ValueError("paths must be a non-empty list")
 

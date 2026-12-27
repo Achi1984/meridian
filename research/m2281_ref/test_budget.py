@@ -25,6 +25,7 @@ class WeightsTest(unittest.TestCase):
         self.assertEqual(weights([[0.0, 5e-324], [0.0, 1e-323]]), [1.0, 0.5])
         self.assertAlmostEqual(weights([[0.0, 1e-200], [0.0, 1.0]])[1] / 1e-200, 1.0)
         self.assertEqual(weights([[-1e308, 1e308], [-5e307, 5e307]]), [0.5, 1.0])
+        self.assertEqual(weights([[0.0, 1e-200], [0.0, 1e200]]), [1.0, 0.0])
 
     def test_invalid_inputs_raise_value_error(self):
         invalid = [
