@@ -1,6 +1,6 @@
 # M19.183 · Vorbereitung der unabhängigen Beobachtung
 
-**Gesperrt.** Stand 27.12.2026. Nur eine technische Probe im Arbeitsspeicher. [Eingefrorene Regeln](../freeze-183/README.md) und [historischer Prüfbericht](../verification-183/README.md) bleiben unverändert. Dieses Paket hat keine Netzwerkschnittstelle, keine Zugangsdaten, keinen Zeitplan und keine Verbindung zu Bots. Eine Freigabe durch eine Umgebungsvariable, einen Parameter oder das Kalenderdatum ist ausgeschlossen.
+**Gesperrt.** Stand 27.12.2026. Technische Probe im Arbeitsspeicher und mit temporären Testdateien. Siehe [Quellen, Rollenprobe und Prüfaufträge](NEXT.md). [Eingefrorene Regeln](../freeze-183/README.md) und [historischer Prüfbericht](../verification-183/README.md) bleiben unverändert. Dieses Paket hat keine Netzwerkschnittstelle, keine Zugangsdaten, keinen Zeitplan und keine Verbindung zu Bots. Eine Freigabe durch eine Umgebungsvariable, einen Parameter oder das Kalenderdatum ist ausgeschlossen.
 
 ## Probelauf
 
@@ -10,6 +10,7 @@ Im Ordner mit Python 3.11 oder neuer und Standardbibliothek ausführen.
 sha256sum -c SHA256SUMS
 python3 -B -m unittest -q
 python3 -B blind.py
+python3 -B custody.py
 ```
 
 Der Probetag 01.01.2000 UTC enthält 408 künstliche Meldungen in drei Rastern. Nur der feste Testwert SYNTHETIC wird akzeptiert. Der Prozess verwirft Korrekturen mit rückläufiger oder identischer Versionszeit, protokolliert gültige Revisionen zusätzlich und ermittelt den zum Stichtag gespeicherten Stand. Eine verspätete Erstmeldung bleibt verspätet. Die Frist von fünf Sekunden dient nur dem Test und ist keine operative Annahme. Der Abschluss verlangt lückenlose Raster, passende Prüfsummen und pünktliche Erstmeldungen. Danach sperrt SQLite Schreiboperationen bis zur Löschung der Testdaten beim Schließen. Die vier Statusfelder geben weder Marktdaten noch Anzahlen, Handelsereignisse oder Erträge aus.
