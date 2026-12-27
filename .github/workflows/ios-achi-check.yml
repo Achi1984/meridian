@@ -5,7 +5,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ios-achi-3053
+  group: ios-achi-3053-v2
   cancel-in-progress: true
 jobs:
   verify:
@@ -20,4 +20,4 @@ jobs:
       - name: Simulator, XCTest and unsigned iPhone build
         run: |
           set -o pipefail
-          bash ios/MeridianAchi/Release/check-mac.sh 2>&1 | grep -E 'error:|warning:|BUILD |TEST |Test Case|Test Suite|Executed |Xcode |Kein iPhone'
+          bash ios/MeridianAchi/Release/check-mac.sh 2>&1 | grep -E 'error:|warning:|BUILD |TEST |Test Case|Test Suite|Executed |Xcode |Kein iPhone|failed|Failed|Error|Simulator|terminated|terminated|exception|denied'

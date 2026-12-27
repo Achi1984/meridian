@@ -22,3 +22,48 @@ final class MeridianTests: XCTestCase {
         XCTAssertThrowsError(try Candle.decode(Data("[]".utf8),from:t,to:t.addingTimeInterval(3600)))
     }
 }
+
+extension MeridianTests {
+    @MainActor func testExpiredSessionClearsDashboardBeforeReload() async {
+        let session = Session()
+        XCTAssertFalse(session.opened)
+        session.opened = true
+        session.last = Date()
+        session.busy = true
+        session.missing = ["mt"]
+        session.reports["mt"] = Report(at: 1767225600000, rows: [], messages: ["Test"], alarmCount: 1)
+        session.market["ETH"] = [Candle(id: Date(), open: 2, high: 3, low: 1, close: 3)]
+        await session.refresh(force: true)
+        XCTAssertFalse(session.opened)
+        XCTAssertFalse(session.busy)
+        XCTAssertNil(session.last)
+        XCTAssertTrue(session.reports.isEmpty && session.market.isEmpty && session.missing.isEmpty)
+    }
+
+    @MainActor func testBlankPasswordStaysLocked() async {
+        let session = Session()
+        await session.login("  ", save: false)
+        XCTAssertFalse(session.opened)
+        XCTAssertFalse(session.busy)
+        XCTAssertFalse(session.error.isEmpty)
+    }
+
+    func testReloadInterval() {
+        let t = Date(timeIntervalSince1970: 1767225600)
+        XCTAssertTrue(RefreshPolicy.fullReload(lastFull: nil, now: t))
+        XCTAssertFalse(RefreshPolicy.fullReload(lastFull: t, now: t.addingTimeInterval(599)))
+        XCTAssertTrue(RefreshPolicy.fullReload(lastFull: t, now: t.addingTimeInterval(600)))
+    }
+
+    func testGreenAndRedCandles() throws {
+        let start = Date(timeIntervalSince1970: 1767225600)
+        let end = start.addingTimeInterval(7200)
+        let raw = Data("[[1767225600000,2,4,1,3],[1767229200000,3,4,1,2]]".utf8)
+        let candles = try Candle.decode(raw, from: start, to: end)
+        XCTAssertEqual(candles.count, 2)
+        XCTAssertGreaterThan(candles[0].close, candles[0].open)
+        XCTAssertLessThan(candles[1].close, candles[1].open)
+        let wrongHigh = Data("[[1767225600000,2,1,1,3],[1767229200000,3,4,1,2]]".utf8)
+        XCTAssertThrowsError(try Candle.decode(wrongHigh, from: start, to: end))
+    }
+}
