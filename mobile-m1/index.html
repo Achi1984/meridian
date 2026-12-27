@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="meridian.svg"><title>Meridian Achi · M1.5 · Paper</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--green:#55eac0;--red:#ff7788;--dim:#a1b0c1;--line:#ffffff13;--panel:#131e2a}
+body{margin:0;color:#f5f8ff;background:#060c13;font:14px -apple-system,BlinkMacSystemFont,Inter,Arial,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.2px}
+main{max-width:510px;margin:auto;height:100dvh;padding-top:env(safe-area-inset-top);display:flex;flex-direction:column;background:radial-gradient(ellipse 96% 49% at 92% 10%,#12363b88,transparent 85%),linear-gradient(155deg,#0d1926,#0b121e 64%,#09111b)}
+header,.brand,.pair,.row,.summary,.markets,.periods,nav,button,.return{display:flex;align-items:center}
+.pair,nav{justify-content:space-between}
+button{color:inherit;background:none;border:0;padding:0;min-height:44px;min-width:44px;font:inherit;letter-spacing:inherit;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:active{opacity:.72}button:focus-visible{outline:2px solid var(--green);outline-offset:-2px;border-radius:12px}
+header{padding:5px 12px 5px 20px}
+.brand{font-size:20px;letter-spacing:-.85px;font-weight:700;gap:9px;white-space:nowrap}
+.brand svg{width:32px;height:32px}.brand span,.up{color:var(--green)}.down{color:var(--red)}
+em{margin-left:auto;font:650 10px Inter,sans-serif;letter-spacing:1px;color:#c0ccda;border:1px solid #ffffff24;border-radius:7px;padding:4px 7px}
+#privacy{margin-left:4px;color:#cfdae5}
+article{flex:1;overflow:auto;scrollbar-width:none;padding:0 19px 16px}
+h1,h2,p{margin:0}h2{font-size:18px;letter-spacing:-.6px}
+small,.dim{font-size:12px;color:var(--dim);font-weight:500;letter-spacing:0}
+.hero{padding-top:10px}.hero .dim{font-size:13px}
+h1{font-size:clamp(37px,10.6vw,48px);font-weight:650;letter-spacing:-1.9px;line-height:1.24;margin:2px 0}
+h1 small{font-size:15px;letter-spacing:.3px;margin-left:9px;font-weight:600}
+.return{gap:9px;font-weight:600;color:var(--green);font-size:15px}
+.return b{font-size:13px;background:#48efb519;border-radius:8px;padding:4px 8px;font-weight:600}
+.graph{display:block;width:100%;height:clamp(130px,17dvh,177px);margin:7px 0 3px;cursor:crosshair;touch-action:pan-y}
+.plot{position:relative}.tip{position:absolute;top:3px;background:#1a2939;border:1px solid #ffffff25;border-radius:9px;padding:6px 9px;font-size:12px;pointer-events:none;box-shadow:0 5px 14px #0006}
+.periods{background:#ffffff08;border:1px solid var(--line);border-radius:15px}
+.periods button{flex:1;color:#b9c7d7;font-weight:550;font-size:13px;position:relative;isolation:isolate}
+.periods [aria-pressed=true]{color:#8efbe0}
+.periods [aria-pressed=true]:before{content:'';position:absolute;inset:4px;background:#1c3e42;border:1px solid #4dead222;border-radius:11px;z-index:-1}
+.market{margin:16px 0 9px;border-radius:21px;background:linear-gradient(120deg,#172736,#121e2c);border:1px solid #ffffff0f;padding:0 14px}
+.summary{width:100%;justify-content:start;gap:12px;text-align:left;padding:11px 0}
+.summary strong{font-size:16px;font-weight:620;letter-spacing:-.35px}.summary small{display:block;margin-top:4px}
+.gauge{width:55px;flex-shrink:0;display:block}
+.chev{margin-left:auto;color:var(--dim);font-size:22px;font-weight:400}
+.markets{width:100%;justify-content:space-between;border-top:1px solid var(--line);gap:6px;font-size:12px}
+.markets b{font-weight:600;margin-left:4px}
+.title{margin:13px 0 4px}.title button{min-height:44px;color:var(--dim);font-size:13px}
+.row{width:100%;min-height:54px;gap:11px;text-align:left;justify-content:start}
+.row+.row,.detail+.detail{border-top:1px solid var(--line)}
+.row .name{flex:1;font-weight:600;font-size:14px;letter-spacing:-.35px}
+.row small{display:block;margin-top:3px}.row b{font-size:15px;min-width:68px;text-align:right;font-weight:600}
+.coin{border-radius:50%;width:34px;height:34px;display:grid;place-items:center}
+.spark{width:61px}
+nav{border-top:1px solid var(--line);background:#101a27;padding:8px 10px max(9px,env(safe-area-inset-bottom))}
+nav button{width:20%;flex-direction:column;gap:5px;font-size:11px;font-weight:500;color:var(--dim)}
+nav .active{color:var(--green);position:relative}
+nav .active:before{content:'';position:absolute;top:-9px;width:28px;height:2px;background:var(--green);box-shadow:0 2px 14px #51f8c799}
+dialog,.card{color:inherit;border:1px solid var(--line);border-radius:22px;background:var(--panel);padding:17px}
+.card{margin-top:16px;line-height:1.6}.card p,dialog p{margin:10px 0;color:#c6d3e2;line-height:1.55}
+dialog{background:#142233;width:min(100%,510px);margin:auto auto 0;padding:12px 22px max(28px,env(safe-area-inset-bottom));border-radius:26px 26px 0 0}
+dialog::backdrop{background:#02060caf;backdrop-filter:blur(4px)}
+.detail{padding:13px 0}.detail span{color:#bac8d7}
+@media(max-height:830px){.hero{padding-top:3px}.graph{height:121px}.market{margin:11px 0 0}.row{min-height:49px}.summary{padding:8px 0}.title{margin-top:10px}.gauge{width:49px}}
+@media(max-width:375px){article{padding-inline:15px}.spark{width:44px}.row{gap:8px}.market{padding-inline:10px}.markets{font-size:11px}.brand{font-size:18px}.summary{gap:8px}}
+@media(max-width:350px){.spark{display:none}.markets span{display:grid;gap:2px}.markets b{margin:0}.summary small{font-size:11px}.brand{font-size:16px}}
+@media(prefers-reduced-motion:no-preference){dialog[open]{animation:enter .2s ease-out}@keyframes enter{from{transform:translateY(25px);opacity:0}}}
+em{color:#ecc888;letter-spacing:.5px}
+.data{font-size:12px;color:var(--dim);display:flex;align-items:center;justify-content:space-between}
+.data button{color:var(--green);font-weight:550}
+.hint{font-size:12px;color:var(--dim);line-height:1.55}
+.alert{color:#ffcb84}.card{padding:15px;margin-top:12px}.card h2{font-size:16px}
+.card p{margin:6px 0}.card+section{margin-top:13px}
+.bench{display:grid;grid-template-columns:repeat(3,1fr);margin:14px 0 0;background:#ffffff05;border:1px solid var(--line);border-radius:16px;padding:12px 0}
+.bench div{text-align:center}.bench div+div{border-left:1px solid var(--line)}.bench b{display:block;font-size:16px;margin-top:5px}
+.bench div:first-child small{color:var(--green)}
+.ticker{display:flex;align-items:center;justify-content:space-between;margin:9px 0 0}
+.ticker button{min-height:44px;color:#d7e3ed;font-size:13px;font-weight:600}
+.graph{height:clamp(125px,16dvh,185px);margin:0 0 5px}
+.hero{padding-top:2px}.hero h1{font-size:39px}
+.wrap{display:flex;align-items:center;border-bottom:1px solid var(--line)}.wrap .row{flex:1}
+.star{font-size:24px;color:var(--dim)}.star[aria-pressed=true]{color:#ffcf74}
+.detail{gap:10px;font-size:13px}.detail b{text-align:right}
+.row .name{display:grid;gap:2px}.row b{font-size:14px}.coin{font-weight:700;color:var(--green);background:#55eac019}
+.return{flex-wrap:wrap}.return.down{color:var(--red)}.return.down b{background:#ff778814}
+.note{padding:10px 12px;border-left:2px solid #53edc7;background:#53edc709;font-size:13px;line-height:1.5;color:#dce7ed;border-radius:0 11px 11px 0;margin-top:14px}
+section>button.pair{width:100%;text-align:left}
+dialog{max-height:85dvh;overflow:auto}
+.tabhead{margin:14px 0}
+@media(prefers-reduced-motion:no-preference){.graph,.bench,.note,.hero h1{animation:appear .28s ease-out}@keyframes appear{from{opacity:.35;transform:translateY(4px)}}}
+.hint.alert{margin:7px 0}.row .name{overflow-wrap:anywhere}.detail b{overflow-wrap:anywhere}.data button{flex-shrink:0}
+</style>
+<main class="C"><header><div class="brand"><svg width="38" height="38" viewBox="0 0 40 40" aria-hidden="true"><g fill="#37e89a"><path d="M4 17V38" stroke="#37e89a" stroke-width="1.8" stroke-linecap="round"/><rect x="1" y="21" width="6" height="13" rx="1.4"/></g><g fill="#ff5368"><path d="M12 8V29" stroke="#ff5368" stroke-width="1.8" stroke-linecap="round"/><rect x="9" y="12" width="6" height="13" rx="1.4"/></g><g fill="#37e89a"><path d="M20 14V34" stroke="#37e89a" stroke-width="1.8" stroke-linecap="round"/><rect x="17" y="18" width="6" height="12" rx="1.4"/></g><g fill="#ff5368"><path d="M28 6V25" stroke="#ff5368" stroke-width="1.8" stroke-linecap="round"/><rect x="25" y="10" width="6" height="11" rx="1.4"/></g><g fill="#37e89a"><path d="M36 1V20" stroke="#37e89a" stroke-width="1.8" stroke-linecap="round"/><rect x="33" y="5" width="6" height="11" rx="1.4"/></g></svg><div>Meridian <span>Achi</span></div></div><em>PAPER</em><button id="privacy" aria-label="Beträge ausblenden"></button></header>
+<article></article><nav></nav><dialog aria-labelledby="sheetTitle"></dialog></main>
+<script>
+const $=q=>document.querySelector(q), tabs=['Home','Bots','Märkte','Research','Alerts'];
+const paths=['M3 10 12 3 21 10V21H15V14H9V21H3Z','M5 7H19Q21 7 21 9V18Q21 20 19 20H5Q3 20 3 18V9Q3 7 5 7M12 7V3M8 12V14M16 12V14','M3 20V4M3 20H22M6 15 11 9 15 12 22 5','M9 3H15M10 3V10L4 19Q3 21 6 21H18Q21 21 20 19L14 10V3M8 14H16','M4 17H20L18 14V9A6 6 0 0 0 6 9V14ZM10 21H14'];
+const D={"paper":{"instrument":"BTC-USDT-SWAP","version":1,"start":1795888800000,"cursor":1798405200000,"phase":"running","bots":{"Long":{"position":null,"compound":{"balance":997.3273207363313,"equity":997.3273207363313,"peak":1001.2529142667153,"drawdown":0.003920681252906899,"closed":1},"fixed":{"balance":997.3273207363313,"equity":997.3273207363313,"peak":1001.2529142667153,"drawdown":0.003920681252906899,"closed":1},"trades":[{"entryBar":1795996800000,"exitBar":1796029200000,"entry":59991.29199,"exit":59337.37980772727,"unverifiedFundingHours":[1796000400000,1796029200000],"fees":{"compound":0.22241890799224462,"fixed":0.22241890799224462},"funding":{"compound":-0.012582447881290367,"fixed":-0.012582447881290367},"net":{"compound":-2.67267926366862,"fixed":-2.67267926366862},"entryObservedAt":1796002294443,"exitObservedAt":1796033342267}],"decision":{"closeMs":1798405200000,"reason":"Archiviert – keine neuen Einstiege"}},"Short":{"position":null,"compound":{"balance":1047.710982713164,"equity":1047.710982713164,"peak":1068.896320738514,"drawdown":0.0198198250048357,"closed":12},"fixed":{"balance":1047.5740456514152,"equity":1047.5740456514152,"peak":1067.6807073624582,"drawdown":0.01883209237779848,"closed":12},"trades":[{"entryBar":1795896000000,"exitBar":1795928400000,"entry":59301.204300000005,"exit":59504.846099999995,"unverifiedFundingHours":[1795914000000,1795917600000,1795921200000,1795924800000,1795928400000],"fees":{"compound":1.0017170123474206,"fixed":1.0017170123474206},"funding":{"compound":0.05329607892018298,"fixed":0.05329607892018298},"net":{"compound":-4.3824456282678845,"fixed":-4.3824456282678845},"entryKnownBy":1795902205262,"exitObservedAt":1795936453254},{"entryBar":1796220000000,"exitBar":1796227200000,"entry":59804.65322,"exit":60152.040199999996,"unverifiedFundingHours":[],"fees":{"compound":0.7329476878770003,"fixed":0.7361739300986057},"funding":{"compound":0.048491093895004896,"fixed":0.048704538888533745},"net":{"compound":-4.929596677963656,"fixed":-4.951295461111466},"entryObservedAt":1796224147077,"exitObservedAt":1796231339642},{"entryBar":1796256000000,"exitBar":1796259600000,"entry":58886.628710000005,"exit":59432.22432,"unverifiedFundingHours":[],"fees":{"compound":0.4845642276104183,"fixed":0.4891189237208856},"funding":{"compound":0,"fixed":0},"net":{"compound":-4.953439788468843,"fixed":-5},"entryObservedAt":1796260138255,"exitObservedAt":1796263743988},{"entryBar":1796274000000,"exitBar":1796306400000,"entry":58649.99972,"exit":53475.59241181818,"unverifiedFundingHours":[],"fees":{"compound":0.32126653771443253,"fixed":0.3259158849353563},"funding":{"compound":0.0027834397727786258,"fixed":0.00282372152158522},"net":{"compound":29.333336598484216,"fixed":29.75784662671445},"entryObservedAt":1796278160594,"exitObservedAt":1796310549379},{"entryBar":1796349600000,"exitBar":1796428800000,"entry":52505.84352,"exit":45725.60447636364,"unverifiedFundingHours":[],"fees":{"compound":0.21245871170047376,"fixed":0.2093049353871365},"funding":{"compound":0.02205830135668556,"fixed":0.0217308638617748},"net":{"compound":29.138717333814068,"fixed":28.706176837861282},"entryObservedAt":1796353740927,"exitObservedAt":1796432935790},{"entryBar":1796464800000,"exitBar":1796526000000,"entry":44320.29992,"exit":44462.621149545455,"unverifiedFundingHours":[],"fees":{"compound":0.20090967601033566,"fixed":0.1924041482106114},"funding":{"compound":0.008478486341710377,"fixed":0.008119548919128052},"net":{"compound":-0.8365575998589928,"fixed":-0.8011418644749726},"entryObservedAt":1796468946325,"exitObservedAt":1796530153453},{"entryBar":1796911200000,"exitBar":1797033600000,"entry":48107.36346000001,"exit":47105.88661863636,"unverifiedFundingHours":[],"fees":{"compound":0.3286281433854624,"fixed":0.31496797770784146},"funding":{"compound":-0.015178467812438718,"fixed":-0.014547540762447292},"net":{"compound":6.569379836046765,"fixed":6.296308832342854},"entryObservedAt":1796915340388,"exitObservedAt":1797037752141},{"entryBar":1797213600000,"exitBar":1797328800000,"entry":47122.8589,"exit":45167.30067181818,"unverifiedFundingHours":[],"fees":{"compound":0.25795461164202177,"fixed":0.24568523964145464},"funding":{"compound":0.021271733892069416,"fixed":0.02025996358659776},"net":{"compound":10.695040843053746,"fixed":10.186341138755424},"entryObservedAt":1797217736163,"exitObservedAt":1797332943273},{"entryBar":1797429600000,"exitBar":1797454800000,"entry":43766.96597,"exit":44112.66164772728,"unverifiedFundingHours":[],"fees":{"compound":0.32729359447561307,"fixed":0.3085828478699873},"funding":{"compound":0.0201511513247785,"fixed":0.018999148680627624},"net":{"compound":-2.8821187835198647,"fixed":-2.7173535844570624},"entryObservedAt":1797433760662,"exitObservedAt":1797458954107},{"entryBar":1797760800000,"exitBar":1797771600000,"entry":46434.965330000006,"exit":46662.79464,"unverifiedFundingHours":[],"fees":{"compound":0.8972503539774528,"fixed":0.8482612992589874},"funding":{"compound":0,"fixed":0},"net":{"compound":-5.2887615806665975,"fixed":-5},"entryObservedAt":1797764955307,"exitObservedAt":1797775757407},{"entryBar":1797778800000,"exitBar":1797789600000,"entry":46142.75302,"exit":46907.64989272727,"unverifiedFundingHours":[],"fees":{"compound":0.17409345797595685,"fixed":0.16541518917484496},"funding":{"compound":0.007618024769864768,"fixed":0.007238278928435476},"net":{"compound":-3.0286563029220783,"fixed":-2.8776828326463066},"entryObservedAt":1797782965644,"exitObservedAt":1797793745143},{"entryBar":1797843600000,"exitBar":1797904800000,"entry":45261.01762,"exit":45502.969524090906,"unverifiedFundingHours":[],"fees":{"compound":0.2714991919237862,"fixed":0.25870989460765803},"funding":{"compound":-0.00493153239422395,"fixed":-0.004699226605146124},"net":{"compound":-1.7239155365666838,"fixed":-1.6427084133011642},"entryObservedAt":1797847752377,"exitObservedAt":1797908953593}],"decision":{"closeMs":1798405200000,"reason":"4h-Trend fehlt"}}},"asOf":1798405961990},"v12":{"as_of":"2026-12-27T20:21:20.358693+00:00","research":{"as_of":"2026-12-27T01:21:12.210219+00:00","rows":[{"variant":"LS01","phase":"holdout","net":-35.0040325033458,"trades":34,"ex_best":-42.95489788219538,"drawdown":0.05509801593774444},{"variant":"LS02","phase":"holdout","net":-100.1167790474608,"trades":50,"ex_best":-107.51675507228299,"drawdown":0.10062292108247606},{"variant":"LS03","phase":"holdout","net":-17.269470999424925,"trades":16,"ex_best":-24.939765814826046,"drawdown":0.02488781090048875},{"variant":"LS04","phase":"holdout","net":-81.63307974287625,"trades":50,"ex_best":-88.75327150910243,"drawdown":0.09805329762068637},{"variant":"LS05","phase":"holdout","net":-90.6635099343224,"trades":56,"ex_best":-101.78566183564158,"drawdown":0.09941435869188431},{"variant":"LS06","phase":"holdout","net":null,"trades":0,"ex_best":null,"drawdown":null},{"variant":"LS01","phase":"stress","net":-58.670159446211755,"trades":34,"ex_best":-65.19828713708148,"drawdown":0.07004592239082119},{"variant":"LS02","phase":"stress","net":-102.0887363645727,"trades":36,"ex_best":-107.94301886307824,"drawdown":0.10208873636457272},{"variant":"LS03","phase":"stress","net":-29.876290780954605,"trades":16,"ex_best":-35.98603029088042,"drawdown":0.03164788914668448},{"variant":"LS04","phase":"stress","net":-101.52727776422932,"trades":39,"ex_best":-106.59101029256749,"drawdown":0.10152727776422932},{"variant":"LS05","phase":"stress","net":-102.01930793396491,"trades":41,"ex_best":-107.83602746827216,"drawdown":0.10201930793396496},{"variant":"LS06","phase":"stress","net":null,"trades":0,"ex_best":null,"drawdown":null},{"variant":"LS01","phase":"forward","net":3.7041267688687185,"trades":9,"ex_best":-3.8085773792415694,"drawdown":0.019947462749222766},{"variant":"LS02","phase":"forward","net":-6.545011216702733,"trades":19,"ex_best":-14.286073697273878,"drawdown":0.026605140100516733},{"variant":"LS03","phase":"forward","net":2.510170891610528,"trades":2,"ex_best":-3.3635073227466137,"drawdown":0.00334386652677654},{"variant":"LS04","phase":"forward","net":-7.0863507425887065,"trades":14,"ex_best":-14.784510850573497,"drawdown":0.02429065864272073},{"variant":"LS05","phase":"forward","net":-5.805361762807138,"trades":17,"ex_best":-17.699607202864286,"drawdown":0.026605140100516733},{"variant":"LS07","phase":"forward","net":14.607608736665838,"trades":7,"ex_best":6.706142159698288,"drawdown":0.00971132560217891},{"variant":"LS08","phase":"forward","net":7.541426253546774,"trades":1,"ex_best":0,"drawdown":0.002226138437323111},{"variant":"LS09","phase":"forward","net":-2.034247519682822,"trades":3,"ex_best":-9.974999999980128,"drawdown":0.01026922068393965},{"variant":"LS10","phase":"forward","net":17.315123835595273,"trades":7,"ex_best":8.770265267007744,"drawdown":0.008538246116990611}]},"scanner":{"fresh":949,"ranked":1000}},"watch":{"asOf":"2026-12-27T04:09:46Z","ok":true,"alarms":[],"notes":["D2: ETH-Long fehlt – MT-ETH-Position blockiert das Positionslimit, OKX hält ETH long","Ledger: MT-SPY-Schließung vom 22.12. (−14,60 USD) fehlt in realizedUsd"],"positions":[{"symbol":"BTC/USDC","side":"short","agent":"MT","stop":null},{"symbol":"ETH/USDC","side":"short","agent":"MT","stop":null},{"symbol":"XAUT/USDT","side":"short","agent":"MT","stop":null},{"symbol":"XAG/USDT","side":"short","agent":"MT","stop":null},{"symbol":"CL/USDT","side":"long","agent":"MT","stop":null},{"symbol":"QQQ/USDT","side":"short","agent":"MT","stop":null},{"symbol":"SOL/USDC","side":"short","agent":"MT","stop":null},{"symbol":"SPY/USDT","side":"long","agent":"MT","stop":null},{"symbol":"XRP/USDT","side":"long","agent":"D2","stop":0.74344}],"exposure":{"cryptoNetUsd":4453,"cryptoNetPctEquity":4.37,"byAgent":{"D2":6557,"MT":-2104}}},"mt":{"asOf":"2026-12-27T03:46:27+00:00","id":"MERIDIAN-MT-FORWARD","mode":"paper","orders":0,"firstAllocation":"2026-12-16","returnPct":-1.71,"costsPct":0.047,"sharpe":null,"days":11,"weights":{"BTC":-0.0336,"ETH":-0.0321,"SOL":-0.0311,"XAU":-0.0831,"XAG":-0.0464,"CL":0.0169,"SPY":0.0328,"QQQ":-0.0217,"EWY":-0.0118},"curve":[["2026-12-16",0.999617],["2026-12-17",0.989555],["2026-12-18",0.987317],["2026-12-19",0.98383],["2026-12-20",0.985223],["2026-12-21",0.989688],["2026-12-22",0.987512],["2026-12-23",0.987604],["2026-12-24",0.982641],["2026-12-25",0.981577],["2026-12-27",0.982926]]},"cub":{"id":"MERIDIAN-AURUM-CUBRIK-DEMO","account":"demo","asOf":1798344586396,"source":"cubrik Demo-Konto, Zuordnung über Agent-Runs und Trade-History (Claude-Check)","agents":[{"key":"aurum","name":"Aurum 0,6 % (Spot)","trades":1,"realizedUsd":1547.81,"openUsd":0,"status":"aktiv seit 17.12. 21:00 (ersetzt Full Risk)"},{"key":"m5","name":"Aurum M5 (Spot)","trades":0,"realizedUsd":0,"openUsd":0,"status":"pausiert 15.12. (Duplikat, Credits sparen)"},{"key":"v3","name":"V3 1h + Tagestrend (Spot)","trades":0,"realizedUsd":0,"openUsd":0,"status":"pausiert 15.12. (Robustheitstest nicht bestanden)"},{"key":"full","name":"Full Risk 10 % (Perp)","trades":1,"realizedUsd":1853.71,"openUsd":0,"status":"pausiert 17.12. 21:00 · nach Einstand-Stop, ersetzt durch Aurum"},{"key":"d2-donchian","name":"D2 Donchian 20/10 L+S (6 Perps)","trades":3,"realizedUsd":-1162.85,"openUsd":-96.95,"status":"SOL, DOGE, XRP Short offen"},{"key":"d3-donchian-40-15","name":"D3-TP Donchian 40/15 gestaffelt (BNB, ADA, LINK)","trades":0,"realizedUsd":0,"openUsd":0,"status":"Pausiert seit 17.12. (Backtest auf BNB/ADA/LINK nicht bestanden)"},{"key":"mt-multi-asset","name":"MT Multi-Asset-Trend (9 Perps, wöchentlich)","trades":0,"realizedUsd":-31.98,"openUsd":-80.3,"status":"Aktiv seit 17.12. · 2x Hebel · 7 von 9 Zielen (SOL folgt 22.12., EWY unter Schwelle)"}],"updatedAt":"2026-12-17T20:00:40Z"}}
+let M=null
+const eye='<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 12Q12 -4 22 12Q12 28 2 12Z"/><circle cx="12" cy="12" r="3"/>'
+const H=3600000, limit=Date.UTC(2027,0,1)
+const valid=t=>Number.isSafeInteger(t)&&t>Date.UTC(2020,0)&&t<limit&&t<=Date.now()+60000
+const time=t=>typeof t==='string'?Date.parse(t):t
+const stamp=t=>new Date(time(t)).toLocaleString('de-AT',{timeZone:'Europe/Vienna',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
+const num=Number.isFinite, fmt=n=>num(n)?n.toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2}):'–'
+const signed=n=>num(n)?(n>0?'+':'')+fmt(n):'–'
+const tone=n=>!num(n)||n===0?'':n>0?'up':'down'
+const detail=(a,b)=>`<div class="detail pair"><span>${a}</span><b>${b}</b></div>`
+const title=(a,b='')=>`<div class="pair tabhead"><h2>${a}</h2><small>${b}</small></div>`
+const card=(a,b)=>`<section class="card"><h2>${a}</h2>${b}</section>`
+const labels=['Tag','7 Tage','Seit Start']
+let hidden=false,period=2,current=0,token='BTC',phase='forward',pending=false,info='',candles=[]
+let favorites=[],temporary=false
+try{let fav=JSON.parse(localStorage.getItem('meridian-m15-stars'));if(Array.isArray(fav))favorites=fav.filter(x=>typeof x==='string')}catch{temporary=true}
+const mask=s=>hidden?'••••':s
+const pct=n=>mask(num(n)?signed(n)+' %':'–')
+const amount=(n,unit='USDT')=>mask(num(n)?signed(n)+' '+unit:'–')
+const check=(condition)=>{if(!condition)throw Error('Daten nicht prüfbar')}
+function validate(key,r){
+ const t=time(r?.asOf??r?.as_of)
+ check(valid(t))
+ if(key==='paper'){
+  check(r.start===1795888800000&&r.instrument==='BTC-USDT-SWAP'&&valid(r.start)&&valid(r.cursor)&&r.cursor<=t&&r.cursor-r.start>=168*H&&r.cursor%H===0)
+  for(const side of ['Short','Long']){
+   const b=r.bots[side],c=b.compound
+   check((b.position===null||typeof b.position==='object')&&num(c.equity)&&num(c.balance)&&num(c.peak)&&c.peak>0&&Array.isArray(b.trades)&&b.trades.length===c.closed)
+   check(b.trades.every(x=>num(x.net.compound)&&valid(x.exitBar)&&x.exitBar>=r.start&&x.exitBar<=r.cursor))
+   check(Math.abs(b.trades.reduce((a,x)=>a+x.net.compound,1000)-c.balance)<.02)
+  }
+ }else if(key==='cub')check(r.account==='demo'&&Array.isArray(r.agents)&&r.agents.every(a=>typeof a.name==='string'&&typeof a.key==='string'))
+ else if(key==='mt')check(r.mode==='paper'&&num(r.returnPct)&&r.curve.every(([d,v])=>valid(Date.parse(d))&&Date.parse(d)<=t&&num(v)&&v>0))
+ else if(key==='v12')check(valid(time(r.research.as_of))&&Array.isArray(r.research.rows)&&r.research.rows.every(x=>x&&typeof x.variant==='string')&&num(r.scanner.fresh)&&num(r.scanner.ranked))
+ else check(Array.isArray(r.alarms)&&Array.isArray(r.notes)&&r.exposure)
+ return r
+}
+function validateBars(m,p){
+ for(const k of ['BTC','ETH']){
+  const a=m.bars[k]
+  check(a.length===(p.cursor-p.start)/H&&a.every(([t,o,h,l,c],i)=>t===p.start+i*H&&[o,h,l,c].every(x=>num(x)&&x>0)&&h>=Math.max(o,c)&&l<=Math.min(o,c)))
+ }
+ return m
+}
+const base='https://raw.githubusercontent.com/Achi1984/meridian/'
+const files={paper:'btc-compound-paper',cub:'cubrik-demo-ledger',mt:'meridian-forward-mt',watch:'watchdog-status',v12:'output/report'}
+async function read(url){
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000)
+ try{
+ const res=await fetch(url,{method:'GET',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal:controller.signal})
+ check(res.ok);return await res.json()
+ }finally{clearTimeout(timer)}
+}
+async function prices(p){
+ const bars={}
+ await Promise.all(['BTC','ETH'].map(async k=>{
+ const rows=[]
+ for(let a=p.start;a<p.cursor;a+=1000*H){
+ const stop=Math.min(p.cursor,a+1000*H)
+ const data=await read('https://api.binance.com/api/v3/klines?symbol='+k+'USDT&interval=1h&limit=1000&startTime='+a+'&endTime='+(stop-1))
+ rows.push(...data.map(x=>[x[0],...x.slice(1,5).map(Number)]))
+ }
+ bars[k]=rows
+ }))
+ return validateBars({source:'Binance Spot',bars},p)
+}
+async function refresh(){
+ if(pending)return
+ if(Date.now()>=limit){info='2027 gesperrt · Archivansicht';render();return}
+ pending=true;render(false)
+ const failed=[]
+ await Promise.all(Object.entries(files).map(async([k,file])=>{
+ try{
+ const r=validate(k,await read(base+(k==='v12'?'v12-data/':'paper-dashboard-data/')+file+'.json'))
+ check(time(r.asOf??r.as_of)>=time(D[k].asOf??D[k].as_of))
+ if(k==='paper'){
+ check(r.cursor>=D.paper.cursor&&r.start===D.paper.start)
+ let next=null
+ try{next=await prices(r)}catch{failed.push('Kurse');if(r.cursor===D.paper.cursor&&r.start===D.paper.start)next=M}
+ M=next
+ }
+ D[k]=r
+ }catch{failed.push(({paper:'Paper',cub:'Cubrik',watch:'Wächter',v12:'V12',mt:'MT'})[k])}
+ }))
+ info=failed.length?'Abruf unvollständig · '+failed.join(', ')+' · Datenstand beachten':'Abruf abgeschlossen'
+ pending=false;render(false)
+}
+function model(){
+ const p=D.paper,b=p.bots.Short,end=p.cursor
+ const midnight=Date.parse(new Date(end+H).toISOString().slice(0,10)+'T00:00:00+01:00')
+ const start=[midnight,end-168*H,p.start][period]
+ const trades=b.trades.filter(x=>x.exitBar>start&&x.exitBar<=end)
+ const net=trades.reduce((a,x)=>a+x.net.compound,0),opening=b.compound.balance-net
+ const bars=k=>M?.bars[k].filter(x=>x[0]>=start&&x[0]<end)||[]
+ const change=k=>{const a=bars(k);return a.length?100*(a.at(-1)[4]/a[0][1]-1):null}
+ return {p,b,end,start,trades,net,perf:opening>0?100*net/opening:null,bars,change}
+}
+function chart(m){
+ const rows=m.bars(token)
+ if(!rows.length)return '<p class="hint">Keine zeitgleichen Referenzkurse verfügbar.</p>'
+ const chunk=Math.ceil(rows.length/30)
+ candles=[]
+ for(let j=0;j<rows.length;j+=chunk){
+ const a=rows.slice(j,j+chunk)
+ candles.push([a.at(-1)[0]+H,a[0][1],Math.max(...a.map(x=>x[2])),Math.min(...a.map(x=>x[3])),a.at(-1)[4]])
+ }
+ const lo=Math.min(...candles.map(x=>x[3])),hi=Math.max(...candles.map(x=>x[2])),dx=285/candles.length
+ const y=x=>112-102*(x-lo)/(hi-lo||1)
+ const grid=[hi,(hi+lo)/2,lo].map(n=>`<path d="M0 ${y(n)}h288" stroke="#ffffff1f" stroke-dasharray="3 4"/><text x="352" y="${y(n)+4}" text-anchor="end">${Math.round(n).toLocaleString('de-DE')}</text>`).join('')
+ const body=candles.map(([t,o,h,l,c],i)=>{
+ const x=(i+.5)*dx,color=c>=o?'#37e89a':'#ff5368'
+ return `<g class="candle" fill="${color}"><path stroke="${color}" stroke-width="1.45" d="M${x} ${y(h)}V${y(l)}"/><rect x="${x-dx*.31}" y="${y(Math.max(o,c))}" width="${dx*.62}" height="${Math.max(1.2,Math.abs(y(o)-y(c)))}" rx="1"/></g>`
+ }).join('')
+ const axis=[0,.5,1].map((q,i)=>`<text x="${285*q}" y="140" text-anchor="${['start','middle','end'][i]}">${new Date(m.start+(m.end-m.start)*q).toLocaleString('de-AT',period?{timeZone:'Europe/Vienna',day:'2-digit',month:'2-digit'}:{timeZone:'Europe/Vienna',hour:'2-digit',minute:'2-digit'})}</text>`).join('')
+ return `<div class="plot"><svg class="graph" role="img" aria-label="${token} in USDT · Kurskerzen" viewBox="0 0 353 146" preserveAspectRatio="none"><g fill="var(--dim)" font-size="12">${grid}${axis}</g>${body}</svg><output class="tip" hidden></output></div>`
+}
+function inspect(e){
+ const r=e.currentTarget.getBoundingClientRect(),x=(e.clientX-r.left)*353/r.width
+ const pt=candles[Math.min(candles.length-1,Math.max(0,Math.floor(x/285*candles.length)))],tip=$('.tip')
+ tip.hidden=false;tip.textContent=stamp(pt[0])+' · '+fmt(pt[4])+' USDT'
+}
+function accounts(){
+ return [...['Short','Long'].map(k=>{
+ const b=D.paper.bots[k],c=b.compound
+ return {id:k,name:'BTC '+k,unit:'USDT',net:c.balance-1000,sub:k==='Long'?'Archiv · seit 28.11.':'Paper · seit 28.11.',more:detail('Kontowert',mask(fmt(c.equity)+' USDT'))+detail('Abgeschlossen',c.closed)+detail('Offene Position',b.position?'Ja':'Nein')+detail('Stand Wien',stamp(D.paper.asOf))}
+ }),...D.cub.agents.map(a=>({id:'c-'+a.key,name:a.name.split(' (')[0],unit:'USD',net:a.realizedUsd,sub:'Cubrik · Demo',more:detail('Offenes Ergebnis',amount(a.openUsd,'USD'))+detail('Trades',num(a.trades)?a.trades:'–')+detail('Stand Wien',stamp(D.cub.asOf))+'<p>'+mask(esc(a.status??'Status fehlt'))+'</p>'}))]
+}
+function list(home){
+ const rows=accounts().filter(x=>!home||(favorites.length?favorites.includes(x.id):['Short','Long'].includes(x.id)))
+ return title(home?(favorites.length?'Favoriten':'Paperbots'):'Paper & Demo','Realisiert · gesamt')+(rows.map(a=>`<div class="wrap"><button class="row" data-bot="${esc(a.id)}"><span class="coin">${esc(a.name[0])}</span><span class="name">${esc(a.name)}<small>${a.sub}</small></span><b class="${tone(a.net)}">${amount(a.net,a.unit)}</b></button><button class="star" data-star="${esc(a.id)}" aria-label="Favorit ${esc(a.name)}" aria-pressed="${favorites.includes(a.id)}">${favorites.includes(a.id)?'★':'☆'}</button></div>`).join('')||'<p class="hint">Unter Bots mit ☆ auswählen.</p>')+(temporary?'<p class="hint">Speicher gesperrt · Favoriten nur für diese Sitzung.</p>':'')
+}
+function risk(m){
+ const c=m.b.compound,dd=100*(1-c.equity/c.peak)
+ return card('Risiko · BTC Short',detail('Abstand zum Höchststand',mask(fmt(dd)+' %'))+detail('Kapital gebunden',m.b.position===null?mask('0 USDT'):'Nicht gemeldet')+detail('Liquidationsabstand',m.b.position===null?'Keine Position':'Nicht gemeldet')+'<p class="hint">Stand '+stamp(m.p.asOf)+' · Wien</p>')
+}
+function research(){
+ const r=D.v12.research
+ const rows=r.rows.filter(x=>x.phase===phase&&num(x.net)).sort((a,b)=>b.net-a.net)
+ return title('Research','V12 · BTC-USDT')+'<div class="periods">'+['forward','holdout','stress'].map((k,i)=>`<button data-phase="${k}" aria-pressed="${phase===k}">${['Forward','Holdout','Stress'][i]}</button>`).join('')+'</div><p class="hint">Stand '+stamp(r.as_of)+' · Wien · Netto in USDT. Getrennte Testphasen, keine Handelsfreigabe.</p>'+rows.map(a=>`<section class="card"><div class="pair"><h2>${esc(a.variant)}</h2><b class="${tone(a.net)}">${amount(a.net)}</b></div>${detail('Trades',num(a.trades)?a.trades:'–')+detail('Max. Drawdown',mask(num(a.drawdown)?fmt(a.drawdown*100)+' %':'–'))+detail('Ohne besten Trade',amount(a.ex_best))}</section>`).join('')+(rows.length?'':'Keine Daten für diese Phase.')
+}
+function sheet(a,b){
+ const dialog=$('dialog')
+ dialog.innerHTML='<div class="pair"><h2 id="sheetTitle">'+esc(a)+'</h2><button aria-label="Schließen">✕</button></div>'+b
+ dialog.querySelector('button').onclick=()=>dialog.close()
+ dialog.showModal()
+}
+function render(reset=true){
+ const m=model(),c=m.b.compound,old=$('article').scrollTop
+ $('#privacy').innerHTML=eye+(hidden?'<path d="M2 2L22 22"/>':'')+'</svg>'
+ $('#privacy').setAttribute('aria-label',hidden?'Werte anzeigen':'Werte ausblenden')
+ const data=`<div class="data"><span class="${Date.now()-m.p.asOf>H?'alert':''}">Stand ${stamp(m.p.asOf)} Wien${Date.now()-m.p.asOf>H?' · älter als 1 h':''}</span><button id="refresh" ${pending?'disabled':''}>${pending?'Lädt …':'↻ Abrufen'}</button></div>${info?'<p class="hint alert">'+esc(info)+'</p>':''}`
+ const selector='<div class="periods">'+labels.map((t,i)=>`<button data-period="${i}" aria-pressed="${period===i}">${t}</button>`).join('')+'</div>'
+ const bench='<div class="bench">'+['BTC Short','BTC','ETH'].map((k,i)=>{const v=i?m.change(k):m.perf;return '<div><small>'+k+'</small><b class="'+tone(v)+'">'+pct(v)+'</b></div>'}).join('')+'</div>'
+ const graph=`<div class="ticker"><button id="ticker">${token} / USDT ⇄</button><small>${M?M.source+' · '+Math.ceil(m.bars(token).length/30)+' h¹':'Kurse fehlen'}</small></div>${chart(m)}${selector}`
+ const hero=`<section class="hero"><span class="dim">Paperkapital · BTC Short</span><h1>${mask(fmt(c.equity))}<small>USDT</small></h1><div class="return ${tone(m.net)}">${amount(m.net)}<b>${pct(m.perf)}</b><small>realisiert · ${labels[period]}</small></div></section>`
+ const today=m.b.trades.filter(x=>x.exitBar>Date.parse(new Date(m.end+H).toISOString().slice(0,10)+'T00:00:00+01:00')&&x.exitBar<=m.end)
+ const summary='<div class="note">'+(today.length?'Am Berichtstag '+today.length+' Abschlüsse · '+amount(today.reduce((s,t)=>s+t.net.compound,0)):'Am Berichtstag kein Abschluss.')+' '+(m.b.position===null?'Keine offene Position.':'Positionsstatus prüfen.')+' '+esc(m.b.decision?.reason||'')+'</div>'
+ const w=D.watch,issues=m.b.trades.filter(t=>t.unverifiedFundingHours?.length).length
+ const notice=issues?'<p class="hint alert">Funding teilweise ungeprüft · '+issues+' von '+m.b.trades.length+' Trades</p>':''
+ const market=title('Märkte','Spot gegen USDT')+graph+bench+card('Vergleich',detail('Von',stamp(m.start))+detail('Bis',stamp(m.end))+'<p>¹ Wiener Zeit · Letzte Kerze ggf. verkürzt. BTC Short realisiert nach verbuchten Kosten. BTC und ETH zeigen die reine Kursänderung. Offene Ergebnisse fehlen im Vergleich.</p>'+notice)+card('V12 · Scanner',detail('Frisch beim Scan',D.v12.scanner.fresh+' / '+D.v12.scanner.ranked)+detail('Stand',stamp(D.v12.as_of)))
+ const alerts=title('Alerts','Nur Anzeige')+card('Datenqualität',notice+detail('Paper',stamp(m.p.asOf))+detail('Marktkurse bis',M?stamp(m.end):'Fehlen')+detail('Wächter',stamp(w.asOf))+detail('Cubrik',stamp(D.cub.asOf))+'<p>Alle Zeiten in Wien. Kein Push. Ein alter Bericht ist keine aktuelle Entwarnung.</p>')+card('Wächter · letzter Bericht',detail('Alarme',w.alarms.length)+[...w.alarms,...w.notes].map(t=>'<p>'+mask(esc(typeof t==='string'?t:JSON.stringify(t)))+'</p>').join(''))+risk(m)
+ const home=hero+graph+bench+summary+notice+list(true)+risk(m)+'<p class="hint">¹ Referenzkurs, letzte Kerze ggf. verkürzt. Tag = Berichtstag in Wien. Vergleich ab 28.11.2026 oder gewähltem Zeitraum.</p>'
+ const mt=D.mt
+ const bots=list(false)+risk(m)+card('MT · Vorwärtstest',detail('Seit '+esc(mt.firstAllocation),pct(mt.returnPct))+detail('Stand',stamp(mt.asOf)))
+ $('article').innerHTML=data+[home,bots,market,research(),alerts][current]
+ $('article').scrollTop=reset?0:old
+ $('nav').innerHTML=tabs.map((t,i)=>`<button class="${i===current?'active':''}" aria-pressed="${i===current}"><svg width="22" height="22" viewBox="0 0 24 24"><path d="${paths[i]}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>${t}</button>`).join('')
+ document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>{current=i;render()})
+ document.querySelectorAll('[data-period]').forEach((b,i)=>b.onclick=()=>{period=i;render(false)})
+ document.querySelectorAll('[data-phase]').forEach(b=>b.onclick=()=>{phase=b.dataset.phase;render(false)})
+ document.querySelectorAll('[data-bot]').forEach(b=>b.onclick=()=>{const a=accounts().find(x=>x.id===b.dataset.bot);sheet(a.name,detail('Realisiert',amount(a.net,a.unit))+a.more)})
+ document.querySelectorAll('[data-star]').forEach(b=>b.onclick=()=>{
+ const id=b.dataset.star;favorites=favorites.includes(id)?favorites.filter(k=>k!==id):[...favorites,id]
+ try{localStorage.setItem('meridian-m15-stars',JSON.stringify(favorites))}catch{temporary=true}
+ render(false)
+ })
+ $('#refresh').onclick=refresh
+ if($('#ticker'))$('#ticker').onclick=()=>{token=token==='BTC'?'ETH':'BTC';render(false)}
+ const plotEl=$('.graph')
+ if(plotEl){plotEl.onpointerdown=inspect;plotEl.onpointermove=e=>{if(e.buttons)inspect(e)};plotEl.onpointerleave=plotEl.onpointercancel=()=>$('.tip').hidden=true}
+}
+$('#privacy').onclick=()=>{hidden=!hidden;render(false)}
+for(const k of Object.keys(files))validate(k,D[k])
+if(M)validateBars(M,D.paper)
+render()
+if(location.protocol==='https:'&&location.hostname==='achi1984.github.io')refresh()
+</script></html>
