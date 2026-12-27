@@ -1,6 +1,6 @@
 {
   "startedAt": 1797012120369,
-  "asOf": 1798398810429,
+  "asOf": 1798399066189,
   "paperOnly": true,
   "initialCashUSDT": "1000",
   "slotsPerArm": 5,
@@ -45,21 +45,21 @@
       "marks": {
         "PUMP-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1798398810303,
-          "ageMs": 126,
+          "quoteAt": 1798399066053,
+          "ageMs": 136,
           "reason": null,
-          "netUSDT": "104.502265622"
+          "netUSDT": "104.409893736"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "4.502395622",
-      "liquidationEquityUSDT": "953.76213177879124",
+      "unrealizedUSDT": "4.410023736",
+      "liquidationEquityUSDT": "953.66975989279124",
       "closed": 70,
       "open": 1,
-      "netUSDT": "-46.23786822120876",
+      "netUSDT": "-46.33024010720876",
       "bestAsset": "ethena",
-      "netExBestAssetUSDT": "-55.71093051440876",
+      "netExBestAssetUSDT": "-55.80330240040876",
       "observedMaxDrawdownUSDT": "84.8315766265446",
       "missingValuations": 2
     },
@@ -69,21 +69,21 @@
       "marks": {
         "PUMP-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1798398810303,
-          "ageMs": 126,
+          "quoteAt": 1798399066053,
+          "ageMs": 136,
           "reason": null,
-          "netUSDT": "104.502265622"
+          "netUSDT": "104.409893736"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "4.502395622",
-      "liquidationEquityUSDT": "946.45845865975634",
+      "unrealizedUSDT": "4.410023736",
+      "liquidationEquityUSDT": "946.36608677375634",
       "closed": 70,
       "open": 1,
-      "netUSDT": "-53.54154134024366",
+      "netUSDT": "-53.63391322624366",
       "bestAsset": "ethena",
-      "netExBestAssetUSDT": "-60.05795700004366",
+      "netExBestAssetUSDT": "-60.15032888604366",
       "observedMaxDrawdownUSDT": "87.76377537565886",
       "missingValuations": 3
     }
@@ -385,5 +385,5 @@
       "already_held": 2
     }
   },
-  "sourceRevision": "65c4fb1cd6a8c3fc59cd64f09981c3636c01348c"
+  "sourceRevision": "6918e9c0c4d2886951986da3845fa87c576957d5"
 }
