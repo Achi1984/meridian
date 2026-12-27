@@ -1,0 +1,46 @@
+id,block,evidence,result
+M19.211,A,losses215.csv,12 Basiskonten gegen Referenz
+M19.212,A,weekly_*215.csv,ISO-Wochen nach Verkauf
+M19.213,A,weekly_OKX215.csv,18 gemeinsame Verlustwochen bei 14 bp
+M19.214,A,phase215.csv,Seitwärtsanteil der Rotation −381 USDT in Verlustwochen OKX 14 bp
+M19.215,A,coverage215.csv,72 Vergleiche mit sechs separaten Trendkonten
+M19.216,A,carry220.py,Montagsfilter und Kalenderkontrolle
+M19.217,A,carry220.csv,Basis und Mengenrest getrennt
+M19.218,A,test_control240.py,21 Fundingtermine je Woche mit Open als Markpreisproxy
+M19.219,A,carry220.csv,7 und 14 bp je Seite
+M19.220,A,carry220.csv,16 negative Nettowerte und nur realisierter Drawdown
+M19.221,B,sample240.csv,Korrektur 55 gültige Tagespaare ohne Signalüberschneidung
+M19.222,B,cascade225.py,87 Preissignale ab 3 Prozent Kursverlust
+M19.223,B,cascadetrades225.csv,15 Minuten nach Kerzenschluss
+M19.224,B,cascadetrades225.csv,Eine Stunde Haltedauer und sechs blockierte Signale
+M19.225,B,cascade225.csv,Bei 14 bp alle vier Reste negativ
+M19.226,C,books230.csv,24 Buchstände für 123 Signale ohne zeitliche Übereinstimmung
+M19.227,C,execution230.csv,Median 0.92383 bp
+M19.228,C,execution230.csv,Keine zuordenbaren Fills
+M19.229,C,execution230.csv,Keine messbare Orderlatenz
+M19.230,C,execution230.csv,Sichtbare Tiefe belegt keine ausführbare Menge
+RE26,D,catalog.csv,187 Einträge in elf Kategorien
+RE27,D,catalog.csv,24 Live-Bots mit Commit
+RE28,D,catalog.md,Überschneidungen dokumentiert in PR 2784
+RE29,D,catalog.md,Drei Quellprüfungen in PR 2784
+RE30,D,re40.csv,HA und DCA gegen EMA und Halten
+RE31,D,re40.csv,Halbe Größe mit unverzinster Reserve
+RE32,D,re40.csv,Kaufstopp nach erstem Verlust
+RE33,D,re40.csv,Maximal sieben Tage
+RE34,D,re40.csv,Verlustausstieg ab 10 Prozent nach Schluss und Verzögerung
+RE35,D,re40.csv,Gewinnausstieg ab 20 Prozent nach Schluss und Verzögerung
+RE36,D,replay.py,1152 Abschlüsse unabhängig reproduziert
+RE37,D,replay.py,Zeiten geprüft und fünf fehlende Slots je Coin
+RE38,D,re40.csv,Kosten und Verzögerung in drei Szenarien
+RE39,D,re40.csv,Positive Trades und Wochen getrennt abgezogen
+RE40,D,test_cross240.py,180 Zusatzfälle und keine Freigabe
+M19.231,E,portfolio235.csv,48 Wochenkorrelationen
+M19.232,E,portfolio235.csv,16 positive Beiträge in Verlustwochen vor Abzug
+M19.233,E,portfolio235.csv,0 von 16 früh positiv nach gemeinsamen Top 5
+M19.234,E,portfolio235.csv,Getrennte Hälften mit Losrundung der Basis
+M19.235,E,windows235.csv,112 Vergleiche und 0 von 8 robust
+M19.236,F,test_control240.py,Abgleich der Blöcke A bis C
+M19.237,F,check235.py,288 unabhängige Dezimalvergleiche
+M19.238,F,test_cross240.py,180 Risiko-Szenarien und 448 Hürdenentscheidungen
+M19.239,F,README.md,Ablehnungen und Messlücken
+M19.240,F,README.md,Übergabe und Reproduktionsbefehle
