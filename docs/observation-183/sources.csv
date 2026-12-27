@@ -1,0 +1,11 @@
+id,provider,instruments,record,clock_utc,availability,access
+execution,OKX,ADA DOGE ETH SOL XRP,perpetual OHLCV,15m,unverified,blocked
+paths,OKX,ALGO,perpetual OHLCV,1m and 15m,unverified,blocked
+funding,OKX,ALGO ADA DOGE ETH SOL XRP,rate and settlement time,settlement event,unverified,blocked
+pressure,Binance,ALGO,spot and perpetual taker buy and total volume,15m,unverified,blocked
+strength,Binance,ALGO,perpetual volume and close,15m,unverified,blocked
+interest,Binance,ALGO,open interest,5m,unverified,blocked
+phase,Binance,BTC ETH,perpetual OHLCV and daily rollup,15m,unverified,blocked
+conversion,Kraken,USDT/USD,closed hourly trade bar,1h,unverified,blocked
+benchmark,unselected,SPY QQQ GLD,unadjusted open close and exchange sessions,exchange calendar,unverified,blocked
+actions,unselected,SPY QQQ GLD,distributions and splits,announcement effective and payment,unverified,blocked
