@@ -2,7 +2,10 @@ import math
 
 
 def net(gross, turnover, funding, bps):
-    """Return gross plus signed funding minus the turnover cost in basis points."""
+    """Return net in gross units; turnover and funding use the same units.
+
+    Positive funding is received, negative funding is paid.
+    """
     for name, value in (
         ("gross", gross),
         ("turnover", turnover),

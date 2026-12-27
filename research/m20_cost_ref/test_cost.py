@@ -9,6 +9,7 @@ class CostTests(unittest.TestCase):
         self.assertAlmostEqual(net(100, 1000, 5, 7), 104.3)
         self.assertAlmostEqual(net(100, 1000, -5, 14), 93.6)
         self.assertAlmostEqual(net(-10, 1000, -2, 7), -12.7)
+        self.assertEqual(net(0, 1_000_000, 0, 10), -1000)
 
     def test_zero_turnover_or_bps(self):
         self.assertEqual(net(10, 0, -2, 14), 8)
