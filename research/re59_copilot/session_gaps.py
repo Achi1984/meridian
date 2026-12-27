@@ -1,6 +1,7 @@
 """Synthetic/offline RE59 eligibility for five-minute, start-stamped bars.
 
 This is not a market calendar, data-source adapter, backtest, or fill evidence.
+Inputs are limited to the research window from 2013 through 30 November 2026.
 """
 
 from collections import Counter, defaultdict
@@ -65,10 +66,12 @@ def check_sessions(calendar, bars):
     The caller must supply the complete, independently verified exchange calendar,
     including shortened sessions and the session immediately before the first
     candidate. An omitted calendar session cannot be detected here. Bars must
-    belong to one instrument and contain regular hours only. A unique, valid
-    closing bar proves the previous close even if earlier bars that day are
-    missing; all bars of a candidate session must be present. Signals are strict
-    comparisons and are reported only after the whole day has been checked.
+    belong to one instrument and contain regular hours only. Only positive,
+    finite integer/float open and close prices are checked, not high, low or
+    volume. A unique closing bar supplies the previous close even if earlier
+    bars that day are missing; all bars of a candidate session must be present.
+    The first block runs from 09:30 through 10:00. Signals are strict comparisons
+    and are reported only after the whole day has been checked.
     """
     calendar = list(calendar)
     if any(not isinstance(s.day, date) or isinstance(s.day, datetime)

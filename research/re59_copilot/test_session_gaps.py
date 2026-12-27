@@ -83,6 +83,9 @@ class SessionGapsTest(unittest.TestCase):
         result = check_sessions([thursday, self.friday, self.monday],
                                 bars_for(thursday) + bars_for(self.monday))[-1]
         self.assertIn("previous_close_unproven", result.reasons)
+        missing_day = check_sessions([thursday, self.friday, self.monday],
+                                     bars_for(thursday) + bars_for(self.monday))[1]
+        self.assertIn("incomplete_or_duplicate_bars", missing_day.reasons)
 
     def test_prior_close_must_be_unique_valid_and_at_actual_close(self):
         for variant in ("missing", "duplicate", "invalid"):
@@ -107,15 +110,24 @@ class SessionGapsTest(unittest.TestCase):
         self.assertEqual(results[1].previous_close, 99)
 
     def test_unexpected_and_invalid_bars_exclude_session(self):
-        for bar in (Bar(datetime(2024, 3, 11, 10, 1, tzinfo=NY), 1, 1),
+        for bar in (Bar(datetime(2024, 3, 11, 9, 25, tzinfo=NY), 1, 1),
+                    Bar(datetime(2024, 3, 11, 10, 1, tzinfo=NY), 1, 1),
                     Bar(datetime(2024, 3, 11, 16, 0, tzinfo=NY), 1, 1),
                     Bar(datetime(2024, 3, 11, 10, 0, tzinfo=NY), 0, 1)):
             with self.subTest(bar=bar):
                 self.assertTrue(check_sessions(self.calendar, self.bars + [bar])[1].reasons)
 
+    def test_short_day_mislabeled_as_regular_is_incomplete(self):
+        actual = session("2024-11-29", time(13))
+        mislabeled = session("2024-11-29")
+        result = check_sessions([mislabeled], bars_for(actual))[0]
+        self.assertIn("incomplete_or_duplicate_bars", result.reasons)
+
     def test_invalid_calendar_and_timestamps_rejected(self):
         for calendar in ([self.monday, self.friday],
                          [self.friday, self.friday],
+                         [session("2012-12-31")],
+                         [session("2026-12-01")],
                          [session("2027-01-04")],
                          [session("2024-03-09")],
                          [session("2024-03-11", time(15, 59))]):
@@ -126,6 +138,8 @@ class SessionGapsTest(unittest.TestCase):
             check_sessions(self.calendar, [Bar(datetime(2024, 3, 11, 9, 30), 1, 1)])
         with self.assertRaises(ValueError):
             check_sessions([self.friday], bars_for(self.monday))
+        self.assertEqual(len(check_sessions([session("2013-01-01"),
+                                             session("2026-11-30")], [])), 2)
 
 
 if __name__ == "__main__":
