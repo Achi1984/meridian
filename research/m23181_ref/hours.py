@@ -16,7 +16,8 @@ def usage(rows):
         if not isinstance(row, tuple) or len(row) != 3:
             raise ValueError("each row must be an (entry, exit, amount) tuple")
         entry, exit_, amount = row
-        if (type(entry) is not int or type(exit_) is not int
+        if (isinstance(entry, bool) or isinstance(exit_, bool)
+                or not isinstance(entry, int) or not isinstance(exit_, int)
                 or entry <= 0 or entry >= exit_):
             raise ValueError("timestamps must be positive integers with entry < exit")
         if isinstance(amount, bool) or not isinstance(amount, (Real, Decimal)):

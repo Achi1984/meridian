@@ -1,5 +1,6 @@
 import unittest
 from decimal import Decimal
+from enum import IntEnum
 from fractions import Fraction
 from itertools import permutations
 
@@ -8,8 +9,13 @@ from research.m23181_ref.hours import usage
 
 class UsageTests(unittest.TestCase):
     def test_empty_and_single_interval(self):
+        class Time(IntEnum):
+            ENTRY = 1
+            EXIT = 3_600_001
+
         self.assertEqual(usage([]), (0, 0))
         self.assertEqual(usage([(1, 3_600_001, 100)]), (100, 100))
+        self.assertEqual(usage([(Time.ENTRY, Time.EXIT, 100)]), (100, 100))
         self.assertEqual(usage([(1, 1_800_001, 20)]), (10, 20))
 
     def test_overlapping_unsorted_and_touching_intervals(self):
