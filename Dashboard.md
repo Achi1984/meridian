@@ -1,29 +1,29 @@
 # Meridian · 🔴 Bärenmarkt
 
-**8.63 / 100** · Tagesdaten bis 2026-12-25 UTC · 42 auswertbare Altcoins
+**8.63 / 100** · Tagesdaten bis 2026-12-26 UTC · 42 auswertbare Altcoins
 
-Abruf 26.12.2026 13:24 UTC · Nach 30 Stunden als veraltet behandeln.
+Abruf 27.12.2026 01:25 UTC · Nach 30 Stunden als veraltet behandeln.
 
 | Messwert | Wert |
 |---|---:|
 | Bitcoin | 0.00 / 100 |
 | Altcoins | 17.26 / 100 |
-| Über 200-Tage-Linie | 11.90 % |
-| Anteil über 50-Tage-Linie, Veränderung in 7 Tagen | 14.17 Pp. |
-| BTC in 30 Tagen | -17.46 % |
-| ETH/BTC in 30 Tagen | 13.74 % |
-| Stärker als BTC in 90 Tagen | 28.57 % |
+| Über 200-Tage-Linie | 9.52 % |
+| Anteil über 50-Tage-Linie, Veränderung in 7 Tagen | 9.23 Pp. |
+| BTC in 30 Tagen | -18.54 % |
+| ETH/BTC in 30 Tagen | 14.73 % |
+| Stärker als BTC in 90 Tagen | 30.95 % |
 | Relative Marktphase im Meridian-Korb | Gemischt |
-| BTC-Dominanz gesamt · CoinGecko · 26.12. 13:24 UTC | 55.32 % |
+| BTC-Dominanz gesamt · CoinGecko · 27.12. 01:16 UTC | 55.30 % |
 | [BTC-Anteil Top 100](https://coinmarketcap.com/historical/20261129/) vor Monatsbeginn | 59.31 % |
 | Veränderung zum Vormonat | -1.40 Pp. |
-| [Fear & Greed](https://alternative.me/crypto/fear-and-greed-index/) heute | 15.00 |
+| [Fear & Greed](https://alternative.me/crypto/fear-and-greed-index/) heute | 16.00 |
 
-**Frühe Erholung möglich · Nein · 3/4**
+**Frühe Erholung möglich · Nein · 2/4**
 
 - ✓ BTC fällt über 30 Tage
 - ✓ ETH/BTC steigt über 30 Tage
-- ✓ Marktbreite steigt um ≥ 10 Pp.
+- ✗ Marktbreite steigt um ≥ 10 Pp.
 - ✗ Mindestens 50 % stärker als BTC
 
 [Wechselkonto](https://github.com/Achi1984/meridian/blob/v12-phase-switch/Dashboard.md) · [Bullenmarkt-Long](https://github.com/Achi1984/meridian/blob/v12-phase-bull/Dashboard.md)
