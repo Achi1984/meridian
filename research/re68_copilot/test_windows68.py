@@ -39,6 +39,11 @@ class RollingWindowsTests(unittest.TestCase):
         self.assertEqual(windows(dates[:-2], equity[:-2]), [])
         self.assertEqual(windows([], []), [])
 
+    def test_loss_is_a_negative_decimal_return(self):
+        dates, equity = monthly_samples(12)
+        equity[-1] = 900
+        self.assertAlmostEqual(windows(dates, equity)[0][2], -0.1)
+
     def test_calendar_months_without_observations(self):
         result = windows([date(2025, 1, 2), date(2026, 2, 27)], [1100, 1200])
         self.assertEqual([row[:2] for row in result], [

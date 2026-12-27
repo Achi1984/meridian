@@ -2,7 +2,11 @@ from bisect import bisect_left
 
 
 def windows(dates, equity):
-    """Return decimal returns for each complete rolling 12-calendar-month window."""
+    """Return rolling 12-month returns for sorted dates with complete edge months.
+
+    Equity contains end-of-day values; the initial capital before the first day
+    is 1000. Each window uses the equity immediately before its first month.
+    """
     if len(dates) != len(equity):
         raise ValueError("dates and equity must have the same length")
     if not dates:
