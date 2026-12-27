@@ -58,10 +58,24 @@ const markets='<div class="markets">'+['BTC','ETH','SOL'].map((m,i)=>'<div>'+m+'
 const title=(a,b)=>'<div class="pair title"><h2>'+a+'</h2><small>'+b+'</small></div>';
 const stats='<section><div class="panel"><small>Marktphase</small><strong class="up">↗ Bullisch</strong></div><div class="panel"><small>Risiko</small><strong>Niedrig</strong></div></section>';
 function chart(){
- const ys=[[106,99,102,87,91,78,82,85,67,61,72,65,58,66,79,73,81,69,55,49,53,42,45,33,40,52,47,50,37,30,35,23,26,13],[104,88,85,69,72,50,47,39,50,43,52,71,68,74,63,76,80,74,57,51,60,55,48,45,32,28,21,30,25,36,39,27,30,13],[105,93,110,101,108,97,104,96,98,79,83,70,53,57,62,47,36,47,59,61,51,68,59,48,51,45,39,43,24,16,24,19,23,13]][period]
- const d=ys.map((y,i)=>(i?'L':'M')+(3+i*9.5)+' '+y).join(' ')
+ // Illustrative capital movements. Highs and lows are synthetic demo values.
+ const series=[
+  [0,14,6,32,49,35,22,44,61,79,56,41,58,50,82,99,79,104,89,116,124.8],
+  [0,36,77,52,124,165,141,175,206,136,97,128,73,48,82,131,102,158,213,181,244,227,280,306,262,231,275,250,312.6],
+  [0,130,48,121,68,174,90,201,323,265,341,503,451,530,652,590,473,533,412,374,480,573,509,606,565,720,786,692,760,710,824.6]
+ ][period]
  const labels=[['00:00','06:00','12:00','Jetzt'],['−7 T','−5 T','−2 T','Jetzt'],['−30 T','−20 T','−10 T','Jetzt']][period]
- return '<svg class="graph" role="img" viewBox="0 0 324 146" preserveAspectRatio="none" aria-label="Kapitalverlauf '+periods[period]+', schematisch"><defs><linearGradient id="fade" x2="0" y2="1"><stop stop-color="#56eac9" stop-opacity=".35"/><stop offset="1" stop-color="#56eac9" stop-opacity="0"/></linearGradient></defs>'+[22,62,102].map(y=>'<path d="M0 '+y+'h324" stroke="#ffffff22" stroke-dasharray="3 4"/>').join('')+'<path d="'+d+'V119H3Z" fill="url(#fade)"/><path d="'+d+'" stroke="var(--green)" stroke-width="3" stroke-linejoin="round" fill="none"/><circle cx="316.5" cy="13" r="7" fill="var(--green)" opacity=".18"/><circle cx="316.5" cy="13" r="4" fill="var(--green)"/><g font-size="12" fill="var(--muted)">'+labels.map((l,i)=>'<text x="'+i*96+'" y="140">'+l+'</text>').join('')+'</g></svg>'
+ const step=324/(series.length-1), unit=series.at(-1)/100
+ const y=value=>110-value/unit
+ const bars=series.slice(1).map((close,i)=>{
+  const open=series[i], high=Math.max(open,close)+unit*(4+i*7%8)
+  const low=Math.min(open,close)-unit*(5+i*5%7)
+  const x=(i+.5)*step, color=close>=open?'#37e89a':'#ff5368'
+  return `<g class="candle" fill="${color}"><path stroke="${color}" stroke-width="1.5" d="M${x} ${y(high)}V${y(low)}"/><rect x="${x-step*.31}" y="${y(Math.max(open,close))}" width="${step*.62}" height="${Math.abs(y(open)-y(close))}" rx="1"/></g>`
+ }).join('')
+ const grid=[20,60,100].map(v=>`<path d="M0 ${v}h324" stroke="#ffffff22" stroke-dasharray="3 4"/>`).join('')
+ const axis=labels.map((l,i)=>`<text x="${[0,period===1?93:108,period===1?231:216,324][i]}" text-anchor="${['start','middle','middle','end'][i]}" y="141">${l}</text>`).join('')
+ return `<svg class="graph" role="img" viewBox="0 0 324 146" preserveAspectRatio="none" aria-label="Demo-Kerzenchart des Paperkapitals, ${periods[period]}. Grün bei Anstieg, Rot bei Rückgang.">${grid}${bars}<g font-size="12" fill="var(--muted)">${axis}</g></svg>`
 }
 const gauge='<div class="panel">'+title('Marktbarometer','0–100')+'<div class="pair"><div class="gauge"><svg viewBox="0 0 160 105"><defs><linearGradient id="g"><stop stop-color="#ff94ac"/><stop offset=".5" stop-color="#b39aff"/><stop offset="1" stop-color="#54f3cf"/></linearGradient></defs><path d="M14 83A66 66 0 0 1 146 83" fill="none" stroke="url(#g)" stroke-width="12" stroke-dasharray="3 2"/><circle cx="122" cy="32" r="6" fill="white" stroke="#292046" stroke-width="3"/></svg><b>72</b></div><div style="width:47%"><strong class="up">Bullisch ↗</strong><p style="margin:5px 0">Risiko niedrig</p><small>7 von 10 Märkten<br>im Plus</small></div></div></div>';
 
@@ -74,7 +88,7 @@ function show(tab=0,reset=true){
  const old=$('article').scrollTop
  $('#privacy').innerHTML=eye+(hidden?'<path d="M2 2L22 22"/>':'')+'</svg>'
  $('#privacy').setAttribute('aria-label',hidden?'Beträge anzeigen':'Beträge ausblenden')
- const hero='<div class="panel hero"><div class="pair"><small>Paperkapital · USDT</small><span class="up small">● &nbsp;3 Paperbots</span></div><h1>'+(hidden?'••••••':'10.824,60')+'</h1><div class="up pos">'+(hidden?'••••':'↗ '+pnl[period])+'</div>'+chart(false)+'<div class="periods">'+periods.map((t,i)=>'<button aria-pressed="'+(period===i)+'">'+t+'</button>').join('')+'</div></div>'
+ const hero='<div class="panel hero"><div class="pair"><small>Paperkapital · USDT</small><span class="up small">● &nbsp;3 Paperbots</span></div><h1>'+(hidden?'••••••':'10.824,60')+'</h1><div class="up pos">'+(hidden?'••••':'↗ '+pnl[period])+'</div>'+chart()+'<div class="periods">'+periods.map((t,i)=>'<button aria-pressed="'+(period===i)+'">'+t+'</button>').join('')+'</div></div>'
  const botBlock=title('Paperbots','Heute · USDT')+(hidden?list.replace(/([+−][0-9]+,[0-9]+)/g,'••••'):list)
  const home=markets+hero+gauge+botBlock
  $('article').innerHTML=[home,botBlock+stats,title('Märkte','Heute')+markets+gauge,title('Research','Demo')+'<div class="panel">Prüfplan für Paperbots<strong>Kosten verdoppeln</strong><p>Ergebnisse zusätzlich ohne die fünf besten Wochen prüfen. 2027 bleibt gesperrt.</p></div>',title('Alerts','Demo')+'<div class="panel">Keine aktiven Warnungen in der Demo. Es ist keine Überwachung verbunden.</div>'][tab]
