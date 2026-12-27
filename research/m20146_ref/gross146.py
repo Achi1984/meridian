@@ -6,7 +6,12 @@ from numbers import Real
 
 
 def decompose(rows):
-    """Return exact gross, fees, funding, net and average net per entry."""
+    """Return gross, fees, funding, net and mean net as exact Fractions.
+
+    Gross is net plus fees and funding. Fees are nonnegative; positive
+    funding is a cost and negative funding a credit. Floats retain their
+    exact binary value. Invalid or empty input raises ValueError.
+    """
     gross = fees_total = funding_total = net_total = Fraction(0)
     count = 0
     try:

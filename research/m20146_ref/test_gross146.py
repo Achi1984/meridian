@@ -8,7 +8,9 @@ from gross146 import decompose
 class DecomposeTests(unittest.TestCase):
     def test_costs_and_funding_credits(self):
         rows = [(100, 5, 3), (-50, 2, -4), (0, 0, 0)]
-        self.assertEqual(decompose(rows), (56, 7, -1, 50, Fraction(50, 3)))
+        result = decompose(rows)
+        self.assertEqual(result, (56, 7, -1, 50, Fraction(50, 3)))
+        self.assertEqual(result[0] - result[1] - result[2], result[3])
         self.assertEqual(rows, [(100, 5, 3), (-50, 2, -4), (0, 0, 0)])
 
     def test_single_and_duplicate_entries(self):
@@ -21,6 +23,7 @@ class DecomposeTests(unittest.TestCase):
             (Fraction(-1, 5), Fraction(1, 5), Fraction(-1, 2),
              Fraction(1, 10), Fraction(1, 10)),
         )
+        self.assertEqual(decompose([(0.1, 0, 0)])[3], Fraction(0.1))
         self.assertEqual(decompose([(10**400, 0, 0)]), (10**400, 0, 0, 10**400, 10**400))
 
     def test_invalid_inputs(self):
