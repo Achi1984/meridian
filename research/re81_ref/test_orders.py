@@ -21,6 +21,7 @@ class SolveTests(unittest.TestCase):
         self.assertEqual(solve([0], 1e-8, [1], 0, 1), 1e-8)
         self.assertEqual(solve([0], 2e-8, [1], 0, 1e-8), 1e-8)
         self.assertAlmostEqual(solve([50, 0], 50, [0.5, 0.5], 0.1, 1), 94.0)
+        self.assertEqual(solve([49], 51, [0.5], 0, 2), 98.0)
 
     def test_large_fee_can_have_two_roots(self):
         self.assertAlmostEqual(solve([60], 40, [1], 2, 1), 73.0)

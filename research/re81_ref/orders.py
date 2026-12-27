@@ -4,7 +4,11 @@ import math
 
 
 def solve(values, cash, weights, fee, fixed):
-    """Return the largest nonnegative post-cost wealth, or raise ValueError."""
+    """Return largest post-cost wealth, with fixed fees counted before costs.
+
+    The unused target weight remains cash. Raise ValueError if no nonnegative
+    solution exists or the inputs are not finite, nonnegative, and long-only.
+    """
     if len(values) != len(weights):
         raise ValueError("values and weights must have equal lengths")
     if not all(math.isfinite(x) and x >= 0 for x in [*values, cash, *weights, fee, fixed]):
