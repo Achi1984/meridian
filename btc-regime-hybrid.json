@@ -1,13 +1,13 @@
 {
   "version": "btc-regime-hybrid-dec06-v1",
-  "asOf": 1798352616731,
+  "asOf": 1798373992087,
   "instrument": "BTC-USDT-SWAP",
   "current": {
-    "direction": -1,
-    "signalAt": 1798351200000,
-    "priorClose": 49230.6,
-    "fast": 47514.088690476194,
-    "slow": 49665.20041666666
+    "direction": 0,
+    "signalAt": 1798372800000,
+    "priorClose": 49987.0,
+    "fast": 47627.989285714284,
+    "slow": 49565.45291666667
   },
   "phase": "forward",
   "forwardStart": 1796551200000,
@@ -851,20 +851,20 @@
   },
   "forward": {
     "start": 1796551200000,
-    "through": 1798351200000,
+    "through": 1798372800000,
     "regimeAtClose": {
-      "direction": -1,
-      "signalAt": 1798351200000,
-      "priorClose": 49230.6,
-      "fast": 47514.088690476194,
-      "slow": 49665.20041666666
+      "direction": 0,
+      "signalAt": 1798372800000,
+      "priorClose": 49987.0,
+      "fast": 47627.989285714284,
+      "slow": 49565.45291666667
     },
     "regimeHours": {
       "bull": 0,
-      "bear": 497,
-      "neutral": 3
+      "bear": 500,
+      "neutral": 6
     },
-    "settlementCount": 62,
+    "settlementCount": 63,
     "accounts": {
       "hybrid": {
         "balance": 1004.1605263867937,
@@ -946,7 +946,7 @@
     "transitions": {
       "observedFrom": 1796551200000,
       "horizonHours": 24,
-      "previousDirection": -1,
+      "previousDirection": 0,
       "windows": [
         {
           "at": 1798192800000,
@@ -976,6 +976,33 @@
           },
           "netDifferenceUSDT": 0.0,
           "drawdownDifferencePp": 0.0
+        },
+        {
+          "at": 1798362000000,
+          "transition": "bearToNeutral",
+          "end": 1798448400000,
+          "through": 1798372800000,
+          "status": "pending",
+          "arms": {
+            "hybrid": {
+              "startEquity": 1004.1605263867937,
+              "peak": 1004.1605263867937,
+              "equity": 1004.1605263867937,
+              "netUSDT": 0.0,
+              "maxDrawdownUSDT": 0.0,
+              "maxDrawdownFraction": 0.0,
+              "startingSide": 0
+            },
+            "shortOnly": {
+              "startEquity": 1004.1605263867937,
+              "peak": 1004.1605263867937,
+              "equity": 1004.1605263867937,
+              "netUSDT": 0.0,
+              "maxDrawdownUSDT": 0.0,
+              "maxDrawdownFraction": 0.0,
+              "startingSide": 0
+            }
+          }
         }
       ],
       "overlappingSwitches": [
@@ -986,7 +1013,7 @@
       ],
       "summary": {
         "completed": 1,
-        "pending": 0,
+        "pending": 1,
         "censored": 0,
         "overlapsSkipped": 1,
         "sumNetDifferenceUSDT": 0.0,
