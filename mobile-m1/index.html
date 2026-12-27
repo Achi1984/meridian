@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
-<title>Meridian Mobile · M1 Demo</title>
+<link rel="icon" href="meridian.svg"><title>Meridian Mobile · M1.1 · by Achi · Demo</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#192030;font:14px -apple-system,Inter,Arial,sans-serif;letter-spacing:-.25px}
 main{--bg:#f4f6fb;--fg:#101931;--muted:#637088;--card:white;--ac:#2859ef;--green:#007859;--red:#c13a4a;--line:#e4e9f2;--radius:23px;background:var(--bg);color:var(--fg);max-width:480px;margin:auto;height:100dvh;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
@@ -13,53 +13,76 @@ em{font:600 10px Inter,sans-serif;letter-spacing:1px;color:var(--muted);border:1
 button{color:inherit;background:none;border:none;font:inherit;cursor:pointer;min-height:44px;min-width:44px;justify-content:center}
 article{overflow:auto;flex:1;padding:4px 17px 18px;scrollbar-width:none}
 section{align-items:stretch;gap:10px}.panel{padding:16px;background:var(--card);border-radius:var(--radius);border:1px solid var(--line);margin:10px 0}
-.A .panel{border:0;box-shadow:0 6px 21px #24366509}
+
 h1,h2,p{margin:0}h1{font-size:36px;letter-spacing:-1.7px;margin:4px 0;font-weight:650}h2{font-size:18px;letter-spacing:-.6px}
 .up{color:var(--green)}.down{color:var(--red)}.pos{font-size:13px;font-weight:600}
-.hero{padding:19px 18px 9px}.A .hero{text-align:center}.A h1{font-size:39px}.graph{display:block;width:100%;height:133px;margin:9px auto 0}
+.hero{padding:19px 18px 9px}.graph{display:block;width:100%;height:133px;margin:9px auto 0}
 section .panel{flex:1;margin:2px 0 8px}strong{font-size:18px;display:block;margin-top:6px;letter-spacing:-.5px}
 .row{height:56px;gap:10px}.row+.row{border-top:1px solid var(--line)}.row div{flex:1;font-weight:600}.row small{display:block;margin-top:3px;font-size:11px}
 .coin{width:33px;height:33px;display:grid;place-items:center;border-radius:50%;font-size:17px;font-weight:700}
 .list{padding:2px 14px}.title{margin:14px 2px 8px}
 nav{background:var(--card);padding:9px 10px max(11px,env(safe-area-inset-bottom));border-top:1px solid var(--line)}
 nav button{flex-direction:column;font-size:10px;color:var(--muted);width:20%;gap:5px;font-weight:550}
-button.active{color:var(--ac)}.B article{padding:0 14px 12px}.B .panel{padding:12px}.B .list{padding:0 12px}.B .row{height:48px}.B b,.B strong{font-family:ui-monospace,monospace}.B .graph{height:149px}.B h1{font-size:32px}
+button.active{color:var(--ac)}
 .C .hero{background:linear-gradient(125deg,#353465,#1c2345 72%);position:relative;overflow:hidden;padding-bottom:19px}
-.C .hero>*:not(svg){position:relative}.wave{position:absolute;bottom:-2px;right:0;width:54%}
+.C .hero>*:not(svg){position:relative}
 .gauge{width:47%;text-align:center;position:relative}.gauge b{position:absolute;left:0;right:0;top:44%;font-size:28px}
 .markets{display:flex;gap:7px}.markets div{flex:1;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:12px}.markets b{display:block;margin-top:4px}
-dialog{background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:22px;width:min(90%,400px);padding:20px}dialog::backdrop{background:#050a1aaa}dialog button{width:100%;justify-content:start;padding:10px}
-@media(max-width:370px){article{padding-inline:10px}.A h1{font-size:33px}.row{gap:6px}.row svg{width:45px}}
+
+.brand{font-size:15px;letter-spacing:2.4px;gap:12px}
+.brand small{display:block;color:var(--green);font:italic 16px Georgia,serif;letter-spacing:.3px}
+header{padding:10px 15px 9px 20px}em{margin-left:auto;margin-right:5px}
+.C{--bg:#0b1221;--card:#151f34;--line:#26334a;--radius:20px;--ac:#74ebd2;--green:#73efd0;--muted:#b4c3db}
+.C .hero{background:linear-gradient(125deg,#2c2d58,#192840);padding:15px 16px 7px}
+.graph{height:clamp(100px,14dvh,144px);margin-top:0}
+.periods{display:flex;justify-content:space-between;margin-top:3px}
+.periods button{width:32%;border-radius:14px;font-size:13px;color:var(--muted)}
+.periods button[aria-pressed=true]{color:var(--green);background:#72efd016;font-weight:650}
+.panel:has(.gauge){padding:12px 17px 4px}
+.panel:has(.gauge) .title{margin:0 0 5px}
+.gauge{width:41%}.gauge svg{display:block}
+nav{padding-top:6px}.row{height:52px}
+.markets div{padding:9px 10px;border-radius:13px}
+h1{font-size:37px}.markets b{font-size:14px}
+@media(max-width:370px){article{padding-inline:10px}.row{gap:6px}.row svg{width:45px}}
+@media(min-height:830px){.graph{height:100px}.row{height:47px}.title{margin-top:9px}.panel{margin:7px 0}.markets div{padding:7px 10px}.C .hero{padding:12px 16px 5px}.gauge{width:37%}.gauge b{font-size:25px}header{padding-block:6px}}
 </style>
-<main><header><div class="brand"><svg width="30" height="30" viewBox="0 0 30 30"><rect width="30" height="30" rx="10" fill="var(--ac)"/><path d="M5 21 11 9 15 17 19 9 25 21" fill="none" stroke="var(--bg)" stroke-width="2.6" stroke-linejoin="round"/></svg>Meridian <em>DEMO</em></div><button id="switcher" aria-label="Entwurf wählen"></button></header>
-<article></article><nav></nav><dialog></dialog></main>
+<main class="C"><header><div class="brand"><svg width="37" height="37" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="mint" x2="0" y2="1"><stop stop-color="#a1ffe7"/><stop offset="1" stop-color="#46dabc"/></linearGradient></defs><path d="M4 20V32M12 9V32M20 24V32M28 15V32M36 7V32" stroke="url(#mint)" stroke-width="5.3" stroke-linecap="round"/></svg><div>MERIDIAN<small>by Achi</small></div></div><em>DEMO</em><button id="privacy" aria-label="Beträge ausblenden"></button></header>
+<article></article><nav></nav></main>
 <script>
-const $=q=>document.querySelector(q), names=['Apple Premium','Trading Pro','Meridian Intelligence'], tabs=['Home','Bots','Märkte','Research','Alerts'];
+const $=q=>document.querySelector(q), tabs=['Home','Bots','Märkte','Research','Alerts'];
 const paths=['M3 10 12 3 21 10V21H15V14H9V21H3Z','M5 7H19Q21 7 21 9V18Q21 20 19 20H5Q3 20 3 18V9Q3 7 5 7M12 7V3M8 12V14M16 12V14','M3 20V4M3 20H22M6 15 11 9 15 12 22 5','M9 3H15M10 3V10L4 19Q3 21 6 21H18Q21 21 20 19L14 10V3M8 14H16','M4 17H20L18 14V9A6 6 0 0 0 6 9V14ZM10 21H14'];
 const bots=[['₿','BTC Trend','4 Std.','+86,40','#f49c22'],['♦','ETH Momentum','1 Std.','+54,20','#798aff'],['≋','SOL Runner','15 Min.','−15,80','#aa7bee']];
 const list='<div class="panel list">'+bots.map(([sym,name,t,p,c],i)=>'<div class="row"><span class="coin" style="color:'+c+';background:'+c+'22">'+sym+'</span><div>'+name+'<small>'+t+' · Paper</small></div><svg width="62" height="28" viewBox="0 0 62 28"><path d="'+['M1 22 6 17 10 19 15 12 21 15 27 9 34 14 42 13 48 5 54 8 61 2','M1 21 9 19 13 11 18 17 23 10 31 16 39 15 45 9 51 12 61 4','M1 6 8 10 14 5 23 16 30 13 37 19 43 14 50 21 55 18 61 24'][i]+'" stroke="var(--'+(i===2?'red':'green')+')" stroke-width="2" fill="none"/></svg><b class="'+(i===2?'down':'up')+'">'+p+'</b></div>').join('')+'</div>';
-const balance='<small>Paperkapital · USDT</small><h1>10.824,60</h1><div class="up pos">↗ +124,80 &nbsp; (+1,17 %) &nbsp; heute</div>';
 const markets='<div class="markets">'+['BTC','ETH','SOL'].map((m,i)=>'<div>'+m+' / USDT<b class="'+(i===2?'down':'up')+'">'+['+2,41 %','+1,36 %','−0,72 %'][i]+'</b></div>').join('')+'</div>';
 const title=(a,b)=>'<div class="pair title"><h2>'+a+'</h2><small>'+b+'</small></div>';
 const stats='<section><div class="panel"><small>Marktphase</small><strong class="up">↗ Bullisch</strong></div><div class="panel"><small>Risiko</small><strong>Niedrig</strong></div></section>';
-function chart(pro){
-let ys=[106,99,102,87,91,78,82,85,67,61,72,65,58,66,79,73,81,69,55,49,53,42,45,33,40,52,47,50,37,30,35,23,26,13];
-let d=ys.map((y,i)=>(i?'L':'M')+(3+i*9.5)+' '+y).join(' ');
-return '<svg class="graph" viewBox="0 0 324 142" preserveAspectRatio="none" aria-label="Kapitalverlauf heute, schematisch"><defs><linearGradient id="fade" x2="0" y2="1"><stop stop-color="var(--ac)" stop-opacity=".26"/><stop offset="1" stop-color="var(--ac)" stop-opacity="0"/></linearGradient></defs>'+[22,62,102].map(y=>'<path d="M0 '+y+'h324" stroke="var(--line)" stroke-dasharray="3 4"/>').join('')+(pro?ys.slice(1).map((y,i)=>{let a=ys[i];return '<g fill="var(--'+(a>y?'green':'red')+')"><rect x="'+(10+i*9.5)+'" y="'+(Math.min(y,a)-5)+'" width="1" height="'+(10+Math.abs(a-y))+'"/><rect x="'+(8+i*9.5)+'" y="'+Math.min(a,y)+'" width="5" height="'+Math.abs(a-y)+'"/></g>'}).join(''):'<path d="'+d+'V119H3Z" fill="url(#fade)"/><path d="'+d+'" stroke="var(--ac)" stroke-width="3" stroke-linejoin="round" fill="none"/><circle cx="316.5" cy="13" r="7" fill="var(--ac)" opacity=".18"/><circle cx="316.5" cy="13" r="4" fill="var(--ac)"/>')+'<g font-size="10" fill="var(--muted)"><text y="138">00:00</text><text x="97" y="138">06:00</text><text x="198" y="138">12:00</text><text x="292" y="138">Jetzt</text></g></svg>'}
-const wave='<svg viewBox="0 0 180 130" class="wave">'+Array.from({length:23},(_,i)=>'<path d="M0 130 Q54 '+(122-i*4)+' 92 '+(83+i*2)+' T190 '+(8+i*4)+'" stroke="#a799ff" opacity=".52" fill="none"/>').join('')+'</svg>';
+function chart(){
+ const ys=[[106,99,102,87,91,78,82,85,67,61,72,65,58,66,79,73,81,69,55,49,53,42,45,33,40,52,47,50,37,30,35,23,26,13],[104,88,85,69,72,50,47,39,50,43,52,71,68,74,63,76,80,74,57,51,60,55,48,45,32,28,21,30,25,36,39,27,30,13],[105,93,110,101,108,97,104,96,98,79,83,70,53,57,62,47,36,47,59,61,51,68,59,48,51,45,39,43,24,16,24,19,23,13]][period]
+ const d=ys.map((y,i)=>(i?'L':'M')+(3+i*9.5)+' '+y).join(' ')
+ const labels=[['00:00','06:00','12:00','Jetzt'],['−7 T','−5 T','−2 T','Jetzt'],['−30 T','−20 T','−10 T','Jetzt']][period]
+ return '<svg class="graph" role="img" viewBox="0 0 324 146" preserveAspectRatio="none" aria-label="Kapitalverlauf '+periods[period]+', schematisch"><defs><linearGradient id="fade" x2="0" y2="1"><stop stop-color="#56eac9" stop-opacity=".35"/><stop offset="1" stop-color="#56eac9" stop-opacity="0"/></linearGradient></defs>'+[22,62,102].map(y=>'<path d="M0 '+y+'h324" stroke="#ffffff22" stroke-dasharray="3 4"/>').join('')+'<path d="'+d+'V119H3Z" fill="url(#fade)"/><path d="'+d+'" stroke="var(--green)" stroke-width="3" stroke-linejoin="round" fill="none"/><circle cx="316.5" cy="13" r="7" fill="var(--green)" opacity=".18"/><circle cx="316.5" cy="13" r="4" fill="var(--green)"/><g font-size="12" fill="var(--muted)">'+labels.map((l,i)=>'<text x="'+i*96+'" y="140">'+l+'</text>').join('')+'</g></svg>'
+}
 const gauge='<div class="panel">'+title('Marktbarometer','0–100')+'<div class="pair"><div class="gauge"><svg viewBox="0 0 160 105"><defs><linearGradient id="g"><stop stop-color="#ff94ac"/><stop offset=".5" stop-color="#b39aff"/><stop offset="1" stop-color="#54f3cf"/></linearGradient></defs><path d="M14 83A66 66 0 0 1 146 83" fill="none" stroke="url(#g)" stroke-width="12" stroke-dasharray="3 2"/><circle cx="122" cy="32" r="6" fill="white" stroke="#292046" stroke-width="3"/></svg><b>72</b></div><div style="width:47%"><strong class="up">Bullisch ↗</strong><p style="margin:5px 0">Risiko niedrig</p><small>7 von 10 Märkten<br>im Plus</small></div></div></div>';
-let mode=['A','B','C'].includes(location.hash.slice(1))?location.hash.slice(1):'A';
-function show(tab=0){
-$('main').className=mode;$('#switcher').textContent='M1–'+mode+' ﹀';
-const botBlock=title('Paperbots','Heute · USDT')+list;
-const home=mode==='C'?'<div class="panel hero">'+wave+balance+'</div>'+gauge+'<div class="small" style="color:var(--green);padding:8px">✓ &nbsp; Keine Risikowarnung aktiv</div>'+botBlock:
-mode==='A'?'<div class="panel hero">'+balance+chart(false)+'</div>'+stats+botBlock:
-markets+'<div class="panel">'+balance+chart(true)+'</div><div class="pair small">Marktphase <b class="up">Bullisch</b> Risiko <b>Niedrig</b></div>'+botBlock;
-$('article').innerHTML=[home,botBlock+stats,title('Märkte','Heute')+markets+gauge,title('Research','Demo')+'<div class="panel">Prüfplan für Paperbots<strong>Kosten verdoppeln</strong><p>Ergebnisse zusätzlich ohne die fünf besten Wochen prüfen. 2027 bleibt gesperrt.</p></div>',title('Alerts','Demo')+'<div class="panel">Keine aktiven Warnungen. In dieser Vorschau ist keine Überwachung verbunden.</div>'][tab];
-$('article').scrollTop=0;
-$('nav').innerHTML=tabs.map((t,i)=>'<button class="'+(i===tab?'active':'')+'" aria-pressed="'+(i===tab)+'"><svg width="22" height="22" viewBox="0 0 24 24"><path d="'+paths[i]+'" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>'+t+'</button>').join('');
-document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>show(i))}
-$('dialog').innerHTML='<h2>Design wählen</h2>'+names.map((n,i)=>'<button>M1–'+'ABC'[i]+' · '+n+'</button>').join('')+'<small>Alle Zahlen sind Beispieldaten.</small>';
-document.querySelectorAll('dialog button').forEach((b,i)=>b.onclick=()=>{mode='ABC'[i];$('dialog').close();show()});
-$('#switcher').onclick=()=>$('dialog').showModal();show()
+
+let hidden=false, period=0, current=0
+const periods=['Heute','7 Tage','30 Tage']
+const pnl=['+124,80 &nbsp; (+1,17 %)','+312,60 &nbsp; (+2,97 %)','+824,60 &nbsp; (+8,25 %)']
+const eye='<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 12Q12 -4 22 12Q12 28 2 12Z"/><circle cx="12" cy="12" r="3"/>'
+function show(tab=0,reset=true){
+ current=tab
+ const old=$('article').scrollTop
+ $('#privacy').innerHTML=eye+(hidden?'<path d="M2 2L22 22"/>':'')+'</svg>'
+ $('#privacy').setAttribute('aria-label',hidden?'Beträge anzeigen':'Beträge ausblenden')
+ const hero='<div class="panel hero"><div class="pair"><small>Paperkapital · USDT</small><span class="up small">● &nbsp;3 Paperbots</span></div><h1>'+(hidden?'••••••':'10.824,60')+'</h1><div class="up pos">'+(hidden?'••••':'↗ '+pnl[period])+'</div>'+chart(false)+'<div class="periods">'+periods.map((t,i)=>'<button aria-pressed="'+(period===i)+'">'+t+'</button>').join('')+'</div></div>'
+ const botBlock=title('Paperbots','Heute · USDT')+(hidden?list.replace(/([+−][0-9]+,[0-9]+)/g,'••••'):list)
+ const home=markets+hero+gauge+botBlock
+ $('article').innerHTML=[home,botBlock+stats,title('Märkte','Heute')+markets+gauge,title('Research','Demo')+'<div class="panel">Prüfplan für Paperbots<strong>Kosten verdoppeln</strong><p>Ergebnisse zusätzlich ohne die fünf besten Wochen prüfen. 2027 bleibt gesperrt.</p></div>',title('Alerts','Demo')+'<div class="panel">Keine aktiven Warnungen in der Demo. Es ist keine Überwachung verbunden.</div>'][tab]
+ $('article').scrollTop=reset?0:old
+ $('nav').innerHTML=tabs.map((t,i)=>'<button class="'+(i===tab?'active':'')+'" aria-pressed="'+(i===tab)+'"><svg width="22" height="22" viewBox="0 0 24 24"><path d="'+paths[i]+'" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>'+t+'</button>').join('')
+ document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>show(i))
+ document.querySelectorAll('.periods button').forEach((b,i)=>b.onclick=()=>{period=i;show(0,false);document.querySelectorAll('.periods button')[i].focus({preventScroll:true})})
+}
+$('#privacy').onclick=()=>{hidden=!hidden;show(current,false)}
+show()
 </script></html>
