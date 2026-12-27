@@ -20,6 +20,10 @@ class SlotSelectionTests(unittest.TestCase):
         self.assertEqual(select(rows, 2), [0, 2, 3])
         self.assertEqual(select(rows, 1), [0])
 
+    def test_active_symbol_is_rejected_with_free_capacity_until_exit(self):
+        rows = [(1, 5, "A"), (2, 6, "A"), (5, 7, "A")]
+        self.assertEqual(select(rows, 3), [0, 2])
+
     def test_release_all_expired_positions_in_exit_order(self):
         rows = [(1, 6, "A"), (2, 4, "B"), (3, 5, "C"), (6, 8, "B")]
         self.assertEqual(select(rows, 3), [0, 1, 2, 3])
