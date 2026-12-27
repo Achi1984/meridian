@@ -22,6 +22,7 @@ class DrawdownTests(unittest.TestCase):
         self.assertAlmostEqual(drawdown([1e308, 1e-308]), 100)
         self.assertAlmostEqual(drawdown([Decimal("0.3"), Fraction(1, 5)]), 100 / 3)
         self.assertGreater(drawdown([1.0, math.nextafter(1.0, 0.0)]), 0)
+        self.assertEqual(drawdown([10**400, 10**400 - 1]), Fraction(1, 10**398))
 
     def test_invalid_inputs(self):
         for values in (None, (), [], "100", 100, [0], [-1], [True], ["1"],

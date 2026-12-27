@@ -22,4 +22,4 @@ def drawdown(values):
         else:
             maximum = max(maximum, (peak - value) / peak)
 
-    return float(maximum * 100)
+    return maximum * 100
