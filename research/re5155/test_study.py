@@ -54,3 +54,12 @@ class Tests(unittest.TestCase):
         for r in pd.read_csv('edge.csv').itertuples():
             x=d[(d.era==r.era)&(d.rule==r.rule)&(d.mins==r.mins)&(d.coin=='Mix')]
             self.assertTrue(((x.bp>r.break_even_bp)==(x.net<0)).all())
+
+    def test_depth(self):
+        from depth import fill
+        self.assertAlmostEqual(fill([[10,2],[11,2]],3),31)
+        self.assertIsNone(fill([[10,2]],3))
+        d=pd.read_csv('depth.csv')
+        self.assertEqual(len(d),72)
+        np.testing.assert_allclose(d.cost,d.buy-d.sell+(d.buy+d.sell)*d.fee_bp/10000,atol=2e-8)
+        np.testing.assert_allclose(d.cost_bp,d.cost/d['size']*10000,atol=1e-6)

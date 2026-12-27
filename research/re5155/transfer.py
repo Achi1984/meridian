@@ -11,7 +11,7 @@ SNOW='TheSnowGuru/nasdaq-sp500-Futures-Financial-Time-series-Tick-Bar-Data/8a84b
 SPY='5min_data_SPY_2015_to_2024.csv'
 SOURCES={
  'SPY':(SPY,'BrianWeiss1/StockList/91c2fc9271c0b080c0b01e911f353972ae6ce185/'+SPY,'f4e3812aef3f868fe7473348fbdac6dddc39a8a6e43b620da4366c9db22e14f5'),
- 'QQQ':('QQQ.csv','lvrusu/QQQ_price_data/main/QQQ5m_regular_raw_01_01_2000_to_04_10_2024.csv','dbf766ae54b8d3c9c934b8dd9aac8630b12fe958f15f1eda90f65675b5fa4c63'),
+ 'QQQ':('QQQ.csv','lvrusu/QQQ_price_data/e6be97d8326b30f7c737204f4a5a586afdbb1600/QQQ5m_regular_raw_01_01_2000_to_04_10_2024.csv','dbf766ae54b8d3c9c934b8dd9aac8630b12fe958f15f1eda90f65675b5fa4c63'),
  'XAUUSD':('XAUUSD_M5.csv',SNOW+'commodities/gold/XAUUSD_M5.csv','38a607b4d9854a60d182ba7c1e53236ef07477ed296fc282fec3634c3219b604'),
  'EURUSD':('EURUSD_M5.csv',SNOW+'forex/eurusd/EURUSD_M5.csv','299575bf1bece02388305949b053dfe0aad72fca452940557de2d0fced3ae2c5')}
 
