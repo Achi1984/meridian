@@ -1,0 +1,15 @@
+# 2027 · Vorabplan zur Freigabe
+
+**Entwurf, kein Start.** Entscheidung bis 31.12.2026, 18 Uhr Wien. Ohne ausdrückliche Freigabe kein Versuch. Danach keine Änderungen, Zwischenanalysen oder Ersatzhypothesen.
+
+**Eine Hypothese.** M19.183 unverändert schlägt netto sowohl die passive Messlatte als auch Zufallszeitpunkte der Rotation. [Quellstand](https://github.com/Achi1984/meridian/tree/76be224287752ed6dc916646055039dbab9f281a/scripts/m19100) 76be224287752ed6dc916646055039dbab9f281a. SHA-256 der Rotationslogik study185.py
+`4d396edfb59d81afa8605efa7c32ab9aaae283171b56c38fab6edbf598c79f15`.
+Gesamter Commit einschließlich study195.py, study180.py und M19.153 maßgeblich. Historische Datumsgrenzen erfordern einen getrennten Kalender- und Datenadapter. Vor Start dessen Hash sowie Abhängigkeiten fixieren und unabhängige Identität der Regeln nachweisen. Sonst kein Start.
+
+**Messung.** 1.–28. Januar 2027 ausschließlich Vorlauf. 29. Januar bis einschließlich 31. Dezember UTC nur vollständig im Fenster liegende Geschäfte. Keine Dezemberdaten 2026. Reine Offline-Messung, keine Orders. Konto 1.000 USDT, maximal je 50 % ALGO und Rotation, Rest unverzinst. OKX wie im jüngeren Fenster, identische Binance-Signaldaten. 7 bp je Seite einschließlich Slippage plus tatsächliche Fundingraten mit bisherigem Open-Proxy. 14 bp plus Funding als zwingender Stresstest.
+
+**Messlatte.** Gleiches Startvermögen in USD, USDT zum letzten abgeschlossenen Kraken-USDT/USD-Stundenschluss an Start und Ende, jeweils höchstens eine Stunde alt. Je ein Drittel SPY, QQQ und GLD als einfache Gleichgewichtung der drei bestehenden Instrumente ohne geschätzte Parameter. Voll investiert, Bruchteile, Kauf erste US-Eröffnung, Verkauf letzter US-Schluss im Fenster, kein Umschichten, Ausschüttungen reinvestiert. Je Order 0,35 USD plus 3 bp. Im Stresstest bleibt die Messlatte unverändert. Vergleich der Nettoendwerte vor Steuern, keine Behauptung gleicher Volatilität.
+
+**Entscheidung.** Mindestens 50 verschiedene ausgeführte Rotationstage als Mindestabdeckung, keine Garantie statistischer Trennschärfe. ALGO-Signale fest. 10.000 Permutationen der Rotationstage samt Leertagen, Coinanzahlen erhalten, 00:15 UTC, 24 h, PCG64 Seed 183, identische Ziehungen, ganzes Konto neu abrechnen. Erfolg nur bei positivem Netto, ETF geschlagen und einseitigem p = (1 + Anzahl mindestens gleich guter Läufe) / 10001 ≤ 0,05 in beiden Kostenstufen. Sonst kein Nachweis.
+
+**Sperre.** 02.01. Gold, 15.02. D2/D3, 16.06. MT und Listing-Short nur technische Vollständigkeit und Integrität, keine Einsicht in Ergebnisse, keine Regeländerung. Bestehende Abläufe unverändert, Ergebnisberichte bis zum Stichtag versiegelt lassen. Bei Vorabeinsicht, Regelabweichung oder nicht behebbarer Datenlücke Prüfung ungültig, bei zu wenigen Signalen unentschieden. Keine Verlängerung. Einzige Auswertung am 15.02.2028 um 18 Uhr Wien. Getrennte Prüfer rechnen beide Konten aus Rohdaten mit eigenem Code. Ergebnisabweichung über 0,01 USD oder abweichende Signale schließen eine Bestätigung aus.
