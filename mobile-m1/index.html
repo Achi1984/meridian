@@ -1,61 +1,93 @@
 <!doctype html>
 <html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
-<link rel="icon" href="meridian.svg"><title>Meridian Achi · M1.3 · Demo</title>
+<link rel="icon" href="meridian.svg"><title>Meridian Achi · M1.4 · Demo</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#192030;font:14px -apple-system,Inter,Arial,sans-serif;letter-spacing:-.25px}
-main{--bg:#f4f6fb;--fg:#101931;--muted:#637088;--card:white;--ac:#2859ef;--green:#007859;--red:#c13a4a;--line:#e4e9f2;--radius:23px;background:var(--bg);color:var(--fg);max-width:480px;margin:auto;height:100dvh;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
-.B{--bg:#090e15;--card:#111a25;--fg:#f1f5ff;--muted:#97a9be;--ac:#37e0b5;--green:#37e0b5;--red:#ff7786;--line:#233042;--radius:12px}
-.C{--bg:#0d1022;--card:#191f39;--fg:#fafaff;--muted:#adb6d5;--ac:#b3a5ff;--green:#5be6c5;--red:#ff8ca1;--line:#303555;--radius:24px;background:radial-gradient(ellipse at 90% 15%,#29234d,transparent 52%),var(--bg)}
-header,section,nav,.row,.pair,button,.brand{display:flex;align-items:center;justify-content:space-between}
-header{padding:10px 19px 6px}
-small,.small{font-size:12px;color:var(--muted);font-weight:500;letter-spacing:0}
-em{font:600 10px Inter,sans-serif;letter-spacing:1px;color:var(--muted);border:1px solid var(--line);border-radius:7px;padding:5px 7px}
-button{color:inherit;background:none;border:none;font:inherit;cursor:pointer;min-height:44px;min-width:44px;justify-content:center}
-article{overflow:auto;flex:1;padding:4px 17px 18px;scrollbar-width:none}
-section{align-items:stretch;gap:10px}.panel{padding:16px;background:var(--card);border-radius:var(--radius);border:1px solid var(--line);margin:10px 0}
-
-h1,h2,p{margin:0}h1{font-size:36px;letter-spacing:-1.7px;margin:4px 0;font-weight:650}h2{font-size:18px;letter-spacing:-.6px}
-.up{color:var(--green)}.down{color:var(--red)}.pos{font-size:13px;font-weight:600}
-.hero{padding:19px 18px 9px}.graph{display:block;width:100%;height:133px;margin:9px auto 0}
-section .panel{flex:1;margin:2px 0 8px}strong{font-size:18px;display:block;margin-top:6px;letter-spacing:-.5px}
-.row{height:56px;gap:10px}.row+.row{border-top:1px solid var(--line)}.row div{flex:1;font-weight:600}.row small{display:block;margin-top:3px;font-size:11px}
-.coin{width:33px;height:33px;display:grid;place-items:center;border-radius:50%;font-size:17px;font-weight:700}
-.list{padding:2px 14px}.title{margin:14px 2px 8px}
-nav{background:var(--card);padding:9px 10px max(11px,env(safe-area-inset-bottom));border-top:1px solid var(--line)}
-nav button{flex-direction:column;font-size:10px;color:var(--muted);width:20%;gap:5px;font-weight:550}
-button.active{color:var(--ac)}
-.C .hero{background:linear-gradient(125deg,#353465,#1c2345 72%);position:relative;overflow:hidden;padding-bottom:19px}
-.C .hero>*:not(svg){position:relative}
-.gauge{width:47%;text-align:center;position:relative}.gauge b{position:absolute;left:0;right:0;top:44%;font-size:28px}
-.markets{display:flex;gap:7px}.markets div{flex:1;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:12px}.markets b{display:block;margin-top:4px}
-
-.brand{font-size:clamp(17px,5.5vw,23px);font-weight:700;letter-spacing:-.7px;gap:10px;white-space:nowrap}.brand span{color:var(--green)}@media(max-width:350px){.brand{gap:6px}.brand svg{width:30px}header{padding-inline:10px}}
-header{padding:10px 15px 9px 20px}em{margin-left:auto;margin-right:5px}
-.C{--bg:#0b1221;--card:#151f34;--line:#26334a;--radius:20px;--ac:#74ebd2;--green:#73efd0;--muted:#b4c3db}
-.C .hero{background:linear-gradient(125deg,#2c2d58,#192840);padding:15px 16px 7px}
-.graph{height:clamp(100px,14dvh,144px);margin-top:0}
-.periods{display:flex;justify-content:space-between;margin-top:3px}
-.periods button{width:32%;border-radius:14px;font-size:13px;color:var(--muted)}
-.periods button[aria-pressed=true]{color:var(--green);background:#72efd016;font-weight:650}
-.panel:has(.gauge){padding:12px 17px 4px}
-.panel:has(.gauge) .title{margin:0 0 5px}
-.gauge{width:41%}.gauge svg{display:block}
-nav{padding-top:6px}.row{height:52px}
-.markets div{padding:9px 10px;border-radius:13px}
-h1{font-size:37px}.markets b{font-size:14px}
-@media(max-width:370px){article{padding-inline:10px}.row{gap:6px}.row svg{width:45px}}
-@media(min-height:830px){.graph{height:100px}.row{height:47px}.title{margin-top:9px}.panel{margin:7px 0}.markets div{padding:7px 10px}.C .hero{padding:12px 16px 5px}.gauge{width:37%}.gauge b{font-size:25px}header{padding-block:6px}}
+*{box-sizing:border-box}
+:root{color-scheme:dark;--green:#55eac0;--red:#ff7788;--dim:#a1b0c1;--line:#ffffff13;--panel:#131e2a}
+body{margin:0;color:#f5f8ff;background:#060c13;font:14px -apple-system,BlinkMacSystemFont,Inter,Arial,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.2px}
+main{max-width:510px;margin:auto;height:100dvh;padding-top:env(safe-area-inset-top);display:flex;flex-direction:column;background:radial-gradient(ellipse 96% 49% at 92% 10%,#12363b88,transparent 85%),linear-gradient(155deg,#0d1926,#0b121e 64%,#09111b)}
+header,.brand,.pair,.row,.summary,.markets,.periods,nav,button,.return{display:flex;align-items:center}
+.pair,nav{justify-content:space-between}
+button{color:inherit;background:none;border:0;padding:0;min-height:44px;min-width:44px;font:inherit;letter-spacing:inherit;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:active{opacity:.72}button:focus-visible{outline:2px solid var(--green);outline-offset:-2px;border-radius:12px}
+header{padding:5px 12px 5px 20px}
+.brand{font-size:20px;letter-spacing:-.85px;font-weight:700;gap:9px;white-space:nowrap}
+.brand svg{width:32px;height:32px}.brand span,.up{color:var(--green)}.down{color:var(--red)}
+em{margin-left:auto;font:650 10px Inter,sans-serif;letter-spacing:1px;color:#c0ccda;border:1px solid #ffffff24;border-radius:7px;padding:4px 7px}
+#privacy{margin-left:4px;color:#cfdae5}
+article{flex:1;overflow:auto;scrollbar-width:none;padding:0 19px 16px}
+h1,h2,p{margin:0}h2{font-size:18px;letter-spacing:-.6px}
+small,.dim{font-size:12px;color:var(--dim);font-weight:500;letter-spacing:0}
+.hero{padding-top:10px}.hero .dim{font-size:13px}
+h1{font-size:clamp(37px,10.6vw,48px);font-weight:650;letter-spacing:-1.9px;line-height:1.24;margin:2px 0}
+h1 small{font-size:15px;letter-spacing:.3px;margin-left:9px;font-weight:600}
+.return{gap:9px;font-weight:600;color:var(--green);font-size:15px}
+.return b{font-size:13px;background:#48efb519;border-radius:8px;padding:4px 8px;font-weight:600}
+.graph{display:block;width:100%;height:clamp(130px,17dvh,177px);margin:7px 0 3px;cursor:crosshair;touch-action:pan-y}
+.plot{position:relative}.tip{position:absolute;top:3px;background:#1a2939;border:1px solid #ffffff25;border-radius:9px;padding:6px 9px;font-size:12px;pointer-events:none;box-shadow:0 5px 14px #0006}
+.periods{background:#ffffff08;border:1px solid var(--line);border-radius:15px}
+.periods button{flex:1;color:#b9c7d7;font-weight:550;font-size:13px;position:relative;isolation:isolate}
+.periods [aria-pressed=true]{color:#8efbe0}
+.periods [aria-pressed=true]:before{content:'';position:absolute;inset:4px;background:#1c3e42;border:1px solid #4dead222;border-radius:11px;z-index:-1}
+.market{margin:16px 0 9px;border-radius:21px;background:linear-gradient(120deg,#172736,#121e2c);border:1px solid #ffffff0f;padding:0 14px}
+.summary{width:100%;justify-content:start;gap:12px;text-align:left;padding:11px 0}
+.summary strong{font-size:16px;font-weight:620;letter-spacing:-.35px}.summary small{display:block;margin-top:4px}
+.gauge{width:55px;flex-shrink:0;display:block}
+.chev{margin-left:auto;color:var(--dim);font-size:22px;font-weight:400}
+.markets{width:100%;justify-content:space-between;border-top:1px solid var(--line);gap:6px;font-size:12px}
+.markets b{font-weight:600;margin-left:4px}
+.title{margin:13px 0 4px}.title button{min-height:44px;color:var(--dim);font-size:13px}
+.row{width:100%;min-height:54px;gap:11px;text-align:left;justify-content:start}
+.row+.row,.detail+.detail{border-top:1px solid var(--line)}
+.row .name{flex:1;font-weight:600;font-size:14px;letter-spacing:-.35px}
+.row small{display:block;margin-top:3px}.row b{font-size:15px;min-width:68px;text-align:right;font-weight:600}
+.coin{border-radius:50%;width:34px;height:34px;display:grid;place-items:center}
+.spark{width:61px}
+nav{border-top:1px solid var(--line);background:#101a27;padding:8px 10px max(9px,env(safe-area-inset-bottom))}
+nav button{width:20%;flex-direction:column;gap:5px;font-size:11px;font-weight:500;color:var(--dim)}
+nav .active{color:var(--green);position:relative}
+nav .active:before{content:'';position:absolute;top:-9px;width:28px;height:2px;background:var(--green);box-shadow:0 2px 14px #51f8c799}
+dialog,.card{color:inherit;border:1px solid var(--line);border-radius:22px;background:var(--panel);padding:17px}
+.card{margin-top:16px;line-height:1.6}.card p,dialog p{margin:10px 0;color:#c6d3e2;line-height:1.55}
+dialog{background:#142233;width:min(100%,510px);margin:auto auto 0;padding:12px 22px max(28px,env(safe-area-inset-bottom));border-radius:26px 26px 0 0}
+dialog::backdrop{background:#02060caf;backdrop-filter:blur(4px)}
+.detail{padding:13px 0}.detail span{color:#bac8d7}
+@media(max-height:830px){.hero{padding-top:3px}.graph{height:121px}.market{margin:11px 0 0}.row{min-height:49px}.summary{padding:8px 0}.title{margin-top:10px}.gauge{width:49px}}
+@media(max-width:375px){article{padding-inline:15px}.spark{width:44px}.row{gap:8px}.market{padding-inline:10px}.markets{font-size:11px}.brand{font-size:18px}.summary{gap:8px}}
+@media(max-width:350px){.spark{display:none}.markets span{display:grid;gap:2px}.markets b{margin:0}.summary small{font-size:11px}.brand{font-size:16px}}
+@media(prefers-reduced-motion:no-preference){dialog[open]{animation:enter .2s ease-out}@keyframes enter{from{transform:translateY(25px);opacity:0}}}
 </style>
 <main class="C"><header><div class="brand"><svg width="38" height="38" viewBox="0 0 40 40" aria-hidden="true"><g fill="#37e89a"><path d="M4 17V38" stroke="#37e89a" stroke-width="1.8" stroke-linecap="round"/><rect x="1" y="21" width="6" height="13" rx="1.4"/></g><g fill="#ff5368"><path d="M12 8V29" stroke="#ff5368" stroke-width="1.8" stroke-linecap="round"/><rect x="9" y="12" width="6" height="13" rx="1.4"/></g><g fill="#37e89a"><path d="M20 14V34" stroke="#37e89a" stroke-width="1.8" stroke-linecap="round"/><rect x="17" y="18" width="6" height="12" rx="1.4"/></g><g fill="#ff5368"><path d="M28 6V25" stroke="#ff5368" stroke-width="1.8" stroke-linecap="round"/><rect x="25" y="10" width="6" height="11" rx="1.4"/></g><g fill="#37e89a"><path d="M36 1V20" stroke="#37e89a" stroke-width="1.8" stroke-linecap="round"/><rect x="33" y="5" width="6" height="11" rx="1.4"/></g></svg><div>Meridian <span>Achi</span></div></div><em>DEMO</em><button id="privacy" aria-label="Beträge ausblenden"></button></header>
-<article></article><nav></nav></main>
+<article></article><nav></nav><dialog aria-labelledby="sheetTitle"></dialog></main>
 <script>
 const $=q=>document.querySelector(q), tabs=['Home','Bots','Märkte','Research','Alerts'];
 const paths=['M3 10 12 3 21 10V21H15V14H9V21H3Z','M5 7H19Q21 7 21 9V18Q21 20 19 20H5Q3 20 3 18V9Q3 7 5 7M12 7V3M8 12V14M16 12V14','M3 20V4M3 20H22M6 15 11 9 15 12 22 5','M9 3H15M10 3V10L4 19Q3 21 6 21H18Q21 21 20 19L14 10V3M8 14H16','M4 17H20L18 14V9A6 6 0 0 0 6 9V14ZM10 21H14'];
-const bots=[['₿','BTC Trend','4 Std.','+86,40','#f49c22'],['♦','ETH Momentum','1 Std.','+54,20','#798aff'],['≋','SOL Runner','15 Min.','−15,80','#aa7bee']];
-const list='<div class="panel list">'+bots.map(([sym,name,t,p,c],i)=>'<div class="row"><span class="coin" style="color:'+c+';background:'+c+'22">'+sym+'</span><div>'+name+'<small>'+t+' · Paper</small></div><svg width="62" height="28" viewBox="0 0 62 28"><path d="'+['M1 22 6 17 10 19 15 12 21 15 27 9 34 14 42 13 48 5 54 8 61 2','M1 21 9 19 13 11 18 17 23 10 31 16 39 15 45 9 51 12 61 4','M1 6 8 10 14 5 23 16 30 13 37 19 43 14 50 21 55 18 61 24'][i]+'" stroke="var(--'+(i===2?'red':'green')+')" stroke-width="2" fill="none"/></svg><b class="'+(i===2?'down':'up')+'">'+p+'</b></div>').join('')+'</div>';
-const markets='<div class="markets">'+['BTC','ETH','SOL'].map((m,i)=>'<div>'+m+' / USDT<b class="'+(i===2?'down':'up')+'">'+['+2,41 %','+1,36 %','−0,72 %'][i]+'</b></div>').join('')+'</div>';
-const title=(a,b)=>'<div class="pair title"><h2>'+a+'</h2><small>'+b+'</small></div>';
-const stats='<section><div class="panel"><small>Marktphase</small><strong class="up">↗ Bullisch</strong></div><div class="panel"><small>Risiko</small><strong>Niedrig</strong></div></section>';
+const bots=[['₿','BTC Trend','4 Std.',null,'#f49c22'],['♦','ETH Momentum','1 Std.',null,'#798aff'],['≋','SOL Runner','15 Min.',null,'#aa7bee']];
+const periods=['Heute','7 Tage','30 Tage']
+const net=[[86.4,54.2,-15.8],[184.1,151.8,-23.3],[482.3,418.4,-76.1]]
+const coins=['BTC','ETH','SOL']
+const moves=['+2,41 %','+1,36 %','−0,72 %']
+const icons=['<text x="12" y="19" text-anchor="middle" transform="rotate(12 12 12)" font-size="21" font-weight="700">₿</text>','<path d="M12 1 4.7 12 12 16 19.3 12ZM12 17.4 4.7 13.4 12 23 19.3 13.4Z"/><path fill="#ffffff77" d="M12 1V16L4.7 12ZM12 17.4V23L4.7 13.4Z"/>','<path d="M5 4H22L19 8H2ZM2 10H19L22 14H5ZM5 16H22L19 20H2Z"/>']
+const balance=10824.60
+const money=n=>n.toLocaleString('de-AT',{minimumFractionDigits:2,maximumFractionDigits:2}).replace(/[\u00a0\u202f]/g,'.')
+const signed=n=>(n<0?'−':'+')+money(Math.abs(n))
+const masked=n=>hidden?'••••':n
+const total=()=>net[period].reduce((a,b)=>a+b,0)
+let hidden=false,period=0,current=0,points=[]
+const eye='<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 12Q12 -4 22 12Q12 28 2 12Z"/><circle cx="12" cy="12" r="3"/>'
+const market=`<section class="market"><button class="summary" data-markets>
+<svg class="gauge" viewBox="0 0 60 60" aria-label="Marktbarometer 72 von 100"><circle cx="30" cy="30" r="26" fill="none" stroke="#304758" stroke-width="4"/><circle cx="30" cy="30" r="26" pathLength="100" fill="none" stroke="var(--green)" stroke-width="4" stroke-dasharray="72 100" transform="rotate(-90 30 30)" stroke-linecap="round"/><text x="30" y="37" text-anchor="middle" fill="white" font-size="20" font-weight="650">72</text></svg>
+<div><strong>Markt <span class="up">bullisch ↗</span></strong><small>7 von 10 im Plus · Risiko niedrig</small></div><span class="chev">›</span></button>
+<button class="markets" data-markets aria-label="Tagesänderung gegenüber USDT ansehen">${coins.map((c,i)=>`<span>${c} <b class="${i===2?'down':'up'}">${moves[i]}</b></span>`).join('')}</button></section>`
+function list(){
+ return bots.map(([,name,t,,color],i)=>{
+ const v=net[period][i]
+ const d=[[20,15,17,9,13,7,9,4,8,2],[22,21,13,17,9,16,11,12,5,3],[6,10,5,16,12,20,14,19,17,24]][i]
+ const line=d.map((n,j)=>(j?'L':'M')+(1+j*6.6)+' '+(j&&j<9?n+period*(j%3-1)*2:n)).join(' ')
+ return `<button class="row" data-bot="${i}"><span class="coin" style="background:${color}20"><svg viewBox="0 0 24 24" width="22" height="22" fill="${color}" aria-hidden="true">${icons[i]}</svg></span>
+ <span class="name">${name}<small>${t}</small></span><svg class="spark" viewBox="0 0 62 28" aria-hidden="true"><path d="${line}" stroke="var(--${v<0?'red':'green'})" fill="none" stroke-width="1.9" stroke-linejoin="round"/></svg><b class="${v<0?'down':'up'}">${masked(signed(v))}</b></button>`
+ }).join('')
+}
 function chart(){
  // Illustrative capital movements. Highs and lows are synthetic demo values.
  const series=[
@@ -63,38 +95,68 @@ function chart(){
   [0,36,77,52,124,165,141,175,206,136,97,128,73,48,82,131,102,158,213,181,244,227,280,306,262,231,275,250,312.6],
   [0,130,48,121,68,174,90,201,323,265,341,503,451,530,652,590,473,533,412,374,480,573,509,606,565,720,786,692,760,710,824.6]
  ][period]
- const labels=[['00:00','06:00','12:00','Jetzt'],['−7 T','−5 T','−2 T','Jetzt'],['−30 T','−20 T','−10 T','Jetzt']][period]
- const step=324/(series.length-1), unit=series.at(-1)/100
- const y=value=>110-value/unit
+ const base=balance-total(), unit=total()/100, step=286/(series.length-1)
+ const y=v=>111-v/unit*.96
+ const labels=[['00:00','03:00','06:00','10:00'],['−7 T','−5 T','−2 T','Jetzt'],['−30 T','−20 T','−10 T','Jetzt']][period]
  const bars=series.slice(1).map((close,i)=>{
-  const open=series[i], high=Math.max(open,close)+unit*(4+i*7%8)
-  const low=Math.min(open,close)-unit*(5+i*5%7)
+  const open=series[i], high=Math.max(open,close)+unit*(4+i*7%8), low=Math.min(open,close)-unit*(5+i*5%7)
   const x=(i+.5)*step, color=close>=open?'#37e89a':'#ff5368'
-  return `<g class="candle" fill="${color}"><path stroke="${color}" stroke-width="1.5" d="M${x} ${y(high)}V${y(low)}"/><rect x="${x-step*.31}" y="${y(Math.max(open,close))}" width="${step*.62}" height="${Math.abs(y(open)-y(close))}" rx="1"/></g>`
+  return `<g class="candle" fill="${color}"><path stroke="${color}" stroke-width="1.45" d="M${x} ${y(high)}V${y(low)}"/><rect x="${x-step*.3}" y="${y(Math.max(open,close))}" width="${step*.6}" height="${Math.abs(y(open)-y(close))}" rx="1.3"/></g>`
  }).join('')
- const grid=[20,60,100].map(v=>`<path d="M0 ${v}h324" stroke="#ffffff22" stroke-dasharray="3 4"/>`).join('')
- const axis=labels.map((l,i)=>`<text x="${[0,period===1?93:108,period===1?231:216,324][i]}" text-anchor="${['start','middle','middle','end'][i]}" y="141">${l}</text>`).join('')
- return `<svg class="graph" role="img" viewBox="0 0 324 146" preserveAspectRatio="none" aria-label="Demo-Kerzenchart des Paperkapitals, ${periods[period]}. Grün bei Anstieg, Rot bei Rückgang.">${grid}${bars}<g font-size="12" fill="var(--muted)">${axis}</g></svg>`
+ points=series.slice(1).map((close,i)=>({x:(i+.5)*step,close:base+close}))
+ const grid=[1,.5,0].map(f=>{
+ const value=Math.round(base+total()*f), cy=y(value-base)
+ return `<path d="M0 ${cy}h290" stroke="#ffffff1c" stroke-dasharray="3 4"/><text x="352" y="${cy+4}" text-anchor="end">${masked(money(value).split(',')[0])}</text>`
+ }).join('')
+ const axis=labels.map((l,i)=>`<text x="${[0,period===1?82:period?95:86,period===1?204:period?191:172,286][i]}" text-anchor="${['start','middle','middle','end'][i]}" y="140">${l}</text>`).join('')
+ return `<div class="plot"><svg class="graph" role="img" viewBox="0 0 353 146" preserveAspectRatio="none" aria-label="Demo-Kerzenchart des Paperkapitals, ${periods[period]}. Grün bei Anstieg, Rot bei Rückgang."><g font-size="12" fill="var(--dim)">${grid}${axis}</g>${bars}<path id="cursor" stroke="#ffffffaa" stroke-dasharray="3 3"/></svg><output hidden class="tip"></output></div>`
 }
-const gauge='<div class="panel">'+title('Marktbarometer','0–100')+'<div class="pair"><div class="gauge"><svg viewBox="0 0 160 105"><defs><linearGradient id="g"><stop stop-color="#ff94ac"/><stop offset=".5" stop-color="#b39aff"/><stop offset="1" stop-color="#54f3cf"/></linearGradient></defs><path d="M14 83A66 66 0 0 1 146 83" fill="none" stroke="url(#g)" stroke-width="12" stroke-dasharray="3 2"/><circle cx="122" cy="32" r="6" fill="white" stroke="#292046" stroke-width="3"/></svg><b>72</b></div><div style="width:47%"><strong class="up">Bullisch ↗</strong><p style="margin:5px 0">Risiko niedrig</p><small>7 von 10 Märkten<br>im Plus</small></div></div></div>';
-
-let hidden=false, period=0, current=0
-const periods=['Heute','7 Tage','30 Tage']
-const pnl=['+124,80 &nbsp; (+1,17 %)','+312,60 &nbsp; (+2,97 %)','+824,60 &nbsp; (+8,25 %)']
-const eye='<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 12Q12 -4 22 12Q12 28 2 12Z"/><circle cx="12" cy="12" r="3"/>'
+function inspect(e){
+ const rect=e.currentTarget.getBoundingClientRect()
+ const x=(e.clientX-rect.left)/rect.width*353
+ const i=Math.max(0,Math.min(points.length-1,Math.floor(x/286*points.length)))
+ const pt=points[i], tip=$('.tip')
+ const hours=(points.length-1-i)*[.5,6,24][period]
+ const time=period===0?String(Math.floor(10-hours)).padStart(2,'0')+':' +(hours%1?'30':'00'):hours?'−'+(hours>=24&&hours%24===0?hours/24+' T':hours+' h'):'Jetzt'
+ $('#cursor').setAttribute('d','M'+pt.x+' 0v118')
+ tip.textContent=time+' · '+masked(money(pt.close))+' USDT'
+ tip.hidden=false
+ tip.style[pt.x>140?'left':'right']='0'
+ tip.style[pt.x>140?'right':'left']='auto'
+}
+const detail=(a,b)=>`<div class="pair detail"><span>${a}</span><b>${b}</b></div>`
+function sheet(title,body){
+ const box=$('dialog')
+ box.innerHTML=`<div class="pair"><h2 id="sheetTitle">${title}</h2><button aria-label="Schließen" style="font-size:24px">×</button></div>${body}<p>Beispieldaten · Keine Live-Verbindung</p>`
+ box.querySelector('button').onclick=()=>box.close()
+ box.showModal()
+}
+function marketDetail(){
+ sheet('Marktbarometer',detail('Stimmung','72 / 100 · Bullisch')+detail('Marktbreite','7 von 10 im Plus')+detail('Demo-Risiko','Niedrig')+coins.map((c,i)=>detail(c+' / USDT · Heute',moves[i])).join(''))
+}
 function show(tab=0,reset=true){
  current=tab
  const old=$('article').scrollTop
  $('#privacy').innerHTML=eye+(hidden?'<path d="M2 2L22 22"/>':'')+'</svg>'
  $('#privacy').setAttribute('aria-label',hidden?'Beträge anzeigen':'Beträge ausblenden')
- const hero='<div class="panel hero"><div class="pair"><small>Paperkapital · USDT</small><span class="up small">● &nbsp;3 Paperbots</span></div><h1>'+(hidden?'••••••':'10.824,60')+'</h1><div class="up pos">'+(hidden?'••••':'↗ '+pnl[period])+'</div>'+chart()+'<div class="periods">'+periods.map((t,i)=>'<button aria-pressed="'+(period===i)+'">'+t+'</button>').join('')+'</div></div>'
- const botBlock=title('Paperbots','Heute · USDT')+(hidden?list.replace(/([+−][0-9]+,[0-9]+)/g,'••••'):list)
- const home=markets+hero+gauge+botBlock
- $('article').innerHTML=[home,botBlock+stats,title('Märkte','Heute')+markets+gauge,title('Research','Demo')+'<div class="panel">Prüfplan für Paperbots<strong>Kosten verdoppeln</strong><p>Ergebnisse zusätzlich ohne die fünf besten Wochen prüfen. 2027 bleibt gesperrt.</p></div>',title('Alerts','Demo')+'<div class="panel">Keine aktiven Warnungen in der Demo. Es ist keine Überwachung verbunden.</div>'][tab]
+ const selector=`<div class="periods">${periods.map((t,i)=>'<button aria-pressed="'+(period===i)+'">'+t+'</button>').join('')}</div>`
+ const hero=`<section class="hero"><span class="dim">Paperkapital</span><h1>${masked(money(balance))}<small>USDT</small></h1>
+ <div class="return">${masked(signed(total()))}<b>${masked('↗ '+money(total()/(balance-total())*100)+' %')}</b><small>${periods[period]}</small></div>${chart()}${selector}</section>`
+ const botsView=`<div class="pair title"><h2>Paperbots</h2><small>${periods[period]} · USDT</small></div>${list()}`
+ const heading=`<div class="pair title"><h2>${tabs[tab]}</h2><small>Demo</small></div>`
+ $('article').innerHTML=[hero+market+botsView,heading+selector+botsView+'<div class="card">'+detail('Gesamtergebnis',masked(signed(total()))+' USDT')+'</div>',heading+market+detail('Kurse gegen USDT','Heute')+coins.map((c,i)=>detail(c,moves[i])).join(''),heading+'<section class="card"><h2>Robustheit der Paperbots</h2><p>Geplante Prüfungen mit doppelten Kosten und ohne die fünf besten Wochen.</p>'+detail('Testjahr 2027','Gesperrt')+'</section>',heading+'<section class="card"><h2>Überwachung inaktiv</h2><p>In der Demo werden keine Kurse überwacht und keine Warnungen gesendet.</p></section>'][tab]
  $('article').scrollTop=reset?0:old
- $('nav').innerHTML=tabs.map((t,i)=>'<button class="'+(i===tab?'active':'')+'" aria-pressed="'+(i===tab)+'"><svg width="22" height="22" viewBox="0 0 24 24"><path d="'+paths[i]+'" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>'+t+'</button>').join('')
- document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>show(i))
- document.querySelectorAll('.periods button').forEach((b,i)=>b.onclick=()=>{period=i;show(0,false);document.querySelectorAll('.periods button')[i].focus({preventScroll:true})})
+ $('nav').innerHTML=tabs.map((t,i)=>`<button class="${i===tab?'active':''}" aria-pressed="${i===tab}"><svg width="22" height="22" viewBox="0 0 24 24"><path d="${paths[i]}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>${t}</button>`).join('')
+ document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>{show(i);document.querySelectorAll('nav button')[i].focus({preventScroll:true})})
+ document.querySelectorAll('.periods button').forEach((b,i)=>b.onclick=()=>{period=i;show(tab,false);document.querySelectorAll('.periods button')[i].focus({preventScroll:true})})
+ document.querySelectorAll('[data-markets]').forEach(b=>b.onclick=marketDetail)
+ document.querySelectorAll('[data-bot]').forEach((b,i)=>b.onclick=()=>sheet(bots[i][1],detail('Zeiteinheit',bots[i][2])+periods.map((t,j)=>detail(t,masked(signed(net[j][i]))+' USDT')).join('')))
+ const graph=$('.graph')
+ if(graph){
+ graph.onpointerdown=inspect
+ graph.onpointermove=e=>{if(e.buttons)inspect(e)}
+ graph.onpointerleave=graph.onpointercancel=()=>{$('.tip').hidden=true;$('#cursor').removeAttribute('d')}
+ }
 }
 $('#privacy').onclick=()=>{hidden=!hidden;show(current,false)}
 show()
