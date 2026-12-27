@@ -6,7 +6,10 @@ _CUTOFF_MS = 1796083200000
 
 
 def peak(rows):
-    """Return the exact peak nominal over half-open position intervals."""
+    """Return the exact peak nominal over half-open position intervals.
+
+    Float notionals are represented by their exact binary values.
+    """
     events = {}
     for entry_ms, exit_ms, nominal in rows:
         try:

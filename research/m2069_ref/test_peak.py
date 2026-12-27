@@ -3,7 +3,7 @@ import unittest
 from decimal import Decimal
 from fractions import Fraction
 
-from peak import peak
+from research.m2069_ref.peak import peak
 
 
 class PeakTests(unittest.TestCase):
@@ -24,13 +24,16 @@ class PeakTests(unittest.TestCase):
     def test_no_loss_of_small_open_nominal(self):
         rows = [(0, 2, 10**30), (1, 4, 1), (2, 3, 10**30)]
         self.assertEqual(peak(rows), 10**30 + 1)
+        rows = [(0, 2, 1e30), (1, 4, 1.0), (2, 3, 1e30)]
+        self.assertEqual(peak(rows), Fraction(1e30) + 1)
         self.assertEqual(peak([(0, 2, Decimal("0.1")), (1, 3, Decimal("0.2"))]),
                          Fraction(3, 10))
 
     def test_invalid_intervals_and_nominals_are_rejected(self):
         for row in [(-1, 1, 1), (1, 1, 1), (2, 1, 1),
                     (0, 1796083200000, 1), (0, 1, 0), (0, 1, -1),
-                    (0, 1, float("nan")), (0, 1, float("inf"))]:
+                    (0, 1, float("nan")), (0, 1, float("inf")),
+                    (0, 1, True), (0, 1, "1")]:
             with self.subTest(row=row), self.assertRaises(ValueError):
                 peak([row])
 
