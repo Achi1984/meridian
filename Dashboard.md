@@ -1,6 +1,6 @@
 # Meridian · Strategievergleich
 
-**Daten bis 27.12.2026 06:00 UTC** · Nur Paper · USDT · Stundenabschluss exklusiv
+**Daten bis 27.12.2026 07:00 UTC** · Nur Paper · USDT · Stundenabschluss exklusiv
 
 ## V12.150 · Eigenständiges Kombi-Portfolio
 
@@ -76,8 +76,8 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 
 | Markt / Regel | Zu | Offen | Netto | Stress | Kosten | Funding | Max. DD % |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| SOL/fixed | 1 | 1 | +9,93 | +8,09 | 1.84 | -0,05 | 1.34 |
-| SOL/compound | 1 | 1 | +9,90 | +8,06 | 1.84 | -0,05 | 1.34 |
+| SOL/fixed | 1 | 1 | +8,62 | +6,78 | 1.84 | -0,05 | 1.34 |
+| SOL/compound | 1 | 1 | +8,59 | +6,75 | 1.84 | -0,05 | 1.34 |
 | BTC/compound | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
 | BTC/fixed | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
 | ENA/compound | 2 | 0 | -7,78 | -8,74 | 0.96 | -0,00 | 1.27 |
