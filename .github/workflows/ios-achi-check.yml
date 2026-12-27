@@ -1,0 +1,23 @@
+name: iOS Simulator · M1
+on:
+  push:
+    branches: ['ios/achi-check-3053']
+permissions:
+  contents: read
+concurrency:
+  group: ios-achi-3053
+  cancel-in-progress: true
+jobs:
+  verify:
+    if: github.repository == 'Achi1984/meridian' && github.event.repository.private == false
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: ios/MeridianAchi
+      - name: Simulator, XCTest and unsigned iPhone build
+        run: |
+          set -o pipefail
+          bash ios/MeridianAchi/Release/check-mac.sh 2>&1 | grep -E 'error:|warning:|BUILD |TEST |Test Case|Test Suite|Executed |Xcode |Kein iPhone'
