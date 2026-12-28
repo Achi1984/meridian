@@ -798,6 +798,20 @@ struct WealthChart: View {
                     LineMark(x:.value("Zeit",point.date),y:.value("Wert",point.value*rate))
                         .foregroundStyle(color).lineStyle(StrokeStyle(lineWidth:2.5))
                 }.chartYScale(domain:.automatic(includesZero:false))
+                        .chartXAxis {
+                            AxisMarks(values: .automatic(desiredCount: 4)) { tick in
+                                AxisGridLine()
+                                AxisValueLabel {
+                                    if let date = tick.as(Date.self) {
+                                        if hours == 24 {
+                                            Text(date, format: .dateTime.hour(.twoDigits(amPM: .omitted)).minute())
+                                        } else {
+                                            Text(date, format: .dateTime.day().month(.twoDigits))
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         .environment(\.locale, Locale(identifier:"de_AT"))
                         .environment(\.timeZone, vienna)
                         .frame(height:130)
