@@ -24,6 +24,7 @@ cat >> Sources/MeridianAchi.swift <<'SWIFT'
             Group {
                 if CommandLine.arguments.contains("pionex") { NavigationStack { VenueDetail(name:"Pionex") } }
                 else if CommandLine.arguments.contains("ledger") { NavigationStack { VenueDetail(name:"Ledger") } }
+                else if CommandLine.arguments.contains("okx") { NavigationStack { VenueDetail(name:"OKX") } }
                 else { Dashboard() }
             }.environmentObject(model).tint(mint).onAppear {
                 let t = Date().timeIntervalSince1970 * 1000
@@ -70,7 +71,7 @@ SWIFT
 xcodebuild -project MeridianAchi.xcodeproj -scheme MeridianAchi -configuration Debug -derivedDataPath "$RUNNER_TEMP/preview" -destination "platform=iOS Simulator,id=$device" CODE_SIGNING_ALLOWED=NO build > "$RUNNER_TEMP/build.txt" || { grep 'error:' "$RUNNER_TEMP/build.txt"; exit 1; }
 xcrun simctl install "$device" "$RUNNER_TEMP/preview/Build/Products/Debug-iphonesimulator/MeridianAchi.app"
 xcrun simctl status_bar "$device" override --time "9:41" || true
-for screen in home depot pionex ledger; do
+for screen in pionex ledger okx; do
   style=dark
   if [[ "$screen" == depot || "$screen" == ledger ]]; then style=light; fi
   xcrun simctl ui "$device" appearance "$style"
