@@ -83,12 +83,12 @@ SWIFT
 xcodebuild -project MeridianAchi.xcodeproj -scheme MeridianAchi -configuration Debug -derivedDataPath "$RUNNER_TEMP/preview" -destination "platform=iOS Simulator,id=$device" CODE_SIGNING_ALLOWED=NO build > "$RUNNER_TEMP/build.txt" || { grep 'error:' "$RUNNER_TEMP/build.txt"; exit 1; }
 xcrun simctl install "$device" "$RUNNER_TEMP/preview/Build/Products/Debug-iphonesimulator/MeridianAchi.app"
 xcrun simctl status_bar "$device" override --time "9:41" || true
-for screen in home pionex ledger okx; do
+for screen in home; do
   style=dark
   if [[ "$screen" == depot || "$screen" == ledger ]]; then style=light; fi
   xcrun simctl ui "$device" appearance "$style"
   xcrun simctl launch --terminate-running-process "$device" at.meridianachi.mobile "$screen"
-  sleep 10
+  sleep 40
   xcrun simctl io "$device" screenshot "$RUNNER_TEMP/$screen.png"
   sips -s format jpeg -s formatOptions 87 --resampleWidth 670 "$RUNNER_TEMP/$screen.png" --out "$RUNNER_TEMP/$screen.jpg"
   python3 - "$screen" "$RUNNER_TEMP/$screen.jpg" <<'PY'
