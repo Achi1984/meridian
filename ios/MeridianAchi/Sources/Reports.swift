@@ -32,7 +32,30 @@ struct Account: Identifiable, Decodable {
     }
 }
 
+struct MarketPulse: Decodable {
+    let day, score: Double
+    let asof, phase: String
+    let count: Int
+    let checks: [Bool]
+    let values: [Double]
+    let dominance, fear: Double?
+    var passed: Int { checks.filter { $0 }.count }
+    var title: String {
+        switch phase {
+        case "bear": return "Bärenmarkt"
+        case "bull": return "Bullenmarkt"
+        case "neutral", "sideways", "range": return "Seitwärts"
+        default: return "Phase unklar"
+        }
+    }
+    func stale(fetched: Date, now: Date) -> Bool {
+        now.timeIntervalSince(fetched) >= 30 * 3600 ||
+        now.timeIntervalSince1970 - day / 1000 >= 48 * 3600
+    }
+}
+
 struct Report: Decodable {
+    var pulse: MarketPulse? = nil
     let at: Double
     let rows: [Account]
     let messages: [String]?

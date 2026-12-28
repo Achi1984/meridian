@@ -113,7 +113,7 @@ enum RefreshPolicy {
             error = "Quellenkatalog fehlt."; return
         }
         let full = last == nil || force || RefreshPolicy.fullReload(lastFull: lastFull)
-        let core = ["compound","watch","server","v12-winners140","v12-volume176","wld-breakout-forward"]
+        let core = ["barometer","compound","watch","server","v12-winners140","v12-volume176","wld-breakout-forward"]
         let keys = paths.keys.filter { full || core.contains($0) || reports[$0] == nil || missing.contains($0) }
         var failed = Set(missing)
         await withTaskGroup(of: (String,Report?).self) { group in

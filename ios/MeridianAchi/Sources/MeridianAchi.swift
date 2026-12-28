@@ -115,7 +115,7 @@ struct Dashboard: View {
         TabView {
             page("Home", "house.fill") { Home() }
             page("Bots", "cpu") { Bots() }
-            page("Märkte", "chart.xyaxis.line") { Market() }
+            page("Märkte", "chart.xyaxis.line") { PulsePanel(expanded: true); Market() }
             page("Research", "flask") { Research() }
             page("Alerts", "bell") { Alerts() }.badge(s.reports["watch"]?.alarms.count ?? 0)
         }
@@ -164,6 +164,7 @@ struct Home: View {
                 }.panel().foregroundStyle(.white)
             }
         }
+        PulsePanel(expanded: false)
         if let a = s.short {
             VStack(alignment:.leading,spacing:6) {
                 Text("Paperkapital · BTC Short").foregroundStyle(.secondary)
@@ -488,5 +489,86 @@ struct ComparisonCard: View {
                 Text("– bedeutet nicht ausgewiesen.").font(.caption).foregroundStyle(.secondary)
             }.panel()
         }
+    }
+}
+
+struct PulsePanel: View {
+    @EnvironmentObject var s: Session
+    let expanded: Bool
+    var body: some View {
+        if let report = s.reports["barometer"], let pulse = report.pulse {
+            TimelineView(.periodic(from: .now, by: 60)) { context in
+                let stale = pulse.stale(fetched: report.date, now: context.date)
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        Text("Marktbarometer").font(.headline)
+                        Spacer()
+                        Text("0–100").font(.caption).foregroundStyle(.secondary)
+                    }
+                    if stale || s.missing.contains("barometer") {
+                        Label(stale ? "Veralteter Stand" : "Letzter Abruf fehlgeschlagen", systemImage: "clock.badge.exclamationmark")
+                            .font(.subheadline).foregroundStyle(.orange)
+                    }
+                    HStack(spacing: 18) {
+                        Gauge(value: pulse.score, in: 0...100) {
+                            Text("Markt")
+                        } currentValueLabel: {
+                            Text(number(pulse.score)).font(.caption.bold()).minimumScaleFactor(0.65)
+                        }
+                        .gaugeStyle(.accessoryCircularCapacity)
+                        .tint(Gradient(colors: [coral, .orange, mint]))
+                        .scaleEffect(1.3).frame(width: 82, height: 82)
+                        .accessibilityLabel("Marktbarometer")
+                        .accessibilityValue(number(pulse.score) + " von 100")
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(pulse.title).font(.title3.bold())
+                            Text("Frühe Erholung · \(pulse.passed)/4").font(.subheadline)
+                            Text("\(pulse.count) Altcoins · BTC").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    Text("Tagesdaten bis \(pulse.asof) UTC").font(.caption).foregroundStyle(.secondary)
+                    if expanded {
+                        PulseDetails(pulse: pulse, fetched: report.date)
+                    } else {
+                        DisclosureGroup("Erholungskriterien") {
+                            PulseDetails(pulse: pulse, fetched: report.date)
+                        }
+                    }
+                }.panel()
+            }
+        } else if !s.busy {
+            Label("Marktbarometer derzeit nicht verfügbar", systemImage: "clock").font(.footnote)
+        }
+    }
+}
+
+struct PulseDetails: View {
+    let pulse: MarketPulse
+    let fetched: Date
+    private let labels = ["BTC fällt · 30 Tage", "ETH/BTC steigt · 30 Tage",
+                          "Marktbreite ≥ +10 Pp. · 7 Tage", "≥ 50 % stärker als BTC · 90 Tage"]
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach(labels.indices, id: \.self) { i in
+                let met = pulse.checks[i]
+                HStack {
+                    Image(systemName: met ? "checkmark.circle.fill" : "minus.circle")
+                        .foregroundStyle(met ? mint : Color.orange)
+                        .accessibilityLabel(met ? "Erfüllt" : "Offen")
+                    Text(labels[i])
+                    Spacer()
+                    Text(number(pulse.values[i], i == 2 ? "Pp." : "%", signed: i != 3)).monospacedDigit()
+                }
+            }
+            Divider()
+            if let dominance = pulse.dominance {
+                LabeledContent("BTC-Dominanz · CoinGecko", value: number(dominance, "%"))
+            }
+            if let fear = pulse.fear {
+                LabeledContent("Fear & Greed", value: number(fear) + " / 100")
+            }
+            Text("Marktbreite misst den Anteil über der 50-Tage-Linie. Bericht vom " + dateText(fetched) + " Wien.")
+                .font(.caption).foregroundStyle(.secondary)
+        }.font(.subheadline).padding(.top, 6)
     }
 }

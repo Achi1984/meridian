@@ -1,6 +1,7 @@
 const root='https://raw.githubusercontent.com/Achi1984/meridian/'
 const paper='btc-entry-quartile-forward btc-direction-forward btc-funding-carry whale-copy-forward wld-breakout-forward meridian-forward meridian-forward-listing okx-demo-d2 btc-regime-hybrid btc-hybrid-short-exception wallet-paper btc-fear-forward btc-grid-paper btc-macd-ema200-forward xrp-confirmation-forward v4-funding-spread-stage-b short-radar fib-demo top100-runner-early emerging-spot-paper okx-rejection-paper okx-demo-pilot okx-swing-demo okx-filter-demo'.split(' ')
 const sources={
+ barometer:root+'v12-market126/barometer.json',
  'v12-winners140':root+'v12-winners140/report.json',
  'v12-volume176':root+'v12-volume176/Dashboard.md',
  server:'https://p01--achi-meridian--ttvk44grdlp7.code.run/api/paper/overview',
@@ -97,7 +98,20 @@ function parse(key,d){
 function decodeReport(key, raw) {
  const d=key==='v12-volume176'?raw:JSON.parse(raw)
  let output
- if(key==='compound'){
+ if(key==='barometer'){
+  const at=epoch(d.fetched), day=epoch(d.day)
+  const date=new Date(day-86400000).toISOString().slice(0,10)
+  const keys=['btc30','ethbtc30','breadth7','beat_btc90']
+  const checks=keys.map(k=>d.criteria?.[k])
+  if(day>at||day%86400000!==0||date!==d.asof||!Number.isInteger(d.count)||d.count<25||
+     !Number.isFinite(d.score)||d.score<0||d.score>100||typeof d.phase!=='string'||
+     checks.some(x=>typeof x!=='boolean')||checks.filter(Boolean).length!==d.passed||
+     typeof d.watch!=='boolean'||d.watch!==(d.passed===4)||
+     keys.some(k=>!Number.isFinite(d[k]))||d.beat_btc90<0||d.beat_btc90>100)throw Error('Marktbericht')
+  output={at,rows:[],pulse:{day,asof:date,count:d.count,score:d.score,phase:d.phase,checks,
+    values:keys.map(k=>d[k]),dominance:d.provider_ms!=null&&epoch(d.provider_ms)<=at?n(d.global_share):null,
+    fear:n(d.fear_today)}}
+ }else if(key==='compound'){
   const at=epoch(d.asOf), through=epoch(d.cursor)
   if(d.instrument!=='BTC-USDT-SWAP'||through>at||d.start!==1795888800000)throw Error('Schema')
   const rows=['Short','Long'].map(side=>{
