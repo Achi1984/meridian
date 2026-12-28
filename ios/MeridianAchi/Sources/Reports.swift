@@ -710,3 +710,55 @@ struct MarketReview {
         flags = issues
     }
 }
+
+// WLD is the only adapter that binds an instrument and side to an open paper row.
+struct PaperOverlap {
+    struct Side: Identifiable {
+        let id: String
+        let names: [String]
+        let sameEntryCount: Int
+    }
+    let sides: [Side]
+    let unknown, outside: Int
+    let snapshot: Date
+    var multiple: Bool { sides.contains { $0.names.count > 1 } }
+    static func assess(_ rows:[PaperSnapshot], failed:Bool, now:Date) -> Self? {
+        guard !Gate.depotOnly(at:now), !failed else { return nil }
+        let wld = rows.filter { $0.source == "wld-breakout-forward" }
+        guard let first = wld.first, Set(wld.map(\.id)).count == wld.count,
+              wld.allSatisfy({ $0.account.at == first.account.at }),
+              Gate.permits(first.account.date,now:now),
+              now.timeIntervalSince(first.account.date) < 1800 else { return nil }
+        var groups = [String:[(String,Double)]]()
+        var gaps = 0
+        for row in wld {
+            let a = row.account
+            if a.open == 0 && a.position == nil { continue }
+            guard a.open == 1, let p = a.position, !p.catchup,
+                  ["SHORT","LONG"].contains(p.side), p.quantity > 0, p.entry > 0,
+                  Gate.permits(Date(timeIntervalSince1970:p.at/1000),now:a.date),
+                  let start = a.started, p.at >= start else { gaps += 1; continue }
+            groups[p.side,default:[]].append((a.name,p.at))
+        }
+        let sides = groups.keys.sorted().map { key -> Side in
+            let members = groups[key] ?? []
+            let biggest = Dictionary(grouping:members,by:{ $0.1 }).values.map(\.count).max() ?? 0
+            return Side(id:key,names:members.map { $0.0 }.sorted(),sameEntryCount:biggest)
+        }
+        return Self(sides:sides,unknown:gaps,outside:rows.count-wld.count,snapshot:first.account.date)
+    }
+}
+
+struct OperatingCosts {
+    let extra, after, perClose: Double
+    let uncertain: Bool
+    init?(_ row: PaperSnapshot, hosting:String, data:String, ai:String, other:String) {
+        guard row.account.unit == "USDT", let e = BotEconomics(row),
+              let h = SharedBudget.amount(hosting), let d = SharedBudget.amount(data),
+              let a = SharedBudget.amount(ai), let o = SharedBudget.amount(other) else { return nil }
+        extra = h + d + a + o
+        after = e.net - extra
+        perClose = after / Double(e.count)
+        uncertain = e.provisional || row.journal?.sum(\.fee) == nil || row.journal?.sum(\.slip) == nil
+    }
+}

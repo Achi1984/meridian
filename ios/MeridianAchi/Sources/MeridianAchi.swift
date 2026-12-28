@@ -1586,6 +1586,9 @@ private struct PaperDesk: View {
                     Text("Budget").tag(4)
                     Text("Marktphase").tag(5)
                 }.pickerStyle(.menu).accessibilityIdentifier("paper.section")
+                if tab == 4 || tab == 2 {
+                    OverlapPanel(report:PaperOverlap.assess(rows,failed:failures.contains("wld-breakout-forward"),now:now))
+                }
                 if tab == 4 {
                     BudgetPanel(rows:rows)
                 } else if tab == 5 {
@@ -1756,7 +1759,10 @@ private struct EconomicsPanel: View {
                     LabeledContent("Ohne größten Gewinn",value:number(e.withoutBest,row.account.unit))
                     LabeledContent("Doppelte Gebühren",value:number(e.feeStress,row.account.unit))
                     if e.provisional { Text("Vorläufig · Funding ungeprüft").foregroundStyle(.orange) }
-                    Text("Gesamtes Journal. Gebührenstress zieht eine weitere gemeldete Gebühr je Abschluss ab. Fixkosten und Steuern sind nicht bewertet.").font(.caption)
+                    Text("Gesamtes Journal. Gebührenstress zieht eine weitere gemeldete Gebühr je Abschluss ab.").font(.caption)
+                    if row.account.unit == "USDT" {
+                        OperatingPanel(row:row).id(row.account.at)
+                    }
                 }.padding(.top,8)
             }
         } else {
@@ -1776,5 +1782,67 @@ private struct PhaseReviewPanel: View {
             if review.phase != nil { PulsePanel(expanded:true) }
             Text("Markt und Tagesjournale sind getrennte Beobachtungen. Kein Handelssignal.").font(.footnote)
         }.accessibilityIdentifier("paper.phase")
+    }
+}
+
+struct OverlapPanel: View {
+    let report: PaperOverlap?
+    var body: some View {
+        VStack(alignment:.leading,spacing:9) {
+            Label("Mehrfachbelegung · WLD",systemImage:"square.stack.3d.up").font(.headline)
+            if let report {
+                Text("Paperstand " + dateText(report.snapshot) + " Wien").font(.caption)
+                ForEach(report.sides) { side in
+                    VStack(alignment:.leading,spacing:4) {
+                        Text(side.id + " · " + String(side.names.count) + " offene Varianten")
+                            .foregroundStyle(side.names.count > 1 ? Color.orange : Color.primary)
+                        Text(side.names.joined(separator:", ")).font(.footnote)
+                        if side.sameEntryCount > 1 {
+                            Text("Größte Gruppe mit gleicher Einstiegszeit · " + String(side.sameEntryCount))
+                        }
+                    }
+                }
+                if report.sides.isEmpty { Text("Keine eindeutig zuordenbaren offenen WLD-Zeilen.") }
+                if report.unknown > 0 { Text("Unklar oder nachgeholt · " + String(report.unknown)).foregroundStyle(.orange) }
+                Text("Weitere Berichtszeilen ohne Instrumentenvergleich · " + String(report.outside))
+            } else {
+                Text("Prüfung offen · aktueller, eindeutiger WLD-Bericht fehlt.").foregroundStyle(.orange)
+            }
+            Text("Gleichgerichtete Paperpositionen werden getrennt gezählt. Keine Bestätigung von Doppelorders.").font(.caption)
+        }.frame(maxWidth:.infinity,alignment:.leading).panel().accessibilityIdentifier("paper.overlap")
+    }
+}
+
+private struct OperatingPanel: View {
+    let row: PaperSnapshot
+    @State private var hosting = ""
+    @State private var data = ""
+    @State private var ai = ""
+    @State private var other = ""
+    var body: some View {
+        VStack(alignment:.leading,spacing:9) {
+            Text("Betriebskosten · Simulation").bold()
+            if let ledger = row.journal {
+                Text(dateText(ledger.start) + " – " + dateText(ledger.end) + " Wien").font(.caption)
+            }
+            Text("Nur den Anteil dieses Bots für den Journalzeitraum in USDT eintragen. 0 ausdrücklich bestätigen. Bereits enthaltene Handelskosten weglassen.").font(.footnote)
+            field("Hosting",$hosting)
+            field("Daten",$data)
+            field("KI",$ai)
+            field("Sonstiges",$other)
+            if let c = OperatingCosts(row,hosting:hosting,data:data,ai:ai,other:other) {
+                LabeledContent("Zusatzkosten",value:number(c.extra,"USDT"))
+                LabeledContent("Nach Betriebskosten",value:number(c.after,"USDT",signed:true))
+                LabeledContent("Je Abschluss",value:number(c.perClose,"USDT",signed:true))
+                if c.uncertain { Text("Handelskosten teilweise ungeprüft").foregroundStyle(.orange) }
+            } else { Text("Vier gültige Beträge erforderlich.").font(.footnote) }
+            Text("Vor Steuern · nur lokal · Eingaben werden nicht gespeichert.").font(.caption)
+        }
+    }
+    private func field(_ name:String,_ text:Binding<String>) -> some View {
+        LabeledContent(name) {
+            TextField("USDT",text:text).textFieldStyle(.roundedBorder).keyboardType(.decimalPad)
+                .frame(maxWidth:145).accessibilityLabel(name)
+        }
     }
 }

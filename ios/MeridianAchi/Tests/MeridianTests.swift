@@ -881,3 +881,66 @@ extension PaperSnapshotTests {
         XCTAssertNil(e.feeStress)
     }
 }
+
+extension PaperSnapshotTests {
+    func wld(_ sides:[String], catchup:Bool = false) throws -> [PaperSnapshot] {
+        let ms = now.timeIntervalSince1970*1000
+        let rows:[[String:Any]] = sides.enumerated().map { i,side in
+            let pos:[String:Any] = ["entry":10,"quantity":1,"stop":9,"target":12,"at":ms-(i==2 ? 2000:1000),"side":side,"catchup":catchup]
+            return ["id":String(i),"name":String(i),"group":"Forward","unit":"USDT","at":ms,"open":1,"position":pos,"started":ms-3000]
+        }
+        let json = try JSONSerialization.data(withJSONObject:["at":ms,"rows":rows])
+        let report = try JSONDecoder().decode(Report.self,from:json)
+        return PaperSnapshot.collect(["wld-breakout-forward":report],missing:[],now:now)
+    }
+    func testOverlapDirectionAndClock() throws {
+        let items = try wld(["LONG","LONG","LONG","SHORT","?"])
+        let found = try XCTUnwrap(PaperOverlap.assess(items,failed:false,now:now))
+        XCTAssertEqual(found.sides.map { $0.names.count },[3,1])
+        XCTAssertEqual(found.sides.first?.sameEntryCount,2)
+        XCTAssertEqual(found.unknown,1)
+        XCTAssertTrue(found.multiple)
+        XCTAssertNil(PaperOverlap.assess(items,failed:true,now:now))
+        XCTAssertNil(PaperOverlap.assess(items+items,failed:false,now:now))
+        XCTAssertNil(PaperOverlap.assess(items,failed:false,now:now.addingTimeInterval(1800)))
+        XCTAssertNil(PaperOverlap.assess(items,failed:false,now:Gate.cutoff))
+    }
+    func testOppositeAndCatchup() throws {
+        let a = try wld(["LONG","SHORT"])
+        XCTAssertEqual(PaperOverlap.assess(a,failed:false,now:now)?.multiple,false)
+        let b = try wld(["LONG","LONG"],catchup:true)
+        XCTAssertEqual(PaperOverlap.assess(b,failed:false,now:now)?.unknown,2)
+        XCTAssertNil(PaperOverlap.assess(try rows(),failed:false,now:now))
+    }
+    func testExtraCosts() throws {
+        let row = try XCTUnwrap(rows().first)
+        XCTAssertNil(OperatingCosts(row,hosting:"",data:"0",ai:"0",other:"0"))
+        let c = try XCTUnwrap(OperatingCosts(row,hosting:"0,60",data:"0.20",ai:"0",other:"0.20"))
+        XCTAssertEqual(c.after,-3,accuracy:0.0001)
+        XCTAssertTrue(c.uncertain)
+        XCTAssertEqual(c.perClose,c.after)
+    }
+}
+
+#if canImport(SwiftUI) && canImport(UIKit)
+extension IPhoneBudgetAcceptance {
+    @MainActor func testOverlapRendering() throws {
+        let group = PaperOverlap.Side(id:"LONG",names:["Modell A","Modell B"],sameEntryCount:2)
+        let report = PaperOverlap(sides:[group],unknown:1,outside:3,snapshot:Date(timeIntervalSince1970:1790000000))
+        for width in [CGFloat(320),430] {
+            for item in [nil,report] as [PaperOverlap?] {
+                let view = OverlapPanel(report:item).environment(\.dynamicTypeSize,.accessibility2)
+                    .frame(width:width-32)
+                let renderer = ImageRenderer(content:view)
+                let image = try XCTUnwrap(renderer.uiImage)
+                XCTAssertGreaterThan(image.size.height,60)
+                XCTAssertLessThanOrEqual(image.size.width,width)
+                let capture = XCTAttachment(image:image)
+                capture.name = "WLD-\(Int(width))-\(item == nil ? "unavailable" : "overlap")"
+                capture.lifetime = .keepAlways
+                add(capture)
+            }
+        }
+    }
+}
+#endif

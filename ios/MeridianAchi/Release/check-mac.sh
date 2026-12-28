@@ -4,6 +4,7 @@ cd "$(dirname "$0")/.."
 if [[ "$(uname -s)" != Darwin ]]; then echo "macOS mit Xcode erforderlich" >&2; exit 2; fi
 out=$(mktemp -d "${TMPDIR:-/tmp}/MeridianAchi-check.XXXXXX")
 echo "Abnahmeprotokoll in $out"
+python3 Release/preflight.py | tee "$out/preflight.txt"
 xcodebuild -version | tee "$out/xcode.txt"
 xcodebuild -list -project MeridianAchi.xcodeproj
 args=(-project MeridianAchi.xcodeproj -scheme MeridianAchi -configuration Debug -derivedDataPath "$out/DD" CODE_SIGNING_ALLOWED=NO)
@@ -21,7 +22,7 @@ for runtime,devices in json.load(sys.stdin)["devices"].items():
 if not options: sys.exit("Kein iPhone-Simulator ab iOS 17 vorhanden")
 print(*max(options)[1:])')
 read -r runtime model <<< "$pair"
-device=$(xcrun simctl create "Meridian-Offline-$" "$model" "$runtime")
+device=$(xcrun simctl create "Meridian-Offline-$$" "$model" "$runtime")
 [[ -n "$device" ]] || { echo "Kein iPhone-Simulator verfügbar"; exit 1; }
 cleanup() {
   xcrun simctl shutdown "$device" >/dev/null 2>&1 || true
@@ -40,5 +41,8 @@ xcrun simctl terminate "$device" "$bundle"
 echo "TEST Simulator launch passed"
 xcodebuild "${args[@]}" -destination "platform=iOS Simulator,id=$device" -parallel-testing-enabled NO -resultBundlePath "$out/Tests.xcresult" test | tee "$out/tests.log"
 grep -q "IPhoneBudgetAcceptance.*testBudgetRendering.*passed" "$out/tests.log"
+grep -q "IPhoneBudgetAcceptance.*testOverlapRendering.*passed" "$out/tests.log"
 grep -q "IPhoneBudgetAcceptance.*testLockedSessionClearsPaperRows.*passed" "$out/tests.log"
-xcodebuild -project MeridianAchi.xcodeproj -scheme MeridianAchi -configuration Release -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
+xcodebuild -project MeridianAchi.xcodeproj -scheme MeridianAchi -configuration Release -derivedDataPath "$out/DD" -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
+bash Release/check-iphone.sh "$out/DD/Build/Products/Release-iphoneos/MeridianAchi.app" | tee "$out/package.txt"
+echo "Simulator and unsigned package checked. Device and TestFlight remain open."
