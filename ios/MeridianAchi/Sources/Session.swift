@@ -44,6 +44,7 @@ enum RefreshPolicy {
 }
 
 @MainActor final class Session: ObservableObject {
+    private(set) var series = VenueSeries()
     @Published private(set) var depot: Depot?
     @Published private(set) var depotBusy = false
     @Published private(set) var depotFailed = false
@@ -74,7 +75,7 @@ enum RefreshPolicy {
     }
     func lock() {
         generation = UUID()
-        readSecret = nil; depot = nil; depotBusy = false; depotFailed = false; depotAttempt = .distantPast
+        series = VenueSeries(); readSecret = nil; depot = nil; depotBusy = false; depotFailed = false; depotAttempt = .distantPast
         expiry?.cancel()
         opened = false
         busy = false
@@ -122,6 +123,7 @@ enum RefreshPolicy {
         do {
             let next = try await Reader.depot(secret, history: history)
             guard valid, id == generation else { return }
+            series.record(next,now:Date())
             depot = next
             depotFailed = false
         } catch {

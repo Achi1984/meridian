@@ -12,7 +12,9 @@ s=s.replace('Text("NUR LESEN")','Text("DEMO")').replace('? "NUR LESEN"', '? "DEM
 s=s.replace('NavigationStack {','NavigationStack {',1)
 pSession='Sources/Session.swift'
 openSession=open(pSession).read().replace('@Published private(set) var depot:', '@Published var depot:')
-open(pSession,'w').write(openSession)
+open(pSession,'w').write(openSession.replace('private(set) var series','var series'))
+s=s.replace('@State private var expanded = false','@State private var expanded = true')
+s=s.replace('@State private var selection: Date?\n    @State private var hours','@State private var selection: Date? = Date().addingTimeInterval(-360)\n    @State private var hours')
 open(p,'w').write(s)
 PY
 cat >> Sources/MeridianAchi.swift <<'SWIFT'
@@ -60,8 +62,16 @@ cat >> Sources/MeridianAchi.swift <<'SWIFT'
                 let positions = [Depot.Holding(symbol:"BTC",quantity:"0.25",usd:16200),
                                  Depot.Holding(symbol:"ETH",quantity:"2.5",usd:8100),
                                  Depot.Holding(symbol:"SOL",quantity:"20",usd:2700)]
-                let risk = Depot.Risk(checked:t,count:2,full:false,alerts:[Depot.Risk.Alert(symbol:"BTC",side:"LONG",distance:8.6)])
-                model.depot = Depot(accounts:venues,history:history,holdings:positions,pricedAt:t,fx:0.92,fxUntil:t+180000,risk:risk)
+                let risk = Depot.Risk(checked:t,count:2,full:false,alerts:[Depot.Risk.Alert(symbol:"BTC",side:"LONG",distance:8.6,kind:"position",mark:80000,boundary:73120)])
+                let curve = history.map { DailyReturn(at:$0.at,value:$0.value-32800) }
+                for i in 0...6 {
+                    let at = t-Double(6-i)*120000
+                    let v = [26920.0,26950,26930,26990,26950,26980,27000][i]
+                    let rows = [Depot.Venue(name:"Ledger",at:t-172800000,until:t+180000,usd:v),Depot.Venue(name:"OKX",at:at-60000,until:t+86400000,usd:v-21200)]
+                    let sample = Depot(accounts:rows,history:[],holdings:positions,pricedAt:at,fx:0.92,fxUntil:t+180000,risk:nil,pionexHistory:[])
+                    model.series.record(sample,now:Date())
+                }
+                model.depot = Depot(accounts:venues,history:history,holdings:positions,pricedAt:t,fx:0.92,fxUntil:t+180000,risk:risk,pionexHistory:curve)
                 model.last = Date()
             }
         }
