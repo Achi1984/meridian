@@ -24,3 +24,13 @@ Christoph setzt die Ziele. Der Lead verteilt eigenständig umsetzbare Arbeitspak
 | cubrik oder geplante Aufgaben | Neues Issue, Titel beginnt mit `[CLAUDE-CHAT]` | Claude bearbeitet es im Chat mit Christoph |
 
 Details und Vorlage: [docs/claude/AUFTRAEGE.md](docs/claude/AUFTRAEGE.md). Prüfaufträge erst stellen, wenn die CI auf dem genannten Head fertig ist. Sonst lautet die Antwort zwangsläufig NEEDS_MORE_EVIDENCE. Ein abgebrochener Lauf ist kein Review.
+
+## Arbeitsbereiche
+
+Vor jedem Auftrag den Bereich, den Datenstand und die verantwortliche Person angeben. Bei unklarer Herkunft oder gemischten Daten keine Auswertung.
+
+- Forschung – M19.183 unverändert eingefroren. Entwicklung nur mit Ereignissen und damals bekannten Daten bis einschließlich 30.11.2026 UTC. Keine späteren Revisionen, keine Varianten auf verbrauchter Historie. 2027 bleibt einschließlich abgeleiteter Kennzahlen und indirekter Rückmeldungen gesperrt. Kein automatischer Ablauf der Sperre.
+- Innovation – Literatur, synthetische Tests und Planung eigenständiger Ideen sind möglich. Zuerst das Versuchsregister auf Überschneidungen prüfen. Vor jeder Prüfung Hypothese, Commit, Kosten, Vergleich, Mindeststichprobe, Abbruch, Korrektur für Mehrfachtests und einmaligen Auswertungstermin festhalten. Eigenes noch ungesehenes künftiges Prüffenster außerhalb 2027. Unabhängige Nachrechnung ab Rohdaten. Der Plan allein erlaubt keinen Start.
+- Betrieb – App, Infrastruktur, Signalerfassung, Orderbuchtechnik, Kostenrechnung und Risiko dürfen isoliert weiterentwickelt werden. Verfügbarkeit und technische Fehler getrennt von Performance beobachten. Keine Rückführung von Depot-, Betriebs- oder Prüfdaten aus 2027 in Auswahl, Training oder Parameter. Keine ergebnisabhängige Anpassung.
+
+Bestehende Bots, Demo-Agenten und Vorwärtstests unverändert lassen. Keine Aktivierung, Zusatzkosten, Merges, Orders oder Entsperrung ohne ausdrückliche separate Freigabe durch Christoph.

@@ -202,11 +202,45 @@ struct Home: View {
     @EnvironmentObject var s: Session
     var body: some View {
         WealthView(allocation: false)
+        NavigationLink { WorkAreas() } label: {
+            Label("Arbeitsbereiche und Datensperre",systemImage:"lock.shield")
+                .frame(maxWidth:.infinity,alignment:.leading).panel()
+        }
         if s.depotOnly {
             Label("Depotmodus · Forschung gesperrt",systemImage:"lock.fill").font(.footnote).foregroundStyle(.secondary)
         } else {
             PaperHome()
         }
+    }
+}
+
+// Deliberately receives no Session, market data, order interface or storage.
+private struct WorkAreas: View {
+    @State private var start = Gate.earliestPlan
+    @State private var end = Gate.earliestPlan.addingTimeInterval(366*86400)
+    var body: some View {
+        Form {
+            Section("Forschung · gesperrtes Prüfjahr") {
+                Label("M19.183 bleibt eingefroren",systemImage:"lock.fill")
+                Text("Entwicklungsdaten bis 30.11.2026 UTC. Ergebnisse aus 2027 bleiben gesperrt. Keine automatische Freigabe.")
+            }
+            Section("Innovation · Termin prüfen") {
+                Text("Nur neue, eigenständige Ideen. Lege vorab ein eigenes künftiges Prüffenster außerhalb von 2027 fest.")
+                DatePicker("Beginn",selection:$start,displayedComponents:.date)
+                DatePicker("Ende exklusiv",selection:$end,displayedComponents:.date)
+                if Gate.validWindow(start:start,end:end,now:Date()) {
+                    Label("Zeitraum formal möglich",systemImage:"calendar")
+                } else {
+                    Text("Beginn in der Zukunft ab 01.01.2028 wählen. Das Ende muss später liegen.").foregroundStyle(.orange)
+                }
+                Text("Alle Termine in UTC. Diese Vorschau speichert nichts und startet keinen Test. Vorabplan und Freigabe bleiben erforderlich.").font(.footnote)
+            }
+            Section("Betrieb · nur lesen") {
+                Text("Privates Depot, Bewertung und Risikohinweise bleiben verfügbar. Keine Übernahme in die Strategieentwicklung.")
+            }
+        }
+        .environment(\.timeZone,TimeZone(secondsFromGMT:0)!)
+        .navigationTitle("Arbeitsbereiche")
     }
 }
 

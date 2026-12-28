@@ -101,3 +101,9 @@ Der Messwert „Letzter Depotabruf“ umfasst das Laden und Aufbereiten des Depo
 ### Prüfung
 
 Ab ios/MeridianAchi führt bash Release/check-risk.sh die isolierten Swift-Tests mit synthetischen Daten aus. Der Lauf prüft auch die Syntax der App-Dateien und das Projektformat. Für SwiftUI-Typprüfung und Simulator ist weiterhin der separate Xcode-Lauf nötig. Auf dem Gerät sind insbesondere Sichtschutz beim App-Wechsel, Ablauf der Sitzung bei offener Warnung, große Schrift und Navigation im Depotmodus zu prüfen. Die 32 Tests des M2.5-Builds sind kein Nachweis für den geänderten Build.
+
+## Arbeitsbereiche · Entwurf vom 28.12.2026
+
+Home zeigt die Grenzen aus [AGENTS.md](../../AGENTS.md#arbeitsbereiche). Die Terminprüfung für Innovation verarbeitet nur zwei lokale Datumswerte in UTC. Beginn frühestens 01.01.2028 und nach dem heutigen Zeitpunkt, Ende exklusiv. Kein Speichern, keine Registrierung, kein Datenzugriff und kein automatischer Start. Die Vorschau prüft weder Neuheit noch tatsächliche Unabhängigkeit.
+
+Gate trennt Depot und Bewertung von Berichtsabrufen. Die bisherigen Betriebsanzeigen im Dezember sind keine Entwicklungsdaten. Gate.developmentInput prüft Ereignis- und Kenntniszeit für künftige Entwicklungsimporte. Die App hat keinen solchen Import. Die lokalen Regeln ersetzen keine serverseitigen Zugriffsrechte. Die Sperre der Forschungsabrufe bleibt auch nach 2027 bestehen.

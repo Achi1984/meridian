@@ -575,3 +575,47 @@ extension RiskCenterTests {
         XCTAssertNil(ReceiptTrace.decodeOffline(Data(),now:now))
     }
 }
+
+final class WorkAreaTests: XCTestCase {
+    func testProtectedResultsAlwaysDenied() {
+        for t in [Gate.cutoff.addingTimeInterval(-1), Gate.cutoff, Gate.earliestPlan] {
+            for area in [Gate.Area.operations,.innovation,.research] {
+                XCTAssertFalse(Gate.allows(.protectedResults,for:area,now:t))
+            }
+        }
+    }
+    func testNoCrossUse() {
+        let t = Gate.cutoff.addingTimeInterval(-1)
+        XCTAssertTrue(Gate.allows(.report,for:.research,now:t))
+        XCTAssertFalse(Gate.allows(.report,for:.research,now:Gate.cutoff))
+        XCTAssertFalse(Gate.allows(.report,for:.research,now:Gate.earliestPlan))
+        XCTAssertTrue(Gate.allows(.privateDepot,for:.operations,now:Gate.cutoff))
+        XCTAssertTrue(Gate.allows(.valuation,for:.operations,now:Gate.cutoff))
+        XCTAssertTrue(Gate.allows(.localPlan,for:.innovation,now:Gate.cutoff))
+        for area in [Gate.Area.innovation,.research] {
+            XCTAssertFalse(Gate.allows(.privateDepot,for:area,now:t))
+            XCTAssertFalse(Gate.allows(.valuation,for:area,now:t))
+        }
+        for area in [Gate.Area.innovation,.operations] {
+            XCTAssertFalse(Gate.allows(.report,for:area,now:t))
+        }
+    }
+    func testWindowIsFutureOnly() {
+        let a = Gate.earliestPlan, b = a.addingTimeInterval(86400)
+        XCTAssertEqual(ISO8601DateFormatter().string(from:a),"2028-01-01T00:00:00Z")
+        XCTAssertTrue(Gate.validWindow(start:a,end:b,now:Gate.cutoff))
+        XCTAssertFalse(Gate.validWindow(start:a.addingTimeInterval(-1),end:b,now:Gate.cutoff))
+        XCTAssertFalse(Gate.validWindow(start:a,end:b,now:a))
+        XCTAssertFalse(Gate.validWindow(start:a,end:a,now:Gate.cutoff))
+        XCTAssertFalse(Gate.validWindow(start:b,end:a,now:Gate.cutoff))
+    }
+    func testRevisionAfterNovemberRejected() {
+        let k = Gate.developmentEnd, t = k.addingTimeInterval(-1)
+        XCTAssertEqual(ISO8601DateFormatter().string(from:k),"2026-12-01T00:00:00Z")
+        XCTAssertTrue(Gate.developmentInput(event:t,known:t,now:k))
+        XCTAssertFalse(Gate.developmentInput(event:t,known:k,now:Gate.cutoff))
+        XCTAssertFalse(Gate.developmentInput(event:k,known:k,now:k))
+        XCTAssertFalse(Gate.developmentInput(event:t,known:t.addingTimeInterval(-1),now:k))
+        XCTAssertFalse(Gate.developmentInput(event:t,known:t,now:t.addingTimeInterval(-1)))
+    }
+}

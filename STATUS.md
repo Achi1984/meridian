@@ -29,7 +29,7 @@ Maßgeblich sind immer die [offenen PRs](https://github.com/Achi1984/meridian/pu
 - Aktive cubrik-Agents: D2, Aurum, MT. Pausiert: D3, Full Risk.
 - Nicht erneut testen ohne neue Begründung: Funding-Carry C1, relative Stärke X1, Überhitzung O1, Meme-Pump-Fade P1, D3-TP, UT-Bot-Filter, Squeeze, Sweep, RSI. Belege in #2105.
 - Polymarket wird nicht weiter verfolgt.
-- Termine: 02.01. Gold-Bewertung, 15.02. D2/D3-Auswertung, 16.06.2027 MT und Listing-Short.
+- 28.12.2026 · [Arbeitsbereiche](AGENTS.md#arbeitsbereiche) getrennt. M19.183 eingefroren. 02.01. Gold, 15.02. D2/D3 und 16.06.2027 MT und Listing-Short nur auf technische Verfügbarkeit prüfen. Keine Auswertung von 2027, keine Änderung an laufenden Aufgaben. iOS-Entwurf #3053 ohne Aktivierung.
 
 ## Änderungen außerhalb von GitHub
 

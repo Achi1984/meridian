@@ -5,7 +5,32 @@ enum Failure: Error { case invalid, locked, denied }
 
 enum Gate {
     static let cutoff = Date(timeIntervalSince1970: 1798761600)
-    static func depotOnly(at now: Date) -> Bool { now >= cutoff }
+    enum Area { case research, innovation, operations }
+    enum Input { case report, privateDepot, valuation, localPlan, protectedResults }
+    static func allows(_ input: Input, for area: Area, now: Date) -> Bool {
+        switch (area,input) {
+        case (.operations,.privateDepot), (.operations,.valuation), (.innovation,.localPlan):
+            return true
+        case (.research,.report):
+            return now < cutoff
+        default:
+            return false
+        }
+    }
+    static func depotOnly(at now: Date) -> Bool {
+        !allows(.report,for:.research,now:now)
+    }
+    // Calendar eligibility only. This never grants access to results.
+    static let earliestPlan = Date(timeIntervalSince1970:1830297600) // 2028-01-01 UTC
+    static let developmentEnd = Date(timeIntervalSince1970:1796083200) // 2026-12-01 exclusive
+    static func validWindow(start: Date, end: Date, now: Date) -> Bool {
+        allows(.localPlan,for:.innovation,now:now) &&
+        start >= earliestPlan && start > now && end > start &&
+        start.timeIntervalSince1970.isFinite && end.timeIntervalSince1970.isFinite
+    }
+    static func developmentInput(event: Date, known: Date, now: Date) -> Bool {
+        permits(event,now:now) && known >= event && known <= now && known < developmentEnd
+    }
     static func deadline(from now: Date) -> Date {
         let end = now.addingTimeInterval(900)
         return depotOnly(at:now) ? end : min(end,cutoff)
@@ -154,8 +179,14 @@ enum Reader {
     static let eurQuote = "https://api.exchange.coinbase.com/products/USDT-EUR/ticker"
     static let ledgerQuotes = "https://data-api.binance.vision/api/v3/ticker/price"
     static func allows(_ path:String, authenticated:Bool, now:Date) -> Bool {
-        if authenticated { return [dashboardURL,historyURL,monthURL].contains(path) }
-        return !Gate.depotOnly(at:now) || [usdQuote,eurQuote,ledgerQuotes].contains(path)
+        if authenticated {
+            return Gate.allows(.privateDepot,for:.operations,now:now) &&
+                [dashboardURL,historyURL,monthURL].contains(path)
+        }
+        if [usdQuote,eurQuote,ledgerQuotes].contains(path) {
+            return Gate.allows(.valuation,for:.operations,now:now)
+        }
+        return Gate.allows(.report,for:.research,now:now)
     }
     static func read(_ path: String, password: String? = nil, verification: Bool = false) async throws -> Data {
         guard let url = URL(string: path), url.scheme == "https",
