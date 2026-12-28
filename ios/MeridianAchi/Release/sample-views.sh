@@ -15,7 +15,7 @@ s=s.replace('{ Home() }','{ Home() }.tag(0)').replace('{ WealthView(allocation: 
 s=s.replace('Text("NUR LESEN")','Text("DEMO")').replace('? "NUR LESEN"', '? "DEMO"')
 s=s.replace('NavigationStack {','NavigationStack {',1)
 pSession='Sources/Session.swift'
-openSession=open(pSession).read().replace('@Published private(set) var depot:', '@Published var depot:')
+openSession=open(pSession).read().replace('var depotOnly = Gate.depotOnly(at:Date())','var depotOnly = true').replace('@Published private(set) var depot:', '@Published var depot:')
 open(pSession,'w').write(openSession.replace('private(set) var series','var series'))
 s=s.replace('@State private var expanded = false','@State private var expanded = true')
 s=s.replace('@State private var selection: Date?\n    @State private var hours','@State private var selection: Date? = Date().addingTimeInterval(-360)\n    @State private var hours')
@@ -99,12 +99,12 @@ SWIFT
 xcodebuild -project MeridianAchi.xcodeproj -scheme MeridianAchi -configuration Debug -derivedDataPath "$RUNNER_TEMP/preview" -destination "platform=iOS Simulator,id=$device" CODE_SIGNING_ALLOWED=NO build > "$RUNNER_TEMP/build.txt" || { grep 'error:' "$RUNNER_TEMP/build.txt"; exit 1; }
 xcrun simctl install "$device" "$RUNNER_TEMP/preview/Build/Products/Debug-iphonesimulator/MeridianAchi.app"
 xcrun simctl status_bar "$device" override --time "9:41" || true
-for screen in btc wld rank; do
+for screen in home depot; do
   style=dark
   if [[ "$screen" == depot || "$screen" == wld ]]; then style=light; fi
   xcrun simctl ui "$device" appearance "$style"
   xcrun simctl launch --terminate-running-process "$device" at.meridianachi.mobile "$screen"
-  if [[ "$screen" == btc ]]; then sleep 40; else sleep 16; fi
+  if [[ "$screen" == home ]]; then sleep 40; else sleep 16; fi
   xcrun simctl io "$device" screenshot "$RUNNER_TEMP/$screen.png"
   sips -s format jpeg -s formatOptions 87 --resampleWidth 670 "$RUNNER_TEMP/$screen.png" --out "$RUNNER_TEMP/$screen.jpg"
   python3 - "$screen" "$RUNNER_TEMP/$screen.jpg" <<'PY'

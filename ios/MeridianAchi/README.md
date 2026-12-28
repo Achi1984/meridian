@@ -8,7 +8,7 @@ Erste native Beta mit SwiftUI, Swift Charts und iOS 17 als Mindestversion. Die A
 - Sitzung bis zu 15 Minuten. Ansichten werden bei Inaktivität verdeckt. Automatischer Abruf der Kernberichte etwa alle fünf Minuten bei offener App. Fehlgeschlagene Quellen werden beim nächsten Abruf erneut angefragt. Alle zehn Minuten, nach der Anmeldung und beim manuellen Ziehen wird die gesamte Liste geladen. Ältere Quellen bleiben mit ihrem ursprünglichen Datenstand sichtbar.
 - Die Oberfläche zeigt Paper, Archiv, Demo, Marktbeobachtung und Vergleichsvarianten separat. Der V12-Vergleich gruppiert vergleichbare Paperkonten. Die BTC-Short-Kennzahl bezieht sich auf realisierte Abschlüsse. Die Kerzen sind Spotmarktpreise. Binance benötigt passende Stundenkurse und kann regional fehlen.
 - Die Berichtsdaten stammen überwiegend aus öffentlich zugänglichen GitHub-Dateien. Die App-Anmeldung macht öffentliche Dateien nicht privat. Die Anzeige unter Alerts ist ein Abruf des Wächterberichts, ohne Push.
-- Die Zeitgrenze gilt ab 01.01.2027 00:00 UTC. Dann sperrt sich der Client wie M1.6 vollständig. Keine Änderung der Paperprozesse. Keine echten Zugangsdaten in Tests, Tickets oder Quellcode aufnehmen.
+- Ab 01.01.2027 00:00 UTC gilt ausschließlich der Depotmodus. Laufende Sitzungen enden zum Stichtag. Danach sind Anmeldung und Depot für jeweils 15 Minuten verfügbar. Keine Änderung der Paperprozesse. Keine echten Zugangsdaten in Tests, Tickets oder Quellcode aufnehmen.
 
 ## Interner TestFlight-Test
 
@@ -69,4 +69,13 @@ Widget/AchiWidget.swift ist eine separate, typgeprüfte WidgetKit-Vorlage. Ohne 
 
 Bots filtert nach offenen Positionen, Kurven und Favoriten. Die Detailseite aktualisiert sich mit dem jeweiligen Bericht. Die Trefferquote zählt ausschließlich positive Nettoabschlüsse geteilt durch alle Abschlüsse des gewählten Zeitraums, einschließlich Nullergebnissen. Der realisierte Drawdown berücksichtigt nur Abschlussstände. Offene WLD-Positionen zeigen die Modellzeit und gegebenenfalls die nachträgliche Erfassung. Der V12-Vergleich verwendet je Gruppe einen gemeinsamen Maßstab und eine mittige Nulllinie. Ein Antippen öffnet die Details.
 
-Nach dem unsignierten Gerätebuild prüft bash Release/check-iphone.sh mit dem Pfad zur erzeugten MeridianAchi.app als Argument das iPhone-Paket einschließlich App-Icon, Datenschutzmanifest, Face-ID-Beschreibung und eingebettetem Katalog. Es werden weder Apple-Konten abgefragt noch Profile erstellt. Die Prüfung ersetzt keine Validierung in App Store Connect. Für einen Gerätetest vor der UTC-Sperre mit Demo- oder freigegebenem Lesezugang Filter, Zeiträume, Sichtschutz und Datenstand am physischen Gerät prüfen.
+Nach dem unsignierten Gerätebuild prüft bash Release/check-iphone.sh mit dem Pfad zur erzeugten MeridianAchi.app als Argument das iPhone-Paket einschließlich App-Icon, Datenschutzmanifest, Face-ID-Beschreibung und eingebettetem Katalog. Es werden weder Apple-Konten abgefragt noch Profile erstellt. Die Prüfung ersetzt keine Validierung in App Store Connect. Für einen Gerätetest vor der Forschungssperre mit Demo- oder freigegebenem Lesezugang Filter, Zeiträume, Sichtschutz und Datenstand am physischen Gerät prüfen.
+
+
+## M2.5 · Trennung von Depot und Forschung
+
+Ab 1. Jänner 2027 um 01:00 Uhr in Wien erscheinen nach der Anmeldung nur Home und Depot. Verfügbar bleiben die Pionex-Risikohinweise, Ledger, OKX und die privaten Kontoverläufe. Der Client prüft die Gerätezeit in UTC. Nach dem Stichtag ist keine automatische Wiederfreigabe vorgesehen.
+
+Die App akzeptiert nach dem Stichtag nur die drei festgelegten privaten GET-Adressen für Dashboard und Kontohistorie sowie die öffentlichen Preisabfragen für USDT/USD, USDT/EUR und die Ledger-Bewertung. Die Zugangsdaten bleiben auf die privaten Adressen begrenzt. Der Server liefert einen gemeinsamen privaten Dashboard-Datensatz. Die App übernimmt daraus nur die definierten Kontofelder. Keine Übernahme in die Strategieforschung. Kein Zugriff auf Berichtsquellen, Research, Paperkonten, Marktkerzen oder Wächter. Die Zeitschranke für die Verarbeitung von Forschungsberichten bleibt bestehen. Die Begrenzung ist clientseitig und setzt eine korrekte Geräteuhr voraus.
+
+Die Tests verwenden eine isolierte synthetische Uhr, Testbeträge und fiktive Zeitstempel. Sie prüfen den Sitzungswechsel, die Netzwerkliste, die private Projektion und die Ablehnung eines Berichts an der UTC-Grenze. Auf einem Gerät sind nach der Anmeldung Face ID, Aktualisierung, Löschen des lokalen Verlaufs und Sichtschutz zu prüfen.

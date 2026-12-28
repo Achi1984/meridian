@@ -5,6 +5,14 @@ enum Failure: Error { case invalid, locked, denied }
 
 enum Gate {
     static let cutoff = Date(timeIntervalSince1970: 1798761600)
+    static func depotOnly(at now: Date) -> Bool { now >= cutoff }
+    static func deadline(from now: Date) -> Date {
+        let end = now.addingTimeInterval(900)
+        return depotOnly(at:now) ? end : min(end,cutoff)
+    }
+    static func depotDate(_ date: Date, now: Date) -> Bool {
+        date >= Date(timeIntervalSince1970:1577836800) && date <= now
+    }
     static func permits(_ date: Date, now: Date = Date()) -> Bool {
         date >= Date(timeIntervalSince1970: 1577836800) && date <= now && date < cutoff
     }
@@ -142,23 +150,31 @@ enum Reader {
         c.httpMaximumConnectionsPerHost = 4
         return URLSession(configuration: c, delegate: RedirectBlock(), delegateQueue: nil)
     }()
+    static let usdQuote = "https://api.exchange.coinbase.com/products/USDT-USD/ticker"
+    static let eurQuote = "https://api.exchange.coinbase.com/products/USDT-EUR/ticker"
+    static let ledgerQuotes = "https://data-api.binance.vision/api/v3/ticker/price"
+    static func allows(_ path:String, authenticated:Bool, now:Date) -> Bool {
+        if authenticated { return [dashboardURL,historyURL,monthURL].contains(path) }
+        return !Gate.depotOnly(at:now) || [usdQuote,eurQuote,ledgerQuotes].contains(path)
+    }
     static func read(_ path: String, password: String? = nil, verification: Bool = false) async throws -> Data {
-        guard Date() < Gate.cutoff, let url = URL(string: path), url.scheme == "https",
+        guard let url = URL(string: path), url.scheme == "https",
               [gateway,"raw.githubusercontent.com","api.binance.com","api.exchange.coinbase.com","data-api.binance.vision"].contains(url.host ?? ""),
               url.user == nil, url.password == nil else { throw Failure.locked }
         var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 14)
         req.httpMethod = "GET"
         if let password {
-            guard [historyURL, monthURL, dashboardURL].contains(path), (!verification || path == historyURL),
+            guard allows(path,authenticated:true,now:Date()), (!verification || path == historyURL),
                   !password.isEmpty, password.count <= 4096,
                   !password.contains("://"), password.rangeOfCharacter(from: .controlCharacters) == nil else { throw Failure.denied }
             req.setValue("Bearer " + password, forHTTPHeaderField: "Authorization")
             req.setValue(accept(verification:verification), forHTTPHeaderField: "Accept")
         }
+        guard allows(path,authenticated:password != nil,now:Date()) else { throw Failure.locked }
         let (data, response) = try await session.data(for: req)
         guard let http = response as? HTTPURLResponse else { throw Failure.invalid }
         if [401,403].contains(http.statusCode) { throw Failure.denied }
-        guard http.statusCode == 200, Date() < Gate.cutoff,
+        guard http.statusCode == 200, allows(path,authenticated:password != nil,now:Date()),
               data.count <= (password == nil ? 8_388_608 : (path == dashboardURL ? 524_288 : 3_145_728)) else { throw Failure.invalid }
         return data
     }
@@ -171,13 +187,15 @@ enum Reader {
         guard try JSONDecoder().decode(Access.self,from:data).verified else { throw Failure.invalid }
     }
     static func load(_ key: String, _ path: String) async throws -> Report {
+        guard !Gate.depotOnly(at:Date()) else { throw Failure.locked }
         let data = try await read(path)
+        guard !Gate.depotOnly(at:Date()) else { throw Failure.locked }
         try Task.checkCancellation()
         return try Catalog.report(key, data)
     }
     static func candles(_ symbol: String, end: Date) async throws -> [Candle] {
         let start = end.addingTimeInterval(-168 * 3600)
-        guard Gate.permits(end), ["BTC","ETH"].contains(symbol) else { throw Failure.invalid }
+        guard !Gate.depotOnly(at:Date()), Gate.permits(end), ["BTC","ETH"].contains(symbol) else { throw Failure.invalid }
         let data = try await read("https://api.binance.com/api/v3/klines?interval=1h&limit=168&symbol=\(symbol)USDT&startTime=\(Int(start.timeIntervalSince1970)*1000)&endTime=\(Int(end.timeIntervalSince1970)*1000-1)")
         return try Candle.decode(data, from: start, to: end)
     }
@@ -356,7 +374,7 @@ struct Depot: Decodable {
         let at, until, usd: Double?
         var id: String { name }
         func value(_ now: Date) -> Double? {
-            guard let until, now.timeIntervalSince1970 * 1000 < until else { return nil }
+            guard let at, Gate.depotDate(Date(timeIntervalSince1970:at/1000),now:now), let until, now.timeIntervalSince1970 * 1000 < until else { return nil }
             return usd
         }
     }
@@ -383,12 +401,12 @@ struct Depot: Decodable {
     let risk: Risk?
     let pionexHistory: [DailyReturn]
     func currentRisk(_ now: Date) -> Risk? {
-        guard now < Gate.cutoff, let risk, Gate.permits(Date(timeIntervalSince1970:risk.checked/1000),now:now), now.timeIntervalSince1970*1000 - risk.checked < 1800000 else { return nil }
+        guard let risk, Gate.depotDate(Date(timeIntervalSince1970:risk.checked/1000),now:now), now.timeIntervalSince1970*1000 - risk.checked < 1800000 else { return nil }
         return risk
     }
     func total(_ now: Date) -> Double? {
         let values = accounts.compactMap { $0.value(now) }
-        guard values.count == 3, now < Gate.cutoff else { return nil }
+        guard values.count == 3 else { return nil }
         return values.reduce(0,+)
     }
     func rate(_ now: Date, euro: Bool) -> Double? {
@@ -408,9 +426,9 @@ extension Reader {
     }
     static func depot(_ password: String, month: String) async throws -> Depot {
         let stamp = String(Int(Date().timeIntervalSince1970 * 1000))
-        async let usd = optionalText("https://api.exchange.coinbase.com/products/USDT-USD/ticker")
-        async let eur = optionalText("https://api.exchange.coinbase.com/products/USDT-EUR/ticker")
-        async let prices = optionalText("https://data-api.binance.vision/api/v3/ticker/price")
+        async let usd = optionalText(usdQuote)
+        async let eur = optionalText(eurQuote)
+        async let prices = optionalText(ledgerQuotes)
         let data = try await read(dashboardURL, password: password)
         guard let body = String(data: data, encoding: .utf8) else { throw Failure.invalid }
         let archive: String
@@ -429,7 +447,7 @@ struct VenueSeries: Codable {
     mutating func prune(now:Date) {
         for name in Array(data.keys) {
             data[name] = data[name]?.filter {
-                Gate.permits($0.date,now:now) && now.timeIntervalSince($0.date) <= 30*86400 && $0.value.isFinite && $0.value >= 0
+                Gate.depotDate($0.date,now:now) && now.timeIntervalSince($0.date) <= 30*86400 && $0.value.isFinite && $0.value >= 0
             }
         }
     }
@@ -442,12 +460,11 @@ struct VenueSeries: Codable {
     }
     private var data: [String:[DailyReturn]] = [:]
     mutating func record(_ depot: Depot, now: Date) {
-        guard now < Gate.cutoff else { data.removeAll(); return }
         prune(now:now)
         for row in depot.accounts {
             guard let usd = row.value(now), usd.isFinite, usd >= 0,
                   let at = row.name == "Ledger" ? depot.pricedAt : row.at,
-                  Gate.permits(Date(timeIntervalSince1970:at/1000),now:now) else { continue }
+                  Gate.depotDate(Date(timeIntervalSince1970:at/1000),now:now) else { continue }
             var list = data[row.name] ?? []
             if let last = list.last, at <= last.at { continue }
             list.append(DailyReturn(at:at,value:usd))

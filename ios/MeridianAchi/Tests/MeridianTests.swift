@@ -1,3 +1,4 @@
+import JavaScriptCore
 import CryptoKit
 import XCTest
 @testable import MeridianAchi
@@ -207,7 +208,7 @@ extension MeridianTests {
         XCTAssertEqual(depot.currentRisk(date)?.full,false)
         XCTAssertNil(depot.currentRisk(date.addingTimeInterval(1801)))
         XCTAssertNil(depot.total(date.addingTimeInterval(181)))
-        XCTAssertNil(depot.total(Gate.cutoff))
+        XCTAssertNil(depot.total(date.addingTimeInterval(901)))
         let missing: Depot = try Catalog.call("depotProjection", [raw,"","",usd,eur,String(now)])
         XCTAssertNil(missing.total(date))
         XCTAssertEqual(missing.accounts.first?.usd,80)
@@ -312,7 +313,7 @@ extension MeridianTests {
         XCTAssertEqual(loaded.points("OKX").first?.value,42)
         XCTAssertTrue(loaded.points("Ledger").isEmpty)
         XCTAssertThrowsError(try DeviceHistory(url:file,key:SymmetricKey(size:.bits256)).load(now:now))
-        XCTAssertThrowsError(try store.load(now:Gate.cutoff))
+        XCTAssertNoThrow(try store.load(now:Gate.cutoff))
         try store.remove()
         XCTAssertTrue(try store.load(now:now).points("OKX").isEmpty)
     }
@@ -361,5 +362,69 @@ extension MeridianTests {
         XCTAssertNil(try XCTUnwrap(ClosedPeriod(row,period:.all)).winRate)
         XCTAssertNil(try decode(raw.replacingOccurrences(of:"1767312000000",with:"1798761600000")).position)
         XCTAssertNil(try decode(raw.replacingOccurrences(of:"0.25",with:"-1")).open)
+    }
+}
+
+extension MeridianTests {
+    func testDepotModeAtUTCTransition() {
+        let edge = Gate.cutoff
+        let before = edge.addingTimeInterval(-1)
+        XCTAssertFalse(Gate.depotOnly(at:before))
+        XCTAssertEqual(Gate.deadline(from:before),edge)
+        XCTAssertTrue(Gate.depotOnly(at:edge))
+        XCTAssertEqual(Gate.deadline(from:edge),edge.addingTimeInterval(900))
+        XCTAssertTrue(Gate.depotDate(edge,now:edge))
+        XCTAssertFalse(Gate.depotDate(edge,now:before))
+        XCTAssertFalse(Gate.permits(edge,now:edge.addingTimeInterval(1)))
+        XCTAssertTrue(Gate.depotOnly(at:edge.addingTimeInterval(366*86400)))
+    }
+
+    func testOnlyDepotNetworkPathsRemain() throws {
+        let sources:[String:String] = try Catalog.call("endpoints",[])
+        XCTAssertFalse(sources.isEmpty)
+        for t in [Gate.cutoff,Gate.cutoff.addingTimeInterval(86400)] {
+            for path in Array(sources.values) + ["https://api.binance.com/api/v3/klines",Reader.ledgerQuotes+"?symbol=BTCUSDT",Reader.dashboardURL+"/other"] {
+                XCTAssertFalse(Reader.allows(path,authenticated:false,now:t))
+                XCTAssertFalse(Reader.allows(path,authenticated:true,now:t))
+            }
+            for path in [Reader.dashboardURL,Reader.historyURL,Reader.monthURL] {
+                XCTAssertTrue(Reader.allows(path,authenticated:true,now:t))
+                XCTAssertFalse(Reader.allows(path,authenticated:false,now:t))
+            }
+            for path in [Reader.usdQuote,Reader.eurQuote,Reader.ledgerQuotes] {
+                XCTAssertTrue(Reader.allows(path,authenticated:false,now:t))
+                XCTAssertFalse(Reader.allows(path,authenticated:true,now:t))
+            }
+        }
+    }
+
+    func testIsolatedClockPrivateDepotAndBlockedReport() throws {
+        let js = try XCTUnwrap(JSContext())
+        let source = try XCTUnwrap(Bundle.main.url(forResource:"Catalog",withExtension:"js"))
+        js.evaluateScript(try String(contentsOf:source,encoding:.utf8))
+        js.evaluateScript("Date.now = () => 1798761602000")
+        let raw = """
+        {"private":true,"data":{"portfolio":{"pionexEquityUsd":80,"pionexEquityCurrency":"USD","pionexEquityUpdatedAt":1798761600000,"ledgerManualSnapshot":{"source":"USER_MANUAL_SNAPSHOT","observedAt":"2027-01-01T00:00:00.000Z","holdings":[{"symbol":"BTC","quantity":"0.01"}]},"manualVenueBalances":[{"venue":"OKX","source":"OKX_READ_API_ASSET_VALUATION","updatedAt":1798761600000,"valueUsd":20}]},"pionexLiquidationMonitor":{"checkedAt":1798761600000,"thresholdPct":10,"coverageComplete":true,"status":"OK","alerts":[],"checkedCount":1,"unknownCount":0},"research":{"secret":"OMIT_ME"}}}
+        """
+        let history = """
+        {"version":"7.64-CANONICAL-PORTFOLIO-HISTORY-V3","source":"POSTGRES_CANONICAL_HISTORY","points":[{"timestamp":1798761600000,"totalUsd":600,"spotUsd":520,"tradingUsd":80,"sourceStatus":{"spot":"STRICT_AUTHORITY","trading":"PIONEX_EQUITY","tradingFresh":true,"tradingAuthorityVersion":"PIONEX_FRESH_V1","tradingSource":"TEST","tradingUpdatedAt":1798761600000}}],"rawPointCount":1,"excludedIncompletePoints":0}
+        """
+        let quote = #"{"price":"1","time":1798761600000}"#
+        let prices = #"[{"symbol":"BTCUSDT","price":"50000"}]"#
+        let fn = try XCTUnwrap(js.objectForKeyedSubscript("depotProjection"))
+        let body = try XCTUnwrap(fn.call(withArguments:[raw,history,prices,quote,quote,"1798761600000",""])?.toString())
+        XCTAssertFalse(body.contains("OMIT_ME"))
+        let depot = try JSONDecoder().decode(Depot.self,from:Data(body.utf8))
+        let now = Gate.cutoff.addingTimeInterval(2)
+        XCTAssertEqual(depot.total(now),600)
+        XCTAssertEqual(depot.history.first?.value,600)
+        XCTAssertEqual(RiskLight(depot.currentRisk(now)),.green)
+        XCTAssertNil(depot.currentRisk(now.addingTimeInterval(1800)))
+        var series = VenueSeries()
+        series.record(depot,now:now)
+        XCTAssertEqual(series.points("Ledger").first?.value,500)
+        XCTAssertNil(js.exception)
+        js.evaluateScript("decodeReport('mt', JSON.stringify({asOf:1798761600000,mode:'paper'}))")
+        XCTAssertNotNil(js.exception)
     }
 }
