@@ -1,0 +1,11 @@
+# JB15 · ALGOUSDT, Übertragbarkeit der Fehlausbruchregel
+
+Isolierter historischer Test auf Binance USD-M. Nicht die OKX-Paperbots. Zeitlimits 120 und 240 Minuten, getrennte Konten. Keine Übernahme von Positionen oder Kontoständen. Die Daten erlauben ausschließlich eine 15-Minuten-Variante. Eine Bestätigung des 5-Minuten-Setups erfordert höher aufgelöste Kurse.
+
+Quelle ist Meridians Archiv hist96final/ALGO.json, V12.95, SHA-256 und Binance-Quelldateien in JB15_sources.json. Ausführung mit python JB15.py /pfad/zu/ALGO.json. Originaldatei nicht enthalten. Die Prüfroutine verlangt den identischen archivierten Datenstand und kontrolliert 17.760 lückenlose 15-Minuten-Kerzen und 555 historische Fundingraten. 30.05.–30.11.2026 UTC, erste fünf Tage Vorlauf, 180 Testtage ab 04.06.2026.
+
+EMA 8/21 auf 15-Minuten-Schlusskursen. Ausbruch über Hoch oder Tief eines der letzten fünf UTC-Tage in EMA-Richtung. Erste Rückkehr mit Schluss auf Gegenseite und passendem Kerzenkörper innerhalb 30 Minuten, also zwei Kerzen. Einstieg zur nächsten Eröffnung in Gegenrichtung. Ziel nächste bekannte Marke ab Signal-Schluss. Stopp eine beobachtete Preiseinheit hinter Signalkerze. Puffer 0,0001 USDT und ab erstem bereits beobachteten fünfstelligen Nachkommabetrag 0,00001. Keine verifizierte historische Tick-Tabelle. Stopp vor Ziel bei gemeinsamer Berührung. Ausstieg spätestens bei Zeitlimit oder UTC-Tagesende. exitbar benennt den Beginn der Ausstiegskerze. Keine überlappenden Trades pro Konto.
+
+Start 1.000 USDT, fixes Nominalmaximum 1.000 USDT auch nach Verlusten, höchstens 5 USDT geplantes Stopprisiko vor Kosten und Lücken. Abrundung auf volle ALGO. 7 Basispunkte je Seite inklusive angenommener Slippage gemäß archivierter Meridian-Kostenannahme, kein gemessener Börsentarif. Historisches Funding nach Einstieg bei offener Position zum Kerzenbeginn mit Eröffnungskurs als Näherung. Kein Funding im Einstiegszeitpunkt. double verdoppelt nur die Handelskosten. dd_pct auf geschlossenen Trades, ex5 netto ohne fünf beste Trades pro Gruppe, Beträge in USDT. OHLC ermöglicht keine Bestätigung der tatsächlich ausführbaren Preise.
+
+Bruttogewinne reichen nur für rund 1,28 bzw. 2,62 Basispunkte pro Seite inklusive Funding bis zur Gewinnschwelle. Beide Varianten verlieren unter der Kostenannahme.

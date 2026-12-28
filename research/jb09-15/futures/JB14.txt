@@ -1,0 +1,22 @@
+JB14 – Fehlausbrüche auf US-Indexfutures
+
+Minutenkurse aus https://github.com/kfccolonel1/BARS
+ES als fixer September-Kontrakt von IBKR
+https://github.com/kfccolonel1/BARS/blob/main/raw/ES/1min/ib/ES_1min_2026-06-07_2026-09-15_ibkr-ESU6.csv
+Git-Blob 1d3828eb406b2b6b05bda15ec5f4bb36c3735060
+NQ als unbereinigte Frontmonat-Reihe zwischen zwei Rollterminen
+https://github.com/kfccolonel1/BARS/blob/main/NQ/1min/NQ_1min_2026-01-01_2026-10-08_stitched.csv
+Git-Blob 2b9b83b736044dc972d7ba6484fb319f2ed4f0e8
+OHLC-Auszüge SHA256 nach Isolation und Neuausgabe per pandas
+ES b996fa48b2a15658b1bbd2586d07f9561c1a8bb64b866599ec30333947d9b91e
+NQ bc0212569160f07507c78c699e046c95950128e556b522a9d274a1baf35ad134
+
+Für Reproduktion beide CSV-Dateien im Originalnamen neben JB14.py ablegen, dann aus diesem Verzeichnis python JB14.py ausführen. Erfordert Python mit pandas und NumPy. Beim Test wurden nur die relevanten Zeilen aus den angegebenen Quellen geladen. Kursdaten stammen von Dritten ohne unabhängige Bestätigung oder Geld-/Briefhistorie.
+
+22.06.–04.09.2026 zwischen Quartalswechseln. 54 vollständige Sitzungen je 390 Minuten 09.30–16 Uhr New York. 03.07. wegen verkürztem Handel ausgeschlossen. Fünf Sitzungen Vorlauf, dann 49 Testsitzungen. JB02 mit 5-Minuten-EMA 8/21, fünf Vortageshochs und -tiefs, erster strikter Rückbruch per Schluss binnen sechs Kerzen mit passendem Kerzenkörper, Einstieg zur nächsten Eröffnung auf der Rückbruchseite vor dem nächsten bekannten Zielniveau. Stopp einen Tick hinter Signalkerze. Ausstiege anhand der Minutenhochs und -tiefs, in Zweifelsfällen zuerst Stopp. Lücken zum ungünstigeren Eröffnungskurs bei Stopps. Keine Übernachtpositionen.
+
+USD für einen vollen E-mini-Kontrakt ohne Kontosimulation, Marginmodell oder Positionsskalierung. Werte wegen unterschiedlicher Kontraktgrößen nicht unmittelbar miteinander oder mit der ETF-Simulation vergleichbar. Modellkosten pro Seite 2,50 USD plus ein Tick Slippage, somit 30 USD je ES-Trade und 15 USD je NQ-Trade. Keine Aussage über tatsächliche Gebühren. win in Prozent, dd_usd maximaler Rückgang geschlossener Positionen in USD, double netto bei doppelten Kosten, ex5 netto ohne fünf beste Trades der betreffenden Gruppe.
+ES 0,25 Punkte je Tick, 50 USD je Punkt
+https://www.cmegroup.com/education/courses/introduction-to-equity-index-products/discover-equity-index-notional-value-and-price
+NQ 0,25 Punkte je Tick, 20 USD je Punkt
+https://www.cmegroup.com/markets/equities/nasdaq/e-mini-nasdaq-100.contractSpecs.html
