@@ -220,6 +220,8 @@ struct Home: View {
 struct Market: View {
     @EnvironmentObject var s: Session
     @State private var coin = "BTC"
+    var sessionOnly = false
+    @State private var selection: Date?
     @State private var hours = 24
     var body: some View {
         VStack(spacing:12) {
@@ -783,21 +785,39 @@ struct WealthChart: View {
     let now: Date
     let rate: Double
     let euro: Bool
+    var sessionOnly = false
+    @State private var selection: Date?
     @State private var hours = 24
     var body: some View {
-        let points = history.filter { now.timeIntervalSince($0.date) <= Double(hours*3600) }
+        let points = history.filter { Gate.permits($0.date,now:now) && (sessionOnly || now.timeIntervalSince($0.date) <= Double(hours*3600)) }
+        let selected = VenueSeries.nearest(selection,in:points)
         VStack(alignment:.leading, spacing:8) {
             if let first = points.first, let last = points.last, points.count > 1 {
                 let delta = last.value-first.value
                 let color = tone(delta)
-                Text(number(delta*rate,euro ? "€" : "$",signed:true) + " · Archiv").font(.subheadline.bold()).foregroundStyle(color)
+                if let selected {
+                    HStack {
+                        Text(number(selected.value*rate,euro ? "€" : "$")).bold()
+                        Spacer()
+                        Text(dateText(selected.date)).foregroundStyle(.secondary)
+                    }.monospacedDigit().font(.subheadline)
+                } else {
+                    Text(number(delta*rate,euro ? "€" : "$",signed:true) + (sessionOnly ? " · Sitzung" : " · Archiv")).font(.subheadline.bold()).foregroundStyle(color)
+                }
                 let floorValue = (points.map(\.value).min() ?? 0) * rate
-                Chart(points) { point in
+                Chart {
+                    ForEach(points) { point in
                     AreaMark(x:.value("Zeit",point.date),yStart:.value("Minimum",floorValue),yEnd:.value("Wert",point.value*rate))
                         .foregroundStyle(LinearGradient(colors:[color.opacity(0.24),color.opacity(0.01)],startPoint:.top,endPoint:.bottom))
                     LineMark(x:.value("Zeit",point.date),y:.value("Wert",point.value*rate))
                         .foregroundStyle(color).lineStyle(StrokeStyle(lineWidth:2.5))
-                }.chartYScale(domain:.automatic(includesZero:false))
+                    }
+                    if let selected {
+                        RuleMark(x:.value("Auswahl",selected.date)).foregroundStyle(Color.secondary)
+                        PointMark(x:.value("Zeit",selected.date),y:.value("Wert",selected.value*rate)).foregroundStyle(color).symbolSize(65)
+                    }
+                }.chartXSelection(value:$selection)
+                        .chartYScale(domain:.automatic(includesZero:false))
                         .chartXAxis {
                             AxisMarks(values: [0.25, 0.5, 0.75].map { first.date.addingTimeInterval(last.date.timeIntervalSince(first.date) * $0) }) { tick in
                                 AxisGridLine()
@@ -814,11 +834,16 @@ struct WealthChart: View {
                         .environment(\.timeZone, vienna)
                         .frame(height:130)
                 Text(dateText(first.date)+" – "+dateText(last.date)+" Wien"+(euro ? " · heutiger Wechselkurs" : "")).font(.caption).foregroundStyle(.secondary)
-            } else { Text("Zu wenige gespeicherte Bewertungen").font(.footnote).foregroundStyle(.secondary) }
+                Text("Zum Ablesen über die Kurve streichen. Ein- und Auszahlungen verändern den Verlauf.").font(.caption).foregroundStyle(.secondary)
+            } else {
+                Text(sessionOnly ? "Ab zwei unterschiedlichen Zeitpunkten erscheint hier der Verlauf dieser Sitzung." : "Zu wenige gespeicherte Bewertungen").font(.footnote).foregroundStyle(.secondary)
+            }
+            if !sessionOnly {
             Picker("Verlauf",selection:$hours) {
                 Text("24 Stunden").tag(24)
                 Text("7 Tage").tag(168)
-            }.pickerStyle(.segmented)
+            }.pickerStyle(.segmented).onChange(of:hours) { _,_ in selection = nil }
+            }
         }
     }
 }
@@ -890,6 +915,15 @@ struct VenueDetail: View {
                         let rate = depot.rate(now,euro:euro)
                         BalanceCard(row:row,now:now,total:depot.total(now),rate:rate,euro:euro,hidden:s.hidden)
                         if name == "Pionex" { PionexStatus(risk:depot.currentRisk(now)) }
+                        if !s.hidden, let rate {
+                            let archive = name == "Pionex" && depot.pionexHistory.count >= 2
+                            VStack(alignment:.leading,spacing:9) {
+                                Text(archive ? "Wertentwicklung" : "Sitzungsverlauf").font(.headline)
+                                WealthChart(history:archive ? depot.pionexHistory : s.series.points(name),now:now,rate:rate,euro:euro,sessionOnly:!archive)
+                                    .id(archive)
+                                if !archive { Text("Nur bis zum Sperren gespeichert.").font(.caption).foregroundStyle(.secondary) }
+                            }.panel()
+                        }
                         if name == "Ledger" {
                             WalletBreakdown(items:depot.holdings,total:row.value(now),rate:rate,euro:euro,hidden:s.hidden)
                         }
@@ -1029,8 +1063,10 @@ struct PionexStatus: View {
                                     Spacer()
                                     Image(systemName:"exclamationmark.triangle.fill").foregroundStyle(coral)
                                 }
-                                Text(number(alert.distance,"%")).font(.system(size:32,weight:.bold,design:.rounded)).foregroundStyle(coral)
+                                Text(alert.distance <= 0 ? "Grenze erreicht" : alert.distance > 9.99 ? "< 10 %" : alert.distance < 0.01 ? "< 0,01 %" : number(alert.distance,"%")).font(.system(size:32,weight:.bold,design:.rounded)).foregroundStyle(coral)
                                 DistanceScale(distance:alert.distance)
+                                Divider()
+                                RiskPrices(alert:alert)
                             }.panel()
                         }
                     }
@@ -1052,5 +1088,25 @@ struct PionexStatus: View {
                 Label("Keine aktuelle Prüfung verfügbar",systemImage:"clock.badge.exclamationmark").panel()
             }
         }
+    }
+}
+
+
+private struct RiskPrices: View {
+    let alert: Depot.Risk.Alert
+    @State private var expanded = false
+    private func price(_ value: Double) -> String {
+        value.formatted(.number.locale(Locale(identifier:"de_AT")).precision(.significantDigits(1...10)))
+    }
+    var body: some View {
+        DisclosureGroup(isExpanded:$expanded) {
+            VStack(spacing:10) {
+                LabeledContent("Markpreis",value:price(alert.mark))
+                LabeledContent("Liquidationspreis",value:price(alert.boundary))
+                Text("Preise in der Kurswährung des Kontrakts.").font(.caption).foregroundStyle(.secondary)
+            }.monospacedDigit().padding(.top,10)
+        } label: {
+            Text(alert.kind == "bot" ? "Botdetails" : "Positionsdetails").bold()
+        }.font(.subheadline)
     }
 }

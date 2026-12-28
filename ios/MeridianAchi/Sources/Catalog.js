@@ -195,7 +195,7 @@ function validateLedgerManualSnapshot(value,{now=Date.now()}={}){
 
  return validateLedgerManualSnapshot(value,options)
 }
-function validatedHistory(raw, now){
+function validatedHistory(raw, now, trading=[]){
 // Pure projection of stored complete valuations. No account coverage or live-price claim.
 const VERSION='7.64-CANONICAL-PORTFOLIO-HISTORY-V3';
 const SOURCE='POSTGRES_CANONICAL_HISTORY';
@@ -252,7 +252,10 @@ function buildDepotReadModel(snapshot,{now=Date.now()}={}){
   if(!Number.isSafeInteger(point?.timestamp)||point.timestamp<=last||point.timestamp>now||point.timestamp>=Date.UTC(2027,0))return []
   last=point.timestamp
   const projected=buildDepotReadModel({...raw,rawPointCount:1,excludedIncompletePoints:0,points:[point]},{now:last})
-  if(projected.status==='FRESH_SNAPSHOT')rows.push({at:last,value:projected.totalUsd})
+  if(projected.status==='FRESH_SNAPSHOT'){
+   rows.push({at:last,value:projected.totalUsd})
+   trading.push({at:last,value:projected.tradingUsd})
+  }
  }
  return rows
 }
@@ -330,8 +333,10 @@ function depotProjection(dashboard, history, tickers, dollar, euro, stamp) {
   const count=Number.isSafeInteger(m.checkedCount)&&m.checkedCount>=0?m.checkedCount:null
   const full=m.coverageComplete===true&&m.unknownCount===0&&count!==null&&count>=alerts.length&&
     m.alerts.length===alerts.length&&!m.unresolvedAlerts?.length&&m.status===(alerts.length?'ALERT':'OK')
-  result.risk={checked,count,full,alerts:alerts.map(x=>({symbol:x.symbol.slice(0,40),distance:x.distancePct,side:x.side}))}
+  result.risk={checked,count,full,alerts:alerts.map(x=>({symbol:x.symbol.slice(0,40),distance:x.distancePct,side:x.side,kind:x.kind,mark:x.markPrice,boundary:x.liquidationPrice}))}
  }
- result.history=validatedHistory(parseOrEmpty(history),now)
+ const trading=[]
+ result.history=validatedHistory(parseOrEmpty(history),now,trading)
+ result.pionexHistory=result.history.length===trading.length?trading:[]
  return JSON.stringify(result)
 }

@@ -344,6 +344,8 @@ struct Depot: Decodable {
         struct Alert: Decodable {
             let symbol, side: String
             let distance: Double
+            let kind: String
+            let mark, boundary: Double
         }
         let checked: Double
         let count: Int?
@@ -355,6 +357,7 @@ struct Depot: Decodable {
     let holdings: [Holding]
     let pricedAt, fx, fxUntil: Double?
     let risk: Risk?
+    let pionexHistory: [DailyReturn]
     func currentRisk(_ now: Date) -> Risk? {
         guard let risk, now.timeIntervalSince1970*1000 - risk.checked < 1800000 else { return nil }
         return risk
@@ -391,5 +394,27 @@ extension Reader {
         let arguments = await [body, archive, prices, usd, eur, stamp]
         try Task.checkCancellation()
         return try Catalog.call("depotProjection", arguments)
+    }
+}
+
+
+struct VenueSeries {
+    private var data: [String:[DailyReturn]] = [:]
+    mutating func record(_ depot: Depot, now: Date) {
+        guard now < Gate.cutoff else { data.removeAll(); return }
+        for row in depot.accounts {
+            guard let usd = row.value(now), usd.isFinite, usd >= 0,
+                  let at = row.name == "Ledger" ? depot.pricedAt : row.at,
+                  Gate.permits(Date(timeIntervalSince1970:at/1000),now:now) else { continue }
+            var list = data[row.name] ?? []
+            if let last = list.last, at <= last.at { continue }
+            list.append(DailyReturn(at:at,value:usd))
+            data[row.name] = Array(list.suffix(120))
+        }
+    }
+    func points(_ name: String) -> [DailyReturn] { data[name] ?? [] }
+    static func nearest(_ date: Date?, in points: [DailyReturn]) -> DailyReturn? {
+        guard let date else { return nil }
+        return points.min { abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date)) }
     }
 }

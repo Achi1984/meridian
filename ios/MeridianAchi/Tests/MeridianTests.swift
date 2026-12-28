@@ -223,3 +223,49 @@ extension MeridianTests {
         }
     }
 }
+
+extension MeridianTests {
+    func testSessionSeriesUsesSeparateSourceTimesAndIgnoresDuplicates() {
+        let t = 1768000000000.0
+        let now = Date(timeIntervalSince1970:t/1000)
+        var series = VenueSeries()
+        func sample(_ stamp:Double) -> Depot {
+            let venues = [
+                Depot.Venue(name:"OKX",at:t-300000,until:t+900000,usd:200),
+                Depot.Venue(name:"Ledger",at:t-800000,until:t+900000,usd:500),
+                Depot.Venue(name:"Pionex",at:t,until:t-1,usd:100)]
+            return Depot(accounts:venues,history:[],holdings:[],pricedAt:stamp,fx:nil,fxUntil:nil,risk:nil,pionexHistory:[])
+        }
+        for stamp in [t-120000,t,t,t-60000,t+1000] {
+            series.record(sample(stamp),now:now)
+        }
+        XCTAssertEqual(series.points("Ledger").map { $0.at },[t-120000,t])
+        XCTAssertEqual(series.points("OKX").count,1)
+        XCTAssertTrue(series.points("Pionex").isEmpty)
+        series.record(sample(t),now:Gate.cutoff)
+        XCTAssertTrue(series.points("Ledger").isEmpty)
+    }
+    func testChartNearestUsesObservedPointsOnly() {
+        let points = [DailyReturn(at:1000,value:40),DailyReturn(at:4000,value:20)]
+        XCTAssertNil(VenueSeries.nearest(nil,in:points))
+        XCTAssertNil(VenueSeries.nearest(Date(),in:[]))
+        XCTAssertEqual(VenueSeries.nearest(Date(timeIntervalSince1970:3),in:points)?.value,20)
+    }
+    func testArchiveSeparatesTradingFromSpotAndCarriesAlertPrices() throws {
+        let t = Int(Date().timeIntervalSince1970*1000)-5000
+        let raw = """
+        {"private":true,"data":{"pionexLiquidationMonitor":{"checkedAt":\(t),"thresholdPct":10,"coverageComplete":true,"status":"ALERT","alerts":[{"symbol":"BTC","kind":"position","side":"LONG","distancePct":8,"liquidationPrice":92,"markPrice":100}],"checkedCount":1,"unknownCount":0}}}
+        """
+        let history = """
+        {"version":"7.64-CANONICAL-PORTFOLIO-HISTORY-V3","source":"POSTGRES_CANONICAL_HISTORY","points":[{"timestamp":\(t),"totalUsd":100,"spotUsd":70,"tradingUsd":30,"sourceStatus":{"spot":"STRICT_AUTHORITY","trading":"PIONEX_EQUITY","tradingFresh":true,"tradingAuthorityVersion":"PIONEX_FRESH_V1","tradingSource":"TEST","tradingUpdatedAt":\(t)}}],"rawPointCount":1,"excludedIncompletePoints":0}
+        """
+        let depot: Depot = try Catalog.call("depotProjection",[raw,history,"","","",String(t)])
+        XCTAssertEqual(depot.history.first?.value,100)
+        XCTAssertEqual(depot.pionexHistory.first?.value,30)
+        XCTAssertEqual(depot.risk?.alerts.first?.boundary,92)
+        XCTAssertEqual(depot.risk?.alerts.first?.mark,100)
+        let bad = history.replacingOccurrences(of:"PIONEX_EQUITY",with:"UNVERIFIED")
+        let missing: Depot = try Catalog.call("depotProjection",[raw,bad,"","","",String(t)])
+        XCTAssertTrue(missing.pionexHistory.isEmpty)
+    }
+}
