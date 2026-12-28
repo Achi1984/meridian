@@ -799,15 +799,13 @@ struct WealthChart: View {
                         .foregroundStyle(color).lineStyle(StrokeStyle(lineWidth:2.5))
                 }.chartYScale(domain:.automatic(includesZero:false))
                         .chartXAxis {
-                            AxisMarks(values: .automatic(desiredCount: 4)) { tick in
+                            AxisMarks(values: [0.25, 0.5, 0.75].map { first.date.addingTimeInterval(last.date.timeIntervalSince(first.date) * $0) }) { tick in
                                 AxisGridLine()
-                                AxisValueLabel {
+                                AxisValueLabel(centered: false, anchor: .top) {
                                     if let date = tick.as(Date.self) {
-                                        if hours == 24 {
-                                            Text(date, format: .dateTime.hour(.twoDigits(amPM: .omitted)).minute())
-                                        } else {
-                                            Text(date, format: .dateTime.day().month(.twoDigits))
-                                        }
+                                        let stamp = dateText(date)
+                                        Text(verbatim: String(last.date.timeIntervalSince(first.date) <= 86400 ? stamp.suffix(5) : stamp.prefix(5)))
+                                            .monospacedDigit().fixedSize()
                                     }
                                 }
                             }
