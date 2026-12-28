@@ -175,22 +175,27 @@ enum Reader {
         c.httpMaximumConnectionsPerHost = 4
         return URLSession(configuration: c, delegate: RedirectBlock(), delegateQueue: nil)
     }()
+    static let krakenUSD = "https://api.kraken.com/0/public/Trades?pair=USDTUSD&count=1"
+    static let krakenEUR = "https://api.kraken.com/0/public/Trades?pair=USDTEUR&count=1"
+    static let krakenDirect = "https://api.kraken.com/0/public/Trades?pair=EURUSD&count=1"
+    static let pionexURL = "https://\(gateway)/api/private/pionex-history?range=1w"
     static let usdQuote = "https://api.exchange.coinbase.com/products/USDT-USD/ticker"
     static let eurQuote = "https://api.exchange.coinbase.com/products/USDT-EUR/ticker"
     static let ledgerQuotes = "https://data-api.binance.vision/api/v3/ticker/price"
     static func allows(_ path:String, authenticated:Bool, now:Date) -> Bool {
         if authenticated {
             return Gate.allows(.privateDepot,for:.operations,now:now) &&
-                [dashboardURL,historyURL,monthURL].contains(path)
+                [dashboardURL,historyURL,monthURL,pionexURL].contains(path)
         }
-        if [usdQuote,eurQuote,ledgerQuotes].contains(path) {
+        if [usdQuote,eurQuote,ledgerQuotes,krakenUSD,krakenEUR,krakenDirect].contains(path) {
             return Gate.allows(.valuation,for:.operations,now:now)
         }
+        if path.hasPrefix("https://api.kraken.com/") || path == pionexURL { return false }
         return Gate.allows(.report,for:.research,now:now)
     }
     static func read(_ path: String, password: String? = nil, verification: Bool = false) async throws -> Data {
         guard let url = URL(string: path), url.scheme == "https",
-              [gateway,"raw.githubusercontent.com","api.binance.com","api.exchange.coinbase.com","data-api.binance.vision"].contains(url.host ?? ""),
+              [gateway,"api.kraken.com","raw.githubusercontent.com","api.binance.com","api.exchange.coinbase.com","data-api.binance.vision"].contains(url.host ?? ""),
               url.user == nil, url.password == nil else { throw Failure.locked }
         var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 14)
         req.httpMethod = "GET"
@@ -206,7 +211,7 @@ enum Reader {
         guard let http = response as? HTTPURLResponse else { throw Failure.invalid }
         if [401,403].contains(http.statusCode) { throw Failure.denied }
         guard http.statusCode == 200, allows(path,authenticated:password != nil,now:Date()),
-              data.count <= (password == nil ? 8_388_608 : (path == dashboardURL ? 524_288 : 3_145_728)) else { throw Failure.invalid }
+              data.count <= (password == nil ? 8_388_608 : (path == dashboardURL ? 2_097_152 : 3_145_728)) else { throw Failure.invalid }
         return data
     }
     static func accept(verification: Bool) -> String {
@@ -420,10 +425,24 @@ struct Depot: Decodable {
             let kind: String
             let mark, boundary: Double
         }
+        var local: Bool? = nil
         let checked: Double
         let count: Int?
         let full: Bool
         let alerts: [Alert]
+    }
+    var usdSource: String? = nil
+    var fxSource: String? = nil
+    var pionexSource: String? = nil
+    var syncNote: String? = nil
+    var syncAt: Double? = nil
+    var monitorAt: Double? = nil
+    var monitorNote: String? = nil
+    var openWarnings: Int? = nil
+    func subtotal(_ now: Date) -> Double? {
+        let values = accounts.compactMap { $0.value(now) }
+        guard !values.isEmpty, values.count < 3 else { return nil }
+        return values.reduce(0,+)
     }
     let accounts: [Venue]
     let history: [DailyReturn]
@@ -441,7 +460,7 @@ struct Depot: Decodable {
     let risk: Risk?
     let pionexHistory: [DailyReturn]
     func currentRisk(_ now: Date) -> Risk? {
-        guard let risk, Gate.depotDate(Date(timeIntervalSince1970:risk.checked/1000),now:now), now.timeIntervalSince1970*1000 - risk.checked < 1800000 else { return nil }
+        guard let risk, Gate.depotDate(Date(timeIntervalSince1970:risk.checked/1000),now:now), now.timeIntervalSince1970*1000 - risk.checked < (risk.local == true ? 900000 : 1800000) else { return nil }
         return risk
     }
     func total(_ now: Date) -> Double? {
@@ -469,6 +488,10 @@ extension Reader {
         async let usd = optionalText(usdQuote)
         async let eur = optionalText(eurQuote)
         async let prices = optionalText(ledgerQuotes)
+        async let kUSD = optionalText(krakenUSD)
+        async let kEUR = optionalText(krakenEUR)
+        async let direct = optionalText(krakenDirect)
+        async let venue = optionalText(pionexURL,secret:password)
         let data = try await read(dashboardURL, password: password)
         guard let body = String(data: data, encoding: .utf8) else { throw Failure.invalid }
         let archive: String
@@ -476,7 +499,7 @@ extension Reader {
             archive = String(decoding:try await read(historyURL,password:password),as:UTF8.self)
         } catch Failure.denied { throw Failure.denied }
         catch { archive = "" }
-        let arguments = await [body, archive, prices, usd, eur, stamp, month]
+        let arguments = await [body, archive, prices, usd, eur, stamp, month, kUSD, kEUR, direct, venue]
         try Task.checkCancellation()
         return try Catalog.call("depotProjection", arguments)
     }

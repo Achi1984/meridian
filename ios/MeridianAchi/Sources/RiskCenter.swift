@@ -39,6 +39,7 @@ struct RiskCenter {
     private var lastGroups: [Key:[Double]] = [:]
     private var lastCount: Int?
     private var lastFull = false
+    private var localOnly = false
     var unread: Int { incidents.values.filter { !$0.seen }.count }
 
     // Generic foreground notice only. Reading a notice does not resolve an incident.
@@ -54,7 +55,7 @@ struct RiskCenter {
         if conflict { return .conflict }
         guard available, let checked else { return .unknown }
         let age = now.timeIntervalSince1970 * 1000 - checked
-        guard age >= 0, age < 1_800_000 else { return .expired }
+        guard age >= 0, age < (localOnly ? 900_000 : 1_800_000) else { return .expired }
         if incidents.values.contains(where: { $0.checked == checked }) { return .alert }
         return complete ? .clear : .incomplete
     }
@@ -81,7 +82,7 @@ struct RiskCenter {
         available = false
         complete = false
         guard let risk, Gate.depotDate(Date(timeIntervalSince1970:risk.checked/1000), now:now),
-              now.timeIntervalSince1970*1000 - risk.checked < 1_800_000 else {
+              now.timeIntervalSince1970*1000 - risk.checked < (risk.local == true ? 900_000 : 1_800_000) else {
             if wasAvailable { record(.unavailable,nil,now) }
             return risk == nil
         }
@@ -102,6 +103,7 @@ struct RiskCenter {
         }
         if checked != nil && !wasAvailable { record(.recovered,nil,now) }
         conflict = false
+        localOnly = risk.local == true
         checked = risk.checked
         lastGroups = groups
         lastCount = risk.count
