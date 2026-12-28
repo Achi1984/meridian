@@ -1,5 +1,7 @@
 set -euo pipefail
 cd ios/MeridianAchi
+release=$(find "$HOME/Library/Developer/Xcode/DerivedData" -path '*/Build/Products/Release-iphoneos/MeridianAchi.app' -type d -print -quit)
+bash Release/check-iphone.sh "$release"
 xcrun --sdk iphonesimulator swiftc -typecheck -parse-as-library -target arm64-apple-ios17.0-simulator -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" Widget/AchiWidget.swift
 echo "TEST WidgetKit source passed"
 device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for k,ds in sorted(json.load(sys.stdin)["devices"].items(),reverse=True) if "iOS-" in k for d in ds if d["name"].startswith("iPhone")))')
@@ -17,6 +19,7 @@ openSession=open(pSession).read().replace('@Published private(set) var depot:', 
 open(pSession,'w').write(openSession.replace('private(set) var series','var series'))
 s=s.replace('@State private var expanded = false','@State private var expanded = true')
 s=s.replace('@State private var selection: Date?\n    @State private var hours','@State private var selection: Date? = Date().addingTimeInterval(-360)\n    @State private var hours')
+s=s.replace('@State private var cursor: Date?', '@State private var cursor: Date? = Date().addingTimeInterval(-18600)')
 open(p,'w').write(s)
 PY
 cat >> Sources/MeridianAchi.swift <<'SWIFT'
@@ -26,7 +29,10 @@ cat >> Sources/MeridianAchi.swift <<'SWIFT'
     var body: some Scene {
         WindowGroup {
             Group {
-                if CommandLine.arguments.contains("pionex") { NavigationStack { VenueDetail(name:"Pionex") } }
+                if CommandLine.arguments.contains("btc") { NavigationStack { BotDetail(id:"Short") } }
+                else if CommandLine.arguments.contains("wld") { NavigationStack { BotDetail(id:"wld-breakout-forward:WLD baseline") } }
+                else if CommandLine.arguments.contains("rank") { NavigationStack { ComparisonList() } }
+                else if CommandLine.arguments.contains("pionex") { NavigationStack { VenueDetail(name:"Pionex") } }
                 else if CommandLine.arguments.contains("ledger") { NavigationStack { VenueDetail(name:"Ledger") } }
                 else if CommandLine.arguments.contains("okx") { NavigationStack { VenueDetail(name:"OKX") } }
                 else { Dashboard() }
@@ -44,6 +50,16 @@ cat >> Sources/MeridianAchi.swift <<'SWIFT'
                 let net = moves.reduce(0,+)
                 let a = Account(id:"Short",name:"BTC Short",group:"Paper",unit:"USDT",note:nil,at:t,net:net,equity:1000+net,peak:1000+net,through:t,open:0,closed:16,trades:trades,daily:nil,costPct:nil,initial:1000,started:t-86400000,reportedCost:nil,maxDD:nil,netPct:nil,cohort:nil,version:nil)
                 model.reports["compound"] = Report(at:t,rows:[a],messages:nil,alarmCount:nil)
+                var w = Account(id:"wld-breakout-forward:WLD baseline",name:"WLD Breakout",group:"Forward",unit:"USDT",note:"Kerzenmodell",at:t,net:net+2.6,equity:1000+net+2.6,peak:nil,through:t,open:1,closed:16,trades:trades,daily:nil,costPct:nil,initial:1000,started:t-86400000,reportedCost:nil,maxDD:nil,netPct:nil,cohort:nil,version:nil)
+                w.position = PaperPosition(side:"SHORT",entry:0.251,quantity:400,stop:0.256,target:0.236,at:t-2400000,unrealized:2.6,catchup:true)
+                model.reports["wld-breakout-forward"] = Report(at:t,rows:[w],messages:nil,alarmCount:nil)
+                var peers = [Account]()
+                let names = ["Trend","Momentum","Rotation"]
+                for i in 0...2 {
+                    let v = [24.2,12.9,-9.6][i]
+                    peers.append(Account(id:names[i],name:names[i],group:"V12",unit:"USDT",note:nil,at:t,net:v,equity:1000+v,peak:nil,through:t,open:0,closed:10+i,trades:nil,daily:nil,costPct:nil,initial:1000,started:t-86400000,reportedCost:1.9,maxDD:1.5,netPct:v/10,cohort:"demo",version:"Demo "+String(i+1)))
+                }
+                model.reports["v12-winners140"] = Report(at:t,rows:peers,messages:nil,alarmCount:nil)
                 var bars = [Candle]()
                 var price = 46100.0
                 for i in 0..<168 {
@@ -83,12 +99,12 @@ SWIFT
 xcodebuild -project MeridianAchi.xcodeproj -scheme MeridianAchi -configuration Debug -derivedDataPath "$RUNNER_TEMP/preview" -destination "platform=iOS Simulator,id=$device" CODE_SIGNING_ALLOWED=NO build > "$RUNNER_TEMP/build.txt" || { grep 'error:' "$RUNNER_TEMP/build.txt"; exit 1; }
 xcrun simctl install "$device" "$RUNNER_TEMP/preview/Build/Products/Debug-iphonesimulator/MeridianAchi.app"
 xcrun simctl status_bar "$device" override --time "9:41" || true
-for screen in home; do
+for screen in btc wld rank; do
   style=dark
-  if [[ "$screen" == depot || "$screen" == ledger ]]; then style=light; fi
+  if [[ "$screen" == depot || "$screen" == wld ]]; then style=light; fi
   xcrun simctl ui "$device" appearance "$style"
   xcrun simctl launch --terminate-running-process "$device" at.meridianachi.mobile "$screen"
-  sleep 40
+  if [[ "$screen" == btc ]]; then sleep 40; else sleep 16; fi
   xcrun simctl io "$device" screenshot "$RUNNER_TEMP/$screen.png"
   sips -s format jpeg -s formatOptions 87 --resampleWidth 670 "$RUNNER_TEMP/$screen.png" --out "$RUNNER_TEMP/$screen.jpg"
   python3 - "$screen" "$RUNNER_TEMP/$screen.jpg" <<'PY'

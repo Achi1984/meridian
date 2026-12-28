@@ -64,3 +64,9 @@ Nur das Gesamtdepot kann ein transferbereinigtes Ergebnis anzeigen. Für jeden v
 Rot bedeutet eine gemeldete Unterschreitung der 10-Prozent-Schwelle. Gelb bedeutet unvollständige, leere oder veraltete Prüfung. Grün erfordert mindestens eine geprüfte Position und vollständige Abdeckung ohne Warnung.
 
 Widget/AchiWidget.swift ist eine separate, typgeprüfte WidgetKit-Vorlage. Ohne Extension-Target und App Group liefert sie nur „In App prüfen“. Keine Kontowerte oder Zugangsdaten übertragen. Vor Aktivierung sind Target, gemeinsame Berechtigungen und ein Ablaufzeitpunkt für jeden Status sowie Tests auf einem physischen Gerät erforderlich.
+
+## M2.4 · Paperbots und iPhone-Prüfung
+
+Bots filtert nach offenen Positionen, Kurven und Favoriten. Die Detailseite aktualisiert sich mit dem jeweiligen Bericht. Die Trefferquote zählt ausschließlich positive Nettoabschlüsse geteilt durch alle Abschlüsse des gewählten Zeitraums, einschließlich Nullergebnissen. Der realisierte Drawdown berücksichtigt nur Abschlussstände. Offene WLD-Positionen zeigen die Modellzeit und gegebenenfalls die nachträgliche Erfassung. Der V12-Vergleich verwendet je Gruppe einen gemeinsamen Maßstab und eine mittige Nulllinie. Ein Antippen öffnet die Details.
+
+Nach dem unsignierten Gerätebuild prüft bash Release/check-iphone.sh mit dem Pfad zur erzeugten MeridianAchi.app als Argument das iPhone-Paket einschließlich App-Icon, Datenschutzmanifest, Face-ID-Beschreibung und eingebettetem Katalog. Es werden weder Apple-Konten abgefragt noch Profile erstellt. Die Prüfung ersetzt keine Validierung in App Store Connect. Für einen Gerätetest vor der UTC-Sperre mit Demo- oder freigegebenem Lesezugang Filter, Zeiträume, Sichtschutz und Datenstand am physischen Gerät prüfen.

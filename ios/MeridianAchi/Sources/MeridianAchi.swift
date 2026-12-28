@@ -274,6 +274,102 @@ struct Market: View {
         return (last.close/first.open-1)*100
     }
 }
+struct BotDetail: View {
+    @EnvironmentObject var s: Session
+    let id: String
+    var body: some View {
+        ScrollView {
+            if let a = s.accounts.first(where: { $0.id == id }) {
+                VStack(alignment:.leading,spacing:16) {
+                    let warnings = s.reports["watch"]?.warnings(for:id) ?? []
+                    VStack(alignment:.leading,spacing:9) {
+                        HStack {
+                            Label(a.group,systemImage:"cpu").font(.subheadline.bold()).foregroundStyle(mint)
+                            Spacer()
+                            Button { s.star(id) } label: {
+                                Image(systemName:s.favorites.contains(id) ? "star.fill":"star").foregroundStyle(.yellow).frame(width:44,height:36)
+                            }.accessibilityLabel("Favorit")
+                        }
+                        Text(a.name).font(.title2.bold())
+                        Text(s.hidden ? "••••" : number(a.equity,a.unit)).font(.system(size:34,weight:.bold,design:.rounded)).minimumScaleFactor(0.6).lineLimit(1)
+                        if !s.hidden {
+                            Text(number(a.net,a.unit,signed:true) + (a.id == "Short" || a.id == "Long" ? " · realisiert" : " · gemeldet")).foregroundStyle(tone(a.net)).bold()
+                        }
+                        HStack {
+                            Text("Stand "+dateText(a.date)+" Wien")
+                            Spacer()
+                            if Date().timeIntervalSince(a.date) >= 86400 { Text("Veraltet").foregroundStyle(.orange) }
+                        }.font(.caption).foregroundStyle(.secondary)
+                    }.padding(18).background(LinearGradient(colors:[mint.opacity(0.17),mint.opacity(0.035)],startPoint:.topLeading,endPoint:.bottomTrailing),in:RoundedRectangle(cornerRadius:22))
+                    if !warnings.isEmpty {
+                        VStack(alignment:.leading,spacing:8) {
+                            Label("Abgleich offen", systemImage:"exclamationmark.triangle.fill").foregroundStyle(.orange)
+                            if !s.hidden {
+                                ForEach(Array(warnings.enumerated()),id:\.offset) { _, value in Text(value) }
+                            }
+                            if let watch = s.reports["watch"] { Text("Wächter vom "+dateText(watch.date)+" Wien").font(.caption) }
+                            Text("Gemeldeter Wert ohne Korrektur.").font(.caption)
+                        }.panel()
+                    }
+                    if !s.hidden {
+                        HStack {
+                            Label("Offen",systemImage:"circle.dotted")
+                            Text(a.open.map(String.init) ?? "–").bold()
+                            Spacer()
+                            Text("Abgeschlossen")
+                            Text(a.closed.map(String.init) ?? "–").bold()
+                        }.font(.subheadline).panel()
+                        if let position = a.position { OpenPaperTrade(p:position) }
+                        if a.trades != nil { Performance(account:a) }
+                        else if let daily = a.daily { DailyChart(series:daily,cost:a.costPct).panel() }
+                        else { Text("Kein vollständiges Handelsjournal für Kurve und Trefferquote.").font(.footnote).foregroundStyle(.secondary) }
+                        VStack(alignment:.leading,spacing:10) {
+                            if let base = a.initial { LabeledContent("Startkapital",value:number(base,a.unit)) }
+                            if a.group == "V12" {
+                                LabeledContent("Gemeldete Kosten",value:number(a.reportedCost,a.unit))
+                                LabeledContent("Max. Drawdown",value:number(a.maxDD,"%"))
+                                Text("Kosten werden nicht erneut abgezogen.").font(.caption)
+                            }
+                            if let note = a.note, !note.isEmpty { Text(note).font(.footnote) }
+                            Text("– bedeutet nicht ausgewiesen.").font(.caption).foregroundStyle(.secondary)
+                        }.frame(maxWidth:.infinity,alignment:.leading).panel()
+                    }
+                }.padding()
+            } else { Text("Bericht nicht verfügbar").padding() }
+        }.background(navy).navigationTitle("Botdetails").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement:.topBarTrailing) {
+                Button { s.hidden.toggle() } label: { Image(systemName:s.hidden ? "eye.slash":"eye") }.accessibilityLabel("Sichtschutz")
+            } }
+            .refreshable { await s.refresh(force:true) }
+    }
+}
+
+private struct OpenPaperTrade: View {
+    let p: PaperPosition
+    private func price(_ x:Double) -> String {
+        x.formatted(.number.locale(Locale(identifier:"de_AT")).precision(.significantDigits(1...9)))
+    }
+    var body: some View {
+        VStack(alignment:.leading,spacing:10) {
+            HStack {
+                Text("WLD · "+p.side).bold()
+                Spacer()
+                Text(number(p.unrealized,"USDT",signed:true)).bold().foregroundStyle(tone(p.unrealized))
+            }
+            Text("Offenes Ergebnis · Modellkurs in USDT").font(.caption).foregroundStyle(.secondary)
+            Divider()
+            LabeledContent("Einstieg",value:price(p.entry))
+            LabeledContent("Menge",value:price(p.quantity)+" WLD")
+            HStack {
+                Text("Stopp "+price(p.stop)).foregroundStyle(coral)
+                Spacer()
+                Text("Ziel "+price(p.target)).foregroundStyle(mint)
+            }.font(.footnote.bold())
+            Text("Modellzeit "+stamp(p.at)+" Wien"+(p.catchup ? " · nachträglich erfasst":"")).font(.caption).foregroundStyle(.secondary)
+        }.monospacedDigit().panel()
+    }
+}
+
 struct BotRow: View {
     @EnvironmentObject var s: Session
     let a: Account
@@ -281,40 +377,7 @@ struct BotRow: View {
     var body: some View {
         HStack {
             NavigationLink {
-                List {
-                    if !warnings.isEmpty {
-                        Section("Abgleich offen") {
-                            ForEach(Array(warnings.enumerated()), id: \.offset) { _, value in
-                                Label(s.hidden ? "••••" : value, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
-                            }
-                            if let watch = s.reports["watch"] { Text("Wächter vom " + dateText(watch.date) + " Wien").font(.caption) }
-                            Text("Angezeigt wird der gemeldete Wert ohne Korrektur.").font(.footnote)
-                        }
-                    }
-                    if a.trades != nil {
-                        Section { Performance(account: a) }.listRowInsets(EdgeInsets())
-                    }
-                    if let daily = a.daily, !s.hidden {
-                        Section { DailyChart(series: daily, cost: a.costPct) }
-                    }
-                    Section(a.name) {
-                        LabeledContent("Gruppe",value:a.group)
-                        LabeledContent("Stand Wien",value:dateText(a.date))
-                        LabeledContent("Ergebnis",value:s.hidden ? "••••" : number(a.net,a.unit,signed:true))
-                        LabeledContent("Kontowert",value:s.hidden ? "••••" : number(a.equity,a.unit))
-                        if let base = a.initial {
-                            LabeledContent("Startkapital", value: s.hidden ? "••••" : number(base, a.unit))
-                        }
-                        if a.group == "V12" {
-                            LabeledContent("Gemeldete Kosten", value: s.hidden ? "••••" : number(a.reportedCost, a.unit))
-                            LabeledContent("Max. Drawdown", value: s.hidden ? "••••" : number(a.maxDD, "%"))
-                            Text("– bedeutet nicht ausgewiesen. Kosten werden nicht erneut abgezogen.").font(.caption)
-                        }
-                        LabeledContent("Offen",value:a.open.map { String($0) } ?? "–")
-                        LabeledContent("Abgeschlossen",value:a.closed.map { String($0) } ?? "–")
-                        if let note=a.note,!note.isEmpty { Text(s.hidden ? "••••" : note) }
-                    }
-                }.navigationTitle("Details")
+                BotDetail(id:a.id)
             } label: {
                 HStack {
                     VStack(alignment:.leading,spacing:4) {
@@ -322,7 +385,7 @@ struct BotRow: View {
                         if !warnings.isEmpty {
                             Label("Abgleich offen", systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
                         }
-                        Text(a.group+" · "+dateText(a.date)).font(.caption).foregroundStyle(.secondary)
+                        Text(a.group+" · "+dateText(a.date)+(s.hidden ? "" : (a.open.map { " · \($0) offen" } ?? ""))).font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
                     Text(s.hidden ? "••••" : number(a.net,a.unit,signed:true)).font(.subheadline.bold()).foregroundStyle(tone(a.net))
@@ -338,9 +401,24 @@ struct Bots: View {
     @EnvironmentObject var s: Session
     @State private var search = ""
     @State private var group = "Alle"
+    @State private var focus = 0
     var body: some View {
-        let items = s.accounts.filter { (group == "Alle" || group == $0.group) && (search.isEmpty || $0.name.localizedCaseInsensitiveContains(search)) }
+        let scoped = s.accounts.filter { (group == "Alle" || group == $0.group) && (search.isEmpty || $0.name.localizedCaseInsensitiveContains(search)) }
+        let items = scoped.filter { a in
+            switch focus {
+            case 1: return (a.open ?? 0) > 0
+            case 2: return a.trades != nil || a.daily != nil
+            case 3: return s.favorites.contains(a.id)
+            default: return true
+            }
+        }
         CompareLink()
+        Picker("Ansicht",selection:$focus) {
+            Text("Alle").tag(0)
+            Text("Offen").tag(1)
+            Text("Kurven").tag(2)
+            Text("Favoriten").tag(3)
+        }.pickerStyle(.segmented)
         TextField("Bot suchen",text:$search).panel()
         HStack {
             Text("\(items.count) Einträge").bold()
@@ -349,6 +427,7 @@ struct Bots: View {
                 ForEach(["Alle"]+Set(s.accounts.map(\.group)).sorted(),id:\.self) { Text($0).tag($0) }
             }
         }
+        if items.isEmpty { Text("Keine passenden Berichte. Filter oder Suche ändern.").foregroundStyle(.secondary) }
         LazyVStack(spacing:6) { ForEach(items) { BotRow(a:$0); Divider() } }
         Text("Enthält auch Archive, Demo, Signale und Vergleiche. Fehlende Beträge bleiben offen.").font(.caption)
     }
@@ -434,6 +513,7 @@ struct Performance: View {
     @EnvironmentObject var s: Session
     let account: Account
     @State private var period = ReportingPeriod.all
+    @State private var cursor: Date?
     var body: some View {
         if let result = ClosedPeriod(account, period: period) {
             VStack(alignment: .leading, spacing: 12) {
@@ -448,16 +528,40 @@ struct Performance: View {
                 } else {
                     Text(number(result.net,"USDT",signed:true) + " · " + number(result.percent,"%",signed:true))
                         .font(.title3.bold()).foregroundStyle(tone(result.net)).minimumScaleFactor(0.7)
-                    Chart(result.points) { point in
-                        LineMark(x: .value("Zeit", point.time), y: .value("USDT", point.balance))
-                            .interpolationMethod(.stepEnd).foregroundStyle(tone(result.net))
-                    }.chartYScale(domain: .automatic(includesZero: false)).frame(height: 140)
+                    let selected = result.selected(cursor)
+                    if let selected {
+                        Text(dateText(selected.time)+" Wien · "+number(selected.balance,"USDT")).font(.caption.bold()).monospacedDigit()
+                    } else { Text("Über die Kurve streichen, um den Saldo abzulesen.").font(.caption).foregroundStyle(.secondary) }
+                    Chart {
+                        ForEach(result.points) { point in
+                            LineMark(x:.value("Zeit",point.time),y:.value("USDT",point.balance))
+                                .interpolationMethod(.stepEnd).foregroundStyle(tone(result.net))
+                        }
+                        if let selected {
+                            RuleMark(x:.value("Zeit",selected.time)).foregroundStyle(Color.secondary)
+                            PointMark(x:.value("Zeit",selected.time),y:.value("USDT",selected.balance)).foregroundStyle(tone(result.net))
+                        }
+                    }.chartXSelection(value:$cursor).chartYScale(domain:.automatic(includesZero:false))
+                        .chartXAxis(.hidden).frame(height:135).onChange(of:period) { _,_ in cursor = nil }
+                    HStack {
+                        VStack(alignment:.leading,spacing:4) {
+                            Text("Trefferquote").font(.caption).foregroundStyle(.secondary)
+                            Text(number(result.winRate,"%")).font(.title3.bold())
+                            Text("\(result.wins) von \(result.trades.count) positiv").font(.caption)
+                        }
+                        Spacer()
+                        VStack(alignment:.trailing,spacing:4) {
+                            Text("Max. Drawdown").font(.caption).foregroundStyle(.secondary)
+                            Text(number(result.drawdown,"%")).font(.title3.bold())
+                            Text("Realisierte Salden").font(.caption)
+                        }
+                    }.monospacedDigit()
+                    Divider()
                     LabeledContent("Gebühren", value: number(result.sum(\.fee), "USDT"))
                     LabeledContent("Funding", value: number(result.sum(\.funding), "USDT", signed: true))
                     if account.id.hasPrefix("wld-breakout-forward:") {
                         LabeledContent("Slippage", value: number(result.sum(\.slip), "USDT"))
                     }
-                    LabeledContent("Max. Drawdown", value: number(result.drawdown, "%"))
                     if result.trades.contains(where: { $0.uncertain == true }) {
                         Text("Funding teilweise ungeprüft").foregroundStyle(.orange).font(.caption)
                     }
@@ -474,12 +578,16 @@ struct Performance: View {
 struct DailyChart: View {
     let series: [DailyReturn]
     let cost: Double?
+    @State private var selectedDay: Date?
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("MT · Rendite seit Start").font(.headline)
+            if let item = VenueSeries.nearest(selectedDay,in:series) ?? series.last {
+                Text(String(ISO8601DateFormatter().string(from:item.date).prefix(10))+" · "+number(item.value,"%",signed:true)).font(.subheadline.bold())
+            }
             Chart(series) { item in
                 LineMark(x: .value("Tag", item.date), y: .value("Prozent", item.value)).foregroundStyle(mint)
-            }.frame(height: 140)
+            }.chartXSelection(value:$selectedDay).frame(height: 140)
             LabeledContent("Gemeldete Kosten", value: number(cost, "%"))
             Text("Tagesstände in % · UTC").font(.caption)
         }.environment(\.timeZone, TimeZone(secondsFromGMT: 0)!)
@@ -513,9 +621,8 @@ struct ComparisonList: View {
                 Text("Quellen erfassen Kosten und Funding unterschiedlich. Wenige Abschlüsse sind kein belastbarer Leistungsnachweis.").font(.footnote).foregroundStyle(.orange)
                 if s.missing.contains("v12-winners140") { Text("Abruf fehlgeschlagen oder älter. Letzter verfügbarer Stand.").foregroundStyle(.orange) }
                 if groups.isEmpty { Text("Derzeit keine passenden Vergleichspaare. Alle Konten findest du unter Bots.") }
-                ForEach(groups) { group in
-                    ComparisonCard(group: group)
-                }
+                if s.hidden { Label("Rangliste ausgeblendet",systemImage:"eye.slash") }
+                else { ForEach(groups) { group in ComparisonCard(group: group) } }
             }.padding()
         }.navigationTitle("V12 · Rangliste")
     }
@@ -529,15 +636,24 @@ struct ComparisonCard: View {
             VStack(alignment: .leading, spacing: 10) {
                 Text(s.hidden ? "••••" : number(first.initial,"USDT") + " je Konto").bold()
                 Text(dateText(Date(timeIntervalSince1970: start / 1000)) + " – " + dateText(first.date) + " Wien").font(.caption)
-                ForEach(group.rows) { row in
+                let scale = group.rows.compactMap { $0.netPct.map { abs($0) } }.max() ?? 0
+                ForEach(Array(group.rows.enumerated()),id:\.element.id) { index,row in
                     Divider()
-                    Text(row.version ?? row.name).font(.headline)
-                    Text(row.name).font(.caption).foregroundStyle(.secondary)
-                    if !s.hidden {
-                        Text(number(row.netPct,"%",signed:true) + " · " + number(row.net,"USDT",signed:true)).bold().foregroundStyle(tone(row.net))
-                        Text("Kosten " + number(row.reportedCost,"USDT") + " · Max. Drawdown " + number(row.maxDD,"%")).font(.caption)
-                    }
-                    Text("Abschlüsse \(row.closed ?? 0)").font(.caption)
+                    NavigationLink { BotDetail(id:row.id) } label: {
+                        VStack(alignment:.leading,spacing:7) {
+                            HStack {
+                                Text("#\(index+1)").font(.caption.bold()).foregroundStyle(.secondary)
+                                Text(row.version ?? row.name).font(.headline)
+                                Spacer()
+                                Text(number(row.netPct,"%",signed:true)).bold().foregroundStyle(tone(row.netPct))
+                                Image(systemName:"chevron.right").font(.caption)
+                            }
+                            if row.version != nil { Text(row.name).font(.caption).foregroundStyle(.secondary) }
+                            RankBar(value:row.netPct ?? 0,scale:scale)
+                            Text(number(row.net,"USDT",signed:true)+" · \(row.closed ?? 0) Abschlüsse").font(.subheadline)
+                            Text("Kosten "+number(row.reportedCost,"USDT")+" · Max. Drawdown "+number(row.maxDD,"%")).font(.caption).foregroundStyle(.secondary)
+                        }.contentShape(Rectangle())
+                    }.buttonStyle(.plain)
                 }
                 Text("– bedeutet nicht ausgewiesen.").font(.caption).foregroundStyle(.secondary)
             }.panel()
@@ -1148,5 +1264,21 @@ private struct FlowSummary: View {
                 Text("Geldflüsse unvollständig · Wertänderung inklusive Transfers.").foregroundStyle(.secondary)
             }
         }.monospacedDigit().font(.caption)
+    }
+}
+
+
+private struct RankBar: View {
+    let value, scale: Double
+    var body: some View {
+        GeometryReader { geo in
+            let half = geo.size.width/2
+            let width = scale > 0 ? half * CGFloat(min(1,abs(value)/scale)) : 0
+            ZStack(alignment:.leading) {
+                Capsule().fill(Color.secondary.opacity(0.13)).frame(height:6)
+                Capsule().fill(tone(value)).frame(width:width,height:6).offset(x:value < 0 ? half-width : half)
+                Rectangle().fill(Color.secondary).frame(width:1,height:12).offset(x:half)
+            }
+        }.frame(height:12).accessibilityHidden(true)
     }
 }
