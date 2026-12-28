@@ -30,3 +30,7 @@ Anmeldung, falsches Passwort, Face ID, Hintergrundschutz und automatische Sperre
 Die BTC-Short-Kurve beginnt bei 1.000 USDT und folgt den gemeldeten Nettoabschlüssen. Kosten werden nicht erneut abgezogen. Der maximale Rückgang bezieht sich nur auf diese Salden. Offene Positionen können zwischen Abschlüssen stärker schwanken. Fehlt bei mindestens einem Abschluss die Gebührenangabe, bleibt die Summe offen.
 
 Die Rangliste vergleicht nur frische V12-Paperkonten mit gleicher Familie, gleichem Startkapital und identischen Start- und Beobachtungszeiten. Der Saldo muss bis auf weniger als einen Cent mit Startkapital plus Nettoergebnis übereinstimmen. Mindestens ein Abschluss, Daten jünger als 24 Stunden und mindestens zwei Konten je Gruppe sind erforderlich. Die Sortierung ist rein beschreibend. Die Kostenmodelle sind quellenabhängig. Es gibt keine automatische Auswahl oder Handelsfreigabe.
+
+## Marktbarometer
+
+Home und Märkte lesen v12-market126/barometer.json. Die vier Kriterien stammen aus V12.126. Der Tagesstand bezieht sich auf den letzten abgeschlossenen UTC-Tag. Die Anzeige markiert Berichte ab 30 Stunden seit Abruf oder 48 Stunden seit Kerzenschluss als veraltet. Ein fehlender oder fehlerhafter Bericht erzeugt kein neues Signal. Die App führt keine Orders aus.

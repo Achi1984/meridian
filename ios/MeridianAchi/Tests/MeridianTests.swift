@@ -132,3 +132,21 @@ extension MeridianTests {
         XCTAssertNil(account.closedFees)
     }
 }
+
+extension MeridianTests {
+    func testBarometerDatesAndCriteria() throws {
+        let raw = #"{"day":1767312000000,"asof":"2026-01-01","fetched":1767315600000,"phase":"bear","score":7.74,"count":42,"btc30":-17,"ethbtc30":15,"breadth7":11,"beat_btc90":38,"criteria":{"btc30":true,"ethbtc30":true,"breadth7":true,"beat_btc90":false},"passed":3,"watch":false}"#
+        let report = try Catalog.report("barometer", Data(raw.utf8))
+        let pulse = try XCTUnwrap(report.pulse)
+        XCTAssertEqual(pulse.title, "Bärenmarkt")
+        XCTAssertEqual(pulse.passed, 3)
+        XCTAssertEqual(pulse.values, [-17,15,11,38])
+        XCTAssertTrue(report.rows.isEmpty)
+        XCTAssertFalse(pulse.stale(fetched: report.date, now: report.date.addingTimeInterval(107999)))
+        XCTAssertTrue(pulse.stale(fetched: report.date, now: report.date.addingTimeInterval(108000)))
+        for (old, new) in [("7.74","110"),("1767315600000","1798761600000"),("2026-01-01","2026-01-03"),("false}","true}")] {
+            let input = raw.replacingOccurrences(of: old, with: new)
+            XCTAssertThrowsError(try Catalog.report("barometer", Data(input.utf8)))
+        }
+    }
+}
