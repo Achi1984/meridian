@@ -79,7 +79,8 @@ enum RefreshPolicy {
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
     var short: Account? { reports["compound"]?.rows.first { $0.id == "Short" } }
-    var valid: Bool { opened && Date() < expires && Date() < Gate.cutoff }
+    private(set) var depotOnly = Gate.depotOnly(at:Date())
+    var valid: Bool { opened && Date() < expires && depotOnly == Gate.depotOnly(at:Date()) }
     func star(_ id: String) {
         if favorites.contains(id) { favorites.remove(id) } else { favorites.insert(id) }
         UserDefaults.standard.set(Array(favorites), forKey: "favoriteIDs")
@@ -95,7 +96,6 @@ enum RefreshPolicy {
     }
     func login(_ text: String?, save: Bool) async {
         guard !busy, !opened else { return }
-        guard Date() < Gate.cutoff else { error = "2027 ist gesperrt."; return }
         busy = true; error = ""
         let id = generation
         do {
@@ -105,9 +105,10 @@ enum RefreshPolicy {
             guard id == generation else { return }
             try await Reader.verify(password)
             guard id == generation else { return }
-            guard Date() < Gate.cutoff else { lock(); error = "2027 ist gesperrt."; return }
             if save && !Vault.save(password) { error = "Biometrie konnte nicht eingerichtet werden." }
-            expires = min(Date().addingTimeInterval(900), Gate.cutoff)
+            let loginTime = Date()
+            depotOnly = Gate.depotOnly(at:loginTime)
+            expires = Gate.deadline(from:loginTime)
             expiry = Task { [weak self] in
                 guard let deadline = self?.expires else { return }
                 try? await Task.sleep(nanoseconds: UInt64(max(0,deadline.timeIntervalSinceNow)*1e9))
@@ -160,6 +161,7 @@ enum RefreshPolicy {
     }
     func refresh(force: Bool = false) async {
         guard valid else { if opened { lock() }; return }
+        guard !depotOnly, !Gate.depotOnly(at:Date()) else { return }
         guard !busy, force || Date().timeIntervalSince(last ?? .distantPast) >= 30 else { return }
         let id = generation
         busy = true
@@ -236,13 +238,11 @@ struct DeviceHistory {
         return DeviceHistory(url:folder.appendingPathComponent(file),key:key)
     }
     func save(_ history:VenueSeries) throws {
-        guard Date() < Gate.cutoff else { throw Failure.locked }
         let box = try AES.GCM.seal(JSONEncoder().encode(history),using:key)
         guard let data = box.combined else { throw Failure.invalid }
         try data.write(to:url,options:[.atomic,.completeFileProtection])
     }
     func load(now:Date) throws -> VenueSeries {
-        guard now < Gate.cutoff else { throw Failure.locked }
         guard FileManager.default.fileExists(atPath:url.path) else { return VenueSeries() }
         let box = try AES.GCM.SealedBox(combined:Data(contentsOf:url))
         var state = try JSONDecoder().decode(VenueSeries.self,from:AES.GCM.open(box,using:key))

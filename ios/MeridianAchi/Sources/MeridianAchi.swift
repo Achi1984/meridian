@@ -38,20 +38,22 @@ extension View {
         WindowGroup {
             ZStack {
                 navy.ignoresSafeArea()
-                if session.opened { Dashboard() } else { Login() }
+                if session.valid { Dashboard() } else { Login() }
                 if phase != .active { navy.ignoresSafeArea().overlay(Brand()) }
             }
             .environmentObject(session)
             .tint(mint)
             .onChange(of: phase) { _, value in
-                if value == .active && session.opened { Task { await session.refreshDepot(); await session.refresh() } }
+                if value == .active && session.opened && !session.valid { session.lock() }
+                if value == .active && session.valid { Task { await session.refreshDepot(); await session.refresh() } }
             }
             .task(id: phase) {
                 guard phase == .active else { return }
                 while !Task.isCancelled {
                     do { try await Task.sleep(for: .seconds(15)) } catch { return }
-                    if session.opened { await session.refreshDepot() }
-                    if session.opened && Date().timeIntervalSince(session.last ?? .distantPast) >= 300 {
+                    if session.opened && !session.valid { session.lock() }
+                    if session.valid { await session.refreshDepot() }
+                    if session.valid && !session.depotOnly && Date().timeIntervalSince(session.last ?? .distantPast) >= 300 {
                         await session.refresh()
                     }
                 }
@@ -120,6 +122,7 @@ struct Dashboard: View {
         TabView {
             page("Home", "house.fill") { Home() }
             page("Depot", "wallet.pass.fill") { WealthView(allocation: true) }
+            if !s.depotOnly {
             page("Bots", "cpu") {
                 NavigationLink { ScrollView { VStack(spacing: 16) { Research() }.padding() }.navigationTitle("Research") } label: {
                     Label("Research",systemImage:"flask").frame(maxWidth:.infinity,alignment:.leading).panel()
@@ -128,6 +131,7 @@ struct Dashboard: View {
             }
             page("Märkte", "chart.xyaxis.line") { PulsePanel(expanded: true); Market() }
             page("Alerts", "bell") { Alerts() }.badge(s.reports["watch"]?.alarms.count ?? 0)
+            }
         }
     }
     private func page<Content: View>(_ name: String,_ icon: String,@ViewBuilder content: () -> Content) -> some View {
@@ -167,6 +171,17 @@ struct Home: View {
     @EnvironmentObject var s: Session
     var body: some View {
         WealthView(allocation: false)
+        if s.depotOnly {
+            Label("Depotmodus · Forschung gesperrt",systemImage:"lock.fill").font(.footnote).foregroundStyle(.secondary)
+        } else {
+            PaperHome()
+        }
+    }
+}
+
+private struct PaperHome: View {
+    @EnvironmentObject var s: Session
+    var body: some View {
         Text("Paper & Markt").font(.title2.bold())
         if let watch = s.reports["watch"], !watch.alarms.isEmpty || watch.olderThanDay(at: Date()) || s.missing.contains("watch") {
             NavigationLink { ScrollView { WatchPanel(report: watch).padding() }.navigationTitle("Wächter") } label: {
@@ -542,7 +557,7 @@ struct Performance: View {
                             PointMark(x:.value("Zeit",selected.time),y:.value("USDT",selected.balance)).foregroundStyle(tone(result.net))
                         }
                     }.chartXSelection(value:$cursor).chartYScale(domain:.automatic(includesZero:false))
-                        .chartXAxis(.hidden).frame(height:135).onChange(of:period) { _,_ in cursor = nil }
+                        .chartXAxis(.hidden).environment(\.locale,Locale(identifier:"de_AT")).frame(height:135).onChange(of:period) { _,_ in cursor = nil }
                     HStack {
                         VStack(alignment:.leading,spacing:4) {
                             Text("Trefferquote").font(.caption).foregroundStyle(.secondary)
@@ -835,7 +850,7 @@ struct WealthView: View {
                     }.panel()
                     if allocation {
                         if s.storageIssue { Label("Lokaler Verlauf nicht verfügbar",systemImage:"exclamationmark.triangle") }
-                        Text("Ledger basiert auf manuell erfassten Mengen. Paperkonten findest du unter Bots.").font(.footnote).foregroundStyle(.secondary)
+                        Text(s.depotOnly ? "Ledger basiert auf manuell erfassten Mengen." : "Ledger basiert auf manuell erfassten Mengen. Paperkonten findest du unter Bots.").font(.footnote).foregroundStyle(.secondary)
                         Button("Lokale Verläufe löschen",role:.destructive) { confirmClear = true }
                             .confirmationDialog("Alle lokalen Kontoverläufe dieses Zugangs löschen?",isPresented:$confirmClear,titleVisibility:.visible) {
                                 Button("Verläufe löschen",role:.destructive) { s.clearLocalHistory() }
@@ -916,7 +931,7 @@ struct WealthChart: View {
     @State private var selection: Date?
     @State private var hours = 24
     var body: some View {
-        let points = history.filter { Gate.permits($0.date,now:now) && now.timeIntervalSince($0.date) <= Double(hours*3600) }
+        let points = history.filter { Gate.depotDate($0.date,now:now) && now.timeIntervalSince($0.date) <= Double(hours*3600) }
         let selected = VenueSeries.nearest(selection,in:points)
         VStack(alignment:.leading, spacing:8) {
             if let first = points.first, let last = points.last, points.count > 1 {

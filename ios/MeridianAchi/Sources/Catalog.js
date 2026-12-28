@@ -258,7 +258,7 @@ function buildDepotReadModel(snapshot,{now=Date.now()}={}){
  const rows=[]
  let last=0
  for(const point of raw.points){
-  if(!Number.isSafeInteger(point?.timestamp)||point.timestamp<=last||point.timestamp>now||point.timestamp>=Date.UTC(2027,0))return []
+  if(!Number.isSafeInteger(point?.timestamp)||point.timestamp<=last||point.timestamp>now||point.timestamp<Date.UTC(2020,0))return []
   last=point.timestamp
   const projected=buildDepotReadModel({...raw,rawPointCount:1,excludedIncompletePoints:0,points:[point]},{now:last})
   if(projected.status==='FRESH_SNAPSHOT'){
@@ -274,14 +274,15 @@ function buildDepotReadModel(snapshot,{now=Date.now()}={}){
 // M2-D: only derived, typed display values leave the local JS context.
 function depotProjection(dashboard, history, tickers, dollar, euro, stamp, month) {
  const now=Date.now()
- if(now>=Date.UTC(2027,0))throw Error('Zeitgrenze')
  function parseOrEmpty(raw){try{return JSON.parse(raw)}catch{return null}}
  function amount(x){
   if(typeof x==='string' && /^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(x))x=Number(x)
   return Number.isFinite(x)&&x>=0?x:null
  }
  function time(x){
-  try{return epoch(x)}catch{return null}
+  // Portfolio timestamps only. Report decoding retains its separate UTC ceiling.
+  const t=typeof x==='string'?Date.parse(x):typeof x==='number'&&x<1e11?x*1000:x
+  return Number.isSafeInteger(t)&&t>=Date.UTC(2020,0)&&t<=now?t:null
  }
  const dashboardBody=parseOrEmpty(dashboard)
  const data=dashboardBody?.private===true?dashboardBody.data:null
