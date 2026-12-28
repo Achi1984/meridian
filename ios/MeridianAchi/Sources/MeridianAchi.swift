@@ -255,6 +255,7 @@ private struct PaperHome: View {
     @EnvironmentObject var s: Session
     var body: some View {
         Text("Paper & Markt").font(.title2.bold())
+        PaperDeskLink()
         if let watch = s.reports["watch"], !watch.alarms.isEmpty || watch.olderThanDay(at: Date()) || s.missing.contains("watch") {
             NavigationLink { ScrollView { WatchPanel(report: watch).padding() }.navigationTitle("Wächter") } label: {
                 HStack {
@@ -279,7 +280,7 @@ private struct PaperHome: View {
             Performance(account: a)
             Market()
             VStack(alignment:.leading,spacing:8) {
-                Text("Tagesbericht").bold()
+                Text("BTC Short · letzter Berichtstag").bold()
                 if let through = a.through, let trades = a.trades {
                     let end = Date(timeIntervalSince1970:through/1000)
                     dailySummary(trades,end:end)
@@ -499,6 +500,7 @@ struct Bots: View {
             default: return true
             }
         }
+        PaperDeskLink()
         CompareLink()
         Picker("Ansicht",selection:$focus) {
             Text("Alle").tag(0)
@@ -569,6 +571,7 @@ struct Alerts: View {
     @State private var olderOnly = false
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { tick in RiskBanner(now:tick.date) }
+        PaperDeskLink(warnings:true)
         Text("Wächter").font(.title2.bold())
         if let r = s.reports["watch"] { WatchPanel(report: r) }
         else { Text("Kein Wächterbericht verfügbar.") }
@@ -1534,5 +1537,116 @@ private struct RiskOverview: View {
             Text("Die Kontodaten zeigen den Bewertungsstand. Nur Pionex liefert Liquidationswarnungen. Die Abrufdauer misst den gesamten Depotabruf am Gerät.")
                 .font(.footnote).foregroundStyle(.secondary)
         }.frame(maxWidth:.infinity,alignment:.leading).panel()
+    }
+}
+
+private struct PaperDeskLink: View {
+    var warnings = false
+    var body: some View {
+        NavigationLink {
+            PaperDesk(tab:warnings ? 2 : 0)
+        } label: {
+            Label(warnings ? "Paperberichte prüfen" : "Paper-Cockpit und Tagesbericht",
+                  systemImage:warnings ? "exclamationmark.triangle" : "chart.bar.xaxis")
+                .frame(maxWidth:.infinity,alignment:.leading).panel()
+        }
+    }
+}
+
+private struct PaperDesk: View {
+    @EnvironmentObject var s: Session
+    @State var tab: Int
+    @State private var search = ""
+    var body: some View {
+        TimelineView(.periodic(from:.now,by:60)) { tick in
+            if !s.valid || s.depotOnly || Gate.depotOnly(at:tick.date) {
+                Text("Berichte gesperrt")
+            } else if s.hidden {
+                Label("Sichtschutz aktiv",systemImage:"eye.slash")
+            } else {
+                desk(now:tick.date)
+            }
+        }.navigationTitle("Paper-Cockpit").navigationBarTitleDisplayMode(.inline)
+    }
+    private func desk(now: Date) -> some View {
+        let failures = s.missing.filter { !["research","barometer","watch"].contains($0) }
+        let rows = PaperSnapshot.collect(s.reports,missing:failures,now:now)
+        let selected = rows.filter { item in
+            (tab != 2 || !item.flags.isEmpty) &&
+            (search.isEmpty || item.account.name.localizedCaseInsensitiveContains(search)
+             || item.source.localizedCaseInsensitiveContains(search))
+        }
+        return ScrollView {
+            LazyVStack(alignment:.leading,spacing:14) {
+                Picker("Auswertung",selection:$tab) {
+                    Text("Konten").tag(0)
+                    Text("Heute").tag(1)
+                    Text("Prüfen").tag(2)
+                    Text("Tiefe").tag(3)
+                }.pickerStyle(.segmented)
+                if tab == 3 {
+                    depth(now)
+                } else {
+                    VStack(alignment:.leading,spacing:6) {
+                        Text("\(rows.count) Berichtszeilen").font(.title2.bold())
+                        Text("Ergebnis \(rows.filter { $0.account.net != nil }.count) · Kostenangaben \(rows.filter { $0.hasCost }.count) · Journal heute \(rows.filter { $0.today != nil }.count)")
+                        Text("Paper, Server und Vorwärtstests können sich überschneiden. Keine Kontosumme. Kostenangaben können unvollständig sein.").font(.footnote).foregroundStyle(.secondary)
+                        if !failures.isEmpty { Text("Abruf prüfen · " + failures.joined(separator:", ")).foregroundStyle(.orange) }
+                    }.panel()
+                    if tab == 1 { Text("Ab 00 Uhr Wien bis zum jeweiligen Journalstand. Nur realisierte Ergebnisse.").font(.footnote) }
+                    TextField("Konto oder Quelle suchen",text:$search).textFieldStyle(.roundedBorder)
+                    if selected.isEmpty { Text("Keine passenden Berichtszeilen.") }
+                    ForEach(selected) { row in card(row) }
+                }
+            }.padding()
+        }.refreshable { await s.refresh(force:true) }
+    }
+    private func card(_ row: PaperSnapshot) -> some View {
+        let a = row.account
+        return VStack(alignment:.leading,spacing:7) {
+            Text(a.name).font(.headline)
+            Text(a.group + " · " + row.source + " · " + dateText(a.date) + " Wien").font(.caption).foregroundStyle(.secondary)
+            if tab != 1 {
+                LabeledContent("Gemeldetes Ergebnis",value:number(a.net,a.unit,signed:true))
+                LabeledContent("Kontowert",value:number(a.equity,a.unit))
+                if let initial = a.initial { LabeledContent("Startkapital",value:number(initial,a.unit)) }
+                if let dd = a.maxDD { LabeledContent("Max. Drawdown",value:number(dd,"%")) }
+                if let cost = a.reportedCost { LabeledContent("Gemeldete Kosten",value:number(cost,a.unit)) }
+                if let pct = a.costPct { LabeledContent("Gemeldete Kosten",value:number(pct,"%")) }
+                if let note = a.note, !note.isEmpty { Text(note).font(.footnote).foregroundStyle(.secondary) }
+            }
+            if let ledger = (tab == 1 ? row.today : row.journal) {
+                Divider()
+                Text("Abschlüsse bis " + dateText(ledger.end) + " Wien").font(.caption)
+                LabeledContent("Realisiert · \(ledger.trades.count) Trades",value:number(ledger.net,a.unit,signed:true))
+                if !ledger.trades.isEmpty {
+                    LabeledContent("Gebühren",value:number(ledger.sum(\.fee),a.unit))
+                    LabeledContent("Funding",value:number(ledger.sum(\.funding),a.unit,signed:true))
+                    LabeledContent("Slippage",value:number(ledger.sum(\.slip),a.unit))
+                }
+            } else if tab == 1 { Text("Kein auswertbares Journal für heute.").foregroundStyle(.secondary) }
+            if !row.flags.isEmpty { Text(row.flags.joined(separator:" · ")).font(.footnote.bold()).foregroundStyle(.orange) }
+        }.monospacedDigit().frame(maxWidth:.infinity,alignment:.leading).panel()
+    }
+    @ViewBuilder private func depth(_ now: Date) -> some View {
+        Text("ALGO · OKX").font(.title2.bold())
+        Text("ECO200 · 28.12.2026 · Modell für 1.000 USDT bei 7 Basispunkten je Seite. Neun Messungen an fünf Startzeiten. Keine bestätigten Ausführungen.")
+        ForEach(DepthReference.rows(at:now)) { r in
+            VStack(alignment:.leading,spacing:8) {
+                Text("ALGO \(r.id) · \(r.covered)/\(r.expected) verfügbar").font(.headline)
+                LabeledContent("Briefstufen · Median",value:"\(r.median) (\(r.low)–\(r.high))")
+                LabeledContent("Sofort hin und zurück",value:number(r.immediate,"USDT"))
+                LabeledContent("Doppelte Gebühr",value:number(r.doubledFee,"USDT"))
+                Text("Mediane am selben Buch, ohne Haltedauer").font(.caption).foregroundStyle(.secondary)
+                Divider()
+                Text("Getrennte Ein- und Ausstiege · je Paar").bold()
+                LabeledContent("Ø Gebühren",value:number(r.fees / Double(r.covered),"USDT"))
+                LabeledContent("Ø Spread",value:number(r.spread / Double(r.covered),"USDT"))
+                LabeledContent("Ø Tiefenkosten",value:number(r.depth / Double(r.covered),"USDT"))
+                LabeledContent("Ø Funding",value:number(r.funding / Double(r.covered),"USDT"))
+                LabeledContent("Ø inklusive Funding",value:number(r.pairedMean,"USDT")).bold()
+            }.monospacedDigit().panel()
+        }
+        Text("Beide Rechnungen getrennt betrachten. Keine Live-Tiefe. Signalempfang, Teilausführungen und Marktreaktion bleiben offen.").font(.footnote)
     }
 }

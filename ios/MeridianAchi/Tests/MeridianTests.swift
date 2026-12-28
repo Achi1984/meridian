@@ -710,3 +710,71 @@ extension MarginTests {
                                background:true,authorized:true,sessionValid:true))
     }
 }
+
+final class PaperSnapshotTests: XCTestCase {
+    let now = Date(timeIntervalSince1970:1790000000)
+    func rows(_ group:String = "Paper", source:String = "compound", offset:Double = 0,
+              missing:Bool = false, closed:Int = 1, uncertain:Bool = false) throws -> [PaperSnapshot] {
+        let stamp = Int(now.timeIntervalSince1970*1000)
+        let end = stamp + Int(offset*1000)
+        let json = """
+        {"at":\(stamp),"rows":[{"id":"a","name":"A","group":"\(group)","unit":"USDT","at":\(stamp),"net":5,"closed":\(closed),"initial":1000,"started":\(end-172800000),"through":\(end),"trades":[{"at":\(end),"net":-2,"fee":1,"funding":-0.1,"uncertain":\(uncertain)}]}]}
+        """
+        let r = try JSONDecoder().decode(Report.self,from:Data(json.utf8))
+        return PaperSnapshot.collect([source:r],missing:missing ? [source] : [],now:now)
+    }
+    func testRealizedVersusReported() throws {
+        let r = try XCTUnwrap(rows("Forward",source:"wld-breakout-forward").first)
+        XCTAssertEqual(r.account.net,5)
+        XCTAssertEqual(r.today?.net,-2)
+        XCTAssertEqual(r.journal?.sum(\.funding),-0.1)
+        XCTAssertNil(r.journal?.sum(\.slip))
+        XCTAssertTrue(r.flags.contains("Tagesverlust"))
+        XCTAssertTrue(r.flags.contains("Slippage unvollständig"))
+    }
+    func testStaleAndFuture() throws {
+        let r = try XCTUnwrap(rows(offset:-86400,missing:true).first)
+        XCTAssertNil(r.today)
+        XCTAssertEqual(r.flags.count,2)
+        XCTAssertNil(try rows(offset:1).first?.journal)
+        XCTAssertNil(try rows(closed:2).first?.journal)
+        XCTAssertTrue(try rows(uncertain:true).first!.flags.contains("Funding ungeprüft"))
+    }
+    func testSeparation() throws {
+        for g in ["Demo","Archiv","Vergleich","Portfolio"] { XCTAssertTrue(try rows(g).isEmpty) }
+        XCTAssertTrue(try rows(source:"research").isEmpty)
+        let item = try XCTUnwrap(rows().first)
+        let r = Report(at:item.account.at,rows:[item.account],messages:nil,alarmCount:nil)
+        XCTAssertTrue(PaperSnapshot.collect(["compound":r],missing:[],now:Gate.cutoff).isEmpty)
+        XCTAssertTrue(DepthReference.rows(at:Gate.cutoff).isEmpty)
+    }
+    func testECO200() {
+        let r = DepthReference.rows(at:now)
+        XCTAssertEqual(r.map(\.covered),[5,4])
+        XCTAssertEqual(r[0].pairedMean,2.171770666,accuracy:1e-9)
+        XCTAssertEqual(r[1].pairedMean,2.0392768675,accuracy:1e-9)
+    }
+}
+
+extension PaperSnapshotTests {
+    func testViennaDayBoundary() throws {
+        let start = ReportingPeriod.day.start(for:now)
+        let offset = start.timeIntervalSince(now)
+        XCTAssertNotNil(try rows(offset:offset).first?.today)
+        XCTAssertNil(try rows(offset:offset-1).first?.today)
+        XCTAssertEqual(ISO8601DateFormatter().string(from:start).suffix(9),"22:00:00Z")
+        let winter = Date(timeIntervalSince1970:1798200000)
+        XCTAssertEqual(ISO8601DateFormatter().string(from:ReportingPeriod.day.start(for:winter)).suffix(9),"23:00:00Z")
+    }
+    func testAbsentValuesStayUnknown() throws {
+        let json = #"{"at":1790000000000,"rows":[{"id":"test","name":"Test","unit":"USDT","at":1790000000000,"group":"Paper","equity":1020}]}"#
+        let report = try JSONDecoder().decode(Report.self,from:Data(json.utf8))
+        let rows = PaperSnapshot.collect(["A":report,"B":report],missing:[],now:now)
+        XCTAssertEqual(Set(rows.map(\.id)).count,2)
+        XCTAssertFalse(rows[0].hasCost)
+        XCTAssertNil(rows[0].account.net)
+        XCTAssertNil(rows[0].today)
+        XCTAssertTrue(rows[0].flags.contains("Kosten offen"))
+        XCTAssertTrue(PaperSnapshot.collect(["A":report],missing:[],now:now.addingTimeInterval(-1)).isEmpty)
+    }
+}

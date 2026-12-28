@@ -556,3 +556,63 @@ struct FlowResult {
         percent = result.isFinite ? result : nil
     }
 }
+
+// Read-only diagnostics. Never sum accounts across strategies or currencies.
+struct PaperSnapshot: Identifiable {
+    let source: String
+    let account: Account
+    let journal: ClosedPeriod?
+    let today: ClosedPeriod?
+    let flags: [String]
+    var id: String { source + "/" + account.id }
+    var hasCost: Bool {
+        account.reportedCost != nil || account.costPct != nil ||
+        (journal?.trades.isEmpty == false && journal?.sum(\.fee) != nil)
+    }
+    static func collect(_ reports: [String:Report], missing: [String], now: Date) -> [Self] {
+        guard !Gate.depotOnly(at:now) else { return [] }
+        let start = ReportingPeriod.day.start(for:now)
+        var list = [Self]()
+        for (key,report) in reports where key != "research" && Gate.permits(report.date,now:now) {
+            for a in report.rows where ["Paper","V12","Server","Forward"].contains(a.group)
+                && Gate.permits(a.date,now:report.date) {
+                let ledger = ClosedPeriod(a,period:.all)
+                let day = ClosedPeriod(a,period:.day)
+                let current = day.flatMap { $0.end >= start ? $0 : nil }
+                var warnings = [String]()
+                if missing.contains(key) { warnings.append("Letzter Abruf fehlgeschlagen") }
+                if now.timeIntervalSince(ledger?.end ?? a.date) >= 86400 { warnings.append("Stand mindestens 24 h alt") }
+                if a.net == nil { warnings.append("Ergebnis fehlt") }
+                if a.trades != nil && ledger == nil { warnings.append("Journal widersprüchlich") }
+                if let ledger, !ledger.trades.isEmpty {
+                    if ledger.trades.contains(where:{ $0.uncertain == true || $0.funding == nil }) {
+                        warnings.append("Funding ungeprüft")
+                    }
+                    if ledger.sum(\.fee) == nil { warnings.append("Gebühren unvollständig") }
+                    if key == "wld-breakout-forward" && ledger.sum(\.slip) == nil { warnings.append("Slippage unvollständig") }
+                } else if a.reportedCost == nil && a.costPct == nil {
+                    warnings.append("Kosten offen")
+                }
+                if let current, current.net < 0 { warnings.append("Tagesverlust") }
+                list.append(Self(source:key,account:a,journal:ledger,today:current,flags:warnings))
+            }
+        }
+        return list.sorted { $0.id < $1.id }
+    }
+}
+
+// Fixed ECO200 summaries, 2026-12-28. Static and paired observations are distinct.
+struct DepthReference: Identifiable {
+    let id, covered, expected, low, median, high: Int
+    let immediate, doubledFee, fees, spread, depth, funding: Double
+    var pairedMean: Double { (fees + spread + depth + funding) / Double(covered) }
+    static func rows(at now: Date) -> [Self] {
+        guard !Gate.depotOnly(at:now) else { return [] }
+        return [
+            Self(id:120,covered:5,expected:6,low:3,median:6,high:8,immediate:2.171774010,
+                 doubledFee:3.570048020,fees:7.039416230,spread:0.75865,depth:2.96140,funding:0.099387100),
+            Self(id:240,covered:4,expected:5,low:2,median:5,high:8,immediate:2.031464665,
+                 doubledFee:3.429379330,fees:5.648057030,spread:0.43270,depth:1.97290,funding:0.103450440)
+        ]
+    }
+}
