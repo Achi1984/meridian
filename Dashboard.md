@@ -1,8 +1,8 @@
 # Meridian · Winners
 
-**28.12.2026 09:21 UTC** · Paper & Vorwärtstests · USDT
+**28.12.2026 09:34 UTC** · Paper & Vorwärtstests · USDT
 
-**25 von 25 aktuell** · 5 offen · 73 abgeschlossen
+**25 von 25 aktuell** · 7 offen · 73 abgeschlossen
 
 **0 Konten** mit Abschlüssen und positivem Netto auch bei verdoppelten Handelskosten.
 
@@ -58,31 +58,31 @@ Mit Kerzendaten nachgerechnet · 0 Konten. Je Marktfenster zählt die erste verf
 
 | Konto | Laufzeit h | Alter h | Einstiege | Pro Tag | Abgelehnt | Verpasst | Befund |
 |---|---:|---:|---:|---:|---:|---:|---|
-| ALGO-PAPER | 170,2 | 0,1 | 6 | 0,85 | – | – | 0 offen, 6 abgeschlossen |
-| ALGO-120 | 168,2 | 0,1 | 5 | 0,71 | – | – | 0 offen, 5 abgeschlossen |
-| ALGO-240 | 167,8 | 0,1 | 4 | 0,57 | – | – | 0 offen, 4 abgeschlossen |
-| ICP-PAPER | 168,5 | 0,1 | 1 | 0,14 | – | – | 0 offen, 1 abgeschlossen |
-| ICP-120 | 168,2 | 0,1 | 1 | 0,14 | – | – | 0 offen, 1 abgeschlossen |
-| ICP-240 | 167,8 | 0,1 | 1 | 0,14 | – | – | 0 offen, 1 abgeschlossen |
-| ENA-240 | 167,5 | 0,1 | 3 | 0,43 | – | – | 0 offen, 3 abgeschlossen |
-| ETC-240 | 167,5 | 0,1 | 1 | 0,14 | – | – | 0 offen, 1 abgeschlossen |
-| LTC-240 | 167,5 | 0,1 | 1 | 0,14 | – | – | 0 offen, 1 abgeschlossen |
-| ENA-480 | 164,8 | 0,1 | 3 | 0,44 | – | – | 0 offen, 3 abgeschlossen |
-| LTC-480 | 164,8 | 0,1 | 1 | 0,15 | – | – | 0 offen, 1 abgeschlossen |
-| ICP-480 | 164,8 | 0,1 | 1 | 0,15 | – | – | 0 offen, 1 abgeschlossen |
-| ETC-480 | 164,5 | 0,4 | 1 | 0,15 | – | – | 0 offen, 1 abgeschlossen |
-| ALGO-480 | 164,2 | 0,4 | 3 | 0,44 | – | – | 0 offen, 3 abgeschlossen |
-| PORTFOLIO-5000 | 164,5 | 0,1 | 9 | 1,31 | 0 | – | 0 offen, 9 abgeschlossen |
-| CORR-5000 | 161,5 | 0,1 | 8 | 1,19 | 1 | – | 0 offen, 8 abgeschlossen |
-| MAKER108 | 161,0 | 0,4 | 24 | 3,58 | 144 | 11 | 0 offen, 24 abgeschlossen |
-| YOUNG-FIXED | 160,0 | 0,1 | 0 | 0,00 | 9 | 41 | Einstiege abgelehnt |
-| YOUNG-ADAPTIVE | 160,0 | 0,1 | 0 | 0,00 | 9 | 41 | Einstiege abgelehnt |
-| PHASE-SWITCH | 144,0 | 9,4 | 0 | 0,00 | – | 0 | Kein eindeutiger Grund dokumentiert |
-| PHASE-BULL | 144,0 | 9,4 | 0 | 0,00 | – | 0 | Kein eindeutiger Grund dokumentiert |
-| MR07 | 158,6 | 0,0 | 2 | 0,30 | – | – | 2 offen, 0 abgeschlossen |
-| MR08 | 158,6 | 0,0 | 1 | 0,15 | – | – | 1 offen, 0 abgeschlossen |
-| MR09 | 158,6 | 0,0 | 1 | 0,15 | – | – | 1 offen, 0 abgeschlossen |
-| MR10 | 158,6 | 0,0 | 1 | 0,15 | – | – | 1 offen, 0 abgeschlossen |
+| ALGO-PAPER | 170,2 | 0,3 | 6 | 0,85 | – | – | 0 offen, 6 abgeschlossen |
+| ALGO-120 | 168,5 | 0,1 | 6 | 0,85 | – | – | 1 offen, 5 abgeschlossen |
+| ALGO-240 | 168,0 | 0,1 | 5 | 0,71 | – | – | 1 offen, 4 abgeschlossen |
+| ICP-PAPER | 168,8 | 0,1 | 1 | 0,14 | – | – | 0 offen, 1 abgeschlossen |
+| ICP-120 | 168,5 | 0,1 | 1 | 0,14 | – | – | 0 offen, 1 abgeschlossen |
+| ICP-240 | 168,0 | 0,1 | 1 | 0,14 | – | – | 0 offen, 1 abgeschlossen |
+| ENA-240 | 167,8 | 0,1 | 3 | 0,43 | – | – | 0 offen, 3 abgeschlossen |
+| ETC-240 | 167,5 | 0,3 | 1 | 0,14 | – | – | 0 offen, 1 abgeschlossen |
+| LTC-240 | 167,5 | 0,3 | 1 | 0,14 | – | – | 0 offen, 1 abgeschlossen |
+| ENA-480 | 165,0 | 0,1 | 3 | 0,44 | – | – | 0 offen, 3 abgeschlossen |
+| LTC-480 | 165,0 | 0,1 | 1 | 0,15 | – | – | 0 offen, 1 abgeschlossen |
+| ICP-480 | 165,0 | 0,1 | 1 | 0,15 | – | – | 0 offen, 1 abgeschlossen |
+| ETC-480 | 165,0 | 0,1 | 1 | 0,15 | – | – | 0 offen, 1 abgeschlossen |
+| ALGO-480 | 164,5 | 0,3 | 3 | 0,44 | – | – | 0 offen, 3 abgeschlossen |
+| PORTFOLIO-5000 | 164,5 | 0,3 | 9 | 1,31 | 0 | – | 0 offen, 9 abgeschlossen |
+| CORR-5000 | 161,5 | 0,3 | 8 | 1,19 | 1 | – | 0 offen, 8 abgeschlossen |
+| MAKER108 | 161,2 | 0,3 | 24 | 3,57 | 145 | 11 | 0 offen, 24 abgeschlossen |
+| YOUNG-FIXED | 160,0 | 0,3 | 0 | 0,00 | 9 | 41 | Einstiege abgelehnt |
+| YOUNG-ADAPTIVE | 160,0 | 0,3 | 0 | 0,00 | 9 | 41 | Einstiege abgelehnt |
+| PHASE-SWITCH | 144,0 | 9,6 | 0 | 0,00 | – | 0 | Kein eindeutiger Grund dokumentiert |
+| PHASE-BULL | 144,0 | 9,6 | 0 | 0,00 | – | 0 | Kein eindeutiger Grund dokumentiert |
+| MR07 | 158,6 | 0,2 | 2 | 0,30 | – | – | 2 offen, 0 abgeschlossen |
+| MR08 | 158,6 | 0,2 | 1 | 0,15 | – | – | 1 offen, 0 abgeschlossen |
+| MR09 | 158,6 | 0,2 | 1 | 0,15 | – | – | 1 offen, 0 abgeschlossen |
+| MR10 | 158,6 | 0,2 | 1 | 0,15 | – | – | 1 offen, 0 abgeschlossen |
 
 Laufzeit vom Start bis zur letzten Beobachtung einschließlich möglicher Lücken. Alter seit dieser Beobachtung. Einstiege sind offene plus abgeschlossene Trades. Tagesraten erst ab 24 Stunden. Ein Strich bedeutet fehlende oder nicht anwendbare Daten.
 
@@ -110,9 +110,9 @@ Entwicklungsdaten · letzter LS11-Ausstieg 05.12.2026 UTC · je 1.000 USDT simul
 
 | Markt | UTC | Spread bp | Tiefe USDT | Kosten 100 | Kosten 1.000 | Hinweis |
 |---|---|---:|---:|---:|---:|---|
-| ETH | 28.12. 09:09 | 0,07 | 70829,32 | 0,14 | 1,41 | Stichprobe |
-| SOL | 28.12. 09:09 | 1,71 | 873712,34 | 0,16 | 1,57 | Stichprobe |
-| LTC | 28.12. 09:09 | 2,47 | 121935,39 | 0,16 | 1,82 | Stichprobe |
+| ETH | 28.12. 09:22 | 0,07 | 312868,87 | 0,14 | 1,41 | Stichprobe |
+| SOL | 28.12. 09:22 | 1,70 | 696576,49 | 0,16 | 1,57 | Stichprobe |
+| LTC | 28.12. 09:22 | 2,46 | 105256,81 | 0,16 | 1,65 | Stichprobe |
 
 Sofortiger Kauf und Verkauf im selben Buch, je 7 bp Taker-Gebühr, inklusive Spread und sichtbarer Preisstufen. Tiefe der dünneren Seite bis 20 bp, maximal zehn Stufen. Hinweise bei mehr als 8 bp Spread oder unter 5.000 USDT belegter Tiefe. Momentaufnahme ohne Handelsfreigabe.
 
@@ -138,8 +138,8 @@ Gesamtnetto enthält offene Bewertungen. Stress verdoppelt die ausgewiesenen Han
 | Konto | Netto | % | Stress | Max. DD % | Offen / Zu | Stand |
 |---|---:|---:|---:|---:|---:|---|
 | [ALGO-PAPER](https://github.com/Achi1984/meridian/blob/v12-algo-paper/state.json) | -2,85 | -0,28 | – | – | 0 / 6 | aktuell |
-| [ALGO-120](https://github.com/Achi1984/meridian/blob/v12-algo-120/state.json) | 11,80 | 1,18 | – | – | 0 / 5 | aktuell |
-| [ALGO-240](https://github.com/Achi1984/meridian/blob/v12-algo-240/state.json) | 46,21 | 4,62 | – | – | 0 / 4 | aktuell |
+| [ALGO-120](https://github.com/Achi1984/meridian/blob/v12-algo-120/state.json) | 21,70 | 2,17 | – | – | 1 / 5 | aktuell |
+| [ALGO-240](https://github.com/Achi1984/meridian/blob/v12-algo-240/state.json) | 56,11 | 5,61 | – | – | 1 / 4 | aktuell |
 | [ICP-PAPER](https://github.com/Achi1984/meridian/blob/v12-icp-paper/state.json) | -22,78 | -2,28 | – | – | 0 / 1 | aktuell |
 | [ICP-120](https://github.com/Achi1984/meridian/blob/v12-icp-120/state.json) | -25,55 | -2,55 | – | – | 0 / 1 | aktuell |
 | [ICP-240](https://github.com/Achi1984/meridian/blob/v12-icp-240/state.json) | -44,25 | -4,42 | – | – | 0 / 1 | aktuell |
@@ -170,19 +170,19 @@ Gesamtnetto enthält offene Bewertungen. Stress verdoppelt die ausgewiesenen Han
 
 ## Abgelehnte Maker-Signale
 
-**Originalkonto** · 144 Ablehnungen · capacity × 4, correlation × 23, depth × 23, late × 2, marketable × 45, queue unknown × 15, volume × 32
+**Originalkonto** · 145 Ablehnungen · capacity × 4, correlation × 23, depth × 23, late × 2, marketable × 45, queue unknown × 16, volume × 32
 
-AAVE × 1, ADA × 3, ALGO × 5, ARB × 2, AVAX × 2, BCH × 1, BNB × 1, BTW × 27, CC × 11, CRO × 1, DOGE × 2, DOT × 3, ENA × 3, ETC × 1, ETH × 2, GRAM × 1, HBAR × 2, HYPE × 2, ICP × 1, LINK × 2, MORPHO × 1, NEAR × 3, OKB × 2, ONDO × 5, PEPE × 2, PIEVERSE × 12, PUMP × 4, QNT × 6, SHIB × 1, SKY × 4, SOL × 2, SUI × 4, TAO × 4, UNI × 1, VVV × 3, WLD × 3, XLM × 2, XRP × 2, ZEC × 10
+AAVE × 1, ADA × 3, ALGO × 6, ARB × 2, AVAX × 2, BCH × 1, BNB × 1, BTW × 27, CC × 11, CRO × 1, DOGE × 2, DOT × 3, ENA × 3, ETC × 1, ETH × 2, GRAM × 1, HBAR × 2, HYPE × 2, ICP × 1, LINK × 2, MORPHO × 1, NEAR × 3, OKB × 2, ONDO × 5, PEPE × 2, PIEVERSE × 12, PUMP × 4, QNT × 6, SHIB × 1, SKY × 4, SOL × 2, SUI × 4, TAO × 4, UNI × 1, VVV × 3, WLD × 3, XLM × 2, XRP × 2, ZEC × 10
 
 Archiv und Kontozähler stimmen überein.
 
 Die Originalereignisse belegen keine hypothetischen Ausführungen.
 
-**Separate Beobachtung** · 28.12.2026 09:15 UTC · aktuell · verpasste Zeitfenster 12
+**Separate Beobachtung** · 28.12.2026 09:30 UTC · aktuell · verpasste Zeitfenster 12
 
-capacity × 11, correlation × 21, depth × 20, late × 1, marketable × 38, queue unknown × 15, volume × 29
+capacity × 11, correlation × 21, depth × 20, late × 1, marketable × 39, queue unknown × 15, volume × 29
 
-Bewertete Ausführungen 0 · ohne Füllung 11 · offen oder unbelegt 27 · ungültige Herkunft oder Zeit 0
+Bewertete Ausführungen 0 · ohne Füllung 11 · offen oder unbelegt 28 · ungültige Herkunft oder Zeit 0
 
 | Positive Alternativen | Vermiedene Verluste | Differenz | Stress |
 |---:|---:|---:|---:|
