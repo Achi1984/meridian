@@ -67,3 +67,34 @@ extension MeridianTests {
         XCTAssertThrowsError(try Candle.decode(wrongHigh, from: start, to: end))
     }
 }
+
+extension MeridianTests {
+    func testAlarmAndNoteStaySeparate() throws {
+        let input = Data(#"{"asOf":"2026-01-02T00:00:00Z","alarms":["D2"],"notes":["MT"]}"#.utf8)
+        let report = try Catalog.report("watch", input)
+        XCTAssertEqual(report.alarms, ["D2"])
+        XCTAssertEqual(report.notes, ["MT"])
+        XCTAssertFalse(report.olderThanDay(at: report.date.addingTimeInterval(86399)))
+        XCTAssertTrue(report.olderThanDay(at: report.date.addingTimeInterval(86400)))
+    }
+    func testNoteIsNotAnAlarm() throws {
+        let input = Data(#"{"asOf":"2026-01-02T00:00:00Z","alarms":[],"notes":["Prüfen"]}"#.utf8)
+        let report = try Catalog.report("watch", input)
+        XCTAssertTrue(report.alarms.isEmpty)
+        XCTAssertEqual(report.notes, ["Prüfen"])
+    }
+    func testMissingAlarmArrayFailsClosed() {
+        let input = Data(#"{"asOf":"2026-01-02T00:00:00Z","notes":[]}"#.utf8)
+        XCTAssertThrowsError(try Catalog.report("watch", input))
+    }
+}
+
+extension MeridianTests {
+    func testWatchWarningsOnlyMatchRelevantDemoAccount() {
+        let report = Report(at: 1767225600000, rows: [], messages: ["D2: ETH fehlt", "Ledger: MT unklar", "MT2: Test", "D20: Test"], alarmCount: 1)
+        XCTAssertEqual(report.warnings(for: "cubrik:mt-multi-asset"), ["Ledger: MT unklar"])
+        XCTAssertEqual(report.warnings(for: "cubrik:d2-donchian"), ["D2: ETH fehlt"])
+        XCTAssertTrue(report.warnings(for: "mt").isEmpty)
+        XCTAssertTrue(report.warnings(for: "Short").isEmpty)
+    }
+}

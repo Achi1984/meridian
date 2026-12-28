@@ -129,3 +129,27 @@ enum Reader {
         return try Candle.decode(data, from: start, to: end)
     }
 }
+
+extension Report {
+    var alarms: [String] { Array((messages ?? []).prefix(max(0, alarmCount ?? 0))) }
+    var notes: [String] { Array((messages ?? []).dropFirst(max(0, alarmCount ?? 0))) }
+    func olderThanDay(at now: Date) -> Bool { now.timeIntervalSince(date) >= 86400 }
+}
+
+extension Report {
+    func warnings(for accountID: String) -> [String] {
+        let prefix: String
+        switch accountID {
+        case "cubrik:mt-multi-asset": prefix = "MT"
+        case "cubrik:d2-donchian": prefix = "D2"
+        default: return []
+        }
+        return (messages ?? []).filter { message in
+            var text = message.trimmingCharacters(in: .whitespacesAndNewlines)
+            if text.hasPrefix("Ledger:") {
+                text = String(text.dropFirst(7)).trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            return text.hasPrefix(prefix + ":") || text.hasPrefix(prefix + " ")
+        }
+    }
+}
