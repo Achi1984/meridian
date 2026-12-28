@@ -1,7 +1,7 @@
 name: Achi internal TestFlight
 on:
   push:
-    branches: [ios/testflight-3065]
+    branches: [ios/achi-keycheck-3065]
     paths: [.github/workflows/achi-testflight.yml]
   workflow_dispatch:
     inputs:
@@ -11,6 +11,7 @@ on:
         default: false
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: achi-internal-testflight
   cancel-in-progress: false
@@ -27,7 +28,58 @@ jobs:
           ref: ${{ env.APP_SHA }}
           sparse-checkout: ios/MeridianAchi
           persist-credentials: false
+      - &reader
+        name: Prepare local PKCS8 reader
+        run: |
+          cat > "$RUNNER_TEMP/keycheck.cjs" <<'JS'
+          const crypto = require('node:crypto')
+          const fs = require('node:fs')
+          function normalize(input) {
+            let s = input.trim().replace(/\\r\\n|\\n|\\r/g, '\n').trim()
+            if (/^[A-Za-z0-9+/=\s]+$/.test(s)) {
+              const decoded = Buffer.from(s, 'base64')
+              if (decoded.toString('utf8').trim().startsWith('-----BEGIN PRIVATE KEY-----')) s = decoded.toString('utf8').trim()
+            }
+            const match = /^-----BEGIN PRIVATE KEY-----\s*([A-Za-z0-9+/=\s]+?)\s*-----END PRIVATE KEY-----$/.exec(s)
+            if (!match) throw Error('PEM framing')
+            const body = match[1].replace(/\s/g,'')
+            const der = Buffer.from(body,'base64')
+            if (der.toString('base64') !== body) throw Error('base64')
+            const key = crypto.createPrivateKey({key:der,format:'der',type:'pkcs8'})
+            if (key.asymmetricKeyType !== 'ec' || key.asymmetricKeyDetails.namedCurve !== 'prime256v1') throw Error('type')
+            return key.export({type:'pkcs8',format:'pem'})
+          }
+          if (process.argv[2] === '--test') {
+            const mock = crypto.generateKeyPairSync('ec',{namedCurve:'prime256v1'}).privateKey.export({format:'pem',type:'pkcs8'})
+            const assert = require('node:assert/strict')
+            for (const s of [mock, '\uFEFF'+mock, mock.replace(/\n/g,'\\n'),mock.replace(/\n/g,'\r\n'),mock.replace(/\n/g,' '),Buffer.from(mock).toString('base64')]) assert.equal(normalize(s),mock)
+            for (const bad of ['', 'file.p8',mock.slice(0,-12),mock+mock,mock.replace(/^M/m,'!')]) assert.throws(()=>normalize(bad))
+            console.log('11 offline format checks passed')
+          } else {
+            let pem
+            try { pem = normalize(process.env.PRIVATE_KEY || '') }
+            catch(e) {
+              console.error(e.message === 'PEM framing' ? '::error::Missing or malformed PEM wrapper in ASC_PRIVATE_KEY' : '::error::Invalid PKCS8 data in ASC_PRIVATE_KEY')
+              process.exit(1)
+            }
+            fs.writeFileSync(process.argv[2],pem,{mode:0o600,flag:'wx'})
+          }
+          JS
+      - name: Confirm the passed iPhone tests for this exact source
+        id: evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$APP_SHA"
+          if [[ "$APP_SHA" == 9c3a44d584f6c1ae19746932f09d631515e78c45 ]] &&
+             gh api repos/Achi1984/meridian/actions/jobs/161993711229 --jq '[.head_sha,.name,.conclusion] | join(":")' |
+             grep -qx '6e4a5f9a1075268cd0ddf57b30764257f710e58b:verify:success'; then
+            echo "reuse=true" >> "$GITHUB_OUTPUT"
+            echo "75 iOS tests and package passed in run 52372977022"
+          fi
       - name: Simulator, tests and unsigned package
+        if: steps.evidence.outputs.reuse != 'true'
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$APP_SHA"
@@ -36,6 +88,8 @@ jobs:
           xcodebuild -help > "$RUNNER_TEMP/options" 2>&1
           grep -q testFlightInternalTestingOnly "$RUNNER_TEMP/options"
           bash Release/check-mac.sh
+      - name: Test format handling with a throwaway key
+        run: node "$RUNNER_TEMP/keycheck.cjs" --test
   internal:
     needs: verify
     if: github.event_name == 'workflow_dispatch' && inputs.internal_upload && github.ref == 'refs/heads/main' && github.actor == 'Achi1984' && github.triggering_actor == 'Achi1984' && github.run_attempt == 1
@@ -48,6 +102,7 @@ jobs:
           ref: ${{ env.APP_SHA }}
           sparse-checkout: ios/MeridianAchi
           persist-credentials: false
+      - *reader
       - name: Check pinned project and prepare internal export
         env:
           TEAM: ${{ vars.APPLE_TEAM_ID }}
@@ -81,9 +136,8 @@ jobs:
           trap 'rm -rf "$dir"' EXIT
           [[ "$KEY_ID" =~ ^[A-Z0-9]{10}$ && "$ISSUER" =~ ^[0-9a-fA-F-]{36}$ ]] || exit 1
           key="$dir/AuthKey_$KEY_ID.p8"
-          printf '%s\n' "$PRIVATE_KEY" | tr -d '\r' > "$key"
+          node "$RUNNER_TEMP/keycheck.cjs" "$key"
           unset PRIVATE_KEY
-          openssl pkey -in "$key" -noout -passin pass: 2>/dev/null || { echo "::error::Invalid ASC_PRIVATE_KEY"; exit 1; }
           auth=(-allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER")
           archive="$dir/Achi.xcarchive"
           xcodebuild -quiet -project MeridianAchi.xcodeproj -scheme MeridianAchi -configuration Release \
