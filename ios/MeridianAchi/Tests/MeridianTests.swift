@@ -88,3 +88,13 @@ extension MeridianTests {
         XCTAssertThrowsError(try Catalog.report("watch", input))
     }
 }
+
+extension MeridianTests {
+    func testWatchWarningsOnlyMatchRelevantDemoAccount() {
+        let report = Report(at: 1767225600000, rows: [], messages: ["D2: ETH fehlt", "Ledger: MT unklar", "MT2: Test", "D20: Test"], alarmCount: 1)
+        XCTAssertEqual(report.warnings(for: "cubrik:mt-multi-asset"), ["Ledger: MT unklar"])
+        XCTAssertEqual(report.warnings(for: "cubrik:d2-donchian"), ["D2: ETH fehlt"])
+        XCTAssertTrue(report.warnings(for: "mt").isEmpty)
+        XCTAssertTrue(report.warnings(for: "Short").isEmpty)
+    }
+}

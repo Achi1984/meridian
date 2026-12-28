@@ -266,10 +266,20 @@ struct Market: View {
 struct BotRow: View {
     @EnvironmentObject var s: Session
     let a: Account
+    private var warnings: [String] { s.reports["watch"]?.warnings(for: a.id) ?? [] }
     var body: some View {
         HStack {
             NavigationLink {
                 List {
+                    if !warnings.isEmpty {
+                        Section("Abgleich offen") {
+                            ForEach(Array(warnings.enumerated()), id: \.offset) { _, value in
+                                Label(s.hidden ? "••••" : value, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                            }
+                            if let watch = s.reports["watch"] { Text("Wächter vom " + dateText(watch.date) + " Wien").font(.caption) }
+                            Text("Angezeigt wird der gemeldete Wert ohne Korrektur.").font(.footnote)
+                        }
+                    }
                     Section(a.name) {
                         LabeledContent("Gruppe",value:a.group)
                         LabeledContent("Stand Wien",value:dateText(a.date))
@@ -284,6 +294,9 @@ struct BotRow: View {
                 HStack {
                     VStack(alignment:.leading,spacing:4) {
                         Text(a.name).fontWeight(.semibold).foregroundStyle(.white)
+                        if !warnings.isEmpty {
+                            Label("Abgleich offen", systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
+                        }
                         Text(a.group+" · "+dateText(a.date)).font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
