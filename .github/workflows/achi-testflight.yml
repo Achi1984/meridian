@@ -1,0 +1,97 @@
+name: Achi internal TestFlight
+on:
+  push:
+    branches: [ios/testflight-3065]
+    paths: [.github/workflows/achi-testflight.yml]
+  workflow_dispatch:
+    inputs:
+      internal_upload:
+        description: Sign and upload one internal-only build after environment review
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: achi-internal-testflight
+  cancel-in-progress: false
+env:
+  APP_SHA: 9c3a44d584f6c1ae19746932f09d631515e78c45
+jobs:
+  verify:
+    if: github.repository == 'Achi1984/meridian' && github.event.repository.private == false
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ env.APP_SHA }}
+          sparse-checkout: ios/MeridianAchi
+          persist-credentials: false
+      - name: Simulator, tests and unsigned package
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$APP_SHA"
+          cd ios/MeridianAchi
+          xcodebuild -version
+          xcodebuild -help > "$RUNNER_TEMP/options" 2>&1
+          grep -q testFlightInternalTestingOnly "$RUNNER_TEMP/options"
+          bash Release/check-mac.sh
+  internal:
+    needs: verify
+    if: github.event_name == 'workflow_dispatch' && inputs.internal_upload && github.ref == 'refs/heads/main' && github.actor == 'Achi1984' && github.triggering_actor == 'Achi1984' && github.run_attempt == 1
+    environment: testflight
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ env.APP_SHA }}
+          sparse-checkout: ios/MeridianAchi
+          persist-credentials: false
+      - name: Check pinned project and prepare internal export
+        env:
+          TEAM: ${{ vars.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$APP_SHA"
+          [[ "$TEAM" =~ ^[A-Z0-9]{10}$ ]] || { echo "::error::Set APPLE_TEAM_ID in testflight variables"; exit 1; }
+          cd ios/MeridianAchi
+          ! grep -q PBXShellScriptBuildPhase MeridianAchi.xcodeproj/project.pbxproj || exit 1
+          xcodebuild -help > "$RUNNER_TEMP/options" 2>&1
+          grep -q testFlightInternalTestingOnly "$RUNNER_TEMP/options"
+          python3 - <<'PY'
+          import os, plistlib
+          with open(os.environ["RUNNER_TEMP"]+"/internal.plist","wb") as out:
+              plistlib.dump(dict(method="app-store-connect", destination="upload",
+                  signingStyle="automatic", teamID=os.environ["TEAM"],
+                  manageAppVersionAndBuildNumber=False, testFlightInternalTestingOnly=True,
+                  uploadSymbols=False),out)
+          PY
+      - name: Sign and upload to internal TestFlight only
+        working-directory: ios/MeridianAchi
+        env:
+          TEAM: ${{ vars.APPLE_TEAM_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          dir=$(mktemp -d "$RUNNER_TEMP/tf.XXXXXX")
+          trap 'rm -rf "$dir"' EXIT
+          [[ "$KEY_ID" =~ ^[A-Z0-9]{10}$ && "$ISSUER" =~ ^[0-9a-fA-F-]{36}$ ]] || exit 1
+          key="$dir/AuthKey_$KEY_ID.p8"
+          printf '%s\n' "$PRIVATE_KEY" | tr -d '\r' > "$key"
+          unset PRIVATE_KEY
+          openssl pkey -in "$key" -noout -passin pass: 2>/dev/null || { echo "::error::Invalid ASC_PRIVATE_KEY"; exit 1; }
+          auth=(-allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER")
+          archive="$dir/Achi.xcarchive"
+          xcodebuild -quiet -project MeridianAchi.xcodeproj -scheme MeridianAchi -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$archive" "${auth[@]}" \
+            DEVELOPMENT_TEAM="$TEAM" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" archive
+          app="$archive/Products/Applications/MeridianAchi.app"
+          test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = at.meridianachi.mobile
+          test "$(plutil -extract CFBundleVersion raw "$app/Info.plist")" = "$GITHUB_RUN_NUMBER"
+          codesign --verify --strict "$app"
+          xcodebuild -exportArchive -archivePath "$archive" -exportPath "$dir/export" \
+            -exportOptionsPlist "$RUNNER_TEMP/internal.plist" "${auth[@]}"
