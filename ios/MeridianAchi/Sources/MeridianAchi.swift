@@ -117,7 +117,7 @@ struct Dashboard: View {
             page("Bots", "cpu") { Bots() }
             page("Märkte", "chart.xyaxis.line") { Market() }
             page("Research", "flask") { Research() }
-            page("Alerts", "bell") { Alerts() }
+            page("Alerts", "bell") { Alerts() }.badge(s.reports["watch"]?.alarms.count ?? 0)
         }
     }
     private func page<Content: View>(_ name: String,_ icon: String,@ViewBuilder content: () -> Content) -> some View {
@@ -151,6 +151,19 @@ struct Dashboard: View {
 struct Home: View {
     @EnvironmentObject var s: Session
     var body: some View {
+        if let watch = s.reports["watch"], !watch.alarms.isEmpty || watch.olderThanDay(at: Date()) || s.missing.contains("watch") {
+            NavigationLink { ScrollView { WatchPanel(report: watch).padding() }.navigationTitle("Wächter") } label: {
+                HStack {
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(watch.alarms.isEmpty ? "Wächterbericht prüfen" : "Wächter · \(watch.alarms.count) Alarm" + (watch.alarms.count == 1 ? "" : "e")).bold()
+                        Text("Stand " + dateText(watch.date) + " Wien").font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                }.panel().foregroundStyle(.white)
+            }
+        }
         if let a = s.short {
             VStack(alignment:.leading,spacing:6) {
                 Text("Paperkapital · BTC Short").foregroundStyle(.secondary)
@@ -320,21 +333,59 @@ struct Research: View {
         } else { Text("Forschungsbericht fehlt.") }
     }
 }
+struct WatchPanel: View {
+    @EnvironmentObject var s: Session
+    let report: Report
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Bericht vom " + dateText(report.date) + " Wien").font(.subheadline)
+            if s.missing.contains("watch") {
+                Label("Letzter Abruf fehlgeschlagen oder älter als der angezeigte Bericht.", systemImage: "wifi.exclamationmark").foregroundStyle(.orange)
+            }
+            if report.olderThanDay(at: Date()) {
+                Label("Bericht mindestens 24 Stunden alt", systemImage: "clock").foregroundStyle(.orange)
+            }
+            Text("Alarme · \(report.alarms.count)").font(.headline)
+            ForEach(Array(report.alarms.enumerated()), id: \.offset) { _, value in
+                Label(s.hidden ? "••••" : value, systemImage: "exclamationmark.triangle.fill").foregroundStyle(coral)
+            }
+            if !report.notes.isEmpty {
+                Divider()
+                Text("Hinweise · \(report.notes.count)").font(.headline)
+                ForEach(Array(report.notes.enumerated()), id: \.offset) { _, value in
+                    Label(s.hidden ? "••••" : value, systemImage: "info.circle").foregroundStyle(.secondary)
+                }
+            }
+        }.frame(maxWidth: .infinity, alignment: .leading).panel()
+    }
+}
 struct Alerts: View {
     @EnvironmentObject var s: Session
+    @State private var olderOnly = false
     var body: some View {
         Text("Wächter").font(.title2.bold())
-        if let r = s.reports["watch"] {
-            Text("Stand "+dateText(r.date)+" Wien")
-            Text("Gemeldete Alarme: "+(r.alarmCount.map { String($0) } ?? "–"))
-            ForEach(Array((r.messages ?? []).enumerated()),id:\.offset) { _,message in
-                Text(s.hidden ? "••••" : message).panel()
+        if let r = s.reports["watch"] { WatchPanel(report: r) }
+        else { Text("Kein Wächterbericht verfügbar.") }
+        Text("Meldungen aus dem letzten Bericht. Keine Push-Nachrichten.").font(.footnote).foregroundStyle(.secondary)
+        if !s.missing.isEmpty {
+            Text("Abruf prüfen").bold()
+            Text(s.missing.joined(separator:", ")).foregroundStyle(.orange)
+        }
+        let now = Date()
+        let old = s.reports.filter { $0.value.olderThanDay(at: now) }
+        let keys = (olderOnly ? old : s.reports).keys.sorted {
+            let a = s.reports[$0]?.at ?? 0
+            let b = s.reports[$1]?.at ?? 0
+            return a == b ? $0 < $1 : a < b
+        }
+        Text("Datenstand · Wien").font(.title2.bold())
+        Toggle("Ab 24 Stunden · \(old.count)", isOn: $olderOnly)
+        Text("Älteste Berichte zuerst. Auch Archive und Vergleiche sind enthalten.").font(.caption).foregroundStyle(.secondary)
+        ForEach(keys, id: \.self) { key in
+            if let report = s.reports[key] {
+                LabeledContent(key, value: dateText(report.date)).font(.subheadline)
+                    .foregroundStyle(report.olderThanDay(at: now) ? Color.orange : Color.primary)
             }
-        } else { Text("Kein Wächterbericht verfügbar.") }
-        Text("Berichtsansicht ohne Push. Quellen können verzögert sein.").foregroundStyle(.secondary)
-        if !s.missing.isEmpty { Text("Fehlende oder ältere Quellen").bold(); Text(s.missing.joined(separator:", ")) }
-        ForEach(s.reports.keys.sorted(),id:\.self) { key in
-            if let report=s.reports[key] { LabeledContent(key,value:dateText(report.date)).font(.caption) }
         }
     }
 }

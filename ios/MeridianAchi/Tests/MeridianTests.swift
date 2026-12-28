@@ -67,3 +67,24 @@ extension MeridianTests {
         XCTAssertThrowsError(try Candle.decode(wrongHigh, from: start, to: end))
     }
 }
+
+extension MeridianTests {
+    func testAlarmAndNoteStaySeparate() throws {
+        let input = Data(#"{"asOf":"2026-01-02T00:00:00Z","alarms":["D2"],"notes":["MT"]}"#.utf8)
+        let report = try Catalog.report("watch", input)
+        XCTAssertEqual(report.alarms, ["D2"])
+        XCTAssertEqual(report.notes, ["MT"])
+        XCTAssertFalse(report.olderThanDay(at: report.date.addingTimeInterval(86399)))
+        XCTAssertTrue(report.olderThanDay(at: report.date.addingTimeInterval(86400)))
+    }
+    func testNoteIsNotAnAlarm() throws {
+        let input = Data(#"{"asOf":"2026-01-02T00:00:00Z","alarms":[],"notes":["Prüfen"]}"#.utf8)
+        let report = try Catalog.report("watch", input)
+        XCTAssertTrue(report.alarms.isEmpty)
+        XCTAssertEqual(report.notes, ["Prüfen"])
+    }
+    func testMissingAlarmArrayFailsClosed() {
+        let input = Data(#"{"asOf":"2026-01-02T00:00:00Z","notes":[]}"#.utf8)
+        XCTAssertThrowsError(try Catalog.report("watch", input))
+    }
+}

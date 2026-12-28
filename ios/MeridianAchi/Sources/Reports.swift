@@ -129,3 +129,9 @@ enum Reader {
         return try Candle.decode(data, from: start, to: end)
     }
 }
+
+extension Report {
+    var alarms: [String] { Array((messages ?? []).prefix(max(0, alarmCount ?? 0))) }
+    var notes: [String] { Array((messages ?? []).dropFirst(max(0, alarmCount ?? 0))) }
+    func olderThanDay(at now: Date) -> Bool { now.timeIntervalSince(date) >= 86400 }
+}
