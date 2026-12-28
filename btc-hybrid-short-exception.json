@@ -4,9 +4,9 @@
   "announcedAt": 1796805338473,
   "start": 1797066000000,
   "end": 1799485200000,
-  "through": 1798412400000,
+  "through": 1798416000000,
   "phase": "forward",
-  "asOf": 1798414032572,
+  "asOf": 1798418826780,
   "publication": {
     "announcementVersion": "43725c4f75a5f0e4f4bd0818630f57a5e267d197d7e8af70010fab83cd5ac61f",
     "remoteCommit": "e816f61a04d367f72713a06bd087822afc0cebea",
@@ -2348,6 +2348,10 @@
     [
       1798414032569,
       1798416000000
+    ],
+    [
+      1798418826776,
+      1798444800000
     ]
   ],
   "scheduleErrors": [],
@@ -13221,6 +13225,35 @@
           "fundingVerified": false
         }
       }
+    },
+    {
+      "hour": 1798412400000,
+      "through": 1798416000000,
+      "observedAt": 1798418826776,
+      "accounts": {
+        "control": {
+          "realizedNet": -2.1224190398030487,
+          "openNet": 0.0,
+          "totalNet": -2.1224190398030487,
+          "maxDrawdown": 0.01981982500483559,
+          "closed": 5,
+          "openSide": 0,
+          "closedTradesWithUnverifiedFunding": 0,
+          "openUnverifiedFundingHours": [],
+          "fundingVerified": true
+        },
+        "exception": {
+          "realizedNet": 18.205833020831278,
+          "openNet": 0.0,
+          "totalNet": 18.205833020831278,
+          "maxDrawdown": 0.022624091944800195,
+          "closed": 12,
+          "openSide": 0,
+          "closedTradesWithUnverifiedFunding": 1,
+          "openUnverifiedFundingHours": [],
+          "fundingVerified": false
+        }
+      }
     }
   ],
   "dataBatches": [
@@ -15659,6 +15692,13 @@
       "through": 1798412400000,
       "observedAt": 1798414032569,
       "sha256": "24f61d6d3d6fcda2bdcc26f134a4ad74e7b51d578fc7b8e207850552e712cd44",
+      "fundingReceipts": {}
+    },
+    {
+      "from": 1798412400000,
+      "through": 1798416000000,
+      "observedAt": 1798418826776,
+      "sha256": "e22bc416d68074d405f1802ebeaa432aea0f190d391107d048762b2ebb05f564",
       "fundingReceipts": {}
     }
   ],
