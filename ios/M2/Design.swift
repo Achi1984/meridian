@@ -66,7 +66,9 @@ struct Study: View {
             header.padding(.horizontal,20).padding(.bottom,8)
             ScrollView {
                 VStack(alignment:.leading,spacing:16) {
-                    if page <= 4 {
+                    if page == 1 {
+                        depot
+                    } else if page <= 4 {
                         if compact && page != 3 && page != 4 { risk }
                         if light { circleHero } else { lineHero }
                         if page < 2 { accounts }
@@ -75,7 +77,7 @@ struct Study: View {
                         if page == 4 { surface { metric("Spot","5.400 €"); metric("Stand","09:40 Uhr") } }
                         if !compact && (page < 2) { risk }
                         if page == 0 { paper }
-                        if page == 1 { Text("Paperkonten sind separat unter Bots aufgeführt.").font(.footnote).foregroundStyle(.secondary) }
+
                     } else if page == 5 {
                         paper
                         surface { metric("WLD Breakout","+11,51 USDT");metric("BTC Short","+47,71 USDT") }
@@ -239,6 +241,37 @@ struct Study: View {
                 }
                 Image(systemName:"chevron.right").font(.caption).foregroundStyle(.secondary)
             }.contentShape(Rectangle())
+        }
+    }
+    var depot: some View {
+        VStack(alignment:.leading,spacing:14) {
+            HStack(alignment:.firstTextBaseline) {
+                Text("Konten & Wallets").font(.title2.bold())
+                Spacer()
+                Text("24 Stunden").font(.caption).foregroundStyle(.secondary)
+            }
+            surface {
+                HStack {
+                    Text(conceal("48.625,00 €")).font(.system(size:26,weight:.bold,design:.rounded))
+                    Spacer()
+                    Text(conceal("+726 €")).font(.headline).foregroundStyle(plus)
+                }
+                if !masked { distribution }
+            }
+            ForEach(2...4,id:\.self) { i in
+                surface {
+                    entry(i)
+                    Divider()
+                    HStack {
+                        Text("Ergebnis").foregroundStyle(.secondary)
+                        Text(conceal(deltas[i]+" €")).bold().foregroundStyle(i == 4 ? minus : plus)
+                        Spacer()
+                        Label(["","","2/3 prüfbar","Manuell","Aktuell"][i], systemImage:["","","exclamationmark.triangle","hand.raised","checkmark.circle"][i])
+                            .foregroundStyle(i == 2 ? (light ? Color.brown : amber) : Color.secondary)
+                    }.font(.subheadline)
+                }
+            }
+            Text("Paperkonten findest du unter Bots.").font(.footnote).foregroundStyle(.secondary)
         }
     }
     var accounts: some View {
