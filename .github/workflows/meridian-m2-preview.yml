@@ -1,0 +1,23 @@
+name: Meridian M2 previews
+on:
+  push:
+    branches: ['ios/achi-m2-design']
+permissions:
+  contents: read
+jobs:
+  preview:
+    if: github.repository == 'Achi1984/meridian' && github.event.repository.private == false
+    runs-on: macos-26
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        style: [0, 1, 2]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: ios
+      - run: bash ios/M2/capture.sh
+        env:
+          STYLE: ${{ matrix.style }}
