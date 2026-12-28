@@ -38,11 +38,11 @@ jobs:
             let s = input.trim().replace(/\\r\\n|\\n|\\r/g, '\n').trim()
             if (/^[A-Za-z0-9+/=\s]+$/.test(s)) {
               const decoded = Buffer.from(s, 'base64')
-              if (decoded.toString('utf8').trim().startsWith('-----BEGIN PRIVATE KEY-----')) s = decoded.toString('utf8').trim()
+              if (decoded.toString('utf8').trim().startsWith('-----BEGIN ')) s = decoded.toString('utf8').trim()
             }
-            const match = /^-----BEGIN PRIVATE KEY-----\s*([A-Za-z0-9+/=\s]+?)\s*-----END PRIVATE KEY-----$/.exec(s)
+            const match = /^-----BEGIN (PRIVATE KEY)-----\s*([A-Za-z0-9+/=\s]+?)\s*-----END \1-----$/.exec(s)
             if (!match) throw Error('PEM framing')
-            const body = match[1].replace(/\s/g,'')
+            const body = match[2].replace(/\s/g,'')
             const der = Buffer.from(body,'base64')
             if (der.toString('base64') !== body) throw Error('base64')
             const key = crypto.createPrivateKey({key:der,format:'der',type:'pkcs8'})
