@@ -6,7 +6,7 @@ Erste native Beta mit SwiftUI, Swift Charts und iOS 17 als Mindestversion. Die A
 
 - Vorhandenes Meridian-Passwort zum Entsperren. Der Client sendet es ausschließlich an den festgelegten HTTPS-Lesezugang und akzeptiert keine Umleitung. Das Passwort wird nur auf Wunsch im gerätegebundenen Schlüsselbund mit Biometrie hinterlegt. Bei Verlust des Zugangs den gespeicherten Eintrag auf dem Startbildschirm löschen.
 - Sitzung bis zu 15 Minuten. Ansichten werden bei Inaktivität verdeckt. Automatischer Abruf der Kernberichte etwa alle fünf Minuten bei offener App. Fehlgeschlagene Quellen werden beim nächsten Abruf erneut angefragt. Alle zehn Minuten, nach der Anmeldung und beim manuellen Ziehen wird die gesamte Liste geladen. Ältere Quellen bleiben mit ihrem ursprünglichen Datenstand sichtbar.
-- Die Oberfläche zeigt Paper, Archiv, Demo, Marktbeobachtung und Vergleichsvarianten separat. Der V12-Vergleich summiert nur die ausgewiesenen V12-Paperkonten. Er ist kein Handelskonto. Die BTC-Short-Kennzahl bezieht sich auf realisierte Abschlüsse. Die Kerzen sind Spotmarktpreise. Binance benötigt passende Stundenkurse und kann regional fehlen.
+- Die Oberfläche zeigt Paper, Archiv, Demo, Marktbeobachtung und Vergleichsvarianten separat. Der V12-Vergleich gruppiert vergleichbare Paperkonten. Die BTC-Short-Kennzahl bezieht sich auf realisierte Abschlüsse. Die Kerzen sind Spotmarktpreise. Binance benötigt passende Stundenkurse und kann regional fehlen.
 - Die Berichtsdaten stammen überwiegend aus öffentlich zugänglichen GitHub-Dateien. Die App-Anmeldung macht öffentliche Dateien nicht privat. Die Anzeige unter Alerts ist ein Abruf des Wächterberichts, ohne Push.
 - Die Zeitgrenze gilt ab 01.01.2027 00:00 UTC. Dann sperrt sich der Client wie M1.6 vollständig. Keine Änderung der Paperprozesse. Keine echten Zugangsdaten in Tests, Tickets oder Quellcode aufnehmen.
 
@@ -40,3 +40,9 @@ Home und Märkte lesen v12-market126/barometer.json. Die vier Kriterien stammen 
 BTC Short, BTC Long (Archiv) und WLD zeigen realisierte Kontostände ab Tages-, Wochen- oder Monatsbeginn in Wien bis zum letzten Datenstand oder seit Start. Die Woche beginnt am Montag. WLD nutzt die Zeit der Ausstiegskerze. Gebühren und Funding sind im Nettoergebnis enthalten. Ein positiver Fundingbetrag ist eine Gutschrift. MT nutzt tägliche Indexstände ab Basis 1.
 
 WatchNotice bereitet einen neutralen Meldungstext für neue Wächteralarme vor. APNs, Benutzerfreigabe, Geräteanmeldung und Versand sind noch offen. Keine Schlüssel im Projekt.
+
+## M2-D · Depot
+
+Home zeigt den zuletzt verfügbaren Gesamtwert und eine getrennt beschriftete Archivkurve für 24 Stunden oder sieben Tage. Das Depot zeigt die Verteilung von Pionex, Ledger und OKX. Bei fehlenden Bewertungen entfällt die Summe. Ledger nutzt die manuell bestätigten Mengen, Binance-Spotkurse und USDT/USD von Coinbase. EUR wird aus USDT/EUR und USDT/USD zum Abrufzeitpunkt berechnet und auf die gesamte Archivkurve angewendet. Der Verlauf zeigt Wertveränderungen einschließlich möglicher Ein- und Auszahlungen. Die Pionex-Überwachung zeigt gemeldete Abstände unter 10 % und weist auf Lücken hin. Research liegt unter Bots.
+
+Der entsperrte Client hält das Lesegeheimnis für die Sitzung im Arbeitsspeicher. Authentifizierte GETs sind auf dashboard und portfolio-history?range=1w am Meridian-Host begrenzt. Kurse werden ohne Zugangsdaten und ohne Übertragung der Bestandsliste abgerufen. Bei aktiver App erfolgt der Depotabruf etwa alle zwei Minuten. Sperren leert den App-Zustand. Für die Verteilung sind Geräteprüfung und Datenschutzprüfung einschließlich der Kursdienste offen.

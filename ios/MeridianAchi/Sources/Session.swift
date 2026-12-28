@@ -44,6 +44,11 @@ enum RefreshPolicy {
 }
 
 @MainActor final class Session: ObservableObject {
+    @Published private(set) var depot: Depot?
+    @Published private(set) var depotBusy = false
+    @Published private(set) var depotFailed = false
+    private var readSecret: String?
+    private var depotAttempt = Date.distantPast
     @Published var opened = false
     @Published var busy = false
     @Published var error = ""
@@ -69,6 +74,7 @@ enum RefreshPolicy {
     }
     func lock() {
         generation = UUID()
+        readSecret = nil; depot = nil; depotBusy = false; depotFailed = false; depotAttempt = .distantPast
         expiry?.cancel()
         opened = false
         busy = false
@@ -84,7 +90,7 @@ enum RefreshPolicy {
             if let text { password = text.trimmingCharacters(in: .whitespacesAndNewlines) }
             else { password = try await Vault.unlock() }
             guard id == generation else { return }
-            try await Reader.verify(password)
+            let history = try await Reader.verify(password)
             guard id == generation else { return }
             guard Date() < Gate.cutoff else { lock(); error = "2027 ist gesperrt."; return }
             if save && !Vault.save(password) { error = "Biometrie konnte nicht eingerichtet werden." }
@@ -94,13 +100,35 @@ enum RefreshPolicy {
                 try? await Task.sleep(nanoseconds: UInt64(max(0,deadline.timeIntervalSinceNow)*1e9))
                 if !Task.isCancelled && self?.generation == id { self?.lock() }
             }
+            readSecret = password
             opened = true; busy = false
+            Task { await self.refreshDepot(force: true, history: history, loginID: id) }
             await refresh(force: true)
         } catch {
             if id == generation {
                 busy = false
                 self.error = "Anmeldung nicht bestätigt. Bitte Lesezugang und Verbindung prüfen."
             }
+        }
+    }
+    func refreshDepot(force: Bool = false, history: String? = nil, loginID: UUID? = nil) async {
+        if let loginID, loginID != generation { return }
+        guard valid, let secret = readSecret, !depotBusy,
+              force || Date().timeIntervalSince(depotAttempt) >= 120 else { return }
+        let id = generation
+        depotAttempt = Date()
+        depotBusy = true
+        defer { if generation == id { depotBusy = false } }
+        do {
+            let next = try await Reader.depot(secret, history: history)
+            guard valid, id == generation else { return }
+            depot = next
+            depotFailed = false
+        } catch {
+            guard id == generation else { return }
+            if case Failure.denied = error { lock(); return }
+            depotFailed = true
+            depot = nil
         }
     }
     func refresh(force: Bool = false) async {

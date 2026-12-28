@@ -130,16 +130,16 @@ enum Reader {
     }()
     static func read(_ path: String, password: String? = nil) async throws -> Data {
         guard Date() < Gate.cutoff, let url = URL(string: path), url.scheme == "https",
-              [gateway,"raw.githubusercontent.com","api.binance.com"].contains(url.host ?? ""),
+              [gateway,"raw.githubusercontent.com","api.binance.com","api.exchange.coinbase.com","data-api.binance.vision"].contains(url.host ?? ""),
               url.user == nil, url.password == nil else { throw Failure.locked }
         var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 14)
         req.httpMethod = "GET"
         if let password {
-            guard path == "https://\(gateway)/api/private/portfolio-history?range=1w",
+            guard [historyURL, dashboardURL].contains(path),
                   !password.isEmpty, password.count <= 4096,
                   !password.contains("://"), password.rangeOfCharacter(from: .controlCharacters) == nil else { throw Failure.denied }
             req.setValue("Bearer " + password, forHTTPHeaderField: "Authorization")
-            req.setValue("application/vnd.meridian.access+json", forHTTPHeaderField: "Accept")
+            req.setValue(path == dashboardURL ? "application/json" : "application/vnd.meridian.access+json", forHTTPHeaderField: "Accept")
         }
         let (data, response) = try await session.data(for: req)
         guard let http = response as? HTTPURLResponse else { throw Failure.invalid }
@@ -148,9 +148,10 @@ enum Reader {
               data.count <= (password == nil ? 8_388_608 : 524_288) else { throw Failure.invalid }
         return data
     }
-    static func verify(_ value: String) async throws {
+    static func verify(_ value: String) async throws -> String {
         let data = try await read("https://\(gateway)/api/private/portfolio-history?range=1w", password: value)
         guard try JSONSerialization.jsonObject(with: data) is [String:Any] else { throw Failure.invalid }
+        return String(decoding: data, as: UTF8.self)
     }
     static func load(_ key: String, _ path: String) async throws -> Report {
         let data = try await read(path)
@@ -322,5 +323,73 @@ struct WatchNotice {
               now < Gate.cutoff, Gate.permits(current.date, now: now),
               !current.olderThanDay(at: now),
               !Set(current.alarms).subtracting(previous.alarms).isEmpty else { return nil }
+    }
+}
+
+struct Depot: Decodable {
+    struct Venue: Decodable, Identifiable {
+        let name: String
+        let at, until, usd: Double?
+        var id: String { name }
+        func value(_ now: Date) -> Double? {
+            guard let until, now.timeIntervalSince1970 * 1000 < until else { return nil }
+            return usd
+        }
+    }
+    struct Holding: Decodable {
+        let symbol, quantity: String
+        let usd: Double?
+    }
+    struct Risk: Decodable {
+        struct Alert: Decodable {
+            let symbol, side: String
+            let distance: Double
+        }
+        let checked: Double
+        let count: Int?
+        let full: Bool
+        let alerts: [Alert]
+    }
+    let accounts: [Venue]
+    let history: [DailyReturn]
+    let holdings: [Holding]
+    let pricedAt, fx, fxUntil: Double?
+    let risk: Risk?
+    func currentRisk(_ now: Date) -> Risk? {
+        guard let risk, now.timeIntervalSince1970*1000 - risk.checked < 1800000 else { return nil }
+        return risk
+    }
+    func total(_ now: Date) -> Double? {
+        let values = accounts.compactMap { $0.value(now) }
+        guard values.count == 3, now < Gate.cutoff else { return nil }
+        return values.reduce(0,+)
+    }
+    func rate(_ now: Date, euro: Bool) -> Double? {
+        guard euro else { return 1 }
+        guard let fxUntil, now.timeIntervalSince1970*1000 < fxUntil else { return nil }
+        return fx
+    }
+}
+
+extension Reader {
+    static var historyURL: String { "https://\(gateway)/api/private/portfolio-history?range=1w" }
+    static var dashboardURL: String { "https://\(gateway)/api/private/dashboard" }
+    static func optionalText(_ url: String, secret: String? = nil) async -> String {
+        guard let data = try? await read(url, password: secret) else { return "" }
+        return String(data: data, encoding: .utf8) ?? ""
+    }
+    static func depot(_ password: String, history: String?) async throws -> Depot {
+        let stamp = String(Int(Date().timeIntervalSince1970 * 1000))
+        async let usd = optionalText("https://api.exchange.coinbase.com/products/USDT-USD/ticker")
+        async let eur = optionalText("https://api.exchange.coinbase.com/products/USDT-EUR/ticker")
+        async let prices = optionalText("https://data-api.binance.vision/api/v3/ticker/price")
+        let data = try await read(dashboardURL, password: password)
+        guard let body = String(data: data, encoding: .utf8) else { throw Failure.invalid }
+        let archive: String
+        if let history { archive = history }
+        else { archive = await optionalText(historyURL, secret: password) }
+        let arguments = await [body, archive, prices, usd, eur, stamp]
+        try Task.checkCancellation()
+        return try Catalog.call("depotProjection", arguments)
     }
 }
