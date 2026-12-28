@@ -944,3 +944,47 @@ extension IPhoneBudgetAcceptance {
     }
 }
 #endif
+
+extension MeridianTests {
+    func testBuild12PartialAndFX() throws {
+        let t = Int(Date().timeIntervalSince1970*1000)-5000
+        let now = Date(timeIntervalSince1970:Double(t)/1000)
+        let raw = """
+        {"private":true,"data":{"portfolio":{"manualVenueBalances":[{"venue":"OKX","valueUsd":84.01,"updatedAt":\(t),"source":"OKX_READ_API_ASSET_VALUATION"},{"venue":"Pionex","valueUsd":10,"updatedAt":"\(t)"}]}}}
+        """
+        let rate = """
+        {"error":[],"result":{"ZEURZUSD":[["1.25","2",\(t/1000)]],"last":"123"}}
+        """
+        let d: Depot = try Catalog.call("depotProjection",[raw,"","","","",String(t),"","","",rate,""])
+        XCTAssertNil(d.total(now))
+        XCTAssertEqual(try XCTUnwrap(d.subtotal(now)),94.01,accuracy:0.001)
+        XCTAssertEqual(d.rate(now,euro:true),0.8)
+        XCTAssertNil(d.rate(now.addingTimeInterval(181),euro:true))
+        XCTAssertNil(d.risk)
+        XCTAssertEqual(d.rate(now,euro:false),1)
+    }
+    func testBuild12FallbackNeverClearsRisk() throws {
+        let t = Int(Date().timeIntervalSince1970*1000)-5000
+        let now = Date(timeIntervalSince1970:Double(t)/1000)
+        let raw = """
+        {"private":true,"data":{"pionexAccountSync":{"status":"OK"},"pionexAccount":{"readOnly":true,"source":"PIONEX_READ_API","positionsObservedAt":\(t),"snapshotAt":\(t),"futuresPositions":[{"positionId":"a","symbol":"BTC_USDT","source":"PIONEX_FUTURES_READ_API","side":"SHORT","markPrice":100,"liquidationPrice":108}]}}}
+        """
+        let d: Depot = try Catalog.call("depotProjection",[raw,"","","","",String(t)])
+        XCTAssertEqual(d.risk?.alerts.first?.distance,8)
+        XCTAssertEqual(d.risk?.full,false)
+        XCTAssertNil(d.currentRisk(now.addingTimeInterval(900)))
+        var center = RiskCenter()
+        XCTAssertTrue(center.ingest(d.risk,at:now,elapsedMS:5))
+        XCTAssertEqual(center.status(now),.alert)
+        XCTAssertEqual(center.status(now.addingTimeInterval(900)),.expired)
+    }
+    func testBuild12PrivateAndPublicSeparation() {
+        let now = Gate.cutoff.addingTimeInterval(10)
+        XCTAssertTrue(Reader.allows(Reader.pionexURL, authenticated:true, now:now))
+        XCTAssertFalse(Reader.allows(Reader.pionexURL, authenticated:false, now:now))
+        for url in [Reader.krakenEUR,Reader.krakenUSD,Reader.krakenDirect] {
+            XCTAssertTrue(Reader.allows(url,authenticated:false,now:now))
+            XCTAssertFalse(Reader.allows(url,authenticated:true,now:now))
+        }
+    }
+}

@@ -272,7 +272,7 @@ function buildDepotReadModel(snapshot,{now=Date.now()}={}){
 }
 
 // M2-D: only derived, typed display values leave the local JS context.
-function depotProjection(dashboard, history, tickers, dollar, euro, stamp, month) {
+function depotProjection(dashboard, history, tickers, dollar, euro, stamp, month, kDollar, kEuro, kDirect, venueHistory) {
  const now=Date.now()
  function parseOrEmpty(raw){try{return JSON.parse(raw)}catch{return null}}
  function amount(x){
@@ -280,6 +280,7 @@ function depotProjection(dashboard, history, tickers, dollar, euro, stamp, month
   return Number.isFinite(x)&&x>=0?x:null
  }
  function time(x){
+  if(typeof x==='string' && /^(?:\d{10}|\d{13})$/.test(x))x=Number(x)
   // Portfolio timestamps only. Report decoding retains its separate UTC ceiling.
   const t=typeof x==='string'?Date.parse(x):typeof x==='number'&&x<1e11?x*1000:x
   return Number.isSafeInteger(t)&&t>=Date.UTC(2020,0)&&t<=now?t:null
@@ -293,9 +294,28 @@ function depotProjection(dashboard, history, tickers, dollar, euro, stamp, month
   const q=parseOrEmpty(raw),at=time(q?.time),price=amount(q?.price)
   return at&&price>0&&now-at<180000?{price,at}:null
  }
- const usd=quote(dollar),eur=quote(euro)
- const fx=usd&&eur?eur.price/usd.price:null
- const result={accounts:[],history:[],holdings:[],fx,fxUntil:fx?Math.min(usd.at,eur.at)+180000:null}
+ function kraken(raw,pairs){
+  const q=parseOrEmpty(raw)
+  if(!Array.isArray(q?.error)||q.error.length!==0||!q.result)return null
+  const keys=Object.keys(q.result).filter(k=>k!=='last')
+  if(keys.length!==1||!pairs.includes(keys[0]))return null
+  const rows=q.result[keys[0]]
+  if(!Array.isArray(rows)||!rows.length||rows.length>1000)return null
+  const row=rows[rows.length-1]
+  if(!Array.isArray(row)||!Number.isFinite(row[2]))return null
+  const at=time(Math.floor(row[2]*1000)),price=amount(row[0])
+  return at&&price>0&&now-at<180000?{price,at}:null
+ }
+ const primaryUSD=quote(dollar),primaryEUR=quote(euro)
+ const usd=primaryUSD??kraken(kDollar,['USDTZUSD','USDTUSD'])
+ const eur=primaryEUR??kraken(kEuro,['USDTZEUR','USDTEUR'])
+ const direct=kraken(kDirect,['ZEURZUSD','EURUSD'])
+ const cross=usd&&eur&&Math.abs(usd.at-eur.at)<120000
+ const useDirect=direct&&!(primaryUSD&&primaryEUR&&cross)
+ const fx=useDirect?1/direct.price:cross?eur.price/usd.price:null
+ const result={accounts:[],history:[],holdings:[],fx,fxUntil:fx?(useDirect?direct.at:Math.min(usd.at,eur.at))+180000:null}
+ result.usdSource=primaryUSD?'Coinbase':usd?'Kraken':null
+ result.fxSource=useDirect?'Kraken · EUR/USD':!fx?null:primaryUSD&&primaryEUR?'Coinbase':!primaryUSD&&!primaryEUR?'Kraken':'Coinbase + Kraken'
  function account(name,value,unit,at,until) {
   const valid=at&&until>now&&amount(value)!==null
   const factor=unit==='USD'?1:unit==='USDT'?usd?.price:null
@@ -303,13 +323,36 @@ function depotProjection(dashboard, history, tickers, dollar, euro, stamp, month
   result.accounts.push({name,at,until:end,usd:valid&&factor?amount(value)*factor:null})
  }
  const wallet=data?.pionexAccount
+ const sync=data.pionexAccountSync
  const candidates=[]
- if(wallet?.walletStatus==='OK'&&data.pionexAccountSync?.status==='OK'){
-  candidates.push({value:wallet.wallet?.totalInUsdt,unit:'USDT',at:time(wallet.updatedAt??wallet.snapshotAt)})
+ const walletOK=wallet?.walletStatus==='OK'&&sync?.status==='OK'
+ const observedAt=time(wallet?.walletObservedAt??wallet?.updatedAt??wallet?.snapshotAt)
+ if(walletOK)candidates.push({value:wallet.wallet?.totalInUsdt,unit:'USDT',at:observedAt,label:'Wallet'})
+ const balances=Array.isArray(p?.manualVenueBalances)?p.manualVenueBalances:[]
+ const byName=balances.filter(r=>String(r?.venue??r?.name).trim().toUpperCase()==='PIONEX')
+ const record=amount(p?.pionexEquityUsd)!==null?{value:p.pionexEquityUsd,unit:p.pionexEquityCurrency??'USD',at:time(p.pionexEquityUpdatedAt),label:'Depot'}:null
+ if(record)candidates.push(record)
+ else if(byName.length===1){
+  const r=byName[0]
+  candidates.push({value:r.valueUsd??r.value,unit:r.currency??(r.valueUsd!=null?'USD':null),at:time(r.updatedAt),label:'Kontoeintrag'})
  }
- candidates.push({value:p?.pionexEquityUsd,unit:p?.pionexEquityCurrency,at:time(p?.pionexEquityUpdatedAt)})
- const picked=candidates.filter(x=>x.at&&amount(x.value)!==null).sort((a,b)=>b.at-a.at)[0]
+ const journal=parseOrEmpty(venueHistory)
+ if((!walletOK||!observedAt||now-observedAt>=900000||amount(wallet.wallet?.totalInUsdt)===null)&&journal?.source==='POSTGRES_PIONEX_HISTORY'&&journal.version==='PIONEX_HISTORY_V1'&&journal.scope==='PIONEX'&&
+    journal.currency==='USD/USDT'&&journal.excludedPoints===0&&Array.isArray(journal.points)&&journal.points.length<=2200){
+  const r=journal.points.at(-1)
+  if(r?.authorityVersion==='PIONEX_FRESH_V1'&&r.scope==='PIONEX'&&r.source==='PIONEX_WALLET_READ_API'&&
+     r.currency==='USD/USDT'&&time(r.sourceAt)===r.sourceAt&&time(r.timestamp)===r.timestamp&&
+     Number.isSafeInteger(r.sourceAt)&&Number.isSafeInteger(r.timestamp)&&r.sourceAt<=r.timestamp&&r.timestamp-r.sourceAt<900000&&
+     journal.points.every(v=>Number.isSafeInteger(v?.sourceAt)&&v.sourceAt<=r.sourceAt&&(v.sourceAt!==r.sourceAt||v.valueUsd===r.valueUsd)))
+   candidates.push({value:r.valueUsd,unit:'USDT',at:r.sourceAt,label:'Wallet-Archiv'})
+ }
+ const picked=candidates.filter(x=>x.at&&amount(x.value)!==null&&['USD','USDT'].includes(x.unit)).sort((a,b)=>b.at-a.at)[0]
  account('Pionex',picked?.value,picked?.unit,picked?.at??null,(picked?.at??0)+900000)
+ result.pionexSource=picked?.label??null
+ result.syncAt=time(sync?.lastSuccessAt)
+ result.syncNote=!sync?'Synchronisierung fehlt':sync.status!=='OK'?'Synchronisierung fehlgeschlagen':
+  !walletOK?'Wallet nicht verfügbar':!observedAt?'Wallet-Zeit fehlt oder liegt in der Zukunft':
+  now-observedAt>=900000?'Wallet älter als 15 Min.':amount(wallet.wallet?.totalInUsdt)===null?'Wallet-Wert fehlt':!usd?'USDT-Kurs fehlt':'Wallet aktuell'
  const manual=validManual(p?.ledgerManualSnapshot,{now})
  const prices=new Map()
  const list=parseOrEmpty(tickers)
@@ -336,7 +379,7 @@ function depotProjection(dashboard, history, tickers, dollar, euro, stamp, month
  const oa=time(o?.updatedAt??o?.snapshotAt??o?.asOf)
  account('OKX',o?.valueUsd??o?.totalUsd??o?.equityUsd??(o?.currency==='USD'?o.value:null),'USD',oa,(oa??0)+86400000)
  // Only explicit wallet margin. Never infer from valuation, investment or liquidation.
- const w=wallet?.wallet, observed=wallet?.walletObservedAt
+ const w=wallet?.wallet, observed=time(wallet?.walletObservedAt)
  if(wallet?.walletStatus==='OK'&&data.pionexAccountSync?.status==='OK'&&
     w?.botPaginationComplete===true&&w.botScopeCategoriesVerified===true&&
     wallet.walletBotRisk?.supportedScope?.identityComplete===true&&
@@ -359,6 +402,10 @@ function depotProjection(dashboard, history, tickers, dollar, euro, stamp, month
   if(valid)result.margin={observed,rows}
  }
  const m=data?.pionexLiquidationMonitor,checked=time(m?.checkedAt)
+ result.monitorAt=checked
+ result.monitorNote=!m?'Kein Prüfbericht':!checked?'Ungültige Prüfzeit':now-checked>=1800000?'Prüfbericht abgelaufen':
+  m.status==='UNAVAILABLE'?'Serverprüfung nicht verfügbar':'Prüfbericht nicht verwertbar'
+ result.openWarnings=Array.isArray(m?.unresolvedAlerts)?m.unresolvedAlerts.length:null
  if(checked&&now-checked<1800000&&m.thresholdPct===10&&Array.isArray(m.alerts)&&
     ['OK','ALERT','PARTIAL','ALERT_PARTIAL'].includes(m.status)){
   const alerts=m.alerts.filter(x=>x&&['bot','position'].includes(x.kind)&&
@@ -366,9 +413,33 @@ function depotProjection(dashboard, history, tickers, dollar, euro, stamp, month
     [x.markPrice,x.liquidationPrice,x.distancePct].every(Number.isFinite)&&
     x.markPrice>0&&x.liquidationPrice>0&&x.distancePct<10)
   const count=Number.isSafeInteger(m.checkedCount)&&m.checkedCount>=0?m.checkedCount:null
-  const full=m.coverageComplete===true&&m.unknownCount===0&&count!==null&&count>=alerts.length&&
-    m.alerts.length===alerts.length&&!m.unresolvedAlerts?.length&&m.status===(alerts.length?'ALERT':'OK')
+  const full=m.coverageComplete===true&&m.unknownCount===0&&count!==null&&count>0&&count>=alerts.length&&
+    m.alerts.length===alerts.length&&(m.unresolvedAlerts===undefined||(Array.isArray(m.unresolvedAlerts)&&m.unresolvedAlerts.length===0))&&m.status===(alerts.length?'ALERT':'OK')
+  result.monitorNote=full?'Vollständig geprüft':'Abdeckung unvollständig'
   result.risk={checked,count,full,alerts:alerts.map(x=>({symbol:x.symbol.slice(0,40),distance:x.distancePct,side:x.side,kind:x.kind,mark:x.markPrice,boundary:x.liquidationPrice}))}
+ }
+ // Secondary position check can raise a warning, never certify complete coverage.
+ const posAt=time(wallet?.positionsObservedAt),snapshot=time(wallet?.snapshotAt)
+ const positions=wallet?.futuresPositions
+ if(!result.risk&&sync?.status==='OK'&&wallet?.source==='PIONEX_READ_API'&&wallet.readOnly===true&&
+    posAt&&snapshot&&posAt<=snapshot&&now-posAt<900000&&Array.isArray(positions)&&positions.length<=500){
+  const ids=new Set(),dupes=new Set()
+  for(const r of positions){if(ids.has(r?.positionId))dupes.add(r?.positionId);ids.add(r?.positionId)}
+  const alerts=[]
+  let count=0
+  for(const r of positions){
+   if(r?.source!=='PIONEX_FUTURES_READ_API'||typeof r.positionId!=='string'||!r.positionId.trim()||dupes.has(r.positionId)||
+      typeof r.symbol!=='string'||!r.symbol.trim()||!['LONG','SHORT'].includes(r.side)||
+      ![r.markPrice,r.liquidationPrice].every(n=>Number.isFinite(n)&&n>0))continue
+   const distance=Number(((r.side==='LONG'?1:-1)*(r.markPrice-r.liquidationPrice)/r.markPrice*100).toPrecision(14))
+   if(!Number.isFinite(distance))continue
+   count++
+   if(distance<10)alerts.push({symbol:r.symbol.slice(0,40),side:r.side,kind:'position',mark:r.markPrice,boundary:r.liquidationPrice,distance})
+  }
+  if(count){
+   result.risk={checked:posAt,count,full:false,alerts,local:true}
+   result.monitorNote+=' · Nur Futures-Positionen lokal geprüft, Bots offen'
+  }
  }
  const merged=new Map()
  for(const source of [month,history]){

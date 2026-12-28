@@ -150,7 +150,7 @@ enum RefreshPolicy {
         depotBusy = true
         defer { if generation == id { depotBusy = false } }
         do {
-            if month.isEmpty {
+            if month.isEmpty && depot != nil {
                 let result = await Reader.optionalText(Reader.monthURL,secret:secret)
                 guard valid, id == generation else { return }
                 month = result
