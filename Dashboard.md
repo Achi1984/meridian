@@ -1,6 +1,6 @@
 # Meridian · Strategievergleich
 
-**Daten bis 28.12.2026 08:00 UTC** · Nur Paper · USDT · Stundenabschluss exklusiv
+**Daten bis 28.12.2026 09:00 UTC** · Nur Paper · USDT · Stundenabschluss exklusiv
 
 ## V12.150 · Eigenständiges Kombi-Portfolio
 
@@ -82,12 +82,12 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 | BTC/fixed | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
 | ENA/compound | 2 | 0 | -7,78 | -8,74 | 0.96 | -0,00 | 1.27 |
 | ENA/fixed | 2 | 0 | -7,79 | -8,75 | 0.97 | -0,00 | 1.27 |
-| ALGO/compound | 2 | 0 | -7,82 | -8,68 | 0.86 | +0,02 | 0.98 |
-| ALGO/fixed | 2 | 0 | -7,84 | -8,70 | 0.86 | +0,02 | 0.98 |
 | ICP/compound | 2 | 0 | -9,55 | -10,50 | 0.95 | +0,00 | 0.96 |
 | ICP/fixed | 2 | 0 | -9,57 | -10,52 | 0.95 | +0,00 | 0.96 |
 | ETH/compound | 3 | 0 | -10,33 | -12,53 | 2.19 | +0,01 | 1.22 |
 | ETH/fixed | 3 | 0 | -10,36 | -12,56 | 2.20 | +0,01 | 1.22 |
+| ALGO/compound | 3 | 0 | -12,78 | -14,19 | 1.41 | +0,02 | 1.47 |
+| ALGO/fixed | 3 | 0 | -12,84 | -14,25 | 1.41 | +0,02 | 1.48 |
 | ETC/compound | 4 | 0 | -17,33 | -20,90 | 3.58 | +0,02 | 1.73 |
 | ETC/fixed | 4 | 0 | -17,44 | -21,04 | 3.60 | +0,02 | 1.74 |
 | LTC/compound | 4 | 0 | -18,60 | -21,43 | 2.83 | +0,11 | 1.88 |
