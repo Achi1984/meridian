@@ -1,0 +1,18 @@
+JB07 | Übertragbarkeit des EMA-8/21-Retests auf BTC und ETH
+Quellen und Reproduktion
+https://github.com/Danny-LeSage/BinanceHistoricalData/blob/master/BTCUSDT-5m-data.csv
+Git-Blob fb31a9e483dceb5f49d432da69df7ea35aedfcf9
+https://github.com/Danny-LeSage/BinanceHistoricalData/blob/master/ETHUSDT-5m-data.csv
+Git-Blob 545ca6cd1d4e8f0141b3697a7f112de87ae6c4fd
+Beide Originaldateien neben JB07.py speichern und python JB07.py mit pandas und numpy ausführen.
+Auswahl ab CSV-Zeile 281000 bis maximal 328999, begrenzt durch Dateiende.
+UTC ab 01.05.2020 bis 18.08.2020. Nur vollständige Tage mit 288 gemeinsamen Kerzen.
+Nach der Datenlücke am 28.06. erneuter Vorlauf von fünf Tagen, insgesamt 99 Testtage.
+Historische Binance-Kurse von Dritten ohne unabhängige Prüfung. Kein zeitgleicher ETF-Vergleich.
+5-Minuten-Hochs und -Tiefs, 5 Vortage, 6 Kerzen Retest, EMA 8/21, Stopp 0,01 USDT hinter Retest.
+Ausstieg am nächsten Niveau, Stopp oder UTC-Tagesende. Bei beidem Stopp zuerst. exitbar ist Kerzenbeginn.
+Ein Konto pro Markt, 1.000 USDT Start, maximal 1.000 USDT festes Nominal und 5 USDT Stopp-Risiko
+vor Kosten und Lücken. Synthetische Shorts, keine expliziten Leihkosten oder Funding, pauschal
+6 Basispunkte je Seite inklusive modellierter Slippage. Kein konkreter Börsentarif.
+win und dd in Prozent auf geschlossenen Trades, übrige Finanzwerte in USDT.
+double verdoppelt Kosten, ex5 entfernt fünf beste Nettotrades je Gruppe.
