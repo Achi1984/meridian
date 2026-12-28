@@ -1,0 +1,7 @@
+# Meridian JB16–20 | Datenprüfung vom 28.12.2026
+Keine Freigabe. Die Module prüfen archivierte Daten. Kein Anschluss an Bots, keine Aktivierung und keine Änderung an M19.183. 2027 ist ausgeschlossen.
+
+- JB16 markiert Zeitrasterfehler, unplausible OHLCV-Werte, Öffnungslücken ab 0,5 % und Dochte ab 1 % des Kerzenkörpers bezogen auf dessen obere bzw. untere Preisgrenze. In 141.120 Kerzen gab es 798 obere und 1.047 untere Markierungen. Eine Kerze kann beide haben. Keine Raster- oder OHLCV-Verletzung. Dochte allein belegen keinen Datenfehler. Für den historischen Stresstest sind obere Dochte und Lücken relevant.
+- JB17 und JB18 prüfen Quellen und Reihenfolge sowie sichtbare Orderbuchtiefe. JB19 prüft frühere Gewinner, Einzeljournale und historische Portfolios. Siehe die jeweiligen Unterordner.
+- JB20 bewertet manuell zusammengestellte Belegstände in evidence.json. Nur explizit wahre Prüfmerkmale zählen. Fehlende oder falsche Merkmale ergeben HOLD. Selbst ein vollständig positiver Test führt ausschließlich zur menschlichen Prüfung. Kosten bezeichnen dokumentierte Modellannahmen. Die Sperre der fehlenden ENA-Rate verhindert betroffene Einstiege, beseitigt die Lücke aber nicht. Die lokalen Prüfungen sind keine automatisch durchgesetzte Produktionssperre.
+- Aus diesem Ordner python quality.py ARCHIVORDNER wie in jb19hist beschrieben. flags.csv enthält die Einzelmarkierungen. Die Bausteine für JB17 bis JB19 jeweils aus den Unterordnern ausführen. Die Originaldaten bleiben separat.
