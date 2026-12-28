@@ -1,13 +1,13 @@
 {
   "version": "btc-regime-hybrid-dec06-v1",
-  "asOf": 1798439617051,
+  "asOf": 1798460306869,
   "instrument": "BTC-USDT-SWAP",
   "current": {
     "direction": -1,
-    "signalAt": 1798437600000,
-    "priorClose": 48397.0,
-    "fast": 47963.005952380954,
-    "slow": 49299.83194444444
+    "signalAt": 1798459200000,
+    "priorClose": 48127.4,
+    "fast": 48061.38392857143,
+    "slow": 49205.51555555556
   },
   "phase": "forward",
   "forwardStart": 1796551200000,
@@ -851,20 +851,20 @@
   },
   "forward": {
     "start": 1796551200000,
-    "through": 1798437600000,
+    "through": 1798459200000,
     "regimeAtClose": {
       "direction": -1,
-      "signalAt": 1798437600000,
-      "priorClose": 48397.0,
-      "fast": 47963.005952380954,
-      "slow": 49299.83194444444
+      "signalAt": 1798459200000,
+      "priorClose": 48127.4,
+      "fast": 48061.38392857143,
+      "slow": 49205.51555555556
     },
     "regimeHours": {
       "bull": 0,
-      "bear": 506,
+      "bear": 512,
       "neutral": 18
     },
-    "settlementCount": 65,
+    "settlementCount": 66,
     "accounts": {
       "hybrid": {
         "balance": 1004.1605263867937,
@@ -981,8 +981,8 @@
           "at": 1798362000000,
           "transition": "bearToNeutral",
           "end": 1798448400000,
-          "through": 1798437600000,
-          "status": "pending",
+          "through": 1798448400000,
+          "status": "complete",
           "arms": {
             "hybrid": {
               "startEquity": 1004.1605263867937,
@@ -1002,7 +1002,9 @@
               "maxDrawdownFraction": 0.0,
               "startingSide": 0
             }
-          }
+          },
+          "netDifferenceUSDT": 0.0,
+          "drawdownDifferencePp": 0.0
         }
       ],
       "overlappingSwitches": [
@@ -1016,8 +1018,8 @@
         }
       ],
       "summary": {
-        "completed": 1,
-        "pending": 1,
+        "completed": 2,
+        "pending": 0,
         "censored": 0,
         "overlapsSkipped": 2,
         "sumNetDifferenceUSDT": 0.0,
@@ -1026,7 +1028,7 @@
       },
       "byTransition": {
         "bearToNeutral": {
-          "count": 1,
+          "count": 2,
           "hybridNetUSDT": 0.0,
           "shortOnlyNetUSDT": 0.0,
           "sumNetDifferenceUSDT": 0.0,
