@@ -11,7 +11,7 @@ import PackageDescription
 let package = Package(name:"Check",targets:[.target(name:"MeridianAchi"),.testTarget(name:"Check",dependencies:["MeridianAchi"])])
 PKG
 cp Sources/RiskCenter.swift "$tmp/Sources/MeridianAchi/"
-{ echo 'import Foundation'; sed -n '/^enum Gate {/,/^}/p;/^struct DailyReturn:/,/^}/p;/^struct Trade:/,/^}/p;/^struct PaperPosition:/,/^}/p;/^struct Account:/,/^}/p;/^struct MarketPulse:/,/^}/p;/^struct Report:/,/^}/p;/^struct BalancePoint:/,/^}/p;/^enum ReportingPeriod:/,/^}/p;/^struct ClosedPeriod {/,/^}/p;/^struct PaperSnapshot:/,/^}/p;/^struct DepthReference:/,/^}/p;/^struct Depot:/,/^}/p' Sources/Reports.swift; } > "$tmp/Sources/MeridianAchi/Base.swift"
+{ echo 'import Foundation'; sed -n '/^enum Gate {/,/^}/p;/^struct DailyReturn:/,/^}/p;/^struct Trade:/,/^}/p;/^struct PaperPosition:/,/^}/p;/^struct Account:/,/^}/p;/^struct MarketPulse:/,/^}/p;/^struct Report:/,/^}/p;/^struct BalancePoint:/,/^}/p;/^enum ReportingPeriod:/,/^}/p;/^struct ClosedPeriod {/,/^}/p;/^struct PaperSnapshot:/,/^}/p;/^struct DepthReference:/,/^}/p;/^struct SharedBudget {/,/^}/p;/^struct BotEconomics {/,/^}/p;/^struct MarketReview {/,/^}/p;/^struct Depot:/,/^}/p' Sources/Reports.swift; } > "$tmp/Sources/MeridianAchi/Base.swift"
 { echo 'import XCTest'; echo '@testable import MeridianAchi'; sed -n '/^final class RiskCenterTests/,$p' Tests/MeridianTests.swift; } > "$tmp/Tests/Check/Tests.swift"
 grep -q 'func testOfflineEnvelope' "$tmp/Tests/Check/Tests.swift"
 swiftc -frontend -parse Sources/*.swift Tests/MeridianTests.swift

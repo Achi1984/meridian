@@ -124,3 +124,16 @@ Offline im App-Verzeichnis mit bash Release/check-risk.sh und node Release/check
 - M3.36–40 · Heute reicht von Mitternacht Wien bis zum letzten Journalstand am selben Tag. Fehlende Journale bleiben offen. Prüfen weist auf Tagesverluste, Datenalter ab 24 Stunden, fehlende Abrufe und Kostenlücken hin. Anzeige in der App, ohne Zustellung oder Handel. Sichtschutz und Depotmodus sperren die Ansicht. Keine neue Strategie, kein Rückfluss in Entwicklung oder Auswahl.
 
 Prüfung mit bash Release/check-risk.sh und node Release/check-margin.cjs. Zusätzlich in Xcode Navigation ab Home, Bots und Alerts, Sichtschutz, leere Berichte, Tageswechsel und Sperrzeitpunkt testen. Keine neuen Netzwerkquellen oder Hintergrunddienste.
+
+## M3.41–60 · Gemeinsame Belastung, Wirtschaftlichkeit und iPhone-Prüfung
+
+- M3.41–45 · Im Paper-Cockpit unter Budget ist 10.000 USDT ein editierbarer Rechenwert. Kein voreingestelltes Verlustlimit. Ein oder fünf Prozent parallele Gegenbewegung auf das Bruttonominal. ECO140 referenziert die Spitze von 22.777,43 USDT im Auszug mit 21 Konten. Alternativ je ausgewählter USDT-Berichtszeile das hypothetische Nominal eintragen. Auswahl ohne gültige Werte oder mit weggefallenen Zeilen liefert keine Berechnung. Keine dauerhafte Speicherung, Marginberechnung, Saldierung oder Orderbegrenzung. Doppelbelegungen selbst prüfen.
+- M3.46–50 · Unter Konten zeigt Wirtschaftlichkeit die positiven und negativen Abschlüsse, das Mittel, den schwächsten Abschluss, den Saldo ohne größten positiven Trade und die Sensitivität auf eine weitere Gebühr in gemeldeter Höhe. Kein erneuter Backtest. Die Verlustgruppe ECO153 ist eine feste Betriebsbeobachtung. Keine Addition mit heutigen Ergebnissen.
+- M3.51–55 · Marktphase kombiniert den bestehenden Tagesbericht mit Angaben zur Journalabdeckung. Fehlende, alte oder zeitlich unplausible Daten liefern keine aktuelle Phase. Keine automatische Maßnahme. Die Forschungsgrenze und alle Authentisierungsregeln bleiben bestehen.
+- M3.56–60 · Offline-Logik mit bash Release/check-risk.sh und node Release/check-margin.cjs. Auf macOS mit vorhandenem Xcode, Python 3 und iPhone-Simulator ab iOS 17 führt bash Release/check-mac.sh einen separaten Simulatorlauf aus. Er erstellt und entfernt nur den eigenen temporären Simulator. Der ausgegebene Ordner enthält Startbild, Testprotokoll und Tests.xcresult mit Budgetbildern für 320, 375 und 430 Punkte in zwei Schriftgrößen. Keine Signierung oder Veröffentlichung.
+
+### Abnahme offen
+
+1. Debug-Build, Start, XCTest inklusive IPhoneBudgetAcceptance und unsignierten Release-Build belegen. Startbild und sechs Anhänge auf abgeschnittene Beträge und überlagerte Texte prüfen.
+2. Auf einem Testgerät mit synthetischen Konten Budget, Verlustübersicht und Marktphase öffnen. Auswahl ändern, leeren Wert, 0, Dezimalkomma und verschwindende Quellen prüfen. Mehrfach gemeldete Konten nicht doppelt auswählen.
+3. Hintergrund, Sperren, erneute Anmeldung, Sichtschutz und Zeitgrenze mit Testuhr prüfen. Keine echten Zugangsdaten in Aufnahmen. Abnahme durch unabhängigen Prüfer mit Commit und Gerät dokumentieren. Eine bestandene Linux-Prüfung reicht hierfür nicht aus.

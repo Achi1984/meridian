@@ -616,3 +616,97 @@ struct DepthReference: Identifiable {
         ]
     }
 }
+
+// Scenario amounts are independent of account balances. No trading interface.
+struct SharedBudget {
+    enum Scenario: String, CaseIterable {
+        case peak = "V12-Spitze", manual = "Eigene Werte"
+    }
+    static func amount(_ raw: String) -> Double? {
+        let text = raw.trimmingCharacters(in:.whitespaces)
+        guard text.range(of:"^[0-9]{1,10}([.,][0-9]{1,2})?$",options:.regularExpression) != nil
+        else { return nil }
+        return Double(text.replacingOccurrences(of:",",with:"."))
+    }
+    let capital, gross, shock: Double
+    let limit: Double?
+    var required: Double { gross * shock / 100 }
+    var exposure: Double { gross / capital * 100 }
+    var uncovered: Double { max(0,gross-capital) }
+    var remaining: Double? { limit.map { $0 - required } }
+    init?(capital: String, limit: String, shock: Int, scenario: Scenario,
+          entries: [String:String], available: Set<String>) {
+        guard let base = Self.amount(capital), base > 0, [1,5].contains(shock) else { return nil }
+        if limit.isEmpty { self.limit = nil }
+        else {
+            guard let cap = Self.amount(limit), cap <= base else { return nil }
+            self.limit = cap
+        }
+        self.capital = base
+        self.shock = Double(shock)
+        switch scenario {
+        case .peak: gross = 22777.43
+        case .manual:
+            guard !entries.isEmpty, Set(entries.keys).isSubset(of:available) else { return nil }
+            var cents: Int64 = 0
+            for raw in entries.values {
+                guard let amount = Self.amount(raw) else { return nil }
+                let next = cents.addingReportingOverflow(Int64((amount*100).rounded()))
+                guard !next.overflow else { return nil }
+                cents = next.partialValue
+            }
+            gross = Double(cents)/100
+        }
+    }
+}
+
+struct BotEconomics {
+    let count: Int
+    let net, losses, gains, worst, average, withoutBest: Double
+    let feeStress: Double?
+    let provisional: Bool
+    init?(_ row: PaperSnapshot) {
+        guard let ledger = row.journal, !ledger.trades.isEmpty,
+              ledger.trades.allSatisfy({ $0.net.isFinite }), ledger.net.isFinite else { return nil }
+        let amounts = ledger.trades.map(\.net)
+        count = amounts.count
+        net = ledger.net
+        losses = amounts.filter { $0 < 0 }.reduce(0,+)
+        gains = amounts.filter { $0 > 0 }.reduce(0,+)
+        worst = amounts.min() ?? 0
+        average = ledger.net / Double(amounts.count)
+        withoutBest = ledger.net - max(0,amounts.max() ?? 0)
+        provisional = ledger.trades.contains { $0.uncertain == true || $0.funding == nil }
+        // Only a sensitivity of reported net to one additional fee charge.
+        if ledger.trades.allSatisfy({ ($0.fee ?? -1) >= 0 }), let total = ledger.sum(\.fee), total.isFinite {
+            feeStress = ledger.net - total
+        } else { feeStress = nil }
+    }
+}
+
+struct MarketReview {
+    let phase: String?
+    let flags: [String]
+    init?(report: Report?, failed: Bool, rows: [PaperSnapshot], now: Date) {
+        guard !Gate.depotOnly(at:now) else { return nil }
+        var issues = [String]()
+        if let report, let p = report.pulse, !failed,
+           Gate.permits(report.date,now:now),
+           Gate.permits(Date(timeIntervalSince1970:p.day/1000),now:report.date),
+           !p.stale(fetched:report.date,now:now), p.checks.count == 4,
+           ["bull","bear","neutral","sideways","range"].contains(p.phase) {
+            phase = p.title
+            if p.phase == "bear" { issues.append("Bärenmarkt laut Tagesbericht") }
+            if p.passed < 4 { issues.append("Erholungskriterien erfüllt · " + String(p.passed) + "/4") }
+        } else {
+            phase = nil
+            issues.append("Marktphase fehlt oder ist veraltet")
+        }
+        let losses = rows.filter { ($0.today?.net ?? 0) < 0 }.count
+        let absent = rows.filter { $0.today == nil }.count
+        if rows.isEmpty { issues.append("Keine Paperberichte verfügbar") }
+        if losses > 0 { issues.append("Negative Tagesjournale · " + String(losses)) }
+        if absent > 0 { issues.append("Ohne heutiges Journal · " + String(absent)) }
+        flags = issues
+    }
+}

@@ -1583,8 +1583,17 @@ private struct PaperDesk: View {
                     Text("Heute").tag(1)
                     Text("Prüfen").tag(2)
                     Text("Tiefe").tag(3)
-                }.pickerStyle(.segmented)
-                if tab == 3 {
+                    Text("Budget").tag(4)
+                    Text("Marktphase").tag(5)
+                }.pickerStyle(.menu).accessibilityIdentifier("paper.section")
+                if tab == 4 {
+                    BudgetPanel(rows:rows)
+                } else if tab == 5 {
+                    if let review = MarketReview(report:s.reports["barometer"],failed:s.missing.contains("barometer"),
+                                                 rows:rows,now:now) {
+                        PhaseReviewPanel(review:review)
+                    }
+                } else if tab == 3 {
                     depth(now)
                 } else {
                     VStack(alignment:.leading,spacing:6) {
@@ -1593,6 +1602,12 @@ private struct PaperDesk: View {
                         Text("Paper, Server und Vorwärtstests können sich überschneiden. Keine Kontosumme. Kostenangaben können unvollständig sein.").font(.footnote).foregroundStyle(.secondary)
                         if !failures.isEmpty { Text("Abruf prüfen · " + failures.joined(separator:", ")).foregroundStyle(.orange) }
                     }.panel()
+                    if tab == 0 {
+                        Button("Gemeinsames Risikobudget") { tab = 4 }.buttonStyle(.bordered)
+                        DisclosureGroup("Verlustgruppe · ECO153") {
+                            Text("22.12.2026 · 13 überlappende Paperbuchungen. ENA −207,26 · ICP −177,06 · ETC −132,78 USDT. Zusammen −517,10 USDT netto inklusive 17,85 Gebühren und 0,37 Fundingaufwand. Keine Aussage zur Ursache.").font(.footnote)
+                        }
+                    }
                     if tab == 1 { Text("Ab 00 Uhr Wien bis zum jeweiligen Journalstand. Nur realisierte Ergebnisse.").font(.footnote) }
                     TextField("Konto oder Quelle suchen",text:$search).textFieldStyle(.roundedBorder)
                     if selected.isEmpty { Text("Keine passenden Berichtszeilen.") }
@@ -1625,6 +1640,7 @@ private struct PaperDesk: View {
                     LabeledContent("Slippage",value:number(ledger.sum(\.slip),a.unit))
                 }
             } else if tab == 1 { Text("Kein auswertbares Journal für heute.").foregroundStyle(.secondary) }
+            if tab == 0 { EconomicsPanel(row:row) }
             if !row.flags.isEmpty { Text(row.flags.joined(separator:" · ")).font(.footnote.bold()).foregroundStyle(.orange) }
         }.monospacedDigit().frame(maxWidth:.infinity,alignment:.leading).panel()
     }
@@ -1648,5 +1664,117 @@ private struct PaperDesk: View {
             }.monospacedDigit().panel()
         }
         Text("Beide Rechnungen getrennt betrachten. Keine Live-Tiefe. Signalempfang, Teilausführungen und Marktreaktion bleiben offen.").font(.footnote)
+    }
+}
+
+struct BudgetPanel: View {
+    let rows: [PaperSnapshot]
+    @State private var capital = "10000"
+    @State private var limit = ""
+    @State private var shock = 5
+    @State private var scenario = SharedBudget.Scenario.peak
+    @State private var entries: [String:String] = [:]
+    private var eligible: [PaperSnapshot] { rows.filter { $0.account.unit == "USDT" } }
+
+    var body: some View {
+        VStack(alignment:.leading,spacing:14) {
+            Text("Gemeinsames Risikobudget").font(.title2.bold())
+            Text("Lokale Simulation in USDT. Kein Zugriff auf Orders oder echtes Kapital.").font(.footnote)
+            Picker("Grundlage",selection:$scenario) {
+                ForEach(SharedBudget.Scenario.allCases,id:\.self) { Text($0.rawValue).tag($0) }
+            }.pickerStyle(.segmented)
+            amountField("Vergleichskapital",value:$capital)
+            amountField("Verlustbudget · optional",value:$limit)
+            Picker("Gleichzeitige Gegenbewegung",selection:$shock) {
+                Text("1 %").tag(1)
+                Text("5 %").tag(5)
+            }.pickerStyle(.segmented)
+            if scenario == .manual {
+                Text("Nominal je ausgewählter Zeile eingeben. Überschneidungen werden addiert. Doppelte Quellen selbst ausschließen.").font(.footnote)
+                DisclosureGroup("Auswahl · \(entries.count) von \(eligible.count)") {
+                    ForEach(eligible) { row in
+                        VStack(alignment:.leading) {
+                            Toggle(row.account.name,isOn:Binding(get:{ entries[row.id] != nil },
+                                set:{ entries[row.id] = $0 ? "" : nil }))
+                            Text(row.source).font(.caption).foregroundStyle(.secondary)
+                            if entries[row.id] != nil {
+                                amountField("Nominal für " + row.account.name,value:Binding(
+                                    get:{ entries[row.id] ?? "" },set:{ entries[row.id] = $0 }))
+                            }
+                        }.padding(.vertical,4)
+                    }
+                }
+                Button("Auswahl löschen") { entries.removeAll() }
+            } else {
+                Text("ECO140 · 21 getrennte V12-Konten. Spitze am 23.12.2026 um 00:30 Wien. 74 Abschlüsse aus 37 Kombinationen von Coin und Einstieg.").font(.footnote)
+            }
+            if let b = SharedBudget(capital:capital,limit:limit,shock:shock,scenario:scenario,
+                                    entries:entries,available:Set(eligible.map(\.id))) {
+                BudgetResult(b:b)
+            } else {
+                Text("Kapital, Auswahl und Nominale prüfen. Beträge ohne Tausendertrennzeichen. Budget höchstens in Höhe des Kapitals.").foregroundStyle(.orange)
+            }
+            Text("Die Rechnung addiert Einstiegsnominale ohne Verrechnung und ohne Kosten. Sie ermittelt weder Margin noch Liquidationsgrenze oder maximalen Verlust.").font(.footnote).foregroundStyle(.secondary)
+        }.accessibilityIdentifier("paper.budget")
+    }
+    private func amountField(_ label:String,value:Binding<String>) -> some View {
+        VStack(alignment:.leading) {
+            Text(label).font(.subheadline)
+            TextField("USDT",text:value).keyboardType(.decimalPad).textFieldStyle(.roundedBorder)
+                .accessibilityLabel(label)
+        }
+    }
+}
+
+struct BudgetResult: View {
+    let b: SharedBudget
+    var body: some View {
+        VStack(alignment:.leading,spacing:10) {
+            LabeledContent("Bruttonominal",value:number(b.gross,"USDT"))
+            LabeledContent("Anteil am Kapital",value:number(b.exposure,"%"))
+            LabeledContent("Fehlbetrag ohne Hebel",value:number(b.uncovered,"USDT"))
+            Divider()
+            LabeledContent("Stressverlust",value:number(b.required,"USDT")).bold()
+            if let left = b.remaining {
+                LabeledContent(left < 0 ? "Budget überschritten um" : "Restbudget",value:number(abs(left),"USDT"))
+                    .foregroundStyle(left < 0 ? coral : Color.primary)
+            } else { Text("Kein Verlustbudget festgelegt").foregroundStyle(.secondary) }
+        }.monospacedDigit().panel().accessibilityIdentifier("paper.budget.result")
+    }
+}
+
+private struct EconomicsPanel: View {
+    let row: PaperSnapshot
+    var body: some View {
+        if let e = BotEconomics(row) {
+            DisclosureGroup("Wirtschaftlichkeit · \(e.count) Abschlüsse") {
+                VStack(alignment:.leading,spacing:8) {
+                    LabeledContent("Ø netto je Abschluss",value:number(e.average,row.account.unit,signed:true))
+                    LabeledContent("Positive Abschlüsse",value:number(e.gains,row.account.unit))
+                    LabeledContent("Negative Abschlüsse",value:number(e.losses,row.account.unit))
+                    LabeledContent("Schwächster Abschluss",value:number(e.worst,row.account.unit))
+                    LabeledContent("Ohne größten Gewinn",value:number(e.withoutBest,row.account.unit))
+                    LabeledContent("Doppelte Gebühren",value:number(e.feeStress,row.account.unit))
+                    if e.provisional { Text("Vorläufig · Funding ungeprüft").foregroundStyle(.orange) }
+                    Text("Gesamtes Journal. Gebührenstress zieht eine weitere gemeldete Gebühr je Abschluss ab. Fixkosten und Steuern sind nicht bewertet.").font(.caption)
+                }.padding(.top,8)
+            }
+        } else {
+            Text("Keine Aufschlüsselung nach Abschlüssen möglich.").font(.footnote).foregroundStyle(.secondary)
+        }
+    }
+}
+
+private struct PhaseReviewPanel: View {
+    let review: MarketReview
+    var body: some View {
+        VStack(alignment:.leading,spacing:12) {
+            Text(review.phase ?? "Marktphase offen").font(.title2.bold())
+            ForEach(review.flags,id:\.self) { flag in
+                Label(flag,systemImage:"exclamationmark.triangle").foregroundStyle(.orange)
+            }
+            if review.phase != nil { PulsePanel(expanded:true) }
+            Text("Markt und Tagesjournale sind getrennte Beobachtungen. Kein Handelssignal.").font(.footnote)
+        }.accessibilityIdentifier("paper.phase")
     }
 }

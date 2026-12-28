@@ -778,3 +778,106 @@ extension PaperSnapshotTests {
         XCTAssertTrue(PaperSnapshot.collect(["A":report],missing:[],now:now.addingTimeInterval(-1)).isEmpty)
     }
 }
+
+extension PaperSnapshotTests {
+    func testSharedBudgetReference() throws {
+        let b = try XCTUnwrap(SharedBudget(capital:"10000",limit:"1000",shock:5,scenario:.peak,entries:[:],available:[]))
+        XCTAssertEqual(b.required,1138.8715,accuracy:0.00001)
+        XCTAssertEqual(b.uncovered,12777.43,accuracy:0.001)
+        XCTAssertEqual(try XCTUnwrap(b.remaining),-138.8715,accuracy:0.00001)
+    }
+    func testNoSilentBudgetAssumptions() throws {
+        for x in ["", "-1","1.000,00","NaN","100.009","1e3"] { XCTAssertNil(SharedBudget.amount(x)) }
+        let selected = ["A":"10,50","B":"10.50"]
+        func make(_ ids:Set<String>, _ cap:String = "1000", _ limit:String = "") -> SharedBudget? {
+            SharedBudget(capital:cap,limit:limit,shock:1,scenario:.manual,entries:selected,available:ids)
+        }
+        XCTAssertNil(make(["A"]))
+        XCTAssertNil(make(["A","B"],"0"))
+        XCTAssertNil(make(["A","B"],"100","101"))
+        let b = try XCTUnwrap(make(["A","B"]))
+        XCTAssertEqual(b.gross,21)
+        XCTAssertNil(b.remaining)
+        XCTAssertEqual(b.required,0.21,accuracy:0.00001)
+    }
+    func testLossAnalysis() throws {
+        let r = try XCTUnwrap(rows(uncertain:true).first)
+        let e = try XCTUnwrap(BotEconomics(r))
+        XCTAssertEqual(e.net,-2)
+        XCTAssertEqual(e.losses,-2)
+        XCTAssertEqual(e.gains,0)
+        XCTAssertEqual(e.withoutBest,-2)
+        XCTAssertEqual(e.feeStress,-3)
+        XCTAssertTrue(e.provisional)
+        XCTAssertNil(BotEconomics(try XCTUnwrap(rows(closed:2).first)))
+    }
+    func testPhaseSafety() throws {
+        let pulse = MarketPulse(day:now.timeIntervalSince1970*1000,score:20,asof:"test",phase:"bear",
+                                count:4,checks:[true,true,false,false],values:[],dominance:nil,fear:nil)
+        let report = Report(pulse:pulse,at:pulse.day,rows:[],messages:nil,alarmCount:nil)
+        let accounts = try rows()
+        func review(_ date:Date,_ failed:Bool = false) -> MarketReview? {
+            MarketReview(report:report,failed:failed,rows:accounts,now:date)
+        }
+        XCTAssertEqual(review(now)?.phase,"Bärenmarkt")
+        XCTAssertTrue(review(now)?.flags.contains("Negative Tagesjournale · 1") == true)
+        XCTAssertNil(review(now,true)?.phase)
+        XCTAssertNil(review(now.addingTimeInterval(30*3600))?.phase)
+        XCTAssertNil(review(now.addingTimeInterval(-1))?.phase)
+        XCTAssertNil(review(Gate.cutoff))
+    }
+}
+
+#if canImport(SwiftUI) && canImport(UIKit)
+import SwiftUI
+import UIKit
+
+final class IPhoneBudgetAcceptance: XCTestCase {
+    @MainActor func testBudgetRendering() throws {
+        for width in [CGFloat(320),375,430] {
+            for size in [DynamicTypeSize.large,.accessibility2] {
+                let b = try XCTUnwrap(SharedBudget(capital:"10000",limit:"1000",shock:5,
+                                                   scenario:.peak,entries:[:],available:[]))
+                let view = BudgetResult(b:b)
+                    .environment(\.dynamicTypeSize,size)
+                    .environment(\.locale,Locale(identifier:"de_AT"))
+                    .frame(width:width-32)
+                let renderer = ImageRenderer(content:view)
+                let image = try XCTUnwrap(renderer.uiImage)
+                XCTAssertGreaterThan(image.size.height,60)
+                XCTAssertLessThanOrEqual(image.size.width,width)
+                let capture = XCTAttachment(image:image)
+                capture.name = "Budget-\(Int(width))-\(size)"
+                capture.lifetime = .keepAlways
+                add(capture)
+            }
+        }
+    }
+    @MainActor func testLockedSessionClearsPaperRows() {
+        let session = Session()
+        session.reports["sample"] = Report(at:1790000000000,rows:[],messages:[],alarmCount:nil)
+        session.lock()
+        XCTAssertTrue(session.reports.isEmpty)
+        XCTAssertFalse(session.valid)
+    }
+}
+#endif
+
+extension PaperSnapshotTests {
+    func testMixedLedger() throws {
+        let json = """
+        {"at":1790000000000,"rows":[{"id":"test","name":"Test","unit":"USDT","at":1790000000000,
+        "group":"Paper","initial":1000,"started":1789999990000,"through":1790000000000,"closed":3,
+        "trades":[{"at":1789999991000,"net":12,"fee":1,"funding":0},
+        {"at":1789999992000,"net":-4,"fee":1,"funding":0},{"at":1789999993000,"net":2,"funding":0}]}]}
+        """
+        let r = try JSONDecoder().decode(Report.self,from:Data(json.utf8))
+        let item = try XCTUnwrap(PaperSnapshot.collect(["test":r],missing:[],now:now).first)
+        let e = try XCTUnwrap(BotEconomics(item))
+        XCTAssertEqual(e.net,10)
+        XCTAssertEqual(e.gains,14)
+        XCTAssertEqual(e.losses,-4)
+        XCTAssertEqual(e.withoutBest,-2)
+        XCTAssertNil(e.feeStress)
+    }
+}

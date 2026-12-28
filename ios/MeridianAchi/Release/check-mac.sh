@@ -2,19 +2,43 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 if [[ "$(uname -s)" != Darwin ]]; then echo "macOS mit Xcode erforderlich" >&2; exit 2; fi
-xcodebuild -version
+out=$(mktemp -d "${TMPDIR:-/tmp}/MeridianAchi-check.XXXXXX")
+echo "Abnahmeprotokoll in $out"
+xcodebuild -version | tee "$out/xcode.txt"
 xcodebuild -list -project MeridianAchi.xcodeproj
-args=(-project MeridianAchi.xcodeproj -scheme MeridianAchi -configuration Debug -derivedDataPath "${TMPDIR:-/tmp}/MeridianAchi-DD" CODE_SIGNING_ALLOWED=NO)
+args=(-project MeridianAchi.xcodeproj -scheme MeridianAchi -configuration Debug -derivedDataPath "$out/DD" CODE_SIGNING_ALLOWED=NO)
 xcodebuild "${args[@]}" -destination 'generic/platform=iOS Simulator' build
-device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next((d["udid"] for k,ds in sorted(json.load(sys.stdin)["devices"].items(),reverse=True) if "iOS-" in k for d in ds if d["name"].startswith("iPhone")),""))')
+pair=$(xcrun simctl list devices available -j | python3 -c '
+import json,sys,re
+options=[]
+for runtime,devices in json.load(sys.stdin)["devices"].items():
+    version=re.search(r"\.iOS-(\d+(?:-\d+)*)$",runtime)
+    if not version: continue
+    v=tuple(map(int,version[1].split("-")))
+    for d in devices:
+        if v[0]>=17 and d["name"].startswith("iPhone") and d.get("deviceTypeIdentifier"):
+            options.append((v,runtime,d["deviceTypeIdentifier"]))
+if not options: sys.exit("Kein iPhone-Simulator ab iOS 17 vorhanden")
+print(*max(options)[1:])')
+read -r runtime model <<< "$pair"
+device=$(xcrun simctl create "Meridian-Offline-$" "$model" "$runtime")
 [[ -n "$device" ]] || { echo "Kein iPhone-Simulator verfügbar"; exit 1; }
+cleanup() {
+  xcrun simctl shutdown "$device" >/dev/null 2>&1 || true
+  xcrun simctl delete "$device"
+}
+trap cleanup EXIT
+printf '%s\n' "$pair" > "$out/simulator.txt"
 xcrun simctl bootstatus "$device" -b
-app="${TMPDIR:-/tmp}/MeridianAchi-DD/Build/Products/Debug-iphonesimulator/MeridianAchi.app"
+app="$out/DD/Build/Products/Debug-iphonesimulator/MeridianAchi.app"
 bundle=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
 xcrun simctl install "$device" "$app"
 xcrun simctl launch "$device" "$bundle"
 sleep 4
+xcrun simctl io "$device" screenshot "$out/start.png"
 xcrun simctl terminate "$device" "$bundle"
 echo "TEST Simulator launch passed"
-xcodebuild "${args[@]}" -destination "platform=iOS Simulator,id=$device" -parallel-testing-enabled NO test
+xcodebuild "${args[@]}" -destination "platform=iOS Simulator,id=$device" -parallel-testing-enabled NO -resultBundlePath "$out/Tests.xcresult" test | tee "$out/tests.log"
+grep -q "IPhoneBudgetAcceptance.*testBudgetRendering.*passed" "$out/tests.log"
+grep -q "IPhoneBudgetAcceptance.*testLockedSessionClearsPaperRows.*passed" "$out/tests.log"
 xcodebuild -project MeridianAchi.xcodeproj -scheme MeridianAchi -configuration Release -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
