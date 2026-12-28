@@ -21,3 +21,6 @@ jobs:
         run: |
           set -o pipefail
           bash ios/MeridianAchi/Release/check-mac.sh 2>&1 | grep -E 'error:|warning:|BUILD |TEST |Test Case|Test Suite|Executed |Xcode |Kein iPhone|failed|Failed|Error|Simulator|terminated|terminated|exception|denied'
+      - name: Capture sample views
+        if: contains(github.event.head_commit.message, '[sample-views]')
+        run: bash ios/MeridianAchi/Release/sample-views.sh

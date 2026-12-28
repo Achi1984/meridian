@@ -13,7 +13,14 @@ enum Gate {
 struct Trade: Decodable {
     let at: Double
     let net: Double
-    let fee: Double?
+    let fee, funding, slip: Double?
+    let uncertain: Bool?
+}
+
+struct DailyReturn: Decodable, Identifiable {
+    let at, value: Double
+    var id: Double { at }
+    var date: Date { Date(timeIntervalSince1970: at / 1000) }
 }
 
 struct Account: Identifiable, Decodable {
@@ -23,6 +30,8 @@ struct Account: Identifiable, Decodable {
     let net, equity, peak, through: Double?
     let open, closed: Int?
     let trades: [Trade]?
+    let daily: [DailyReturn]?
+    let costPct: Double?
     let initial, started, reportedCost, maxDD, netPct: Double?
     let cohort, version: String?
     var date: Date { Date(timeIntervalSince1970: at / 1000) }
@@ -232,5 +241,86 @@ struct Comparison: Identifiable {
             }
             return Comparison(id: key, rows: sorted)
         }.sorted { $0.id < $1.id }
+    }
+}
+
+enum ReportingPeriod: String, CaseIterable {
+    case day = "Tag", week = "Woche", month = "Monat", all = "Gesamt"
+    func start(for end: Date) -> Date {
+        var calendar = Calendar(identifier: .iso8601)
+        calendar.timeZone = TimeZone(identifier: "Europe/Vienna")!
+        switch self {
+        case .day: return calendar.startOfDay(for: end)
+        case .week: return calendar.dateInterval(of: .weekOfYear, for: end)!.start
+        case .month: return calendar.dateInterval(of: .month, for: end)!.start
+        case .all: return .distantPast
+        }
+    }
+}
+
+struct ClosedPeriod {
+    let start, end: Date
+    let partial: Bool
+    let trades: [Trade]
+    let points: [BalancePoint]
+    var net: Double { trades.reduce(0) { $0 + $1.net } }
+    var percent: Double? {
+        guard let base = points.first?.balance, base > 0 else { return nil }
+        return 100 * net / base
+    }
+    func sum(_ field: KeyPath<Trade, Double?>) -> Double? {
+        let values = trades.compactMap { $0[keyPath: field] }
+        return values.count == trades.count ? values.reduce(0, +) : nil
+    }
+    var drawdown: Double? {
+        guard var peak = points.first?.balance, peak > 0 else { return nil }
+        var dd = 0.0
+        for p in points {
+            peak = max(peak, p.balance)
+            dd = max(dd, 100 * (peak - p.balance) / peak)
+        }
+        return dd
+    }
+    init?(_ account: Account, period: ReportingPeriod) {
+        guard let initial = account.initial, let started = account.started,
+              let through = account.through, let records = account.trades,
+              through >= started, through <= account.at else { return nil }
+        let until = Date(timeIntervalSince1970: through/1000)
+        let requested = period.start(for: until)
+        let since = Date(timeIntervalSince1970: started/1000)
+        let lower = max(since, requested)
+        var balance = initial
+        var rows = [Trade]()
+        var values = [BalancePoint]()
+        for t in records.sorted(by: { $0.at < $1.at }) {
+            guard t.at >= started, t.at <= through else { return nil }
+            let time = Date(timeIntervalSince1970: t.at/1000)
+            if time >= lower {
+                if values.isEmpty { values.append(BalancePoint(id: 0, time: lower, balance: balance)) }
+                rows.append(t)
+                values.append(BalancePoint(id: values.count, time: time, balance: balance + t.net))
+            }
+            balance += t.net
+        }
+        if values.isEmpty { values.append(BalancePoint(id: 0, time: lower, balance: balance)) }
+        if values.last?.time != until { values.append(BalancePoint(id: values.count, time: until, balance: balance)) }
+        start = lower
+        end = until
+        partial = period != .all && since > requested
+        trades = rows
+        points = values
+    }
+}
+
+// Candidate for a future notification provider. No registration or delivery.
+struct WatchNotice {
+    let title = "Meridian Achi"
+    let body = "Neue Warnung im Wächterbericht. Details in der App öffnen."
+    init?(previous: Report?, current: Report, now: Date) {
+        guard let previous, let count = current.alarmCount, count > 0,
+              previous.alarmCount != nil, current.at > previous.at,
+              now < Gate.cutoff, Gate.permits(current.date, now: now),
+              !current.olderThanDay(at: now),
+              !Set(current.alarms).subtracting(previous.alarms).isEmpty else { return nil }
     }
 }
