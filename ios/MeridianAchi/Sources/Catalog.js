@@ -66,7 +66,20 @@ function parse(key,d){
  forward('BTC '+k,delta(r.equityUSDT,1000),r.equityUSDT,'Fundingmodell',null,r.closed)});break
  case 'btc-funding-carry':each(d.accounts,(k,r)=>add('BTC Carry '+k,r.pnl,r.equity));break
  case 'whale-copy-forward':each(d.summary,(k,r)=>{if(r?.equity!=null)forward('Whale '+k,delta(r.equity,d.books.initialCash),r.equity,'',r.open,r.closed)});break
- case 'wld-breakout-forward':each(d.accounts,(k,r)=>forward('WLD '+k,r.total_net,r.equity,'Kerzenmodell',null,r.trades));break
+ case 'wld-breakout-forward':
+  each(d.accounts,(k,r)=>{
+   forward('WLD '+k,r.total_net,r.equity,'Kerzenmodell · inkl. offener Bewertung',null,r.trades)
+   if(!Array.isArray(r.ledger))return
+   const started=epoch(d.start_ms),initial=n(d.rules?.initial_usdt)
+   if(!(initial>0)||started>at||r.ledger.length!==r.trades||!Number.isFinite(r.net))throw Error('WLD Journal')
+   const trades=r.ledger.map(t=>{
+    const exit=epoch(t.exit_bar_ms)
+    if(exit<started||exit>at||!Number.isFinite(t.net))throw Error('WLD Zeit')
+    return {at:exit,net:t.net,fee:n(t.fees),funding:delta(0,t.funding_paid),slip:n(t.slippage)}
+   })
+   if(Math.abs(trades.reduce((sum,t)=>sum+t.net,0)-r.net)>0.01)throw Error('WLD Saldo')
+   Object.assign(rows[rows.length-1],{initial,started,trades,through:at})
+  });break
  case 'meridian-forward':each(d.variants,(k,r)=>add(k+' '+r.label,null,null,'%', 'Einzelmärkte · keine Kontosumme',at,'Forward',null,r.closedTrades));break
  case 'meridian-forward-listing':{
  const r=d.summary
@@ -119,7 +132,7 @@ function decodeReport(key, raw) {
    if(!Array.isArray(b.trades)||b.trades.length!==c.closed||![c.equity,c.balance,c.peak].every(Number.isFinite))throw Error('Konto')
    const trades=b.trades.map(t=>{
     if(epoch(t.exitBar)>through||t.exitBar<d.start||!Number.isFinite(t.net.compound))throw Error('Trade')
-    return {at:t.exitBar,net:t.net.compound,fee:n(t.fees?.compound)}
+    return {at:t.exitBar,net:t.net.compound,fee:n(t.fees?.compound),funding:n(t.funding?.compound),uncertain:!Array.isArray(t.unverifiedFundingHours)||t.unverifiedFundingHours.length>0}
    })
    if(Math.abs(trades.reduce((a,t)=>a+t.net,1000)-c.balance)>.02)throw Error('Saldo')
    const gaps=b.trades.filter(x=>x.unverifiedFundingHours?.length).length
@@ -134,6 +147,16 @@ function decodeReport(key, raw) {
   if(d.mode!=='paper')throw Error('Modus')
   const at=epoch(d.asOf)
   output={at,rows:[{id:'mt',name:'MT Multi-Asset',group:'Forward',net:n(d.returnPct),unit:'%',at,note:'Vorwärtstest'}]}
+  if(Array.isArray(d.curve)&&d.curve.length>1){
+   let previous=0
+   output.rows[0].daily=d.curve.map(([day,factor])=>{
+    const stamp=epoch(day)
+    if(stamp<=previous||stamp>at||new Date(stamp).toISOString().slice(0,10)!==day||!Number.isFinite(factor)||factor<=0)throw Error('MT Verlauf')
+    previous=stamp
+    return {at:stamp,value:100*(factor-1)}
+   })
+   output.rows[0].costPct=n(d.costsPct)
+  }
  }else if(key==='research'){
   const at=epoch(d.research.as_of)
   if(at>epoch(d.as_of))throw Error('Zeit')

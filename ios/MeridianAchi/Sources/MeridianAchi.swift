@@ -272,6 +272,12 @@ struct BotRow: View {
                             Text("Angezeigt wird der gemeldete Wert ohne Korrektur.").font(.footnote)
                         }
                     }
+                    if a.trades != nil {
+                        Section { Performance(account: a) }.listRowInsets(EdgeInsets())
+                    }
+                    if let daily = a.daily, !s.hidden {
+                        Section { DailyChart(series: daily, cost: a.costPct) }
+                    }
                     Section(a.name) {
                         LabeledContent("Gruppe",value:a.group)
                         LabeledContent("Stand Wien",value:dateText(a.date))
@@ -407,29 +413,56 @@ struct Alerts: View {
 struct Performance: View {
     @EnvironmentObject var s: Session
     let account: Account
+    @State private var period = ReportingPeriod.all
     var body: some View {
-        let series = account.balances
-        if let first = series.first, let last = series.last, series.count > 1 {
+        if let result = ClosedPeriod(account, period: period) {
             VStack(alignment: .leading, spacing: 12) {
-                Text("BTC Short · Realisierte Entwicklung").font(.headline)
+                Text(account.name + " · Realisiert").font(.headline)
+                Picker("Zeitraum", selection: $period) {
+                    ForEach(ReportingPeriod.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                }.pickerStyle(.segmented)
                 if s.hidden {
                     Label("Werte ausgeblendet", systemImage: "eye.slash")
+                } else if result.trades.isEmpty {
+                    Text("Keine Abschlüsse in diesem Zeitraum.").foregroundStyle(.secondary)
                 } else {
-                    let change = 100 * (last.balance / first.balance - 1)
-                    Text(number(change, "%", signed: true)).font(.title2.bold()).foregroundStyle(tone(change))
-                    Chart {
-                        RuleMark(y: .value("Start", first.balance)).foregroundStyle(.secondary)
-                        ForEach(series) { point in
-                            LineMark(x: .value("Zeit", point.time), y: .value("USDT", point.balance))
-                                .interpolationMethod(.stepEnd).foregroundStyle(mint)
-                        }
-                    }.chartYScale(domain: .automatic(includesZero: false)).frame(height: 145)
-                    LabeledContent("Gebühren · Abschlüsse", value: number(account.closedFees, "USDT"))
-                    LabeledContent("Max. Drawdown", value: number(account.closedDrawdown, "%"))
+                    Text(number(result.net,"USDT",signed:true) + " · " + number(result.percent,"%",signed:true))
+                        .font(.title3.bold()).foregroundStyle(tone(result.net)).minimumScaleFactor(0.7)
+                    Chart(result.points) { point in
+                        LineMark(x: .value("Zeit", point.time), y: .value("USDT", point.balance))
+                            .interpolationMethod(.stepEnd).foregroundStyle(tone(result.net))
+                    }.chartYScale(domain: .automatic(includesZero: false)).frame(height: 140)
+                    LabeledContent("Gebühren", value: number(result.sum(\.fee), "USDT"))
+                    LabeledContent("Funding", value: number(result.sum(\.funding), "USDT", signed: true))
+                    if account.id.hasPrefix("wld-breakout-forward:") {
+                        LabeledContent("Slippage", value: number(result.sum(\.slip), "USDT"))
+                    }
+                    LabeledContent("Max. Drawdown", value: number(result.drawdown, "%"))
+                    if result.trades.contains(where: { $0.uncertain == true }) {
+                        Text("Funding teilweise ungeprüft").foregroundStyle(.orange).font(.caption)
+                    }
                 }
-                Text("Ab \(dateText(first.time)) bis \(dateText(last.time)) Wien · \(series.count - 1) Abschlüsse. Nur realisierte Salden, ohne offene Positionen und Schwankungen zwischen Abschlüssen.").font(.caption).foregroundStyle(.secondary)
+                Text("\(dateText(result.start)) – \(dateText(result.end)) Wien · \(result.trades.count) Abschlüsse")
+                    .font(.caption).foregroundStyle(.secondary)
+                if result.partial { Text("Teilzeitraum ab Botstart").font(.caption).foregroundStyle(.orange) }
+                Text("Nur abgeschlossene Trades. Funding mit Vorzeichen. Drawdown aus realisierten Salden.").font(.caption).foregroundStyle(.secondary)
             }.panel()
         }
+    }
+}
+
+struct DailyChart: View {
+    let series: [DailyReturn]
+    let cost: Double?
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("MT · Rendite seit Start").font(.headline)
+            Chart(series) { item in
+                LineMark(x: .value("Tag", item.date), y: .value("Prozent", item.value)).foregroundStyle(mint)
+            }.frame(height: 140)
+            LabeledContent("Gemeldete Kosten", value: number(cost, "%"))
+            Text("Tagesstände in % · UTC").font(.caption)
+        }.environment(\.timeZone, TimeZone(secondsFromGMT: 0)!)
     }
 }
 

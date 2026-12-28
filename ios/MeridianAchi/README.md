@@ -34,3 +34,9 @@ Die Rangliste vergleicht nur frische V12-Paperkonten mit gleicher Familie, gleic
 ## Marktbarometer
 
 Home und Märkte lesen v12-market126/barometer.json. Die vier Kriterien stammen aus V12.126. Der Tagesstand bezieht sich auf den letzten abgeschlossenen UTC-Tag. Die Anzeige markiert Berichte ab 30 Stunden seit Abruf oder 48 Stunden seit Kerzenschluss als veraltet. Ein fehlender oder fehlerhafter Bericht erzeugt kein neues Signal. Die App führt keine Orders aus.
+
+## Zeiträume und Benachrichtigungen
+
+BTC Short, BTC Long (Archiv) und WLD zeigen realisierte Kontostände ab Tages-, Wochen- oder Monatsbeginn in Wien bis zum letzten Datenstand oder seit Start. Die Woche beginnt am Montag. WLD nutzt die Zeit der Ausstiegskerze. Gebühren und Funding sind im Nettoergebnis enthalten. Ein positiver Fundingbetrag ist eine Gutschrift. MT nutzt tägliche Indexstände ab Basis 1.
+
+WatchNotice bereitet einen neutralen Meldungstext für neue Wächteralarme vor. APNs, Benutzerfreigabe, Geräteanmeldung und Versand sind noch offen. Keine Schlüssel im Projekt.

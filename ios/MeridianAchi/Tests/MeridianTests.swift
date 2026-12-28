@@ -150,3 +150,42 @@ extension MeridianTests {
         }
     }
 }
+
+extension MeridianTests {
+    func testViennaBoundaryAndFunding() throws {
+        let raw = #"{"id":"Short","name":"BTC","group":"Paper","unit":"USDT","at":1767315600000,"through":1767315600000,"started":1767225600000,"initial":1000,"trades":[{"at":1767308399000,"net":20,"fee":2},{"at":1767308400000,"net":-10,"fee":1,"funding":-0.5}]}"#
+        let account = try JSONDecoder().decode(Account.self, from: Data(raw.utf8))
+        let day = try XCTUnwrap(ClosedPeriod(account, period: .day))
+        XCTAssertEqual(day.points.first?.balance, 1020)
+        XCTAssertEqual(day.net, -10)
+        XCTAssertEqual(day.sum(\.funding), -0.5)
+        for period in [ReportingPeriod.week, .month, .all] {
+            let item = try XCTUnwrap(ClosedPeriod(account, period: period))
+            XCTAssertEqual(item.net, 10)
+            XCTAssertNil(item.sum(\.funding))
+            XCTAssertEqual(item.partial, period != .all)
+        }
+    }
+
+    func testWatchNoticeRequiresNewAlarm() {
+        let now = Date(timeIntervalSince1970: 1767315600)
+        let old = Report(at: 1767315500000, rows: [], messages: [], alarmCount: 0)
+        let alert = Report(at: 1767315600000, rows: [], messages: ["Private"], alarmCount: 1)
+        XCTAssertNil(WatchNotice(previous: nil, current: alert, now: now))
+        XCTAssertNil(WatchNotice(previous: alert, current: alert, now: now))
+        XCTAssertNil(WatchNotice(previous: old, current: alert, now: Gate.cutoff))
+        XCTAssertFalse(WatchNotice(previous: old, current: alert, now: now)?.body.contains("Private") ?? true)
+    }
+
+    func testWLDLedgerAndMTSeries() throws {
+        let raw = #"{"observed_ms":1767315600000,"start_ms":1767225600000,"rules":{"initial_usdt":1000},"accounts":{"baseline":{"trades":1,"net":2,"total_net":3,"equity":1003,"ledger":[{"exit_bar_ms":1767312000000,"net":2,"fees":0.1,"slippage":0.05,"funding_paid":0.2}]}}}"#
+        let report = try Catalog.report("wld-breakout-forward", Data(raw.utf8))
+        let row = try XCTUnwrap(report.rows.first)
+        XCTAssertEqual(row.net, 3)
+        XCTAssertEqual(row.trades?.first?.funding, -0.2)
+        XCTAssertEqual(ClosedPeriod(row, period: .all)?.net, 2)
+        let mt = #"{"asOf":"2026-01-02T03:00:00Z","mode":"paper","curve":[["2026-01-01",1],["2026-01-02",1.01]]}"#
+        let values = try Catalog.report("mt", Data(mt.utf8))
+        XCTAssertEqual(try XCTUnwrap(values.rows.first?.daily?.last?.value), 1, accuracy: 0.0001)
+    }
+}
