@@ -823,6 +823,60 @@ struct WealthChart: View {
     }
 }
 
+private func stamp(_ value: Double?) -> String {
+    guard let value else { return "Stand fehlt" }
+    return dateText(Date(timeIntervalSince1970: value/1000))
+}
+
+private struct BalanceCard: View {
+    let row: Depot.Venue
+    let now: Date
+    let total, rate: Double?
+    let euro, hidden: Bool
+    var body: some View {
+        let color = venueTint(row.name)
+        let amount = row.value(now)
+        VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                Label(row.name, systemImage: venueIcon(row.name))
+                    .font(.title2.bold()).foregroundStyle(color)
+                Spacer()
+                CurrencyChoice()
+            }
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(row.name == "Ledger" ? "Walletwert" : "Kontowert").font(.subheadline).foregroundStyle(.secondary)
+                    Text(depotMoney(amount,rate,euro,hidden))
+                        .font(.system(size: 34, weight: .bold, design: .rounded))
+                        .lineLimit(1).minimumScaleFactor(0.52)
+                }
+                Spacer(minLength: 0)
+                if !hidden, let amount, let total, total > 0 {
+                    let share = min(1,max(0,amount/total))
+                    ZStack {
+                        Circle().stroke(color.opacity(0.14),lineWidth:7)
+                        Circle().trim(from:0,to:CGFloat(share))
+                            .stroke(color,style:StrokeStyle(lineWidth:7,lineCap:.round)).rotationEffect(.degrees(-90))
+                        VStack(spacing:1) {
+                            Text(String(Int((share*100).rounded()))+" %").font(.subheadline.bold())
+                            Text("Depot").font(.caption2).foregroundStyle(.secondary)
+                        }.minimumScaleFactor(0.7).lineLimit(1)
+                    }.frame(width:74,height:74).accessibilityElement(children:.ignore)
+                        .accessibilityLabel("Anteil am Depot "+number(share*100,"%"))
+                }
+            }
+            if amount == nil || rate == nil {
+                Label(amount == nil ? "Bewertung fehlt oder ist veraltet" : "EUR-Kurs fehlt · USD wählen",systemImage:"exclamationmark.triangle")
+                    .font(.subheadline)
+            }
+        }.padding(20)
+            .background(LinearGradient(colors:[color.opacity(0.18),color.opacity(0.025)], startPoint:.topLeading,endPoint:.bottomTrailing))
+            .background(adaptive(UIColor(red:0.075,green:0.125,blue:0.19,alpha:1),.white))
+            .clipShape(RoundedRectangle(cornerRadius:24))
+            .overlay(RoundedRectangle(cornerRadius:24).stroke(color.opacity(0.21)))
+    }
+}
+
 struct VenueDetail: View {
     @EnvironmentObject var s: Session
     @AppStorage("showEUR") var euro = true
@@ -831,40 +885,128 @@ struct VenueDetail: View {
         TimelineView(.periodic(from:.now, by:15)) { tick in
             let now = tick.date
             ScrollView {
-                VStack(alignment:.leading,spacing:16) {
-                    HStack {
-                        CurrencyChoice()
-                        Spacer()
-                        Button { s.hidden.toggle() } label: { Image(systemName:s.hidden ? "eye.slash":"eye").frame(width:44,height:44) }.accessibilityLabel("Sichtschutz")
-                    }
+                VStack(alignment:.leading,spacing:20) {
                     if let depot = s.depot, let row = depot.accounts.first(where: { $0.name == name }) {
                         let rate = depot.rate(now,euro:euro)
-                        Text(depotMoney(row.value(now),rate,euro,s.hidden)).font(.largeTitle.bold())
-                        if let at = row.at {
-                            Text((name == "Ledger" ? "Mengen bestätigt " : "Stand ") + dateText(Date(timeIntervalSince1970:at/1000)) + " Wien").font(.footnote)
-                        }
-                        if row.value(now) == nil { Text("Bewertung fehlt oder ist veraltet").foregroundStyle(.orange) }
+                        BalanceCard(row:row,now:now,total:depot.total(now),rate:rate,euro:euro,hidden:s.hidden)
                         if name == "Pionex" { PionexStatus(risk:depot.currentRisk(now)) }
                         if name == "Ledger" {
-                            Text("Manuelle Bestände").font(.headline)
-                            if let at = depot.pricedAt {
-                                Text("Kursabruf "+dateText(Date(timeIntervalSince1970:at/1000))+" Wien").font(.footnote)
-                            }
-                            ForEach(depot.holdings,id:\.symbol) { item in
-                                HStack {
-                                    VStack(alignment:.leading) {
-                                        Text(item.symbol).bold()
-                                        Text(s.hidden ? "••••" : item.quantity.replacingOccurrences(of:".",with:",")).font(.caption)
-                                    }
-                                    Spacer()
-                                    Text(depotMoney(item.usd,row.value(now) == nil ? nil : rate,euro,s.hidden))
-                                }.panel()
-                            }
+                            WalletBreakdown(items:depot.holdings,total:row.value(now),rate:rate,euro:euro,hidden:s.hidden)
                         }
-                    } else { Text("Quelle nicht verfügbar") }
+                        if name == "OKX", !s.hidden {
+                            VStack(alignment:.leading,spacing:12) {
+                                Text("Bewertung").font(.headline)
+                                LabeledContent("USD",value:depotMoney(row.value(now),1,false,false))
+                                Divider()
+                                LabeledContent("EUR",value:depotMoney(row.value(now),depot.rate(now,euro:true),true,false))
+                            }.monospacedDigit().panel()
+                        }
+                        VStack(alignment:.leading,spacing:12) {
+                            HStack {
+                                Text("Datenstand").font(.headline)
+                                Spacer()
+                                Text("Wien").font(.caption).foregroundStyle(.secondary)
+                            }
+                            LabelledTime(label:name == "Ledger" ? "Manuelle Mengen" : "Kontowert", icon:name == "Ledger" ? "hand.tap" : "wallet.pass",time:row.at)
+                            if name == "Ledger" {
+                                LabelledTime(label:"Kursabruf",icon:"chart.line.uptrend.xyaxis",time:depot.pricedAt)
+                            } else if name == "Pionex" {
+                                LabelledTime(label:"Risikoprüfung",icon:"shield",time:depot.risk?.checked)
+                            }
+                        }.panel()
+                    } else { Label("Quelle nicht verfügbar",systemImage:"wifi.exclamationmark").panel() }
                 }.padding().frame(maxWidth:.infinity,alignment:.leading)
             }.refreshable { await s.refreshDepot(force:true) }.background(navy)
-        }.navigationTitle(name)
+        }.navigationTitle("Kontodetails").navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement:.topBarTrailing) {
+                Button { s.hidden.toggle() } label: { Image(systemName:s.hidden ? "eye.slash":"eye") }
+                    .accessibilityLabel(s.hidden ? "Werte anzeigen" : "Werte verbergen")
+            }
+        }
+    }
+}
+
+private struct LabelledTime: View {
+    let label, icon: String
+    let time: Double?
+    var body: some View {
+        LabeledContent {
+            Text(stamp(time)).monospacedDigit()
+        } label: {
+            Label(label,systemImage:icon)
+        }.font(.subheadline)
+    }
+}
+
+private struct WalletBreakdown: View {
+    let items: [Depot.Holding]
+    let total, rate: Double?
+    let euro, hidden: Bool
+    private func tint(_ symbol:String) -> Color {
+        switch symbol {
+        case "BTC": return venueTint("Pionex")
+        case "ETH": return adaptive(.systemIndigo, .systemIndigo)
+        case "SOL": return adaptive(.systemPurple, .systemPurple)
+        default: return mint
+        }
+    }
+    var body: some View {
+        VStack(alignment:.leading,spacing:12) {
+            Text("Bestände").font(.title3.bold())
+            VStack(alignment:.leading,spacing:16) {
+                if items.isEmpty { Text("Keine Bestände gemeldet") }
+                if hidden { Label("Werte ausgeblendet",systemImage:"eye.slash").font(.footnote) }
+                ForEach(hidden ? items : items.sorted { ($0.usd ?? 0) > ($1.usd ?? 0) },id:\.symbol) { item in
+                    let color = tint(item.symbol)
+                    HStack(spacing:12) {
+                        Text(["BTC":"₿","ETH":"♦","SOL":"≋"][item.symbol] ?? String(item.symbol.prefix(1)))
+                            .font(.title2.bold()).foregroundStyle(color)
+                            .frame(width:42,height:42).background(color.opacity(0.13),in:Circle()).accessibilityHidden(true)
+                        VStack(alignment:.leading,spacing:6) {
+                            HStack {
+                                Text(item.symbol).bold()
+                                Spacer()
+                                Text(depotMoney(item.usd,total == nil ? nil : rate,euro,hidden)).bold().monospacedDigit()
+                            }.lineLimit(1).minimumScaleFactor(0.65)
+                            if !hidden {
+                                HStack {
+                                    Text(item.quantity.replacingOccurrences(of:".",with:",")+" "+item.symbol)
+                                    Spacer()
+                                    if let total, total > 0, let value = item.usd {
+                                        Text(number(value/total*100,"%")).monospacedDigit()
+                                    }
+                                }.font(.caption).foregroundStyle(.secondary)
+                                if let total, total > 0, let value = item.usd {
+                                    ProgressView(value:min(1,max(0,value/total))).tint(color).accessibilityHidden(true)
+                                }
+                            }
+                        }
+                    }
+                }
+            }.frame(maxWidth:.infinity,alignment:.leading).panel()
+        }
+    }
+}
+
+private struct DistanceScale: View {
+    let distance: Double
+    var body: some View {
+        VStack(spacing:8) {
+            GeometryReader { geo in
+                let w = geo.size.width
+                HStack(spacing:2) {
+                    Capsule().fill(coral.opacity(0.78))
+                    Capsule().fill(Color.secondary.opacity(0.24))
+                }.frame(height:8).offset(y:6)
+                Rectangle().fill(Color.primary).frame(width:2,height:20).position(x:w/2,y:10)
+                Circle().fill(coral).frame(width:16,height:16)
+                    .overlay(Circle().stroke(Color.primary, lineWidth:2))
+                    .position(x:w*CGFloat(min(1,max(0,distance/20))),y:10)
+            }.frame(height:20)
+            HStack { Text("0 %"); Spacer(); Text("20 %") }
+                .overlay(Text("Schwelle 10 %").bold()).font(.caption).foregroundStyle(.secondary)
+        }.accessibilityElement(children:.ignore).accessibilityLabel("Warnschwelle 10 Prozent")
     }
 }
 
@@ -873,17 +1015,42 @@ struct PionexStatus: View {
     let risk: Depot.Risk?
     var body: some View {
         VStack(alignment:.leading,spacing:12) {
-            Text("Liquidationsabstand").font(.headline)
+            Text("Liquidationsabstand").font(.title3.bold())
             if let risk {
-                Text("Prüfung "+dateText(Date(timeIntervalSince1970:risk.checked/1000))+" Wien")
-                if !risk.full { Label("Überwachung unvollständig",systemImage:"exclamationmark.triangle").foregroundStyle(.orange) }
-                if let count = risk.count { LabeledContent("Geprüft",value:String(count)) }
-                if risk.full && risk.alerts.isEmpty { Text("Kein gemeldeter Abstand unter 10 %") }
-                ForEach(Array(risk.alerts.enumerated()),id:\.offset) { _, alert in
-                    LabeledContent(s.hidden ? "Warnung" : alert.symbol+" · "+alert.side,
-                                   value:s.hidden ? "••••":number(alert.distance,"%")).foregroundStyle(coral)
+                if !risk.alerts.isEmpty {
+                    if s.hidden { Label("Warnung unter 10 %",systemImage:"exclamationmark.triangle.fill").foregroundStyle(coral).panel() }
+                    else {
+                        ForEach(Array(risk.alerts.sorted { $0.distance < $1.distance }.enumerated()),id:\.offset) { _, alert in
+                            VStack(alignment:.leading,spacing:14) {
+                                HStack {
+                                    Text(alert.symbol).font(.headline)
+                                    Text(alert.side).font(.caption.bold()).padding(.horizontal,9).padding(.vertical,4)
+                                        .background(Color.secondary.opacity(0.12),in:Capsule())
+                                    Spacer()
+                                    Image(systemName:"exclamationmark.triangle.fill").foregroundStyle(coral)
+                                }
+                                Text(number(alert.distance,"%")).font(.system(size:32,weight:.bold,design:.rounded)).foregroundStyle(coral)
+                                DistanceScale(distance:alert.distance)
+                            }.panel()
+                        }
+                    }
                 }
-            } else { Text("Keine aktuelle Prüfung verfügbar") }
-        }.panel()
+                VStack(alignment:.leading,spacing:8) {
+                    if !risk.full {
+                        Label("Prüfung unvollständig",systemImage:"exclamationmark.triangle.fill")
+                            .foregroundStyle(venueTint("Pionex")).font(.headline)
+                        Text("Die Daten decken möglicherweise nicht alle Positionen ab.").font(.subheadline).foregroundStyle(.secondary)
+                    } else if risk.alerts.isEmpty {
+                        Label("Kein Abstand unter 10 % gemeldet",systemImage:"checkmark.circle.fill").foregroundStyle(mint)
+                    } else { Text("Prüfung vollständig").bold() }
+                    if !s.hidden, let count = risk.count {
+                        Divider()
+                        LabeledContent("Geprüft",value:String(count)).font(.subheadline)
+                    }
+                }.frame(maxWidth:.infinity,alignment:.leading).panel()
+            } else {
+                Label("Keine aktuelle Prüfung verfügbar",systemImage:"clock.badge.exclamationmark").panel()
+            }
+        }
     }
 }
