@@ -2,7 +2,7 @@
   "version": "V12.150",
   "cutoff": 1797883200000,
   "launch": 1797886800000,
-  "end": 1798419600000,
+  "end": 1798423200000,
   "universe": [
     "BTC",
     "ETH",
@@ -11901,15 +11901,15 @@
         "position": null
       },
       "ICP/0.5": {
-        "net": -66.58073471144293,
-        "stress": -74.76537711920594,
-        "fees": 8.184642407763004,
+        "net": -69.90714897174414,
+        "stress": -78.08946125844018,
+        "fees": 8.182312286696048,
         "funding": 0.11036346936499494,
         "closed": 5,
         "open": 1,
         "dd": 7.841325971767854,
         "realized": -59.29683782533778,
-        "signals": 6,
+        "signals": 7,
         "entries": 6,
         "wins": 1,
         "last_threshold_pct": 0.5,
@@ -12118,7 +12118,7 @@
         "signals": 3,
         "entries": 3,
         "wins": 0,
-        "last_threshold_pct": 1.408596122854295,
+        "last_threshold_pct": 1.4270613528843485,
         "recent": [
           {
             "at": 1797908400000,
@@ -12455,7 +12455,7 @@
         "signals": 9,
         "entries": 6,
         "wins": 3,
-        "last_threshold_pct": 1.9971797163343428,
+        "last_threshold_pct": 2.0,
         "recent": [
           {
             "at": 1798049700000,
@@ -12720,7 +12720,7 @@
         "signals": 5,
         "entries": 3,
         "wins": 1,
-        "last_threshold_pct": 1.1159230387485646,
+        "last_threshold_pct": 1.1574606179164575,
         "recent": [
           {
             "at": 1797978600000,
@@ -13009,7 +13009,7 @@
         "signals": 4,
         "entries": 4,
         "wins": 0,
-        "last_threshold_pct": 0.9220365208446243,
+        "last_threshold_pct": 0.9447817704385815,
         "recent": [
           {
             "at": 1797908400000,
@@ -13795,8 +13795,8 @@
     "short_slippage": 0.0,
     "total_costs": 7.750152425461804
   },
-  "observed": 1798420567768,
-  "archive_sha256": "7460434c6d815d87250f98ca6ae4d2200966890078271e10df23af8010bb0365",
+  "observed": 1798424430956,
+  "archive_sha256": "cf054c62709253279ff1853a63b0ea67d41c7f89a475038175c4e1911c7a8ae4",
   "selection_id": "d89284b594999ed86e6060953c76231fd9fe61e19fb0d07929db8a9dfd1ef73a",
   "repair": {
     "status": "reconciled",
@@ -13998,8 +13998,8 @@
       "Short": [],
       "Long": []
     },
-    "source_blob_sha": "7da2168247a7a40c30ecd7911a195fce0f3842ac",
-    "asof": 1798420140843,
+    "source_blob_sha": "91eaf916476f11fc1841ed7bf03568a8709a2943",
+    "asof": 1798423747251,
     "retry_queue": []
   }
 }
