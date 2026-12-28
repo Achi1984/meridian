@@ -1,6 +1,6 @@
 # Meridian · Strategievergleich
 
-**Daten bis 28.12.2026 11:00 UTC** · Nur Paper · USDT · Stundenabschluss exklusiv
+**Daten bis 28.12.2026 12:00 UTC** · Nur Paper · USDT · Stundenabschluss exklusiv
 
 ## V12.150 · Eigenständiges Kombi-Portfolio
 
@@ -8,7 +8,7 @@ Start 21.12.2026 21:00 UTC · 1.000 USDT · 50 % Reversal, 50 % Short. Freie Ant
 
 | Kontowert | Netto | Stress netto | Freier Anteil |
 |---:|---:|---:|---:|
-| +1064,93 | +64,93 | +56,48 | 50% |
+| +1067,99 | +67,99 | +59,54 | 50% |
 
 | Richtung | Bester Kandidat | 21 Tage Stress | 9 Tage netto | 9 Tage Stress | Aufnahme |
 |---|---|---:|---:|---:|---|
@@ -36,11 +36,11 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 
 | Markt / Regel | Zu | Offen | Netto | Stress | Kosten | Funding | Max. DD % |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| ALGO/0.5 | 11 | 1 | +129,86 | +112,96 | 16.90 | +0,12 | 8.11 |
-| ALGO/1 | 11 | 1 | +123,10 | +106,21 | 16.90 | +0,02 | 8.68 |
-| ALGO/1.5 | 8 | 1 | +79,08 | +66,41 | 12.66 | +0,09 | 7.54 |
-| ALGO/2 | 4 | 1 | +48,16 | +41,12 | 7.04 | -0,01 | 2.63 |
-| ALGO/adaptive | 7 | 1 | +44,04 | +32,80 | 11.24 | +0,03 | 5.96 |
+| ALGO/0.5 | 11 | 1 | +135,99 | +119,08 | 16.91 | +0,12 | 8.11 |
+| ALGO/1 | 11 | 1 | +129,23 | +112,33 | 16.90 | +0,02 | 8.68 |
+| ALGO/1.5 | 8 | 1 | +85,21 | +72,54 | 12.67 | +0,09 | 7.54 |
+| ALGO/2 | 4 | 1 | +54,29 | +47,24 | 7.04 | -0,01 | 2.63 |
+| ALGO/adaptive | 7 | 1 | +50,17 | +38,93 | 11.24 | +0,03 | 5.96 |
 | LTC/2 | 1 | 0 | -7,08 | -8,48 | 1.40 | +0,00 | 1.02 |
 | ETC/2 | 1 | 0 | -38,37 | -39,75 | 1.37 | -0,10 | 3.86 |
 | ENA/0.5 | 8 | 0 | -39,27 | -50,01 | 10.73 | -0,07 | 8.27 |
@@ -66,11 +66,11 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 
 | Schwelle | Märkte | Zu gesamt | Ø Netto | Ø Stress |
 |---|---:|---:|---:|---:|
-| 0.5 | 5 | 37 | -30,28 | -40,62 |
-| 1 | 5 | 31 | -29,83 | -38,58 |
-| 1.5 | 5 | 21 | -30,46 | -36,49 |
-| 2 | 5 | 10 | -19,10 | -22,13 |
-| adaptive | 5 | 23 | -47,74 | -54,26 |
+| 0.5 | 5 | 37 | -29,05 | -39,40 |
+| 1 | 5 | 31 | -28,60 | -37,35 |
+| 1.5 | 5 | 21 | -29,23 | -35,26 |
+| 2 | 5 | 10 | -17,87 | -20,90 |
+| adaptive | 5 | 23 | -46,52 | -53,04 |
 
 ### V12.148 · Short
 
@@ -90,8 +90,8 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 | ALGO/fixed | 3 | 0 | -12,84 | -14,25 | 1.41 | +0,02 | 1.48 |
 | ETC/compound | 4 | 0 | -17,33 | -20,90 | 3.58 | +0,02 | 1.73 |
 | ETC/fixed | 4 | 0 | -17,44 | -21,04 | 3.60 | +0,02 | 1.74 |
-| LTC/compound | 4 | 0 | -18,60 | -21,43 | 2.83 | +0,11 | 1.88 |
-| LTC/fixed | 4 | 0 | -18,73 | -21,59 | 2.85 | +0,12 | 1.89 |
+| LTC/compound | 5 | 0 | -23,51 | -26,87 | 3.36 | +0,11 | 2.37 |
+| LTC/fixed | 5 | 0 | -23,73 | -27,13 | 3.40 | +0,12 | 2.39 |
 
 ## Historischer Vergleich über 30 Tage
 
