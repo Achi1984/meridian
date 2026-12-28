@@ -636,7 +636,7 @@ struct CurrencyChoice: View {
 
 private func venueTint(_ name: String) -> Color {
     switch name {
-    case "Pionex": return .orange
+    case "Pionex": return adaptive(.systemOrange, UIColor(red:0.66,green:0.31,blue:0.02,alpha:1))
     case "Ledger": return mint
     default: return .indigo
     }
@@ -665,7 +665,7 @@ struct RiskBanner: View {
                         Image(systemName: "exclamationmark.triangle.fill")
                         VStack(alignment: .leading, spacing: 4) {
                             Text(count > 0 ? "Pionex · Abstand unter 10 %" : "Pionex · Prüfung unvollständig").bold()
-                            Text(count > 0 ? "\(count) Warnungen · Details ansehen" : "Liquidationsdaten prüfen").font(.caption)
+                            Text(count > 0 ? (count == 1 ? "1 Warnung" : "\(count) Warnungen") + (risk?.full == true ? " · Details ansehen" : " · Prüfung unvollständig") : "Liquidationsdaten prüfen").font(.caption)
                         }
                         Spacer()
                         Image(systemName:"chevron.right")
@@ -791,10 +791,16 @@ struct WealthChart: View {
                 let delta = last.value-first.value
                 let color = tone(delta)
                 Text(number(delta*rate,euro ? "€" : "$",signed:true) + " · Archiv").font(.subheadline.bold()).foregroundStyle(color)
+                let floorValue = (points.map(\.value).min() ?? 0) * rate
                 Chart(points) { point in
+                    AreaMark(x:.value("Zeit",point.date),yStart:.value("Minimum",floorValue),yEnd:.value("Wert",point.value*rate))
+                        .foregroundStyle(LinearGradient(colors:[color.opacity(0.24),color.opacity(0.01)],startPoint:.top,endPoint:.bottom))
                     LineMark(x:.value("Zeit",point.date),y:.value("Wert",point.value*rate))
                         .foregroundStyle(color).lineStyle(StrokeStyle(lineWidth:2.5))
-                }.chartYScale(domain:.automatic(includesZero:false)).frame(height:130)
+                }.chartYScale(domain:.automatic(includesZero:false))
+                        .environment(\.locale, Locale(identifier:"de_AT"))
+                        .environment(\.timeZone, vienna)
+                        .frame(height:130)
                 Text(dateText(first.date)+" – "+dateText(last.date)+" Wien"+(euro ? " · heutiger Wechselkurs" : "")).font(.caption).foregroundStyle(.secondary)
             } else { Text("Zu wenige gespeicherte Bewertungen").font(.footnote).foregroundStyle(.secondary) }
             Picker("Verlauf",selection:$hours) {
@@ -836,7 +842,7 @@ struct VenueDetail: View {
                                 HStack {
                                     VStack(alignment:.leading) {
                                         Text(item.symbol).bold()
-                                        Text(s.hidden ? "••••" : item.quantity).font(.caption)
+                                        Text(s.hidden ? "••••" : item.quantity.replacingOccurrences(of:".",with:",")).font(.caption)
                                     }
                                     Spacer()
                                     Text(depotMoney(item.usd,row.value(now) == nil ? nil : rate,euro,s.hidden))

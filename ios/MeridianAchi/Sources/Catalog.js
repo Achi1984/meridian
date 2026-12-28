@@ -271,6 +271,7 @@ function depotProjection(dashboard, history, tickers, dollar, euro, stamp) {
  }
  const dashboardBody=parseOrEmpty(dashboard)
  const data=dashboardBody?.private===true?dashboardBody.data:null
+ if(!data||typeof data!=='object'||Array.isArray(data))throw Error('Privater Lesezugang fehlt')
  const p=data?.portfolio
  const readAt=time(Number(stamp))
  const quote=raw=>{
