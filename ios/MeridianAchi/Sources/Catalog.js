@@ -253,7 +253,9 @@ function buildDepotReadModel(snapshot,{now=Date.now()}={}){
   last=point.timestamp
   const projected=buildDepotReadModel({...raw,rawPointCount:1,excludedIncompletePoints:0,points:[point]},{now:last})
   if(projected.status==='FRESH_SNAPSHOT'){
-   rows.push({at:last,value:projected.totalUsd})
+   const flow=point.cumulativeCashflowUsd,adjusted=point.cashflowAdjustedTotalUsd
+   const verified=Number.isFinite(flow)&&Number.isFinite(adjusted)&&Math.abs(point.totalUsd-flow-adjusted)<=0.011
+   rows.push({at:last,value:projected.totalUsd,...(verified?{flow}:{})})
    trading.push({at:last,value:projected.tradingUsd})
   }
  }
@@ -261,7 +263,7 @@ function buildDepotReadModel(snapshot,{now=Date.now()}={}){
 }
 
 // M2-D: only derived, typed display values leave the local JS context.
-function depotProjection(dashboard, history, tickers, dollar, euro, stamp) {
+function depotProjection(dashboard, history, tickers, dollar, euro, stamp, month) {
  const now=Date.now()
  if(now>=Date.UTC(2027,0))throw Error('Zeitgrenze')
  function parseOrEmpty(raw){try{return JSON.parse(raw)}catch{return null}}
@@ -335,8 +337,15 @@ function depotProjection(dashboard, history, tickers, dollar, euro, stamp) {
     m.alerts.length===alerts.length&&!m.unresolvedAlerts?.length&&m.status===(alerts.length?'ALERT':'OK')
   result.risk={checked,count,full,alerts:alerts.map(x=>({symbol:x.symbol.slice(0,40),distance:x.distancePct,side:x.side,kind:x.kind,mark:x.markPrice,boundary:x.liquidationPrice}))}
  }
- const trading=[]
- result.history=validatedHistory(parseOrEmpty(history),now,trading)
- result.pionexHistory=result.history.length===trading.length?trading:[]
+ const merged=new Map()
+ for(const source of [month,history]){
+  const trading=[]
+  const rows=validatedHistory(parseOrEmpty(source),now,trading)
+  if(rows.length!==trading.length)continue
+  rows.forEach((row,i)=>merged.set(row.at,[row,trading[i]]))
+ }
+ const pairs=[...merged.values()].sort((a,b)=>a[0].at-b[0].at)
+ result.history=pairs.map(pair=>pair[0])
+ result.pionexHistory=pairs.map(pair=>pair[1])
  return JSON.stringify(result)
 }

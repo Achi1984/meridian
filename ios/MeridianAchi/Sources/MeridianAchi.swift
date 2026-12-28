@@ -220,7 +220,7 @@ struct Home: View {
 struct Market: View {
     @EnvironmentObject var s: Session
     @State private var coin = "BTC"
-    var sessionOnly = false
+    var portfolio = false
     @State private var selection: Date?
     @State private var hours = 24
     var body: some View {
@@ -659,14 +659,14 @@ struct RiskBanner: View {
         if let depot = s.depot {
             let risk = depot.currentRisk(now)
             let count = risk?.alerts.count ?? 0
-            if count > 0 || risk?.full != true {
+            if RiskLight(risk) != .green {
                 NavigationLink {
                     VenueDetail(name: "Pionex")
                 } label: {
                     HStack {
                         Image(systemName: "exclamationmark.triangle.fill")
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(count > 0 ? "Pionex · Abstand unter 10 %" : "Pionex · Prüfung unvollständig").bold()
+                            Text(count > 0 ? "Pionex · Abstand unter 10 %" : "Pionex · Prüfung offen").bold()
                             Text(count > 0 ? (count == 1 ? "1 Warnung" : "\(count) Warnungen") + (risk?.full == true ? " · Details ansehen" : " · Prüfung unvollständig") : "Liquidationsdaten prüfen").font(.caption)
                         }
                         Spacer()
@@ -681,6 +681,7 @@ struct RiskBanner: View {
 struct WealthView: View {
     @EnvironmentObject var s: Session
     @AppStorage("showEUR") var euro = true
+    @State private var confirmClear = false
     let allocation: Bool
     var body: some View {
         TimelineView(.periodic(from:.now, by:15)) { context in
@@ -692,12 +693,17 @@ struct WealthView: View {
                     let total = depot.total(now)
                     if allocation {
                         AllocationView(depot:depot, now:now)
+                        if RiskLight(depot.currentRisk(now)) == .green {
+                            NavigationLink { VenueDetail(name:"Pionex") } label: {
+                                Label("Pionex · Kein Alarm gemeldet",systemImage:"checkmark.circle.fill").foregroundStyle(mint)
+                            }
+                        }
                     } else {
                         VStack(alignment:.leading, spacing:6) {
                             Text("Gesamtvermögen").foregroundStyle(.secondary)
                             Text(depotMoney(total,rate,euro,s.hidden))
                                 .font(.system(size:40,weight:.bold,design:.rounded)).minimumScaleFactor(0.6).lineLimit(1)
-                            if !s.hidden, let rate { WealthChart(history:depot.history, now:now, rate:rate, euro:euro) }
+                            if !s.hidden, let rate { WealthChart(history:depot.history, now:now, rate:rate, euro:euro, portfolio:true) }
                         }
                     }
                     if total == nil { Text("Gesamtwert offen · Mindestens eine Quelle fehlt oder ist veraltet.").font(.footnote).foregroundStyle(.secondary) }
@@ -712,7 +718,12 @@ struct WealthView: View {
                         }
                     }.panel()
                     if allocation {
+                        if s.storageIssue { Label("Lokaler Verlauf nicht verfügbar",systemImage:"exclamationmark.triangle") }
                         Text("Ledger basiert auf manuell erfassten Mengen. Paperkonten findest du unter Bots.").font(.footnote).foregroundStyle(.secondary)
+                        Button("Lokale Verläufe löschen",role:.destructive) { confirmClear = true }
+                            .confirmationDialog("Alle lokalen Kontoverläufe dieses Zugangs löschen?",isPresented:$confirmClear,titleVisibility:.visible) {
+                                Button("Verläufe löschen",role:.destructive) { s.clearLocalHistory() }
+                            } message: { Text("Das Serverarchiv bleibt erhalten. Neue Messungen werden wieder gespeichert.") }
                     }
                 } else if s.depotFailed {
                     Label("Depot nicht verfügbar · Zum Aktualisieren nach unten ziehen",systemImage:"wifi.exclamationmark").panel()
@@ -785,11 +796,11 @@ struct WealthChart: View {
     let now: Date
     let rate: Double
     let euro: Bool
-    var sessionOnly = false
+    var portfolio = false
     @State private var selection: Date?
     @State private var hours = 24
     var body: some View {
-        let points = history.filter { Gate.permits($0.date,now:now) && (sessionOnly || now.timeIntervalSince($0.date) <= Double(hours*3600)) }
+        let points = history.filter { Gate.permits($0.date,now:now) && now.timeIntervalSince($0.date) <= Double(hours*3600) }
         let selected = VenueSeries.nearest(selection,in:points)
         VStack(alignment:.leading, spacing:8) {
             if let first = points.first, let last = points.last, points.count > 1 {
@@ -802,7 +813,7 @@ struct WealthChart: View {
                         Text(dateText(selected.date)).foregroundStyle(.secondary)
                     }.monospacedDigit().font(.subheadline)
                 } else {
-                    Text(number(delta*rate,euro ? "€" : "$",signed:true) + (sessionOnly ? " · Sitzung" : " · Archiv")).font(.subheadline.bold()).foregroundStyle(color)
+                    Text(number(delta*rate,euro ? "€" : "$",signed:true) + " · Wertänderung").font(.subheadline.bold()).foregroundStyle(color)
                 }
                 let floorValue = (points.map(\.value).min() ?? 0) * rate
                 Chart {
@@ -834,16 +845,19 @@ struct WealthChart: View {
                         .environment(\.timeZone, vienna)
                         .frame(height:130)
                 Text(dateText(first.date)+" – "+dateText(last.date)+" Wien"+(euro ? " · heutiger Wechselkurs" : "")).font(.caption).foregroundStyle(.secondary)
-                Text("Zum Ablesen über die Kurve streichen. Ein- und Auszahlungen verändern den Verlauf.").font(.caption).foregroundStyle(.secondary)
+                if last.date.timeIntervalSince(first.date) < Double(hours)*3600*0.98 || now.timeIntervalSince(last.date) > 1800 {
+                    Label("Teilzeitraum · nur vorhandene Messwerte",systemImage:"clock").font(.caption).foregroundStyle(.secondary)
+                }
+                if portfolio { FlowSummary(points:points,rate:rate,euro:euro) }
+                else { Text("Inklusive möglicher Ein- und Auszahlungen.").font(.caption).foregroundStyle(.secondary) }
             } else {
-                Text(sessionOnly ? "Ab zwei unterschiedlichen Zeitpunkten erscheint hier der Verlauf dieser Sitzung." : "Zu wenige gespeicherte Bewertungen").font(.footnote).foregroundStyle(.secondary)
+                Text("Der Verlauf erscheint ab zwei Messpunkten im gewählten Zeitraum.").font(.footnote).foregroundStyle(.secondary)
             }
-            if !sessionOnly {
             Picker("Verlauf",selection:$hours) {
                 Text("24 Stunden").tag(24)
                 Text("7 Tage").tag(168)
+                Text("30 Tage").tag(720)
             }.pickerStyle(.segmented).onChange(of:hours) { _,_ in selection = nil }
-            }
         }
     }
 }
@@ -916,12 +930,11 @@ struct VenueDetail: View {
                         BalanceCard(row:row,now:now,total:depot.total(now),rate:rate,euro:euro,hidden:s.hidden)
                         if name == "Pionex" { PionexStatus(risk:depot.currentRisk(now)) }
                         if !s.hidden, let rate {
-                            let archive = name == "Pionex" && depot.pionexHistory.count >= 2
+                            let points = s.series.combined(name,archive:name == "Pionex" ? depot.pionexHistory : [])
                             VStack(alignment:.leading,spacing:9) {
-                                Text(archive ? "Wertentwicklung" : "Sitzungsverlauf").font(.headline)
-                                WealthChart(history:archive ? depot.pionexHistory : s.series.points(name),now:now,rate:rate,euro:euro,sessionOnly:!archive)
-                                    .id(archive)
-                                if !archive { Text("Nur bis zum Sperren gespeichert.").font(.caption).foregroundStyle(.secondary) }
+                                Text("Wertentwicklung").font(.headline)
+                                WealthChart(history:points,now:now,rate:rate,euro:euro)
+                                if s.storageIssue { Text("Lokales Speichern nicht verfügbar").font(.caption).foregroundStyle(.secondary) }
                             }.panel()
                         }
                         if name == "Ledger" {
@@ -1049,7 +1062,13 @@ struct PionexStatus: View {
     let risk: Depot.Risk?
     var body: some View {
         VStack(alignment:.leading,spacing:12) {
-            Text("Liquidationsabstand").font(.title3.bold())
+            let light = RiskLight(risk)
+            HStack {
+                Text("Pionex-Risiko").font(.headline)
+                Spacer()
+                Label(light.title,systemImage:light == .green ? "checkmark.circle.fill" : light == .red ? "exclamationmark.octagon.fill" : "exclamationmark.triangle.fill")
+                    .foregroundStyle(light == .red ? coral : light == .green ? mint : venueTint("Pionex")).font(.subheadline.bold())
+            }
             if let risk {
                 if !risk.alerts.isEmpty {
                     if s.hidden { Label("Warnung unter 10 %",systemImage:"exclamationmark.triangle.fill").foregroundStyle(coral).panel() }
@@ -1064,7 +1083,7 @@ struct PionexStatus: View {
                                     Image(systemName:"exclamationmark.triangle.fill").foregroundStyle(coral)
                                 }
                                 Text(alert.distance <= 0 ? "Grenze erreicht" : alert.distance > 9.99 ? "< 10 %" : alert.distance < 0.01 ? "< 0,01 %" : number(alert.distance,"%")).font(.system(size:32,weight:.bold,design:.rounded)).foregroundStyle(coral)
-                                DistanceScale(distance:alert.distance)
+                                DistanceScale(distance:alert.distance).accessibilityLabel("Liquidationsabstand mit Warnschwelle 10 Prozent")
                                 Divider()
                                 RiskPrices(alert:alert)
                             }.panel()
@@ -1072,7 +1091,7 @@ struct PionexStatus: View {
                     }
                 }
                 VStack(alignment:.leading,spacing:8) {
-                    if !risk.full {
+                    if !risk.full || (risk.count ?? 0) == 0 {
                         Label("Prüfung unvollständig",systemImage:"exclamationmark.triangle.fill")
                             .foregroundStyle(venueTint("Pionex")).font(.headline)
                         Text("Die Daten decken möglicherweise nicht alle Positionen ab.").font(.subheadline).foregroundStyle(.secondary)
@@ -1108,5 +1127,26 @@ private struct RiskPrices: View {
         } label: {
             Text(alert.kind == "bot" ? "Botdetails" : "Positionsdetails").bold()
         }.font(.subheadline)
+    }
+}
+
+
+private struct FlowSummary: View {
+    let points:[DailyReturn]
+    let rate:Double
+    let euro:Bool
+    var body: some View {
+        VStack(alignment:.leading,spacing:6) {
+            if let result = FlowResult(points) {
+                LabeledContent("Nettoeinzahlungen",value:number(result.net*rate,euro ? "€":"$",signed:true))
+                LabeledContent("Ergebnis ohne Transfers",value:number(result.change*rate,euro ? "€":"$",signed:true)).bold()
+                if let percent = result.percent {
+                    LabeledContent("Rendite (geschätzt)",value:number(percent,"%",signed:true))
+                }
+                Text("Modified Dietz · Geldflüsse zum ersten erfassten Zeitpunkt.").foregroundStyle(.secondary)
+            } else {
+                Text("Geldflüsse unvollständig · Wertänderung inklusive Transfers.").foregroundStyle(.secondary)
+            }
+        }.monospacedDigit().font(.caption)
     }
 }
