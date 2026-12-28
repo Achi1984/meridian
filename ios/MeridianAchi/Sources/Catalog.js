@@ -42,6 +42,16 @@ function parse(key,d){
  const name=r.name||r.branch.replace(/^v12-|^mr-paper-/,'').replaceAll('-',' ').toUpperCase()
  const ok=r.observed_ms!=null
  add(name,ok?r.total_net_usdt:null,ok?r.equity_usdt:null,'USDT',[r.version,ok?r.health:'Stand fehlt',...(r.warnings||[])].filter(Boolean).join(' · '),r.observed_ms??at,r.role==='legacy'?'Vergleich':r.role==='forward'?'Forward':'V12',r.open,r.closed)
+ if(r.role==='paper'&&ok&&d.accounts.includes(r)){
+  const row=rows[rows.length-1], base=n(r.initial_usdt)
+  const start=r.start_ms==null?null:epoch(r.start_ms)
+  const reconciled=base>0&&row.net!==null&&row.equity!==null&&Math.abs(row.equity-base-row.net)<0.01
+  Object.assign(row,{initial:base,started:start,version:r.version,reportedCost:n(r.reported_cost_usdt),maxDD:n(r.max_drawdown_pct)})
+  if(reconciled&&start!==null&&start<row.at&&r.health==='fresh'&&Number.isInteger(r.closed)&&r.closed>0&&typeof r.family==='string'&&r.family.trim()){
+   row.cohort=JSON.stringify([r.family,base,start,row.at])
+   row.netPct=100*row.net/base
+  }
+ }
  }
  const p=d.portfolio
  if(p)add(p.version,p.net,p.equity,'USDT','Eigenständiges virtuelles Portfolio',p.last,'Portfolio')
@@ -95,11 +105,11 @@ function decodeReport(key, raw) {
    if(!Array.isArray(b.trades)||b.trades.length!==c.closed||![c.equity,c.balance,c.peak].every(Number.isFinite))throw Error('Konto')
    const trades=b.trades.map(t=>{
     if(epoch(t.exitBar)>through||t.exitBar<d.start||!Number.isFinite(t.net.compound))throw Error('Trade')
-    return {at:t.exitBar,net:t.net.compound}
+    return {at:t.exitBar,net:t.net.compound,fee:n(t.fees?.compound)}
    })
    if(Math.abs(trades.reduce((a,t)=>a+t.net,1000)-c.balance)>.02)throw Error('Saldo')
    const gaps=b.trades.filter(x=>x.unverifiedFundingHours?.length).length
-   return {id:side,name:'BTC '+side,net:c.balance-1000,equity:c.equity,unit:'USDT',at,group:side==='Long'?'Archiv':'Paper',note:[b.decision?.reason,gaps?('Funding teilweise ungeprüft · '+gaps+' Trades'):''].filter(Boolean).join(' · '),closed:c.closed,open:b.position===null?0:b.position?1:null,peak:c.peak,through,trades}
+   return {id:side,initial:1000,started:d.start,name:'BTC '+side,net:c.balance-1000,equity:c.equity,unit:'USDT',at,group:side==='Long'?'Archiv':'Paper',note:[b.decision?.reason,gaps?('Funding teilweise ungeprüft · '+gaps+' Trades'):''].filter(Boolean).join(' · '),closed:c.closed,open:b.position===null?0:b.position?1:null,peak:c.peak,through,trades}
   })
   output={at,rows}
  }else if(key==='cubrik'){
