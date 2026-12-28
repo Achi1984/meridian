@@ -1,3 +1,4 @@
+import CryptoKit
 import XCTest
 @testable import MeridianAchi
 
@@ -267,5 +268,67 @@ extension MeridianTests {
         let bad = history.replacingOccurrences(of:"PIONEX_EQUITY",with:"UNVERIFIED")
         let missing: Depot = try Catalog.call("depotProjection",[raw,bad,"","","",String(t)])
         XCTAssertTrue(missing.pionexHistory.isEmpty)
+    }
+}
+
+extension MeridianTests {
+    func testReadAndVerifyAreDistinct() {
+        XCTAssertEqual(Reader.accept(verification:false),"application/json")
+        XCTAssertEqual(Reader.accept(verification:true),"application/vnd.meridian.access+json")
+        XCTAssertTrue(Reader.monthURL.hasSuffix("?range=1m"))
+    }
+    func testDietzWithDepositAndWithdrawal() throws {
+        let start = DailyReturn(at:1,value:100,flow:10)
+        let middle = DailyReturn(at:2,value:150,flow:60)
+        let end = DailyReturn(at:3,value:140,flow:40)
+        let result = try XCTUnwrap(FlowResult([start,middle,end]))
+        XCTAssertEqual(result.net,30)
+        XCTAssertEqual(result.change,10)
+        XCTAssertEqual(result.percent,8)
+        XCTAssertNil(FlowResult([start,DailyReturn(at:2,value:150),end]))
+        XCTAssertNil(FlowResult([end,start]))
+        XCTAssertNil(FlowResult([DailyReturn(at:1,value:0,flow:0),end])?.percent)
+    }
+    func testRiskLightRequiresCoverage() {
+        XCTAssertEqual(RiskLight(nil),.amber)
+        XCTAssertEqual(RiskLight(Depot.Risk(checked:1,count:0,full:true,alerts:[])),.amber)
+        XCTAssertEqual(RiskLight(Depot.Risk(checked:1,count:1,full:false,alerts:[])),.amber)
+        XCTAssertEqual(RiskLight(Depot.Risk(checked:1,count:1,full:true,alerts:[])),.green)
+        let alert = Depot.Risk.Alert(symbol:"BTC",side:"LONG",distance:8,kind:"position",mark:100,boundary:92)
+        XCTAssertEqual(RiskLight(Depot.Risk(checked:1,count:1,full:false,alerts:[alert])),.red)
+    }
+    func testDeviceHistoryRoundTripAndIsolation() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let store = DeviceHistory(url:file,key:SymmetricKey(size:.bits256))
+        defer { try? store.remove() }
+        var state = VenueSeries()
+        let now = Date()
+        let t = now.timeIntervalSince1970*1000 - 2000
+        let venue = Depot.Venue(name:"OKX",at:t,until:t+900000,usd:42)
+        let depot = Depot(accounts:[venue],history:[],holdings:[],pricedAt:t,fx:nil,fxUntil:nil,risk:nil,pionexHistory:[])
+        state.record(depot,now:now)
+        try store.save(state)
+        let loaded = try store.load(now:now)
+        XCTAssertEqual(loaded.points("OKX").first?.value,42)
+        XCTAssertTrue(loaded.points("Ledger").isEmpty)
+        XCTAssertThrowsError(try DeviceHistory(url:file,key:SymmetricKey(size:.bits256)).load(now:now))
+        XCTAssertThrowsError(try store.load(now:Gate.cutoff))
+        try store.remove()
+        XCTAssertTrue(try store.load(now:now).points("OKX").isEmpty)
+    }
+    func testMonthlyArchiveAndFlowValidation() throws {
+        let t = Int(Date().timeIntervalSince1970*1000)-5000
+        let raw = """
+        {"version":"7.64-CANONICAL-PORTFOLIO-HISTORY-V3","source":"POSTGRES_CANONICAL_HISTORY","points":[{"timestamp":\(t),"totalUsd":100,"spotUsd":70,"tradingUsd":30,"cumulativeCashflowUsd":25,"cashflowAdjustedTotalUsd":75,"sourceStatus":{"spot":"STRICT_AUTHORITY","trading":"PIONEX_EQUITY","tradingFresh":true,"tradingAuthorityVersion":"PIONEX_FRESH_V1","tradingSource":"TEST","tradingUpdatedAt":\(t)}}],"rawPointCount":1,"excludedIncompletePoints":0}
+        """
+        let shell = #"{"private":true,"data":{}}"#
+        let d: Depot = try Catalog.call("depotProjection",[shell,raw,"","","",String(t),raw])
+        XCTAssertEqual(d.history.count,1)
+        XCTAssertEqual(d.history.first?.flow,25)
+        XCTAssertNil(d.pionexHistory.first?.flow)
+        let bad = raw.replacingOccurrences(of:"TotalUsd\":75",with:"TotalUsd\":77")
+        let m: Depot = try Catalog.call("depotProjection",[shell,"","","","",String(t),bad])
+        XCTAssertEqual(m.history.count,1)
+        XCTAssertNil(m.history.first?.flow)
     }
 }

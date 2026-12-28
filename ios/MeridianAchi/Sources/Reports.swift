@@ -17,7 +17,13 @@ struct Trade: Decodable {
     let uncertain: Bool?
 }
 
-struct DailyReturn: Decodable, Identifiable {
+struct DailyReturn: Codable, Identifiable {
+    var flow: Double?
+    init(at:Double,value:Double,flow:Double? = nil) {
+        self.at = at
+        self.value = value
+        self.flow = flow
+    }
     let at, value: Double
     var id: Double { at }
     var date: Date { Date(timeIntervalSince1970: at / 1000) }
@@ -128,30 +134,33 @@ enum Reader {
         c.httpMaximumConnectionsPerHost = 4
         return URLSession(configuration: c, delegate: RedirectBlock(), delegateQueue: nil)
     }()
-    static func read(_ path: String, password: String? = nil) async throws -> Data {
+    static func read(_ path: String, password: String? = nil, verification: Bool = false) async throws -> Data {
         guard Date() < Gate.cutoff, let url = URL(string: path), url.scheme == "https",
               [gateway,"raw.githubusercontent.com","api.binance.com","api.exchange.coinbase.com","data-api.binance.vision"].contains(url.host ?? ""),
               url.user == nil, url.password == nil else { throw Failure.locked }
         var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 14)
         req.httpMethod = "GET"
         if let password {
-            guard [historyURL, dashboardURL].contains(path),
+            guard [historyURL, monthURL, dashboardURL].contains(path), (!verification || path == historyURL),
                   !password.isEmpty, password.count <= 4096,
                   !password.contains("://"), password.rangeOfCharacter(from: .controlCharacters) == nil else { throw Failure.denied }
             req.setValue("Bearer " + password, forHTTPHeaderField: "Authorization")
-            req.setValue(path == dashboardURL ? "application/json" : "application/vnd.meridian.access+json", forHTTPHeaderField: "Accept")
+            req.setValue(accept(verification:verification), forHTTPHeaderField: "Accept")
         }
         let (data, response) = try await session.data(for: req)
         guard let http = response as? HTTPURLResponse else { throw Failure.invalid }
         if [401,403].contains(http.statusCode) { throw Failure.denied }
         guard http.statusCode == 200, Date() < Gate.cutoff,
-              data.count <= (password == nil ? 8_388_608 : 524_288) else { throw Failure.invalid }
+              data.count <= (password == nil ? 8_388_608 : (path == dashboardURL ? 524_288 : 3_145_728)) else { throw Failure.invalid }
         return data
     }
-    static func verify(_ value: String) async throws -> String {
-        let data = try await read("https://\(gateway)/api/private/portfolio-history?range=1w", password: value)
-        guard try JSONSerialization.jsonObject(with: data) is [String:Any] else { throw Failure.invalid }
-        return String(decoding: data, as: UTF8.self)
+    static func accept(verification: Bool) -> String {
+        verification ? "application/vnd.meridian.access+json" : "application/json"
+    }
+    static func verify(_ value: String) async throws {
+        let data = try await read(historyURL,password:value,verification:true)
+        struct Access: Decodable { let verified: Bool }
+        guard try JSONDecoder().decode(Access.self,from:data).verified else { throw Failure.invalid }
     }
     static func load(_ key: String, _ path: String) async throws -> Report {
         let data = try await read(path)
@@ -359,7 +368,7 @@ struct Depot: Decodable {
     let risk: Risk?
     let pionexHistory: [DailyReturn]
     func currentRisk(_ now: Date) -> Risk? {
-        guard let risk, now.timeIntervalSince1970*1000 - risk.checked < 1800000 else { return nil }
+        guard now < Gate.cutoff, let risk, Gate.permits(Date(timeIntervalSince1970:risk.checked/1000),now:now), now.timeIntervalSince1970*1000 - risk.checked < 1800000 else { return nil }
         return risk
     }
     func total(_ now: Date) -> Double? {
@@ -376,12 +385,13 @@ struct Depot: Decodable {
 
 extension Reader {
     static var historyURL: String { "https://\(gateway)/api/private/portfolio-history?range=1w" }
+    static var monthURL: String { "https://\(gateway)/api/private/portfolio-history?range=1m" }
     static var dashboardURL: String { "https://\(gateway)/api/private/dashboard" }
     static func optionalText(_ url: String, secret: String? = nil) async -> String {
         guard let data = try? await read(url, password: secret) else { return "" }
         return String(data: data, encoding: .utf8) ?? ""
     }
-    static func depot(_ password: String, history: String?) async throws -> Depot {
+    static func depot(_ password: String, month: String) async throws -> Depot {
         let stamp = String(Int(Date().timeIntervalSince1970 * 1000))
         async let usd = optionalText("https://api.exchange.coinbase.com/products/USDT-USD/ticker")
         async let eur = optionalText("https://api.exchange.coinbase.com/products/USDT-EUR/ticker")
@@ -389,19 +399,36 @@ extension Reader {
         let data = try await read(dashboardURL, password: password)
         guard let body = String(data: data, encoding: .utf8) else { throw Failure.invalid }
         let archive: String
-        if let history { archive = history }
-        else { archive = await optionalText(historyURL, secret: password) }
-        let arguments = await [body, archive, prices, usd, eur, stamp]
+        do {
+            archive = String(decoding:try await read(historyURL,password:password),as:UTF8.self)
+        } catch Failure.denied { throw Failure.denied }
+        catch { archive = "" }
+        let arguments = await [body, archive, prices, usd, eur, stamp, month]
         try Task.checkCancellation()
         return try Catalog.call("depotProjection", arguments)
     }
 }
 
 
-struct VenueSeries {
+struct VenueSeries: Codable {
+    mutating func prune(now:Date) {
+        for name in Array(data.keys) {
+            data[name] = data[name]?.filter {
+                Gate.permits($0.date,now:now) && now.timeIntervalSince($0.date) <= 30*86400 && $0.value.isFinite && $0.value >= 0
+            }
+        }
+    }
+    func combined(_ name:String, archive:[DailyReturn]) -> [DailyReturn] {
+        let local = points(name)
+        guard !archive.isEmpty else { return local }
+        var values = Dictionary(uniqueKeysWithValues:local.map { ($0.at,$0) })
+        for item in archive { values[item.at] = item }
+        return values.values.sorted { $0.at < $1.at }
+    }
     private var data: [String:[DailyReturn]] = [:]
     mutating func record(_ depot: Depot, now: Date) {
         guard now < Gate.cutoff else { data.removeAll(); return }
+        prune(now:now)
         for row in depot.accounts {
             guard let usd = row.value(now), usd.isFinite, usd >= 0,
                   let at = row.name == "Ledger" ? depot.pricedAt : row.at,
@@ -409,12 +436,51 @@ struct VenueSeries {
             var list = data[row.name] ?? []
             if let last = list.last, at <= last.at { continue }
             list.append(DailyReturn(at:at,value:usd))
-            data[row.name] = Array(list.suffix(120))
+            data[row.name] = Array(list.suffix(24000))
         }
     }
     func points(_ name: String) -> [DailyReturn] { data[name] ?? [] }
     static func nearest(_ date: Date?, in points: [DailyReturn]) -> DailyReturn? {
         guard let date else { return nil }
         return points.min { abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date)) }
+    }
+}
+
+enum RiskLight: String, Codable {
+    case red, amber, green
+    init(_ risk: Depot.Risk?) {
+        guard let risk else { self = .amber; return }
+        if !risk.alerts.isEmpty { self = .red }
+        else if risk.full && (risk.count ?? 0) > 0 { self = .green }
+        else { self = .amber }
+    }
+    var title: String {
+        switch self {
+        case .red: return "Abstand unter 10 %"
+        case .amber: return "Prüfung offen"
+        case .green: return "Kein Alarm gemeldet"
+        }
+    }
+}
+
+struct FlowResult {
+    let net, change: Double
+    let percent: Double?
+    init?(_ samples: [DailyReturn]) {
+        guard let first = samples.first, let last = samples.last, last.at > first.at,
+              let initial = first.flow, let final = last.flow else { return nil }
+        var previous = first
+        var capital = first.value
+        for item in samples.dropFirst() {
+            guard item.at > previous.at, let flow = item.flow, let before = previous.flow else { return nil }
+            // Modified Dietz estimate using the first observation of each net flow.
+            capital += (flow-before) * ((last.at-item.at)/(last.at-first.at))
+            previous = item
+        }
+        net = final-initial
+        change = last.value-first.value-net
+        guard net.isFinite, change.isFinite, capital.isFinite else { return nil }
+        let result = capital > 0 ? 100*change/capital : Double.nan
+        percent = result.isFinite ? result : nil
     }
 }

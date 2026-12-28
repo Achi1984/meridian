@@ -1,5 +1,7 @@
 set -euo pipefail
 cd ios/MeridianAchi
+xcrun --sdk iphonesimulator swiftc -typecheck -parse-as-library -target arm64-apple-ios17.0-simulator -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" Widget/AchiWidget.swift
+echo "TEST WidgetKit source passed"
 device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for k,ds in sorted(json.load(sys.stdin)["devices"].items(),reverse=True) if "iOS-" in k for d in ds if d["name"].startswith("iPhone")))')
 xcrun simctl bootstatus "$device" -b
 python3 - <<'PY'
@@ -57,7 +59,7 @@ cat >> Sources/MeridianAchi.swift <<'SWIFT'
                 var history = [DailyReturn]()
                 for i in 0...96 {
                     let v = 51900.0 + Double(i)*9.0 + sin(Double(i)/4.0)*110 + sin(Double(i)*1.25)*45
-                    history.append(DailyReturn(at:t-Double(96-i)*890000,value:v))
+                    history.append(DailyReturn(at:t-Double(96-i)*890000,value:v,flow:i < 48 ? 0 : 300))
                 }
                 let positions = [Depot.Holding(symbol:"BTC",quantity:"0.25",usd:16200),
                                  Depot.Holding(symbol:"ETH",quantity:"2.5",usd:8100),
@@ -81,7 +83,7 @@ SWIFT
 xcodebuild -project MeridianAchi.xcodeproj -scheme MeridianAchi -configuration Debug -derivedDataPath "$RUNNER_TEMP/preview" -destination "platform=iOS Simulator,id=$device" CODE_SIGNING_ALLOWED=NO build > "$RUNNER_TEMP/build.txt" || { grep 'error:' "$RUNNER_TEMP/build.txt"; exit 1; }
 xcrun simctl install "$device" "$RUNNER_TEMP/preview/Build/Products/Debug-iphonesimulator/MeridianAchi.app"
 xcrun simctl status_bar "$device" override --time "9:41" || true
-for screen in pionex ledger okx; do
+for screen in home pionex ledger okx; do
   style=dark
   if [[ "$screen" == depot || "$screen" == ledger ]]; then style=light; fi
   xcrun simctl ui "$device" appearance "$style"

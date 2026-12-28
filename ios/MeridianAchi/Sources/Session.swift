@@ -1,6 +1,7 @@
 import SwiftUI
 import LocalAuthentication
 import Security
+import CryptoKit
 
 enum Vault {
     static var query: [String:Any] {
@@ -45,6 +46,16 @@ enum RefreshPolicy {
 
 @MainActor final class Session: ObservableObject {
     private(set) var series = VenueSeries()
+    private var archive: DeviceHistory?
+    private var month = ""
+    @Published private(set) var storageIssue = false
+    func clearLocalHistory() {
+        do {
+            try archive?.remove()
+            series = VenueSeries()
+            storageIssue = archive == nil
+        } catch { storageIssue = true }
+    }
     @Published private(set) var depot: Depot?
     @Published private(set) var depotBusy = false
     @Published private(set) var depotFailed = false
@@ -75,6 +86,7 @@ enum RefreshPolicy {
     }
     func lock() {
         generation = UUID()
+        archive = nil; month = ""; storageIssue = false
         series = VenueSeries(); readSecret = nil; depot = nil; depotBusy = false; depotFailed = false; depotAttempt = .distantPast
         expiry?.cancel()
         opened = false
@@ -91,7 +103,7 @@ enum RefreshPolicy {
             if let text { password = text.trimmingCharacters(in: .whitespacesAndNewlines) }
             else { password = try await Vault.unlock() }
             guard id == generation else { return }
-            let history = try await Reader.verify(password)
+            try await Reader.verify(password)
             guard id == generation else { return }
             guard Date() < Gate.cutoff else { lock(); error = "2027 ist gesperrt."; return }
             if save && !Vault.save(password) { error = "Biometrie konnte nicht eingerichtet werden." }
@@ -101,9 +113,14 @@ enum RefreshPolicy {
                 try? await Task.sleep(nanoseconds: UInt64(max(0,deadline.timeIntervalSinceNow)*1e9))
                 if !Task.isCancelled && self?.generation == id { self?.lock() }
             }
+            do {
+                let store = try DeviceHistory.open(secret:password)
+                archive = store
+                series = try store.load(now:Date())
+            } catch { storageIssue = true }
             readSecret = password
             opened = true; busy = false
-            Task { await self.refreshDepot(force: true, history: history, loginID: id) }
+            Task { await self.refreshDepot(force: true, loginID: id) }
             await refresh(force: true)
         } catch {
             if id == generation {
@@ -112,7 +129,7 @@ enum RefreshPolicy {
             }
         }
     }
-    func refreshDepot(force: Bool = false, history: String? = nil, loginID: UUID? = nil) async {
+    func refreshDepot(force: Bool = false, loginID: UUID? = nil) async {
         if let loginID, loginID != generation { return }
         guard valid, let secret = readSecret, !depotBusy,
               force || Date().timeIntervalSince(depotAttempt) >= 120 else { return }
@@ -121,9 +138,17 @@ enum RefreshPolicy {
         depotBusy = true
         defer { if generation == id { depotBusy = false } }
         do {
-            let next = try await Reader.depot(secret, history: history)
+            if month.isEmpty {
+                let result = await Reader.optionalText(Reader.monthURL,secret:secret)
+                guard valid, id == generation else { return }
+                month = result
+            }
+            let next = try await Reader.depot(secret, month:month)
             guard valid, id == generation else { return }
             series.record(next,now:Date())
+            if !storageIssue {
+                do { try archive?.save(series) } catch { storageIssue = true }
+            }
             depot = next
             depotFailed = false
         } catch {
@@ -175,5 +200,56 @@ enum RefreshPolicy {
         if full { lastFull = Date() }
         missing = failed.sorted()
         last = Date()
+    }
+}
+
+struct DeviceHistory {
+    let url: URL
+    let key: SymmetricKey
+    static func open(secret:String) throws -> DeviceHistory {
+        let q:[String:Any] = [kSecClass as String:kSecClassGenericPassword,
+            kSecAttrService as String:"at.meridianachi.history.v1", kSecAttrAccount as String:"device"]
+        var read = q
+        read[kSecReturnData as String] = true
+        var item: CFTypeRef?
+        let status = SecItemCopyMatching(read as CFDictionary,&item)
+        let master: SymmetricKey
+        if status == errSecItemNotFound {
+            master = SymmetricKey(size:.bits256)
+            var add = q
+            add[kSecValueData as String] = master.withUnsafeBytes { Data($0) }
+            add[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+            guard SecItemAdd(add as CFDictionary,nil) == errSecSuccess else { throw Failure.locked }
+        } else {
+            guard status == errSecSuccess, let bytes = item as? Data, bytes.count == 32 else { throw Failure.locked }
+            master = SymmetricKey(data:bytes)
+        }
+        let base = try FileManager.default.url(for:.applicationSupportDirectory,in:.userDomainMask,appropriateFor:nil,create:true)
+        var folder = base.appendingPathComponent("VenueHistory",isDirectory:true)
+        try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)
+        var flags = URLResourceValues()
+        flags.isExcludedFromBackup = true
+        try folder.setResourceValues(flags)
+        let info = Data(secret.utf8)
+        let key = HKDF<SHA256>.deriveKey(inputKeyMaterial:master,salt:Data("history.v1".utf8),info:info,outputByteCount:32)
+        let file = HMAC<SHA256>.authenticationCode(for:info,using:master).map { String(format:"%02x",$0) }.joined()
+        return DeviceHistory(url:folder.appendingPathComponent(file),key:key)
+    }
+    func save(_ history:VenueSeries) throws {
+        guard Date() < Gate.cutoff else { throw Failure.locked }
+        let box = try AES.GCM.seal(JSONEncoder().encode(history),using:key)
+        guard let data = box.combined else { throw Failure.invalid }
+        try data.write(to:url,options:[.atomic,.completeFileProtection])
+    }
+    func load(now:Date) throws -> VenueSeries {
+        guard now < Gate.cutoff else { throw Failure.locked }
+        guard FileManager.default.fileExists(atPath:url.path) else { return VenueSeries() }
+        let box = try AES.GCM.SealedBox(combined:Data(contentsOf:url))
+        var state = try JSONDecoder().decode(VenueSeries.self,from:AES.GCM.open(box,using:key))
+        state.prune(now:now)
+        return state
+    }
+    func remove() throws {
+        if FileManager.default.fileExists(atPath:url.path) { try FileManager.default.removeItem(at:url) }
     }
 }
