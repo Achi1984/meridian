@@ -619,3 +619,94 @@ final class WorkAreaTests: XCTestCase {
         XCTAssertFalse(Gate.developmentInput(event:t,known:t,now:t.addingTimeInterval(-1)))
     }
 }
+
+final class MarginTests: XCTestCase {
+    let t = Date(timeIntervalSince1970:1790000000)
+    func sample(_ second: Double,_ value: Double,_ token: String = "USDT") -> Depot.Margin {
+        .init(observed:t.addingTimeInterval(second).timeIntervalSince1970*1000,
+              rows:[.init(id:"fixture",token:token,category:"lite",value:value)])
+    }
+    func testMissingZeroAndReplay() {
+        var m = MarginWatch()
+        m.ingest(sample(0,5),now:t)
+        XCTAssertNil(m.event)
+        m.ingest(nil,now:t)
+        XCTAssertEqual(m.status(t),.unavailable)
+        let now = t.addingTimeInterval(2)
+        m.ingest(sample(2,0),now:now)
+        let first = m.notice(now)
+        XCTAssertNotNil(first)
+        XCTAssertEqual(m.deltas.first?.previous,5)
+        XCTAssertEqual(m.deltas.first?.current,0)
+        m.ingest(sample(2,0),now:now)
+        XCTAssertEqual(first,m.event)
+        m.ingest(sample(2,9),now:now)
+        XCTAssertEqual(m.status(now),.conflict)
+        XCTAssertNil(m.notice(now))
+        m.ingest(sample(3,10),now:t.addingTimeInterval(3))
+        XCTAssertNil(m.event)
+    }
+    func testFreshnessAndIdentity() {
+        var m = MarginWatch()
+        m.ingest(sample(1,1),now:t)
+        XCTAssertNil(m.stamp)
+        m.ingest(sample(0,1),now:t)
+        XCTAssertEqual(m.status(t.addingTimeInterval(900)),.stale)
+        m.ingest(sample(900,2),now:t.addingTimeInterval(900))
+        XCTAssertNil(m.event)
+        m.ingest(sample(901,3,"BTC"),now:t.addingTimeInterval(901))
+        XCTAssertNil(m.event)
+        m.ingest(sample(900,2),now:t.addingTimeInterval(901))
+        XCTAssertEqual(m.status(t.addingTimeInterval(901)),.conflict)
+    }
+    func testInvalidAndDuplicate() {
+        var m = MarginWatch()
+        let x = sample(0,2)
+        m.ingest(.init(observed:x.observed,rows:x.rows+x.rows),now:t)
+        XCTAssertNil(m.stamp)
+        for value in [-1,Double.infinity,Double.nan] {
+            m.ingest(sample(0,value),now:t)
+            XCTAssertNil(m.stamp)
+        }
+    }
+    func testWarningPreview() {
+        var m = MarginWatch(), p = WarningPreview()
+        let now = t.addingTimeInterval(1)
+        m.ingest(sample(0,2),now:t)
+        m.ingest(sample(1,3),now:now)
+        func draft(_ bg:Bool,_ ok:Bool,_ valid:Bool) -> WarningPreview.Draft? {
+            p.prepare(risk:RiskCenter(),margin:m,now:now,background:bg,authorized:ok,sessionValid:valid)
+        }
+        XCTAssertNil(draft(false,true,true))
+        XCTAssertNil(draft(true,false,true))
+        XCTAssertNil(draft(true,true,false))
+        XCTAssertEqual(draft(true,true,true)?.body,"Bitte die Risikoübersicht prüfen.")
+        XCTAssertNil(draft(true,true,true))
+        m = MarginWatch()
+        XCTAssertNil(draft(true,true,true))
+    }
+    func testProjectionDecode() throws {
+        let data = Data(#"{"accounts":[],"history":[],"holdings":[],"pionexHistory":[],"margin":{"observed":1790000000000,"rows":[{"id":"fixture","token":"USD","category":"lite","value":2}]}}"#.utf8)
+        XCTAssertEqual(try JSONDecoder().decode(Depot.self,from:data).margin?.rows.first?.value,2)
+    }
+}
+
+extension MarginTests {
+    func testCadence() {
+        var c = DepotCadence()
+        XCTAssertTrue(c.begin(at:0,manual:false))
+        XCTAssertEqual(c.remaining(at:1),120)
+        XCTAssertFalse(c.begin(at:119_999_999_999,manual:false))
+        XCTAssertTrue(c.begin(at:120_000_000_000,manual:false))
+        XCTAssertTrue(c.begin(at:121_000_000_000,manual:true))
+        XCTAssertEqual(c.remaining(at:240_000_000_000),1)
+        XCTAssertTrue(c.begin(at:241_000_000_000,manual:false))
+    }
+    func testExpiredBackgroundPreview() {
+        var m = MarginWatch(), p = WarningPreview()
+        m.ingest(sample(0,2),now:t)
+        m.ingest(sample(1,4),now:t.addingTimeInterval(1))
+        XCTAssertNil(p.prepare(risk:RiskCenter(),margin:m,now:t.addingTimeInterval(901),
+                               background:true,authorized:true,sessionValid:true))
+    }
+}

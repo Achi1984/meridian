@@ -56,6 +56,7 @@ enum RefreshPolicy {
             storageIssue = archive == nil
         } catch { storageIssue = true }
     }
+    @Published private(set) var marginWatch = MarginWatch()
     @Published private(set) var riskCenter = RiskCenter()
     func acknowledge(_ incident: RiskCenter.Incident) {
         guard valid else { return }
@@ -65,7 +66,7 @@ enum RefreshPolicy {
     @Published private(set) var depotBusy = false
     @Published private(set) var depotFailed = false
     private var readSecret: String?
-    private var depotAttempt = Date.distantPast
+    private(set) var cadence = DepotCadence()
     @Published var opened = false
     @Published var busy = false
     @Published var error = ""
@@ -92,9 +93,10 @@ enum RefreshPolicy {
     }
     func lock() {
         generation = UUID()
+        marginWatch = MarginWatch()
         riskCenter = RiskCenter()
         archive = nil; month = ""; storageIssue = false
-        series = VenueSeries(); readSecret = nil; depot = nil; depotBusy = false; depotFailed = false; depotAttempt = .distantPast
+        series = VenueSeries(); readSecret = nil; depot = nil; depotBusy = false; depotFailed = false; cadence = DepotCadence()
         expiry?.cancel()
         opened = false
         busy = false
@@ -139,9 +141,8 @@ enum RefreshPolicy {
     func refreshDepot(force: Bool = false, loginID: UUID? = nil) async {
         if let loginID, loginID != generation { return }
         guard valid, let secret = readSecret, !depotBusy,
-              force || Date().timeIntervalSince(depotAttempt) >= 120 else { return }
+              cadence.begin(at:DispatchTime.now().uptimeNanoseconds,manual:force) else { return }
         let id = generation
-        depotAttempt = Date()
         let started = DispatchTime.now().uptimeNanoseconds
         func elapsed() -> Int {
             Int((DispatchTime.now().uptimeNanoseconds - started) / 1_000_000)
@@ -157,6 +158,7 @@ enum RefreshPolicy {
             let next = try await Reader.depot(secret, month:month)
             guard valid, id == generation else { return }
             let receivedAt = Date()
+            marginWatch.ingest(next.margin,now:receivedAt)
             guard riskCenter.ingest(next.risk,at:receivedAt,elapsedMS:elapsed()) else {
                 depot = nil
                 depotFailed = true
@@ -171,6 +173,7 @@ enum RefreshPolicy {
         } catch {
             guard id == generation else { return }
             if case Failure.denied = error { lock(); return }
+            marginWatch.ingest(nil,now:Date())
             riskCenter.ingest(nil,at:Date(),elapsedMS:elapsed())
             depotFailed = true
             depot = nil

@@ -429,6 +429,15 @@ struct Depot: Decodable {
     let history: [DailyReturn]
     let holdings: [Holding]
     let pricedAt, fx, fxUntil: Double?
+    struct Margin: Decodable {
+        struct Row: Decodable, Equatable {
+            let id, token, category: String
+            let value: Double
+        }
+        let observed: Double
+        let rows: [Row]
+    }
+    var margin: Margin? = nil
     let risk: Risk?
     let pionexHistory: [DailyReturn]
     func currentRisk(_ now: Date) -> Risk? {

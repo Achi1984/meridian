@@ -188,3 +188,120 @@ extension ReceiptTrace {
         return trace.delay(at:now)
     }
 }
+
+// No durable position identifiers, credentials or amounts in notification payloads.
+struct MarginWatch {
+    enum State { case unavailable, conflict, stale, empty, current }
+    struct Delta {
+        let token: String
+        let previous, current: Double
+    }
+    private var baseline: [String:Depot.Margin.Row] = [:]
+    private(set) var stamp: Double?
+    private(set) var deltas: [Delta] = []
+    private(set) var changedAt: Double?
+    private(set) var event: UUID?
+    private var conflict = false
+    private var available = false
+    var count: Int { baseline.count }
+
+    func status(_ now: Date) -> State {
+        if conflict { return .conflict }
+        guard available, let stamp else { return .unavailable }
+        let age = now.timeIntervalSince1970*1000 - stamp
+        guard age >= 0, age < 900000 else { return .stale }
+        return baseline.isEmpty ? .empty : .current
+    }
+    func notice(_ now: Date) -> UUID? {
+        guard status(now) == .current, let changedAt,
+              now.timeIntervalSince1970*1000 - changedAt < 900000 else { return nil }
+        return event
+    }
+    mutating func ingest(_ input: Depot.Margin?, now: Date) {
+        available = false
+        guard let input, input.rows.count <= 500,
+              Gate.depotDate(Date(timeIntervalSince1970:input.observed/1000),now:now),
+              now.timeIntervalSince1970*1000 - input.observed < 900000 else { return }
+        var rows: [String:Depot.Margin.Row] = [:]
+        for row in input.rows {
+            guard !row.id.isEmpty, !row.token.isEmpty, !row.category.isEmpty,
+                  row.value.isFinite, row.value >= 0, rows[row.id] == nil else { return }
+            rows[row.id] = row
+        }
+        if let stamp, input.observed <= stamp {
+            if input.observed != stamp || rows != baseline { conflict = true }
+            available = !conflict
+            return
+        }
+        // A contradictory baseline or a long gap requires fresh initialization.
+        if conflict || input.observed - (stamp ?? input.observed) >= 900000 {
+            baseline = [:]
+            event = nil
+            changedAt = nil
+            deltas = []
+        }
+        let changes = input.rows.compactMap { row -> Delta? in
+            guard let old = baseline[row.id], old.token == row.token,
+                  old.category == row.category, old.value != row.value else { return nil }
+            return Delta(token:row.token,previous:old.value,current:row.value)
+        }
+        if !changes.isEmpty {
+            deltas = changes
+            event = UUID()
+            changedAt = input.observed
+        }
+        baseline = rows
+        stamp = input.observed
+        conflict = false
+        available = true
+    }
+}
+
+// Offline preview only. No authorization prompt, notification framework or transport.
+struct WarningPreview {
+    struct Draft: Equatable {
+        let id: UUID
+        let title = "Meridian"
+        let body = "Bitte die Risikoübersicht prüfen."
+    }
+    private var lastRisk: UUID?
+    private var lastMargin: UUID?
+    mutating func prepare(risk: RiskCenter, margin: MarginWatch, now: Date,
+                          background: Bool, authorized: Bool, sessionValid: Bool) -> Draft? {
+        guard background, authorized, sessionValid else { return nil }
+        let r = risk.notice(at:now), m = margin.notice(now)
+        guard (r != nil && r != lastRisk) || (m != nil && m != lastMargin) else { return nil }
+        if let r { lastRisk = r }
+        if let m { lastMargin = m }
+        return Draft(id:UUID())
+    }
+}
+
+struct DepotCadence {
+    private var last: UInt64?
+    static let spacing: UInt64 = 120_000_000_000
+    func remaining(at uptime: UInt64) -> Int {
+        guard let last, uptime >= last else { return 0 }
+        let elapsed = uptime - last
+        guard elapsed < Self.spacing else { return 0 }
+        return Int((Self.spacing - elapsed + 999_999_999) / 1_000_000_000)
+    }
+    mutating func begin(at uptime: UInt64, manual: Bool) -> Bool {
+        guard manual || remaining(at:uptime) == 0 else { return false }
+        last = uptime
+        return true
+    }
+}
+
+#if canImport(UserNotifications)
+import UserNotifications
+extension WarningPreview.Draft {
+    // No add(), permission request, sound, badge or sensitive metadata.
+    func localRequest() -> UNNotificationRequest {
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        return UNNotificationRequest(identifier:id.uuidString,content:content,trigger:nil)
+    }
+}
+#endif

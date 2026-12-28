@@ -117,7 +117,8 @@ struct Login: View {
 }
 
 struct Dashboard: View {
-    @State private var dismissedNotice: UUID?
+    @State private var dismissedRisk: UUID?
+    @State private var dismissedMargin: UUID?
     @State private var openRisk = false
     @Environment(\.scenePhase) private var dashboardPhase
     @EnvironmentObject var s: Session
@@ -138,16 +139,22 @@ struct Dashboard: View {
         }
         .safeAreaInset(edge:.top,spacing:0) {
             TimelineView(.periodic(from:.now,by:15)) { context in
-                if let id = s.riskCenter.notice(at:context.date), dismissedNotice != id {
+                let risk = s.riskCenter.notice(at:context.date)
+                let margin = s.marginWatch.notice(context.date)
+                if (risk != nil && risk != dismissedRisk) || (margin != nil && margin != dismissedMargin) {
                     HStack {
                         Button {
-                            dismissedNotice = id
+                            dismissedRisk = risk
+                            dismissedMargin = margin
                             openRisk = true
                         } label: {
                             Label("Risikowarnung prüfen",systemImage:"exclamationmark.triangle.fill")
                                 .font(.subheadline.bold()).frame(maxWidth:.infinity,alignment:.leading)
                         }
-                        Button { dismissedNotice = id } label: {
+                        Button {
+                            dismissedRisk = risk
+                            dismissedMargin = margin
+                        } label: {
                             Image(systemName:"xmark").frame(width:44,height:44)
                         }.accessibilityLabel("Hinweis ausblenden")
                     }
@@ -1431,6 +1438,7 @@ private struct RiskOverview: View {
             } else if !active.isEmpty {
                 Label("Warnungen durch Sichtschutz verdeckt",systemImage:"eye.slash").foregroundStyle(coral)
             }
+            marginPanel(now)
             sources(now:now)
             if !s.hidden {
                 DisclosureGroup("Sitzungsverlauf · \(c.changes.count)") {
@@ -1450,6 +1458,39 @@ private struct RiskOverview: View {
             Text("Nur in der geöffneten App. Kein Push-Versand. Beim Sperren werden Verlauf und Lesestatus gelöscht.")
                 .font(.footnote).foregroundStyle(.secondary)
         }.padding(16)
+    }
+    private func marginPanel(_ now: Date) -> some View {
+        let m = s.marginWatch
+        return VStack(alignment:.leading,spacing:8) {
+            Label("Futures Lite · Margin",systemImage:"wallet.pass").font(.headline)
+            switch m.status(now) {
+            case .conflict: Text("Zeitkonflikt · Prüfung offen").foregroundStyle(.orange)
+            case .unavailable: Text("Keine vollständigen Margindaten").foregroundStyle(.orange)
+            case .stale: Text("Daten veraltet").foregroundStyle(.orange)
+            case .empty: Text("Keine Futures-Lite-Einträge gemeldet")
+            case .current:
+                if !s.hidden { LabeledContent("Vergleichsbasis",value:String(m.count)) }
+            }
+            if !s.hidden, let stamp = m.stamp {
+                Text("Letzte gültige Daten · " + dateText(Date(timeIntervalSince1970:stamp/1000)))
+                if let at = m.changedAt {
+                    Text("Letzte Änderung · " + dateText(Date(timeIntervalSince1970:at/1000))).bold()
+                    ForEach(m.deltas.indices,id: \.self) { i in
+                        let d = m.deltas[i]
+                        Text(String(d.previous) + " → " + String(d.current) + " " + d.token)
+                    }
+                }
+            }
+            Text("Vergleich nur während der Sitzung. Die Margin ersetzt keinen Liquidationspreis.")
+            if s.depotBusy {
+                ProgressView("Depot wird abgerufen")
+            } else {
+                let seconds = s.cadence.remaining(at:DispatchTime.now().uptimeNanoseconds)
+                Text(seconds == 0 ? "Automatischer Abruf fällig" : "Nächster Abruf frühestens in " + String(seconds) + " s")
+                if s.depotFailed { Text("Letzter Depotabruf fehlgeschlagen").foregroundStyle(.orange) }
+            }
+            Text("Automatisch nur bei geöffneter, entsperrter App. Hintergrundwarnungen sind aus.").foregroundStyle(.secondary)
+        }.font(.footnote).frame(maxWidth:.infinity,alignment:.leading).panel()
     }
     private func incident(_ item: RiskCenter.Incident, now: Date) -> some View {
         let current = s.riskCenter.confirmed(item,now:now)

@@ -335,6 +335,29 @@ function depotProjection(dashboard, history, tickers, dollar, euro, stamp, month
  const o=okx.length===1?okx[0]:null
  const oa=time(o?.updatedAt??o?.snapshotAt??o?.asOf)
  account('OKX',o?.valueUsd??o?.totalUsd??o?.equityUsd??(o?.currency==='USD'?o.value:null),'USD',oa,(oa??0)+86400000)
+ // Only explicit wallet margin. Never infer from valuation, investment or liquidation.
+ const w=wallet?.wallet, observed=wallet?.walletObservedAt
+ if(wallet?.walletStatus==='OK'&&data.pionexAccountSync?.status==='OK'&&
+    w?.botPaginationComplete===true&&w.botScopeCategoriesVerified===true&&
+    wallet.walletBotRisk?.supportedScope?.identityComplete===true&&
+    Number.isSafeInteger(observed)&&time(observed)===observed&&now-observed<900000&&
+    Array.isArray(w.botEntries)&&w.botEntries.length<=500){
+  const rows=[],ids=new Set()
+  let valid=true
+  for(const r of w.botEntries){
+   if(typeof r?.buOrderType!=='string'||!r.buOrderType.trim()){valid=false;break}
+   if(r.buOrderType.trim().toLowerCase()!=='futures_lite')continue
+   const id=r.buOrderId,token=r.investmentToken,category=r.cateType,value=r.dynamicMargin
+   if(typeof id!=='string'||!id.trim()||id!==id.trim()||id.length>128||ids.has(id)||
+      typeof token!=='string'||!/^[A-Z0-9]{1,16}$/.test(token)||
+      typeof category!=='string'||!category.trim()||category.length>80||
+      r.liteConflict||r.termsConflict||r.source!=='PIONEX_WALLET_READ_API'||
+      !Number.isFinite(value)||value<0){valid=false;break}
+   ids.add(id)
+   rows.push({id,token,category,value})
+  }
+  if(valid)result.margin={observed,rows}
+ }
  const m=data?.pionexLiquidationMonitor,checked=time(m?.checkedAt)
  if(checked&&now-checked<1800000&&m.thresholdPct===10&&Array.isArray(m.alerts)&&
     ['OK','ALERT','PARTIAL','ALERT_PARTIAL'].includes(m.status)){
