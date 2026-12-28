@@ -1,12 +1,16 @@
 name: Achi internal TestFlight
 on:
   push:
-    branches: [ios/achi-export-3065]
+    branches: [ios/achi-ephemeral-3065]
     paths: [.github/workflows/achi-testflight.yml]
   workflow_dispatch:
     inputs:
       internal_upload:
         description: Sign and upload one internal-only build after environment review
+        type: boolean
+        default: false
+      temporary_signing:
+        description: Use the temporary signing pair for this internal upload
         type: boolean
         default: false
 permissions:
@@ -142,8 +146,8 @@ jobs:
         env:
           TEAM: ${{ vars.APPLE_TEAM_ID }}
           ISSUER: ${{ secrets.ASC_ISSUER_ID }}
-          KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+          KEY_ID: ${{ secrets[inputs.temporary_signing && 'ASC_ONETIME_KEY_ID' || 'ASC_KEY_ID'] }}
+          PRIVATE_KEY: ${{ secrets[inputs.temporary_signing && 'ASC_ONETIME_PRIVATE_KEY' || 'ASC_PRIVATE_KEY'] }}
         run: |
           set -euo pipefail
           umask 077
