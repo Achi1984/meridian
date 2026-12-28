@@ -98,3 +98,37 @@ extension MeridianTests {
         XCTAssertTrue(report.warnings(for: "Short").isEmpty)
     }
 }
+
+extension MeridianTests {
+    func testMatchedV12Comparison() throws {
+        let t = 1767225600000
+        let now = Date(timeIntervalSince1970: Double(t)/1000)
+        var rows = [[String:Any]]()
+        for i in 0...8 {
+            let profit = i == 1 ? 20 : 10
+            let base = i == 2 ? 5000 : 1000
+            let item: [String:Any] = [
+                "branch":"v12-test-\(i)", "version":"test", "family": i == 3 ? "basket" : "single",
+                "initial_usdt":base, "total_net_usdt":profit, "equity_usdt":base + profit + (i == 4 ? 1 : 0),
+                "role": i == 5 ? "forward" : "paper", "health":"fresh", "closed": i == 6 ? 0 : 2,
+                "observed_ms": t - (i == 7 ? 1000 : 0), "start_ms": t - (i == 8 ? 60000 : 120000)
+            ]
+            rows.append(item)
+        }
+        let body: [String:Any] = ["as_of_ms":t, "accounts":rows, "legacy":[]]
+        let report = try Catalog.report("v12-winners140", JSONSerialization.data(withJSONObject: body))
+        let groups = Comparison.matched(report, now: now)
+        XCTAssertEqual(groups.count, 1)
+        XCTAssertEqual(groups.first?.rows.compactMap(\.netPct), [2.0,1.0])
+        XCTAssertNil(groups.first?.rows.first?.reportedCost)
+        XCTAssertTrue(Comparison.matched(report, now: now.addingTimeInterval(86400)).isEmpty)
+    }
+
+    func testClosedPerformanceAndUnknownFees() throws {
+        let raw = #"{"id":"Short","name":"BTC","group":"Paper","unit":"USDT","at":1767225600000,"started":1767225500000,"initial":1000,"trades":[{"at":1767225580000,"net":-110},{"at":1767225520000,"net":100,"fee":2}]}"#
+        let account = try JSONDecoder().decode(Account.self, from: Data(raw.utf8))
+        XCTAssertEqual(account.balances.map(\.balance), [1000,1100,990])
+        XCTAssertEqual(try XCTUnwrap(account.closedDrawdown), 10, accuracy: 0.0001)
+        XCTAssertNil(account.closedFees)
+    }
+}

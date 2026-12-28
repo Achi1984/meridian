@@ -171,6 +171,7 @@ struct Home: View {
                 Text(s.hidden ? "••••" : number(a.net,"USDT",signed:true)+" · realisiert seit Start").foregroundStyle(tone(a.net))
                 Text("Stand "+dateText(a.date)+" Wien").font(.caption).foregroundStyle(.secondary)
             }
+            Performance(account: a)
             Market()
             VStack(alignment:.leading,spacing:8) {
                 Text("Tagesbericht").bold()
@@ -186,17 +187,7 @@ struct Home: View {
         Text("Favoriten").font(.title2.bold())
         if s.favorites.isEmpty { Text("Unter Bots einen Stern auswählen.").foregroundStyle(.secondary) }
         ForEach(s.accounts.filter { s.favorites.contains($0.id) }) { BotRow(a:$0) }
-        let basket = s.reports["v12-winners140"]?.rows.filter { $0.group == "V12" && $0.net != nil && $0.equity != nil } ?? []
-        if !basket.isEmpty {
-            let sum = basket.compactMap(\.net).reduce(0,+)
-            let capital = basket.compactMap(\.equity).reduce(0,+)-sum
-            VStack(alignment:.leading,spacing:8) {
-                Text("V12 · \(basket.count) Paperkonten").bold()
-                Text(s.hidden ? "••••" : number(sum,"USDT",signed:true)).foregroundStyle(tone(sum))
-                if capital > 0 { Text(s.hidden ? "••••" : number(100*sum/capital,"%",signed:true)) }
-                Text("Rechnerische Summe separater Varianten mit unterschiedlichen Startzeiten.").font(.caption).foregroundStyle(.secondary)
-            }.panel()
-        }
+        CompareLink()
     }
     private func dailySummary(_ trades:[Trade],end:Date) -> Text {
         var calendar = Calendar(identifier:.gregorian)
@@ -285,6 +276,14 @@ struct BotRow: View {
                         LabeledContent("Stand Wien",value:dateText(a.date))
                         LabeledContent("Ergebnis",value:s.hidden ? "••••" : number(a.net,a.unit,signed:true))
                         LabeledContent("Kontowert",value:s.hidden ? "••••" : number(a.equity,a.unit))
+                        if let base = a.initial {
+                            LabeledContent("Startkapital", value: s.hidden ? "••••" : number(base, a.unit))
+                        }
+                        if a.group == "V12" {
+                            LabeledContent("Gemeldete Kosten", value: s.hidden ? "••••" : number(a.reportedCost, a.unit))
+                            LabeledContent("Max. Drawdown", value: s.hidden ? "••••" : number(a.maxDD, "%"))
+                            Text("– bedeutet nicht ausgewiesen. Kosten werden nicht erneut abgezogen.").font(.caption)
+                        }
                         LabeledContent("Offen",value:a.open.map { String($0) } ?? "–")
                         LabeledContent("Abgeschlossen",value:a.closed.map { String($0) } ?? "–")
                         if let note=a.note,!note.isEmpty { Text(s.hidden ? "••••" : note) }
@@ -315,6 +314,7 @@ struct Bots: View {
     @State private var group = "Alle"
     var body: some View {
         let items = s.accounts.filter { (group == "Alle" || group == $0.group) && (search.isEmpty || $0.name.localizedCaseInsensitiveContains(search)) }
+        CompareLink()
         TextField("Bot suchen",text:$search).panel()
         HStack {
             Text("\(items.count) Einträge").bold()
@@ -399,6 +399,94 @@ struct Alerts: View {
                 LabeledContent(key, value: dateText(report.date)).font(.subheadline)
                     .foregroundStyle(report.olderThanDay(at: now) ? Color.orange : Color.primary)
             }
+        }
+    }
+}
+
+struct Performance: View {
+    @EnvironmentObject var s: Session
+    let account: Account
+    var body: some View {
+        let series = account.balances
+        if let first = series.first, let last = series.last, series.count > 1 {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("BTC Short · Realisierte Entwicklung").font(.headline)
+                if s.hidden {
+                    Label("Werte ausgeblendet", systemImage: "eye.slash")
+                } else {
+                    let change = 100 * (last.balance / first.balance - 1)
+                    Text(number(change, "%", signed: true)).font(.title2.bold()).foregroundStyle(tone(change))
+                    Chart {
+                        RuleMark(y: .value("Start", first.balance)).foregroundStyle(.secondary)
+                        ForEach(series) { point in
+                            LineMark(x: .value("Zeit", point.time), y: .value("USDT", point.balance))
+                                .interpolationMethod(.stepEnd).foregroundStyle(mint)
+                        }
+                    }.chartYScale(domain: .automatic(includesZero: false)).frame(height: 145)
+                    LabeledContent("Gebühren · Abschlüsse", value: number(account.closedFees, "USDT"))
+                    LabeledContent("Max. Drawdown", value: number(account.closedDrawdown, "%"))
+                }
+                Text("Ab \(dateText(first.time)) bis \(dateText(last.time)) Wien · \(series.count - 1) Abschlüsse. Nur realisierte Salden, ohne offene Positionen und Schwankungen zwischen Abschlüssen.").font(.caption).foregroundStyle(.secondary)
+            }.panel()
+        }
+    }
+}
+
+struct CompareLink: View {
+    @EnvironmentObject var s: Session
+    var body: some View {
+        NavigationLink {
+            ComparisonList()
+        } label: {
+            HStack {
+                Label("V12 · Rangliste", systemImage: "chart.bar.fill").bold()
+                Spacer()
+                Text("\(Comparison.matched(s.reports["v12-winners140"]).count) Gruppen").font(.caption)
+                Image(systemName: "chevron.right")
+            }.panel()
+        }
+    }
+}
+
+struct ComparisonList: View {
+    @EnvironmentObject var s: Session
+    var body: some View {
+        let groups = Comparison.matched(s.reports["v12-winners140"])
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Netto seit Start · Paper").font(.title2.bold())
+                Text("Pro Gruppe gleiche Familie, gleiches Startkapital und identische Zeitpunkte für Start und Stand. Nur abgeglichene Salden mit mindestens einem Abschluss und Daten unter 24 Stunden.").font(.footnote)
+                Text("Quellen erfassen Kosten und Funding unterschiedlich. Wenige Abschlüsse sind kein belastbarer Leistungsnachweis.").font(.footnote).foregroundStyle(.orange)
+                if s.missing.contains("v12-winners140") { Text("Abruf fehlgeschlagen oder älter. Letzter verfügbarer Stand.").foregroundStyle(.orange) }
+                if groups.isEmpty { Text("Derzeit keine passenden Vergleichspaare. Alle Konten findest du unter Bots.") }
+                ForEach(groups) { group in
+                    ComparisonCard(group: group)
+                }
+            }.padding()
+        }.navigationTitle("V12 · Rangliste")
+    }
+}
+
+struct ComparisonCard: View {
+    @EnvironmentObject var s: Session
+    let group: Comparison
+    var body: some View {
+        if let first = group.rows.first, let start = first.started {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(s.hidden ? "••••" : number(first.initial,"USDT") + " je Konto").bold()
+                Text(dateText(Date(timeIntervalSince1970: start / 1000)) + " – " + dateText(first.date) + " Wien").font(.caption)
+                ForEach(group.rows) { row in
+                    Divider()
+                    Text(row.version ?? row.name).font(.headline)
+                    Text(row.name).font(.caption).foregroundStyle(.secondary)
+                    if !s.hidden {
+                        Text(number(row.netPct,"%",signed:true) + " · " + number(row.net,"USDT",signed:true)).bold().foregroundStyle(tone(row.net))
+                        Text("Kosten " + number(row.reportedCost,"USDT") + " · Max. Drawdown " + number(row.maxDD,"%")).font(.caption)
+                    }
+                    Text("Abschlüsse \(row.closed ?? 0)").font(.caption)
+                }
+                Text("– bedeutet nicht ausgewiesen.").font(.caption).foregroundStyle(.secondary)
+            }.panel()
         }
     }
 }

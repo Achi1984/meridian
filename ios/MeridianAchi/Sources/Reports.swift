@@ -13,6 +13,7 @@ enum Gate {
 struct Trade: Decodable {
     let at: Double
     let net: Double
+    let fee: Double?
 }
 
 struct Account: Identifiable, Decodable {
@@ -22,6 +23,8 @@ struct Account: Identifiable, Decodable {
     let net, equity, peak, through: Double?
     let open, closed: Int?
     let trades: [Trade]?
+    let initial, started, reportedCost, maxDD, netPct: Double?
+    let cohort, version: String?
     var date: Date { Date(timeIntervalSince1970: at / 1000) }
     var drawdown: Double? {
         guard let equity, let peak, peak > 0 else { return nil }
@@ -151,5 +154,60 @@ extension Report {
             }
             return text.hasPrefix(prefix + ":") || text.hasPrefix(prefix + " ")
         }
+    }
+}
+
+struct BalancePoint: Identifiable {
+    let id: Int
+    let time: Date
+    let balance: Double
+}
+
+extension Account {
+    var balances: [BalancePoint] {
+        guard let initial, let started, let trades else { return [] }
+        var balance = initial
+        var points = [BalancePoint(id: 0, time: Date(timeIntervalSince1970: started / 1000), balance: balance)]
+        for trade in trades.sorted(by: { $0.at < $1.at }) {
+            balance += trade.net
+            points.append(BalancePoint(id: points.count, time: Date(timeIntervalSince1970: trade.at / 1000), balance: balance))
+        }
+        return points
+    }
+    var closedFees: Double? {
+        guard let trades, !trades.isEmpty, trades.allSatisfy({ $0.fee != nil }) else { return nil }
+        return trades.compactMap(\.fee).reduce(0,+)
+    }
+    var closedDrawdown: Double? {
+        guard let initial, initial > 0, balances.count > 1 else { return nil }
+        var high = initial
+        var worst = 0.0
+        for p in balances {
+            high = max(high, p.balance)
+            worst = max(worst, 100 * (high - p.balance) / high)
+        }
+        return worst
+    }
+}
+
+struct Comparison: Identifiable {
+    let id: String
+    let rows: [Account]
+    static func matched(_ report: Report?, now: Date = Date()) -> [Comparison] {
+        guard let report, !report.olderThanDay(at: now) else { return [] }
+        var groups = [String:[Account]]()
+        for row in report.rows {
+            guard let key = row.cohort, row.netPct != nil, row.group == "V12",
+                  now.timeIntervalSince(row.date) < 86400, row.date <= now else { continue }
+            groups[key, default: []].append(row)
+        }
+        return groups.compactMap { key, items -> Comparison? in
+            guard items.count > 1 else { return nil }
+            let sorted = items.sorted {
+                if $0.netPct == $1.netPct { return $0.id < $1.id }
+                return ($0.netPct ?? 0) > ($1.netPct ?? 0)
+            }
+            return Comparison(id: key, rows: sorted)
+        }.sorted { $0.id < $1.id }
     }
 }

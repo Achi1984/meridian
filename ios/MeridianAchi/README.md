@@ -24,3 +24,9 @@ Erste native Beta mit SwiftUI, Swift Charts und iOS 17 als Mindestversion. Die A
 Anmeldung, falsches Passwort, Face ID, Hintergrundschutz und automatische Sperre testen. BTC und ETH wechseln. ALGO 240 suchen und als Favorit markieren. Ausfall einzelner Quellen prüfen. Bei fehlenden Kursen und ungeprüftem Funding auf die Hinweise achten. Verifizieren, dass kein Auftrag an eine Börse ausgelöst wird und die Sperre 2027 greift.
 
 [Apple TestFlight](https://developer.apple.com/testflight/) · [Interne Tester](https://developer.apple.com/help/app-store-connect/test-a-beta-version/add-internal-testers/)
+
+## Performance und V12-Vergleich
+
+Die BTC-Short-Kurve beginnt bei 1.000 USDT und folgt den gemeldeten Nettoabschlüssen. Kosten werden nicht erneut abgezogen. Der maximale Rückgang bezieht sich nur auf diese Salden. Offene Positionen können zwischen Abschlüssen stärker schwanken. Fehlt bei mindestens einem Abschluss die Gebührenangabe, bleibt die Summe offen.
+
+Die Rangliste vergleicht nur frische V12-Paperkonten mit gleicher Familie, gleichem Startkapital und identischen Start- und Beobachtungszeiten. Der Saldo muss bis auf weniger als einen Cent mit Startkapital plus Nettoergebnis übereinstimmen. Mindestens ein Abschluss, Daten jünger als 24 Stunden und mindestens zwei Konten je Gruppe sind erforderlich. Die Sortierung ist rein beschreibend. Die Kostenmodelle sind quellenabhängig. Es gibt keine automatische Auswahl oder Handelsfreigabe.
