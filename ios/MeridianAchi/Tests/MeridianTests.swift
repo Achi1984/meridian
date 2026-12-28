@@ -428,3 +428,150 @@ extension MeridianTests {
         XCTAssertNotNil(js.exception)
     }
 }
+
+final class RiskCenterTests: XCTestCase {
+    let now = Date(timeIntervalSince1970:1_790_000_000)
+    func sample(_ seconds: Double = 0, _ distances: [Double] = [8], full: Bool = true, count: Int? = 3) -> Depot.Risk {
+        Depot.Risk(checked:(now.timeIntervalSince1970+seconds)*1000,count:count,full:full,
+                   alerts:distances.map { Depot.Risk.Alert(symbol:"TEST",side:"LONG",distance:$0,kind:"position",mark:100,boundary:100-$0) })
+    }
+    func testMissingAndExpired() {
+        var c = RiskCenter()
+        XCTAssertEqual(c.status(now),.unknown)
+        c.ingest(sample(0,[]),at:now,elapsedMS:90)
+        XCTAssertEqual(c.status(now),.clear)
+        XCTAssertEqual(c.status(now.addingTimeInterval(1800)),.expired)
+        XCTAssertEqual(c.status(now.addingTimeInterval(-1)),.expired)
+    }
+    func testPartialDoesNotClear() {
+        var c = RiskCenter()
+        c.ingest(sample(),at:now,elapsedMS:1)
+        c.ingest(sample(1,[],full:false),at:now.addingTimeInterval(1),elapsedMS:1)
+        XCTAssertEqual(c.status(now.addingTimeInterval(1)),.incomplete)
+        XCTAssertEqual(c.incidents.count,1)
+        c.ingest(sample(2,[]),at:now.addingTimeInterval(2),elapsedMS:1)
+        XCTAssertTrue(c.incidents.isEmpty)
+        XCTAssertTrue(c.changes.first?.action == .cleared)
+    }
+    func testEmptyIsNotGreen() {
+        var c = RiskCenter()
+        c.ingest(sample(0,[],count:0),at:now,elapsedMS:1)
+        XCTAssertEqual(c.status(now),.incomplete)
+    }
+    func testDuplicateAndWorse() throws {
+        var c = RiskCenter()
+        c.ingest(sample(0,[9,8]),at:now,elapsedMS:12)
+        let item = try XCTUnwrap(c.incidents.values.first)
+        XCTAssertEqual(item.count,2)
+        XCTAssertEqual(item.distance,8)
+        c.acknowledge(item,now:now)
+        c.ingest(sample(0,[8,9]),at:now,elapsedMS:2)
+        XCTAssertEqual(c.unread,0)
+        XCTAssertEqual(c.changes.count,2)
+        XCTAssertEqual(c.status(now),.alert)
+        c.ingest(sample(2,[7]),at:now.addingTimeInterval(2),elapsedMS:3)
+        c.acknowledge(item,now:now.addingTimeInterval(2))
+        XCTAssertEqual(c.unread,1)
+    }
+    func testRollback() {
+        var c = RiskCenter()
+        c.ingest(sample(),at:now,elapsedMS:1)
+        XCTAssertFalse(c.ingest(sample(-1,[]),at:now,elapsedMS:1))
+        XCTAssertEqual(c.status(now),.conflict)
+        XCTAssertEqual(c.unread,1)
+        XCTAssertTrue(c.ingest(sample(1,[]),at:now.addingTimeInterval(1),elapsedMS:1))
+        XCTAssertEqual(c.status(now.addingTimeInterval(1)),.clear)
+    }
+    func testConflictAndFailure() {
+        var c = RiskCenter()
+        c.ingest(sample(),at:now,elapsedMS:2)
+        XCTAssertFalse(c.ingest(sample(0,[]),at:now,elapsedMS:3))
+        c.ingest(nil,at:now,elapsedMS:123)
+        XCTAssertEqual(c.durationMS,123)
+        XCTAssertEqual(c.status(now),.conflict)
+        XCTAssertEqual(c.unread,1)
+    }
+    func testFutureData() {
+        var c = RiskCenter()
+        XCTAssertFalse(c.ingest(sample(1),at:now,elapsedMS:0))
+        XCTAssertEqual(c.status(now),.unknown)
+    }
+    func testPrivateModeContinues() {
+        var c = RiskCenter()
+        let date = Gate.cutoff.addingTimeInterval(20)
+        c.ingest(sample(date.timeIntervalSince(now)),at:date,elapsedMS:1)
+        XCTAssertEqual(c.status(date),.alert)
+    }
+    func testHistoryLimit() {
+        var c = RiskCenter()
+        for i in 0..<72 {
+            c.ingest(sample(Double(i),i%2 == 0 ? [8] : []),at:now.addingTimeInterval(Double(i)),elapsedMS:1)
+        }
+        XCTAssertEqual(c.changes.count,50)
+    }
+    let bar: Int64 = 1_789_999_200_000
+    func event(_ stage: ReceiptTrace.Stage, _ delay: Int64, _ version:String = "one") -> ReceiptTrace.Event {
+        .init(stage:stage,source:["archive","reader","producer","receiver"][stage.rawValue],
+              revision:version,ms:bar+delay,uncertainty:1)
+    }
+    func testTrace() {
+        for h in [120,240] {
+            var t = ReceiptTrace(minutes:h,bar:bar)
+            XCTAssertTrue(t.accept(event(.finalBar,10),now:now))
+            XCTAssertFalse(t.accept(event(.finalBar,10),now:now))
+            XCTAssertTrue(t.accept(event(.inputs,20),now:now))
+            XCTAssertTrue(t.accept(event(.produced,30),now:now))
+            XCTAssertNil(t.delay(at:now))
+            XCTAssertTrue(t.accept(event(.received,40),now:now))
+            XCTAssertEqual(t.delay(at:now),39...41)
+            XCTAssertNil(t.delay(at:Gate.cutoff))
+        }
+    }
+    func testConflictingTrace() {
+        var t = ReceiptTrace(minutes:120,bar:bar)
+        t.accept(event(.finalBar,10),now:now)
+        XCTAssertFalse(t.accept(event(.inputs,50,"two"),now:now))
+        XCTAssertTrue(t.invalid)
+    }
+    func testUnknownOrderAndOverlap() {
+        var t = ReceiptTrace(minutes:240,bar:bar)
+        XCTAssertFalse(t.accept(event(.received,50),now:now))
+        var u = ReceiptTrace(minutes:240,bar:bar)
+        u.accept(event(.finalBar,10),now:now)
+        XCTAssertFalse(u.accept(event(.inputs,11),now:now))
+    }
+    func testCutoffAndOverflow() {
+        var t = ReceiptTrace(minutes:240,bar:bar)
+        XCTAssertFalse(t.accept(event(.finalBar,10),now:Gate.cutoff))
+        var u = ReceiptTrace(minutes:240,bar:bar)
+        XCTAssertFalse(u.accept(.init(stage:.finalBar,source:"archive",revision:"one",ms:bar,uncertainty:.max),now:now))
+    }
+}
+
+extension RiskCenterTests {
+    func testNoticeOnlyForCurrentUnseenRisk() throws {
+        var c = RiskCenter()
+        c.ingest(sample(),at:now,elapsedMS:5)
+        let first = try XCTUnwrap(c.notice(at:now))
+        c.ingest(sample(),at:now,elapsedMS:6)
+        XCTAssertEqual(first,c.notice(at:now))
+        XCTAssertNil(c.notice(at:now.addingTimeInterval(1800)))
+        c.acknowledge(try XCTUnwrap(c.incidents.values.first),now:now)
+        XCTAssertNil(c.notice(at:now))
+        c.ingest(sample(1,[6]),at:now.addingTimeInterval(1),elapsedMS:5)
+        XCTAssertNotEqual(first,c.notice(at:now.addingTimeInterval(1)))
+        XCTAssertEqual(c.unread,1)
+    }
+    func testOfflineEnvelope() throws {
+        let entries = [event(.finalBar,10),event(.inputs,20),event(.produced,30),event(.received,40)]
+        func data(_ symbol:String,_ events:[ReceiptTrace.Event]) throws -> Data {
+            try JSONEncoder().encode(ReceiptTrace.Batch(schema:1,instrument:symbol,minutes:120,bar:bar,events:events))
+        }
+        let good = try data("ALGO-USDT-SWAP",entries)
+        XCTAssertEqual(ReceiptTrace.decodeOffline(good,now:now),39...41)
+        XCTAssertNil(ReceiptTrace.decodeOffline(good,now:Gate.cutoff))
+        XCTAssertNil(ReceiptTrace.decodeOffline(try data("BTC",entries),now:now))
+        XCTAssertNil(ReceiptTrace.decodeOffline(try data("ALGO-USDT-SWAP",entries+[event(.inputs,50)]),now:now))
+        XCTAssertNil(ReceiptTrace.decodeOffline(Data(),now:now))
+    }
+}

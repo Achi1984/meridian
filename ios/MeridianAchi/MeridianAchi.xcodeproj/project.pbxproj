@@ -19,6 +19,10 @@
 			isa = PBXBuildFile;
 			fileRef = AC1D0000000000000000000C /* Sources/Reports.swift */;
 		};
+		AC1D000000000000000000E1 /* PBXBuildFile */ = {
+			isa = PBXBuildFile;
+			fileRef = AC1D000000000000000000E2 /* Sources/RiskCenter.swift */;
+		};
 		AC1D00000000000000000071 /* PBXBuildFile */ = {
 			isa = PBXBuildFile;
 			fileRef = AC1D0000000000000000000D /* Sources/Catalog.js */;
@@ -64,6 +68,12 @@
 			isa = PBXFileReference;
 			lastKnownFileType = "sourcecode.swift";
 			path = "Sources/Reports.swift";
+			sourceTree = "<group>";
+		};
+		AC1D000000000000000000E2 /* Sources/RiskCenter.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = "sourcecode.swift";
+			path = "Sources/RiskCenter.swift";
 			sourceTree = "<group>";
 		};
 		AC1D0000000000000000000D /* Sources/Catalog.js */ = {
@@ -130,6 +140,7 @@
 				AC1D0000000000000000000A /* Sources/MeridianAchi.swift */,
 				AC1D0000000000000000000B /* Sources/Session.swift */,
 				AC1D0000000000000000000C /* Sources/Reports.swift */,
+				AC1D000000000000000000E2 /* Sources/RiskCenter.swift */,
 				AC1D0000000000000000000D /* Sources/Catalog.js */,
 				AC1D0000000000000000000E /* Assets.xcassets */,
 				AC1D0000000000000000000F /* Sources/PrivacyInfo.xcprivacy */,
@@ -233,6 +244,7 @@
 				AC1D0000000000000000006E /* PBXBuildFile */,
 				AC1D0000000000000000006F /* PBXBuildFile */,
 				AC1D00000000000000000070 /* PBXBuildFile */,
+				AC1D000000000000000000E1 /* PBXBuildFile */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

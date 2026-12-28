@@ -56,6 +56,11 @@ enum RefreshPolicy {
             storageIssue = archive == nil
         } catch { storageIssue = true }
     }
+    @Published private(set) var riskCenter = RiskCenter()
+    func acknowledge(_ incident: RiskCenter.Incident) {
+        guard valid else { return }
+        riskCenter.acknowledge(incident,now:Date())
+    }
     @Published private(set) var depot: Depot?
     @Published private(set) var depotBusy = false
     @Published private(set) var depotFailed = false
@@ -87,6 +92,7 @@ enum RefreshPolicy {
     }
     func lock() {
         generation = UUID()
+        riskCenter = RiskCenter()
         archive = nil; month = ""; storageIssue = false
         series = VenueSeries(); readSecret = nil; depot = nil; depotBusy = false; depotFailed = false; depotAttempt = .distantPast
         expiry?.cancel()
@@ -136,6 +142,10 @@ enum RefreshPolicy {
               force || Date().timeIntervalSince(depotAttempt) >= 120 else { return }
         let id = generation
         depotAttempt = Date()
+        let started = DispatchTime.now().uptimeNanoseconds
+        func elapsed() -> Int {
+            Int((DispatchTime.now().uptimeNanoseconds - started) / 1_000_000)
+        }
         depotBusy = true
         defer { if generation == id { depotBusy = false } }
         do {
@@ -146,7 +156,13 @@ enum RefreshPolicy {
             }
             let next = try await Reader.depot(secret, month:month)
             guard valid, id == generation else { return }
-            series.record(next,now:Date())
+            let receivedAt = Date()
+            guard riskCenter.ingest(next.risk,at:receivedAt,elapsedMS:elapsed()) else {
+                depot = nil
+                depotFailed = true
+                return
+            }
+            series.record(next,now:receivedAt)
             if !storageIssue {
                 do { try archive?.save(series) } catch { storageIssue = true }
             }
@@ -155,6 +171,7 @@ enum RefreshPolicy {
         } catch {
             guard id == generation else { return }
             if case Failure.denied = error { lock(); return }
+            riskCenter.ingest(nil,at:Date(),elapsedMS:elapsed())
             depotFailed = true
             depot = nil
         }

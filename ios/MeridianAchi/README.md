@@ -79,3 +79,25 @@ Ab 1. Jänner 2027 um 01:00 Uhr in Wien erscheinen nach der Anmeldung nur Home u
 Die App akzeptiert nach dem Stichtag nur die drei festgelegten privaten GET-Adressen für Dashboard und Kontohistorie sowie die öffentlichen Preisabfragen für USDT/USD, USDT/EUR und die Ledger-Bewertung. Die Zugangsdaten bleiben auf die privaten Adressen begrenzt. Der Server liefert einen gemeinsamen privaten Dashboard-Datensatz. Die App übernimmt daraus nur die definierten Kontofelder. Keine Übernahme in die Strategieforschung. Kein Zugriff auf Berichtsquellen, Research, Paperkonten, Marktkerzen oder Wächter. Die Zeitschranke für die Verarbeitung von Forschungsberichten bleibt bestehen. Die Begrenzung ist clientseitig und setzt eine korrekte Geräteuhr voraus.
 
 Die Tests verwenden eine isolierte synthetische Uhr, Testbeträge und fiktive Zeitstempel. Sie prüfen den Sitzungswechsel, die Netzwerkliste, die private Projektion und die Ablehnung eines Berichts an der UTC-Grenze. Auf einem Gerät sind nach der Anmeldung Face ID, Aktualisierung, Löschen des lokalen Verlaufs und Sichtschutz zu prüfen.
+
+## M3.01–15 · Risikoübersicht und Empfangsprüfung
+
+Home und Depot führen in die Risikoübersicht. Vor der UTC-Sperre ist sie zusätzlich über Alerts erreichbar. Bei offener App führt ein allgemeiner Hinweis direkt zur Warnung. Ausblenden, Lesen und fachliche Entwarnung sind getrennt. Es gibt keine Hintergrundaufgabe, Push-Registrierung, Gerätekennung oder zusätzliche Abfrage. Die bestehenden Aktualisierungsintervalle bleiben unverändert.
+
+| Block | Im Entwurf enthalten | Offen |
+|---|---|---|
+| M3.01–05 | Pionex-Ampel, Gruppierung nach Symbol/Richtung/Typ, kleinster gemeldeter Abstand, Abdeckung, Bewertungsstand pro Konto | Authentifizierte Einzelpositions-IDs und weitere Liquidationsquellen |
+| M3.06–10 | Vordergrundhinweis, Lesestatus, Eskalation, Filter, maximal 50 Änderungen in der Sitzung und anonyme Vorschau | Versand via APNs bleibt deaktiviert. Keine Garantie einer Warnung bei geschlossener App |
+| M3.11–15 | Monotone Abrufdauer, getrennte Quellen- und Übernahmezeiten, Offline-Empfangsvertrag, Prüfung der Ereignisfolge und Zeitunsicherheit, UTC-Sperre | Kein Echtzeitdienst, keine echten Empfangsquittungen, keine Anbindung an Orders |
+
+Nur Pionex liefert Liquidationshinweise. Die 10-%-Schwelle und das 30-Minuten-Fenster kommen aus dem bisherigen Adapter. Ein fehlender oder unvollständiger Datensatz kann eine frühere Warnung nicht aufheben. Abweichende Risikogruppen mit demselben Prüfzeitpunkt und rückläufige Prüfzeiten führen zur Sperre der neuen Anzeige bis zu einer neueren Prüfung. Der Lesestatus gilt pro Gruppe in dieser Sitzung. Ein kleinerer Abstand oder mehr Meldungen in der Gruppe machen sie erneut ungelesen. Sperren leert den Zustand. Kein dauerhafter Verlauf. Ledger und OKX zeigen hier nur die Verfügbarkeit einer Bewertung.
+
+### Zeitnachweis im isolierten Test
+
+ReceiptTrace.decodeOffline bewertet nur übergebene Testdaten. Schema 1 bindet ALGO-USDT-SWAP, Laufzeit 120 oder 240, Kerzengrenze bar in UTC-Millisekunden und vier events. Die Stufen 0 bis 3 haben in Reihenfolge die Quellen archive, reader, producer und receiver. Jedes Ereignis trägt dieselbe revision und die Uhrzeit ms mit symmetrischer uncertainty in Millisekunden. Doppelte identische Meldungen sind wirkungslos. Konflikte, unbekannte Rollen, Zeitüberschneidungen, fehlende Stufen und gesperrte Daten liefern keine Verzögerung. Es gibt weder eine reale Datenquelle noch einen Import in der Oberfläche. Der Test belegt keine Herkunft oder externe Uhrensynchronisation.
+
+Der Messwert „Letzter Depotabruf“ umfasst das Laden und Aufbereiten des Depots auf dem iPhone. Die Signallatenz kann daraus nicht abgeleitet werden. Pionex-Prüfzeit und letzte Übernahme können sich bei Wiederholungen unterscheiden.
+
+### Prüfung
+
+Ab ios/MeridianAchi führt bash Release/check-risk.sh die isolierten Swift-Tests mit synthetischen Daten aus. Der Lauf prüft auch die Syntax der App-Dateien und das Projektformat. Für SwiftUI-Typprüfung und Simulator ist weiterhin der separate Xcode-Lauf nötig. Auf dem Gerät sind insbesondere Sichtschutz beim App-Wechsel, Ablauf der Sitzung bei offener Warnung, große Schrift und Navigation im Depotmodus zu prüfen. Die 32 Tests des M2.5-Builds sind kein Nachweis für den geänderten Build.

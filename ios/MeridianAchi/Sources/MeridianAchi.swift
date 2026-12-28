@@ -117,6 +117,9 @@ struct Login: View {
 }
 
 struct Dashboard: View {
+    @State private var dismissedNotice: UUID?
+    @State private var openRisk = false
+    @Environment(\.scenePhase) private var dashboardPhase
     @EnvironmentObject var s: Session
     var body: some View {
         TabView {
@@ -130,8 +133,36 @@ struct Dashboard: View {
                 Bots()
             }
             page("Märkte", "chart.xyaxis.line") { PulsePanel(expanded: true); Market() }
-            page("Alerts", "bell") { Alerts() }.badge(s.reports["watch"]?.alarms.count ?? 0)
+            page("Alerts", "bell") { Alerts() }.badge(s.hidden ? 0 : (s.reports["watch"]?.alarms.count ?? 0) + s.riskCenter.unread)
             }
+        }
+        .safeAreaInset(edge:.top,spacing:0) {
+            TimelineView(.periodic(from:.now,by:15)) { context in
+                if let id = s.riskCenter.notice(at:context.date), dismissedNotice != id {
+                    HStack {
+                        Button {
+                            dismissedNotice = id
+                            openRisk = true
+                        } label: {
+                            Label("Risikowarnung prüfen",systemImage:"exclamationmark.triangle.fill")
+                                .font(.subheadline.bold()).frame(maxWidth:.infinity,alignment:.leading)
+                        }
+                        Button { dismissedNotice = id } label: {
+                            Image(systemName:"xmark").frame(width:44,height:44)
+                        }.accessibilityLabel("Hinweis ausblenden")
+                    }
+                    .foregroundStyle(coral).padding(.horizontal,16).background(.regularMaterial)
+                }
+            }
+        }
+        .sheet(isPresented:$openRisk) {
+            if dashboardPhase == .active && s.valid {
+                NavigationStack {
+                    RiskOverview().toolbar {
+                        ToolbarItem(placement:.cancellationAction) { Button("Fertig") { openRisk = false } }
+                    }
+                }
+            } else { navy.ignoresSafeArea() }
         }
     }
     private func page<Content: View>(_ name: String,_ icon: String,@ViewBuilder content: () -> Content) -> some View {
@@ -783,32 +814,6 @@ private func depotMoney(_ usd: Double?, _ rate: Double?, _ euro: Bool, _ hidden:
     return number(usd * rate, euro ? "€" : "$")
 }
 
-struct RiskBanner: View {
-    @EnvironmentObject var s: Session
-    let now: Date
-    var body: some View {
-        if let depot = s.depot {
-            let risk = depot.currentRisk(now)
-            let count = risk?.alerts.count ?? 0
-            if RiskLight(risk) != .green {
-                NavigationLink {
-                    VenueDetail(name: "Pionex")
-                } label: {
-                    HStack {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(count > 0 ? "Pionex · Abstand unter 10 %" : "Pionex · Prüfung offen").bold()
-                            Text(count > 0 ? (count == 1 ? "1 Warnung" : "\(count) Warnungen") + (risk?.full == true ? " · Details ansehen" : " · Prüfung unvollständig") : "Liquidationsdaten prüfen").font(.caption)
-                        }
-                        Spacer()
-                        Image(systemName:"chevron.right")
-                    }.font(.subheadline).foregroundStyle(count > 0 ? coral : adaptive(.systemOrange,.brown)).panel()
-                }
-            }
-        }
-    }
-}
-
 struct WealthView: View {
     @EnvironmentObject var s: Session
     @AppStorage("showEUR") var euro = true
@@ -824,11 +829,6 @@ struct WealthView: View {
                     let total = depot.total(now)
                     if allocation {
                         AllocationView(depot:depot, now:now)
-                        if RiskLight(depot.currentRisk(now)) == .green {
-                            NavigationLink { VenueDetail(name:"Pionex") } label: {
-                                Label("Pionex · Kein Alarm gemeldet",systemImage:"checkmark.circle.fill").foregroundStyle(mint)
-                            }
-                        }
                     } else {
                         VStack(alignment:.leading, spacing:6) {
                             Text("Gesamtvermögen").foregroundStyle(.secondary)
@@ -1295,5 +1295,169 @@ private struct RankBar: View {
                 Rectangle().fill(Color.secondary).frame(width:1,height:12).offset(x:half)
             }
         }.frame(height:12).accessibilityHidden(true)
+    }
+}
+
+private extension RiskCenter.Status {
+    var label: String {
+        switch self {
+        case .alert: return "Abstand unter 10 %"
+        case .unknown: return "Prüfung offen"
+        case .expired: return "Prüfung veraltet"
+        case .incomplete: return "Abdeckung unvollständig"
+        case .conflict: return "Widersprüchliche Daten"
+        case .clear: return "Kein Alarm gemeldet"
+        }
+    }
+    var color: Color {
+        switch self {
+        case .alert: return coral
+        case .clear: return mint
+        default: return adaptive(.systemOrange,.brown)
+        }
+    }
+}
+
+struct RiskBanner: View {
+    @EnvironmentObject var s: Session
+    let now: Date
+    var body: some View {
+        let center = s.riskCenter
+        let status = center.status(now)
+        NavigationLink {
+            RiskOverview()
+        } label: {
+            HStack(spacing:12) {
+                Image(systemName:status == .clear ? "checkmark.shield.fill" : "exclamationmark.shield.fill")
+                    .font(.title2).foregroundStyle(status.color)
+                VStack(alignment:.leading,spacing:4) {
+                    Text("Risikoübersicht").font(.headline)
+                    Text("Pionex · " + status.label).font(.subheadline).foregroundStyle(status.color)
+                    if !s.hidden && center.unread > 0 {
+                        Text("\(center.unread) ungelesen").font(.caption.bold())
+                    }
+                }
+                Spacer()
+                Image(systemName:"chevron.right").foregroundStyle(.secondary)
+            }.frame(maxWidth:.infinity,alignment:.leading).panel()
+        }.buttonStyle(.plain)
+    }
+}
+
+private struct RiskOverview: View {
+    @EnvironmentObject var s: Session
+    @State private var unreadOnly = false
+    @State private var showPreview = false
+    var body: some View {
+        ScrollView {
+            TimelineView(.periodic(from:.now,by:15)) { context in
+                content(at:context.date)
+            }
+        }
+        .background(navy.ignoresSafeArea())
+        .navigationTitle("Risikoübersicht")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement:.topBarTrailing) {
+                Button { s.hidden.toggle() } label: {
+                    Image(systemName:s.hidden ? "eye.slash" : "eye")
+                }.accessibilityLabel("Sichtschutz")
+            }
+        }
+        .refreshable { await s.refreshDepot(force:true) }
+    }
+    private func content(at now: Date) -> some View {
+        let c = s.riskCenter
+        let status = c.status(now)
+        let active = c.incidents.values.sorted { $0.distance < $1.distance }
+        let visible = active.filter { !unreadOnly || !$0.seen }
+        return VStack(alignment:.leading,spacing:16) {
+            VStack(alignment:.leading,spacing:9) {
+                Text("PIONEX  /  LIQUIDATION").font(.caption.bold()).foregroundStyle(.secondary)
+                Text(status.label).font(.title2.bold()).foregroundStyle(status.color)
+                if let time = c.checked {
+                    LabeledContent("Letzte Prüfung",value:dateText(Date(timeIntervalSince1970:time/1000)))
+                }
+                if let risk = s.depot?.currentRisk(now) {
+                    if !s.hidden, let n = risk.count { LabeledContent("Geprüft",value:String(n)) }
+                    if !c.complete { Text("Ein Teil der Positionen ist ungeprüft.").foregroundStyle(.orange) }
+                }
+                NavigationLink { VenueDetail(name:"Pionex") } label: {
+                    Label("Positionsdetails",systemImage:"list.bullet.rectangle")
+                }
+            }.frame(maxWidth:.infinity,alignment:.leading).panel()
+            if !s.hidden {
+                Toggle("Nur ungelesene Warnungen",isOn:$unreadOnly)
+                if !active.isEmpty && visible.isEmpty {
+                    Text("Alle Warnungen gelesen. Die Risiken bleiben sichtbar, wenn du den Filter ausschaltest.").font(.footnote)
+                }
+                ForEach(visible) { item in
+                    incident(item,now:now)
+                }
+            } else if !active.isEmpty {
+                Label("Warnungen durch Sichtschutz verdeckt",systemImage:"eye.slash").foregroundStyle(coral)
+            }
+            sources(now:now)
+            if !s.hidden {
+                DisclosureGroup("Sitzungsverlauf · \(c.changes.count)") {
+                    ForEach(c.changes) { change in
+                        VStack(alignment:.leading,spacing:3) {
+                            Text(change.action.rawValue).bold()
+                            Text([change.key?.symbol,dateText(change.at)].compactMap { $0 }.joined(separator:" · "))
+                                .foregroundStyle(.secondary)
+                        }.font(.subheadline).frame(maxWidth:.infinity,alignment:.leading).padding(.vertical,5)
+                    }
+                }.panel()
+            }
+            DisclosureGroup("Mitteilungsvorschau",isExpanded:$showPreview) {
+                Text(status == .alert ? "Meridian · Bitte prüfe eine Risikowarnung in der App." : "Derzeit keine bestätigte aktuelle Warnung.")
+                    .frame(maxWidth:.infinity,alignment:.leading).padding(.top,8)
+            }.panel()
+            Text("Nur in der geöffneten App. Kein Push-Versand. Beim Sperren werden Verlauf und Lesestatus gelöscht.")
+                .font(.footnote).foregroundStyle(.secondary)
+        }.padding(16)
+    }
+    private func incident(_ item: RiskCenter.Incident, now: Date) -> some View {
+        let current = s.riskCenter.confirmed(item,now:now)
+        return VStack(alignment:.leading,spacing:8) {
+            Text(item.id.symbol + " · " + item.id.side).font(.headline)
+            Text((item.id.kind == "bot" ? "Bot" : "Position") + (item.count == 1 ? " · 1 Meldung" : " · \(item.count) Meldungen")).font(.caption)
+            if current {
+                Text(item.distance <= 0 ? "Grenze erreicht" : item.distance > 9.99 ? "< 10 %" : item.distance < 0.01 ? "< 0,01 %" : number(item.distance,"%"))
+                    .font(.title.bold()).foregroundStyle(coral)
+                Text("Kleinster gemeldeter Abstand dieser Gruppe").font(.caption)
+                if item.seen {
+                    Label("Gelesen · Risiko bleibt aktiv",systemImage:"checkmark")
+                } else {
+                    Button("Als gelesen markieren") { s.acknowledge(item) }.buttonStyle(.bordered)
+                }
+            } else {
+                Text("Letzte Warnung nicht erneut bestätigt. Keine Entwarnung.").foregroundStyle(.orange)
+                Text(dateText(Date(timeIntervalSince1970:item.checked/1000))).font(.caption)
+            }
+        }.frame(maxWidth:.infinity,alignment:.leading).panel()
+    }
+    private func sources(now: Date) -> some View {
+        VStack(alignment:.leading,spacing:10) {
+            Text("Datenempfang · Wien").font(.headline)
+            if s.depotBusy { ProgressView("Aktualisierung") }
+            if s.depotFailed { Text("Abruf fehlgeschlagen oder Daten verworfen").foregroundStyle(.orange) }
+            if let date = s.riskCenter.received {
+                LabeledContent("Letzte Risikoübernahme",value:dateText(date))
+            }
+            if let ms = s.riskCenter.durationMS {
+                LabeledContent("Letzter Depotabruf",value:"\(ms) ms")
+            }
+            ForEach(["Pionex","Ledger","OKX"], id:\.self) { name in
+                let venue = s.depot?.accounts.first { $0.name == name }
+                if let venue, let stamp = venue.at, venue.value(now) != nil {
+                    LabeledContent(name,value:dateText(Date(timeIntervalSince1970:stamp/1000)))
+                } else {
+                    LabeledContent(name,value:"Bewertung offen").foregroundStyle(.orange)
+                }
+            }
+            Text("Die Kontodaten zeigen den Bewertungsstand. Nur Pionex liefert Liquidationswarnungen. Die Abrufdauer misst den gesamten Depotabruf am Gerät.")
+                .font(.footnote).foregroundStyle(.secondary)
+        }.frame(maxWidth:.infinity,alignment:.leading).panel()
     }
 }
