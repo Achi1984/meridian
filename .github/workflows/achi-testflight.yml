@@ -1,7 +1,7 @@
 name: Achi internal TestFlight
 on:
   push:
-    branches: [ios/achi-keycheck-3065]
+    branches: [ios/achi-export-3065]
     paths: [.github/workflows/achi-testflight.yml]
   workflow_dispatch:
     inputs:
@@ -122,6 +122,21 @@ jobs:
                   manageAppVersionAndBuildNumber=False, testFlightInternalTestingOnly=True,
                   uploadSymbols=False),out)
           PY
+      - name: Archive release without a development profile
+        working-directory: ios/MeridianAchi
+        env:
+          TEAM: ${{ vars.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/Achi.xcarchive"
+          xcodebuild -quiet -project MeridianAchi.xcodeproj -scheme MeridianAchi -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$archive" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            DEVELOPMENT_TEAM="$TEAM" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" archive
+          app="$archive/Products/Applications/MeridianAchi.app"
+          test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = at.meridianachi.mobile
+          test "$(plutil -extract CFBundleVersion raw "$app/Info.plist")" = "$GITHUB_RUN_NUMBER"
+          test ! -e "$app/embedded.mobileprovision"
+          test -x "$app/MeridianAchi"
       - name: Sign and upload to internal TestFlight only
         working-directory: ios/MeridianAchi
         env:
@@ -139,13 +154,6 @@ jobs:
           node "$RUNNER_TEMP/keycheck.cjs" "$key"
           unset PRIVATE_KEY
           auth=(-allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER")
-          archive="$dir/Achi.xcarchive"
-          xcodebuild -quiet -project MeridianAchi.xcodeproj -scheme MeridianAchi -configuration Release \
-            -destination 'generic/platform=iOS' -archivePath "$archive" "${auth[@]}" \
-            DEVELOPMENT_TEAM="$TEAM" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" archive
-          app="$archive/Products/Applications/MeridianAchi.app"
-          test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = at.meridianachi.mobile
-          test "$(plutil -extract CFBundleVersion raw "$app/Info.plist")" = "$GITHUB_RUN_NUMBER"
-          codesign --verify --strict "$app"
+          archive="$RUNNER_TEMP/Achi.xcarchive"
           xcodebuild -exportArchive -archivePath "$archive" -exportPath "$dir/export" \
             -exportOptionsPlist "$RUNNER_TEMP/internal.plist" "${auth[@]}"
