@@ -6,8 +6,13 @@ python3 - <<'PY'
 p='Sources/MeridianAchi.swift'
 s=open(p).read()
 s=s[:s.index('@main struct MeridianAchi')]+s[s.index('struct Brand:'):]
-s=s.replace('TabView {','TabView(selection: .constant(CommandLine.arguments.contains("markets") ? 2 : 0)) {',1)
-s=s.replace('{ Home() }','{ Home() }.tag(0)').replace('Market() }','Market() }.tag(2)',1)
+s=s.replace('TabView {','TabView(selection: .constant(CommandLine.arguments.contains("depot") ? 1 : 0)) {',1)
+s=s.replace('{ Home() }','{ Home() }.tag(0)').replace('{ WealthView(allocation: true) }','{ WealthView(allocation: true) }.tag(1)',1)
+s=s.replace('Text("NUR LESEN")','Text("DEMO")').replace('? "NUR LESEN"', '? "DEMO"')
+s=s.replace('NavigationStack {','NavigationStack {',1)
+pSession='Sources/Session.swift'
+openSession=open(pSession).read().replace('@Published private(set) var depot:', '@Published var depot:')
+open(pSession,'w').write(openSession)
 open(p,'w').write(s)
 PY
 cat >> Sources/MeridianAchi.swift <<'SWIFT'
@@ -16,7 +21,11 @@ cat >> Sources/MeridianAchi.swift <<'SWIFT'
     @StateObject private var model = Session()
     var body: some Scene {
         WindowGroup {
-            Dashboard().environmentObject(model).preferredColorScheme(.dark).tint(mint).onAppear {
+            Group {
+                if CommandLine.arguments.contains("pionex") { NavigationStack { VenueDetail(name:"Pionex") } }
+                else if CommandLine.arguments.contains("ledger") { NavigationStack { VenueDetail(name:"Ledger") } }
+                else { Dashboard() }
+            }.environmentObject(model).tint(mint).onAppear {
                 let t = Date().timeIntervalSince1970 * 1000
                 let daily = floor(t / 86400000) * 86400000
                 let day = String(ISO8601DateFormatter().string(from: Date(timeIntervalSince1970: daily/1000 - 86400)).prefix(10))
@@ -38,6 +47,20 @@ cat >> Sources/MeridianAchi.swift <<'SWIFT'
                     price = close
                 }
                 model.market["BTC"] = bars
+                let venues = [
+                    Depot.Venue(name:"Pionex",at:t,until:t+900000,usd:20000),
+                    Depot.Venue(name:"Ledger",at:t-172800000,until:t+180000,usd:27000),
+                    Depot.Venue(name:"OKX",at:t-60000,until:t+86400000,usd:5800)]
+                var history = [DailyReturn]()
+                for i in 0...96 {
+                    let v = 51900.0 + Double(i)*9.0 + sin(Double(i)/4.0)*110 + sin(Double(i)*1.25)*45
+                    history.append(DailyReturn(at:t-Double(96-i)*890000,value:v))
+                }
+                let positions = [Depot.Holding(symbol:"BTC",quantity:"0.25",usd:16200),
+                                 Depot.Holding(symbol:"ETH",quantity:"2.5",usd:8100),
+                                 Depot.Holding(symbol:"SOL",quantity:"20",usd:2700)]
+                let risk = Depot.Risk(checked:t,count:2,full:false,alerts:[Depot.Risk.Alert(symbol:"BTC",side:"LONG",distance:8.6)])
+                model.depot = Depot(accounts:venues,history:history,holdings:positions,pricedAt:t,fx:0.92,fxUntil:t+180000,risk:risk)
                 model.last = Date()
             }
         }
@@ -46,11 +69,15 @@ cat >> Sources/MeridianAchi.swift <<'SWIFT'
 SWIFT
 xcodebuild -project MeridianAchi.xcodeproj -scheme MeridianAchi -configuration Debug -derivedDataPath "$RUNNER_TEMP/preview" -destination "platform=iOS Simulator,id=$device" CODE_SIGNING_ALLOWED=NO build > "$RUNNER_TEMP/build.txt" || { grep 'error:' "$RUNNER_TEMP/build.txt"; exit 1; }
 xcrun simctl install "$device" "$RUNNER_TEMP/preview/Build/Products/Debug-iphonesimulator/MeridianAchi.app"
-for screen in home markets; do
+xcrun simctl status_bar "$device" override --time "9:41" || true
+for screen in home depot pionex ledger; do
+  style=dark
+  if [[ "$screen" == depot || "$screen" == ledger ]]; then style=light; fi
+  xcrun simctl ui "$device" appearance "$style"
   xcrun simctl launch --terminate-running-process "$device" at.meridianachi.mobile "$screen"
-  sleep 7
+  sleep 10
   xcrun simctl io "$device" screenshot "$RUNNER_TEMP/$screen.png"
-  sips -s format jpeg -s formatOptions 87 --resampleWidth 750 "$RUNNER_TEMP/$screen.png" --out "$RUNNER_TEMP/$screen.jpg"
+  sips -s format jpeg -s formatOptions 87 --resampleWidth 670 "$RUNNER_TEMP/$screen.png" --out "$RUNNER_TEMP/$screen.jpg"
   python3 - "$screen" "$RUNNER_TEMP/$screen.jpg" <<'PY'
 import sys,base64
 b=base64.b64encode(open(sys.argv[2],"rb").read()).decode()

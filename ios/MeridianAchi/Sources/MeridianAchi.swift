@@ -1,9 +1,14 @@
 import SwiftUI
 import Charts
+import UIKit
 
-private let mint = Color(red: 0.32, green: 0.92, blue: 0.74)
-private let coral = Color(red: 1, green: 0.42, blue: 0.51)
-private let navy = Color(red: 0.037, green: 0.065, blue: 0.105)
+private func adaptive(_ dark: UIColor, _ light: UIColor) -> Color {
+    Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? dark : light })
+}
+
+private let mint = adaptive(UIColor(red:0.32,green:0.92,blue:0.74,alpha:1),UIColor(red:0,green:0.40,blue:0.33,alpha:1))
+private let coral = adaptive(.systemPink,UIColor(red:0.76,green:0.09,blue:0.19,alpha:1))
+private let navy = adaptive(UIColor(red:0.037,green:0.065,blue:0.105,alpha:1),.systemGroupedBackground)
 private let vienna = TimeZone(identifier: "Europe/Vienna")!
 private func number(_ value: Double?, _ unit: String = "", signed: Bool = false) -> String {
     guard let value else { return "–" }
@@ -23,7 +28,7 @@ private func tone(_ x: Double?) -> Color {
 }
 extension View {
     func panel() -> some View {
-        padding(16).background(.white.opacity(0.055),in: RoundedRectangle(cornerRadius: 20))
+        padding(16).background(adaptive(UIColor(red:0.075,green:0.125,blue:0.19,alpha:1),.white),in: RoundedRectangle(cornerRadius: 20))
     }
 }
 @main struct MeridianAchi: App {
@@ -37,15 +42,15 @@ extension View {
                 if phase != .active { navy.ignoresSafeArea().overlay(Brand()) }
             }
             .environmentObject(session)
-            .preferredColorScheme(.dark)
             .tint(mint)
             .onChange(of: phase) { _, value in
-                if value == .active && session.opened { Task { await session.refresh() } }
+                if value == .active && session.opened { Task { await session.refreshDepot(); await session.refresh() } }
             }
             .task(id: phase) {
                 guard phase == .active else { return }
                 while !Task.isCancelled {
                     do { try await Task.sleep(for: .seconds(15)) } catch { return }
+                    if session.opened { await session.refreshDepot() }
                     if session.opened && Date().timeIntervalSince(session.last ?? .distantPast) >= 300 {
                         await session.refresh()
                     }
@@ -114,9 +119,14 @@ struct Dashboard: View {
     var body: some View {
         TabView {
             page("Home", "house.fill") { Home() }
-            page("Bots", "cpu") { Bots() }
+            page("Depot", "wallet.pass.fill") { WealthView(allocation: true) }
+            page("Bots", "cpu") {
+                NavigationLink { ScrollView { VStack(spacing: 16) { Research() }.padding() }.navigationTitle("Research") } label: {
+                    Label("Research",systemImage:"flask").frame(maxWidth:.infinity,alignment:.leading).panel()
+                }
+                Bots()
+            }
             page("Märkte", "chart.xyaxis.line") { PulsePanel(expanded: true); Market() }
-            page("Research", "flask") { Research() }
             page("Alerts", "bell") { Alerts() }.badge(s.reports["watch"]?.alarms.count ?? 0)
         }
     }
@@ -131,18 +141,23 @@ struct Dashboard: View {
                         Button { s.lock() } label: { Image(systemName: "lock").frame(width: 40,height: 44) }.accessibilityLabel("Sperren")
                     }
                     HStack {
-                        Text("PAPER").foregroundStyle(mint).bold()
+                        Text(["Home","Depot"].contains(name) ? "NUR LESEN" : "PAPER").foregroundStyle(mint).bold()
                         Spacer()
                         if s.busy { ProgressView() }
+                        if ["Home","Depot"].contains(name) {
+                            if s.depotBusy { ProgressView() }
+                            CurrencyChoice()
+                        } else {
                         Text(s.last.map { "Abruf " + dateText($0) } ?? "Noch kein Abruf")
+                        }
                     }.font(.caption).foregroundStyle(.secondary)
                     if !s.error.isEmpty { Text(s.error).foregroundStyle(.orange) }
                     if !s.missing.isEmpty { Text("Teilabruf · \(s.missing.count) Quellen fehlen oder sind veraltet").foregroundStyle(.orange).font(.footnote) }
                     content()
                 }.padding(.horizontal,18).padding(.bottom,20).frame(maxWidth:.infinity,alignment:.leading)
             }
-            .background(LinearGradient(colors:[Color(red:0.065,green:0.15,blue:0.18),navy],startPoint:.topTrailing,endPoint:.center).ignoresSafeArea())
-            .refreshable { await s.refresh(force: true) }
+            .background(LinearGradient(colors:[adaptive(UIColor(red:0.065,green:0.15,blue:0.18,alpha:1),.systemGroupedBackground),navy],startPoint:.topTrailing,endPoint:.center).ignoresSafeArea())
+            .refreshable { await s.refreshDepot(force: true); await s.refresh(force: true) }
             .navigationTitle(name).navigationBarTitleDisplayMode(.inline)
         }.tabItem { Label(name,systemImage:icon) }
     }
@@ -151,6 +166,8 @@ struct Dashboard: View {
 struct Home: View {
     @EnvironmentObject var s: Session
     var body: some View {
+        WealthView(allocation: false)
+        Text("Paper & Markt").font(.title2.bold())
         if let watch = s.reports["watch"], !watch.alarms.isEmpty || watch.olderThanDay(at: Date()) || s.missing.contains("watch") {
             NavigationLink { ScrollView { WatchPanel(report: watch).padding() }.navigationTitle("Wächter") } label: {
                 HStack {
@@ -161,7 +178,7 @@ struct Home: View {
                     }
                     Spacer()
                     Image(systemName: "chevron.right")
-                }.panel().foregroundStyle(.white)
+                }.panel().foregroundStyle(.primary)
             }
         }
         PulsePanel(expanded: false)
@@ -299,7 +316,7 @@ struct BotRow: View {
             } label: {
                 HStack {
                     VStack(alignment:.leading,spacing:4) {
-                        Text(a.name).fontWeight(.semibold).foregroundStyle(.white)
+                        Text(a.name).fontWeight(.semibold).foregroundStyle(.primary)
                         if !warnings.isEmpty {
                             Label("Abgleich offen", systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
                         }
@@ -383,6 +400,7 @@ struct Alerts: View {
     @EnvironmentObject var s: Session
     @State private var olderOnly = false
     var body: some View {
+        TimelineView(.periodic(from: .now, by: 30)) { tick in RiskBanner(now:tick.date) }
         Text("Wächter").font(.title2.bold())
         if let r = s.reports["watch"] { WatchPanel(report: r) }
         else { Text("Kein Wächterbericht verfügbar.") }
@@ -603,5 +621,251 @@ struct PulseDetails: View {
             Text("Marktbreite misst den Anteil über der 50-Tage-Linie. Bericht vom " + dateText(fetched) + " Wien.")
                 .font(.caption).foregroundStyle(.secondary)
         }.font(.subheadline).padding(.top, 6)
+    }
+}
+
+struct CurrencyChoice: View {
+    @AppStorage("showEUR") var euro = true
+    var body: some View {
+        Picker("Währung", selection: $euro) {
+            Text("EUR").tag(true)
+            Text("USD").tag(false)
+        }.pickerStyle(.segmented).frame(width: 128)
+    }
+}
+
+private func venueTint(_ name: String) -> Color {
+    switch name {
+    case "Pionex": return .orange
+    case "Ledger": return mint
+    default: return .indigo
+    }
+}
+private func venueIcon(_ name: String) -> String {
+    name == "Pionex" ? "square.stack.3d.up.fill" : name == "Ledger" ? "lock.shield.fill" : "square.grid.2x2.fill"
+}
+private func depotMoney(_ usd: Double?, _ rate: Double?, _ euro: Bool, _ hidden: Bool) -> String {
+    if hidden { return "••••" }
+    guard let usd, let rate else { return "–" }
+    return number(usd * rate, euro ? "€" : "$")
+}
+
+struct RiskBanner: View {
+    @EnvironmentObject var s: Session
+    let now: Date
+    var body: some View {
+        if let depot = s.depot {
+            let risk = depot.currentRisk(now)
+            let count = risk?.alerts.count ?? 0
+            if count > 0 || risk?.full != true {
+                NavigationLink {
+                    VenueDetail(name: "Pionex")
+                } label: {
+                    HStack {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(count > 0 ? "Pionex · Abstand unter 10 %" : "Pionex · Prüfung unvollständig").bold()
+                            Text(count > 0 ? "\(count) Warnungen · Details ansehen" : "Liquidationsdaten prüfen").font(.caption)
+                        }
+                        Spacer()
+                        Image(systemName:"chevron.right")
+                    }.font(.subheadline).foregroundStyle(count > 0 ? coral : adaptive(.systemOrange,.brown)).panel()
+                }
+            }
+        }
+    }
+}
+
+struct WealthView: View {
+    @EnvironmentObject var s: Session
+    @AppStorage("showEUR") var euro = true
+    let allocation: Bool
+    var body: some View {
+        TimelineView(.periodic(from:.now, by:15)) { context in
+            let now = context.date
+            VStack(alignment:.leading, spacing:16) {
+                RiskBanner(now:now)
+                if let depot = s.depot {
+                    let rate = depot.rate(now,euro:euro)
+                    let total = depot.total(now)
+                    if allocation {
+                        AllocationView(depot:depot, now:now)
+                    } else {
+                        VStack(alignment:.leading, spacing:6) {
+                            Text("Gesamtvermögen").foregroundStyle(.secondary)
+                            Text(depotMoney(total,rate,euro,s.hidden))
+                                .font(.system(size:40,weight:.bold,design:.rounded)).minimumScaleFactor(0.6).lineLimit(1)
+                            if !s.hidden, let rate { WealthChart(history:depot.history, now:now, rate:rate, euro:euro) }
+                        }
+                    }
+                    if total == nil { Text("Gesamtwert offen · Mindestens eine Quelle fehlt oder ist veraltet.").font(.footnote).foregroundStyle(.secondary) }
+                    if rate == nil { Text("EUR-Kurs fehlt. USD ist über den Währungsschalter verfügbar.").font(.footnote) }
+                    Text(allocation ? "Konten & Wallets" : "Meine Konten").font(.title3.bold())
+                    VStack(spacing:13) {
+                        ForEach(depot.accounts) { row in
+                            if row.name != "Pionex" { Divider() }
+                            NavigationLink { VenueDetail(name:row.name) } label: {
+                                VenueRow(row:row, now:now, rate:rate, euro:euro)
+                            }.buttonStyle(.plain)
+                        }
+                    }.panel()
+                    if allocation {
+                        Text("Ledger basiert auf manuell erfassten Mengen. Paperkonten findest du unter Bots.").font(.footnote).foregroundStyle(.secondary)
+                    }
+                } else if s.depotFailed {
+                    Label("Depot nicht verfügbar · Zum Aktualisieren nach unten ziehen",systemImage:"wifi.exclamationmark").panel()
+                } else { ProgressView("Depot laden …") }
+            }
+        }
+    }
+}
+
+struct VenueRow: View {
+    @EnvironmentObject var s: Session
+    let row: Depot.Venue
+    let now: Date
+    let rate: Double?
+    let euro: Bool
+    var body: some View {
+        let color = venueTint(row.name)
+        HStack(spacing:10) {
+            Image(systemName:venueIcon(row.name)).foregroundStyle(color).frame(width:40,height:40).background(color.opacity(0.14),in:Circle())
+            VStack(alignment:.leading,spacing:4) {
+                Text(row.name).bold()
+                Text((row.name == "Ledger" ? "Manuell · " : "") + (row.at.map { dateText(Date(timeIntervalSince1970:$0/1000)) } ?? "Stand fehlt"))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Text(depotMoney(row.value(now),rate,euro,s.hidden)).bold().monospacedDigit().lineLimit(1).minimumScaleFactor(0.65)
+            Image(systemName:"chevron.right").font(.caption).foregroundStyle(.secondary)
+        }.contentShape(Rectangle())
+    }
+}
+
+struct AllocationView: View {
+    @EnvironmentObject var s: Session
+    @AppStorage("showEUR") var euro = true
+    let depot: Depot
+    let now: Date
+    var body: some View {
+        let total = depot.total(now)
+        VStack(alignment:.leading,spacing:16) {
+            HStack {
+                VStack(alignment:.leading,spacing:6) {
+                    Text("Gesamtvermögen").foregroundStyle(.secondary)
+                    Text(depotMoney(total,depot.rate(now,euro:euro),euro,s.hidden))
+                        .font(.title.bold()).lineLimit(1).minimumScaleFactor(0.6)
+                }
+                Spacer()
+                if !s.hidden, let total, total > 0 {
+                    Chart(depot.accounts) { row in
+                        SectorMark(angle:.value("Anteil",(row.usd ?? 0)/total),innerRadius:.ratio(0.72),angularInset:1)
+                            .foregroundStyle(venueTint(row.name))
+                    }.frame(width:104,height:104)
+                }
+            }
+            if !s.hidden, let total, total > 0 {
+                HStack {
+                    ForEach(depot.accounts) { row in
+                        VStack(alignment:.leading,spacing:4) {
+                            Text(row.name).font(.caption)
+                            Text(number(100*(row.usd ?? 0)/total,"%")).font(.subheadline.bold()).foregroundStyle(venueTint(row.name))
+                        }.frame(maxWidth:.infinity,alignment:.leading)
+                    }
+                }
+            }
+        }.panel()
+    }
+}
+
+struct WealthChart: View {
+    let history: [DailyReturn]
+    let now: Date
+    let rate: Double
+    let euro: Bool
+    @State private var hours = 24
+    var body: some View {
+        let points = history.filter { now.timeIntervalSince($0.date) <= Double(hours*3600) }
+        VStack(alignment:.leading, spacing:8) {
+            if let first = points.first, let last = points.last, points.count > 1 {
+                let delta = last.value-first.value
+                let color = tone(delta)
+                Text(number(delta*rate,euro ? "€" : "$",signed:true) + " · Archiv").font(.subheadline.bold()).foregroundStyle(color)
+                Chart(points) { point in
+                    LineMark(x:.value("Zeit",point.date),y:.value("Wert",point.value*rate))
+                        .foregroundStyle(color).lineStyle(StrokeStyle(lineWidth:2.5))
+                }.chartYScale(domain:.automatic(includesZero:false)).frame(height:130)
+                Text(dateText(first.date)+" – "+dateText(last.date)+" Wien"+(euro ? " · heutiger Wechselkurs" : "")).font(.caption).foregroundStyle(.secondary)
+            } else { Text("Zu wenige gespeicherte Bewertungen").font(.footnote).foregroundStyle(.secondary) }
+            Picker("Verlauf",selection:$hours) {
+                Text("24 Stunden").tag(24)
+                Text("7 Tage").tag(168)
+            }.pickerStyle(.segmented)
+        }
+    }
+}
+
+struct VenueDetail: View {
+    @EnvironmentObject var s: Session
+    @AppStorage("showEUR") var euro = true
+    let name: String
+    var body: some View {
+        TimelineView(.periodic(from:.now, by:15)) { tick in
+            let now = tick.date
+            ScrollView {
+                VStack(alignment:.leading,spacing:16) {
+                    HStack {
+                        CurrencyChoice()
+                        Spacer()
+                        Button { s.hidden.toggle() } label: { Image(systemName:s.hidden ? "eye.slash":"eye").frame(width:44,height:44) }.accessibilityLabel("Sichtschutz")
+                    }
+                    if let depot = s.depot, let row = depot.accounts.first(where: { $0.name == name }) {
+                        let rate = depot.rate(now,euro:euro)
+                        Text(depotMoney(row.value(now),rate,euro,s.hidden)).font(.largeTitle.bold())
+                        if let at = row.at {
+                            Text((name == "Ledger" ? "Mengen bestätigt " : "Stand ") + dateText(Date(timeIntervalSince1970:at/1000)) + " Wien").font(.footnote)
+                        }
+                        if row.value(now) == nil { Text("Bewertung fehlt oder ist veraltet").foregroundStyle(.orange) }
+                        if name == "Pionex" { PionexStatus(risk:depot.currentRisk(now)) }
+                        if name == "Ledger" {
+                            Text("Manuelle Bestände").font(.headline)
+                            if let at = depot.pricedAt {
+                                Text("Kursabruf "+dateText(Date(timeIntervalSince1970:at/1000))+" Wien").font(.footnote)
+                            }
+                            ForEach(depot.holdings,id:\.symbol) { item in
+                                HStack {
+                                    VStack(alignment:.leading) {
+                                        Text(item.symbol).bold()
+                                        Text(s.hidden ? "••••" : item.quantity).font(.caption)
+                                    }
+                                    Spacer()
+                                    Text(depotMoney(item.usd,row.value(now) == nil ? nil : rate,euro,s.hidden))
+                                }.panel()
+                            }
+                        }
+                    } else { Text("Quelle nicht verfügbar") }
+                }.padding().frame(maxWidth:.infinity,alignment:.leading)
+            }.refreshable { await s.refreshDepot(force:true) }.background(navy)
+        }.navigationTitle(name)
+    }
+}
+
+struct PionexStatus: View {
+    @EnvironmentObject var s: Session
+    let risk: Depot.Risk?
+    var body: some View {
+        VStack(alignment:.leading,spacing:12) {
+            Text("Liquidationsabstand").font(.headline)
+            if let risk {
+                Text("Prüfung "+dateText(Date(timeIntervalSince1970:risk.checked/1000))+" Wien")
+                if !risk.full { Label("Überwachung unvollständig",systemImage:"exclamationmark.triangle").foregroundStyle(.orange) }
+                if let count = risk.count { LabeledContent("Geprüft",value:String(count)) }
+                if risk.full && risk.alerts.isEmpty { Text("Kein gemeldeter Abstand unter 10 %") }
+                ForEach(Array(risk.alerts.enumerated()),id:\.offset) { _, alert in
+                    LabeledContent(s.hidden ? "Warnung" : alert.symbol+" · "+alert.side,
+                                   value:s.hidden ? "••••":number(alert.distance,"%")).foregroundStyle(coral)
+                }
+            } else { Text("Keine aktuelle Prüfung verfügbar") }
+        }.panel()
     }
 }

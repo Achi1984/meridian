@@ -189,3 +189,37 @@ extension MeridianTests {
         XCTAssertEqual(try XCTUnwrap(values.rows.first?.daily?.last?.value), 1, accuracy: 0.0001)
     }
 }
+
+extension MeridianTests {
+    func testDepotProjectionAndExpiry() throws {
+        let now = Int(Date().timeIntervalSince1970*1000)-5000
+        let date = Date(timeIntervalSince1970: Double(now)/1000)
+        let raw = """
+        {"private":true,"data":{"portfolio":{"pionexEquityUsd":80,"pionexEquityCurrency":"USD","pionexEquityUpdatedAt":\(now),"ledgerManualSnapshot":{"source":"USER_MANUAL_SNAPSHOT","observedAt":"2026-01-01T10:00:00.000Z","holdings":[{"symbol":"BTC","quantity":"0.01"}]},"manualVenueBalances":[{"venue":"OKX","source":"OKX_READ_API_ASSET_VALUATION","updatedAt":\(now),"valueUsd":20}]},"pionexLiquidationMonitor":{"checkedAt":\(now),"thresholdPct":10,"coverageComplete":false,"status":"PARTIAL","alerts":[],"checkedCount":1,"unknownCount":1}}}
+        """
+        let prices = #"[{"symbol":"BTCUSDT","price":"50000"}]"#
+        let usd = "{\"price\":\"1\",\"time\":\(now)}"
+        let eur = "{\"price\":\"0.9\",\"time\":\(now)}"
+        let depot: Depot = try Catalog.call("depotProjection", [raw,"",prices,usd,eur,String(now)])
+        XCTAssertEqual(depot.total(date),600)
+        XCTAssertEqual(depot.rate(date,euro:true),0.9)
+        XCTAssertEqual(depot.currentRisk(date)?.full,false)
+        XCTAssertNil(depot.currentRisk(date.addingTimeInterval(1801)))
+        XCTAssertNil(depot.total(date.addingTimeInterval(181)))
+        XCTAssertNil(depot.total(Gate.cutoff))
+        let missing: Depot = try Catalog.call("depotProjection", [raw,"","",usd,eur,String(now)])
+        XCTAssertNil(missing.total(date))
+        XCTAssertEqual(missing.accounts.first?.usd,80)
+        XCTAssertEqual(missing.holdings.first?.quantity,"0.01")
+    }
+    func testCredentialsStayOnPrivateReadPaths() async {
+        for url in ["https://api.exchange.coinbase.com/products/USDT-USD/ticker",
+                    "https://data-api.binance.vision/api/v3/ticker/price",
+                    "https://\(Reader.gateway)/api/private/dashboard?other=1"] {
+            do {
+                _ = try await Reader.read(url,password:"invalid-test-value")
+                XCTFail("Unexpected request")
+            } catch Failure.denied {} catch { XCTFail("Unexpected error") }
+        }
+    }
+}

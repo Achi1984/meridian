@@ -40,3 +40,9 @@ Home und Märkte lesen v12-market126/barometer.json. Die vier Kriterien stammen 
 BTC Short, BTC Long (Archiv) und WLD zeigen realisierte Kontostände ab Tages-, Wochen- oder Monatsbeginn in Wien bis zum letzten Datenstand oder seit Start. Die Woche beginnt am Montag. WLD nutzt die Zeit der Ausstiegskerze. Gebühren und Funding sind im Nettoergebnis enthalten. Ein positiver Fundingbetrag ist eine Gutschrift. MT nutzt tägliche Indexstände ab Basis 1.
 
 WatchNotice bereitet einen neutralen Meldungstext für neue Wächteralarme vor. APNs, Benutzerfreigabe, Geräteanmeldung und Versand sind noch offen. Keine Schlüssel im Projekt.
+
+## M2-D · Depot
+
+Home zeigt den zuletzt verfügbaren Gesamtwert und eine getrennt beschriftete Archivkurve für 24 Stunden oder sieben Tage. Das Depot zeigt die Verteilung von Pionex, Ledger und OKX. Bei fehlenden Bewertungen entfällt die Summe. Ledger nutzt die manuell bestätigten Mengen, Binance-Spotkurse und USDT/USD von Coinbase. EUR wird aus USDT/EUR und USDT/USD zum Abrufzeitpunkt berechnet und auf die gesamte Archivkurve angewendet. Der Verlauf zeigt Wertveränderungen einschließlich möglicher Ein- und Auszahlungen. Die Pionex-Überwachung zeigt gemeldete Abstände unter 10 % und weist auf Lücken hin. Research liegt unter Bots.
+
+Der entsperrte Client hält das Lesegeheimnis für die Sitzung im Arbeitsspeicher. Authentifizierte GETs sind auf dashboard und portfolio-history?range=1w am Meridian-Host begrenzt. Kurse werden ohne Zugangsdaten und ohne Übertragung der Bestandsliste abgerufen. Bei aktiver App erfolgt der Depotabruf etwa alle zwei Minuten. Sperren leert den App-Zustand. Für die Verteilung sind Geräteprüfung und Datenschutzprüfung einschließlich der Kursdienste offen.
