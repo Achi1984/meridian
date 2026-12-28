@@ -69,6 +69,15 @@ function parse(key,d){
  case 'wld-breakout-forward':
   each(d.accounts,(k,r)=>{
    forward('WLD '+k,r.total_net,r.equity,'Kerzenmodell · inkl. offener Bewertung',null,r.trades)
+   const row=rows.at(-1),pos=r.position
+   if(pos===null)row.open=0
+   if(d.instrument==='WLD-USDT-SWAP'&&pos&&[1,-1].includes(pos.side)&&
+      [pos.entryFill,pos.quantity,pos.stop,pos.target].every(v=>Number.isFinite(v)&&v>0)&&
+      Number.isSafeInteger(pos.entryAt)&&pos.entryAt>=d.start_ms&&pos.entryAt<=at){
+    row.open=1
+    row.position={side:pos.side===1?'LONG':'SHORT',entry:pos.entryFill,quantity:pos.quantity,
+      stop:pos.stop,target:pos.target,at:epoch(pos.entryAt),unrealized:n(r.unrealized_net),catchup:pos.entry_catchup===true}
+   }
    if(!Array.isArray(r.ledger))return
    const started=epoch(d.start_ms),initial=n(d.rules?.initial_usdt)
    if(!(initial>0)||started>at||r.ledger.length!==r.trades||!Number.isFinite(r.net))throw Error('WLD Journal')

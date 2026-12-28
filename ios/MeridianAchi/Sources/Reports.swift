@@ -29,7 +29,15 @@ struct DailyReturn: Codable, Identifiable {
     var date: Date { Date(timeIntervalSince1970: at / 1000) }
 }
 
+struct PaperPosition: Decodable {
+    let side: String
+    let entry, quantity, stop, target, at: Double
+    let unrealized: Double?
+    let catchup: Bool
+}
+
 struct Account: Identifiable, Decodable {
+    var position: PaperPosition? = nil
     let id, name, group, unit: String
     let note: String?
     let at: Double
@@ -273,6 +281,12 @@ struct ClosedPeriod {
     let partial: Bool
     let trades: [Trade]
     let points: [BalancePoint]
+    var wins: Int { trades.filter { $0.net > 0 }.count }
+    var winRate: Double? { trades.isEmpty ? nil : 100 * Double(wins) / Double(trades.count) }
+    func selected(_ date: Date?) -> BalancePoint? {
+        guard let date else { return nil }
+        return points.last { $0.time <= date } ?? points.first
+    }
     var net: Double { trades.reduce(0) { $0 + $1.net } }
     var percent: Double? {
         guard let base = points.first?.balance, base > 0 else { return nil }
@@ -294,7 +308,8 @@ struct ClosedPeriod {
     init?(_ account: Account, period: ReportingPeriod) {
         guard let initial = account.initial, let started = account.started,
               let through = account.through, let records = account.trades,
-              through >= started, through <= account.at else { return nil }
+              account.closed == nil || account.closed == records.count,
+              through >= started, through <= account.at, account.at < 1798761600000 else { return nil }
         let until = Date(timeIntervalSince1970: through/1000)
         let requested = period.start(for: until)
         let since = Date(timeIntervalSince1970: started/1000)

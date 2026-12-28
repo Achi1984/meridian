@@ -332,3 +332,34 @@ extension MeridianTests {
         XCTAssertNil(m.history.first?.flow)
     }
 }
+
+extension MeridianTests {
+    func testPaperCursorAndFlatTrade() throws {
+        let raw = #"{"id":"Short","name":"BTC","group":"Paper","unit":"USDT","at":1767315600000,"through":1767315600000,"started":1767225600000,"initial":1000,"closed":3,"trades":[{"at":1767308399000,"net":20},{"at":1767308400000,"net":-10},{"at":1767308400000,"net":0}]}"#
+        let row = try JSONDecoder().decode(Account.self,from:Data(raw.utf8))
+        let all = try XCTUnwrap(ClosedPeriod(row,period:.all))
+        XCTAssertEqual(all.wins,1)
+        XCTAssertEqual(try XCTUnwrap(all.winRate),100.0/3,accuracy:0.00001)
+        XCTAssertNil(all.selected(nil))
+        XCTAssertEqual(all.selected(Date(timeIntervalSince1970:1767308399.5))?.balance,1020)
+        XCTAssertEqual(all.selected(Date(timeIntervalSince1970:1767308400))?.balance,1010)
+        XCTAssertEqual(ClosedPeriod(row,period:.day)?.winRate,0)
+        let incomplete = raw.replacingOccurrences(of:"closed\":3",with:"closed\":4")
+        XCTAssertNil(ClosedPeriod(try JSONDecoder().decode(Account.self,from:Data(incomplete.utf8)),period:.all))
+    }
+    func testOpenPaperTradeDoesNotCountAsWin() throws {
+        let raw = #"{"instrument":"WLD-USDT-SWAP","observed_ms":1767315600000,"start_ms":1767225600000,"rules":{"initial_usdt":1000},"accounts":{"baseline":{"trades":0,"net":0,"total_net":3,"equity":1003,"ledger":[],"unrealized_net":3,"position":{"side":-1,"entryAt":1767312000000,"entryFill":0.25,"quantity":100,"stop":0.26,"target":0.22,"entry_catchup":true}}}}"#
+        func decode(_ text:String) throws -> Account {
+            let report = try Catalog.report("wld-breakout-forward",Data(text.utf8))
+            return try XCTUnwrap(report.rows.first)
+        }
+        let row = try decode(raw)
+        XCTAssertEqual(row.open,1)
+        XCTAssertEqual(row.position?.side,"SHORT")
+        XCTAssertEqual(row.position?.unrealized,3)
+        XCTAssertTrue(row.position?.catchup == true)
+        XCTAssertNil(try XCTUnwrap(ClosedPeriod(row,period:.all)).winRate)
+        XCTAssertNil(try decode(raw.replacingOccurrences(of:"1767312000000",with:"1798761600000")).position)
+        XCTAssertNil(try decode(raw.replacingOccurrences(of:"0.25",with:"-1")).open)
+    }
+}
