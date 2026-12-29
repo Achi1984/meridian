@@ -67,6 +67,31 @@ enum RefreshPolicy {
     @Published private(set) var depotBusy = false
     @Published private(set) var depotFailed = false
     private var readSecret: String?
+
+    // Explicit, owner-authenticated notification requests, never an order endpoint.
+    func nativePush(_ action:String,token:String?=nil,code:String?=nil) async throws -> Data {
+        guard valid, let secret=readSecret, ["status","register","test","confirm","unsubscribe"].contains(action),
+              !secret.isEmpty,secret.count<=4096,!secret.contains("://"),
+              secret.rangeOfCharacter(from:.controlCharacters)==nil,
+              let url=URL(string:"https://\(Reader.gateway)/api/private/native-push/\(action)") else { throw Failure.denied }
+        let id=generation
+        var req=URLRequest(url:url,cachePolicy:.reloadIgnoringLocalCacheData,timeoutInterval:15)
+        req.setValue("Bearer "+secret,forHTTPHeaderField:"Authorization")
+        req.setValue("application/json",forHTTPHeaderField:"Accept")
+        if action != "status" {
+            guard let token,token.count>=32,token.count<=512,token.count%2==0,
+                  token.utf8.allSatisfy({ (48...57).contains($0)||(97...102).contains($0) }) else { throw Failure.invalid }
+            req.httpMethod="POST"
+            req.setValue("application/json",forHTTPHeaderField:"Content-Type")
+            var body=["token":token]
+            if let code,action=="confirm" { body["code"]=code }
+            req.httpBody=try JSONEncoder().encode(body)
+        }
+        let (data,response)=try await Reader.session.data(for:req)
+        guard generation==id,valid,let http=response as? HTTPURLResponse,
+              [200,202].contains(http.statusCode),data.count<=8192 else {throw Failure.invalid}
+        return data
+    }
     private(set) var cadence = DepotCadence()
     @Published var opened = false
     @Published var busy = false

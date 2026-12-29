@@ -1,6 +1,7 @@
 import SwiftUI
 import Charts
 import UIKit
+import UserNotifications
 
 private func adaptive(_ dark: UIColor, _ light: UIColor) -> Color {
     Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? dark : light })
@@ -40,6 +41,7 @@ extension View {
     }
 }
 @main struct MeridianAchi: App {
+    @UIApplicationDelegateAdaptor(NativePushDevice.self) private var pushDevice
     @StateObject private var session = Session()
     @Environment(\.scenePhase) private var phase
     var body: some Scene {
@@ -50,6 +52,7 @@ extension View {
                 if phase != .active { navy.ignoresSafeArea().overlay(Brand()) }
             }
             .environmentObject(session)
+            .environmentObject(pushDevice)
             .tint(mint)
             .onChange(of: phase) { _, value in
                 if value == .active && session.opened && !session.valid { session.lock() }
@@ -218,6 +221,10 @@ struct Home: View {
     @EnvironmentObject var s: Session
     var body: some View {
         WealthView(allocation: false)
+        NavigationLink { NativePushSettings() } label: {
+            Label("Push-Benachrichtigungen",systemImage:"bell.badge")
+                .frame(maxWidth:.infinity,alignment:.leading).panel()
+        }
         NavigationLink { WorkAreas() } label: {
             Label("Arbeitsbereiche und Datensperre",systemImage:"lock.shield")
                 .frame(maxWidth:.infinity,alignment:.leading).panel()
@@ -2812,5 +2819,135 @@ private struct SourceNotes12: View {
             Text("EUR · " + (depot.rate(now,euro:true) == nil ? "Kurs fehlt oder abgelaufen" : (depot.fxSource ?? "verfügbar")))
             Text("Aktualisierung im Vordergrund · keine Hintergrundüberwachung durch die App").foregroundStyle(.secondary)
         }.font(.footnote).frame(maxWidth:.infinity,alignment:.leading).panel()
+    }
+}
+
+
+// Native push pilot. All financial payloads stay generic on the lock screen.
+@MainActor final class NativePushDevice: NSObject, UIApplicationDelegate, ObservableObject, UNUserNotificationCenterDelegate {
+    @Published private(set) var token: String?
+    @Published private(set) var permission: UNAuthorizationStatus = .notDetermined
+    @Published private(set) var registrationFailed = false
+    func application(_ application: UIApplication,
+                     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey:Any]? = nil) -> Bool {
+        UNUserNotificationCenter.current().delegate = self
+        Task { await refreshPermission() }
+        return true
+    }
+    func refreshPermission() async {
+        permission = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+        if permission == .authorized || permission == .provisional || permission == .ephemeral {
+            UIApplication.shared.registerForRemoteNotifications()
+        } else { token = nil }
+    }
+    func requestPermission() async {
+        registrationFailed = false
+        do {
+            _ = try await UNUserNotificationCenter.current().requestAuthorization(options:[.alert,.sound,.badge])
+            await refreshPermission()
+        } catch { registrationFailed = true }
+    }
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        token = deviceToken.map { String(format:"%02x",$0) }.joined()
+        registrationFailed = false
+    }
+    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+        registrationFailed = true
+        token = nil
+    }
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
+         willPresent notification: UNNotification,
+         withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        completionHandler([.banner,.list,.sound])
+    }
+}
+struct NativePushState: Decodable {
+    let configured: Bool
+    let registered: Bool
+    let verified: Bool
+    let legacyEnabled: Bool
+    let preferences: [String:Bool]
+}
+private struct NativePushSettings: View {
+    @EnvironmentObject var s: Session
+    @EnvironmentObject var device: NativePushDevice
+    @Environment(\.scenePhase) private var phase
+    @State private var state: NativePushState?
+    @State private var busy = false
+    @State private var message = ""
+    @State private var code = ""
+    @State private var accepted = false
+    @State private var inbox: [String] = []
+    private var allowed: Bool { device.permission == .authorized || device.permission == .provisional || device.permission == .ephemeral }
+    var body: some View {
+        Form {
+            Section("Native iPhone-Pushs") {
+                Label(allowed ? "iOS-Berechtigung erteilt" : "iOS-Berechtigung fehlt",systemImage:allowed ? "checkmark.shield" : "bell.slash")
+                if !allowed {
+                    Button("Benachrichtigungen erlauben") { Task { await device.requestPermission() } }
+                    if device.permission == .denied {
+                        Button("iOS-Einstellungen öffnen") {
+                            if let url=URL(string:UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                        }
+                    }
+                }
+                if device.registrationFailed { Text("APNs-Registrierung fehlgeschlagen. Signierung und Push-Berechtigung prüfen.").foregroundStyle(.orange) }
+                if let state {
+                    Label(state.configured ? "Server bereit" : "Server noch nicht eingerichtet",systemImage:state.configured ? "checkmark.circle" : "clock")
+                    Label(state.verified ? "Geräteempfang bestätigt" : "Gerätetest ausstehend",systemImage:state.verified ? "checkmark.circle" : "hourglass")
+                    Label("Alte Dashboard-Alarme bleiben aktiv",systemImage:"shield")
+                } else { Text("Serverstatus unbekannt").foregroundStyle(.secondary) }
+                Button("Status aktualisieren") { Task { await refresh() } }.disabled(busy)
+                Button("Dieses iPhone registrieren") { Task { await submit("register") } }
+                    .disabled(busy || !allowed || device.token == nil || state?.configured != true)
+                Button("Test-Push senden") { Task { await submit("test") } }
+                    .disabled(busy || !allowed || device.token == nil || state?.registered != true)
+                if accepted {
+                    Text("Sperre das iPhone. Öffne anschließend Meridian und bestätige den sechsstelligen Code aus der Testmeldung.").font(.footnote)
+                }
+                TextField("6-stelliger Testcode",text:$code).keyboardType(.numberPad).textContentType(.oneTimeCode)
+                Button("Empfang bestätigen") { Task { await submit("confirm") } }
+                    .disabled(busy || !allowed || device.token == nil || code.count != 6 || !code.utf8.allSatisfy{ (48...57).contains($0) })
+                if !message.isEmpty { Text(message).font(.footnote).foregroundStyle(.secondary) }
+                Button("Dieses iPhone abmelden",role:.destructive) { Task { await submit("unsubscribe") } }
+                    .disabled(busy || device.token == nil || state?.registered != true)
+            }
+            Section("Alarmarten") {
+                Label("Liquidationsabstand unter 10 % / 5 %",systemImage:"exclamationmark.triangle")
+                Label("Pionex-Datenabdeckung und Margin",systemImage:"shield")
+                Label("Futures Lite und manuelle Vergleiche",systemImage:"bell")
+                Text("Diese Sicherheitsmeldungen bleiben aktiv. Positionseröffnungen, Paperbot-Störungen und Marktphasenwechsel folgen nach Prüfung ihrer serverseitigen Quellen.").font(.footnote).foregroundStyle(.secondary)
+            }
+            Section("Mitteilungen auf diesem iPhone") {
+                if inbox.isEmpty { Text("Keine derzeit im iOS-Mitteilungszentrum vorhandenen Meridian-Meldungen.").foregroundStyle(.secondary) }
+                ForEach(Array(inbox.enumerated()),id:\.offset) { _, item in Text(item) }
+            }
+        }
+        .navigationTitle("Push-Benachrichtigungen")
+        .task { await device.refreshPermission(); await refresh() }
+        .onChange(of:phase) { _, value in if value == .active { Task { await device.refreshPermission(); await refresh() } } }
+    }
+    private func refresh() async {
+        guard !busy,s.valid else{return}
+        busy=true;defer{busy=false}
+        do {
+            let data=try await s.nativePush("status")
+            state=try JSONDecoder().decode(NativePushState.self,from:data)
+        } catch { state=nil }
+        let notifications=await UNUserNotificationCenter.current().deliveredNotifications()
+        inbox=notifications.sorted{$0.date>$1.date}.prefix(20).map{$0.request.content.title}
+    }
+    private func submit(_ action:String) async {
+        guard !busy,let token=device.token,s.valid else{return}
+        busy=true;message="";defer{busy=false}
+        do {
+            let data=try await s.nativePush(action,token:token,code:action=="confirm" ? code:nil)
+            if action=="test" {
+                accepted=true;message="APNs hat den Test angenommen. Empfang noch nicht bestätigt."
+            } else {
+                state=try JSONDecoder().decode(NativePushState.self,from:data)
+                if action=="confirm" { code="";accepted=false;message="Empfang bestätigt. Alt-Alarme bleiben während der Parallelprüfung aktiv." }
+            }
+        } catch { message="Vorgang nicht bestätigt. Bitte Serverstatus, Verbindung und Testcode prüfen." }
     }
 }
