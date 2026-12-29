@@ -473,6 +473,27 @@ struct Depot: Decodable {
             let kind: String
             let mark, boundary: Double
         }
+        struct LiteGap: Decodable {
+            let total, checked: Int
+            let reason: String?
+            let listsUntil: Double?
+            func explanation(_ now: Date) -> String {
+                switch reason {
+                case "LITE_SYMBOL":
+                    if let listsUntil, now.timeIntervalSince1970 * 1000 < listsUntil {
+                        return "Kontrakt unbestätigt. Beim Abgleich fehlten die Bot-Liste und die Positionsliste im Kontodetail."
+                    }
+                    return "Kontrakt nicht bestätigt."
+                case "LITE_ID": return "Zuordnung nicht eindeutig."
+                case "LITE_SIDE": return "Handelsrichtung nicht bestätigt."
+                case "LITE_BOUND": return "Liquidationspreis fehlt oder ist widersprüchlich."
+                case "LITE_MARK": return "Kein bestätigter aktueller Markpreis."
+                default: return "Risikodaten unvollständig."
+                }
+            }
+        }
+        var openCount: Int? = nil
+        var liteGap: LiteGap? = nil
         var local: Bool? = nil
         let checked: Double
         let count: Int?

@@ -1648,7 +1648,12 @@ private struct RiskOverview: View {
                 }
                 if let risk = s.depot?.currentRisk(now) {
                     if !s.hidden, let n = risk.count { LabeledContent("Geprüft",value:String(n)) }
-                    if !c.complete { Text("Ein Teil der Positionen ist ungeprüft.").foregroundStyle(.orange) }
+                    if !s.hidden && !s.depotFailed, let open = risk.openCount {
+                        LabeledContent("Ungeprüft", value: String(open)).foregroundStyle(.orange)
+                        LiteCheck(risk: risk, now: now)
+                    } else if !c.complete {
+                        Text("Ein Teil der Positionen ist ungeprüft.").foregroundStyle(.orange)
+                    }
                 }
                 NavigationLink { VenueDetail(name:"Pionex") } label: {
                     Label("Positionsdetails",systemImage:"list.bullet.rectangle")
@@ -2185,6 +2190,24 @@ private var diagnosticVersion14: String {
     return "Meridian Achi " + v + " (" + b + ")"
 }
 
+private struct LiteCheck: View {
+    let risk: Depot.Risk
+    let now: Date
+    var body: some View {
+        if let gap = risk.liteGap, !risk.full, risk.local != true {
+            VStack(alignment: .leading, spacing: 6) {
+                Label("Futures Lite · \(gap.checked) von \(gap.total) geprüft", systemImage: "exclamationmark.triangle")
+                    .font(.subheadline.bold()).foregroundStyle(.orange)
+                Text(gap.explanation(now))
+                Text("Prüfe Margin und Liquidationspreis direkt in Pionex.").fontWeight(.medium)
+            }
+            .font(.footnote)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityElement(children: .combine)
+        }
+    }
+}
+
 private struct DepotDiagnostics14: View {
     @EnvironmentObject var s: Session
     let depot: Depot
@@ -2211,6 +2234,7 @@ private struct DepotDiagnostics14: View {
     private var report: String {
         let risk = depot.currentRisk(now)
         let coverage = s.depotFailed || risk == nil ? "offen" : (risk?.full == true ? "vollständig" : "teilweise")
+        let lite = s.depotFailed ? "" : (risk?.liteGap.map { " · Futures Lite offen. " + $0.explanation(now) } ?? "")
         func age(_ stamp: Double?) -> String {
             guard let t = stamp, t.isFinite, t >= 0, t <= now.timeIntervalSince1970 * 1000 else { return "unbekannt" }
             return "vor " + String(Int((now.timeIntervalSince1970 - t / 1000) / 60)) + " Min."
@@ -2221,7 +2245,7 @@ private struct DepotDiagnostics14: View {
             "Pionex · " + status,
             "Versuch · " + age(depot.attemptAt),
             "Erfolg · " + age(depot.syncAt),
-            "Risikoabdeckung · " + coverage,
+            "Risikoabdeckung · " + coverage + lite,
             "USD-Kurs · " + (depot.usdSource == nil ? "offen" : "beim Abruf vorhanden"),
             "EUR-Kurs · " + (depot.rate(now,euro:true) == nil ? "offen" : "verfügbar")
         ].joined(separator: "\n")
@@ -2250,6 +2274,9 @@ private struct SourceNotes12: View {
         VStack(alignment:.leading,spacing:8) {
             Text("Datenquellen · Wien").font(.headline)
             if !s.hidden {
+                if !s.depotFailed, let risk = depot.currentRisk(now) {
+                    LiteCheck(risk: risk, now: now)
+                }
                 DepotDiagnostics14(depot: depot, now: now)
             }
             if depot.healthCode == "KEY_EXPIRED" && !s.depotFailed {

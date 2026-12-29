@@ -433,10 +433,37 @@ function depotProjection(dashboard, history, tickers, dollar, euro, stamp, month
     [x.markPrice,x.liquidationPrice,x.distancePct].every(Number.isFinite)&&
     x.markPrice>0&&x.liquidationPrice>0&&x.distancePct<10)
   const count=Number.isSafeInteger(m.checkedCount)&&m.checkedCount>=0?m.checkedCount:null
-  const full=m.coverageComplete===true&&m.unknownCount===0&&count!==null&&count>0&&count>=alerts.length&&
+  const coverage=m.liteCoverage
+  const liteComplete=coverage===undefined||(Number.isSafeInteger(coverage?.total)&&
+    coverage.total>=0&&coverage.checked===coverage.total)
+  const full=liteComplete&&m.coverageComplete===true&&m.unknownCount===0&&count!==null&&count>0&&count>=alerts.length&&
     m.alerts.length===alerts.length&&(m.unresolvedAlerts===undefined||(Array.isArray(m.unresolvedAlerts)&&m.unresolvedAlerts.length===0))&&m.status===(alerts.length?'ALERT':'OK')
   result.monitorNote=full?'Vollständig geprüft':'Abdeckung unvollständig'
   result.risk={checked,count,full,alerts:alerts.map(x=>({symbol:x.symbol.slice(0,40),distance:x.distancePct,side:x.side,kind:x.kind,mark:x.markPrice,boundary:x.liquidationPrice}))}
+ }
+ // Only attach aggregate evidence to the same partial server check.
+ const lite=m?.liteCoverage, sources=wallet?.liteSources
+ if(result.risk && ['PARTIAL','ALERT_PARTIAL'].includes(m.status) && m.coverageComplete===false &&
+    Number.isSafeInteger(m.unknownCount)&&m.unknownCount>0&&m.unknownCount<=10000){
+  result.risk.openCount=m.unknownCount
+  if(Number.isSafeInteger(lite?.total)&&lite.total>0&&lite.total<=500&&
+     Number.isSafeInteger(lite.checked)&&lite.checked>=0&&lite.checked<lite.total&&
+     lite.total-lite.checked<=m.unknownCount){
+   const reasons=m.unknownReasons
+   const keys=reasons&&typeof reasons==='object'?Object.keys(reasons):[]
+   const consistent=keys.every(k=>Number.isSafeInteger(reasons[k])&&reasons[k]>0)&&
+     keys.reduce((sum,k)=>sum+reasons[k],0)===m.unknownCount
+   const gaps=keys.filter(k=>k.startsWith('LITE_'))
+   const reason=consistent&&gaps.length===1&&reasons[gaps[0]]===lite.total-lite.checked&&
+     ['LITE_SYMBOL','LITE_ID','LITE_SIDE','LITE_BOUND','LITE_MARK'].includes(gaps[0])?gaps[0]:null
+   const attempt=time(m.attemptAt)
+   const missing=reason==='LITE_SYMBOL'&&attempt&&attempt<=checked&&checked-attempt<900000&&
+     result.healthCode==='FRESH'&&time(wallet.walletObservedAt)===observedAt&&observedAt<=checked&&
+     attempt===result.attemptAt&&attempt===result.syncAt&&
+     sources?.contracts===0&&sources.list==='NULL_RESULTS'&&sources.accountDetail==='NULL_POSITIONS'
+   result.risk.liteGap={total:lite.total,checked:lite.checked,reason,
+     listsUntil:missing?Math.min(checked,observedAt,attempt)+900000:null}
+  }
  }
  // Secondary position check can raise a warning, never certify complete coverage.
  const posAt=time(wallet?.positionsObservedAt),snapshot=time(wallet?.snapshotAt)

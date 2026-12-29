@@ -44,3 +44,41 @@ const parallel=view13(positions,now,{checkedAt:now,thresholdPct:10,status:'OK',c
 assert.equal(parallel.risk.full,true)
 assert.equal(parallel.futures.rows[0].distance,9)
 console.log('Build 13 position projection passed')
+
+// A successful balance read is not proof of complete liquidation coverage.
+function partial(change=()=>{}){
+ const m={checkedAt:now,attemptAt:now,thresholdPct:10,status:'PARTIAL',alerts:[],
+  coverageComplete:false,checkedCount:11,unknownCount:1,unknownReasons:{LITE_SYMBOL:1},
+  liteCoverage:{total:1,checked:0}}
+ const a={walletStatus:'OK',walletObservedAt:now,wallet:{totalInUsdt:1},
+  liteSources:{contracts:0,list:'NULL_RESULTS',accountDetail:'NULL_POSITIONS',secret:'PRIVATE_CANARY'}}
+ const sync={status:'OK',lastAttemptAt:now,lastSuccessAt:now}
+ change(m,a,sync)
+ const data={pionexAccount:a,pionexAccountSync:sync,pionexLiquidationMonitor:m}
+ const json=sandbox.depotProjection(JSON.stringify({private:true,data}),'','','','',String(now),'')
+ assert(!json.includes('PRIVATE_CANARY'))
+ return JSON.parse(json).risk
+}
+assert.deepEqual(partial().liteGap,{total:1,checked:0,reason:'LITE_SYMBOL',listsUntil:now+900000})
+assert.equal(partial().openCount,1)
+for(const change of [
+ (m,a,s)=>s.lastSuccessAt--,(m,a)=>a.walletObservedAt-=900000,
+ (m,a)=>{delete a.walletObservedAt;a.updatedAt=now},
+ (m,a)=>delete a.wallet,(m,a)=>a.liteSources.contracts=1,
+ m=>delete m.attemptAt,m=>m.unknownReasons={LITE_BOUND:1}
+])assert.equal(partial(change).liteGap.listsUntil,null)
+for(const change of [m=>m.unknownReasons={LITE_PRIVATE_CANARY:1},m=>m.unknownReasons.LITE_SIDE=1])
+ assert.equal(partial(change).liteGap.reason,null)
+for(const change of [m=>m.liteCoverage.total=2,m=>m.liteCoverage.checked=-1,
+ m=>m.unknownCount='1',m=>Object.assign(m,{status:'OK',coverageComplete:true,unknownCount:0})])
+ assert.equal(partial(change).liteGap,undefined)
+assert.equal(partial(m=>m.checkedAt-=1800000),undefined)
+const warning=partial(m=>{
+ m.status='ALERT_PARTIAL'
+ m.alerts=[{kind:'position',side:'LONG',symbol:'BTC',markPrice:100,liquidationPrice:95,distancePct:5}]
+})
+assert.equal(warning.full,false)
+assert.equal(warning.alerts[0].distance,5)
+assert.equal(warning.liteGap.checked,0)
+console.log('Futures Lite coverage, expiry, privacy and alert checks passed')
+assert.equal(partial(m=>Object.assign(m,{status:'OK',coverageComplete:true,unknownCount:0})).full,false)
