@@ -56,3 +56,18 @@ class PairedTests(unittest.TestCase):
         for bad in [(0,), (float("nan"), 0), (0, -1), (False, 0)]:
             with self.assertRaises(ValueError):
                 run(self.bars + [bad], "cap")
+
+    def test_run_enters_only_after_one_full_delay_bar(self):
+        # The last calibration close is positive. Its signal cannot capture
+        # the 50% rally immediately after calibration, only the next 10%.
+        base = [(0.0, 0.0)] * (CALIBRATION - 1) + [(0.01, 0.0)]
+        first = base + [(0.5, 0.0)]
+        for stress in (1, 2):
+            for mode in ("trend", "cap", "defensive"):
+                with self.subTest(stress=stress, mode=mode):
+                    flat = run(first, mode, stress)
+                    self.assertEqual((flat.net, flat.costs), (0, 0))
+                    entered = run(first + [(0.1, 0.0)], mode, stress)
+                    fees = (490 + 539) * 0.0025 * stress
+                    self.assertAlmostEqual(entered.costs, fees)
+                    self.assertAlmostEqual(entered.net, 49 - fees)

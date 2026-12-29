@@ -22,3 +22,9 @@ Jeder Vergleich startet mit 1.000 Recheneinheiten. Nur Spot, Barreserve unverzin
 **Kontrollbefund des Beispiels.** Bei doppelten Kosten sinkt der maximale Rückgang von 8,48 % (matched) auf 8,25 % (cap), zugleich sinkt das Netto von +39,05 auf +35,24. Damit scheitert im Beispiel das Doppelziel aus geringerem Rückgang und mindestens gleichem Netto. Defensive Halbierung fällt auf −13,93. Die synthetische Folge prüft diese Mechanik, sie lässt keine Schlussfolgerung zur Marktprofitabilität zu.
 
 Vor jeder echten Untersuchung gelten der rollierende Vertrag und die unabhängige Scope-Prüfung. Keine Übernahme dieser Demonstrationsparameter als optimierte Strategie.
+
+## Grenzen des Vergleichs nach Gegenprüfung (#3119)
+
+Es gilt ausschließlich ein voller Balken Verzögerung. Die erste positive Beobachtung im letzten Kalibrierbalken kann erst am zweiten Auswertungsbalken zu einer Position führen. Der Test prüft dafür Netto und Kosten des gesamten Laufs. Über andere Verzögerungen lässt sich daraus keine Aussage ableiten.
+
+Bei zwei aktiven Instrumenten ist der modellierte Verlust unter einem gemeinsamen 5-%-Schock für `matched` mit 3,0874 % des Kapitals relativ rund 2,9 % höher als für `cap` mit 3,0000 %. Bei nur einem aktiven Instrument beträgt er 1,5437 % gegenüber 2,4500 %. Gleicher quadratischer Mittelwert im Kalibrierfenster bedeutet daher kein gleiches Spitzenrisiko. Die zusätzliche Halbierung in `defensive` senkt in diesem Beispiel den maximalen Rückgang gegenüber `cap` bei keiner Kostenstufe und vermindert das Netto.
