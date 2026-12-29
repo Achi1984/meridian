@@ -1012,6 +1012,39 @@ extension PaperSnapshotTests {
         let report = try JSONDecoder().decode(Report.self,from:json)
         return PaperSnapshot.collect(["wld-breakout-forward":report],missing:[],now:now)
     }
+    func testSplitJointAndTotalLimits() throws {
+        let b = try XCTUnwrap(SharedBudget(capital:"1000",limit:"25",shock:5,scenario:.manual,
+            entries:["A":"300","B":"100","C":"250","D":"250"],available:["A","B","C","D"]))
+        let plan = try XCTUnwrap(RiskSplit(budget:b,groups:["A":" btc ","B":"BTC","C":"ETH","D":"SOL"],capPercent:50))
+        XCTAssertEqual(plan.capacity,50000)
+        XCTAssertEqual(plan.groupLimit,25000)
+        XCTAssertEqual(plan.members["BTC"],["A","B"])
+        XCTAssertEqual(plan.planned,["A":12500,"B":4166,"C":16666,"D":16666])
+        XCTAssertEqual(plan.used,49998)
+        XCTAssertEqual(plan.loss,249990)
+    }
+    func testSplitMissingOrZero() throws {
+        func build(_ limit:String) throws -> SharedBudget {
+            try XCTUnwrap(SharedBudget(capital:"100",limit:limit,shock:3,scenario:.manual,
+                entries:["A":"80"],available:["A"]))
+        }
+        let b = try build("100")
+        XCTAssertNil(RiskSplit(budget:try build(""),groups:["A":"G"],capPercent:50))
+        XCTAssertNil(RiskSplit(budget:b,groups:[:],capPercent:50))
+        XCTAssertNil(RiskSplit(budget:b,groups:["A":" "],capPercent:50))
+        XCTAssertNil(RiskSplit(budget:b,groups:["A":"G"],capPercent:101))
+        XCTAssertEqual(RiskSplit(budget:try build("0"),groups:["A":"G"],capPercent:50)?.used,0)
+        XCTAssertEqual(RiskSplit(budget:b,groups:["A":"G"],capPercent:100)?.used,8000)
+        XCTAssertEqual(RiskSplit(budget:b,groups:["A":"G"],capPercent:50)?.used,5000)
+    }
+    func testSplitWLDMapping() throws {
+        let items = try wld(["LONG","LONG","SHORT","?"])
+        let report = try XCTUnwrap(PaperOverlap.assess(items,failed:false,now:now))
+        XCTAssertEqual(report.groupByID.values.sorted(),["WLD LONG","WLD LONG","WLD SHORT"])
+        XCTAssertEqual(report.groupByID["wld-breakout-forward/2"],"WLD SHORT")
+        let delayed = try wld(["LONG"],catchup:true)
+        XCTAssertTrue(try XCTUnwrap(PaperOverlap.assess(delayed,failed:false,now:now)).groupByID.isEmpty)
+    }
     func testOverlapDirectionAndClock() throws {
         let items = try wld(["LONG","LONG","LONG","SHORT","?"])
         let found = try XCTUnwrap(PaperOverlap.assess(items,failed:false,now:now))

@@ -870,6 +870,7 @@ struct PaperOverlap {
         let names: [String]
         let sameEntryCount: Int
     }
+    var groupByID: [String:String] = [:]
     let sides: [Side]
     let unknown, outside: Int
     let snapshot: Date
@@ -882,6 +883,7 @@ struct PaperOverlap {
               Gate.monitoring(first.account.date,now:now),
               now.timeIntervalSince(first.account.date) < 1800 else { return nil }
         var groups = [String:[(String,Double)]]()
+        var labels = [String:String]()
         var gaps = 0
         for row in wld {
             let a = row.account
@@ -890,6 +892,7 @@ struct PaperOverlap {
                   ["SHORT","LONG"].contains(p.side), p.quantity > 0, p.entry > 0,
                   Gate.monitoring(Date(timeIntervalSince1970:p.at/1000),now:a.date),
                   let start = a.started, p.at >= start else { gaps += 1; continue }
+            labels[row.id] = "WLD " + p.side
             groups[p.side,default:[]].append((a.name,p.at))
         }
         let sides = groups.keys.sorted().map { key -> Side in
@@ -897,7 +900,7 @@ struct PaperOverlap {
             let biggest = Dictionary(grouping:members,by:{ $0.1 }).values.map(\.count).max() ?? 0
             return Side(id:key,names:members.map { $0.0 }.sorted(),sameEntryCount:biggest)
         }
-        return Self(sides:sides,unknown:gaps,outside:rows.count-wld.count,snapshot:first.account.date)
+        return Self(groupByID:labels,sides:sides,unknown:gaps,outside:rows.count-wld.count,snapshot:first.account.date)
     }
 }
 
@@ -1027,5 +1030,50 @@ struct HistorySegments {
             if before && i > 0 { index += 1 }
             return Sample(point:points[i], segment:index, isolated:before && after)
         }
+    }
+}
+
+// Offline scenario only. Unused cents stay in reserve after each proportional cut.
+struct RiskSplit {
+    let capacity, groupLimit, used, loss: Int64
+    let planned: [String:Int64]
+    let members: [String:[String]]
+    let original: [String:Int64]
+
+    private static func scale(_ value:Int64, total:Int64, ceiling:Int64) -> Int64 {
+        guard total > ceiling else { return value }
+        return total.dividingFullWidth(value.multipliedFullWidth(by:ceiling)).quotient
+    }
+
+    init?(budget:SharedBudget, groups:[String:String], capPercent:Int) {
+        guard let limit = budget.limit, (1...100).contains(capPercent),
+              !budget.contributions.isEmpty else { return nil }
+        let shock = Int64(budget.shock)
+        let maximum = min(Int64((budget.capital*100).rounded()),Int64((limit*100).rounded())*100/shock)
+        let cap = maximum * Int64(capPercent) / 100
+        var buckets = [String:[String]]()
+        var raw = [String:Int64]()
+        for item in budget.contributions {
+            guard let group = groups[item.id]?.trimmingCharacters(in:.whitespacesAndNewlines).uppercased(),
+                  !group.isEmpty else { return nil }
+            buckets[group,default:[]].append(item.id)
+            raw[item.id] = item.loss / shock
+        }
+        var partial = [String:Int64]()
+        for ids in buckets.values {
+            let sum = ids.reduce(Int64(0)) { $0 + raw[$1,default:0] }
+            for id in ids {
+                partial[id] = Self.scale(raw[id,default:0],total:sum,ceiling:cap)
+            }
+        }
+        let total = partial.values.reduce(0,+)
+        let output = partial.mapValues { Self.scale($0,total:total,ceiling:maximum) }
+        capacity = maximum
+        groupLimit = cap
+        original = raw
+        members = buckets
+        planned = output
+        used = output.values.reduce(0,+)
+        loss = used * shock
     }
 }
