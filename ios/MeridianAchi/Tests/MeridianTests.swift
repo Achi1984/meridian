@@ -1025,6 +1025,32 @@ import SwiftUI
 import UIKit
 
 extension PaperSnapshotTests {
+    @MainActor func testExitComparisonRendering() throws {
+        let start = 1796310000000.0
+        let study = ShortExitStudy(start:start,through:start+86400000,total:3,pairs:[
+            .init(id:start,control:30,trial:4,controlFee:1,trialFee:1,partial:true),
+            .init(id:start+3600000,control:0,trial:7,controlFee:0.5,trialFee:0.5,partial:true)
+        ])
+        for width in [CGFloat(320),390,430] {
+            for size in [DynamicTypeSize.large,.accessibility2] {
+                for scheme in [ColorScheme.light,.dark] {
+                    let card = ExitComparisonCard(study:study)
+                        .environment(\.dynamicTypeSize,size)
+                        .environment(\.colorScheme,scheme)
+                        .environment(\.locale,Locale(identifier:"de_AT"))
+                        .frame(width:width-32)
+                    let image = try XCTUnwrap(ImageRenderer(content:card).uiImage)
+                    XCTAssertGreaterThan(image.size.height,200)
+                    XCTAssertLessThanOrEqual(image.size.width,width)
+                    let capture = XCTAttachment(image:image)
+                    capture.name = "BTC-Exit-\(Int(width))-\(size)-\(scheme)"
+                    capture.lifetime = .keepAlways
+                    add(capture)
+                }
+            }
+        }
+    }
+
     @MainActor func testRankCardRendering() throws {
         let board = StrategyBoard(rows:[try ranked("BTC Trendfolge und Absicherung")],
                                   missing:[],now:now,days:28,metric:.net)
@@ -1598,5 +1624,125 @@ extension MeridianTests {
         var attempt = AutomaticBiometricAttempt()
         attempt.suppress()
         XCTAssertFalse(attempt.claim(active:true,optedIn:true,idle:true,hasPasswordInput:false,available:true,stored:true))
+    }
+}
+
+final class StrategyResilienceTests: XCTestCase {
+    private let day = 86400000.0
+    private let lower = 1791244800000.0 // Mon 05 Oct 2026 UTC
+    private func trade(_ offset: Int, _ net: Double, _ fee: Double? = 0,
+                       side: String? = "LONG", late: Bool? = false) -> Trade {
+        Trade(side:side,catchup:late,at:lower + Double(offset)*day,net:net,
+              fee:fee,funding:0,slip:0,uncertain:false)
+    }
+    private func example() -> [Trade] {
+        [trade(0,100,10),trade(1,-75,1),trade(7,80,8),trade(14,70,7),trade(21,60,6),
+         trade(28,50,5),trade(35,40,4),trade(42,-30,3),trade(49,10,1)]
+    }
+    func testTradeAndBlockStressUseOnlyRemainingFees() throws {
+        let r = StrategyResilience(example(),base:1000,lower:lower)
+        let trades = try XCTUnwrap(r.trades), blocks = try XCTUnwrap(r.blocks)
+        XCTAssertEqual(trades.removed,5)
+        XCTAssertEqual(trades.remaining,4)
+        XCTAssertEqual(trades.net,-5.5,accuracy:1e-10)
+        XCTAssertEqual(try XCTUnwrap(trades.doubled),-6.4,accuracy:1e-10)
+        XCTAssertEqual(blocks.removed,5)
+        XCTAssertEqual(r.activeBlocks,8)
+        XCTAssertEqual(blocks.net,0.5,accuracy:1e-10)
+        XCTAssertEqual(try XCTUnwrap(blocks.doubled),-1,accuracy:1e-10)
+    }
+    func testSevenDayBlocksFollowWindowNotMonday() throws {
+        let shifted = example().map { trade(Int(($0.at-lower)/day)+6,$0.net,$0.fee) }
+        let r = StrategyResilience(shifted,base:1000,lower:lower+6*day)
+        XCTAssertEqual(try XCTUnwrap(r.blocks).net,0.5,accuracy:1e-10)
+    }
+    func testSparseWindowAndOnlyPositiveExclusions() throws {
+        let short = (0..<5).map { trade($0,1) }
+        XCTAssertNil(StrategyResilience(short,base:100,lower:lower).trades)
+        let sparse = (0..<6).map { trade($0,$0 == 0 ? 2 : -1) }
+        let r = StrategyResilience(sparse,base:100,lower:lower)
+        XCTAssertNil(r.blocks)
+        XCTAssertEqual(r.trades?.removed,1)
+        XCTAssertEqual(try XCTUnwrap(r.trades).net,-5,accuracy:1e-10)
+    }
+    func testNoLossRemovedAndNoCostsInvented() throws {
+        for fee in [nil,-1.0,Double.infinity] {
+            var rows = (0..<6).map { trade($0,-1) }
+            rows.append(trade(8,-1,fee))
+            let r = try XCTUnwrap(StrategyResilience(rows,base:100,lower:lower).trades)
+            XCTAssertEqual(r.removed,0)
+            XCTAssertNil(r.doubled)
+            XCTAssertEqual(r.net,-7,accuracy:1e-10)
+        }
+    }
+    func testEqualWinsKeepLatestAndUseOriginalNetOrder() throws {
+        let rows = (0..<6).map { trade($0,10,Double($0+1)) }
+        let r = try XCTUnwrap(StrategyResilience(rows,base:100,lower:lower).trades)
+        XCTAssertEqual(try XCTUnwrap(r.doubled),4,accuracy:1e-10)
+    }
+    func testDirectionContributionsAndCatchUpAreIndependent() throws {
+        let rows = [trade(0,5,1),trade(1,-7,1,side:"SHORT",late:true),trade(2,1,1,side:nil)]
+        let r = StrategyResilience(rows,base:200,lower:lower)
+        XCTAssertEqual(r.contributions.map(\.id),["LONG","SHORT","Offen"])
+        for (row,expected) in zip(r.contributions,[2.5,-3.5,0.5]) {
+            XCTAssertEqual(row.points,expected,accuracy:1e-10)
+        }
+        XCTAssertEqual(r.timely?.removed,1)
+        XCTAssertEqual(try XCTUnwrap(r.timely).net,3,accuracy:1e-10)
+        XCTAssertEqual(try XCTUnwrap(r.timely?.doubled),2,accuracy:1e-10)
+        let unknown = StrategyResilience(rows+[trade(3,2,late:nil)],base:200,lower:lower)
+        XCTAssertFalse(unknown.hasCatchupInfo)
+        XCTAssertNil(unknown.timely)
+        XCTAssertNil(StrategyResilience([trade(0,5,late:true)],base:200,lower:lower).timely)
+    }
+    func testCombinedRankingCoverageAndOpeningBalance() throws {
+        let end = lower+14*day
+        let now = Date(timeIntervalSince1970:end/1000+3600)
+        let account = """
+        {"at":\(end),"rows":[{"id":"s","name":"s","group":"Paper","unit":"USDT","at":\(end),
+        "closed":8,"initial":900,"started":\(lower-1),"through":\(end),"trades":[
+        {"at":\(lower-1),"net":100,"uncertain":true},
+        {"at":\(lower),"net":100,"fee":7},{"at":\(lower+1),"net":80,"fee":6},
+        {"at":\(lower+2),"net":70,"fee":5},{"at":\(lower+3),"net":60,"fee":4},
+        {"at":\(lower+4),"net":50,"fee":3},{"at":\(end-1),"net":-20,"fee":2},
+        {"at":\(end),"net":5000}]}]}
+        """
+        let data = try JSONDecoder().decode(Report.self,from:Data(account.utf8))
+        let rows = PaperSnapshot.collect(["test":data],missing:[],now:now)
+        let a = StrategyBoard(rows:rows,missing:[],now:now,days:14,metric:.combined)
+        let entry = try XCTUnwrap(a.entries.first)
+        XCTAssertTrue(entry.uncertainBase)
+        XCTAssertEqual(try XCTUnwrap(entry.value(.combined)),-2.2,accuracy:1e-10)
+        XCTAssertTrue(StrategyBoard(rows:rows,missing:[],now:now,days:7,metric:.combined)
+            .excluded.first?.contains("sechs") == true)
+        XCTAssertTrue(StrategyBoard(rows:rows,missing:["test"],now:now,days:14,metric:.combined).entries.isEmpty)
+    }
+    func testExitComparisonAndLeaveOneOut() throws {
+        let pairs = [
+            ShortExitStudy.Pair(id:1,control:30,trial:4,controlFee:1,trialFee:2,partial:true),
+            ShortExitStudy.Pair(id:2,control:-1,trial:7,controlFee:1,trialFee:0.5,partial:true),
+            ShortExitStudy.Pair(id:3,control:1,trial:1+1e-14,controlFee:1,trialFee:1,partial:false)
+        ]
+        let s = ShortExitStudy(start:1,through:3,total:4,pairs:pairs)
+        let a = try XCTUnwrap(s.comparison(doubled:false))
+        XCTAssertEqual([a.better,a.equal,a.worse],[1,1,1])
+        XCTAssertEqual(a.difference,-18,accuracy:1e-10)
+        XCTAssertTrue(a.changesSign)
+        XCTAssertEqual(try XCTUnwrap(a.leaveOneOut?.lowerBound),-26,accuracy:1e-10)
+        XCTAssertEqual(try XCTUnwrap(a.leaveOneOut?.upperBound),8,accuracy:1e-10)
+        let b = try XCTUnwrap(s.comparison(doubled:true))
+        XCTAssertEqual(b.difference,-18.5,accuracy:1e-10)
+        XCTAssertEqual(try XCTUnwrap(b.leaveOneOut?.upperBound),8.5,accuracy:1e-10)
+    }
+    func testExitComparisonRejectsDuplicateUnknownOrInvalidObservations() throws {
+        let p = ShortExitStudy.Pair(id:1,control:1,trial:2,controlFee:0,trialFee:0,partial:true)
+        func compare(_ pairs: [ShortExitStudy.Pair]) -> ShortExitStudy.Comparison? {
+            ShortExitStudy(start:1,through:2,total:2,pairs:pairs).comparison(doubled:false)
+        }
+        XCTAssertNil(compare([]))
+        XCTAssertNil(compare([p,p]))
+        XCTAssertNil(compare([.init(id:3,control:1,trial:1,controlFee:0,trialFee:0,partial:false)]))
+        XCTAssertNil(compare([.init(id:2,control:1,trial:2,controlFee:-1,trialFee:1,partial:true)]))
+        XCTAssertNil(try XCTUnwrap(compare([p])).leaveOneOut)
     }
 }

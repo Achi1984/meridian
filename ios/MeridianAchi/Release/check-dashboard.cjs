@@ -44,3 +44,95 @@ clock(Date.UTC(2028,2))
 assert.equal(mt(Date.UTC(2028,1,29)).at,Date.UTC(2028,1,29))
 assert.throws(()=>project([base],edge))
 console.log('12 rolling monitoring/archive assertions passed')
+
+clock(Date.UTC(2026,11,29))
+function journal(key, report) {
+  return JSON.parse(context.decodeReport(key,JSON.stringify(report))).rows
+}
+function wld(legs, instrument) {
+  const ledger=legs.map((leg,i)=>({exit_bar_ms:at+i,net:1,fees:0.1,funding_paid:0.2,slippage:0.05,...leg}))
+  return journal('wld-breakout-forward',{
+    instrument,observed_ms:at+60000,start_ms:at,rules:{initial_usdt:1000},
+    accounts:{baseline:{trades:ledger.length,net:ledger.length,ledger}}
+  })[0].trades
+}
+const trades=wld([
+  {side:1,entry_catchup:false,exit_catchup:false},
+  {side:-1,entry_catchup:false,exit_catchup:true},
+  {side:0,entry_catchup:true},
+  {side:'1',entry_catchup:false},
+  {side:true,entry_catchup:'false',exit_catchup:false},
+  {exit_catchup:true},
+  {side:-1}
+],'WLD-USDT-SWAP')
+assert.deepEqual(trades.map(t=>t.side),['LONG','SHORT',null,null,null,null,'SHORT'])
+assert.deepEqual(trades.map(t=>t.catchup),[false,true,true,null,null,true,null])
+assert.deepEqual(wld([{side:1}])[0],{at,net:1,fee:0.1,funding:-0.2,slip:0.05,side:null,catchup:null})
+assert.throws(()=>wld([{side:-1}],'BTC-USDT-SWAP'),/WLD Instrument/)
+
+const start=1795888800000
+function compoundBot(unverifiedFundingHours) {
+  return {
+    compound:{closed:1,balance:1001,equity:1001,peak:1001},
+    trades:[{exitBar:start+3600000,net:{compound:1},fees:{compound:0.1},funding:{compound:-0.2},unverifiedFundingHours}]
+  }
+}
+const compound={instrument:'BTC-USDT-SWAP',start,asOf:start+7200000,cursor:start+3600000,
+  bots:{Short:compoundBot([]),Long:compoundBot([start])}}
+const bots=journal('compound',compound)
+assert.deepEqual(bots.map(b=>[b.id,b.group,b.trades[0].side,b.trades[0].catchup,b.trades[0].uncertain]),[
+  ['Short','Paper','SHORT',null,false],['Long','Archiv','LONG',null,true]
+])
+assert.throws(()=>journal('compound',{...compound,instrument:'WLD-USDT-SWAP'}),/Schema/)
+console.log('6 trade direction and catch-up assertions passed')
+
+// Primary short keeps two units to 99. Variant sells half at 98 and half at 100.
+const fixture=structuredClone(compound)
+const entryBar=1796310000000,exitBar=entryBar+3600000
+fixture.asOf=exitBar+3600000
+fixture.cursor=exitBar
+Object.assign(fixture.bots.Short.trades[0],{entryBar,entryObservedAt:entryBar,entry:100,exitBar,exit:99,exitObservedAt:exitBar,
+  fees:{compound:1},funding:{compound:0}})
+fixture.shortExitComparison={
+  version:1,start:entryBar,basis:'paired modeled exits at primary short compound quantity',
+  policy:{riskMultipleAtClose:1,closeFractionAtNextOpen:0.5,remainderStop:'cost-adjusted entry plus existing Chandelier'},
+  summary:{completedPairs:1,fundingVerifiedPairs:1,verifiedControlNet:1,verifiedChallengerNet:1.5,verifiedNetDifference:0.5},
+  pairs:[{entryBar,entryObservedAt:entryBar,entry:100,qty:2,remainingQty:0,controlOpenNet:0,
+    challengerOpenNet:0,triggerBar:entryBar,partialPending:false,fundingCompleteSoFar:true,challengerRealizedNet:1.5,pairedNetDifference:0.5,
+    fundingComplete:true,unverifiedFundingHours:[],
+    control:{entryBar,entry:100,exitBar,exit:99,fees:1,funding:0,net:1,unverifiedFundingHours:[]},
+    legs:[{bar:exitBar,observedAt:exitBar,reason:'partial_next_open',qty:1,fill:98,fees:0.25,funding:0,net:1.75,fundingComplete:true},
+      {bar:exitBar,observedAt:exitBar,reason:'stop',qty:1,fill:100,fees:0.25,funding:0,net:-0.25,fundingComplete:true}]}]
+}
+function decodeExit(d) {return JSON.parse(context.decodeReport('compound',JSON.stringify(d)))}
+assert.deepEqual(decodeExit(fixture).shortExits,{start:entryBar,through:exitBar,total:1,pairs:[
+  {id:entryBar,control:1,trial:1.5,controlFee:1,trialFee:0.5,partial:true}
+]})
+assert.equal(decodeExit(compound).shortExits,null)
+const corruptions=[
+  s=>s.version++,s=>s.policy.closeFractionAtNextOpen=0.8,s=>s.summary.verifiedControlNet++,
+  s=>s.summary.fundingVerifiedPairs++,s=>s.pairs[0].remainingQty=1,s=>s.pairs[0].control.net++,
+  s=>s.pairs[0].control.entryBar--,s=>s.pairs[0].legs[0].fill++,s=>s.pairs[0].legs[1].fees=-1,
+  s=>s.pairs[0].legs[0].fundingComplete=false,s=>s.pairs[0].unverifiedFundingHours=[1],
+  s=>s.pairs[0].legs[0].observedAt=fixture.asOf+1,s=>s.pairs[0].triggerBar++,
+  s=>{s.pairs.push(s.pairs[0]);s.summary.completedPairs++},
+  (s,d)=>d.bots.Short.trades[0].funding.compound++,s=>s.pairs[0].legs[0].qty++,
+  s=>s.pairs[0].legs[1].bar++,s=>s.active={entryBar},s=>s.pairs[0].fundingCompleteSoFar=false,
+  s=>s.pairs[0].partialPending=true,s=>s.pairs[0].entryObservedAt=exitBar+1,
+  s=>s.pairs[0].legs[0].observedAt++,s=>s.start++,
+  s=>{s.pairs=[];for(const k of Object.keys(s.summary))s.summary[k]=0}
+]
+for(const mutate of corruptions){
+  const copy=structuredClone(fixture)
+  mutate(copy.shortExitComparison,copy)
+  const report=decodeExit(copy)
+  assert.equal(report.shortExits,null)
+  assert.equal(report.rows[0].net,1)
+}
+const gap=structuredClone(fixture)
+gap.shortExitComparison.pairs[0].fundingComplete=false
+gap.shortExitComparison.pairs[0].unverifiedFundingHours=[entryBar]
+Object.assign(gap.shortExitComparison.summary,{
+  fundingVerifiedPairs:0,verifiedControlNet:0,verifiedChallengerNet:0,verifiedNetDifference:0})
+assert.deepEqual(decodeExit(gap).shortExits,{start:entryBar,through:exitBar,total:1,pairs:[]})
+console.log('BTC exit comparison passed, including '+corruptions.length+' inconsistent reports')

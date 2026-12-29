@@ -2,6 +2,22 @@
 
 Erste native Beta mit SwiftUI, Swift Charts und iOS 17 als Mindestversion. Die App hat keine eingebettete Website. JavaScriptCore führt den lokal mitgelieferten Parser aus M1.6 aus. Netzwerkantworten werden als Daten übergeben. Keine externen Pakete, kein Browser, keine Handelsfunktionen.
 
+## Weiterarbeiten ab Build 21
+
+- **Stand ermitteln.** In der Version von `.github/workflows/achi-testflight.yml` auf main steht der freigegebene App-Verweis `APP_SHA`. Der native Quellcode liegt auf den iOS-Zweigen. Den aktuellen iOS-PR, seinen Zielzweig und die letzten Prüfungen mit diesem Verweis abgleichen. #3153 führt #3150 und die Depotänderungen aus #3155 im selben App-Stand fort. Bei einer Unterbrechung denselben PR und Lauf wieder öffnen.
+- **Schnell prüfen.** Im Ordner `ios/MeridianAchi` startet `bash Release/check-fast.sh` den vollständigen lokalen Durchlauf. Er benötigt Swift 6 mit SwiftPM und plutil, Node.js mit structuredClone und Python 3. Unter Linux kann das bin-Verzeichnis der Swift-Installation dem PATH vorangestellt werden. Keine Anmeldung, Signatur oder Netzverbindung. Der Lauf prüft die Adapter, sieben Paketvarianten, das Projekt, die Swift-Syntax und portable XCTest-Fälle. Fehlende Tests lassen ihn fehlschlagen.
+- **iOS prüfen.** Bei Codeänderungen zwischen iOS-Zweigen im öffentlichen Ursprungsrepository prüft „Achi native PR“ den Commit des PRs ohne Signierung. Ein neuer Commit ersetzt den älteren Prüflauf desselben PRs. Für einen reinen Dokumentationsstand genügen die vorherigen Ergebnisse am unveränderten Quellcode. Die lokale Prüfung kann SwiftUI nicht typprüfen. Dafür sind Xcode und der Simulator zuständig.
+- **Intern verteilen.** Der geschützte manuelle Release-Ablauf auf main bleibt eigenständig. Upload, Zuordnung zur Testgruppe und Gerätetest jeweils anhand des tatsächlich erreichten Stands bestätigen. Ein erfolgreicher Prüf-PR verteilt keine App.
+
+## Paperdiagnose im Tab Bots
+
+Über **Strategie-Rangliste** sind zwei Ansichten erreichbar. Sämtliche Angaben betreffen modellierte, abgeschlossene Paper-Trades. Die Ansichten greifen weder in die Steuerung der Bots noch in das Forschungsfenster ein.
+
+- Die Rangliste zeigt 7, 14, 28 oder 84 volle UTC-Tage nach Ausstiegskerze. 14 Tage sind voreingestellt. Richtungsbeiträge sind Prozentpunkte des gemeinsamen Startkapitals des jeweiligen Kontos. Nachträglich erfasste Buchungen werden gesondert ausgewiesen, sofern beide Erfassungsmerkmale eine eindeutige Einordnung erlauben.
+- Ab sechs Abschlüssen werden bis zu fünf positive Trades mit dem höchsten Netto entfernt. Für Blöcke von sieben Tagen ab Fensterbeginn gelten dieselben Regeln ab sechs Blöcken mit Abschlüssen. Bei Gleichstand zählt zuerst der frühere Abschluss, danach die Journalreihenfolge. Der Gebührenstress zieht nur die Gebühren der verbleibenden Abschlüsse ein zweites Mal ab. Die Positionsgrößen bleiben unverändert. Das ist eine nachträgliche Sensitivitätsrechnung.
+- **BTC-Ausstieg** benutzt alle abgeschlossenen Paare des gesonderten BTC-Short-Vergleichs seit 03.12.2026 15 Uhr UTC. Die Regel schließt bei einem Schlusskursgewinn von einem Anfangsrisiko zur folgenden Eröffnung die halbe Menge. Die App prüft die Kontrollseite gegen das Hauptjournal und rechnet beide Seiten mit den gemeldeten Ausführungspreisen, Gebühren und Funding nach. Nur auf beiden Seiten bestätigte Paare fließen ein. Eine unvollständige Paarmenge oder ein Widerspruch unterdrückt die Vergleichsansicht. Der normale Kontobericht bleibt erhalten.
+- Die Spanne entsteht durch Weglassen jeweils eines vollständigen Paars. Differenzen innerhalb von 0,00000001 USDT zählen als gleich. Die Anzeige dient der Kontrolle laufender Modellrechnungen. Sie löst weder eine Auswahlentscheidung noch einen Auftrag aus.
+
 ## Betrieb
 
 - Vorhandenes Meridian-Passwort zum Entsperren. Der Client sendet es ausschließlich an den festgelegten HTTPS-Lesezugang und akzeptiert keine Umleitung. Das Passwort wird nur auf Wunsch im gerätegebundenen Schlüsselbund mit Biometrie hinterlegt. Bei Verlust des Zugangs den gespeicherten Eintrag auf dem Startbildschirm löschen.
@@ -10,7 +26,9 @@ Erste native Beta mit SwiftUI, Swift Charts und iOS 17 als Mindestversion. Die A
 - Die Berichtsdaten stammen überwiegend aus öffentlich zugänglichen GitHub-Dateien. Die App-Anmeldung macht öffentliche Dateien nicht privat. Die Anzeige unter Alerts ist ein Abruf des Wächterberichts, ohne Push.
 - Am 01.01.2027 00:00 UTC endet die alte Sitzung. Nach erneuter Anmeldung bleiben operative Berichte und Depot lesbar. Keine Änderung der Paperprozesse. Keine echten Zugangsdaten in Tests, Tickets oder Quellcode aufnehmen.
 
-## Interner TestFlight-Test
+## Historische Ersteinrichtung für TestFlight
+
+Für bestehende Builds gilt der Ablauf auf main in [docs/ios/TESTFLIGHT.md](https://github.com/Achi1984/meridian/blob/main/docs/ios/TESTFLIGHT.md).
 
 1. Auf einem vorhandenen Mac mit aktuellem Xcode das Projekt MeridianAchi.xcodeproj öffnen. Mit bash Release/check-mac.sh zunächst ohne Signatur bauen und die XCTest-Tests laufen lassen. Das Skript installiert die App im Simulator und prüft den Start, bevor die Tests laufen. Es erzeugt anschließend einen unsignierten Release-Build für iOS.
 2. Bestehende Apple-Developer-Mitgliedschaft und Rechte in App Store Connect prüfen. Keine Registrierung, Mitgliedschaft oder kostenpflichtige Rechenzeit ohne separate Freigabe. Die Bundle-ID at.meridianachi.mobile ist vorläufig. Verfügbarkeit und eindeutige App-ID vor der ersten Verteilung bestätigen.

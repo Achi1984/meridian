@@ -79,12 +79,17 @@ function parse(key,d){
       stop:pos.stop,target:pos.target,at:epoch(pos.entryAt),unrealized:n(r.unrealized_net),catchup:pos.entry_catchup===true}
    }
    if(!Array.isArray(r.ledger))return
+   if(d.instrument!==undefined&&d.instrument!=='WLD-USDT-SWAP')throw Error('WLD Instrument')
    const started=epoch(d.start_ms),initial=n(d.rules?.initial_usdt)
    if(!(initial>0)||started>at||r.ledger.length!==r.trades||!Number.isFinite(r.net))throw Error('WLD Journal')
    const trades=r.ledger.map(t=>{
     const exit=epoch(t.exit_bar_ms)
     if(exit<started||exit>at||!Number.isFinite(t.net))throw Error('WLD Zeit')
-    return {at:exit,net:t.net,fee:n(t.fees),funding:delta(0,t.funding_paid),slip:n(t.slippage)}
+    const side=d.instrument==='WLD-USDT-SWAP'&&[1,-1].includes(t.side)?(t.side===1?'LONG':'SHORT'):null
+    // Either leg can prove catch-up. Only two explicit negatives rule it out.
+    const catchup=t.entry_catchup===true||t.exit_catchup===true?true:
+      t.entry_catchup===false&&t.exit_catchup===false?false:null
+    return {at:exit,net:t.net,fee:n(t.fees),funding:delta(0,t.funding_paid),slip:n(t.slippage),side,catchup}
    })
    if(Math.abs(trades.reduce((sum,t)=>sum+t.net,0)-r.net)>0.01)throw Error('WLD Saldo')
    Object.assign(rows[rows.length-1],{initial,started,trades,through:at})
@@ -116,6 +121,69 @@ function parse(key,d){
  return {at,rows}
 }
 
+// An optional diagnostic. Never suppress the core account when a comparison
+// is missing or inconsistent. Do not copy raw broker records into Swift.
+function shortExits(d,at,through){
+ const study=d.shortExitComparison
+ if(study==null)return null
+ const check=ok=>{if(!ok)throw Error('BTC exit comparison')}
+ const close=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=1e-8
+ const positive=x=>Number.isFinite(x)&&x>0
+ const clear=hours=>Array.isArray(hours)&&hours.length===0
+ const time=(x,min,max)=>Number.isSafeInteger(x)&&x>=min&&x<=max
+ try{
+  check(study.version===1&&study.basis==='paired modeled exits at primary short compound quantity'&&
+    study.policy.riskMultipleAtClose===1&&study.policy.closeFractionAtNextOpen===0.5&&
+    study.policy.remainderStop==='cost-adjusted entry plus existing Chandelier'&&
+    study.start===1796310000000&&time(study.start,d.start,through)&&Array.isArray(study.pairs)&&
+    study.pairs.length===study.summary.completedPairs)
+  const pairs=[],seen=new Set(),journal=new Map()
+  for(const t of d.bots.Short.trades){
+   check(time(t.entryBar,d.start,t.exitBar)&&!journal.has(t.entryBar))
+   journal.set(t.entryBar,t)
+  }
+  for(const p of study.pairs){
+   const c=p.control,t=journal.get(p.entryBar)
+   check(time(p.entryBar,study.start,through)&&!seen.has(p.entryBar)&&
+     t&&t.exitBar===c.exitBar&&time(c.exitBar,p.entryBar,through)&&
+     time(t.exitObservedAt,c.exitBar,at)&&time(p.entryObservedAt,p.entryBar,t.exitObservedAt)&&
+     p.entryObservedAt===t.entryObservedAt&&p.partialPending===false&&
+     p.entryBar===c.entryBar&&positive(p.entry)&&p.entry===c.entry&&t.entry===p.entry&&
+     positive(p.qty)&&p.remainingQty===0&&p.controlOpenNet===0&&p.challengerOpenNet===0&&
+     Array.isArray(p.legs)&&[1,2].includes(p.legs.length))
+   seen.add(p.entryBar)
+   const verified=clear(p.unverifiedFundingHours)&&clear(c.unverifiedFundingHours)&&
+     clear(t.unverifiedFundingHours)&&p.legs.every(l=>l.fundingComplete===true)&&p.fundingCompleteSoFar===true
+   check(verified===p.fundingComplete)
+   if(!verified)continue
+   const valid=(l,fill,qty)=>positive(fill)&&positive(qty)&&Number.isFinite(l.fees)&&l.fees>=0&&
+     Number.isFinite(l.funding)&&close(l.net,(p.entry-fill)*qty-l.fees+l.funding)
+   check(c.exit===t.exit&&valid(c,c.exit,p.qty)&&close(t.net.compound,c.net)&&
+     close(t.fees.compound,c.fees)&&close(t.funding.compound,c.funding))
+   let trial=0,trialFee=0,last=p.entryBar,observed=p.entryObservedAt
+   const partial=p.legs.length===2
+   for(const [i,l] of p.legs.entries()){
+    check(time(l.bar,last,through)&&time(l.observedAt,Math.max(l.bar,observed),at)&&l.fundingComplete===true&&
+      valid(l,l.fill,l.qty)&&close(l.qty,p.qty/p.legs.length)&&
+      (l.reason==='partial_next_open')===(partial&&i===0))
+    if(partial&&i===0)check(time(p.triggerBar,p.entryBar,l.bar)&&l.bar===p.triggerBar+3600000)
+    trial+=l.net; trialFee+=l.fees; last=l.bar; observed=l.observedAt
+   }
+   check(close(trial,p.challengerRealizedNet)&&close(trial-c.net,p.pairedNetDifference)&&Number.isFinite(trialFee))
+   pairs.push({id:p.entryBar,control:c.net,trial,controlFee:c.fees,trialFee,partial})
+  }
+  // A missing control can invert the result even if the summary reconciles.
+  // Wait for the paired exit if a closed primary is still unmatched.
+  for(const entry of journal.keys())check(entry<study.start||seen.has(entry))
+  if(study.active!=null)check(time(study.active.entryBar,study.start,through)&&!seen.has(study.active.entryBar))
+  const summary=study.summary
+  const sum=field=>pairs.reduce((a,b)=>a+b[field],0)
+  check(pairs.length===summary.fundingVerifiedPairs&&close(sum('control'),summary.verifiedControlNet)&&
+    close(sum('trial'),summary.verifiedChallengerNet)&&close(sum('trial')-sum('control'),summary.verifiedNetDifference))
+  return {start:study.start,through,total:study.pairs.length,pairs}
+ }catch{return null}
+}
+
 // Bundled data adapters only. Remote content is always passed as data.
 function decodeReport(key, raw) {
  if(key==='v4-funding-spread-stage-b'&&Date.now()>=Date.UTC(2027,0))throw Error('Geschütztes Fenster')
@@ -142,13 +210,14 @@ function decodeReport(key, raw) {
    if(!Array.isArray(b.trades)||b.trades.length!==c.closed||![c.equity,c.balance,c.peak].every(Number.isFinite))throw Error('Konto')
    const trades=b.trades.map(t=>{
     if(epoch(t.exitBar)>through||t.exitBar<d.start||!Number.isFinite(t.net.compound))throw Error('Trade')
-    return {at:t.exitBar,net:t.net.compound,fee:n(t.fees?.compound),funding:n(t.funding?.compound),uncertain:!Array.isArray(t.unverifiedFundingHours)||t.unverifiedFundingHours.length>0}
+    return {at:t.exitBar,net:t.net.compound,fee:n(t.fees?.compound),funding:n(t.funding?.compound),
+      side:side.toUpperCase(),catchup:null,uncertain:!Array.isArray(t.unverifiedFundingHours)||t.unverifiedFundingHours.length>0}
    })
    if(Math.abs(trades.reduce((a,t)=>a+t.net,1000)-c.balance)>.02)throw Error('Saldo')
    const gaps=b.trades.filter(x=>x.unverifiedFundingHours?.length).length
    return {id:side,initial:1000,started:d.start,name:'BTC '+side,net:c.balance-1000,equity:c.equity,unit:'USDT',at,group:side==='Long'?'Archiv':'Paper',note:[b.decision?.reason,gaps?('Funding teilweise ungeprüft · '+gaps+' Trades'):''].filter(Boolean).join(' · '),closed:c.closed,open:b.position===null?0:b.position?1:null,peak:c.peak,through,trades}
   })
-  output={at,rows}
+  output={at,rows,shortExits:shortExits(d,at,through)}
  }else if(key==='cubrik'){
   if(d.account!=='demo')throw Error('Demo')
   const at=epoch(d.asOf)
