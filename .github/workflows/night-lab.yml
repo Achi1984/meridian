@@ -22,13 +22,37 @@ jobs:
             scripts/v12
           persist-credentials: false
       - run: python3 -m unittest discover -s scripts/night_lab
+      - name: Check legacy scope before any archive access
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          PYTHONPATH=scripts/night_lab python3 - <<'PY'
+          import os, time
+          from night import legacy_window
+          allowed = False
+          if os.environ['EVENT'] in ('schedule', 'workflow_dispatch') and os.environ['GITHUB_REF'] == 'refs/heads/main':
+              try:
+                  legacy_window(time.time_ns() // 1000000)
+                  allowed = True
+              except ValueError:
+                  pass
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
+              print('archive=' + ('yes' if allowed else 'no'), file=out)
+          if not allowed:
+              with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as out:
+                  print('Synthetic checks only. Archive, study and publication skipped.', file=out)
+          PY
       - uses: actions/checkout@v4
+        if: steps.scope.outputs.archive == 'yes'
         with:
           ref: v12-data
           path: archive
           sparse-checkout: output
           persist-credentials: false
       - name: BTC ETH SOL verified study
+        if: steps.scope.outputs.archive == 'yes'
         run: |
           set -eo pipefail
           test ! -f scripts/v12/STOP
@@ -36,6 +60,7 @@ jobs:
           git -C archive rev-parse HEAD | tee -a "$GITHUB_STEP_SUMMARY"
           PYTHONPATH=scripts/v12 python3 -u scripts/night_lab/night.py | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
+        if: steps.scope.outputs.archive == 'yes'
         with:
           name: verified-night
           path: |
