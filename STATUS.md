@@ -39,6 +39,7 @@ cubrik-Agents, geplante Aufgaben, Northflank. Neueste zuerst, höchstens zehn Ei
 
 | Datum | Wer | Was |
 |---|---|---|
+| 29.12.2026 | Codex | Meridian Achi 1.0 (16) intern zu TestFlight hochgeladen, [Lauf 16](https://github.com/Achi1984/meridian/actions/runs/52515440179), #3097/#3098. Rollierende UTC-Fenster ab 01.01.2027, keine Botänderung. |
 | 23.12.2026 | Codex | Nur Aurum-Demo-Größenregel für neue Einstiege korrigiert, Bestand und Verwaltung unverändert. |
 | 22.12.2026 | Automatik | MT umgeschichtet: SOL-Short eröffnet, SPY von Short auf Long |
 | 17.12.2026 | Claude | Full Risk pausiert, Aurum 0,6 % gestartet, MT gestartet, D3 pausiert |
