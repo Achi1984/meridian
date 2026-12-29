@@ -194,12 +194,15 @@ extension ReceiptTrace {
 // No durable position identifiers, credentials or amounts in notification payloads.
 struct MarginWatch {
     enum State { case unavailable, conflict, stale, empty, current }
-    struct Delta {
+    struct Delta: Identifiable {
+        let id = UUID()
+        let at: Double
         let token: String
         let previous, current: Double
     }
     private var baseline: [String:Depot.Margin.Row] = [:]
     private(set) var stamp: Double?
+    private(set) var history: [Delta] = []
     private(set) var deltas: [Delta] = []
     private(set) var changedAt: Double?
     private(set) var event: UUID?
@@ -241,13 +244,15 @@ struct MarginWatch {
             event = nil
             changedAt = nil
             deltas = []
+            history.removeAll()
         }
         let changes = input.rows.compactMap { row -> Delta? in
             guard let old = baseline[row.id], old.token == row.token,
                   old.category == row.category, old.value != row.value else { return nil }
-            return Delta(token:row.token,previous:old.value,current:row.value)
+            return Delta(at:input.observed,token:row.token,previous:old.value,current:row.value)
         }
         if !changes.isEmpty {
+            history = Array((changes + history).prefix(20))
             deltas = changes
             event = UUID()
             changedAt = input.observed
@@ -282,6 +287,9 @@ struct WarningPreview {
 struct DepotCadence {
     private var last: UInt64?
     static let spacing: UInt64 = 120_000_000_000
+    func nextPoll(at uptime: UInt64) -> Int {
+        min(15, max(1, remaining(at:uptime)))
+    }
     func remaining(at uptime: UInt64) -> Int {
         guard let last, uptime >= last else { return 0 }
         let elapsed = uptime - last
