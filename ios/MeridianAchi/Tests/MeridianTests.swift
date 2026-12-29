@@ -856,6 +856,25 @@ extension PaperSnapshotTests {
 }
 
 extension PaperSnapshotTests {
+    func testStressContributions() throws {
+        for shock in [1,3,5,10] {
+            let b = try XCTUnwrap(SharedBudget(capital:"100",limit:"1",shock:shock,scenario:.manual,
+                                               entries:["Z":"0,01","A":"0.01","B":"0.03"],available:["A","B","Z"]))
+            XCTAssertEqual(b.contributions.map(\.id),["B","A","Z"])
+            XCTAssertEqual(b.contributions.map(\.loss),[3,1,1].map { Int64($0*shock) })
+            XCTAssertEqual(b.contributions.map(\.loss).reduce(0,+),b.selected.loss)
+            XCTAssertEqual(b.contributions.compactMap(\.share),[60,20,20])
+        }
+    }
+    func testNoInventedBreakdown() throws {
+        let peak = try XCTUnwrap(SharedBudget(capital:"100",limit:"",shock:3,scenario:.peak,
+                                              entries:["A":"10"],available:["A"]))
+        XCTAssertTrue(peak.contributions.isEmpty)
+        let zero = try XCTUnwrap(SharedBudget(capital:"100",limit:"",shock:10,scenario:.manual,
+                                              entries:["A":"0"],available:["A"]))
+        XCTAssertNil(try XCTUnwrap(zero.contributions.first).share)
+        XCTAssertNil(SharedBudget(capital:"100",limit:"",shock:2,scenario:.manual,entries:["A":"1"],available:["A"]))
+    }
     func testStressLadderUsesExactFractions() throws {
         for (raw,expected) in [("99.99",Int64(5)),("100",0),("100.01",-5)] {
             let b = try XCTUnwrap(SharedBudget(capital:"1000",limit:"5",shock:5,scenario:.manual,

@@ -751,6 +751,12 @@ struct SharedBudget {
     let capital, gross, shock: Double
     let limit: Double?
     private let grossCents: Int64
+    struct Contribution: Identifiable {
+        let id: String
+        let loss: Int64
+        let share: Double?
+    }
+    let contributions: [Contribution]
     struct Stress: Identifiable {
         let id: Int
         let loss: Int64
@@ -773,7 +779,7 @@ struct SharedBudget {
     var remaining: Double? { selected.balance.map { Double($0)/10000 } }
     init?(capital: String, limit: String, shock: Int, scenario: Scenario,
           entries: [String:String], available: Set<String>) {
-        guard let base = Self.amount(capital), base > 0, [1,5].contains(shock) else { return nil }
+        guard let base = Self.amount(capital), base > 0, [1,3,5,10].contains(shock) else { return nil }
         if limit.isEmpty { self.limit = nil }
         else {
             guard let cap = Self.amount(limit), cap <= base else { return nil }
@@ -782,18 +788,29 @@ struct SharedBudget {
         self.capital = base
         self.shock = Double(shock)
         switch scenario {
-        case .peak: grossCents = 2277743
+        case .peak:
+            grossCents = 2277743
+            contributions = []
         case .manual:
             guard !entries.isEmpty, Set(entries.keys).isSubset(of:available) else { return nil }
             var cents: Int64 = 0
-            for raw in entries.values {
+            var parts = [(String,Int64)]()
+            for (id,raw) in entries {
                 guard let amount = Self.amount(raw) else { return nil }
-                let next = cents.addingReportingOverflow(Int64((amount*100).rounded()))
+                let part = Int64((amount*100).rounded())
+                parts.append((id,part))
+                let next = cents.addingReportingOverflow(part)
                 guard !next.overflow else { return nil }
                 cents = next.partialValue
             }
             guard cents <= Int64.max / 10 else { return nil }
             grossCents = cents
+            contributions = parts.map { id,part in
+                Contribution(id:id,loss:part * Int64(shock),
+                             share:cents > 0 ? 100 * Double(part) / Double(cents) : nil)
+            }.sorted { lhs,rhs in
+                lhs.loss == rhs.loss ? lhs.id < rhs.id : lhs.loss > rhs.loss
+            }
         }
         gross = Double(grossCents)/100
     }

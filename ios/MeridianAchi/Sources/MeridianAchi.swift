@@ -2034,7 +2034,9 @@ struct BudgetPanel: View {
             amountField("Verlustbudget · optional",value:$limit)
             Picker("Gleichzeitige Gegenbewegung",selection:$shock) {
                 Text("1 %").tag(1)
+                Text("3 %").tag(3)
                 Text("5 %").tag(5)
+                Text("10 %").tag(10)
             }.pickerStyle(.segmented)
             if scenario == .manual {
                 Text("Nominal je ausgewählter Zeile eingeben. Überschneidungen werden addiert. Doppelte Quellen selbst ausschließen.").font(.footnote)
@@ -2051,6 +2053,14 @@ struct BudgetPanel: View {
                         }.padding(.vertical,4)
                     }
                 }
+                let missing = Set(entries.keys).subtracting(eligible.map(\.id))
+                if !missing.isEmpty {
+                    Label("Berichte fehlen · \(missing.count) ausgewählte Konten",systemImage:"exclamationmark.triangle")
+                        .foregroundStyle(.orange)
+                    Button("Nur fehlende Konten entfernen") {
+                        for id in missing { entries.removeValue(forKey:id) }
+                    }
+                }
                 Button("Auswahl löschen") { entries.removeAll() }
             } else {
                 Text("ECO140 · 21 getrennte V12-Konten. Spitze am 23.12.2026 um 00:30 Wien. 74 Abschlüsse aus 37 Kombinationen von Coin und Einstieg.").font(.footnote)
@@ -2058,6 +2068,9 @@ struct BudgetPanel: View {
             if let b = SharedBudget(capital:capital,limit:limit,shock:shock,scenario:scenario,
                                     entries:entries,available:Set(eligible.map(\.id))) {
                 BudgetResult(b:b)
+                if !b.contributions.isEmpty {
+                    StressShares(b:b,rows:eligible)
+                }
             } else {
                 Text("Kapital, Auswahl und Nominale prüfen. Beträge ohne Tausendertrennzeichen. Budget höchstens in Höhe des Kapitals.").foregroundStyle(.orange)
             }
@@ -2070,6 +2083,32 @@ struct BudgetPanel: View {
             TextField("USDT",text:value).keyboardType(.decimalPad).textFieldStyle(.roundedBorder)
                 .accessibilityLabel(label)
         }
+    }
+}
+
+private struct StressShares: View {
+    let b: SharedBudget
+    let rows: [PaperSnapshot]
+    var body: some View {
+        VStack(alignment:.leading,spacing:12) {
+            Text("Anteile am Stressverlust").font(.headline)
+            Text("Manuelle Nominale · \(Int(b.shock)) % Gegenbewegung").font(.caption)
+            if b.selected.loss == 0 {
+                Text("Alle Nominale sind null. Keine Anteile berechenbar.").font(.footnote)
+            } else {
+                ForEach(b.contributions) { part in
+                    if let row = rows.first(where:{ $0.id == part.id }), let share = part.share {
+                        VStack(alignment:.leading,spacing:4) {
+                            Text(row.account.name).bold()
+                            Text(row.source).font(.caption).foregroundStyle(.secondary)
+                            ProgressView(value:share,total:100).accessibilityHidden(true)
+                            Text(SharedBudget.Stress.money(part.loss) + " · " + number(share,"%"))
+                                .monospacedDigit()
+                        }.accessibilityElement(children:.combine)
+                    }
+                }
+            }
+        }.panel()
     }
 }
 
