@@ -1,6 +1,6 @@
 # Meridian · Strategievergleich
 
-**Daten bis 29.12.2026 10:00 UTC** · Nur Paper · USDT · Stundenabschluss exklusiv
+**Daten bis 29.12.2026 11:00 UTC** · Nur Paper · USDT · Stundenabschluss exklusiv
 
 ## V12.150 · Eigenständiges Kombi-Portfolio
 
@@ -90,8 +90,8 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 | ALGO/fixed | 3 | 0 | -12,84 | -14,25 | 1.41 | +0,02 | 1.48 |
 | ETC/compound | 4 | 0 | -17,33 | -20,90 | 3.58 | +0,02 | 1.73 |
 | ETC/fixed | 4 | 0 | -17,44 | -21,04 | 3.60 | +0,02 | 1.74 |
-| LTC/compound | 6 | 1 | -31,13 | -36,02 | 4.89 | +0,16 | 3.13 |
-| LTC/fixed | 6 | 1 | -31,55 | -36,51 | 4.97 | +0,16 | 3.18 |
+| LTC/compound | 6 | 1 | -27,40 | -32,29 | 4.89 | +0,16 | 3.13 |
+| LTC/fixed | 6 | 1 | -27,71 | -32,68 | 4.96 | +0,16 | 3.18 |
 
 ## Historischer Vergleich über 30 Tage
 
