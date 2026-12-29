@@ -180,7 +180,7 @@ struct Dashboard: View {
                     HStack {
                         Brand()
                         Spacer()
-                        Button { s.hidden.toggle() } label: { Image(systemName: s.hidden ? "eye.slash" : "eye").frame(width: 44,height: 44) }.accessibilityLabel("Sichtschutz")
+                        Button { s.hidden.toggle() } label: { Image(systemName: s.hidden ? "eye.slash" : "eye").frame(width: 44,height: 44) }.accessibilityLabel("Sichtschutz").accessibilityValue(s.hidden ? "Aktiv" : "Inaktiv")
                         Button { s.lock() } label: { Image(systemName: "lock").frame(width: 40,height: 44) }.accessibilityLabel("Sperren")
                     }
                     HStack {
@@ -209,7 +209,6 @@ struct Dashboard: View {
 struct Home: View {
     @EnvironmentObject var s: Session
     var body: some View {
-        if !s.depotOnly { PaperLaunch15() }
         WealthView(allocation: false)
         NavigationLink { WorkAreas() } label: {
             Label("Arbeitsbereiche und Datensperre",systemImage:"lock.shield")
@@ -218,7 +217,10 @@ struct Home: View {
         if s.depotOnly {
             Label("Depotmodus · Forschung gesperrt",systemImage:"lock.fill").font(.footnote).foregroundStyle(.secondary)
         } else {
-            PaperHome()
+            DisclosureGroup("Paperbots und Forschung") {
+                PaperLaunch15()
+                PaperHome()
+            }.panel()
         }
     }
 }
@@ -435,7 +437,7 @@ struct BotDetail: View {
             } else { Text("Bericht nicht verfügbar").padding() }
         }.background(navy).navigationTitle("Botdetails").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement:.topBarTrailing) {
-                Button { s.hidden.toggle() } label: { Image(systemName:s.hidden ? "eye.slash":"eye") }.accessibilityLabel("Sichtschutz")
+                Button { s.hidden.toggle() } label: { Image(systemName:s.hidden ? "eye.slash":"eye") }.accessibilityLabel("Sichtschutz").accessibilityValue(s.hidden ? "Aktiv" : "Inaktiv")
             } }
             .refreshable { await s.refresh(force:true) }
     }
@@ -634,17 +636,12 @@ struct Research: View {
     @EnvironmentObject var s: Session
     @State private var phase = StudyPhase15.forward
     @State private var query = ""
+    @State private var filter = StudyFilter19.all
     var body: some View {
         if s.hidden {
             Label("Sichtschutz aktiv", systemImage: "eye.slash")
         } else if s.valid && !s.depotOnly, let report = s.reports["research"] {
-            let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
-            let variants = report.rows.filter {
-                $0.group == phase.rawValue && (term.isEmpty || $0.name.localizedCaseInsensitiveContains(term))
-            }.sorted {
-                if $0.net == $1.net { return $0.name < $1.name }
-                return ($0.net ?? -Double.infinity) > ($1.net ?? -Double.infinity)
-            }
+            let variants = filter.rows(report.rows, phase: phase, query: query)
             if Date() >= Gate.cutoff {
                 Label("Archiv 2026 · keine laufenden Testergebnisse", systemImage: "lock.fill")
             }
@@ -655,7 +652,15 @@ struct Research: View {
             Picker("Testphase", selection: $phase) {
                 ForEach(StudyPhase15.allCases, id: \.self) { item in Text(item.title).tag(item) }
             }.pickerStyle(.menu)
+            Picker("Prüffilter", selection: $filter) {
+                ForEach(StudyFilter19.allCases, id: \.self) { item in Text(item.rawValue).tag(item) }
+            }.pickerStyle(.menu)
             TextField("Variante suchen", text: $query).textFieldStyle(.roundedBorder).autocorrectionDisabled()
+            Text("\(variants.count) Treffer · nach Name").font(.subheadline.bold())
+            DisclosureGroup("Warum keine Rangliste?") {
+                Text("Für einen fairen Vergleich fehlen einheitliche Angaben zu Zeitraum, Startkapital, Risikobudget, Kosten und Funding. Der Zeitstempel bezeichnet den Bericht. Fehlende Werte erscheinen als Strich.")
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6)
+            }.font(.footnote)
             if variants.isEmpty { Text("Keine Treffer in dieser Testphase.").foregroundStyle(.secondary) }
             ForEach(variants) { row in
                 NavigationLink { StudyDetail15(name: row.name) } label: {
@@ -664,6 +669,9 @@ struct Research: View {
                             Text(row.name).bold()
                             Spacer()
                             Image(systemName: "chevron.right").font(.caption)
+                        }
+                        if let hint = StudyFilter19.caution(row) {
+                            Label(hint, systemImage: "info.circle").font(.footnote).foregroundStyle(.orange)
                         }
                         StudyMetrics15(row: row)
                     }.panel()
@@ -696,9 +704,12 @@ private struct StudyDetail15: View {
                     let rows = StudyPhase15.comparison(report.rows, name: name)
                     Text(name).font(.title2.bold())
                     if Date() >= Gate.cutoff {
-                Label("Archiv 2026 · keine laufenden Testergebnisse", systemImage: "lock.fill")
-            }
-            Text("Simulation · " + dateText(report.date) + " Wien").font(.caption)
+                        Label("Archiv 2026 · keine laufenden Testergebnisse", systemImage: "lock.fill")
+                    }
+                    Text("Simulation · " + dateText(report.date) + " Wien").font(.caption)
+                    Text("\(rows.count) von \(StudyPhase15.allCases.count) Phasen im Bericht").font(.subheadline.bold())
+                    Text("Netto enthält auch offene Bewertungen. „Ohne besten Trade“ umfasst nur Abschlüsse. Die Differenz ist daher kein Maß für den besten Trade.")
+                        .font(.footnote).foregroundStyle(.secondary)
                     if s.missing.contains("research") || report.olderThanDay(at: Date()) {
                         Text("Letzter verfügbarer Bericht").foregroundStyle(.orange)
                     }
@@ -706,13 +717,16 @@ private struct StudyDetail15: View {
                         VStack(alignment: .leading, spacing: 8) {
                             Text(item.title).font(.headline)
                             if let row = rows.first(where: { $0.group == item.rawValue }) {
+                                if let hint = StudyFilter19.caution(row) {
+                                    Label(hint, systemImage: "info.circle").font(.footnote).foregroundStyle(.orange)
+                                }
                                 StudyMetrics15(row: row)
                             } else {
                                 Text("Kein Ergebnis für diese Phase").foregroundStyle(.secondary)
                             }
                         }.frame(maxWidth: .infinity, alignment: .leading).panel()
                     }
-                    Text("Netto enthält die Bewertung offener Positionen. Ohne besten Trade zählen nur abgeschlossene Trades. Zeiträume und Tradeanzahl können abweichen.").font(.footnote).foregroundStyle(.secondary)
+                    Text("Zeiträume und Anzahl der Abschlüsse können abweichen. Die Phasen lassen sich nicht zu einer Gesamtrendite addieren.").font(.footnote).foregroundStyle(.secondary)
                 } else { Label("Ansicht gesperrt", systemImage: "lock") }
             }.padding()
         }.navigationTitle("Phasenvergleich").navigationBarTitleDisplayMode(.inline)
@@ -1053,28 +1067,32 @@ struct WealthView: View {
             let now = context.date
             VStack(alignment:.leading, spacing:16) {
                 RiskBanner(now:now)
-                DepotClock12()
                 if let depot = s.depot {
                     let rate = depot.rate(now,euro:euro)
                     let total = depot.total(now)
-                    if allocation {
+                    if allocation && total != nil {
                         AllocationView(depot:depot, now:now)
                     } else {
-                        VStack(alignment:.leading, spacing:6) {
-                            Text("Gesamtvermögen").foregroundStyle(.secondary)
-                            Text(depotMoney(total,rate,euro,s.hidden))
-                                .font(.system(size:40,weight:.bold,design:.rounded)).minimumScaleFactor(0.6).lineLimit(1)
-                            if !s.hidden, let rate { WealthChart(history:depot.history, now:now, rate:rate, euro:euro, portfolio:true) }
-                        }
+                        let missing = depot.accounts.filter { $0.value(now) == nil }.map(\.name)
+                        VStack(alignment:.leading, spacing:8) {
+                            Text(total != nil ? "Gesamtvermögen" : missing.count == 3 ? "Bewertung offen" : "Teilsumme")
+                                .font(.subheadline.bold()).foregroundStyle(.secondary)
+                            if let amount = total ?? depot.subtotal(now) {
+                                Text(depotMoney(amount,rate ?? 1,euro && rate != nil,s.hidden))
+                                    .font(.largeTitle.bold()).monospacedDigit().minimumScaleFactor(0.7)
+                            }
+                            if !s.hidden {
+                                if !missing.isEmpty {
+                                    Label("\(3 - missing.count) von 3 Konten · Offen: " + missing.joined(separator:", "),
+                                          systemImage:"exclamationmark.triangle").foregroundStyle(.orange)
+                                    Text("Fehlende Konten zählen nicht als null.").font(.footnote).foregroundStyle(.secondary)
+                                } else if let rate {
+                                    WealthChart(history:depot.history, now:now, rate:rate, euro:euro, portfolio:true)
+                                }
+                            }
+                        }.frame(maxWidth:.infinity,alignment:.leading).panel()
                     }
-                    if total == nil {
-                        if let partial = depot.subtotal(now) {
-                            let n = depot.accounts.filter { $0.value(now) != nil }.count
-                            Text("Teilsumme · \(n) von 3 Konten").font(.subheadline)
-                            Text(depotMoney(partial,rate ?? 1,euro && rate != nil,s.hidden)).font(.title2.bold()).monospacedDigit()
-                        }
-                        Text("Gesamtwert offen · Fehlende Konten zählen nicht als null.").font(.footnote).foregroundStyle(.secondary)
-                    }
+                    DepotClock12()
                     if rate == nil { Text("EUR-Kurs fehlt · Verfügbare Kontowerte in USD").font(.footnote) }
                     Text(allocation ? "Konten & Wallets" : "Meine Konten").font(.title3.bold())
                     VStack(spacing:13) {
@@ -1090,7 +1108,13 @@ struct WealthView: View {
                             Label("Pionex · Abstand unter 10 %",systemImage:"exclamationmark.triangle.fill").foregroundStyle(coral)
                         }.panel()
                     }
-                    SourceNotes12(depot:depot,now:now)
+                    if allocation {
+                        SourceNotes12(depot:depot,now:now)
+                    } else {
+                        DisclosureGroup("Datenquellen und Diagnose") {
+                            SourceNotes12(depot:depot,now:now)
+                        }.panel()
+                    }
                     if allocation {
                         if s.storageIssue { Label("Lokaler Verlauf nicht verfügbar",systemImage:"exclamationmark.triangle") }
                         Text(s.depotOnly ? "Ledger basiert auf manuell erfassten Mengen." : "Ledger basiert auf manuell erfassten Mengen. Paperkonten findest du unter Bots.").font(.footnote).foregroundStyle(.secondary)
@@ -1119,13 +1143,17 @@ struct WealthView: View {
 
 struct VenueRow: View {
     @EnvironmentObject var s: Session
+    @Environment(\.dynamicTypeSize) private var size
+    private var layout: AnyLayout {
+        size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment:.leading,spacing:8)) : AnyLayout(HStackLayout(spacing:10))
+    }
     let row: Depot.Venue
     let now: Date
     let rate: Double?
     let euro: Bool
     var body: some View {
         let color = venueTint(row.name)
-        HStack(spacing:10) {
+        layout {
             Image(systemName:venueIcon(row.name)).foregroundStyle(color).frame(width:40,height:40).background(color.opacity(0.14),in:Circle())
             VStack(alignment:.leading,spacing:4) {
                 Text(row.name).bold()
@@ -1133,7 +1161,7 @@ struct VenueRow: View {
                 Text((row.name == "Ledger" ? "Manuell · " : "") + (row.at.map { dateText(Date(timeIntervalSince1970:$0/1000)) } ?? "Stand fehlt"))
                     .font(.caption).foregroundStyle(.secondary)
             }
-            Spacer()
+            if !size.isAccessibilitySize { Spacer() }
             Text(depotMoney(row.value(now),rate,euro,s.hidden)).bold().monospacedDigit().lineLimit(1).minimumScaleFactor(0.65)
             Image(systemName:"chevron.right").font(.caption).foregroundStyle(.secondary)
         }.contentShape(Rectangle())
@@ -1142,19 +1170,23 @@ struct VenueRow: View {
 
 struct AllocationView: View {
     @EnvironmentObject var s: Session
+    @Environment(\.dynamicTypeSize) private var size
+    private var layout: AnyLayout {
+        size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment:.leading,spacing:8)) : AnyLayout(HStackLayout(spacing:10))
+    }
     @AppStorage("showEUR.build12") var euro = false
     let depot: Depot
     let now: Date
     var body: some View {
         let total = depot.total(now)
         VStack(alignment:.leading,spacing:16) {
-            HStack {
+            layout {
                 VStack(alignment:.leading,spacing:6) {
                     Text("Gesamtvermögen").foregroundStyle(.secondary)
                     Text(depotMoney(total,depot.rate(now,euro:euro),euro,s.hidden))
                         .font(.title.bold()).lineLimit(1).minimumScaleFactor(0.6)
                 }
-                Spacer()
+                if !size.isAccessibilitySize { Spacer() }
                 if !s.hidden, let total, total > 0 {
                     Chart(depot.accounts) { row in
                         SectorMark(angle:.value("Anteil",(row.usd ?? 0)/total),innerRadius:.ratio(0.72),angularInset:1)
@@ -1163,7 +1195,7 @@ struct AllocationView: View {
                 }
             }
             if !s.hidden, let total, total > 0 {
-                HStack {
+                layout {
                     ForEach(depot.accounts) { row in
                         VStack(alignment:.leading,spacing:4) {
                             Text(row.name).font(.caption)
@@ -1186,11 +1218,12 @@ struct WealthChart: View {
     @State private var hours = 24
     var body: some View {
         let points = history.filter { Gate.depotDate($0.date,now:now) && now.timeIntervalSince($0.date) <= Double(hours*3600) }
+        let segments = HistorySegments(points)
         let selected = VenueSeries.nearest(selection,in:points)
         VStack(alignment:.leading, spacing:8) {
             if let first = points.first, let last = points.last, points.count > 1 {
                 let delta = last.value-first.value
-                let color = tone(delta)
+                let color = segments.hasBreak ? Color.secondary : tone(delta)
                 if let selected {
                     HStack {
                         Text(number(selected.value*rate,euro ? "€" : "$")).bold()
@@ -1208,11 +1241,14 @@ struct WealthChart: View {
                     Text("Hoch " + number(ceiling,euro ? "€" : "$"))
                 }.font(.caption).monospacedDigit().foregroundStyle(.secondary)
                 Chart {
-                    ForEach(points) { point in
-                    AreaMark(x:.value("Zeit",point.date),yStart:.value("Minimum",floorValue),yEnd:.value("Wert",point.value*rate))
-                        .foregroundStyle(LinearGradient(colors:[color.opacity(0.24),color.opacity(0.01)],startPoint:.top,endPoint:.bottom))
-                    LineMark(x:.value("Zeit",point.date),y:.value("Wert",point.value*rate))
-                        .foregroundStyle(color).lineStyle(StrokeStyle(lineWidth:2.5))
+                    ForEach(segments.samples) { sample in
+                        if sample.isolated {
+                            PointMark(x:.value("Zeit",sample.point.date),y:.value("Wert",sample.point.value*rate)).foregroundStyle(color)
+                        } else {
+                            LineMark(x:.value("Zeit",sample.point.date),y:.value("Wert",sample.point.value*rate),
+                                     series:.value("Abschnitt",sample.segment))
+                                .foregroundStyle(color).lineStyle(StrokeStyle(lineWidth:2.5))
+                        }
                     }
                     if let selected {
                         RuleMark(x:.value("Auswahl",selected.date)).foregroundStyle(Color.secondary)
@@ -1239,7 +1275,21 @@ struct WealthChart: View {
                 if last.date.timeIntervalSince(first.date) < Double(hours)*3600*0.98 || now.timeIntervalSince(last.date) > 1800 {
                     Label("Teilzeitraum · nur vorhandene Messwerte",systemImage:"clock").font(.caption).foregroundStyle(.secondary)
                 }
-                if portfolio { FlowSummary(points:points,rate:rate,euro:euro) }
+                let index = points.firstIndex(where: { $0.at == selected?.at }) ?? (points.count-1)
+                HStack {
+                    Button { selection = points[max(0,index-1)].date } label: {
+                        Image(systemName:"chevron.left").frame(width:44,height:44)
+                    }.disabled(index == 0).accessibilityLabel("Vorheriger Messwert")
+                    Spacer()
+                    Button("Neuester Wert") { selection = last.date }
+                    Spacer()
+                    Button { selection = points[min(points.count-1,index+1)].date } label: {
+                        Image(systemName:"chevron.right").frame(width:44,height:44)
+                    }.disabled(index >= points.count-1).accessibilityLabel("Nächster Messwert")
+                }.buttonStyle(.borderless)
+                if segments.hasBreak {
+                    Label("Messpause über 30 Min. · Keine Renditeberechnung",systemImage:"clock").font(.caption)
+                } else if portfolio { FlowSummary(points:points,rate:rate,euro:euro) }
                 else { Text("Inklusive möglicher Ein- und Auszahlungen.").font(.caption).foregroundStyle(.secondary) }
             } else {
                 Text("Der Verlauf erscheint ab zwei Messpunkten im gewählten Zeitraum.").font(.footnote).foregroundStyle(.secondary)
@@ -1320,7 +1370,7 @@ struct VenueDetail: View {
                         let rate = depot.rate(now,euro:euro)
                         BalanceCard(row:row,now:now,total:depot.total(now),rate:rate,euro:euro,hidden:s.hidden)
                         if name == "Pionex" {
-                            PionexStatus(risk:depot.currentRisk(now))
+                            PionexStatus(risk:depot.currentRisk(now), now:now)
                             PositionPanel13(depot:depot,now:now)
                             MarginHistory13(now:now)
                             SourceNotes12(depot:depot,now:now)
@@ -1456,11 +1506,14 @@ private struct DistanceScale: View {
 struct PionexStatus: View {
     @EnvironmentObject var s: Session
     let risk: Depot.Risk?
+    let now: Date
     var body: some View {
         VStack(alignment:.leading,spacing:12) {
-            let light = RiskLight(risk)
+            let status = s.riskCenter.status(now)
+            let light: RiskLight = status == .alert ? .red : status == .clear ? .green : .amber
+            LocalRiskEvidence(now:now)
             HStack {
-                Text(risk?.local == true ? "Lokale Prüfung" : "Serverprüfung").font(.headline)
+                Text("Risikoprüfung").font(.headline)
                 Spacer()
                 Label(light.title,systemImage:light == .green ? "checkmark.circle.fill" : light == .red ? "exclamationmark.octagon.fill" : "exclamationmark.triangle.fill")
                     .foregroundStyle(light == .red ? coral : light == .green ? mint : venueTint("Pionex")).font(.subheadline.bold())
@@ -1487,7 +1540,7 @@ struct PionexStatus: View {
                     }
                 }
                 VStack(alignment:.leading,spacing:8) {
-                    if !risk.full || (risk.count ?? 0) == 0 {
+                    if !s.riskCenter.complete || !risk.full || (risk.count ?? 0) == 0 {
                         Label("Prüfung unvollständig",systemImage:"exclamationmark.triangle.fill")
                             .foregroundStyle(venueTint("Pionex")).font(.headline)
                         Text("Die Daten decken möglicherweise nicht alle Positionen ab.").font(.subheadline).foregroundStyle(.secondary)
@@ -1583,6 +1636,29 @@ private extension RiskCenter.Status {
     }
 }
 
+private struct LocalRiskEvidence: View {
+    @EnvironmentObject var s: Session
+    let now: Date
+    var body: some View {
+        if let warning = s.riskCenter.localWarning {
+            let fresh = warning.fresh(now)
+            VStack(alignment:.leading,spacing:6) {
+                Label(fresh ? "Lokale Warnung · unter 10 %" : "Frühere Warnung ungeklärt",
+                      systemImage:"exclamationmark.triangle.fill")
+                    .foregroundStyle(fresh ? coral : Color.orange)
+                if !s.hidden {
+                    Text("iPhone · " + stamp(warning.at) + " Wien")
+                    if fresh {
+                        Text(warning.distance <= 0 ? "Grenze erreicht" : warning.distance > 9.99 ? "Abstand unter 10 %" : "Abstand " + number(warning.distance,"%"))
+                            .font(.title2.bold()).monospacedDigit()
+                    }
+                    Text("Serverbericht bestätigt keine Entwarnung. Position direkt bei Pionex prüfen.")
+                }
+            }.font(.subheadline).accessibilityElement(children:.combine)
+        }
+    }
+}
+
 struct RiskBanner: View {
     @EnvironmentObject var s: Session
     let now: Date
@@ -1598,13 +1674,17 @@ struct RiskBanner: View {
                 VStack(alignment:.leading,spacing:4) {
                     Text("Risikoübersicht").font(.headline)
                     Text("Pionex · " + status.label).font(.subheadline).foregroundStyle(status.color)
+                    if let warning = center.localWarning, !s.hidden {
+                        Text(warning.fresh(now) ? "iPhone · Serverabgleich offen" : "Frühere Warnung ungeklärt")
+                            .font(.caption.bold()).foregroundStyle(.orange)
+                    }
                     if !s.hidden && center.unread > 0 {
                         Text("\(center.unread) ungelesen").font(.caption.bold())
                     }
                 }
                 Spacer()
                 Image(systemName:"chevron.right").foregroundStyle(.secondary)
-            }.frame(maxWidth:.infinity,alignment:.leading).panel()
+            }.frame(maxWidth:.infinity,alignment:.leading).panel().accessibilityElement(children:.combine)
         }.buttonStyle(.plain)
     }
 }
@@ -1626,7 +1706,7 @@ private struct RiskOverview: View {
             ToolbarItem(placement:.topBarTrailing) {
                 Button { s.hidden.toggle() } label: {
                     Image(systemName:s.hidden ? "eye.slash" : "eye")
-                }.accessibilityLabel("Sichtschutz")
+                }.accessibilityLabel("Sichtschutz").accessibilityValue(s.hidden ? "Aktiv" : "Inaktiv")
             }
         }
         .refreshable { await s.refreshDepot(force:true) }
@@ -1638,13 +1718,11 @@ private struct RiskOverview: View {
         let visible = active.filter { !unreadOnly || !$0.seen }
         return VStack(alignment:.leading,spacing:16) {
             VStack(alignment:.leading,spacing:9) {
-                if s.depot?.currentFutures(now)?.rows.first.map({ $0.distance < 10 }) == true {
-                    Label("Lokale Prüfung · Abstand unter 10 %",systemImage:"exclamationmark.triangle.fill").foregroundStyle(coral)
-                }
-                Text(s.depot?.risk?.local == true ? "PIONEX  /  TEILPRÜFUNG" : "PIONEX  /  SERVERBERICHT").font(.caption.bold()).foregroundStyle(.secondary)
+                LocalRiskEvidence(now:now)
+                Text("PIONEX  /  RISIKOSTATUS").font(.caption.bold()).foregroundStyle(.secondary)
                 Text(status.label).font(.title2.bold()).foregroundStyle(status.color)
                 if let time = c.checked {
-                    LabeledContent("Letzte Prüfung",value:dateText(Date(timeIntervalSince1970:time/1000)))
+                    LabeledContent(s.depot?.risk?.local == true ? "Lokale Prüfung" : "Berichtszeit",value:dateText(Date(timeIntervalSince1970:time/1000)))
                 }
                 if let risk = s.depot?.currentRisk(now) {
                     if !s.hidden, let n = risk.count { LabeledContent("Geprüft",value:String(n)) }
@@ -2160,7 +2238,7 @@ private struct DepotClock12: View {
         TimelineView(.periodic(from:.now, by:1)) { _ in
             let seconds = s.cadence.remaining(at:DispatchTime.now().uptimeNanoseconds)
             HStack {
-                Text(s.depotBusy ? "Depot wird aktualisiert …" : (seconds == 0 ? "Depotabruf fällig" : "Nächster Depotabruf in \(seconds) s"))
+                Text(s.depotBusy ? "Depot wird aktualisiert …" : (seconds == 0 ? "Depotabruf fällig" : "Im Vordergrund · Abruf in \(seconds) s"))
                     .font(.caption).monospacedDigit().foregroundStyle(.secondary)
                 Spacer()
                 Button { Task { await s.refreshDepot(force:true) } } label: {
@@ -2233,7 +2311,7 @@ private struct DepotDiagnostics14: View {
     }
     private var report: String {
         let risk = depot.currentRisk(now)
-        let coverage = s.depotFailed || risk == nil ? "offen" : (risk?.full == true ? "vollständig" : "teilweise")
+        let coverage = s.depotFailed || risk == nil || s.riskCenter.localWarning != nil ? "offen" : (risk?.full == true ? "vollständig" : "teilweise")
         let lite = s.depotFailed ? "" : (risk?.liteGap.map { " · Futures Lite offen. " + $0.explanation(now) } ?? "")
         func age(_ stamp: Double?) -> String {
             guard let t = stamp, t.isFinite, t >= 0, t <= now.timeIntervalSince1970 * 1000 else { return "unbekannt" }
@@ -2289,7 +2367,7 @@ private struct SourceNotes12: View {
                 Text("Bewertung · " + source + (venue.value(now) == nil ? " · nicht aktuell" : ""))
             }
             if let t = depot.syncAt { Text("Letzter erfolgreicher Abgleich · " + dateText(Date(timeIntervalSince1970:t/1000))) }
-            Text("Risiko · " + (depot.risk != nil && depot.currentRisk(now) == nil ? "Prüfung abgelaufen" : (depot.monitorNote ?? "offen")))
+            Text("Risiko · " + (s.riskCenter.localWarning != nil ? s.riskCenter.status(now).label : (depot.risk != nil && depot.currentRisk(now) == nil ? "Prüfung abgelaufen" : (depot.monitorNote ?? "offen"))))
             if let n = depot.openWarnings, n > 0, !s.hidden { Text("Ungeklärte frühere Warnungen · \(n)").foregroundStyle(coral) }
             Text("Futures Lite · " + (depot.margin.map { now.timeIntervalSince1970*1000 - $0.observed < 900000 } == true ? "Margin erfasst" : "Margin offen"))
             Text("Ledger · " + (depot.accounts.first(where: { $0.name == "Ledger" })?.value(now) == nil ? "Bewertung offen" : "Manuelle Mengen mit Kursen"))
