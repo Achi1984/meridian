@@ -316,6 +316,33 @@ private struct PaperHome: View {
     }
 }
 
+private struct SpotHistory: View {
+    let rows: [SpotLink.Follow]
+    private func title(_ item: SpotLink.Follow) -> String {
+        switch item.outcome {
+        case .unknown: return "Daten unvollständig"
+        case .neutral: return "Keine Markierung"
+        case .held: return "Richtung blieb stark"
+        case .faded: return "Schwelle nicht mehr erreicht"
+        case .reversed: return "Starke Gegenrichtung"
+        }
+    }
+    var body: some View {
+        DisclosureGroup("Wie ging es danach weiter?") {
+            VStack(alignment:.leading,spacing:10) {
+                ForEach(rows) { item in
+                    VStack(alignment:.leading,spacing:3) {
+                        Text(dateText(item.id) + " Wien · " + title(item)).bold()
+                        Text("Damals · 24 h " + number(item.signal.day,signed:true) + " · 72 h " + number(item.signal.threeDays,signed:true))
+                        Text("Danach · 24 h " + number(item.next,signed:true))
+                    }.monospacedDigit().accessibilityElement(children:.combine)
+                }
+                Text("Drei Rückblicke mit getrennten Folgetagen. Die 72-Stunden-Fenster überschneiden sich. Daraus lässt sich keine Prognose ableiten.").foregroundStyle(.secondary)
+            }.font(.caption).padding(.vertical,6)
+        }.font(.subheadline)
+    }
+}
+
 private struct SpotLinkPanel: View {
     @EnvironmentObject var s: Session
     let now: Date
@@ -336,6 +363,10 @@ private struct SpotLinkPanel: View {
                         Text("Kursreihe fehlt, ist veraltet oder schwankt zu wenig.").foregroundStyle(.secondary)
                     }
                 }.accessibilityElement(children:.combine)
+                let history = pair.followUps(s.market,missing:s.missing,now:now)
+                if !history.isEmpty {
+                    SpotHistory(rows:history)
+                }
             }
             Text("Pearson-Korrelation der stündlichen Schlusskursrenditen. Markierung ab +0,75 oder bis −0,75 in beiden Zeitfenstern. Die Zeitfenster überlappen.").font(.caption).foregroundStyle(.secondary)
         }.panel()
