@@ -246,12 +246,12 @@ enum Reader {
         if now < Gate.cutoff { return Gate.allows(.report,for:.research,now:now) }
         guard Gate.allows(.monitoring,for:.operations,now:now), !Gate.depotOnly(at:now) else { return false }
         if monitoringPaths.contains(path) { return true }
-        // Only the two exact, closed hourly chart queries constructed below.
+        // Only the three exact, closed hourly chart queries constructed below.
         guard let q = URLComponents(string:path)?.queryItems, q.count == 5,
               let a = q[3].value.flatMap({ Int64($0) }), let b = q[4].value.flatMap({ Int64($0) }),
               a >= 1577836800000, b > a, Double(b) < now.timeIntervalSince1970*1000,
               b-a == 168*3600000-1, a % 3600000 == 0 else { return false }
-        return ["BTC","ETH"].contains { symbol in
+        return SpotLink.coins.contains { symbol in
             path == "https://api.binance.com/api/v3/klines?interval=1h&limit=168&symbol=\(symbol)USDT&startTime=\(a)&endTime=\(b)"
         }
     }
@@ -293,7 +293,7 @@ enum Reader {
     }
     static func candles(_ symbol: String, end: Date) async throws -> [Candle] {
         let start = end.addingTimeInterval(-168 * 3600)
-        guard !Gate.depotOnly(at:Date()), Gate.monitoring(end), ["BTC","ETH"].contains(symbol) else { throw Failure.invalid }
+        guard !Gate.depotOnly(at:Date()), Gate.monitoring(end), SpotLink.coins.contains(symbol) else { throw Failure.invalid }
         let data = try await read("https://api.binance.com/api/v3/klines?interval=1h&limit=168&symbol=\(symbol)USDT&startTime=\(Int(start.timeIntervalSince1970)*1000)&endTime=\(Int(end.timeIntervalSince1970)*1000-1)")
         return try Candle.decode(data, from: start, to: end)
     }
@@ -930,7 +930,7 @@ struct PaperOverview15 {
     let groups: Int
 
     init(reports: [String:Report], missing: [String], now: Date) {
-        let failures = missing.filter { !["research","barometer","watch","BTC","ETH"].contains($0) }
+        let failures = missing.filter { !["research","barometer","watch","BTC","ETH","SOL"].contains($0) }
         let rows = PaperSnapshot.collect(reports, missing: failures, now: now)
         count = rows.count
         withPositions = rows.filter { ($0.account.open ?? 0) > 0 }.count
@@ -1075,5 +1075,79 @@ struct RiskSplit {
         planned = output
         used = output.values.reduce(0,+)
         loss = used * shock
+    }
+}
+
+// Descriptive spot co-movement, never a trading signal or an order input.
+struct SpotLink: Identifiable {
+    static let coins = ["BTC","ETH","SOL"]
+    let left, right: String
+    let day, threeDays: Double?
+    var id: String { left + " / " + right }
+    static func end(_ now:Date) -> Date {
+        Date(timeIntervalSince1970:floor(now.timeIntervalSince1970 / 3600) * 3600)
+    }
+    static func measure(_ a:[Candle], _ b:[Candle], hours:Int, now:Date) -> Double? {
+        let until = end(now)
+        guard [24,72].contains(hours), Gate.monitoring(until,now:now),
+              a.count > hours, b.count > hours else { return nil }
+        func centered(_ bars:[Candle]) -> [Double]? {
+            let tail = bars.suffix(hours + 1)
+            var values = [Double]()
+            var previous: Double?
+            for (i,c) in tail.enumerated() {
+                guard c.id == until.addingTimeInterval(-3600 * Double(hours + 1 - i)),
+                      c.close.isFinite, c.close > 0 else { return nil }
+                if let p = previous { values.append(c.close / p - 1) }
+                previous = c.close
+            }
+            let mean = values.reduce(0,+) / Double(hours)
+            return values.map { $0 - mean }
+        }
+        guard let x = centered(a), let y = centered(b) else { return nil }
+        var xx = 0.0, yy = 0.0, xy = 0.0
+        for i in x.indices {
+            xx += x[i]*x[i]
+            yy += y[i]*y[i]
+            xy += x[i]*y[i]
+        }
+        guard xx.isFinite, yy.isFinite, xx > 1e-24, yy > 1e-24 else { return nil }
+        let r = xy / (sqrt(xx) * sqrt(yy))
+        return r.isFinite ? min(1,max(-1,r)) : nil
+    }
+    static func pairs(_ market:[String:[Candle]], missing:[String], now:Date) -> [Self] {
+        coins.indices.flatMap { i in
+            coins.dropFirst(i+1).map { right in
+                let left = coins[i]
+                func value(_ h:Int) -> Double? {
+                    guard !missing.contains(left), !missing.contains(right),
+                          let a = market[left], let b = market[right] else { return nil }
+                    return measure(a,b,hours:h,now:now)
+                }
+                return Self(left:left,right:right,day:value(24),threeDays:value(72))
+            }
+        }
+    }
+}
+
+extension SpotLink {
+    enum Direction { case together, opposite }
+    var direction: Direction? {
+        guard let day, let threeDays else { return nil }
+        if day >= 0.75 && threeDays >= 0.75 { return .together }
+        if day <= -0.75 && threeDays <= -0.75 { return .opposite }
+        return nil
+    }
+    func sharedRisks(groups:[String:String], amounts:[String:Int64]) -> [String] {
+        guard let direction else { return [] }
+        let labels = Set(groups.compactMap { id,label -> String? in
+            guard (amounts[id] ?? 0) > 0 else { return nil }
+            return label.trimmingCharacters(in:.whitespacesAndNewlines).uppercased()
+        })
+        return ["LONG","SHORT"].compactMap { side in
+            let other = direction == .together ? side : (side == "LONG" ? "SHORT" : "LONG")
+            let a = left + " " + side, b = right + " " + other
+            return labels.contains(a) && labels.contains(b) ? a + " + " + b : nil
+        }
     }
 }
