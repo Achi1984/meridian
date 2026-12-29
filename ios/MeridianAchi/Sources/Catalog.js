@@ -9,7 +9,7 @@ const sources={
 }
 function epoch(x){
  const t=typeof x==='string'?Date.parse(x):typeof x==='number'&&x<1e11?x*1000:x
- if(!Number.isSafeInteger(t)||t<Date.UTC(2020,0)||t>=Date.UTC(2027,0)||t>Date.now())throw Error('Zeitgrenze')
+ if(!Number.isSafeInteger(t)||t<Date.UTC(2020,0)||!Number.isSafeInteger(Date.now())||t>Date.now())throw Error('Zeitgrenze')
  return t
 }
 const n=v=>Number.isFinite(v)?v:null
@@ -118,6 +118,7 @@ function parse(key,d){
 
 // Bundled data adapters only. Remote content is always passed as data.
 function decodeReport(key, raw) {
+ if(key==='v4-funding-spread-stage-b'&&Date.now()>=Date.UTC(2027,0))throw Error('Geschütztes Fenster')
  const d=key==='v12-volume176'?raw:JSON.parse(raw)
  let output
  if(key==='barometer'){
@@ -168,7 +169,7 @@ function decodeReport(key, raw) {
   }
  }else if(key==='research'){
   const at=epoch(d.research.as_of)
-  if(at>epoch(d.as_of))throw Error('Zeit')
+  if(at>epoch(d.as_of)||epoch(d.as_of)>=Date.UTC(2027,0))throw Error('Archiv')
   output={at,rows:d.research.rows.filter(r=>['forward','holdout','stress'].includes(r.phase)).map(r=>{
    if(typeof r.variant!=='string'||!r.variant.trim())throw Error('Variante')
    const dd=n(r.drawdown)
@@ -184,9 +185,14 @@ function decodeReport(key, raw) {
  if(output.rows.some(r=>!r.id||!r.name||epoch(r.at)>output.at)||new Set(output.rows.map(r=>r.id)).size!==output.rows.length)throw Error('Zeilen')
  return JSON.stringify(output)
 }
-function endpoints(){
+function endpoints(now=Date.now()){
  const p= root+'paper-dashboard-data/'
- return JSON.stringify({...sources,compound:p+'btc-compound-paper.json',cubrik:p+'cubrik-demo-ledger.json',mt:p+'meridian-forward-mt.json',watch:p+'watchdog-status.json',research:root+'v12-data/output/report.json'})
+ const paths={...sources,compound:p+'btc-compound-paper.json',cubrik:p+'cubrik-demo-ledger.json',mt:p+'meridian-forward-mt.json',watch:p+'watchdog-status.json',research:root+'v12-data/output/report.json'}
+ if(now>=Date.UTC(2027,0)){
+  delete paths['v4-funding-spread-stage-b']
+  paths.research=root+'685329768cdfce56a16083bd580bb9025520afb5/output/report.json'
+ }
+ return JSON.stringify(paths)
 }
 
 function validManual(value, options){

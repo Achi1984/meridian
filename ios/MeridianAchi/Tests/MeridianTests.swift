@@ -17,7 +17,7 @@ final class MeridianTests: XCTestCase {
         let input = Data(#"{"asOf":"2026-01-01T10:00:00Z","mode":"paper","returnPct":null}"#.utf8)
         let result = try Catalog.report("mt", input)
         XCTAssertNil(result.rows.first?.net)
-        XCTAssertThrowsError(try Catalog.report("mt", Data(#"{"asOf":"2027-01-01T00:00:00Z","mode":"paper"}"#.utf8)))
+        XCTAssertThrowsError(try Catalog.report("mt", Data(#"{"asOf":"2999-01-01T00:00:00Z","mode":"paper"}"#.utf8)))
     }
     func testCandleGaps() {
         let t = Date(timeIntervalSince1970:1767225600)
@@ -146,7 +146,7 @@ extension MeridianTests {
         XCTAssertTrue(report.rows.isEmpty)
         XCTAssertFalse(pulse.stale(fetched: report.date, now: report.date.addingTimeInterval(107999)))
         XCTAssertTrue(pulse.stale(fetched: report.date, now: report.date.addingTimeInterval(108000)))
-        for (old, new) in [("7.74","110"),("1767315600000","1798761600000"),("2026-01-01","2026-01-03"),("false}","true}")] {
+        for (old, new) in [("7.74","110"),("1767315600000","32472144000000"),("2026-01-01","2026-01-03"),("false}","true}")] {
             let input = raw.replacingOccurrences(of: old, with: new)
             XCTAssertThrowsError(try Catalog.report("barometer", Data(input.utf8)))
         }
@@ -371,19 +371,25 @@ extension MeridianTests {
         let before = edge.addingTimeInterval(-1)
         XCTAssertFalse(Gate.depotOnly(at:before))
         XCTAssertEqual(Gate.deadline(from:before),edge)
-        XCTAssertTrue(Gate.depotOnly(at:edge))
+        XCTAssertFalse(Gate.depotOnly(at:edge))
         XCTAssertEqual(Gate.deadline(from:edge),edge.addingTimeInterval(900))
         XCTAssertTrue(Gate.depotDate(edge,now:edge))
         XCTAssertFalse(Gate.depotDate(edge,now:before))
         XCTAssertFalse(Gate.permits(edge,now:edge.addingTimeInterval(1)))
-        XCTAssertTrue(Gate.depotOnly(at:edge.addingTimeInterval(366*86400)))
+        XCTAssertFalse(Gate.depotOnly(at:edge.addingTimeInterval(366*86400)))
     }
 
-    func testOnlyDepotNetworkPathsRemain() throws {
-        let sources:[String:String] = try Catalog.call("endpoints",[])
+    func testRollingNetworkPaths() throws {
+        let sources:[String:String] = try Catalog.call("endpoints",["1798761600000"])
         XCTAssertFalse(sources.isEmpty)
         for t in [Gate.cutoff,Gate.cutoff.addingTimeInterval(86400)] {
-            for path in Array(sources.values) + ["https://api.binance.com/api/v3/klines",Reader.ledgerQuotes+"?symbol=BTCUSDT",Reader.dashboardURL+"/other"] {
+            XCTAssertNil(sources["v4-funding-spread-stage-b"])
+            for path in sources.values {
+                XCTAssertTrue(Reader.allows(path,authenticated:false,now:t))
+                XCTAssertFalse(Reader.allows(path,authenticated:true,now:t))
+                XCTAssertFalse(Reader.allows(path+"?other",authenticated:false,now:t))
+            }
+            for path in ["https://raw.githubusercontent.com/Achi1984/meridian/v12-data/output/report.json","https://api.binance.com/api/v3/klines",Reader.ledgerQuotes+"?symbol=BTCUSDT",Reader.dashboardURL+"/other"] {
                 XCTAssertFalse(Reader.allows(path,authenticated:false,now:t))
                 XCTAssertFalse(Reader.allows(path,authenticated:true,now:t))
             }
@@ -398,7 +404,7 @@ extension MeridianTests {
         }
     }
 
-    func testIsolatedClockPrivateDepotAndBlockedReport() throws {
+    func testIsolatedClockPrivateDepotAndMonitoring() throws {
         let js = try XCTUnwrap(JSContext())
         let source = try XCTUnwrap(Bundle.main.url(forResource:"Catalog",withExtension:"js"))
         js.evaluateScript(try String(contentsOf:source,encoding:.utf8))
@@ -425,6 +431,8 @@ extension MeridianTests {
         XCTAssertEqual(series.points("Ledger").first?.value,500)
         XCTAssertNil(js.exception)
         js.evaluateScript("decodeReport('mt', JSON.stringify({asOf:1798761600000,mode:'paper'}))")
+        XCTAssertNil(js.exception)
+        js.evaluateScript("decodeReport('research', JSON.stringify({as_of:1798761600000,research:{as_of:1798761600000,rows:[]}}))")
         XCTAssertNotNil(js.exception)
     }
 }
@@ -601,13 +609,29 @@ final class WorkAreaTests: XCTestCase {
         }
     }
     func testWindowIsFutureOnly() {
-        let a = Gate.earliestPlan, b = a.addingTimeInterval(86400)
-        XCTAssertEqual(ISO8601DateFormatter().string(from:a),"2028-01-01T00:00:00Z")
+        let a = Gate.nextPlan(Gate.cutoff), b = Gate.nextMonth(a)
+        XCTAssertEqual(ISO8601DateFormatter().string(from:a),"2027-02-01T00:00:00Z")
         XCTAssertTrue(Gate.validWindow(start:a,end:b,now:Gate.cutoff))
         XCTAssertFalse(Gate.validWindow(start:a.addingTimeInterval(-1),end:b,now:Gate.cutoff))
         XCTAssertFalse(Gate.validWindow(start:a,end:b,now:a))
         XCTAssertFalse(Gate.validWindow(start:a,end:a,now:Gate.cutoff))
         XCTAssertFalse(Gate.validWindow(start:b,end:a,now:Gate.cutoff))
+    }
+    func testRollingCutoverAndReceipts() {
+        let t = Gate.cutoff
+        let before = t.addingTimeInterval(-1)
+        XCTAssertTrue(Gate.validWindow(start:t,end:Gate.nextMonth(t),now:before))
+        XCTAssertFalse(Gate.validWindow(start:t,end:Gate.nextMonth(t),now:t))
+        XCTAssertFalse(Gate.validWindow(start:t,end:t.addingTimeInterval(86400),now:before))
+        XCTAssertFalse(Gate.monitoring(t,now:before))
+        XCTAssertTrue(Gate.monitoring(t,now:t))
+        XCTAssertFalse(Gate.monitoring(t.addingTimeInterval(1),now:t))
+        let leap = Date(timeIntervalSince1970:1832976000)
+        XCTAssertEqual(Gate.nextMonth(leap).timeIntervalSince(leap),29*86400)
+        XCTAssertTrue(Gate.validWindow(start:leap,end:Gate.nextMonth(Gate.nextMonth(leap)),now:t))
+        let forged = Gate.Release(scope:"test",version:"1",registration:"r",manifest:"m",report:"p",receipt:"x",start:t,end:Gate.nextMonth(t),reviewed:leap)
+        XCTAssertFalse(Gate.released(forged,now:leap))
+        XCTAssertFalse(Gate.allows(.monitoring,for:.research,now:t))
     }
     func testRevisionAfterNovemberRejected() {
         let k = Gate.developmentEnd, t = k.addingTimeInterval(-1)
@@ -766,8 +790,8 @@ final class PaperSnapshotTests: XCTestCase {
         XCTAssertTrue(try rows(source:"research").isEmpty)
         let item = try XCTUnwrap(rows().first)
         let r = Report(at:item.account.at,rows:[item.account],messages:nil,alarmCount:nil)
-        XCTAssertTrue(PaperSnapshot.collect(["compound":r],missing:[],now:Gate.cutoff).isEmpty)
-        XCTAssertTrue(DepthReference.rows(at:Gate.cutoff).isEmpty)
+        XCTAssertFalse(PaperSnapshot.collect(["compound":r],missing:[],now:Gate.cutoff).isEmpty)
+        XCTAssertFalse(DepthReference.rows(at:Gate.cutoff).isEmpty)
     }
     func testECO200() {
         let r = DepthReference.rows(at:now)
@@ -845,7 +869,7 @@ extension PaperSnapshotTests {
         XCTAssertNil(review(now,true)?.phase)
         XCTAssertNil(review(now.addingTimeInterval(30*3600))?.phase)
         XCTAssertNil(review(now.addingTimeInterval(-1))?.phase)
-        XCTAssertNil(review(Gate.cutoff))
+        XCTAssertNil(review(Gate.cutoff)?.phase)
     }
 }
 
@@ -1038,7 +1062,7 @@ extension MeridianTests {
         XCTAssertEqual(info.review, 3)
         XCTAssertEqual(info.journals, 0)
         XCTAssertNil(info.overlap)
-        XCTAssertEqual(PaperOverview15(reports:["source":r], missing:[], now:Gate.cutoff).count, 0)
+        XCTAssertEqual(PaperOverview15(reports:["source":r], missing:[], now:Gate.cutoff).count, 3)
     }
 
     func testNativePeerSearch15() throws {
