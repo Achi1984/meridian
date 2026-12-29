@@ -14,6 +14,8 @@
 
 Maßgeblich sind immer die [offenen PRs](https://github.com/Achi1984/meridian/pulls). Hier steht nur, was dort nicht erkennbar ist.
 
+- **Pionex #3084 / #3099** · Konto- und Bot-Abruf melden `APIKEY_EXPIRED`. Die Wallet wird bei Teilausfällen gesondert geprüft. Bis zum bestätigten Live-Abgleich bleibt die Risikodeckung offen.
+
 ## Offen, noch ohne Umsetzung
 
 - **Vorschlag, nicht entschieden:** Reversal-Konten und V12.176 pausieren, Daten behalten. Jahrestests negativ (V12.151, V12.156, V12.177).
