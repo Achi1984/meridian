@@ -626,6 +626,27 @@ final class MarginTests: XCTestCase {
         .init(observed:t.addingTimeInterval(second).timeIntervalSince1970*1000,
               rows:[.init(id:"fixture",token:token,category:"lite",value:value)])
     }
+    func testHistory13() {
+        var watch = MarginWatch()
+        for i in 0...25 {
+            let item = sample(Double(i),Double(i))
+            let now = t.addingTimeInterval(Double(i))
+            watch.ingest(item,now:now)
+            watch.ingest(item,now:now)
+        }
+        XCTAssertEqual(watch.history.count,20)
+        XCTAssertEqual(watch.history.first?.current,25)
+        XCTAssertEqual(watch.history.last?.previous,5)
+        watch.ingest(sample(925,50),now:t.addingTimeInterval(925))
+        XCTAssertTrue(watch.history.isEmpty)
+    }
+    func testForegroundDeadline13() {
+        var c = DepotCadence()
+        XCTAssertTrue(c.begin(at:0,manual:false))
+        XCTAssertEqual(c.nextPoll(at:3_000_000_000),15)
+        XCTAssertEqual(c.nextPoll(at:118_000_000_000),2)
+        XCTAssertEqual(c.nextPoll(at:120_000_000_000),1)
+    }
     func testMissingZeroAndReplay() {
         var m = MarginWatch()
         m.ingest(sample(0,5),now:t)
@@ -970,6 +991,8 @@ extension MeridianTests {
         {"private":true,"data":{"pionexAccountSync":{"status":"OK"},"pionexAccount":{"readOnly":true,"source":"PIONEX_READ_API","positionsObservedAt":\(t),"snapshotAt":\(t),"futuresPositions":[{"positionId":"a","symbol":"BTC_USDT","source":"PIONEX_FUTURES_READ_API","side":"SHORT","markPrice":100,"liquidationPrice":108}]}}}
         """
         let d: Depot = try Catalog.call("depotProjection",[raw,"","","","",String(t)])
+        XCTAssertEqual(d.currentFutures(now)?.rows.first?.distance,8)
+        XCTAssertNil(d.currentFutures(now.addingTimeInterval(900)))
         XCTAssertEqual(d.risk?.alerts.first?.distance,8)
         XCTAssertEqual(d.risk?.full,false)
         XCTAssertNil(d.currentRisk(now.addingTimeInterval(900)))

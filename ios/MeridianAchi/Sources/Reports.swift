@@ -456,6 +456,18 @@ struct Depot: Decodable {
         let observed: Double
         let rows: [Row]
     }
+    struct Futures: Decodable {
+        let observed: Double
+        let reported: Int
+        let rows: [Risk.Alert]
+    }
+    var futures: Futures? = nil
+    func currentFutures(_ now: Date) -> Futures? {
+        guard let futures, futures.reported >= futures.rows.count, futures.reported <= 500,
+              Gate.depotDate(Date(timeIntervalSince1970:futures.observed/1000),now:now),
+              now.timeIntervalSince1970*1000 - futures.observed < 900000 else { return nil }
+        return futures
+    }
     var margin: Margin? = nil
     let risk: Risk?
     let pionexHistory: [DailyReturn]

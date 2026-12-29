@@ -50,7 +50,8 @@ extension View {
             .task(id: phase) {
                 guard phase == .active else { return }
                 while !Task.isCancelled {
-                    do { try await Task.sleep(for: .seconds(15)) } catch { return }
+                    let delay = session.valid && !session.depotBusy ? session.cadence.nextPoll(at:DispatchTime.now().uptimeNanoseconds) : 15
+                    do { try await Task.sleep(for: .seconds(delay)) } catch { return }
                     if session.opened && !session.valid { session.lock() }
                     if session.valid { await session.refreshDepot() }
                     if session.valid && !session.depotOnly && Date().timeIntervalSince(session.last ?? .distantPast) >= 300 {
@@ -900,6 +901,11 @@ struct WealthView: View {
                             }.buttonStyle(.plain)
                         }
                     }.panel()
+                    if depot.currentFutures(now)?.rows.first.map({ $0.distance < 10 }) == true {
+                        NavigationLink { VenueDetail(name:"Pionex") } label: {
+                            Label("Pionex · Abstand unter 10 %",systemImage:"exclamationmark.triangle.fill").foregroundStyle(coral)
+                        }.panel()
+                    }
                     SourceNotes12(depot:depot,now:now)
                     if allocation {
                         if s.storageIssue { Label("Lokaler Verlauf nicht verfügbar",systemImage:"exclamationmark.triangle") }
@@ -1004,6 +1010,12 @@ struct WealthChart: View {
                     Text(number(delta*rate,euro ? "€" : "$",signed:true) + " · Wertänderung").font(.subheadline.bold()).foregroundStyle(color)
                 }
                 let floorValue = (points.map(\.value).min() ?? 0) * rate
+                let ceiling = (points.map(\.value).max() ?? 0) * rate
+                HStack {
+                    Text("Tief " + number(floorValue,euro ? "€" : "$"))
+                    Spacer()
+                    Text("Hoch " + number(ceiling,euro ? "€" : "$"))
+                }.font(.caption).monospacedDigit().foregroundStyle(.secondary)
                 Chart {
                     ForEach(points) { point in
                     AreaMark(x:.value("Zeit",point.date),yStart:.value("Minimum",floorValue),yEnd:.value("Wert",point.value*rate))
@@ -1118,6 +1130,8 @@ struct VenueDetail: View {
                         BalanceCard(row:row,now:now,total:depot.total(now),rate:rate,euro:euro,hidden:s.hidden)
                         if name == "Pionex" {
                             PionexStatus(risk:depot.currentRisk(now))
+                            PositionPanel13(depot:depot,now:now)
+                            MarginHistory13(now:now)
                             SourceNotes12(depot:depot,now:now)
                         }
                         if !s.hidden, let rate {
@@ -1255,7 +1269,7 @@ struct PionexStatus: View {
         VStack(alignment:.leading,spacing:12) {
             let light = RiskLight(risk)
             HStack {
-                Text("Pionex-Risiko").font(.headline)
+                Text(risk?.local == true ? "Lokale Prüfung" : "Serverprüfung").font(.headline)
                 Spacer()
                 Label(light.title,systemImage:light == .green ? "checkmark.circle.fill" : light == .red ? "exclamationmark.octagon.fill" : "exclamationmark.triangle.fill")
                     .foregroundStyle(light == .red ? coral : light == .green ? mint : venueTint("Pionex")).font(.subheadline.bold())
@@ -1433,7 +1447,10 @@ private struct RiskOverview: View {
         let visible = active.filter { !unreadOnly || !$0.seen }
         return VStack(alignment:.leading,spacing:16) {
             VStack(alignment:.leading,spacing:9) {
-                Text("PIONEX  /  LIQUIDATION").font(.caption.bold()).foregroundStyle(.secondary)
+                if s.depot?.currentFutures(now)?.rows.first.map({ $0.distance < 10 }) == true {
+                    Label("Lokale Prüfung · Abstand unter 10 %",systemImage:"exclamationmark.triangle.fill").foregroundStyle(coral)
+                }
+                Text(s.depot?.risk?.local == true ? "PIONEX  /  TEILPRÜFUNG" : "PIONEX  /  SERVERBERICHT").font(.caption.bold()).foregroundStyle(.secondary)
                 Text(status.label).font(.title2.bold()).foregroundStyle(status.color)
                 if let time = c.checked {
                     LabeledContent("Letzte Prüfung",value:dateText(Date(timeIntervalSince1970:time/1000)))
@@ -1861,6 +1878,79 @@ private struct OperatingPanel: View {
             TextField("USDT",text:text).textFieldStyle(.roundedBorder).keyboardType(.decimalPad)
                 .frame(maxWidth:145).accessibilityLabel(name)
         }
+    }
+}
+
+
+private struct PositionPanel13: View {
+    @EnvironmentObject var s: Session
+    let depot: Depot
+    let now: Date
+    @State private var expanded = false
+    var body: some View {
+        VStack(alignment:.leading,spacing:12) {
+            Label("Futures · Abstand zur Liquidation",systemImage:"scope").font(.headline)
+            if let data = depot.currentFutures(now) {
+                if s.hidden {
+                    Label("Positionswerte ausgeblendet",systemImage:"eye.slash")
+                } else {
+                    Text("\(data.rows.count) von \(data.reported) gemeldeten Positionen bewertet · " + dateText(Date(timeIntervalSince1970:data.observed/1000)))
+                        .font(.caption).foregroundStyle(.secondary)
+                    ForEach(Array(data.rows.prefix(expanded ? data.rows.count : 3).enumerated()),id:\.offset) { _, row in
+                        Divider()
+                        HStack {
+                            VStack(alignment:.leading) {
+                                Text(row.symbol).bold()
+                                Text(row.side).font(.caption.bold()).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Text(row.distance < 10 && row.distance >= 9.995 ? "< 10 %" : number(row.distance,"%"))
+                                .monospacedDigit().bold().foregroundStyle(row.distance < 10 ? coral : Color.primary)
+                        }
+                        if expanded {
+                            LabeledContent("Markpreis",value:String(row.mark))
+                            LabeledContent("Liquidationspreis",value:String(row.boundary))
+                        }
+                    }
+                    if !data.rows.isEmpty {
+                        Button(expanded ? "Weniger anzeigen" : "Alle Positionen mit Preisen") { expanded.toggle() }
+                            .frame(minHeight:44)
+                    }
+                }
+                Text("Lokale Teilprüfung ohne Bots · Warnschwelle unter 10 %").font(.footnote).foregroundStyle(.secondary)
+            } else {
+                Text("Keine aktuellen Positionsdaten für die Einzelansicht.").foregroundStyle(.secondary)
+            }
+        }.frame(maxWidth:.infinity,alignment:.leading).panel()
+    }
+}
+
+private struct MarginHistory13: View {
+    @EnvironmentObject var s: Session
+    let now: Date
+    var body: some View {
+        let watch = s.marginWatch
+        VStack(alignment:.leading,spacing:10) {
+            Label("Futures Lite · Marginverlauf",systemImage:"clock.arrow.circlepath").font(.headline)
+            if s.hidden {
+                Label("Werte ausgeblendet",systemImage:"eye.slash")
+            } else if watch.status(now) == .current {
+                Text("\(watch.count) Einträge · Änderungen dieser Sitzung").font(.caption).foregroundStyle(.secondary)
+                if watch.history.isEmpty { Text("Noch keine vergleichbare Änderung.").font(.footnote) }
+                ForEach(watch.history) { event in
+                    Divider()
+                    Label(dateText(Date(timeIntervalSince1970:event.at/1000)),systemImage:event.current > event.previous ? "arrow.up.right" : "arrow.down.right")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Text(String(event.previous) + " → " + String(event.current) + " " + event.token).monospacedDigit()
+                }
+            } else {
+                Text(watch.status(now) == .empty ? "Keine Futures-Lite-Einträge gemeldet." : "Aktuelle Vergleichsbasis fehlt.").font(.footnote)
+            }
+            DisclosureGroup("Hintergrundwarnungen · aus") {
+                Text("Überwachung nur bei geöffneter, entsperrter App. Vorgesehener Hinweis ohne Kontodaten").foregroundStyle(.secondary)
+                Text(WarningPreview.Draft(id:UUID()).body).bold()
+            }.font(.footnote)
+        }.frame(maxWidth:.infinity,alignment:.leading).panel()
     }
 }
 

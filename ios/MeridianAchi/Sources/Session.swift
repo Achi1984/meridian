@@ -53,6 +53,7 @@ enum RefreshPolicy {
         do {
             try archive?.remove()
             series = VenueSeries()
+            marginWatch = MarginWatch()
             storageIssue = archive == nil
         } catch { storageIssue = true }
     }
