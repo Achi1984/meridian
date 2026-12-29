@@ -1,6 +1,6 @@
 # Meridian · Volumen und Open Interest
 
-Papierstart 2026-12-22 06:06:13 UTC · Stand 2026-12-29 03:11:33 UTC · Lauf 650.
+Papierstart 2026-12-22 06:06:13 UTC · Stand 2026-12-29 03:29:05 UTC · Lauf 651.
 
 | Konto | Start | Wert | Netto | Realisiert | Stress | Kosten | Funding | Offen | Zu |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -11,9 +11,9 @@ Getrennte Ergebnisse in USDT. Keine Addition. Offene Positionen enthalten eine A
 
 | Markt | Letzte Kerzengrenze | Volumen | Signale | Gesperrt | Verpasst | Kaskade |
 |---|---|---|---:|---:|---:|---|
-| BTC | 2026-12-29 03:00:00 UTC | Verspätet | 29 | 28 | 63 | Verspätet |
-| ETH | 2026-12-29 03:00:00 UTC | Verspätet | 37 | 34 | 60 | Verspätet |
-| SOL | 2026-12-29 03:00:00 UTC | Verspätet | 30 | 28 | 63 | Verspätet |
+| BTC | 2026-12-29 03:15:00 UTC | Verspätet | 29 | 28 | 64 | Verspätet |
+| ETH | 2026-12-29 03:15:00 UTC | Verspätet | 37 | 34 | 61 | Verspätet |
+| SOL | 2026-12-29 03:15:00 UTC | Verspätet | 30 | 28 | 64 | Verspätet |
 
 Liquidationsstichproben · OKX ok · Bybit empty. Jeweils etwa 50 Sekunden je Lauf. Ausfälle zählen nicht als Nullmessung.
 
@@ -25,4 +25,4 @@ Die Stoppkosten sind Modellwerte. Größere Slippage ist möglich. Bei fehlenden
 
 Einstieg zum beobachteten Geld- oder Briefkurs, 5 bp Gebühr und 3 bp Slippage je Seite, realisierte Fundingraten zum Kerzenbeginn, Stress mit doppelten Handelskosten. Stopp 1,5 % mit ungünstigem Eröffnungssprung, Ausstieg zum Ende der 16. Viertelstunde. Die angebrochene Einstiegsminute kann den Stopp konservativ bis zu 60 Sekunden zu früh auslösen.
 
-[Konten und Journal](state.json) · [GitHub-Lauf](https://github.com/Achi1984/meridian/actions/runs/52438836976)
+[Konten und Journal](state.json) · [GitHub-Lauf](https://github.com/Achi1984/meridian/actions/runs/52441119838)
