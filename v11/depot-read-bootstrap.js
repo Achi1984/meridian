@@ -1,5 +1,4 @@
-import {pionexReadNotice} from './pionex-read-notice.js';
-import {liquidationNotice,mountPionexLiquidationWarning} from './pionex-liquidation-warning.js?v=B20-M11-FIX11';
+import {pionexReadNotice,liquidationNotice,mountPionexLiquidationWarning} from './pionex-liquidation-warning.js?v=B20-M11-FIX11';
 import {mountCommandChart} from './command-chart.js?v=B20-M11-FIX11';
 import {appAccess,refreshOnOpen} from './app-access.js?v=B20-M11-FIX11';
 import {createDepotReadClient} from './depot-read-client.js?v=B20-M11-FIX11';

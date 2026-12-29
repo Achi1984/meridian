@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {runPionexAccountReadOnce,mergePionexAccountState} from '../pionex-account-read-sync.js';
-import {pionexReadNotice} from '../v11/pionex-read-notice.js';
+import {pionexReadNotice} from '../v11/pionex-liquidation-warning.js';
 const now=Date.parse('2026-12-29T11:27:39Z'),last=new Date(now-86400000).toISOString();
 async function exercise({expired=false,stamp=now,total='123.45'}={}){
   let state={pionexAccount:{updatedAt:last},pionexAccountSync:{lastSuccessAt:last}};
