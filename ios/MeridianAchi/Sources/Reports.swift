@@ -130,6 +130,20 @@ struct MarketPulse: Decodable {
     let values: [Double]
     let dominance, fear: Double?
     var passed: Int { checks.filter { $0 }.count }
+    func usable(fetched: Date, now: Date, failed: Bool) -> Bool {
+        !failed && Gate.monitoring(fetched,now:now) &&
+        Gate.monitoring(Date(timeIntervalSince1970:day/1000),now:fetched) &&
+        !stale(fetched:fetched,now:now) && checks.count == 4 && values.count == 4 &&
+        values.allSatisfy { $0.isFinite } && (0...100).contains(score) &&
+        ["bull","bear","neutral","sideways","range"].contains(phase)
+    }
+    var recovery: String {
+        switch passed {
+        case 4: return "Alle vier Erholungskriterien erfüllt"
+        case 0: return "Kein Erholungskriterium erfüllt"
+        default: return "Erholung uneindeutig · \(passed) von 4 Kriterien erfüllt"
+        }
+    }
     var title: String {
         switch phase {
         case "bear": return "Bärenmarkt"
@@ -736,10 +750,27 @@ struct SharedBudget {
     }
     let capital, gross, shock: Double
     let limit: Double?
-    var required: Double { gross * shock / 100 }
+    private let grossCents: Int64
+    struct Stress: Identifiable {
+        let id: Int
+        let loss: Int64
+        let balance: Int64?
+        static func money(_ units: Int64) -> String {
+            let digits = String(10000 + units.magnitude % 10000).dropFirst()
+            let fraction = units % 100 == 0 ? digits.prefix(2) : digits
+            return String(units.magnitude / 10000) + "," + fraction + " USDT"
+        }
+    }
+    private func stress(_ percent: Int) -> Stress {
+        let loss = grossCents * Int64(percent)
+        return Stress(id:percent,loss:loss,balance:limit.map { Int64(($0*100).rounded())*100 - loss })
+    }
+    var ladder: [Stress] { [1,3,5,10].map { stress($0) } }
+    var selected: Stress { stress(Int(shock)) }
+    var required: Double { Double(selected.loss)/10000 }
     var exposure: Double { gross / capital * 100 }
     var uncovered: Double { max(0,gross-capital) }
-    var remaining: Double? { limit.map { $0 - required } }
+    var remaining: Double? { selected.balance.map { Double($0)/10000 } }
     init?(capital: String, limit: String, shock: Int, scenario: Scenario,
           entries: [String:String], available: Set<String>) {
         guard let base = Self.amount(capital), base > 0, [1,5].contains(shock) else { return nil }
@@ -751,7 +782,7 @@ struct SharedBudget {
         self.capital = base
         self.shock = Double(shock)
         switch scenario {
-        case .peak: gross = 22777.43
+        case .peak: grossCents = 2277743
         case .manual:
             guard !entries.isEmpty, Set(entries.keys).isSubset(of:available) else { return nil }
             var cents: Int64 = 0
@@ -761,8 +792,10 @@ struct SharedBudget {
                 guard !next.overflow else { return nil }
                 cents = next.partialValue
             }
-            gross = Double(cents)/100
+            guard cents <= Int64.max / 10 else { return nil }
+            grossCents = cents
         }
+        gross = Double(grossCents)/100
     }
 }
 
@@ -796,11 +829,7 @@ struct MarketReview {
     init?(report: Report?, failed: Bool, rows: [PaperSnapshot], now: Date) {
         guard !Gate.depotOnly(at:now) else { return nil }
         var issues = [String]()
-        if let report, let p = report.pulse, !failed,
-           Gate.monitoring(report.date,now:now),
-           Gate.monitoring(Date(timeIntervalSince1970:p.day/1000),now:report.date),
-           !p.stale(fetched:report.date,now:now), p.checks.count == 4,
-           ["bull","bear","neutral","sideways","range"].contains(p.phase) {
+        if let report, let p = report.pulse, p.usable(fetched:report.date,now:now,failed:failed) {
             phase = p.title
             if p.phase == "bear" { issues.append("Bärenmarkt laut Tagesbericht") }
             if p.passed < 4 { issues.append("Erholungskriterien erfüllt · " + String(p.passed) + "/4") }
