@@ -1085,6 +1085,55 @@ extension PaperSnapshotTests {
         XCTAssertEqual(result(nil,1),.unknown)
         XCTAssertEqual(result(1,nil),.unknown)
     }
+    func testWeeklyUTCAndRemoval() throws {
+        let start = try XCTUnwrap(ISO8601DateFormatter().date(from:"2026-10-05T00:00:00Z"))
+        let end = start.addingTimeInterval(12*604800)
+        func trade(_ week:Int,_ amount:Double) -> Trade {
+            Trade(at:start.addingTimeInterval(Double(week)*604800).timeIntervalSince1970*1000,
+                  net:amount,fee:0.5,funding:0,slip:0,uncertain:false)
+        }
+        let trades = [trade(-1,500),trade(12,600)] + [1,2,3,4,5,6,-4].enumerated().map { trade($0.offset,Double($0.element)) }
+        let r = try XCTUnwrap(WeeklyReview(start:start.addingTimeInterval(-604800),end:end.addingTimeInterval(86400),trades:trades))
+        XCTAssertEqual(r.weeks.first?.id,start)
+        XCTAssertEqual(r.weeks.count,12)
+        XCTAssertEqual(r.active,7)
+        XCTAssertEqual(r.net,17)
+        XCTAssertEqual(r.trimmed,-3)
+        XCTAssertEqual(r.stressed,13.5)
+        XCTAssertEqual(r.removed,5)
+        let short = try XCTUnwrap(WeeklyReview(start:start.addingTimeInterval(1),end:end,trades:trades))
+        XCTAssertEqual(short.weeks.count,11)
+        XCTAssertEqual(short.net,16)
+        XCTAssertNil(WeeklyReview(start:end.addingTimeInterval(-1),end:end,trades:[]))
+        let mixed = try XCTUnwrap(WeeklyReview(start:start,end:end,trades:[trade(0,40),trade(0,-45),trade(1,1)]))
+        XCTAssertEqual(mixed.trimmed,-5)
+        XCTAssertEqual(mixed.removed,1)
+    }
+    func testWeeklyIncomplete() throws {
+        let end = now
+        let start = end.addingTimeInterval(-15*86400)
+        let t = Trade(at:end.addingTimeInterval(-8*86400).timeIntervalSince1970*1000,net:1,
+                      fee:nil,funding:nil,slip:nil,uncertain:true)
+        let r = try XCTUnwrap(WeeklyReview(start:start,end:end,trades:[t]))
+        XCTAssertTrue(r.provisional)
+        XCTAssertNil(r.stressed)
+        XCTAssertNil(r.trimmed)
+        XCTAssertEqual(r.net,1)
+        XCTAssertNil(WeeklyReview(start:start,end:end,trades:[])?.net)
+    }
+    func testRegimeExposure() throws {
+        let rows = try wld(["LONG","LONG","SHORT"])
+        let overlap = PaperOverlap.assess(rows,failed:false,now:now)
+        XCTAssertEqual(PhaseExposure(overlap,phase:"bear")?.conflict,"Long im Bärenmarkt · 2")
+        XCTAssertEqual(PhaseExposure(overlap,phase:"bull")?.conflict,"Short im Bullenmarkt · 1")
+        XCTAssertNil(PhaseExposure(overlap,phase:"range")?.conflict)
+        XCTAssertNil(PhaseExposure(overlap,phase:nil)?.conflict)
+        XCTAssertNil(PhaseExposure(PaperOverlap.assess(rows,failed:false,now:now.addingTimeInterval(1800)),phase:"bear"))
+        XCTAssertNil(PhaseExposure(PaperOverlap.assess(rows,failed:true,now:now),phase:"bear"))
+        let gaps = PaperOverlap.assess(try wld(["LONG"],catchup:true),failed:false,now:now)
+        XCTAssertEqual(PhaseExposure(gaps,phase:"bear")?.unresolved,1)
+        XCTAssertNil(PhaseExposure(gaps,phase:"bear")?.conflict)
+    }
     func testSpotReturnsAndFailures() throws {
         let a = hourly(1), b = hourly(2), c = hourly(-1)
         let pairs = SpotLink.pairs(["BTC":a,"ETH":b,"SOL":c],missing:[],now:now)

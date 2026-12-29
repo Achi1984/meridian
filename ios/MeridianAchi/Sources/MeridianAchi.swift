@@ -2027,7 +2027,7 @@ private struct PaperDesk: View {
                 } else if tab == 5 {
                     if let review = MarketReview(report:s.reports["barometer"],failed:s.missing.contains("barometer"),
                                                  rows:rows,now:now) {
-                        PhaseReviewPanel(review:review)
+                        PhaseReviewPanel(review:review,exposure:PhaseExposure(PaperOverlap.assess(rows,failed:failures.contains("wld-breakout-forward"),now:now),phase:review.regime))
                     }
                 } else if tab == 3 {
                     depth(now)
@@ -2320,6 +2320,35 @@ struct BudgetResult: View {
     }
 }
 
+private struct WeeklyPanel: View {
+    let ledger: ClosedPeriod
+    let unit: String
+    var body: some View {
+        DisclosureGroup("Wochenvergleich") {
+            if let r = WeeklyReview(start:ledger.start,end:ledger.end,trades:ledger.trades) {
+                VStack(alignment:.leading,spacing:8) {
+                    Text("\(r.active) von \(r.weeks.count) vollen Wochen mit Abschlüssen").bold()
+                    LabeledContent("Netto",value:number(r.net,unit,signed:true))
+                    LabeledContent("Doppelte Gebühren",value:number(r.stressed,unit,signed:true))
+                    if r.removed > 0 {
+                        LabeledContent("Ohne beste Gewinnwochen (\(r.removed))",value:number(r.trimmed,unit,signed:true))
+                        if r.trimmed == nil { Text("Keine auswertbaren Abschlüsse übrig.").font(.caption) }
+                    }
+                    if r.provisional { Text("Funding oder Slippage ungeprüft").foregroundStyle(.orange) }
+                    if r.net != nil && r.stressed == nil { Text("Gebühren nicht vollständig prüfbar.").foregroundStyle(.orange) }
+                    ForEach(r.weeks.reversed()) { w in
+                        LabeledContent(w.id.formatted(.iso8601.year().month().day()),
+                            value:w.count == 0 ? "Keine Abschlüsse" : number(w.net,unit,signed:true))
+                    }.font(.caption.monospacedDigit())
+                    Text("Bis zu zwölf volle Wochen ab Montag, 00 Uhr UTC, bis zum Journalstand. Ein Test zieht die gemeldeten Gebühren erneut ab. Der andere lässt bis zu fünf der stärksten Gewinnwochen weg.").font(.caption)
+                }
+            } else {
+                Text("Noch keine volle UTC-Woche auswertbar.").font(.caption)
+            }
+        }
+    }
+}
+
 private struct EconomicsPanel: View {
     let row: PaperSnapshot
     var body: some View {
@@ -2334,6 +2363,7 @@ private struct EconomicsPanel: View {
                     LabeledContent("Doppelte Gebühren",value:number(e.feeStress,row.account.unit))
                     if e.provisional { Text("Vorläufig · Funding ungeprüft").foregroundStyle(.orange) }
                     Text("Gesamtes Journal. Gebührenstress zieht eine weitere gemeldete Gebühr je Abschluss ab.").font(.caption)
+                    if let journal = row.journal { WeeklyPanel(ledger:journal,unit:row.account.unit) }
                     if row.account.unit == "USDT" {
                         OperatingPanel(row:row).id(row.account.at)
                     }
@@ -2347,12 +2377,24 @@ private struct EconomicsPanel: View {
 
 private struct PhaseReviewPanel: View {
     let review: MarketReview
+    let exposure: PhaseExposure?
     var body: some View {
         VStack(alignment:.leading,spacing:12) {
             Text(review.phase ?? "Marktphase offen").font(.title2.bold())
             ForEach(review.flags,id:\.self) { flag in
                 Label(flag,systemImage:"exclamationmark.triangle").foregroundStyle(.orange)
             }
+            VStack(alignment:.leading,spacing:6) {
+                Text("WLD · offene Paperpositionen").bold()
+                if let e = exposure {
+                    Text("Bestätigt · Long \(e.longs) · Short \(e.shorts) · Unklar \(e.unresolved)")
+                    if let warning = e.conflict {
+                        Label(warning,systemImage:"exclamationmark.triangle").foregroundStyle(.orange)
+                    }
+                    Text("\(e.outside) weitere Berichtszeilen außerhalb des WLD-Vergleichs.").font(.caption)
+                } else { Text("Kein aktueller, eindeutiger WLD-Bericht.").foregroundStyle(.secondary) }
+                Text("Vergleich mit der aktuellen Marktphase. Die Anzahl sagt nichts über Positionsgrößen oder Absicherungen aus.").font(.caption)
+            }.panel()
             if review.phase != nil { PulsePanel(expanded:true) }
             Text("Markt und Tagesjournale sind getrennte Beobachtungen. Kein Handelssignal.").font(.footnote)
         }.accessibilityIdentifier("paper.phase")
