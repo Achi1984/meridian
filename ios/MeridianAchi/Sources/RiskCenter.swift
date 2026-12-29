@@ -40,11 +40,35 @@ struct RiskCenter {
     private var lastCount: Int?
     private var lastFull = false
     private var localOnly = false
+
+    // A server snapshot may omit an independently observed hazard. Never
+    // manufacture server incidents, position IDs or counts from local rows.
+    struct LocalWarning {
+        let at, distance: Double
+        let noticeID: UUID
+        func fresh(_ now: Date) -> Bool {
+            let age = now.timeIntervalSince1970 * 1000 - at
+            return age >= 0 && age < 900_000
+        }
+    }
+    private(set) var localWarning: LocalWarning?
+    private mutating func observe(_ futures: Depot.Futures?, at now: Date) {
+        guard let futures,
+              Gate.depotDate(Date(timeIntervalSince1970:futures.observed/1000), now:now),
+              now.timeIntervalSince1970 * 1000 - futures.observed < 900_000,
+              let worst = futures.rows.map(\.distance).filter({ $0.isFinite && $0 < 10 }).min(),
+              futures.observed >= (localWarning?.at ?? 0) else { return }
+        let previous = localWarning
+        let repeatID = previous.flatMap { $0.fresh(now) && worst >= $0.distance ? $0.noticeID : nil }
+        localWarning = LocalWarning(at:futures.observed, distance:worst, noticeID:repeatID ?? UUID())
+    }
     var unread: Int { incidents.values.filter { !$0.seen }.count }
 
     // Generic foreground notice only. Reading a notice does not resolve an incident.
     func notice(at now: Date) -> UUID? {
         guard status(now) == .alert else { return nil }
+        let localID = localWarning.flatMap { $0.fresh(now) ? $0.noticeID : nil }
+        if let localID { return localID }
         return changes.first { change in
             guard change.action == .opened || change.action == .worse,
                   let key = change.key, let current = incidents[key] else { return false }
@@ -52,6 +76,13 @@ struct RiskCenter {
         }?.id
     }
     func status(_ now: Date) -> Status {
+        if let localWarning {
+            if localWarning.fresh(now) { return .alert }
+            if reportStatus(now) == .clear { return .incomplete }
+        }
+        return reportStatus(now)
+    }
+    func reportStatus(_ now: Date) -> Status {
         if conflict { return .conflict }
         guard available, let checked else { return .unknown }
         let age = now.timeIntervalSince1970 * 1000 - checked
@@ -60,7 +91,7 @@ struct RiskCenter {
         return complete ? .clear : .incomplete
     }
     func confirmed(_ item: Incident, now: Date) -> Bool {
-        status(now) == .alert && item.checked == checked
+        reportStatus(now) == .alert && item.checked == checked
     }
     private mutating func record(_ action: Change.Action, _ key: Key?, _ at: Date) {
         changes.insert(Change(key: key, action: action, at: at), at: 0)
@@ -76,7 +107,11 @@ struct RiskCenter {
 
     /// False means the response must not replace the displayed depot.
     @discardableResult
-    mutating func ingest(_ risk: Depot.Risk?, at now: Date, elapsedMS: Int) -> Bool {
+    mutating func ingest(_ risk: Depot.Risk?, at now: Date, elapsedMS: Int,
+                         futures: Depot.Futures? = nil) -> Bool {
+        let priorCheck = checked
+        let priorWarning = localWarning
+        observe(futures,at:now)
         durationMS = max(0,elapsedMS)
         let wasAvailable = available
         available = false
@@ -111,6 +146,22 @@ struct RiskCenter {
         received = now
         available = true
         complete = risk.full && (risk.count ?? 0) >= max(1,risk.alerts.count)
+        // A replay of the same "OK" report must not turn green when local rows expire.
+        if let warning = localWarning {
+            let corroborated = futures.map { snapshot in
+                snapshot.observed == warning.at && risk.checked >= snapshot.observed &&
+                snapshot.rows.filter { $0.distance < 10 }.allSatisfy { row in
+                    let key = Key(symbol:row.symbol,side:row.side,kind:row.kind)
+                    return groups[key]?.first.map { $0 <= row.distance } ?? false
+                } && snapshot.rows.contains { $0.distance == warning.distance }
+            } ?? false
+            let newerClear = complete && !localOnly && risk.checked > max(priorCheck ?? 0, warning.at) &&
+                futures?.rows.contains(where: { $0.distance < 10 }) != true
+            if newerClear || (corroborated && (priorWarning == nil || risk.checked > (priorCheck ?? 0))) {
+                localWarning = nil
+            }
+        }
+        if localWarning != nil { complete = false }
         if complete {
             for key in Array(incidents.keys) where groups[key] == nil {
                 incidents.removeValue(forKey:key)
