@@ -316,6 +316,58 @@ private struct PaperHome: View {
     }
 }
 
+private struct SpotLinkPanel: View {
+    @EnvironmentObject var s: Session
+    let now: Date
+    var body: some View {
+        VStack(alignment:.leading,spacing:10) {
+            Text("Gleichlauf der Spotmärkte").font(.headline)
+            Text("Binance · USDT · Stunden bis " + dateText(SpotLink.end(now)) + " Wien").font(.caption)
+            ForEach(SpotLink.pairs(s.market,missing:s.missing,now:now)) { pair in
+                Divider()
+                VStack(alignment:.leading,spacing:4) {
+                    Text(pair.id).bold()
+                    Text("24 h  " + number(pair.day,signed:true) + "     72 h  " + number(pair.threeDays,signed:true))
+                        .monospacedDigit()
+                    if let direction = pair.direction {
+                        Label(direction == .together ? "Starker Gleichlauf" : "Starker Gegenlauf",systemImage:"link")
+                            .foregroundStyle(.orange)
+                    } else if pair.day == nil || pair.threeDays == nil {
+                        Text("Kursreihe fehlt, ist veraltet oder schwankt zu wenig.").foregroundStyle(.secondary)
+                    }
+                }.accessibilityElement(children:.combine)
+            }
+            Text("Pearson-Korrelation der stündlichen Schlusskursrenditen. Markierung ab +0,75 oder bis −0,75 in beiden Zeitfenstern. Die Zeitfenster überlappen.").font(.caption).foregroundStyle(.secondary)
+        }.panel()
+    }
+}
+
+private struct BudgetLinks: View {
+    @EnvironmentObject var s: Session
+    let result: RiskSplit
+    var body: some View {
+        let groups = result.members.reduce(into:[String:String]()) { map,bucket in
+            for id in bucket.value { map[id] = bucket.key }
+        }
+        let pairs = SpotLink.pairs(s.market,missing:s.missing,now:Date())
+        let supported = Set(SpotLink.coins.flatMap { [$0 + " LONG",$0 + " SHORT"] })
+        let positive = groups.filter { (result.planned[$0.key] ?? 0) > 0 }
+        let recognized = positive.filter { supported.contains($0.value) }.count
+        let links = pairs.flatMap { $0.sharedRisks(groups:groups,amounts:result.planned) }
+        VStack(alignment:.leading,spacing:6) {
+            Text("Kursvergleich · \(recognized) von \(positive.count) Konten mit positivem Nominalwert zugeordnet").font(.caption)
+            ForEach(links,id:\.self) { link in
+                Label("Gemeinsames Risiko möglich · " + link,systemImage:"exclamationmark.triangle")
+                    .foregroundStyle(.orange)
+            }
+            if pairs.contains(where:{ $0.day == nil || $0.threeDays == nil }) {
+                Text("Korrelationsprüfung unvollständig.").foregroundStyle(.orange)
+            }
+            Text("Hinweise für BTC, ETH und SOL mit Richtung nach der Aufteilung. Gruppenlimits bleiben getrennt. Auch ohne Hinweis können Verluste zusammenfallen.").font(.caption)
+        }
+    }
+}
+
 struct Market: View {
     @EnvironmentObject var s: Session
     @State private var coin = "BTC"
@@ -324,7 +376,7 @@ struct Market: View {
     @State private var hours = 24
     var body: some View {
         VStack(spacing:12) {
-            Picker("Spotmarkt",selection:$coin) { Text("BTC / USDT").tag("BTC"); Text("ETH / USDT").tag("ETH") }.pickerStyle(.segmented)
+            Picker("Spotmarkt",selection:$coin) { Text("BTC / USDT").tag("BTC"); Text("ETH / USDT").tag("ETH"); Text("SOL / USDT").tag("SOL") }.pickerStyle(.segmented)
             let rows = bars()
             if let last = rows.last {
                 let low = rows.map(\.low).min() ?? 0
@@ -342,7 +394,7 @@ struct Market: View {
                 Text("Bis "+dateText(last.id.addingTimeInterval(hours == 24 ? 3600 : 21600))+" Wien").font(.caption).foregroundStyle(.secondary)
                 Picker("Zeitraum",selection:$hours) { Text("24 Stunden").tag(24); Text("7 Tage").tag(168) }.pickerStyle(.segmented)
                 HStack {
-                    ForEach(["Short","BTC","ETH"],id:\.self) { key in
+                    ForEach(["Short","BTC","ETH","SOL"],id:\.self) { key in
                         let result = change(key)
                         VStack(spacing:5) {
                             Text(key == "Short" ? "BTC Short" : key).font(.caption).foregroundStyle(.secondary)
@@ -350,8 +402,13 @@ struct Market: View {
                         }.frame(maxWidth:.infinity)
                     }
                 }.panel()
-                Text("Short realisiert, BTC und ETH als Kursänderung im selben Zeitraum.").font(.caption).foregroundStyle(.secondary)
+                Text("Short realisiert, Spot als Kursänderung. Short nur bei gleichem Berichtsende.").font(.caption).foregroundStyle(.secondary)
             } else { Text("Keine zeitgleichen Kursdaten.").foregroundStyle(.secondary) }
+            if s.valid && !s.hidden && !s.depotOnly {
+                TimelineView(.periodic(from:.now,by:60)) { tick in
+                    SpotLinkPanel(now:tick.date)
+                }
+            }
         }
     }
     private func bars() -> [Candle] {
@@ -363,13 +420,15 @@ struct Market: View {
         }
     }
     private func change(_ key: String) -> Double? {
+        guard let lastBar = s.market[coin]?.last else { return nil }
         if key == "Short" {
-            guard let a=s.short, let through=a.through, let trades=a.trades, let net=a.net else { return nil }
+            guard !s.missing.contains("compound"), let a=s.short, let through=a.through,
+                  through == (lastBar.id.timeIntervalSince1970+3600)*1000, let trades=a.trades, let net=a.net else { return nil }
             let delta = trades.filter { $0.at > through-Double(hours)*3600000 }.map(\.net).reduce(0,+)
             let initial = 1000+net-delta
             return initial > 0 ? delta/initial*100 : nil
         }
-        guard let rows=s.market[key],let first=rows.suffix(hours).first,let last=rows.last else { return nil }
+        guard let rows=s.market[key],let first=rows.suffix(hours).first,let last=rows.last,last.id == lastBar.id else { return nil }
         return (last.close/first.open-1)*100
     }
 }
@@ -1909,7 +1968,7 @@ private struct PaperDesk: View {
         }.navigationTitle("Paper-Cockpit").navigationBarTitleDisplayMode(.inline)
     }
     private func desk(now: Date) -> some View {
-        let failures = s.missing.filter { !["research","barometer","watch","BTC","ETH"].contains($0) }
+        let failures = s.missing.filter { !["research","barometer","watch","BTC","ETH","SOL"].contains($0) }
         let rows = PaperSnapshot.collect(s.reports,missing:failures,now:now)
         let selected = rows.filter { item in
             (tab != 1 || item.today != nil) &&
@@ -2103,7 +2162,7 @@ private struct SplitPanel: View {
     var body: some View {
         DisclosureGroup("Gemeinsame Risiken begrenzen") {
             VStack(alignment:.leading,spacing:12) {
-                Text("Gleicher Gruppenname bündelt Risiken. WLD übernimmt die Richtung aus dem aktuellen Bericht. Andere Gruppen selbst festlegen, etwa BTC LONG. Keine automatische Korrelationsmessung.")
+                Text("Gleicher Gruppenname bündelt Risiken. WLD übernimmt die Richtung aus dem aktuellen Bericht. Andere Gruppen selbst festlegen, etwa BTC LONG. Für den automatischen Vergleich BTC, ETH oder SOL mit LONG oder SHORT eintragen.")
                     .font(.footnote)
                 ForEach(rows) { row in
                     VStack(alignment:.leading,spacing:4) {
@@ -2126,6 +2185,7 @@ private struct SplitPanel: View {
                 } else if Set(rows.map(\.id)).count != rows.count {
                     Text("Doppelte Kontokennung. Keine Berechnung.").foregroundStyle(.orange)
                 } else if let result = RiskSplit(budget:b,groups:groups.merging(automatic) { _,source in source },capPercent:cap) {
+                    BudgetLinks(result:result)
                     SplitResult(result:result,rows:rows,b:b)
                 } else {
                     Text("Bitte alle Risikogruppen angeben.").foregroundStyle(.orange)
