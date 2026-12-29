@@ -923,3 +923,63 @@ enum StudyPhase15: String, CaseIterable {
         allCases.flatMap { phase in rows.filter { $0.name == name && $0.group == phase.rawValue } }
     }
 }
+
+// Research rows expose a report timestamp, not a common investment window.
+// Treat ex_best as a separate closed-trade diagnostic, never as net minus a trade.
+enum StudyFilter19: String, CaseIterable {
+    case all = "Alle Varianten"
+    case incomplete = "Kennzahlen fehlen"
+    case noSample = "Höchstens ein Abschluss"
+    case nonPositive = "Ohne besten Trade nicht positiv"
+
+    func includes(_ row: Account) -> Bool {
+        switch self {
+        case .all: return true
+        case .incomplete:
+            return row.closed == nil || row.net == nil || row.maxDD == nil || row.withoutBest == nil
+        case .noSample:
+            return row.closed.map { $0 <= 1 } ?? false
+        case .nonPositive:
+            guard let count = row.closed, count > 1, let rest = row.withoutBest else { return false }
+            return rest <= 0
+        }
+    }
+
+    func rows(_ accounts: [Account], phase: StudyPhase15, query: String) -> [Account] {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        return accounts.filter {
+            $0.group == phase.rawValue && includes($0) &&
+            (term.isEmpty || $0.name.localizedCaseInsensitiveContains(term))
+        }.sorted { $0.name < $1.name }
+    }
+
+    static func caution(_ row: Account) -> String? {
+        if noSample.includes(row) { return "Zu wenige Abschlüsse für den Vergleich ohne besten Trade." }
+        if nonPositive.includes(row) { return "Ohne besten Trade bleibt kein Gewinn aus den Abschlüssen." }
+        if incomplete.includes(row) { return "Einzelne Kennzahlen fehlen." }
+        return nil
+    }
+}
+
+
+// A display break is not a claim about whether an exchange was online.
+struct HistorySegments {
+    struct Sample: Identifiable {
+        let point: DailyReturn
+        let segment: Int
+        let isolated: Bool
+        var id: Double { point.at }
+    }
+    let samples: [Sample]
+    var hasBreak: Bool { (samples.last?.segment ?? 0) > 0 }
+    init(_ points: [DailyReturn]) {
+        let limit = 30.0 * 60 * 1000
+        var index = 0
+        samples = points.indices.map { i in
+            let before = i == 0 || points[i].at - points[i-1].at > limit
+            let after = i == points.count-1 || points[i+1].at - points[i].at > limit
+            if before && i > 0 { index += 1 }
+            return Sample(point:points[i], segment:index, isolated:before && after)
+        }
+    }
+}
