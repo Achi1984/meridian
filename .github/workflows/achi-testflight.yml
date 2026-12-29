@@ -1,8 +1,5 @@
 name: Achi internal TestFlight
 on:
-  pull_request:
-    branches: [main]
-    paths: [".github/workflows/achi-testflight.yml"]
   workflow_dispatch:
     inputs:
       internal_upload:
@@ -23,7 +20,7 @@ env:
   APP_SHA: 2017edccf965d9ff2aea77fa806b826d64baf1d2
 jobs:
   verify:
-    if: (github.event_name == 'workflow_dispatch' || github.head_ref == 'ios/achi-internal-3133') && github.repository == 'Achi1984/meridian' && github.event.repository.private == false
+    if: github.repository == 'Achi1984/meridian' && github.event.repository.private == false
     runs-on: macos-26
     timeout-minutes: 30
     steps:
