@@ -65,3 +65,10 @@ test('provider rejection does not count as delivered and invalid token loses ver
   const r=await dispatchNativePush(db,sample(9),{env,now:time,send:async()=>{throw Object.assign(Error('rejected'),{status:410})}});
   assert.equal(r.accepted,0);assert.equal(db.data.value.verifiedAt,undefined);assert.deepEqual(db.data.value.delivered,[]);
 });
+
+test('fixed runtime secret mount accepts a key without any raw PEM environment variable',()=>{
+  const fileEnv={...env,MERIDIAN_APNS_PRIVATE_KEY:undefined,MERIDIAN_APNS_PRIVATE_KEY_PATH:'/run/secrets/meridian-apns.p8'};
+  assert(config(fileEnv,{readKey:(path,encoding)=>{assert.equal(path,fileEnv.MERIDIAN_APNS_PRIVATE_KEY_PATH);assert.equal(encoding,'utf8');return env.MERIDIAN_APNS_PRIVATE_KEY}}));
+  assert.equal(config(fileEnv,{readKey:()=>{throw Error('missing')}}),null);
+  assert.equal(config({...fileEnv,MERIDIAN_APNS_PRIVATE_KEY_PATH:'/etc/passwd'},{readKey:()=>assert.fail()}),null);
+});

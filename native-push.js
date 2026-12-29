@@ -1,5 +1,6 @@
 import {createHash, createPrivateKey, randomInt, sign, timingSafeEqual} from 'node:crypto';
 import {connect} from 'node:http2';
+import {readFileSync} from 'node:fs';
 
 const KEY='private.native-push.ios.v1';
 const MAX_AGE=15*60_000;
@@ -13,11 +14,14 @@ const json=(value)=>JSON.stringify(value);
 export function preferences(value={}){
   return Object.fromEntries(categories.map(k=>[k,mandatory.has(k)||value?.[k]!==false]));
 }
-export function config(env=process.env) {
+export function config(env=process.env,{readKey=readFileSync}={}) {
   if(env.MERIDIAN_APNS_ENABLED!=='1')return null;
-  const {MERIDIAN_APNS_TEAM_ID:team,MERIDIAN_APNS_KEY_ID:kid,MERIDIAN_APNS_PRIVATE_KEY:pem}=env;
-  if(!/^[A-Z0-9]{10}$/.test(team??'')||!/^[A-Z0-9]{10}$/.test(kid??'')||!pem)return null;
+  const {MERIDIAN_APNS_TEAM_ID:team,MERIDIAN_APNS_KEY_ID:kid,MERIDIAN_APNS_PRIVATE_KEY:configuredPEM,MERIDIAN_APNS_PRIVATE_KEY_PATH:keyPath}=env;
+  if(!/^[A-Z0-9]{10}$/.test(team??'')||!/^[A-Z0-9]{10}$/.test(kid??'') )return null;
   try {
+    // Northflank mounts this app-specific secret file at runtime, never in the image.
+    const pem=keyPath==='/run/secrets/meridian-apns.p8'?readKey(keyPath,'utf8'):configuredPEM;
+    if(typeof pem!=='string'||!pem)return null;
     const key=createPrivateKey(pem.replace(/\\n/g,'\n'));
     if(key.asymmetricKeyType!=='ec'||key.asymmetricKeyDetails?.namedCurve!=='prime256v1')return null;
     return {team,kid,key};
