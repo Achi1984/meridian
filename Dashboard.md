@@ -2,24 +2,24 @@
 
 **Alle 14 Datenstände geprüft. Keine Alarmschwelle erreicht.**
 
-Abruf 29.12. 08:45 CET · Wiener Zeit · Beträge in USDT
+Abruf 29.12. 09:00 CET · Wiener Zeit · Beträge in USDT
 
 | Konto | Status | Daten bis | Equity | Netto | Abschlüsse | Offen | DD | Max. DD | DD seit |
 |---|---|---|---:|---:|---:|---|---:|---:|---|
-| [ALGO 60 min · V12.49](https://github.com/Achi1984/meridian/blob/v12-algo-paper/state.json) | aktuell | 29.12. 08:30 CET | 1009.82 | +9.82 | 8 | – | 0.80 % | 2.33 % | 21.12. 10:15 CET |
-| [ALGO 120 min · V12.61](https://github.com/Achi1984/meridian/blob/v12-algo-120/state.json) | aktuell | 29.12. 08:30 CET | 1024.65 | +24.65 | 7 | – | 1.04 % | 2.20 % | 21.12. 10:15 CET |
-| [ALGO 240 min · V12.67](https://github.com/Achi1984/meridian/blob/v12-algo-240/state.json) | aktuell | 29.12. 08:30 CET | 1020.68 | +20.68 | 6 | – | 4.58 % | 4.58 % | 21.12. 10:30 CET |
-| [ICP 60 min · V12.55](https://github.com/Achi1984/meridian/blob/v12-icp-paper/state.json) | aktuell | 29.12. 08:30 CET | 977.22 | -22.78 | 1 | – | 2.28 % | 2.28 % | 21.12. 10:30 CET |
-| [ICP 120 min · V12.62](https://github.com/Achi1984/meridian/blob/v12-icp-120/state.json) | aktuell | 29.12. 08:30 CET | 974.45 | -25.55 | 1 | – | 2.55 % | 2.62 % | 21.12. 10:15 CET |
-| [ICP 240 min · V12.68](https://github.com/Achi1984/meridian/blob/v12-icp-240/state.json) | aktuell | 29.12. 08:30 CET | 955.75 | -44.25 | 1 | – | 4.42 % | 4.63 % | 21.12. 10:30 CET |
-| [ENA 240 min · V12.73](https://github.com/Achi1984/meridian/blob/v12-ena-240/state.json) | aktuell | 29.12. 08:30 CET | 940.48 | -59.52 | 4 | – | 5.95 % | 8.27 % | 21.12. 12:45 CET |
-| [ETC 240 min · V12.74](https://github.com/Achi1984/meridian/blob/v12-etc-240/state.json) | aktuell | 29.12. 08:30 CET | 961.63 | -38.37 | 1 | – | 3.84 % | 3.86 % | 21.12. 12:45 CET |
-| [LTC 240 min · V12.74](https://github.com/Achi1984/meridian/blob/v12-ltc-240/state.json) | aktuell | 29.12. 08:30 CET | 992.92 | -7.08 | 1 | – | 0.76 % | 1.02 % | 21.12. 12:45 CET |
-| [ENA 480 min · V12.85](https://github.com/Achi1984/meridian/blob/v12-ena-480/state.json) | aktuell | 29.12. 08:30 CET | 928.84 | -53.76 | 3 | Long | 7.69 % | 7.69 % | 21.12. 13:15 CET |
-| [LTC 480 min · V12.86](https://github.com/Achi1984/meridian/blob/v12-ltc-480/state.json) | aktuell | 29.12. 08:30 CET | 982.64 | -17.36 | 1 | – | 1.78 % | 2.68 % | 21.12. 13:15 CET |
-| [ICP 480 min · V12.87](https://github.com/Achi1984/meridian/blob/v12-icp-480/state.json) | aktuell | 29.12. 08:15 CET | 957.75 | -42.25 | 1 | – | 4.22 % | 4.63 % | 21.12. 13:15 CET |
-| [ETC 480 min · V12.87](https://github.com/Achi1984/meridian/blob/v12-etc-480/state.json) | aktuell | 29.12. 08:30 CET | 968.53 | -31.47 | 1 | – | 3.15 % | 3.86 % | 21.12. 13:15 CET |
-| [ALGO 480 min · V12.91](https://github.com/Achi1984/meridian/blob/v12-algo-480/state.json) | aktuell | 29.12. 08:30 CET | 1015.60 | +30.91 | 4 | Long | 5.46 % | 5.54 % | 21.12. 13:30 CET |
+| [ALGO 60 min · V12.49](https://github.com/Achi1984/meridian/blob/v12-algo-paper/state.json) | aktuell | 29.12. 08:45 CET | 1009.82 | +9.82 | 8 | – | 0.80 % | 2.33 % | 21.12. 10:15 CET |
+| [ALGO 120 min · V12.61](https://github.com/Achi1984/meridian/blob/v12-algo-120/state.json) | aktuell | 29.12. 08:45 CET | 1024.65 | +24.65 | 7 | – | 1.04 % | 2.20 % | 21.12. 10:15 CET |
+| [ALGO 240 min · V12.67](https://github.com/Achi1984/meridian/blob/v12-algo-240/state.json) | aktuell | 29.12. 08:45 CET | 1020.68 | +20.68 | 6 | – | 4.58 % | 4.58 % | 21.12. 10:30 CET |
+| [ICP 60 min · V12.55](https://github.com/Achi1984/meridian/blob/v12-icp-paper/state.json) | aktuell | 29.12. 08:45 CET | 977.22 | -22.78 | 1 | – | 2.28 % | 2.28 % | 21.12. 10:30 CET |
+| [ICP 120 min · V12.62](https://github.com/Achi1984/meridian/blob/v12-icp-120/state.json) | aktuell | 29.12. 08:45 CET | 974.45 | -25.55 | 1 | – | 2.55 % | 2.62 % | 21.12. 10:15 CET |
+| [ICP 240 min · V12.68](https://github.com/Achi1984/meridian/blob/v12-icp-240/state.json) | aktuell | 29.12. 08:45 CET | 955.75 | -44.25 | 1 | – | 4.42 % | 4.63 % | 21.12. 10:30 CET |
+| [ENA 240 min · V12.73](https://github.com/Achi1984/meridian/blob/v12-ena-240/state.json) | aktuell | 29.12. 08:45 CET | 940.48 | -59.52 | 4 | – | 5.95 % | 8.27 % | 21.12. 12:45 CET |
+| [ETC 240 min · V12.74](https://github.com/Achi1984/meridian/blob/v12-etc-240/state.json) | aktuell | 29.12. 08:45 CET | 961.63 | -38.37 | 1 | – | 3.84 % | 3.86 % | 21.12. 12:45 CET |
+| [LTC 240 min · V12.74](https://github.com/Achi1984/meridian/blob/v12-ltc-240/state.json) | aktuell | 29.12. 08:45 CET | 992.92 | -7.08 | 1 | – | 0.76 % | 1.02 % | 21.12. 12:45 CET |
+| [ENA 480 min · V12.85](https://github.com/Achi1984/meridian/blob/v12-ena-480/state.json) | aktuell | 29.12. 08:45 CET | 920.95 | -53.76 | 3 | Long | 8.48 % | 8.48 % | 21.12. 13:15 CET |
+| [LTC 480 min · V12.86](https://github.com/Achi1984/meridian/blob/v12-ltc-480/state.json) | aktuell | 29.12. 08:45 CET | 982.64 | -17.36 | 1 | – | 1.78 % | 2.68 % | 21.12. 13:15 CET |
+| [ICP 480 min · V12.87](https://github.com/Achi1984/meridian/blob/v12-icp-480/state.json) | aktuell | 29.12. 08:30 CET | 957.75 | -42.25 | 1 | – | 4.22 % | 4.63 % | 21.12. 13:15 CET |
+| [ETC 480 min · V12.87](https://github.com/Achi1984/meridian/blob/v12-etc-480/state.json) | aktuell | 29.12. 08:45 CET | 968.53 | -31.47 | 1 | – | 3.15 % | 3.86 % | 21.12. 13:15 CET |
+| [ALGO 480 min · V12.91](https://github.com/Achi1984/meridian/blob/v12-algo-480/state.json) | aktuell | 29.12. 08:45 CET | 1000.88 | +30.91 | 4 | Long | 6.83 % | 6.83 % | 21.12. 13:30 CET |
 
 Netto erfasst abgeschlossene Trades nach Kosten und Funding. Equity enthält auch offene Positionen. Daten älter als 60 Minuten sind als veraltet markiert.
 
@@ -30,17 +30,17 @@ Drawdown (DD) misst den Rückgang vom bisherigen Equity-Hoch je Konto ab der ers
 
 Vergleichsrechnungen ohne zusätzliches Kapital
 
-29.12. 08:30 CET · OK · Start 5.000 USDT · Equity 4851.98 · frei 2884.28 · realisiert -114.32 · max. DD 3.65 % · 10 Abschlüsse · offen ALGO, ENA
-- adaptive · Netto inkl. offen -105.86 USDT · DD 2.95 %
-- btc · Netto inkl. offen -148.02 USDT · DD 3.65 %
-- combined · Netto inkl. offen -84.74 USDT · DD 2.57 %
-- corr · Netto inkl. offen -105.78 USDT · DD 2.81 %
+29.12. 08:45 CET · OK · Start 5.000 USDT · Equity 4828.92 · frei 2884.28 · realisiert -114.32 · max. DD 4.11 % · 10 Abschlüsse · offen ALGO, ENA
+- adaptive · Netto inkl. offen -125.24 USDT · DD 3.34 %
+- btc · Netto inkl. offen -171.08 USDT · DD 4.11 %
+- combined · Netto inkl. offen -104.11 USDT · DD 2.96 %
+- corr · Netto inkl. offen -128.83 USDT · DD 3.27 %
 
 ## [V12.97 · Korrelationsportfolio](https://github.com/Achi1984/meridian/blob/v12-corr-5000/state.json)
 
-29.12. 08:30 CET · OK · Start 5.000 USDT · Equity 4894.22 · frei 2926.52
+29.12. 08:45 CET · OK · Start 5.000 USDT · Equity 4871.17 · frei 2926.52
 
-Realisiert -72.08 USDT · Stress inkl. offen -121.12 · max. DD 2.81 % · 9 Abschlüsse · offen ALGO, ENA
+Realisiert -72.08 USDT · Stress inkl. offen -144.16 · max. DD 3.27 % · 9 Abschlüsse · offen ALGO, ENA
 
 Eigene Buchführung ab 21.12.2026 um 16:45 Wien. Vergleich mit V12.92 nur über gemeinsame Zeiträume.
 
