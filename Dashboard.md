@@ -2,7 +2,7 @@
 
 **Alle 14 Datenstände geprüft. Keine Alarmschwelle erreicht.**
 
-Abruf 29.12. 09:21 CET · Wiener Zeit · Beträge in USDT
+Abruf 29.12. 09:31 CET · Wiener Zeit · Beträge in USDT
 
 | Konto | Status | Daten bis | Equity | Netto | Abschlüsse | Offen | DD | Max. DD | DD seit |
 |---|---|---|---:|---:|---:|---|---:|---:|---|
@@ -18,8 +18,8 @@ Abruf 29.12. 09:21 CET · Wiener Zeit · Beträge in USDT
 | [ENA 480 min · V12.85](https://github.com/Achi1984/meridian/blob/v12-ena-480/state.json) | aktuell | 29.12. 09:15 CET | 928.01 | -53.76 | 3 | Long | 7.78 % | 8.48 % | 21.12. 13:15 CET |
 | [LTC 480 min · V12.86](https://github.com/Achi1984/meridian/blob/v12-ltc-480/state.json) | aktuell | 29.12. 09:15 CET | 982.64 | -17.36 | 1 | – | 1.78 % | 2.68 % | 21.12. 13:15 CET |
 | [ICP 480 min · V12.87](https://github.com/Achi1984/meridian/blob/v12-icp-480/state.json) | aktuell | 29.12. 09:15 CET | 957.75 | -42.25 | 1 | – | 4.22 % | 4.63 % | 21.12. 13:15 CET |
-| [ETC 480 min · V12.87](https://github.com/Achi1984/meridian/blob/v12-etc-480/state.json) | aktuell | 29.12. 09:00 CET | 968.53 | -31.47 | 1 | – | 3.15 % | 3.86 % | 21.12. 13:15 CET |
-| [ALGO 480 min · V12.91](https://github.com/Achi1984/meridian/blob/v12-algo-480/state.json) | aktuell | 29.12. 09:00 CET | 995.01 | +30.91 | 4 | Long | 7.38 % | 7.38 % | 21.12. 13:30 CET |
+| [ETC 480 min · V12.87](https://github.com/Achi1984/meridian/blob/v12-etc-480/state.json) | aktuell | 29.12. 09:15 CET | 968.53 | -31.47 | 1 | – | 3.15 % | 3.86 % | 21.12. 13:15 CET |
+| [ALGO 480 min · V12.91](https://github.com/Achi1984/meridian/blob/v12-algo-480/state.json) | aktuell | 29.12. 09:15 CET | 999.25 | +30.91 | 4 | Long | 6.98 % | 7.38 % | 21.12. 13:30 CET |
 
 Netto erfasst abgeschlossene Trades nach Kosten und Funding. Equity enthält auch offene Positionen. Daten älter als 60 Minuten sind als veraltet markiert.
 
@@ -30,11 +30,11 @@ Drawdown (DD) misst den Rückgang vom bisherigen Equity-Hoch je Konto ab der ers
 
 Vergleichsrechnungen ohne zusätzliches Kapital
 
-29.12. 09:00 CET · OK · Start 5.000 USDT · Equity 4826.34 · frei 2884.28 · realisiert -114.32 · max. DD 4.16 % · 10 Abschlüsse · offen ALGO, ENA
-- adaptive · Netto inkl. offen -126.35 USDT · DD 3.36 %
-- btc · Netto inkl. offen -173.66 USDT · DD 4.16 %
-- combined · Netto inkl. offen -105.23 USDT · DD 2.98 %
-- corr · Netto inkl. offen -131.42 USDT · DD 3.32 %
+29.12. 09:15 CET · OK · Start 5.000 USDT · Equity 4834.75 · frei 2884.10 · realisiert -114.32 · max. DD 4.16 % · 10 Abschlüsse · offen ALGO, ENA
+- adaptive · Netto inkl. offen -119.00 USDT · DD 3.36 %
+- btc · Netto inkl. offen -165.25 USDT · DD 4.16 %
+- combined · Netto inkl. offen -97.88 USDT · DD 2.98 %
+- corr · Netto inkl. offen -123.01 USDT · DD 3.32 %
 
 ## [V12.97 · Korrelationsportfolio](https://github.com/Achi1984/meridian/blob/v12-corr-5000/state.json)
 
