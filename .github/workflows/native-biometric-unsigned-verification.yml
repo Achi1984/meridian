@@ -1,0 +1,26 @@
+name: Meridian native biometric unsigned verification
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/native-biometric-unsigned-verification.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'Achi1984/meridian' && github.event.repository.private == false
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 23d0241e70884e9c927c7bbd482f074bab261f13
+          sparse-checkout: ios/MeridianAchi
+          persist-credentials: false
+      - name: Simulator, tests and unsigned build
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "23d0241e70884e9c927c7bbd482f074bab261f13"
+          cd ios/MeridianAchi
+          node Release/check-margin.cjs
+          node Release/check-diagnose.cjs
+          bash Release/check-mac.sh
