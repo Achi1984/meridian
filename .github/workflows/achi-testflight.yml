@@ -17,7 +17,7 @@ concurrency:
   group: achi-internal-testflight
   cancel-in-progress: false
 env:
-  APP_SHA: 23ef9af8214ba547f75de98c8aa771fa93d35546
+  APP_SHA: b42189ae06126c90bfd792ff493b56871d732059
 jobs:
   verify:
     if: github.repository == 'Achi1984/meridian' && github.event.repository.private == false
@@ -75,6 +75,7 @@ jobs:
           xcodebuild -help > "$RUNNER_TEMP/options" 2>&1
           grep -q testFlightInternalTestingOnly "$RUNNER_TEMP/options"
           node Release/check-margin.cjs
+          node Release/check-diagnose.cjs
           bash Release/check-mac.sh
       - name: Test format handling with a throwaway key
         run: node "$RUNNER_TEMP/keycheck.cjs" --test
