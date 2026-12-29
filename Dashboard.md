@@ -1,6 +1,6 @@
 # Meridian · Strategievergleich
 
-**Daten bis 29.12.2026 08:00 UTC** · Nur Paper · USDT · Stundenabschluss exklusiv
+**Daten bis 29.12.2026 09:00 UTC** · Nur Paper · USDT · Stundenabschluss exklusiv
 
 ## V12.150 · Eigenständiges Kombi-Portfolio
 
@@ -54,11 +54,11 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 | ETC/1 | 3 | 0 | -69,70 | -73,70 | 4.00 | -0,24 | 7.82 |
 | ETC/adaptive | 3 | 0 | -69,70 | -73,70 | 4.00 | -0,24 | 7.82 |
 | ICP/adaptive | 3 | 0 | -70,62 | -74,68 | 4.06 | -0,05 | 7.64 |
+| ICP/0.5 | 9 | 0 | -71,51 | -83,62 | 12.11 | +0,07 | 8.45 |
 | ETC/1.5 | 2 | 0 | -73,84 | -76,53 | 2.70 | -0,19 | 7.38 |
-| ICP/0.5 | 8 | 1 | -75,38 | -87,49 | 12.11 | +0,16 | 8.45 |
 | LTC/adaptive | 4 | 0 | -76,61 | -82,02 | 5.40 | -0,19 | 7.66 |
+| ICP/1 | 7 | 0 | -82,53 | -91,85 | 9.31 | +0,06 | 9.53 |
 | ETC/0.5 | 4 | 0 | -85,43 | -90,70 | 5.26 | -0,23 | 9.38 |
-| ICP/1 | 6 | 1 | -86,36 | -95,67 | 9.31 | +0,14 | 9.53 |
 | LTC/1 | 5 | 0 | -88,24 | -94,93 | 6.69 | -0,19 | 8.82 |
 | LTC/0.5 | 8 | 0 | -92,61 | -103,27 | 10.66 | -0,19 | 9.58 |
 
@@ -66,8 +66,8 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 
 | Schwelle | Märkte | Zu gesamt | Ø Netto | Ø Stress |
 |---|---:|---:|---:|---:|
-| 0.5 | 5 | 44 | -35,26 | -47,49 |
-| 1 | 5 | 36 | -34,06 | -44,14 |
+| 0.5 | 5 | 45 | -34,49 | -46,72 |
+| 1 | 5 | 37 | -33,30 | -43,37 |
 | 1.5 | 5 | 24 | -32,47 | -39,05 |
 | 2 | 5 | 13 | -25,71 | -29,28 |
 | adaptive | 5 | 26 | -49,81 | -56,87 |
@@ -90,8 +90,8 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 | ALGO/fixed | 3 | 0 | -12,84 | -14,25 | 1.41 | +0,02 | 1.48 |
 | ETC/compound | 4 | 0 | -17,33 | -20,90 | 3.58 | +0,02 | 1.73 |
 | ETC/fixed | 4 | 0 | -17,44 | -21,04 | 3.60 | +0,02 | 1.74 |
-| LTC/compound | 6 | 1 | -26,57 | -31,46 | 4.89 | +0,11 | 3.00 |
-| LTC/fixed | 6 | 1 | -26,86 | -31,82 | 4.96 | +0,12 | 3.03 |
+| LTC/compound | 6 | 1 | -30,14 | -35,03 | 4.89 | +0,16 | 3.04 |
+| LTC/fixed | 6 | 1 | -30,53 | -35,50 | 4.96 | +0,16 | 3.07 |
 
 ## Historischer Vergleich über 30 Tage
 
