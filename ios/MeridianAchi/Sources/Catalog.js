@@ -421,11 +421,11 @@ function depotProjection(dashboard, history, tickers, dollar, euro, stamp, month
  // Secondary position check can raise a warning, never certify complete coverage.
  const posAt=time(wallet?.positionsObservedAt),snapshot=time(wallet?.snapshotAt)
  const positions=wallet?.futuresPositions
- if(!result.risk&&sync?.status==='OK'&&wallet?.source==='PIONEX_READ_API'&&wallet.readOnly===true&&
+ if(sync?.status==='OK'&&wallet?.source==='PIONEX_READ_API'&&wallet.readOnly===true&&
     posAt&&snapshot&&posAt<=snapshot&&now-posAt<900000&&Array.isArray(positions)&&positions.length<=500){
   const ids=new Set(),dupes=new Set()
   for(const r of positions){if(ids.has(r?.positionId))dupes.add(r?.positionId);ids.add(r?.positionId)}
-  const alerts=[]
+  const alerts=[],details=[]
   let count=0
   for(const r of positions){
    if(r?.source!=='PIONEX_FUTURES_READ_API'||typeof r.positionId!=='string'||!r.positionId.trim()||dupes.has(r.positionId)||
@@ -434,9 +434,12 @@ function depotProjection(dashboard, history, tickers, dollar, euro, stamp, month
    const distance=Number(((r.side==='LONG'?1:-1)*(r.markPrice-r.liquidationPrice)/r.markPrice*100).toPrecision(14))
    if(!Number.isFinite(distance))continue
    count++
-   if(distance<10)alerts.push({symbol:r.symbol.slice(0,40),side:r.side,kind:'position',mark:r.markPrice,boundary:r.liquidationPrice,distance})
+   const detail={symbol:r.symbol.slice(0,40),side:r.side,kind:'position',mark:r.markPrice,boundary:r.liquidationPrice,distance}
+   details.push(detail)
+   if(distance<10)alerts.push(detail)
   }
-  if(count){
+  result.futures={observed:posAt,reported:positions.length,rows:details.sort((a,b)=>a.distance-b.distance)}
+  if(count&&!result.risk){
    result.risk={checked:posAt,count,full:false,alerts,local:true}
    result.monitorNote+=' · Nur Futures-Positionen lokal geprüft, Bots offen'
   }
