@@ -350,6 +350,14 @@ function depotProjection(dashboard, history, tickers, dollar, euro, stamp, month
  account('Pionex',picked?.value,picked?.unit,picked?.at??null,(picked?.at??0)+900000)
  result.pionexSource=picked?.label??null
  result.syncAt=time(sync?.lastSuccessAt)
+ result.attemptAt=time(sync?.lastAttemptAt)
+ // Never forward exchange messages. Ignore errors retained on an older snapshot.
+ const expired=x=>typeof x==='string'&&/^(?:pionex_read_api_)?APIKEY_EXPIRED(?::|$)/.test(x)
+ result.healthCode=!sync?'NO_SYNC':sync.status==='DISABLED_MISSING_CREDENTIALS'?'NOT_CONFIGURED':
+  sync.status!=='OK'?(expired(sync.error)?'KEY_EXPIRED':'SYNC_FAILED'):
+  !walletOK?(expired(wallet?.walletError)?'KEY_EXPIRED':'WALLET_FAILED'):
+  !observedAt?'NO_TIME':now-observedAt>=900000?'STALE':
+  amount(wallet.wallet?.totalInUsdt)===null?'NO_VALUE':'FRESH'
  result.syncNote=!sync?'Synchronisierung fehlt':sync.status!=='OK'?'Synchronisierung fehlgeschlagen':
   !walletOK?'Wallet nicht verfügbar':!observedAt?'Wallet-Zeit fehlt oder liegt in der Zukunft':
   now-observedAt>=900000?'Wallet älter als 15 Min.':amount(wallet.wallet?.totalInUsdt)===null?'Wallet-Wert fehlt':!usd?'USDT-Kurs fehlt':'Wallet aktuell'
