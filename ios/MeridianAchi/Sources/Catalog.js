@@ -271,7 +271,7 @@ function buildDepotReadModel(snapshot,{now=Date.now()}={}){
    const flow=point.cumulativeCashflowUsd,adjusted=point.cashflowAdjustedTotalUsd
    const verified=Number.isFinite(flow)&&Number.isFinite(adjusted)&&Math.abs(point.totalUsd-flow-adjusted)<=0.011
    rows.push({at:last,value:projected.totalUsd,...(verified?{flow}:{})})
-   trading.push({at:last,value:projected.tradingUsd})
+   trading.push({at:last,value:projected.tradingUsd,observed:Date.parse(projected.sourceAt)})
   }
  }
  return rows
@@ -342,6 +342,14 @@ function depotProjection(dashboard, history, tickers, dollar, euro, stamp, month
   const r=byName[0]
   candidates.push({value:r.valueUsd??r.value,unit:r.currency??(r.valueUsd!=null?'USD':null),at:time(r.updatedAt),label:'Kontoeintrag'})
  }
+ // Historical observations retain their source unit and never enter live valuation.
+ const remembered=[]
+ function remember(value,at,source,unit='USDT'){
+  if(at&&now-at<=30*86400000&&amount(value)!==null)
+   remembered.push({value:amount(value),at,source,unit})
+ }
+ if(wallet?.walletStatus==='OK'&&wallet.source==='PIONEX_READ_API'&&wallet.readOnly===true)
+  remember(wallet.wallet?.totalInUsdt,time(wallet.walletObservedAt),'Wallet')
  const journal=parseOrEmpty(venueHistory)
  if((!walletOK||!observedAt||now-observedAt>=900000||amount(wallet.wallet?.totalInUsdt)===null)&&journal?.source==='POSTGRES_PIONEX_HISTORY'&&journal.version==='PIONEX_HISTORY_V1'&&journal.scope==='PIONEX'&&
     journal.currency==='USD/USDT'&&journal.excludedPoints===0&&Array.isArray(journal.points)&&journal.points.length<=2200){
@@ -350,11 +358,12 @@ function depotProjection(dashboard, history, tickers, dollar, euro, stamp, month
      r.currency==='USD/USDT'&&time(r.sourceAt)===r.sourceAt&&time(r.timestamp)===r.timestamp&&
      Number.isSafeInteger(r.sourceAt)&&Number.isSafeInteger(r.timestamp)&&r.sourceAt<=r.timestamp&&r.timestamp-r.sourceAt<900000&&
      journal.points.every(v=>Number.isSafeInteger(v?.sourceAt)&&v.sourceAt<=r.sourceAt&&(v.sourceAt!==r.sourceAt||v.valueUsd===r.valueUsd)))
-   candidates.push({value:r.valueUsd,unit:'USDT',at:r.sourceAt,label:'Wallet-Archiv'})
+   remember(r.valueUsd,r.sourceAt,'Wallet-Archiv')
  }
  const picked=candidates.filter(x=>x.at&&amount(x.value)!==null&&['USD','USDT'].includes(x.unit)).sort((a,b)=>b.at-a.at)[0]
  account('Pionex',picked?.value,picked?.unit,picked?.at??null,(picked?.at??0)+900000)
  result.pionexSource=picked?.label??null
+ if(picked?.label==='Wallet')remember(picked.value,picked.at,'Wallet')
  result.syncAt=time(sync?.lastSuccessAt)
  result.attemptAt=time(sync?.lastAttemptAt)
  // Never forward exchange messages. Ignore errors retained on an older snapshot.
@@ -468,5 +477,7 @@ function depotProjection(dashboard, history, tickers, dollar, euro, stamp, month
  const pairs=[...merged.values()].sort((a,b)=>a[0].at-b[0].at)
  result.history=pairs.map(pair=>pair[0])
  result.pionexHistory=pairs.map(pair=>pair[1])
+ for(const row of result.pionexHistory)remember(row.value,row.observed,'Depotarchiv','USD')
+ result.lastPionex=remembered.sort((a,b)=>b.at-a.at)[0]??null
  return JSON.stringify(result)
 }

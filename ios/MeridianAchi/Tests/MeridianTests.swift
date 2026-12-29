@@ -193,6 +193,26 @@ extension MeridianTests {
 }
 
 extension MeridianTests {
+    func testArchiveNeverCompletesPartialBalance() {
+        let now = Date(timeIntervalSince1970:1798500000)
+        let t = now.timeIntervalSince1970 * 1000
+        let rows = [Depot.Venue(name:"Pionex",at:nil,until:nil,usd:nil),
+                    Depot.Venue(name:"Ledger",at:t,until:t+60000,usd:200),
+                    Depot.Venue(name:"OKX",at:t,until:t+60000,usd:30)]
+        var d = Depot(accounts:rows,history:[],holdings:[],pricedAt:t,fx:nil,fxUntil:nil,risk:nil,pionexHistory:[])
+        d.lastPionex = Depot.Observation(value:100,at:t-2540*60000,source:"Wallet-Archiv",unit:"USDT")
+        var series = VenueSeries()
+        series.record(d,now:now)
+        XCTAssertEqual(series.previousPionex(d,now:now)?.age(now),"vor 42 Std. 20 Min.")
+        XCTAssertEqual(d.subtotal(now),230)
+        XCTAssertNil(d.total(now))
+        XCTAssertNil(d.currentRisk(now))
+        XCTAssertTrue(series.points("Pionex").isEmpty)
+        XCTAssertNil(series.previousPionex(d,now:now.addingTimeInterval(31*86400)))
+        d.lastPionex = Depot.Observation(value:100,at:t+60000,source:"Wallet",unit:"USDT")
+        XCTAssertNil(series.previousPionex(d,now:now))
+    }
+
     func testDepotProjectionAndExpiry() throws {
         let now = Int(Date().timeIntervalSince1970*1000)-5000
         let date = Date(timeIntervalSince1970: Double(now)/1000)
