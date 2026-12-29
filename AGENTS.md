@@ -8,6 +8,10 @@ Christoph setzt die Ziele. Der Lead verteilt eigenständig umsetzbare Arbeitspak
 - Bei Änderungen an PnL, Risiko oder Ausführung eine gezielte Gegenprüfung einholen. Unabhängige Strategieaudits verwenden denselben Code- und Datenstand. Sobald ein Befund belegt ist, die Korrektur genau einmal vergeben und anhand eines Tests abschließen.
 - Der Lead betreut Integration und meldet umgesetzt, getestet und aktiv getrennt. Bei blockierten Agenten unabhängige Entwicklung fortsetzen. Paper- und Demo-Aufträge betreffen ausschließlich die benannte Umgebung.
 
+## Forschungsfenster ab 01.01.2027
+
+Projektweit gilt ab 2027-01-01T00:00:00Z der [rollierende Holdout-Vertrag](research/rolling-2027/README.md) (Owner #3080). Vor dem Stichtag gilt weiter die alte Jahressperre. Für neue versionierte Forschung sind vorausregistrierte Kalenderfenster und nachgewiesene Release-Receipts zwingend; aktuelle Testdaten bleiben evaluator-only, abgeschlossene freigegebene Daten sind niemals erneut unabhängig. Altprotokolle, laufende Paperbots und M19.183 bleiben eingefroren bzw. unverändert. Kein neuer Lauf, keine Freigabe und kein Zugriff auf 2027-Daten durch bloßen Agentenauftrag ohne die entsprechenden Nachweise. Operative lesende Berichte sind getrennt von Research, keine Änderung an Authentifizierung oder Handelsfreigaben.
+
 ## Abstimmung zwischen ChatGPT und Claude
 
 1. **Vor dem Start** [STATUS.md](STATUS.md) und die offenen PRs lesen. Was vergeben ist, bleibt liegen.
