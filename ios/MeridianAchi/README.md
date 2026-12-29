@@ -8,7 +8,7 @@ Erste native Beta mit SwiftUI, Swift Charts und iOS 17 als Mindestversion. Die A
 - Sitzung bis zu 15 Minuten. Ansichten werden bei Inaktivität verdeckt. Automatischer Abruf der Kernberichte etwa alle fünf Minuten bei offener App. Fehlgeschlagene Quellen werden beim nächsten Abruf erneut angefragt. Alle zehn Minuten, nach der Anmeldung und beim manuellen Ziehen wird die gesamte Liste geladen. Ältere Quellen bleiben mit ihrem ursprünglichen Datenstand sichtbar.
 - Die Oberfläche zeigt Paper, Archiv, Demo, Marktbeobachtung und Vergleichsvarianten separat. Der V12-Vergleich gruppiert vergleichbare Paperkonten. Die BTC-Short-Kennzahl bezieht sich auf realisierte Abschlüsse. Die Kerzen sind Spotmarktpreise. Binance benötigt passende Stundenkurse und kann regional fehlen.
 - Die Berichtsdaten stammen überwiegend aus öffentlich zugänglichen GitHub-Dateien. Die App-Anmeldung macht öffentliche Dateien nicht privat. Die Anzeige unter Alerts ist ein Abruf des Wächterberichts, ohne Push.
-- Ab 01.01.2027 00:00 UTC gilt ausschließlich der Depotmodus. Laufende Sitzungen enden zum Stichtag. Danach sind Anmeldung und Depot für jeweils 15 Minuten verfügbar. Keine Änderung der Paperprozesse. Keine echten Zugangsdaten in Tests, Tickets oder Quellcode aufnehmen.
+- Am 01.01.2027 00:00 UTC endet die alte Sitzung. Nach erneuter Anmeldung bleiben operative Berichte und Depot lesbar. Keine Änderung der Paperprozesse. Keine echten Zugangsdaten in Tests, Tickets oder Quellcode aufnehmen.
 
 ## Interner TestFlight-Test
 
@@ -21,7 +21,7 @@ Erste native Beta mit SwiftUI, Swift Charts und iOS 17 als Mindestversion. Die A
 
 ## Prüfumfang
 
-Anmeldung, falsches Passwort, Face ID, Hintergrundschutz und automatische Sperre testen. BTC und ETH wechseln. ALGO 240 suchen und als Favorit markieren. Ausfall einzelner Quellen prüfen. Bei fehlenden Kursen und ungeprüftem Funding auf die Hinweise achten. Verifizieren, dass kein Auftrag an eine Börse ausgelöst wird und die Sperre 2027 greift.
+Anmeldung, falsches Passwort, Face ID, Hintergrundschutz und automatische Sperre testen. BTC und ETH wechseln. ALGO 240 suchen und als Favorit markieren. Ausfall einzelner Quellen prüfen. Bei fehlenden Kursen und ungeprüftem Funding auf die Hinweise achten. Verifizieren, dass kein Auftrag an eine Börse ausgelöst wird und kein laufendes Prüffenster offengelegt wird.
 
 [Apple TestFlight](https://developer.apple.com/testflight/) · [Interne Tester](https://developer.apple.com/help/app-store-connect/test-a-beta-version/add-internal-testers/)
 
@@ -74,11 +74,11 @@ Nach dem unsignierten Gerätebuild prüft bash Release/check-iphone.sh mit dem P
 
 ## M2.5 · Trennung von Depot und Forschung
 
-Ab 1. Jänner 2027 um 01:00 Uhr in Wien erscheinen nach der Anmeldung nur Home und Depot. Verfügbar bleiben die Pionex-Risikohinweise, Ledger, OKX und die privaten Kontoverläufe. Der Client prüft die Gerätezeit in UTC. Nach dem Stichtag ist keine automatische Wiederfreigabe vorgesehen.
+Ab 01.01.2027 00:00 UTC gilt der [rollierende Vertrag](../../research/rolling-2027/README.md). Der Client zeigt operative Berichte und ein unveränderliches V12-Archiv vom 29.12.2026. Überprüfte neue Ergebnisfreigaben liegen nicht vor. Die App ist kein Evaluator und nimmt keine externen Freigaben entgegen.
 
-Die App akzeptiert nach dem Stichtag nur die drei festgelegten privaten GET-Adressen für Dashboard und Kontohistorie sowie die öffentlichen Preisabfragen für USDT/USD, USDT/EUR und die Ledger-Bewertung. Die Zugangsdaten bleiben auf die privaten Adressen begrenzt. Der Server liefert einen gemeinsamen privaten Dashboard-Datensatz. Die App übernimmt daraus nur die definierten Kontofelder. Keine Übernahme in die Strategieforschung. Kein Zugriff auf Berichtsquellen, Research, Paperkonten, Marktkerzen oder Wächter. Die Zeitschranke für die Verarbeitung von Forschungsberichten bleibt bestehen. Die Begrenzung ist clientseitig und setzt eine korrekte Geräteuhr voraus.
+Nach dem Wechsel bleiben öffentliche Abrufe auf den gebündelten Katalog ohne Funding Spread Stage B und genau definierte BTC/ETH-Chartabfragen beschränkt. Keine Weitergabe privater Zugangsdaten. Die Prüfung setzt eine korrekte Geräteuhr voraus.
 
-Die Tests verwenden eine isolierte synthetische Uhr, Testbeträge und fiktive Zeitstempel. Sie prüfen den Sitzungswechsel, die Netzwerkliste, die private Projektion und die Ablehnung eines Berichts an der UTC-Grenze. Auf einem Gerät sind nach der Anmeldung Face ID, Aktualisierung, Löschen des lokalen Verlaufs und Sichtschutz zu prüfen.
+Die Tests verwenden eine isolierte synthetische Uhr, Testbeträge und fiktive Zeitstempel. Sie prüfen den Sitzungswechsel, die Netzwerkliste, die private Projektion und die Ablehnung nicht freigegebener Forschung an der UTC-Grenze. Auf einem Gerät sind nach der Anmeldung Face ID, Aktualisierung, Löschen des lokalen Verlaufs und Sichtschutz zu prüfen.
 
 ## M3.01–15 · Risikoübersicht und Empfangsprüfung
 
@@ -104,9 +104,9 @@ Ab ios/MeridianAchi führt bash Release/check-risk.sh die isolierten Swift-Tests
 
 ## Arbeitsbereiche · Entwurf vom 28.12.2026
 
-Home zeigt die Grenzen aus [AGENTS.md](../../AGENTS.md#arbeitsbereiche). Die Terminprüfung für Innovation verarbeitet nur zwei lokale Datumswerte in UTC. Beginn frühestens 01.01.2028 und nach dem heutigen Zeitpunkt, Ende exklusiv. Kein Speichern, keine Registrierung, kein Datenzugriff und kein automatischer Start. Die Vorschau prüft weder Neuheit noch tatsächliche Unabhängigkeit.
+Home zeigt die Grenzen aus [AGENTS.md](../../AGENTS.md#arbeitsbereiche). Die Terminprüfung für Innovation verarbeitet nur zwei lokale Datumswerte in UTC. Beginn frühestens 01.01.2027 und nach dem heutigen Zeitpunkt, ganze UTC-Kalendermonate, Ende exklusiv. Kein Speichern, keine Registrierung, kein Datenzugriff und kein automatischer Start. Die Vorschau prüft weder Neuheit noch tatsächliche Unabhängigkeit.
 
-Gate trennt Depot und Bewertung von Berichtsabrufen. Die bisherigen Betriebsanzeigen im Dezember sind keine Entwicklungsdaten. Gate.developmentInput prüft Ereignis- und Kenntniszeit für künftige Entwicklungsimporte. Die App hat keinen solchen Import. Die lokalen Regeln ersetzen keine serverseitigen Zugriffsrechte. Die Sperre der Forschungsabrufe bleibt auch nach 2027 bestehen.
+Gate trennt Depot und Bewertung von Berichtsabrufen. Die bisherigen Betriebsanzeigen im Dezember sind keine Entwicklungsdaten. Gate.developmentInput prüft Ereignis- und Kenntniszeit für künftige Entwicklungsimporte. Die App hat keinen solchen Import. Die lokalen Regeln ersetzen keine serverseitigen Zugriffsrechte. Eine Monatsgrenze ist kein Freigabenachweis.
 
 ## M3.16–M3.25 · Betrieb, Entwurf im PR #3053
 

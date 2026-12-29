@@ -225,27 +225,34 @@ struct Home: View {
 
 // Deliberately receives no Session, market data, order interface or storage.
 private struct WorkAreas: View {
-    @State private var start = Gate.earliestPlan
-    @State private var end = Gate.earliestPlan.addingTimeInterval(366*86400)
+    @State private var start = Gate.nextPlan(Date())
+    @State private var end = Gate.nextMonth(Gate.nextPlan(Date()))
     var body: some View {
         Form {
-            Section("Forschung · gesperrtes Prüfjahr") {
+            Section("Forschung · rollierende Prüfung") {
                 Label("M19.183 bleibt eingefroren",systemImage:"lock.fill")
-                Text("Entwicklungsdaten bis 30.11.2026 UTC. Ergebnisse aus 2027 bleiben gesperrt. Keine automatische Freigabe.")
+                TimelineView(.periodic(from: .now, by: 60)) { tick in
+                    let month = max(Gate.cutoff, Gate.monthStart(tick.date))
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(tick.date < Gate.cutoff ? "Erster Prüfmonat ab Jänner 2027" : "Laufender Prüfmonat")
+                        Text(month, style: .date) + Text(" – ") + Text(Gate.nextMonth(month), style: .date)
+                        Text("UTC · Ende exklusiv. Geprüfte Freigaben ab 2027: \(Gate.releaseCount(at:tick.date)). Nur der getrennte Prüfdienst darf laufende Tests auswerten.").font(.footnote)
+                    }
+                }
             }
             Section("Innovation · Termin prüfen") {
-                Text("Nur neue, eigenständige Ideen. Lege vorab ein eigenes künftiges Prüffenster außerhalb von 2027 fest.")
+                Text("Nur neue Versionen vorab registrieren. Wähle einen oder mehrere ganze Kalendermonate.")
                 DatePicker("Beginn",selection:$start,displayedComponents:.date)
                 DatePicker("Ende exklusiv",selection:$end,displayedComponents:.date)
                 if Gate.validWindow(start:start,end:end,now:Date()) {
                     Label("Zeitraum formal möglich",systemImage:"calendar")
                 } else {
-                    Text("Beginn in der Zukunft ab 01.01.2028 wählen. Das Ende muss später liegen.").foregroundStyle(.orange)
+                    Text("Wähle zwei Monatsanfänge. Der Beginn muss in der Zukunft liegen, frühestens im Jänner 2027.").foregroundStyle(.orange)
                 }
                 Text("Alle Termine in UTC. Diese Vorschau speichert nichts und startet keinen Test. Vorabplan und Freigabe bleiben erforderlich.").font(.footnote)
             }
             Section("Betrieb · nur lesen") {
-                Text("Privates Depot, Bewertung und Risikohinweise bleiben verfügbar. Keine Übernahme in die Strategieentwicklung.")
+                Text("Depot, Paperberichte und Risikohinweise bleiben verfügbar. Keine Übernahme in die Strategieentwicklung.")
             }
         }
         .environment(\.timeZone,TimeZone(secondsFromGMT:0)!)
@@ -638,6 +645,9 @@ struct Research: View {
                 if $0.net == $1.net { return $0.name < $1.name }
                 return ($0.net ?? -Double.infinity) > ($1.net ?? -Double.infinity)
             }
+            if Date() >= Gate.cutoff {
+                Label("Archiv 2026 · keine laufenden Testergebnisse", systemImage: "lock.fill")
+            }
             Text("Simulation · " + dateText(report.date) + " Wien").font(.subheadline).foregroundStyle(.secondary)
             if s.missing.contains("research") || report.olderThanDay(at: Date()) {
                 Label("Letzter verfügbarer Bericht", systemImage: "clock").foregroundStyle(.orange)
@@ -685,7 +695,10 @@ private struct StudyDetail15: View {
                 if s.valid && !s.depotOnly && !s.hidden, let report = s.reports["research"] {
                     let rows = StudyPhase15.comparison(report.rows, name: name)
                     Text(name).font(.title2.bold())
-                    Text("Simulation · " + dateText(report.date) + " Wien").font(.caption)
+                    if Date() >= Gate.cutoff {
+                Label("Archiv 2026 · keine laufenden Testergebnisse", systemImage: "lock.fill")
+            }
+            Text("Simulation · " + dateText(report.date) + " Wien").font(.caption)
                     if s.missing.contains("research") || report.olderThanDay(at: Date()) {
                         Text("Letzter verfügbarer Bericht").foregroundStyle(.orange)
                     }

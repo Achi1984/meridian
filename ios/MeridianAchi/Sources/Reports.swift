@@ -6,10 +6,10 @@ enum Failure: Error { case invalid, locked, denied }
 enum Gate {
     static let cutoff = Date(timeIntervalSince1970: 1798761600)
     enum Area { case research, innovation, operations }
-    enum Input { case report, privateDepot, valuation, localPlan, protectedResults }
+    enum Input { case monitoring, report, privateDepot, valuation, localPlan, protectedResults }
     static func allows(_ input: Input, for area: Area, now: Date) -> Bool {
         switch (area,input) {
-        case (.operations,.privateDepot), (.operations,.valuation), (.innovation,.localPlan):
+        case (.operations,.monitoring), (.operations,.privateDepot), (.operations,.valuation), (.innovation,.localPlan):
             return true
         case (.research,.report):
             return now < cutoff
@@ -18,26 +18,59 @@ enum Gate {
         }
     }
     static func depotOnly(at now: Date) -> Bool {
-        !allows(.report,for:.research,now:now)
+        !now.timeIntervalSince1970.isFinite || now.timeIntervalSince1970 < 1577836800
     }
     // Calendar eligibility only. This never grants access to results.
-    static let earliestPlan = Date(timeIntervalSince1970:1830297600) // 2028-01-01 UTC
+    static let earliestPlan = cutoff
+    static var utc: Calendar {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = TimeZone(secondsFromGMT:0)!
+        return c
+    }
+    static func monthStart(_ date: Date) -> Date {
+        utc.dateInterval(of:.month,for:date)!.start
+    }
+    static func nextMonth(_ date: Date) -> Date {
+        utc.dateInterval(of:.month,for:date)!.end
+    }
+    static func nextPlan(_ now: Date) -> Date { max(cutoff,nextMonth(now)) }
+    // Only reviewed, immutable report bindings can ever enter this catalogue.
+    // No registry endpoint or reviewed post-cutover receipts exist in this build.
+    struct Release: Equatable {
+        let scope, version, registration, manifest, report, receipt: String
+        let start, end, reviewed: Date
+    }
+    private static let reviewedReleases: [Release] = []
+    static func releaseCount(at now: Date) -> Int {
+        reviewedReleases.filter { released($0,now:now) }.count
+    }
+    static func released(_ record: Release, now: Date) -> Bool {
+        reviewedReleases.contains(record) && record.scope != "M19.183" &&
+        record.start >= cutoff && record.start < record.end &&
+        record.start == monthStart(record.start) && record.end == monthStart(record.end) &&
+        record.end <= record.reviewed && record.reviewed <= now
+    }
     static let developmentEnd = Date(timeIntervalSince1970:1796083200) // 2026-12-01 exclusive
     static func validWindow(start: Date, end: Date, now: Date) -> Bool {
         allows(.localPlan,for:.innovation,now:now) &&
         start >= earliestPlan && start > now && end > start &&
-        start.timeIntervalSince1970.isFinite && end.timeIntervalSince1970.isFinite
+        end <= Date.distantFuture && now.timeIntervalSince1970.isFinite &&
+        start == monthStart(start) && end == monthStart(end)
     }
     static func developmentInput(event: Date, known: Date, now: Date) -> Bool {
         permits(event,now:now) && known >= event && known <= now && known < developmentEnd
     }
     static func deadline(from now: Date) -> Date {
         let end = now.addingTimeInterval(900)
-        return depotOnly(at:now) ? end : min(end,cutoff)
+        return now < cutoff ? min(end,cutoff) : end
     }
     static func depotDate(_ date: Date, now: Date) -> Bool {
         date >= Date(timeIntervalSince1970:1577836800) && date <= now
     }
+    static func monitoring(_ date: Date, now: Date = Date()) -> Bool {
+        !depotOnly(at:now) && depotDate(date,now:now)
+    }
+    // Historical offline evidence is never extended by the monitoring clock.
     static func permits(_ date: Date, now: Date = Date()) -> Bool {
         date >= Date(timeIntervalSince1970: 1577836800) && date <= now && date < cutoff
     }
@@ -124,7 +157,7 @@ struct Candle: Identifiable {
     let id: Date
     let open, high, low, close: Double
     static func decode(_ data: Data, from: Date, to: Date) throws -> [Candle] {
-        guard Gate.permits(from), Gate.permits(to), to > from,
+        guard Gate.monitoring(from), Gate.monitoring(to), to > from,
               let rows = try JSONSerialization.jsonObject(with: data) as? [[Any]],
               rows.count * 3600 == Int(to.timeIntervalSince(from)) else { throw Failure.invalid }
         return try rows.enumerated().map { index, row in
@@ -153,7 +186,7 @@ enum Catalog {
     static func report(_ key: String, _ data: Data) throws -> Report {
         guard let body = String(data: data, encoding: .utf8) else { throw Failure.invalid }
         let r: Report = try call("decodeReport", [key, body])
-        guard Gate.permits(r.date), r.rows.allSatisfy({ Gate.permits($0.date) }) else { throw Failure.invalid }
+        guard (key != "research" || Gate.permits(r.date)), Gate.monitoring(r.date), r.rows.allSatisfy({ Gate.monitoring($0.date) }) else { throw Failure.invalid }
         return r
     }
 }
@@ -183,6 +216,10 @@ enum Reader {
     static let usdQuote = "https://api.exchange.coinbase.com/products/USDT-USD/ticker"
     static let eurQuote = "https://api.exchange.coinbase.com/products/USDT-EUR/ticker"
     static let ledgerQuotes = "https://data-api.binance.vision/api/v3/ticker/price"
+    private static let monitoringPaths: Set<String> = {
+        let paths: [String:String] = (try? Catalog.call("endpoints",["1798761600000"])) ?? [:]
+        return Set(paths.values)
+    }()
     static func allows(_ path:String, authenticated:Bool, now:Date) -> Bool {
         if authenticated {
             return Gate.allows(.privateDepot,for:.operations,now:now) &&
@@ -192,7 +229,17 @@ enum Reader {
             return Gate.allows(.valuation,for:.operations,now:now)
         }
         if path.hasPrefix("https://api.kraken.com/") || path == pionexURL { return false }
-        return Gate.allows(.report,for:.research,now:now)
+        if now < Gate.cutoff { return Gate.allows(.report,for:.research,now:now) }
+        guard Gate.allows(.monitoring,for:.operations,now:now), !Gate.depotOnly(at:now) else { return false }
+        if monitoringPaths.contains(path) { return true }
+        // Only the two exact, closed hourly chart queries constructed below.
+        guard let q = URLComponents(string:path)?.queryItems, q.count == 5,
+              let a = q[3].value.flatMap({ Int64($0) }), let b = q[4].value.flatMap({ Int64($0) }),
+              a >= 1577836800000, b > a, Double(b) < now.timeIntervalSince1970*1000,
+              b-a == 168*3600000-1, a % 3600000 == 0 else { return false }
+        return ["BTC","ETH"].contains { symbol in
+            path == "https://api.binance.com/api/v3/klines?interval=1h&limit=168&symbol=\(symbol)USDT&startTime=\(a)&endTime=\(b)"
+        }
     }
     static func read(_ path: String, password: String? = nil, verification: Bool = false) async throws -> Data {
         guard let url = URL(string: path), url.scheme == "https",
@@ -232,7 +279,7 @@ enum Reader {
     }
     static func candles(_ symbol: String, end: Date) async throws -> [Candle] {
         let start = end.addingTimeInterval(-168 * 3600)
-        guard !Gate.depotOnly(at:Date()), Gate.permits(end), ["BTC","ETH"].contains(symbol) else { throw Failure.invalid }
+        guard !Gate.depotOnly(at:Date()), Gate.monitoring(end), ["BTC","ETH"].contains(symbol) else { throw Failure.invalid }
         let data = try await read("https://api.binance.com/api/v3/klines?interval=1h&limit=168&symbol=\(symbol)USDT&startTime=\(Int(start.timeIntervalSince1970)*1000)&endTime=\(Int(end.timeIntervalSince1970)*1000-1)")
         return try Candle.decode(data, from: start, to: end)
     }
@@ -364,7 +411,7 @@ struct ClosedPeriod {
         guard let initial = account.initial, let started = account.started,
               let through = account.through, let records = account.trades,
               account.closed == nil || account.closed == records.count,
-              through >= started, through <= account.at, account.at < 1798761600000 else { return nil }
+              through >= started, through <= account.at, Gate.monitoring(account.date) else { return nil }
         let until = Date(timeIntervalSince1970: through/1000)
         let requested = period.start(for: until)
         let since = Date(timeIntervalSince1970: started/1000)
@@ -399,7 +446,7 @@ struct WatchNotice {
     init?(previous: Report?, current: Report, now: Date) {
         guard let previous, let count = current.alarmCount, count > 0,
               previous.alarmCount != nil, current.at > previous.at,
-              now < Gate.cutoff, Gate.permits(current.date, now: now),
+              Gate.monitoring(current.date, now: now),
               !current.olderThanDay(at: now),
               !Set(current.alarms).subtracting(previous.alarms).isEmpty else { return nil }
     }
@@ -611,9 +658,9 @@ struct PaperSnapshot: Identifiable {
         guard !Gate.depotOnly(at:now) else { return [] }
         let start = ReportingPeriod.day.start(for:now)
         var list = [Self]()
-        for (key,report) in reports where key != "research" && Gate.permits(report.date,now:now) {
+        for (key,report) in reports where key != "research" && Gate.monitoring(report.date,now:now) {
             for a in report.rows where ["Paper","V12","Server","Forward"].contains(a.group)
-                && Gate.permits(a.date,now:report.date) {
+                && Gate.monitoring(a.date,now:report.date) {
                 let ledger = ClosedPeriod(a,period:.all)
                 let day = ClosedPeriod(a,period:.day)
                 let current = day.flatMap { $0.end >= start ? $0 : nil }
@@ -729,8 +776,8 @@ struct MarketReview {
         guard !Gate.depotOnly(at:now) else { return nil }
         var issues = [String]()
         if let report, let p = report.pulse, !failed,
-           Gate.permits(report.date,now:now),
-           Gate.permits(Date(timeIntervalSince1970:p.day/1000),now:report.date),
+           Gate.monitoring(report.date,now:now),
+           Gate.monitoring(Date(timeIntervalSince1970:p.day/1000),now:report.date),
            !p.stale(fetched:report.date,now:now), p.checks.count == 4,
            ["bull","bear","neutral","sideways","range"].contains(p.phase) {
             phase = p.title
@@ -765,7 +812,7 @@ struct PaperOverlap {
         let wld = rows.filter { $0.source == "wld-breakout-forward" }
         guard let first = wld.first, Set(wld.map(\.id)).count == wld.count,
               wld.allSatisfy({ $0.account.at == first.account.at }),
-              Gate.permits(first.account.date,now:now),
+              Gate.monitoring(first.account.date,now:now),
               now.timeIntervalSince(first.account.date) < 1800 else { return nil }
         var groups = [String:[(String,Double)]]()
         var gaps = 0
@@ -774,7 +821,7 @@ struct PaperOverlap {
             if a.open == 0 && a.position == nil { continue }
             guard a.open == 1, let p = a.position, !p.catchup,
                   ["SHORT","LONG"].contains(p.side), p.quantity > 0, p.entry > 0,
-                  Gate.permits(Date(timeIntervalSince1970:p.at/1000),now:a.date),
+                  Gate.monitoring(Date(timeIntervalSince1970:p.at/1000),now:a.date),
                   let start = a.started, p.at >= start else { gaps += 1; continue }
             groups[p.side,default:[]].append((a.name,p.at))
         }
@@ -830,7 +877,7 @@ extension Comparison {
     static func available(_ reports: [String:Report], missing: [String], now: Date) -> [Comparison] {
         let key = "v12-winners140"
         guard !Gate.depotOnly(at: now), !missing.contains(key), let report = reports[key],
-              Gate.permits(report.date, now: now) else { return [] }
+              Gate.monitoring(report.date, now: now) else { return [] }
         return matched(report, now: now)
     }
 
