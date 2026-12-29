@@ -1,4 +1,5 @@
 import {dispatchLiquidationPush,pushFailure} from './pionex-liquidation-push.js';
+import {dispatchNativePush} from './native-push.js';
 import {assessPionexLiquidation} from './pionex-liquidation-risk.js';
 import {syncMultiConfirmations,compareMultiReferences} from './pionex-multi-confirmation.js';
 import {dispatchAssetWatchMirror} from './asset-watch-runtime-dispatch.js';
@@ -738,7 +739,15 @@ async function updatePrivateState(env,mutate){
 
 export async function runPionexAccountReadOnce({
   env=process.env,fetchImpl=fetch,now=Date.now,updateState=updatePrivateState,
-  notify=report=>dispatchLiquidationPush(db(env),report)
+  notify=async report=>{
+    // Native pilot stays isolated from the existing security alert route.
+    const [legacy,native]=await Promise.allSettled([
+      dispatchLiquidationPush(db(env),report),dispatchNativePush(db(env),report,{env})
+    ]);
+    if(native.status==='rejected')console.warn('native_push_dispatch_failed');
+    if(legacy.status==='rejected')throw legacy.reason;
+    return legacy.value;
+  }
 }={}){
   if(running)return {ok:false,reason:'already_running'};
   running=true;
