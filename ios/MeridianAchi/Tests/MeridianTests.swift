@@ -4,6 +4,37 @@ import XCTest
 @testable import MeridianAchi
 
 final class MeridianTests: XCTestCase {
+    func testLiteCoverageIsIndependentOfWalletFreshness() throws {
+        let js = try XCTUnwrap(JSContext())
+        let source = try XCTUnwrap(Bundle.main.url(forResource:"Catalog",withExtension:"js"))
+        js.evaluateScript(try String(contentsOf:source,encoding:.utf8))
+        js.evaluateScript("Date.now = () => 1798761602000")
+        let raw = """
+        {"private":true,"data":{
+          "pionexAccount":{"walletStatus":"OK","walletObservedAt":1798761600000,"wallet":{"totalInUsdt":1},
+            "liteSources":{"contracts":0,"list":"NULL_RESULTS","accountDetail":"NULL_POSITIONS","id":"OMIT_ME"}},
+          "pionexAccountSync":{"status":"OK","lastAttemptAt":1798761600000,"lastSuccessAt":1798761600000},
+          "pionexLiquidationMonitor":{"checkedAt":1798761600000,"attemptAt":1798761600000,"thresholdPct":10,
+            "coverageComplete":false,"status":"PARTIAL","alerts":[],"checkedCount":11,"unknownCount":1,
+            "unknownReasons":{"LITE_SYMBOL":1},"liteCoverage":{"total":1,"checked":0}}}}
+        """
+        let fn = try XCTUnwrap(js.objectForKeyedSubscript("depotProjection"))
+        let body = try XCTUnwrap(fn.call(withArguments:[raw,"","","","","1798761600000",""])?.toString())
+        XCTAssertFalse(body.contains("OMIT_ME"))
+        let depot = try JSONDecoder().decode(Depot.self,from:Data(body.utf8))
+        let start = Date(timeIntervalSince1970:1798761600)
+        let risk = try XCTUnwrap(depot.currentRisk(start.addingTimeInterval(2)))
+        XCTAssertEqual(depot.healthCode,"FRESH")
+        XCTAssertFalse(risk.full)
+        XCTAssertEqual(risk.openCount,1)
+        let gap = try XCTUnwrap(risk.liteGap)
+        XCTAssertEqual(gap.checked,0)
+        XCTAssertEqual(gap.total,1)
+        XCTAssertTrue(gap.explanation(start.addingTimeInterval(899)).contains("Bot-Liste"))
+        XCTAssertFalse(gap.explanation(start.addingTimeInterval(900)).contains("Bot-Liste"))
+        XCTAssertNil(depot.currentRisk(start.addingTimeInterval(1800)))
+    }
+
     func testCutoff() {
         let edge = Date(timeIntervalSince1970:1798761600)
         XCTAssertFalse(Gate.permits(edge,now:edge))
