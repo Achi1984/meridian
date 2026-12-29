@@ -1933,7 +1933,7 @@ private struct PaperDesk: View {
                     OverlapPanel(report:PaperOverlap.assess(rows,failed:failures.contains("wld-breakout-forward"),now:now))
                 }
                 if tab == 4 {
-                    BudgetPanel(rows:rows)
+                    BudgetPanel(rows:rows,automatic:PaperOverlap.assess(rows,failed:failures.contains("wld-breakout-forward"),now:now)?.groupByID ?? [:])
                 } else if tab == 5 {
                     if let review = MarketReview(report:s.reports["barometer"],failed:s.missing.contains("barometer"),
                                                  rows:rows,now:now) {
@@ -2016,6 +2016,9 @@ private struct PaperDesk: View {
 
 struct BudgetPanel: View {
     let rows: [PaperSnapshot]
+    let automatic: [String:String]
+    @State private var groups: [String:String] = [:]
+    @State private var cap = 50
     @State private var capital = "10000"
     @State private var limit = ""
     @State private var shock = 5
@@ -2044,7 +2047,7 @@ struct BudgetPanel: View {
                     ForEach(eligible) { row in
                         VStack(alignment:.leading) {
                             Toggle(row.account.name,isOn:Binding(get:{ entries[row.id] != nil },
-                                set:{ entries[row.id] = $0 ? "" : nil }))
+                                set:{ entries[row.id] = $0 ? "" : nil; groups[row.id] = nil }))
                             Text(row.source).font(.caption).foregroundStyle(.secondary)
                             if entries[row.id] != nil {
                                 amountField("Nominal für " + row.account.name,value:Binding(
@@ -2058,10 +2061,10 @@ struct BudgetPanel: View {
                     Label("Berichte fehlen · \(missing.count) ausgewählte Konten",systemImage:"exclamationmark.triangle")
                         .foregroundStyle(.orange)
                     Button("Nur fehlende Konten entfernen") {
-                        for id in missing { entries.removeValue(forKey:id) }
+                        for id in missing { entries[id] = nil; groups[id] = nil }
                     }
                 }
-                Button("Auswahl löschen") { entries.removeAll() }
+                Button("Auswahl löschen") { entries.removeAll(); groups.removeAll() }
             } else {
                 Text("ECO140 · 21 getrennte V12-Konten. Spitze am 23.12.2026 um 00:30 Wien. 74 Abschlüsse aus 37 Kombinationen von Coin und Einstieg.").font(.footnote)
             }
@@ -2069,6 +2072,8 @@ struct BudgetPanel: View {
                                     entries:entries,available:Set(eligible.map(\.id))) {
                 BudgetResult(b:b)
                 if !b.contributions.isEmpty {
+                    SplitPanel(b:b,rows:eligible.filter { entries[$0.id] != nil },
+                               automatic:automatic,groups:$groups,cap:$cap)
                     StressShares(b:b,rows:eligible)
                 }
             } else {
@@ -2076,6 +2081,9 @@ struct BudgetPanel: View {
             }
             Text("Die Rechnung addiert Einstiegsnominale ohne Verrechnung und ohne Kosten. Sie ermittelt weder Margin noch Liquidationsgrenze oder maximalen Verlust.").font(.footnote).foregroundStyle(.secondary)
         }.accessibilityIdentifier("paper.budget")
+        .onChange(of:automatic) { _, latest in
+            for id in latest.keys { groups[id] = nil }
+        }
     }
     private func amountField(_ label:String,value:Binding<String>) -> some View {
         VStack(alignment:.leading) {
@@ -2083,6 +2091,87 @@ struct BudgetPanel: View {
             TextField("USDT",text:value).keyboardType(.decimalPad).textFieldStyle(.roundedBorder)
                 .accessibilityLabel(label)
         }
+    }
+}
+
+private struct SplitPanel: View {
+    let b: SharedBudget
+    let rows: [PaperSnapshot]
+    let automatic: [String:String]
+    @Binding var groups: [String:String]
+    @Binding var cap: Int
+    var body: some View {
+        DisclosureGroup("Gemeinsame Risiken begrenzen") {
+            VStack(alignment:.leading,spacing:12) {
+                Text("Gleicher Gruppenname bündelt Risiken. WLD übernimmt die Richtung aus dem aktuellen Bericht. Andere Gruppen selbst festlegen, etwa BTC LONG. Keine automatische Korrelationsmessung.")
+                    .font(.footnote)
+                ForEach(rows) { row in
+                    VStack(alignment:.leading,spacing:4) {
+                        Text(row.account.name).bold()
+                        Text(row.source).font(.caption)
+                        if let group = automatic[row.id] {
+                            Label(group + " · Bericht",systemImage:"link")
+                        } else {
+                            TextField("Risikogruppe",text:Binding(get:{ groups[row.id] ?? "" },set:{ groups[row.id] = $0 }))
+                                .textFieldStyle(.roundedBorder).autocorrectionDisabled()
+                                .accessibilityLabel("Gruppe für " + row.account.name)
+                        }
+                    }
+                }
+                Picker("Maximal je Gruppe",selection:$cap) {
+                    ForEach([25,33,50,75,100],id:\.self) { value in Text("\(value) %").tag(value) }
+                }
+                if b.limit == nil {
+                    Text("Für die Simulation oben ein Verlustbudget eintragen.").foregroundStyle(.orange)
+                } else if Set(rows.map(\.id)).count != rows.count {
+                    Text("Doppelte Kontokennung. Keine Berechnung.").foregroundStyle(.orange)
+                } else if let result = RiskSplit(budget:b,groups:groups.merging(automatic) { _,source in source },capPercent:cap) {
+                    SplitResult(result:result,rows:rows,b:b)
+                } else {
+                    Text("Bitte alle Risikogruppen angeben.").foregroundStyle(.orange)
+                }
+            }.padding(.top,8)
+        }.panel()
+    }
+}
+
+private struct SplitResult: View {
+    let result: RiskSplit
+    let rows: [PaperSnapshot]
+    let b: SharedBudget
+    private func money(_ cents:Int64) -> String { number(Double(cents)/100,"USDT") }
+    private func group(_ name:String) -> some View {
+        let ids = result.members[name] ?? []
+        let sum = ids.reduce(Int64(0)) { $0 + result.original[$1,default:0] }
+        let after = ids.reduce(Int64(0)) { $0 + result.planned[$1,default:0] }
+        return VStack(alignment:.leading,spacing:6) {
+            Divider()
+            Text(name).bold()
+            if ids.count > 1 {
+                Label("\(ids.count) Konten in derselben Gruppe",systemImage:"link").font(.caption)
+            }
+            Text(money(sum) + " → " + money(after)).bold()
+            ForEach(ids,id:\.self) { id in
+                if let row = rows.first(where:{ $0.id == id }) {
+                    Text(row.account.name + " · " + row.source).font(.caption)
+                    Text(money(result.original[id,default:0]) + " → " + money(result.planned[id,default:0]))
+                        .font(.subheadline)
+                }
+            }
+        }
+    }
+    var body: some View {
+        VStack(alignment:.leading,spacing:10) {
+            Text("Simulation ohne Hebel").font(.headline)
+            LabeledContent("Maximal gesamt",value:money(result.capacity))
+            LabeledContent("Maximal je Gruppe",value:money(result.groupLimit))
+            LabeledContent("Simuliertes Nominal",value:money(result.used))
+            LabeledContent("Kapital in Reserve",value:money(Int64((b.capital*100).rounded()) - result.used))
+            Text("Stressverlust bei \(Int(b.shock)) %").bold()
+            Text(SharedBudget.Stress.money(b.selected.loss) + " → " + SharedBudget.Stress.money(result.loss))
+            ForEach(result.members.keys.sorted(),id:\.self) { name in group(name) }
+            Text("Verlustbudget geteilt durch Stresssatz, begrenzt auf das Kapital. Zuerst je Gruppe, dann insgesamt anteilig kürzen und auf Cent abrunden. Keine Aufstockung, keine Verrechnung von Long und Short. Ohne Gebühren.").font(.caption)
+        }.monospacedDigit()
     }
 }
 
