@@ -696,6 +696,7 @@ struct StudyMetrics15: View {
 
 private struct StudyDetail15: View {
     @EnvironmentObject var s: Session
+    @State private var paperID = ""
     let name: String
     var body: some View {
         ScrollView {
@@ -708,6 +709,36 @@ private struct StudyDetail15: View {
                     }
                     Text("Simulation · " + dateText(report.date) + " Wien").font(.caption)
                     Text("\(rows.count) von \(StudyPhase15.allCases.count) Phasen im Bericht").font(.subheadline.bold())
+                    let paper = PaperSnapshot.collect(s.reports,missing:s.missing,now:Date())
+                        .filter { $0.account.unit == "USDT" }.sorted { $0.id < $1.id }
+                    DisclosureGroup("Paperkonto danebenlegen") {
+                        VStack(alignment:.leading,spacing:8) {
+                            if paper.isEmpty {
+                                Text("Kein USDT-Paperbericht verfügbar.")
+                            } else {
+                                Picker("Paperkonto",selection:$paperID) {
+                                    Text("Bitte auswählen").tag("")
+                                    ForEach(paper) { item in
+                                        Text(item.account.name + " · " + item.source).tag(item.id)
+                                    }
+                                }.pickerStyle(.menu)
+                                if let item = paper.first(where:{ $0.id == paperID }) {
+                                    Text("Paper · " + item.account.name).bold()
+                                    Text(item.source + " · " + dateText(item.account.date) + " Wien")
+                                    LabeledContent("Gemeldetes Netto",value:number(item.account.net,"USDT",signed:true))
+                                    LabeledContent("Abschlüsse",value:item.account.closed.map { String($0) } ?? "–")
+                                    if !item.flags.isEmpty {
+                                        Text(item.flags.joined(separator:" · ")).foregroundStyle(.orange)
+                                    }
+                                    Text("Manuelle Auswahl. Strategieversion, Laufzeit, Kapital und Kosten sind nicht als identisch belegt. Ein Renditeabstand wäre irreführend.")
+                                        .foregroundStyle(.secondary)
+                                } else if !paperID.isEmpty {
+                                    Text("Ausgewählter Bericht nicht mehr verfügbar.").foregroundStyle(.orange)
+                                    Button("Auswahl zurücksetzen") { paperID = "" }
+                                }
+                            }
+                        }.font(.footnote).padding(.top,8)
+                    }.panel()
                     Text("Netto enthält auch offene Bewertungen. „Ohne besten Trade“ umfasst nur Abschlüsse. Die Differenz ist daher kein Maß für den besten Trade.")
                         .font(.footnote).foregroundStyle(.secondary)
                     if s.missing.contains("research") || report.olderThanDay(at: Date()) {
@@ -956,42 +987,43 @@ struct PulsePanel: View {
     var body: some View {
         if let report = s.reports["barometer"], let pulse = report.pulse {
             TimelineView(.periodic(from: .now, by: 60)) { context in
-                let stale = pulse.stale(fetched: report.date, now: context.date)
+                let current = pulse.usable(fetched:report.date,now:context.date,failed:s.missing.contains("barometer"))
                 VStack(alignment: .leading, spacing: 12) {
                     HStack {
                         Text("Marktbarometer").font(.headline)
                         Spacer()
                         Text("0–100").font(.caption).foregroundStyle(.secondary)
                     }
-                    if stale || s.missing.contains("barometer") {
-                        Label(stale ? "Veralteter Stand" : "Letzter Abruf fehlgeschlagen", systemImage: "clock.badge.exclamationmark")
+                    if !current {
+                        Label(s.missing.contains("barometer") ? "Abruf fehlgeschlagen · keine aktuelle Phase" : "Keine aktuelle Marktphase", systemImage: "clock.badge.exclamationmark")
                             .font(.subheadline).foregroundStyle(.orange)
-                    }
-                    HStack(spacing: 18) {
-                        Gauge(value: pulse.score, in: 0...100) {
-                            Text("Markt")
-                        } currentValueLabel: {
-                            Text(number(pulse.score)).font(.caption.bold()).minimumScaleFactor(0.65)
+                    } else {
+                        HStack(spacing: 18) {
+                            Gauge(value: pulse.score, in: 0...100) {
+                                Text("Markt")
+                            } currentValueLabel: {
+                                Text(number(pulse.score)).font(.caption.bold()).minimumScaleFactor(0.65)
+                            }
+                            .gaugeStyle(.accessoryCircularCapacity)
+                            .tint(Gradient(colors: [coral, .orange, mint]))
+                            .scaleEffect(1.3).frame(width: 82, height: 82)
+                            .accessibilityLabel("Marktbarometer")
+                            .accessibilityValue(number(pulse.score) + " von 100")
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text(pulse.title).font(.title3.bold())
+                                Text(pulse.recovery).font(.subheadline)
+                                Text("\(pulse.count) Altcoins · BTC").font(.caption).foregroundStyle(.secondary)
+                            }
                         }
-                        .gaugeStyle(.accessoryCircularCapacity)
-                        .tint(Gradient(colors: [coral, .orange, mint]))
-                        .scaleEffect(1.3).frame(width: 82, height: 82)
-                        .accessibilityLabel("Marktbarometer")
-                        .accessibilityValue(number(pulse.score) + " von 100")
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text(pulse.title).font(.title3.bold())
-                            Text("Frühe Erholung · \(pulse.passed)/4").font(.subheadline)
-                            Text("\(pulse.count) Altcoins · BTC").font(.caption).foregroundStyle(.secondary)
+                        if expanded {
+                            PulseDetails(pulse: pulse, fetched: report.date)
+                        } else {
+                            DisclosureGroup("Erholungskriterien") {
+                                PulseDetails(pulse: pulse, fetched: report.date)
+                            }
                         }
                     }
                     Text("Tagesdaten bis \(pulse.asof) UTC").font(.caption).foregroundStyle(.secondary)
-                    if expanded {
-                        PulseDetails(pulse: pulse, fetched: report.date)
-                    } else {
-                        DisclosureGroup("Erholungskriterien") {
-                            PulseDetails(pulse: pulse, fetched: report.date)
-                        }
-                    }
                 }.panel()
             }
         } else if !s.busy {
@@ -2049,11 +2081,22 @@ struct BudgetResult: View {
             LabeledContent("Anteil am Kapital",value:number(b.exposure,"%"))
             LabeledContent("Fehlbetrag ohne Hebel",value:number(b.uncovered,"USDT"))
             Divider()
-            LabeledContent("Stressverlust",value:number(b.required,"USDT")).bold()
-            if let left = b.remaining {
-                LabeledContent(left < 0 ? "Budget überschritten um" : "Restbudget",value:number(abs(left),"USDT"))
+            LabeledContent("Stressverlust",value:SharedBudget.Stress.money(b.selected.loss)).bold()
+            if let left = b.selected.balance {
+                LabeledContent(left < 0 ? "Budget überschritten um" : "Restbudget",value:SharedBudget.Stress.money(left))
                     .foregroundStyle(left < 0 ? coral : Color.primary)
             } else { Text("Kein Verlustbudget festgelegt").foregroundStyle(.secondary) }
+            DisclosureGroup("Vier Stressstufen vergleichen") {
+                ForEach(b.ladder) { item in
+                    VStack(alignment:.leading,spacing:4) {
+                        LabeledContent("Verlust bei \(item.id) %",value:SharedBudget.Stress.money(item.loss))
+                        if let rest = item.balance {
+                            Text((rest < 0 ? "Über Budget · " : "Verbleibend · ") + SharedBudget.Stress.money(rest))
+                                .foregroundStyle(rest < 0 ? coral : Color.secondary)
+                        }
+                    }.font(.subheadline).padding(.vertical,4).accessibilityElement(children:.combine)
+                }
+            }
         }.monospacedDigit().panel().accessibilityIdentifier("paper.budget.result")
     }
 }
