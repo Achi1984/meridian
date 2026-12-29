@@ -856,6 +856,30 @@ extension PaperSnapshotTests {
 }
 
 extension PaperSnapshotTests {
+    func testStressLadderUsesExactFractions() throws {
+        for (raw,expected) in [("99.99",Int64(5)),("100",0),("100.01",-5)] {
+            let b = try XCTUnwrap(SharedBudget(capital:"1000",limit:"5",shock:5,scenario:.manual,
+                                               entries:["A":raw],available:["A"]))
+            XCTAssertEqual(b.selected.balance,expected)
+            XCTAssertEqual(b.ladder.map { $0.id },[1,3,5,10])
+            XCTAssertEqual(b.ladder[2].loss,b.selected.loss)
+            XCTAssertEqual(b.ladder.last?.loss,b.selected.loss*2)
+        }
+        XCTAssertEqual(SharedBudget.Stress.money(-5),"0,0005 USDT")
+        XCTAssertEqual(SharedBudget.Stress.money(50005),"5,0005 USDT")
+        XCTAssertEqual(SharedBudget.Stress.money(50000),"5,00 USDT")
+    }
+    func testPulseRejectsIncompleteEvidence() {
+        func valid(_ phase:String, _ values:[Double]) -> Bool {
+            MarketPulse(day:now.timeIntervalSince1970*1000,score:40,asof:"test",phase:phase,
+                        count:30,checks:[false,false,false,false],values:values,dominance:nil,fear:nil)
+                .usable(fetched:now,now:now,failed:false)
+        }
+        XCTAssertTrue(valid("range",[1,2,3,4]))
+        XCTAssertFalse(valid("bull",[]))
+        XCTAssertFalse(valid("bear",[1,2,3,.nan]))
+        XCTAssertFalse(valid("unknown",[1,2,3,4]))
+    }
     func testSharedBudgetReference() throws {
         let b = try XCTUnwrap(SharedBudget(capital:"10000",limit:"1000",shock:5,scenario:.peak,entries:[:],available:[]))
         XCTAssertEqual(b.required,1138.8715,accuracy:0.00001)
@@ -889,7 +913,7 @@ extension PaperSnapshotTests {
     }
     func testPhaseSafety() throws {
         let pulse = MarketPulse(day:now.timeIntervalSince1970*1000,score:20,asof:"test",phase:"bear",
-                                count:4,checks:[true,true,false,false],values:[],dominance:nil,fear:nil)
+                                count:25,checks:[true,true,false,false],values:[-2,1,3,40],dominance:nil,fear:nil)
         let report = Report(pulse:pulse,at:pulse.day,rows:[],messages:nil,alarmCount:nil)
         let accounts = try rows()
         func review(_ date:Date,_ failed:Bool = false) -> MarketReview? {
