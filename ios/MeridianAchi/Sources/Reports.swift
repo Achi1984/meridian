@@ -1132,10 +1132,11 @@ struct SpotLink: Identifiable {
 
 extension SpotLink {
     enum Direction { case together, opposite }
+    static let threshold = 0.75
     var direction: Direction? {
         guard let day, let threeDays else { return nil }
-        if day >= 0.75 && threeDays >= 0.75 { return .together }
-        if day <= -0.75 && threeDays <= -0.75 { return .opposite }
+        if day >= Self.threshold && threeDays >= Self.threshold { return .together }
+        if day <= -Self.threshold && threeDays <= -Self.threshold { return .opposite }
         return nil
     }
     func sharedRisks(groups:[String:String], amounts:[String:Int64]) -> [String] {
@@ -1148,6 +1149,45 @@ extension SpotLink {
             let other = direction == .together ? side : (side == "LONG" ? "SHORT" : "LONG")
             let a = left + " " + side, b = right + " " + other
             return labels.contains(a) && labels.contains(b) ? a + " + " + b : nil
+        }
+    }
+}
+
+extension SpotLink {
+    struct Follow: Identifiable {
+        let id: Date
+        let signal: SpotLink
+        let next: Double?
+        enum Outcome { case unknown, neutral, held, faded, reversed }
+        var outcome: Outcome {
+            guard signal.day != nil, signal.threeDays != nil else { return .unknown }
+            guard let direction = signal.direction else { return .neutral }
+            guard let next else { return .unknown }
+            let aligned = direction == .together ? next : -next
+            if aligned >= SpotLink.threshold { return .held }
+            return aligned <= -SpotLink.threshold ? .reversed : .faded
+        }
+    }
+
+    // Only the closing price at the boundary is shared. No return crosses it.
+    func followUps(_ market:[String:[Candle]], missing:[String], now:Date) -> [Follow] {
+        let end = Self.end(now)
+        guard Gate.monitoring(end,now:now), !missing.contains(left), !missing.contains(right),
+              let a = market[left], let b = market[right] else { return [] }
+        return [24,48,72].map { hours in
+            let at = end.addingTimeInterval(-3600 * Double(hours))
+            let after = at.addingTimeInterval(86400)
+            func value(_ count:Int, _ until:Date) -> Double? {
+                let start = until.addingTimeInterval(-3600 * Double(count + 1))
+                func window(_ bars:[Candle]) -> [Candle] {
+                    bars.filter { $0.id >= start && $0.id < until }
+                }
+                let x = window(a), y = window(b)
+                guard x.count == count + 1, y.count == x.count else { return nil }
+                return Self.measure(x,y,hours:count,now:until)
+            }
+            let signal = Self(left:left,right:right,day:value(24,at),threeDays:value(72,at))
+            return Follow(id:at,signal:signal,next:value(24,after))
         }
     }
 }
