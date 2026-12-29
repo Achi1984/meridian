@@ -1256,3 +1256,93 @@ struct PhaseExposure {
         }
     }
 }
+
+struct StrategyBoard {
+    enum Metric: String, CaseIterable {
+        case net = "Nettorendite", drawdown = "Max. Drawdown", fees = "Gebühren",
+             stress = "Doppelte Gebühren", trimmed = "Ohne Top-Gewinn"
+        var ascending: Bool { self == .drawdown || self == .fees }
+    }
+    struct Entry: Identifiable {
+        let id, name, source: String
+        let count: Int
+        let net, drawdown, trimmed: Double
+        let fees, stress: Double?
+        let uncertain: Bool
+        let curve: [Double]
+        func value(_ metric: Metric) -> Double? {
+            switch metric {
+            case .net: return net
+            case .drawdown: return drawdown
+            case .fees: return fees
+            case .stress: return stress
+            case .trimmed: return count > 1 ? trimmed : nil
+            }
+        }
+        init?(_ row: PaperSnapshot, start: Date, end: Date) {
+            guard let ledger = row.journal, ledger.start <= start, ledger.end >= end,
+                  let initial = row.account.initial, initial.isFinite, initial > 0 else { return nil }
+            let lower = start.timeIntervalSince1970*1000, upper = end.timeIntervalSince1970*1000
+            let base = ledger.trades.prefix { $0.at < lower }.reduce(initial) { $0 + $1.net }
+            let trades = ledger.trades.filter { $0.at >= lower && $0.at < upper }
+            guard base.isFinite, base > 0, !trades.isEmpty else { return nil }
+            var peak = base, dd = 0.0, sum = 0.0
+            var path = [0.0]
+            for (i,t) in trades.enumerated() {
+                sum += t.net
+                if i+1 < trades.count && trades[i+1].at == t.at { continue }
+                let equity = base + sum
+                guard equity.isFinite else { return nil }
+                peak = max(peak,equity)
+                dd = max(dd, (peak-equity)/peak*100)
+                path.append(sum/base*100)
+            }
+            guard dd.isFinite, path.allSatisfy({ $0.isFinite }) else { return nil }
+            let reduced = (sum-max(0,trades.map(\.net).max() ?? 0))/base*100
+            guard reduced.isFinite else { return nil }
+            id = row.id
+            name = row.account.name
+            source = row.source + " · " + row.account.unit
+            count = trades.count
+            net = sum/base*100
+            drawdown = dd
+            trimmed = reduced
+            let charge = trades.compactMap(\.fee).reduce(0,+)/base*100
+            if trades.allSatisfy({ ($0.fee ?? -1) >= 0 }), charge.isFinite, (net-charge).isFinite {
+                fees = charge
+                stress = net-charge
+            } else { fees = nil; stress = nil }
+            uncertain = trades.contains { $0.funding == nil || $0.uncertain == true || $0.slip == nil }
+            curve = path
+        }
+    }
+    let entries: [Entry]
+    let excluded: [String]
+    let start, end: Date
+    init(rows:[PaperSnapshot], missing:[String], now:Date, days:Int, metric:Metric) {
+        let until = Gate.utc.startOfDay(for:now)
+        let from = until.addingTimeInterval(-86400*Double(days))
+        start = from
+        end = until
+        let counts = Dictionary(grouping:rows,by:\.id)
+        var valid = [Entry](), gaps = [String]()
+        for row in rows {
+            let reason: String
+            if missing.contains(row.source) { reason = "Abruf fehlgeschlagen" }
+            else if counts[row.id]?.count != 1 { reason = "Doppelte Kennung" }
+            else if let item = Entry(row,start:from,end:until) {
+                if item.value(metric) != nil { valid.append(item); continue }
+                reason = metric == .trimmed ? "Nur ein Abschluss" : "Gebühren fehlen"
+            } else if let j = row.journal, j.start > from || j.end < until {
+                reason = "Zeitraum unvollständig"
+            } else { reason = "Kein auswertbarer Abschluss oder Startwert" }
+            gaps.append(row.account.name + " · " + row.source + " · " + reason)
+        }
+        excluded = gaps
+        entries = valid.sorted {
+            let a = $0.value(metric) ?? 0, b = $1.value(metric) ?? 0
+            if a == b { return $0.id < $1.id }
+            return metric.ascending ? a < b : a > b
+        }
+    }
+}

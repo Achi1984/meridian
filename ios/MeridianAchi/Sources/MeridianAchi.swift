@@ -27,8 +27,16 @@ private func tone(_ x: Double?) -> Color {
     return x > 0 ? mint : coral
 }
 extension View {
+    func accentPanel() -> some View {
+        let shape = RoundedRectangle(cornerRadius:24,style:.continuous)
+        return padding(18)
+            .background(LinearGradient(colors:[mint.opacity(0.16),Color.blue.opacity(0.06),Color.clear],startPoint:.topLeading,endPoint:.bottomTrailing),in:shape)
+            .background(adaptive(UIColor(red:0.065,green:0.115,blue:0.17,alpha:1),.white),in:shape)
+            .overlay(shape.strokeBorder(mint.opacity(0.2),lineWidth:1).allowsHitTesting(false))
+    }
     func panel() -> some View {
         padding(16).background(adaptive(UIColor(red:0.075,green:0.125,blue:0.19,alpha:1),.white),in: RoundedRectangle(cornerRadius: 20))
+            .overlay(RoundedRectangle(cornerRadius:20).strokeBorder(Color.primary.opacity(0.07),lineWidth:1).allowsHitTesting(false))
     }
 }
 @main struct MeridianAchi: App {
@@ -647,6 +655,7 @@ private struct PaperLaunch15: View {
                             Text("Fehlende oder veraltete Quellen: \(info.missing)").font(.footnote).foregroundStyle(.orange)
                         }
                         Divider()
+                        NavigationLink { PaperDesk(tab:7) } label: { RankLaunch() }
                         NavigationLink { PaperDesk(tab: 4) } label: {
                             VStack(alignment: .leading, spacing: 4) {
                                 Label("Risikobudget", systemImage: "shield.lefthalf.filled").fontWeight(.bold)
@@ -1212,7 +1221,15 @@ struct WealthView: View {
                                     WealthChart(history:depot.history, now:now, rate:rate, euro:euro, portfolio:true)
                                 }
                             }
-                        }.frame(maxWidth:.infinity,alignment:.leading).panel()
+                            if !s.hidden {
+                                HStack(spacing:5) {
+                                    ForEach(depot.accounts) { row in
+                                        Capsule().fill(row.value(now) == nil ? Color.orange : mint).frame(height:4)
+                                    }
+                                }.accessibilityHidden(true)
+                                Text("Bewertet · " + String(depot.accounts.count - missing.count) + " von " + String(depot.accounts.count) + " Konten").font(.caption.bold()).foregroundStyle(.secondary)
+                            }
+                        }.frame(maxWidth:.infinity,alignment:.leading).accentPanel()
                     }
                     DepotClock12()
                     if rate == nil { Text("EUR-Kurs fehlt · Verfügbare Kontowerte in USD").font(.footnote) }
@@ -1983,6 +2000,117 @@ private struct PaperDeskLink: View {
     }
 }
 
+private struct RankLaunch: View {
+    var body: some View {
+        Label {
+            VStack(alignment:.leading,spacing:4) {
+                Text("Strategie-Rangliste").font(.headline)
+                Text("Rendite, Risiko und Kosten").font(.caption).foregroundStyle(.secondary)
+            }
+        } icon: {
+            Image(systemName:"chart.bar.xaxis").foregroundStyle(mint)
+                .padding(9).background(mint.opacity(0.13),in:Circle())
+        }.frame(maxWidth:.infinity,alignment:.leading)
+            .padding(12).background(mint.opacity(0.07),in:RoundedRectangle(cornerRadius:16))
+    }
+}
+
+private struct StrategyRanks: View {
+    let rows: [PaperSnapshot]
+    let missing: [String]
+    let now: Date
+    @State private var days = 28
+    @State private var metric = StrategyBoard.Metric.net
+    var body: some View {
+        let board = StrategyBoard(rows:rows,missing:missing,now:now,days:days,metric:metric)
+        VStack(alignment:.leading,spacing:12) {
+            Label("Paperstrategien",systemImage:"chart.bar.xaxis")
+                .font(.caption.bold()).foregroundStyle(mint)
+            Text("\(board.entries.count) von \(rows.count) im Vergleich").font(.title2.bold())
+            Picker("Abgeschlossene Tage",selection:$days) {
+                ForEach([7,28,84],id:\.self) { Text("\($0) T").tag($0) }
+            }.pickerStyle(.segmented)
+            Text(board.start.formatted(.iso8601.year().month().day()) + " – " +
+                 board.end.addingTimeInterval(-1).formatted(.iso8601.year().month().day()) + " UTC")
+                .font(.caption).foregroundStyle(.secondary)
+            Picker("Sortieren nach",selection:$metric) {
+                ForEach(StrategyBoard.Metric.allCases,id:\.self) { Text($0.rawValue).tag($0) }
+            }.pickerStyle(.menu).labelsHidden()
+            Text(metric.ascending ? "Kleinster Wert zuerst" : "Größter Wert zuerst").font(.caption)
+            if !missing.isEmpty { Text("Abruf fehlgeschlagen · " + missing.joined(separator:", ")).foregroundStyle(.orange) }
+        }.frame(maxWidth:.infinity,alignment:.leading).accentPanel()
+        if board.entries.isEmpty {
+            Label("Keine vergleichbaren Journale. Prüfe den Zeitraum oder die gewählte Kennzahl.",systemImage:"calendar.badge.exclamationmark").panel()
+        }
+        ForEach(Array(board.entries.enumerated()),id:\.element.id) { index,item in
+            RankCard(item:item,place:index+1,metric:metric)
+        }
+        if !board.excluded.isEmpty {
+            DisclosureGroup("Ohne Rang · \(board.excluded.count)") {
+                ForEach(board.excluded.indices,id:\.self) { i in
+                    Text(board.excluded[i]).font(.footnote).frame(maxWidth:.infinity,alignment:.leading).padding(.vertical,4)
+                }
+            }.panel()
+        }
+        DisclosureGroup("So wird verglichen") {
+            Text("Realisierte Abschlüsse in vollen UTC-Tagen. Netto und Gebühren beziehen sich auf das Kapital zu Beginn des Fensters. Der maximale Rückgang misst den Verlust vom bisherigen Hoch nach zeitgleichen Abschlüssen. Offene Positionen fehlen. Die Linie zeigt die Nettorendite je Abschlusszeitpunkt, ohne gleichmäßigen Zeitabstand.").padding(.vertical,6)
+            Text("Die Stresstests ziehen einmal zusätzlich die gemeldeten Gebühren ab oder lassen den größten positiven Abschluss weg. Konten können sich überschneiden und unterschiedlich viel Risiko tragen. Gleiche Werte werden nach Kennung sortiert.").padding(.bottom,6)
+        }.font(.footnote).panel()
+    }
+}
+
+struct RankCard: View {
+    let item: StrategyBoard.Entry
+    let place: Int
+    let metric: StrategyBoard.Metric
+    @Environment(\.dynamicTypeSize) private var size
+    var body: some View {
+        let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment:.leading)) : AnyLayout(HStackLayout())
+        VStack(alignment:.leading,spacing:12) {
+            HStack(alignment:.top) {
+                Text("#\(place)").font(.headline.monospacedDigit()).foregroundStyle(mint)
+                    .padding(7).background(mint.opacity(0.11),in:RoundedRectangle(cornerRadius:10))
+                VStack(alignment:.leading,spacing:4) {
+                    Text(item.name).font(.headline)
+                    Text(item.source + " · \(item.count) Abschlüsse").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            layout {
+                VStack(alignment:.leading,spacing:3) {
+                    Text(metric.rawValue).font(.caption).foregroundStyle(.secondary)
+                    Text(number(item.value(metric),"%",signed:!metric.ascending))
+                        .font(.system(.title2,design:.rounded,weight:.bold))
+                        .foregroundStyle(metric.ascending ? Color.primary : tone(item.value(metric)))
+                }.layoutPriority(1)
+                VStack(alignment:.leading,spacing:2) {
+                    Text("Nettoverlauf").font(.caption2).foregroundStyle(.secondary)
+                    Chart {
+                        RuleMark(y:.value("Null",0)).foregroundStyle(Color.secondary.opacity(0.4))
+                        ForEach(item.curve.indices,id:\.self) { i in
+                            LineMark(x:.value("Zeitpunkt",i),y:.value("Netto",item.curve[i]))
+                                .foregroundStyle(tone(item.net)).lineStyle(StrokeStyle(lineWidth:2,lineJoin:.round))
+                        }
+                    }.chartXAxis(.hidden).chartYAxis(.hidden).frame(height:42)
+                        .accessibilityLabel("Nettoverlauf in Prozent")
+                }
+            }
+            Divider()
+            LazyVGrid(columns:[GridItem(.adaptive(minimum:size.isAccessibilitySize ? 190 : 110),spacing:10)],alignment:.leading,spacing:12) {
+                ForEach(StrategyBoard.Metric.allCases.filter { $0 != metric },id:\.self) { key in
+                    VStack(alignment:.leading,spacing:3) {
+                        Text(key.rawValue).font(.caption).foregroundStyle(.secondary)
+                        Text(number(item.value(key),"%",signed:!key.ascending)).font(.subheadline.bold())
+                    }.accessibilityElement(children:.combine)
+                }
+            }
+            if item.uncertain || item.fees == nil {
+                Label("Vorläufig · Kostenangaben unvollständig",systemImage:"exclamationmark.triangle")
+                    .font(.caption).foregroundStyle(.orange)
+            }
+        }.monospacedDigit().frame(maxWidth:.infinity,alignment:.leading).panel()
+    }
+}
+
 private struct PaperDesk: View {
     @EnvironmentObject var s: Session
     @State var tab: Int
@@ -2012,6 +2140,7 @@ private struct PaperDesk: View {
             LazyVStack(alignment:.leading,spacing:14) {
                 Picker("Auswertung",selection:$tab) {
                     Text("Konten").tag(0)
+                    Text("Rangliste").tag(7)
                     Text("Heute").tag(1)
                     Text("Prüfen").tag(2)
                     Text("Tiefe").tag(3)
@@ -2022,7 +2151,9 @@ private struct PaperDesk: View {
                 if tab == 4 || tab == 2 {
                     OverlapPanel(report:PaperOverlap.assess(rows,failed:failures.contains("wld-breakout-forward"),now:now))
                 }
-                if tab == 4 {
+                if tab == 7 {
+                    StrategyRanks(rows:rows,missing:failures,now:now)
+                } else if tab == 4 {
                     BudgetPanel(rows:rows,automatic:PaperOverlap.assess(rows,failed:failures.contains("wld-breakout-forward"),now:now)?.groupByID ?? [:])
                 } else if tab == 5 {
                     if let review = MarketReview(report:s.reports["barometer"],failed:s.missing.contains("barometer"),
@@ -2039,6 +2170,7 @@ private struct PaperDesk: View {
                         if !failures.isEmpty { Text("Abruf prüfen · " + failures.joined(separator:", ")).foregroundStyle(.orange) }
                     }.panel()
                     if tab == 0 {
+                        Button { tab = 7 } label: { RankLaunch() }.buttonStyle(.plain)
                         Button("Gemeinsames Risikobudget") { tab = 4 }.buttonStyle(.bordered)
                         DisclosureGroup("Verlustgruppe · ECO153") {
                             Text("22.12.2026 · 13 überlappende Paperbuchungen. ENA −207,26 · ICP −177,06 · ETC −132,78 USDT. Zusammen −517,10 USDT netto inklusive 17,85 Gebühren und 0,37 Fundingaufwand. Keine Aussage zur Ursache.").font(.footnote)

@@ -963,6 +963,32 @@ extension PaperSnapshotTests {
 import SwiftUI
 import UIKit
 
+extension PaperSnapshotTests {
+    @MainActor func testRankCardRendering() throws {
+        let board = StrategyBoard(rows:[try ranked("BTC Trendfolge und Absicherung")],
+                                  missing:[],now:now,days:28,metric:.net)
+        let item = try XCTUnwrap(board.entries.first)
+        for width in [CGFloat(320),390,430] {
+            for size in [DynamicTypeSize.large,.accessibility2] {
+                for scheme in [ColorScheme.light,.dark] {
+                    let card = RankCard(item:item,place:1,metric:.stress)
+                        .environment(\.dynamicTypeSize,size)
+                        .environment(\.colorScheme,scheme)
+                        .environment(\.locale,Locale(identifier:"de_AT"))
+                        .frame(width:width-32)
+                    let image = try XCTUnwrap(ImageRenderer(content:card).uiImage)
+                    XCTAssertGreaterThan(image.size.height,120)
+                    XCTAssertLessThanOrEqual(image.size.width,width)
+                    let capture = XCTAttachment(image:image)
+                    capture.name = "Rang-\(Int(width))-\(size)-\(scheme)"
+                    capture.lifetime = .keepAlways
+                    add(capture)
+                }
+            }
+        }
+    }
+}
+
 final class IPhoneBudgetAcceptance: XCTestCase {
     @MainActor func testBudgetRendering() throws {
         for width in [CGFloat(320),375,430] {
@@ -1133,6 +1159,49 @@ extension PaperSnapshotTests {
         let gaps = PaperOverlap.assess(try wld(["LONG"],catchup:true),failed:false,now:now)
         XCTAssertEqual(PhaseExposure(gaps,phase:"bear")?.unresolved,1)
         XCTAssertNil(PhaseExposure(gaps,phase:"bear")?.conflict)
+    }
+    private func ranked(_ id:String, fees:Bool = true, same:Bool = false, change:Int = 50) throws -> PaperSnapshot {
+        let stamp = Int(now.timeIntervalSince1970*1000)
+        let end = Int(Gate.utc.startOfDay(for:now).timeIntervalSince1970*1000)
+        let start = end - 28*86400000
+        let fee = fees ? "2" : "null"
+        let json = """
+        {"at":\(stamp),"rows":[{"id":"\(id)","name":"\(id)","group":"Paper","unit":"USDT","at":\(stamp),"closed":5,"initial":900,"started":\(start-10000),"through":\(stamp),"trades":[
+        {"at":\(start-1),"net":100},{"at":\(start),"net":100,"fee":2},
+        {"at":\(start+(same ? 0 : 1)),"net":-220,"fee":2},
+        {"at":\(end-1),"net":\(change),"fee":\(fee)},{"at":\(end),"net":5000}]}]}
+        """
+        let r = try JSONDecoder().decode(Report.self,from:Data(json.utf8))
+        return try XCTUnwrap(PaperSnapshot.collect(["test":r],missing:[],now:now).first)
+    }
+    func testRankingBoundaries() throws {
+        let a = try ranked("a")
+        let board = StrategyBoard(rows:[a],missing:[],now:now,days:28,metric:.net)
+        let item = try XCTUnwrap(board.entries.first)
+        XCTAssertEqual(item.count,3)
+        XCTAssertEqual(item.net,-7,accuracy:1e-10)
+        XCTAssertEqual(item.drawdown,20,accuracy:1e-10)
+        XCTAssertEqual(try XCTUnwrap(item.fees),0.6,accuracy:1e-10)
+        XCTAssertEqual(try XCTUnwrap(item.stress),-7.6,accuracy:1e-10)
+        XCTAssertEqual(item.trimmed,-17,accuracy:1e-10)
+        XCTAssertTrue(item.uncertain)
+        let merged = StrategyBoard(rows:[try ranked("c",same:true)],missing:[],now:now,days:28,metric:.drawdown)
+        XCTAssertEqual(try XCTUnwrap(merged.entries.first).drawdown,12,accuracy:1e-10)
+    }
+    func testRankingCoverage() throws {
+        let a = try ranked("a")
+        let b = try ranked("b",fees:false,change:300)
+        let c = try ranked("c")
+        func list(_ m:StrategyBoard.Metric) -> [String] {
+            StrategyBoard(rows:[c,b,a],missing:[],now:now,days:28,metric:m).entries.map(\.name)
+        }
+        XCTAssertEqual(list(.net),["b","a","c"])
+        XCTAssertEqual(list(.stress),["a","c"])
+        XCTAssertEqual(list(.fees),["a","c"])
+        XCTAssertEqual(StrategyBoard(rows:[a,b],missing:[],now:now,days:84,metric:.net).excluded.count,2)
+        XCTAssertTrue(StrategyBoard(rows:[a,a],missing:[],now:now,days:28,metric:.net).entries.isEmpty)
+        XCTAssertTrue(StrategyBoard(rows:[a],missing:["test"],now:now,days:28,metric:.net).entries.isEmpty)
+        XCTAssertTrue(StrategyBoard(rows:[a],missing:[],now:now,days:7,metric:.trimmed).entries.isEmpty)
     }
     func testSpotReturnsAndFailures() throws {
         let a = hourly(1), b = hourly(2), c = hourly(-1)
