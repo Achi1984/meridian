@@ -565,14 +565,35 @@ export function normalizeWalletOverview(data={}){
   };
 }
 
+function safeReadFailure(reason){
+  const message=String(reason?.message||'');
+  return message.match(/^pionex_read_(?:api_[A-Z0-9_]{1,48}|http_\d{3}|invalid_json_\d{3})(?=:|$)/)?.[0]
+    || (reason?.name==='TimeoutError'?'TIMEOUT':'UNAVAILABLE');
+}
+
 export async function fetchPionexReadSnapshot({apiKey,apiSecret,fetchImpl=fetch,now=Date.now}={}){
   const positionsRequestedAt=now();
-  const [spot,fut,positions,walletResult]=await Promise.all([
+  const reads=await Promise.allSettled([
     pionexReadGet('/api/v1/account/balances',{}, {apiKey,apiSecret,fetchImpl,now}),
     pionexReadGet('/uapi/v1/account/balances',{}, {apiKey,apiSecret,fetchImpl,now}),
     pionexReadGet('/uapi/v1/account/positions',{}, {apiKey,apiSecret,fetchImpl,now}),
-    pionexReadGet('/api/v1/wallet/balancesFull',{}, {apiKey,apiSecret,fetchImpl,now}).then(value=>({ok:true,value}),error=>({ok:false,error:String(error?.message||error)}))
+    pionexReadGet('/api/v1/wallet/balancesFull',{}, {apiKey,apiSecret,fetchImpl,now})
   ]);
+  const [spot,fut,positions,full]=reads.map(r=>r.value);
+  const walletResult=reads[3].status==='fulfilled'?{ok:true,value:full}:{ok:false,error:safeReadFailure(reads[3].reason)};
+  const failed=reads.slice(0,3).find(r=>r.status==='rejected');
+  if(failed){
+    const failure=new Error(safeReadFailure(failed.reason));
+    failure.readStatus=Object.fromEntries(['spot','futures','positions','wallet'].map((name,i)=>
+      [name,reads[i].status==='fulfilled'?'OK':safeReadFailure(reads[i].reason)]));
+    // Keep an independently timed observation outside the risk and portfolio contracts.
+    const total=num(full?.data?.totalInUsdt), stamp=num(full?.timestamp), end=now();
+    if(total!==null && total>=0 && Number.isSafeInteger(stamp) && stamp>=positionsRequestedAt-12000 &&
+       stamp<=end && end-stamp<900000){
+      failure.walletObservation={totalInUsdt:total,observedAt:new Date(stamp).toISOString()};
+    }else if(walletResult.ok)failure.readStatus.wallet='UNVERIFIED';
+    throw failure;
+  }
   const futures=normalizeFuturesBalances(fut?.data||{});
   const rawPositions=positions?.data?.positions;
   const normalizedPositions=normalizeFuturesPositions(positions?.data||{});
@@ -661,8 +682,9 @@ export function mergeLiquidationCheck(previous, check, attemptAt) {
 
 export function mergePionexAccountState(current,{snapshot=null,liquidationMonitor=null,status,error=null,attemptAt,successAt=null,configured=false}={}){
   const base=current==null?{}:JSON.parse(JSON.stringify(current));
+  if(Date.parse(base.pionexAccountSync?.lastAttemptAt)>Date.parse(attemptAt)||
+     Date.parse(base.pionexLiquidationMonitor?.attemptAt)>Date.parse(attemptAt))return base;
   if(snapshot){
-    if(Date.parse(base.pionexLiquidationMonitor?.attemptAt)>Date.parse(attemptAt))return base;
     syncMultiConfirmations(base,snapshot,liquidationMonitor);
     base.pionexAccount=snapshot;
   }
@@ -742,7 +764,7 @@ export async function runPionexAccountReadOnce({
       const next=mergePionexAccountState(current,{
         snapshot,liquidationMonitor,status:'OK',attemptAt:at,successAt:at,configured:true
       });
-      if (next.pionexLiquidationMonitor.attemptAt===at){
+      if (next.pionexLiquidationMonitor?.attemptAt===at){
         committedMonitor=next.pionexLiquidationMonitor;
         if(liquidationMonitor.status!=='UNAVAILABLE'){
           const references=compareMultiReferences(snapshot,liquidationMonitor,referenceMarks);
@@ -816,13 +838,17 @@ export async function runPionexAccountReadOnce({
           const next=mergePionexAccountState(current,{
             status:'ERROR',error:msg,attemptAt:at,configured:creds.ok,liquidationMonitor:failure
           });
-          committed=next.pionexLiquidationMonitor.attemptAt===at;
+          committed=next.pionexLiquidationMonitor?.attemptAt===at;
+          if(committed && e?.readStatus){
+            next.pionexAccountSync.readStatus=e.readStatus;
+            if(e.walletObservation)next.pionexAccountSync.walletObservation=e.walletObservation;
+          }
           return next;
         });
         if(saved&&committed)await notify(failure);
       }
     }catch{}
-    return {ok:false,reason:msg};
+    return {ok:false,reason:msg,...(e?.readStatus?{readStatus:e.readStatus}:{})};
   }finally{running=false}
 }
 
