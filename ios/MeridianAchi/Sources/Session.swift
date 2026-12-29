@@ -133,10 +133,12 @@ enum RefreshPolicy {
     private var expires = Date.distantPast
     private var generation = UUID()
     private var expiry: Task<Void,Never>?
-    var accounts: [Account] {
+    var allAccounts: [Account] {
         reports.filter { $0.key != "research" }.values.flatMap { $0.rows }
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
+    var accounts: [Account] { allAccounts.filter { $0.group != "Archiv" } }
+    var archivedAccounts: [Account] { allAccounts.filter { $0.group == "Archiv" } }
     var short: Account? { reports["compound"]?.rows.first { $0.id == "Short" } }
     private(set) var depotOnly = Gate.depotOnly(at:Date())
     var valid: Bool { opened && Date() < expires && depotOnly == Gate.depotOnly(at:Date()) }

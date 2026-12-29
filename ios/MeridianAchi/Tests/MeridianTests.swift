@@ -4,6 +4,34 @@ import XCTest
 @testable import MeridianAchi
 
 final class MeridianTests: XCTestCase {
+    func testCompletePortfolioPersistsWithoutServerHistory() throws {
+        let t = 1798502400000.0
+        var series = VenueSeries()
+        func record(_ dt: Double, names: [String] = ["Pionex","Ledger","OKX"], expired: Bool = false) {
+            let at = t + dt
+            let rows = names.map { Depot.Venue(name:$0,at:at,until:expired ? at : at+120000,usd:50) }
+            let depot = Depot(accounts:rows,history:[],holdings:[],pricedAt:at,fx:nil,fxUntil:nil,risk:nil,pionexHistory:[])
+            series.record(depot,now:Date(timeIntervalSince1970:at/1000))
+        }
+        record(0); record(0); record(120000)
+        record(240000,names:["Pionex","Ledger"])
+        record(360000,names:["OKX","OKX","Ledger"])
+        record(480000,expired:true)
+        let now = Date(timeIntervalSince1970:t/1000+500)
+        let saved = try JSONDecoder().decode(VenueSeries.self,from:JSONEncoder().encode(series))
+        let rows = saved.portfolio([],now:now)
+        XCTAssertEqual(rows.map { $0.value },[150,150])
+        XCTAssertNil(rows.first?.flow)
+        let merged = saved.portfolio([DailyReturn(at:t,value:155,flow:3)],now:now)
+        XCTAssertEqual(merged.map { $0.value },[155,150])
+        XCTAssertEqual(merged.first?.flow,3)
+        XCTAssertTrue(saved.portfolio([],now:now.addingTimeInterval(31*86400)).isEmpty)
+    }
+    func testOwnerGuidanceForIncompleteAndExpiredRisk() {
+        XCTAssertTrue(RiskCenter.Status.incomplete.guidance(nil).contains("Pionex"))
+        XCTAssertTrue(RiskCenter.Status.expired.guidance(nil).contains("aktualisieren"))
+        XCTAssertTrue(RiskCenter.Status.alert.titleForOwner.contains("10 %"))
+    }
     func testLiteCoverageIsIndependentOfWalletFreshness() throws {
         let js = try XCTUnwrap(JSContext())
         let source = try XCTUnwrap(Bundle.main.url(forResource:"Catalog",withExtension:"js"))

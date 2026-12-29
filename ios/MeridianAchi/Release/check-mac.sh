@@ -9,7 +9,6 @@ python3 Release/preflight.py | tee "$out/preflight.txt"
 xcodebuild -version | tee "$out/xcode.txt"
 xcodebuild -list -project MeridianAchi.xcodeproj
 args=(-project MeridianAchi.xcodeproj -scheme MeridianAchi -configuration Debug -derivedDataPath "$out/DD" CODE_SIGNING_ALLOWED=NO)
-xcodebuild "${args[@]}" -destination 'generic/platform=iOS Simulator' build
 pair=$(xcrun simctl list devices available -j | python3 -c '
 import json,sys,re
 options=[]
@@ -26,12 +25,27 @@ read -r runtime model <<< "$pair"
 device=$(xcrun simctl create "Meridian-Offline-$$" "$model" "$runtime")
 [[ -n "$device" ]] || { echo "Kein iPhone-Simulator verfügbar"; exit 1; }
 cleanup() {
+  if [[ -n "${bootpid:-}" ]]; then kill "$bootpid" 2>/dev/null || true; fi
   xcrun simctl shutdown "$device" >/dev/null 2>&1 || true
   xcrun simctl delete "$device"
 }
 trap cleanup EXIT
 printf '%s\n' "$pair" > "$out/simulator.txt"
-xcrun simctl bootstatus "$device" -b
+echo "Simulator boot and debug build started at $SECONDS s"
+xcrun simctl bootstatus "$device" -b > "$out/boot.log" 2>&1 &
+bootpid=$!
+xcodebuild "${args[@]}" -destination 'generic/platform=iOS Simulator' build
+bootrc=0
+wait "$bootpid" || bootrc=$?
+bootpid=""
+tail -n 6 "$out/boot.log"
+# A migration warning by itself did not prevent launch in the previous runs.
+# Retry only simulator readiness, never an app failure or failed tests.
+if [[ $bootrc -ne 0 ]] || ! xcrun simctl getenv "$device" HOME >/dev/null; then
+  xcrun simctl shutdown "$device" || true
+  xcrun simctl bootstatus "$device" -b
+fi
+echo "Simulator ready at $SECONDS s"
 app="$out/DD/Build/Products/Debug-iphonesimulator/MeridianAchi.app"
 bundle=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
 xcrun simctl install "$device" "$app"
@@ -47,4 +61,7 @@ grep -q "IPhoneBudgetAcceptance.*testLockedSessionClearsPaperRows.*passed" "$out
 grep -q "IPhoneBudgetAcceptance.*testNativeMetricsRendering15.*passed" "$out/tests.log"
 xcodebuild -project MeridianAchi.xcodeproj -scheme MeridianAchi -configuration Release -derivedDataPath "$out/DD" -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
 bash Release/check-iphone.sh "$out/DD/Build/Products/Release-iphoneos/MeridianAchi.app" | tee "$out/package.txt"
+if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
+  echo "Simulator, XCTest and iPhone package passed in $SECONDS s" >> "$GITHUB_STEP_SUMMARY"
+fi
 echo "Simulator and unsigned package checked. Device and TestFlight remain open."
