@@ -160,7 +160,7 @@ enum RefreshPolicy {
             guard valid, id == generation else { return }
             let receivedAt = Date()
             marginWatch.ingest(next.margin,now:receivedAt)
-            guard riskCenter.ingest(next.risk,at:receivedAt,elapsedMS:elapsed()) else {
+            guard riskCenter.ingest(next.risk,at:receivedAt,elapsedMS:elapsed(),futures:next.currentFutures(receivedAt)) else {
                 depot = nil
                 depotFailed = true
                 return

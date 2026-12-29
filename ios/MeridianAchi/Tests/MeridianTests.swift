@@ -1133,3 +1133,74 @@ extension IPhoneBudgetAcceptance {
     }
 }
 #endif
+
+extension RiskCenterTests {
+    func testLocalRiskSurvivesReplayedClear() {
+        var c = RiskCenter()
+        let f = Depot.Futures(observed:sample().checked,reported:1,rows:sample().alerts)
+        c.ingest(sample(1,[]),at:now.addingTimeInterval(1),elapsedMS:5,futures:f)
+        XCTAssertEqual(c.status(now.addingTimeInterval(1)),.alert)
+        XCTAssertNotNil(c.notice(at:now.addingTimeInterval(1)))
+        XCTAssertTrue(c.incidents.isEmpty)
+        c.ingest(sample(1,[]),at:now.addingTimeInterval(900),elapsedMS:5)
+        XCTAssertEqual(c.status(now.addingTimeInterval(900)),.incomplete)
+        c.ingest(sample(901,[],full:false),at:now.addingTimeInterval(901),elapsedMS:5)
+        XCTAssertEqual(c.status(now.addingTimeInterval(901)),.incomplete)
+        c.ingest(sample(902,[]),at:now.addingTimeInterval(902),elapsedMS:5)
+        XCTAssertEqual(c.status(now.addingTimeInterval(902)),.clear)
+    }
+    func testLocalThresholdAndEscalation() {
+        var c = RiskCenter()
+        func snapshot(_ sec: Double, _ value: Double) -> Depot.Futures {
+            Depot.Futures(observed:sample(sec).checked,reported:1,rows:sample(sec,[value]).alerts)
+        }
+        for value in [11.0,10.0] {
+            c.ingest(sample(0,[]),at:now,elapsedMS:0,futures:snapshot(0,value))
+            XCTAssertEqual(c.status(now),.clear)
+        }
+        c.ingest(nil,at:now,elapsedMS:0,futures:snapshot(0,8))
+        let first = c.notice(at:now)
+        XCTAssertNotNil(first)
+        c.ingest(nil,at:now,elapsedMS:0,futures:snapshot(0,8))
+        XCTAssertEqual(first,c.notice(at:now))
+        let later = now.addingTimeInterval(1)
+        c.ingest(nil,at:later,elapsedMS:0,futures:snapshot(1,6))
+        XCTAssertNotEqual(first,c.notice(at:later))
+        c.ingest(sample(1,[6]),at:later,elapsedMS:0,futures:snapshot(1,6))
+        XCTAssertNil(c.localWarning)
+        XCTAssertEqual(c.unread,1)
+    }
+    func testHistoryGapBoundary() {
+        let series = HistorySegments([0.0,1800000,3600001,5500000,5501000].map { DailyReturn(at:$0,value:1) })
+        XCTAssertEqual(series.samples.map { $0.segment },[0,0,1,2,2])
+        XCTAssertEqual(series.samples.map { $0.isolated },[false,false,true,false,false])
+        XCTAssertTrue(series.hasBreak)
+        XCTAssertFalse(HistorySegments([]).hasBreak)
+    }
+}
+
+extension MeridianTests {
+    func testStudyFilter19SeparatesPhaseSampleAndMissingMetrics() throws {
+        let data = Data("""
+        {"as_of":1767225600000,"research":{"as_of":1767225600000,"rows":[
+          {"phase":"forward","variant":"Z","net":400,"trades":3,"drawdown":0.1,"ex_best":-1},
+          {"phase":"forward","variant":"A","net":1,"trades":2,"drawdown":0,"ex_best":0},
+          {"phase":"forward","variant":"B","net":10,"trades":1,"drawdown":0,"ex_best":0},
+          {"phase":"forward","variant":"C","net":0},
+          {"phase":"stress","variant":"Z","net":10,"trades":3,"drawdown":0,"ex_best":2}
+        ]}}
+        """.utf8)
+        let rows = try Catalog.report("research", data).rows
+        func names(_ filter: StudyFilter19, _ query: String = "") -> [String] {
+            filter.rows(rows, phase: .forward, query: query).map(\.name)
+        }
+        XCTAssertEqual(names(.all), ["A","B","C","Z"])
+        XCTAssertEqual(names(.nonPositive), ["A","Z"])
+        XCTAssertEqual(names(.nonPositive, " z "), ["Z"])
+        XCTAssertEqual(names(.noSample), ["B"])
+        XCTAssertEqual(names(.incomplete), ["C"])
+        XCTAssertTrue(StudyFilter19.nonPositive.rows(rows, phase: .stress, query: "").isEmpty)
+        XCTAssertNil(StudyFilter19.caution(try XCTUnwrap(rows.last)))
+    }
+
+}
