@@ -72,7 +72,14 @@ enum RefreshPolicy {
 }
 
 @MainActor final class Session: ObservableObject {
-    private(set) var series = VenueSeries()
+    @Published private(set) var series = VenueSeries()
+    func setStopMemo(_ memo: StopMemo?) {
+        guard valid, !hidden else { return }
+        series.stopMemo = memo
+        if let archive, !storageIssue {
+            do { try archive.save(series) } catch { storageIssue = true }
+        }
+    }
     private var archive: DeviceHistory?
     private var month = ""
     @Published private(set) var storageIssue = false

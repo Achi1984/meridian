@@ -603,8 +603,47 @@ extension Reader {
 }
 
 
+// An owner annotation is not exchange evidence. Never feed this into RiskCenter.
+struct StopMemo: Codable, Equatable {
+    let market: String
+    let short: Bool
+    let entry, stop, liquidation: Double
+    let at: Date
+    let order: String?
+    var edge: Double { short ? entry-stop : stop-entry }
+    var buffer: Double { short ? liquidation-stop : stop-liquidation }
+    static func parse(_ line:String, at:Date, order:String?) -> StopMemo? {
+        let v = line.uppercased().split(whereSeparator:{ $0.isWhitespace }).map(String.init)
+        guard v.count == 5, !v[0].isEmpty, v[0].count <= 28,
+              v[0].utf8.allSatisfy({ (65...90).contains($0) || (48...57).contains($0) || $0 == 45 || $0 == 95 }),
+              v[1] == "SHORT" || v[1] == "LONG" else { return nil }
+        let prices = v.dropFirst(2).compactMap { part -> Double? in
+            guard part.utf8.allSatisfy({ (48...57).contains($0) || $0 == 46 || $0 == 44 }),
+                  let n = Double(part.replacingOccurrences(of:",",with:".")), n.isFinite, n > 0, n < 1e12 else { return nil }
+            return n
+        }
+        guard prices.count == 3 else { return nil }
+        let m = StopMemo(market:v[0],short:v[1]=="SHORT",entry:prices[0],stop:prices[1],liquidation:prices[2],at:at,order:order)
+        guard m.edge > 0, m.buffer > m.edge else { return nil }
+        return m
+    }
+    func current(_ now:Date) -> Bool { now >= at && now.timeIntervalSince(at) < 86400 }
+    static func singleID(_ snapshot:Depot.Margin?, now:Date) -> String? {
+        guard let snapshot, snapshot.rows.count == 1, let row = snapshot.rows.first, !row.id.isEmpty,
+              snapshot.observed <= now.timeIntervalSince1970*1000,
+              now.timeIntervalSince1970*1000-snapshot.observed < 900000 else { return nil }
+        return row.id
+    }
+    func matches(_ snapshot:Depot.Margin?, now:Date) -> Bool {
+        guard let order, current(now) else { return false }
+        return Self.singleID(snapshot,now:now) == order
+    }
+}
+
 struct VenueSeries: Codable {
+    var stopMemo: StopMemo? = nil
     mutating func prune(now:Date) {
+        if stopMemo?.current(now) == false { stopMemo = nil }
         for name in Array(data.keys) {
             data[name] = data[name]?.filter {
                 Gate.depotDate($0.date,now:now) && now.timeIntervalSince($0.date) <= 30*86400 && $0.value.isFinite && $0.value >= 0
@@ -634,6 +673,7 @@ struct VenueSeries: Codable {
     private var data: [String:[DailyReturn]] = [:]
     mutating func record(_ depot: Depot, now: Date) {
         prune(now:now)
+        if let id = stopMemo?.order, let snapshot = depot.margin, !snapshot.rows.contains(where:{ $0.id == id }) { stopMemo = nil }
         if depot.accounts.count == 3, Set(depot.accounts.map(\.name)) == Set(["Pionex","Ledger","OKX"]),
            depot.accounts.allSatisfy({ ($0.value(now) ?? -1) >= 0 }),
            let total = depot.total(now), total.isFinite,

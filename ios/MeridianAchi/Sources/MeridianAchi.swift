@@ -225,7 +225,7 @@ struct Dashboard: View {
     private func page<Content: View>(_ name: String,_ icon: String,@ViewBuilder content: () -> Content) -> some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading,spacing: 16) {
+                VStack(alignment: .leading,spacing: 12) {
                     HStack {
                         Brand()
                         Spacer()
@@ -246,11 +246,12 @@ struct Dashboard: View {
                     if name != "Alerts" && !s.error.isEmpty { Text(s.error).foregroundStyle(.orange) }
                     if !s.missing.isEmpty && !["Home","Depot","Alerts"].contains(name) { Text(s.missing.count == 1 ? "Berichte · Eine Quelle fehlt oder ist veraltet" : "Berichte · \(s.missing.count) Quellen fehlen oder sind veraltet").foregroundStyle(.orange).font(.footnote) }
                     content()
-                }.padding(.horizontal,18).padding(.bottom,20).frame(maxWidth:.infinity,alignment:.leading)
+                }.padding(.horizontal,16).padding(.bottom,78).frame(maxWidth:.infinity,alignment:.leading)
             }
             .background(LinearGradient(colors:[adaptive(UIColor(red:0.065,green:0.15,blue:0.18,alpha:1),.systemGroupedBackground),navy],startPoint:.topTrailing,endPoint:.center).ignoresSafeArea())
             .refreshable { await s.refreshDepot(force: true); await s.refresh(force: true) }
-            .navigationTitle(name).navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(name == "Home" ? "" : name).navigationBarTitleDisplayMode(.inline)
+            .toolbar(name == "Home" ? .hidden : .visible, for:.navigationBar)
         }.tabItem { Label(name,systemImage:icon) }
     }
 }
@@ -1268,7 +1269,8 @@ struct WealthView: View {
         TimelineView(.periodic(from:.now, by:15)) { context in
             let now = context.date
             VStack(alignment:.leading, spacing:16) {
-                RiskBanner(now:now)
+                let urgent = s.riskCenter.status(now) == .alert || s.riskCenter.localWarning != nil || s.riskCenter.unread > 0
+                if urgent || allocation || s.depot == nil { RiskBanner(now:now) }
                 if let depot = s.depot {
                     let rate = depot.rate(now,euro:euro)
                     let total = depot.total(now)
@@ -1289,21 +1291,17 @@ struct WealthView: View {
                                           systemImage:"exclamationmark.triangle").foregroundStyle(.orange)
                                     Text("Fehlende Konten zählen nicht als null.").font(.footnote).foregroundStyle(.secondary)
                                 } else if let rate {
-                                    Text("Vermögensverlauf").font(.headline)
+                                    Text("Vermögensverlauf").font(.caption.bold()).foregroundStyle(.secondary)
                                     WealthChart(history:s.series.portfolio(depot.history,now:now), now:now, rate:rate, euro:euro, portfolio:true)
                                     if s.storageIssue { Text("Verlauf auf diesem iPhone nicht dauerhaft gespeichert.").font(.caption).foregroundStyle(.orange) }
                                 }
                             }
                             if !s.hidden {
-                                HStack(spacing:5) {
-                                    ForEach(depot.accounts) { row in
-                                        Capsule().fill(row.value(now) == nil ? Color.orange : mint).frame(height:4)
-                                    }
-                                }.accessibilityHidden(true)
-                                Text("Bewertet · " + String(depot.accounts.count - missing.count) + " von " + String(depot.accounts.count) + " Konten").font(.caption.bold()).foregroundStyle(.secondary)
+                                AccountMix(depot:depot,now:now)
                             }
                         }.frame(maxWidth:.infinity,alignment:.leading).accentPanel()
                     }
+                    if !urgent && !allocation { RiskBanner(now:now) }
                     DepotClock12()
                     if rate == nil { Text("EUR-Kurs fehlt · Verfügbare Kontowerte in USD").font(.footnote) }
                     Text(allocation ? "Konten & Wallets" : "Meine Konten").font(.title3.bold())
@@ -1349,6 +1347,38 @@ struct WealthView: View {
                     }
                 } else { ProgressView("Depot laden …") }
             }
+        }
+    }
+}
+
+private struct AccountMix: View {
+    let depot: Depot
+    let now: Date
+    var body: some View {
+        if let total = depot.total(now), total > 0 {
+            VStack(alignment:.leading,spacing:9) {
+                GeometryReader { geo in
+                    HStack(spacing:0) {
+                        ForEach(depot.accounts) { row in
+                            Rectangle().fill(venueTint(row.name))
+                                .frame(width:geo.size.width * CGFloat((row.value(now) ?? 0)/total))
+                        }
+                    }.clipShape(Capsule())
+                }.frame(height:7).accessibilityHidden(true)
+                ViewThatFits(in:.horizontal) {
+                    HStack(spacing:12) { legend(total) }.fixedSize(horizontal:true,vertical:false)
+                    VStack(alignment:.leading,spacing:5) { legend(total) }
+                }
+            }.padding(.top,5)
+        }
+    }
+    private func legend(_ total:Double) -> some View {
+        ForEach(depot.accounts) { row in
+            HStack(spacing:4) {
+                Circle().fill(venueTint(row.name)).frame(width:7,height:7)
+                Text(row.name)
+                Text(((row.value(now) ?? 0)/total).formatted(.percent.precision(.fractionLength(1)).locale(Locale(identifier:"de_AT")))).bold()
+            }.font(.caption2).monospacedDigit().accessibilityElement(children:.combine)
         }
     }
 }
@@ -1425,42 +1455,23 @@ struct WealthChart: View {
     let now: Date
     let rate: Double
     let euro: Bool
-    var portfolio = false
-    @State private var selection: Date?
-    @State private var hours = 24
-    var body: some View {
-        let points = history.filter { Gate.depotDate($0.date,now:now) && now.timeIntervalSince($0.date) <= Double(hours*3600) }
-        let segments = HistorySegments(points)
-        let selected = VenueSeries.nearest(selection,in:points)
-        VStack(alignment:.leading, spacing:8) {
-            if let first = points.first, let last = points.last, points.count > 1 {
-                let delta = last.value-first.value
-                let color = segments.hasBreak ? Color.secondary : tone(delta)
-                if let selected {
-                    HStack {
-                        Text(number(selected.value*rate,euro ? "€" : "$")).bold()
-                        Spacer()
-                        Text(dateText(selected.date)).foregroundStyle(.secondary)
-                    }.monospacedDigit().font(.subheadline)
-                } else {
-                    Text(number(delta*rate,euro ? "€" : "$",signed:true) + " · Wertänderung").font(.subheadline.bold()).foregroundStyle(color)
-                }
-                let floorValue = (points.map(\.value).min() ?? 0) * rate
-                let ceiling = (points.map(\.value).max() ?? 0) * rate
-                HStack {
-                    Text("Tief " + number(floorValue,euro ? "€" : "$"))
-                    Spacer()
-                    Text("Hoch " + number(ceiling,euro ? "€" : "$"))
-                }.font(.caption).monospacedDigit().foregroundStyle(.secondary)
+    private func plot(_ segments: HistorySegments, _ first:DailyReturn, _ last:DailyReturn, _ selected:DailyReturn?, _ color:Color, _ floorValue:Double, _ ceiling:Double) -> some View {
                 Chart {
                     ForEach(segments.samples) { sample in
                         if sample.isolated {
                             PointMark(x:.value("Zeit",sample.point.date),y:.value("Wert",sample.point.value*rate)).foregroundStyle(color)
                         } else {
+                            if !segments.hasBreak && ceiling > floorValue {
+                                AreaMark(x:.value("Zeit",sample.point.date),yStart:.value("Minimum",floorValue),yEnd:.value("Wert",sample.point.value*rate))
+                                    .foregroundStyle(LinearGradient(colors:[color.opacity(0.23),color.opacity(0.01)],startPoint:.top,endPoint:.bottom))
+                            }
                             LineMark(x:.value("Zeit",sample.point.date),y:.value("Wert",sample.point.value*rate),
                                      series:.value("Abschnitt",sample.segment))
                                 .foregroundStyle(color).lineStyle(StrokeStyle(lineWidth:2.5))
                         }
+                    }
+                    if selected == nil {
+                        PointMark(x:.value("Zeit",last.date),y:.value("Wert",last.value*rate)).foregroundStyle(color).symbolSize(43)
                     }
                     if let selected {
                         RuleMark(x:.value("Auswahl",selected.date)).foregroundStyle(Color.secondary)
@@ -1468,6 +1479,7 @@ struct WealthChart: View {
                     }
                 }.chartXSelection(value:$selection)
                         .chartYScale(domain:.automatic(includesZero:false))
+                        .chartYAxis(.hidden)
                         .chartXAxis {
                             AxisMarks(values: [0.25, 0.5, 0.75].map { first.date.addingTimeInterval(last.date.timeIntervalSince(first.date) * $0) }) { tick in
                                 AxisGridLine()
@@ -1482,11 +1494,49 @@ struct WealthChart: View {
                         }
                         .environment(\.locale, Locale(identifier:"de_AT"))
                         .environment(\.timeZone, vienna)
-                        .frame(height:130)
+                        .frame(height:portfolio ? 152 : 130)
+    }
+    @State private var details = false
+    var portfolio = false
+    @State private var selection: Date?
+    @State private var hours = 24
+    var body: some View {
+        let points = history.filter { Gate.depotDate($0.date,now:now) && now.timeIntervalSince($0.date) <= Double(hours*3600) }
+        let segments = HistorySegments(points)
+        let selected = VenueSeries.nearest(selection,in:points)
+        VStack(alignment:.leading, spacing:8) {
+            if let first = points.first, let last = points.last, points.count > 1 {
+                let delta = last.value-first.value
+                let color = segments.hasBreak ? Color.secondary : delta == 0 ? mint : tone(delta)
+                if let selected {
+                    HStack {
+                        Text(number(selected.value*rate,euro ? "€" : "$")).bold()
+                        Spacer()
+                        Text(dateText(selected.date)).foregroundStyle(.secondary)
+                    }.monospacedDigit().font(.subheadline)
+                } else {
+                    HStack {
+                        Label(number(delta*rate,euro ? "€" : "$",signed:true),systemImage:delta == 0 ? "minus" : delta > 0 ? "arrow.up.right" : "arrow.down.right")
+                            .font(.subheadline.bold()).foregroundStyle(color).padding(.horizontal,9).padding(.vertical,5).background(color.opacity(0.13),in:Capsule())
+                        if first.value > 0 && !segments.hasBreak {
+                            Text(number(100 * delta / first.value,"%",signed:true)).font(.subheadline.bold()).foregroundStyle(color)
+                        }
+                    }.monospacedDigit()
+                    Text("Wertänderung inkl. Ein- und Auszahlungen").font(.caption2).foregroundStyle(.secondary)
+                }
+                let floorValue = (points.map(\.value).min() ?? 0) * rate
+                let ceiling = (points.map(\.value).max() ?? 0) * rate
+                HStack {
+                    Text("Tief " + number(floorValue,euro ? "€" : "$"))
+                    Spacer()
+                    Text("Hoch " + number(ceiling,euro ? "€" : "$"))
+                }.font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                plot(segments,first,last,selected,color,floorValue,ceiling)
                 Text(dateText(first.date)+" – "+dateText(last.date)+" Wien"+(euro ? " · heutiger Wechselkurs" : "")).font(.caption).foregroundStyle(.secondary)
                 if last.date.timeIntervalSince(first.date) < Double(hours)*3600*0.98 || now.timeIntervalSince(last.date) > 1800 {
                     Label("Teilzeitraum · nur vorhandene Messwerte",systemImage:"clock").font(.caption).foregroundStyle(.secondary)
                 }
+                DisclosureGroup("Messwerte und Details",isExpanded:$details) {
                 let index = points.firstIndex(where: { $0.at == selected?.at }) ?? (points.count-1)
                 HStack {
                     Button { selection = points[max(0,index-1)].date } label: {
@@ -1503,24 +1553,22 @@ struct WealthChart: View {
                     Label("Messpause über 30 Min. · Keine Renditeberechnung",systemImage:"clock").font(.caption)
                 } else if portfolio { FlowSummary(points:points,rate:rate,euro:euro) }
                 else { Text("Inklusive möglicher Ein- und Auszahlungen.").font(.caption).foregroundStyle(.secondary) }
+                }.font(.footnote)
             } else {
                 if let point = points.first {
-                    Chart {
-                        PointMark(x:.value("Zeit",point.date),y:.value("Wert",point.value*rate))
-                            .symbolSize(70).foregroundStyle(mint)
-                    }
-                    .chartXScale(domain:now.addingTimeInterval(-Double(hours)*3600)...now)
-                    .chartYScale(domain:.automatic(includesZero:false))
-                    .environment(\.timeZone,vienna)
-                    .frame(height:110)
-                    Text("Erster Messwert am " + dateText(point.date) + " · Wien").font(.caption.bold())
-                    Text("Mit der nächsten vollständigen Bewertung entsteht die Kurve.").font(.caption).foregroundStyle(.secondary)
+                    HStack(spacing:10) {
+                        Image(systemName:"chart.line.uptrend.xyaxis").font(.title2).foregroundStyle(mint)
+                        VStack(alignment:.leading,spacing:3) {
+                            Text("Startwert · " + dateText(point.date)).font(.subheadline.bold())
+                            Text("Die Kurve startet mit dem zweiten Messwert.").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }.padding(.vertical,10)
                 } else {
                     Text("Noch keine Messwerte in diesem Zeitraum. Zum Aktualisieren nach unten ziehen.").font(.footnote).foregroundStyle(.secondary)
                 }
             }
             Picker("Verlauf",selection:$hours) {
-                Text("24 Stunden").tag(24)
+                Text("24 Std.").tag(24)
                 Text("7 Tage").tag(168)
                 Text("30 Tage").tag(720)
             }.pickerStyle(.segmented).onChange(of:hours) { _,_ in selection = nil }
@@ -1847,7 +1895,7 @@ extension RiskCenter.Status {
         case .alert: return "Liquidationsabstand unter 10 %"
         case .unknown: return "Risikodaten fehlen"
         case .expired: return "Risikodaten veraltet"
-        case .incomplete: return "Liquidationsrisiko teilweise ungeprüft"
+        case .incomplete: return "Prüfung unvollständig"
         case .conflict: return "Risikodaten widersprechen sich"
         case .clear: return "Keine aktuelle Abstandswarnung"
         }
@@ -1874,7 +1922,7 @@ private extension RiskCenter.Status {
         case .alert: return "Abstand unter 10 %"
         case .unknown: return "Prüfung offen"
         case .expired: return "Prüfung veraltet"
-        case .incomplete: return "Abdeckung unvollständig"
+        case .incomplete: return "Prüfung unvollständig"
         case .conflict: return "Widersprüchliche Daten"
         case .clear: return "Kein Alarm gemeldet"
         }
@@ -1911,23 +1959,81 @@ private struct LocalRiskEvidence: View {
     }
 }
 
+private struct StopMemoPanel: View {
+    @EnvironmentObject var s: Session
+    @State private var draft = ""
+    @State private var bindOrder = false
+    let now: Date
+    var body: some View {
+        let id = StopMemo.singleID(s.depot?.margin,now:now)
+        let proposal = StopMemo.parse(draft,at:now,order:bindOrder ? id : nil)
+        VStack(alignment:.leading,spacing:10) {
+            Label("Stop-Loss im Gewinn",systemImage:"shield.lefthalf.filled").font(.headline)
+            if let m = s.series.stopMemo, m.current(now) {
+                Text(m.market + (m.short ? " · Short" : " · Long")).bold()
+                LabeledContent("Einstieg",value:number(m.entry))
+                LabeledContent("Stop-Loss",value:number(m.stop))
+                LabeledContent("Liquidation geschätzt",value:number(m.liquidation))
+                LabeledContent("Kursvorteil vor Kosten",value:number(m.edge / m.entry * 100,"%"))
+                LabeledContent("Abstand SL bis Liquidation",value:number(m.buffer))
+                Text((m.matches(s.depot?.margin,now:now) ? "Gleiche Futures-Lite-ID" : "Ohne bestätigte Zuordnung") + " · Notiz vom " + dateText(m.at)).font(.caption)
+                Button("Notiz entfernen",role:.destructive) { s.setStopMemo(nil); draft = ""; bindOrder = false }
+            }
+            DisclosureGroup("SL manuell vermerken") {
+                VStack(alignment:.leading,spacing:10) {
+                    Text("Markt, SHORT oder LONG, Einstieg, SL und Liquidationspreis mit Leerzeichen trennen. Keine Tausendertrennzeichen.").font(.footnote)
+                    TextField("Markt Richtung Einstieg SL Liquidation",text:$draft,axis:.vertical)
+                        .autocorrectionDisabled().textInputAutocapitalization(.characters).textFieldStyle(.roundedBorder)
+                    if id != nil {
+                        Toggle("Die Notiz gehört zur einzigen erfassten Futures-Lite-ID",isOn:$bindOrder).font(.footnote)
+                    }
+                    if let p = proposal {
+                        Text(p.market + (p.short ? " Short" : " Long") + " · SL " + number(p.stop) + " · Puffer " + number(p.buffer)).font(.footnote.bold())
+                        Button("Auf diesem iPhone speichern") {
+                            guard !bindOrder || (id != nil && id == StopMemo.singleID(s.depot?.margin,now:Date())) else { return }
+                            s.setStopMemo(p)
+                            draft = ""
+                            bindOrder = false
+                        }.buttonStyle(.borderedProminent).disabled(bindOrder && id == nil)
+                    } else if !draft.isEmpty {
+                        Text("Prüfe die Richtung und die drei Preise. Der SL muss auf der Gewinnseite liegen.").font(.caption).foregroundStyle(.orange)
+                    }
+                }.padding(.top,6)
+            }.onChange(of:id) { _,_ in bindOrder = false }
+            Text("Manuelle Notiz für 24 Stunden. Keine Orderprüfung oder Änderung bei Pionex. Der Ausführungspreis kann abweichen. Warnungen bleiben aktiv.").font(.caption).foregroundStyle(.secondary)
+            if s.storageIssue { Text("Nur in dieser Sitzung verfügbar.").font(.caption).foregroundStyle(.orange) }
+        }.monospacedDigit().panel()
+    }
+}
+
 struct RiskBanner: View {
     @EnvironmentObject var s: Session
     let now: Date
     var body: some View {
         let center = s.riskCenter
         let status = center.status(now)
+        let gap = s.depot?.currentRisk(now)?.liteGap
+        let singleGap = status == .incomplete && gap?.total == 1 && gap?.checked == 0 && center.localWarning == nil && center.unread == 0
         NavigationLink {
             RiskOverview()
         } label: {
             HStack(spacing:12) {
-                Image(systemName:status == .clear ? "checkmark.shield.fill" : "exclamationmark.shield.fill")
+                Image(systemName:singleGap ? "info.circle.fill" : status == .clear ? "checkmark.shield.fill" : "exclamationmark.shield.fill")
                     .font(.title2).foregroundStyle(status.color)
                 VStack(alignment:.leading,spacing:4) {
-                    Text("Pionex · " + status.titleForOwner).font(.headline).foregroundStyle(status.color)
+                    Text(singleGap && !s.hidden ? "Futures Lite · 1 Prüfung offen" : "Pionex · " + status.titleForOwner)
+                        .font(.subheadline.bold()).foregroundStyle(singleGap ? Color.primary : status.color)
                     if !s.hidden {
-                        Text(status.guidance(s.depot?.currentRisk(now))).font(.subheadline).foregroundStyle(.primary)
-                        if let checked = center.checked {
+                        if singleGap {
+                            Text("Liquidationsabstand unbekannt · Details").font(.caption).foregroundStyle(.secondary)
+                        } else {
+                            Text(status.guidance(s.depot?.currentRisk(now))).font(.footnote).foregroundStyle(.primary)
+                        }
+                        if let m = s.series.stopMemo, m.current(now) {
+                            Text(m.market + (m.short ? " Short" : " Long") + " · SL " + number(m.stop) + (m.matches(s.depot?.margin,now:now) ? " · manuell" : " · manuelle Notiz"))
+                                .font(.caption.bold()).foregroundStyle(.secondary)
+                        }
+                        if !singleGap, let checked = center.checked {
                             Text("Prüfstand " + dateText(Date(timeIntervalSince1970:checked/1000)) + " · Wien").font(.caption).foregroundStyle(.secondary)
                         }
                     }
@@ -1995,6 +2101,7 @@ private struct RiskOverview: View {
                 }
             }.frame(maxWidth:.infinity,alignment:.leading).panel()
             if !s.hidden {
+                StopMemoPanel(now:now)
                 Toggle("Nur ungelesene Warnungen",isOn:$unreadOnly)
                 if !active.isEmpty && visible.isEmpty {
                     Text("Alle Warnungen gelesen. Die Risiken bleiben sichtbar, wenn du den Filter ausschaltest.").font(.footnote)

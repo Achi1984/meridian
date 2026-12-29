@@ -4,6 +4,39 @@ import XCTest
 @testable import MeridianAchi
 
 final class MeridianTests: XCTestCase {
+    func testStopMemoDirectionAndProfitSide() throws {
+        let now = Date()
+        let m = try XCTUnwrap(StopMemo.parse("ABC-M Short 100,5 99 104",at:now,order:nil))
+        XCTAssertEqual(m.edge,1.5)
+        XCTAssertEqual(m.buffer,5)
+        XCTAssertFalse(m.matches(nil,now:now))
+        XCTAssertNotNil(StopMemo.parse("XYZ LONG 100 102 95",at:now,order:nil))
+        for bad in ["ABC SHORT 100 102 105","ABC SHORT 100 98 99","ABC LONG 100 99 98","ABC LONG 100 100 95","ABC LONG 100 nan 95","ABC LONG 1.000,00 1100 900"] {
+            XCTAssertNil(StopMemo.parse(bad,at:now,order:nil))
+        }
+    }
+    func testMemoNeverReplacesExchangeWarning() throws {
+        let now = Date(timeIntervalSince1970:1798502400)
+        let t = now.timeIntervalSince1970*1000
+        let m = try XCTUnwrap(StopMemo.parse("ABC SHORT 100 98 104",at:now,order:"A"))
+        let row = Depot.Margin.Row(id:"A",token:"ABC",category:"x",value:0)
+        let current = Depot.Margin(observed:t,rows:[row])
+        XCTAssertTrue(m.matches(current,now:now))
+        XCTAssertFalse(m.matches(.init(observed:t,rows:[row,row]),now:now))
+        XCTAssertFalse(m.matches(.init(observed:t,rows:[.init(id:"B",token:"ABC",category:"x",value:0)]),now:now))
+        XCTAssertFalse(m.matches(current,now:now.addingTimeInterval(900)))
+        var series = VenueSeries()
+        series.stopMemo = m
+        var restored = try JSONDecoder().decode(VenueSeries.self,from:JSONEncoder().encode(series))
+        XCTAssertEqual(restored.stopMemo,m)
+        restored.prune(now:now.addingTimeInterval(86400))
+        XCTAssertNil(restored.stopMemo)
+        let alert = Depot.Risk.Alert(symbol:"ABC",side:"SHORT",distance:4,kind:"position",mark:100,boundary:104)
+        let risk = Depot.Risk(checked:t,count:1,full:true,alerts:[alert])
+        var center = RiskCenter()
+        XCTAssertTrue(center.ingest(risk,at:now,elapsedMS:1))
+        XCTAssertEqual(center.status(now),.alert)
+    }
     func testCompletePortfolioPersistsWithoutServerHistory() throws {
         let t = 1798502400000.0
         var series = VenueSeries()
