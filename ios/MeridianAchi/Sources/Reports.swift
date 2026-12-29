@@ -436,6 +436,8 @@ struct Depot: Decodable {
     var pionexSource: String? = nil
     var syncNote: String? = nil
     var syncAt: Double? = nil
+    var attemptAt: Double? = nil
+    var healthCode: String? = nil
     var monitorAt: Double? = nil
     var monitorNote: String? = nil
     var openWarnings: Int? = nil

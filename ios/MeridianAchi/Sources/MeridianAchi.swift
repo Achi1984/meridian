@@ -917,6 +917,13 @@ struct WealthView: View {
                     }
                 } else if s.depotFailed {
                     Label("Depot nicht verfügbar · Zum Aktualisieren nach unten ziehen",systemImage:"wifi.exclamationmark").panel()
+                    if !s.hidden {
+                        let message = diagnosticVersion14 + " · Depotabruf fehlgeschlagen · Risikoabdeckung offen"
+                        VStack(alignment: .leading) {
+                            Text(message)
+                            ShareLink(item: message) { Label("Diagnose teilen", systemImage: "square.and.arrow.up") }
+                        }.panel()
+                    }
                     ForEach(["Pionex","Ledger","OKX"], id:\.self) { name in
                         LastKnown12(name:name,now:now)
                     }
@@ -1984,6 +1991,69 @@ private struct LastKnown12: View {
     }
 }
 
+private var diagnosticVersion14: String {
+    let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
+    let b = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
+    return "Meridian Achi " + v + " (" + b + ")"
+}
+
+private struct DepotDiagnostics14: View {
+    @EnvironmentObject var s: Session
+    let depot: Depot
+    let now: Date
+    private var status: String {
+        if s.depotFailed { return "Abruf fehlgeschlagen · letzter Stand" }
+        switch depot.healthCode {
+        case "KEY_EXPIRED": return "Pionex meldet einen abgelaufenen API-Schlüssel"
+        case "NOT_CONFIGURED": return "Pionex-Zugang am Server fehlt"
+        case "NO_SYNC": return "Kein Synchronisierungsbericht"
+        case "SYNC_FAILED": return "Abgleich fehlgeschlagen · Ursache offen"
+        case "WALLET_FAILED": return "Wallet-Abruf fehlgeschlagen"
+        case "NO_TIME": return "Zeitstempel fehlt oder ist ungültig"
+        case "STALE": return "Wallet-Daten älter als 15 Minuten"
+        case "NO_VALUE": return "Wallet-Wert fehlt"
+        case "FRESH":
+            if let item = depot.accounts.first(where: { $0.name == "Pionex" }), item.value(now) != nil {
+                return "Wallet beim Abruf aktuell · Bewertung verfügbar"
+            }
+            return "Wallet beim Abruf aktuell · Bewertung offen"
+        default: return "Status unbekannt"
+        }
+    }
+    private var report: String {
+        let risk = depot.currentRisk(now)
+        let coverage = s.depotFailed || risk == nil ? "offen" : (risk?.full == true ? "vollständig" : "teilweise")
+        func age(_ stamp: Double?) -> String {
+            guard let t = stamp, t.isFinite, t >= 0, t <= now.timeIntervalSince1970 * 1000 else { return "unbekannt" }
+            return "vor " + String(Int((now.timeIntervalSince1970 - t / 1000) / 60)) + " Min."
+        }
+        return [
+            diagnosticVersion14,
+            "Stand " + dateText(now) + " Wien",
+            "Pionex · " + status,
+            "Versuch · " + age(depot.attemptAt),
+            "Erfolg · " + age(depot.syncAt),
+            "Risikoabdeckung · " + coverage,
+            "USD-Kurs · " + (depot.usdSource == nil ? "offen" : "beim Abruf vorhanden"),
+            "EUR-Kurs · " + (depot.rate(now,euro:true) == nil ? "offen" : "verfügbar")
+        ].joined(separator: "\n")
+    }
+    var body: some View {
+        let preview = report
+        DisclosureGroup {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(preview).monospacedDigit()
+                Text("Nur dieser Text wird geteilt. Keine Beträge, Positionen oder Schlüssel.").foregroundStyle(.secondary)
+                ShareLink(item: preview) {
+                    Label("Diagnose teilen", systemImage: "square.and.arrow.up")
+                }.buttonStyle(.bordered)
+            }.frame(maxWidth: .infinity, alignment: .leading)
+        } label: {
+            Label("Diagnose ansehen", systemImage: "stethoscope")
+        }
+    }
+}
+
 private struct SourceNotes12: View {
     @EnvironmentObject var s: Session
     let depot: Depot
@@ -1991,7 +2061,15 @@ private struct SourceNotes12: View {
     var body: some View {
         VStack(alignment:.leading,spacing:8) {
             Text("Datenquellen · Wien").font(.headline)
-            Text("Pionex · " + (depot.syncNote ?? "Status offen"))
+            if !s.hidden {
+                DepotDiagnostics14(depot: depot, now: now)
+            }
+            if depot.healthCode == "KEY_EXPIRED" && !s.depotFailed {
+                Label("Pionex meldet einen abgelaufenen API-Schlüssel. Serverzugang prüfen.", systemImage: "key")
+                    .foregroundStyle(.orange)
+            } else {
+                Text("Pionex · " + (depot.syncNote ?? "Status offen"))
+            }
             if let venue = depot.accounts.first(where: { $0.name == "Pionex" }), let source = depot.pionexSource {
                 Text("Bewertung · " + source + (venue.value(now) == nil ? " · nicht aktuell" : ""))
             }
