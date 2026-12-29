@@ -352,7 +352,7 @@ function depotProjection(dashboard, history, tickers, dollar, euro, stamp, month
  result.syncAt=time(sync?.lastSuccessAt)
  result.attemptAt=time(sync?.lastAttemptAt)
  // Never forward exchange messages. Ignore errors retained on an older snapshot.
- const expired=x=>typeof x==='string'&&/^(?:pionex_read_api_)?APIKEY_EXPIRED(?::|$)/.test(x)
+ const expired=x=>typeof x==='string'&&/^(?:pionex_(?:read|bot)_api_)?APIKEY_EXPIRED(?::|$)/.test(x)
  result.healthCode=!sync?'NO_SYNC':sync.status==='DISABLED_MISSING_CREDENTIALS'?'NOT_CONFIGURED':
   sync.status!=='OK'?(expired(sync.error)?'KEY_EXPIRED':'SYNC_FAILED'):
   !walletOK?(expired(wallet?.walletError)?'KEY_EXPIRED':'WALLET_FAILED'):
