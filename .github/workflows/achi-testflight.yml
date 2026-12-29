@@ -131,8 +131,8 @@ jobs:
         env:
           TEAM: ${{ vars.APPLE_TEAM_ID }}
           ISSUER: ${{ secrets.ASC_ISSUER_ID }}
-          KEY_ID: ${{ secrets[inputs.temporary_signing && 'ASC_ONETIME_KEY_ID' || 'ASC_KEY_ID'] }}
-          PRIVATE_KEY: ${{ secrets[inputs.temporary_signing && 'ASC_ONETIME_PRIVATE_KEY' || 'ASC_PRIVATE_KEY'] }}
+          KEY_ID: ${{ secrets[inputs.temporary_signing && 'ASC_NATIVE_PUSH_KEY_ID' || 'ASC_KEY_ID'] }}
+          PRIVATE_KEY: ${{ secrets[inputs.temporary_signing && 'ASC_NATIVE_PUSH_PRIVATE_KEY' || 'ASC_PRIVATE_KEY'] }}
         run: |
           set -euo pipefail
           umask 077
