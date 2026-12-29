@@ -83,12 +83,23 @@ def report(trades):
                        ex_best=round(stress-max((t['stress'] for t in seq),default=0),2))
 
 
+# This unregistered legacy process cannot evaluate the rolling holdout.
+# Leave more than the entire eight-minute job timeout before the boundary.
+CUTOFF_MS = 1798761600000
+BUFFER_MS = 600000
+
+
+def legacy_window(now_ms):
+    if type(now_ms) is not int or not 1577836800000 <= now_ms < CUTOFF_MS - BUFFER_MS:
+        raise ValueError("legacy research closed or invalid clock")
+    end = now_ms // DAY * DAY
+    return end - 60 * DAY, end
+
+
 def main():
+    start, end = legacy_window(time.time_ns() // 1000000)
     from transfer import _load
     from verify import verify
-    now=int(time.time()*1000)
-    end=now//DAY*DAY
-    start=end-60*DAY
     archive=json.loads(Path('archive/output/history.json').read_text())
     btc=archive['bars']
     check(btc,start)
