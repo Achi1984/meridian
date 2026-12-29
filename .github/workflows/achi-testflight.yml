@@ -10,6 +10,10 @@ on:
         description: Use the temporary signing pair for this internal upload
         type: boolean
         default: false
+      native_push_signing:
+        description: Use only the dedicated one-time Native Push pilot signing pair
+        type: boolean
+        default: false
 permissions:
   contents: read
   actions: read
@@ -17,7 +21,7 @@ concurrency:
   group: achi-internal-testflight
   cancel-in-progress: false
 env:
-  APP_SHA: 2017edccf965d9ff2aea77fa806b826d64baf1d2
+  APP_SHA: 23d0241e70884e9c927c7bbd482f074bab261f13
 jobs:
   verify:
     if: github.repository == 'Achi1984/meridian' && github.event.repository.private == false
@@ -131,8 +135,8 @@ jobs:
         env:
           TEAM: ${{ vars.APPLE_TEAM_ID }}
           ISSUER: ${{ secrets.ASC_ISSUER_ID }}
-          KEY_ID: ${{ secrets[inputs.temporary_signing && 'ASC_ONETIME_KEY_ID' || 'ASC_KEY_ID'] }}
-          PRIVATE_KEY: ${{ secrets[inputs.temporary_signing && 'ASC_ONETIME_PRIVATE_KEY' || 'ASC_PRIVATE_KEY'] }}
+          KEY_ID: ${{ secrets[inputs.native_push_signing && 'ASC_NATIVE_PUSH_KEY_ID' || inputs.temporary_signing && 'ASC_ONETIME_KEY_ID' || 'ASC_KEY_ID'] }}
+          PRIVATE_KEY: ${{ secrets[inputs.native_push_signing && 'ASC_NATIVE_PUSH_PRIVATE_KEY' || inputs.temporary_signing && 'ASC_ONETIME_PRIVATE_KEY' || 'ASC_PRIVATE_KEY'] }}
         run: |
           set -euo pipefail
           umask 077
