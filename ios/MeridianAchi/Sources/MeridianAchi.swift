@@ -176,6 +176,7 @@ struct Dashboard: View {
         TabView {
             page("Home", "house.fill") { Home() }
             page("Depot", "wallet.pass.fill") { WealthView(allocation: true) }
+            page("Alerts", "bell") { Alerts() }.badge(s.hidden ? 0 : s.riskCenter.unread)
             if !s.depotOnly {
             page("Bots", "cpu") {
                 NavigationLink { ResearchPage15() } label: {
@@ -184,7 +185,6 @@ struct Dashboard: View {
                 Bots()
             }
             page("Märkte", "chart.xyaxis.line") { PulsePanel(expanded: true); Market() }
-            page("Alerts", "bell") { Alerts() }.badge(s.hidden ? 0 : (s.reports["watch"]?.alarms.count ?? 0) + s.riskCenter.unread)
             }
         }
         .safeAreaInset(edge:.top,spacing:0) {
@@ -233,18 +233,18 @@ struct Dashboard: View {
                         Button { s.lock() } label: { Image(systemName: "lock").frame(width: 40,height: 44) }.accessibilityLabel("Sperren")
                     }
                     HStack {
-                        Text(["Home","Depot"].contains(name) ? "NUR LESEN" : "PAPER").foregroundStyle(mint).bold()
+                        Text(["Home","Depot","Alerts"].contains(name) ? "NUR LESEN" : "PAPER").foregroundStyle(mint).bold()
                         Spacer()
                         if s.busy { ProgressView() }
-                        if ["Home","Depot"].contains(name) {
+                        if ["Home","Depot","Alerts"].contains(name) {
                             if s.depotBusy { ProgressView() }
                             CurrencyChoice()
                         } else {
                         Text(s.last.map { "Abruf " + dateText($0) } ?? "Noch kein Abruf")
                         }
                     }.font(.caption).foregroundStyle(.secondary)
-                    if !s.error.isEmpty { Text(s.error).foregroundStyle(.orange) }
-                    if !s.missing.isEmpty && !["Home","Depot"].contains(name) { Text(s.missing.count == 1 ? "Berichte · Eine Quelle fehlt oder ist veraltet" : "Berichte · \(s.missing.count) Quellen fehlen oder sind veraltet").foregroundStyle(.orange).font(.footnote) }
+                    if name != "Alerts" && !s.error.isEmpty { Text(s.error).foregroundStyle(.orange) }
+                    if !s.missing.isEmpty && !["Home","Depot","Alerts"].contains(name) { Text(s.missing.count == 1 ? "Berichte · Eine Quelle fehlt oder ist veraltet" : "Berichte · \(s.missing.count) Quellen fehlen oder sind veraltet").foregroundStyle(.orange).font(.footnote) }
                     content()
                 }.padding(.horizontal,18).padding(.bottom,20).frame(maxWidth:.infinity,alignment:.leading)
             }
@@ -521,7 +521,7 @@ struct BotDetail: View {
     let id: String
     var body: some View {
         ScrollView {
-            if let a = s.accounts.first(where: { $0.id == id }) {
+            if let a = s.allAccounts.first(where: { $0.id == id }) {
                 VStack(alignment:.leading,spacing:16) {
                     let warnings = s.reports["watch"]?.warnings(for:id) ?? []
                     VStack(alignment:.leading,spacing:9) {
@@ -672,7 +672,13 @@ struct Bots: View {
         }
         if items.isEmpty { Text("Keine passenden Berichte. Filter oder Suche ändern.").foregroundStyle(.secondary) }
         LazyVStack(spacing:6) { ForEach(items) { BotRow(a:$0); Divider() } }
-        Text("Enthält auch Archive, Demo, Signale und Vergleiche. Fehlende Beträge bleiben offen.").font(.caption)
+        if !s.archivedAccounts.isEmpty {
+            DisclosureGroup("Archiv · \(s.archivedAccounts.count) frühere Tests") {
+                Text("Aus der aktiven Liste entfernt. Frühere Ergebnisse bleiben lesbar.").font(.caption)
+                ForEach(s.archivedAccounts) { BotRow(a:$0); Divider() }
+            }.panel()
+        }
+        Text("Demo, Signale und Vergleiche sind enthalten. Fehlende Beträge bleiben offen.").font(.caption)
     }
 }
 private struct PaperLaunch15: View {
@@ -920,9 +926,14 @@ struct WatchPanel: View {
             if report.olderThanDay(at: Date()) {
                 Label("Bericht mindestens 24 Stunden alt", systemImage: "clock").foregroundStyle(.orange)
             }
-            Text("Alarme · \(report.alarms.count)").font(.headline)
+            Text("Prüfhinweise · \(report.alarms.count)").font(.headline)
             ForEach(Array(report.alarms.enumerated()), id: \.offset) { _, value in
-                Label(s.hidden ? "••••" : value, systemImage: "exclamationmark.triangle.fill").foregroundStyle(coral)
+                if !s.hidden && value.hasPrefix("D2:") && value.contains("ETH-Long fehlt") {
+                    Label("Im D2-Test fehlt die ETH-Long-Position. Tracker und OKX melden sie laut Bericht weiterhin. Die Testdaten stimmen nicht überein.",systemImage:"info.circle")
+                    DisclosureGroup("Originalmeldung") { Text(value).font(.caption) }
+                } else {
+                    Label(s.hidden ? "••••" : value, systemImage:"info.circle").foregroundStyle(.secondary)
+                }
             }
             if !report.notes.isEmpty {
                 Divider()
@@ -936,11 +947,26 @@ struct WatchPanel: View {
 }
 struct Alerts: View {
     @EnvironmentObject var s: Session
-    @State private var olderOnly = false
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { tick in RiskBanner(now:tick.date) }
+        NavigationLink { NativePushSettings() } label: {
+            Label("Push-Benachrichtigungen und Empfangstest", systemImage:"bell.badge")
+                .frame(maxWidth:.infinity,alignment:.leading).panel()
+        }
+        if !s.depotOnly {
+            DisclosureGroup("Paper-Tests und Systemberichte") {
+                PaperDiagnostics().padding(.top,8)
+            }.panel()
+        }
+    }
+}
+
+private struct PaperDiagnostics: View {
+    @EnvironmentObject var s: Session
+    @State private var olderOnly = false
+    var body: some View {
         PaperDeskLink(warnings:true)
-        Text("Wächter").font(.title2.bold())
+        Text("Testbetrieb").font(.title2.bold())
         if let r = s.reports["watch"] { WatchPanel(report: r) }
         else { Text("Kein Wächterbericht verfügbar.") }
         Text("Meldungen aus dem letzten Bericht. Keine Push-Nachrichten.").font(.footnote).foregroundStyle(.secondary)
@@ -1263,7 +1289,9 @@ struct WealthView: View {
                                           systemImage:"exclamationmark.triangle").foregroundStyle(.orange)
                                     Text("Fehlende Konten zählen nicht als null.").font(.footnote).foregroundStyle(.secondary)
                                 } else if let rate {
-                                    WealthChart(history:depot.history, now:now, rate:rate, euro:euro, portfolio:true)
+                                    Text("Vermögensverlauf").font(.headline)
+                                    WealthChart(history:s.series.portfolio(depot.history,now:now), now:now, rate:rate, euro:euro, portfolio:true)
+                                    if s.storageIssue { Text("Verlauf auf diesem iPhone nicht dauerhaft gespeichert.").font(.caption).foregroundStyle(.orange) }
                                 }
                             }
                             if !s.hidden {
@@ -1476,7 +1504,20 @@ struct WealthChart: View {
                 } else if portfolio { FlowSummary(points:points,rate:rate,euro:euro) }
                 else { Text("Inklusive möglicher Ein- und Auszahlungen.").font(.caption).foregroundStyle(.secondary) }
             } else {
-                Text("Der Verlauf erscheint ab zwei Messpunkten im gewählten Zeitraum.").font(.footnote).foregroundStyle(.secondary)
+                if let point = points.first {
+                    Chart {
+                        PointMark(x:.value("Zeit",point.date),y:.value("Wert",point.value*rate))
+                            .symbolSize(70).foregroundStyle(mint)
+                    }
+                    .chartXScale(domain:now.addingTimeInterval(-Double(hours)*3600)...now)
+                    .chartYScale(domain:.automatic(includesZero:false))
+                    .environment(\.timeZone,vienna)
+                    .frame(height:110)
+                    Text("Erster Messwert am " + dateText(point.date) + " · Wien").font(.caption.bold())
+                    Text("Mit der nächsten vollständigen Bewertung entsteht die Kurve.").font(.caption).foregroundStyle(.secondary)
+                } else {
+                    Text("Noch keine Messwerte in diesem Zeitraum. Zum Aktualisieren nach unten ziehen.").font(.footnote).foregroundStyle(.secondary)
+                }
             }
             Picker("Verlauf",selection:$hours) {
                 Text("24 Stunden").tag(24)
@@ -1800,6 +1841,33 @@ private struct RankBar: View {
     }
 }
 
+extension RiskCenter.Status {
+    var titleForOwner: String {
+        switch self {
+        case .alert: return "Liquidationsabstand unter 10 %"
+        case .unknown: return "Risikodaten fehlen"
+        case .expired: return "Risikodaten veraltet"
+        case .incomplete: return "Liquidationsrisiko teilweise ungeprüft"
+        case .conflict: return "Risikodaten widersprechen sich"
+        case .clear: return "Keine aktuelle Abstandswarnung"
+        }
+    }
+    func guidance(_ risk: Depot.Risk?) -> String {
+        switch self {
+        case .alert: return "Betroffene Position öffnen und Margin sowie Liquidationspreis in Pionex prüfen."
+        case .incomplete:
+            if let gap = risk?.liteGap, gap.checked < gap.total {
+                return "Futures Lite · \(gap.checked) von \(gap.total) geprüft. Kontrolliere die übrigen Liquidationspreise in Pionex."
+            }
+            if risk?.local == true { return "Nur Futures-Positionen lokal geprüft. Kontrolliere auch deine Bots in Pionex." }
+            return "Nicht alle Risiken sind bestätigt. Öffne die Details und prüfe fehlende Liquidationspreise in Pionex."
+        case .unknown, .expired: return "Nach unten ziehen, um die Daten zu aktualisieren. Bis dahin direkt in Pionex prüfen."
+        case .conflict: return "Vergleiche die Positionen und Liquidationspreise direkt mit Pionex."
+        case .clear: return "Für die letzte vollständige Prüfung wurde kein Abstand unter 10 % gemeldet."
+        }
+    }
+}
+
 private extension RiskCenter.Status {
     var label: String {
         switch self {
@@ -1856,8 +1924,13 @@ struct RiskBanner: View {
                 Image(systemName:status == .clear ? "checkmark.shield.fill" : "exclamationmark.shield.fill")
                     .font(.title2).foregroundStyle(status.color)
                 VStack(alignment:.leading,spacing:4) {
-                    Text("Risikoübersicht").font(.headline)
-                    Text("Pionex · " + status.label).font(.subheadline).foregroundStyle(status.color)
+                    Text("Pionex · " + status.titleForOwner).font(.headline).foregroundStyle(status.color)
+                    if !s.hidden {
+                        Text(status.guidance(s.depot?.currentRisk(now))).font(.subheadline).foregroundStyle(.primary)
+                        if let checked = center.checked {
+                            Text("Prüfstand " + dateText(Date(timeIntervalSince1970:checked/1000)) + " · Wien").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
                     if let warning = center.localWarning, !s.hidden {
                         Text(warning.fresh(now) ? "iPhone · Serverabgleich offen" : "Frühere Warnung ungeklärt")
                             .font(.caption.bold()).foregroundStyle(.orange)

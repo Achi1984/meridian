@@ -618,9 +618,34 @@ struct VenueSeries: Codable {
         for item in archive { values[item.at] = item }
         return values.values.sorted { $0.at < $1.at }
     }
+    // Each portfolio point is one complete valuation. Never join asynchronous
+    // venue series or infer cash flows from balance changes.
+    static let portfolioKey = "complete-portfolio-v1"
+    func portfolio(_ archive: [DailyReturn], now: Date) -> [DailyReturn] {
+        let local = points(Self.portfolioKey)
+        let valid = archive.filter { Gate.depotDate($0.date,now:now) && $0.value.isFinite && $0.value >= 0 }
+        // Prefer authoritative samples in the same minute, including transfer data.
+        var byMinute = [Int:DailyReturn]()
+        for point in local + valid where Gate.depotDate(point.date,now:now) && now.timeIntervalSince(point.date) <= 30*86400 {
+            byMinute[Int(point.at / 60000)] = point
+        }
+        return byMinute.values.sorted { $0.at < $1.at }
+    }
     private var data: [String:[DailyReturn]] = [:]
     mutating func record(_ depot: Depot, now: Date) {
         prune(now:now)
+        if depot.accounts.count == 3, Set(depot.accounts.map(\.name)) == Set(["Pionex","Ledger","OKX"]),
+           depot.accounts.allSatisfy({ ($0.value(now) ?? -1) >= 0 }),
+           let total = depot.total(now), total.isFinite,
+           let stamp = depot.pricedAt, Gate.depotDate(Date(timeIntervalSince1970:stamp/1000),now:now),
+           now.timeIntervalSince1970*1000 - stamp < 180000 {
+            var values = data[Self.portfolioKey] ?? []
+            if stamp > (values.last?.at ?? 0) {
+                if let last = values.last, Int(last.at/60000) == Int(stamp/60000) { values.removeLast() }
+                values.append(DailyReturn(at:stamp,value:total))
+                data[Self.portfolioKey] = Array(values.suffix(43200))
+            }
+        }
         for row in depot.accounts {
             guard let usd = row.value(now), usd.isFinite, usd >= 0,
                   let at = row.name == "Ledger" ? depot.pricedAt : row.at,
