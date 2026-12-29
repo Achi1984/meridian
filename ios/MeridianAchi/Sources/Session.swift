@@ -208,13 +208,18 @@ enum RefreshPolicy {
             }
         }
         guard valid, generation == id else { return }
-        if let through = short?.through {
-            let end = Date(timeIntervalSince1970: through/1000)
-            for coin in ["BTC","ETH"] {
-                if market[coin]?.last?.id == end.addingTimeInterval(-3600) { continue }
+        let end = SpotLink.end(Date())
+        await withTaskGroup(of:(String,[Candle]?).self) { group in
+            for coin in SpotLink.coins {
+                if market[coin]?.last?.id == end.addingTimeInterval(-3600) {
+                    failed.remove(coin)
+                    continue
+                }
                 market[coin] = nil
-                let result = try? await Reader.candles(coin, end: end)
-                guard valid, generation == id else { return }
+                group.addTask { (coin,try? await Reader.candles(coin,end:end)) }
+            }
+            for await (coin,result) in group {
+                guard valid, generation == id else { group.cancelAll(); return }
                 market[coin] = result
                 if result == nil { failed.insert(coin) } else { failed.remove(coin) }
             }
