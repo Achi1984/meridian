@@ -9,13 +9,27 @@ enum Vault {
          kSecAttrService as String:"at.meridianachi.readonly",
          kSecAttrAccount as String:"dashboard"]
     }
+    static var biometryAvailable: Bool {
+        LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics,error:nil)
+    }
+    // Metadata-only query; never prompt or retrieve the password to decide whether to offer auto-login.
+    static func hasStoredAccess() -> Bool {
+        let context = LAContext()
+        context.interactionNotAllowed = true
+        var item = query
+        item[kSecUseAuthenticationContext as String] = context
+        item[kSecReturnAttributes as String] = true
+        var metadata: CFTypeRef?
+        let status = SecItemCopyMatching(item as CFDictionary,&metadata)
+        return status == errSecSuccess || status == errSecInteractionNotAllowed
+    }
     static func remove() -> Bool {
         let status = SecItemDelete(query as CFDictionary)
         return status == errSecSuccess || status == errSecItemNotFound
     }
     static func save(_ password: String) -> Bool {
         var item = query
-        guard LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil),
+        guard biometryAvailable,
               let control = SecAccessControlCreateWithFlags(nil, kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly,
                                                             .biometryCurrentSet, nil), remove() else { return false }
         item[kSecAttrAccessControl as String] = control
@@ -35,6 +49,19 @@ enum Vault {
             return text
         }.value
     }
+}
+
+// A fresh locked login screen can claim at most one automatic prompt. Any
+// manual interaction consumes that opportunity; LA's inactive/active cycle never retries it.
+struct AutomaticBiometricAttempt {
+    private(set) var attempted = false
+    mutating func claim(active: Bool, optedIn: Bool, idle: Bool, hasPasswordInput: Bool,
+                        available: Bool, stored: Bool) -> Bool {
+        guard !attempted,active,optedIn,idle,!hasPasswordInput,available,stored else { return false }
+        attempted = true
+        return true
+    }
+    mutating func suppress() { attempted = true }
 }
 
 enum RefreshPolicy {
@@ -160,7 +187,7 @@ enum RefreshPolicy {
         } catch {
             if id == generation {
                 busy = false
-                self.error = "Anmeldung nicht bestätigt. Bitte Lesezugang und Verbindung prüfen."
+                self.error = text == nil ? "Biometrische Anmeldung nicht bestätigt. Erneut versuchen oder Meridian-Passwort verwenden; Verbindung prüfen." : "Anmeldung nicht bestätigt. Bitte Lesezugang und Verbindung prüfen."
             }
         }
     }

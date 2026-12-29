@@ -1507,3 +1507,35 @@ extension MeridianTests {
     }
 
 }
+
+extension MeridianTests {
+    func testAutomaticBiometricPromptRequiresUnlockedForegroundAndSavedAccess() {
+        var attempt = AutomaticBiometricAttempt()
+        XCTAssertFalse(attempt.claim(active:false,optedIn:true,idle:true,hasPasswordInput:false,available:true,stored:true))
+        XCTAssertFalse(attempt.claim(active:true,optedIn:false,idle:true,hasPasswordInput:false,available:true,stored:true))
+        XCTAssertFalse(attempt.claim(active:true,optedIn:true,idle:false,hasPasswordInput:false,available:true,stored:true))
+        XCTAssertFalse(attempt.claim(active:true,optedIn:true,idle:true,hasPasswordInput:true,available:true,stored:true))
+        XCTAssertFalse(attempt.claim(active:true,optedIn:true,idle:true,hasPasswordInput:false,available:false,stored:true))
+        XCTAssertFalse(attempt.claim(active:true,optedIn:true,idle:true,hasPasswordInput:false,available:true,stored:false))
+        XCTAssertFalse(attempt.attempted)
+        XCTAssertTrue(attempt.claim(active:true,optedIn:true,idle:true,hasPasswordInput:false,available:true,stored:true))
+        XCTAssertTrue(attempt.attempted)
+    }
+
+    func testAutomaticBiometryNeverLoopsAfterPromptOrSceneChange() {
+        var attempt = AutomaticBiometricAttempt()
+        XCTAssertTrue(attempt.claim(active:true,optedIn:true,idle:true,hasPasswordInput:false,available:true,stored:true))
+        XCTAssertFalse(attempt.claim(active:false,optedIn:true,idle:true,hasPasswordInput:false,available:true,stored:true))
+        XCTAssertFalse(attempt.claim(active:true,optedIn:true,idle:true,hasPasswordInput:false,available:true,stored:true))
+        XCTAssertFalse(attempt.claim(active:true,optedIn:true,idle:true,hasPasswordInput:false,available:true,stored:true))
+        // A newly locked login screen may unlock once again.
+        var newScreen = AutomaticBiometricAttempt()
+        XCTAssertTrue(newScreen.claim(active:true,optedIn:true,idle:true,hasPasswordInput:false,available:true,stored:true))
+    }
+
+    func testManualEntryOrCredentialRemovalSuppressesAutomaticPrompt() {
+        var attempt = AutomaticBiometricAttempt()
+        attempt.suppress()
+        XCTAssertFalse(attempt.claim(active:true,optedIn:true,idle:true,hasPasswordInput:false,available:true,stored:true))
+    }
+}

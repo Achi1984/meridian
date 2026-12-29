@@ -94,9 +94,23 @@ struct Brand: View {
 }
 struct Login: View {
     @EnvironmentObject var s: Session
+    @Environment(\.scenePhase) private var phase
+    @AppStorage("automaticBiometricLogin") private var save = true
+    @State private var biometryAvailable = Vault.biometryAvailable
+    @State private var automatic = AutomaticBiometricAttempt()
     @State private var password = ""
-    @State private var save = false
     @State private var notice = ""
+
+    private func autoUnlock() {
+        guard phase == .active,!automatic.attempted,save,!s.busy,!s.opened,password.isEmpty else { return }
+        biometryAvailable = Vault.biometryAvailable
+        guard biometryAvailable else { return }
+        guard automatic.claim(active:true,optedIn:save,idle:!s.busy && !s.opened,hasPasswordInput:!password.isEmpty,
+                              available:biometryAvailable,stored:Vault.hasStoredAccess()) else { return }
+        // Keep this independent of scene-phase task cancellation: the system biometric
+        // prompt can briefly make the scene inactive.
+        Task { await s.login(nil,save:false) }
+    }
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
@@ -105,26 +119,50 @@ struct Login: View {
                 Text("Dein persönlicher Lesezugang").foregroundStyle(.secondary)
                 SecureField("Meridian-Passwort", text: $password)
                     .textContentType(.password).textInputAutocapitalization(.never).panel()
-                Toggle("Mit Face ID oder Touch ID entsperren", isOn: $save)
-                Text("Optional im Schlüsselbund dieses Geräts speichern. Automatische Sperre nach 15 Minuten.").font(.footnote).foregroundStyle(.secondary)
+                    .onChange(of:password) { _, value in
+                        if !value.isEmpty { automatic.suppress() }
+                    }
+                Toggle("Automatisch mit Face ID oder Touch ID anmelden", isOn: $save)
+                    .disabled(!biometryAvailable || s.busy)
+                    .onChange(of:save) { _, enabled in
+                        if !enabled { automatic.suppress() }
+                    }
+                Text(biometryAvailable
+                     ? "Nach der ersten Passwort-Anmeldung wird der Zugang auf Wunsch im geschützten Schlüsselbund dieses Geräts gespeichert. Bei gesperrter Sitzung startet die Biometrie automatisch. Automatische Sperre nach 15 Minuten."
+                     : "Biometrie ist derzeit nicht verfügbar. Melde dich mit deinem Meridian-Passwort an.")
+                    .font(.footnote).foregroundStyle(.secondary)
                 Button {
+                    automatic.suppress()
                     let value = password
                     password = ""
-                    Task { await s.login(value,save: save) }
+                    Task { await s.login(value,save:save && biometryAvailable) }
                 } label: {
                     Text("Öffnen").fontWeight(.bold).frame(maxWidth: .infinity).padding(.vertical,7)
                 }.buttonStyle(.borderedProminent).foregroundStyle(navy).disabled(password.isEmpty || s.busy)
-                Button { Task { await s.login(nil, save: false) } } label: {
+                Button {
+                    automatic.suppress()
+                    Task { await s.login(nil,save:false) }
+                } label: {
                     Label("Biometrisch entsperren",systemImage: "faceid")
-                }.disabled(s.busy)
+                }.disabled(s.busy || !biometryAvailable)
                 Button("Gespeicherten Zugang entfernen") {
-                    notice = Vault.remove() ? "Zugang entfernt." : "Entfernen fehlgeschlagen."
+                    automatic.suppress()
+                    if Vault.remove() {
+                        save = false
+                        notice = "Zugang entfernt; automatische Anmeldung deaktiviert."
+                    } else { notice = "Entfernen fehlgeschlagen." }
                 }.font(.footnote).disabled(s.busy)
                 if s.busy { ProgressView() }
                 Text(s.error.isEmpty ? notice : s.error).foregroundStyle(.orange)
             }.padding(24)
         }
         .background(LinearGradient(colors: [mint.opacity(0.11),navy], startPoint: .topTrailing,endPoint: .center))
+        .onChange(of:phase,initial:true) { _, value in
+            if value == .active {
+                biometryAvailable = Vault.biometryAvailable
+                autoUnlock()
+            }
+        }
     }
 }
 
