@@ -1034,6 +1034,57 @@ extension PaperSnapshotTests {
                           open:start,high:max(start,price),low:min(start,price),close:price)
         }
     }
+    private func week(_ flipAt:Int = 168) -> [Candle] {
+        let end = SpotLink.end(now)
+        var price = 100.0
+        return (0..<168).map { i in
+            let start = price
+            let r = i.isMultiple(of:2) ? 0.01 : -0.02
+            price *= 1 + (i >= flipAt ? -r : r)
+            return Candle(id:end.addingTimeInterval(Double(i-168)*3600),
+                          open:start,high:max(start,price),low:min(start,price),close:price)
+        }
+    }
+    func testFollowingDayCannotChangeEarlierSignal() throws {
+        let link = SpotLink(left:"BTC",right:"ETH",day:nil,threeDays:nil)
+        let a = week()
+        let rows = link.followUps(["BTC":a,"ETH":week(144)],missing:[],now:now)
+        XCTAssertEqual(rows.map(\.id),[24,48,72].map { SpotLink.end(now).addingTimeInterval(-3600 * Double($0)) })
+        XCTAssertEqual(rows.map(\.outcome),[.reversed,.held,.held])
+        for row in rows {
+            XCTAssertEqual(try XCTUnwrap(row.signal.day),1,accuracy:1e-10)
+            XCTAssertEqual(try XCTUnwrap(row.signal.threeDays),1,accuracy:1e-10)
+        }
+        let negative = link.followUps(["BTC":a,"ETH":week(0)],missing:[],now:now)
+        XCTAssertEqual(negative.map(\.outcome),[.held,.held,.held])
+        XCTAssertTrue(negative.allSatisfy { $0.signal.direction == .opposite })
+    }
+    func testFollowWindowBoundariesAndMissingHours() {
+        let link = SpotLink(left:"BTC",right:"ETH",day:nil,threeDays:nil)
+        let a = week()
+        func outcomes(_ b:[Candle]) -> [SpotLink.Follow.Outcome] {
+            link.followUps(["BTC":a,"ETH":b],missing:[],now:now).map(\.outcome)
+        }
+        XCTAssertEqual(outcomes(Array(a.suffix(145))),[.held,.held,.held])
+        XCTAssertEqual(outcomes(Array(a.suffix(144))),[.held,.held,.unknown])
+        XCTAssertEqual(outcomes(Array(a.dropLast())),[.unknown,.held,.held])
+        var b = a
+        b.insert(a[150],at:150)
+        XCTAssertEqual(outcomes(b),[.unknown,.held,.held])
+        XCTAssertTrue(link.followUps(["BTC":a,"ETH":a],missing:["BTC"],now:now).isEmpty)
+    }
+    func testFollowThresholdAndNeutral() {
+        func result(_ r:Double?,_ next:Double?) -> SpotLink.Follow.Outcome {
+            let signal = SpotLink(left:"BTC",right:"ETH",day:r,threeDays:r)
+            return SpotLink.Follow(id:now,signal:signal,next:next).outcome
+        }
+        XCTAssertEqual(result(0.75,0.75),.held)
+        XCTAssertEqual(result(-0.75,0.75),.reversed)
+        XCTAssertEqual(result(-0.75,-0.749),.faded)
+        XCTAssertEqual(result(0.749,1),.neutral)
+        XCTAssertEqual(result(nil,1),.unknown)
+        XCTAssertEqual(result(1,nil),.unknown)
+    }
     func testSpotReturnsAndFailures() throws {
         let a = hourly(1), b = hourly(2), c = hourly(-1)
         let pairs = SpotLink.pairs(["BTC":a,"ETH":b,"SOL":c],missing:[],now:now)
