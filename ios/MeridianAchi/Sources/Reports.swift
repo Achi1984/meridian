@@ -474,6 +474,18 @@ struct Depot: Decodable {
     var margin: Margin? = nil
     let risk: Risk?
     let pionexHistory: [DailyReturn]
+    struct Observation: Decodable {
+        let value, at: Double
+        let source, unit: String
+        var date: Date { Date(timeIntervalSince1970: at / 1000) }
+        func age(_ now: Date) -> String {
+            let minutes = max(0, Int(now.timeIntervalSince(date) / 60))
+            if minutes < 1 { return "gerade eben" }
+            if minutes < 60 { return "vor \(minutes) Min." }
+            return "vor \(minutes / 60) Std. \(minutes % 60) Min."
+        }
+    }
+    var lastPionex: Observation? = nil
     func currentRisk(_ now: Date) -> Risk? {
         guard let risk, Gate.depotDate(Date(timeIntervalSince1970:risk.checked/1000),now:now), now.timeIntervalSince1970*1000 - risk.checked < (risk.local == true ? 900000 : 1800000) else { return nil }
         return risk
@@ -522,6 +534,17 @@ extension Reader {
 
 
 struct VenueSeries: Codable {
+    func previousPionex(_ depot: Depot?, now: Date) -> Depot.Observation? {
+        guard depot?.accounts.first(where: { $0.name == "Pionex" })?.value(now) == nil else { return nil }
+        func valid(_ date: Date, _ value: Double) -> Bool {
+            Gate.depotDate(date, now: now) && now.timeIntervalSince(date) <= 30*86400 && value.isFinite && value >= 0
+        }
+        let cached = points("Pionex").last(where: { valid($0.date, $0.value) })
+        if let latest = depot?.lastPionex, valid(latest.date, latest.value),
+           ["USD","USDT"].contains(latest.unit), latest.at >= (cached?.at ?? 0) { return latest }
+        return cached.map { Depot.Observation(value:$0.value, at:$0.at, source:"Auf diesem iPhone", unit:"USD") }
+    }
+
     mutating func prune(now:Date) {
         for name in Array(data.keys) {
             data[name] = data[name]?.filter {

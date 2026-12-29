@@ -1044,23 +1044,18 @@ struct WealthView: View {
                 if let depot = s.depot {
                     let rate = depot.rate(now,euro:euro)
                     let total = depot.total(now)
-                    if allocation {
+                    if total == nil {
+                        PartialBalance15(depot:depot, now:now, rate:rate, euro:euro, hidden:s.hidden)
+                    } else if allocation {
                         AllocationView(depot:depot, now:now)
                     } else {
-                        VStack(alignment:.leading, spacing:6) {
-                            Text("Gesamtvermögen").foregroundStyle(.secondary)
-                            Text(depotMoney(total,rate,euro,s.hidden))
-                                .font(.system(size:40,weight:.bold,design:.rounded)).minimumScaleFactor(0.6).lineLimit(1)
-                            if !s.hidden, let rate { WealthChart(history:depot.history, now:now, rate:rate, euro:euro, portfolio:true) }
-                        }
+                        Text("Gesamtvermögen").foregroundStyle(.secondary)
+                        Text(depotMoney(total,rate ?? 1,euro && rate != nil,s.hidden))
+                            .font(.system(size:40,weight:.bold,design:.rounded)).minimumScaleFactor(0.6).lineLimit(1)
                     }
-                    if total == nil {
-                        if let partial = depot.subtotal(now) {
-                            let n = depot.accounts.filter { $0.value(now) != nil }.count
-                            Text("Teilsumme · \(n) von 3 Konten").font(.subheadline)
-                            Text(depotMoney(partial,rate ?? 1,euro && rate != nil,s.hidden)).font(.title2.bold()).monospacedDigit()
-                        }
-                        Text("Gesamtwert offen · Fehlende Konten zählen nicht als null.").font(.footnote).foregroundStyle(.secondary)
+                    if !allocation, !s.hidden, let rate, total != nil || depot.history.count >= 2 {
+                        if total == nil { Text("Verlauf vollständiger Bewertungen").font(.caption).foregroundStyle(.secondary) }
+                        WealthChart(history:depot.history, now:now, rate:rate, euro:euro, portfolio:true)
                     }
                     if rate == nil { Text("EUR-Kurs fehlt · Verfügbare Kontowerte in USD").font(.footnote) }
                     Text(allocation ? "Konten & Wallets" : "Meine Konten").font(.title3.bold())
@@ -1096,11 +1091,64 @@ struct WealthView: View {
                         }.panel()
                     }
                     ForEach(["Pionex","Ledger","OKX"], id:\.self) { name in
-                        LastKnown12(name:name,now:now)
+                        if name == "Pionex" {
+                            VStack(alignment:.leading) { Text("Pionex").bold(); PionexArchive15(now:now) }.panel()
+                        } else { LastKnown12(name:name,now:now) }
                     }
                 } else { ProgressView("Depot laden …") }
             }
         }
+    }
+}
+
+private struct PartialBalance15: View {
+    let depot: Depot
+    let now: Date
+    let rate: Double?
+    let euro, hidden: Bool
+    var body: some View {
+        let n = depot.accounts.filter { $0.value(now) != nil }.count
+        VStack(alignment:.leading, spacing:10) {
+            Label("Aktuelle Teilsumme", systemImage:"wallet.pass.fill")
+                .font(.subheadline.bold()).foregroundStyle(mint)
+            if let partial = depot.subtotal(now) {
+                Text(depotMoney(partial,rate ?? 1,euro && rate != nil,hidden))
+                    .font(.system(size:36,weight:.bold,design:.rounded)).monospacedDigit()
+                    .lineLimit(1).minimumScaleFactor(0.55)
+            } else {
+                Text("Keine aktuelle Bewertung").font(.headline)
+            }
+            HStack(spacing:6) {
+                ForEach(depot.accounts) { row in
+                    Capsule().fill(row.value(now) == nil ? Color.orange : mint).frame(height:5)
+                }
+            }.accessibilityHidden(true)
+            Text("\(n) von 3 Konten bewertet · Gesamtwert offen")
+                .font(.subheadline.weight(.medium))
+            Text("Fehlende Konten und Archivwerte bleiben außerhalb der Summe.")
+                .font(.footnote).foregroundStyle(.secondary)
+        }.frame(maxWidth:.infinity,alignment:.leading).panel()
+    }
+}
+
+private struct PionexArchive15: View {
+    @EnvironmentObject var s: Session
+    let now: Date
+    var body: some View {
+        VStack(alignment:.leading, spacing:5) {
+            if s.hidden {
+                Label("Aktueller Wert fehlt",systemImage:"clock").font(.caption)
+            } else if let last = s.series.previousPionex(s.depot,now:now) {
+                Label("Letzter bekannter Stand",systemImage:"clock.arrow.circlepath").font(.caption.bold())
+                Text(number(last.value,last.unit)).font(.title3.bold()).monospacedDigit()
+                    .lineLimit(1).minimumScaleFactor(0.6)
+                Text(dateText(last.date) + " Wien · " + last.age(now)).font(.caption)
+                Text(last.source + " · Nicht eingerechnet").font(.caption).foregroundStyle(.secondary)
+            } else {
+                Text("Kein bestätigter Stand in den letzten 30 Tagen").font(.caption)
+            }
+        }.foregroundStyle(.orange).fixedSize(horizontal:false,vertical:true)
+            .accessibilityElement(children:.combine)
     }
 }
 
@@ -1116,12 +1164,18 @@ struct VenueRow: View {
             Image(systemName:venueIcon(row.name)).foregroundStyle(color).frame(width:40,height:40).background(color.opacity(0.14),in:Circle())
             VStack(alignment:.leading,spacing:4) {
                 Text(row.name).bold()
-                if row.value(now) == nil { LastKnown12(name:row.name,now:now) }
-                Text((row.name == "Ledger" ? "Manuell · " : "") + (row.at.map { dateText(Date(timeIntervalSince1970:$0/1000)) } ?? "Stand fehlt"))
-                    .font(.caption).foregroundStyle(.secondary)
+                if row.name == "Pionex" && row.value(now) == nil {
+                    PionexArchive15(now:now)
+                } else {
+                    if row.value(now) == nil { LastKnown12(name:row.name,now:now) }
+                    Text((row.name == "Ledger" ? "Manuell · " : "") + (row.at.map { dateText(Date(timeIntervalSince1970:$0/1000)) } ?? "Stand fehlt"))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
             }
-            Spacer()
-            Text(depotMoney(row.value(now),rate,euro,s.hidden)).bold().monospacedDigit().lineLimit(1).minimumScaleFactor(0.65)
+            Spacer(minLength:0)
+            if row.name != "Pionex" || row.value(now) != nil {
+                Text(depotMoney(row.value(now),rate,euro,s.hidden)).bold().monospacedDigit().lineLimit(1).minimumScaleFactor(0.65)
+            }
             Image(systemName:"chevron.right").font(.caption).foregroundStyle(.secondary)
         }.contentShape(Rectangle())
     }
@@ -1138,7 +1192,7 @@ struct AllocationView: View {
             HStack {
                 VStack(alignment:.leading,spacing:6) {
                     Text("Gesamtvermögen").foregroundStyle(.secondary)
-                    Text(depotMoney(total,depot.rate(now,euro:euro),euro,s.hidden))
+                    Text(depotMoney(total,depot.rate(now,euro:euro) ?? 1,euro && depot.rate(now,euro:euro) != nil,s.hidden))
                         .font(.title.bold()).lineLimit(1).minimumScaleFactor(0.6)
                 }
                 Spacer()
@@ -1282,7 +1336,9 @@ private struct BalanceCard: View {
                         .accessibilityLabel("Anteil am Depot "+number(share*100,"%"))
                 }
             }
-            if amount == nil || rate == nil {
+            if row.name == "Pionex" && amount == nil {
+                PionexArchive15(now:now)
+            } else if amount == nil || rate == nil {
                 Label(amount == nil ? "Bewertung fehlt oder ist veraltet" : "EUR-Kurs fehlt · USD wählen",systemImage:"exclamationmark.triangle")
                     .font(.subheadline)
             }
@@ -1585,6 +1641,10 @@ struct RiskBanner: View {
                 VStack(alignment:.leading,spacing:4) {
                     Text("Risikoübersicht").font(.headline)
                     Text("Pionex · " + status.label).font(.subheadline).foregroundStyle(status.color)
+                    if s.depot?.currentRisk(now)?.full != true {
+                        Label(s.depot?.currentRisk(now) == nil ? "Liquidationsüberwachung nicht verfügbar" : "Liquidationsüberwachung unvollständig", systemImage:"exclamationmark.triangle.fill")
+                            .font(.footnote.bold()).foregroundStyle(coral).fixedSize(horizontal:false,vertical:true)
+                    }
                     if !s.hidden && center.unread > 0 {
                         Text("\(center.unread) ungelesen").font(.caption.bold())
                     }
