@@ -410,6 +410,18 @@ extension MeridianTests {
         XCTAssertFalse(Gate.depotOnly(at:edge.addingTimeInterval(366*86400)))
     }
 
+    func testClosedSpotPaths() {
+        let end = Int64(Gate.cutoff.timeIntervalSince1970)*1000
+        let path = "https://api.binance.com/api/v3/klines?interval=1h&limit=168&symbol=SOLUSDT&startTime=\(end-604800000)&endTime=\(end-1)"
+        XCTAssertTrue(Reader.allows(path,authenticated:false,now:Gate.cutoff))
+        XCTAssertFalse(Reader.allows(path,authenticated:true,now:Gate.cutoff))
+        XCTAssertFalse(Reader.allows(path+"&extra=1",authenticated:false,now:Gate.cutoff))
+        XCTAssertFalse(Reader.allows(path.replacingOccurrences(of:"SOL",with:"XYZ"),authenticated:false,now:Gate.cutoff))
+        let future = path.replacingOccurrences(of:String(end-1),with:String(end+3599999))
+            .replacingOccurrences(of:String(end-604800000),with:String(end-601200000))
+        XCTAssertFalse(Reader.allows(future,authenticated:false,now:Gate.cutoff))
+    }
+
     func testRollingNetworkPaths() throws {
         let sources:[String:String] = try Catalog.call("endpoints",["1798761600000"])
         XCTAssertFalse(sources.isEmpty)
@@ -1011,6 +1023,52 @@ extension PaperSnapshotTests {
         let json = try JSONSerialization.data(withJSONObject:["at":ms,"rows":rows])
         let report = try JSONDecoder().decode(Report.self,from:json)
         return PaperSnapshot.collect(["wld-breakout-forward":report],missing:[],now:now)
+    }
+    private func hourly(_ factor:Double) -> [Candle] {
+        let end = SpotLink.end(now)
+        var price = 100.0
+        return (0...72).map { i in
+            let start = price
+            price *= 1 + factor * (i.isMultiple(of:2) ? 0.01 : -0.02)
+            return Candle(id:end.addingTimeInterval(Double(i-73)*3600),
+                          open:start,high:max(start,price),low:min(start,price),close:price)
+        }
+    }
+    func testSpotReturnsAndFailures() throws {
+        let a = hourly(1), b = hourly(2), c = hourly(-1)
+        let pairs = SpotLink.pairs(["BTC":a,"ETH":b,"SOL":c],missing:[],now:now)
+        XCTAssertEqual(pairs.map(\.id),["BTC / ETH","BTC / SOL","ETH / SOL"])
+        XCTAssertEqual(try XCTUnwrap(pairs[0].day),1,accuracy:1e-10)
+        XCTAssertEqual(try XCTUnwrap(pairs[1].threeDays),-1,accuracy:1e-10)
+        let failed = SpotLink.pairs(["BTC":a,"ETH":b,"SOL":c],missing:["ETH"],now:now)
+        XCTAssertNil(failed[0].day)
+        XCTAssertNotNil(failed[1].day)
+        XCTAssertNil(failed[2].threeDays)
+        XCTAssertNil(SpotLink.measure(a,hourly(0),hours:24,now:now))
+    }
+    func testSpotRequiresSynchronousClosedHours() {
+        let a = hourly(1)
+        var shifted = a
+        shifted[1] = a[2]
+        XCTAssertNil(SpotLink.measure(a,shifted,hours:72,now:now))
+        XCTAssertNotNil(SpotLink.measure(a,shifted,hours:24,now:now))
+        XCTAssertNil(SpotLink.measure(a,Array(a.suffix(24)),hours:24,now:now))
+        XCTAssertNil(SpotLink.measure(a,a,hours:24,now:now.addingTimeInterval(3600)))
+        XCTAssertNil(SpotLink.measure(a,a,hours:24,now:now.addingTimeInterval(-3600)))
+        XCTAssertNil(SpotLink.measure(a,a,hours:0,now:now))
+    }
+    func testSpotDirectionDependsOnBothWindows() {
+        let labels = ["a":" btc long ","b":"ETH LONG","c":"ETH SHORT"]
+        func alerts(_ day:Double?,_ longer:Double?,_ size:Int64 = 10) -> [String] {
+            SpotLink(left:"BTC",right:"ETH",day:day,threeDays:longer)
+                .sharedRisks(groups:labels,amounts:["a":size,"b":12,"c":12])
+        }
+        XCTAssertEqual(alerts(0.75,0.75),["BTC LONG + ETH LONG"])
+        XCTAssertEqual(alerts(-0.75,-0.75),["BTC LONG + ETH SHORT"])
+        XCTAssertTrue(alerts(0.9,-0.9).isEmpty)
+        XCTAssertTrue(alerts(0.9,nil).isEmpty)
+        XCTAssertTrue(alerts(0.9,0.74).isEmpty)
+        XCTAssertTrue(alerts(1,1,0).isEmpty)
     }
     func testSplitJointAndTotalLimits() throws {
         let b = try XCTUnwrap(SharedBudget(capital:"1000",limit:"25",shock:5,scenario:.manual,
