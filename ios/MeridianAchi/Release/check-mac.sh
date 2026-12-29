@@ -59,6 +59,9 @@ grep -q "IPhoneBudgetAcceptance.*testBudgetRendering.*passed" "$out/tests.log"
 grep -q "IPhoneBudgetAcceptance.*testOverlapRendering.*passed" "$out/tests.log"
 grep -q "IPhoneBudgetAcceptance.*testLockedSessionClearsPaperRows.*passed" "$out/tests.log"
 grep -q "IPhoneBudgetAcceptance.*testNativeMetricsRendering15.*passed" "$out/tests.log"
+grep -q "PaperSnapshotTests.*testRankCardRendering.*passed" "$out/tests.log"
+grep -q "PaperSnapshotTests.*testExitComparisonRendering.*passed" "$out/tests.log"
+grep -q "StrategyResilienceTests.*testExitComparisonAndLeaveOneOut.*passed" "$out/tests.log"
 xcodebuild -project MeridianAchi.xcodeproj -scheme MeridianAchi -configuration Release -derivedDataPath "$out/DD" -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
 bash Release/check-iphone.sh "$out/DD/Build/Products/Release-iphoneos/MeridianAchi.app" | tee "$out/package.txt"
 if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then

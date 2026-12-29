@@ -179,6 +179,7 @@ struct Dashboard: View {
             page("Alerts", "bell") { Alerts() }.badge(s.hidden ? 0 : s.riskCenter.unread)
             if !s.depotOnly {
             page("Bots", "cpu") {
+                NavigationLink { PaperDesk(tab:7) } label: { RankLaunch() }.buttonStyle(.plain)
                 NavigationLink { ResearchPage15() } label: {
                     Label("Strategien vergleichen",systemImage:"flask").frame(maxWidth:.infinity,alignment:.leading).panel()
                 }
@@ -2230,7 +2231,7 @@ private struct RankLaunch: View {
         Label {
             VStack(alignment:.leading,spacing:4) {
                 Text("Strategie-Rangliste").font(.headline)
-                Text("Rendite, Risiko und Kosten").font(.caption).foregroundStyle(.secondary)
+                Text("Stresstests und BTC-Teilausstieg").font(.caption).foregroundStyle(.secondary)
             }
         } icon: {
             Image(systemName:"chart.bar.xaxis").foregroundStyle(mint)
@@ -2240,11 +2241,117 @@ private struct RankLaunch: View {
     }
 }
 
+private func strategyPercent(_ value: Double?, signed: Bool = true, unit: String = "%") -> String {
+    guard let value else { return "–" }
+    if value != 0 && abs(value) < 0.01 {
+        let sign = value < 0 ? "−" : (signed ? "+" : "")
+        let tiny = abs(value).formatted(.number.locale(Locale(identifier:"de_AT")).precision(.significantDigits(2)))
+        return sign + tiny + " " + unit
+    }
+    return number(value,unit,signed:signed)
+}
+
+private struct StrategyDetail: View {
+    let item: StrategyBoard.Entry
+    private var data: StrategyResilience { item.resilience }
+    @ViewBuilder private func scenario(_ title: String, _ result: StrategyResilience.Result) -> some View {
+        VStack(alignment:.leading,spacing:4) {
+            Text(title).font(.subheadline.bold())
+            Text("Entfernt \(result.removed) · verbleibende Trades \(result.remaining)")
+                .foregroundStyle(.secondary)
+            Text("Netto " + strategyPercent(result.net) + " · 2× Gebühren " + strategyPercent(result.doubled))
+        }.accessibilityElement(children:.combine)
+    }
+    var body: some View {
+        DisclosureGroup("Richtung und Stresstests") {
+            VStack(alignment:.leading,spacing:12) {
+                Text("Beitrag zur Nettorendite").font(.subheadline.bold())
+                ForEach(data.contributions) { direction in
+                    HStack {
+                        Text((direction.id == "Offen" ? "Unbekannt" : direction.id) + " · \(direction.count)")
+                        Spacer()
+                        Text(strategyPercent(direction.points,unit:"Prozentpunkte")).bold()
+                    }.accessibilityElement(children:.combine)
+                }
+                Divider()
+                if let result = data.trades {
+                    scenario("Ohne die größten Gewinntrades",result)
+                } else { Text("Für den Gewinnvergleich fehlen \(6-item.count) von sechs Abschlüssen.") }
+                if let result = data.blocks {
+                    scenario("Ohne die stärksten 7-Tage-Blöcke",result)
+                } else {
+                    Text("7-Tage-Blöcke mit Abschlüssen · \(data.activeBlocks) von mindestens 6")
+                }
+                if let result = data.timely {
+                    scenario("Ohne nachgeholte Buchungen",result)
+                } else if data.hasCatchupInfo {
+                    Text("Alle Abschlüsse wurden nachgeholt.")
+                } else {
+                    Text("Nachträgliche Erfassung nicht vollständig dokumentiert.")
+                }
+            }.font(.footnote).frame(maxWidth:.infinity,alignment:.leading).padding(.vertical,8)
+        }.font(.subheadline).tint(mint)
+    }
+}
+
+struct ExitComparisonCard: View {
+    let study: ShortExitStudy
+    @State private var doubled = false
+    @Environment(\.dynamicTypeSize) private var size
+    private func leg(_ title: String, _ amount: Double) -> some View {
+        VStack(alignment:.leading,spacing:4) {
+            Text(title).foregroundStyle(.secondary).font(.caption)
+            Text(number(amount,"USDT",signed:true)).font(.headline)
+        }.accessibilityElement(children:.combine).frame(maxWidth:.infinity,alignment:.leading)
+    }
+    var body: some View {
+        if let result = study.comparison(doubled:doubled) {
+            let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment:.leading)) : AnyLayout(HStackLayout())
+            VStack(alignment:.leading,spacing:14) {
+                Label("BTC Short · Paper",systemImage:"arrow.triangle.branch").font(.headline).foregroundStyle(mint)
+                Text("Lohnt sich der Teilausstieg?").font(.title2.bold())
+                Text("Beim ersten Schlusskurs mit einem Gewinn in Höhe des Anfangsrisikos wird zur nächsten Eröffnung die halbe Position geschlossen. Der Rest folgt dem angepassten Stopp.").font(.footnote)
+                Picker("Gebühren",selection:$doubled) {
+                    Text("Gemeldet").tag(false)
+                    Text("Doppelt").tag(true)
+                }.pickerStyle(.segmented).accessibilityIdentifier("strategy.exitFees")
+                layout {
+                    leg("Bisheriger Ausstieg",result.control)
+                    leg("Mit Teilausstieg",result.trial)
+                }
+                Divider()
+                VStack(alignment:.leading,spacing:4) {
+                    Text("Differenz durch die neue Regel").font(.caption).foregroundStyle(.secondary)
+                    Text(number(result.difference,"USDT",signed:true))
+                        .font(.system(.title,design:.rounded,weight:.bold)).foregroundStyle(tone(result.difference))
+                    Text("\(result.better) besser · \(result.equal) gleich · \(result.worse) schlechter").font(.footnote)
+                }.accessibilityElement(children:.combine)
+                if let span = result.leaveOneOut {
+                    VStack(alignment:.leading,spacing:6) {
+                        Label(result.changesSign ? "Ein einzelner Trade kippt das Ergebnis" : "Je ein Paar weggelassen",
+                              systemImage:result.changesSign ? "exclamationmark.triangle" : "plus.forwardslash.minus")
+                            .font(.subheadline.bold()).foregroundStyle(result.changesSign ? Color.orange : Color.primary)
+                        Text("Differenz ohne jeweils ein Paar")
+                        Text(number(span.lowerBound,signed:true) + " bis " + number(span.upperBound,"USDT",signed:true)).bold()
+                    }.font(.footnote).padding(12).frame(maxWidth:.infinity,alignment:.leading)
+                        .background(Color.secondary.opacity(0.08),in:RoundedRectangle(cornerRadius:12))
+                }
+                Text("\(study.pairs.count) von \(study.total) abgeschlossenen Paaren mit bestätigtem Funding. Davon \(study.pairs.filter { $0.partial }.count) mit Teilausstieg.")
+                Text("Ab " + dateText(Date(timeIntervalSince1970:study.start/1000)) + " bis " +
+                     dateText(Date(timeIntervalSince1970:study.through/1000)) + " · Wien")
+                Text("Für beide Varianten gelten derselbe Einstieg und dieselbe Anfangsmenge je Paar. Modellierte Ausführungen. Keine Änderung am Bot.").foregroundStyle(.secondary)
+            }.font(.footnote).monospacedDigit().frame(maxWidth:.infinity,alignment:.leading).accentPanel()
+        } else {
+            Text("Noch keine bestätigten Ausstiegspaare.").panel()
+        }
+    }
+}
+
 private struct StrategyRanks: View {
     let rows: [PaperSnapshot]
     let missing: [String]
     let now: Date
-    @State private var days = 28
+    @State private var days = 14
     @State private var metric = StrategyBoard.Metric.net
     var body: some View {
         let board = StrategyBoard(rows:rows,missing:missing,now:now,days:days,metric:metric)
@@ -2253,7 +2360,7 @@ private struct StrategyRanks: View {
                 .font(.caption.bold()).foregroundStyle(mint)
             Text("\(board.entries.count) von \(rows.count) im Vergleich").font(.title2.bold())
             Picker("Abgeschlossene Tage",selection:$days) {
-                ForEach([7,28,84],id:\.self) { Text("\($0) T").tag($0) }
+                ForEach([7,14,28,84],id:\.self) { Text("\($0) T").tag($0) }
             }.pickerStyle(.segmented)
             Text(board.start.formatted(.iso8601.year().month().day()) + " – " +
                  board.end.addingTimeInterval(-1).formatted(.iso8601.year().month().day()) + " UTC")
@@ -2278,8 +2385,8 @@ private struct StrategyRanks: View {
             }.panel()
         }
         DisclosureGroup("So wird verglichen") {
-            Text("Realisierte Abschlüsse in vollen UTC-Tagen. Netto und Gebühren beziehen sich auf das Kapital zu Beginn des Fensters. Der maximale Rückgang misst den Verlust vom bisherigen Hoch nach zeitgleichen Abschlüssen. Offene Positionen fehlen. Die Linie zeigt die Nettorendite je Abschlusszeitpunkt, ohne gleichmäßigen Zeitabstand.").padding(.vertical,6)
-            Text("Die Stresstests ziehen einmal zusätzlich die gemeldeten Gebühren ab oder lassen den größten positiven Abschluss weg. Konten können sich überschneiden und unterschiedlich viel Risiko tragen. Gleiche Werte werden nach Kennung sortiert.").padding(.bottom,6)
+            Text("Realisierte Abschlüsse nach Ausstiegskerze in vollen UTC-Tagen. Eine Buchung kann erst später eingetroffen sein. Netto und Gebühren beziehen sich auf das Kapital zu Beginn des Fensters. Der maximale Rückgang misst den Verlust vom bisherigen Hoch nach zeitgleichen Abschlüssen. Offene Positionen fehlen. Die Linie zeigt die Nettorendite je Abschlusszeitpunkt, ohne gleichmäßigen Zeitabstand.").padding(.vertical,6)
+            Text("Bei doppelten Gebühren werden nur die Gebühren der verbleibenden Abschlüsse ein zweites Mal abgezogen. Funding und Slippage bleiben gleich. Ab sechs Abschlüssen oder sechs aktiven 7-Tage-Blöcken entfallen jeweils bis zu fünf positive Ergebnisse, absteigend nach ursprünglichem Netto. Die Blöcke beginnen am ersten Fenstertag. Positionsgrößen und Startkapital bleiben gleich. Konten können sich überschneiden und unterschiedlich viel Risiko tragen. Gleiche Werte werden nach Kennung sortiert.").padding(.bottom,6)
         }.font(.footnote).panel()
     }
 }
@@ -2303,7 +2410,7 @@ struct RankCard: View {
             layout {
                 VStack(alignment:.leading,spacing:3) {
                     Text(metric.rawValue).font(.caption).foregroundStyle(.secondary)
-                    Text(number(item.value(metric),"%",signed:!metric.ascending))
+                    Text(strategyPercent(item.value(metric),signed:!metric.ascending))
                         .font(.system(.title2,design:.rounded,weight:.bold))
                         .foregroundStyle(metric.ascending ? Color.primary : tone(item.value(metric)))
                 }.layoutPriority(1)
@@ -2321,13 +2428,22 @@ struct RankCard: View {
             }
             Divider()
             LazyVGrid(columns:[GridItem(.adaptive(minimum:size.isAccessibilitySize ? 190 : 110),spacing:10)],alignment:.leading,spacing:12) {
-                ForEach(StrategyBoard.Metric.allCases.filter { $0 != metric },id:\.self) { key in
+                ForEach(StrategyBoard.Metric.allCases.filter { $0 != metric && $0 != .combined },id:\.self) { key in
                     VStack(alignment:.leading,spacing:3) {
                         Text(key.rawValue).font(.caption).foregroundStyle(.secondary)
-                        Text(number(item.value(key),"%",signed:!key.ascending)).font(.subheadline.bold())
+                        Text(strategyPercent(item.value(key),signed:!key.ascending)).font(.subheadline.bold())
                     }.accessibilityElement(children:.combine)
                 }
             }
+            if let timely = item.resilience.timely, timely.removed > 0 {
+                Label("Ohne nachgeholte Buchungen " + strategyPercent(timely.net),systemImage:"clock.arrow.circlepath")
+                    .font(.footnote.bold()).foregroundStyle(item.net * timely.net < 0 ? Color.orange : Color.primary)
+            }
+            if item.uncertainBase {
+                Label("Startkapital enthält ungeprüfte Kosten",systemImage:"info.circle")
+                    .font(.caption).foregroundStyle(.orange)
+            }
+            StrategyDetail(item:item)
             if item.uncertain || item.fees == nil {
                 Label("Vorläufig · Kostenangaben unvollständig",systemImage:"exclamationmark.triangle")
                     .font(.caption).foregroundStyle(.orange)
@@ -2339,6 +2455,7 @@ struct RankCard: View {
 private struct PaperDesk: View {
     @EnvironmentObject var s: Session
     @State var tab: Int
+    @State private var exits = false
     @State private var search = ""
     var body: some View {
         TimelineView(.periodic(from:.now,by:60)) { tick in
@@ -2377,7 +2494,25 @@ private struct PaperDesk: View {
                     OverlapPanel(report:PaperOverlap.assess(rows,failed:failures.contains("wld-breakout-forward"),now:now))
                 }
                 if tab == 7 {
-                    StrategyRanks(rows:rows,missing:failures,now:now)
+                    Picker("Strategieansicht",selection:$exits) {
+                        Text("Rangliste").tag(false)
+                        Text("BTC-Ausstieg").tag(true)
+                    }.pickerStyle(.segmented).accessibilityIdentifier("strategy.view")
+                    if exits {
+                        if failures.contains("compound") {
+                            Label("BTC-Bericht konnte nicht aktualisiert werden.",systemImage:"arrow.clockwise").panel()
+                        } else if let report = s.reports["compound"], Gate.monitoring(report.date,now:now),
+                                  let study = report.shortExits {
+                            if now.timeIntervalSince1970 - study.through/1000 >= 86400 {
+                                Label("BTC-Daten mindestens 24 Stunden alt",systemImage:"clock").foregroundStyle(.orange)
+                            }
+                            ExitComparisonCard(study:study)
+                        } else {
+                            Label("Kein prüfbarer BTC-Ausstiegsvergleich vorhanden.",systemImage:"doc.text.magnifyingglass").panel()
+                        }
+                    } else {
+                        StrategyRanks(rows:rows,missing:failures,now:now)
+                    }
                 } else if tab == 4 {
                     BudgetPanel(rows:rows,automatic:PaperOverlap.assess(rows,failed:failures.contains("wld-breakout-forward"),now:now)?.groupByID ?? [:])
                 } else if tab == 5 {

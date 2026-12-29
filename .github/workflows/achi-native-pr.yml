@@ -1,0 +1,43 @@
+name: Achi native PR
+on:
+  pull_request:
+    branches: ['ios/**']
+    paths:
+      - 'ios/MeridianAchi/Sources/**'
+      - 'ios/MeridianAchi/Tests/**'
+      - 'ios/MeridianAchi/Widget/**'
+      - 'ios/MeridianAchi/Assets.xcassets/**'
+      - 'ios/MeridianAchi/MeridianAchi.xcodeproj/**'
+      - 'ios/MeridianAchi/Release/check-*'
+      - 'ios/MeridianAchi/Release/preflight.py'
+      - '.github/workflows/achi-native-pr.yml'
+permissions:
+  contents: read
+concurrency:
+  group: achi-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  unsigned:
+    if: github.repository == 'Achi1984/meridian' && github.event.repository.private == false && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'ios/')
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          sparse-checkout: ios/MeridianAchi
+          persist-credentials: false
+      - name: Check revision and adapters
+        env:
+          APP_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$APP_SHA"
+          echo "App revision $APP_SHA" >> "$GITHUB_STEP_SUMMARY"
+          cd ios/MeridianAchi
+          node Release/check-alarm.cjs
+          node Release/check-margin.cjs
+          node Release/check-diagnose.cjs
+          python3 Release/check-package-fixtures.py
+      - name: Simulator, XCTest and unsigned iPhone bundle
+        run: bash ios/MeridianAchi/Release/check-mac.sh

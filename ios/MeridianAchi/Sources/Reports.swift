@@ -77,6 +77,8 @@ enum Gate {
 }
 
 struct Trade: Decodable {
+    var side: String? = nil
+    var catchup: Bool? = nil
     let at: Double
     let net: Double
     let fee, funding, slip: Double?
@@ -159,6 +161,7 @@ struct MarketPulse: Decodable {
 }
 
 struct Report: Decodable {
+    var shortExits: ShortExitStudy? = nil
     var pulse: MarketPulse? = nil
     let at: Double
     let rows: [Account]
@@ -1322,10 +1325,112 @@ struct PhaseExposure {
     }
 }
 
+// Fixed quantities and opening balance. Omitting closes is a sensitivity
+// calculation, not a resimulation of exposure or opportunities.
+struct StrategyResilience {
+    struct Result {
+        let removed, remaining: Int
+        let net: Double
+        let doubled: Double?
+    }
+    struct Direction: Identifiable {
+        let id: String
+        let count: Int
+        let points: Double
+    }
+    let trades, blocks, timely: Result?
+    let activeBlocks: Int
+    let contributions: [Direction]
+    let hasCatchupInfo: Bool
+
+    init(_ records: [Trade], base: Double, lower: Double) {
+        let rows = Array(records.indices)
+        let grouped = Dictionary(grouping:rows) { floor((records[$0].at-lower)/604800000) }
+        activeBlocks = grouped.count
+        func remainder(_ skipped: Set<Int>, units: Int) -> Result? {
+            let kept = rows.filter { !skipped.contains($0) }.map { records[$0] }
+            let net = kept.reduce(0) { $0 + $1.net } / base * 100
+            guard !kept.isEmpty, net.isFinite else { return nil }
+            let stress = net - kept.compactMap(\.fee).reduce(0,+) / base * 100
+            let priced = kept.allSatisfy { ($0.fee ?? -1) >= 0 } && stress.isFinite
+            return Result(removed:units,remaining:kept.count,net:net,doubled:priced ? stress : nil)
+        }
+        // Never fill missing winners with losses. Equal gains are resolved by
+        // earlier close, then original journal order (stable Swift sort).
+        func excluding(_ sets: [[Int]]) -> Result? {
+            guard sets.count >= 6 else { return nil }
+            let totals = sets.map { group in group.reduce(0.0) { $0 + records[$1].net } }
+            guard totals.allSatisfy(\.isFinite) else { return nil }
+            let best = totals.indices.filter { totals[$0] > 0 }.sorted {
+                totals[$0] == totals[$1] ? $0 < $1 : totals[$0] > totals[$1]
+            }.prefix(5)
+            return remainder(Set(best.flatMap { sets[$0] }),units:best.count)
+        }
+        trades = excluding(rows.map { [$0] })
+        blocks = excluding(grouped.keys.sorted().compactMap { grouped[$0] })
+        hasCatchupInfo = records.allSatisfy { $0.catchup != nil }
+        let delayed = Set(rows.filter { records[$0].catchup == true })
+        timely = hasCatchupInfo ? remainder(delayed,units:delayed.count) : nil
+        contributions = ["LONG","SHORT","Offen"].compactMap { direction in
+            let subset = records.filter { trade in
+                switch trade.side {
+                case "LONG","SHORT": return trade.side == direction
+                default: return direction == "Offen"
+                }
+            }
+            let value = subset.reduce(0) { $0 + $1.net } / base * 100
+            guard !subset.isEmpty, value.isFinite else { return nil }
+            return Direction(id:direction,count:subset.count,points:value)
+        }
+    }
+}
+
+// Read-only paper comparison. The adapter verifies the control against the
+// primary ledger, reprices all legs and withholds funding gaps from both arms.
+struct ShortExitStudy: Decodable {
+    struct Pair: Decodable, Identifiable {
+        let id, control, trial, controlFee, trialFee: Double
+        let partial: Bool
+    }
+    struct Comparison {
+        let control, trial, difference: Double
+        let better, equal, worse: Int
+        let leaveOneOut: ClosedRange<Double>?
+        var changesSign: Bool {
+            guard let span = leaveOneOut else { return false }
+            return min(difference,span.lowerBound) < -1e-8 && max(difference,span.upperBound) > 1e-8
+        }
+    }
+    let start, through: Double
+    let total: Int
+    let pairs: [Pair]
+    func comparison(doubled: Bool) -> Comparison? {
+        guard total >= pairs.count, !pairs.isEmpty, Set(pairs.map(\.id)).count == pairs.count else { return nil }
+        var a = 0.0, b = 0.0, changes = [Double]()
+        for p in pairs {
+            guard p.id >= start, p.id <= through, p.controlFee.isFinite, p.trialFee.isFinite,
+                  p.controlFee >= 0, p.trialFee >= 0 else { return nil }
+            let control = p.control - (doubled ? p.controlFee : 0)
+            let trial = p.trial - (doubled ? p.trialFee : 0)
+            a += control
+            b += trial
+            changes.append(trial-control)
+        }
+        let diff = b-a
+        let rest = changes.map { diff-$0 }
+        guard a.isFinite, b.isFinite, diff.isFinite, rest.allSatisfy(\.isFinite),
+              let low = rest.min(), let high = rest.max() else { return nil }
+        let better = changes.filter { $0 > 1e-8 }.count, worse = changes.filter { $0 < -1e-8 }.count
+        return Comparison(control:a,trial:b,difference:diff,better:better,equal:pairs.count-better-worse,
+                          worse:worse,leaveOneOut:pairs.count > 1 ? low...high : nil)
+    }
+}
+
 struct StrategyBoard {
     enum Metric: String, CaseIterable {
         case net = "Nettorendite", drawdown = "Max. Drawdown", fees = "Gebühren",
-             stress = "Doppelte Gebühren", trimmed = "Ohne Top-Gewinn"
+             stress = "Doppelte Gebühren", trimmed = "Ohne Top-Gewinn",
+             combined = "Bis zu 5 Gewinne entfernt · 2× Gebühren"
         var ascending: Bool { self == .drawdown || self == .fees }
     }
     struct Entry: Identifiable {
@@ -1335,6 +1440,8 @@ struct StrategyBoard {
         let fees, stress: Double?
         let uncertain: Bool
         let curve: [Double]
+        let resilience: StrategyResilience
+        let uncertainBase: Bool
         func value(_ metric: Metric) -> Double? {
             switch metric {
             case .net: return net
@@ -1342,6 +1449,7 @@ struct StrategyBoard {
             case .fees: return fees
             case .stress: return stress
             case .trimmed: return count > 1 ? trimmed : nil
+            case .combined: return resilience.trades?.doubled
             }
         }
         init?(_ row: PaperSnapshot, start: Date, end: Date) {
@@ -1378,6 +1486,10 @@ struct StrategyBoard {
                 stress = net-charge
             } else { fees = nil; stress = nil }
             uncertain = trades.contains { $0.funding == nil || $0.uncertain == true || $0.slip == nil }
+            uncertainBase = ledger.trades.prefix { $0.at < lower }.contains {
+                $0.uncertain == true || $0.funding == nil || ($0.fee ?? -1) < 0
+            }
+            resilience = StrategyResilience(trades,base:base,lower:lower)
             curve = path
         }
     }
@@ -1397,7 +1509,8 @@ struct StrategyBoard {
             else if counts[row.id]?.count != 1 { reason = "Doppelte Kennung" }
             else if let item = Entry(row,start:from,end:until) {
                 if item.value(metric) != nil { valid.append(item); continue }
-                reason = metric == .trimmed ? "Nur ein Abschluss" : "Gebühren fehlen"
+                if metric == .combined && item.count < 6 { reason = "Weniger als sechs Abschlüsse" }
+                else { reason = metric == .trimmed ? "Nur ein Abschluss" : "Gebühren fehlen oder sind ungültig" }
             } else if let j = row.journal, j.start > from || j.end < until {
                 reason = "Zeitraum unvollständig"
             } else { reason = "Kein auswertbarer Abschluss oder Startwert" }
