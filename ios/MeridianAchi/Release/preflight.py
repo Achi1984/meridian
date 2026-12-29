@@ -20,7 +20,11 @@ def run():
     check(project.count('PRODUCT_BUNDLE_IDENTIFIER = "at.meridianachi.mobile";')==2,'App ID')
     check(project.count('TARGETED_DEVICE_FAMILY = "1";')>=2,'iPhone')
     check(project.count('INFOPLIST_KEY_NSFaceIDUsageDescription')==2,'Face ID')
-    check('UIBackgroundModes' not in project and 'CODE_SIGN_ENTITLEMENTS' not in project,'No background capability in project settings')
+    check('UIBackgroundModes' not in project, 'No background polling capability')
+    check(project.count('CODE_SIGN_ENTITLEMENTS = "Sources/Push.entitlements";') == 2, 'Push entitlement only in app configurations')
+    check(project.count('CODE_SIGN_ENTITLEMENTS') == 2, 'No unexpected signing entitlement paths')
+    check(plistlib.loads((root/'Sources/Push.entitlements').read_bytes()) == {'aps-environment':'$(MERIDIAN_APNS_ENVIRONMENT)'}, 'Only APNs entitlement')
+    check(project.count('MERIDIAN_APNS_ENVIRONMENT = development;') == 1 and project.count('MERIDIAN_APNS_ENVIRONMENT = production;') == 1, 'Development and TestFlight APNs environments')
     for file in sorted((root/'Sources').iterdir()):
         if file.suffix in ('.swift','.js','.xcprivacy'):
             check('path = "Sources/'+file.name+'";' in project,file.name)
@@ -34,7 +38,7 @@ def run():
     check(png[:8]==bytes.fromhex('89504e470d0a1a0a') and struct.unpack('>IIBB',png[16:26])==(1024,1024,8,2),'RGB icon header')
     files = [p for d in ['Sources','Tests','Release','Assets.xcassets','MeridianAchi.xcodeproj']
              for p in (root/d).rglob('*') if p.is_file() and p.suffix in
-             ('.swift','.png','.json','.xcprivacy','.js','.pbxproj','.xcscheme','.sh','.py','.cjs')]
+             ('.swift','.png','.json','.xcprivacy','.js','.pbxproj','.xcscheme','.sh','.py','.cjs','.entitlements')]
     for p in sorted(files):
         print(hashlib.sha256(p.read_bytes()).hexdigest(),p.relative_to(root))
     print("OPEN: Xcode, physical device, privacy review, signature, build availability and TestFlight")

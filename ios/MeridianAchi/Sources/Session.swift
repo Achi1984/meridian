@@ -9,13 +9,27 @@ enum Vault {
          kSecAttrService as String:"at.meridianachi.readonly",
          kSecAttrAccount as String:"dashboard"]
     }
+    static var biometryAvailable: Bool {
+        LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics,error:nil)
+    }
+    // Metadata-only query; never prompt or retrieve the password to decide whether to offer auto-login.
+    static func hasStoredAccess() -> Bool {
+        let context = LAContext()
+        context.interactionNotAllowed = true
+        var item = query
+        item[kSecUseAuthenticationContext as String] = context
+        item[kSecReturnAttributes as String] = true
+        var metadata: CFTypeRef?
+        let status = SecItemCopyMatching(item as CFDictionary,&metadata)
+        return status == errSecSuccess || status == errSecInteractionNotAllowed
+    }
     static func remove() -> Bool {
         let status = SecItemDelete(query as CFDictionary)
         return status == errSecSuccess || status == errSecItemNotFound
     }
     static func save(_ password: String) -> Bool {
         var item = query
-        guard LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil),
+        guard biometryAvailable,
               let control = SecAccessControlCreateWithFlags(nil, kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly,
                                                             .biometryCurrentSet, nil), remove() else { return false }
         item[kSecAttrAccessControl as String] = control
@@ -35,6 +49,19 @@ enum Vault {
             return text
         }.value
     }
+}
+
+// A fresh locked login screen can claim at most one automatic prompt. Any
+// manual interaction consumes that opportunity; LA's inactive/active cycle never retries it.
+struct AutomaticBiometricAttempt {
+    private(set) var attempted = false
+    mutating func claim(active: Bool, optedIn: Bool, idle: Bool, hasPasswordInput: Bool,
+                        available: Bool, stored: Bool) -> Bool {
+        guard !attempted,active,optedIn,idle,!hasPasswordInput,available,stored else { return false }
+        attempted = true
+        return true
+    }
+    mutating func suppress() { attempted = true }
 }
 
 enum RefreshPolicy {
@@ -67,6 +94,31 @@ enum RefreshPolicy {
     @Published private(set) var depotBusy = false
     @Published private(set) var depotFailed = false
     private var readSecret: String?
+
+    // Explicit, owner-authenticated notification requests, never an order endpoint.
+    func nativePush(_ action:String,token:String?=nil,code:String?=nil) async throws -> Data {
+        guard valid, let secret=readSecret, ["status","register","test","confirm","unsubscribe"].contains(action),
+              !secret.isEmpty,secret.count<=4096,!secret.contains("://"),
+              secret.rangeOfCharacter(from:.controlCharacters)==nil,
+              let url=URL(string:"https://\(Reader.gateway)/api/private/native-push/\(action)") else { throw Failure.denied }
+        let id=generation
+        var req=URLRequest(url:url,cachePolicy:.reloadIgnoringLocalCacheData,timeoutInterval:15)
+        req.setValue("Bearer "+secret,forHTTPHeaderField:"Authorization")
+        req.setValue("application/json",forHTTPHeaderField:"Accept")
+        if action != "status" {
+            guard let token,token.count>=32,token.count<=512,token.count%2==0,
+                  token.utf8.allSatisfy({ (48...57).contains($0)||(97...102).contains($0) }) else { throw Failure.invalid }
+            req.httpMethod="POST"
+            req.setValue("application/json",forHTTPHeaderField:"Content-Type")
+            var body=["token":token]
+            if let code,action=="confirm" { body["code"]=code }
+            req.httpBody=try JSONEncoder().encode(body)
+        }
+        let (data,response)=try await Reader.session.data(for:req)
+        guard generation==id,valid,let http=response as? HTTPURLResponse,
+              [200,202].contains(http.statusCode),data.count<=8192 else {throw Failure.invalid}
+        return data
+    }
     private(set) var cadence = DepotCadence()
     @Published var opened = false
     @Published var busy = false
@@ -135,7 +187,7 @@ enum RefreshPolicy {
         } catch {
             if id == generation {
                 busy = false
-                self.error = "Anmeldung nicht bestätigt. Bitte Lesezugang und Verbindung prüfen."
+                self.error = text == nil ? "Biometrische Anmeldung nicht bestätigt. Erneut versuchen oder Meridian-Passwort verwenden; Verbindung prüfen." : "Anmeldung nicht bestätigt. Bitte Lesezugang und Verbindung prüfen."
             }
         }
     }

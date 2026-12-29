@@ -304,6 +304,8 @@
 			buildSettings = {
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PRODUCT_BUNDLE_IDENTIFIER = "at.meridianachi.mobile";
+				CODE_SIGN_ENTITLEMENTS = "Sources/Push.entitlements";
+				MERIDIAN_APNS_ENVIRONMENT = development;
 				MARKETING_VERSION = "1.0";
 				CURRENT_PROJECT_VERSION = "1";
 				GENERATE_INFOPLIST_FILE = "YES";
@@ -327,6 +329,8 @@
 			buildSettings = {
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PRODUCT_BUNDLE_IDENTIFIER = "at.meridianachi.mobile";
+				CODE_SIGN_ENTITLEMENTS = "Sources/Push.entitlements";
+				MERIDIAN_APNS_ENVIRONMENT = production;
 				MARKETING_VERSION = "1.0";
 				CURRENT_PROJECT_VERSION = "1";
 				GENERATE_INFOPLIST_FILE = "YES";
