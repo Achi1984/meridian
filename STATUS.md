@@ -14,7 +14,7 @@
 
 Maßgeblich sind immer die [offenen PRs](https://github.com/Achi1984/meridian/pulls). Hier steht nur, was dort nicht erkennbar ist.
 
-- **Pionex #3084 / #3099** · Konto- und Bot-Abruf melden `APIKEY_EXPIRED`. Die Wallet wird bei Teilausfällen gesondert geprüft. Bis zum bestätigten Live-Abgleich bleibt die Risikodeckung offen.
+- **Pionex #3084 / #3099 / #3101** · Konto und Wallet wieder lesbar. Futures Lite bleibt ohne bestätigten Kontrakt offen. Die Bot-Liste liefert keine verwertbaren Daten.
 
 ## Offen, noch ohne Umsetzung
 
@@ -41,6 +41,7 @@ cubrik-Agents, geplante Aufgaben, Northflank. Neueste zuerst, höchstens zehn Ei
 
 | Datum | Wer | Was |
 |---|---|---|
+| 29.12.2026 | Christoph | Northflank · Pionex-Lesezugang erneuert. Kontoabruf um 13:47 Wien bestätigt. |
 | 23.12.2026 | Codex | Nur Aurum-Demo-Größenregel für neue Einstiege korrigiert, Bestand und Verwaltung unverändert. |
 | 22.12.2026 | Automatik | MT umgeschichtet: SOL-Short eröffnet, SPY von Short auf Long |
 | 17.12.2026 | Claude | Full Risk pausiert, Aurum 0,6 % gestartet, MT gestartet, D3 pausiert |

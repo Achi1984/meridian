@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {runPionexAccountReadOnce,mergePionexAccountState} from '../pionex-account-read-sync.js';
-import {pionexReadNotice} from '../v11/pionex-liquidation-warning.js';
+import {pionexReadNotice,monitorForSnapshot,liquidationNotice} from '../v11/pionex-liquidation-warning.js';
 const now=Date.parse('2026-12-29T11:27:39Z'),last=new Date(now-86400000).toISOString();
 async function exercise({expired=false,stamp=now,total='123.45'}={}){
   let state={pionexAccount:{updatedAt:last},pionexAccountSync:{lastSuccessAt:last}};
@@ -46,4 +46,21 @@ test('invalid wallet observations never displayed',async()=>{
 test('late failing replica cannot undo newer successful sync',()=>{
   const state={pionexAccountSync:{status:'OK',lastAttemptAt:new Date(now).toISOString()}};
   assert.deepEqual(mergePionexAccountState(state,{attemptAt:last,status:'ERROR'}),state);
+});
+
+test('dashboard explains missing Lite lists only for a matching fresh partial check',()=>{
+  const at=new Date(now).toISOString();
+  const data={pionexAccountSync:{status:'OK',lastAttemptAt:at,lastSuccessAt:at},
+    pionexAccount:{liteSources:{contracts:0,list:'NULL_RESULTS',accountDetail:'NULL_POSITIONS'}},
+    pionexLiquidationMonitor:{status:'PARTIAL',attemptAt:at,checkedAt:at,alerts:[],thresholdPct:10,
+      coverageComplete:false,checkedCount:11,unknownCount:1,unknownReasons:{LITE_SYMBOL:1}}};
+  const notice=t=>liquidationNotice(monitorForSnapshot(data),t);
+  assert.match(notice(now).detail,/direkt in Pionex prüfen/);
+  assert.match(notice(now).title,/unvollständig/);
+  assert.doesNotMatch(notice(now+1800000).detail,/Bot-Liste/);
+  data.pionexAccountSync.lastSuccessAt=last;
+  assert.doesNotMatch(notice(now).detail,/Bot-Liste/);
+  data.pionexAccountSync.lastSuccessAt=at;
+  data.pionexAccount.liteSources.list='COMPLETE';
+  assert.doesNotMatch(notice(now).detail,/Bot-Liste/);
 });

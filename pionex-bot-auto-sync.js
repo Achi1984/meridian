@@ -264,7 +264,13 @@ export async function fetchRunningBotOrders({apiKey,apiSecret,fetchImpl=fetch,no
       status:'running',
       ...(pageToken?{pageToken}:{})
     },{apiKey,apiSecret,fetchImpl,now});
-    const data=j?.data||{},rows=Array.isArray(data?.results)?data.results:[];
+    const data=j?.data,rows=data?.results;
+    // A missing page cannot establish an empty portfolio, even on first sync.
+    if(rows===null)throw new Error('pionex_bot_null_results');
+    if(!Array.isArray(rows))throw new Error('pionex_bot_invalid_results');
+    if(data.nextPageToken!=null && (typeof data.nextPageToken!=='string' ||
+       (data.nextPageToken!=='' && !data.nextPageToken.trim())))
+      throw new Error('pionex_bot_invalid_page_token');
     results.push(...rows);
     pageToken=data?.nextPageToken?String(data.nextPageToken):null;
     pages++;
