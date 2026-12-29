@@ -537,3 +537,31 @@ test('unknown futures bot direction is rejected instead of assumed LONG',()=>{
   });
   assert.equal(x,null);
 });
+
+test('unavailable bot pages preserve the last confirmed snapshot, including on cold start',async()=>{
+  const env={DATABASE_URL:'fixture',PIONEX_API_KEY:'mock',PIONEX_API_SECRET:'mock'};
+  const previous={bots:[{id:'retained'}]},last='2026-12-29T11:00:00Z';
+  for(const [data,reason] of [
+    [{results:null},'pionex_bot_null_results'],
+    [{},'pionex_bot_invalid_results'],
+    [{results:{}},'pionex_bot_invalid_results'],
+    [{results:[],nextPageToken:0},'pionex_bot_invalid_page_token']
+  ])for(const seeded of [true,false]){
+    let state=seeded?{pionexRisk:previous,pionexBotSync:{lastSuccessAt:last}}:{};
+    const run=body=>runPionexBotSyncOnce({env,fetchImpl:async()=>Response.json({result:true,data:body}),
+      updateState:async(_,merge)=>{state=merge(state);return true}});
+    assert.deepEqual(await run(data),{ok:false,reason});
+    assert.equal(state.pionexBotSync.status,'ERROR');
+    assert.equal(state.pionexBotSync.lastSuccessAt,seeded?last:null);
+    assert.deepEqual(state.pionexRisk,seeded?previous:undefined);
+    const recovery=await run({results:[]});
+    assert.equal(seeded?recovery.reason:recovery.status,seeded?'empty_guard':'OK');
+  }
+});
+
+test('missing second page cannot turn the first page into a full result',async()=>{
+  const pages=[{results:[{}],nextPageToken:'next'},{results:null}];
+  await assert.rejects(fetchRunningBotOrders({apiKey:'mock',apiSecret:'mock',delayMs:0,
+    fetchImpl:async()=>Response.json({result:true,data:pages.shift()})}),/pionex_bot_null_results/);
+  assert.equal(pages.length,0);
+});
