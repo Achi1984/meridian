@@ -7,7 +7,7 @@ on:
         type: boolean
         default: false
       temporary_signing:
-        description: Use the temporary signing pair for this internal upload
+        description: Use existing ASC_ONETIME secrets in testflight (temporary_signing, no key creation)
         type: boolean
         default: false
       native_push_signing:
@@ -21,10 +21,10 @@ concurrency:
   group: achi-internal-testflight
   cancel-in-progress: false
 env:
-  APP_SHA: 23d0241e70884e9c927c7bbd482f074bab261f13
+  APP_SHA: 9c775c81e86e700e4f1a4996570026868b1d8e9a
 jobs:
   verify:
-    if: github.repository == 'Achi1984/meridian' && github.event.repository.private == false
+    if: ${{ !(inputs.temporary_signing && inputs.native_push_signing) && github.repository == 'Achi1984/meridian' && github.event.repository.private == false }}
     runs-on: macos-26
     timeout-minutes: 30
     steps:
