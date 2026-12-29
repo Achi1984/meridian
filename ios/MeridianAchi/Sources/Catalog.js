@@ -169,7 +169,13 @@ function decodeReport(key, raw) {
  }else if(key==='research'){
   const at=epoch(d.research.as_of)
   if(at>epoch(d.as_of))throw Error('Zeit')
-  output={at,rows:d.research.rows.filter(r=>['forward','holdout','stress'].includes(r.phase)).map(r=>({id:r.phase+':'+r.variant,name:r.variant,net:n(r.net),unit:'USDT',at,group:r.phase,note:'Ohne besten Trade: '+(n(r.ex_best)?.toFixed(2)??'–')+' USDT',closed:n(r.trades)}))}
+  output={at,rows:d.research.rows.filter(r=>['forward','holdout','stress'].includes(r.phase)).map(r=>{
+   if(typeof r.variant!=='string'||!r.variant.trim())throw Error('Variante')
+   const dd=n(r.drawdown)
+   return {id:r.phase+':'+r.variant,name:r.variant,net:n(r.net),unit:'USDT',at,group:r.phase,
+    withoutBest:n(r.ex_best),maxDD:dd!==null&&dd>=0?n(dd*100):null,
+    closed:Number.isSafeInteger(r.trades)&&r.trades>=0?r.trades:null}
+  })}
  }else if(key==='watch'){
   const at=epoch(d.asOf)
   if(!Array.isArray(d.alarms)||!Array.isArray(d.notes))throw Error('Alarm')

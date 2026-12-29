@@ -1011,3 +1011,70 @@ extension MeridianTests {
         }
     }
 }
+
+#if canImport(SwiftUI) && canImport(UIKit) && canImport(JavaScriptCore)
+extension MeridianTests {
+    func testNativeStudyComparison15() throws {
+        let data = Data(#"{"as_of":1767225600000,"research":{"as_of":1767225600000,"rows":[{"phase":"stress","variant":"LS01","net":-1,"trades":0,"drawdown":0.05,"ex_best":-3},{"phase":"forward","variant":"LS010","net":9},{"phase":"holdout","variant":"LS01","net":0},{"phase":"train","variant":"LS01","net":40}]}}"#.utf8)
+        let report = try Catalog.report("research", data)
+        let matches = StudyPhase15.comparison(report.rows, name: "LS01")
+        XCTAssertEqual(matches.map(\.group), ["holdout","stress"])
+        XCTAssertNil(matches.first?.maxDD)
+        XCTAssertEqual(matches.first?.net, 0)
+        XCTAssertEqual(matches.last?.maxDD, 5)
+        XCTAssertEqual(matches.last?.withoutBest, -3)
+        XCTAssertEqual(matches.last?.closed, 0)
+    }
+
+    func testNativeOverview15() throws {
+        let now = Date(timeIntervalSince1970: 1767225600)
+        let raw = #"{"at":1767225600000,"rows":[{"id":"a","name":"A","group":"Paper","unit":"USDT","at":1767225600000,"open":2},{"id":"b","name":"B","group":"Paper","unit":"USDT","at":1767225600000},{"id":"c","name":"C","group":"Paper","unit":"USDT","at":1767225600000,"open":0}]}"#
+        let r = try JSONDecoder().decode(Report.self, from: Data(raw.utf8))
+        let info = PaperOverview15(reports: ["source":r,"research":r], missing:["source","BTC","research"], now:now)
+        XCTAssertEqual(info.count, 3)
+        XCTAssertEqual(info.withPositions, 1)
+        XCTAssertEqual(info.unknownPositions, 1)
+        XCTAssertEqual(info.missing, 1)
+        XCTAssertEqual(info.review, 3)
+        XCTAssertEqual(info.journals, 0)
+        XCTAssertNil(info.overlap)
+        XCTAssertEqual(PaperOverview15(reports:["source":r], missing:[], now:Gate.cutoff).count, 0)
+    }
+
+    func testNativePeerSearch15() throws {
+        let raw = #"{"at":1767225600000,"rows":[{"id":"a","name":"Alpha","version":"R12","group":"V12","unit":"USDT","at":1767225600000,"netPct":3,"cohort":"x"},{"id":"b","name":"Beta","group":"V12","unit":"USDT","at":1767225600000,"netPct":2,"cohort":"x"}]}"#
+        let records = ["v12-winners140":try JSONDecoder().decode(Report.self, from: Data(raw.utf8))]
+        let now = Date(timeIntervalSince1970:1767225600)
+        let groups = Comparison.available(records, missing:[], now:now)
+        XCTAssertEqual(groups.filter { $0.containsName(" r12 ") }.first?.rows.count, 2)
+        XCTAssertEqual(groups.filter { $0.containsName("BETA") }.count, 1)
+        XCTAssertTrue(groups.filter { $0.containsName("unknown") }.isEmpty)
+        XCTAssertTrue(Comparison.available(records, missing:["v12-winners140"], now:now).isEmpty)
+        XCTAssertTrue(Comparison.available(records, missing:[], now:now.addingTimeInterval(86400)).isEmpty)
+        XCTAssertTrue(Comparison.available(records, missing:[], now:Gate.cutoff).isEmpty)
+    }
+}
+
+extension IPhoneBudgetAcceptance {
+    @MainActor func testNativeMetricsRendering15() throws {
+        let data = Data(#"{"id":"stress:LS01","name":"LS01","group":"stress","unit":"USDT","at":1767225600000,"net":-123.4,"closed":0,"maxDD":3.5,"withoutBest":-160.8}"#.utf8)
+        let account = try JSONDecoder().decode(Account.self, from:data)
+        for width in [CGFloat(320),390,430] {
+            for size in [DynamicTypeSize.large,.accessibility2] {
+                let view = StudyMetrics15(row:account)
+                    .environment(\.dynamicTypeSize,size)
+                    .environment(\.locale,Locale(identifier:"de_AT"))
+                    .frame(width:width-68)
+                let renderer = ImageRenderer(content:view)
+                let image = try XCTUnwrap(renderer.uiImage)
+                XCTAssertGreaterThan(image.size.height,60)
+                XCTAssertLessThanOrEqual(image.size.width,width)
+                let attachment = XCTAttachment(image:image)
+                attachment.name = "Strategie-\(Int(width))-\(size)"
+                attachment.lifetime = .keepAlways
+                add(attachment)
+            }
+        }
+    }
+}
+#endif

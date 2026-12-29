@@ -129,8 +129,8 @@ struct Dashboard: View {
             page("Depot", "wallet.pass.fill") { WealthView(allocation: true) }
             if !s.depotOnly {
             page("Bots", "cpu") {
-                NavigationLink { ScrollView { VStack(spacing: 16) { Research() }.padding() }.navigationTitle("Research") } label: {
-                    Label("Research",systemImage:"flask").frame(maxWidth:.infinity,alignment:.leading).panel()
+                NavigationLink { ResearchPage15() } label: {
+                    Label("Strategien vergleichen",systemImage:"flask").frame(maxWidth:.infinity,alignment:.leading).panel()
                 }
                 Bots()
             }
@@ -209,6 +209,7 @@ struct Dashboard: View {
 struct Home: View {
     @EnvironmentObject var s: Session
     var body: some View {
+        if !s.depotOnly { PaperLaunch15() }
         WealthView(allocation: false)
         NavigationLink { WorkAreas() } label: {
             Label("Arbeitsbereiche und Datensperre",systemImage:"lock.shield")
@@ -255,7 +256,7 @@ private struct WorkAreas: View {
 private struct PaperHome: View {
     @EnvironmentObject var s: Session
     var body: some View {
-        Text("Paper & Markt").font(.title2.bold())
+        Text("Markt & Favoriten").font(.title2.bold())
         PaperDeskLink()
         if let watch = s.reports["watch"], !watch.alarms.isEmpty || watch.olderThanDay(at: Date()) || s.missing.contains("watch") {
             NavigationLink { ScrollView { WatchPanel(report: watch).padding() }.navigationTitle("Wächter") } label: {
@@ -477,7 +478,7 @@ struct BotRow: View {
                         Text(a.group+" · "+dateText(a.date)+(s.hidden ? "" : (a.open.map { " · \($0) offen" } ?? ""))).font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Text(s.hidden ? "••••" : number(a.net,a.unit,signed:true)).font(.subheadline.bold()).foregroundStyle(tone(a.net))
+                    Text(s.hidden ? "••••" : number(a.net,a.unit,signed:true)).font(.subheadline.bold()).foregroundStyle(s.hidden ? Color.secondary : tone(a.net))
                 }
             }
             Button { s.star(a.id) } label: {
@@ -522,25 +523,189 @@ struct Bots: View {
         Text("Enthält auch Archive, Demo, Signale und Vergleiche. Fehlende Beträge bleiben offen.").font(.caption)
     }
 }
-struct Research: View {
+private struct PaperLaunch15: View {
     @EnvironmentObject var s: Session
-    @State private var phase = "forward"
     var body: some View {
-        Picker("Testphase",selection:$phase) {
-            Text("Forward").tag("forward"); Text("Holdout").tag("holdout"); Text("Stress").tag("stress")
-        }.pickerStyle(.segmented)
-        if let report=s.reports["research"] {
-            Text("BTC-USDT · "+dateText(report.date)).foregroundStyle(.secondary)
-            ForEach(report.rows.filter { $0.group == phase }.sorted { ($0.net ?? -Double.infinity) > ($1.net ?? -Double.infinity) }) { row in
-                VStack(alignment:.leading,spacing:8) {
-                    LabeledContent(row.name,value:s.hidden ? "••••" : number(row.net,row.unit,signed:true)).bold()
-                    Text("Trades · "+(row.closed.map { String($0) } ?? "–"))
-                    if !s.hidden { Text(row.note ?? "").foregroundStyle(.secondary) }
-                }.panel()
+        TimelineView(.periodic(from: .now, by: 60)) { tick in
+            if s.valid && !s.depotOnly && !Gate.depotOnly(at: tick.date) {
+                if s.hidden {
+                    Label("Paperübersicht ausgeblendet", systemImage: "eye.slash").panel()
+                } else {
+                    let info = PaperOverview15(reports: s.reports, missing: s.missing, now: tick.date)
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack {
+                            Label("Paperübersicht", systemImage: "square.grid.2x2.fill").font(.headline)
+                            Spacer()
+                            if let last = s.last { Text("Abruf " + dateText(last)).font(.caption).foregroundStyle(.secondary) }
+                        }
+                        if info.count == 0 {
+                            Text(s.busy ? "Berichte werden geladen …" : "Keine Paperberichte verfügbar.")
+                                .foregroundStyle(.secondary)
+                        } else {
+                            PaperCounts15(info: info)
+                        }
+                        if info.missing > 0 {
+                            Text("Fehlende oder veraltete Quellen: \(info.missing)").font(.footnote).foregroundStyle(.orange)
+                        }
+                        Divider()
+                        NavigationLink { PaperDesk(tab: 4) } label: {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Label("Risikobudget", systemImage: "shield.lefthalf.filled").fontWeight(.bold)
+                                if let overlap = info.overlap {
+                                    if overlap.multiple {
+                                        Text("WLD mehrfach belegt").foregroundStyle(.orange)
+                                    } else if overlap.unknown > 0 {
+                                        Text("WLD · Zuordnung unvollständig").foregroundStyle(.orange)
+                                    } else {
+                                        Text("WLD · keine Mehrfachbelegung gemeldet").foregroundStyle(.secondary)
+                                    }
+                                } else {
+                                    Text("WLD · Zuordnung offen").foregroundStyle(.secondary)
+                                }
+                            }.font(.subheadline)
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                        }.frame(minHeight: 44)
+                        NavigationLink { ComparisonList() } label: {
+                            Label("Botvergleich · \(info.groups) Gruppen", systemImage: "chart.bar.fill")
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                        }.frame(minHeight: 44)
+                        NavigationLink { ResearchPage15() } label: {
+                            Label("Strategien vergleichen", systemImage: "flask.fill")
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                        }.frame(minHeight: 44)
+                    }.buttonStyle(.plain).panel()
+                }
             }
-        } else { Text("Forschungsbericht fehlt.") }
+        }
     }
 }
+
+struct PaperCounts15: View {
+    let info: PaperOverview15
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 112), spacing: 8)], spacing: 8) {
+                tile("Berichte", info.count, 0, "doc.text", mint)
+                tile("Mit Position", info.withPositions, 6, "tray.full", .primary)
+                tile("Journal heute", info.journals, 1, "calendar", .primary)
+                tile("Prüfen", info.review, 2, "exclamationmark.triangle", info.review > 0 ? .orange : .secondary)
+            }
+            if info.unknownPositions > 0 {
+                Text("Positionsstatus unbekannt bei \(info.unknownPositions) Einträgen.").font(.caption).foregroundStyle(.secondary)
+            }
+            Text("Berichtszeilen können sich überschneiden.").font(.caption).foregroundStyle(.secondary)
+        }
+    }
+    private func tile(_ title: String, _ count: Int, _ tab: Int, _ icon: String, _ color: Color) -> some View {
+        NavigationLink { PaperDesk(tab: tab) } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text(String(count)).font(.title2.bold()).monospacedDigit()
+                    Spacer()
+                    Image(systemName: icon).font(.footnote)
+                }.foregroundStyle(color)
+                Text(title).font(.footnote).fixedSize(horizontal: false, vertical: true)
+            }.frame(maxWidth: .infinity, alignment: .leading).padding(10)
+                .background(Color.secondary.opacity(0.09), in: RoundedRectangle(cornerRadius: 12))
+        }.buttonStyle(.plain).accessibilityElement(children: .combine)
+    }
+}
+
+private struct ResearchPage15: View {
+    @EnvironmentObject var s: Session
+    var body: some View {
+        ScrollView { VStack(alignment: .leading, spacing: 16) { Research() }.padding() }
+            .navigationTitle("Strategien").navigationBarTitleDisplayMode(.inline)
+            .refreshable { await s.refresh(force: true) }
+    }
+}
+
+struct Research: View {
+    @EnvironmentObject var s: Session
+    @State private var phase = StudyPhase15.forward
+    @State private var query = ""
+    var body: some View {
+        if s.hidden {
+            Label("Sichtschutz aktiv", systemImage: "eye.slash")
+        } else if s.valid && !s.depotOnly, let report = s.reports["research"] {
+            let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+            let variants = report.rows.filter {
+                $0.group == phase.rawValue && (term.isEmpty || $0.name.localizedCaseInsensitiveContains(term))
+            }.sorted {
+                if $0.net == $1.net { return $0.name < $1.name }
+                return ($0.net ?? -Double.infinity) > ($1.net ?? -Double.infinity)
+            }
+            Text("Simulation · " + dateText(report.date) + " Wien").font(.subheadline).foregroundStyle(.secondary)
+            if s.missing.contains("research") || report.olderThanDay(at: Date()) {
+                Label("Letzter verfügbarer Bericht", systemImage: "clock").foregroundStyle(.orange)
+            }
+            Picker("Testphase", selection: $phase) {
+                ForEach(StudyPhase15.allCases, id: \.self) { item in Text(item.title).tag(item) }
+            }.pickerStyle(.menu)
+            TextField("Variante suchen", text: $query).textFieldStyle(.roundedBorder).autocorrectionDisabled()
+            if variants.isEmpty { Text("Keine Treffer in dieser Testphase.").foregroundStyle(.secondary) }
+            ForEach(variants) { row in
+                NavigationLink { StudyDetail15(name: row.name) } label: {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text(row.name).bold()
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.caption)
+                        }
+                        StudyMetrics15(row: row)
+                    }.panel()
+                }.buttonStyle(.plain)
+            }
+        } else { Text("Forschungsbericht nicht verfügbar.") }
+    }
+}
+
+struct StudyMetrics15: View {
+    let row: Account
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(number(row.net, row.unit, signed: true)).foregroundStyle(tone(row.net))
+                .font(.title3.bold()).monospacedDigit()
+            LabeledContent("Trades", value: row.closed.map { String($0) } ?? "–")
+            LabeledContent("Max. Drawdown", value: number(row.maxDD, "%"))
+            LabeledContent("Ohne besten Trade", value: number(row.withoutBest, row.unit, signed: true))
+        }.font(.subheadline)
+    }
+}
+
+private struct StudyDetail15: View {
+    @EnvironmentObject var s: Session
+    let name: String
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                if s.valid && !s.depotOnly && !s.hidden, let report = s.reports["research"] {
+                    let rows = StudyPhase15.comparison(report.rows, name: name)
+                    Text(name).font(.title2.bold())
+                    Text("Simulation · " + dateText(report.date) + " Wien").font(.caption)
+                    if s.missing.contains("research") || report.olderThanDay(at: Date()) {
+                        Text("Letzter verfügbarer Bericht").foregroundStyle(.orange)
+                    }
+                    ForEach(StudyPhase15.allCases, id: \.self) { item in
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(item.title).font(.headline)
+                            if let row = rows.first(where: { $0.group == item.rawValue }) {
+                                StudyMetrics15(row: row)
+                            } else {
+                                Text("Kein Ergebnis für diese Phase").foregroundStyle(.secondary)
+                            }
+                        }.frame(maxWidth: .infinity, alignment: .leading).panel()
+                    }
+                    Text("Netto enthält die Bewertung offener Positionen. Ohne besten Trade zählen nur abgeschlossene Trades. Zeiträume und Tradeanzahl können abweichen.").font(.footnote).foregroundStyle(.secondary)
+                } else { Label("Ansicht gesperrt", systemImage: "lock") }
+            }.padding()
+        }.navigationTitle("Phasenvergleich").navigationBarTitleDisplayMode(.inline)
+    }
+}
+
 struct WatchPanel: View {
     @EnvironmentObject var s: Session
     let report: Report
@@ -694,7 +859,7 @@ struct CompareLink: View {
             HStack {
                 Label("V12 · Rangliste", systemImage: "chart.bar.fill").bold()
                 Spacer()
-                Text("\(Comparison.matched(s.reports["v12-winners140"]).count) Gruppen").font(.caption)
+                Text("\(Comparison.available(s.reports, missing: s.missing, now: Date()).count) Gruppen").font(.caption)
                 Image(systemName: "chevron.right")
             }.panel()
         }
@@ -702,18 +867,24 @@ struct CompareLink: View {
 }
 
 struct ComparisonList: View {
+    @State private var query = ""
     @EnvironmentObject var s: Session
     var body: some View {
-        let groups = Comparison.matched(s.reports["v12-winners140"])
+        let groups = Comparison.available(s.reports, missing: s.missing, now: Date())
+        let visible = groups.filter { $0.containsName(query) }
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text("Netto seit Start · Paper").font(.title2.bold())
                 Text("Pro Gruppe gleiche Familie, gleiches Startkapital und identische Zeitpunkte für Start und Stand. Nur abgeglichene Salden mit mindestens einem Abschluss und Daten unter 24 Stunden.").font(.footnote)
                 Text("Quellen erfassen Kosten und Funding unterschiedlich. Wenige Abschlüsse sind kein belastbarer Leistungsnachweis.").font(.footnote).foregroundStyle(.orange)
-                if s.missing.contains("v12-winners140") { Text("Abruf fehlgeschlagen oder älter. Letzter verfügbarer Stand.").foregroundStyle(.orange) }
+                if s.missing.contains("v12-winners140") { Text("V12-Abruf unvollständig. Vergleich pausiert.").foregroundStyle(.orange) }
                 if groups.isEmpty { Text("Derzeit keine passenden Vergleichspaare. Alle Konten findest du unter Bots.") }
                 if s.hidden { Label("Rangliste ausgeblendet",systemImage:"eye.slash") }
-                else { ForEach(groups) { group in ComparisonCard(group: group) } }
+                else if !groups.isEmpty {
+                    TextField("Bot oder Version suchen", text: $query).textFieldStyle(.roundedBorder)
+                    if visible.isEmpty { Text("Keine Vergleichsgruppe gefunden.") }
+                    ForEach(visible) { group in ComparisonCard(group: group) }
+                }
             }.padding()
         }.navigationTitle("V12 · Rangliste")
     }
@@ -1610,9 +1781,11 @@ private struct PaperDesk: View {
         }.navigationTitle("Paper-Cockpit").navigationBarTitleDisplayMode(.inline)
     }
     private func desk(now: Date) -> some View {
-        let failures = s.missing.filter { !["research","barometer","watch"].contains($0) }
+        let failures = s.missing.filter { !["research","barometer","watch","BTC","ETH"].contains($0) }
         let rows = PaperSnapshot.collect(s.reports,missing:failures,now:now)
         let selected = rows.filter { item in
+            (tab != 1 || item.today != nil) &&
+            (tab != 6 || (item.account.open ?? 0) > 0) &&
             (tab != 2 || !item.flags.isEmpty) &&
             (search.isEmpty || item.account.name.localizedCaseInsensitiveContains(search)
              || item.source.localizedCaseInsensitiveContains(search))
@@ -1626,6 +1799,7 @@ private struct PaperDesk: View {
                     Text("Tiefe").tag(3)
                     Text("Budget").tag(4)
                     Text("Marktphase").tag(5)
+                    Text("Mit Position").tag(6)
                 }.pickerStyle(.menu).accessibilityIdentifier("paper.section")
                 if tab == 4 || tab == 2 {
                     OverlapPanel(report:PaperOverlap.assess(rows,failed:failures.contains("wld-breakout-forward"),now:now))
@@ -1641,8 +1815,8 @@ private struct PaperDesk: View {
                     depth(now)
                 } else {
                     VStack(alignment:.leading,spacing:6) {
-                        Text("\(rows.count) Berichtszeilen").font(.title2.bold())
-                        Text("Ergebnis \(rows.filter { $0.account.net != nil }.count) · Kostenangaben \(rows.filter { $0.hasCost }.count) · Journal heute \(rows.filter { $0.today != nil }.count)")
+                        Text("\(selected.count) von \(rows.count) Berichtszeilen").font(.title2.bold())
+                        Text("Gesamt · Ergebnis \(rows.filter { $0.account.net != nil }.count) · Kostenangaben \(rows.filter { $0.hasCost }.count) · Journal heute \(rows.filter { $0.today != nil }.count)")
                         Text("Paper, Server und Vorwärtstests können sich überschneiden. Keine Kontosumme. Kostenangaben können unvollständig sein.").font(.footnote).foregroundStyle(.secondary)
                         if !failures.isEmpty { Text("Abruf prüfen · " + failures.joined(separator:", ")).foregroundStyle(.orange) }
                     }.panel()
@@ -1652,6 +1826,7 @@ private struct PaperDesk: View {
                             Text("22.12.2026 · 13 überlappende Paperbuchungen. ENA −207,26 · ICP −177,06 · ETC −132,78 USDT. Zusammen −517,10 USDT netto inklusive 17,85 Gebühren und 0,37 Fundingaufwand. Keine Aussage zur Ursache.").font(.footnote)
                         }
                     }
+                    if tab == 6 { Text("Nur Einträge mit gemeldeter offener Position.").font(.footnote) }
                     if tab == 1 { Text("Ab 00 Uhr Wien bis zum jeweiligen Journalstand. Nur realisierte Ergebnisse.").font(.footnote) }
                     TextField("Konto oder Quelle suchen",text:$search).textFieldStyle(.roundedBorder)
                     if selected.isEmpty { Text("Keine passenden Berichtszeilen.") }
