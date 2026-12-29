@@ -841,12 +841,14 @@ struct BotEconomics {
 }
 
 struct MarketReview {
+    var regime: String? = nil
     let phase: String?
     let flags: [String]
     init?(report: Report?, failed: Bool, rows: [PaperSnapshot], now: Date) {
         guard !Gate.depotOnly(at:now) else { return nil }
         var issues = [String]()
         if let report, let p = report.pulse, p.usable(fetched:report.date,now:now,failed:failed) {
+            regime = p.phase
             phase = p.title
             if p.phase == "bear" { issues.append("Bärenmarkt laut Tagesbericht") }
             if p.passed < 4 { issues.append("Erholungskriterien erfüllt · " + String(p.passed) + "/4") }
@@ -1188,6 +1190,69 @@ extension SpotLink {
             }
             let signal = Self(left:left,right:right,day:value(24,at),threeDays:value(72,at))
             return Follow(id:at,signal:signal,next:value(24,after))
+        }
+    }
+}
+
+struct WeeklyReview {
+    struct Week: Identifiable {
+        let id: Date
+        let net: Double
+        let count: Int
+    }
+    let weeks: [Week]
+    let net, stressed, trimmed: Double?
+    let removed: Int
+    let provisional: Bool
+    var active: Int { weeks.filter { $0.count > 0 }.count }
+    init?(start: Date, end: Date, trades: [Trade]) {
+        var calendar = Calendar(identifier:.iso8601)
+        calendar.timeZone = TimeZone(secondsFromGMT:0)!
+        guard start <= end, let until = calendar.dateInterval(of:.weekOfYear,for:end)?.start else { return nil }
+        let span = 604800.0
+        let dates = (1...12).map { until.addingTimeInterval(-Double($0)*span) }.filter { $0 >= start }
+        guard let first = dates.last else { return nil }
+        let selected = trades.filter { $0.at >= first.timeIntervalSince1970*1000 && $0.at < until.timeIntervalSince1970*1000 }
+        let indexed = Dictionary(grouping:selected) { Int(floor(($0.at/1000-first.timeIntervalSince1970)/span)) }
+        let result = dates.reversed().enumerated().map { index,date -> Week in
+            let rows = indexed[index] ?? []
+            return Week(id:date,net:rows.reduce(0){ $0+$1.net },count:rows.count)
+        }
+        let total = result.reduce(0){ $0+$1.net }
+        guard result.allSatisfy({ $0.net.isFinite }), total.isFinite else { return nil }
+        weeks = result
+        net = selected.isEmpty ? nil : total
+        let winners = result.filter { $0.net > 0 }.sorted {
+            $0.net == $1.net ? $0.id < $1.id : $0.net > $1.net
+        }
+        let excluded = Set(winners.prefix(5).map(\.id))
+        removed = excluded.count
+        let rest = result.filter { !excluded.contains($0.id) && $0.count > 0 }
+        let after = rest.reduce(0){ $0+$1.net }
+        trimmed = rest.isEmpty || !after.isFinite ? nil : after
+        let fees = selected.compactMap(\.fee)
+        let stress = total - fees.reduce(0,+)
+        stressed = !selected.isEmpty && fees.count == selected.count &&
+            fees.allSatisfy { $0 >= 0 } && stress.isFinite ? stress : nil
+        provisional = selected.contains { $0.uncertain == true || $0.funding == nil || $0.slip == nil }
+    }
+}
+
+struct PhaseExposure {
+    let longs, shorts, unresolved, outside: Int
+    let conflict: String?
+    init?(_ overlap:PaperOverlap?, phase:String?) {
+        guard let overlap else { return nil }
+        let long = overlap.groupByID.values.filter { $0 == "WLD LONG" }.count
+        let short = overlap.groupByID.values.filter { $0 == "WLD SHORT" }.count
+        longs = long
+        shorts = short
+        unresolved = overlap.unknown
+        outside = overlap.outside
+        switch phase {
+        case "bear" where long > 0: conflict = "Long im Bärenmarkt · \(long)"
+        case "bull" where short > 0: conflict = "Short im Bullenmarkt · \(short)"
+        default: conflict = nil
         }
     }
 }
