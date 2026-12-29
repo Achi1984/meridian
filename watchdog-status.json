@@ -1,11 +1,11 @@
 {
-  "asOf": "2026-12-28T04:10:03Z",
+  "asOf": "2026-12-29T04:09:41Z",
   "ok": false,
   "alarms": [
     "D2: ETH-Long fehlt seit 26.12., Tracker und OKX halten ETH long"
   ],
   "notes": [
-    "Ledger: MT realisiert unklar – SPY-Schließung 22.12. fehlt"
+    "Northflank: 4 Neustarts / 0 Fehlversuche in 24 h"
   ],
   "positions": [
     {
@@ -64,11 +64,11 @@
     }
   ],
   "exposure": {
-    "cryptoNetUsd": 4290,
-    "cryptoNetPctEquity": 4.21,
+    "cryptoNetUsd": 4180,
+    "cryptoNetPctEquity": 4.11,
     "byAgent": {
-      "D2": 6363,
-      "MT": -2073
+      "D2": 6282,
+      "MT": -2102
     }
   },
   "mt": {
@@ -78,49 +78,49 @@
         "market": "BTC",
         "instrument": "BTC/USDC",
         "targetUsd": -672,
-        "actualUsd": -727
+        "actualUsd": -737
       },
       {
         "market": "ETH",
         "instrument": "ETH/USDC",
         "targetUsd": -642,
-        "actualUsd": -711
+        "actualUsd": -720
       },
       {
         "market": "SOL",
         "instrument": "SOL/USDC",
         "targetUsd": -620,
-        "actualUsd": -635
+        "actualUsd": -645
       },
       {
         "market": "Gold",
         "instrument": "XAUT/USDT",
         "targetUsd": -1662,
-        "actualUsd": -1687
+        "actualUsd": -1700
       },
       {
         "market": "Silber",
         "instrument": "XAG/USDT",
         "targetUsd": -928,
-        "actualUsd": -922
+        "actualUsd": -940
       },
       {
         "market": "Öl",
         "instrument": "CL/USDT",
         "targetUsd": 338,
-        "actualUsd": 332
+        "actualUsd": 331
       },
       {
         "market": "S&P 500",
         "instrument": "SPY/USDT",
         "targetUsd": 656,
-        "actualUsd": 658
+        "actualUsd": 659
       },
       {
         "market": "Nasdaq 100",
         "instrument": "QQQ/USDT",
         "targetUsd": -434,
-        "actualUsd": -461
+        "actualUsd": -463
       },
       {
         "market": "Südkorea",
