@@ -1,4 +1,4 @@
-import {liquidationNotice,mountPionexLiquidationWarning} from './pionex-liquidation-warning.js?v=B20-M11-FIX11';
+import {pionexReadNotice,liquidationNotice,mountPionexLiquidationWarning} from './pionex-liquidation-warning.js?v=B20-M11-FIX11';
 import {mountCommandChart} from './command-chart.js?v=B20-M11-FIX11';
 import {appAccess,refreshOnOpen} from './app-access.js?v=B20-M11-FIX11';
 import {createDepotReadClient} from './depot-read-client.js?v=B20-M11-FIX11';
@@ -140,11 +140,12 @@ function mountAccountPanels(doc,root,access,now,refresh){
   riskState.onclick=()=>doc.querySelector('#nav button[data-v="bots"]')?.click();
   overview.append(positionState,riskState);
   note.after(overview);
-  let positionCount=null,monitor=null,checksExpiry=null;
+  const syncNote=el('p');syncNote.hidden=true;overview.after(syncNote);
+  let positionCount=null,monitor=null,checksExpiry=null,accountSync=null;
   function showChecks(){
     clearTimeout(checksExpiry);
     if(!access.isUnlocked()){
-      positionState.replaceChildren();riskState.replaceChildren();overview.hidden=true;return;
+      syncNote.hidden=true;syncNote.textContent="";positionState.replaceChildren();riskState.replaceChildren();overview.hidden=true;return;
     }
     const t=now(),current=positionCount && positionCount.at<=t && positionCount.until>t;
     const counts=current?positionCount:null;
@@ -155,7 +156,9 @@ function mountAccountPanels(doc,root,access,now,refresh){
     const risk=liquidationNotice(monitor,t);
     riskState.dataset.tone=risk.alerts.length?'danger':risk.title==='Liquidationsüberwachung unvollständig'?'warn':'quiet';
     riskState.replaceChildren(el('strong',risk.title),el('span','In Bots prüfen →'));
-    const next=Math.min(current?positionCount.until:Infinity,risk.expiresAt??Infinity);
+    const notice=pionexReadNotice(accountSync,t);
+    syncNote.textContent=notice.text;syncNote.hidden=!notice.text;
+    const next=Math.min(current?positionCount.until:Infinity,risk.expiresAt??Infinity,notice.until);
     if(Number.isFinite(next))checksExpiry=setTimeout(showChecks,Math.max(1,next-t));
   }
   const panel=el('section'),positions=el('div'),list=el('div'),form=el('form');
@@ -302,6 +305,7 @@ function mountAccountPanels(doc,root,access,now,refresh){
   function snapshot(payload,personalNotes=null){
     const generation=++snapshotGeneration;
     const data=payload?.private===true?payload.data:null;
+    accountSync=data?.pionexAccountSync??null;
     monitor=data?.pionexLiquidationMonitor??null;
     positionCount=commandPositions(data?.pionexAccount,data?.pionexAccountSync?.status);
     showChecks();
