@@ -7,6 +7,7 @@ const sample=(sync,edit={})=>JSON.stringify({private:true,data:{pionexAccountSyn
 const ok={status:'OK',lastSuccessAt:now,lastAttemptAt:now,error:'APIKEY_EXPIRED'}
 const bad=sample({...ok,status:'ERROR',error:'pionex_read_api_APIKEY_EXPIRED:private-canary'})
 assert.deepEqual(project(bad),{source:'KEY_EXPIRED',attemptMinutes:0,successMinutes:0,coverage:'UNKNOWN'})
+assert.equal(project(sample({status:'ERROR',error:'pionex_bot_api_APIKEY_EXPIRED:Apikey has expired'})).source,'KEY_EXPIRED')
 assert.equal(project(sample(ok)).source,'FRESH')
 assert.equal(project(sample(ok,{walletObservedAt:now-900000})).source,'STALE')
 assert.equal(project(sample(ok,{walletObservedAt:now+60000})).source,'NO_TIME')
@@ -30,6 +31,6 @@ async function test(){
   }
   assert.deepEqual(await inspect('demo',async()=>new Response('a'.repeat(2097153))),{error:'TOO_LARGE'})
   assert.deepEqual(await inspect('demo',async()=>{throw Error('private-canary')}),{error:'UNREACHABLE'})
-  console.log('18 diagnostic cases passed')
+  console.log('19 diagnostic cases passed')
 }
 test().catch(()=>{console.error('Diagnostic regression');process.exitCode=1})
