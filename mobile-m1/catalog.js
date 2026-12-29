@@ -6,9 +6,19 @@ export const sources={
  server:'https://p01--achi-meridian--ttvk44grdlp7.code.run/api/paper/overview',
  ...Object.fromEntries(paper.map(x=>[x,root+'paper-dashboard-data/'+x+'.json']))
 }
+export const ROLLING_EFFECTIVE_UTC=Date.UTC(2027,0,1)
+// Operational reporting only: no research permission or authentication grant.
+export function isReportingTimestamp(t,now=Date.now()){
+ return Number.isSafeInteger(t)&&Number.isSafeInteger(now)&&t>=Date.UTC(2020,0)&&t<=now+60000&&
+  (now>=ROLLING_EFFECTIVE_UTC||t<ROLLING_EFFECTIVE_UTC)
+}
+// Existing V12 research feed is not a reviewed rolling release adapter.
+export function isLegacyResearchTimestamp(t,now=Date.now()){
+ return isReportingTimestamp(t,now)&&t<ROLLING_EFFECTIVE_UTC
+}
 export function epoch(x){
  const t=typeof x==='string'?Date.parse(x):typeof x==='number'&&x<1e11?x*1000:x
- if(!Number.isSafeInteger(t)||t<Date.UTC(2020,0)||t>=Date.UTC(2027,0)||t>Date.now()+60000)throw Error('Zeitgrenze')
+ if(!isReportingTimestamp(t))throw Error('Zeitgrenze')
  return t
 }
 const n=v=>Number.isFinite(v)?v:null
