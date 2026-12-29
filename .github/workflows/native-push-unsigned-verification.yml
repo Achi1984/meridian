@@ -1,0 +1,26 @@
+name: Meridian native push unsigned verification
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/native-push-unsigned-verification.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'Achi1984/meridian' && github.event.repository.private == false
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 6e39320f7abd0fc8ecea4bc0d65d937b03def96c
+          sparse-checkout: ios/MeridianAchi
+          persist-credentials: false
+      - name: Simulator, existing tests and unsigned build
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "6e39320f7abd0fc8ecea4bc0d65d937b03def96c"
+          cd ios/MeridianAchi
+          node Release/check-margin.cjs
+          node Release/check-diagnose.cjs
+          bash Release/check-mac.sh
