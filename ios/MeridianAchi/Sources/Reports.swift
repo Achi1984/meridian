@@ -70,6 +70,7 @@ struct PaperPosition: Decodable {
 }
 
 struct Account: Identifiable, Decodable {
+    var withoutBest: Double? = nil
     var position: PaperPosition? = nil
     let id, name, group, unit: String
     let note: String?
@@ -797,5 +798,60 @@ struct OperatingCosts {
         after = e.net - extra
         perClose = after / Double(e.count)
         uncertain = e.provisional || row.journal?.sum(\.fee) == nil || row.journal?.sum(\.slip) == nil
+    }
+}
+
+// Counts describe report rows, not independent bots or additive balances.
+struct PaperOverview15 {
+    let count: Int
+    let withPositions: Int
+    let unknownPositions: Int
+    let review: Int
+    let missing: Int
+    let journals: Int
+    let overlap: PaperOverlap?
+    let groups: Int
+
+    init(reports: [String:Report], missing: [String], now: Date) {
+        let failures = missing.filter { !["research","barometer","watch","BTC","ETH"].contains($0) }
+        let rows = PaperSnapshot.collect(reports, missing: failures, now: now)
+        count = rows.count
+        withPositions = rows.filter { ($0.account.open ?? 0) > 0 }.count
+        unknownPositions = rows.filter { ($0.account.open ?? -1) < 0 }.count
+        review = rows.filter { !$0.flags.isEmpty }.count
+        self.missing = Set(failures).count
+        journals = rows.filter { $0.today != nil }.count
+        overlap = PaperOverlap.assess(rows, failed: failures.contains("wld-breakout-forward"), now: now)
+        groups = Comparison.available(reports, missing: missing, now: now).count
+    }
+}
+
+extension Comparison {
+    static func available(_ reports: [String:Report], missing: [String], now: Date) -> [Comparison] {
+        let key = "v12-winners140"
+        guard !Gate.depotOnly(at: now), !missing.contains(key), let report = reports[key],
+              Gate.permits(report.date, now: now) else { return [] }
+        return matched(report, now: now)
+    }
+
+    func containsName(_ query: String) -> Bool {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        return term.isEmpty || rows.contains {
+            $0.name.localizedCaseInsensitiveContains(term) || ($0.version ?? "").localizedCaseInsensitiveContains(term)
+        }
+    }
+}
+
+enum StudyPhase15: String, CaseIterable {
+    case forward, holdout, stress
+    var title: String {
+        switch self {
+        case .forward: return "Vorwärts"
+        case .holdout: return "Prüfzeitraum"
+        case .stress: return "Stress"
+        }
+    }
+    static func comparison(_ rows: [Account], name: String) -> [Account] {
+        allCases.flatMap { phase in rows.filter { $0.name == name && $0.group == phase.rawValue } }
     }
 }
