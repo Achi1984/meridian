@@ -991,6 +991,25 @@ details p{margin:0 0 12px}
 .actions{display:grid;grid-template-columns:1fr 1fr;width:100%}.actions>*{justify-content:center}
 section{margin:18px 0}h2{font-size:1.04rem}td,th{overflow-wrap:anywhere}
 @media(min-width:851px){table{table-layout:fixed}td,th{padding:10px 5px}}
+.variant-filter{display:flex;align-items:center;gap:8px;margin-top:12px}
+#variant-search{position:static;opacity:1;cursor:text;flex:1;min-width:0;height:44px;background:var(--panel);color:var(--text);border:1px solid #49627c;border-radius:8px;padding:8px 12px;font:inherit;font-size:16px}
+#variant-search::placeholder{color:var(--dim)}
+#variant-search::-webkit-search-cancel-button{display:none}
+#variant-comparison{border:1px solid var(--line);border-radius:12px;margin:12px 0;background:var(--panel);overflow-wrap:anywhere;scroll-margin:12px}
+#variant-comparison>div:first-child,#variant-list article>div{display:flex;justify-content:space-between;align-items:center;gap:10px}
+#variant-comparison>div:first-child{padding:8px 12px}
+#variant-comparison :is(h3,h4,dl,dd){margin:0}
+#variant-comparison h3{font-size:18px}
+#variant-comparison h4{font-size:14px;font-weight:600}
+#variant-comparison button{flex:none}
+#variant-list article{border-top:1px solid var(--line);padding:12px}
+#variant-list article>div>span{font-size:16px;font-weight:700;text-align:right}
+#variant-list dl{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:6px;margin:8px 0;font-size:14px}
+#variant-list dt,#variant-list small{display:block;color:var(--dim);font-size:12px}
+#variant-list .duplicate{color:var(--gold)}
+#variant-list p{padding:0 12px 10px}
+#results .variant-open{color:var(--mint);background:transparent;max-width:100%;padding:0 4px;border:0;text-align:left;text-decoration:underline;text-underline-offset:4px;overflow-wrap:anywhere;font-weight:650;font-size:inherit}
+@media(max-width:360px){#variant-list dl{grid-template-columns:1fr 1fr}#variant-list dl div:last-child{grid-column:1/-1}}
 
 @media(max-width:850px){
  main>p,section p{font-size:14px;line-height:1.4}
@@ -1036,7 +1055,15 @@ section{margin:18px 0}h2{font-size:1.04rem}td,th{overflow-wrap:anywhere}
 <option value="variant">Variante A–Z</option>
 </select></label>
 </div>
-<p id="summary" aria-live="polite"></p>
+<div class="variant-filter">
+<input type="search" id="variant-search" aria-label="Variante suchen" placeholder="Variante suchen" autocomplete="off" spellcheck="false">
+<button id="variant-clear" type="button" hidden>Löschen</button>
+</div>
+<section id="variant-comparison" aria-labelledby="variant-title" hidden>
+<div><h3 id="variant-title"></h3><button type="button" id="variant-close">Schließen</button></div>
+<div id="variant-list"></div>
+</section>
+<p id="summary"  aria-live="polite"></p>
 <table id="results" aria-label="Strategievergleich in USDT"><thead><tr></tr></thead><tbody></tbody></table>
 <details><summary>Berechnung der Kennzahlen</summary><p>Netto in USDT inklusive offener Positionen zum simulierten Ausstieg. Ohne besten Trade zählen nur abgeschlossene Positionen. Bei Taker-Ausführung Gebühren 5 und Slippage 2 Basispunkte je Seite, im Stresstest jeweils doppelt. Funding nach historischen Raten. Der Drawdown zeigt den maximalen relativen Rückgang vom bisherigen Höchststand. Der Profitfaktor setzt Gewinne ins Verhältnis zu Verlusten.</p></details>
 </section>
@@ -1129,22 +1156,106 @@ function phaseOptions(){
 }
 el('phase').onchange=()=>{phase=el('phase').value;draw()};
 el('sort').onchange=draw;
+// Display-only controls in the protected laboratory's shadow root.
+const search = el('variant-search');
+const clearSearch = el('variant-clear');
+const comparison = el('variant-comparison');
+const closeComparison = el('variant-close');
+let selectedVariant = null;
+let returnTarget = null;
+
+function matchesVariant(row) {
+  return row.variant.toLowerCase().includes(search.value.trim().toLowerCase());
+}
+
+function compareButton(cell, variant) {
+  if (!variant.trim()) return;
+  cell.replaceChildren();
+  const button = add(cell, 'button', variant);
+  button.type = 'button';
+  button.className = 'variant-open';
+  button.setAttribute('aria-label', variant + ' über Testphasen vergleichen');
+  button.setAttribute('aria-controls', comparison.id);
+  button.onclick = () => {
+    selectedVariant = variant;
+    returnTarget = button;
+    showComparison();
+    closeComparison.focus();
+    comparison.scrollIntoView({block:'nearest'});
+  };
+  if (selectedVariant === variant) returnTarget = button;
+}
+
+function showComparison() {
+  const title = el('variant-title');
+  const list = el('variant-list');
+  clearSearch.hidden = !search.value;
+  list.replaceChildren();
+  title.textContent = '';
+  comparison.hidden = selectedVariant === null;
+  if (comparison.hidden) return;
+  title.textContent = selectedVariant;
+  const matching = rows.filter(row => row.variant === selectedVariant);
+  if (!matching.length) {
+    add(list, 'p', 'Im aktuellen Bericht nicht mehr enthalten.');
+    return;
+  }
+  const order = ['train','train_stress','desk','desk_stress','quant','quant_stress','holdout','stress','forward'];
+  const rank = key => order.includes(key) ? order.indexOf(key) : order.length;
+  matching.sort((a,b) => rank(a.phase)-rank(b.phase) || a.phase.localeCompare(b.phase));
+  const counts = new Map();
+  for (const row of matching) counts.set(row.phase, (counts.get(row.phase) || 0)+1);
+  for (const row of matching) {
+    const item = add(list,'article','');
+    const heading = add(item,'div','');
+    add(heading,'h4',phaseName(row.phase));
+    const net = add(heading,'span',Number.isFinite(row.net) ? fmt(row.net,2)+' USDT' : '–');
+    if (Number.isFinite(row.net)) net.className = row.net>0 ? 'pos' : row.net<0 ? 'neg' : '';
+    const metrics = add(item,'dl','');
+    for (const [label,value] of [
+      ['Trades',fmt(row.trades)],
+      ['Drawdown',Number.isFinite(row.drawdown) ? fmt(row.drawdown*100,2)+' %' : '–'],
+      ['Ohne besten Trade',Number.isFinite(row.ex_best) ? fmt(row.ex_best,2)+' USDT' : '–']
+    ]) {
+      const pair = add(metrics,'div','');
+      add(pair,'dt',label); add(pair,'dd',value);
+    }
+    if (counts.get(row.phase)>1) add(item,'small','Mehrere Einträge für diese Phase').className='duplicate';
+    add(item,'small','Status · '+(row.status || '–'));
+  }
+}
+
+function clearComparison() {
+  selectedVariant = null;
+  returnTarget = null;
+  showComparison();
+}
+closeComparison.onclick = () => {
+  const target = returnTarget;
+  clearComparison();
+  (target?.isConnected ? target : search).focus();
+};
+search.oninput = () => { clearComparison(); draw(); };
+clearSearch.onclick = () => { search.value=''; search.oninput(); search.focus(); };
+
 function draw(){
+ showComparison();
  el('phase').value=phase;
  const key=el('sort').value;
- const subset=rows.filter(r=>r.phase===phase);
+ const activeRows=rows.filter(r=>r.phase===phase); const subset=activeRows.filter(matchesVariant);
  subset.sort((a,b)=>{
    if(key==='variant')return a.variant.localeCompare(b.variant);
    const v=n=>Number.isFinite(n)?(key==='drawdown'?n:-n):Infinity;
    return v(a[key])-v(b[key])||a.variant.localeCompare(b.variant);
  });
- el('summary').textContent=phaseName(phase)+' · '+(subset.length?subset.length+' Varianten':'Keine Ergebnisse verfügbar');
+ el('summary').textContent=phaseName(phase)+' · '+(search.value.trim() ? subset.length+' von '+activeRows.length+' Varianten' :
+          (subset.length?subset.length+' Varianten':'Keine Ergebnisse verfügbar'));
  el('results').hidden=!subset.length;
  const body=shadow.querySelector('tbody');body.replaceChildren();
  for(const r of subset){
   const tr=body.insertRow();
   [r.variant,fmt(r.trades),fmt(r.net,2),fmt(r.ex_best,2),Number.isFinite(r.drawdown)?fmt(r.drawdown*100,2)+' %':'–',r.no_losses?'Keine Verluste':fmt(r.pf,2),r.status??'–'].forEach((value,i)=>{
-   const cell=add(tr,'td',value);cell.dataset.label=headers[i];
+   const cell=add(tr,'td',value);cell.dataset.label=headers[i]; if(i===0)compareButton(cell,r.variant);
    if(i===2||i===3){const n=i===2?r.net:r.ex_best;cell.className=n>0?'pos':n<0?'neg':''}
   });
  }
@@ -1247,6 +1358,7 @@ function sync(){
 function reset(){
  selection++;pendingController?.abort();busy=false;el('refresh').disabled=false;
  lastReport=null;rows=[];source='online';el('data').hidden=true;
+ search.value='';clearComparison();el('summary').textContent='';
  shadow.querySelector('tbody').replaceChildren();el('file').value='';
  pulse.querySelector('.counts').hidden=true;pulse.querySelector('.bar').hidden=true;
  notice('Bericht wird geladen …','loading');

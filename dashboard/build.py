@@ -54,6 +54,29 @@ body=body.replace('<div class="brand">MERIDIAN <b>V12</b></div>','').replace('<a
 body=body.replace('Strategievergleich · Nur Simulation, keine Orders.','Simulationen in USDT · getrennt vom Depot und von Paperkonten.')
 js=lab.split('<script>')[1].split('</script>')[0]
 js=js.replace('document.getElementById(id)','shadow.getElementById(id)').replace('document.querySelector(', 'shadow.querySelector(')
+# Fail the build rather than silently dropping controls after upstream changes.
+def inject(source, anchor, replacement):
+    if source.count(anchor) != 1:
+        raise ValueError('Check laboratory integration point '+anchor)
+    return source.replace(anchor, replacement)
+
+body=inject(body,'<p id="summary"', """<div class="variant-filter">
+<input type="search" id="variant-search" aria-label="Variante suchen" placeholder="Variante suchen" autocomplete="off" spellcheck="false">
+<button id="variant-clear" type="button" hidden>Löschen</button>
+</div>
+<section id="variant-comparison" aria-labelledby="variant-title" hidden>
+<div><h3 id="variant-title"></h3><button type="button" id="variant-close">Schließen</button></div>
+<div id="variant-list"></div>
+</section>
+<p id="summary" """)
+css+=(folder/'lab-compare.css').read_text()
+js=inject(js,'function draw(){',(folder/'lab-compare.js').read_text()+'\nfunction draw(){\n showComparison();')
+js=inject(js,'const subset=rows.filter(r=>r.phase===phase);',
+          'const activeRows=rows.filter(r=>r.phase===phase); const subset=activeRows.filter(matchesVariant);')
+js=inject(js,"(subset.length?subset.length+' Varianten':'Keine Ergebnisse verfügbar')",
+          """(search.value.trim() ? subset.length+' von '+activeRows.length+' Varianten' :
+          (subset.length?subset.length+' Varianten':'Keine Ergebnisse verfügbar'))""")
+js=inject(js,'cell.dataset.label=headers[i];','cell.dataset.label=headers[i]; if(i===0)compareButton(cell,r.variant);')
 js=js.replace('lastReport=report;', '''lastReport=report;
  const valid=[s.fresh,s.stale,s.ranked].every(n=>Number.isSafeInteger(n)&&n>=0)&&s.fresh+s.stale===s.ranked&&s.ranked>0;
  pulse.querySelector('.counts').hidden=!valid;
@@ -76,6 +99,7 @@ function sync(){
 function reset(){
  selection++;pendingController?.abort();busy=false;el('refresh').disabled=false;
  lastReport=null;rows=[];source='online';el('data').hidden=true;
+ search.value='';clearComparison();el('summary').textContent='';
  shadow.querySelector('tbody').replaceChildren();el('file').value='';
  pulse.querySelector('.counts').hidden=true;pulse.querySelector('.bar').hidden=true;
  notice('Bericht wird geladen …','loading');
@@ -131,4 +155,3 @@ if '--check' in sys.argv:
     assert target.read_text()==shell, 'Rebuild with python dashboard/build.py'
 else:
     target.write_text(shell)
-
