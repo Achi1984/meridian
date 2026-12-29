@@ -1,0 +1,40 @@
+name: Meridian desk review
+on:
+  pull_request:
+    paths:
+      - 'scripts/desk_review/**'
+      - 'scripts/v12/risk.py'
+      - 'scripts/v12/test_risk.py'
+      - '.github/workflows/desk-review.yml'
+permissions:
+  contents: read
+concurrency:
+  group: desk-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          sparse-checkout: |
+            scripts/desk_review
+            scripts/v12
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: dd4bc703fadce32cab239dc91b1f069a32ea2d3f
+          path: snapshot
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /btc-compound-paper.json
+          persist-credentials: false
+      - name: Verify paper examples and summarize
+        env:
+          PYTHONPATH: scripts/v12
+        run: |
+          set -euo pipefail
+          python3 -B -m unittest discover -s scripts/v12 -p test_risk.py
+          python3 -B -m unittest discover -s scripts/desk_review
+          python3 -B scripts/desk_review/check.py --btc snapshot/btc-compound-paper.json | tee -a "$GITHUB_STEP_SUMMARY"
