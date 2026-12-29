@@ -50,6 +50,13 @@ export function monitorForSnapshot(data) {
   const monitor = data?.pionexLiquidationMonitor ?? null;
   const sync = data?.pionexAccountSync, account = data?.pionexAccount;
   const feed = account?.walletBotRisk, scope = feed?.supportedScope;
+  const lite = account?.liteSources;
+  // Only explain missing evidence from this very same successful account read.
+  if (monitor?.unknownReasons?.LITE_SYMBOL > 0 && sync?.status === 'OK' &&
+      Number.isFinite(Date.parse(monitor.attemptAt)) && monitor.attemptAt === sync.lastAttemptAt &&
+      monitor.attemptAt === sync.lastSuccessAt && lite?.contracts === 0 &&
+      lite.list === 'NULL_RESULTS' && lite.accountDetail === 'NULL_POSITIONS')
+    return {...monitor, liteListsUnavailable:true};
   if (!monitor || monitor.unknownReasons != null || sync?.status !== 'OK' ||
       !Number.isFinite(Date.parse(monitor.attemptAt)) || monitor.attemptAt !== sync.lastAttemptAt ||
       monitor.attemptAt !== sync.lastSuccessAt || scope?.exclusionsVerified !== true ||
@@ -142,6 +149,8 @@ export function liquidationNotice(monitor, now) {
   if (usable && ['PARTIAL','ALERT_PARTIAL'].includes(monitor.status) && monitor.unknownCount > 0) {
     const explanation = reasonText(monitor);
     if (explanation) result.detail += ' '+explanation+'.';
+    if (monitor.liteListsUnavailable && monitor.unknownReasons?.LITE_SYMBOL > 0)
+      result.detail += ' Pionex lieferte weder die Bot-Liste noch die Positionsliste im Kontodetail. Bitte Liquidationspreis und Margin direkt in Pionex prüfen.';
   }
   return result;
 }
