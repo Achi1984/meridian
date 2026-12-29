@@ -1,5 +1,6 @@
 import {readScalpers} from "./scalper-status.js";
 import {liquidationPushRoute} from './pionex-liquidation-push.js';
+import {nativePushRoute} from './native-push.js';
 import {createFibClock, companionSchedules} from './okx-fib-clock.mjs';
 import {confirmMultiTerms} from './pionex-multi-confirmation.js';
 import {commandHistory} from './command-history.js';
@@ -751,6 +752,10 @@ const server=http.createServer(async(req,res)=>{
       if(req.method!=="GET")return writeJson(res,405,{error:"read_only"},origin||"");
       try{return writeJson(res,200,await readScalpers(),origin||"");}
       catch{return writeJson(res,503,{error:"scalpers_unavailable"},origin||"");}
+    }
+    if(u.pathname.startsWith("/api/private/native-push/")){
+      const [code,body]=await nativePushRoute(req,u.pathname,pool(),readJsonBody);
+      return writeJson(res,code,body,origin||"");
     }
     if(u.pathname.startsWith("/api/private/liquidation-push/")){
       const [code,body]=await liquidationPushRoute(req,u.pathname,pool(),readJsonBody);
