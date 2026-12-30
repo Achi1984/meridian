@@ -2706,3 +2706,37 @@ final class ServerExitMonitorTests: XCTestCase {
     }
     #endif
 }
+
+final class CoinHeatTests: XCTestCase {
+    let end = Date(timeIntervalSince1970:1798639200)
+    private func sample() -> [Candle] {
+        (0..<168).map { i in
+            let price = Double(100+i)
+            return Candle(id:end.addingTimeInterval(Double(i-168)*3600),
+                          open:price,high:price+1,low:price,close:price+1)
+        }
+    }
+
+    func testMatchesChartWindows() throws {
+        let week = try XCTUnwrap(CoinHeat(sample(),hours:168,now:end))
+        XCTAssertEqual(week.tiles.count,7)
+        XCTAssertEqual(week.tiles[0],24,accuracy:1e-8)
+        XCTAssertEqual(week.total,168,accuracy:1e-8)
+        let day = try XCTUnwrap(CoinHeat(sample(),hours:24,now:end.addingTimeInterval(3599)))
+        XCTAssertEqual(day.tiles.count,6)
+        XCTAssertEqual(day.tiles[5],400.0/264,accuracy:1e-8)
+        XCTAssertEqual(day.total,2400.0/244,accuracy:1e-8)
+    }
+
+    func testRejectsMissingDelayedAndInvalidCandles() {
+        var rows = sample()
+        XCTAssertNil(CoinHeat(rows,hours:24,now:end.addingTimeInterval(3600)))
+        XCTAssertNil(CoinHeat(rows,hours:24,now:end.addingTimeInterval(-1)))
+        XCTAssertNil(CoinHeat(rows,hours:12,now:end))
+        XCTAssertNil(CoinHeat(Array(rows.suffix(23)),hours:24,now:end))
+        rows[153] = rows[152]
+        XCTAssertNil(CoinHeat(rows,hours:24,now:end))
+        rows[153] = Candle(id:sample()[153].id,open:0,high:2,low:0,close:1)
+        XCTAssertNil(CoinHeat(rows,hours:24,now:end))
+    }
+}
