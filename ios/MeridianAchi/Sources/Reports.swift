@@ -335,8 +335,8 @@ struct Report: Decodable {
 struct Candle: Identifiable {
     let id: Date
     let open, high, low, close: Double
-    static func decode(_ data: Data, from: Date, to: Date) throws -> [Candle] {
-        guard Gate.monitoring(from), Gate.monitoring(to), to > from,
+    static func decode(_ data: Data, from: Date, to: Date, now: Date = Date()) throws -> [Candle] {
+        guard Gate.monitoring(from,now:now), Gate.monitoring(to,now:now), to > from,
               let rows = try JSONSerialization.jsonObject(with: data) as? [[Any]],
               rows.count * 3600 == Int(to.timeIntervalSince(from)) else { throw Failure.invalid }
         return try rows.enumerated().map { index, row in
@@ -405,6 +405,7 @@ enum Reader {
             return Gate.allows(.privateDepot,for:.operations,now:now) &&
                 [dashboardURL,historyURL,monthURL,pionexURL].contains(path)
         }
+        if path.hasPrefix(FlowCheck.base) { return FlowCheck.allows(path,now:now) }
         if path.hasPrefix("https://data-api.binance.vision/api/v3/ticker/24hr") {
             return path == mapQuotes && !Gate.depotOnly(at:now) && Gate.allows(.monitoring,for:.operations,now:now)
         }
@@ -445,6 +446,16 @@ enum Reader {
         guard http.statusCode == 200, allows(path,authenticated:password != nil,now:Date()),
               data.count <= (password == nil ? 8_388_608 : (path == dashboardURL ? 2_097_152 : 3_145_728)) else { throw Failure.invalid }
         return data
+    }
+    static func publicRadar(_ url:String) async throws -> Data {
+        guard url == mapQuotes || FlowCheck.allows(url,now:Date()) else { throw Failure.locked }
+        do { return try await read(url) }
+        catch {
+            guard FlowCheck.retry(error) else { throw error }
+            try await Task.sleep(nanoseconds:2_000_000_000)
+            try Task.checkCancellation()
+            return try await read(url)
+        }
     }
     static func accept(verification: Bool) -> String {
         verification ? "application/vnd.meridian.access+json" : "application/json"
@@ -2519,5 +2530,77 @@ struct MarketBoard {
             guard let usd = h.usd, usd > 0 else { return nil }
             return Tile(id:h.symbol,quote:prices[h.symbol],weight:usd/total)
         }.sorted { ($0.weight ?? 0) > ($1.weight ?? 0) }
+    }
+}
+
+// Descriptive snapshots only. No account IDs, position sizes or order interface.
+struct SpotRadar {
+    struct Row: Identifiable {
+        let id: String
+        let move, advantage: Double
+    }
+    let leaders, laggards: [Row]
+    let compared, rising: Int
+    let btc: Double?
+    var recovery: Bool { (btc ?? 0) > 0 && compared >= 10 && rising * 2 > compared }
+    init(_ board: MarketBoard) {
+        let rows = board.top.compactMap { tile -> Row? in
+            guard tile.id != "BTC", let q = tile.quote, let lead = board.relative(q) else { return nil }
+            return Row(id:q.id,move:q.move,advantage:lead)
+        }
+        btc = board.prices["BTC"]?.move
+        compared = rows.count
+        rising = rows.filter { $0.move > 0 }.count
+        leaders = Array(rows.filter { $0.move > 0 && $0.advantage > 0 }.prefix(3))
+        laggards = Array(rows.reversed().filter { $0.move < 0 && $0.advantage < 0 }.prefix(3))
+    }
+    var watch: [Row] { leaders + (recovery ? laggards : []) }
+}
+
+struct FlowCheck {
+    let symbol: String
+    let end: Date
+    let change, previous, ratio: Double
+    static let base = "https://data-api.binance.vision/api/v3/klines"
+    static func path(_ symbol:String, now:Date) -> String? {
+        guard Gate.monitoring(now,now:now), (1...24).contains(symbol.utf8.count),
+              symbol.utf8.allSatisfy({ (65...90).contains($0) || (48...57).contains($0) }),
+              now.timeIntervalSince1970 < 4102444800 else { return nil }
+        let t = Int64(SpotLink.end(now).timeIntervalSince1970)*1000
+        return base+"?interval=1h&limit=28&symbol=\(symbol)USDT&startTime=\(t-100800000)&endTime=\(t-1)"
+    }
+    static func allows(_ url:String, now:Date) -> Bool {
+        guard let pair = URLComponents(string:url)?.queryItems?.first(where: { $0.name == "symbol" })?.value,
+              pair.hasSuffix("USDT") else { return false }
+        return path(String(pair.dropLast(4)),now:now) == url
+    }
+    static func retry(_ error: Error) -> Bool {
+        guard let e = error as? URLError else { return false }
+        return [.timedOut,.networkConnectionLost,.cannotConnectToHost].contains(e.code)
+    }
+    init(_ data:Data,symbol:String,now:Date) throws {
+        let end = SpotLink.end(now)
+        let start = end.addingTimeInterval(-28*3600)
+        let bars = try Candle.decode(data,from:start,to:end,now:now)
+        guard bars.count == 28, let raw = try JSONSerialization.jsonObject(with:data) as? [[Any]] else { throw Failure.invalid }
+        var values = [Double]()
+        for (i,r) in raw.enumerated() {
+            guard r.count >= 8, let close = r[6] as? NSNumber,
+                  close.doubleValue == bars[i].id.timeIntervalSince1970*1000 + 3599999,
+                  let amount = r[7] as? String, let volume = Double(amount),
+                  volume.isFinite, volume >= 0 else { throw Failure.invalid }
+            values.append(volume)
+        }
+        let baseline = values.prefix(24).reduce(0,+)/6
+        let recent = values.suffix(4).reduce(0,+)
+        let change = (bars[27].close/bars[24].open-1)*100
+        let previous = (bars[23].close/bars[20].open-1)*100
+        guard baseline.isFinite, baseline > 0, (recent/baseline).isFinite,
+              change.isFinite, previous.isFinite else { throw Failure.invalid }
+        self.symbol = symbol
+        self.end = end
+        self.change = change
+        self.previous = previous
+        self.ratio = recent/baseline
     }
 }

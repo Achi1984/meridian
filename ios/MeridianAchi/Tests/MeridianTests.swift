@@ -1087,6 +1087,39 @@ extension PaperSnapshotTests {
         }
     }
 
+    @MainActor func testStrategyPhaseHeatmapRendering() throws {
+        let end = Int(Gate.utc.startOfDay(for:now).timeIntervalSince1970*1000)
+        let day = end - 86400000
+        let stamp = Int(now.timeIntervalSince1970*1000)
+        let json = """
+        {"at":\(stamp),"rows":[{"id":"Heat","name":"BTC · Testkonto","group":"Paper","unit":"USDT","at":\(stamp),"closed":3,"initial":1000,"started":\(day-86400000),"through":\(stamp),"trades":[
+        {"side":"LONG","entryMS":\(day+7200000),"at":\(day+8100000),"net":42,"fee":2},
+        {"side":"SHORT","entryMS":\(day+8500000),"at":\(day+9600000),"net":-20,"fee":1},
+        {"at":\(end-1),"net":0}]}]}
+        """
+        let report = try JSONDecoder().decode(Report.self,from:Data(json.utf8))
+        let rows = PaperSnapshot.collect(["fixture":report],missing:[],now:now)
+        let phase = PhaseStamp(day:Double(day),known:Double(day+3600000),phase:"bear")
+        let board = StrategyBoard(rows:rows,missing:[],now:now,days:1,metric:.net,stamps:[phase])
+        let item = try XCTUnwrap(board.entries.first)
+        XCTAssertEqual(item.breakdown.assigned,2)
+        XCTAssertNotNil(item.breakdown.cell(side:"unknown",phase:"unknown"))
+        for width in [CGFloat(320),430] {
+            for size in [DynamicTypeSize.large,.accessibility2] {
+                for scheme in [ColorScheme.light,.dark] {
+                    let view = StrategyPhaseHeatmap(item:item) { _ in }
+                        .environment(\.dynamicTypeSize,size)
+                        .environment(\.colorScheme,scheme)
+                        .environment(\.locale,Locale(identifier:"de_AT"))
+                        .frame(width:width-32)
+                    let image = try XCTUnwrap(ImageRenderer(content:view).uiImage)
+                    XCTAssertGreaterThan(image.size.height,200)
+                    XCTAssertLessThanOrEqual(image.size.width,width)
+                }
+            }
+        }
+    }
+
     @MainActor func testPhaseCardRendering() throws {
         let board = StrategyBoard(rows:[try ranked("BTC Strategie")],missing:[],now:now,days:28,metric:.net)
         let item = try XCTUnwrap(board.entries.first)
@@ -2793,5 +2826,66 @@ extension MeridianTests {
         XCTAssertTrue(Reader.allows(Reader.mapQuotes,authenticated:false,now:now))
         XCTAssertFalse(Reader.allows(Reader.mapQuotes,authenticated:true,now:now))
         XCTAssertFalse(Reader.allows(Reader.mapQuotes+"&symbol=BTCUSDT",authenticated:false,now:now))
+    }
+}
+
+extension MarketBoardTests {
+    func testRadarRecoveryAndRelativeStrength() throws {
+        var rows = [ticker("BTC","102"),ticker("RED","94"),ticker("FLAT","100"),ticker("SLOW","101")]
+        for n in 1...7 { rows.append(ticker("Q"+String(n),String(103+n))) }
+        let radar = SpotRadar(try decode(rows))
+        XCTAssertTrue(radar.recovery)
+        XCTAssertEqual(radar.leaders.map(\.id),["Q7","Q6","Q5"])
+        XCTAssertEqual(radar.watch.last?.id,"RED")
+        XCTAssertFalse(SpotRadar(try decode(Array(rows.dropLast()))).recovery)
+        rows[0] = ticker("BTC","99")
+        XCTAssertFalse(SpotRadar(try decode(rows)).watch.contains { $0.id == "RED" })
+        rows[0] = ticker("BTC","101",50,90)
+        XCTAssertTrue(SpotRadar(try decode(rows)).watch.isEmpty)
+    }
+    func testFlowWindowAndValidity() throws {
+        let start = Int64(SpotLink.end(now).timeIntervalSince1970)*1000 - 100800000
+        var rows = [[Any]]()
+        for i in 0..<28 {
+            let at = start + Int64(i)*3600000
+            let amount = i < 24 ? "100" : "200"
+            rows.append([at,"100","110","95",i < 24 ? "100" : "104","1",at+3599999,amount])
+        }
+        func check() throws -> FlowCheck {
+            try FlowCheck(JSONSerialization.data(withJSONObject:rows),symbol:"X",now:now)
+        }
+        let f = try check()
+        XCTAssertEqual(f.ratio,2)
+        XCTAssertEqual(f.change,4,accuracy:1e-8)
+        XCTAssertEqual(f.previous,0)
+        rows[0][7] = "-1"
+        XCTAssertThrowsError(try check())
+        rows[0][7] = "100"
+        rows[1][6] = start
+        XCTAssertThrowsError(try check())
+        rows[1] = rows[0]
+        XCTAssertThrowsError(try check())
+        rows.removeLast()
+        XCTAssertThrowsError(try check())
+    }
+    func testFlowScopeAndRetry() throws {
+        let url = try XCTUnwrap(FlowCheck.path("SOL",now:now))
+        XCTAssertTrue(FlowCheck.allows(url,now:now))
+        XCTAssertFalse(FlowCheck.allows(url+"&other=1",now:now))
+        XCTAssertNil(FlowCheck.path("X&other=1",now:now))
+        XCTAssertFalse(FlowCheck.allows(url,now:now.addingTimeInterval(3600)))
+        XCTAssertTrue(FlowCheck.retry(URLError(.timedOut)))
+        XCTAssertFalse(FlowCheck.retry(URLError(.cancelled)))
+        XCTAssertFalse(FlowCheck.retry(Failure.denied))
+        XCTAssertFalse(FlowCheck.retry(Failure.invalid))
+    }
+}
+extension MeridianTests {
+    func testFlowRequestCannotCarryCredentials() throws {
+        let now = Gate.cutoff.addingTimeInterval(900)
+        let path = try XCTUnwrap(FlowCheck.path("ETH",now:now))
+        XCTAssertTrue(Reader.allows(path,authenticated:false,now:now))
+        XCTAssertFalse(Reader.allows(path,authenticated:true,now:now))
+        XCTAssertFalse(Reader.allows(path + "&limit=500",authenticated:false,now:now))
     }
 }
