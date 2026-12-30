@@ -1,11 +1,12 @@
 {
-  "asOf": "2026-12-29T04:09:41Z",
+  "asOf": "2026-12-30T04:09:50Z",
   "ok": false,
   "alarms": [
     "D2: ETH-Long fehlt seit 26.12., Tracker und OKX halten ETH long"
   ],
   "notes": [
-    "Northflank: 4 Neustarts / 0 Fehlversuche in 24 h"
+    "D2: AVAX-Short-Signal vom 29.12. nicht ausgeführt, Größe unklar",
+    "Northflank: 11 Neustarts / 0 Fehlversuche in 24 h"
   ],
   "positions": [
     {
@@ -16,6 +17,12 @@
     },
     {
       "symbol": "ETH/USDC",
+      "side": "short",
+      "agent": "MT",
+      "stop": null
+    },
+    {
+      "symbol": "SOL/USDC",
       "side": "short",
       "agent": "MT",
       "stop": null
@@ -39,88 +46,82 @@
       "stop": null
     },
     {
+      "symbol": "SPY/USDT",
+      "side": "short",
+      "agent": "MT",
+      "stop": null
+    },
+    {
       "symbol": "QQQ/USDT",
       "side": "short",
       "agent": "MT",
       "stop": null
     },
     {
-      "symbol": "SOL/USDC",
+      "symbol": "XAU/USD",
       "side": "short",
-      "agent": "MT",
-      "stop": null
-    },
-    {
-      "symbol": "SPY/USDT",
-      "side": "long",
-      "agent": "MT",
-      "stop": null
-    },
-    {
-      "symbol": "XRP/USDT",
-      "side": "long",
-      "agent": "D2",
-      "stop": 0.74344
+      "agent": "Aurum",
+      "stop": 3643.56
     }
   ],
   "exposure": {
-    "cryptoNetUsd": 4180,
-    "cryptoNetPctEquity": 4.11,
+    "cryptoNetUsd": -2048,
+    "cryptoNetPctEquity": -2.0,
     "byAgent": {
-      "D2": 6282,
-      "MT": -2102
+      "D2": 0,
+      "MT": -2048
     }
   },
   "mt": {
-    "tableDate": "2026-12-22",
+    "tableDate": "2026-12-29",
     "rows": [
       {
         "market": "BTC",
         "instrument": "BTC/USDC",
-        "targetUsd": -672,
-        "actualUsd": -737
+        "targetUsd": -634,
+        "actualUsd": -715
       },
       {
         "market": "ETH",
         "instrument": "ETH/USDC",
-        "targetUsd": -642,
-        "actualUsd": -720
+        "targetUsd": -630,
+        "actualUsd": -700
       },
       {
         "market": "SOL",
         "instrument": "SOL/USDC",
-        "targetUsd": -620,
-        "actualUsd": -645
+        "targetUsd": -606,
+        "actualUsd": -632
       },
       {
         "market": "Gold",
         "instrument": "XAUT/USDT",
-        "targetUsd": -1662,
-        "actualUsd": -1700
+        "targetUsd": -1712,
+        "actualUsd": -1671
       },
       {
         "market": "Silber",
         "instrument": "XAG/USDT",
-        "targetUsd": -928,
-        "actualUsd": -940
+        "targetUsd": -930,
+        "actualUsd": -907
       },
       {
         "market": "Öl",
         "instrument": "CL/USDT",
         "targetUsd": 338,
-        "actualUsd": 331
+        "actualUsd": 320
       },
       {
         "market": "S&P 500",
         "instrument": "SPY/USDT",
-        "targetUsd": 656,
-        "actualUsd": 659
+        "targetUsd": -654,
+        "actualUsd": -649
       },
       {
         "market": "Nasdaq 100",
         "instrument": "QQQ/USDT",
-        "targetUsd": -434,
-        "actualUsd": -463
+        "targetUsd": -432,
+        "actualUsd": -460
       },
       {
         "market": "Südkorea",
