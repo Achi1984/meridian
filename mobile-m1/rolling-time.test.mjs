@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {epoch,isReportingTimestamp,isLegacyResearchTimestamp,ROLLING_EFFECTIVE_UTC as CUTOVER} from './catalog.js';
-const before=CUTOVER-1,after=CUTOVER+3600000;
-test('operational cutoff changes only when clock reaches UTC effective time',()=>{
+import {epoch,isReportingTimestamp,isLegacyResearchTimestamp} from './catalog.js';
+const CUTOVER=Date.UTC(2027,0,1),before=CUTOVER-60001,after=CUTOVER+3600000;
+test('ordinary future tolerance also applies at year change',()=>{
  assert.equal(isReportingTimestamp(CUTOVER,before),false);
  assert.equal(isReportingTimestamp(CUTOVER-1,before),true);
  assert.equal(isReportingTimestamp(CUTOVER,CUTOVER),true);
@@ -15,9 +15,10 @@ test('existing bad timestamps and future tolerance still enforced',()=>{
  assert.equal(isReportingTimestamp(NaN,after),false);
  assert.equal(isReportingTimestamp(after,NaN),false);
 });
-test('legacy research feed remains sealed for post-cutover dates',()=>{
+test('research feed accepts current dates across years, rejects future',()=>{
  assert.equal(isLegacyResearchTimestamp(CUTOVER-1,after),true);
- assert.equal(isLegacyResearchTimestamp(CUTOVER,after),false);
+ assert.equal(isLegacyResearchTimestamp(CUTOVER,after),true);
+ assert.equal(isLegacyResearchTimestamp(after+60001,after),false);
 });
 test('epoch uses current clock and accepts operational 2027, not future',()=>{
  const original=Date.now;

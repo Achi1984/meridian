@@ -1,6 +1,6 @@
 # Meridian · Status
 
-**Zuerst lesen.** Gemeinsamer Stand für Christoph, ChatGPT und Claude. Höchstens eine Seite, Altes löschen statt anhängen. Regeln: [AGENTS.md](AGENTS.md). Stand 30.12.2026, Wien.
+**Zuerst lesen.** Gemeinsamer Stand für Christoph, ChatGPT und Claude. Höchstens eine Seite, Altes löschen statt anhängen. Regeln: [AGENTS.md](AGENTS.md). Stand 31.12.2026, Wien.
 
 ## Zuständig
 
@@ -16,9 +16,11 @@ Maßgeblich sind immer die [offenen PRs](https://github.com/Achi1984/meridian/pu
 
 - **Pionex #3084 / #3099** · Konto- und Bot-Abruf melden `APIKEY_EXPIRED`. Die Wallet wird bei Teilausfällen gesondert geprüft. Bis zum bestätigten Live-Abgleich bleibt die Risikodeckung offen.
 
-## Offen, noch ohne Umsetzung
+## Paper-Betrieb und offene Entscheidungen
 
-- **#3231** · Inventur und Zuordnung der Jahrestests zu den Konten. Eindeutige Stopps erst nach vollständiger Archivprüfung. Grenzfälle an Christoph.
+- **#3231** · [Inventur](research/paper-inventory-2026-12-30/README.md) mit 69 aktiven Zeitplänen vor ME1 und zehn unterschiedlichen Stoppkandidaten. [Archivprüfung und Lehren](research/paper-review-2026-12-30/README.md). Grid und Scalp bereits inaktiv. Stable A/B am 31.12. um 00:20 Wien [gestoppt](https://github.com/Achi1984/meridian/blob/5b35c9d9ac686d8129ad9b7b8a9a1bd288517039/archive/paper-bots/top100-runner-stable-ab/stopped.json). 28 Manifeste bestätigt, BTC-ZIP-Nachsicherung separat. Bei acht weiteren Kandidaten fehlen Belege oder eine Trennung von Vergleich und Datenversorgung.
+- **Vorlage an Christoph** · Beide BTC-Carry-Arme nach 30 Tagen ohne neuen Trade, ein lückenhafter Wallet-Beleg und 19 nur mittelbar zuordenbare Jahresergebnisse. 14 negative historische Modellreihen und die Kapazitätsprobe separat behandeln. Frist 31.03.2027.
+- **ME1 #3224 / #3225** · Januar als Techniklauf freigegeben, Wertung ab Februar. Zwischenstand auf paper-dashboard-data genehmigt. Keine Registry-Pflicht und keine Orders. [Erster erfolgreicher Lauf auf main](https://github.com/Achi1984/meridian/actions/runs/52859840667).
 
 ## Entschieden
 

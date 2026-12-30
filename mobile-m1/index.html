@@ -102,6 +102,9 @@ dialog{max-height:85dvh;overflow:auto}
 #workspace .brand svg{width:26px}
 @media(max-width:370px){#workspace em{display:none}#workspace .brand{margin-right:auto}}
 #onPush,#offPush{color:var(--green)}
+.wrap .row,.row .name{min-width:0}.wrap .row{padding-block:9px}
+.wrap .row b{max-width:45%;overflow-wrap:anywhere}
+.paper-link{color:var(--green);display:inline-flex;align-items:center;min-height:44px}
 </style>
 <main id="gate"><div class="brand"><svg width="38" height="38" viewBox="0 0 40 40" aria-hidden="true"><g fill="#37e89a"><path d="M4 17V38" stroke="#37e89a" stroke-width="1.8" stroke-linecap="round"/><rect x="1" y="21" width="6" height="13" rx="1.4"/></g><g fill="#ff5368"><path d="M12 8V29" stroke="#ff5368" stroke-width="1.8" stroke-linecap="round"/><rect x="9" y="12" width="6" height="13" rx="1.4"/></g><g fill="#37e89a"><path d="M20 14V34" stroke="#37e89a" stroke-width="1.8" stroke-linecap="round"/><rect x="17" y="18" width="6" height="12" rx="1.4"/></g><g fill="#ff5368"><path d="M28 6V25" stroke="#ff5368" stroke-width="1.8" stroke-linecap="round"/><rect x="25" y="10" width="6" height="11" rx="1.4"/></g><g fill="#37e89a"><path d="M36 1V20" stroke="#37e89a" stroke-width="1.8" stroke-linecap="round"/><rect x="33" y="5" width="6" height="11" rx="1.4"/></g></svg><div>Meridian <span>Achi</span></div></div><form><h2>Meridian öffnen</h2><p class="hint">Persönlicher Lesezugang · M1.6</p>
 <label for="password">Meridian-Passwort</label><input id="password" type="password" required autocomplete="current-password">
@@ -113,7 +116,7 @@ dialog{max-height:85dvh;overflow:auto}
 <script type="module">
 import {appAccess as access} from '../v11/app-access.js'
 import {enablePush,disablePush} from '../v11/push/subscription.js'
-import {sources,parse,epoch,isReportingTimestamp,isLegacyResearchTimestamp} from './catalog.js'
+import {sources,parse,epoch,isReportingTimestamp,isLegacyResearchTimestamp,ME1,STABLE,stoppedStable,reportRows,visibleAccounts} from './catalog.js'
 const $=q=>document.querySelector(q), tabs=['Home','Bots','Märkte','Research','Alerts'];
 const paths=['M3 10 12 3 21 10V21H15V14H9V21H3Z','M5 7H19Q21 7 21 9V18Q21 20 19 20H5Q3 20 3 18V9Q3 7 5 7M12 7V3M8 12V14M16 12V14','M3 20V4M3 20H22M6 15 11 9 15 12 22 5','M9 3H15M10 3V10L4 19Q3 21 6 21H18Q21 21 20 19L14 10V3M8 14H16','M4 17H20L18 14V9A6 6 0 0 0 6 9V14ZM10 21H14'];
 const eye='<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 12Q12 -4 22 12Q12 28 2 12Z"/><circle cx="12" cy="12" r="3"/>'
@@ -162,11 +165,14 @@ function validateBars(m,p){
 }
 const base='https://raw.githubusercontent.com/Achi1984/meridian/'
 const files={paper:'btc-compound-paper',cub:'cubrik-demo-ledger',mt:'meridian-forward-mt',watch:'watchdog-status',v12:'output/report'}
-async function read(url){
+async function read(url,mode){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000)
  try{
  const res=await fetch(url,{method:'GET',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal:controller.signal})
- check(res.ok);return url.endsWith('.md')?await res.text():await res.json()
+ if(mode==='optional'&&res.status===404)return null
+ check(res.ok)
+ if(mode==='bytes')return await res.arrayBuffer()
+ return url.endsWith('.md')?await res.text():await res.json()
  }finally{clearTimeout(timer)}
 }
 async function prices(p){
@@ -182,7 +188,7 @@ async function prices(p){
  }))
  return validateBars({source:'Binance Spot',bars},p)
 }
-let serial=0,last=0,problems=[],filter='',category='',lastCatalog=0
+let serial=0,last=0,problems=[],filter='',category='',lastCatalog=0,archive=false
 const reports=new Map(),D={}
 let M=null
 const unlocked=()=>access.isUnlocked()
@@ -207,6 +213,13 @@ async function refresh(force=false){
  D[k]=r
  })
  jobs.forEach((f,i)=>f.source=Object.values(files)[i])
+ if(full&&!reports.has(STABLE)){
+ const stop=async()=>{
+ const snapshot=await stoppedStable(read)
+ if(active()&&snapshot)reports.set(STABLE,snapshot)
+ }
+ stop.source='Stable A/B · Stoppnachweis';jobs.push(stop)
+ }
  for(const [key,url] of Object.entries(sources)){
  if(!full&&reports.has(key)&&!['v12-winners140','v12-volume176','server','wld-breakout-forward'].includes(key))continue
  const task=async()=>{
@@ -214,6 +227,7 @@ async function refresh(force=false){
  if(!active())return
  check(value.at>=(reports.get(key)?.at??0))
  reports.set(key,value)
+ if(key===ME1&&current===1&&filter==='ME1'&&location.hash==='#me1')archive=value.rows[0].group==='Archiv'
  }
  task.source=key;jobs.push(task)
  }
@@ -235,10 +249,17 @@ async function refresh(force=false){
  }
 }
 function extra(){
- return [...reports.values()].flatMap(r=>r.rows).map(a=>({
- ...a,sub:a.group+' · '+stamp(a.at)+(Date.now()-a.at>86400000?' · alt':''),
- more:detail('Kontowert',mask(num(a.equity)?fmt(a.equity)+' '+a.unit:'–'))+detail('Offen',a.open??'–')+detail('Geschlossen',a.closed??'–')+detail('Stand Wien',stamp(a.at))+'<p>'+mask(esc(a.note))+'</p><small>'+esc(a.key)+'</small>'
- }))
+ return reportRows(reports).map(a=>{
+ const archived=a.group==='Archiv'
+ const url=a.key===STABLE?base+'paper-dashboard-data/'+STABLE+'.json':sources[a.key]
+ let source=url&&url.startsWith(base)?'<a class="paper-link" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">Quellbericht ↗</a>':''
+ if(a.key===STABLE)source+='<br><a class="paper-link" href="https://github.com/Achi1984/meridian/tree/paper-archive/archive/paper-bots/top100-runner-stable-ab" target="_blank" rel="noopener noreferrer">Archiv und Stoppnachweis ↗</a>'
+ if(a.key===ME1)return {...a,sub:esc(a.phase),
+ more:detail('Nettorendite',pct(a.net))+detail('Max. Drawdown',pct(a.dd))+detail('Letzte Sitzung',esc(a.session))+
+ detail('Verpasst',a.missed)+detail('Revisionen',a.revisions)+'<p>'+esc(a.note)+'</p>'+source}
+ return {...a,sub:archived?'Endstand · '+stamp(a.at):a.group+' · '+stamp(a.at)+(Date.now()-a.at>86400000?' · alt':''),
+ more:detail(archived?'Endstand':'Kontowert',mask(num(a.equity)?fmt(a.equity)+' '+a.unit:'–'))+detail('Offen',a.open??'–')+detail('Geschlossen',a.closed??'–')+detail('Stand Wien',stamp(a.at))+'<p>'+mask(esc(a.note))+'</p>'+source}
+ })
 }
 function portfolio(){
  const rows=reports.get('v12-winners140')?.rows.filter(a=>a.group==='V12'&&num(a.net)&&num(a.equity)&&a.equity>a.net)
@@ -283,12 +304,18 @@ function inspect(e){
 function accounts(){
  return [...(D.paper?['Short','Long']:[]).map(k=>{
  const b=D.paper.bots[k],c=b.compound
- return {id:k,name:'BTC '+k,unit:'USDT',net:c.balance-1000,sub:k==='Long'?'Archiv · seit 28.11.':'Paper · seit 28.11.',more:detail('Kontowert',mask(fmt(c.equity)+' USDT'))+detail('Abgeschlossen',c.closed)+detail('Offene Position',b.position?'Ja':'Nein')+detail('Stand Wien',stamp(D.paper.asOf))}
+ return {id:k,name:'BTC '+k,unit:'USDT',net:c.balance-1000,equity:c.equity,group:k==='Long'?'Archiv':'Kern',sub:k==='Long'?'Endstand · Compound':'Paper · seit 28.11.',more:detail('Kontowert',mask(fmt(c.equity)+' USDT'))+detail('Abgeschlossen',c.closed)+detail('Offene Position',b.position?'Ja':'Nein')+detail('Stand Wien',stamp(D.paper.asOf))}
  }),...(D.cub?.agents||[]).map(a=>({id:'c-'+a.key,name:a.name.split(' (')[0],unit:'USD',net:a.realizedUsd,sub:'Cubrik · Demo',more:detail('Offenes Ergebnis',amount(a.openUsd,'USD'))+detail('Trades',num(a.trades)?a.trades:'–')+detail('Stand Wien',stamp(D.cub.asOf))+'<p>'+mask(esc(a.status??'Status fehlt'))+'</p>'})),...extra()]
 }
 function list(home){
- const rows=accounts().filter(x=>!home||(favorites.length?favorites.includes(x.id):['Short','Long'].includes(x.id)))
- return title(home?(favorites.length?'Favoriten':'Paperbots'):'Konten & Tests','Ergebnis · je Quelle')+(rows.map(a=>`<div class="wrap" data-group="${esc(a.group||'Kern')}" data-name="${esc(a.name.toLowerCase())}"><button class="row" data-bot="${esc(a.id)}"><span class="coin">${esc(a.name[0])}</span><span class="name">${esc(a.name)}<small>${a.sub}</small></span><b class="${tone(a.net)}">${amount(a.net,a.unit)}</b></button><button class="star" data-star="${esc(a.id)}" aria-label="Favorit ${esc(a.name)}" aria-pressed="${favorites.includes(a.id)}">${favorites.includes(a.id)?'★':'☆'}</button></div>`).join('')||'<p class="hint">Unter Bots mit ☆ auswählen.</p>')+(temporary?'<p class="hint">Speicher gesperrt · Favoriten nur für diese Sitzung.</p>':'')
+ const past=!home&&archive,rows=visibleAccounts(accounts(),past,home?favorites:null)
+ const label=home?(rows.some(a=>favorites.includes(a.id))?'Favoriten':'Paperbots'):past?'Archiv':'Konten & Tests'
+ return title(label,past?'Letzter Kontowert':'Ergebnis · je Quelle')+(rows.map(a=>{
+ const total=past&&num(a.equity)
+ const value=total?mask(fmt(a.equity)+' '+a.unit):amount(a.net,a.unit)
+ const star=past?'':`<button class="star" data-star="${esc(a.id)}" aria-label="Favorit ${esc(a.name)}" aria-pressed="${favorites.includes(a.id)}">${favorites.includes(a.id)?'★':'☆'}</button>`
+ return `<div class="wrap" data-group="${esc(a.group||'Kern')}" data-name="${esc(a.name.toLowerCase())}"><button class="row" data-bot="${esc(a.id)}"><span class="coin">${esc(a.name[0])}</span><span class="name">${esc(a.name)}<small>${a.sub}</small></span><b class="${total?'':tone(a.net)}">${value}</b></button>${star}</div>`
+ }).join('')||'<p class="hint">Keine Einträge geladen.</p>')+(temporary&&!past?'<p class="hint">Speicher gesperrt · Favoriten nur für diese Sitzung.</p>':'')
 }
 function risk(m){
  const c=m.b.compound,dd=100*(1-c.equity/c.peak)
@@ -331,10 +358,14 @@ function render(reset=true){
  const w=D.watch
  const alerts=title('Alerts','Nur Anzeige')+card('Liquidationswarnungen','<p id="pushMessage">Optional für dieses Gerät. Keine allgemeinen Handelssignale.</p><div class="pair"><button id="onPush">Push aktivieren</button><button id="offPush">Deaktivieren</button></div>')+card('Datenqualität',notice+'<p>'+esc(problems.join(', ')||'Keine gemeldeten Abruffehler')+'</p><p>Vordergrund alle 5 Minuten, ergänzende Berichte alle 15 Minuten. Quellen können älter sein.</p>')+(w?card('Wächter · '+stamp(w.asOf),detail('Alarme',w.alarms.length)+[...w.alarms,...w.notes].map(t=>'<p>'+mask(esc(typeof t==='string'?t:JSON.stringify(t)))+'</p>').join('')):'')+riskBlock
  const mt=D.mt
- const opts=['Alle','Kern',...new Set(extra().map(a=>a.group))]
- const bots=title('Bot-Verzeichnis',accounts().length+' Einträge')+'<input id="search" aria-label="Bots suchen" placeholder="Bot suchen …"><select aria-label="Gruppe" id="group">'+opts.map(x=>'<option>'+x+'</option>').join('')+'</select><small id="count"></small>'+list(false)+portfolio()+riskBlock+(mt?card('MT · Vorwärtstest',detail('Seit '+esc(mt.firstAllocation),pct(mt.returnPct))+detail('Stand',stamp(mt.asOf))):'')
+ const opts=['Alle','Kern',...new Set(visibleAccounts(extra()).map(a=>a.group))]
+ const switcher='<div class="periods"><button data-scope="current" aria-pressed="'+!archive+'">Aktuell</button><button data-scope="archive" aria-pressed="'+archive+'">Archiv</button></div>'
+ const bots=title('Bot-Verzeichnis')+switcher+'<input id="search" aria-label="Bots suchen" placeholder="Bot suchen …"><select aria-label="Gruppe" id="group" '+(archive?'hidden':'')+'>'+opts.map(x=>'<option>'+x+'</option>').join('')+'</select><small id="count"></small>'+list(false)+(archive?'':portfolio()+riskBlock+(mt?card('MT · Vorwärtstest',detail('Seit '+esc(mt.firstAllocation),pct(mt.returnPct))+detail('Stand',stamp(mt.asOf))):''))
  $('article').innerHTML=data+[home,bots,market,D.v12?research():card('Research','V12-Bericht ausständig'),alerts][current]
  if(current===1){
+ document.querySelectorAll('[data-scope]').forEach(b=>b.onclick=()=>{
+ archive=b.dataset.scope==='archive';filter=category='';render()
+ })
  const input=$('#search'),group=$('#group')
  input.value=filter;group.value=opts.includes(category)?category:'Alle'
  function apply(){
@@ -351,7 +382,7 @@ function render(reset=true){
  document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>{current=i;render()})
  document.querySelectorAll('[data-period]').forEach((b,i)=>b.onclick=()=>{period=i;render(false)})
  document.querySelectorAll('[data-phase]').forEach(b=>b.onclick=()=>{phase=b.dataset.phase;render(false)})
- document.querySelectorAll('[data-bot]').forEach(b=>b.onclick=()=>{const a=accounts().find(x=>x.id===b.dataset.bot);sheet(a.name,detail('Realisiert',amount(a.net,a.unit))+a.more)})
+ document.querySelectorAll('[data-bot]').forEach(b=>b.onclick=()=>{const a=accounts().find(x=>x.id===b.dataset.bot);sheet(a.name,(a.key===ME1||!num(a.net)?'':detail('Ergebnis',amount(a.net,a.unit)))+a.more)})
  document.querySelectorAll('[data-star]').forEach(b=>b.onclick=()=>{
  const id=b.dataset.star;favorites=favorites.includes(id)?favorites.filter(k=>k!==id):[...favorites,id]
  try{localStorage.setItem('meridian-m15-stars',JSON.stringify(favorites))}catch{temporary=true}
@@ -365,7 +396,7 @@ function render(reset=true){
 $('#privacy').onclick=()=>{hidden=!hidden;render(false)}
 const gate=$('#gate'),form=$('form'),status=$('#message')
 function clear(){
- serial++;pending=false;last=lastCatalog=0;reports.clear();M=null;problems=[];current=0;filter=category=info=''
+ serial++;pending=false;last=lastCatalog=0;reports.clear();M=null;problems=[];current=0;filter=category=info='';archive=false
  for(const k of Object.keys(D))delete D[k]
  $('dialog').close();$('dialog').innerHTML='';$('article').innerHTML='';$('nav').innerHTML=''
  $('#workspace').hidden=true;gate.hidden=false;form.reset()
@@ -379,6 +410,9 @@ form.onsubmit=async e=>{
  $('#enter').disabled=false
  if(result!=='unlocked'){status.textContent=result==='rejected'?'Passwort nicht akzeptiert.':'Lesezugang derzeit nicht erreichbar.';return}
  status.textContent='';gate.hidden=true;$('#workspace').hidden=false
+ if(['#archiv','#me1'].includes(location.hash)){
+ current=1;archive=location.hash==='#archiv';filter=archive?'':'ME1'
+ }
  refresh(true)
 }
 $('#lock').onclick=()=>access.lock()

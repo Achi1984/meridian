@@ -48,6 +48,8 @@ body{background:#080f1a}
 }
 #app .version-panel{max-height:42dvh;overflow-y:auto}
 .quick-links{display:none}
+.paper-web-links{display:flex;flex-wrap:wrap;gap:4px 18px;margin-block:0 12px}
+.paper-web-links a{display:inline-flex;align-items:center;min-height:44px;font:600 14px/1.3 system-ui}
 @media(max-width:850px){
  #app .topbar .header-inner{display:flex;flex-direction:row;align-items:center;gap:4px}
  #app .topbar .header-actions{margin-left:auto;display:flex;gap:5px}
