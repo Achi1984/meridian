@@ -31,14 +31,14 @@ private func tone(_ x: Double?) -> Color {
 }
 extension View {
     func accentPanel() -> some View {
-        let shape = RoundedRectangle(cornerRadius:24,style:.continuous)
+        let shape = RoundedRectangle(cornerRadius:25,style:.continuous)
         return padding(18)
-            .background(LinearGradient(colors:[mint.opacity(0.16),Color.blue.opacity(0.06),Color.clear],startPoint:.topLeading,endPoint:.bottomTrailing),in:shape)
-            .background(adaptive(UIColor(red:0.065,green:0.115,blue:0.17,alpha:1),.white),in:shape)
+            .background(LinearGradient(colors:[mint.opacity(0.13),Color.indigo.opacity(0.085),Color.clear],startPoint:.topLeading,endPoint:.bottomTrailing),in:shape)
+            .background(adaptive(UIColor(red:0.050,green:0.099,blue:0.145,alpha:1),.white),in:shape)
             .overlay(shape.strokeBorder(mint.opacity(0.2),lineWidth:1).allowsHitTesting(false))
     }
     func panel() -> some View {
-        padding(16).background(adaptive(UIColor(red:0.075,green:0.125,blue:0.19,alpha:1),.white),in: RoundedRectangle(cornerRadius: 20))
+        padding(16).background(adaptive(UIColor(red:0.067,green:0.105,blue:0.157,alpha:1),.white),in: RoundedRectangle(cornerRadius: 20))
             .overlay(RoundedRectangle(cornerRadius:20).strokeBorder(Color.primary.opacity(0.07),lineWidth:1).allowsHitTesting(false))
     }
 }
@@ -178,17 +178,14 @@ struct Dashboard: View {
         TabView {
             page("Home", "house.fill") { Home() }
             page("Depot", "wallet.pass.fill") { WealthView(allocation: true) }
-            page("Alerts", "bell") { Alerts() }.badge(s.hidden ? 0 : s.riskCenter.unread)
             if !s.depotOnly {
-            page("Bots", "cpu") {
-                NavigationLink { PaperDesk(tab:7) } label: { RankLaunch() }.buttonStyle(.plain)
-                NavigationLink { ResearchPage15() } label: {
-                    Label("Strategien vergleichen",systemImage:"flask").frame(maxWidth:.infinity,alignment:.leading).panel()
+                page("Märkte", "chart.xyaxis.line") { Market(showBoard:true) }
+                page("Bots", "cpu") {
+                    NavigationLink { PaperDesk(tab:7) } label: { RankLaunch() }.buttonStyle(.plain)
+                    Bots()
                 }
-                Bots()
             }
-            page("Märkte", "chart.xyaxis.line") { PulsePanel(expanded: true); Market(showBoard:true) }
-            }
+            page("Alerts", "bell") { Alerts() }.badge(s.hidden ? 0 : s.riskCenter.unread)
         }
         .safeAreaInset(edge:.top,spacing:0) {
             TimelineView(.periodic(from:.now,by:15)) { context in
@@ -229,57 +226,53 @@ struct Dashboard: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading,spacing: 12) {
-                    HStack {
-                        Brand()
-                        Spacer()
-                        Button { s.hidden.toggle() } label: { Image(systemName: s.hidden ? "eye.slash" : "eye").frame(width: 44,height: 44) }.accessibilityLabel("Sichtschutz").accessibilityValue(s.hidden ? "Aktiv" : "Inaktiv")
-                        Button { s.lock() } label: { Image(systemName: "lock").frame(width: 40,height: 44) }.accessibilityLabel("Sperren")
-                    }
-                    HStack {
-                        Text(["Home","Depot","Alerts"].contains(name) ? "NUR LESEN" : "PAPER").foregroundStyle(mint).bold()
-                        Spacer()
-                        if s.busy { ProgressView() }
-                        if ["Home","Depot","Alerts"].contains(name) {
-                            if s.depotBusy { ProgressView() }
-                            CurrencyChoice()
-                        } else {
-                        Text(s.last.map { "Abruf " + dateText($0) } ?? "Noch kein Abruf")
+                    if name == "Home" {
+                        HStack(spacing:8) {
+                            Brand()
+                            Spacer()
+                            if s.depotBusy { ProgressView().controlSize(.small) }
+                            privacy
+                            lock
                         }
-                    }.font(.caption).foregroundStyle(.secondary)
-                    if name != "Alerts" && !s.error.isEmpty { Text(s.error).foregroundStyle(.orange) }
-                    if !s.missing.isEmpty && !["Home","Depot","Alerts"].contains(name) { Text(s.missing.count == 1 ? "Berichte · Eine Quelle fehlt oder ist veraltet" : "Berichte · \(s.missing.count) Quellen fehlen oder sind veraltet").foregroundStyle(.orange).font(.footnote) }
+                    }
+                    if name != "Alerts" && !s.error.isEmpty { Text(s.error).foregroundStyle(.orange).font(.footnote) }
+                    if !s.missing.isEmpty && name == "Bots" {
+                        Text("\(s.missing.count) Quellen fehlen oder sind veraltet").foregroundStyle(.orange).font(.footnote)
+                    }
                     content()
                 }.padding(.horizontal,16).padding(.bottom,78).frame(maxWidth:.infinity,alignment:.leading)
             }
-            .background(LinearGradient(colors:[adaptive(UIColor(red:0.065,green:0.15,blue:0.18,alpha:1),.systemGroupedBackground),navy],startPoint:.topTrailing,endPoint:.center).ignoresSafeArea())
+            .background(LinearGradient(colors:[adaptive(UIColor(red:0.036,green:0.123,blue:0.143,alpha:1),.systemGroupedBackground),navy],startPoint:.topTrailing,endPoint:.center).ignoresSafeArea())
             .refreshable { await s.refreshDepot(force: true); await s.refresh(force: true) }
             .navigationTitle(name == "Home" ? "" : name).navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                if name != "Home" {
+                    ToolbarItem(placement:.topBarLeading) {
+                        if name == "Depot" { DisplayCurrency() }
+                        else if name == "Bots" { Text("Paper").font(.caption.bold()).foregroundStyle(mint) }
+                        else if s.busy { ProgressView().controlSize(.small) }
+                    }
+                    ToolbarItemGroup(placement:.topBarTrailing) { privacy; lock }
+                }
+            }
             .toolbar(name == "Home" ? .hidden : .visible, for:.navigationBar)
         }.tabItem { Label(name,systemImage:icon) }
+    }
+
+    private var privacy: some View {
+        Button { s.hidden.toggle() } label: {
+            Image(systemName:s.hidden ? "eye.slash" : "eye").frame(width:44,height:44)
+        }.accessibilityLabel("Sichtschutz").accessibilityValue(s.hidden ? "Aktiv" : "Inaktiv")
+    }
+    private var lock: some View {
+        Button { s.lock() } label: {
+            Image(systemName:"lock").frame(width:44,height:44)
+        }.accessibilityLabel("Sperren")
     }
 }
 
 struct Home: View {
-    @EnvironmentObject var s: Session
-    var body: some View {
-        WealthView(allocation: false)
-        NavigationLink { NativePushSettings() } label: {
-            Label("Push-Benachrichtigungen",systemImage:"bell.badge")
-                .frame(maxWidth:.infinity,alignment:.leading).panel()
-        }
-        NavigationLink { WorkAreas() } label: {
-            Label("Arbeitsbereiche und Datensperre",systemImage:"lock.shield")
-                .frame(maxWidth:.infinity,alignment:.leading).panel()
-        }
-        if s.depotOnly {
-            Label("Depotmodus · Forschung gesperrt",systemImage:"lock.fill").font(.footnote).foregroundStyle(.secondary)
-        } else {
-            DisclosureGroup("Paperbots und Forschung") {
-                PaperLaunch15()
-                PaperHome()
-            }.panel()
-        }
-    }
+    var body: some View { WealthView(allocation:false) }
 }
 
 // Deliberately receives no Session, market data, order interface or storage.
@@ -456,62 +449,146 @@ private struct BudgetLinks: View {
     }
 }
 
-private struct CoinMap: View {
-    @EnvironmentObject var s: Session
-    @Binding var coin: String
-    let hours: Int
-    let now: Date
-
-    private func tint(_ value: Double) -> Color {
-        abs(value) < 0.005 ? .secondary : (value > 0 ? mint : coral)
+struct LiquidationChart: View {
+    let map: LiquidationMap
+    @State private var selected: Int?
+    private static let palette = [
+        Color(red:0.20,green:0.14,blue:0.42), Color(red:0.29,green:0.24,blue:0.68),
+        Color(red:0.21,green:0.41,blue:0.78), Color(red:0.09,green:0.64,blue:0.74),
+        Color(red:0.19,green:0.82,blue:0.71), Color(red:0.67,green:0.93,blue:0.40),
+        Color(red:1,green:0.88,blue:0.28)
+    ]
+    private var column: Int { min(selected ?? map.hours-1,map.hours-1) }
+    private func level(_ long: Bool) -> Double? {
+        map.cells.lazy.filter { $0.column == column && $0.long == long }
+            .max { $0.intensity < $1.intensity }?.price
     }
-    private func strip(_ series: CoinHeat) -> some View {
-        HStack(spacing:3) {
-            ForEach(series.tiles.indices,id: \.self) { i in
-                let value = series.tiles[i]
-                let color = tint(value)
-                Image(systemName: abs(value) < 0.005 ? "minus" : (value > 0 ? "arrow.up.right" : "arrow.down.right"))
-                    .font(.caption2.bold()).foregroundStyle(Color.primary)
-                    .frame(maxWidth:.infinity,minHeight:25)
-                    .background(color.opacity(0.13 + min(abs(value)/5,1)*0.45),in:RoundedRectangle(cornerRadius:5))
-            }
+    private func draw(_ ctx: inout GraphicsContext, _ size: CGSize) {
+        let w = max(size.width-64,1), h = size.height-32
+        let dx = w / CGFloat(map.hours), scale = h / CGFloat(map.high-map.low)
+        func y(_ p: Double) -> CGFloat { 10 + CGFloat(map.high-p)*scale }
+        func label(_ text: String, _ point: CGPoint, _ anchor: UnitPoint) {
+            ctx.draw(Text(text).font(.system(size:10,design:.monospaced)).foregroundColor(.white.opacity(0.82)),
+                     at:point,anchor:anchor)
+        }
+        let palette = Self.palette
+        for cell in map.cells {
+            let height = max(1.5,CGFloat(cell.price*0.003)*scale)
+            let rect = CGRect(x:CGFloat(cell.column)*dx,y:y(cell.price)-height/2,width:dx+0.3,height:height)
+            let bin = Int((Double(palette.count-1)*sqrt(cell.intensity)).rounded())
+            ctx.fill(Path(rect),with:.color(palette[bin]))
+        }
+        for i in 0...4 {
+            let p = map.high-(map.high-map.low)*Double(i)/4
+            ctx.fill(Path(CGRect(x:0,y:y(p),width:w,height:0.6)),with:.color(.white.opacity(0.18)))
+            let price = p.formatted(.number.locale(Locale(identifier:"de_AT")).precision(.fractionLength(p < 1000 ? 2 : 0)))
+            label(price,CGPoint(x:w+5,y:y(p)),.leading)
+        }
+        for i in [0,map.hours/2,map.hours-1] {
+            let stamp = dateText(map.candles[i].id.addingTimeInterval(3600))
+            let text = map.hours == 24 ? String(stamp.suffix(5)) : String(stamp.prefix(6))
+            let x = i == 0 ? 3 : (i == map.hours-1 ? w : w/2)
+            label(text,CGPoint(x:x,y:h+22),i == 0 ? .leading : (i == map.hours-1 ? .trailing : .center))
+        }
+        for (i,c) in map.candles.enumerated() {
+            let ink = c.close >= c.open ? Color(red:0.38,green:1,blue:0.81) : Color(red:1,green:0.32,blue:0.46)
+            let x = (CGFloat(i)+0.5)*dx, width = max(1,dx*0.58)
+            let wick = CGRect(x:x-0.45,y:y(c.high),width:0.9,height:max(1,y(c.low)-y(c.high)))
+            let body = CGRect(x:x-width/2,y:min(y(c.close),y(c.open)),width:width,height:max(1,abs(y(c.close)-y(c.open))))
+            ctx.fill(Path(wick),with:.color(ink))
+            ctx.fill(Path(body.insetBy(dx:-0.35,dy:-0.5)),with:.color(.black.opacity(0.8)))
+            ctx.fill(Path(body),with:.color(ink))
+        }
+        let x = (CGFloat(column)+0.5)*dx
+        if selected != nil {
+            ctx.fill(Path(CGRect(x:x-0.5,y:8,width:1,height:h+4)),with:.color(.white.opacity(0.85)))
+        }
+        for price in [level(true),level(false)].compactMap({ $0 }) {
+            ctx.stroke(Path(ellipseIn:CGRect(x:x-3,y:y(price)-3,width:6,height:6)),with:.color(.white),lineWidth:1.2)
         }
     }
-    private func row(_ symbol: String) -> some View {
-        let series = CoinHeat(s.market[symbol] ?? [],hours:hours,now:now)
-        let active = coin == symbol
-        return Button {
-            coin = symbol
-        } label: {
-            VStack(spacing:6) {
-                HStack {
-                    Text(symbol).bold()
-                    if active { Image(systemName:"checkmark.circle.fill").foregroundStyle(mint) }
-                    Spacer()
-                    if let series {
-                        Text(number(series.total,"%",signed:true)).foregroundStyle(tint(series.total)).bold().monospacedDigit()
-                    } else { Text("Kursdaten fehlen").font(.caption).foregroundStyle(.secondary) }
-                }
-                if let series { strip(series) }
-            }
-            .padding(9).frame(minHeight:44)
-            .background(active ? mint.opacity(0.08) : Color.secondary.opacity(0.06),in:RoundedRectangle(cornerRadius:12))
-            .overlay(RoundedRectangle(cornerRadius:12).stroke(active ? mint : Color.clear))
-        }.buttonStyle(.plain)
-        .disabled(series == nil)
-        .accessibilityLabel(symbol + " · " + (series.map { number($0.total,"%",signed:true) } ?? "Kursdaten fehlen"))
-        .accessibilityValue(series?.tiles.map { number($0,"%",signed:true) }.joined(separator:", ") ?? "")
-        .accessibilityHint("Öffnet den Kerzenchart")
-        .accessibilityAddTraits(active ? .isSelected : [])
-    }
     var body: some View {
-        VStack(alignment:.leading,spacing:7) {
-            Label("Coin-Heatmap",systemImage:"square.grid.3x3.fill").font(.headline)
-            Text(hours == 24 ? "6 × 4 Stunden · älteste links" : "7 × 24 Stunden · älteste links")
-                .font(.caption).foregroundStyle(.secondary)
-            ForEach(SpotLink.coins,id: \.self) { symbol in row(symbol) }
-            Text("Spot in USDT · volle Farbe ab ±5 % je Feld. Tippe auf einen Coin für den Chart.")
-                .font(.caption).foregroundStyle(.secondary)
+        let candle = map.candles[column]
+        VStack(alignment:.leading,spacing:10) {
+            HStack(alignment:.firstTextBaseline) {
+                Text(number(candle.close,"USDT")).font(.title2.bold()).minimumScaleFactor(0.65).lineLimit(1)
+                Spacer()
+                Text("Markpreis").font(.caption).foregroundStyle(.secondary)
+            }
+            GeometryReader { geo in
+                Canvas { context,size in draw(&context,size) }
+                    .background(Color(red:0.06,green:0.07,blue:0.16))
+                    .clipShape(RoundedRectangle(cornerRadius:10))
+                    .contentShape(Rectangle())
+                    .gesture(SpatialTapGesture().onEnded { event in
+                        let step = max(1,geo.size.width-64) / CGFloat(map.hours)
+                        let index = min(map.hours-1,max(0,Int(event.location.x/step)))
+                        selected = selected == index || index == map.hours-1 ? nil : index
+                    })
+                    .accessibilityLabel("Liquidationszonen in USDT, geschätzt")
+                    .accessibilityValue(dateText(candle.id.addingTimeInterval(3600)))
+                    .accessibilityAdjustableAction { direction in
+                        selected = max(0,min(map.hours-1,column+(direction == .increment ? 1 : -1)))
+                    }
+            }.frame(height:252)
+            HStack(spacing:6) {
+                Text("Schwach")
+                LinearGradient(colors:Self.palette,startPoint:.leading,endPoint:.trailing).frame(height:6).clipShape(Capsule())
+                Text("Stark")
+            }.font(.caption2).foregroundStyle(.secondary)
+            HStack {
+                Text(dateText(candle.id.addingTimeInterval(3600))+" Wien")
+                Spacer()
+                if selected != nil { Button("Zurück zu aktuell") { selected = nil } }
+            }.font(.caption)
+            if map.cells.contains(where:{ $0.column == column }) {
+                HStack(spacing:12) {
+                    ForEach([true,false],id:\.self) { long in
+                        VStack(alignment:.leading,spacing:4) {
+                            Text(long ? "Stärkste Long-Zone" : "Stärkste Short-Zone").font(.caption).foregroundStyle(.secondary)
+                            Text(number(level(long))).font(.headline).monospacedDigit()
+                        }.frame(maxWidth:.infinity,alignment:.leading)
+                    }
+                }
+            } else { Text("Keine aktiven Modellzonen").font(.subheadline) }
+        }
+    }
+}
+
+private struct LiquidationPanel: View {
+    let coin: String
+    let hours: Int
+    let now: Date
+    @State private var map: LiquidationMap?
+    @State private var failed = false
+    @State private var attempt = 0
+
+    var body: some View {
+        VStack(alignment:.leading,spacing:10) {
+            Label("Schätzung · Binance Futures",systemImage:"square.stack.3d.up").font(.subheadline.bold()).foregroundStyle(mint)
+            if let map, map.coin == coin, map.hours == hours, map.through <= now, now.timeIntervalSince(map.through) < 7200 {
+                LiquidationChart(map:map).id(map.through)
+            } else if !failed {
+                ProgressView("Lade \(coin)-Zonen …").frame(maxWidth:.infinity,minHeight:160)
+            }
+            if failed {
+                Text("Keine neuen, vollständigen Futures-Daten.").font(.subheadline)
+                Button("Erneut laden") { attempt += 1 }
+            }
+            DisclosureGroup("Wie entstehen die Zonen?") {
+                Text("Das Modell verteilt neues Open Interest zum Markpreis auf Long und Short mit 10×, 25× und 50× Hebel und 0,5 % Erhaltungsmarge. Sinkendes Open Interest schwächt Zonen ab. Erreichte Zonen entfallen. Helle Bänder zeigen relative Stärke. Die Werte sind keine beobachteten Liquidationen oder persönlichen Positionsdaten.")
+                    .font(.footnote).foregroundStyle(.secondary).padding(.top,5)
+            }.font(.subheadline)
+        }.panel()
+        .task(id:"\(coin)-\(hours)-\(Int(now.timeIntervalSince1970/300))-\(attempt)") {
+            failed = false
+            do {
+                let fresh = try await LiquidationMap.load(coin:coin,hours:hours,now:now)
+                try Task.checkCancellation()
+                map = fresh
+            } catch {
+                if !Task.isCancelled { failed = true }
+            }
         }
     }
 }
@@ -521,65 +598,89 @@ struct Market: View {
     @EnvironmentObject var s: Session
     @AppStorage("showEUR.build12") private var heatEuro = false
     @State private var coin = "BTC"
-    var portfolio = false
-    @State private var selection: Date?
     @State private var hours = 24
+    @State private var futures = true
+    private var allowed: Bool { s.valid && !s.hidden && !s.depotOnly }
     var body: some View {
-        VStack(spacing:12) {
-            TimelineView(.periodic(from:.now,by:60)) { clock in
-                let now = clock.date
-                VStack(spacing:12) {
-                    Picker("Zeitraum",selection:$hours) { Text("24 Stunden").tag(24); Text("7 Tage").tag(168) }.pickerStyle(.segmented)
-                    if s.valid && !s.hidden && !s.depotOnly {
-                        CoinMap(coin:$coin,hours:hours,now:now)
-                    } else {
-                        Picker("Spotmarkt",selection:$coin) { Text("BTC / USDT").tag("BTC"); Text("ETH / USDT").tag("ETH"); Text("SOL / USDT").tag("SOL") }.pickerStyle(.segmented)
-                    }
-                    let rows = bars(now)
-                    if let last = rows.last {
-                        let low = rows.map(\.low).min() ?? 0
-                        let high = rows.map(\.high).max() ?? 1
-                        HStack { Text(coin + " · " + number(last.close,"USDT")).bold(); Spacer(); Text("Binance Spot").font(.caption).foregroundStyle(.secondary) }
-                        Chart(rows) { c in
-                            let color = c.close >= c.open ? mint : coral
-                            RuleMark(x:.value("Zeit",c.id),yStart:.value("Tief",c.low),yEnd:.value("Hoch",c.high)).foregroundStyle(color)
-                            RectangleMark(x:.value("Zeit",c.id),yStart:.value("Von",min(c.open,c.close)),yEnd:.value("Bis",max(c.open,c.close)),width:.fixed(6)).foregroundStyle(color)
-                        }
-                        .chartYScale(domain:low...max(low+0.01,high))
-                        .frame(height:168)
-                        .animation(.easeInOut(duration:0.23),value:hours)
-                        .accessibilityLabel("Spotkurs in USDT")
-                        Text("Bis "+dateText(last.id.addingTimeInterval(hours == 24 ? 3600 : 21600))+" Wien").font(.caption).foregroundStyle(.secondary)
-                        HStack {
-                            ForEach(["Short",coin],id:\.self) { key in
-                                let result = change(key)
-                                VStack(spacing:5) {
-                                    Text(key == "Short" ? "BTC Short" : key).font(.caption).foregroundStyle(.secondary)
-                                    Text(s.hidden ? "••••" : number(result,"%",signed:true)).foregroundStyle(tone(result)).font(.subheadline.bold())
-                                }.frame(maxWidth:.infinity)
-                            }
+        TimelineView(.periodic(from:.now,by:60)) { clock in
+            let now = clock.date
+            VStack(spacing:14) {
+                if showBoard && allowed {
+                    Picker("Chart",selection:$futures) {
+                        Text("Liquidationszonen").tag(true)
+                        Text("Spot").tag(false)
+                    }.pickerStyle(.segmented)
+                }
+                HStack(spacing:10) {
+                    Picker("Markt",selection:$coin) {
+                        ForEach(SpotLink.coins,id:\.self) { Text($0).tag($0) }
+                    }.pickerStyle(.segmented)
+                    Picker("Zeitraum",selection:$hours) {
+                        Text("24 Std.").tag(24)
+                        Text("7 Tage").tag(168)
+                    }.pickerStyle(.menu).fixedSize()
+                }
+                if showBoard && allowed && futures {
+                    LiquidationPanel(coin:coin,hours:hours,now:now).id("\(coin)-\(hours)")
+                } else {
+                    spot(now)
+                }
+                if allowed {
+                    if showBoard {
+                        DisclosureGroup("Coins & Radar") {
+                            MarketTiles(chart:Binding(get:{ coin },set:{ coin = $0; futures = false }),now:now)
+                            HourlyActivityPanel(now:now)
                         }.panel()
-                        Text("BTC Short zeigt realisierte Ergebnisse bei gleichem Berichtsende. " + coin + " zeigt die Kursänderung.").font(.caption).foregroundStyle(.secondary)
-                    } else { Text("Keine zeitgleichen Kursdaten.").foregroundStyle(.secondary) }
-                    if showBoard && s.valid && !s.hidden && !s.depotOnly {
-                        HourlyActivityPanel(now:now)
-                        MarketTiles(chart:$coin,now:now)
                     }
-                    if s.valid && !s.hidden && !s.depotOnly && !s.depotFailed,
-                       let depot = s.depot, let total = depot.accounts.first(where: { $0.name == "Ledger" })?.value(now),
+                    if !s.depotFailed, let depot = s.depot,
+                       let total = depot.accounts.first(where:{ $0.name == "Ledger" })?.value(now),
                        !depot.holdings.isEmpty {
                         DisclosureGroup("Meine Coins · Ledger") {
                             WalletBreakdown(items:depot.holdings,total:total,rate:depot.rate(now,euro:heatEuro),euro:heatEuro,hidden:false)
-                        }
+                        }.panel()
                     }
-                }
-            }
-            if s.valid && !s.hidden && !s.depotOnly {
-                TimelineView(.periodic(from:.now,by:60)) { tick in
-                    SpotLinkPanel(now:tick.date)
+                    DisclosureGroup("Marktphase & Gleichlauf") {
+                        PulsePanel(expanded:true)
+                        SpotLinkPanel(now:now)
+                    }.panel()
                 }
             }
         }
+    }
+
+    @ViewBuilder private func spot(_ now: Date) -> some View {
+        let rows = bars(now)
+        if let last = rows.last {
+            let low = rows.map(\.low).min() ?? 0
+            let high = rows.map(\.high).max() ?? 1
+            VStack(alignment:.leading,spacing:10) {
+                HStack {
+                    Text(number(last.close,"USDT")).font(.headline)
+                    Spacer()
+                    Text("Binance Spot").font(.caption).foregroundStyle(.secondary)
+                }
+                Chart(rows) { c in
+                    let color = c.close >= c.open ? mint : coral
+                    RuleMark(x:.value("Zeit",c.id),yStart:.value("Tief",c.low),yEnd:.value("Hoch",c.high)).foregroundStyle(color)
+                    RectangleMark(x:.value("Zeit",c.id),yStart:.value("Von",min(c.open,c.close)),yEnd:.value("Bis",max(c.open,c.close)),width:.fixed(6)).foregroundStyle(color)
+                }
+                .chartYScale(domain:low...max(low+0.01,high))
+                .frame(height:210)
+                .environment(\.timeZone,vienna)
+                .accessibilityLabel("Spotkurs in USDT")
+                Text("Bis "+dateText(last.id.addingTimeInterval(hours == 24 ? 3600 : 21600))+" Wien").font(.caption).foregroundStyle(.secondary)
+                if allowed {
+                    DisclosureGroup("Spot & BTC Short") {
+                        ForEach(["Short",coin],id:\.self) { key in
+                            let result = change(key)
+                            LabeledContent(key == "Short" ? "BTC Short · realisiert" : coin+" · Kursänderung") {
+                                Text(number(result,"%",signed:true)).foregroundStyle(tone(result)).monospacedDigit()
+                            }
+                        }
+                    }.font(.subheadline)
+                }
+            }.panel()
+        } else { Text("Keine zeitgleichen Kursdaten.").foregroundStyle(.secondary) }
     }
     private func bars(_ now: Date) -> [Candle] {
         guard let data = CoinHeat(s.market[coin] ?? [],hours:hours,now:now)?.bars else { return [] }
@@ -719,8 +820,9 @@ struct BotRow: View {
                     Text(s.hidden ? "••••" : number(a.net,a.unit,signed:true)).font(.subheadline.bold()).foregroundStyle(s.hidden ? Color.secondary : tone(a.net))
                 }
             }
+            .buttonStyle(.plain)
             Button { s.star(a.id) } label: {
-                Image(systemName:s.favorites.contains(a.id) ? "star.fill":"star").foregroundStyle(.yellow).frame(width:44,height:44)
+                Image(systemName:s.favorites.contains(a.id) ? "star.fill":"star").foregroundStyle(s.favorites.contains(a.id) ? Color.yellow : Color.secondary.opacity(0.55)).frame(width:44,height:44)
             }.accessibilityLabel("Favorit "+a.name)
         }.padding(.vertical,2)
     }
@@ -740,31 +842,45 @@ struct Bots: View {
             default: return true
             }
         }
-        PaperDeskLink()
-        CompareLink()
+        DisclosureGroup("Weitere Auswertungen") {
+            VStack(alignment:.leading,spacing:10) {
+                PaperDeskLink()
+                NavigationLink { ResearchPage15() } label: {
+                    Label("Strategien vergleichen",systemImage:"flask").frame(maxWidth:.infinity,alignment:.leading).panel()
+                }
+                CompareLink()
+                DisclosureGroup("Tagesbericht und Forschung") { PaperLaunch15(); PaperHome() }
+            }.padding(.top,10)
+        }.font(.subheadline)
         Picker("Ansicht",selection:$focus) {
             Text("Alle").tag(0)
             Text("Offen").tag(1)
             Text("Kurven").tag(2)
             Text("Favoriten").tag(3)
         }.pickerStyle(.segmented)
-        TextField("Bot suchen",text:$search).panel()
         HStack {
-            Text("\(items.count) Einträge").bold()
+            Image(systemName:"magnifyingglass").foregroundStyle(.secondary)
+            TextField("Bot suchen",text:$search).autocorrectionDisabled()
+            if !search.isEmpty {
+                Button { search = "" } label: { Image(systemName:"xmark.circle.fill") }.accessibilityLabel("Suche löschen")
+            }
+        }.padding(.horizontal,12).frame(minHeight:44).background(.thinMaterial,in:RoundedRectangle(cornerRadius:14))
+        HStack {
+            Text("\(items.count) Einträge").font(.subheadline.bold()).foregroundStyle(.secondary)
             Spacer()
             Picker("Gruppe",selection:$group) {
                 ForEach(["Alle"]+Set(s.accounts.map(\.group)).sorted(),id:\.self) { Text($0).tag($0) }
             }
         }
         if items.isEmpty { Text("Keine passenden Berichte. Filter oder Suche ändern.").foregroundStyle(.secondary) }
-        LazyVStack(spacing:6) { ForEach(items) { BotRow(a:$0); Divider() } }
+        LazyVStack(spacing:6) { ForEach(items) { BotRow(a:$0); Divider() } }.panel()
         if !s.archivedAccounts.isEmpty {
             DisclosureGroup("Archiv · \(s.archivedAccounts.count) frühere Tests") {
                 Text("Aus der aktiven Liste entfernt. Frühere Ergebnisse bleiben lesbar.").font(.caption)
                 ForEach(s.archivedAccounts) { BotRow(a:$0); Divider() }
             }.panel()
         }
-        Text("Demo, Signale und Vergleiche sind enthalten. Fehlende Beträge bleiben offen.").font(.caption)
+
     }
 }
 private struct PaperLaunch15: View {
@@ -1034,13 +1150,16 @@ struct WatchPanel: View {
 struct Alerts: View {
     @EnvironmentObject var s: Session
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 30)) { tick in RiskBanner(now:tick.date) }
+        TimelineView(.periodic(from: .now, by: 30)) { tick in RiskBanner(now:tick.date,details:true) }
         NavigationLink { NativePushSettings() } label: {
-            Label("Push-Benachrichtigungen und Empfangstest", systemImage:"bell.badge")
-                .frame(maxWidth:.infinity,alignment:.leading).panel()
+            HStack {
+                Label("Push prüfen",systemImage:"bell.badge.fill").font(.headline)
+                Spacer()
+                Image(systemName:"chevron.right").font(.caption).foregroundStyle(.secondary)
+            }.accentPanel()
         }
         if !s.depotOnly {
-            DisclosureGroup("Paper-Tests und Systemberichte") {
+            DisclosureGroup("Systemberichte") {
                 PaperDiagnostics().padding(.top,8)
             }.panel()
         }
@@ -1319,13 +1438,17 @@ struct PulseDetails: View {
     }
 }
 
-struct CurrencyChoice: View {
+private struct DisplayCurrency: View {
     @AppStorage("showEUR.build12") var euro = false
     var body: some View {
-        Picker("Währung", selection: $euro) {
-            Text("USD").tag(false)
-            Text("EUR").tag(true)
-        }.pickerStyle(.segmented).frame(width: 128)
+        Menu {
+            Picker("Währung",selection:$euro) { Text("USD").tag(false); Text("EUR").tag(true) }
+        } label: {
+            HStack(spacing:4) {
+                Text(euro ? "EUR" : "USD")
+                Image(systemName:"chevron.down").imageScale(.small)
+            }.font(.caption.bold()).frame(minHeight:38)
+        }.accessibilityLabel("Währung").accessibilityValue(euro ? "EUR" : "USD")
     }
 }
 
@@ -1354,8 +1477,7 @@ struct WealthView: View {
         TimelineView(.periodic(from:.now, by:15)) { context in
             let now = context.date
             VStack(alignment:.leading, spacing:16) {
-                let urgent = s.riskCenter.status(now) == .alert || s.riskCenter.localWarning != nil || s.riskCenter.unread > 0
-                if urgent || allocation || s.depot == nil { RiskBanner(now:now) }
+                if s.depot != nil || s.depotFailed { RiskBanner(now:now) }
                 if let depot = s.depot {
                     let rate = depot.rate(now,euro:euro)
                     let total = depot.total(now)
@@ -1364,11 +1486,15 @@ struct WealthView: View {
                     } else {
                         let missing = depot.accounts.filter { $0.value(now) == nil }.map(\.name)
                         VStack(alignment:.leading, spacing:8) {
-                            Text(total != nil ? "Gesamtvermögen" : missing.count == 3 ? "Bewertung offen" : "Teilsumme")
-                                .font(.subheadline.bold()).foregroundStyle(.secondary)
+                            HStack {
+                                Text(total != nil ? "Gesamtvermögen" : missing.count == 3 ? "Bewertung offen" : "Teilsumme")
+                                    .font(.subheadline.bold()).foregroundStyle(.secondary)
+                                Spacer()
+                                DisplayCurrency()
+                            }
                             if let amount = total ?? depot.subtotal(now) {
                                 Text(depotMoney(amount,rate ?? 1,euro && rate != nil,s.hidden))
-                                    .font(.largeTitle.bold()).monospacedDigit().minimumScaleFactor(0.7)
+                                    .font(.system(.largeTitle,design:.rounded,weight:.bold)).monospacedDigit().minimumScaleFactor(0.7)
                             }
                             if !s.hidden {
                                 if !missing.isEmpty {
@@ -1376,21 +1502,19 @@ struct WealthView: View {
                                           systemImage:"exclamationmark.triangle").foregroundStyle(.orange)
                                     Text("Fehlende Konten zählen nicht als null.").font(.footnote).foregroundStyle(.secondary)
                                 } else if let rate {
-                                    Text("Vermögensverlauf").font(.caption.bold()).foregroundStyle(.secondary)
                                     WealthChart(history:s.series.portfolio(depot.history,now:now), now:now, rate:rate, euro:euro, portfolio:true, archive:depot.history)
                                     if s.storageIssue { Text("Verlauf auf diesem iPhone nicht dauerhaft gespeichert.").font(.caption).foregroundStyle(.orange) }
                                 }
                             }
-                            if !s.hidden {
-                                AccountMix(depot:depot,now:now)
-                            }
                         }.frame(maxWidth:.infinity,alignment:.leading).accentPanel()
                     }
-                    if !urgent && !allocation { RiskBanner(now:now) }
-                    DepotClock12()
                     if rate == nil { Text("EUR-Kurs fehlt · Verfügbare Kontowerte in USD").font(.footnote) }
-                    Text(allocation ? "Konten & Wallets" : "Meine Konten").font(.title3.bold())
-                    VStack(spacing:13) {
+                    HStack {
+                        Text(allocation ? "Konten & Wallets" : "Konten").font(.headline)
+                        Spacer()
+                        Label("Nur Lesen",systemImage:"lock.shield").font(.caption).foregroundStyle(.secondary)
+                    }
+                    VStack(spacing:10) {
                         ForEach(depot.accounts) { row in
                             if row.name != "Pionex" { Divider() }
                             NavigationLink { VenueDetail(name:row.name) } label: {
@@ -1398,25 +1522,21 @@ struct WealthView: View {
                             }.buttonStyle(.plain)
                         }
                     }.panel()
-                    if depot.currentFutures(now)?.rows.first.map({ $0.distance < 10 }) == true {
-                        NavigationLink { VenueDetail(name:"Pionex") } label: {
-                            Label("Pionex · Abstand unter 10 %",systemImage:"exclamationmark.triangle.fill").foregroundStyle(coral)
-                        }.panel()
-                    }
                     if allocation {
-                        SourceNotes12(depot:depot,now:now)
-                    } else {
-                        DisclosureGroup("Datenquellen und Diagnose") {
-                            SourceNotes12(depot:depot,now:now)
-                        }.panel()
-                    }
-                    if allocation {
-                        if s.storageIssue { Label("Lokaler Verlauf nicht verfügbar",systemImage:"exclamationmark.triangle") }
-                        Text(s.depotOnly ? "Ledger basiert auf manuell erfassten Mengen." : "Ledger basiert auf manuell erfassten Mengen. Paperkonten findest du unter Bots.").font(.footnote).foregroundStyle(.secondary)
+                        DisclosureGroup("Daten und Einstellungen") {
+                            VStack(alignment:.leading,spacing:10) {
+                                DepotClock12()
+                                SourceNotes12(depot:depot,now:now)
+                                NavigationLink { WorkAreas() } label: {
+                                    Label("Arbeitsbereiche",systemImage:"lock.shield")
+                                }
+                                if s.storageIssue { Label("Lokaler Verlauf nicht verfügbar",systemImage:"exclamationmark.triangle") }
                         Button("Lokale Verläufe löschen",role:.destructive) { confirmClear = true }
                             .confirmationDialog("Alle lokalen Kontoverläufe dieses Zugangs löschen?",isPresented:$confirmClear,titleVisibility:.visible) {
                                 Button("Verläufe löschen",role:.destructive) { s.clearLocalHistory() }
                             } message: { Text("Das Serverarchiv bleibt erhalten. Neue Messungen werden wieder gespeichert.") }
+                            }.padding(.top,8)
+                        }.panel()
                     }
                 } else if s.depotFailed {
                     Label("Depot nicht verfügbar · Zum Aktualisieren nach unten ziehen",systemImage:"wifi.exclamationmark").panel()
@@ -1432,38 +1552,6 @@ struct WealthView: View {
                     }
                 } else { ProgressView("Depot laden …") }
             }
-        }
-    }
-}
-
-private struct AccountMix: View {
-    let depot: Depot
-    let now: Date
-    var body: some View {
-        if let total = depot.total(now), total > 0 {
-            VStack(alignment:.leading,spacing:9) {
-                GeometryReader { geo in
-                    HStack(spacing:0) {
-                        ForEach(depot.accounts) { row in
-                            Rectangle().fill(venueTint(row.name))
-                                .frame(width:geo.size.width * CGFloat((row.value(now) ?? 0)/total))
-                        }
-                    }.clipShape(Capsule())
-                }.frame(height:7).accessibilityHidden(true)
-                ViewThatFits(in:.horizontal) {
-                    HStack(spacing:12) { legend(total) }.fixedSize(horizontal:true,vertical:false)
-                    VStack(alignment:.leading,spacing:5) { legend(total) }
-                }
-            }.padding(.top,5)
-        }
-    }
-    private func legend(_ total:Double) -> some View {
-        ForEach(depot.accounts) { row in
-            HStack(spacing:4) {
-                Circle().fill(venueTint(row.name)).frame(width:7,height:7)
-                Text(row.name)
-                Text(((row.value(now) ?? 0)/total).formatted(.percent.precision(.fractionLength(1)).locale(Locale(identifier:"de_AT")))).bold()
-            }.font(.caption2).monospacedDigit().accessibilityElement(children:.combine)
         }
     }
 }
@@ -1580,7 +1668,7 @@ struct WealthChart: View {
                 Text(count == 1 ? "1 Messpause · \(duration)" : "\(count) Messpausen · längste \(duration)")
                     .font(.caption.bold()).monospacedDigit()
             }
-            Text("Gestrichelt bei mehr als 30 Min. Abstand. Zwischen den Punkten fehlen Messwerte. Für diesen Verlauf wird keine Rendite berechnet.")
+            Text("Gestrichelt = Messlücke. Keine Rendite berechnet.")
                 .font(.caption2).foregroundStyle(.secondary)
         }.fixedSize(horizontal:false,vertical:true)
             .accessibilityElement(children:.combine).accessibilityIdentifier("wealth.gaps")
@@ -1665,9 +1753,6 @@ struct WealthChart: View {
         let selected = VenueSeries.nearest(selection,in:points)
         VStack(alignment:.leading, spacing:8) {
             controls
-            if portfolio {
-                TransferPanel(archive:archive,window:window,rate:rate,euro:euro,today:hours == 0)
-            }
             if let first = points.first, let last = points.last, points.count > 1 {
                 let delta = last.value-first.value
                 let color = segments.hasBreak ? Color.secondary : delta == 0 ? mint : tone(delta)
@@ -1685,25 +1770,26 @@ struct WealthChart: View {
                             Text(number(100 * delta / first.value,"%",signed:true)).font(.subheadline.bold()).foregroundStyle(color)
                         }
                     }.monospacedDigit()
-                    Text("Wertänderung inkl. Ein- und Auszahlungen").font(.caption2).foregroundStyle(.secondary)
+                    Text("Inkl. Ein- und Auszahlungen").font(.caption2).foregroundStyle(.secondary)
                 }
                 let floorValue = (points.map(\.value).min() ?? 0) * rate
                 let ceiling = (points.map(\.value).max() ?? 0) * rate
+                plot(segments,first,last,selected,color,floorValue,ceiling)
+                if let longest = segments.longestGap {
+                    gapLegend(count:segments.gaps.count,longest:longest)
+                }
+                if window.partial(first.date,last.date) {
+                    Label("Teilzeitraum",systemImage:"clock").font(.caption).foregroundStyle(.secondary)
+                }
+                DisclosureGroup("Messwerte und Details",isExpanded:$details) {
+                Text(dateText(first.date)+" – "+dateText(last.date)+" Wien"+(euro ? " · heutiger Wechselkurs" : "")).font(.caption).foregroundStyle(.secondary)
                 HStack {
                     Text("Tief " + number(floorValue,euro ? "€" : "$"))
                     Spacer()
                     Text("Hoch " + number(ceiling,euro ? "€" : "$"))
                 }.font(.caption).monospacedDigit().foregroundStyle(.secondary)
-                plot(segments,first,last,selected,color,floorValue,ceiling)
-                if let longest = segments.longestGap {
-                    gapLegend(count:segments.gaps.count,longest:longest)
-                }
-                Text(dateText(first.date)+" – "+dateText(last.date)+" Wien"+(euro ? " · heutiger Wechselkurs" : "")).font(.caption).foregroundStyle(.secondary)
-                if window.partial(first.date,last.date) {
-                    Label("Teilzeitraum · nur vorhandene Messwerte",systemImage:"clock").font(.caption).foregroundStyle(.secondary)
-                }
-                DisclosureGroup("Messwerte und Details",isExpanded:$details) {
                 if portfolio {
+                    TransferPanel(archive:archive,window:window,rate:rate,euro:euro,today:hours == 0)
                     Text("Gerät und Server · Ledger wird mit den zuletzt eingetragenen Mengen bewertet. Bei fehlenden Kursen oder Kontowerten bleiben Lücken.").font(.caption).foregroundStyle(.secondary)
                 }
                 let index = points.firstIndex(where: { $0.at == selected?.at }) ?? (points.count-1)
@@ -1758,7 +1844,7 @@ private struct BalanceCard: View {
                 Label(row.name, systemImage: venueIcon(row.name))
                     .font(.title2.bold()).foregroundStyle(color)
                 Spacer()
-                CurrencyChoice()
+                DisplayCurrency()
             }
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 5) {
@@ -2286,43 +2372,45 @@ private struct StopMemoPanel: View {
 struct RiskBanner: View {
     @EnvironmentObject var s: Session
     let now: Date
+    var details = false
     var body: some View {
         let center = s.riskCenter
         let status = center.status(now)
         let gap = s.depot?.currentRisk(now)?.liteGap
-        let singleGap = status == .incomplete && gap?.total == 1 && gap?.checked == 0 && center.localWarning == nil && center.unread == 0
-        NavigationLink {
-            RiskOverview()
-        } label: {
-            HStack(spacing:12) {
-                Image(systemName:singleGap ? "info.circle.fill" : status == .clear ? "checkmark.shield.fill" : "exclamationmark.shield.fill")
-                    .font(.title2).foregroundStyle(status.color)
-                VStack(alignment:.leading,spacing:4) {
-                    Text(singleGap && !s.hidden ? "Futures Lite · 1 Prüfung offen" : "Pionex · " + status.titleForOwner)
-                        .font(.subheadline.bold()).foregroundStyle(singleGap ? Color.primary : status.color)
-                    if !s.hidden {
-                        if singleGap {
-                            Text("Liquidationsabstand unbekannt · Details").font(.caption).foregroundStyle(.secondary)
-                        } else {
-                            Text(status.guidance(s.depot?.currentRisk(now))).font(.footnote).foregroundStyle(.primary)
+        let info = s.depot?.onlyLiteGap(center, now:now,failed:s.depotFailed) == true
+        let open = (s.depot?.openWarnings ?? 0) > 0
+        if details || (status != .clear && !info) || open || center.localWarning != nil || !center.incidents.isEmpty {
+            NavigationLink {
+                RiskOverview()
+            } label: {
+                HStack(spacing:12) {
+                    Image(systemName:info ? "info.circle" : status == .clear ? "checkmark.shield" : "exclamationmark.shield.fill")
+                        .font(.title3).foregroundStyle(info ? Color.secondary : status.color)
+                    VStack(alignment:.leading,spacing:4) {
+                        Text(info ? "Pionex · Datenlücke" : "Pionex · " + status.titleForOwner)
+                            .font(.subheadline.bold()).foregroundStyle(info ? Color.primary : status.color)
+                        if !s.hidden {
+                            if info {
+                                Text("Futures Lite · Abstand unbekannt").font(.caption).foregroundStyle(.secondary)
+                            } else if status != .clear {
+                                Text(status.guidance(s.depot?.currentRisk(now))).font(.footnote).foregroundStyle(.primary)
+                            }
+                            if open {
+                                Text("Frühere Warnung ungeklärt").font(.caption.bold()).foregroundStyle(coral)
+                            }
+                            if details {
+                                let stops = s.depot?.activeStops(now,failed:s.depotFailed) ?? []
+                                if let first = stops.first {
+                                    Label(first.symbol + " " + first.side + " · SL " + StopInput.display(first.stop),systemImage:"shield")
+                                        .font(.subheadline.bold()).foregroundStyle(mint)
+                                    if gap != nil { Text("Futures Lite nicht zugeordnet").font(.caption).foregroundStyle(.secondary) }
+                                }
+                                if let m = s.series.stopMemo, m.current(now) {
+                                    Text(m.market + (m.short ? " Short" : " Long") + " · SL " + StopInput.display(m.stop) + " · eigene Notiz")
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
                         }
-                        let stops = s.depot?.activeStops(now,failed:s.depotFailed) ?? []
-                        if let first = stops.first {
-                            Label(first.symbol + " " + first.side + " · SL " + StopInput.display(first.stop),systemImage:"shield")
-                                .font(.subheadline.bold()).foregroundStyle(mint)
-                            Text("Pionex · " + dateText(Date(timeIntervalSince1970:first.observed/1000)) + (stops.count > 1 ? " · weitere in Details" : "")).font(.caption)
-                            if gap != nil { Text("Zuordnung zu Futures Lite offen").font(.caption).foregroundStyle(.orange) }
-                        } else if gap != nil {
-                            Text("SL nicht bestätigt · Screenshot oder Notiz in Details").font(.caption)
-                        }
-                        if let m = s.series.stopMemo, m.current(now) {
-                            Text(m.market + (m.short ? " Short" : " Long") + " · SL " + StopInput.display(m.stop) + " · eigene Notiz")
-                                .font(.caption.bold()).foregroundStyle(.secondary)
-                        }
-                        if !singleGap, let checked = center.checked {
-                            Text("Prüfstand " + dateText(Date(timeIntervalSince1970:checked/1000)) + " · Wien").font(.caption).foregroundStyle(.secondary)
-                        }
-                    }
                     if let warning = center.localWarning, !s.hidden {
                         Text(warning.fresh(now) ? "iPhone · Serverabgleich offen" : "Frühere Warnung ungeklärt")
                             .font(.caption.bold()).foregroundStyle(.orange)
@@ -2335,6 +2423,7 @@ struct RiskBanner: View {
                 Image(systemName:"chevron.right").foregroundStyle(.secondary)
             }.frame(maxWidth:.infinity,alignment:.leading).panel().accessibilityElement(children:.combine)
         }.buttonStyle(.plain)
+        }
     }
 }
 
@@ -2416,7 +2505,7 @@ private struct RiskOverview: View {
                 Text(status == .alert ? "Meridian · Bitte prüfe eine Risikowarnung in der App." : "Derzeit keine bestätigte aktuelle Warnung.")
                     .frame(maxWidth:.infinity,alignment:.leading).padding(.top,8)
             }.panel()
-            Text("Nur in der geöffneten App. Kein Push-Versand. Beim Sperren werden Verlauf und Lesestatus gelöscht.")
+            Text("Sitzungsverlauf und Lesestatus werden beim Sperren gelöscht.")
                 .font(.footnote).foregroundStyle(.secondary)
         }.padding(16)
     }
@@ -2450,7 +2539,7 @@ private struct RiskOverview: View {
                 Text(seconds == 0 ? "Automatischer Abruf fällig" : "Nächster Abruf frühestens in " + String(seconds) + " s")
                 if s.depotFailed { Text("Letzter Depotabruf fehlgeschlagen").foregroundStyle(.orange) }
             }
-            Text("Automatisch nur bei geöffneter, entsperrter App. Hintergrundwarnungen sind aus.").foregroundStyle(.secondary)
+            Text("Push-Status unter Alerts prüfen.").foregroundStyle(.secondary)
         }.font(.footnote).frame(maxWidth:.infinity,alignment:.leading).panel()
     }
     private func incident(_ item: RiskCenter.Incident, now: Date) -> some View {
@@ -2517,7 +2606,7 @@ private struct RankLaunch: View {
         Label {
             VStack(alignment:.leading,spacing:4) {
                 Text("Strategie-Rangliste").font(.headline)
-                Text("Risikogewichte, Stresstests und BTC-Ausstiege").font(.caption).foregroundStyle(.secondary)
+                Text("Gewichtung und Risiko").font(.caption).foregroundStyle(.secondary)
             }
         } icon: {
             Image(systemName:"chart.bar.xaxis").foregroundStyle(mint)
@@ -4441,10 +4530,6 @@ private struct MarginHistory13: View {
             } else {
                 Text(watch.status(now) == .empty ? "Keine Futures-Lite-Einträge gemeldet." : "Aktuelle Vergleichsbasis fehlt.").font(.footnote)
             }
-            DisclosureGroup("Hintergrundwarnungen · aus") {
-                Text("Überwachung nur bei geöffneter, entsperrter App. Vorgesehener Hinweis ohne Kontodaten").foregroundStyle(.secondary)
-                Text(WarningPreview.Draft(id:UUID()).body).bold()
-            }.font(.footnote)
         }.frame(maxWidth:.infinity,alignment:.leading).panel()
     }
 }
@@ -4494,7 +4579,7 @@ private struct LiteCheck: View {
                 Label("Futures Lite · \(gap.checked) von \(gap.total) geprüft", systemImage: "exclamationmark.triangle")
                     .font(.subheadline.bold()).foregroundStyle(.orange)
                 Text(gap.explanation(now))
-                Text("Prüfe Margin und Liquidationspreis direkt in Pionex.").fontWeight(.medium)
+                Text("Margin und Liquidationspreis in Pionex prüfen.").fontWeight(.medium)
             }
             .font(.footnote)
             .fixedSize(horizontal: false, vertical: true)
@@ -4569,9 +4654,6 @@ private struct SourceNotes12: View {
         VStack(alignment:.leading,spacing:8) {
             Text("Datenquellen · Wien").font(.headline)
             if !s.hidden {
-                if !s.depotFailed, let risk = depot.currentRisk(now) {
-                    LiteCheck(risk: risk, now: now)
-                }
                 DepotDiagnostics14(depot: depot, now: now)
             }
             if depot.healthCode == "KEY_EXPIRED" && !s.depotFailed {
@@ -4586,12 +4668,10 @@ private struct SourceNotes12: View {
             if let t = depot.syncAt { Text("Letzter erfolgreicher Abgleich · " + dateText(Date(timeIntervalSince1970:t/1000))) }
             Text("Risiko · " + (s.riskCenter.localWarning != nil ? s.riskCenter.status(now).label : (depot.risk != nil && depot.currentRisk(now) == nil ? "Prüfung abgelaufen" : (depot.monitorNote ?? "offen"))))
             if let n = depot.openWarnings, n > 0, !s.hidden { Text("Ungeklärte frühere Warnungen · \(n)").foregroundStyle(coral) }
-            Text("Futures Lite · " + (depot.margin.map { now.timeIntervalSince1970*1000 - $0.observed < 900000 } == true ? "Margin erfasst" : "Margin offen"))
             Text("Ledger · " + (depot.accounts.first(where: { $0.name == "Ledger" })?.value(now) == nil ? "Bewertung offen" : "Manuelle Mengen mit Kursen"))
             Text("OKX · " + (depot.accounts.first(where: { $0.name == "OKX" })?.value(now) == nil ? "Bewertung offen" : "Bewertung verfügbar"))
             Text("USDT/USD · " + (depot.usdSource ?? "Kurs fehlt"))
             Text("EUR · " + (depot.rate(now,euro:true) == nil ? "Kurs fehlt oder abgelaufen" : (depot.fxSource ?? "verfügbar")))
-            Text("Aktualisierung im Vordergrund · keine Hintergrundüberwachung durch die App").foregroundStyle(.secondary)
         }.font(.footnote).frame(maxWidth:.infinity,alignment:.leading).panel()
     }
 }
@@ -4602,6 +4682,12 @@ private struct SourceNotes12: View {
     @Published private(set) var token: String?
     @Published private(set) var permission: UNAuthorizationStatus = .notDetermined
     @Published private(set) var registrationFailed = false
+    @Published private(set) var signingIssue = false
+    @Published private(set) var quiet: [String] = []
+    @Published private(set) var lastTest: Date?
+    private var timeout: Task<Void,Never>?
+    var allowed: Bool { permission == .authorized || permission == .provisional || permission == .ephemeral }
+
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey:Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
@@ -4609,122 +4695,262 @@ private struct SourceNotes12: View {
         return true
     }
     func refreshPermission() async {
-        permission = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
-        if permission == .authorized || permission == .provisional || permission == .ephemeral {
-            UIApplication.shared.registerForRemoteNotifications()
-        } else { token = nil }
+        let settings = await UNUserNotificationCenter.current().notificationSettings()
+        permission = settings.authorizationStatus
+        quiet = []
+        if settings.alertSetting != .enabled { quiet.append("Banner") }
+        if settings.lockScreenSetting != .enabled { quiet.append("Sperrbildschirm") }
+        if settings.soundSetting != .enabled { quiet.append("Ton") }
+        timeout?.cancel()
+        registrationFailed = false
+        signingIssue = false
+        guard allowed else { token = nil; return }
+        UIApplication.shared.registerForRemoteNotifications()
+        if token == nil {
+            timeout = Task { [weak self] in
+                do { try await Task.sleep(for: .seconds(15)) } catch { return }
+                if self?.token == nil { self?.registrationFailed = true }
+            }
+        }
     }
     func requestPermission() async {
-        registrationFailed = false
         do {
             _ = try await UNUserNotificationCenter.current().requestAuthorization(options:[.alert,.sound,.badge])
             await refreshPermission()
         } catch { registrationFailed = true }
     }
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
-        token = deviceToken.map { String(format:"%02x",$0) }.joined()
-        registrationFailed = false
+        timeout?.cancel()
+        guard allowed else { return }
+        signingIssue = false
+        registrationFailed = !(16...256).contains(deviceToken.count)
+        token = registrationFailed ? nil : deviceToken.map { String(format:"%02x",$0) }.joined()
     }
     func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+        timeout?.cancel()
         registrationFailed = true
+        let cause = error as NSError
+        signingIssue = cause.domain == NSCocoaErrorDomain && cause.code == 3000
         token = nil
     }
+    // A visible delivery is useful for diagnosis but must never confirm the code.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
          willPresent notification: UNNotification,
          withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        if notification.request.trigger is UNPushNotificationTrigger,
+           notification.request.content.title == "Meridian · Push-Test" {
+            let at = notification.date
+            Task { @MainActor in self.lastTest = at }
+        }
         completionHandler([.banner,.list,.sound])
     }
 }
 struct NativePushState: Decodable {
-    let configured: Bool
-    let registered: Bool
-    let verified: Bool
-    let legacyEnabled: Bool
+    let configured, registered, verified, legacyEnabled: Bool
     let preferences: [String:Bool]
+    let testExpiresAt, retryAt: Double?
+    let activeElsewhere: Bool?
+    var deliveryError: String?
+    // GET /status describes the entire pilot account. Only a token-bound
+    // response can prove that this iPhone has been confirmed.
+    func confirmed(bound: Bool) -> Bool {
+        bound && configured && registered && verified && activeElsewhere != true && deliveryError == nil
+    }
+    static func validCode(_ code: String) -> Bool {
+        code.utf8.count == 6 && code.utf8.allSatisfy { (48...57).contains($0) }
+    }
 }
+
 private struct NativePushSettings: View {
     @EnvironmentObject var s: Session
     @EnvironmentObject var device: NativePushDevice
     @Environment(\.scenePhase) private var phase
     @State private var state: NativePushState?
+    @State private var boundToken: String?
+    @State private var challengeToken: String?
     @State private var busy = false
     @State private var message = ""
     @State private var code = ""
-    @State private var accepted = false
-    @State private var inbox: [String] = []
-    private var allowed: Bool { device.permission == .authorized || device.permission == .provisional || device.permission == .ephemeral }
+    @State private var sent = Date.distantPast
+    @State private var expires = Date.distantPast
+    @State private var retry = Date.distantPast
+    @State private var request = UUID()
+    @State private var replacing = false
+    @State private var removing = false
+
+    private var bound: Bool { device.token != nil && boundToken == device.token }
+    private var verified: Bool { state?.confirmed(bound:bound) == true }
+    private var title: String {
+        if !device.allowed { return "Mitteilungen ausgeschaltet" }
+        if device.registrationFailed { return "Apple-Registrierung fehlt" }
+        if device.token == nil { return "Warte auf Apple" }
+        guard let state else { return "Verbindung offen" }
+        if !state.configured { return "Push am Server inaktiv" }
+        if verified { return "Empfang bestätigt" }
+        if bound && state.deliveryError != nil { return "Zustellung fehlgeschlagen" }
+        return bound && state.registered ? "Bestätigung ausstehend" : "Gerät verbinden"
+    }
     var body: some View {
         Form {
-            Section("Native iPhone-Pushs") {
-                Label(allowed ? "iOS-Berechtigung erteilt" : "iOS-Berechtigung fehlt",systemImage:allowed ? "checkmark.shield" : "bell.slash")
-                if !allowed {
-                    Button("Benachrichtigungen erlauben") { Task { await device.requestPermission() } }
-                    if device.permission == .denied {
-                        Button("iOS-Einstellungen öffnen") {
-                            if let url=URL(string:UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
-                        }
+            Section {
+                Label(title, systemImage:verified ? "bell.badge.fill" : "bell")
+                    .font(.headline).foregroundStyle(verified ? mint : Color.primary)
+                if device.permission == .notDetermined {
+                    Button("Mitteilungen erlauben") { Task { await device.requestPermission() } }
+                }
+                if device.signingIssue {
+                    Text("iOS meldet Fehler 3000. Die Push-Signatur des Builds muss geprüft werden.").foregroundStyle(.orange)
+                } else if device.registrationFailed {
+                    Text("Apple-Registrierung fehlgeschlagen. Verbindung prüfen und Status aktualisieren.")
+                } else if device.allowed && !device.quiet.isEmpty {
+                    Text("In iOS deaktiviert · " + device.quiet.joined(separator:" · "))
+                }
+                if let failure = state?.deliveryError, bound, message.isEmpty {
+                    Text(PushResponse.description(failure)).foregroundStyle(.orange)
+                }
+                if device.permission != .notDetermined {
+                    Button("Mitteilungseinstellungen") {
+                        if let url = URL(string:UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(url) }
                     }
                 }
-                if device.registrationFailed { Text("APNs-Registrierung fehlgeschlagen. Signierung und Push-Berechtigung prüfen.").foregroundStyle(.orange) }
-                if let state {
-                    Label(state.configured ? "Server bereit" : "Server noch nicht eingerichtet",systemImage:state.configured ? "checkmark.circle" : "clock")
-                    Label(state.verified ? "Geräteempfang bestätigt" : "Gerätetest ausstehend",systemImage:state.verified ? "checkmark.circle" : "hourglass")
-                    Label("Alte Dashboard-Alarme bleiben aktiv",systemImage:"shield")
-                } else { Text("Serverstatus unbekannt").foregroundStyle(.secondary) }
-                Button("Status aktualisieren") { Task { await refresh() } }.disabled(busy)
-                Button("Dieses iPhone registrieren") { Task { await submit("register") } }
-                    .disabled(busy || !allowed || device.token == nil || state?.configured != true)
-                Button("Test-Push senden") { Task { await submit("test") } }
-                    .disabled(busy || !allowed || device.token == nil || state?.registered != true)
-                if accepted {
-                    Text("Sperre das iPhone. Öffne anschließend Meridian und bestätige den sechsstelligen Code aus der Testmeldung.").font(.footnote)
+            }
+            if device.allowed, let state, state.configured, device.token != nil {
+                Section("Empfangstest") {
+                    TimelineView(.periodic(from:.now, by:1)) { context in
+                        VStack(alignment:.leading,spacing:8) {
+                            if retry > context.date {
+                                Text("Nächster Test in \(Int(min(60,ceil(retry.timeIntervalSince(context.date))))) s").foregroundStyle(.secondary)
+                            } else {
+                                Button(bound && state.registered ? "Test senden" : "Verbinden und Test senden") {
+                                    if !bound && state.registered { replacing = true }
+                                    else { Task { await submit("test") } }
+                                }.buttonStyle(.borderedProminent).disabled(busy)
+                            }
+                            if challengeToken == device.token && expires > context.date {
+                                Text((device.lastTest ?? .distantPast) >= sent
+                                     ? "Test empfangen. Code aus der Mitteilung eingeben."
+                                     : "Von Apple angenommen. Code aus der Mitteilung eingeben.")
+                                    .font(.footnote)
+                            }
+                        }
+                    }
+                    if state.activeElsewhere == true {
+                        Text("Die Code-Bestätigung wechselt den Empfang vom bisherigen Gerät auf dieses iPhone.").font(.footnote)
+                    }
+                    if challengeToken == device.token || (!bound && state.registered) {
+                        TextField("6-stelliger Testcode",text:$code).keyboardType(.numberPad).textContentType(.oneTimeCode)
+                        Button("Code bestätigen") { Task { await submit("confirm") } }
+                            .disabled(busy || !NativePushState.validCode(code))
+                        Text("Der Code gilt 10 Minuten. Nichts erhalten? Fokus und Mitteilungszentrale prüfen.").font(.footnote).foregroundStyle(.secondary)
+                    }
                 }
-                TextField("6-stelliger Testcode",text:$code).keyboardType(.numberPad).textContentType(.oneTimeCode)
-                Button("Empfang bestätigen") { Task { await submit("confirm") } }
-                    .disabled(busy || !allowed || device.token == nil || code.count != 6 || !code.utf8.allSatisfy{ (48...57).contains($0) })
-                if !message.isEmpty { Text(message).font(.footnote).foregroundStyle(.secondary) }
-                Button("Dieses iPhone abmelden",role:.destructive) { Task { await submit("unsubscribe") } }
-                    .disabled(busy || device.token == nil || state?.registered != true)
             }
-            Section("Alarmarten") {
-                Label("Liquidationsabstand unter 10 % / 5 %",systemImage:"exclamationmark.triangle")
-                Label("Pionex-Datenabdeckung und Margin",systemImage:"shield")
-                Label("Futures Lite und manuelle Vergleiche",systemImage:"bell")
-                Text("Diese Sicherheitsmeldungen bleiben aktiv. Positionseröffnungen, Paperbot-Störungen und Marktphasenwechsel folgen nach Prüfung ihrer serverseitigen Quellen.").font(.footnote).foregroundStyle(.secondary)
-            }
-            Section("Mitteilungen auf diesem iPhone") {
-                if inbox.isEmpty { Text("Keine derzeit im iOS-Mitteilungszentrum vorhandenen Meridian-Meldungen.").foregroundStyle(.secondary) }
-                ForEach(Array(inbox.enumerated()),id:\.offset) { _, item in Text(item) }
+            Section {
+                if !message.isEmpty { Text(message).font(.footnote).foregroundStyle(.orange) }
+                if busy { ProgressView() }
+                Button("Status aktualisieren") { Task { await update() } }.disabled(busy)
+                if bound && state?.registered == true {
+                    Button("Dieses iPhone abmelden",role:.destructive) { removing = true }.disabled(busy)
+                }
+            } footer: {
+                Text("Liquidationsabstand, Margin und Datenlücken. Web-Alarme bleiben aktiv.")
             }
         }
-        .navigationTitle("Push-Benachrichtigungen")
-        .task { await device.refreshPermission(); await refresh() }
-        .onChange(of:phase) { _, value in if value == .active { Task { await device.refreshPermission(); await refresh() } } }
+        .navigationTitle("Push")
+        .confirmationDialog("Die neue Registrierung kann ein bisheriges Gerät ersetzen.",isPresented:$replacing,titleVisibility:.visible) {
+            Button("Verbinden und Test senden") { Task { await submit("test") } }
+        }
+        .confirmationDialog("Diesen Push-Empfang beenden?",isPresented:$removing,titleVisibility:.visible) {
+            Button("Abmelden",role:.destructive) { Task { await submit("unsubscribe") } }
+        }
+        .task(id:phase) { if phase == .active { await update() } }
+        .onChange(of:device.token) { _,_ in
+            request = UUID()
+            busy = false
+            state = nil
+            message = ""
+            boundToken = nil
+            clearCode()
+            if phase == .active { Task { await refresh() } }
+        }
+    }
+    private func clearCode() {
+        code = ""; challengeToken = nil
+        sent = .distantPast; expires = .distantPast; retry = .distantPast
+    }
+    private func update() async {
+        await device.refreshPermission()
+        if !Task.isCancelled { await refresh() }
     }
     private func refresh() async {
-        guard !busy,s.valid else{return}
-        busy=true;defer{busy=false}
+        guard !busy,s.valid,device.allowed,let token = device.token else { return }
+        let id = UUID()
+        request = id
         do {
-            let data=try await s.nativePush("status")
-            state=try JSONDecoder().decode(NativePushState.self,from:data)
-        } catch { state=nil }
-        let notifications=await UNUserNotificationCenter.current().deliveredNotifications()
-        inbox=notifications.sorted{$0.date>$1.date}.prefix(20).map{$0.request.content.title}
-    }
-    private func submit(_ action:String) async {
-        guard !busy,let token=device.token,s.valid else{return}
-        busy=true;message="";defer{busy=false}
-        do {
-            let data=try await s.nativePush(action,token:token,code:action=="confirm" ? code:nil)
-            if action=="test" {
-                accepted=true;message="APNs hat den Test angenommen. Empfang noch nicht bestätigt."
-            } else {
-                state=try JSONDecoder().decode(NativePushState.self,from:data)
-                if action=="confirm" { code="";accepted=false;message="Empfang bestätigt. Alt-Alarme bleiben während der Parallelprüfung aktiv." }
+            let data: Data, local: Bool
+            do {
+                data = try await s.nativePush("status",token:token)
+                local = true
+            } catch PushResponse.unsupported {
+                data = try await s.nativePush("status")
+                local = false
             }
-        } catch { message="Vorgang nicht bestätigt. Bitte Serverstatus, Verbindung und Testcode prüfen." }
+            guard request == id, device.token == token, !Task.isCancelled else { return }
+            let result = try JSONDecoder().decode(NativePushState.self,from:data)
+            state = result
+            boundToken = local ? token : nil
+            message = ""
+            if local {
+                if let until = result.testExpiresAt {
+                    challengeToken = token
+                    expires = Date(timeIntervalSince1970:until/1000)
+                    sent = expires.addingTimeInterval(-600)
+                } else { clearCode() }
+                retry = Date(timeIntervalSince1970:(result.retryAt ?? 0)/1000)
+            }
+        } catch {
+            if request == id && device.token == token && !Task.isCancelled {
+                state = nil; boundToken = nil; message = PushResponse.message(error)
+            }
+        }
+    }
+    private func submit(_ action: String) async {
+        guard !busy,s.valid,device.allowed,let token = device.token else { return }
+        let id = UUID()
+        request = id; busy = true; message = ""
+        defer { if request == id { busy = false } }
+        do {
+            if action == "test" {
+                guard Date() >= retry else { return }
+                let registration = try await s.nativePush("register",token:token)
+                guard request == id, token == device.token, s.valid else { return }
+                let result = try JSONDecoder().decode(NativePushState.self,from:registration)
+                guard result.configured && result.registered else { throw Failure.invalid }
+                state = result; boundToken = token
+                let at = Date()
+                retry = at.addingTimeInterval(60)
+                _ = try await s.nativePush("test",token:token)
+                guard request == id, token == device.token else { return }
+                state?.deliveryError = nil
+                code = ""; sent = at; challengeToken = token; expires = at.addingTimeInterval(600)
+            } else {
+                guard action == "confirm" ? NativePushState.validCode(code) : (action == "unsubscribe" && bound) else { return }
+                let data = try await s.nativePush(action,token:token,code:action=="confirm" ? code:nil)
+                guard request == id, token == device.token else { return }
+                let result = try JSONDecoder().decode(NativePushState.self,from:data)
+                guard action == "confirm" ? result.verified && result.registered : !result.registered else { throw Failure.invalid }
+                state = result; boundToken = token
+                clearCode()
+            }
+        } catch {
+            if request == id && token == device.token {
+                message = PushResponse.message(error)
+                if action != "confirm" { boundToken = nil }
+            }
+        }
     }
 }
+
 
 private struct HourlyActivityPanel: View {
     @EnvironmentObject var s: Session

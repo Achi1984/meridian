@@ -71,6 +71,53 @@ enum RefreshPolicy {
     }
 }
 
+// Render only a local allowlist. The server response may contain sensitive details.
+enum PushResponse: Error, Equatable {
+    case unsupported, invalid, refused(String)
+    struct Acceptance: Decodable {
+        let accepted: Bool
+    }
+    static func check(_ status: Int, data: Data, test: Bool) throws {
+        if status == 404 { throw unsupported }
+        if status == 401 || status == 403 { throw Failure.denied }
+        if test && status == 202 {
+            guard (try? JSONDecoder().decode(Acceptance.self, from: data))?.accepted == true else { throw invalid }
+            return
+        }
+        if !test && status == 200 { return }
+        guard !(200...299).contains(status) else { throw invalid }
+        let code = (try? JSONDecoder().decode([String:String].self, from: data))?["error"]
+        throw refused(description(code ?? "", status: status))
+    }
+    static func description(_ code: String, status: Int = 0) -> String {
+        switch code {
+        case "native_device_invalid", "invalid_device":
+            return "Apple erkennt dieses Gerät nicht. App neu öffnen und erneut verbinden."
+        case "native_provider_denied":
+            return "Apple lehnt den Push-Dienst ab. APNs-Schlüssel und App-ID am Server prüfen."
+        case "native_provider_busy", "native_transport_failed":
+            return "Der Server erreicht Apple gerade nicht. Später erneut testen."
+        case "native_test_failed":
+            return "Der Server konnte den Test nicht an Apple übergeben."
+        case "native_store_unavailable":
+            return "Der Server kann die Registrierung gerade nicht speichern oder lesen."
+        case "native_not_configured": return "Der Push-Dienst ist am Server nicht eingerichtet."
+        case "native_not_registered": return "Dieses iPhone bitte neu verbinden."
+        case "test_rate_limited": return "Bitte eine Minute zwischen zwei Tests warten."
+        case "confirmation_failed": return "Der Code stimmt nicht. Bitte die neueste Nachricht prüfen."
+        case "invalid_or_expired_test": return "Der Code ist ungültig oder abgelaufen. Einen neuen Test senden."
+        default: return status == 429 ? "Bitte kurz warten und erneut versuchen." : "Der Push-Dienst ist nicht verfügbar."
+        }
+    }
+    static func message(_ error: Error) -> String {
+        if case Failure.denied = error { return "Lesezugang abgelaufen. Bitte erneut anmelden." }
+        if case PushResponse.refused(let text) = error { return text }
+        if case PushResponse.unsupported = error { return "Der Server unterstützt diese Push-Funktion noch nicht." }
+        if error is URLError { return "Server nicht erreichbar. Internetverbindung prüfen." }
+        return "Ungültige Antwort vom Push-Dienst. Bitte Status erneut prüfen."
+    }
+}
+
 @MainActor final class Session: ObservableObject {
     @Published private(set) var series = VenueSeries()
     func setStopMemo(_ memo: StopMemo?) {
@@ -112,7 +159,7 @@ enum RefreshPolicy {
         var req=URLRequest(url:url,cachePolicy:.reloadIgnoringLocalCacheData,timeoutInterval:15)
         req.setValue("Bearer "+secret,forHTTPHeaderField:"Authorization")
         req.setValue("application/json",forHTTPHeaderField:"Accept")
-        if action != "status" {
+        if action != "status" || token != nil {
             guard let token,token.count>=32,token.count<=512,token.count%2==0,
                   token.utf8.allSatisfy({ (48...57).contains($0)||(97...102).contains($0) }) else { throw Failure.invalid }
             req.httpMethod="POST"
@@ -122,8 +169,9 @@ enum RefreshPolicy {
             req.httpBody=try JSONEncoder().encode(body)
         }
         let (data,response)=try await Reader.session.data(for:req)
-        guard generation==id,valid,let http=response as? HTTPURLResponse,
-              [200,202].contains(http.statusCode),data.count<=8192 else {throw Failure.invalid}
+        guard generation == id, valid else { throw Failure.denied }
+        guard let http = response as? HTTPURLResponse, data.count <= 8192 else { throw Failure.invalid }
+        try PushResponse.check(http.statusCode, data: data, test: action == "test")
         return data
     }
     private(set) var cadence = DepotCadence()
