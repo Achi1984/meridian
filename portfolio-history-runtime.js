@@ -1,3 +1,4 @@
+import {recordWealth} from './wealth-marks.js';
 // MERIDIAN v7.64 — server-side canonical portfolio history capture.
 // Reads private quantities from PostgreSQL, refreshes public market prices, and stores one canonical total basis.
 
@@ -24,7 +25,7 @@ async function publicPrices(){
   const out={};
   for(const r of Array.isArray(rows)?rows:[]){
     const pair=String(r?.symbol||'');if(!pair.endsWith('USDT'))continue;
-    const asset=pair.slice(0,-4),price=Number(r?.price);if(price>0)out[asset]=price;
+    const asset=pair.slice(0,-4),price=Number(r?.price);if(price>0)out[asset]=Object.hasOwn(out,asset)?null:price;
   }
   return out;
 }
@@ -64,11 +65,17 @@ export async function capturePortfolioHistoryOnce(opts={}){
   const enriched=mergeRuntimePrices(current,prices,{attemptAt,fetchedAt,fetchSucceeded,fetchReason:priceReason});
   if(fetchSucceeded&&enriched.livePriceMeta.fetchStatus==='PARTIAL')priceStatus='PARTIAL';
   const result=await appendPortfolioHistory(p,enriched,{timestamp,dedupeMs:opts.dedupeMs??4*60*1000});
+  if(opts.background&&fetchSucceeded){
+    try{
+      const status=await recordWealth(p,current,prices,jsonFetch,clock);
+      console.log('[WEALTH_USD_V1]',status);
+    }catch{console.error('[WEALTH_USD_V1] UNAVAILABLE')}
+  }
   return{...result,pionexHistory,priceStatus,...(priceReason?{priceReason}:{})};
 }
 export function startPortfolioHistoryCapture(){
   if(!DATABASE_URL){console.log('[PORTFOLIO_HISTORY] disabled · missing database');return{enabled:false}}
-  const run=async()=>{if(running)return;running=true;  try{const r=await capturePortfolioHistoryOnce();console.log(`[PORTFOLIO_HISTORY] ${r.inserted?'captured':'unchanged'} · ${r.snapshot?.totalUsd??'—'} USD · ${r.priceStatus||r.reason}`)}catch(_e){console.error('[PORTFOLIO_HISTORY] failed · PORTFOLIO_HISTORY_CAPTURE_FAILED')}finally{running=false}};
+  const run=async()=>{if(running)return;running=true;  try{const r=await capturePortfolioHistoryOnce({background:true});console.log(`[PORTFOLIO_HISTORY] ${r.inserted?'captured':'unchanged'} · ${r.priceStatus||r.reason}`)}catch(_e){console.error('[PORTFOLIO_HISTORY] failed · PORTFOLIO_HISTORY_CAPTURE_FAILED')}finally{running=false}};
   setTimeout(run,20000);const timer=setInterval(run,INTERVAL_MIN*60000);timer.unref?.();
   console.log(`[PORTFOLIO_HISTORY] enabled · every ${INTERVAL_MIN} min`);return{enabled:true,intervalMin:INTERVAL_MIN};
 }
