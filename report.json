@@ -2,7 +2,7 @@
   "version": "V12.150",
   "cutoff": 1797883200000,
   "launch": 1797886800000,
-  "end": 1798585200000,
+  "end": 1798588800000,
   "universe": [
     "BTC",
     "ETH",
@@ -11528,31 +11528,19 @@
   "forward": {
     "reversal": {
       "ALGO/0.5": {
-        "net": 132.13213160883495,
-        "stress": 109.62395304360933,
-        "fees": 22.508178565225627,
+        "net": 137.58942043117264,
+        "stress": 115.07741908782668,
+        "fees": 22.51200134334595,
         "funding": 0.09950270887203636,
-        "closed": 15,
-        "open": 1,
+        "closed": 16,
+        "open": 0,
         "dd": 8.88056172232129,
-        "realized": 143.3024390165686,
+        "realized": 137.58942043117264,
         "signals": 49,
         "entries": 16,
         "wins": 8,
         "last_threshold_pct": 0.5,
         "recent": [
-          {
-            "at": 1798371000000,
-            "entry": 0.10921,
-            "qty": 9156.670634557275,
-            "threshold_pct": 0.5,
-            "funding": 0.0,
-            "exit_time": 1798385400000,
-            "exit_price": 0.10667,
-            "net": -24.641662851387238,
-            "fees": 1.3837194396117571,
-            "stress": -26.025382290998994
-          },
           {
             "at": 1798449300000,
             "entry": 0.10435,
@@ -11600,20 +11588,26 @@
             "net": 41.708546303811644,
             "fees": 1.4302325581395348,
             "stress": 40.27831374567211
+          },
+          {
+            "at": 1798572600000,
+            "entry": 0.11353,
+            "qty": 8808.244516867788,
+            "threshold_pct": 0.5,
+            "funding": 0.0,
+            "exit_time": 1798587000000,
+            "exit_price": 0.11304,
+            "net": -5.713018585395968,
+            "fees": 1.3969787721307143,
+            "stress": -7.109997357526682
           }
         ],
-        "position": {
-          "at": 1798572600000,
-          "entry": 0.11353,
-          "qty": 8808.244516867788,
-          "threshold_pct": 0.5,
-          "funding": 0.0
-        }
+        "position": null
       },
       "ALGO/1": {
-        "net": 134.1620005631484,
-        "stress": 113.05328842953497,
-        "fees": 21.108712133613444,
+        "net": 145.16477094141152,
+        "stress": 124.04835147339921,
+        "fees": 21.116419468012307,
         "funding": -0.03233532244049268,
         "closed": 14,
         "open": 1,
@@ -12148,7 +12142,7 @@
         "signals": 3,
         "entries": 3,
         "wins": 0,
-        "last_threshold_pct": 1.4781802592486495,
+        "last_threshold_pct": 1.501852535655742,
         "recent": [
           {
             "at": 1797908400000,
@@ -12497,7 +12491,7 @@
         "signals": 11,
         "entries": 7,
         "wins": 4,
-        "last_threshold_pct": 1.9411649650649403,
+        "last_threshold_pct": 1.9315170971981945,
         "recent": [
           {
             "at": 1798102800000,
@@ -12774,7 +12768,7 @@
         "signals": 5,
         "entries": 3,
         "wins": 1,
-        "last_threshold_pct": 1.2345860894469727,
+        "last_threshold_pct": 1.239717590392725,
         "recent": [
           {
             "at": 1797978600000,
@@ -13063,7 +13057,7 @@
         "signals": 4,
         "entries": 4,
         "wins": 0,
-        "last_threshold_pct": 1.2266396470173022,
+        "last_threshold_pct": 1.2361691127508396,
         "recent": [
           {
             "at": 1797908400000,
@@ -13944,17 +13938,17 @@
     "initial": 1000,
     "cash_weight": 0.5,
     "missing": [],
-    "net": 66.06606580441748,
-    "stress": 54.81197652180467,
-    "equity": 1066.0660658044176,
-    "realized": 71.6512195082843,
+    "net": 68.79471021558632,
+    "stress": 57.53870954391334,
+    "equity": 1068.7947102155863,
+    "realized": 68.79471021558632,
     "funding": 0.04975135443601818,
-    "fees": 11.254089282612814,
+    "fees": 11.256000671672975,
     "short_slippage": 0.0,
-    "total_costs": 11.254089282612814
+    "total_costs": 11.256000671672975
   },
-  "observed": 1798586008411,
-  "archive_sha256": "83ce08fbf6670375d3f97e8d4a0452f2212140b769ffe2c9f02a3f2ad6fbed53",
+  "observed": 1798590750217,
+  "archive_sha256": "0c2765af9c50869ac4ecd1b3399c0a21a5aff29984d8be604243f8d8fe676e4d",
   "selection_id": "d89284b594999ed86e6060953c76231fd9fe61e19fb0d07929db8a9dfd1ef73a",
   "repair": {
     "status": "reconciled",
@@ -14156,8 +14150,8 @@
       "Short": [],
       "Long": []
     },
-    "source_blob_sha": "00175fd7e142dddad76d8271b60a4621053f9568",
-    "asof": 1798582410893,
+    "source_blob_sha": "c88f11c97ebcfd5e0a5ab38bc51ab139b8b51d81",
+    "asof": 1798590658110,
     "retry_queue": []
   }
 }
