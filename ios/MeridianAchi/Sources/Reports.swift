@@ -1915,6 +1915,85 @@ struct LossOverlap {
     }
 }
 
+// Fixed, non-overlapping UTC blocks from the selected window start.
+// Inputs are booked PnL, or the within-pair difference, never open estimates.
+struct RankingEvidence {
+    let days, activeDays, positive, negative, flat, empty: Int
+    let total: Double
+    let withoutOne, withoutBlock: ClosedRange<Double>?
+    private static let epsilon = 1e-8
+    var informative: Int { positive + negative }
+    var blocks: Int { days / 7 }
+
+    enum Assessment: String {
+        case noDirection = "Kein eindeutiges Vorzeichen"
+        case dependent = "Ergebnis hängt an einem Abschluss oder Block"
+        case short = "Zu wenig Daten"
+        case mixed = "Uneinheitliche Richtung"
+        case consistent = "Alle gewerteten Blöcke gleichgerichtet"
+    }
+
+    private static func sign(_ value: Double) -> Int {
+        value > epsilon ? 1 : (value < -epsilon ? -1 : 0)
+    }
+    func fragile(_ range: ClosedRange<Double>?) -> Bool {
+        guard let range, Self.sign(total) != 0 else { return false }
+        return Self.sign(range.lowerBound) != Self.sign(total) || Self.sign(range.upperBound) != Self.sign(total)
+    }
+    var assessment: Assessment {
+        if Self.sign(total) == 0 { return .noDirection }
+        if fragile(withoutOne) || fragile(withoutBlock) { return .dependent }
+        if informative < 6 { return .short }
+        return positive == 0 || negative == 0 ? .consistent : .mixed
+    }
+
+    // Exact two-sided binomial tail under fair independent signs. With fewer
+    // than six nonzero blocks even unanimity cannot get below 0.05.
+    var signP: Double? {
+        let n = informative
+        guard n >= 6 else { return nil }
+        var term = 1.0 / Double(1 << n), tail = term
+        for k in 0..<min(positive,negative) {
+            term *= Double(n-k)/Double(k+1)
+            tail += term
+        }
+        return min(1,2*tail)
+    }
+
+    init?(_ rows: [(at: Double, net: Double)], base: Double, lower: Double, upper: Double) {
+        let day = 86400000.0
+        guard let length = Int(exactly:(upper-lower)/day), (7...84).contains(length),
+              length % 7 == 0, lower.truncatingRemainder(dividingBy:day) == 0,
+              base.isFinite, base > 0, !rows.isEmpty else { return nil }
+        var dates = Set<Int>(), sums = [Int:Double](), values = [Double]()
+        for row in rows {
+            guard row.at >= lower, row.at < upper else { return nil }
+            let index = Int((row.at-lower)/day), percent = row.net/base*100
+            guard percent.isFinite else { return nil }
+            dates.insert(index)
+            sums[index/7,default:0] += percent
+            values.append(percent)
+        }
+        let net = values.reduce(0,+)
+        guard net.isFinite, sums.values.allSatisfy(\.isFinite) else { return nil }
+        func span(_ amounts: [Double]) -> ClosedRange<Double>? {
+            guard amounts.count > 1, let low = amounts.min(), let high = amounts.max(),
+                  (net-high).isFinite, (net-low).isFinite else { return nil }
+            func clean(_ x: Double) -> Double { Self.sign(x) == 0 ? 0 : x }
+            return clean(net-high)...clean(net-low)
+        }
+        total = Self.sign(net) == 0 ? 0 : net
+        days = length
+        activeDays = dates.count
+        positive = sums.values.filter { Self.sign($0) > 0 }.count
+        negative = sums.values.filter { Self.sign($0) < 0 }.count
+        flat = sums.count-positive-negative
+        empty = length/7-sums.count
+        withoutOne = span(values)
+        withoutBlock = span(Array(sums.values))
+    }
+}
+
 struct StrategyBoard {
     enum Metric: String, CaseIterable {
         case net = "Nettorendite", drawdown = "Max. Drawdown", fees = "Gebühren",
@@ -1933,6 +2012,7 @@ struct StrategyBoard {
         let resilience: StrategyResilience
         let breakdown: PhaseBreakdown
         let uncertainBase: Bool
+        let evidence: RankingEvidence?
         let replay: JournalReplay
         var completeCosts: Bool {
             !uncertainBase && !uncertain && fees != nil && stress != nil
@@ -2008,6 +2088,7 @@ struct StrategyBoard {
             trimmed = reduced
             guard let check = JournalReplay(row.account.trades ?? [],initial:initial,lower:lower,upper:upper),
                   check.agrees(count:trades.count,net:sum/base*100,drawdown:dd) else { return nil }
+            evidence = RankingEvidence(trades.map { ($0.at,$0.net) },base:base,lower:lower,upper:upper)
             replay = check
             let charge = trades.compactMap(\.fee).reduce(0,+)/base*100
             if trades.allSatisfy({ ($0.fee ?? -1) >= 0 }), charge.isFinite, (net-charge).isFinite {
@@ -2068,6 +2149,7 @@ struct StrategyRanking {
         let id, name, detail: String
         let count: Int
         let net, drawdown, fees, stress, trimmed: Double
+        var evidence: RankingEvidence? = nil
         var valid: Bool {
             count >= 2 && fees >= 0 && drawdown >= 0 &&
             [net,drawdown,fees,stress,trimmed].allSatisfy { $0.isFinite && ($0*1e8).isFinite }
@@ -2091,8 +2173,10 @@ struct StrategyRanking {
     let pending: [String]
 
     let differentPairs: Int?
+    let pairedEvidence: RankingEvidence?
 
-    init(_ profiles: [Profile], pending: [String] = [], differentPairs: Int? = nil) {
+    init(_ profiles: [Profile], pending: [String] = [], differentPairs: Int? = nil, pairedEvidence: RankingEvidence? = nil) {
+        self.pairedEvidence = pairedEvidence
         self.differentPairs = differentPairs
         let unique = Dictionary(grouping:profiles,by:\.id)
         var gaps = pending
@@ -2133,7 +2217,7 @@ struct StrategyRanking {
                 continue
             }
             values.append(Profile(id:item.id,name:item.name,detail:item.source,count:item.count,
-                net:item.net,drawdown:item.drawdown,fees:fees,stress:stress,trimmed:item.trimmed))
+                net:item.net,drawdown:item.drawdown,fees:fees,stress:stress,trimmed:item.trimmed,evidence:item.evidence))
         }
         self.init(values,pending:gaps)
     }
@@ -2162,11 +2246,15 @@ struct StrategyRanking {
             let best = max(0,path.settlements.map(\.net).max() ?? 0)
             return Profile(id:name,name:name,detail:"BTC Short",count:pairs.count,
                 net:path.netPercent,drawdown:path.drawdown,fees:max(0,path.netPercent-stress.netPercent),
-                stress:stress.netPercent,trimmed:path.netPercent-best/10)
+                stress:stress.netPercent,trimmed:path.netPercent-best/10,
+                evidence:RankingEvidence(path.settlements.map { ($0.at,$0.net) },base:1000,lower:lower,upper:upper))
         }
-        let changed = zip(normal.baseline.settlements,normal.candidate.settlements)
-            .filter { abs($0.0.net - $0.1.net) > 1e-8 }.count
+        let differences = zip(normal.baseline.settlements,normal.candidate.settlements).map {
+            (at:$0.0.at, net:$0.1.net - $0.0.net)
+        }
+        let changed = differences.filter { abs($0.net) > 1e-8 }.count
         return Self([profile("Bisher",normal.baseline,doubled.baseline),
-                     profile("Teilausstieg",normal.candidate,doubled.candidate)],differentPairs:changed)
+                     profile("Teilausstieg",normal.candidate,doubled.candidate)],differentPairs:changed,
+                    pairedEvidence:RankingEvidence(differences,base:1000,lower:lower,upper:upper))
     }
 }

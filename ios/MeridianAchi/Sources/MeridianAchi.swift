@@ -2986,6 +2986,60 @@ private struct PhasePanel: View {
     }
 }
 
+private struct EvidencePanel: View {
+    let data: RankingEvidence
+    let paired: Bool
+
+    private func interval(_ label: String, _ range: ClosedRange<Double>) -> some View {
+        let unit = paired ? "Prozentpunkte" : "%"
+        return VStack(alignment:.leading,spacing:3) {
+            Text(label).foregroundStyle(.secondary)
+            Text(strategyPercent(range.lowerBound,unit:unit) + " bis " + strategyPercent(range.upperBound,unit:unit))
+                .monospacedDigit()
+            if data.fragile(range) {
+                Text("Das Vorzeichen kann wechseln oder das Ergebnis auf null fallen.").foregroundStyle(.orange)
+            }
+        }.accessibilityElement(children:.combine)
+    }
+
+    var body: some View {
+        VStack(alignment:.leading,spacing:6) {
+            if paired {
+                Text("Teilausstieg minus bisher").font(.subheadline.bold())
+                Text(strategyPercent(data.total,unit:"Prozentpunkte")).bold()
+            }
+            Label(data.assessment.rawValue,systemImage:"chart.bar.doc.horizontal").font(.footnote.bold())
+            if data.fragile(data.withoutBlock) && !data.fragile(data.withoutOne) {
+                Text("Ein einzelner Abschluss ändert das Vorzeichen nicht. Ein ganzer Block kann es ändern.").foregroundStyle(.orange)
+            }
+            Text("Abschlüsse an \(data.activeDays) von \(data.days) Tagen · \(data.informative) von \(data.blocks) Blöcken mit Vorzeichen")
+                .foregroundStyle(.secondary)
+            DisclosureGroup("Belastbarkeit prüfen") {
+                VStack(alignment:.leading,spacing:10) {
+                    Text("7-Tage-Blöcke ab Fensterbeginn (UTC)").bold()
+                    Text("\(data.positive) positiv · \(data.negative) negativ · \(data.flat) ausgeglichen · \(data.empty) ohne Abschluss")
+                    if let range = data.withoutOne {
+                        interval(paired ? "Je ein Paar weggelassen" : "Je ein Abschluss weggelassen",range)
+                    }
+                    if let range = data.withoutBlock {
+                        interval("Je ein aktiver Block weggelassen",range)
+                    } else {
+                        Text("Für die Blockprobe fehlen weitere aktive Blöcke.")
+                    }
+                    if let p = data.signP {
+                        Text("Zweiseitiger Vorzeichentest · p = " + p.formatted(.number.locale(Locale(identifier:"de_AT")).precision(.fractionLength(4))))
+                            .bold()
+                        Text("Der Test vergleicht positive und negative Blöcke bei angenommenen unabhängigen, gleich wahrscheinlichen Vorzeichen. Die Höhe der Ergebnisse geht nicht in den Test ein. Zeitliche Abhängigkeiten und Mehrfachtests bleiben unberücksichtigt.")
+                    } else {
+                        Text("Der Vorzeichentest erscheint ab sechs Blöcken mit positivem oder negativem Ergebnis. Wähle für den Test den Zeitraum von 84 Tagen.")
+                    }
+                    Text("Die Spannen zeigen die verbleibenden Ergebnisse nach dem Weglassen. Sie sind keine Prognose. Der Rang bleibt unverändert.").foregroundStyle(.secondary)
+                }.padding(.top,6).frame(maxWidth:.infinity,alignment:.leading)
+            }
+        }.font(.footnote).frame(maxWidth:.infinity,alignment:.leading)
+    }
+}
+
 struct OverallRanks: View {
     let board: StrategyBoard
     let exits: ShortExitStudy?
@@ -3011,6 +3065,12 @@ struct OverallRanks: View {
                 value("Netto bei 2× Gebühren",p.stress)
                 value("Ohne besten Gewinn",p.trimmed)
             }
+            if let evidence = p.evidence {
+                Divider()
+                EvidencePanel(data:evidence,paired:false)
+            } else {
+                Text("Belastbarkeit nicht auswertbar").font(.footnote)
+            }
             if let other = row.superior {
                 Text(other + " ist in keiner Kennzahl schlechter und in mindestens einer besser.").font(.footnote)
             }
@@ -3032,6 +3092,9 @@ struct OverallRanks: View {
                     Label("Ein Paar erklärt den gesamten Nettounterschied.",systemImage:"exclamationmark.triangle")
                         .foregroundStyle(.orange).font(.footnote)
                 }
+            }
+            if let paired = ranking.pairedEvidence {
+                EvidencePanel(data:paired,paired:true)
             }
             if ranking.rows.isEmpty {
                 Text("Keine vergleichbaren Ergebnisse.").font(.footnote)

@@ -2515,3 +2515,71 @@ extension StrategyResilienceTests {
     }
 }
 #endif
+
+final class RankingEvidenceTests: XCTestCase {
+    let day = 86400000.0
+    private func sample(_ values: [Double]) throws -> RankingEvidence {
+        try XCTUnwrap(RankingEvidence(values.enumerated().map { (Double($0.offset)*7*day,$0.element) },
+            base:100,lower:0,upper:Double(values.count)*7*day))
+    }
+    func testExactTwoSidedSignTail() throws {
+        XCTAssertNil(try sample([1,1,1,1,1,0]).signP)
+        let six = try sample(Array(repeating:1.0,count:6))
+        XCTAssertEqual(try XCTUnwrap(six.signP),0.03125,accuracy:1e-12)
+        XCTAssertEqual(six.assessment,.consistent)
+        let neg = try sample(Array(repeating:-1.0,count:12))
+        XCTAssertEqual(try XCTUnwrap(neg.signP),0.00048828125,accuracy:1e-12)
+        XCTAssertLessThan(neg.total,0)
+        let mixed = try sample(Array(repeating:1.0,count:10)+[-1,-1])
+        XCTAssertEqual(try XCTUnwrap(mixed.signP),0.03857421875,accuracy:1e-12)
+        XCTAssertEqual(mixed.assessment,.mixed)
+        let tie = try sample([1,-1,1,-1,1,-1])
+        XCTAssertEqual(tie.signP,1)
+        XCTAssertEqual(tie.assessment,.noDirection)
+    }
+    func testEmptyAndFlatBlocks() throws {
+        let data = try XCTUnwrap(RankingEvidence([(0,2),(day,-2),(7*day,1),(7*day,1)],
+            base:100,lower:0,upper:21*day))
+        XCTAssertEqual(data.activeDays,3)
+        XCTAssertEqual(data.flat,1)
+        XCTAssertEqual(data.positive,1)
+        XCTAssertEqual(data.empty,1)
+        XCTAssertEqual(data.informative,1)
+        XCTAssertEqual(data.withoutBlock,0...2)
+        XCTAssertNil(data.signP)
+        let empty = try XCTUnwrap(RankingEvidence([(0,1),(day,1)],base:100,lower:0,upper:14*day))
+        XCTAssertNil(empty.withoutBlock)
+        XCTAssertEqual(empty.assessment,.short)
+    }
+    func testBlockSensitivityAndGuards() throws {
+        let rows: [(Double,Double)] = [(0,2),(day,2),(7*day,-1)]
+        let result = try XCTUnwrap(RankingEvidence(rows,base:100,lower:0,upper:14*day))
+        XCTAssertEqual(result.withoutOne,1...4)
+        XCTAssertEqual(result.withoutBlock,(-1)...4)
+        XCTAssertFalse(result.fragile(result.withoutOne))
+        XCTAssertTrue(result.fragile(result.withoutBlock))
+        XCTAssertEqual(result.assessment,.dependent)
+        XCTAssertNil(RankingEvidence(rows,base:100,lower:0,upper:7*day))
+        XCTAssertNil(RankingEvidence(rows,base:100,lower:0,upper:15*day))
+        XCTAssertNil(RankingEvidence(rows,base:0,lower:0,upper:14*day))
+        XCTAssertNil(RankingEvidence([(day,Double.nan)],base:100,lower:0,upper:7*day))
+    }
+    func testMatchedDifferenceOnlyOnce() throws {
+        let residual = try sample([0.58,-1e-16])
+        XCTAssertEqual(residual.withoutOne?.lowerBound,0)
+        XCTAssertEqual(try sample([1e-16,-2e-16]).total,0)
+        let pairs = [1.0,2,3,4].map { i in
+            ShortExitStudy.Pair(id:i*day,control:-2,trial:i == 1 ? 3 : -2,
+                controlFee:0,trialFee:0,partial:false,riskUSDT:5,notional:100,closedAt:i*day+1)
+        }
+        let study = ShortExitStudy(start:0,through:14*day,total:pairs.count,pairs:pairs)
+        let ranking = StrategyRanking.exits(study,start:Date(timeIntervalSince1970:0),end:Date(timeIntervalSince1970:14*day/1000))
+        let diff = try XCTUnwrap(ranking.pairedEvidence)
+        XCTAssertEqual(diff.total,0.5,accuracy:1e-10)
+        XCTAssertEqual(diff.withoutOne,0...0.5)
+        XCTAssertEqual(diff.assessment,.dependent)
+        XCTAssertEqual(diff.empty,1)
+        XCTAssertEqual(ranking.rows.map(\.tier),[1,2])
+        XCTAssertTrue(ranking.rows.allSatisfy { $0.profile.evidence != nil })
+    }
+}
