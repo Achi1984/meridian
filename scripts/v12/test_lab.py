@@ -19,14 +19,17 @@ class ResearchTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 lab.history(0,lab.STEP)
 
-    @patch('lab.utc_now', return_value=datetime(2026,12,29,tzinfo=timezone.utc))
+    @patch('lab.utc_now', return_value=datetime(2027,1,2,tzinfo=timezone.utc))
     def test_journal(self, clock):
         bars=[dict(time=i*lab.BAR,open=100,close=100,low=99,high=101,volume=1) for i in range(960)]
         with tempfile.TemporaryDirectory() as d:
             root=Path(d)
+            (root/'operations.json').write_text('{"research_enabled":false}')
             with patch('lab.history',return_value=(bars,{})):
                 lab.main(root/'empty',root,True)
             data=json.loads((root/'report.json').read_text())
+            self.assertEqual(data['evidence'],'development_only')
+            self.assertTrue(json.loads((root/'operations.json').read_text())['research_enabled'])
             self.assertEqual(data['trials'],26)
             self.assertEqual(len(data['research']['rows']),26)
             self.assertIsNone(data['research']['rows'][-1]['net'])

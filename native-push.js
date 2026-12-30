@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 
 const KEY='private.native-push.ios.v1';
 const MAX_AGE=15*60_000;
+const TEST_TTL=10*60_000, TEST_INTERVAL=60_000;
 const TOPIC='at.meridianachi.mobile';
 const PREFIX='/api/private/native-push/';
 export const categories=Object.freeze(['liquidation','coverage','margin','position','paper','market']);
@@ -38,12 +39,30 @@ export function providerToken(c,now=Date.now()){
   jwtCache={identity,team:c.team,kid:c.kid,time,token};
   return token;
 }
-export async function sendAPNS(c,token,event,{now=Date.now}={}){
+// Never forward the APNs response, tokens, or provider diagnostics to callers.
+const deliveryErrors=new Set(['native_device_invalid','native_provider_denied','native_provider_busy','native_transport_failed','native_test_failed']);
+function failureCode(error){
+  if(deliveryErrors.has(error?.deliveryError))return error.deliveryError;
+  if(error?.status===410||error?.reason==='BadDeviceToken'||error?.reason==='DeviceTokenNotForTopic')return 'native_device_invalid';
+  if(error?.status===403||['BadTopic','TopicDisallowed','MissingTopic'].includes(error?.reason))return 'native_provider_denied';
+  if(error?.status===429||error?.status>=500)return 'native_provider_busy';
+  if(['apns_transport','apns_timeout'].includes(error?.message))return 'native_transport_failed';
+  return 'native_test_failed';
+}
+function failed(device,error){
+  device.deliveryError=failureCode(error);
+  if(device.deliveryError==='native_device_invalid'){
+    delete device.verifiedAt;
+    delete device.challenge;
+  }
+  return device.deliveryError;
+}
+export async function sendAPNS(c,token,event,{now=Date.now,open=connect}={}){
   if(!validToken(token))throw Error('invalid_device');
   // TestFlight uses the production APNs environment. No private position/price data in alerts.
   const body=json({aps:{alert:{title:event.title,body:event.body},sound:'default',
     'thread-id':'meridian-'+event.category},category:event.category,eventId:digest(event.id).slice(0,32)});
-  const client=connect('https://api.push.apple.com');
+  const client=open('https://api.push.apple.com');
   return new Promise((resolve,reject)=>{
     let settled=false;
     const finish=(error,value)=>{if(settled)return;settled=true;clearTimeout(timer);client.destroy();error?reject(error):resolve(value)};
@@ -52,13 +71,20 @@ export async function sendAPNS(c,token,event,{now=Date.now}={}){
     try{
       const req=client.request({':method':'POST',':path':'/3/device/'+token,
         authorization:'bearer '+providerToken(c,now()),'apns-topic':TOPIC,
-        'apns-push-type':'alert','apns-priority':'10','apns-expiration':String(Math.floor(now()/1000)+900),
+        'apns-push-type':'alert','apns-priority':'10','apns-expiration':String(Math.floor((event.expires??(now()+MAX_AGE))/1000)),
         'apns-collapse-id':digest(event.id).slice(0,64),'content-type':'application/json'});
-      let status;
+      let status, errorBody='';
       req.on('response',headers=>{status=headers[':status']});
-      req.on('data',()=>{}); // never log provider response bodies
+      req.on('data',chunk=>{
+        if(status!==200&&errorBody.length<1024)errorBody+=chunk.toString('utf8',0,1024-errorBody.length);
+      });
       req.on('error',()=>finish(Error('apns_transport')));
-      req.on('end',()=>finish(status===200?null:Object.assign(Error('apns_rejected'),{status}), status===200));
+      req.on('end',()=>{
+        if(status===200)return finish(null,true);
+        let reason;
+        try{reason=JSON.parse(errorBody).reason}catch{}
+        finish(Object.assign(Error('apns_rejected'),{status,deliveryError:failureCode({status,reason})}));
+      });
       req.end(body);
     }catch{finish(Error('apns_transport'))}
   });
@@ -119,46 +145,78 @@ function status(d,c){
   return {configured:!!c,registered:validToken(d.token),verified:validToken(d.token)&&Number.isSafeInteger(d.verifiedAt),
     preferences:preferences(d.preferences),legacyEnabled:true};
 }
+function match(root,token){
+  if(root.token===token)return root;
+  if(root.pending?.token===token)return root.pending;
+}
+function deviceStatus(root,c,token,now){
+  const device=match(root,token)??{},ch=device.challenge;
+  const result={...status(device,c),activeElsewhere:root.token!==token&&status(root,c).verified};
+  if(Number.isSafeInteger(ch?.expires)&&ch.expires>now&&ch.tries<5)result.testExpiresAt=ch.expires;
+  if(Number.isSafeInteger(device.testRequestedAt)&&device.testRequestedAt+TEST_INTERVAL>now)
+    result.retryAt=device.testRequestedAt+TEST_INTERVAL;
+  if(deliveryErrors.has(device.deliveryError))result.deliveryError=device.deliveryError;
+  return result;
+}
+function replace(root,device){
+  for(const key of Object.keys(root))delete root[key];
+  Object.assign(root,device);
+}
 export async function nativePushRoute(req,path,pool,readJsonBody,{env=process.env,now=Date.now,send=sendAPNS}={}){
   const c=config(env);
   if(!pool)return [503,{error:'native_store_unavailable'}];
   try{
-    if(req.method==='GET'&&path===PREFIX+'status'){
-      const {rows}=await pool.query('SELECT value FROM meridian_state WHERE key=$1',[KEY]);
-      return [200,status(rows[0]?.value??{},c)];
-    }
     const action=path.slice(PREFIX.length);
-    if(req.method!=='POST'||!['register','preferences','test','confirm','unsubscribe'].includes(action))return [404,{error:'native_route_unavailable'}];
-    const b=await readJsonBody(req,8192);
-    if(!validToken(b?.token))return [400,{error:'invalid_device'}];
-    return await withRow(pool,async d=>{
+    const legacy=req.method==='GET'&&path===PREFIX+'status';
+    if(!legacy&&(req.method!=='POST'||!['status','register','preferences','test','confirm','unsubscribe'].includes(action)))return [404,{error:'native_route_unavailable'}];
+    const b=legacy?null:await readJsonBody(req,8192);
+    if(!legacy&&!validToken(b?.token))return [400,{error:'invalid_device'}];
+    if(action==='status'){
+      const {rows}=await pool.query('SELECT value FROM meridian_state WHERE key=$1',[KEY]);
+      const root=rows[0]?.value??{};
+      return [200,legacy?status(root,c):deviceStatus(root,c,b.token,now())];
+    }
+    return await withRow(pool,async root=>{
+      const result=()=>[200,deviceStatus(root,c,b.token,now())];
+      const d=match(root,b.token);
       if(action==='register'){
         if(!c)return [503,{error:'native_not_configured'}];
-        if(d.token!==b.token){for(const k of Object.keys(d))delete d[k];d.token=b.token}
-        d.preferences=preferences(d.preferences);
-        return [200,status(d,c)];
+        if(!d){
+          // A replacement may receive a test only. Keep the existing receiver
+          // and its alarm deduplication state until the new code is confirmed.
+          const fresh={token:b.token,preferences:preferences()};
+          if(status(root,c).verified)root.pending=fresh;
+          else replace(root,fresh);
+        }
+        return result();
       }
-      if(d.token!==b.token)return [409,{error:'native_not_registered'}];
-      if(action==='unsubscribe'){for(const k of Object.keys(d))delete d[k];return [200,status(d,c)]}
-      if(action==='preferences'){d.preferences=preferences(b.preferences);return [200,status(d,c)]}
+      if(!d)return [409,{error:'native_not_registered'}];
+      if(action==='unsubscribe'){
+        if(d===root)replace(root,root.pending??{});
+        else delete root.pending;
+        return result();
+      }
+      if(action==='preferences'){d.preferences=preferences(b.preferences);return result()}
       if(action==='test'){
         if(!c)return [503,{error:'native_not_configured'}];
         const at=now();
-        if(at-(d.testRequestedAt??0)<60_000)return [429,{error:'test_rate_limited'}];
-        const code=String(randomInt(100000,1000000));
+        if(at-(d.testRequestedAt??0)<TEST_INTERVAL)return [429,{error:'test_rate_limited'}];
+        const code=String(randomInt(100000,1000000)),expires=at+TEST_TTL;
         d.testRequestedAt=at;
         // The confirmation code is available only in the notification, never in the API response.
-        try{await send(c,d.token,event('test:'+at,'coverage','Meridian · Push-Test','Testcode: '+code+' · Bitte in der App bestätigen.'))}
-        catch{return [503,{error:'native_test_failed'}]}
-        d.challenge={hash:digest(code),expires:at+10*60_000,tries:0};
+        try{await send(c,d.token,{...event('test:'+at,'coverage','Meridian · Push-Test','Testcode: '+code+' · Bitte in der App bestätigen.'),expires})}
+        catch(error){return [503,{error:failed(d,error)}]}
+        delete d.deliveryError;
+        d.challenge={hash:digest(code),expires,tries:0};
         return [202,{accepted:true,legacyEnabled:true}];
       }
       const ch=d.challenge;
-      if(!ch||ch.expires<now()||ch.tries>=5||!/^\d{6}$/.test(String(b.code??'')))return [400,{error:'invalid_or_expired_test'}];
+      if(!ch||ch.expires<=now()||ch.tries>=5||!/^\d{6}$/.test(String(b.code??'')))return [400,{error:'invalid_or_expired_test'}];
       ch.tries++;
       if(!timingSafeEqual(Buffer.from(ch.hash,'hex'),Buffer.from(digest(String(b.code)),'hex')))return [400,{error:'confirmation_failed'}];
       d.verifiedAt=now();delete d.challenge;
-      return [200,status(d,c)];
+      if(d!==root)replace(root,d);
+      return result();
     });
   }catch(error){
     if(error?.code==='BODY_TOO_LARGE')return [413,{error:'request_body_too_large'}];
@@ -177,10 +235,10 @@ export async function dispatchNativePush(pool,monitor,{env=process.env,now=Date.
     for(const e of plan.pending){
       if(now()-plan.checked>MAX_AGE)break;
       try{
-        await send(c,d.token,e);accepted++;plan.delivered.add(e.id);
+        await send(c,d.token,e);delete d.deliveryError;accepted++;plan.delivered.add(e.id);
         if(e.id.startsWith('risk5:'))plan.delivered.add('risk10:'+e.id.slice(6));
       }catch(error){
-        if(error?.status===410||error?.status===400){delete d.verifiedAt}
+        failed(d,error);
         // Retain remaining events for the next fresh sample; never claim an APNs rejection delivered.
         break;
       }

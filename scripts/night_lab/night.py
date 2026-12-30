@@ -83,26 +83,22 @@ def report(trades):
                        ex_best=round(stress-max((t['stress'] for t in seq),default=0),2))
 
 
-# This unregistered legacy process cannot evaluate the rolling holdout.
-# Leave more than the entire eight-minute job timeout before the boundary.
-CUTOFF_MS = 1798761600000
-BUFFER_MS = 600000
-
-
-def legacy_window(now_ms):
-    if type(now_ms) is not int or not 1577836800000 <= now_ms < CUTOFF_MS - BUFFER_MS:
-        raise ValueError("legacy research closed or invalid clock")
+def research_window(now_ms):
+    # Millisecond UTC clock, completed days only. Reject seconds / microseconds.
+    if type(now_ms) is not int or not 1577836800000 <= now_ms < 10**13:
+        raise ValueError("invalid clock")
     end = now_ms // DAY * DAY
     return end - 60 * DAY, end
 
 
 def main():
-    start, end = legacy_window(time.time_ns() // 1000000)
+    start, end = research_window(time.time_ns() // 1000000)
     from transfer import _load
     from verify import verify
     archive=json.loads(Path('archive/output/history.json').read_text())
     btc=archive['bars']
     check(btc,start)
+    print('Development data · not independent evidence')
     print('BTC archive end',datetime.fromtimestamp(end/1000,timezone.utc).isoformat())
     print('|Asset|Idee|Fenster|n|Tage|Netto|Stress|Stress ohne besten|DD|')
     print('|---|---|---|---:|---:|---:|---:|---:|---:|')

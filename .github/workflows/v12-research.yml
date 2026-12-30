@@ -49,7 +49,7 @@ jobs:
             git archive FETCH_HEAD output | tar -x
           fi
           git config --local --unset credential.helper
-      - name: Scan and apply UTC research boundary
+      - name: Scan and log development trials
         if: steps.scope.outputs.allowed == 'yes'
         env:
           EVENT: ${{ github.event_name }}
@@ -82,7 +82,7 @@ jobs:
         with:
           name: v12-report
           path: output
-      - name: Append only to the independent research branch
+      - name: Publish development snapshot without dropping prior files
         run: |
           set -eu
           parent=()
@@ -96,18 +96,14 @@ jobs:
           git config user.name "Meridian V12"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           export GIT_INDEX_FILE="$RUNNER_TEMP/v12-index"
-          if [ -f output/operations.json ]; then
-            test -n "${expected:-}"
+          if [ -n "${expected:-}" ]; then
             git read-tree "$expected"
-            git add --sparse -f -- output/operations.json
-            for file in output/forward.json output/challengers.json; do
-              if [ -f "$file" ]; then git add --sparse -f -- "$file"; fi
-            done
           else
-            test "$(date -u +%Y%m%d%H%M)" -lt 202701010000
             git read-tree --empty
-            git add --sparse -f -- output
           fi
+          test -s output/report.json
+          test -s output/operations.json
+          find output -type f -print0 | git add --sparse -f --pathspec-from-file=- --pathspec-file-nul
           tree=$(git write-tree)
           commit=$(git commit-tree "$tree" "${parent[@]}" -m "V12 research $GITHUB_RUN_ID")
           git push origin "$commit:refs/heads/v12-data"

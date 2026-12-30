@@ -1,3 +1,5 @@
+> **Abgelöst am 30.12.2026 durch [Owner-Entscheidung #3231](https://github.com/Achi1984/meridian/issues/3231).** Nur historischer Stand. Für neue Arbeiten gilt [AGENTS.md](../../AGENTS.md). Alte Protokolle und Testergebnisse bleiben erhalten.
+
 # Meridian: rollierender Forschungs- und Holdout-Vertrag 2027
 **Owner-Entscheidung 29.12.2026:** [#3080](https://github.com/Achi1984/meridian/issues/3080). Wirksam **2027-01-01T00:00:00Z** (01:00 Wien). Bis dahin bleibt die bisherige 2027-Grenze vollständig wirksam. Ab dann entfällt die pauschale Jahressperre für **neue, versionierte Forschung**, nicht die Daten-, Quellen-, Review-, Freigabe- oder Ausführungsgrenzen.
 ## Was unverändert bleibt
