@@ -281,6 +281,15 @@ struct Report: Decodable {
         let id: String
         let start, netPercent, drawdown: Double
         let longs, shorts: Int
+        let settlements: [Trade]
+        var title: String {
+            switch id {
+            case "original": return "Basis"
+            case "quartile": return "Äußeres Kursviertel"
+            case "directional": return "Kerzenrichtung"
+            default: return "Unbekannt"
+            }
+        }
     }
     var entryBooks: [EntryBook]? = nil
     var shortExits: ShortExitStudy? = nil
@@ -1669,13 +1678,15 @@ struct ShortExitStudy: Decodable {
         var closedAt: Double? = nil
     }
     struct Path {
+        private(set) var settlements = [Trade]()
         private(set) var equity = 1000.0
         private var high = 1000.0
         private(set) var drawdown = 0.0
         var netPercent: Double { (equity - 1000) / 10 }
-        mutating func record(_ pnl: Double) -> Bool {
+        mutating func record(_ pnl: Double, entry: Double, end: Double) -> Bool {
             equity += pnl
             guard equity.isFinite, equity > 0 else { return false }
+            settlements.append(Trade(side:"SHORT",at:end,net:pnl,fee:nil,funding:nil,slip:nil,uncertain:false,entryMS:entry))
             high = max(high,equity)
             drawdown = max(drawdown,100 * ((high-equity)/high))
             return true
@@ -1705,7 +1716,7 @@ struct ShortExitStudy: Decodable {
             guard exposure > 0, exposure <= min(a.equity,b.equity) else { return nil }
             let left = (p.control - (doubled ? p.controlFee : 0)) * factor
             let right = (p.trial - (doubled ? p.trialFee : 0)) * factor
-            guard a.record(left), b.record(right) else { return nil }
+            guard a.record(left,entry:p.id,end:end), b.record(right,entry:p.id,end:end) else { return nil }
             changes.append((right-left)/10)
         }
         let rest = changes.map { b.netPercent - a.netPercent - $0 }

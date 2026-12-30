@@ -2347,6 +2347,7 @@ extension EqualRiskTests {
           }
           const rows=matchedEntries(d)
           if(rows.length!==3||rows[2].netPercent!==0.2||rows[0].drawdown!==1||rows[1].shorts!==1)return false
+          if(rows.some(r=>r.settlements[0].side!=="SHORT"||r.settlements[0].entryMS!==start||r.settlements[0].net!==2))return false
           for(const change of [x=>x.pendingHours++,x=>x.trades.original[0].netUSDT++,
             x=>x.matchedAccounts.quartile.fundingVerified=false,x=>x.trades.directional[0].lot.qty++]){
             const copy=JSON.parse(JSON.stringify(d))
@@ -2357,5 +2358,35 @@ extension EqualRiskTests {
         })()
         """)
         XCTAssertTrue(try XCTUnwrap(result).toBool())
+    }
+}
+
+extension EqualRiskTests {
+    func testExitPhaseUsesEntryAndNormalizedAmounts() throws {
+        let stamps = [PhaseStamp(day:0,known:1,phase:"bear")]
+        let result = try XCTUnwrap(study([b,a]).equalRisk(doubled:true))
+        let baseline = PhaseBreakdown(trades:result.baseline.settlements,base:1000,stamps:stamps)
+        let trial = PhaseBreakdown(trades:result.candidate.settlements,base:1000,stamps:stamps)
+        XCTAssertEqual(baseline.assigned,1)
+        XCTAssertEqual(try XCTUnwrap(baseline.cell(side:"SHORT",phase:"unknown")).net,0.9,accuracy:1e-10)
+        XCTAssertEqual(try XCTUnwrap(baseline.cell(side:"SHORT",phase:"bear")).drawdown,1.2,accuracy:1e-10)
+        XCTAssertEqual(try XCTUnwrap(trial.cell(side:"SHORT",phase:"bear")).net,-0.8,accuracy:1e-10)
+        XCTAssertEqual(try XCTUnwrap(trial.cell(side:"SHORT",phase:"all")).net,result.candidate.netPercent,accuracy:1e-10)
+        XCTAssertNil(trial.cell(side:"LONG",phase:"all"))
+    }
+
+    func testEntryPhasePreservesDirectionAndBookDrawdown() throws {
+        let raw = """
+        {"id":"original","start":1,"longs":1,"shorts":1,"netPercent":0.2,"drawdown":4,
+        "settlements":[{"entryMS":2,"at":5,"side":"LONG","net":-3},{"entryMS":6,"at":7,"side":"SHORT","net":5}]}
+        """
+        let book = try JSONDecoder().decode(Report.EntryBook.self,from:Data(raw.utf8))
+        let stamps = [PhaseStamp(day:0,known:1,phase:"bull"),PhaseStamp(day:0,known:3,phase:"bear")]
+        let result = PhaseBreakdown(trades:book.settlements,base:1000,stamps:stamps)
+        XCTAssertEqual(result.assigned,2)
+        XCTAssertEqual(try XCTUnwrap(result.cell(side:"LONG",phase:"bull")).drawdown,0.3,accuracy:1e-10)
+        XCTAssertEqual(try XCTUnwrap(result.cell(side:"SHORT",phase:"bear")).net,0.5,accuracy:1e-10)
+        XCTAssertNil(result.cell(side:"LONG",phase:"bear"))
+        XCTAssertEqual(book.drawdown,4)
     }
 }

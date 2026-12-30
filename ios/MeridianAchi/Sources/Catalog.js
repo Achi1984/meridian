@@ -156,7 +156,8 @@ function matchedEntries(d){
     if(t.side===1)longs++
    }
    if(!close(net,a.realizedNetUSDT)||!close(1000+net,a.equityUSDT))throw Error('net')
-   return {id,start,longs,shorts:trades.length-longs,netPercent:net/10,drawdown:100*a.maxDrawdown}
+   return {id,start,longs,shorts:trades.length-longs,netPercent:net/10,drawdown:100*a.maxDrawdown,
+     settlements:trades.map(t=>({entryMS:t.entryAt,at:t.exitAt,side:t.side===1?'LONG':'SHORT',net:t.netUSDT}))}
   })
  }catch{return null}
 }
