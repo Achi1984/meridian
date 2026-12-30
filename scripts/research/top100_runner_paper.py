@@ -194,7 +194,7 @@ def write_stable_ab(folder, events, series, revision):
     report_path.write_text(json.dumps(report, allow_nan=False, indent=2) + "\n")
 
 
-def main(folder, revision):
+def main(folder, revision, *, skip_stable=False):
     path = folder / "top100-runner-paper.json"
     now = clock()
     state = json.loads(path.read_bytes()) if path.exists() else dict(
@@ -235,8 +235,9 @@ def main(folder, revision):
     (folder/"top100-runner-audit.json").write_text(json.dumps(dict(build_report(state), runnerCoverage=coverage,
         quoteRetryShadow=retry_report(state["quoteRetryShadow"])), allow_nan=False)+"\n")
     path.write_text(json.dumps(state, allow_nan=False, sort_keys=True)+"\n")
-    write_stable_ab(folder, events, manifest["state"]["observations"]["series"], revision)
+    if not skip_stable:
+        write_stable_ab(folder, events, manifest["state"]["observations"]["series"], revision)
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]), sys.argv[2])
+    main(Path(sys.argv[1]), sys.argv[2], skip_stable="--skip-stable" in sys.argv[3:])
