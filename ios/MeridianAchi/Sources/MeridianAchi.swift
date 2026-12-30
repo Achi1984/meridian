@@ -2498,6 +2498,47 @@ private struct StrategyDetail: View {
     }
 }
 
+private struct BTCPhasePanel: View {
+    let series: [(String,[Trade])]
+    let shortOnly: Bool
+    @State private var choice = PhaseChoice.all
+
+    private func row(_ side: String, _ label: String, _ breakdown: PhaseBreakdown) -> some View {
+        VStack(alignment:.leading,spacing:3) {
+            if let cell = breakdown.cell(side:side,phase:choice.rawValue) {
+                Text("\(label) · \(cell.count) " + (cell.count == 1 ? "Abschluss" : "Abschlüsse")).bold()
+                Text("Netto " + strategyPercent(cell.net) + " · Max. Drawdown " + strategyPercent(cell.drawdown,signed:false))
+                    .monospacedDigit()
+            } else {
+                Text(label + " · keine Abschlüsse").foregroundStyle(.secondary)
+            }
+        }.accessibilityElement(children:.combine)
+    }
+
+    var body: some View {
+        DisclosureGroup(shortOnly ? "Short nach Einstiegsphase" : "Long und Short nach Einstiegsphase") {
+            let stamps = PhaseStamp.archive + PhaseStamp.cached()
+            VStack(alignment:.leading,spacing:10) {
+                Picker("Einstiegsphase",selection:$choice) {
+                    ForEach(PhaseChoice.allCases,id:\.self) { phase in
+                        Text(phase.title).tag(phase)
+                    }
+                }.pickerStyle(.menu)
+                ForEach(series.indices,id:\.self) { index in
+                    let data = PhaseBreakdown(trades:series[index].1,base:1000,stamps:stamps)
+                    Divider()
+                    Text(series[index].0).font(.subheadline.bold())
+                    Text("Phase bei \(data.assigned) von \(data.total) Einstiegen belegt").foregroundStyle(.secondary)
+                    if !shortOnly { row("LONG","Long",data) }
+                    row("SHORT","Short",data)
+                }
+                Text("Je Gruppe ab 1.000 USDT gerechnet. Der Drawdown erfasst nur abgeschlossene Geschäfte dieser Gruppe. Unbekannte Phasen zählen in der Gesamtansicht mit.")
+                    .foregroundStyle(.secondary)
+            }.font(.footnote).padding(.top,6).frame(maxWidth:.infinity,alignment:.leading)
+        }.accessibilityIdentifier(shortOnly ? "strategy.exitPhase" : "strategy.entryPhase")
+    }
+}
+
 private struct EntryFilterPanel: View {
     let report: Report
     var body: some View {
@@ -2505,16 +2546,17 @@ private struct EntryFilterPanel: View {
             Label("BTC · Einstiegsfilter",systemImage:"line.3.horizontal.decrease.circle").font(.headline).foregroundStyle(mint)
             if let books = report.entryBooks, let first = books.first {
                 Text(dateText(Date(timeIntervalSince1970:first.start/1000)) + " – " + dateText(report.date) + " Wien").font(.caption)
-                Text("Je 1.000 USDT Startkapital. Bis zu 5 USDT Risiko und maximal 500 USDT Positionswert. Der Einsatz kann kleiner sein.").font(.footnote)
+                Text("Je 1.000 USDT Startkapital. Je Einstieg bis zu 5 USDT geplantes Stopprisiko und höchstens 500 USDT Einstiegswert. Der Verlust kann höher ausfallen.").font(.footnote)
                 ForEach(books) { book in
                     Divider()
                     VStack(alignment:.leading,spacing:4) {
-                        Text(book.id == "original" ? "Basis" : (book.id == "quartile" ? "Äußeres Kursviertel" : "Kerzenrichtung")).bold()
+                        Text(book.title).bold()
                         Text("\(book.longs) Long · \(book.shorts) Short").font(.caption).foregroundStyle(.secondary)
                         Text("Netto " + strategyPercent(book.netPercent) + " · Max. Drawdown " + strategyPercent(book.drawdown,signed:false)).font(.subheadline)
                     }.accessibilityElement(children:.combine)
                 }
                 Text("Vorwärtstest mit modelliertem Funding. Drawdown laut Kontobericht einschließlich offener Bewertungen im Verlauf. Getrennt vom Vergleich an Paarenden lesen.").font(.caption).foregroundStyle(.secondary)
+                BTCPhasePanel(series:books.map { ($0.title,$0.settlements) },shortOnly:false)
             } else {
                 Text("Vergleich offen. Alle drei Konten benötigen abgeschlossene Trades, bestätigtes Funding und einen gemeinsamen lückenlosen Zeitraum.").font(.footnote)
             }
@@ -2553,6 +2595,8 @@ private struct EqualRiskPanel: View {
                         metrics("Teilausstieg",result.candidate)
                     }
                 }
+                BTCPhasePanel(series:[("Bisher",result.baseline.settlements),
+                                      ("Teilausstieg",result.candidate.settlements)],shortOnly:true)
                 Text("Teilausstieg gegenüber bisher").font(.caption).foregroundStyle(.secondary)
                 Text("\(number(result.delta)) Prozentpunkte netto").font(.headline)
                 if let range = result.sensitivity {
