@@ -1,6 +1,6 @@
 # Meridian · Status
 
-**Zuerst lesen.** Gemeinsamer Stand für Christoph, ChatGPT und Claude. Höchstens eine Seite, Altes löschen statt anhängen. Regeln: [AGENTS.md](AGENTS.md). Stand 29.12.2026, Wien.
+**Zuerst lesen.** Gemeinsamer Stand für Christoph, ChatGPT und Claude. Höchstens eine Seite, Altes löschen statt anhängen. Regeln: [AGENTS.md](AGENTS.md). Stand 30.12.2026, Wien.
 
 ## Zuständig
 
@@ -21,6 +21,8 @@ Maßgeblich sind immer die [offenen PRs](https://github.com/Achi1984/meridian/pu
 - **Vorschlag, nicht entschieden:** Reversal-Konten und V12.176 pausieren, Daten behalten. Jahrestests negativ (V12.151, V12.156, V12.177).
 
 ## Entschieden
+
+- **Depot #3170** · Freigabe für internen iOS-Test und lesenden Pionex-Abgleich auf dem bestehenden Dienst. Nur aktive, eindeutig gebundene Vollausstiege anzeigen. Keine Order oder Alarmänderung. Live-Nachweis separat im Issue. Rückfall über `PIONEX_READ_STOPS=0`.
 
 - **Ab 01.01.2027, 00:00 UTC:** Die pauschale 2027-Forschungssperre wird durch den [rollierenden Holdout-Vertrag](research/rolling-2027/README.md) ersetzt ([Owner #3080](https://github.com/Achi1984/meridian/issues/3080)). Vorab eingefrorene zukünftige Kalenderfenster; Entwicklungszugriff erst nach dokumentierter, geprüfter Freigabe vollständig abgeschlossener Scopes. Alte eingefrorene Protokolle und M19.183 sowie sämtliche Paperbots, Konten und Freigabegrenzen unverändert. Keine Aktivierung.
 
