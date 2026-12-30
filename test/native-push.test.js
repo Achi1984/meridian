@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {generateKeyPairSync,verify} from 'node:crypto';
-import {config,providerToken,eventPlan,preferences,nativePushRoute,dispatchNativePush} from '../native-push.js';
+import {EventEmitter} from 'node:events';
+import {config,providerToken,sendAPNS,eventPlan,preferences,nativePushRoute,dispatchNativePush} from '../native-push.js';
 const now=Date.parse('2026-12-29T18:00:00Z');
 const token='a'.repeat(64);
 const {privateKey,publicKey}=generateKeyPairSync('ec',{namedCurve:'prime256v1'});
@@ -71,4 +72,141 @@ test('fixed runtime secret mount accepts a key without any raw PEM environment v
   assert(config(fileEnv,{readKey:(path,encoding)=>{assert.equal(path,fileEnv.MERIDIAN_APNS_PRIVATE_KEY_PATH);assert.equal(encoding,'utf8');return env.MERIDIAN_APNS_PRIVATE_KEY}}));
   assert.equal(config(fileEnv,{readKey:()=>{throw Error('missing')}}),null);
   assert.equal(config({...fileEnv,MERIDIAN_APNS_PRIVATE_KEY_PATH:'/etc/passwd'},{readKey:()=>assert.fail()}),null);
+});
+
+const replacement='b'.repeat(64);
+function scenario(initial={}){
+  const db=pool();
+  db.data.value=structuredClone(initial);
+  const messages=[];
+  let at=now;
+  const request=(action,body,options={})=>nativePushRoute(
+    {method:body?'POST':'GET'},'/api/private/native-push/'+action,db,async()=>body,
+    {env,now:()=>at,send:async(c,t,e)=>messages.push({token:t,...e}),...options}
+  );
+  return {db,request,messages,advance:ms=>{at+=ms}};
+}
+test('token-scoped status survives relaunch and never inherits an old phone’s receipt',async()=>{
+  const {request,db}=scenario({token,verifiedAt:now,delivered:['coverage']});
+  assert.equal((await request('status'))[1].verified,true);
+  assert.equal((await request('status',{token}))[1].verified,true);
+  const previous=structuredClone(db.data.value);
+  const [http,result]=await request('status',{token:replacement});
+  assert.equal(http,200);
+  assert.equal(result.verified,false);assert.equal(result.registered,false);
+  assert.equal(result.activeElsewhere,true);
+  assert.equal((await request('status',{token:'bad'}))[0],400);
+  assert.deepEqual(db.data.value,previous);
+  assert.equal(JSON.stringify(result).includes(token),false);
+  assert.equal(JSON.stringify(result).includes(replacement),false);
+});
+test('new phone cannot replace the verified receiver before successful confirmation',async()=>{
+  const {db,request,messages,advance}=scenario({token,verifiedAt:now,delivered:['coverage']});
+  const body={token:replacement};
+  assert.equal((await request('register',body))[1].activeElsewhere,true);
+  assert.equal((await request('test',body))[0],202);
+  assert.equal(messages[0].token,replacement);
+  const code=messages[0].body.match(/Testcode: (\d{6})/)[1];
+  advance(1000);
+  const s=(await request('register',body))[1];
+  assert.equal(s.testExpiresAt,now+600000);assert.equal(s.retryAt,now+60000);
+  assert.equal(s.testExpiresAt,messages[0].expires);
+  assert.equal((await request('status',{token}))[1].testExpiresAt,undefined);
+  assert.equal((await request('confirm',{token,code}))[0],400);
+  assert.equal((await request('confirm',{...body,code:'000000'}))[0],400);
+  assert.equal(db.data.value.token,token);
+  assert.deepEqual(db.data.value.delivered,['coverage']);
+  const sends=[];
+  await dispatchNativePush(db,sample(4),{env,now:time,send:async(c,t)=>sends.push(t)});
+  assert.deepEqual(sends,[token]);
+  const [status,answer]=await request('confirm',{...body,code});
+  assert.equal(status,200);assert.equal(answer.verified,true);assert.equal(answer.activeElsewhere,false);
+  assert.equal(answer.testExpiresAt,undefined);
+  assert.equal(db.data.value.token,replacement);
+  assert.equal(db.data.value.pending,undefined);
+  assert.equal((await request('confirm',{...body,code}))[0],400);
+  assert.equal((await request('unsubscribe',{token}))[0],409);
+  await dispatchNativePush(db,sample(4),{env,now:()=>now+1000,send:async(c,t)=>sends.push(t)});
+  assert.deepEqual(sends,[token,replacement]);
+});
+test('expired or cancelled tests never disturb a working subscription',async()=>{
+  const original={token,verifiedAt:now};
+  const {request,messages,advance,db}=scenario(original);
+  const b={token:replacement};
+  await request('register',b);await request('test',b);
+  const code=messages[0].body.match(/Testcode: (\d{6})/)[1];
+  advance(600000);
+  const state=(await request('status',b))[1];
+  assert.equal(state.testExpiresAt,undefined);assert.equal(state.retryAt,undefined);
+  assert.equal((await request('confirm',{...b,code}))[0],400);
+  assert.equal((await request('unsubscribe',b))[1].registered,false);
+  assert.deepEqual(db.data.value,original);
+  await request('register',b);
+  assert.equal((await request('unsubscribe',{token}))[1].verified,false);
+  assert.equal((await request('status',b))[1].verified,false);
+  assert.equal((await request('status',b))[1].registered,true);
+});
+test('only allowlisted diagnostics leave APNs, retry status clears after a successful test',async()=>{
+  for(const [status,reason,message,expected] of [
+    [410,'Unregistered','','native_device_invalid'],[400,'BadDeviceToken','','native_device_invalid'],
+    [403,'InvalidProviderToken','','native_provider_denied'],[400,'BadTopic','','native_provider_denied'],
+    [429,'TooManyRequests','','native_provider_busy'],[503,'Shutdown','','native_provider_busy'],
+    [0,'','apns_timeout','native_transport_failed'],[400,token,token,'native_test_failed']
+  ]){
+    const {db,request,advance}=scenario({token,verifiedAt:now});
+    const options={send:async()=>{throw Object.assign(Error(message),{status,reason})}};
+    assert.deepEqual(await request('test',{token},options),[503,{error:expected}]);
+    const state=(await request('status',{token}))[1];
+    assert.equal(state.deliveryError,expected);
+    assert(!JSON.stringify(state).includes(token));
+    assert.equal(state.verified,expected!=='native_device_invalid');
+    assert.equal((await request('test',{token}))[0],429);
+    advance(60000);
+    assert.equal((await request('test',{token}))[0],202);
+    assert.equal(db.data.value.deliveryError,undefined);
+  }
+});
+test('payload or topic failures retain verification for the next new sample',async()=>{
+  const {db,request}=scenario({token,verifiedAt:now});
+  const reject=async()=>{throw Object.assign(Error('rejected'),{status:400,reason:'BadTopic'})};
+  const r=await dispatchNativePush(db,sample(5),{env,send:reject,now:time});
+  assert.equal(r.accepted,0);assert.equal(db.data.value.verifiedAt,now);
+  assert.equal((await request('status',{token}))[1].deliveryError,'native_provider_denied');
+  const next=await dispatchNativePush(db,sample(5,{checkedAt:new Date(now+1000).toISOString()}),{env,send:async()=>true,now:()=>now+1000});
+  assert.equal(next.accepted,1);
+  assert.equal((await request('status',{token}))[1].deliveryError,undefined);
+});
+test('transport binds a test to production APNs, uses its real expiry and discards provider bodies',async()=>{
+  for(const [status,reason,code] of [[200,'',null],[400,'BadDeviceToken','native_device_invalid'],[400,token,'native_test_failed']]){
+    let closed=false;
+    const open=url=>{
+      assert.equal(url,'https://api.push.apple.com');
+      return Object.assign(new EventEmitter(),{
+        destroy(){closed=true},
+        request(headers){
+          const req=new EventEmitter();
+          req.end=body=>{
+            queueMicrotask(()=>{
+              assert.equal(headers[':path'],'/3/device/'+token);
+              assert.equal(headers['apns-topic'],'at.meridianachi.mobile');
+              assert.equal(headers['apns-push-type'],'alert');
+              assert.equal(headers['apns-expiration'],String((now+600000)/1000));
+              assert.equal(JSON.parse(body).aps.alert.body,'sample');
+              req.emit('response',{':status':status});
+              if(reason){
+                const raw=Buffer.from(JSON.stringify({reason}));
+                req.emit('data',raw.subarray(0,7));req.emit('data',raw.subarray(7));
+              }
+              req.emit('end');
+            });
+          };
+          return req;
+        }
+      });
+    };
+    const call=sendAPNS(config(env),token,{id:'test',category:'coverage',body:'sample',expires:now+600000},{open,now:time});
+    if(!code)assert.equal(await call,true);
+    else await assert.rejects(call,error=>error.deliveryError===code&&!JSON.stringify(error).includes(token));
+    assert(closed);
+  }
 });
