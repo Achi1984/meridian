@@ -11,7 +11,9 @@
 
 ## Entscheidungen
 
-Von 316 Zeilen entfallen 63 auf Archive (50 in deaktivierten Workflows und 13 in aktiven), sieben auf Schutzbereiche. Bei den übrigen 246 Zeilen führen die beiden doppelt erfassten BTC-Kontrollen zu **244 eindeutigen Strategie- und Vergleichs-IDs**. Darunter sind 18 historische Gegenproben und 14 Einträge ohne verwertbare Zahlen. Zwölf STOPPEN-Zeilen repräsentieren **zehn unterschiedliche Regeln**. 234 IDs bleiben unentschieden. Keine Variante weist alle Behaltebedingungen nach.
+Von 316 Zeilen entfallen 63 auf Archive (50 in deaktivierten Workflows und 13 in aktiven), sieben auf Schutzbereiche. Bei den übrigen 246 Zeilen führen die beiden doppelt erfassten BTC-Kontrollen zu **244 eindeutigen Strategie- und Vergleichs-IDs**. Darunter sind 18 historische Gegenproben und 14 Einträge ohne verwertbare Zahlen. Zwölf STOPPEN-Zeilen repräsentieren **zehn unterschiedliche Regeln**. 234 IDs bleiben unentschieden. Keine Variante weist alle Behaltebedingungen nach. Die Zahl der IDs misst keine unabhängigen Handelschancen. Beispielsweise berichten ALGO-240 und die ALGO-2-%-Reversal-Reihe in Lab150 dieselben acht Ergebnisse in verschiedenen Quellen.
+
+**Grenze der Zählung.** Die Top-100-Kapazitätsprobe umfasst 129 einzeln betrachtete Chancen ohne Portfoliogrenze (−108,29 USDT, Profitfaktor 0,61). Sie ist kein eigenes laufendes Konto. Auch die 14 negativen und vier positiven historischen Forward-Lab-Varianten liefern keine belegten fortgeschriebenen Kontostände zum Stichtag. Die negativen Modellreihen erfüllen rechnerisch die Verlustschwelle, lösen aber keine Deaktivierung eines fremden oder gemeinsam genutzten Workflows aus. Die Entscheidungsvorlage trennt sie von den zehn Stoppkandidaten.
 
 | Gruppe | Grundlage | Konsequenz für die Vorlage |
 |---|---|---|
@@ -29,7 +31,8 @@ Zwei Zeilen aus einem Workflow sind zur Entscheidung fällig. Sie bleiben UNENTS
 
 - Sechs weitere Zeilen zu BTC Compound sind bereits archiviert. Das Entscheidungsprotokoll und die gesperrten Einstiege in `btc_compound_paper.py` bestätigen den Status. Es gibt keine offene Long-Position. Long hat je Größenmodus einen Abschluss am 30.11. um 09:00 UTC. Offene Einstiege fehlen. Ungeklärtes Funding betrifft das Netto, die Handelszeit ist belegt. Beide Long-Stopp-Kontrollen sind in zwei Größenmodi seit 30.11. um 20:00 UTC leer. Der Datenstand reicht am 30.12. bis zur 21-Uhr-Kerze. Der jüngste Workflow-Lauf ist fehlgeschlagen.
 - Funding Carry hat zwei Arme. „always“ hält 0,0066 BTC aus der ersten Entscheidung am 29.11. um 17:00 UTC. Der Einstieg folgt aus einem Kauf, keinem Austritt und 90 gehaltenen Perioden bei 91 Beobachtungen. „filtered“ hat keinen Einstieg. Die letzte Modellentscheidung war am 29.12. um 17:00 UTC.
-- **Zusätzlicher Belegfall**. Wallet confirmation hat seit 30.11. keine angenommene Entscheidung im Bericht. 2.204 Lücken und der Verwaltungsmodus lassen keinen sicheren Schluss auf Inaktivität zu. Wallet copy hat trotz null Abschlüssen am 03.12. um 15:29 UTC eine Position verändert. Der früheste Prüftermin ist der 02.01.2027.
+- **Zusätzlicher Belegfall**. Wallet confirmation ist am 30.12. zur Belegprüfung fällig. Seit 30.11. gibt es keine angenommene Entscheidung im Bericht. 2.204 Lücken und der Verwaltungsmodus lassen keinen sicheren Schluss auf Inaktivität zu.
+- **Wallet copy** hat trotz null Abschlüssen am 03.12. um 15:29 UTC eine Position verändert. Der früheste Prüftermin ist der 02.01.2027.
 
 ### Historische Datenlücke im Forward Lab
 
@@ -63,3 +66,13 @@ python3 -B scripts/paper_inventory/build.py --main "$MAIN" --paper "$PAPER" --ca
 cmp "$report/variants.csv" "$out/variants.csv"
 cmp "$report/workflows.csv" "$out/workflows.csv"
 ```
+
+
+## Reproduktionsnachweis
+
+Am 30.12. UTC wurden beide Tabellen mit den im Repository nachgewiesenen Eingaben aus 34 fixierten Git-Ständen und dem historischen ZIP erneut erstellt (Git ohne Nachladen). Der byteweise Vergleich mit `cmp` war für beide Dateien erfolgreich. Das belegt die Reproduktion aus denselben Quellen. Der Stichtag liegt vor der Aktivierung von ME1 und vor den Stilllegungen.
+
+| Ausgabe | SHA-256 |
+|---|---|
+| workflows.csv | `0c0b541510a6e60b653c3f0cf17ca6ef5977f874fb4a2dc114ca0153927d3a06` |
+| variants.csv | `518672a6e706be6861432a1c869ba070062f901fa246b1c6acbb3e5332d6720d` |
