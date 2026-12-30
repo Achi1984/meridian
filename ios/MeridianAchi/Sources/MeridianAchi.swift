@@ -4622,7 +4622,8 @@ private struct RadarPanel: View {
         DisclosureGroup("Momentum & Short-Radar") {
             VStack(alignment:.leading,spacing:10) {
                 if let btc = radar.btc, radar.compared > 0 {
-                    Text("BTC " + number(btc,"%",signed:true) + " · " + String(radar.rising) + " von " + String(radar.compared) + " weiteren Paaren steigen.")
+                    let move = number(btc,"%",signed:true)
+                    Text(verbatim:"BTC \(move) · \(radar.rising) von \(radar.compared) weiteren Paaren steigen.")
                     Text("24 Stunden · Tippe auf ein Paar für den Umsatzcheck.").font(.caption).foregroundStyle(.secondary)
                     Divider()
                     Text("Momentum").bold()
