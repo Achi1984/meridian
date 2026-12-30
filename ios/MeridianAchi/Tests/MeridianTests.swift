@@ -2109,3 +2109,129 @@ extension StrategyResilienceTests {
         }
     }
 }
+
+extension PaperSnapshotTests {
+    // Synthetic balances. Vienna 29 Dec 22:23/22:30, 30 Dec 05:25/08:51.
+    private var overnightHistory: [DailyReturn] {
+        let start = 1798579380000.0
+        return [(0,1000),(7,1010),(422,1030),(628,1060)].map { minute, value in
+            DailyReturn(at:start+Double(minute)*60000,value:Double(value),flow:0)
+        }
+    }
+
+    func testOvernightChartGuidesRetainOnlyRecordedBalances() throws {
+        let points = overnightHistory
+        let chart = HistorySegments(points)
+        XCTAssertEqual(chart.samples.map(\.id),points.map(\.at))
+        XCTAssertEqual(chart.samples.map(\.segment),[0,0,1,2])
+        XCTAssertEqual(chart.samples.map(\.isolated),[false,false,true,true])
+        XCTAssertEqual(chart.samples.map(\.bordersGap),[false,true,true,true])
+        XCTAssertEqual(chart.gaps.map { $0.start.at },[points[1].at,points[2].at])
+        XCTAssertEqual(chart.gaps.map { $0.end.at },[points[2].at,points[3].at])
+        XCTAssertEqual(chart.gaps.map(\.duration),[24900,12360])
+        XCTAssertEqual(chart.longestGap,24900)
+        for gap in chart.gaps {
+            let early = gap.start.date.addingTimeInterval(gap.duration/4)
+            let late = gap.end.date.addingTimeInterval(-gap.duration/4)
+            XCTAssertEqual(VenueSeries.nearest(early,in:points)?.at,gap.start.at)
+            XCTAssertEqual(VenueSeries.nearest(late,in:points)?.at,gap.end.at)
+        }
+        let window = DepotWindow(now:points[3].date,hours:24,from:points[0].date,through:points[3].date)
+        XCTAssertNotNil(FlowResult(points))
+        XCTAssertNil(DepotPerformance(points,window:window))
+    }
+
+    func testChartGapGuidesBeginStrictlyAfterThirtyMinutes() {
+        let points = [0.0,1800000,3600001,5400001].map { DailyReturn(at:$0,value:1000) }
+        let chart = HistorySegments(points)
+        XCTAssertEqual(chart.gaps.count,1)
+        XCTAssertEqual(chart.longestGap,1800.001)
+        XCTAssertEqual(chart.samples.map(\.bordersGap),[false,true,true,false])
+        XCTAssertNil(HistorySegments(Array(points.prefix(2))).longestGap)
+        XCTAssertNil(HistorySegments([points[0]]).longestGap)
+        XCTAssertTrue(HistorySegments([]).gaps.isEmpty)
+    }
+}
+
+#if canImport(SwiftUI) && canImport(UIKit)
+extension PaperSnapshotTests {
+    @MainActor func testOvernightWealthChartRendering() throws {
+        let points = overnightHistory
+        for size in [DynamicTypeSize.large,.accessibility2] {
+            for scheme in [ColorScheme.light,.dark] {
+                let chart = WealthChart(history:points,now:points[3].date,rate:1,euro:false,
+                                        portfolio:true,archive:points)
+                    .padding(16).frame(width:320)
+                    .background(scheme == .dark ? Color.black : Color.white)
+                    .environment(\.dynamicTypeSize,size)
+                    .environment(\.colorScheme,scheme)
+                    .environment(\.locale,Locale(identifier:"de_AT"))
+                let image = try XCTUnwrap(ImageRenderer(content:chart).uiImage)
+                XCTAssertEqual(image.size.width,320,accuracy:1)
+                XCTAssertGreaterThan(image.size.height,250)
+                let capture = XCTAttachment(image:image)
+                capture.name = "Depot-Messpausen-320-\(size)-\(scheme)"
+                capture.lifetime = .keepAlways
+                add(capture)
+            }
+        }
+    }
+}
+#endif
+
+extension PaperSnapshotTests {
+    func testStopSuggestionIsNeverAnOrder() throws {
+        XCTAssertEqual(StopInput.suggestion(["BTC_USDT","SL: 0,00125 USDT"]), "0,00125")
+        XCTAssertEqual(StopInput.suggestion(["Stop-Loss","123.45"]), "123.45")
+        for lines in [["TP/SL: 100"],["SL 12%"],["SL: 0"],["SL 12","SL 15"],["Einstieg 1.50"],
+                      ["SL: 10,123.45"],["SL: 1 000"],["SL: 1e4"],["SL: 123 / 456"]] {
+            XCTAssertNil(StopInput.suggestion(lines))
+        }
+        let now = Date()
+        let note = try XCTUnwrap(StopMemo.note(market:"abc_usdt",side:"SHORT",price:"0,00125",entry:"",liquidation:"",at:now,order:nil))
+        XCTAssertEqual(note.market,"ABC_USDT")
+        XCTAssertNil(note.buffer)
+        XCTAssertNil(note.edge)
+        XCTAssertNil(note.order)
+        XCTAssertFalse(note.current(now.addingTimeInterval(86400)))
+        XCTAssertEqual(try JSONDecoder().decode(StopMemo.self,from:JSONEncoder().encode(note)),note)
+        XCTAssertNil(StopMemo.note(market:"ABC",side:"",price:"1",entry:"",liquidation:"",at:now,order:nil))
+        XCTAssertNil(StopMemo.note(market:"ABC",side:"SHORT",price:"10",entry:"9",liquidation:"8",at:now,order:nil))
+    }
+
+    func testStopAvailabilityCannotReplaceMissingEvidence() {
+        let now = Date(timeIntervalSince1970:1798502400)
+        let at = now.timeIntervalSince1970*1000
+        let probe = StopProbe(status:"TRIGGERS_WITHOUT_POSITION",at:at)
+        var depot = Depot(stopProbe:probe,accounts:[],history:[],holdings:[],pricedAt:at,fx:nil,fxUntil:nil,risk:nil,pionexHistory:[])
+        XCTAssertTrue(depot.activeStops(now,failed:false).isEmpty)
+        XCTAssertNotNil(probe.message(now))
+        XCTAssertNil(probe.message(now.addingTimeInterval(300)))
+        let row = ConfirmedStop(symbol:"ABC",side:"LONG",basis:"LASTPRICE",stop:101,entry:100,observed:at)
+        depot.verifiedStops = [row]
+        XCTAssertTrue(depot.activeStops(now,failed:false).isEmpty)
+        depot.stopProbe = nil
+        XCTAssertEqual(depot.activeStops(now,failed:false).first?.stop,101)
+        XCTAssertTrue(depot.activeStops(now,failed:true).isEmpty)
+        XCTAssertTrue(depot.activeStops(now.addingTimeInterval(300),failed:false).isEmpty)
+        depot.verifiedStops = [row,row]
+        XCTAssertTrue(depot.activeStops(now,failed:false).isEmpty)
+    }
+}
+
+#if canImport(SwiftUI) && canImport(UIKit)
+extension PaperSnapshotTests {
+    @MainActor func testLocalStopImageRecognition() throws {
+        let renderer = UIGraphicsImageRenderer(size:CGSize(width:650,height:165))
+        let image = renderer.image { context in
+            UIColor.white.setFill()
+            context.fill(CGRect(x:0,y:0,width:650,height:165))
+            ("Stop Loss: 125" as NSString).draw(at:CGPoint(x:38,y:36),withAttributes:[
+                .font:UIFont.systemFont(ofSize:68,weight:.medium),.foregroundColor:UIColor.black])
+        }
+        let bytes = try XCTUnwrap(image.pngData())
+        XCTAssertEqual(StopPhoto.read(bytes),"125")
+        XCTAssertNil(StopPhoto.read(Data([0,1,2])))
+    }
+}
+#endif
