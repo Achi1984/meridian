@@ -39,3 +39,4 @@ jobs:
           python3 -B -m unittest discover -s scripts/desk_review
           python3 -B scripts/desk_review/check.py --btc snapshot/btc-compound-paper.json | tee -a "$GITHUB_STEP_SUMMARY"
           python3 -B scripts/desk_review/registry.py | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 -B scripts/desk_review/week_pairs.py | tee -a "$GITHUB_STEP_SUMMARY"
