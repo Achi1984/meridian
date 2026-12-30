@@ -1,3 +1,5 @@
+import {allocate,portfolioHealthy} from './portfolio.mjs'
+import {journals} from './journals.mjs'
 import {attach} from './adaptive.mjs'
 import {readFileSync,writeFileSync} from 'node:fs'
 import {phaseAt,decode,observe} from './engine.mjs'
@@ -21,6 +23,18 @@ try { attach(snapshot,study,barometer?.day) } catch {
   delete snapshot.log.at(-1).weight
   delete snapshot.log.at(-1).day
   console.error("Adaptive comparison unavailable")
+}
+// Fail closed independently. Keep the existing BTC-only report available.
+const latest=snapshot.log.at(-1)
+latest.portfolio=null
+snapshot.report.portfolio=null
+try {
+  snapshot.report.portfolio=allocate(snapshot,journals(btc,wld,study,now))
+  if(!portfolioHealthy(snapshot.report,snapshot.log,now))throw Error('Portfolio check failed')
+} catch {
+  latest.portfolio=null
+  snapshot.report.portfolio=null
+  console.error('Portfolio simulation unavailable')
 }
 writeFileSync('report.json',JSON.stringify(snapshot.report)+'\n')
 writeFileSync('decisions.json',JSON.stringify(snapshot.log)+'\n')

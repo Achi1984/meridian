@@ -15,7 +15,7 @@ const rules = Object.freeze({
   funding:'OKX realized rate multiplied by confirmed 1m opening mark',
   mode:'post-admission completed-candle model, including scheduler catch-up; no quote fills'
 })
-const sameRules = r => r && Object.keys(r).length === Object.keys(rules).length &&
+export const sameRules = r => r && Object.keys(r).length === Object.keys(rules).length &&
   Object.keys(rules).every(k=>r[k]===rules[k])
 
 // Only code-reviewed references can go here. No reference is taken from a live
@@ -33,17 +33,38 @@ export function frozenGap(ref, {start,end,opening,net}) {
   return Number.isFinite(gap) ? gap : null
 }
 
+// Book.process can close on the open and enter the opposite side on that
+// same open. Both fills then carry the same impact sign. A gapped target
+// fills at its target, so the fresh entry can be beyond the old exit.
+export function openingReversal(old,t) {
+  if(!old||t.entry_ms!==old.exit_bar_ms||t.entry_ms<=old.entry_ms||
+     t.entry_ms-old.entry_ms>rules.max_hold_hours*HOUR||
+     old.signal_ms!==old.entry_ms||old.gate!==true||
+     t.signal_ms!==t.entry_ms||t.gate!==true||old.side!==-t.side||
+     t.entry_receipt_ms!==old.exit_receipt_ms||
+     !validTime(t.signal_observed_ms,t.entry_ms,t.entry_receipt_ms))return false
+  const side=old.side, factor=1-side*rules.impact_per_side
+  const stop=old.entry_fill*(1-side*rules.stop_pct/100)*factor
+  const target=old.entry_fill*(1+side*rules.target_pct/100)*factor
+  if(old.reason==='target')return close(old.exit_fill,target)&&side*(t.entry_fill-target)>=-EPS
+  if(!close(t.entry_fill,old.exit_fill))return false
+  if(old.reason==='gap_stop')return side*(old.exit_fill-stop)<=EPS
+  return old.reason==='opposing_breakout'&&side*(old.exit_fill-stop)>0&&side*(target-old.exit_fill)>0
+}
+
 function windowed(rows, started, through, observed, step, start, end, kind) {
-  let prev = started-step
+  let prev = started-step, prior = null
   const selected = []
   for (const t of rows) {
     const b = kind==='btc'
     const entry = b ? t.entryBar : t.entry_ms, exit = b ? t.exitBar : t.exit_bar_ms
     const receipt = b ? t.entryObservedAt : t.entry_receipt_ms
     const booked = b ? t.exitObservedAt : t.exit_receipt_ms
-    check(validTime(entry,prev+step,through-step) && validTime(exit,entry,through-step) &&
+    const reversal = !b && openingReversal(prior,t)
+    check(validTime(entry,reversal?prev:prev+step,through-step) && validTime(exit,entry,through-step) &&
           entry%step===0 && exit%step===0)
     prev=exit
+    prior=t
     if (b && (exit<start || exit>=end)) continue
     check(validTime(receipt,entry+step,observed) && validTime(booked,Math.max(receipt,exit+step),observed))
     const net = b ? t.net.compound : t.net
