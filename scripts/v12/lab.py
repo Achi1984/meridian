@@ -287,14 +287,15 @@ def monitor(out, end):
         state = extend(state, bars, rates, revision, COST)
         if state['until'] != end:
             raise ValueError('incomplete update')
+    staged = {}
     if cohort['until'] < end:
         updated = observe(cohort, state, challenger, COST, end+DAY)
         # Finish both calculations before staging either file for publication.
         baseline, challenges = encode(state), encode(updated)
         if last < end:
-            (out/'forward.json').write_text(baseline)
-        (out/'challengers.json').write_text(challenges)
-    return dict(status='current', until=end)
+            staged['forward.json'] = baseline
+        staged['challengers.json'] = challenges
+    return dict(status='current', until=end), staged
 
 
 def main(snapshot, out, nightly):
@@ -319,10 +320,15 @@ def main(snapshot, out, nightly):
             info.update(status='STOP')
         elif nightly or ms % DAY >= 3600000:
             try:
-                info.update(monitor(out, ms//DAY*DAY))
+                progress, staged = monitor(out, ms//DAY*DAY)
             except (ValueError, KeyError, TypeError, IndexError, AttributeError, OSError, RuntimeError) as exc:
                 info.update(status='blocked', error=type(exc).__name__)
                 print('::warning::V12 observation blocked', type(exc).__name__)
+            else:
+                # A filesystem failure must fail verify before artifact upload.
+                for name, payload in staged.items():
+                    (out/name).write_text(payload)
+                info.update(progress)
         (out/'operations.json').write_text(encode(info))
         print('V12 operations only', info['status'])
         return

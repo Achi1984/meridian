@@ -83,3 +83,16 @@ class Scope(unittest.TestCase):
         self.assertEqual(self.invoke(), 'waiting')
         self.assertEqual(self.invoke(True), 'blocked')
         self.history.assert_not_called()
+
+    def test_second_write_failure_aborts_job(self):
+        self.seed()
+        write = Path.write_text
+
+        def fail_second(path, payload):
+            if path.name == 'challengers.json':
+                raise OSError('disk full')
+            return write(path, payload)
+
+        with patch.object(Path, 'write_text', fail_second), self.assertRaises(OSError):
+            lab.main(self.root/'empty', self.root, True)
+        self.assertFalse((self.root/'operations.json').exists())
