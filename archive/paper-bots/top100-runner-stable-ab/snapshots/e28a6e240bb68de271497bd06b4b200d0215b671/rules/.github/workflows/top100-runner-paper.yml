@@ -1,0 +1,111 @@
+name: Top 100 breakout runner paper
+on:
+  workflow_run:
+    workflows: ["Cross-chain spot discovery"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['scripts/research/top100_runner_*.py', 'research/rank_replay.py', '.github/workflows/top100-runner-paper.yml']
+permissions:
+  contents: write
+concurrency: top100-runner-paper
+jobs:
+  observe:
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || (github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.event != 'pull_request'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: paper-dashboard-data
+          path: published
+          sparse-checkout: |
+            /top100-runner-breadth.json
+            /top100-runner-rank-comparison.json
+            /top100-runner-capacity.json
+            /top100-runner-paper.json
+            /top100-runner-audit.json
+            /top100-runner-early-state.json
+            /top100-runner-stable-ab-state.json
+            /top100-runner-stable-ab.json
+            /top100-runner-early.json
+            /spot-discovery.json
+            /spot-discovery-state.json.gz
+            /spot-discovery-events-*.json.gz
+          sparse-checkout-cone-mode: false
+      - run: python -m unittest discover -s scripts/research -p test_top100_runner_early.py
+      - run: python -m unittest discover -s scripts/research -p test_top100_runner_capacity.py
+      - run: python -m unittest discover -s scripts/research -p test_top100_runner_breadth.py
+      - run: python -m unittest discover -s scripts/research -p 'test_top100_runner_stable_ab*.py'
+      - name: Read retirement receipt from the isolated archive
+        id: receipt
+        continue-on-error: true
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: paper-archive
+          path: vault
+          sparse-checkout: /archive/paper-bots/top100-runner-stable-ab/stopped.json
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Preserve the other runner accounts and discovery feed
+        id: observe
+        env:
+          VAULT: ${{ steps.receipt.outcome }}
+        run: |
+          set -euo pipefail
+          flag=()
+          if [ "$VAULT" != success ] || [ -e vault/archive/paper-bots/top100-runner-stable-ab/stopped.json ]; then
+            flag=(--skip-stable)
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          elif [[ ! -s published/top100-runner-stable-ab-state.json || ! -s published/top100-runner-stable-ab.json ]]; then
+            echo "::error::Existing stablecoin checkpoint missing"
+            exit 1
+          fi
+          python scripts/research/top100_runner_paper.py published "$(git -C published rev-parse HEAD)" "${flag[@]}"
+      - name: Compare one-slot runner variants after costs
+        run: python research/rank_replay.py published/top100-runner-capacity.json --forward --output published/top100-runner-rank-comparison.json >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish paper journal
+        working-directory: published
+        run: |
+          set -euo pipefail
+          source_head=$(git rev-parse HEAD)
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          if [[ "${{ steps.observe.outputs.skip }}" != true ]]; then
+            git add --sparse top100-runner-stable-ab.json top100-runner-stable-ab-state.json
+          fi
+          git add --sparse top100-runner-rank-comparison.json top100-runner-breadth.json top100-runner-capacity.json top100-runner-paper.json top100-runner-audit.json top100-runner-early*.json
+          if git diff --cached --quiet; then exit 0; fi
+          mapfile -d '' -t changed < <(git diff --cached --name-only -z)
+          git commit -m 'Record Top 100 runner paper observations'
+          for attempt in 1 2 3 4; do
+            git push origin HEAD:paper-dashboard-data && exit 0
+            git fetch --depth=2 origin paper-dashboard-data
+            # Reuse the original observations only if none of our staged outputs changed.
+            if ! git diff --quiet "$source_head" FETCH_HEAD -- "${changed[@]}"; then
+              echo "A runner output changed on the dashboard branch; stale observation discarded." >&2
+              exit 1
+            fi
+            git rebase --onto FETCH_HEAD HEAD~1
+          done
+          exit 1
+      - name: Mark missing receipt as an error after publishing the other accounts
+        if: steps.receipt.outcome != 'success'
+        run: exit 1
+      - name: Check both frozen ledgers after publishing the other accounts
+        if: steps.receipt.outcome == 'success' && steps.observe.outputs.skip == 'true'
+        run: PYTHONPATH=scripts/paper_archive python -c "from retire import verify_receipt, Path; verify_receipt(Path('published'), Path('vault'))"
+      - name: Summarize paired paper comparison
+        if: hashFiles('vault/archive/paper-bots/top100-runner-stable-ab/stopped.json') == ''
+        run: |
+          jq -r '. as $r | ["Arm | Net USDT | Closed | Open", "--- | ---: | ---: | ---:"] +
+            ([.arms | to_entries[] | "\(.key) | \(.value.netUSDT // "unavailable") | \(.value.closed) | \(.value.open)"]) +
+            ["", "Realized difference (exclude USD stablecoins minus baseline): \($r.realizedDeltaUSDT) USDT",
+             "Replacement entries: \($r.attribution.replacementCount) (\($r.attribution.closedReplacementCount) closed, \($r.attribution.openReplacementCount) open)."] | .[]' \
+            published/top100-runner-stable-ab.json >> "$GITHUB_STEP_SUMMARY"
+          echo "[Top-100 spot comparison with and without USD stablecoins]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/paper-dashboard-data/top100-runner-stable-ab.json)" >> "$GITHUB_STEP_SUMMARY"
