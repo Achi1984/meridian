@@ -11,3 +11,11 @@ Native pilot is off by default. Existing web push dispatch stays enabled in all 
 6. Only after end-to-end coverage verification should a separate cutover change suppress the old Web Push dispatcher, with health checks and explicit rollback. This PR intentionally cannot disable legacy alerts. A registered or APNs-accepted token alone is insufficient.
 
 No Apple secret, device token, signed binary or deployment is included.
+
+## Device recovery
+
+The authenticated app reads `POST /api/private/native-push/status` using its current APNs token in a JSON body. Legacy `GET` remains account-wide and cannot confirm the identity of this installation. The token must never appear in a URL or in a response.
+
+Only one verified receiver gets native operational alerts. Registering another token stages one replacement while keeping the verified receiver active. Only confirmation of a fresh test on the staged device replaces the existing receiver. Cancelling registration on the staged device leaves the original receiver intact.
+
+After a lock or relaunch, reload device status. A pending code expires at `testExpiresAt` and another test is available at `retryAt`, both in Unix milliseconds. Apple is asked to expire the notification at the same ten-minute deadline as the code. An optional `deliveryError` reports a bounded failure category. Never log the full Apple response or a code. Check registration, app topic and production signing for a device failure and APNs credential configuration for provider denial. Only an actual receipt can complete the test.

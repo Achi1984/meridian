@@ -43,6 +43,7 @@ cubrik-Agents, geplante Aufgaben, Northflank. Neueste zuerst, höchstens zehn Ei
 
 | Datum | Wer | Was |
 |---|---|---|
+| 30.12.2026 | Codex | #3226 · Push-Korrektur für das bestehende Gateway freigegeben. Empfang pro Gerät bestätigen, Web-Push bleibt aktiv. |
 | 30.12.2026 | Codex | #3220 · Freigabe zur internen Verteilung M4.28–33. Build 26 bereits intern verteilt. |
 | 30.12.2026 | Codex | #3214 · Freigabe zur internen Verteilung der Heatmaps und Simulation. Build 25 bereits intern verteilt. |
 | 30.12.2026 | Codex | #3204 · Ein interner TestFlight-Build für die serverseitige Simulation freigegeben. Upload und Gruppenzuweisung nach Prüfung. |
