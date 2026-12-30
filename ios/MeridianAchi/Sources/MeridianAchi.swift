@@ -1621,6 +1621,9 @@ struct WealthChart: View {
                     Label("Teilzeitraum · nur vorhandene Messwerte",systemImage:"clock").font(.caption).foregroundStyle(.secondary)
                 }
                 DisclosureGroup("Messwerte und Details",isExpanded:$details) {
+                if portfolio {
+                    Text("Gerät und Server · Ledger wird mit den zuletzt eingetragenen Mengen bewertet. Bei fehlenden Kursen oder Kontowerten bleiben Lücken.").font(.caption).foregroundStyle(.secondary)
+                }
                 let index = points.firstIndex(where: { $0.at == selected?.at }) ?? (points.count-1)
                 HStack {
                     Button { selection = points[max(0,index-1)].date } label: {

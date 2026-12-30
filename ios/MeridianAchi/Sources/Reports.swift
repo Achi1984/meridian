@@ -385,7 +385,8 @@ enum Reader {
                   !password.isEmpty, password.count <= 4096,
                   !password.contains("://"), password.rangeOfCharacter(from: .controlCharacters) == nil else { throw Failure.denied }
             req.setValue("Bearer " + password, forHTTPHeaderField: "Authorization")
-            req.setValue(accept(verification:verification), forHTTPHeaderField: "Accept")
+            let chart = !verification && (path == historyURL || path == monthURL)
+            req.setValue(chart ? "application/vnd.meridian.wealth-v1+json" : accept(verification:verification), forHTTPHeaderField: "Accept")
         }
         guard allows(path,authenticated:password != nil,now:Date()) else { throw Failure.locked }
         let (data, response) = try await session.data(for: req)

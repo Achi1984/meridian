@@ -2235,3 +2235,20 @@ extension PaperSnapshotTests {
     }
 }
 #endif
+
+extension MeridianTests {
+    func testBackgroundWealthIsDisplayOnly() throws {
+        let t = Int(Date().timeIntervalSince1970*1000)-5000
+        let archive = """
+        {"version":"WEALTH_USD_V1","source":"POSTGRES_MANUAL_LEDGER_MARKS","points":[{"at":\(t),"pionex":60,"ledger":10,"okx":5,"walletAt":\(t),"ledgerAt":\(t-90000000),"okxAt":\(t),"fxAt":\(t)}]}
+        """
+        func project(_ json: String) throws -> Depot {
+            try Catalog.call("depotProjection",["{\"private\":true,\"data\":{}}",json,"","","",String(t)])
+        }
+        let d = try project(archive)
+        XCTAssertEqual(d.history.first?.value,75)
+        XCTAssertEqual(d.pionexHistory.first?.value,60)
+        XCTAssertTrue(try project(archive.replacingOccurrences(of:"\"ledger\":10",with:"\"ledger\":null")).history.isEmpty)
+        XCTAssertTrue(try project(archive.replacingOccurrences(of:"\"fxAt\":\(t)",with:"\"fxAt\":\(t-180000)")).history.isEmpty)
+    }
+}
