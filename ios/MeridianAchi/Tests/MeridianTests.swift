@@ -1753,6 +1753,13 @@ final class StrategyResilienceTests: XCTestCase {
             .excluded.first?.contains("sechs") == true)
         XCTAssertTrue(StrategyBoard(rows:rows,missing:["test"],now:now,days:14,metric:.combined).entries.isEmpty)
     }
+    func testExitDisplayPrecision() {
+        XCTAssertEqual(ShortExitStudy.amount(-8.88e-16), ShortExitStudy.amount(0))
+        XCTAssertEqual(ShortExitStudy.displayed(-8.88e-16), 0)
+        XCTAssertNotEqual(ShortExitStudy.amount(-0.00611172), ShortExitStudy.amount(-0.01222344))
+        XCTAssertTrue(ShortExitStudy.amount(0.0001).hasPrefix("+"))
+    }
+
     func testExitAttributionAndFees() throws {
         var p = ShortExitStudy.Pair(id:1,control:1,trial:2.25,controlFee:1,trialFee:0.5,partial:true)
         func study() -> ShortExitStudy { ShortExitStudy(start:1,through:2,total:1,pairs:[p]) }

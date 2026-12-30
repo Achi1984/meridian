@@ -2351,8 +2351,16 @@ struct ExitComparisonCard: View {
     private func leg(_ title: String, _ amount: Double) -> some View {
         VStack(alignment:.leading,spacing:4) {
             Text(title).foregroundStyle(.secondary).font(.caption)
-            Text(number(amount,"USDT",signed:true)).font(.headline)
+            Text(ShortExitStudy.amount(amount)).font(.headline)
         }.accessibilityElement(children:.combine).frame(maxWidth:.infinity,alignment:.leading)
+    }
+    private func contribution(_ label: String, _ amount: Double) -> some View {
+        let row = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment:.leading)) : AnyLayout(HStackLayout())
+        return row {
+            Text(label).foregroundStyle(.secondary)
+            if !size.isAccessibilitySize { Spacer() }
+            Text(ShortExitStudy.amount(amount)).bold()
+        }.accessibilityElement(children:.combine)
     }
     var body: some View {
         if let result = study.comparison(doubled:doubled) {
@@ -2372,8 +2380,8 @@ struct ExitComparisonCard: View {
                 Divider()
                 VStack(alignment:.leading,spacing:4) {
                     Text("Differenz durch die neue Regel").font(.caption).foregroundStyle(.secondary)
-                    Text(number(result.difference,"USDT",signed:true))
-                        .font(.system(.title,design:.rounded,weight:.bold)).foregroundStyle(tone(result.difference))
+                    Text(ShortExitStudy.amount(result.difference))
+                        .font(.system(.title,design:.rounded,weight:.bold)).foregroundStyle(tone(ShortExitStudy.displayed(result.difference)))
                     Text("\(result.better) besser · \(result.equal) gleich · \(result.worse) schlechter").font(.footnote)
                 }.accessibilityElement(children:.combine)
                 if let span = result.leaveOneOut {
@@ -2382,18 +2390,16 @@ struct ExitComparisonCard: View {
                               systemImage:result.changesSign ? "exclamationmark.triangle" : "plus.forwardslash.minus")
                             .font(.subheadline.bold()).foregroundStyle(result.changesSign ? Color.orange : Color.primary)
                         Text("Differenz ohne jeweils ein Paar")
-                        Text(number(span.lowerBound,signed:true) + " bis " + number(span.upperBound,"USDT",signed:true)).bold()
+                        Text(ShortExitStudy.amount(span.lowerBound) + " bis " + ShortExitStudy.amount(span.upperBound)).bold()
                     }.font(.footnote).padding(12).frame(maxWidth:.infinity,alignment:.leading)
                         .background(Color.secondary.opacity(0.08),in:RoundedRectangle(cornerRadius:12))
                 }
                 if let parts = study.attribution(doubled:doubled) {
                     VStack(alignment:.leading,spacing:8) {
                         Text("Woher kommt die Differenz?").font(.subheadline.bold())
-                        layout {
-                            leg("Ausstiegskurse",parts.price)
-                            leg("Gebühren",parts.fees)
-                            leg("Funding",parts.funding)
-                        }
+                        contribution("Ausstiegskurse",parts.price)
+                        contribution("Gebühren",parts.fees)
+                        contribution("Funding",parts.funding)
                         Text("Positive Beiträge begünstigen den Teilausstieg. Nur bestätigte Paare. Beträge einzeln gerundet.")
                             .foregroundStyle(.secondary)
                     }.accessibilityIdentifier("strategy.exitAttribution")
@@ -2408,10 +2414,10 @@ struct ExitComparisonCard: View {
                                 Divider()
                                 Text("Einstieg " + dateText(Date(timeIntervalSince1970:item.id/1000)) + " · Wien").bold()
                                 Text(item.partial ? "Mit Teilausstieg" : "Ohne Teilausstieg").foregroundStyle(.secondary)
-                                Text("Beitrag " + number(item.difference,"USDT",signed:true))
-                                    .foregroundStyle(tone(item.difference)).bold()
+                                Text("Beitrag " + ShortExitStudy.amount(item.difference))
+                                    .foregroundStyle(tone(ShortExitStudy.displayed(item.difference))).bold()
                                 if let rest = item.without {
-                                    Text("Gesamt ohne dieses Paar " + number(rest,"USDT",signed:true))
+                                    Text("Gesamt ohne dieses Paar " + ShortExitStudy.amount(rest))
                                 }
                             }.accessibilityElement(children:.combine)
                         }

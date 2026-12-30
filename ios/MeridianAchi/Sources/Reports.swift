@@ -1447,6 +1447,16 @@ struct StrategyResilience {
 // Read-only paper comparison. The adapter verifies the control against the
 // primary ledger, reprices all legs and withholds funding gaps from both arms.
 struct ShortExitStudy: Decodable {
+    // Normalize only display values. All reconciliations use the original amounts.
+    static func displayed(_ value: Double) -> Double {
+        abs(value) < 0.00005 ? 0 : value
+    }
+    static func amount(_ value: Double) -> String {
+        let rounded = displayed(value)
+        let digits = rounded.formatted(.number.locale(Locale(identifier:"de_AT")).precision(.fractionLength(4)))
+        return (rounded > 0 ? "+" : "") + digits + " USDT"
+    }
+
     struct Pair: Decodable, Identifiable {
         let id, control, trial, controlFee, trialFee: Double
         let partial: Bool
