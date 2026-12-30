@@ -76,6 +76,121 @@ enum Gate {
     }
 }
 
+/// Public barometer only. known is the later publication/observation time, not the candle date.
+struct PhaseStamp: Codable, Equatable {
+    let day, known: Double
+    let phase: String
+    var fetched: Double? = nil
+    static let hour = 3600000.0
+    var normalized: String? {
+        switch phase {
+        case "bull", "bear": return phase
+        case "neutral", "range", "sideways": return "sideways"
+        default: return nil
+        }
+    }
+    var valid: Bool {
+        day >= 0 && day.truncatingRemainder(dividingBy:24*Self.hour) == 0 &&
+        (fetched ?? known) >= day && (fetched ?? known) <= known && known < day + 48*Self.hour && normalized != nil
+    }
+    func covers(_ entry: Double) -> Bool {
+        valid && known < entry && entry < day + 48*Self.hour && entry < (fetched ?? known) + 30*Self.hour
+    }
+
+    // Only public observations. No accounts, trades, credentials or retrospective re-labelling.
+    static let cacheKey = "meridian.publicPulse.v1"
+    static func cached(_ defaults: UserDefaults = .standard) -> [Self] {
+        guard let data = defaults.data(forKey:cacheKey), data.count < 150000,
+              let rows = try? JSONDecoder().decode([Self].self,from:data) else { return [] }
+        return rows.filter(\.valid)
+    }
+    static func record(_ report: Report, now: Date, defaults: UserDefaults = .standard) {
+        guard let pulse = report.pulse, pulse.usable(fetched:report.date,now:now,failed:false) else { return }
+        let stamp = Self(day:pulse.day,known:now.timeIntervalSince1970*1000,phase:pulse.phase,fetched:report.at)
+        guard stamp.valid else { return }
+        var rows = cached(defaults).filter { $0.day >= stamp.day-180*24*hour && $0.known <= stamp.known }
+        if let prior = rows.last, prior.day > stamp.day ||
+            (prior.day == stamp.day && prior.phase == stamp.phase && prior.fetched == stamp.fetched) { return }
+        rows.append(stamp)
+        if let data = try? JSONEncoder().encode(Array(rows.suffix(512))) {
+            defaults.set(data,forKey:cacheKey)
+        }
+    }
+
+    // Archived publications from v12-market126, keyed by Git commit, not by today's regime.
+    static let archive: [Self] = [
+        PhaseStamp(day:1797811200000,known:1797875106000,phase:"bear",fetched:1797875089193), // 9f554e9adbd5
+        PhaseStamp(day:1797811200000,known:1797875910000,phase:"bear",fetched:1797875893758), // a29a5f50a6f1
+        PhaseStamp(day:1797897600000,known:1797902762000,phase:"bear",fetched:1797902746234), // aa0471071c6f
+        PhaseStamp(day:1797897600000,known:1797945980000,phase:"bear",fetched:1797945961265), // 8dab73e165cd
+        PhaseStamp(day:1797984000000,known:1797989115000,phase:"bear",fetched:1797989097619), // b836aadcf385
+        PhaseStamp(day:1797984000000,known:1798032366000,phase:"bear",fetched:1798032348850), // db1f663e6691
+        PhaseStamp(day:1798070400000,known:1798075638000,phase:"bear",fetched:1798075617242), // c14476abb7f1
+        PhaseStamp(day:1798070400000,known:1798118716000,phase:"bear",fetched:1798118696440), // a8712532ca55
+        PhaseStamp(day:1798156800000,known:1798161927000,phase:"bear",fetched:1798161907492), // 42ce83734f05
+        PhaseStamp(day:1798156800000,known:1798205144000,phase:"bear",fetched:1798205129501), // 472b12cfdbe4
+        PhaseStamp(day:1798243200000,known:1798248337000,phase:"bear",fetched:1798248306336), // ee9e1720c23d
+        PhaseStamp(day:1798243200000,known:1798291516000,phase:"bear",fetched:1798291496795), // 9168abf80092
+        PhaseStamp(day:1798329600000,known:1798334743000,phase:"bear",fetched:1798334728572), // bb622b605595
+        PhaseStamp(day:1798329600000,known:1798377925000,phase:"bear",fetched:1798377910491), // 9c58a89479e7
+        PhaseStamp(day:1798416000000,known:1798421163000,phase:"bear",fetched:1798421146929), // 0b60df97f980
+        PhaseStamp(day:1798416000000,known:1798464470000,phase:"bear",fetched:1798464439370), // cf7ab78dd824
+        PhaseStamp(day:1798502400000,known:1798508184000,phase:"bear",fetched:1798508158364), // 9459e6d91af7
+        PhaseStamp(day:1798502400000,known:1798550744000,phase:"bear",fetched:1798550727662), // 681f620ed537
+        PhaseStamp(day:1798588800000,known:1798593922000,phase:"bear",fetched:1798593907130), // 990a857297ab
+    ]
+}
+
+/// Realized contributions on the same opening capital, never compounded across accounts.
+struct PhaseBreakdown {
+    struct Cell {
+        let count: Int
+        let net, drawdown: Double
+    }
+    private var cells: [String:[String:Cell]] = [:]
+    let total, assigned: Int
+    func cell(side: String, phase: String) -> Cell? { cells[phase]?[side] }
+
+    init(trades: [Trade], base: Double, stamps: [PhaseStamp]) {
+        total = trades.count
+        var assignedCount = 0
+        let history = stamps.filter(\.valid).sorted { $0.known < $1.known }
+        var groups = [String:[String:[Trade]]]()
+        for trade in trades {
+            let side = trade.side.flatMap { ["LONG","SHORT"].contains($0) ? $0 : nil } ?? "unknown"
+            var phase = "unknown"
+            if let entry = trade.entryMS, entry <= trade.at,
+               let last = history.last(where:{ $0.known < entry }), last.covers(entry),
+               !history.contains(where:{ $0.known == last.known && $0.normalized != last.normalized }),
+               let label = last.normalized {
+                phase = label
+                assignedCount += 1
+            }
+            groups["all",default:[:]][side,default:[]].append(trade)
+            groups[phase,default:[:]][side,default:[]].append(trade)
+        }
+        assigned = assignedCount
+        guard base.isFinite, base > 0 else { return }
+        for (phase, sides) in groups {
+            for (side, subset) in sides {
+                let ordered = subset.sorted { $0.at < $1.at }
+                var peak = base, loss = 0.0, sum = 0.0
+                for (i,t) in ordered.enumerated() {
+                    sum += t.net
+                    if i+1 < ordered.count && ordered[i+1].at == t.at { continue }
+                    let equity = base + sum
+                    peak = max(peak,equity)
+                    loss = max(loss,(peak-equity)/peak*100)
+                }
+                let net = sum/base*100
+                if net.isFinite && loss.isFinite && peak.isFinite {
+                    cells[phase,default:[:]][side] = Cell(count:ordered.count,net:net,drawdown:loss)
+                }
+            }
+        }
+    }
+}
+
 struct Trade: Decodable {
     var side: String? = nil
     var catchup: Bool? = nil
@@ -83,6 +198,7 @@ struct Trade: Decodable {
     let net: Double
     let fee, funding, slip: Double?
     let uncertain: Bool?
+    var entryMS: Double? = nil
 }
 
 struct DailyReturn: Codable, Identifiable {
@@ -1556,6 +1672,7 @@ struct StrategyBoard {
         let uncertain: Bool
         let curve: [Double]
         let resilience: StrategyResilience
+        let breakdown: PhaseBreakdown
         let uncertainBase: Bool
         private var completeCosts: Bool {
             !uncertainBase && !uncertain && fees != nil && stress != nil
@@ -1601,7 +1718,7 @@ struct StrategyBoard {
             case .weekly: return completeCosts ? resilience.blocks?.doubled : nil
             }
         }
-        init?(_ row: PaperSnapshot, start: Date, end: Date) {
+        init?(_ row: PaperSnapshot, start: Date, end: Date, stamps: [PhaseStamp] = []) {
             guard let ledger = row.journal, ledger.start <= start, ledger.end >= end,
                   let initial = row.account.initial, initial.isFinite, initial > 0 else { return nil }
             let lower = start.timeIntervalSince1970*1000, upper = end.timeIntervalSince1970*1000
@@ -1638,6 +1755,7 @@ struct StrategyBoard {
             uncertainBase = ledger.trades.prefix { $0.at < lower }.contains {
                 $0.uncertain == true || $0.funding == nil || $0.slip == nil || ($0.fee ?? -1) < 0
             }
+            breakdown = PhaseBreakdown(trades:trades,base:base,stamps:stamps)
             resilience = StrategyResilience(trades,base:base,lower:lower)
             curve = path
         }
@@ -1645,7 +1763,7 @@ struct StrategyBoard {
     let entries: [Entry]
     let excluded: [String]
     let start, end: Date
-    init(rows:[PaperSnapshot], missing:[String], now:Date, days:Int, metric:Metric) {
+    init(rows:[PaperSnapshot], missing:[String], now:Date, days:Int, metric:Metric, stamps:[PhaseStamp] = []) {
         let until = Gate.utc.startOfDay(for:now)
         let from = until.addingTimeInterval(-86400*Double(days))
         start = from
@@ -1656,7 +1774,7 @@ struct StrategyBoard {
             let reason: String
             if missing.contains(row.source) { reason = "Abruf fehlgeschlagen" }
             else if counts[row.id]?.count != 1 { reason = "Doppelte Kennung" }
-            else if let item = Entry(row,start:from,end:until) {
+            else if let item = Entry(row,start:from,end:until,stamps:stamps) {
                 if item.value(metric) != nil { valid.append(item); continue }
                 if metric == .weekly {
                     reason = item.resilience.activeBlocks < 6 ? "Weniger als sechs aktive 7-Tage-Blöcke" : "Kosten nicht vollständig prüfbar"

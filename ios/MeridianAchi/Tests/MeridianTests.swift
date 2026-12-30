@@ -1087,6 +1087,24 @@ extension PaperSnapshotTests {
         }
     }
 
+    @MainActor func testPhaseCardRendering() throws {
+        let board = StrategyBoard(rows:[try ranked("BTC Strategie")],missing:[],now:now,days:28,metric:.net)
+        let item = try XCTUnwrap(board.entries.first)
+        for width in [CGFloat(320),390,430] {
+            for size in [DynamicTypeSize.large,.accessibility2] {
+                for scheme in [ColorScheme.light,.dark] {
+                    let view = PhaseCard(item:item,choice:.all)
+                        .environment(\.dynamicTypeSize,size)
+                        .environment(\.colorScheme,scheme)
+                        .frame(width:width-32)
+                    let image = try XCTUnwrap(ImageRenderer(content:view).uiImage)
+                    XCTAssertGreaterThan(image.size.height,100)
+                    XCTAssertLessThanOrEqual(image.size.width,width)
+                }
+            }
+        }
+    }
+
     @MainActor func testStrategyOverviewRendering() throws {
         let board = StrategyBoard(rows:[try ranked("BTC"),try ranked("ETH",fees:false)],
                                   missing:[],now:now,days:28,metric:.net)
@@ -1947,5 +1965,147 @@ extension StrategyResilienceTests {
         XCTAssertEqual(try XCTUnwrap(board.entries.last?.value(.weekly)),-0.3,accuracy:1e-10)
         XCTAssertTrue(StrategyBoard(rows:[a],missing:["fixture"],now:boardNow,days:84,metric:.weekly)
             .entries.isEmpty)
+    }
+}
+
+extension StrategyResilienceTests {
+    private var hourMS: Double { day / 24 }
+
+    private func phaseTrade(_ side: String?, _ entry: Double?, _ exit: Double, _ net: Double) -> Trade {
+        var result = Trade(side:side,at:exit,net:net,fee:1,funding:0,slip:0,uncertain:false)
+        result.entryMS = entry
+        return result
+    }
+
+    func testPublicPhaseCacheKeepsFirstObservationAndSourceExpiry() throws {
+        let name = "test." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName:name))
+        defer { defaults.removePersistentDomain(forName:name) }
+        let pulse = MarketPulse(day:lower,score:45,asof:"2026-10-04",phase:"neutral",count:40,
+                                checks:[true,false,true,false],values:[1,2,3,4],dominance:nil,fear:nil)
+        let report = Report(pulse:pulse,at:lower+hourMS,rows:[],messages:nil,alarmCount:nil)
+        for offset in [4.0,5.0] {
+            PhaseStamp.record(report,now:Date(timeIntervalSince1970:(lower+offset*hourMS)/1000),defaults:defaults)
+        }
+        let stamps = PhaseStamp.cached(defaults)
+        XCTAssertEqual(stamps.count,1)
+        let first = try XCTUnwrap(stamps.first)
+        XCTAssertEqual(first.normalized,"sideways")
+        XCTAssertFalse(first.covers(lower+3*hourMS))
+        XCTAssertTrue(first.covers(lower+4*hourMS+1))
+        XCTAssertFalse(first.covers(lower+31*hourMS))
+        XCTAssertTrue(PhaseStamp.archive.allSatisfy { $0.valid && $0.fetched != nil })
+    }
+
+    func testPhaseUsesOnlyInformationStrictlyBeforeEntry() throws {
+        let first = lower+2*hourMS, second = lower+day+hourMS
+        let stamps = [PhaseStamp(day:lower+day,known:second,phase:"bear"),
+                      PhaseStamp(day:lower,known:first,phase:"bull")]
+        // All exits occur after the second announcement. Its own timestamp is not eligible.
+        let exit = second+hourMS
+        let rows = [phaseTrade("LONG",first,exit,10), phaseTrade("LONG",first+1,exit,20),
+                    phaseTrade("LONG",second,exit,30), phaseTrade("LONG",second+1,exit,40)]
+        let report = PhaseBreakdown(trades:rows,base:1000,stamps:stamps)
+        for (phase,count,net) in [("unknown",1,1.0),("bull",2,5.0),("bear",1,4.0),("all",4,10.0)] {
+            let row = try XCTUnwrap(report.cell(side:"LONG",phase:phase))
+            XCTAssertEqual(row.count,count)
+            XCTAssertEqual(row.net,net,accuracy:1e-10)
+        }
+        XCTAssertNil(report.cell(side:"LONG",phase:"sideways"))
+        XCTAssertNil(report.cell(side:"SHORT",phase:"all"))
+    }
+
+    func testBothPhaseExpiryClocksAreExclusive() throws {
+        // Known at 01:00 expires first on receipt age. At 20:00 the UTC day limit wins.
+        for (delay,expiry) in [(1,31),(20,48)] {
+            let stamp = PhaseStamp(day:lower,known:lower+Double(delay)*hourMS,phase:"sideways")
+            let edge = lower+Double(expiry)*hourMS
+            let rows = [phaseTrade("SHORT",edge-1,edge+hourMS,15),
+                        phaseTrade("SHORT",edge,edge+hourMS,-35)]
+            let report = PhaseBreakdown(trades:rows,base:500,stamps:[stamp])
+            let valid = try XCTUnwrap(report.cell(side:"SHORT",phase:"sideways"))
+            let expired = try XCTUnwrap(report.cell(side:"SHORT",phase:"unknown"))
+            XCTAssertEqual(valid.count,1)
+            XCTAssertEqual(valid.net,3,accuracy:1e-10)
+            XCTAssertEqual(expired.net,-7,accuracy:1e-10)
+            XCTAssertEqual(expired.drawdown,7,accuracy:1e-10)
+        }
+    }
+
+    func testPhaseMissingInputsRemainUnassigned() throws {
+        let entry = lower+2*hourMS, exit = lower+4*hourMS
+        let stamp = PhaseStamp(day:lower,known:lower+hourMS,phase:"bull")
+        let rows = [phaseTrade(nil,entry,exit,5),phaseTrade("SHORT",nil,exit,-6)]
+        let report = PhaseBreakdown(trades:rows,base:1000,stamps:[stamp])
+        XCTAssertEqual(report.cell(side:"unknown",phase:"all")?.count,1)
+        XCTAssertEqual(report.cell(side:"SHORT",phase:"unknown")?.count,1)
+        XCTAssertNil(report.cell(side:"SHORT",phase:"bull"))
+        let invalid = PhaseStamp(day:lower+1,known:lower+hourMS,phase:"bull")
+        let conflict = PhaseStamp(day:lower,known:stamp.known,phase:"bear")
+        for stamps in [[],[invalid],[stamp,conflict],[conflict,stamp]] {
+            let unclassified = PhaseBreakdown(trades:[phaseTrade("LONG",entry,exit,-3)],base:1000,stamps:stamps)
+            XCTAssertEqual(unclassified.cell(side:"LONG",phase:"unknown")?.count,1)
+            XCTAssertNil(unclassified.cell(side:"LONG",phase:"bull"))
+            XCTAssertNil(unclassified.cell(side:"LONG",phase:"bear"))
+        }
+        let reversed = PhaseBreakdown(trades:[phaseTrade("LONG",exit+1,exit,5)],base:1000,stamps:[stamp])
+        XCTAssertEqual(reversed.cell(side:"LONG",phase:"unknown")?.count,1)
+    }
+
+    func testPhaseDrawdownNetsSameTimeClosesBeforeUpdatingPeak() throws {
+        let entry = lower+2*hourMS
+        let rows = [phaseTrade("LONG",entry,entry+1,100),phaseTrade("LONG",entry,entry+2,-400),
+                    phaseTrade("SHORT",entry,entry+2,-800),phaseTrade("LONG",entry,entry+2,180),
+                    phaseTrade("LONG",entry,entry+3,30)]
+        let stamp = PhaseStamp(day:lower,known:lower+hourMS,phase:"bear")
+        for trades in [rows,Array(rows.reversed())] {
+            let report = PhaseBreakdown(trades:trades,base:1000,stamps:[stamp])
+            // LONG balances 1000 → 1100 → 880 → 910. SHORT independently starts at 1000.
+            let long = try XCTUnwrap(report.cell(side:"LONG",phase:"bear"))
+            XCTAssertEqual(long.count,4)
+            XCTAssertEqual(long.net,-9,accuracy:1e-10)
+            XCTAssertEqual(long.drawdown,20,accuracy:1e-10)
+            XCTAssertEqual(try XCTUnwrap(report.cell(side:"SHORT",phase:"all")).drawdown,80,accuracy:1e-10)
+        }
+    }
+
+    func testPhaseDrawdownsAgainstAllOrderedBalancePairs() throws {
+        let base = 1733.0
+        let phases = ["bull","bear","sideways","unknown"]
+        var stamps = [PhaseStamp]()
+        var records = [(side:String,phase:String,trade:Trade)]()
+        for (i,phase) in phases.enumerated() {
+            let start = lower+Double(i*3)*day
+            if phase != "unknown" {
+                stamps.append(PhaseStamp(day:start,known:start+hourMS,phase:phase))
+            }
+            for (j,side) in ["LONG","SHORT"].enumerated() {
+                for k in 0..<12 {
+                    let cash = Double((i*37+j*71+k*53)%173-86)
+                    let close = start+Double(3+k/2)*hourMS
+                    records.append((side,phase,phaseTrade(side,start+2*hourMS,close,cash)))
+                }
+            }
+        }
+        let report = PhaseBreakdown(trades:records.map(\.trade),base:base,stamps:stamps)
+        for side in ["LONG","SHORT"] {
+            for phase in phases + ["all"] {
+                let selected = records.filter { $0.side == side && (phase == "all" || $0.phase == phase) }
+                let times = Set(selected.map { $0.trade.at }).sorted()
+                let balances = [base] + times.map { time in
+                    base + selected.filter { $0.trade.at <= time }.reduce(0.0) { $0+$1.trade.net }
+                }
+                var worst = 0.0
+                for (i,peak) in balances.enumerated() {
+                    for trough in balances.dropFirst(i) {
+                        worst = max(worst,100*(peak-trough)/peak)
+                    }
+                }
+                let cell = try XCTUnwrap(report.cell(side:side,phase:phase))
+                XCTAssertEqual(cell.count,selected.count)
+                XCTAssertEqual(cell.net,100*(try XCTUnwrap(balances.last)-base)/base,accuracy:1e-10)
+                XCTAssertEqual(cell.drawdown,worst,accuracy:1e-10,"\(side) \(phase)")
+            }
+        }
     }
 }

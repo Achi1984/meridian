@@ -56,6 +56,8 @@ function wld(legs, instrument) {
     accounts:{baseline:{trades:ledger.length,net:ledger.length,ledger}}
   })[0].trades
 }
+assert.deepEqual(wld([{entry_ms:at},{entry_ms:at-1},{entry_ms:at+3},{entry_ms:String(at)}],
+  'WLD-USDT-SWAP').map(t=>t.entryMS),[at,undefined,undefined,undefined])
 const trades=wld([
   {side:1,entry_catchup:false,exit_catchup:false},
   {side:-1,entry_catchup:false,exit_catchup:true},
@@ -105,6 +107,8 @@ fixture.shortExitComparison={
       {bar:exitBar,observedAt:exitBar,reason:'stop',qty:1,fill:100,fees:0.25,funding:0,net:-0.25,fundingComplete:true}]}]
 }
 function decodeExit(d) {return JSON.parse(context.decodeReport('compound',JSON.stringify(d)))}
+assert.equal(decodeExit(fixture).rows[0].trades[0].entryMS,entryBar)
+assert.equal(bots[0].trades[0].entryMS,undefined)
 assert.deepEqual(decodeExit(fixture).shortExits,{start:entryBar,through:exitBar,total:1,pairs:[
   {id:entryBar,control:1,trial:1.5,controlFee:1,trialFee:0.5,partial:true,priceDelta:0,fundingDelta:0}
 ]})
