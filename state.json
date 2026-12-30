@@ -1,19 +1,25 @@
 {
-  "cash": 1039.12226516182,
+  "cash": 1038.42226516182,
   "closed": 7,
-  "equity": 1039.12226516182,
+  "equity": 1048.381013997848,
   "initial": 1000,
   "live": false,
-  "mark": 0.11814,
+  "mark": 0.11939,
   "market": "ALGO-USDT-SWAP",
   "minutes": 240,
   "mode": "paper",
   "net": 39.12226516182021,
-  "next": 1798619400000,
-  "observed_until": 1798619400000,
-  "position": null,
+  "next": 1798620300000,
+  "observed_until": 1798620300000,
+  "position": {
+    "at": 1798619400000,
+    "entry": 0.11813,
+    "entry_fee": 0.7,
+    "funding": 0.0,
+    "qty": 8465.250148141879
+  },
   "start": 1797845400000,
   "status": "observing",
-  "tail": "ba9441bd597cb4896297dd7c14ac2de92c17d2f75d7b0bcd29c1a600a6a134f0",
+  "tail": "0e5442bdc5deab8e0e5a7c6313c5cf2be6b3efc319fd7b610a553a9f6fe35a2a",
   "version": "V12.67"
 }
