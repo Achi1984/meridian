@@ -456,42 +456,119 @@ private struct BudgetLinks: View {
     }
 }
 
+private struct CoinMap: View {
+    @EnvironmentObject var s: Session
+    @Binding var coin: String
+    let hours: Int
+    let now: Date
+
+    private func tint(_ value: Double) -> Color {
+        abs(value) < 0.005 ? .secondary : (value > 0 ? mint : coral)
+    }
+    private func strip(_ series: CoinHeat) -> some View {
+        HStack(spacing:3) {
+            ForEach(series.tiles.indices,id: \.self) { i in
+                let value = series.tiles[i]
+                let color = tint(value)
+                Image(systemName: abs(value) < 0.005 ? "minus" : (value > 0 ? "arrow.up.right" : "arrow.down.right"))
+                    .font(.caption2.bold()).foregroundStyle(Color.primary)
+                    .frame(maxWidth:.infinity,minHeight:25)
+                    .background(color.opacity(0.13 + min(abs(value)/5,1)*0.45),in:RoundedRectangle(cornerRadius:5))
+            }
+        }
+    }
+    private func row(_ symbol: String) -> some View {
+        let series = CoinHeat(s.market[symbol] ?? [],hours:hours,now:now)
+        let active = coin == symbol
+        return Button {
+            coin = symbol
+        } label: {
+            VStack(spacing:6) {
+                HStack {
+                    Text(symbol).bold()
+                    if active { Image(systemName:"checkmark.circle.fill").foregroundStyle(mint) }
+                    Spacer()
+                    if let series {
+                        Text(number(series.total,"%",signed:true)).foregroundStyle(tint(series.total)).bold().monospacedDigit()
+                    } else { Text("Kursdaten fehlen").font(.caption).foregroundStyle(.secondary) }
+                }
+                if let series { strip(series) }
+            }
+            .padding(9).frame(minHeight:44)
+            .background(active ? mint.opacity(0.08) : Color.secondary.opacity(0.06),in:RoundedRectangle(cornerRadius:12))
+            .overlay(RoundedRectangle(cornerRadius:12).stroke(active ? mint : Color.clear))
+        }.buttonStyle(.plain)
+        .disabled(series == nil)
+        .accessibilityLabel(symbol + " · " + (series.map { number($0.total,"%",signed:true) } ?? "Kursdaten fehlen"))
+        .accessibilityValue(series?.tiles.map { number($0,"%",signed:true) }.joined(separator:", ") ?? "")
+        .accessibilityHint("Öffnet den Kerzenchart")
+        .accessibilityAddTraits(active ? .isSelected : [])
+    }
+    var body: some View {
+        VStack(alignment:.leading,spacing:7) {
+            Label("Coin-Heatmap",systemImage:"square.grid.3x3.fill").font(.headline)
+            Text(hours == 24 ? "6 × 4 Stunden · älteste links" : "7 × 24 Stunden · älteste links")
+                .font(.caption).foregroundStyle(.secondary)
+            ForEach(SpotLink.coins,id: \.self) { symbol in row(symbol) }
+            Text("Spot in USDT · volle Farbe ab ±5 % je Feld. Tippe auf einen Coin für den Chart.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+}
+
 struct Market: View {
     @EnvironmentObject var s: Session
+    @AppStorage("showEUR.build12") private var heatEuro = false
     @State private var coin = "BTC"
     var portfolio = false
     @State private var selection: Date?
     @State private var hours = 24
     var body: some View {
         VStack(spacing:12) {
-            Picker("Spotmarkt",selection:$coin) { Text("BTC / USDT").tag("BTC"); Text("ETH / USDT").tag("ETH"); Text("SOL / USDT").tag("SOL") }.pickerStyle(.segmented)
-            let rows = bars()
-            if let last = rows.last {
-                let low = rows.map(\.low).min() ?? 0
-                let high = rows.map(\.high).max() ?? 1
-                HStack { Text(number(last.close,"USDT")).bold(); Spacer(); Text("Binance Spot").font(.caption).foregroundStyle(.secondary) }
-                Chart(rows) { c in
-                    let color = c.close >= c.open ? mint : coral
-                    RuleMark(x:.value("Zeit",c.id),yStart:.value("Tief",c.low),yEnd:.value("Hoch",c.high)).foregroundStyle(color)
-                    RectangleMark(x:.value("Zeit",c.id),yStart:.value("Von",min(c.open,c.close)),yEnd:.value("Bis",max(c.open,c.close)),width:.fixed(6)).foregroundStyle(color)
-                }
-                .chartYScale(domain:low...max(low+0.01,high))
-                .frame(height:168)
-                .animation(.easeInOut(duration:0.23),value:hours)
-                .accessibilityLabel("Spotkurs in USDT")
-                Text("Bis "+dateText(last.id.addingTimeInterval(hours == 24 ? 3600 : 21600))+" Wien").font(.caption).foregroundStyle(.secondary)
-                Picker("Zeitraum",selection:$hours) { Text("24 Stunden").tag(24); Text("7 Tage").tag(168) }.pickerStyle(.segmented)
-                HStack {
-                    ForEach(["Short","BTC","ETH","SOL"],id:\.self) { key in
-                        let result = change(key)
-                        VStack(spacing:5) {
-                            Text(key == "Short" ? "BTC Short" : key).font(.caption).foregroundStyle(.secondary)
-                            Text(s.hidden ? "••••" : number(result,"%",signed:true)).foregroundStyle(tone(result)).font(.subheadline.bold())
-                        }.frame(maxWidth:.infinity)
+            TimelineView(.periodic(from:.now,by:60)) { clock in
+                let now = clock.date
+                VStack(spacing:12) {
+                    Picker("Zeitraum",selection:$hours) { Text("24 Stunden").tag(24); Text("7 Tage").tag(168) }.pickerStyle(.segmented)
+                    if s.valid && !s.hidden && !s.depotOnly {
+                        CoinMap(coin:$coin,hours:hours,now:now)
+                    } else {
+                        Picker("Spotmarkt",selection:$coin) { Text("BTC / USDT").tag("BTC"); Text("ETH / USDT").tag("ETH"); Text("SOL / USDT").tag("SOL") }.pickerStyle(.segmented)
                     }
-                }.panel()
-                Text("Short realisiert, Spot als Kursänderung. Short nur bei gleichem Berichtsende.").font(.caption).foregroundStyle(.secondary)
-            } else { Text("Keine zeitgleichen Kursdaten.").foregroundStyle(.secondary) }
+                    let rows = bars(now)
+                    if let last = rows.last {
+                        let low = rows.map(\.low).min() ?? 0
+                        let high = rows.map(\.high).max() ?? 1
+                        HStack { Text(coin + " · " + number(last.close,"USDT")).bold(); Spacer(); Text("Binance Spot").font(.caption).foregroundStyle(.secondary) }
+                        Chart(rows) { c in
+                            let color = c.close >= c.open ? mint : coral
+                            RuleMark(x:.value("Zeit",c.id),yStart:.value("Tief",c.low),yEnd:.value("Hoch",c.high)).foregroundStyle(color)
+                            RectangleMark(x:.value("Zeit",c.id),yStart:.value("Von",min(c.open,c.close)),yEnd:.value("Bis",max(c.open,c.close)),width:.fixed(6)).foregroundStyle(color)
+                        }
+                        .chartYScale(domain:low...max(low+0.01,high))
+                        .frame(height:168)
+                        .animation(.easeInOut(duration:0.23),value:hours)
+                        .accessibilityLabel("Spotkurs in USDT")
+                        Text("Bis "+dateText(last.id.addingTimeInterval(hours == 24 ? 3600 : 21600))+" Wien").font(.caption).foregroundStyle(.secondary)
+                        HStack {
+                            ForEach(["Short",coin],id:\.self) { key in
+                                let result = change(key)
+                                VStack(spacing:5) {
+                                    Text(key == "Short" ? "BTC Short" : key).font(.caption).foregroundStyle(.secondary)
+                                    Text(s.hidden ? "••••" : number(result,"%",signed:true)).foregroundStyle(tone(result)).font(.subheadline.bold())
+                                }.frame(maxWidth:.infinity)
+                            }
+                        }.panel()
+                        Text("BTC Short zeigt realisierte Ergebnisse bei gleichem Berichtsende. " + coin + " zeigt die Kursänderung.").font(.caption).foregroundStyle(.secondary)
+                    } else { Text("Keine zeitgleichen Kursdaten.").foregroundStyle(.secondary) }
+                    if s.valid && !s.hidden && !s.depotOnly && !s.depotFailed,
+                       let depot = s.depot, let total = depot.accounts.first(where: { $0.name == "Ledger" })?.value(now),
+                       !depot.holdings.isEmpty {
+                        DisclosureGroup("Meine Coins · Ledger") {
+                            WalletBreakdown(items:depot.holdings,total:total,rate:depot.rate(now,euro:heatEuro),euro:heatEuro,hidden:false)
+                        }
+                    }
+                }
+            }
             if s.valid && !s.hidden && !s.depotOnly {
                 TimelineView(.periodic(from:.now,by:60)) { tick in
                     SpotLinkPanel(now:tick.date)
@@ -499,8 +576,8 @@ struct Market: View {
             }
         }
     }
-    private func bars() -> [Candle] {
-        let data = Array((s.market[coin] ?? []).suffix(hours))
+    private func bars(_ now: Date) -> [Candle] {
+        guard let data = CoinHeat(s.market[coin] ?? [],hours:hours,now:now)?.bars else { return [] }
         guard hours == 168, data.count == 168 else { return data }
         return stride(from:0,to:168,by:6).map { i in
             let part = data[i..<(i+6)]

@@ -2410,3 +2410,31 @@ struct ExitMonitor {
         return Result(count:rows.count,changed:changed,missed:missed,normal:normal,doubled:doubled)
     }
 }
+
+// Spot returns use the same complete hourly candles as the selected chart.
+struct CoinHeat {
+    let total: Double
+    let tiles: [Double]
+    let bars: [Candle]
+
+    init?(_ source: [Candle], hours: Int, now: Date) {
+        let end = SpotLink.end(now)
+        guard [24,168].contains(hours), source.count >= hours,
+              Gate.monitoring(end,now:now) else { return nil }
+        let rows = Array(source.suffix(hours))
+        for (i,c) in rows.enumerated() {
+            guard c.id == end.addingTimeInterval(Double(i-hours)*3600),
+                  [c.open,c.high,c.low,c.close].allSatisfy({ $0.isFinite && $0 > 0 }),
+                  c.high >= max(c.open,c.close), c.low <= min(c.open,c.close) else { return nil }
+        }
+        let width = hours == 24 ? 4 : 24
+        let changes = stride(from:0,to:hours,by:width).map { i in
+            (rows[i+width-1].close / rows[i].open - 1) * 100
+        }
+        let result = (rows[hours-1].close / rows[0].open - 1) * 100
+        guard result.isFinite, changes.allSatisfy({ $0.isFinite }) else { return nil }
+        total = result
+        tiles = changes
+        bars = rows
+    }
+}
