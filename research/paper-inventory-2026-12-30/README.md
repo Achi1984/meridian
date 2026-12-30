@@ -11,7 +11,7 @@
 
 ## Entscheidungen
 
-Von 316 Zeilen entfallen 57 auf Archive (50 in deaktivierten Workflows und sieben in aktiven), sieben auf Schutzbereiche. Bei den übrigen 252 Zeilen führen die beiden doppelt erfassten BTC-Kontrollen zu **250 eindeutigen Strategie- und Vergleichs-IDs**. Darunter sind 18 historische Gegenproben und 14 Einträge ohne verwertbare Zahlen. Zwölf STOPPEN-Zeilen repräsentieren **zehn unterschiedliche Regeln**. 240 IDs bleiben unentschieden. Keine Variante weist alle Behaltebedingungen nach.
+Von 316 Zeilen entfallen 63 auf Archive (50 in deaktivierten Workflows und 13 in aktiven), sieben auf Schutzbereiche. Bei den übrigen 246 Zeilen führen die beiden doppelt erfassten BTC-Kontrollen zu **244 eindeutigen Strategie- und Vergleichs-IDs**. Darunter sind 18 historische Gegenproben und 14 Einträge ohne verwertbare Zahlen. Zwölf STOPPEN-Zeilen repräsentieren **zehn unterschiedliche Regeln**. 234 IDs bleiben unentschieden. Keine Variante weist alle Behaltebedingungen nach.
 
 | Gruppe | Grundlage | Konsequenz für die Vorlage |
 |---|---|---|
@@ -25,9 +25,9 @@ Die BTC-Zuordnung folgt dem 1.000-USDT-Einzelkonto mit 5 USDT Stoppbudget, 500 U
 
 ### Vorlage nach 30 Tagen ohne neuen Trade
 
-Acht Zeilen aus zwei Workflows sind zur Entscheidung fällig. Sie bleiben UNENTSCHIEDEN. Die Vorlage löst keine Order oder Deaktivierung aus.
+Zwei Zeilen aus einem Workflow sind zur Entscheidung fällig. Sie bleiben UNENTSCHIEDEN. Die Vorlage löst keine Order oder Deaktivierung aus.
 
-- BTC Compound umfasst sechs Zeilen. Long hat je Größenmodus einen Abschluss am 30.11. um 09:00 UTC. Offene Einstiege fehlen. Ungeklärtes Funding betrifft das Netto, die Handelszeit ist belegt. Beide Long-Stopp-Kontrollen sind in zwei Größenmodi seit 30.11. um 20:00 UTC leer. Der Datenstand reicht am 30.12. bis zur 21-Uhr-Kerze. Der jüngste Workflow-Lauf ist fehlgeschlagen.
+- Sechs weitere Zeilen zu BTC Compound sind bereits archiviert. Das Entscheidungsprotokoll und die gesperrten Einstiege in `btc_compound_paper.py` bestätigen den Status. Es gibt keine offene Long-Position. Long hat je Größenmodus einen Abschluss am 30.11. um 09:00 UTC. Offene Einstiege fehlen. Ungeklärtes Funding betrifft das Netto, die Handelszeit ist belegt. Beide Long-Stopp-Kontrollen sind in zwei Größenmodi seit 30.11. um 20:00 UTC leer. Der Datenstand reicht am 30.12. bis zur 21-Uhr-Kerze. Der jüngste Workflow-Lauf ist fehlgeschlagen.
 - Funding Carry hat zwei Arme. „always“ hält 0,0066 BTC aus der ersten Entscheidung am 29.11. um 17:00 UTC. Der Einstieg folgt aus einem Kauf, keinem Austritt und 90 gehaltenen Perioden bei 91 Beobachtungen. „filtered“ hat keinen Einstieg. Die letzte Modellentscheidung war am 29.12. um 17:00 UTC.
 - **Zusätzlicher Belegfall**. Wallet confirmation hat seit 30.11. keine angenommene Entscheidung im Bericht. 2.204 Lücken und der Verwaltungsmodus lassen keinen sicheren Schluss auf Inaktivität zu. Wallet copy hat trotz null Abschlüssen am 03.12. um 15:29 UTC eine Position verändert. Der früheste Prüftermin ist der 02.01.2027.
 

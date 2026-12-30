@@ -489,12 +489,16 @@ def bitcoin(inv):
                     bt=f"historical.accounts.{name} n={h['closed']} Netto inkl. offen {h['equity']-1000:.2f}"
                 else:
                     bt=""
-                inv.row(job,prefix+name+"/"+mode,job+".json",start,through,
+                frozen = (job == "btc-compound-paper" and (name == "Long" or prefix == "longStop/")
+                          and book.get("position") is None
+                          and (book.get("decision") or {}).get("reason") == "Archiviert – keine neuen Einstiege")
+                inv.row(job,prefix+name+"/"+mode,job+".json",start,through,archive=frozen,
                         activity=book["position"]["entryBar"] if book["position"] else None,
                         closed=a["closed"],trades=trades,realized=a["balance"]-1000,
                         total=a["equity"]-1000,dd=a["drawdown"]*100, complete=not unverified,
                         cost=VOL_COST,backtest=bt,cutoff=data.get("forwardEnd",data.get("end")),
-                        note=f"{unverified} Abschlüsse mit ungeklärtem Funding. " +
+                        note=("Bereits archiviert, neue Einstiege gesperrt. " if frozen else "") +
+                             f"{unverified} Abschlüsse mit ungeklärtem Funding. " +
                              ("Kerzen nachgeholt." if data.get("catchups") else "Kerzenmodell."))
     h=inv.get("btc-regime-hybrid")
     ledgers("btc-regime-hybrid",h,h["forward"]["ledgers"],h["forwardStart"],h["forward"]["through"],hist=h["historical"])

@@ -100,14 +100,15 @@ class SnapshotTest(unittest.TestCase):
         active=[r for r in self.rows if r["state"]=="active"
                 and r["action"]!="Nur archivieren" and r["verdict"]!="GESCHÜTZT"]
         rows={r["strategy_id"]:r for r in active}
-        self.assertEqual((len(active),len(rows)),(252,250))
-        self.assertEqual(Counter(r["verdict"] for r in rows.values()),{"STOPPEN":10,UNDECIDED:240})
+        self.assertEqual((len(active),len(rows)),(246,244))
+        self.assertEqual(Counter(r["verdict"] for r in rows.values()),{"STOPPEN":10,UNDECIDED:234})
         due={k for k,r in rows.items() if r["action"]=="30 Tage – Owner"}
-        self.assertEqual(due,{"btc-funding-carry/always","btc-funding-carry/filtered"} |
-            {f"btc-compound-paper/{arm}/{mode}" for arm in ("Long","longStop/control","longStop/protected")
-             for mode in ("fixed","compound")})
+        self.assertEqual(due,{"btc-funding-carry/always","btc-funding-carry/filtered"})
         self.assertTrue(all(rows[k]["verdict"]==UNDECIDED for k in due))
-        self.assertEqual(rows["btc-compound-paper/Long/fixed"]["usable"],"False")
+        archived=[r for r in self.rows if r["strategy_id"].startswith(("btc-compound-paper/Long/",
+                                                                       "btc-compound-paper/longStop/"))]
+        self.assertEqual(len(archived),6)
+        self.assertTrue(all(r["action"]=="Nur archivieren" for r in archived))
         self.assertEqual(rows["btc-funding-carry/always"]["review_anchor_utc"],"2026-11-29T17:00:00Z")
         self.assertEqual([k for k,r in rows.items() if r["action"]=="30 Tage – Beleg prüfen"],
                          ["wallet-paper/confirmation"])
