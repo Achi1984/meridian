@@ -2500,19 +2500,110 @@ struct StrategyOverview: View {
     }
 }
 
+enum PhaseChoice: String, CaseIterable {
+    case all, bull, bear, sideways, unknown
+    var title: String {
+        switch self {
+        case .all: return "Alle Phasen"
+        case .bull: return "Bullenmarkt"
+        case .bear: return "Bärenmarkt"
+        case .sideways: return "Seitwärts"
+        case .unknown: return "Phase unbekannt"
+        }
+    }
+}
+
+struct PhaseCard: View {
+    let item: StrategyBoard.Entry
+    let choice: PhaseChoice
+    @Environment(\.dynamicTypeSize) private var size
+
+    private func column(_ side: String, _ title: String, _ symbol: String) -> some View {
+        let value = item.breakdown.cell(side:side,phase:choice.rawValue)
+        return VStack(alignment:.leading,spacing:6) {
+            Label(title,systemImage:symbol).font(.subheadline.bold())
+            if let value {
+                Text(strategyPercent(value.net)).font(.title3.bold()).foregroundStyle(tone(value.net))
+                Text("Netto").font(.caption).foregroundStyle(.secondary)
+                Divider()
+                Text(strategyPercent(value.drawdown,signed:false)).font(.headline)
+                Text("Max. Drawdown").font(.caption).foregroundStyle(.secondary)
+                Text(value.count == 1 ? "1 Abschluss" : "\(value.count) Abschlüsse").font(.caption)
+            } else {
+                Text("Keine Abschlüsse").font(.footnote).foregroundStyle(.secondary)
+            }
+        }.frame(maxWidth:.infinity,alignment:.leading).padding(10)
+            .background(Color.secondary.opacity(0.08),in:RoundedRectangle(cornerRadius:12))
+            .accessibilityElement(children:.combine)
+    }
+
+    var body: some View {
+        let data = item.breakdown
+        let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment:.leading)) :
+            AnyLayout(HStackLayout(alignment:.top))
+        VStack(alignment:.leading,spacing:10) {
+            Text(item.name).font(.headline)
+            Text(item.source + " · " + choice.title).font(.caption).foregroundStyle(.secondary)
+            layout {
+                column("LONG","Long","arrow.up.right")
+                column("SHORT","Short","arrow.down.right")
+            }
+            if data.cell(side:"unknown",phase:choice.rawValue) != nil {
+                column("unknown","Richtung unbekannt","questionmark.circle")
+            }
+            Text("Im Zeitraum ist bei \(data.assigned) von \(data.total) Abschlüssen die Einstiegsphase bekannt.")
+                .font(.footnote).foregroundStyle(.secondary)
+            if item.uncertain || item.uncertainBase || item.fees == nil {
+                Label("Vorläufig · Kosten nicht vollständig belegt",systemImage:"exclamationmark.triangle")
+                    .font(.caption).foregroundStyle(.orange)
+            }
+        }.monospacedDigit().frame(maxWidth:.infinity,alignment:.leading).panel()
+    }
+}
+
+private struct PhasePanel: View {
+    let entries: [StrategyBoard.Entry]
+    @State private var choice = PhaseChoice.all
+    var body: some View {
+        VStack(alignment:.leading,spacing:8) {
+            Text("Marktphase beim Einstieg").font(.headline)
+            Picker("Marktphase",selection:$choice) {
+                ForEach(PhaseChoice.allCases,id:\.self) { Text($0.title).tag($0) }
+            }.pickerStyle(.menu).accessibilityIdentifier("strategy.phase")
+            Text("Meridian-Barometer · geschlossene Trades je Konto").font(.caption).foregroundStyle(.secondary)
+            DisclosureGroup("Berechnung und Datenlücken") {
+                VStack(alignment:.leading,spacing:8) {
+                    Text("Der Ausstieg bestimmt den Zeitraum. Für den Einstieg gilt nur der zuvor bekannte Barometerstand. Nach 30 Stunden oder 48 Stunden ab UTC-Tagesbeginn verfällt er.")
+                    Text("Die App nutzt archivierte Berichte vom 21. bis 30. Dezember 2026 und lokal beobachtete Tagesberichte. Fehlende Zuordnungen bleiben in Alle Phasen enthalten.")
+                    Text("Netto ist der Beitrag zum Kontokapital am Anfang des Zeitraums. Jede Gruppe startet mit diesem Kapital. Der Drawdown misst den größten Rückgang vom bisherigen Hoch nach zeitgleichen Abschlüssen. Offene Verluste fehlen. Drawdowns lassen sich nicht addieren.")
+                }.padding(.top,6)
+            }.font(.footnote)
+        }.panel()
+        ForEach(entries.sorted { $0.id < $1.id }) { item in
+            PhaseCard(item:item,choice:choice)
+        }
+    }
+}
+
 private struct StrategyRanks: View {
     let rows: [PaperSnapshot]
     let missing: [String]
     let now: Date
+    @State private var byPhase = false
     @State private var days = 14
     @State private var metric = StrategyBoard.Metric.net
     @State private var filter: StrategyDiagnosis?
     var body: some View {
-        let board = StrategyBoard(rows:rows,missing:missing,now:now,days:days,metric:metric)
+        let stamps = byPhase ? PhaseStamp.archive + PhaseStamp.cached() : []
+        let board = StrategyBoard(rows:rows,missing:missing,now:now,days:days,metric:byPhase ? .net : metric,stamps:stamps)
         VStack(alignment:.leading,spacing:12) {
             Label("Paperstrategien",systemImage:"chart.bar.xaxis")
                 .font(.caption.bold()).foregroundStyle(mint)
             Text("\(board.entries.count) von \(rows.count) im Vergleich").font(.title2.bold())
+            Picker("Auswertung",selection:$byPhase) {
+                Text("Rangliste").tag(false)
+                Text("Long / Short").tag(true)
+            }.pickerStyle(.segmented).accessibilityIdentifier("strategy.mode")
             Picker("Abgeschlossene Tage",selection:$days) {
                 ForEach([7,14,28,84],id:\.self) { Text("\($0) T").tag($0) }
             }.pickerStyle(.segmented)
@@ -2523,46 +2614,54 @@ private struct StrategyRanks: View {
             Text(board.start.formatted(.iso8601.year().month().day()) + " – " +
                  board.end.addingTimeInterval(-1).formatted(.iso8601.year().month().day()) + " UTC")
                 .font(.caption).foregroundStyle(.secondary)
-            Picker("Sortieren nach",selection:$metric) {
-                ForEach(StrategyBoard.Metric.allCases,id:\.self) { Text($0.rawValue).tag($0) }
-            }.pickerStyle(.menu).labelsHidden()
-             .onChange(of:metric) { _, value in
-                 filter = nil
-                 if value == .weekly { days = 84 }
-             }
-            if metric == .weekly {
-                Text("84 Tage · mindestens sechs aktive Wochen. Kürzere Zeiträume wechseln zur Nettorendite.")
-                    .font(.caption).foregroundStyle(.secondary)
+            if !byPhase {
+                Picker("Sortieren nach",selection:$metric) {
+                    ForEach(StrategyBoard.Metric.allCases,id:\.self) { Text($0.rawValue).tag($0) }
+                }.pickerStyle(.menu).labelsHidden()
+                 .onChange(of:metric) { _, value in
+                     filter = nil
+                     if value == .weekly { days = 84 }
+                 }
+                if metric == .weekly {
+                    Text("84 Tage · mindestens sechs aktive Wochen. Kürzere Zeiträume wechseln zur Nettorendite.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                Text(metric.ascending ? "Kleinster Wert zuerst" : "Größter Wert zuerst").font(.caption)
             }
-            Text(metric.ascending ? "Kleinster Wert zuerst" : "Größter Wert zuerst").font(.caption)
             if !missing.isEmpty { Text("Abruf fehlgeschlagen · " + missing.joined(separator:", ")).foregroundStyle(.orange) }
         }.frame(maxWidth:.infinity,alignment:.leading).accentPanel()
         if board.entries.isEmpty {
             Label("Keine vergleichbaren Journale. Prüfe den Zeitraum oder die gewählte Kennzahl.",systemImage:"calendar.badge.exclamationmark").panel()
         }
-        if !board.entries.isEmpty {
-            StrategyOverview(board:board,filter:$filter)
-            if let filter, !board.entries.contains(where:{ $0.diagnosis == filter }) {
-                Text("Keine Treffer mehr. Mit „Alle“ den Filter aufheben.").panel()
+        if byPhase {
+            PhasePanel(entries:board.entries)
+        } else {
+            if !board.entries.isEmpty {
+                StrategyOverview(board:board,filter:$filter)
+                if let filter, !board.entries.contains(where:{ $0.diagnosis == filter }) {
+                    Text("Keine Treffer mehr. Mit „Alle“ den Filter aufheben.").panel()
+                }
             }
-        }
-        ForEach(Array(board.entries.enumerated()),id:\.element.id) { index,item in
-            if filter == nil || filter == item.diagnosis {
-                RankCard(item:item,place:index+1,metric:metric)
+            ForEach(Array(board.entries.enumerated()),id:\.element.id) { index,item in
+                if filter == nil || filter == item.diagnosis {
+                    RankCard(item:item,place:index+1,metric:metric)
+                }
             }
         }
         if !board.excluded.isEmpty {
-            DisclosureGroup("Ohne Rang · \(board.excluded.count)") {
+            DisclosureGroup("Ausgeschlossen · \(board.excluded.count)") {
                 ForEach(board.excluded.indices,id:\.self) { i in
                     Text(board.excluded[i]).font(.footnote).frame(maxWidth:.infinity,alignment:.leading).padding(.vertical,4)
                 }
             }.panel()
         }
-        DisclosureGroup("So wird verglichen") {
-            Text("Der Strategiecheck gilt für die aktuell sortierbaren Konten. Ungeklärte Kosten haben Vorrang. Danach prüfen wir Netto, doppelte Gebühren, den besten Trade und getrennt bis zu fünf Gewinntrades und Gewinnwochen. Für ein positives Gesamturteil braucht es mindestens sechs aktive Wochen. Der Vergleich prüft weder gleiche Risiken noch künftige Gewinne.").padding(.top,6)
-            Text("Realisierte Abschlüsse nach Ausstiegskerze in vollen UTC-Tagen. Eine Buchung kann erst später eingetroffen sein. Netto und Gebühren beziehen sich auf das Kapital zu Beginn des Fensters. Der maximale Rückgang misst den Verlust vom bisherigen Hoch nach zeitgleichen Abschlüssen. Offene Positionen fehlen. Die Linie zeigt die Nettorendite je Abschlusszeitpunkt, ohne gleichmäßigen Zeitabstand.").padding(.vertical,6)
-            Text("Bei doppelten Gebühren werden nur die Gebühren der verbleibenden Abschlüsse ein zweites Mal abgezogen. Funding und Slippage bleiben gleich. Ab sechs Abschlüssen oder sechs aktiven 7-Tage-Blöcken entfallen jeweils bis zu fünf positive Ergebnisse, absteigend nach ursprünglichem Netto. Die Blöcke beginnen am ersten Fenstertag. Positionsgrößen und Startkapital bleiben gleich. Konten können sich überschneiden und unterschiedlich viel Risiko tragen. Gleiche Werte werden nach Kennung sortiert.").padding(.bottom,6)
-        }.font(.footnote).panel()
+        if !byPhase {
+            DisclosureGroup("So wird verglichen") {
+                Text("Der Strategiecheck gilt für die aktuell sortierbaren Konten. Ungeklärte Kosten haben Vorrang. Danach prüfen wir Netto, doppelte Gebühren, den besten Trade und getrennt bis zu fünf Gewinntrades und Gewinnwochen. Für ein positives Gesamturteil braucht es mindestens sechs aktive Wochen. Der Vergleich prüft weder gleiche Risiken noch künftige Gewinne.").padding(.top,6)
+                Text("Realisierte Abschlüsse nach Ausstiegskerze in vollen UTC-Tagen. Eine Buchung kann erst später eingetroffen sein. Netto und Gebühren beziehen sich auf das Kapital zu Beginn des Fensters. Der maximale Rückgang misst den Verlust vom bisherigen Hoch nach zeitgleichen Abschlüssen. Offene Positionen fehlen. Die Linie zeigt die Nettorendite je Abschlusszeitpunkt, ohne gleichmäßigen Zeitabstand.").padding(.vertical,6)
+                Text("Bei doppelten Gebühren werden nur die Gebühren der verbleibenden Abschlüsse ein zweites Mal abgezogen. Funding und Slippage bleiben gleich. Ab sechs Abschlüssen oder sechs aktiven 7-Tage-Blöcken entfallen jeweils bis zu fünf positive Ergebnisse, absteigend nach ursprünglichem Netto. Die Blöcke beginnen am ersten Fenstertag. Positionsgrößen und Startkapital bleiben gleich. Konten können sich überschneiden und unterschiedlich viel Risiko tragen. Gleiche Werte werden nach Kennung sortiert.").padding(.bottom,6)
+            }.font(.footnote).panel()
+        }
     }
 }
 

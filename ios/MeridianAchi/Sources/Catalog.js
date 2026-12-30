@@ -14,6 +14,10 @@ function epoch(x){
 }
 const n=v=>Number.isFinite(v)?v:null
 const delta=(a,b)=>n(a)!==null&&n(b)!==null?a-b:null
+// Do not substitute report times or exit times for missing entry bars.
+function entryStamp(value,start,exit){
+ return Number.isSafeInteger(value)&&value>=start&&value<=exit?{entryMS:value}:{}
+}
 function parse(key,d){
  const rows=[]
  let at
@@ -89,7 +93,7 @@ function parse(key,d){
     // Either leg can prove catch-up. Only two explicit negatives rule it out.
     const catchup=t.entry_catchup===true||t.exit_catchup===true?true:
       t.entry_catchup===false&&t.exit_catchup===false?false:null
-    return {at:exit,net:t.net,fee:n(t.fees),funding:delta(0,t.funding_paid),slip:n(t.slippage),side,catchup}
+    return {...entryStamp(t.entry_ms,started,exit),at:exit,net:t.net,fee:n(t.fees),funding:delta(0,t.funding_paid),slip:n(t.slippage),side,catchup}
    })
    if(Math.abs(trades.reduce((sum,t)=>sum+t.net,0)-r.net)>0.01)throw Error('WLD Saldo')
    Object.assign(rows[rows.length-1],{initial,started,trades,through:at})
@@ -213,7 +217,7 @@ function decodeReport(key, raw) {
    if(!Array.isArray(b.trades)||b.trades.length!==c.closed||![c.equity,c.balance,c.peak].every(Number.isFinite))throw Error('Konto')
    const trades=b.trades.map(t=>{
     if(epoch(t.exitBar)>through||t.exitBar<d.start||!Number.isFinite(t.net.compound))throw Error('Trade')
-    return {at:t.exitBar,net:t.net.compound,fee:n(t.fees?.compound),funding:n(t.funding?.compound),
+    return {...entryStamp(t.entryBar,d.start,t.exitBar),at:t.exitBar,net:t.net.compound,fee:n(t.fees?.compound),funding:n(t.funding?.compound),
       side:side.toUpperCase(),catchup:null,uncertain:!Array.isArray(t.unverifiedFundingHours)||t.unverifiedFundingHours.length>0}
    })
    if(Math.abs(trades.reduce((a,t)=>a+t.net,1000)-c.balance)>.02)throw Error('Saldo')
