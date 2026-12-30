@@ -18,13 +18,13 @@ Maßgeblich sind immer die [offenen PRs](https://github.com/Achi1984/meridian/pu
 
 ## Offen, noch ohne Umsetzung
 
-- **Vorschlag, nicht entschieden:** Reversal-Konten und V12.176 pausieren, Daten behalten. Jahrestests negativ (V12.151, V12.156, V12.177).
+- **#3231** · Inventur und Zuordnung der Jahrestests zu den Konten. Eindeutige Stopps erst nach vollständiger Archivprüfung. Grenzfälle an Christoph.
 
 ## Entschieden
 
 - **Depot #3170** · Freigabe für internen iOS-Test und lesenden Pionex-Abgleich auf dem bestehenden Dienst. Nur aktive, eindeutig gebundene Vollausstiege anzeigen. Keine Order oder Alarmänderung. Dienst f00530b aktiv. Bei Futures Lite ohne Positionsbindung nur Verfügbarkeit der Trigger prüfen, keine automatische Zuordnung. Rückfall über `PIONEX_READ_STOPS=0`.
 
-- **Ab 01.01.2027, 00:00 UTC:** Die pauschale 2027-Forschungssperre wird durch den [rollierenden Holdout-Vertrag](research/rolling-2027/README.md) ersetzt ([Owner #3080](https://github.com/Achi1984/meridian/issues/3080)). Vorab eingefrorene zukünftige Kalenderfenster; Entwicklungszugriff erst nach dokumentierter, geprüfter Freigabe vollständig abgeschlossener Scopes. Alte eingefrorene Protokolle und M19.183 sowie sämtliche Paperbots, Konten und Freigabegrenzen unverändert. Keine Aktivierung.
+- **Owner-Entscheidung 30.12.2026 · [#3231](https://github.com/Achi1984/meridian/issues/3231)** ersetzt #3080 und den [bisherigen Vertrag](research/rolling-2027/README.md) mit sofortiger Wirkung. Keine Jahressperre. Aktuelle Daten sind für Entwicklung, Backtests und Paper zulässig. Regeln und Kosten vor jedem Test festhalten, auch Fehlversuche zählen. Bereits für Entwicklung genutzte Daten sind kein unabhängiger Nachweis. M19.183 und geschützte Studien bleiben eingefroren. Nur Paper/Demo.
 
 - M13.01 (#2250, #2340) am 22.12. freigegeben, am 23.12. als Anweisung für künftige Aurum-Demoeinstiege gespeichert und zurückgelesen. Höchstens 40.000 USD nominal und 40 % des Kontostands, kleinere Grenzen haben Vorrang. Frühere Größenabweichung separat bewerten. Kein technischer Broker-Limitnachweis, erste tatsächliche Anwendung noch offen.
 

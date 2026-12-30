@@ -22,7 +22,7 @@ jobs:
             scripts/v12
           persist-credentials: false
       - run: python3 -m unittest discover -s scripts/night_lab
-      - name: Check legacy scope before any archive access
+      - name: Check event, branch and clock before any archive access
         id: scope
         env:
           EVENT: ${{ github.event_name }}
@@ -30,14 +30,11 @@ jobs:
           set -euo pipefail
           PYTHONPATH=scripts/night_lab python3 - <<'PY'
           import os, time
-          from night import legacy_window
+          from night import research_window
           allowed = False
           if os.environ['EVENT'] in ('schedule', 'workflow_dispatch') and os.environ['GITHUB_REF'] == 'refs/heads/main':
-              try:
-                  legacy_window(time.time_ns() // 1000000)
-                  allowed = True
-              except ValueError:
-                  pass
+              research_window(time.time_ns() // 1000000)
+              allowed = True
           with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
               print('archive=' + ('yes' if allowed else 'no'), file=out)
           if not allowed:
