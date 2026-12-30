@@ -2609,6 +2609,48 @@ private extension StrategyDiagnosis {
     }
 }
 
+private struct JournalPanel: View {
+    let board: StrategyBoard
+    var body: some View {
+        let overlap = LossOverlap(board.entries)
+        let total = board.entries.count
+        VStack(alignment:.leading,spacing:9) {
+            Label("Gemeinsame Verlusttage",systemImage:"calendar.badge.minus").font(.headline)
+            if overlap.comparable == 0 {
+                Text("Kein Tag mit vergleichbaren Abschlüssen von mindestens zwei Konten.")
+                    .foregroundStyle(.secondary)
+            } else {
+                Text("\(overlap.shared) von \(overlap.comparable) Tagen")
+                    .font(.title3.bold().monospacedDigit())
+                if let day = overlap.worstDay {
+                    let date = Date(timeIntervalSince1970:Double(day)*86400)
+                    Text("Meiste betroffene Konten · " + String(date.ISO8601Format().prefix(10)) + " UTC")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Text(overlap.names.joined(separator:" · ")).font(.subheadline)
+                }
+            }
+            DisclosureGroup("Journalprüfung · \(total) Konten") {
+                VStack(alignment:.leading,spacing:10) {
+                    Text("Netto und maximaler Rückgang wurden aus denselben gemeldeten Abschlüssen nachgerechnet. Kein Abgleich mit der Börse.")
+                    ForEach(board.entries) { e in
+                        let r = e.replay
+                        VStack(alignment:.leading,spacing:3) {
+                            Text(e.name).bold()
+                            Text("Marktphase bekannt · \(e.breakdown.assigned)/\(e.count) · Richtung offen · \(r.unknownSide)")
+                            Text("Fehlende Kostenangaben · Gebühren \(r.missingFees), Funding \(r.missingFunding), Slippage \(r.missingSlip)")
+                            if !e.completeCosts {
+                                Text(e.diagnosisReason).foregroundStyle(.orange)
+                            }
+                        }
+                    }
+                }.frame(maxWidth:.infinity,alignment:.leading).padding(.vertical,6)
+            }.font(.footnote)
+            Text("Vergleich mit belegten Kosten · \(overlap.accounts)/\(total) Konten der gewählten Kennzahl, vor dem Diagnosefilter. Basis sind UTC-Tage mit Abschlüssen auf mindestens zwei Konten. Ein gemeinsamer Verlusttag zählt ab zwei negativen Tagesergebnissen. Offene Positionen und gemeinsame Signale sind nicht erfasst.")
+                .font(.caption).foregroundStyle(.secondary)
+        }.panel()
+    }
+}
+
 struct StrategyOverview: View {
     let board: StrategyBoard
     @Binding var filter: StrategyDiagnosis?
@@ -2748,7 +2790,7 @@ private struct StrategyRanks: View {
     @State private var metric = StrategyBoard.Metric.net
     @State private var filter: StrategyDiagnosis?
     var body: some View {
-        let stamps = byPhase ? PhaseStamp.archive + PhaseStamp.cached() : []
+        let stamps = PhaseStamp.archive + PhaseStamp.cached()
         let board = StrategyBoard(rows:rows,missing:missing,now:now,days:days,metric:byPhase ? .net : metric,stamps:stamps)
         VStack(alignment:.leading,spacing:12) {
             Label("Paperstrategien",systemImage:"chart.bar.xaxis")
@@ -2787,6 +2829,7 @@ private struct StrategyRanks: View {
         if board.entries.isEmpty {
             Label("Keine vergleichbaren Journale. Prüfe den Zeitraum oder die gewählte Kennzahl.",systemImage:"calendar.badge.exclamationmark").panel()
         }
+        if !board.entries.isEmpty { JournalPanel(board:board) }
         if byPhase {
             PhasePanel(entries:board.entries)
         } else {
