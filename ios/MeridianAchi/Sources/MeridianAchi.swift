@@ -2517,7 +2517,7 @@ private struct RankLaunch: View {
         Label {
             VStack(alignment:.leading,spacing:4) {
                 Text("Strategie-Rangliste").font(.headline)
-                Text("Stresstests und BTC-Teilausstieg").font(.caption).foregroundStyle(.secondary)
+                Text("Risikogewichte, Stresstests und BTC-Ausstiege").font(.caption).foregroundStyle(.secondary)
             }
         } icon: {
             Image(systemName:"chart.bar.xaxis").foregroundStyle(mint)
@@ -3221,6 +3221,197 @@ private struct EvidencePanel: View {
     }
 }
 
+private func monitorPhase(_ value: ServerExitMonitor.Phase) -> String {
+    switch value {
+    case .bear: return "Bärenmarkt"
+    case .bull: return "Bullenmarkt"
+    case .sideways: return "Seitwärtsmarkt"
+    case .unknown: return "Marktphase unbekannt"
+    }
+}
+
+private func monitorDeadline(_ date: Date) -> String {
+    let f = DateFormatter()
+    f.locale = Locale(identifier:"de_AT")
+    f.timeZone = vienna
+    f.dateFormat = "dd.MM. HH:mm:ss"
+    return f.string(from:date)
+}
+
+struct PortfolioCard: View {
+    let report: ServerExitMonitor?
+    let now: Date
+    private typealias Monitor = ServerExitMonitor
+
+    private var unavailable: String {
+        guard let r = report, Gate.monitoring(r.date,now:now) else {
+            return "Kein bestätigter Serverbericht verfügbar."
+        }
+        if !r.current(at:now) { return "Bericht veraltet. Die Gewichtung ist offen." }
+        if r.choice == .paused { return "Die Auswertung pausiert. Die Gewichtung ist offen." }
+        if r.phase == .unknown { return "Gewichtung offen. Die Marktphase fehlt." }
+        if r.portfolio != nil && now >= r.portfolioUntil {
+            return "Gewichtung abgelaufen. Ein neuer Bericht ist erforderlich."
+        }
+        return "Keine aktuelle Gewichtung bestätigt."
+    }
+
+    private func explanation(_ sleeve: Monitor.Sleeve, in phase: Monitor.Phase) -> String {
+        switch sleeve.reason {
+        case .sample:
+            let segment: Monitor.Segment
+            switch phase {
+            case .bear: segment = sleeve.bear
+            case .bull: segment = sleeve.bull
+            case .sideways: segment = sleeve.sideways
+            case .unknown: return "Marktphase unbekannt."
+            }
+            return "\(segment.older + segment.recent) Abschlüsse · mindestens 10 nötig, davon 3 pro Hälfte."
+        case .loss: return "Netto im Gesamtzeitraum oder zuletzt nicht positiv."
+        case .cost: return "Kein stabiler Vorteil bei doppelten Gebühren."
+        case .decline: return "Der jüngste Durchschnitt liegt unter der Hälfte des früheren Werts."
+        case .phase: return "Zwei aufeinanderfolgende Tage mit gleicher Phase fehlen."
+        case .cap: return "Gemeinsames Risiko begrenzt den Anteil."
+        case .eligible: return "Alle Bedingungen für den vollen Anteil erfüllt."
+        }
+    }
+
+    private func allocationBar(_ p: Monitor.Portfolio) -> some View {
+        GeometryReader { area in
+            HStack(spacing:0) {
+                mint.frame(width:area.size.width * CGFloat(p.btc.weight) / 100)
+                Color.blue.frame(width:area.size.width * CGFloat(p.wld.weight) / 100)
+                Color.secondary.opacity(0.35).frame(width:area.size.width * CGFloat(p.reserve) / 100)
+            }
+        }.frame(height:10).clipShape(Capsule()).accessibilityHidden(true)
+    }
+
+    private func allocation(_ name: String, _ weight: Int, _ color: Color, _ detail: String) -> some View {
+        HStack(alignment:.firstTextBaseline,spacing:8) {
+            Image(systemName:"circle.fill").font(.caption2).foregroundStyle(color).accessibilityHidden(true)
+            VStack(alignment:.leading,spacing:3) {
+                Text(name + " · \(weight) %").font(.subheadline.bold()).monospacedDigit()
+                Text(detail).foregroundStyle(.secondary)
+            }
+        }.accessibilityElement(children:.combine)
+    }
+
+    private func segment(_ name: String, _ s: Monitor.Segment) -> some View {
+        VStack(alignment:.leading,spacing:4) {
+            Text(name + " · \(s.older + s.recent) Abschlüsse").bold()
+            if let mean = s.mean {
+                Text("Netto je Trade " + strategyPercent(mean,unit:"R") + " · 2× Gebühren " + strategyPercent(s.stress,unit:"R"))
+                Text("Max. Drawdown " + strategyPercent(s.drawdown,signed:false,unit:"R"))
+                Text("Erste 21 Tage (\(s.older)) " + strategyPercent(s.olderMean,unit:"R"))
+                Text("Letzte 21 Tage (\(s.recent)) " + strategyPercent(s.recentMean,unit:"R"))
+                if let recentStress = s.recentStress {
+                    Text("Letzte 21 Tage bei 2× Gebühren " + strategyPercent(recentStress,unit:"R"))
+                }
+            }
+        }.monospacedDigit().accessibilityElement(children:.combine)
+    }
+
+    private func phaseRow(_ phase: Monitor.Phase, _ btc: Monitor.Segment, _ wld: Monitor.Segment,
+                          current: Monitor.Phase) -> some View {
+        VStack(alignment:.leading,spacing:8) {
+            Text(monitorPhase(phase) + (phase == current ? " · aktuell" : ""))
+                .font(.subheadline.bold()).foregroundStyle(phase == current ? mint : Color.primary)
+            segment("BTC Short",btc)
+            segment("WLD Breakout",wld)
+        }.frame(maxWidth:.infinity,alignment:.leading)
+    }
+
+    private func phases(_ p: Monitor.Portfolio, current: Monitor.Phase) -> some View {
+        DisclosureGroup("Ergebnisse nach Marktphase") {
+            VStack(alignment:.leading,spacing:10) {
+                Text("Es zählt die Phase beim Einstieg. 1 R ist das geplante Risiko bis zum Stopp inklusive Gebühren und Slippage. Die beiden 21-Tage-Werte zeigen den Nettodurchschnitt pro Abschluss.")
+                    .foregroundStyle(.secondary)
+                phaseRow(.bull,p.btc.bull,p.wld.bull,current:current)
+                Divider()
+                phaseRow(.sideways,p.btc.sideways,p.wld.sideways,current:current)
+                Divider()
+                phaseRow(.bear,p.btc.bear,p.wld.bear,current:current)
+            }.padding(.top,6)
+        }
+    }
+
+    private func outcome(_ title: String, _ net: Double, _ stress: Double, _ dd: Double) -> some View {
+        VStack(alignment:.leading,spacing:3) {
+            Text(title).bold()
+            Text("Netto " + strategyPercent(net)).foregroundStyle(tone(net))
+            Text("2× Gebühren " + strategyPercent(stress))
+            Text("Max. Drawdown " + strategyPercent(dd,signed:false))
+        }.monospacedDigit().accessibilityElement(children:.combine)
+    }
+
+    @ViewBuilder private func comparison(_ p: Monitor.Portfolio) -> some View {
+        if p.skipped > 0 {
+            Label("\(p.skipped) Abschlüsse ohne gültige Vorabgewichtung ausgelassen.",systemImage:"clock.badge.exclamationmark")
+                .foregroundStyle(.orange)
+        }
+        if let c = p.comparison {
+            DisclosureGroup("Vergleich mit fester 50/50-Aufteilung") {
+                VStack(alignment:.leading,spacing:10) {
+                    Text("\(c.count) Abschlüsse · je 1.000 USDT Startkapital. Für jeden Einstieg zählt die damals erfasste Gewichtung. Der Drawdown berücksichtigt nur abgeschlossene Trades.")
+                        .foregroundStyle(.secondary)
+                    outcome("Adaptive Gewichtung",c.net,c.stress,c.drawdown)
+                    outcome("Je 50 % pro Strategie",c.equalNet,c.equalStress,c.equalDrawdown)
+                }.frame(maxWidth:.infinity,alignment:.leading).padding(.top,6)
+            }
+        } else {
+            Text("Für den Vergleich mit 50/50 fehlen auswertbare Abschlüsse.").foregroundStyle(.secondary)
+        }
+    }
+
+    private func risk(_ p: Monitor.Portfolio) -> some View {
+        VStack(alignment:.leading,spacing:4) {
+            if p.capped {
+                Label("Höchstens 25 % je Strategie",systemImage:"shield.lefthalf.filled").foregroundStyle(.orange)
+            }
+            Text("Gemeinsame Verlusttage \(p.commonLossDays) · mögliche Überschneidungen \(p.overlaps)")
+            Text("14 volle UTC-Tage und die bisherigen Abschlüsse von heute (UTC). Hier zählt auch die Ausstiegskerze.").font(.caption).foregroundStyle(.secondary)
+        }.accessibilityElement(children:.combine)
+    }
+
+    private func weights(_ p: Monitor.Portfolio, _ r: Monitor) -> some View {
+        VStack(alignment:.leading,spacing:10) {
+            Text(monitorPhase(r.phase) + " · bis 5 USDT Planrisiko").font(.subheadline.bold())
+            allocationBar(p)
+            VStack(alignment:.leading,spacing:8) {
+                allocation("BTC Short · Basis",p.btc.weight,mint,explanation(p.btc,in:r.phase))
+                allocation("WLD Breakout · Long/Short",p.wld.weight,.blue,explanation(p.wld,in:r.phase))
+                allocation("Reserve",p.reserve,.secondary,"Dieser Anteil bleibt ungenutzt.")
+            }
+            risk(p)
+            Text("Stand " + dateText(r.date) + " · gültig längstens bis " + monitorDeadline(r.portfolioUntil) + " Wien")
+                .font(.caption).foregroundStyle(.secondary)
+            Divider()
+            comparison(p)
+            phases(p,current:r.phase)
+            DisclosureGroup("Wie entstehen die Anteile?") {
+                VStack(alignment:.leading,spacing:6) {
+                    Text("Für neue simulierte Einstiege zählt eine an zwei Tagen bestätigte Phase. Pro Strategie braucht es mindestens zehn Abschlüsse dieser Phase, davon jeweils drei in beiden Hälften der letzten 42 Tage.")
+                    Text("Der Nettodurchschnitt muss über 42 und über die letzten 21 Tage positiv bleiben, auch bei doppelten Gebühren. Andernfalls bleibt der Anteil in Reserve.")
+                    Text("Pro Strategie gilt eine Kapitalgrenze von 500 USDT ohne Hebel, auch bei doppelten Gebühren. Das Planrisiko beträgt höchstens 50 % des Gesamtbudgets (2,50 USDT).")
+                    Text("Fällt der jüngste Durchschnitt unter die Hälfte eines positiven früheren Werts oder besteht gemeinsames Risiko, sinkt die Obergrenze auf 25 %. Die BTC-Ausstiegsregel wird separat verglichen.")
+                }.padding(.top,6)
+            }
+        }
+    }
+
+    var body: some View {
+        VStack(alignment:.leading,spacing:10) {
+            Label("Simuliertes Risikobudget",systemImage:"chart.pie.fill").font(.headline).foregroundStyle(mint)
+            Text("42 Tage unabhängig vom Zeitfilter · keine Botänderung").font(.caption).foregroundStyle(.secondary)
+            if let r = report, let p = r.portfolio, r.portfolioCurrent(at:now) {
+                weights(p,r)
+            } else {
+                Label(unavailable,systemImage:"clock").foregroundStyle(.orange)
+            }
+        }.font(.footnote).frame(maxWidth:.infinity,alignment:.leading).accentPanel()
+    }
+}
+
 struct ExitMonitorCard: View {
     let report: ServerExitMonitor?
     let now: Date
@@ -3239,15 +3430,6 @@ struct ExitMonitorCard: View {
         }
     }
 
-    private func phase(_ value: ServerExitMonitor.Phase) -> String {
-        switch value {
-        case .bear: return "Bärenmarkt"
-        case .bull: return "Bullenmarkt"
-        case .sideways: return "Seitwärtsmarkt"
-        case .unknown: return "Marktphase unbekannt"
-        }
-    }
-
     private func unavailable(_ status: ServerExitMonitor.DecisionStatus) -> String {
         switch status {
         case .expired: return "Die Entscheidung ist abgelaufen. Der Bericht zeigt den letzten Stand."
@@ -3260,17 +3442,9 @@ struct ExitMonitorCard: View {
         }
     }
 
-    private func deadline(_ date: Date) -> String {
-        let f = DateFormatter()
-        f.locale = Locale(identifier:"de_AT")
-        f.timeZone = vienna
-        f.dateFormat = "dd.MM. HH:mm:ss"
-        return f.string(from:date)
-    }
-
     @ViewBuilder private func progress(_ a: ServerExitMonitor.Adaptive, phase current: ServerExitMonitor.Phase) -> some View {
         VStack(alignment:.leading,spacing:6) {
-            Text("Vergleichspaare · " + phase(current)).font(.subheadline.bold())
+            Text("Vergleichspaare · " + monitorPhase(current)).font(.subheadline.bold())
             ProgressView(value:a.phaseProgress).tint(mint)
                 .accessibilityLabel("Mindestzahl an Paaren in dieser Marktphase")
                 .accessibilityValue("\(a.entries) von mindestens 10")
@@ -3281,7 +3455,7 @@ struct ExitMonitorCard: View {
             }
             if let prior = a.previous {
                 if a.state == .changed {
-                    Label("Phasenwechsel von " + phase(prior) + " zu " + phase(current),systemImage:"arrow.triangle.swap")
+                    Label("Phasenwechsel von " + monitorPhase(prior) + " zu " + monitorPhase(current),systemImage:"arrow.triangle.swap")
                         .foregroundStyle(.orange)
                 } else {
                     Text("Gleiche Phase an zwei aufeinanderfolgenden Barometertagen.")
@@ -3307,7 +3481,7 @@ struct ExitMonitorCard: View {
         Label("Simulierter Mix · 42 Tage",systemImage:"chart.pie").font(.headline)
         if status == .valid, let a = r.adaptive, let weight = a.weight {
             Text("Basis \(100-weight) % · Teilausstieg \(weight) %").font(.subheadline.bold())
-            Text("Anzeige längstens bis " + deadline(r.decisionUntil) + " Wien. Ein neuer Bericht ersetzt diese Werte.")
+            Text("Anzeige längstens bis " + monitorDeadline(r.decisionUntil) + " Wien. Ein neuer Bericht ersetzt diese Werte.")
                 .font(.caption).foregroundStyle(.secondary)
             if r.choice == .partial && weight == 0 {
                 Text("Die Regel wählt den Teilausstieg. Der Mix bleibt bis zur zusätzlichen Prüfung vollständig bei der Basis.")
@@ -3362,10 +3536,10 @@ struct ExitMonitorCard: View {
         Text("BTC und WLD · letzte 14 volle UTC-Tage").font(.subheadline.bold())
         if let m, m.quality == .ok, let losses = m.commonLossDays, let overlap = m.simultaneousPairs {
             Text("Gemeinsame Verlusttage · \(losses)")
-            Text("Zeitlich überlappende Handelspaare · \(overlap)")
-            Text("Nur abgeschlossene Trades. Offene Positionen können die Überschneidung erhöhen.").foregroundStyle(.secondary)
+            Text("Gesicherte zeitliche Überschneidungen · \(overlap)")
+            Text("Nur abgeschlossene Trades, ohne unsichere Überschneidungen in der Ausstiegskerze. Offene Positionen können die Zahl erhöhen.").foregroundStyle(.secondary)
             switch m.budget {
-            case .sharedCap: Text("Gemeinsames Risikolimit prüfen · keine automatische Zuteilung").foregroundStyle(.orange)
+            case .sharedCap: Text("Gemeinsames Risiko · Paperkonten unverändert").foregroundStyle(.orange)
             case .hold: Text("Keine Budgetänderung vorgeschlagen.")
             case .unavailable: Text("Budgetbewertung offen.")
             }
@@ -3381,7 +3555,7 @@ struct ExitMonitorCard: View {
 
     var body: some View {
         VStack(alignment:.leading,spacing:10) {
-            Label("BTC Short · adaptive Simulation",systemImage:"arrow.triangle.branch").font(.headline).foregroundStyle(mint)
+            Label("BTC Short · Ausstiegsvergleich",systemImage:"arrow.triangle.branch").font(.headline).foregroundStyle(mint)
             Text("Serverdaten unabhängig vom Zeitfilter · keine Botänderung").font(.caption).foregroundStyle(.secondary)
             if let r = report, Gate.monitoring(r.date,now:now) {
                 Text("Serverbericht " + dateText(r.date) + " Wien").foregroundStyle(.secondary)
@@ -3391,7 +3565,7 @@ struct ExitMonitorCard: View {
                     case .partial: Text("Letzte Regelwahl · Teilausstieg").font(.title3.bold())
                     case .paused: Label("Auswertung pausiert",systemImage:"pause.circle").foregroundStyle(.orange)
                     }
-                    Text(phase(r.phase) + " · " + reason(r.reason))
+                    Text(monitorPhase(r.phase) + " · " + reason(r.reason))
                     if r.through > 0 {
                         Text("BTC-Daten bis " + dateText(Date(timeIntervalSince1970:r.through/1000)) + " Wien").foregroundStyle(.secondary)
                     }
@@ -3566,11 +3740,17 @@ private struct StrategyRanks: View {
         }.frame(maxWidth:.infinity,alignment:.leading).accentPanel()
         if mode == .overall {
             if let monitor {
-                // Invalidate the card at either boundary, even between minute ticks.
-                TimelineView(.explicit([now,monitor.decisionUntil,monitor.reportUntil].sorted())) { tick in
-                    ExitMonitorCard(report:monitor,now:max(now,tick.date))
+                // Each evaluation can expire before the next minute tick.
+                let times = [now,monitor.portfolioUntil,monitor.decisionUntil,monitor.reportUntil]
+                TimelineView(.explicit(Set(times).sorted())) { tick in
+                    let instant = max(now,tick.date)
+                    VStack(alignment:.leading,spacing:14) {
+                        PortfolioCard(report:monitor,now:instant)
+                        ExitMonitorCard(report:monitor,now:instant)
+                    }
                 }
             } else {
+                PortfolioCard(report:nil,now:now)
                 ExitMonitorCard(report:nil,now:now)
             }
             OverallRanks(board:board,exits:exits)

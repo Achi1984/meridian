@@ -237,6 +237,51 @@ function shortExits(d,at,through){
  }catch{return null}
 }
 
+// Treat the optional portfolio as its own trust boundary. Older reports and
+// the BTC-only comparison remain readable when the extension is unavailable.
+function checkedPortfolio(d) {
+ const p=d.portfolio,eps=1e-8,finite=Number.isFinite
+ const check=ok=>{if(!ok)throw Error('Portfolio')}
+ const count=v=>Number.isSafeInteger(v)&&v>=0&&v<=100000
+ const weights={sample:0,loss:0,cost:0,phase:0,decline:25,cap:25,eligible:50}
+ if(p==null)return null
+ try{
+  check(p.version===1&&Number.isSafeInteger(p.through)&&p.through>=Date.UTC(2020,0)&&
+    p.through<=d.through&&d.at-p.through<10800000&&d.phase!=='unknown'&&
+    d.choice!=='paused'&&d.adaptive?.weight!=null&&d.metrics?.quality==='ok'&&
+    ['shared_cap','hold'].includes(d.metrics.budget)&&count(p.skipped)&&count(p.overlaps)&&
+    count(p.commonLossDays)&&p.commonLossDays<=15&&
+    p.capped===(!!(p.overlaps||p.commonLossDays)||d.metrics.budget==='shared_cap'))
+  let total=0
+  for(const a of [p.btc,p.wld]){
+   for(const name of ['bear','bull','sideways']){
+    const s=a[name],n=s.older+s.recent
+    check(count(s.older)&&count(s.recent)&&
+      (s.older?finite(s.olderMean):s.olderMean===null)&&
+      (s.recent?finite(s.recentMean)&&finite(s.recentStress)&&s.recentStress<=s.recentMean+eps:
+       s.recentMean===null&&s.recentStress===null)&&
+      (n?[s.mean,s.stress,s.drawdown].every(finite)&&s.drawdown>=0&&s.stress<=s.mean+eps&&
+       Math.abs(s.mean-(s.older*s.olderMean+s.recent*s.recentMean)/n)<=eps:
+       [s.mean,s.stress,s.drawdown].every(v=>v===null)))
+    total+=n
+   }
+   const s=a[d.phase]
+   const reason=s.older<3||s.recent<3||s.older+s.recent<10?'sample':
+     d.adaptive.state!=='stable'?'phase':s.mean<=eps||s.recentMean<=eps?'loss':
+     s.stress<=eps||s.recentStress<=eps?'cost':
+     s.olderMean>0&&s.recentMean<s.olderMean/2?'decline':p.capped?'cap':'eligible'
+   check(a.reason===reason&&a.weight===weights[reason])
+  }
+  check(p.reserve===100-p.btc.weight-p.wld.weight)
+  const c=p.comparison
+  check(total===0?c===null:!!c&&c.count===total&&
+   [c.net,c.equalNet,c.stress,c.equalStress].every(v=>finite(v)&&v>-100)&&
+   c.stress<=c.net+eps&&c.equalStress<=c.equalNet+eps&&
+   [c.drawdown,c.equalDrawdown].every(v=>finite(v)&&v>=0&&v<=100))
+  return p
+ }catch{return null}
+}
+
 // A server-run shadow comparison has no account rows and cannot enter totals.
 // Never interpret remote strings as actions or reuse local device decisions.
 function exitMonitorReport(d){
@@ -281,6 +326,7 @@ function exitMonitorReport(d){
    if(a.weight===25)check(d.choice==='partial'&&a.entries>=10&&a.state==='stable'&&
      a.trial>Math.max(a.base,0)&&m?.quality==='ok'&&m.budget!=='unavailable')
  }
+ d.portfolio=checkedPortfolio(d)
  return {at:d.at,rows:[],exitMonitor:d}
 }
 
