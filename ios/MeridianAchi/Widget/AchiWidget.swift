@@ -7,10 +7,23 @@ struct AchiEntry: TimelineEntry {
     let date: Date
     let level: String?
     let checked: Date?
+    static let rollover = Date(timeIntervalSince1970:1798761600)
+    static let lifetime: TimeInterval = 1800
+
     var state: String {
-        guard date.timeIntervalSince1970 < 1798761600, let checked,
-              checked <= date, date.timeIntervalSince(checked) < 1800 else { return "unknown" }
-        return level ?? "unknown"
+        guard let checked, checked <= date, date.timeIntervalSince(checked) < Self.lifetime,
+              checked >= Self.rollover || date < Self.rollover,
+              let level, ["red","amber","green"].contains(level) else { return "unknown" }
+        return level
+    }
+
+    var entries: [AchiEntry] {
+        guard state != "unknown", let checked else {
+            return [AchiEntry(date:date,level:nil,checked:nil)]
+        }
+        let expiry = checked.addingTimeInterval(Self.lifetime)
+        let end = checked < Self.rollover ? min(Self.rollover,expiry) : expiry
+        return [self,AchiEntry(date:end,level:nil,checked:nil)]
     }
 }
 
@@ -20,7 +33,7 @@ struct AchiProvider: TimelineProvider {
         completion(placeholder(in:context))
     }
     func getTimeline(in context: Context, completion: @escaping (Timeline<AchiEntry>) -> Void) {
-        completion(Timeline(entries:[placeholder(in:context)],policy:.never))
+        completion(Timeline(entries:placeholder(in:context).entries,policy:.never))
     }
 }
 
@@ -35,6 +48,9 @@ struct AchiTile: View {
             case "amber": Label("Prüfung offen",systemImage:"exclamationmark.triangle.fill").foregroundStyle(.orange)
             case "green": Label("Kein Alarm",systemImage:"checkmark.circle.fill").foregroundStyle(.mint)
             default: Text("In App prüfen").foregroundStyle(.secondary)
+            }
+            if entry.state != "unknown", let checked = entry.checked {
+                Text(checked,style:.time).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
             }
         }.font(.subheadline).privacySensitive().containerBackground(for:.widget) { Color(uiColor:.secondarySystemBackground) }
     }
