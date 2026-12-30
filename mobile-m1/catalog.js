@@ -132,7 +132,12 @@ export function parse(key,d){
  case 'btc-entry-quartile-forward':case 'btc-direction-forward':
  each(d.accounts??d.matchedAccounts,(k,r)=>{if(key.includes('direction')&&k!=='directional')return
  forward('BTC '+k,delta(r.equityUSDT,1000),r.equityUSDT,'Fundingmodell',null,r.closed)});break
- case 'btc-funding-carry':each(d.accounts,(k,r)=>add('BTC Carry '+k,r.pnl,r.equity));break
+ case 'btc-funding-carry':{
+ const ended=['final','archived'].includes(d.phase)
+ each(d.accounts,(k,r)=>add('BTC Carry '+k,r.pnl,r.equity,'USDT',
+  ended?'Testende · inkl. Ausstiegsreserve':'Mit Ausstiegsreserve',at,ended?'Archiv':'Paper',
+  n(r.quantity)===null?null:Number(r.quantity!==0),r.exits))
+ break}
  case 'whale-copy-forward':each(d.summary,(k,r)=>{if(r?.equity!=null)forward('Whale '+k,delta(r.equity,d.books.initialCash),r.equity,'',r.open,r.closed)});break
  case 'wld-breakout-forward':each(d.accounts,(k,r)=>forward('WLD '+k,r.total_net,r.equity,'Kerzenmodell',null,r.trades));break
  case 'meridian-forward':each(d.variants,(k,r)=>add(k+' '+r.label,null,null,'%', 'Einzelmärkte · keine Kontosumme',at,'Forward',null,r.closedTrades));break
@@ -144,10 +149,15 @@ export function parse(key,d){
  case 'btc-hybrid-short-exception':each(d.results,(k,r)=>forward('BTC Ausnahme '+k,r.totalNet,null,r.fundingVerified?'':'Funding vorläufig',null,r.closed));break
  case 'wallet-paper':for(const k of ['copy','confirmation'])add('Wallet '+k,null,d[k]?.valuation?.equityBeforeExitFees,'USDT','Vor Ausstiegsgebühren');break
  case 'btc-fear-forward':add('BTC Fear',null,null,'','Beobachtung',at,'Signal');break
- case 'btc-grid-paper':case 'btc-macd-ema200-forward':case 'xrp-confirmation-forward':{
- const name={'btc-grid-paper':'BTC Spot Grid','btc-macd-ema200-forward':'BTC MACD / EMA200','xrp-confirmation-forward':'XRP Confirmation'}[key]
+ case 'btc-grid-paper':each(d.accounts,(k,r)=>{
+  const qty=n(d.accountStates?.[k]?.btc)
+  add('BTC Spot Grid · '+k,null,r.equity,'USDT',qty>0?'Bei Stopp offen · Restbestand bewertet':'Letzter Kontowert',
+   at,'Archiv',qty===null?null:Number(qty>0),r.cycles)
+ });break
+ case 'btc-macd-ema200-forward':case 'xrp-confirmation-forward':{
+ const name={'btc-macd-ema200-forward':'BTC MACD / EMA200','xrp-confirmation-forward':'XRP Confirmation'}[key]
  each(d.accounts,(k,r)=>add(name+' · '+k,null,r.equity,'USDT',d.observed_ms||d.asOf?'Letzter Kontowert':'Zeit der nächsten Kerze',at,'Archiv',r.position?1:null,r.trades));break}
- case 'btc-scalp-paper':add('BTC 1m Scalp',null,d.balance,'USDT','Realisiert vor Funding',at,'Archiv',null,d.closed);break
+ case 'btc-scalp-paper':add('BTC 1m Scalp',null,d.balance,'USDT','Realisiert vor Funding',at,'Archiv',d.position===null?0:d.position?1:null,d.closed);break
  case 'fib-swing-paper':each(d.arms,(k,r)=>add('BTC Fib Swing · '+k,null,r.balances.compound,'USDT','Compound vor Funding',at,'Archiv',null,r.closed));break
  case 'v4-funding-spread-stage-b':add('Funding Spread V4',null,null,'',d.status,at,'Signal');break
  case 'short-radar':add('BTC Volumen · Radar',null,null,'','Marktbeobachtung',at,'Signal');break

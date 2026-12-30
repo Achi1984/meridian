@@ -79,3 +79,14 @@ test('dashboard links lead to the authenticated web views',()=>{
  const html=readFileSync(new URL('../dashboard/index.html',import.meta.url),'utf8')
  for(const anchor of ['archiv','me1'])assert.ok(html.includes('href="../mobile-m1/#'+anchor+'"'))
 })
+
+test('completed carry and grid accounts preserve residual positions in the archive',()=>{
+ const data={asOf,phase:'final',accounts:{always:{quantity:0.0066,exits:0,equity:999.05},filtered:{quantity:0,exits:0,equity:1000}}}
+ assert.deepEqual(visibleAccounts(parse('btc-funding-carry',data).rows,true).map(x=>x.open),[1,0])
+ assert.equal(visibleAccounts(parse('btc-funding-carry',{...data,phase:'running'}).rows).length,2)
+ const grid={asOf,accounts:{model:{equity:878.04,cycles:0}},accountStates:{model:{btc:0.008}}}
+ const [row]=visibleAccounts(parse('btc-grid-paper',grid).rows,true)
+ assert.equal(row.open,1)
+ assert.equal(row.closed,0)
+ assert.match(row.note,/Bei Stopp offen/)
+})

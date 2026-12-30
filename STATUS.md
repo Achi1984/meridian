@@ -19,7 +19,7 @@ Maßgeblich sind immer die [offenen PRs](https://github.com/Achi1984/meridian/pu
 ## Offen, noch ohne Umsetzung
 
 - **#3231** · [Inventur](research/paper-inventory-2026-12-30/README.md) mit 69 aktiven Zeitplänen vor ME1 und zehn unterschiedlichen Stoppkandidaten. [Archivprüfung und Lehren](research/paper-review-2026-12-30/README.md). Grid und Scalp bereits inaktiv. Stable A/B nur mit geprüftem Stoppbeleg. Bei acht weiteren Kandidaten fehlen Belege oder eine Trennung von Vergleich und Datenversorgung.
-- **Vorlage an Christoph** · Sechs Fälle ohne Abschluss nach 30 Tagen und 19 nur mittelbar zuordenbare Jahresergebnisse. Offene Bewertungen spätestens am 31.03.2027.
+- **Vorlage an Christoph** · Beide BTC-Carry-Arme nach 30 Tagen ohne neuen Trade, ein lückenhafter Wallet-Beleg und 19 nur mittelbar zuordenbare Jahresergebnisse. Offene Bewertungen spätestens am 31.03.2027.
 - **ME1 #3224 / #3225** · Januar als Techniklauf freigegeben, Wertung ab Februar. Zwischenstand auf paper-dashboard-data genehmigt. Keine Registry-Pflicht und keine Orders. [Läufe auf main](https://github.com/Achi1984/meridian/actions/workflows/month-end-flow-paper.yml?query=branch%3Amain).
 
 ## Entschieden
