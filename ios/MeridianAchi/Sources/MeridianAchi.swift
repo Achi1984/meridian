@@ -2498,6 +2498,59 @@ private struct StrategyDetail: View {
     }
 }
 
+private struct EqualRiskPanel: View {
+    let study: ShortExitStudy
+    let doubled: Bool
+
+    private func number(_ value: Double) -> String {
+        (abs(value) < 0.005 ? 0 : value).formatted(.number.locale(Locale(identifier:"de_AT")).precision(.fractionLength(2)))
+    }
+
+    private func metrics(_ label: String, _ path: ShortExitStudy.Path) -> some View {
+        VStack(alignment:.leading,spacing:4) {
+            Text(label).font(.subheadline.bold())
+            Text("Netto \(number(path.netPercent)) %").font(.title3.bold()).monospacedDigit()
+            Text("Max. Drawdown \(number(path.drawdown)) %").font(.footnote).foregroundStyle(.secondary)
+        }.accessibilityElement(children:.combine)
+    }
+
+    var body: some View {
+        VStack(alignment:.leading,spacing:12) {
+            Label("Gleiches Anfangsrisiko",systemImage:"scalemass").font(.headline)
+            if let result = study.equalRisk(doubled:doubled) {
+                Text("\(study.total) abgeschlossene Paare · 1.000 USDT Startkapital · 5 USDT geplantes Risiko je Einstieg").font(.footnote)
+                ViewThatFits(in:.horizontal) {
+                    HStack(alignment:.top,spacing:16) {
+                        metrics("Bisher",result.baseline).fixedSize()
+                        metrics("Teilausstieg",result.candidate).fixedSize()
+                    }
+                    VStack(alignment:.leading,spacing:12) {
+                        metrics("Bisher",result.baseline)
+                        metrics("Teilausstieg",result.candidate)
+                    }
+                }
+                Text("Teilausstieg gegenüber bisher").font(.caption).foregroundStyle(.secondary)
+                Text("\(number(result.delta)) Prozentpunkte netto").font(.headline)
+                if let range = result.sensitivity {
+                    Text("Ohne jeweils ein Paar liegt die Differenz zwischen \(number(range.lowerBound)) und \(number(range.upperBound)) Prozentpunkten.").font(.footnote)
+                    if range.lowerBound < -1e-8 && range.upperBound > 1e-8 {
+                        Label("Ein Paar kann die Rangfolge umkehren.",systemImage:"exclamationmark.triangle").font(.footnote.bold()).foregroundStyle(.orange)
+                    }
+                }
+                Text("Modellrechnung ohne Zinseszins. Anfangsrisiko inklusive Gebühren und Stop-Slippage, keine Verlustgrenze. Drawdown nur an Paarenden.").font(.caption).foregroundStyle(.secondary)
+                if doubled {
+                    Text("Gleiche Mengen, nur Gebühren verdoppelt. Funding und Slippage bleiben gleich.").font(.caption)
+                }
+            } else {
+                Text("Vergleich offen. Für alle Paare müssen Anfangsstopp, Kosten, Kontrollbuchung und ausreichendes Kapital bei getrennten Zeiträumen belegt sein.").font(.footnote)
+            }
+        }
+        .padding(12).frame(maxWidth:.infinity,alignment:.leading)
+        .background(mint.opacity(0.07),in:RoundedRectangle(cornerRadius:14))
+        .accessibilityIdentifier("strategy.equalRisk")
+    }
+}
+
 struct ExitComparisonCard: View {
     let study: ShortExitStudy
     @State private var doubled = false
@@ -2527,6 +2580,8 @@ struct ExitComparisonCard: View {
                     Text("Gemeldet").tag(false)
                     Text("Doppelt").tag(true)
                 }.pickerStyle(.segmented).accessibilityIdentifier("strategy.exitFees")
+                EqualRiskPanel(study:study,doubled:doubled)
+                Text("Ursprüngliche Mengen").font(.headline)
                 layout {
                     leg("Bisheriger Ausstieg",result.control)
                     leg("Mit Teilausstieg",result.trial)

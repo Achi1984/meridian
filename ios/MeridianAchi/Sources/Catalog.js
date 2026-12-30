@@ -177,7 +177,17 @@ function shortExits(d,at,through){
    }
    check(close(trial,p.challengerRealizedNet)&&close(trial-c.net,p.pairedNetDifference)&&Number.isFinite(trialFee))
    check(close(priceDelta+c.fees-trialFee+fundingDelta,trial-c.net))
-   pairs.push({id:p.entryBar,control:c.net,trial,controlFee:c.fees,trialFee,partial,priceDelta,fundingDelta})
+   // Match btc_compound_paper fixed sizing. Keep old reports readable if evidence is missing.
+   const stopFill=p.initialStop*1.0003
+   const risk=(stopFill-p.entry+0.0005*(stopFill+p.entry))*p.qty
+   const factor=5/risk
+   const matched=positive(p.initialStop)&&p.initialStop>p.entry&&positive(p.targetClose)&&
+     close(p.targetClose,2*p.entry-p.initialStop)&&positive(risk)&&
+     close(c.fees,(p.entry+c.exit)*p.qty*0.0005)&&
+     p.legs.every(l=>close(l.fees,(p.entry+l.fill)*l.qty*0.0005))&&
+     close(t.net.fixed,c.net*factor)&&close(t.fees.fixed,c.fees*factor)&&close(t.funding.fixed,c.funding*factor)
+   pairs.push({id:p.entryBar,control:c.net,trial,controlFee:c.fees,trialFee,partial,priceDelta,fundingDelta,
+     ...(matched?{riskUSDT:risk,notional:p.qty*p.entry,closedAt:Math.max(c.exitBar,last)}:{})})
   }
   // A missing control can invert the result even if the summary reconciles.
   // Wait for the paired exit if a closed primary is still unmatched.

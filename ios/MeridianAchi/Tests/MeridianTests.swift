@@ -1063,9 +1063,9 @@ import UIKit
 extension PaperSnapshotTests {
     @MainActor func testExitComparisonRendering() throws {
         let start = 1796310000000.0
-        let study = ShortExitStudy(start:start,through:start+86400000,total:3,pairs:[
-            .init(id:start,control:30,trial:4,controlFee:1,trialFee:1,partial:true),
-            .init(id:start+3600000,control:0,trial:7,controlFee:0.5,trialFee:0.5,partial:true)
+        let study = ShortExitStudy(start:start,through:start+86400000,total:2,pairs:[
+            .init(id:start,control:30,trial:4,controlFee:1,trialFee:1,partial:true,riskUSDT:5,notional:200,closedAt:start),
+            .init(id:start+3600000,control:0,trial:7,controlFee:0.5,trialFee:0.5,partial:true,riskUSDT:5,notional:200,closedAt:start+3600000)
         ])
         for width in [CGFloat(320),390,430] {
             for size in [DynamicTypeSize.large,.accessibility2] {
@@ -2285,5 +2285,46 @@ extension StrategyResilienceTests {
         let board = StrategyBoard(rows:[mixed],missing:[],now:boardNow,days:84,metric:.net)
         XCTAssertTrue(board.entries.isEmpty)
         XCTAssertTrue(board.excluded.first?.contains("Journalabgleich") == true)
+    }
+}
+
+final class EqualRiskTests: XCTestCase {
+    private let a = ShortExitStudy.Pair(id:1,control:20,trial:10,controlFee:2,trialFee:1,partial:true,riskUSDT:10,notional:300,closedAt:2)
+    private let b = ShortExitStudy.Pair(id:3,control:-5,trial:-3,controlFee:1,trialFee:1,partial:false,riskUSDT:2.5,notional:100,closedAt:4)
+
+    private func study(_ pairs: [ShortExitStudy.Pair]) -> ShortExitStudy {
+        .init(start:1,through:5,total:pairs.count,pairs:pairs)
+    }
+
+    func testEqualRiskSortedAndStressed() throws {
+        let s = study([b,a])
+        let r = try XCTUnwrap(s.equalRisk(doubled:false))
+        XCTAssertEqual(r.baseline.netPercent,0)
+        XCTAssertEqual(r.candidate.netPercent,-0.1,accuracy:1e-10)
+        XCTAssertEqual(r.baseline.drawdown,1000.0/1010,accuracy:1e-10)
+        XCTAssertEqual(r.candidate.drawdown,600.0/1005,accuracy:1e-10)
+        XCTAssertEqual(try XCTUnwrap(r.sensitivity).lowerBound,-0.5,accuracy:1e-10)
+        XCTAssertEqual(try XCTUnwrap(r.sensitivity).upperBound,0.4,accuracy:1e-10)
+        let stress = try XCTUnwrap(s.equalRisk(doubled:true))
+        XCTAssertEqual(stress.baseline.netPercent,-0.3,accuracy:1e-10)
+        XCTAssertEqual(stress.candidate.netPercent,-0.35,accuracy:1e-10)
+        XCTAssertNil(study([a]).equalRisk(doubled:false)?.sensitivity)
+    }
+
+    func testEqualRiskIncompleteOrImpossible() {
+        for value: Double? in [nil,0,-1,.infinity,.nan,0.001] {
+            var broken = a
+            broken.riskUSDT = value
+            XCTAssertNil(study([broken,b]).equalRisk(doubled:false))
+            XCTAssertNotNil(study([broken,b]).comparison(doubled:false))
+        }
+        var invalid = a
+        invalid.closedAt = 3
+        XCTAssertNil(study([invalid,b]).equalRisk(doubled:false))
+        XCTAssertNil(study([a,a]).equalRisk(doubled:false))
+        XCTAssertNil(ShortExitStudy(start:1,through:5,total:2,pairs:[a]).equalRisk(doubled:false))
+        invalid = a
+        invalid.notional = nil
+        XCTAssertNil(study([invalid]).equalRisk(doubled:false))
     }
 }
