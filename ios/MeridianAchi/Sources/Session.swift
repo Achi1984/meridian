@@ -156,17 +156,45 @@ enum RefreshPolicy {
     @Published private(set) var board: MarketBoard?
     @Published private(set) var boardBusy = false
     @Published private(set) var boardFailed = false
+    @Published private(set) var flow: FlowCheck?
+    @Published private(set) var checking: String?
+    @Published private(set) var flowError: String?
+    private var lastProbe: Date?
+    func inspectFlow(_ symbol: String) async {
+        let now = Date()
+        guard valid, !hidden, !depotOnly, checking == nil, !boardBusy,
+              let snapshot = board?.current(now), SpotRadar(snapshot).watch.contains(where: { $0.id == symbol }),
+              let path = FlowCheck.path(symbol,now:now) else { return }
+        if now.timeIntervalSince(lastProbe ?? .distantPast) < 5 {
+            flowError = "Bitte fünf Sekunden zwischen Abrufen lassen."
+            return
+        }
+        let id = generation
+        lastProbe = now
+        checking = symbol
+        flow = nil
+        flowError = nil
+        defer { if generation == id { checking = nil } }
+        do {
+            let raw = try await Reader.publicRadar(path)
+            guard generation == id, valid, !hidden, board?.fetched == snapshot.fetched else { return }
+            flow = try FlowCheck(raw,symbol:symbol,now:Date())
+        } catch {
+            if generation == id { flowError = "Für " + symbol + " fehlen geprüfte Stundenwerte." }
+        }
+    }
     private var boardRequest: Date?
     func loadBoard() async {
-        guard valid, !hidden, !depotOnly, !boardBusy,
+        guard valid, !hidden, !depotOnly, !boardBusy, checking == nil,
               Date().timeIntervalSince(boardRequest ?? .distantPast) >= 60 else { return }
         let id = generation
+        flow = nil; flowError = nil
         boardBusy = true
         boardRequest = Date()
         boardFailed = false
         defer { if generation == id { boardBusy = false } }
         do {
-            let data = try await Reader.read(Reader.mapQuotes)
+            let data = try await Reader.publicRadar(Reader.mapQuotes)
             let parsed = try await MarketBoard.parse(data)
             guard generation == id, valid, !hidden, !depotOnly else { return }
             board = parsed
@@ -175,10 +203,11 @@ enum RefreshPolicy {
         }
     }
     func boardReady(_ now: Date) -> Bool {
-        !boardBusy && now.timeIntervalSince(boardRequest ?? .distantPast) >= 60
+        !boardBusy && checking == nil && now.timeIntervalSince(boardRequest ?? .distantPast) >= 60
     }
     func lock() {
         generation = UUID()
+        checking = nil; flow = nil; flowError = nil; lastProbe = nil
         board = nil; boardBusy = false; boardFailed = false; boardRequest = nil
         marginWatch = MarginWatch()
         riskCenter = RiskCenter()

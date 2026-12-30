@@ -3043,15 +3043,94 @@ struct PhaseCard: View {
     }
 }
 
+struct StrategyPhaseHeatmap: View {
+    let item: StrategyBoard.Entry
+    let inspect: (PhaseChoice) -> Void
+    @Environment(\.dynamicTypeSize) private var size
+
+    private func cell(_ phase: PhaseChoice, side: String, title: String) -> some View {
+        let value = item.breakdown.cell(side:side,phase:phase.rawValue)
+        let tint = tone(value?.net)
+        let fill = value.map { 0.09 + 0.20 * min(abs($0.net)/5,1) } ?? 0.04
+        return VStack(alignment:.leading,spacing:4) {
+            Text(title).font(.caption.bold())
+            if let value {
+                Text(strategyPercent(value.net)).font(.subheadline.bold()).foregroundStyle(tint)
+                Text("DD " + strategyPercent(value.drawdown,signed:false)).font(.caption)
+                Text(value.count == 1 ? "1 Abschluss" : "\(value.count) Abschlüsse").font(.caption2)
+            } else {
+                Text("–").font(.subheadline.bold())
+                Text("Keine Daten").font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .fixedSize(horizontal:false,vertical:true)
+        .frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading)
+        .padding(8)
+        .background(tint.opacity(fill),in:RoundedRectangle(cornerRadius:10))
+        .accessibilityElement(children:.combine)
+    }
+
+    private func phaseRow(_ phase: PhaseChoice) -> some View {
+        let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment:.leading,spacing:6)) :
+            AnyLayout(HStackLayout(alignment:.top,spacing:6))
+        return VStack(alignment:.leading,spacing:4) {
+            Button {
+                inspect(phase)
+            } label: {
+                HStack {
+                    Text(phase.title).font(.subheadline.bold())
+                    Spacer()
+                    Image(systemName:"chevron.right").font(.caption)
+                }.frame(minHeight:44).contentShape(Rectangle())
+            }.buttonStyle(.plain)
+             .accessibilityHint("Zeigt die Details dieser Marktphase für alle Konten.")
+            layout {
+                cell(phase,side:"LONG",title:"Long")
+                cell(phase,side:"SHORT",title:"Short")
+            }
+            if item.breakdown.cell(side:"unknown",phase:phase.rawValue) != nil {
+                cell(phase,side:"unknown",title:"Richtung unbekannt")
+            }
+        }
+    }
+
+    var body: some View {
+        let data = item.breakdown
+        VStack(alignment:.leading,spacing:6) {
+            Text(item.name).font(.headline)
+            Text(item.source).font(.caption).foregroundStyle(.secondary)
+            if !item.completeCosts {
+                Label("Vorläufig · Kosten unvollständig",systemImage:"exclamationmark.triangle")
+                    .font(.caption).foregroundStyle(.orange)
+            }
+            Text("Einstiegsphase bekannt · \(data.assigned) von \(data.total)").font(.caption)
+            ForEach([PhaseChoice.bull,.sideways,.bear],id:\.self) { phase in
+                phaseRow(phase)
+            }
+            if data.assigned < data.total { phaseRow(.unknown) }
+        }.monospacedDigit().frame(maxWidth:.infinity,alignment:.leading).panel()
+    }
+}
+
 private struct PhasePanel: View {
     let entries: [StrategyBoard.Entry]
     @State private var choice = PhaseChoice.all
+    @State private var heatmap = true
     var body: some View {
         VStack(alignment:.leading,spacing:8) {
             Text("Marktphase beim Einstieg").font(.headline)
-            Picker("Marktphase",selection:$choice) {
-                ForEach(PhaseChoice.allCases,id:\.self) { Text($0.title).tag($0) }
-            }.pickerStyle(.menu).accessibilityIdentifier("strategy.phase")
+            Picker("Ansicht",selection:$heatmap) {
+                Text("Heatmap").tag(true)
+                Text("Details").tag(false)
+            }.pickerStyle(.segmented)
+            if heatmap {
+                Text("Farbe nach Nettobeitrag · Grün für Gewinn, Rot für Verlust, volle Stärke ab ±5 %. DD zeigt den maximalen Drawdown. Ein Strich bedeutet fehlende Werte.")
+                    .font(.caption).foregroundStyle(.secondary)
+            } else {
+                Picker("Marktphase",selection:$choice) {
+                    ForEach(PhaseChoice.allCases,id:\.self) { Text($0.title).tag($0) }
+                }.pickerStyle(.menu).accessibilityIdentifier("strategy.phase")
+            }
             Text("Meridian-Barometer · geschlossene Trades je Konto").font(.caption).foregroundStyle(.secondary)
             DisclosureGroup("Berechnung und Datenlücken") {
                 VStack(alignment:.leading,spacing:8) {
@@ -3062,7 +3141,14 @@ private struct PhasePanel: View {
             }.font(.footnote)
         }.panel()
         ForEach(entries.sorted { $0.id < $1.id }) { item in
-            PhaseCard(item:item,choice:choice)
+            if heatmap {
+                StrategyPhaseHeatmap(item:item) { phase in
+                    choice = phase
+                    heatmap = false
+                }
+            } else {
+                PhaseCard(item:item,choice:choice)
+            }
         }
     }
 }
@@ -4431,6 +4517,7 @@ private struct MarketTiles: View {
                 Text("Top 50").tag(false)
                 Text("Mein Ledger").tag(true)
             }.pickerStyle(.segmented)
+            if !ledger { RadarPanel(radar:SpotRadar(board),now:now) }
             Picker("Vergleich",selection:$benchmark) {
                 Text("Kurs · 24 Std.").tag(false)
                 Text("Gegen BTC").tag(true)
@@ -4495,5 +4582,69 @@ private struct MarketTiles: View {
                     .frame(minHeight:44)
             }.disabled(!s.boardReady(now))
         }.panel()
+    }
+}
+
+private struct RadarPanel: View {
+    @EnvironmentObject var s: Session
+    let radar: SpotRadar
+    let now: Date
+    private func list(_ rows:[SpotRadar.Row]) -> some View {
+        ForEach(rows) { item in
+            Button {
+                Task { await s.inspectFlow(item.id) }
+            } label: {
+                VStack(alignment:.leading,spacing:4) {
+                    HStack {
+                        Text(item.id).bold()
+                        Spacer()
+                        Text(number(item.move,"%",signed:true)).foregroundStyle(tone(item.move))
+                        Image(systemName:"chart.bar.fill").foregroundStyle(mint)
+                    }
+                    Text(number(item.advantage,"PP",signed:true)+" gegenüber BTC").font(.caption).foregroundStyle(.secondary)
+                }.frame(minHeight:44)
+            }.buttonStyle(.plain)
+            .disabled(s.checking != nil || s.boardBusy || FlowCheck.path(item.id,now:now) == nil)
+            .accessibilityHint("Vierstundenumsatz prüfen")
+            if s.checking == item.id {
+                ProgressView("Prüfe 28 Stunden …")
+            } else if let f = s.flow, f.symbol == item.id, f.end == SpotLink.end(now) {
+                VStack(alignment:.leading,spacing:6) {
+                    Text("Umsatz " + number(f.ratio) + " × Durchschnitt").bold()
+                    Text("Kurs 4 Std. " + number(f.change,"%",signed:true) + " · davor " + number(f.previous,"%",signed:true))
+                    Text("Letzte 4 volle Stunden bis " + dateText(f.end) + " Wien. USDT-Umsatz im Vergleich zum Mittel der sechs vorigen 4-Stunden-Blöcke.")
+                        .foregroundStyle(.secondary)
+                }.font(.caption).padding(10).background(Color.secondary.opacity(0.09),in:RoundedRectangle(cornerRadius:10))
+            }
+        }
+    }
+    var body: some View {
+        DisclosureGroup("Momentum & Short-Radar") {
+            VStack(alignment:.leading,spacing:10) {
+                if let btc = radar.btc, radar.compared > 0 {
+                    let move = number(btc,"%",signed:true)
+                    Text(verbatim:"BTC \(move) · \(radar.rising) von \(radar.compared) weiteren Paaren steigen.")
+                    Text("24 Stunden · Tippe auf ein Paar für den Umsatzcheck.").font(.caption).foregroundStyle(.secondary)
+                    Divider()
+                    Text("Momentum").bold()
+                    if radar.leaders.isEmpty { Text("Kein steigendes Paar vor BTC.") }
+                    list(radar.leaders)
+                    Divider()
+                    Text("Short-Radar").bold()
+                    if !radar.recovery {
+                        Text("Pausiert. BTC muss steigen und mehr als die Hälfte von mindestens zehn Vergleichspaaren muss im Plus liegen.")
+                    } else if radar.laggards.isEmpty {
+                        Text("Kein fallendes Paar bei breiter Erholung.")
+                    } else {
+                        Text("Trotz breiter Erholung im Minus").font(.caption)
+                        list(radar.laggards)
+                    }
+                    if let problem = s.flowError { Text(problem).foregroundStyle(.orange) }
+                } else {
+                    Text("Zeitgleiche BTC-Vergleichsdaten fehlen.")
+                }
+                Text("Bis zu drei Paare je Richtung aus den Top 50. Nur Beobachtung.").font(.caption).foregroundStyle(.secondary)
+            }.padding(.top,8).font(.subheadline).monospacedDigit()
+        }
     }
 }
