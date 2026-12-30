@@ -43,6 +43,7 @@ cubrik-Agents, geplante Aufgaben, Northflank. Neueste zuerst, höchstens zehn Ei
 
 | Datum | Wer | Was |
 |---|---|---|
+| 30.12.2026 | Codex | #3214 · Freigabe zur internen Verteilung der Heatmaps und Simulation. Build 25 bereits intern verteilt. |
 | 30.12.2026 | Codex | #3204 · Ein interner TestFlight-Build für die serverseitige Simulation freigegeben. Upload und Gruppenzuweisung nach Prüfung. |
 | 30.12.2026 | Codex | #3185 · Freigabe für separate private Chartmessungen auf Northflank und internen iOS-Build. Aktivierung und Prüfung siehe Issue. |
 | 29.12.2026 | Codex | Interner iOS-Build 21 bei Apple hochgeladen. [Verteilung #3149](https://github.com/Achi1984/meridian/issues/3149) · [Ablauf](docs/ios/TESTFLIGHT.md). |
