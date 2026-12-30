@@ -19,6 +19,7 @@ SYMBOLS = ("SPY", "IEF", "TLT")
 WARMUP = dt.date(2002, 7, 31)        # fixed: the threshold signal is path dependent
 TECH_START = "2027-01-04"            # first stored decision, technical run, never scored
 SCORE_START = "2027-02-01"           # first close at which a scored position may be opened
+HISTORY_SESSIONS = 5895              # common sessions 2002-07-30 .. 2025-12-31
 BANDS = [i / 1000 for i in range(26)]  # 0 .. 2.5 %
 SCALE = 0.015
 COST_REB = 0.0001                    # per unit of turnover and leg
@@ -105,6 +106,13 @@ def parse(raw, now):
     return out
 
 
+def check_history(px):
+    """The signals are path dependent, so a truncated or holed history must stop the run."""
+    days = [d for d in set.intersection(*(set(px[s]) for s in SYMBOLS)) if d.year < 2026 and d >= dt.date(2002, 7, 30)]
+    if len(days) != HISTORY_SESSIONS or dt.date(2026, 1, 2) not in px["SPY"]:
+        raise SystemExit(f"incomplete history: {len(days)} sessions before 2026, expected {HISTORY_SESSIONS}")
+
+
 def build(px):
     """Aligned daily rows with total returns, the open split and both signals."""
     days = sorted(set.intersection(*(set(px[s]) for s in SYMBOLS)))
@@ -179,6 +187,19 @@ def book(rows, targets, start):
     return out
 
 
+def freeze(state, part, res):
+    """A booked day is final. Later price revisions are reported, never applied."""
+    ledger = state["booked"][part]
+    for r in res:
+        new = {k: round(r[k], 8) for k in ("rebA", "rebB", "tlt")}
+        old = ledger.setdefault(r["day"], new)
+        if any(abs(old[k] - new[k]) > 1e-5 for k in new):
+            note = {"booked": r["day"], "part": part, "stored": old, "recomputed": new}
+            if note not in state["revisions"]:
+                state["revisions"].append(note)
+    return [dict(v, day=k) for k, v in sorted(ledger.items())]
+
+
 def stats(res):
     out = {}
     for key, cols in (("A", ("rebA", "tlt")), ("B", ("rebB", "tlt")), ("rebA", ("rebA",)),
@@ -231,7 +252,8 @@ def run(state, px, now):
     if rows[-1]["day"] != expected:
         raise SystemExit(f"last finished session {rows[-1]['day']}, expected {expected}")
     if state is None:
-        state = {"id": ID, "decisions": {}, "revisions": [], "missed": [], "abortedAt": None}
+        state = {"id": ID, "decisions": {}, "revisions": [], "missed": [], "abortedAt": None,
+                 "booked": {"technical": {}, "scored": {}}}
     if state.get("id") != ID:
         raise SystemExit("state belongs to another strategy")
     known = [r["day"].isoformat() for r in rows if r["day"].isoformat() > TECH_START]
@@ -241,8 +263,8 @@ def run(state, px, now):
         targets[k] = v
         if v["exit"]:
             targets["exit:" + k] = True
-    tech = book([r for r in rows if r["day"].isoformat() <= SCORE_START], targets, TECH_START)
-    scored = book(rows, targets, SCORE_START)
+    tech = freeze(state, "technical", book([r for r in rows if r["day"].isoformat() <= SCORE_START], targets, TECH_START))
+    scored = freeze(state, "scored", book(rows, targets, SCORE_START))
     s = stats(scored)
     # the stop is checked before a new target is issued and is final for this version
     if not state["abortedAt"] and s["A"]["maxDrawdownPct"] <= 100 * ABORT_DD:
@@ -251,8 +273,7 @@ def run(state, px, now):
     state.update(asOf=now.astimezone(dt.timezone.utc).isoformat(timespec="seconds"), mode="paper", orders=0,
                  lastSession=rows[-1]["day"].isoformat(), next=dict(state["decisions"][key], session=key) if key else None,
                  technicalRun={"from": TECH_START, "to": SCORE_START, "scored": False, "days": len(tech), "stats": stats(tech)},
-                 scored={"from": SCORE_START, "days": len(scored), "stats": s},
-                 curve=scored[-260:])
+                 scored={"from": SCORE_START, "days": len(scored), "stats": s})
     return state
 
 
@@ -279,7 +300,9 @@ def main(path):
     if os.path.exists(path):
         with open(path) as f:
             state = json.load(f)
-    state = run(state, {s: fetch(s, now) for s in SYMBOLS}, now)
+    px = {s: fetch(s, now) for s in SYMBOLS}
+    check_history(px)
+    state = run(state, px, now)
     with open(path, "w") as f:
         json.dump(state, f, indent=1)
     print(summary(state))

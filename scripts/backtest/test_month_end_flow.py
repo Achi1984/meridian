@@ -57,7 +57,7 @@ class MonthEndFlow(unittest.TestCase):
             day = m.next_session(day)
         self.assertEqual(state["missed"], [])
         self.assertEqual(state["revisions"], [])
-        self.assertEqual(state["curve"][0]["day"], "2027-02-02")
+        self.assertEqual(min(state["booked"]["scored"]), "2027-02-02")
         self.assertEqual(state["scored"]["days"], 19)
         held = [k for k, v in state["decisions"].items() if v["tlt"]]
         self.assertEqual(held[:5], ["2027-01-25", "2027-01-26", "2027-01-27", "2027-01-28", "2027-01-29"])
@@ -71,6 +71,22 @@ class MonthEndFlow(unittest.TestCase):
         st = m.run(st, prices(day, lambda i: (0.004, -0.004, 0.0)), after_close(day))
         self.assertEqual(st["decisions"]["2027-01-05"], before)
         self.assertEqual(len(st["revisions"]), 1)
+
+    def test_booked_days_survive_price_revisions(self):
+        state, day = None, D(2027, 1, 4)
+        while day <= D(2027, 2, 4):
+            state = m.run(state, prices(day), after_close(day))
+            day = m.next_session(day)
+        before, px = dict(state["booked"]["scored"]["2027-02-03"]), prices(day)
+        o, c, a = px["SPY"][D(2027, 2, 3)]
+        px["SPY"][D(2027, 2, 3)] = (o, c * 1.02, a * 1.02)
+        state = m.run(state, px, after_close(day))
+        self.assertEqual(state["booked"]["scored"]["2027-02-03"], before)
+        self.assertIn("2027-02-03", [x.get("booked") for x in state["revisions"]])
+
+    def test_truncated_history_stops(self):
+        with self.assertRaises(SystemExit):
+            m.check_history(prices(D(2027, 1, 4)))
 
     def test_missed_run_means_flat(self):
         st = m.run(None, prices(D(2027, 1, 4)), after_close(D(2027, 1, 4)))
@@ -116,7 +132,7 @@ class MonthEndFlow(unittest.TestCase):
         after = [v for v in state["decisions"].values() if v["signalDay"] >= state["abortedAt"]]
         self.assertTrue(after)
         self.assertTrue(all(v["reb"] == 0 and v["tlt"] == 0 for v in after))
-        self.assertEqual(state["curve"][-1]["rebA"], 0)
+        self.assertEqual(state["booked"]["scored"]["2027-03-01"]["rebA"], 0)
 
     def test_booking_costs(self):
         z = dict.fromkeys([s + x for s in m.SYMBOLS for x in ("", "_id", "_on")], 0.0)

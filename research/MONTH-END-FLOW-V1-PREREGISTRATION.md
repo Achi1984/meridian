@@ -44,8 +44,8 @@ Erträge sind Monatssummen, auf ein Jahr hochgerechnet, nach Kosten und Zins wie
 ## Technische Sicherungen
 
 - Jede Zielposition wird vor der nächsten Eröffnung gespeichert und nie überschrieben. Gebucht wird nur aus gespeicherten Zielen.
-- Verpasster Lauf: Position 0, sichtbar in `missed`. Nachträgliche Kursänderungen stehen in `revisions`.
-- Fehlende oder veraltete Kurse und ein unbekanntes Kalenderjahr stoppen den Lauf.
+- Verpasster Lauf: Position 0, sichtbar in `missed`. Gebuchte Tage sind endgültig. Nachträgliche Kursänderungen stehen in `revisions` und ändern keine Buchung.
+- Fehlende oder veraltete Kurse, eine unvollständige Historie seit 2002 und ein unbekanntes Kalenderjahr stoppen den Lauf.
 
 - Ab 01.01.2027 ruft der Bot ohne Freigabe keine Kurse ab. Die Freigabe steht in `month-end-flow-v1-authorization.json`: `approved`, `reviewer`, `evidence` (Link) und der SHA-256 dieser Datei. Jede Änderung an diesem Text hebt sie auf.
 
