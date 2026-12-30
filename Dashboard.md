@@ -42,22 +42,22 @@ Ab 1 % Schlussgewinn gilt frühestens ab der nächsten Kerze der höhere Wert au
 
 ## V12.153 · Short-Portfolio
 
-Start 21.12.2026 21:00 UTC · Daten bis 30.12.2026 02:00 UTC · 1.000 USDT, drei gleiche Startanteile.
+Start 21.12.2026 21:00 UTC · Daten bis 30.12.2026 03:00 UTC · 1.000 USDT, drei gleiche Startanteile.
 
 Compound riskiert 0,5 % des jeweiligen Kontostands, der Vergleich einen festen Betrag von 5/3 USDT je Markt. Beide rechnen mit je 5 bp Gebühr und 3 bp Slippage pro Seite, einschließlich Ausstiegsreserve. Positives Funding ist eine Gutschrift. Stress verdoppelt Gebühren und Slippage bei gleicher Menge.
 
-### Vorwärtslauf · 21.12.2026 21:00 UTC bis 30.12.2026 02:00 UTC
+### Vorwärtslauf · 21.12.2026 21:00 UTC bis 30.12.2026 03:00 UTC
 
 | Markt | Modell | Zu | Offen | Netto | Stress | Kosten | Funding |
 |---|---|---:|---:|---:|---:|---:|---:|
 | BTC | compound | 0 | 0 | +0.00 | +0.00 | 0.00 | +0.00 |
 | BTC | fixed | 0 | 0 | +0.00 | +0.00 | 0.00 | +0.00 |
-| ICP | compound | 2 | 0 | -3.18 | -3.50 | 0.32 | +0.00 |
-| ICP | fixed | 2 | 0 | -3.19 | -3.51 | 0.32 | +0.00 |
-| ETC | compound | 4 | 1 | -4.67 | -6.26 | 1.59 | +0.01 |
-| ETC | fixed | 4 | 1 | -4.68 | -6.29 | 1.60 | +0.01 |
-| Gesamt | compound | 6 | 1 | -7.85 | -9.75 | 1.90 | +0.01 |
-| Gesamt | fixed | 6 | 1 | -7.87 | -9.80 | 1.92 | +0.01 |
+| ICP | compound | 2 | 1 | -3.86 | -4.42 | 0.56 | +0.00 |
+| ICP | fixed | 2 | 1 | -3.87 | -4.44 | 0.56 | +0.00 |
+| ETC | compound | 4 | 1 | -4.99 | -6.58 | 1.59 | +0.01 |
+| ETC | fixed | 4 | 1 | -5.01 | -6.62 | 1.60 | +0.01 |
+| Gesamt | compound | 6 | 2 | -8.85 | -11.00 | 2.15 | +0.01 |
+| Gesamt | fixed | 6 | 2 | -8.89 | -11.05 | 2.17 | +0.01 |
 
 ### Historische 30 Tage · 21.11.2026 20:00 UTC bis 21.12.2026 20:00 UTC
 
