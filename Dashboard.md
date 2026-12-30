@@ -1,6 +1,6 @@
 # Meridian · Strategievergleich
 
-**Daten bis 30.12.2026 18:00 UTC** · Nur Paper · USDT · Stundenabschluss exklusiv
+**Daten bis 30.12.2026 19:00 UTC** · Nur Paper · USDT · Stundenabschluss exklusiv
 
 ## V12.150 · Eigenständiges Kombi-Portfolio
 
@@ -42,7 +42,7 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 | ALGO/2 | 8 | 0 | +41,70 | +30,46 | 11.24 | -0,01 | 4.90 |
 | ALGO/adaptive | 11 | 0 | +37,58 | +22,14 | 15.44 | +0,03 | 6.18 |
 | LTC/2 | 1 | 0 | -7,08 | -8,48 | 1.40 | +0,00 | 1.02 |
-| ENA/0.5 | 13 | 1 | -8,60 | -27,50 | 18.90 | -0,16 | 8.27 |
+| ENA/0.5 | 14 | 0 | -13,87 | -32,77 | 18.90 | -0,16 | 8.27 |
 | ETC/2 | 1 | 0 | -38,37 | -39,75 | 1.37 | -0,10 | 3.86 |
 | ENA/1.5 | 9 | 0 | -39,96 | -51,97 | 12.02 | -0,03 | 8.27 |
 | ICP/1.5 | 1 | 0 | -44,25 | -45,62 | 1.37 | -0,10 | 4.63 |
@@ -57,16 +57,16 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 | ETC/1.5 | 2 | 0 | -73,84 | -76,53 | 2.70 | -0,19 | 7.38 |
 | LTC/adaptive | 4 | 0 | -76,61 | -82,02 | 5.40 | -0,19 | 7.66 |
 | ICP/1 | 8 | 0 | -81,24 | -91,84 | 10.60 | +0,06 | 9.53 |
-| ICP/0.5 | 11 | 1 | -95,64 | -111,61 | 15.97 | -0,02 | 10.00 |
 | ETC/0.5 | 5 | 0 | -96,64 | -103,17 | 6.54 | -0,33 | 9.86 |
 | LTC/1 | 6 | 0 | -98,25 | -106,21 | 7.96 | -0,28 | 10.46 |
-| LTC/0.5 | 9 | 1 | -114,46 | -127,63 | 13.17 | -0,34 | 11.45 |
+| ICP/0.5 | 12 | 0 | -104,04 | -120,01 | 15.97 | -0,02 | 10.97 |
+| LTC/0.5 | 9 | 1 | -114,91 | -128,08 | 13.17 | -0,34 | 11.78 |
 
 **Mittelwert je Konto** · gleich gewichtet über die verfügbaren Märkte.
 
 | Schwelle | Märkte | Zu gesamt | Ø Netto | Ø Stress |
 |---|---:|---:|---:|---:|
-| 0.5 | 5 | 56 | -24,29 | -40,28 |
+| 0.5 | 5 | 58 | -27,12 | -43,10 |
 | 1 | 5 | 44 | -23,01 | -34,99 |
 | 1.5 | 5 | 27 | -23,12 | -30,53 |
 | 2 | 5 | 16 | -22,53 | -26,93 |
