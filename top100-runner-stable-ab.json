@@ -1,6 +1,6 @@
 {
   "startedAt": 1797012120369,
-  "asOf": 1798609020828,
+  "asOf": 1798609613586,
   "paperOnly": true,
   "initialCashUSDT": "1000",
   "slotsPerArm": 5,
@@ -45,42 +45,42 @@
       "marks": {
         "CC-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1798609019900,
-          "ageMs": 928,
+          "quoteAt": 1798609612550,
+          "ageMs": 1036,
           "reason": null,
-          "netUSDT": "105.172105258"
+          "netUSDT": "105.2248387796"
         },
         "OKB-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1798609020157,
-          "ageMs": 671,
+          "quoteAt": 1798609612857,
+          "ageMs": 729,
           "reason": null,
-          "netUSDT": "99.93436870404"
+          "netUSDT": "99.8152578232"
+        },
+        "STRK-USDT": {
+          "source": "full_size_exit",
+          "quoteAt": 1798609613152,
+          "ageMs": 434,
+          "reason": null,
+          "netUSDT": "100.374906076614"
         },
         "ZEC-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1798609020407,
-          "ageMs": 421,
+          "quoteAt": 1798609613457,
+          "ageMs": 129,
           "reason": null,
-          "netUSDT": "100.6415459352"
-        },
-        "STRK-USDT": {
-          "source": "entry_round_trip",
-          "quoteAt": 1798609020702,
-          "ageMs": 126,
-          "reason": null,
-          "netUSDT": "99.527257914326"
+          "netUSDT": "101.0582855856"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "5.284618473566",
-      "liquidationEquityUSDT": "958.25695716165124",
+      "unrealizedUSDT": "6.482628927014",
+      "liquidationEquityUSDT": "959.45496761509924",
       "closed": 76,
       "open": 4,
-      "netUSDT": "-41.74304283834876",
+      "netUSDT": "-40.54503238490076",
       "bestAsset": "venice-token",
-      "netExBestAssetUSDT": "-62.82345300234876",
+      "netExBestAssetUSDT": "-61.62544254890076",
       "observedMaxDrawdownUSDT": "86.3106791219446",
       "missingValuations": 2
     },
@@ -90,42 +90,42 @@
       "marks": {
         "CC-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1798609019900,
-          "ageMs": 928,
+          "quoteAt": 1798609612550,
+          "ageMs": 1036,
           "reason": null,
-          "netUSDT": "105.172105258"
+          "netUSDT": "105.2248387796"
         },
         "OKB-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1798609020157,
-          "ageMs": 671,
+          "quoteAt": 1798609612857,
+          "ageMs": 729,
           "reason": null,
-          "netUSDT": "99.93436870404"
+          "netUSDT": "99.8152578232"
+        },
+        "STRK-USDT": {
+          "source": "full_size_exit",
+          "quoteAt": 1798609613152,
+          "ageMs": 434,
+          "reason": null,
+          "netUSDT": "100.374906076614"
         },
         "ZEC-USDT": {
           "source": "full_size_exit",
-          "quoteAt": 1798609020407,
-          "ageMs": 421,
+          "quoteAt": 1798609613457,
+          "ageMs": 129,
           "reason": null,
-          "netUSDT": "100.6415459352"
-        },
-        "STRK-USDT": {
-          "source": "entry_round_trip",
-          "quoteAt": 1798609020702,
-          "ageMs": 126,
-          "reason": null,
-          "netUSDT": "99.527257914326"
+          "netUSDT": "101.0582855856"
         }
       },
       "maxQuoteAgeMs": 60000,
       "complete": true,
-      "unrealizedUSDT": "5.284618473566",
-      "liquidationEquityUSDT": "950.95328404261634",
+      "unrealizedUSDT": "6.482628927014",
+      "liquidationEquityUSDT": "952.15129449606434",
       "closed": 76,
       "open": 4,
-      "netUSDT": "-49.04671595738366",
+      "netUSDT": "-47.84870550393566",
       "bestAsset": "venice-token",
-      "netExBestAssetUSDT": "-67.60443080138366",
+      "netExBestAssetUSDT": "-66.40642034793566",
       "observedMaxDrawdownUSDT": "89.24287787105886",
       "missingValuations": 3
     }
@@ -427,5 +427,5 @@
       "already_held": 2
     }
   },
-  "sourceRevision": "7a7812a155108fceb3231ff08b1ec7f0338c767f"
+  "sourceRevision": "7660543ddaca01181a531eda1c342ce6b739607c"
 }
