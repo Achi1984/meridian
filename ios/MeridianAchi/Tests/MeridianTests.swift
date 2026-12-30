@@ -2711,6 +2711,7 @@ final class ServerExitMonitorTests: XCTestCase {
         let paused = #"{"version":1,"mode":"shadow","at":1700000000000,"through":0,"since":null,"phase":"unknown","choice":"paused","reason":"invalid","pairs":0,"switched":0,"missed":0,"net":null,"control":null,"dd":null,"controlDD":null,"stress":null,"controlStress":null,"metrics":null}"#
         let p = try XCTUnwrap(try Catalog.report("exitMonitor",Data(paused.utf8)).exitMonitor)
         XCTAssertEqual(p.choice,.paused)
+        XCTAssertEqual(p.decisionStatus(at:p.date),.paused)
         XCTAssertNil(p.net)
     }
 
@@ -2728,7 +2729,9 @@ final class ServerExitMonitorTests: XCTestCase {
     @MainActor func testExitMonitorRendering() throws {
         let r = try XCTUnwrap(try Catalog.report("exitMonitor",Data(sample.utf8)).exitMonitor)
         for size in [DynamicTypeSize.large,.accessibility2] {
-            for (report,now) in [(Optional(r),r.date),(r,r.date.addingTimeInterval(10800)),(nil,r.date)] {
+            let fresh = try monitor(adaptiveSample)
+            for (report,now) in [(Optional(r),r.date),(fresh,fresh.date),(fresh,fresh.decisionUntil),
+                                 (r,r.date.addingTimeInterval(10800)),(nil,r.date)] {
                 let view = ExitMonitorCard(report:report,now:now)
                     .environment(\.dynamicTypeSize,size).frame(width:288)
                 let image = try XCTUnwrap(ImageRenderer(content:view).uiImage)
@@ -2929,10 +2932,69 @@ extension MeridianTests {
 }
 
 extension ServerExitMonitorTests {
-    func testAdaptiveMixValidation() throws {
+    private var adaptiveSample: String {
         let mix = #"{"version":1,"state":"stable","previous":"bear","weight":25,"entries":10,"settled":10,"winScore":0.5,"base":1,"trial":2,"mixed":1.25,"reference":1,"drawdown":0.5,"stress":0.8}"#
-        let input = String(sample.dropLast()).replacingOccurrences(of:#""pairs":7"#,with:#""pairs":10"#) + #","adaptive":"# + mix + "}"
-        let r = try XCTUnwrap(try Catalog.report("exitMonitor",Data(input.utf8)).exitMonitor)
+        return String(sample.dropLast()).replacingOccurrences(of:#""pairs":7"#,with:#""pairs":10"#) + #","adaptive":"# + mix + "}"
+    }
+
+    private func monitor(_ input: String) throws -> ServerExitMonitor {
+        try XCTUnwrap(try Catalog.report("exitMonitor",Data(input.utf8)).exitMonitor)
+    }
+
+    func testDecisionExpiresBeforeReport() throws {
+        let r = try monitor(adaptiveSample)
+        XCTAssertEqual(r.decisionStatus(at:r.date.addingTimeInterval(-0.001)),.invalid)
+        XCTAssertEqual(r.decisionUntil,r.date.addingTimeInterval(7200))
+        XCTAssertEqual(r.decisionStatus(at:r.decisionUntil.addingTimeInterval(-0.001)),.valid)
+        XCTAssertTrue(r.current(at:r.decisionUntil))
+        XCTAssertEqual(r.decisionStatus(at:r.decisionUntil),.expired)
+        XCTAssertFalse(r.current(at:r.date.addingTimeInterval(10800)))
+    }
+
+    func testBtcCursorCanExpireFirst() throws {
+        let r = try monitor(adaptiveSample.replacingOccurrences(of:"1699999000000",with:"1699992800000"))
+        XCTAssertEqual(r.decisionUntil,r.date.addingTimeInterval(3600))
+        XCTAssertEqual(r.decisionStatus(at:r.decisionUntil.addingTimeInterval(-0.001)),.valid)
+        XCTAssertTrue(r.current(at:r.decisionUntil))
+        XCTAssertEqual(r.decisionStatus(at:r.decisionUntil),.staleData)
+    }
+
+    func testDecisionRequiresPhaseMixAndConfirmedRisk() throws {
+        let basis = adaptiveSample.replacingOccurrences(of:#""weight":25"#,with:#""weight":0"#)
+        for raw in [sample, basis.replacingOccurrences(of:"shared_cap",with:"unavailable"),
+                    basis.replacingOccurrences(of:#""ok""#,with:#""incomplete""#)] {
+            let r = try monitor(raw)
+            XCTAssertEqual(r.decisionStatus(at:r.date),.incomplete)
+        }
+        let unknown = try monitor(sample.replacingOccurrences(of:"partial",with:"basis")
+            .replacingOccurrences(of:"qualified",with:"phase").replacingOccurrences(of:"bear",with:"unknown"))
+        XCTAssertEqual(unknown.decisionStatus(at:unknown.date),.unknownPhase)
+    }
+
+    func testProgressUsesCurrentPhaseOnlyAndCannotOverrideWeight() throws {
+        let input = adaptiveSample.replacingOccurrences(of:#""weight":25"#,with:#""weight":0"#)
+        let ready = try monitor(input)
+        XCTAssertEqual(ready.adaptive?.phaseProgress,1)
+        XCTAssertEqual(ready.adaptive?.remainingPairs,0)
+        XCTAssertEqual(ready.adaptive?.phaseAdvantage,true)
+        XCTAssertEqual(ready.adaptive?.weight,0)
+        XCTAssertEqual(ready.decisionStatus(at:ready.date),.valid)
+        let early = try monitor(input.replacingOccurrences(of:#""entries":10"#,with:#""entries":3"#)
+            .replacingOccurrences(of:#""winScore":0.5"#,with:#""winScore":null"#)
+            .replacingOccurrences(of:#""trial":2"#,with:#""trial":1"#))
+        XCTAssertEqual(early.adaptive?.phaseProgress,0.3)
+        XCTAssertEqual(early.adaptive?.remainingPairs,7)
+        XCTAssertEqual(early.adaptive?.phaseAdvantage,false)
+        let empty = try monitor(input.replacingOccurrences(of:#""entries":10,"settled":10,"winScore":0.5,"base":1,"trial":2"#,
+                                                      with:#""entries":0,"settled":10,"winScore":null,"base":null,"trial":null"#))
+        XCTAssertEqual(empty.adaptive?.phaseProgress,0)
+        XCTAssertEqual(empty.adaptive?.remainingPairs,10)
+        XCTAssertNil(empty.adaptive?.phaseAdvantage)
+    }
+
+    func testAdaptiveMixValidation() throws {
+        let input = adaptiveSample
+        let r = try monitor(input)
         XCTAssertEqual(r.adaptive?.weight,25)
         XCTAssertEqual(r.adaptive?.mixed,1.25)
         for (old,new) in [("stable","changed"),("25,","50,"),("0.8}","2.8}"),("0.5,","1.5,")] {
