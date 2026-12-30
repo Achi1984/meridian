@@ -2986,24 +2986,117 @@ private struct PhasePanel: View {
     }
 }
 
+struct OverallRanks: View {
+    let board: StrategyBoard
+    let exits: ShortExitStudy?
+
+    private func value(_ label: String, _ amount: Double, signed: Bool = true, precise: Bool = false) -> some View {
+        VStack(alignment:.leading,spacing:3) {
+            Text(label).font(.caption).foregroundStyle(.secondary)
+            Text(precise ? amount.formatted(.number.locale(Locale(identifier:"de_AT")).precision(.fractionLength(4))) + " %" : strategyPercent(amount,signed:signed))
+                .font(.subheadline.bold()).monospacedDigit()
+        }.accessibilityElement(children:.combine)
+    }
+
+    private func card(_ row: StrategyRanking.Row, ranked: Bool) -> some View {
+        let p = row.profile
+        return VStack(alignment:.leading,spacing:10) {
+            Text(ranked ? "Rang \(row.tier)" : "Einzelwert · kein Rang").font(.caption.bold()).foregroundStyle(mint)
+            Text(p.name).font(.headline)
+            Text(p.detail + " · \(p.count) Abschlüsse").font(.caption).foregroundStyle(.secondary)
+            Text("Netto " + strategyPercent(p.net)).font(.title2.bold()).foregroundStyle(tone(p.net))
+            LazyVGrid(columns:[GridItem(.adaptive(minimum:135),spacing:12,alignment:.leading)],alignment:.leading,spacing:12) {
+                value("Max. Drawdown",p.drawdown,signed:false)
+                value("Gebühren",p.fees,signed:false,precise:true)
+                value("Netto bei 2× Gebühren",p.stress)
+                value("Ohne besten Gewinn",p.trimmed)
+            }
+            if let other = row.superior {
+                Text(other + " ist in keiner Kennzahl schlechter und in mindestens einer besser.").font(.footnote)
+            }
+            if p.net <= 1e-8 {
+                Label("Kein positiver Nettoertrag",systemImage:"exclamationmark.triangle").foregroundStyle(.orange).font(.footnote)
+            } else if p.stress <= 1e-8 || p.trimmed <= 1e-8 {
+                Text("Der Gewinn entfällt bei doppelten Gebühren oder ohne den besten Abschluss.").foregroundStyle(.orange).font(.footnote)
+            }
+        }.frame(maxWidth:.infinity,alignment:.leading).panel()
+    }
+
+    @ViewBuilder private func group(_ title: String, _ note: String, _ ranking: StrategyRanking) -> some View {
+        VStack(alignment:.leading,spacing:6) {
+            Text(title).font(.headline)
+            Text(note).font(.footnote).foregroundStyle(.secondary)
+            if let changed = ranking.differentPairs, let count = ranking.rows.first?.profile.count {
+                Text("Unterschiedliches Netto bei \(changed) von \(count) Paaren").font(.footnote.bold())
+                if changed == 1 {
+                    Label("Ein Paar erklärt den gesamten Nettounterschied.",systemImage:"exclamationmark.triangle")
+                        .foregroundStyle(.orange).font(.footnote)
+                }
+            }
+            if ranking.rows.isEmpty {
+                Text("Keine vergleichbaren Ergebnisse.").font(.footnote)
+            } else if ranking.rows.filter({ $0.tier == 1 }).count > 1 {
+                Text("Geteilter erster Rang · kein eindeutiger Vorsprung").font(.footnote.bold())
+            }
+        }.frame(maxWidth:.infinity,alignment:.leading)
+        ForEach(ranking.rows) { row in
+            card(row,ranked:ranking.rows.count > 1)
+        }
+        if !ranking.pending.isEmpty {
+            DisclosureGroup("Ohne Wertung · \(ranking.pending.count)") {
+                ForEach(ranking.pending.indices,id:\.self) { i in
+                    Text(ranking.pending[i]).font(.footnote).frame(maxWidth:.infinity,alignment:.leading).padding(.vertical,4)
+                }
+            }.panel()
+        }
+    }
+
+    var body: some View {
+        let accounts = StrategyRanking(board:board)
+        let paired = exits.map { StrategyRanking.exits($0,start:board.start,end:board.end) }
+        DisclosureGroup("Wie entstehen die Ränge?") {
+            VStack(alignment:.leading,spacing:8) {
+                Text("Je Gruppe zählen höhere Nettorenditen, auch bei doppelten Gebühren und ohne den jeweils besten Gewinn. Niedrigere Gebühren und kleinere Drawdowns sind besser.")
+                Text("Eine Strategie fällt nur zurück, wenn eine andere in mindestens einem Punkt besser und in keinem schlechter ist. Alle übrigen teilen sich Rang 1. Für die nächsten Ränge wiederholen wir den Vergleich ohne die bereits platzierten Strategien. Die Berechnung nutzt mehr Nachkommastellen als die Anzeige.")
+                Text("Mindestens zwei Abschlüsse und vollständige Kosten sind erforderlich. Der Drawdown misst nur abgeschlossene Geschäfte. Ein hoher Rang kann auch bei Verlusten entstehen.")
+            }.font(.footnote).padding(.top,6)
+        }.panel()
+        group("Paperkonten · \(accounts.rows.count) von \(board.entries.count + board.excluded.count)",
+              "Bezogen auf das jeweilige Kapital zu Beginn des Zeitraums. Die Konten können unterschiedliche Risiken tragen.",accounts)
+        if let paired {
+            group("BTC Short · gleiches Anfangsrisiko",
+                  "Je 1.000 USDT Startkapital und 5 USDT geplantes Risiko je Paar. Für die Zuordnung zählt der spätere der beiden Ausstiege.",paired)
+        } else {
+            Text("BTC-Paarvergleich nicht verfügbar.").font(.footnote).foregroundStyle(.secondary)
+        }
+    }
+}
+
 private struct StrategyRanks: View {
     let rows: [PaperSnapshot]
     let missing: [String]
     let now: Date
-    @State private var byPhase = false
+    let exits: ShortExitStudy?
+    private enum Mode { case overall, metrics, phase }
+    @State private var mode = Mode.overall
     @State private var days = 14
     @State private var metric = StrategyBoard.Metric.net
     @State private var filter: StrategyDiagnosis?
     var body: some View {
         let stamps = PhaseStamp.archive + PhaseStamp.cached()
-        let board = StrategyBoard(rows:rows,missing:missing,now:now,days:days,metric:byPhase ? .net : metric,stamps:stamps)
+        let board = StrategyBoard(rows:rows,missing:missing,now:now,days:days,metric:mode == .metrics ? metric : .net,stamps:stamps)
         VStack(alignment:.leading,spacing:12) {
             Label("Paperstrategien",systemImage:"chart.bar.xaxis")
                 .font(.caption.bold()).foregroundStyle(mint)
-            Text("\(board.entries.count) von \(rows.count) im Vergleich").font(.title2.bold())
-            Picker("Auswertung",selection:$byPhase) {
-                Text("Rangliste").tag(false)
-                Text("Long / Short").tag(true)
+            if mode == .overall {
+                Text("Gesamtwertung").font(.title2.bold())
+            } else {
+                Text("\(board.entries.count) von \(rows.count) im Vergleich").font(.title2.bold())
+            }
+            Picker("Auswertung",selection:$mode) {
+                Text("Gesamt").tag(Mode.overall)
+                Text("Kennzahlen").tag(Mode.metrics)
+                Text("Long / Short").tag(Mode.phase)
             }.pickerStyle(.segmented).accessibilityIdentifier("strategy.mode")
             Picker("Abgeschlossene Tage",selection:$days) {
                 ForEach([7,14,28,84],id:\.self) { Text("\($0) T").tag($0) }
@@ -3015,7 +3108,7 @@ private struct StrategyRanks: View {
             Text(board.start.formatted(.iso8601.year().month().day()) + " – " +
                  board.end.addingTimeInterval(-1).formatted(.iso8601.year().month().day()) + " UTC")
                 .font(.caption).foregroundStyle(.secondary)
-            if !byPhase {
+            if mode == .metrics {
                 Picker("Sortieren nach",selection:$metric) {
                     ForEach(StrategyBoard.Metric.allCases,id:\.self) { Text($0.rawValue).tag($0) }
                 }.pickerStyle(.menu).labelsHidden()
@@ -3031,38 +3124,42 @@ private struct StrategyRanks: View {
             }
             if !missing.isEmpty { Text("Abruf fehlgeschlagen · " + missing.joined(separator:", ")).foregroundStyle(.orange) }
         }.frame(maxWidth:.infinity,alignment:.leading).accentPanel()
-        if board.entries.isEmpty {
-            Label("Keine vergleichbaren Journale. Prüfe den Zeitraum oder die gewählte Kennzahl.",systemImage:"calendar.badge.exclamationmark").panel()
-        }
-        if !board.entries.isEmpty { JournalPanel(board:board) }
-        if byPhase {
-            PhasePanel(entries:board.entries)
+        if mode == .overall {
+            OverallRanks(board:board,exits:exits)
         } else {
-            if !board.entries.isEmpty {
-                StrategyOverview(board:board,filter:$filter)
-                if let filter, !board.entries.contains(where:{ $0.diagnosis == filter }) {
-                    Text("Keine Treffer mehr. Mit „Alle“ den Filter aufheben.").panel()
+            if board.entries.isEmpty {
+                Label("Keine vergleichbaren Journale. Prüfe den Zeitraum oder die gewählte Kennzahl.",systemImage:"calendar.badge.exclamationmark").panel()
+            }
+            if !board.entries.isEmpty { JournalPanel(board:board) }
+            if mode == .phase {
+                PhasePanel(entries:board.entries)
+            } else {
+                if !board.entries.isEmpty {
+                    StrategyOverview(board:board,filter:$filter)
+                    if let filter, !board.entries.contains(where:{ $0.diagnosis == filter }) {
+                        Text("Keine Treffer mehr. Mit „Alle“ den Filter aufheben.").panel()
+                    }
+                }
+                ForEach(Array(board.entries.enumerated()),id:\.element.id) { index,item in
+                    if filter == nil || filter == item.diagnosis {
+                        RankCard(item:item,place:index+1,metric:metric)
+                    }
                 }
             }
-            ForEach(Array(board.entries.enumerated()),id:\.element.id) { index,item in
-                if filter == nil || filter == item.diagnosis {
-                    RankCard(item:item,place:index+1,metric:metric)
-                }
+            if !board.excluded.isEmpty {
+                DisclosureGroup("Ausgeschlossen · \(board.excluded.count)") {
+                    ForEach(board.excluded.indices,id:\.self) { i in
+                        Text(board.excluded[i]).font(.footnote).frame(maxWidth:.infinity,alignment:.leading).padding(.vertical,4)
+                    }
+                }.panel()
             }
-        }
-        if !board.excluded.isEmpty {
-            DisclosureGroup("Ausgeschlossen · \(board.excluded.count)") {
-                ForEach(board.excluded.indices,id:\.self) { i in
-                    Text(board.excluded[i]).font(.footnote).frame(maxWidth:.infinity,alignment:.leading).padding(.vertical,4)
-                }
-            }.panel()
-        }
-        if !byPhase {
-            DisclosureGroup("So wird verglichen") {
-                Text("Der Strategiecheck gilt für die aktuell sortierbaren Konten. Ungeklärte Kosten haben Vorrang. Danach prüfen wir Netto, doppelte Gebühren, den besten Trade und getrennt bis zu fünf Gewinntrades und Gewinnwochen. Für ein positives Gesamturteil braucht es mindestens sechs aktive Wochen. Der Vergleich prüft weder gleiche Risiken noch künftige Gewinne.").padding(.top,6)
-                Text("Realisierte Abschlüsse nach Ausstiegskerze in vollen UTC-Tagen. Eine Buchung kann erst später eingetroffen sein. Netto und Gebühren beziehen sich auf das Kapital zu Beginn des Fensters. Der maximale Rückgang misst den Verlust vom bisherigen Hoch nach zeitgleichen Abschlüssen. Offene Positionen fehlen. Die Linie zeigt die Nettorendite je Abschlusszeitpunkt, ohne gleichmäßigen Zeitabstand.").padding(.vertical,6)
-                Text("Bei doppelten Gebühren werden nur die Gebühren der verbleibenden Abschlüsse ein zweites Mal abgezogen. Funding und Slippage bleiben gleich. Ab sechs Abschlüssen oder sechs aktiven 7-Tage-Blöcken entfallen jeweils bis zu fünf positive Ergebnisse, absteigend nach ursprünglichem Netto. Die Blöcke beginnen am ersten Fenstertag. Positionsgrößen und Startkapital bleiben gleich. Konten können sich überschneiden und unterschiedlich viel Risiko tragen. Gleiche Werte werden nach Kennung sortiert.").padding(.bottom,6)
-            }.font(.footnote).panel()
+            if mode == .metrics {
+                DisclosureGroup("So wird verglichen") {
+                    Text("Der Strategiecheck gilt für die aktuell sortierbaren Konten. Ungeklärte Kosten haben Vorrang. Danach prüfen wir Netto, doppelte Gebühren, den besten Trade und getrennt bis zu fünf Gewinntrades und Gewinnwochen. Für ein positives Gesamturteil braucht es mindestens sechs aktive Wochen. Der Vergleich prüft weder gleiche Risiken noch künftige Gewinne.").padding(.top,6)
+                    Text("Realisierte Abschlüsse nach Ausstiegskerze in vollen UTC-Tagen. Eine Buchung kann erst später eingetroffen sein. Netto und Gebühren beziehen sich auf das Kapital zu Beginn des Fensters. Der maximale Rückgang misst den Verlust vom bisherigen Hoch nach zeitgleichen Abschlüssen. Offene Positionen fehlen. Die Linie zeigt die Nettorendite je Abschlusszeitpunkt, ohne gleichmäßigen Zeitabstand.").padding(.vertical,6)
+                    Text("Bei doppelten Gebühren werden nur die Gebühren der verbleibenden Abschlüsse ein zweites Mal abgezogen. Funding und Slippage bleiben gleich. Ab sechs Abschlüssen oder sechs aktiven 7-Tage-Blöcken entfallen jeweils bis zu fünf positive Ergebnisse, absteigend nach ursprünglichem Netto. Die Blöcke beginnen am ersten Fenstertag. Positionsgrößen und Startkapital bleiben gleich. Konten können sich überschneiden und unterschiedlich viel Risiko tragen. Gleiche Werte werden nach Kennung sortiert.").padding(.bottom,6)
+                }.font(.footnote).panel()
+            }
         }
     }
 }
@@ -3202,7 +3299,11 @@ private struct PaperDesk: View {
                             Label("Kein aktueller Bericht zu den BTC-Einstiegsfiltern.",systemImage:"clock").panel()
                         }
                     } else {
-                        StrategyRanks(rows:rows,missing:failures,now:now)
+                        StrategyRanks(rows:rows,missing:failures,now:now,exits:s.reports["compound"].flatMap { report in
+                            guard !failures.contains("compound"), Gate.monitoring(report.date,now:now),
+                                  now.timeIntervalSince(report.date) < 86400 else { return nil }
+                            return report.shortExits
+                        })
                     }
                 } else if tab == 4 {
                     BudgetPanel(rows:rows,automatic:PaperOverlap.assess(rows,failed:failures.contains("wld-breakout-forward"),now:now)?.groupByID ?? [:])
