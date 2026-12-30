@@ -243,10 +243,6 @@ def additions(bars,rates,out,report,records,journal):
                                       if r['phase'].startswith('desk')]))
 
 
-# 15 minutes exceeds the complete verify job timeout (12 minutes).
-LOCK = datetime(2026, 12, 31, 23, 45, tzinfo=timezone.utc)
-
-
 def utc_now():
     return datetime.now(timezone.utc)
 
@@ -298,7 +294,7 @@ def monitor(out, end):
     return dict(status='current', until=end), staged
 
 
-def main(snapshot, out, nightly):
+def main(snapshot, out, nightly, *, monitor_only=False):
     out.mkdir(exist_ok=True)
     now = utc_now()
     ms = int(now.timestamp()*1000)
@@ -314,7 +310,7 @@ def main(snapshot, out, nightly):
                 scanner['errors']['alternate_'+type(exc).__name__] = 1
     except Exception as exc:
         scanner = dict(errors={type(exc).__name__:1})
-    if max(now, utc_now()) >= LOCK or (out/'operations.json').exists():
+    if monitor_only:
         info = dict(as_of=stamp, scanner=scanner, research_enabled=False, status='waiting')
         if (HERE/'STOP').exists() or (out/'STOP').exists():
             info.update(status='STOP')
@@ -333,7 +329,7 @@ def main(snapshot, out, nightly):
         print('V12 operations only', info['status'])
         return
     report = read(out/'report.json',dict(trials=0,research=dict(rows=[],status='Noch kein Nachtlauf')))
-    report.update(as_of=stamp, revision=os.getenv('GITHUB_SHA','local'))
+    report.update(as_of=stamp, evidence='development_only', revision=os.getenv('GITHUB_SHA','local'))
     report['scanner'] = scanner
     journal = []
     if ms%DAY >= 3600000 and report['research'].get('end') != ms//DAY*DAY:
@@ -342,29 +338,25 @@ def main(snapshot, out, nightly):
         report['research'] = dict(rows=[],status='STOP · keine neue Simulation')
     elif nightly:
         end = ms//DAY*DAY
+        staged = {}
         cache = read(out/'debate.json',{})
         try:
             bars, rates = history(end-60*DAY,end)
             research, records = experiment(bars,rates,cache,journal,read(HERE/'responses.json',[]))
             report['research'] = dict(research,as_of=stamp)
             try:
-                frozen = digest([(HERE/p).read_text() for p in ('sweep.py','risk.py','forward_cohort.py')])
-                state = extend(read(out/'forward.json',{}),bars,rates,frozen,COST)
-                (out/'forward.json').write_text(encode(state))
-                research['rows'].extend(measure(v,'forward') for v in state['accounts'].values())
-                report['research']['forward_start'] = state['start']
-            except ValueError as exc:
-                report['research']['forward_error'] = str(exc)
-            if 'forward_error' not in report['research']:
-                try:
-                    revision = digest([(HERE/p).read_text() for p in
-                                       ('sweep.py','risk.py','attribution.py','maker.py','challengers.py')])
-                    cohort = observe(read(out/'challengers.json',{}),state,revision,COST,end+DAY)
-                    (out/'challengers.json').write_text(encode(cohort))
-                    report['research']['challenger_start'] = cohort['start']
-                    research['rows'].extend(measure(v,'forward') for v in cohort['accounts'].values())
-                except Exception as exc:
-                    report['research']['challenger_error'] = str(exc)[:100]
+                # Keep the existing forward books isolated from development.
+                # Neither recreate a missing account nor advance only one book.
+                progress, staged = monitor(out, end)
+            except (ValueError, KeyError, TypeError, IndexError, AttributeError, OSError, RuntimeError) as exc:
+                report['research']['forward_error'] = type(exc).__name__
+                print('::warning::V12 observation blocked', type(exc).__name__)
+            else:
+                for file, phase, key in [('forward.json', 'forward', 'forward_start'),
+                                         ('challengers.json', 'challenger', 'challenger_start')]:
+                    account = json.loads(staged[file]) if file in staged else read(out/file, {})
+                    report['research']['rows'].extend(measure(v,phase) for v in account['accounts'].values())
+                    report['research'][key] = account['start']
             if len(bars)==60*96:
                 try:
                     additions(bars[:42*96],rates,out,report['research'],records,journal)
@@ -381,12 +373,18 @@ def main(snapshot, out, nightly):
             reason = type(exc).__name__+' '+str(exc)[:100]
             report['research'] = dict(rows=[],status='Gesperrt · '+reason,as_of=stamp)
             journal.append(dict(outcome='blocked',reason=reason))
+        else:
+            for name, payload in staged.items():
+                (out/name).write_text(payload)
     if journal:
         with (out/'trials.jsonl').open('a') as file:
             for row in journal:
                 report['trials'] += 1
                 file.write(encode(dict(row,sequence=report['trials'],at=stamp,revision=report['revision']))+'\n')
     (out/'report.json').write_text(encode(report))
+    (out/'operations.json').write_text(encode(dict(as_of=stamp, scanner=scanner,
+        research_enabled=not ((HERE/'STOP').exists() or (out/'STOP').exists()),
+        status=report['research']['status'])))
     shutil.copyfile(HERE/'index.html',out/'index.html')
     print(encode(dict(scanner={k:v for k,v in scanner.items() if k not in ('results','secondary')},
                       research=report['research']['status'],trials=report['trials'])))
@@ -407,4 +405,4 @@ def verified_sample(s):
 
 if __name__ == '__main__':
     import sys
-    main(Path(sys.argv[1]),Path(sys.argv[2]),'--nightly' in sys.argv)
+    main(Path(sys.argv[1]),Path(sys.argv[2]),'--nightly' in sys.argv, monitor_only='--monitor-only' in sys.argv)

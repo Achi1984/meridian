@@ -1,7 +1,7 @@
-"""Synthetic UTC cutover. No exchange or real account data."""
+"""Explicit observation mode. No exchange or real account data."""
 import tempfile
 import unittest
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 import lab
@@ -40,7 +40,7 @@ class Scope(unittest.TestCase):
             (self.root/file).write_text(lab.encode(value))
 
     def invoke(self, nightly=False):
-        lab.main(self.root/'empty', self.root, nightly)
+        lab.main(self.root/'empty', self.root, nightly, monitor_only=True)
         for mock in (self.experiment, self.additions, self.measure):
             mock.assert_not_called()
         for file in ('report.json', 'history.json', 'trials.jsonl'):
@@ -75,8 +75,7 @@ class Scope(unittest.TestCase):
             self.assertEqual(self.invoke(), 'blocked')
         self.assertEqual((self.root/'forward.json').read_bytes(), original)
 
-    def test_overlap_and_midnight(self):
-        self.utc_now.side_effect = [lab.LOCK-timedelta(seconds=1), lab.LOCK]
+    def test_manual_and_midnight(self):
         self.assertEqual(self.invoke(True), 'blocked')
         self.utc_now.side_effect = None
         self.utc_now.return_value = datetime(2027,1,1,tzinfo=timezone.utc)
@@ -94,5 +93,5 @@ class Scope(unittest.TestCase):
             return write(path, payload)
 
         with patch.object(Path, 'write_text', fail_second), self.assertRaises(OSError):
-            lab.main(self.root/'empty', self.root, True)
+            lab.main(self.root/'empty', self.root, True, monitor_only=True)
         self.assertFalse((self.root/'operations.json').exists())
