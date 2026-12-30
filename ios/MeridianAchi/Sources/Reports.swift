@@ -277,6 +277,15 @@ struct MarketPulse: Decodable {
 }
 
 struct ServerExitMonitor: Decodable {
+    struct Adaptive: Decodable {
+        enum State: String, Decodable { case pending, stable, changed }
+        let state: State
+        let previous: Phase?
+        let weight: Int?
+        let entries, settled: Int
+        let winScore, base, trial, mixed, reference, drawdown, stress: Double?
+    }
+    var adaptive: Adaptive? = nil
     enum Choice: String, Decodable { case basis, partial, paused }
     enum Phase: String, Decodable { case bear, bull, sideways, unknown }
     enum Reason: String, Decodable {
@@ -335,6 +344,7 @@ struct Report: Decodable {
 struct Candle: Identifiable {
     let id: Date
     let open, high, low, close: Double
+    var turnoverUSDT: Double? = nil
     static func decode(_ data: Data, from: Date, to: Date, now: Date = Date()) throws -> [Candle] {
         guard Gate.monitoring(from,now:now), Gate.monitoring(to,now:now), to > from,
               let rows = try JSONSerialization.jsonObject(with: data) as? [[Any]],
@@ -346,7 +356,15 @@ struct Candle: Identifiable {
             guard date == from.addingTimeInterval(Double(index * 3600)), v.count == 4,
                   v.allSatisfy({ $0.isFinite && $0 > 0 }),
                   v[1] >= max(v[0],v[3]), v[2] <= min(v[0],v[3]) else { throw Failure.invalid }
-            return Candle(id: date, open: v[0], high: v[1], low: v[2], close: v[3])
+            var candle = Candle(id: date, open: v[0], high: v[1], low: v[2], close: v[3])
+            // Binance spot quote volume is field 7. A valid OHLC alone can still drive the chart.
+            if row.count >= 8, let closeTime = row[6] as? NSNumber,
+               closeTime.doubleValue == date.timeIntervalSince1970*1000 + 3599999,
+               let rawVolume = row[7] as? String, let value = Double(rawVolume),
+               value.isFinite, value >= 0 {
+                candle.turnoverUSDT = value
+            }
+            return candle
         }
     }
 }
@@ -2451,6 +2469,42 @@ struct CoinHeat {
         total = result
         tiles = changes
         bars = rows
+    }
+}
+
+// Operational display only. Thresholds never include the hour being evaluated.
+struct HourlyActivity {
+    let move: Double
+    let priceSpike: Bool
+    var multiple: Double? = nil
+    var volumeSpike: Bool? = nil
+
+    private static func reference(_ values: [Double]) -> (median:Double, limit:Double) {
+        // Exactly 167 observations, hence an odd count.
+        let middle = values.count / 2
+        let median = values.sorted()[middle]
+        let mad = values.map { abs($0 - median) }.sorted()[middle]
+        return (median, median + 4 * mad)
+    }
+
+    init?(_ source: [Candle], now: Date) {
+        guard let rows = CoinHeat(source,hours:168,now:now)?.bars, let last = rows.last else { return nil }
+        let history = rows.dropLast()
+        let moves = history.map { abs(($0.close / $0.open - 1) * 100) }
+        let change = (last.close / last.open - 1) * 100
+        guard change.isFinite, moves.allSatisfy({ $0.isFinite }) else { return nil }
+        let limit = Self.reference(moves).limit
+        guard limit.isFinite else { return nil }
+        move = change
+        priceSpike = abs(change) >= max(1,limit)
+
+        let amounts = history.compactMap(\.turnoverUSDT)
+        guard amounts.count == history.count, amounts.allSatisfy({ $0.isFinite && $0 >= 0 }),
+              let latest = last.turnoverUSDT, latest.isFinite, latest >= 0 else { return }
+        let ref = Self.reference(amounts)
+        guard ref.median > 0, ref.limit.isFinite, (latest / ref.median).isFinite else { return }
+        multiple = latest / ref.median
+        volumeSpike = latest >= ref.limit && latest / ref.median >= 2
     }
 }
 

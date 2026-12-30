@@ -562,6 +562,7 @@ struct Market: View {
                         Text("BTC Short zeigt realisierte Ergebnisse bei gleichem Berichtsende. " + coin + " zeigt die Kursänderung.").font(.caption).foregroundStyle(.secondary)
                     } else { Text("Keine zeitgleichen Kursdaten.").foregroundStyle(.secondary) }
                     if showBoard && s.valid && !s.hidden && !s.depotOnly {
+                        HourlyActivityPanel(now:now)
                         MarketTiles(chart:$coin,now:now)
                     }
                     if s.valid && !s.hidden && !s.depotOnly && !s.depotFailed,
@@ -3247,6 +3248,46 @@ struct ExitMonitorCard: View {
         }
     }
 
+    @ViewBuilder private func mix(_ r: ServerExitMonitor) -> some View {
+        Divider()
+        Label("Gewichteter Vergleich · 42 Tage",systemImage:"chart.pie").font(.headline)
+        if let a = r.adaptive, let weight = a.weight, r.metrics?.quality == .ok,
+           now.timeIntervalSince(r.date) < 7200, now.timeIntervalSince1970-r.through/1000 < 10800 {
+            if let prior = a.previous {
+                if a.state == .changed {
+                    Text("Phasenwechsel · " + phase(prior) + " → " + phase(r.phase)).foregroundStyle(.orange)
+                } else {
+                    Text("Phase seit dem Vortag gleich · " + phase(prior))
+                }
+            } else {
+                Text("Vortag zum Phasenvergleich fehlt.")
+            }
+            Text("Nächster simulierter Einstieg").font(.caption).foregroundStyle(.secondary)
+            Text("Basis \(100-weight) % · Teilausstieg \(weight) %").bold()
+            Text("\(a.entries) Paare in der aktuellen Phase · \(a.settled) insgesamt")
+            if let score = a.winScore {
+                Text("Geglättete Trefferquote der Basis " + strategyPercent(score*100,signed:false))
+            } else {
+                Text("Trefferquote offen · mindestens 10 Paare je Phase nötig.").foregroundStyle(.secondary)
+            }
+            if let b = a.base, let t = a.trial {
+                Text("Aktuelle Phase · Basis " + strategyPercent(b) + " · Teilausstieg " + strategyPercent(t))
+            }
+            if let m = a.mixed, let ref = a.reference {
+                Text("Alle Phasen · Mix " + strategyPercent(m) + " · Basis " + strategyPercent(ref))
+                Text("Mix bei doppelten Gebühren " + strategyPercent(a.stress))
+                Text("Max. Drawdown des Mix " + strategyPercent(a.drawdown,signed:false))
+            } else {
+                Text("Noch kein Abschluss mit vorab erfasstem Gewicht.")
+            }
+            DisclosureGroup("Regeln der Simulation") {
+                Text("Nur zuvor protokollierte BTC-Short-Einstiege mit bekannter Phase. Aus jedem abgeschlossenen Paar aktualisiert sich die Basisquote mit zwei angenommenen Gewinnen und zwei Verlusten als Startwert. Sie ist keine Prognose. Der Mix erhält erst nach der Sechs-Wochen-Prüfung, stabiler Phase, zehn Phasenpaaren und Vorteil auch bei doppelten Gebühren 25 % Teilausstieg. Das Planrisiko bleibt insgesamt 5 USDT je Paar.")
+            }
+        } else {
+            Label("Gewichtung offen · Bericht fehlt, ist unvollständig oder zu alt.",systemImage:"clock").foregroundStyle(.orange)
+        }
+    }
+
     @ViewBuilder private func results(_ r: ServerExitMonitor) -> some View {
         if let since = r.since {
             Text("Vergleich seit " + dateText(Date(timeIntervalSince1970:since/1000)) + " Wien")
@@ -3309,6 +3350,7 @@ struct ExitMonitorCard: View {
                         Text("BTC-Daten bis " + dateText(Date(timeIntervalSince1970:r.through/1000)) + " Wien").foregroundStyle(.secondary)
                     }
                     results(r)
+                    mix(r)
                     comparison(r.metrics)
                 } else {
                     Label("Bericht mindestens drei Stunden alt. Keine aktuelle Bewertung.",systemImage:"clock").foregroundStyle(.orange)
@@ -4448,6 +4490,51 @@ private struct NativePushSettings: View {
                 if action=="confirm" { code="";accepted=false;message="Empfang bestätigt. Alt-Alarme bleiben während der Parallelprüfung aktiv." }
             }
         } catch { message="Vorgang nicht bestätigt. Bitte Serverstatus, Verbindung und Testcode prüfen." }
+    }
+}
+
+private struct HourlyActivityPanel: View {
+    @EnvironmentObject var s: Session
+    let now: Date
+
+    private func status(_ reading: HourlyActivity) -> String {
+        guard let volume = reading.volumeSpike else {
+            return reading.priceSpike ? "Kurs auffällig · Umsatz offen" : "Umsatz offen"
+        }
+        if reading.priceSpike { return volume ? "Kurs und Umsatz auffällig" : "Kurs auffällig" }
+        return volume ? "Umsatz auffällig" : "Unauffällig"
+    }
+
+    var body: some View {
+        VStack(alignment:.leading,spacing:10) {
+            Label("Stundencheck",systemImage:"waveform.path.ecg").font(.headline)
+            Text("Binance Spot · letzte volle Stunde bis " + dateText(SpotLink.end(now)) + " Wien")
+                .font(.caption).foregroundStyle(.secondary)
+            ForEach(SpotLink.coins,id:\.self) { symbol in
+                Divider()
+                if let activity = HourlyActivity(s.market[symbol] ?? [],now:now) {
+                    let unusual = activity.priceSpike || activity.volumeSpike == true
+                    VStack(alignment:.leading,spacing:4) {
+                        HStack {
+                            Text(symbol).bold()
+                            Spacer()
+                            Text(number(activity.move,"%",signed:true)).foregroundStyle(tone(activity.move))
+                        }
+                        Label(status(activity),systemImage:unusual ? "exclamationmark.triangle" : "info.circle")
+                            .foregroundStyle(unusual ? Color.orange : Color.secondary)
+                        if let multiple = activity.multiple {
+                            Text("USDT-Umsatz " + number(multiple) + " × Median").foregroundStyle(.secondary)
+                        }
+                    }.accessibilityElement(children:.combine)
+                } else {
+                    Text(symbol + " · Stundenwerte unvollständig oder veraltet").foregroundStyle(.secondary)
+                }
+            }
+            DisclosureGroup("Wann fällt eine Stunde auf?") {
+                Text("Vergleich mit den 167 Stunden davor. Die absolute Kursänderung oder der USDT-Umsatz muss mindestens den jeweiligen Median plus vier mediane absolute Abweichungen erreichen. Zusätzlich gelten mindestens 1 % Kursbewegung oder doppelter Medianumsatz für den jeweiligen Wert. Reine Anzeige ohne Push oder Order.")
+                    .padding(.top,5)
+            }
+        }.font(.footnote).monospacedDigit().panel()
     }
 }
 
