@@ -1,7 +1,6 @@
 """One cohort only. Runs within the shared top100-runner-paper concurrency group."""
 import argparse
 import os
-import subprocess
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
@@ -15,8 +14,8 @@ PAIR = (STABLE + '.json', STABLE + '-state.json')
 
 def eligible(metrics):
     return set(metrics) == {'baseline', 'excludeUsdStablecoins'} and all(
-        m['closed'] >= 30 and m['realizedUSDT'] < 0 and
-        m['profitFactor'] is not None and m['profitFactor'] < 1
+        m['closed'] >= 30 and (m['realizedUSDT'] < 0 or
+           (m['profitFactor'] is not None and m['profitFactor'] < 1))
         for m in metrics.values())
 
 

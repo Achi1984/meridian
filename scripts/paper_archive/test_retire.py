@@ -7,5 +7,5 @@ class StopTests(unittest.TestCase):
         bad = dict(closed=30, realizedUSDT=-1, profitFactor=.99)
         self.assertTrue(eligible(dict(baseline=bad, excludeUsdStablecoins=bad)))
         self.assertFalse(eligible(dict(baseline=bad)))
-        for updates in [dict(closed=29),dict(realizedUSDT=0),dict(profitFactor=1),dict(profitFactor=None)]:
+        for updates in [dict(closed=29),dict(realizedUSDT=0,profitFactor=1),dict(realizedUSDT=1,profitFactor=None)]:
             self.assertFalse(eligible(dict(baseline=bad, excludeUsdStablecoins=bad | updates)))

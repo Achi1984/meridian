@@ -3,6 +3,7 @@ import json
 import os
 import subprocess
 import tempfile
+import zipfile
 import time
 from pathlib import Path
 from archive import GRID, SCALP, ARTIFACTS, LIMIT, HASH, check, encode, load, verify, create, valid_artifact
@@ -73,6 +74,7 @@ def save(vault, bot, number):
     pending = [a for k,a in sorted(items.items()) if k not in done and not a['expired']]
     saved, rejected = {}, []
     run = os.environ['GITHUB_RUN_ID']+'-'+os.environ['GITHUB_RUN_ATTEMPT']
+    # A rejected ZIP never prevents a later verified ZIP from being saved.
     for item in pending[:number]:
         aid = item['id']
         try:
@@ -81,7 +83,7 @@ def save(vault, bot, number):
         except subprocess.CalledProcessError:
             print('::warning::Interrupted download. Preserving validated subset.')
             break
-        except (ValueError,KeyError,TypeError):
+        except (ValueError,KeyError,TypeError,zipfile.BadZipFile):
             rejected.append(aid)
             continue
         saved[f'{aid}.zip'] = raw
