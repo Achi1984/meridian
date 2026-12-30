@@ -1,0 +1,65 @@
+name: ME1 month-end flow (paper only)
+on:
+  schedule:
+    # after the US close and before the next open; the second run is the backup
+    - cron: '23 1 * * 2-6'
+    - cron: '47 5 * * 2-6'
+  workflow_dispatch:
+  pull_request:
+    paths: ['scripts/backtest/month_end_flow.py', 'scripts/backtest/test_month_end_flow.py', '.github/workflows/month-end-flow-paper.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: meridian-month-end-flow-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  cancel-in-progress: false
+
+jobs:
+  track:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      FILE: meridian-forward-month-end.json
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Tests
+        run: cd scripts/backtest && python -m unittest test_month_end_flow
+      - name: Load stored decisions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          url="repos/$GITHUB_REPOSITORY/contents/$FILE?ref=paper-dashboard-data"
+          # Start fresh only on a real 404; any other read error stops the run so no decision is lost.
+          if ! gh api -H "Accept: application/vnd.github.raw+json" "$url" > "$FILE" 2> read.err; then
+            rm -f "$FILE"
+            grep -q "HTTP 404" read.err || { cat read.err; exit 1; }
+            gh api "repos/$GITHUB_REPOSITORY/branches/paper-dashboard-data" --jq .name > /dev/null
+          fi
+      - name: Decide and book
+        run: |
+          set -euo pipefail
+          python scripts/backtest/month_end_flow.py "$FILE" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Publish to paper-dashboard-data
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY/contents/$FILE"
+          for attempt in 1 2 3 4 5; do
+            sha=$(gh api "$api?ref=paper-dashboard-data" --jq .sha 2>/dev/null || true)
+            jq -n --arg sha "$sha" --rawfile state "$FILE" \
+              '{branch:"paper-dashboard-data",message:"Update ME1 month-end flow paper",content:($state|@base64)} + (if $sha=="" then {} else {sha:$sha} end)' > update.json
+            if gh api -X PUT "$api" --input update.json > /dev/null; then exit 0; fi
+            sleep $((2 ** attempt))
+          done
+          exit 1

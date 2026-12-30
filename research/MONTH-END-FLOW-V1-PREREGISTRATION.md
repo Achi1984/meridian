@@ -1,0 +1,54 @@
+# ME1 · Monatsende-Bot · Vorabregistrierung V1
+
+Stand 30.12.2026. Paper, keine Orders, kein Echtgeld. Bau von Christoph freigegeben (30.12.2026). Aktiv erst nach Review und Merge.
+
+## These
+
+Fonds mit fester Aktien-Anleihen-Quote und Anleihe-Indexfonds handeln zum Monatsende nach Kalender statt nach Preis. Quellen: Harvey, Mazzoleni, Melone, „The Unintended Consequences of Rebalancing“ (NBER 33554) und eigene Tests vom 27. und 30.12.2026.
+
+## Regeln (eingefroren)
+
+| Teil | Regel |
+|---|---|
+| TLT | 100 % long vom Schluss des sechstletzten bis zum letzten Handelstag des Monats |
+| Rebalancing, Schwelle | Mittlere Abweichung eines 60/40-Depots (SPY/IEF) über 26 Bänder von 0 bis 2,5 %. Position = −Abweichung / 1,5 %, begrenzt auf ±1 |
+| Rebalancing, Kalender | Abweichung seit Monatsende. Letzte fünf Handelstage: Gegenrichtung. Erster Handelstag: Richtung des Signals von vier Handelstagen vorher. Sonst 0 |
+| Gewicht | Mittel aus Schwelle und Kalender. Positiv: SPY long, IEF short, gleicher Betrag |
+| Kosten | Rebalancing 1 bp je Umsatz und Bein, TLT 2 bp je Seite, 4 % p.a. Zins an TLT-Tagen. Leihgebühren für Shorts sind nicht enthalten |
+
+- **Buch A:** Umschichtung zum Schlusskurs, der auch das Signal liefert. Vergleichbar mit dem Backtest, real nur näherungsweise erreichbar.
+- **Buch B:** Rebalancing erst zur nächsten Eröffnung. Das ist das umsetzbare Buch.
+
+## Zeitplan
+
+- 04.01. bis 01.02.2027: Techniklauf. Beobachtet, nie gewertet.
+- Wertung: Einstiege ab Schluss des 01.02.2027. Der erste gewertete Tag ist der 02.02.2027.
+- Zwischenprüfung 31.01.2028: nur Technik und Abbruchregel.
+- Entscheidung 31.01.2029: Weiter nur, wenn Buch A und Buch B nach Kosten positiv sind und die Abbruchregel nicht gegriffen hat. Auch dann ist der Effekt nicht bewiesen: Bei einer Sharpe Ratio von 0,8 dauert t = 2 rund sechs Jahre.
+- Abbruch: Rückgang von Buch A auf Tagesbasis ab 15 % (Backtest seit 2003: 11,3 %).
+- Regeländerungen nur als neue Version mit neuem Startdatum.
+
+## Bekannte Ergebnisse bis 30.11.2026
+
+Erträge sind Monatssummen, auf ein Jahr hochgerechnet, nach Kosten und Zins wie oben.
+
+| | Buch A | Buch B |
+|---|---|---|
+| ab 2003 | +12,0 % | +7,6 % |
+| größter Rückgang (täglich) | −11,3 % | −16,3 % |
+
+- Nur Rebalancing, Buch A: +8,6 % seit 2003, aber +2,1 % ab 04.2023 (nach der Stichprobe der Studie, t = 0,92) und 2025/26 leicht negativ.
+- Der Rebalancing-Test war einer von fünf vorab festgelegten Tests am 30.12.2026, der TLT-Test einer von acht am 27.12.2026. Die Kombination wurde erst nach den Einzelergebnissen gebildet.
+- Die Tests nutzten alte Daten trotz der in #2105 vereinbarten Pause bis 15.02.2027, auf ausdrücklichen Auftrag von Christoph zur Strategierecherche.
+
+## Technische Sicherungen
+
+- Jede Zielposition wird vor der nächsten Eröffnung gespeichert und nie überschrieben. Gebucht wird nur aus gespeicherten Zielen.
+- Verpasster Lauf: Position 0, sichtbar in `missed`. Nachträgliche Kursänderungen stehen in `revisions`.
+- Fehlende oder veraltete Kurse und ein unbekanntes Kalenderjahr stoppen den Lauf.
+
+## Offen für das Review
+
+1. Reicht diese Registrierung als vorab eingefrorenes Fenster im Sinne von `research/rolling-2027/README.md`, oder braucht es vorher einen Registry-Eintrag?
+2. Darf der Techniklauf im Januar als operative Beobachtung (`OBSERVED_ONLY`) laufen? Falls nein, `TECH_START` auf den 01.02.2027 setzen.
+3. Darf der Zwischenstand auf `paper-dashboard-data` stehen? Der Vertrag untersagt öffentliche Zwischen-PnL einer Kohorte, erlaubt aber operative Paperbot-Kontostände zum Monitoring.
