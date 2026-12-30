@@ -264,6 +264,7 @@ enum RefreshPolicy {
                 guard valid, generation == id else { group.cancelAll(); return }
                 if let report, report.at >= (reports[key]?.at ?? 0) {
                     if key == "barometer" { PhaseStamp.record(report,now:Date()) }
+                    if key == "compound" { ExitMonitor.record(report,now:Date()) }
                     reports[key] = report
                     failed.remove(key)
                 } else { failed.insert(key) }

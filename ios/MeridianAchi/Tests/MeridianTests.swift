@@ -2583,3 +2583,103 @@ final class RankingEvidenceTests: XCTestCase {
         XCTAssertTrue(ranking.rows.allSatisfy { $0.profile.evidence != nil })
     }
 }
+
+final class ExitMonitorTests: XCTestCase {
+    let day = ExitMonitor.day
+    let today = 1798761600000.0 + 60*86400000
+    func pair(_ t: Double, _ a: Double = 1, _ b: Double = 2, fee: Double = 0.1) -> ShortExitStudy.Pair {
+        .init(id:t,control:a,trial:b,controlFee:0.1,trialFee:fee,partial:true,riskUSDT:5,notional:200,closedAt:t+100)
+    }
+    func history() -> [ShortExitStudy.Pair] {
+        (0..<6).map { pair(today-day*Double(42-7*$0)+1000) }
+    }
+    func study(_ rows: [ShortExitStudy.Pair], _ through: Double) -> ShortExitStudy {
+        .init(start:1796310000000,through:through,total:rows.count,pairs:rows)
+    }
+    func testDecisionGates() {
+        func reason(_ rows: [ShortExitStudy.Pair]) -> ExitMonitor.Reason? {
+            ExitMonitor.assess(study(rows,today),now:today+1)
+        }
+        let rows = history()
+        XCTAssertEqual(reason(rows),.candidate)
+        XCTAssertEqual(reason(Array(rows.dropFirst())),.coverage)
+        var changed = rows
+        changed[2] = pair(rows[2].id,2,1)
+        XCTAssertEqual(reason(changed),.weekly)
+        changed[2] = pair(rows[2].id,1,2,fee:2)
+        XCTAssertEqual(reason(changed),.cost)
+        changed = rows + [pair(today-1000,0,-0.5)]
+        XCTAssertEqual(reason(changed),.drawdown)
+        XCTAssertEqual(reason(rows + [pair(today-500,0,-30)]),.weekly)
+        XCTAssertNil(ExitMonitor.assess(study(rows,today-1),now:today+1))
+        XCTAssertNil(ExitMonitor.assess(study(rows,today+1),now:today))
+    }
+
+    func testFrozenChoiceNewEntriesAndMissingDays() throws {
+        let suite = UUID().uuidString
+        let db = try XCTUnwrap(UserDefaults(suiteName:suite))
+        defer { db.removePersistentDomain(forName:suite) }
+        func save(_ rows:[ShortExitStudy.Pair], _ stamp:Double) {
+            let r = Report(shortExits:study(rows,stamp),at:stamp,rows:[],messages:nil,alarmCount:nil)
+            ExitMonitor.record(r,now:Date(timeIntervalSince1970:stamp/1000),defaults:db)
+        }
+        let t = today+1000
+        save(history(),t)
+        save(Array(history().dropFirst()),t+500)
+        let next = t+2*day
+        let rows = history()+[pair(t),pair(t+2000,1,3,fee:0.3),pair(t+day,10,2),pair(next+2000,-2,-5)]
+        save(Array(rows.dropLast()),next)
+        let now = next+3000
+        let log = try XCTUnwrap(ExitMonitor.load(now:now,defaults:db))
+        XCTAssertEqual(log.map(\.reason),[.candidate,.weekly])
+        let result = try XCTUnwrap(ExitMonitor.compare(study(rows,now),log:log,now:now))
+        XCTAssertEqual(result.count,2)
+        XCTAssertEqual(result.changed,1)
+        XCTAssertEqual(result.missed,1)
+        XCTAssertEqual(try XCTUnwrap(result.normal).delta,0.2,accuracy:1e-10)
+        XCTAssertEqual(try XCTUnwrap(result.doubled).delta,0.18,accuracy:1e-10)
+        XCTAssertNil(ExitMonitor.load(now:t,defaults:db))
+        XCTAssertNil(ExitMonitor.compare(study(rows,now),log:log+log,now:now))
+        db.set(Data("invalid".utf8),forKey:ExitMonitor.key)
+        save(rows,now)
+        XCTAssertNil(ExitMonitor.load(now:now,defaults:db))
+    }
+
+    func testNoRetroactivePerformance() throws {
+        let stamp = today+1000
+        let d = ExitMonitor.Decision(recorded:stamp,through:today,reason:.candidate)
+        let result = try XCTUnwrap(ExitMonitor.compare(study(history(),today),log:[d],now:stamp))
+        XCTAssertEqual(result.count,0)
+        XCTAssertNil(result.normal)
+        XCTAssertNil(result.doubled)
+    }
+
+    func testChangeNeedsTwoActiveWeeks() throws {
+        let rows = [(0.0,12.0),(7*day,-5.0)]
+        let r = try XCTUnwrap(RankingEvidence(rows,base:1000,lower:0,upper:14*day))
+        XCTAssertTrue(try XCTUnwrap(r.change).weakened)
+        XCTAssertEqual(try XCTUnwrap(r.change).recent,-0.5,accuracy:1e-9)
+        XCTAssertNil(RankingEvidence(rows,base:1000,lower:0,upper:21*day)?.change)
+    }
+}
+
+#if canImport(SwiftUI) && canImport(UIKit)
+extension ExitMonitorTests {
+    @MainActor func testExitMonitorRendering() throws {
+        let suite = UUID().uuidString
+        let db = try XCTUnwrap(UserDefaults(suiteName:suite))
+        defer { db.removePersistentDomain(forName:suite) }
+        let source = study(history(),today)
+        let now = Date(timeIntervalSince1970:today/1000+60)
+        let report = Report(shortExits:source,at:today,rows:[],messages:nil,alarmCount:nil)
+        ExitMonitor.record(report,now:now,defaults:db)
+        for size in [DynamicTypeSize.large,.accessibility2] {
+            let view = ExitMonitorCard(study:source,now:now,defaults:db)
+                .environment(\.dynamicTypeSize,size).frame(width:288)
+            let image = try XCTUnwrap(ImageRenderer(content:view).uiImage)
+            XCTAssertGreaterThan(image.size.height,100)
+            XCTAssertLessThanOrEqual(image.size.width,288)
+        }
+    }
+}
+#endif
