@@ -131,7 +131,7 @@ jobs:
             -destination 'generic/platform=iOS' DEVELOPMENT_TEAM="$TEAM" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER")
           inspect_archive() {
             codesign --verify --strict "$app" &&
-            codesign -d --entitlements - "$app" > "$rights" &&
+            codesign -d --entitlements - --xml "$app" > "$rights" &&
             test "$(plutil -extract aps-environment raw "$rights")" = production &&
             test "$(/usr/libexec/PlistBuddy -c 'Print :application-identifier' "$rights")" = "$TEAM.$bundle" &&
             test "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.developer.team-identifier' "$rights")" = "$TEAM"
