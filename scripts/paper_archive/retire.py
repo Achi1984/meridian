@@ -40,14 +40,25 @@ def reread(work, root, expected, path):
     git(work, 'checkout', '--quiet', expected, '--', str(path))
 
 
+def verify_receipt(published, archive):
+    row = load((archive/PREFIX/'stopped.json').read_bytes())
+    check(row['status'] == 'stopped' and row['bot'] == STABLE, 'wrong receipt')
+    check(HASH.fullmatch(row['archive_commit']) and
+          Path(row['path']).parent == PREFIX/'snapshots' and HASH.fullmatch(Path(row['path']).name),
+          'invalid archive reference')
+    check(len(row['manifest_sha256']) == 64 and
+          all(x in '0123456789abcdef' for x in row['manifest_sha256']), 'bad manifest digest')
+    for key, name in zip(('report_sha256','state_sha256'), PAIR):
+        check(row[key] == digest((published/name).read_bytes()), 'stopped ledger changed')
+    return row
+
+
 def retire(published, archive):
     folder = archive / PREFIX
     marker = folder / 'stopped.json'
     if marker.is_file():
-        row = load(marker.read_bytes())
-        check(row['status'] == 'stopped' and row['bot'] == STABLE, 'wrong receipt')
-        for key, name in zip(('report_sha256','state_sha256'), PAIR):
-            check(row[key] == digest((published/name).read_bytes()), 'stopped ledger changed')
+        row = verify_receipt(published, archive)
+        check(verify(archive/row['path'], STABLE) == (row['manifest_sha256'], []), 'invalid frozen archive')
         print('Stable A/B archived', row['manifest_sha256'])
         return
     revision = git(published, 'rev-parse', 'HEAD').decode().strip()
@@ -58,6 +69,10 @@ def retire(published, archive):
         check(remote('.', ref) == ref, 'unpinned source')
     args = argparse.Namespace(repo=Path('.'), states=None, artifacts=None)
     files, meta = build(STABLE, pins, args)
+    from runner_review import reconcile
+    report, ledger = [load(files['source/' + DASH + '/' + name]) for name in PAIR]
+    for arm in ('baseline', 'excludeUsdStablecoins'):
+        reconcile(ledger['accounts'][arm], report['arms'][arm], {})
     check(eligible(load(files['metrics.json'])) and not meta['gaps'], 'not eligible for automatic stop')
     check('upload-artifact' not in Path('.github/workflows/top100-runner-paper.yml').read_text(),
           'new artifacts require separate verification')
