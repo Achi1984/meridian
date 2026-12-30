@@ -1,6 +1,6 @@
 # Meridian · Strategievergleich
 
-**Daten bis 30.12.2026 03:00 UTC** · Nur Paper · USDT · Stundenabschluss exklusiv
+**Daten bis 30.12.2026 04:00 UTC** · Nur Paper · USDT · Stundenabschluss exklusiv
 
 ## V12.150 · Eigenständiges Kombi-Portfolio
 
@@ -8,7 +8,7 @@ Start 21.12.2026 21:00 UTC · 1.000 USDT · 50 % Reversal, 50 % Short. Freie Ant
 
 | Kontowert | Netto | Stress netto | Freier Anteil |
 |---:|---:|---:|---:|
-| +1071,33 | +71,33 | +59,37 | 50% |
+| +1072,21 | +72,21 | +60,26 | 50% |
 
 | Richtung | Bester Kandidat | 21 Tage Stress | 9 Tage netto | 9 Tage Stress | Aufnahme |
 |---|---|---:|---:|---:|---|
@@ -36,7 +36,7 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 
 | Markt / Regel | Zu | Offen | Netto | Stress | Kosten | Funding | Max. DD % |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| ALGO/0.5 | 16 | 1 | +142,66 | +118,74 | 23.92 | +0,10 | 8.88 |
+| ALGO/0.5 | 16 | 1 | +144,43 | +120,51 | 23.92 | +0,10 | 8.88 |
 | ALGO/1 | 15 | 0 | +137,52 | +116,41 | 21.11 | -0,13 | 9.38 |
 | ALGO/1.5 | 11 | 0 | +70,04 | +54,58 | 15.46 | +0,09 | 7.74 |
 | ALGO/2 | 7 | 0 | +39,12 | +29,29 | 9.83 | -0,01 | 4.90 |
@@ -47,9 +47,9 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 | ICP/1.5 | 1 | 0 | -44,25 | -45,62 | 1.37 | -0,10 | 4.63 |
 | ICP/2 | 1 | 0 | -44,25 | -45,62 | 1.37 | -0,10 | 4.63 |
 | ENA/adaptive | 7 | 0 | -48,68 | -57,89 | 9.21 | +0,04 | 8.27 |
-| ENA/0.5 | 11 | 1 | -56,19 | -72,28 | 16.09 | -0,06 | 8.27 |
 | ENA/1 | 10 | 0 | -56,89 | -70,32 | 13.44 | -0,11 | 8.27 |
 | ENA/2 | 4 | 0 | -59,52 | -64,81 | 5.29 | +0,10 | 8.27 |
+| ENA/0.5 | 11 | 1 | -60,70 | -76,79 | 16.09 | -0,06 | 8.27 |
 | LTC/1.5 | 3 | 0 | -61,21 | -65,29 | 4.08 | -0,19 | 6.17 |
 | ETC/1 | 3 | 0 | -69,70 | -73,70 | 4.00 | -0,24 | 7.82 |
 | ETC/adaptive | 3 | 0 | -69,70 | -73,70 | 4.00 | -0,24 | 7.82 |
@@ -66,7 +66,7 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 
 | Schwelle | Märkte | Zu gesamt | Ø Netto | Ø Stress |
 |---|---:|---:|---:|---:|
-| 0.5 | 5 | 51 | -38,43 | -52,80 |
+| 0.5 | 5 | 51 | -38,97 | -53,35 |
 | 1 | 5 | 41 | -33,97 | -45,13 |
 | 1.5 | 5 | 25 | -28,79 | -35,64 |
 | 2 | 5 | 14 | -22,02 | -25,87 |
@@ -80,16 +80,16 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 | SOL/compound | 2 | 0 | +4,18 | +2,34 | 1.84 | -0,05 | 1.34 |
 | BTC/compound | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
 | BTC/fixed | 0 | 0 | +0,00 | +0,00 | 0.00 | +0,00 | 0.00 |
+| ICP/fixed | 2 | 1 | -6,71 | -8,39 | 1.68 | +0,00 | 1.16 |
+| ICP/compound | 2 | 1 | -6,71 | -8,38 | 1.67 | +0,00 | 1.16 |
 | ENA/compound | 2 | 0 | -7,78 | -8,74 | 0.96 | -0,00 | 1.27 |
 | ENA/fixed | 2 | 0 | -7,79 | -8,75 | 0.97 | -0,00 | 1.27 |
 | ETH/compound | 3 | 0 | -10,33 | -12,53 | 2.19 | +0,01 | 1.22 |
 | ETH/fixed | 3 | 0 | -10,36 | -12,56 | 2.20 | +0,01 | 1.22 |
-| ICP/compound | 2 | 1 | -11,58 | -13,26 | 1.68 | +0,00 | 1.16 |
-| ICP/fixed | 2 | 1 | -11,62 | -13,31 | 1.69 | +0,00 | 1.16 |
+| ETC/compound | 4 | 1 | -11,57 | -16,34 | 4.77 | +0,02 | 1.73 |
+| ETC/fixed | 4 | 1 | -11,58 | -16,39 | 4.81 | +0,02 | 1.74 |
 | ALGO/compound | 3 | 0 | -12,78 | -14,19 | 1.41 | +0,02 | 1.47 |
 | ALGO/fixed | 3 | 0 | -12,84 | -14,25 | 1.41 | +0,02 | 1.48 |
-| ETC/compound | 4 | 1 | -14,97 | -19,74 | 4.77 | +0,02 | 1.73 |
-| ETC/fixed | 4 | 1 | -15,04 | -19,85 | 4.81 | +0,02 | 1.74 |
 | LTC/compound | 7 | 0 | -33,21 | -38,10 | 4.89 | +0,16 | 3.34 |
 | LTC/fixed | 7 | 0 | -33,69 | -38,66 | 4.97 | +0,16 | 3.39 |
 
