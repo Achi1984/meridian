@@ -53,12 +53,16 @@ xcrun simctl launch "$device" "$bundle"
 sleep 4
 xcrun simctl io "$device" screenshot "$out/start.png"
 xcrun simctl terminate "$device" "$bundle"
+# Discard the smoke-test installation on this temporary simulator. XCTest
+# installs a different host with the test bundle embedded in PlugIns.
+xcrun simctl uninstall "$device" "$bundle"
 echo "TEST Simulator launch passed"
 xcodebuild "${args[@]}" -destination "platform=iOS Simulator,id=$device" -parallel-testing-enabled NO -resultBundlePath "$out/Tests.xcresult" test | tee "$out/tests.log"
 grep -q "IPhoneBudgetAcceptance.*testBudgetRendering.*passed" "$out/tests.log"
 grep -q "IPhoneBudgetAcceptance.*testOverlapRendering.*passed" "$out/tests.log"
 grep -q "IPhoneBudgetAcceptance.*testLockedSessionClearsPaperRows.*passed" "$out/tests.log"
 grep -q "IPhoneBudgetAcceptance.*testNativeMetricsRendering15.*passed" "$out/tests.log"
+grep -q "PaperSnapshotTests.*testStrategyOverviewRendering.*passed" "$out/tests.log"
 grep -q "PaperSnapshotTests.*testRankCardRendering.*passed" "$out/tests.log"
 grep -q "PaperSnapshotTests.*testExitComparisonRendering.*passed" "$out/tests.log"
 grep -q "StrategyResilienceTests.*testExitComparisonAndLeaveOneOut.*passed" "$out/tests.log"

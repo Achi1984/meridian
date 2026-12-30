@@ -1087,6 +1087,30 @@ extension PaperSnapshotTests {
         }
     }
 
+    @MainActor func testStrategyOverviewRendering() throws {
+        let board = StrategyBoard(rows:[try ranked("BTC"),try ranked("ETH",fees:false)],
+                                  missing:[],now:now,days:28,metric:.net)
+        XCTAssertEqual(board.entries.count,2)
+        for width in [CGFloat(320),390,430] {
+            for size in [DynamicTypeSize.large,.accessibility2] {
+                for scheme in [ColorScheme.light,.dark] {
+                    let view = StrategyOverview(board:board,filter:.constant(.incomplete))
+                        .environment(\.dynamicTypeSize,size)
+                        .environment(\.colorScheme,scheme)
+                        .environment(\.locale,Locale(identifier:"de_AT"))
+                        .frame(width:width-32)
+                    let image = try XCTUnwrap(ImageRenderer(content:view).uiImage)
+                    XCTAssertGreaterThan(image.size.height,80)
+                    XCTAssertLessThanOrEqual(image.size.width,width)
+                    let capture = XCTAttachment(image:image)
+                    capture.name = "Strategiecheck-\(Int(width))-\(size)-\(scheme)"
+                    capture.lifetime = .keepAlways
+                    add(capture)
+                }
+            }
+        }
+    }
+
     @MainActor func testRankCardRendering() throws {
         let board = StrategyBoard(rows:[try ranked("BTC Trendfolge und Absicherung")],
                                   missing:[],now:now,days:28,metric:.net)
@@ -1665,7 +1689,7 @@ extension MeridianTests {
 
 final class StrategyResilienceTests: XCTestCase {
     private let day = 86400000.0
-    private let lower = 1791244800000.0 // Mon 05 Oct 2026 UTC
+    private let lower = 1791244800000.0 // Tue 06 Oct 2026 UTC
     private func trade(_ offset: Int, _ net: Double, _ fee: Double? = 0,
                        side: String? = "LONG", late: Bool? = false) -> Trade {
         Trade(side:side,catchup:late,at:lower + Double(offset)*day,net:net,
@@ -1816,5 +1840,112 @@ final class StrategyResilienceTests: XCTestCase {
         XCTAssertNil(compare([.init(id:3,control:1,trial:1,controlFee:0,trialFee:0,partial:false)]))
         XCTAssertNil(compare([.init(id:2,control:1,trial:2,controlFee:-1,trialFee:1,partial:true)]))
         XCTAssertNil(try XCTUnwrap(compare([p])).leaveOneOut)
+    }
+}
+
+extension StrategyResilienceTests {
+    private var boardNow: Date { Date(timeIntervalSince1970:(lower+84*day)/1000+3600) }
+
+    private func snapshot(_ name: String, _ trades: [Trade], lag: Double = 0) throws -> PaperSnapshot {
+        let end = lower+84*day
+        let records = trades.map { t -> [String:Any] in
+            var record: [String:Any] = ["at":t.at,"net":t.net]
+            record["fee"] = t.fee
+            record["funding"] = t.funding
+            record["slip"] = t.slip
+            record["uncertain"] = t.uncertain
+            return record
+        }
+        let account: [String:Any] = [
+            "id":name, "name":name, "group":"Paper", "unit":"USDT", "at":end,
+            "initial":1000, "started":lower-day, "through":end-lag, "trades":records,
+            "closed":records.count, "net":trades.reduce(0.0) { $0 + $1.net }
+        ]
+        let data = try JSONSerialization.data(withJSONObject:["at":end,"rows":[account]])
+        let report = try JSONDecoder().decode(Report.self,from:data)
+        return try XCTUnwrap(PaperSnapshot.collect(["fixture":report],missing:[],now:boardNow).first)
+    }
+
+    private func rankedEntry(_ trades: [Trade]) throws -> StrategyBoard.Entry {
+        let row = try snapshot("test",trades)
+        let board = StrategyBoard(rows:[row],missing:[],now:boardNow,days:84,metric:.net)
+        return try XCTUnwrap(board.entries.first)
+    }
+
+    func testDiagnosisPriorityAndPercentageTolerance() throws {
+        let cases: [([Trade],StrategyDiagnosis)] = [
+            ([trade(0,-5,nil)], .incomplete),
+            ([trade(0,-5,1)], .nonPositive),
+            ([trade(0,-2),trade(7,2)], .nonPositive),
+            ([trade(0,5e-8)], .nonPositive),  // 5e-9 percentage points on 1,000
+            ([trade(0,1,1)], .feeSensitive),
+            ([trade(0,1+5e-8,1)], .feeSensitive),
+            ([trade(0,3),trade(7,-1)], .concentrated),
+            ([trade(0,3),trade(7,5e-8)], .concentrated),
+            ([trade(0,3),trade(7,2e-7)], .shortHistory)
+        ]
+        for (trades, expected) in cases {
+            XCTAssertEqual(try rankedEntry(trades).diagnosis,expected,"\(trades)")
+        }
+    }
+
+    func testDiagnosisDistinguishesTradesAndBlocks() throws {
+        // The large winner shares a block with a loss. Dropping whole blocks leaves a gain.
+        let byTrade = try rankedEntry(example().map { trade(Int(($0.at-lower)/day),$0.net) })
+        XCTAssertEqual(try XCTUnwrap(byTrade.value(.combined)),-5.5,accuracy:1e-10)
+        XCTAssertEqual(try XCTUnwrap(byTrade.value(.weekly)),0.5,accuracy:1e-10)
+        XCTAssertEqual(byTrade.diagnosis,.concentrated)
+
+        // Ten closes, but only five active blocks. The sixth survives at simple costs only.
+        let five = (0..<5).flatMap { [trade(7*$0,10),trade(7*$0+1,10)] }
+        let short = try rankedEntry(five)
+        XCTAssertEqual(short.diagnosis,.shortHistory)
+        XCTAssertNil(short.value(.weekly))
+        let byBlock = try rankedEntry(five + [trade(35,1,1)])
+        XCTAssertEqual(try XCTUnwrap(byBlock.value(.combined)),5,accuracy:1e-10)
+        XCTAssertEqual(try XCTUnwrap(byBlock.value(.weekly)),0,accuracy:1e-10)
+        XCTAssertEqual(byBlock.diagnosis,.concentrated)
+        XCTAssertEqual(try rankedEntry(five + [trade(35,2,1)]).diagnosis,.positive)
+    }
+
+    func testWeeklyRejectsCostGapsEvenOutsideTheRetainedBlocks() throws {
+        let complete = (1...6).map { trade(7*$0,10,1) }
+        for offset in [-1,0] {
+            let at = lower+Double(offset)*day
+            let gaps = [
+                trade(offset,100,nil), trade(offset,100,-1),
+                Trade(at:at,net:100,fee:1,funding:nil,slip:0,uncertain:false),
+                Trade(at:at,net:100,fee:1,funding:0,slip:nil,uncertain:false),
+                Trade(at:at,net:100,fee:1,funding:0,slip:0,uncertain:true)
+            ]
+            for gap in gaps {
+                let entry = try rankedEntry([gap]+complete)
+                XCTAssertEqual(entry.diagnosis,.incomplete,"\(gap)")
+                XCTAssertNil(entry.value(.weekly),"\(gap)")
+            }
+        }
+        // The lower boundary is inclusive. A booking exactly at the upper one is outside.
+        let row = try rankedEntry([trade(-1,1000)] + complete + [trade(84,-900,nil)])
+        XCTAssertEqual(row.diagnosis,.positive)
+        XCTAssertEqual(try XCTUnwrap(row.value(.weekly)),0.45,accuracy:1e-10)
+    }
+
+    func testWeeklySortAndCoverage() throws {
+        let wins = (0..<6).map { trade(7*$0,10,1) }
+        let a = try snapshot("a",wins), b = try snapshot("b",wins)
+        let c = try snapshot("c",wins+[trade(42,8,1)])
+        // Highest headline return, lowest stressed return after five blocks are removed.
+        let loss = try snapshot("loss",(0..<5).map { trade(7*$0,100,1) } + [trade(35,-2,1)])
+        let short = try snapshot("short",Array(wins.dropLast()))
+        let gap = try snapshot("gap",wins+[trade(42,100,nil)])
+        let stale = try snapshot("stale",wins,lag:1)
+        let board = StrategyBoard(rows:[gap,b,loss,short,c,stale,a],missing:[],now:boardNow,
+                                  days:84,metric:.weekly)
+        XCTAssertEqual(board.entries.map(\.name),["c","a","b","loss"])
+        XCTAssertEqual(board.excluded.count,3)
+        XCTAssertEqual(try XCTUnwrap(board.entries.first?.value(.weekly)),1.6,accuracy:1e-10)
+        XCTAssertEqual(try XCTUnwrap(board.entries.last?.value(.weekly)),-0.3,accuracy:1e-10)
+        XCTAssertTrue(StrategyBoard(rows:[a],missing:["fixture"],now:boardNow,days:84,metric:.weekly)
+            .entries.isEmpty)
     }
 }

@@ -2434,12 +2434,79 @@ struct ExitComparisonCard: View {
     }
 }
 
+private extension StrategyDiagnosis {
+    var symbol: String {
+        switch self {
+        case .incomplete: return "questionmark.circle"
+        case .nonPositive: return "minus.circle"
+        case .feeSensitive: return "percent"
+        case .concentrated: return "chart.bar.fill"
+        case .shortHistory: return "clock"
+        case .positive: return "checkmark.circle"
+        }
+    }
+    var tint: Color {
+        switch self {
+        case .positive: return mint
+        case .nonPositive: return coral
+        case .shortHistory: return .secondary
+        default: return .orange
+        }
+    }
+}
+
+struct StrategyOverview: View {
+    let board: StrategyBoard
+    @Binding var filter: StrategyDiagnosis?
+    @Environment(\.dynamicTypeSize) private var size
+
+    var body: some View {
+        let counts = Dictionary(grouping:board.entries,by:\.diagnosis)
+        VStack(alignment:.leading,spacing:10) {
+            HStack {
+                Text("Strategiecheck").font(.headline)
+                Spacer()
+                if filter != nil {
+                    Button("Alle") { filter = nil }.foregroundStyle(mint)
+                }
+            }
+            Text("Je Konto der erste Befund. Antippen zum Filtern.").font(.caption).foregroundStyle(.secondary)
+            LazyVGrid(columns:[GridItem(.adaptive(minimum:size.isAccessibilitySize ? 250 : 138),spacing:8)],
+                      alignment:.leading,spacing:8) {
+                ForEach(StrategyDiagnosis.allCases,id:\.self) { kind in
+                    if let matches = counts[kind] {
+                        Button {
+                            filter = filter == kind ? nil : kind
+                        } label: {
+                            VStack(alignment:.leading,spacing:6) {
+                                Label(String(matches.count),systemImage:kind.symbol)
+                                    .font(.headline.monospacedDigit()).foregroundStyle(kind.tint)
+                                Text(kind.rawValue).font(.footnote.weight(.medium))
+                                    .fixedSize(horizontal:false,vertical:true)
+                            }.frame(maxWidth:.infinity,alignment:.leading).padding(10)
+                                .background(kind.tint.opacity(filter == kind ? 0.18 : 0.07),in:RoundedRectangle(cornerRadius:12))
+                                .overlay(RoundedRectangle(cornerRadius:12).stroke(filter == kind ? kind.tint : Color.clear))
+                        }.buttonStyle(.plain)
+                         .accessibilityLabel(kind.rawValue + ", " + String(matches.count))
+                         .accessibilityAddTraits(filter == kind ? .isSelected : [])
+                    }
+                }
+            }
+            if let filter {
+                Text("Filter · " + filter.rawValue + " · Rang im Gesamtvergleich").font(.caption)
+            }
+            Text("Nur abgeschlossene Paper-Trades. Keine Handelsfreigabe.").font(.caption).foregroundStyle(.secondary)
+        }.panel().accessibilityIdentifier("strategy.overview")
+    }
+}
+
 private struct StrategyRanks: View {
     let rows: [PaperSnapshot]
     let missing: [String]
     let now: Date
     @State private var days = 14
     @State private var metric = StrategyBoard.Metric.net
+    @State private var filter: StrategyDiagnosis?
     var body: some View {
         let board = StrategyBoard(rows:rows,missing:missing,now:now,days:days,metric:metric)
         VStack(alignment:.leading,spacing:12) {
@@ -2449,20 +2516,40 @@ private struct StrategyRanks: View {
             Picker("Abgeschlossene Tage",selection:$days) {
                 ForEach([7,14,28,84],id:\.self) { Text("\($0) T").tag($0) }
             }.pickerStyle(.segmented)
+             .onChange(of:days) { _, value in
+                 filter = nil
+                 if value < 42 && metric == .weekly { metric = .net }
+             }
             Text(board.start.formatted(.iso8601.year().month().day()) + " – " +
                  board.end.addingTimeInterval(-1).formatted(.iso8601.year().month().day()) + " UTC")
                 .font(.caption).foregroundStyle(.secondary)
             Picker("Sortieren nach",selection:$metric) {
                 ForEach(StrategyBoard.Metric.allCases,id:\.self) { Text($0.rawValue).tag($0) }
             }.pickerStyle(.menu).labelsHidden()
+             .onChange(of:metric) { _, value in
+                 filter = nil
+                 if value == .weekly { days = 84 }
+             }
+            if metric == .weekly {
+                Text("84 Tage · mindestens sechs aktive Wochen. Kürzere Zeiträume wechseln zur Nettorendite.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             Text(metric.ascending ? "Kleinster Wert zuerst" : "Größter Wert zuerst").font(.caption)
             if !missing.isEmpty { Text("Abruf fehlgeschlagen · " + missing.joined(separator:", ")).foregroundStyle(.orange) }
         }.frame(maxWidth:.infinity,alignment:.leading).accentPanel()
         if board.entries.isEmpty {
             Label("Keine vergleichbaren Journale. Prüfe den Zeitraum oder die gewählte Kennzahl.",systemImage:"calendar.badge.exclamationmark").panel()
         }
+        if !board.entries.isEmpty {
+            StrategyOverview(board:board,filter:$filter)
+            if let filter, !board.entries.contains(where:{ $0.diagnosis == filter }) {
+                Text("Keine Treffer mehr. Mit „Alle“ den Filter aufheben.").panel()
+            }
+        }
         ForEach(Array(board.entries.enumerated()),id:\.element.id) { index,item in
-            RankCard(item:item,place:index+1,metric:metric)
+            if filter == nil || filter == item.diagnosis {
+                RankCard(item:item,place:index+1,metric:metric)
+            }
         }
         if !board.excluded.isEmpty {
             DisclosureGroup("Ohne Rang · \(board.excluded.count)") {
@@ -2472,6 +2559,7 @@ private struct StrategyRanks: View {
             }.panel()
         }
         DisclosureGroup("So wird verglichen") {
+            Text("Der Strategiecheck gilt für die aktuell sortierbaren Konten. Ungeklärte Kosten haben Vorrang. Danach prüfen wir Netto, doppelte Gebühren, den besten Trade und getrennt bis zu fünf Gewinntrades und Gewinnwochen. Für ein positives Gesamturteil braucht es mindestens sechs aktive Wochen. Der Vergleich prüft weder gleiche Risiken noch künftige Gewinne.").padding(.top,6)
             Text("Realisierte Abschlüsse nach Ausstiegskerze in vollen UTC-Tagen. Eine Buchung kann erst später eingetroffen sein. Netto und Gebühren beziehen sich auf das Kapital zu Beginn des Fensters. Der maximale Rückgang misst den Verlust vom bisherigen Hoch nach zeitgleichen Abschlüssen. Offene Positionen fehlen. Die Linie zeigt die Nettorendite je Abschlusszeitpunkt, ohne gleichmäßigen Zeitabstand.").padding(.vertical,6)
             Text("Bei doppelten Gebühren werden nur die Gebühren der verbleibenden Abschlüsse ein zweites Mal abgezogen. Funding und Slippage bleiben gleich. Ab sechs Abschlüssen oder sechs aktiven 7-Tage-Blöcken entfallen jeweils bis zu fünf positive Ergebnisse, absteigend nach ursprünglichem Netto. Die Blöcke beginnen am ersten Fenstertag. Positionsgrößen und Startkapital bleiben gleich. Konten können sich überschneiden und unterschiedlich viel Risiko tragen. Gleiche Werte werden nach Kennung sortiert.").padding(.bottom,6)
         }.font(.footnote).panel()
@@ -2494,6 +2582,15 @@ struct RankCard: View {
                     Text(item.source + " · \(item.count) Abschlüsse").font(.caption).foregroundStyle(.secondary)
                 }
             }
+            VStack(alignment:.leading,spacing:5) {
+                Label(item.diagnosis.rawValue,systemImage:item.diagnosis.symbol)
+                    .font(.subheadline.bold()).foregroundStyle(item.diagnosis.tint)
+                Text(item.diagnosisReason).font(.footnote)
+                if item.diagnosis == .shortHistory {
+                    Text("Aktive Wochen · " + String(item.resilience.activeBlocks) + " von 6")
+                        .foregroundStyle(.secondary).font(.caption)
+                }
+            }.accessibilityElement(children:.combine)
             layout {
                 VStack(alignment:.leading,spacing:3) {
                     Text(metric.rawValue).font(.caption).foregroundStyle(.secondary)
@@ -2515,7 +2612,7 @@ struct RankCard: View {
             }
             Divider()
             LazyVGrid(columns:[GridItem(.adaptive(minimum:size.isAccessibilitySize ? 190 : 110),spacing:10)],alignment:.leading,spacing:12) {
-                ForEach(StrategyBoard.Metric.allCases.filter { $0 != metric && $0 != .combined },id:\.self) { key in
+                ForEach(StrategyBoard.Metric.allCases.filter { $0 != metric && $0 != .combined && $0 != .weekly },id:\.self) { key in
                     VStack(alignment:.leading,spacing:3) {
                         Text(key.rawValue).font(.caption).foregroundStyle(.secondary)
                         Text(strategyPercent(item.value(key),signed:!key.ascending)).font(.subheadline.bold())
