@@ -2564,6 +2564,87 @@ private struct EntryFilterPanel: View {
     }
 }
 
+private struct ExitStressPanel: View {
+    let study: ShortExitStudy
+    let doubled: Bool
+    @State private var weeks = false
+    @State private var five = false
+    @State private var byCandidate = false
+
+    private func date(_ stamp: Double) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier:"de_AT")
+        formatter.timeZone = TimeZone(secondsFromGMT:0)
+        formatter.dateFormat = weeks ? "dd.MM.yyyy" : "dd.MM.yyyy HH:mm"
+        return formatter.string(from:Date(timeIntervalSince1970:stamp/1000))
+    }
+
+    private func line(_ label: String, _ path: ShortExitStudy.Path) -> some View {
+        VStack(alignment:.leading,spacing:3) {
+            Text(label).bold()
+            Text("Netto " + strategyPercent(path.netPercent) + " · Max. Drawdown " + strategyPercent(path.drawdown,signed:false))
+                .monospacedDigit()
+        }.accessibilityElement(children:.combine)
+    }
+
+    @ViewBuilder private func figures(_ data: ShortExitStudy.Stress) -> some View {
+        if weeks {
+            Text("Vollständige Wochen ab Montag (UTC) · \(data.fullWeeks)").bold()
+            if data.fullWeeks < 12 {
+                Text("Vorläufig. Für den Test mit bis zu fünf Gewinnwochen sind zwölf volle Wochen vorgesehen.").foregroundStyle(.secondary)
+            }
+        }
+        if let scope = data.scope {
+            Text("Vor Ausschluss · \(scope.baseline.settlements.count) Paare").bold()
+            Text("Bisher " + strategyPercent(scope.baseline.netPercent) + " · Teilausstieg " + strategyPercent(scope.candidate.netPercent))
+            if five && (weeks ? data.fullWeeks < 12 : study.total < 6) {
+                Text(weeks ? "Noch zu wenige volle Wochen." : "Mindestens sechs Paare erforderlich.")
+            } else if data.removed.isEmpty {
+                Text("Keine positiven Ergebnisse für diese Auswahl.")
+            } else {
+                Text((weeks ? "Wochenbeginn" : "Paarabschluss") + " (UTC) · " + data.removed.map(date).joined(separator:", "))
+                    .foregroundStyle(.secondary)
+                if let rest = data.remainder {
+                    Divider()
+                    Text("Nach Ausschluss · \(rest.baseline.settlements.count) Paare").bold()
+                    line("Bisher",rest.baseline)
+                    line("Teilausstieg",rest.candidate)
+                    if (scope.delta > 1e-8 && rest.delta < -1e-8) || (scope.delta < -1e-8 && rest.delta > 1e-8) {
+                        Label("Die Rangfolge kehrt sich um.",systemImage:"arrow.up.arrow.down").foregroundStyle(.orange)
+                    }
+                } else {
+                    Text("Keine auswertbare Restreihe. Paare fehlen oder das Kapital reicht nicht aus.")
+                }
+            }
+        } else {
+            Text("Keine auswertbaren Paare im gewählten Zeitraum.")
+        }
+    }
+
+    var body: some View {
+        DisclosureGroup("Ohne die größten Gewinne") {
+            VStack(alignment:.leading,spacing:12) {
+                Picker("Auswertung",selection:$weeks) {
+                    Text("Paare").tag(false)
+                    Text("Wochen").tag(true)
+                }.pickerStyle(.segmented)
+                Text("Welche Variante bestimmt die Auswahl?").font(.caption)
+                Picker("Gewinne auswählen nach",selection:$byCandidate) {
+                    Text("Bisher").tag(false)
+                    Text("Teilausstieg").tag(true)
+                }.pickerStyle(.menu)
+                Toggle("Bis zu fünf Gewinne ausschließen",isOn:$five)
+                Text("Die gewählte Variante bestimmt die größten Nettogewinne bei normalen Gebühren. Beide Varianten lassen dieselben Paare aus, auch bei doppelten Gebühren.").foregroundStyle(.secondary)
+                if let data = study.stress(weeks:weeks,five:five,byCandidate:byCandidate,doubled:doubled) {
+                    figures(data)
+                } else {
+                    Text("Kein vollständiger Vergleich verfügbar.")
+                }
+            }.font(.footnote).padding(.top,8).frame(maxWidth:.infinity,alignment:.leading)
+        }.accessibilityIdentifier("strategy.exitStress")
+    }
+}
+
 private struct EqualRiskPanel: View {
     let study: ShortExitStudy
     let doubled: Bool
@@ -2605,6 +2686,7 @@ private struct EqualRiskPanel: View {
                         Label("Ein Paar kann die Rangfolge umkehren.",systemImage:"exclamationmark.triangle").font(.footnote.bold()).foregroundStyle(.orange)
                     }
                 }
+                ExitStressPanel(study:study,doubled:doubled)
                 Text("Modellrechnung ohne Zinseszins. Anfangsrisiko inklusive Gebühren und Stop-Slippage, keine Verlustgrenze. Drawdown nur an Paarenden.").font(.caption).foregroundStyle(.secondary)
                 if doubled {
                     Text("Gleiche Mengen, nur Gebühren verdoppelt. Funding und Slippage bleiben gleich.").font(.caption)
