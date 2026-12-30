@@ -1,17 +1,17 @@
 # MR07 · Short vor Freigabe
 
-Paper · 2026-12-30T20:16:56+00:00 · MR-Daten 52826936913
+Paper · 2026-12-30T21:15:30+00:00 · MR-Daten 52837064560
 
-Start 1.000 USDT · Equity 1021.60 · Netto +21.60
-Kosten inkl. Ausstiegsreserve 0.462 · Funding +0.095 · Netto bei doppelten Kosten +21.134
+Start 1.000 USDT · Equity 1021.72 · Netto +21.72
+Kosten inkl. Ausstiegsreserve 0.462 · Funding +0.095 · Netto bei doppelten Kosten +21.262
 Maximaler Rückgang 1.55 % · Offen 3 · Geschlossen 0
 
 Kein passender Termin
 
 ## Positionen
-- EIGEN · Short · offen · +12.646 USDT
-- ENA · Short · offen · +1.600 USDT
-- SUI · Short · offen · +7.350 USDT
+- EIGEN · Short · offen · +12.388 USDT
+- ENA · Short · offen · +1.487 USDT
+- SUI · Short · offen · +7.850 USDT
 
 ## Nächste erfasste Termine
 - 2026-12-31 · RECALL
