@@ -1,0 +1,88 @@
+name: Paper archive · verified snapshots
+on:
+  pull_request:
+    paths: ['scripts/paper_archive/**', '.github/workflows/paper-archive.yml', '.github/workflows/top100-runner-paper.yml', 'scripts/research/top100_runner_paper.py']
+  push:
+    branches: [main]
+    paths: ['.github/workflows/paper-archive.yml']
+  workflow_dispatch:
+  # No new cron. Only use the existing public monitor as a clock for the bounded ZIP backfill.
+  workflow_run:
+    workflows: ['Meridian hourly exit monitor']
+    branches: [main]
+    types: [completed]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.event == 'schedule' &&
+       github.event.workflow_run.head_repository.full_name == 'Achi1984/meridian' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       startsWith(github.event.workflow_run.created_at, '2026-12-31T'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -m unittest discover -s scripts/paper_archive
+          python3 -m unittest discover -s scripts/research -p 'test_top100_runner*.py'
+  stable:
+    needs: verify
+    if: github.repository == 'Achi1984/meridian' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    concurrency:
+      group: top100-runner-paper
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: paper-dashboard-data
+          path: published
+          sparse-checkout: |
+            /top100-runner-stable-ab.json
+            /top100-runner-stable-ab-state.json
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: paper-archive
+          path: vault
+      - run: python3 scripts/paper_archive/retire.py
+  btc:
+    needs: [verify, stable]
+    if: >-
+      !cancelled() && needs.verify.result == 'success' &&
+      github.repository == 'Achi1984/meridian' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch' || github.event_name == 'push')
+    concurrency: btc-archive-append
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Reconstruct Grid only on exact reconciliation
+        if: github.event_name != 'workflow_run'
+        continue-on-error: true
+        run: python3 scripts/paper_archive/grid_replay.py --output grid-source.json
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: paper-archive
+          path: vault
+      - name: Save and reread validated artifact batches
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/paper_archive/supplement.py
