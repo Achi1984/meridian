@@ -276,7 +276,38 @@ struct MarketPulse: Decodable {
     }
 }
 
+struct ServerExitMonitor: Decodable {
+    enum Choice: String, Decodable { case basis, partial, paused }
+    enum Phase: String, Decodable { case bear, bull, sideways, unknown }
+    enum Reason: String, Decodable {
+        case history, coverage, weekly, cost, drawdown, phase, qualified, stale, invalid
+    }
+    struct Metrics: Decodable {
+        enum Quality: String, Decodable { case ok, incomplete }
+        enum Budget: String, Decodable { case sharedCap = "shared_cap", hold, unavailable }
+        enum Backtest: String, Decodable { case matched, unavailable }
+        let quality: Quality
+        let budget: Budget
+        let backtest: Backtest
+        let commonLossDays, simultaneousPairs: Int?
+        let gapPP: Double?
+    }
+    let at, through: Double
+    let since: Double?
+    let phase: Phase
+    let choice: Choice
+    let reason: Reason
+    let pairs, switched, missed: Int
+    let net, control, dd, controlDD, stress, controlStress: Double?
+    let metrics: Metrics?
+    var date: Date { Date(timeIntervalSince1970:at/1000) }
+    func current(at now: Date) -> Bool {
+        Gate.monitoring(date,now:now) && now.timeIntervalSince(date) < 3*3600
+    }
+}
+
 struct Report: Decodable {
+    var exitMonitor: ServerExitMonitor? = nil
     struct EntryBook: Decodable, Identifiable {
         let id: String
         let start, netPercent, drawdown: Double

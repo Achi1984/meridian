@@ -1,6 +1,7 @@
 const root='https://raw.githubusercontent.com/Achi1984/meridian/'
 const paper='btc-entry-quartile-forward btc-direction-forward btc-funding-carry whale-copy-forward wld-breakout-forward meridian-forward meridian-forward-listing okx-demo-d2 btc-regime-hybrid btc-hybrid-short-exception wallet-paper btc-fear-forward btc-grid-paper btc-macd-ema200-forward xrp-confirmation-forward v4-funding-spread-stage-b short-radar fib-demo top100-runner-early emerging-spot-paper okx-rejection-paper okx-demo-pilot okx-swing-demo okx-filter-demo'.split(' ')
 const sources={
+ exitMonitor:root+'meridian-exit-monitor/report.json',
  barometer:root+'v12-market126/barometer.json',
  'v12-winners140':root+'v12-winners140/report.json',
  'v12-volume176':root+'v12-volume176/Dashboard.md',
@@ -236,11 +237,45 @@ function shortExits(d,at,through){
  }catch{return null}
 }
 
+// A server-run shadow comparison has no account rows and cannot enter totals.
+// Never interpret remote strings as actions or reuse local device decisions.
+function exitMonitorReport(d){
+ const check=ok=>{if(!ok)throw Error('Serververgleich')}
+ const count=x=>Number.isSafeInteger(x)&&x>=0
+ const stamp=x=>Number.isSafeInteger(x)&&x>=Date.UTC(2020,0)&&x<=d.at
+ const paused=d.choice==='paused'
+ check(d.version===1&&d.mode==='shadow'&&stamp(d.at)&&epoch(d.at)===d.at)
+ check(stamp(d.through)||(paused&&d.through===0))
+ check(d.since===null||stamp(d.since))
+ check(['bear','bull','sideways','unknown'].includes(d.phase))
+ check(['basis','partial','paused'].includes(d.choice)&&
+   ['history','coverage','weekly','cost','drawdown','phase','qualified','stale','invalid'].includes(d.reason))
+ check((d.choice==='partial')===(d.reason==='qualified')&&(d.choice!=='partial'||d.phase!=='unknown'))
+ check(paused===(d.reason==='invalid'||d.reason==='stale'))
+ check(paused?d.missed===0:(stamp(d.since)&&d.at-d.through<10800000))
+ check(count(d.pairs)&&count(d.switched)&&d.switched<=d.pairs&&count(d.missed))
+ const performance=[d.net,d.control,d.dd,d.controlDD,d.stress,d.controlStress]
+ if(d.pairs===0)check(performance.every(v=>v===null))
+ else check(!paused&&stamp(d.since)&&d.since<=d.through&&performance.every(Number.isFinite)&&
+   d.dd>=0&&d.controlDD>=0&&d.dd<=100&&d.controlDD<=100&&
+   d.stress<=d.net+1e-8&&d.controlStress<=d.control+1e-8)
+ const m=d.metrics
+ if(m!==null){
+   check(['ok','incomplete'].includes(m.quality)&&['shared_cap','hold','unavailable'].includes(m.budget))
+   check(m.commonLossDays===null||(count(m.commonLossDays)&&m.commonLossDays<=14))
+   check(m.simultaneousPairs===null||count(m.simultaneousPairs))
+   check(m.quality!=='ok'||(count(m.commonLossDays)&&count(m.simultaneousPairs)))
+   check((m.backtest==='unavailable'&&m.gapPP===null)||(m.backtest==='matched'&&Number.isFinite(m.gapPP)))
+ }
+ return {at:d.at,rows:[],exitMonitor:d}
+}
+
 // Bundled data adapters only. Remote content is always passed as data.
 function decodeReport(key, raw) {
  if(key==='v4-funding-spread-stage-b'&&Date.now()>=Date.UTC(2027,0))throw Error('Geschütztes Fenster')
  const d=key==='v12-volume176'?raw:JSON.parse(raw)
  let output
+ if(key==='exitMonitor')return JSON.stringify(exitMonitorReport(d))
  if(key==='barometer'){
   const at=epoch(d.fetched), day=epoch(d.day)
   const date=new Date(day-86400000).toISOString().slice(0,10)

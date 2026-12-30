@@ -3054,56 +3054,107 @@ private struct EvidencePanel: View {
 }
 
 struct ExitMonitorCard: View {
-    let study: ShortExitStudy
+    let report: ServerExitMonitor?
     let now: Date
-    var defaults = UserDefaults.standard
 
-    private func comparison(_ result: ShortExitStudy.MatchedResult, _ label: String) -> some View {
-        VStack(alignment:.leading,spacing:4) {
-            Text(label).bold()
-            Text("Basis " + strategyPercent(result.baseline.netPercent) + " · Simulation " + strategyPercent(result.candidate.netPercent))
-            Text("Differenz " + strategyPercent(result.delta,unit:"Prozentpunkte"))
-            Text("Max. Drawdown · Basis " + strategyPercent(result.baseline.drawdown,signed:false) +
-                 " · Simulation " + strategyPercent(result.candidate.drawdown,signed:false)).foregroundStyle(.secondary)
-        }.monospacedDigit()
+    private func reason(_ value: ServerExitMonitor.Reason) -> String {
+        switch value {
+        case .history: return "Noch keine 42 vollständigen Tage"
+        case .coverage: return "Daten oder Paarabschlüsse fehlen in mindestens einem Wochenblock"
+        case .weekly: return "Kein durchgehender Vorteil in allen sechs Blöcken"
+        case .cost: return "Ergebnis unter Gebührenstress nicht stabil"
+        case .drawdown: return "Größerer Rückgang beim Teilausstieg"
+        case .phase: return "Vorteil in der aktuellen Marktphase nicht ausreichend belegt"
+        case .qualified: return "Vergleichsbedingungen einschließlich Marktphase erfüllt"
+        case .stale: return "Eingangsdaten veraltet"
+        case .invalid: return "Eingangsdaten nicht bestätigt"
+        }
+    }
+
+    private func phase(_ value: ServerExitMonitor.Phase) -> String {
+        switch value {
+        case .bear: return "Bärenmarkt"
+        case .bull: return "Bullenmarkt"
+        case .sideways: return "Seitwärtsmarkt"
+        case .unknown: return "Marktphase unbekannt"
+        }
+    }
+
+    @ViewBuilder private func results(_ r: ServerExitMonitor) -> some View {
+        if let since = r.since {
+            Text("Vergleich seit " + dateText(Date(timeIntervalSince1970:since/1000)) + " Wien")
+        }
+        if r.choice != .paused {
+            Text("\(r.pairs) abgeschlossene Paare · \(r.switched) mit Teilausstieg als Regel")
+            if r.missed > 0 {
+                Text("\(r.missed) Paare ohne gültige Vorabwahl ausgelassen.").foregroundStyle(.orange)
+            }
+            if let net = r.net, let control = r.control {
+                VStack(alignment:.leading,spacing:4) {
+                    Text("Netto · Basis " + strategyPercent(control) + " · Simulation " + strategyPercent(net))
+                    Text("Differenz " + strategyPercent(net-control,unit:"Prozentpunkte")).bold()
+                    Text("Max. Drawdown · Basis " + strategyPercent(r.controlDD,signed:false) + " · Simulation " + strategyPercent(r.dd,signed:false))
+                    Text("Doppelte Gebühren · Basis " + strategyPercent(r.controlStress) + " · Simulation " + strategyPercent(r.stress))
+                }.monospacedDigit()
+                if r.switched == 0 { Text("Bisher kein Wechsel geprüft.").foregroundStyle(.secondary) }
+            } else {
+                Text("Noch kein auswertbares Paar nach der ersten Auswahl.").foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    @ViewBuilder private func comparison(_ m: ServerExitMonitor.Metrics?) -> some View {
+        Divider()
+        Text("BTC und WLD · letzte 14 volle UTC-Tage").font(.subheadline.bold())
+        if let m, m.quality == .ok, let losses = m.commonLossDays, let overlap = m.simultaneousPairs {
+            Text("Gemeinsame Verlusttage · \(losses)")
+            Text("Zeitlich überlappende Handelspaare · \(overlap)")
+            Text("Nur abgeschlossene Trades. Offene Positionen können die Überschneidung erhöhen.").foregroundStyle(.secondary)
+            switch m.budget {
+            case .sharedCap: Text("Gemeinsames Risikolimit prüfen · keine automatische Zuteilung").foregroundStyle(.orange)
+            case .hold: Text("Keine Budgetänderung vorgeschlagen.")
+            case .unavailable: Text("Budgetbewertung offen.")
+            }
+        } else {
+            Text("Gemeinsames Risiko nicht vollständig prüfbar.").foregroundStyle(.secondary)
+        }
+        if let m, m.backtest == .matched, let gap = m.gapPP {
+            Text("WLD · Paper minus Backtest " + strategyPercent(gap,unit:"Prozentpunkte"))
+        } else {
+            Text("WLD · Keine passende Backtest-Referenz bestätigt.").foregroundStyle(.secondary)
+        }
     }
 
     var body: some View {
-        let stamp = now.timeIntervalSince1970*1000
         VStack(alignment:.leading,spacing:10) {
             Label("BTC Short · adaptive Simulation",systemImage:"arrow.triangle.branch").font(.headline).foregroundStyle(mint)
-            Text("Nur auf diesem Gerät · keine Botänderung").font(.caption).foregroundStyle(.secondary)
-            if let log = ExitMonitor.load(now:stamp,defaults:defaults),
-               let result = ExitMonitor.compare(study,log:log,now:stamp) {
-                if let today = log.last, today.start == floor(stamp/ExitMonitor.day)*ExitMonitor.day {
-                    Text(today.reason == .candidate ? "Teilausstieg simulieren" : "Bei der Basis bleiben").font(.title3.bold())
-                    Text(today.reason.title)
-                    Text("Festgelegt am " + dateText(Date(timeIntervalSince1970:today.recorded/1000)) + " Wien · bis 00:00 UTC")
-                        .foregroundStyle(.secondary)
+            Text("Serverauswertung · keine Botänderung").font(.caption).foregroundStyle(.secondary)
+            if let r = report, Gate.monitoring(r.date,now:now) {
+                Text("Serverbericht " + dateText(r.date) + " Wien").foregroundStyle(.secondary)
+                if r.current(at:now) {
+                    switch r.choice {
+                    case .basis: Text("Letzte Wahl · Basis").font(.title3.bold())
+                    case .partial: Text("Letzte Wahl · Teilausstieg").font(.title3.bold())
+                    case .paused: Label("Auswertung pausiert",systemImage:"pause.circle").foregroundStyle(.orange)
+                    }
+                    Text(phase(r.phase) + " · " + reason(r.reason))
+                    if r.through > 0 {
+                        Text("BTC-Daten bis " + dateText(Date(timeIntervalSince1970:r.through/1000)) + " Wien").foregroundStyle(.secondary)
+                    }
+                    results(r)
+                    comparison(r.metrics)
                 } else {
-                    Text("Heute noch keine Auswahl gespeichert.")
-                }
-                Divider()
-                Text("\(result.count) spätere Paare · davon \(result.changed) mit Teilausstieg als Regel")
-                if result.missed > 0 {
-                    Text("\(result.missed) Paare ohne vorherige Tageswahl ausgelassen.").foregroundStyle(.orange)
-                }
-                if let normal = result.normal, let stress = result.doubled {
-                    comparison(normal,"Seit der ersten gespeicherten Wahl im Verlauf")
-                    comparison(stress,"Doppelte Gebühren")
-                    if result.changed == 0 { Text("Bisher kein Wechsel geprüft.").foregroundStyle(.secondary) }
-                } else {
-                    Text("Noch kein nach der Auswahl begonnenes Paar abgeschlossen.").foregroundStyle(.secondary)
+                    Label("Bericht mindestens drei Stunden alt. Keine aktuelle Bewertung.",systemImage:"clock").foregroundStyle(.orange)
                 }
             } else {
-                Text("Keine prüfbare Auswahl. Für die Tageswahl ist eine aktuelle, vollständige BTC-Meldung erforderlich.")
+                Label("Kein bestätigter Serverbericht verfügbar.",systemImage:"exclamationmark.triangle").foregroundStyle(.orange)
             }
             DisclosureGroup("Wann wechselt Meridian?") {
                 VStack(alignment:.leading,spacing:8) {
-                    Text("Die erste gültige Aktualisierung am UTC-Tag fixiert die simulierte Regel. Sie gilt nur für spätere Einstiege am selben Tag. Die App speichert Zeitpunkt, Datenstand und Auswahl lokal für bis zu 180 Tage.")
-                    Text("Verglichen werden sechs abgeschlossene 7-Tage-Blöcke vor heute. Der Teilausstieg muss in jedem Block netto besser sein, insgesamt positiv bleiben und darf keinen höheren Drawdown haben. Sein Vorsprung muss auch ohne jedes einzelne Paar bestehen. Alle Bedingungen gelten auch bei doppelten Gebühren.")
-                    Text("Sind die Bedingungen nicht mehr erfüllt, gilt bei der nächsten gültigen Tageswahl wieder die Basis. Ohne Wahl wird kein Einstieg gewertet. Kein Nachtragen bei geschlossener App.")
-                    Text("Unabhängig vom Zeitfilter oben. Je 1.000 USDT, 5 USDT geplantes Anfangsrisiko, Drawdown an Paarenden. Korrigierte Buchungen können das angezeigte Ergebnis ändern. Die damalige Wahl bleibt fest. Kein unabhängiger Strategienachweis.")
+                    Text("Der Server prüft stündlich, auch bei geschlossener App. Eine Wahl gilt höchstens zwei Stunden und nur für spätere Einstiege. Fehlende Entscheidungen werden nicht nachgetragen.")
+                    Text("In sechs vollständigen 7-Tage-Blöcken muss der Teilausstieg jeweils netto besser sein, insgesamt positiv bleiben und darf keinen höheren Drawdown haben. Sein Vorsprung muss auch ohne jedes einzelne Paar bestehen. Alle Bedingungen gelten auch bei doppelten Gebühren.")
+                    Text("Für die aktuelle Marktphase braucht es zusätzlich mindestens drei zuvor erfasste Paare und einen Nettovorteil mit normalen und doppelten Gebühren.")
+                    Text("Unabhängig vom Zeitfilter oben. Je 1.000 USDT, 5 USDT geplantes Anfangsrisiko, Drawdown an Paarenden. Die App zeigt nur den Serverbericht. Keine Orders und keine Änderungen am Risikobudget.")
                 }.padding(.top,6)
             }
         }.font(.footnote).frame(maxWidth:.infinity,alignment:.leading).panel()
@@ -3206,6 +3257,7 @@ struct OverallRanks: View {
 }
 
 private struct StrategyRanks: View {
+    let monitor: ServerExitMonitor?
     let rows: [PaperSnapshot]
     let missing: [String]
     let now: Date
@@ -3258,7 +3310,7 @@ private struct StrategyRanks: View {
             if !missing.isEmpty { Text("Abruf fehlgeschlagen · " + missing.joined(separator:", ")).foregroundStyle(.orange) }
         }.frame(maxWidth:.infinity,alignment:.leading).accentPanel()
         if mode == .overall {
-            if let exits { ExitMonitorCard(study:exits,now:now) }
+            ExitMonitorCard(report:monitor,now:now)
             OverallRanks(board:board,exits:exits)
         } else {
             if board.entries.isEmpty {
@@ -3385,7 +3437,7 @@ private struct PaperDesk: View {
         }.navigationTitle("Paper-Cockpit").navigationBarTitleDisplayMode(.inline)
     }
     private func desk(now: Date) -> some View {
-        let failures = s.missing.filter { !["research","barometer","watch","BTC","ETH","SOL"].contains($0) }
+        let failures = s.missing.filter { !["research","barometer","watch","exitMonitor","BTC","ETH","SOL"].contains($0) }
         let rows = PaperSnapshot.collect(s.reports,missing:failures,now:now)
         let selected = rows.filter { item in
             (tab != 1 || item.today != nil) &&
@@ -3433,7 +3485,8 @@ private struct PaperDesk: View {
                             Label("Kein aktueller Bericht zu den BTC-Einstiegsfiltern.",systemImage:"clock").panel()
                         }
                     } else {
-                        StrategyRanks(rows:rows,missing:failures,now:now,exits:s.reports["compound"].flatMap { report in
+                        StrategyRanks(monitor:s.missing.contains("exitMonitor") ? nil : s.reports["exitMonitor"]?.exitMonitor,
+                                      rows:rows,missing:failures,now:now,exits:s.reports["compound"].flatMap { report in
                             guard !failures.contains("compound"), Gate.monitoring(report.date,now:now),
                                   now.timeIntervalSince(report.date) < 86400 else { return nil }
                             return report.shortExits
