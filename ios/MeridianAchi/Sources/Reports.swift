@@ -1921,6 +1921,11 @@ struct RankingEvidence {
     let days, activeDays, positive, negative, flat, empty: Int
     let total: Double
     let withoutOne, withoutBlock: ClosedRange<Double>?
+    struct Change {
+        let prior, recent: Double
+        var weakened: Bool { recent < prior - 1e-8 }
+    }
+    let change: Change?
     private static let epsilon = 1e-8
     var informative: Int { positive + negative }
     var blocks: Int { days / 7 }
@@ -1989,6 +1994,11 @@ struct RankingEvidence {
         negative = sums.values.filter { Self.sign($0) < 0 }.count
         flat = sums.count-positive-negative
         empty = length/7-sums.count
+        if let previous = sums[length/7-2], let current = sums[length/7-1] {
+            change = Change(prior:previous,recent:current)
+        } else {
+            change = nil
+        }
         withoutOne = span(values)
         withoutBlock = span(Array(sums.values))
     }
@@ -2256,5 +2266,116 @@ struct StrategyRanking {
         return Self([profile("Bisher",normal.baseline,doubled.baseline),
                      profile("Teilausstieg",normal.candidate,doubled.candidate)],differentPairs:changed,
                     pairedEvidence:RankingEvidence(differences,base:1000,lower:lower,upper:upper))
+    }
+}
+
+// Local observation of the two published BTC paper exits only. No strategy
+// parameters, credentials, balances or fills are persisted. Decisions expire
+// at UTC midnight. A refresh never fills in a missed decision retrospectively.
+struct ExitMonitor {
+    static let key = "meridian.publicExitMonitor.v1"
+    static let day = 86400000.0
+    static let horizon = 42*day
+    static let epsilon = 1e-8
+
+    enum Reason: String, Codable {
+        case history, coverage, weekly, cost, drawdown, candidate
+        var title: String {
+            switch self {
+            case .history: return "Noch keine 42 vollständigen Tage"
+            case .coverage: return "Mindestens ein Wochenblock ohne Paarabschluss"
+            case .weekly: return "Kein durchgehender Vorteil in allen sechs Blöcken"
+            case .cost: return "Vorteil oder Gewinn im Gebührenstress nicht stabil"
+            case .drawdown: return "Größerer Rückgang beim Teilausstieg"
+            case .candidate: return "Alle Vergleichsbedingungen erfüllt"
+            }
+        }
+    }
+    struct Decision: Codable, Equatable {
+        let recorded, through: Double
+        let reason: Reason
+        var start: Double { floor(recorded/day)*day }
+        var valid: Bool {
+            recorded.isFinite && recorded >= 1796310000000 && recorded <= 8.64e15 &&
+            through >= start && through <= recorded && recorded-through < day &&
+            (reason != .candidate || start-horizon >= 1796310000000)
+        }
+    }
+
+    static func assess(_ study: ShortExitStudy, now: Double) -> Reason? {
+        let end = floor(now/day)*day, lower = end-horizon
+        guard now.isFinite, study.start == 1796310000000, study.through >= end, study.through <= now,
+              study.total == study.pairs.count, study.equalRisk(doubled:false) != nil,
+              study.pairs.allSatisfy({ ($0.closedAt ?? .infinity) < study.through }) else { return nil }
+        guard study.start <= lower else { return .history }
+        let rows = study.pairs.filter { ($0.closedAt ?? 0) >= lower && ($0.closedAt ?? 0) < end }
+        guard rows.count >= 6 else { return .coverage }
+        let slice = ShortExitStudy(start:study.start,through:end,total:rows.count,pairs:rows)
+        for stress in [false,true] {
+            guard let result = slice.equalRisk(doubled:stress) else { return nil }
+            let differences = zip(result.baseline.settlements,result.candidate.settlements)
+                .map { (at:$0.0.at,net:$0.1.net-$0.0.net) }
+            guard let evidence = RankingEvidence(differences,base:1000,lower:lower,upper:end) else { return nil }
+            guard evidence.empty == 0 else { return .coverage }
+            guard evidence.positive == 6 else { return stress ? .cost : .weekly }
+            guard let low = result.sensitivity?.lowerBound, low > epsilon,
+                  result.candidate.netPercent > epsilon else { return .cost }
+            guard result.candidate.drawdown <= result.baseline.drawdown + epsilon else { return .drawdown }
+        }
+        return .candidate
+    }
+
+    static func load(now: Double, defaults: UserDefaults = .standard) -> [Decision]? {
+        guard let raw = defaults.data(forKey:key) else { return [] }
+        guard let log = try? JSONDecoder().decode([Decision].self,from:raw), log.count <= 180,
+              log.allSatisfy({ $0.valid && $0.recorded <= now }),
+              zip(log,log.dropFirst()).allSatisfy({ $0.start < $1.start }) else { return nil }
+        return log.filter { $0.start > floor(now/day)*day-180*day }
+    }
+
+    static func record(_ report: Report, now: Date, defaults: UserDefaults = .standard) {
+        let stamp = now.timeIntervalSince1970*1000
+        guard Gate.monitoring(report.date,now:now), let study = report.shortExits,
+              study.through <= report.at, var log = load(now:stamp,defaults:defaults),
+              log.last?.start != floor(stamp/day)*day,
+              let reason = assess(study,now:stamp) else { return }
+        let next = Decision(recorded:stamp,through:study.through,reason:reason)
+        guard next.valid else { return }
+        log.append(next)
+        if let data = try? JSONEncoder().encode(log) { defaults.set(data,forKey:key) }
+    }
+
+    struct Result {
+        let count, changed, missed: Int
+        let normal, doubled: ShortExitStudy.MatchedResult?
+    }
+
+    // Only matched entries after the recorded observation, using the same
+    // quantity and capital check as the reference. Reconcile from the report.
+    static func compare(_ study: ShortExitStudy, log: [Decision], now: Double) -> Result? {
+        guard let first = log.first, log.count <= 180,
+              log.allSatisfy({ $0.valid && $0.recorded <= now && $0.through <= study.through }),
+              Set(log.map(\.start)).count == log.count, first.start == log.map(\.start).min(),
+              assess(study,now:now) != nil else { return nil }
+        let days = Dictionary(uniqueKeysWithValues:log.map { ($0.start,$0) })
+        var rows = [ShortExitStudy.Pair](), missed = 0, changed = 0
+        for p in study.pairs where p.id > first.recorded {
+            guard let decision = days[floor(p.id/day)*day], decision.recorded < p.id else {
+                missed += 1
+                continue
+            }
+            if decision.reason == .candidate {
+                rows.append(p)
+                changed += 1
+            } else {
+                rows.append(.init(id:p.id,control:p.control,trial:p.control,controlFee:p.controlFee,
+                                  trialFee:p.controlFee,partial:false,riskUSDT:p.riskUSDT,
+                                  notional:p.notional,closedAt:p.closedAt))
+            }
+        }
+        let slice = ShortExitStudy(start:study.start,through:study.through,total:rows.count,pairs:rows)
+        let normal = slice.equalRisk(doubled:false), doubled = slice.equalRisk(doubled:true)
+        guard rows.isEmpty || (normal != nil && doubled != nil) else { return nil }
+        return Result(count:rows.count,changed:changed,missed:missed,normal:normal,doubled:doubled)
     }
 }

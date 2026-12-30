@@ -3014,6 +3014,19 @@ private struct EvidencePanel: View {
             }
             Text("Abschlüsse an \(data.activeDays) von \(data.days) Tagen · \(data.informative) von \(data.blocks) Blöcken mit Vorzeichen")
                 .foregroundStyle(.secondary)
+            if let change = data.change {
+                let unit = paired ? "Prozentpunkte" : "%"
+                VStack(alignment:.leading,spacing:3) {
+                    Text(paired ? "Differenz · letzte zwei Wochen" : "Nettobeitrag · letzte zwei Wochen").bold()
+                    Text(strategyPercent(change.prior,unit:unit) + " → " + strategyPercent(change.recent,unit:unit)).monospacedDigit()
+                    if change.weakened {
+                        Label(change.prior > 1e-8 && change.recent < -1e-8 ? "Von positiv auf negativ" : "Letzter Block schwächer",
+                              systemImage:"arrow.down.right").foregroundStyle(.orange)
+                    }
+                }.accessibilityElement(children:.combine)
+            } else if data.days >= 14 {
+                Text("Kein Trendvergleich · mindestens ein Block ohne Abschluss").foregroundStyle(.secondary)
+            }
             DisclosureGroup("Belastbarkeit prüfen") {
                 VStack(alignment:.leading,spacing:10) {
                     Text("7-Tage-Blöcke ab Fensterbeginn (UTC)").bold()
@@ -3037,6 +3050,63 @@ private struct EvidencePanel: View {
                 }.padding(.top,6).frame(maxWidth:.infinity,alignment:.leading)
             }
         }.font(.footnote).frame(maxWidth:.infinity,alignment:.leading)
+    }
+}
+
+struct ExitMonitorCard: View {
+    let study: ShortExitStudy
+    let now: Date
+    var defaults = UserDefaults.standard
+
+    private func comparison(_ result: ShortExitStudy.MatchedResult, _ label: String) -> some View {
+        VStack(alignment:.leading,spacing:4) {
+            Text(label).bold()
+            Text("Basis " + strategyPercent(result.baseline.netPercent) + " · Simulation " + strategyPercent(result.candidate.netPercent))
+            Text("Differenz " + strategyPercent(result.delta,unit:"Prozentpunkte"))
+            Text("Max. Drawdown · Basis " + strategyPercent(result.baseline.drawdown,signed:false) +
+                 " · Simulation " + strategyPercent(result.candidate.drawdown,signed:false)).foregroundStyle(.secondary)
+        }.monospacedDigit()
+    }
+
+    var body: some View {
+        let stamp = now.timeIntervalSince1970*1000
+        VStack(alignment:.leading,spacing:10) {
+            Label("BTC Short · adaptive Simulation",systemImage:"arrow.triangle.branch").font(.headline).foregroundStyle(mint)
+            Text("Nur auf diesem Gerät · keine Botänderung").font(.caption).foregroundStyle(.secondary)
+            if let log = ExitMonitor.load(now:stamp,defaults:defaults),
+               let result = ExitMonitor.compare(study,log:log,now:stamp) {
+                if let today = log.last, today.start == floor(stamp/ExitMonitor.day)*ExitMonitor.day {
+                    Text(today.reason == .candidate ? "Teilausstieg simulieren" : "Bei der Basis bleiben").font(.title3.bold())
+                    Text(today.reason.title)
+                    Text("Festgelegt am " + dateText(Date(timeIntervalSince1970:today.recorded/1000)) + " Wien · bis 00:00 UTC")
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text("Heute noch keine Auswahl gespeichert.")
+                }
+                Divider()
+                Text("\(result.count) spätere Paare · davon \(result.changed) mit Teilausstieg als Regel")
+                if result.missed > 0 {
+                    Text("\(result.missed) Paare ohne vorherige Tageswahl ausgelassen.").foregroundStyle(.orange)
+                }
+                if let normal = result.normal, let stress = result.doubled {
+                    comparison(normal,"Seit der ersten gespeicherten Wahl im Verlauf")
+                    comparison(stress,"Doppelte Gebühren")
+                    if result.changed == 0 { Text("Bisher kein Wechsel geprüft.").foregroundStyle(.secondary) }
+                } else {
+                    Text("Noch kein nach der Auswahl begonnenes Paar abgeschlossen.").foregroundStyle(.secondary)
+                }
+            } else {
+                Text("Keine prüfbare Auswahl. Für die Tageswahl ist eine aktuelle, vollständige BTC-Meldung erforderlich.")
+            }
+            DisclosureGroup("Wann wechselt Meridian?") {
+                VStack(alignment:.leading,spacing:8) {
+                    Text("Die erste gültige Aktualisierung am UTC-Tag fixiert die simulierte Regel. Sie gilt nur für spätere Einstiege am selben Tag. Die App speichert Zeitpunkt, Datenstand und Auswahl lokal für bis zu 180 Tage.")
+                    Text("Verglichen werden sechs abgeschlossene 7-Tage-Blöcke vor heute. Der Teilausstieg muss in jedem Block netto besser sein, insgesamt positiv bleiben und darf keinen höheren Drawdown haben. Sein Vorsprung muss auch ohne jedes einzelne Paar bestehen. Alle Bedingungen gelten auch bei doppelten Gebühren.")
+                    Text("Sind die Bedingungen nicht mehr erfüllt, gilt bei der nächsten gültigen Tageswahl wieder die Basis. Ohne Wahl wird kein Einstieg gewertet. Kein Nachtragen bei geschlossener App.")
+                    Text("Unabhängig vom Zeitfilter oben. Je 1.000 USDT, 5 USDT geplantes Anfangsrisiko, Drawdown an Paarenden. Korrigierte Buchungen können das angezeigte Ergebnis ändern. Die damalige Wahl bleibt fest. Kein unabhängiger Strategienachweis.")
+                }.padding(.top,6)
+            }
+        }.font(.footnote).frame(maxWidth:.infinity,alignment:.leading).panel()
     }
 }
 
@@ -3188,6 +3258,7 @@ private struct StrategyRanks: View {
             if !missing.isEmpty { Text("Abruf fehlgeschlagen · " + missing.joined(separator:", ")).foregroundStyle(.orange) }
         }.frame(maxWidth:.infinity,alignment:.leading).accentPanel()
         if mode == .overall {
+            if let exits { ExitMonitorCard(study:exits,now:now) }
             OverallRanks(board:board,exits:exits)
         } else {
             if board.entries.isEmpty {
