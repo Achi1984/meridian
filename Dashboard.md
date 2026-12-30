@@ -1,6 +1,6 @@
 # Meridian · Strategievergleich
 
-**Daten bis 30.12.2026 00:00 UTC** · Nur Paper · USDT · Stundenabschluss exklusiv
+**Daten bis 30.12.2026 01:00 UTC** · Nur Paper · USDT · Stundenabschluss exklusiv
 
 ## V12.150 · Eigenständiges Kombi-Portfolio
 
@@ -36,8 +36,8 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 
 | Markt / Regel | Zu | Offen | Netto | Stress | Kosten | Funding | Max. DD % |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| ALGO/1 | 14 | 1 | +145,16 | +124,05 | 21.12 | -0,03 | 9.38 |
 | ALGO/0.5 | 16 | 0 | +137,59 | +115,08 | 22.51 | +0,10 | 8.88 |
+| ALGO/1 | 14 | 1 | +134,77 | +113,66 | 21.11 | -0,13 | 9.38 |
 | ALGO/1.5 | 11 | 0 | +70,04 | +54,58 | 15.46 | +0,09 | 7.74 |
 | ALGO/2 | 7 | 0 | +39,12 | +29,29 | 9.83 | -0,01 | 4.90 |
 | ALGO/adaptive | 10 | 0 | +35,01 | +20,97 | 14.03 | +0,03 | 6.18 |
@@ -67,7 +67,7 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 | Schwelle | Märkte | Zu gesamt | Ø Netto | Ø Stress |
 |---|---:|---:|---:|---:|
 | 0.5 | 5 | 51 | -40,13 | -53,96 |
-| 1 | 5 | 40 | -32,44 | -43,61 |
+| 1 | 5 | 40 | -34,52 | -45,68 |
 | 1.5 | 5 | 25 | -28,79 | -35,64 |
 | 2 | 5 | 14 | -22,02 | -25,87 |
 | adaptive | 5 | 27 | -46,12 | -53,46 |
