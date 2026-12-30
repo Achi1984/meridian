@@ -792,6 +792,7 @@ struct Depot: Decodable {
         }
         var openCount: Int? = nil
         var liteGap: LiteGap? = nil
+        var onlyLiteMissing: Bool? = nil
         var local: Bool? = nil
         let checked: Double
         let count: Int?
@@ -840,6 +841,11 @@ struct Depot: Decodable {
     var margin: Margin? = nil
     let risk: Risk?
     let pionexHistory: [DailyReturn]
+    func onlyLiteGap(_ center:RiskCenter, now:Date, failed:Bool) -> Bool {
+        guard !failed,openWarnings == 0,let risk = currentRisk(now),risk.checked == center.checked,
+              currentFutures(now)?.rows.contains(where:{ $0.distance < 10 }) != true else { return false }
+        return center.isLiteInfo(risk,now:now)
+    }
     func currentRisk(_ now: Date) -> Risk? {
         guard let risk, Gate.depotDate(Date(timeIntervalSince1970:risk.checked/1000),now:now), now.timeIntervalSince1970*1000 - risk.checked < (risk.local == true ? 900000 : 1800000) else { return nil }
         return risk
@@ -2733,5 +2739,171 @@ struct FlowCheck {
         self.change = change
         self.previous = previous
         self.ratio = recent/baseline
+    }
+}
+
+// Public USD-M mark prices and open interest. This model never receives an
+// account, a Pionex position or a stop. Its cells are illustrative scenarios.
+struct LiquidationMap {
+    struct Cell {
+        let column: Int
+        let price, intensity: Double
+        let long: Bool
+    }
+    let coin: String
+    let hours: Int
+    let through: Date
+    let candles: [Candle]
+    let cells: [Cell]
+    let low, high: Double
+
+    // Request one spare completed hour in case the most recent OI observation
+    // has not yet been published. The 24-hour warm-up is never displayed.
+    struct Window {
+        let coin: String
+        let hours: Int
+        let end: Int64
+        var start: Int64 { end - Int64(hours + 25) * 3_600_000 }
+        init(coin: String, hours: Int, now: Date) throws {
+            guard SpotLink.coins.contains(coin), [24,168].contains(hours),
+                  now.timeIntervalSince1970.isFinite, now.timeIntervalSince1970 < 4_102_444_800,
+                  Gate.monitoring(now.addingTimeInterval(-Double(hours + 25)*3600), now:now),
+                  Gate.allows(.monitoring,for:.operations,now:now) else { throw Failure.invalid }
+            self.coin = coin
+            self.hours = hours
+            end = Int64(SpotLink.end(now).timeIntervalSince1970) * 1000
+        }
+        func url(interest: Bool) throws -> URL {
+            let resource = interest ? "/futures/data/openInterestHist" : "/fapi/v1/markPriceKlines"
+            let period = interest ? "period" : "interval"
+            let count = hours + (interest ? 26 : 25)
+            let last = interest ? end : end - 1
+            let query = "?symbol=\(coin)USDT&\(period)=1h&limit=\(count)&startTime=\(start)&endTime=\(last)"
+            guard let url = URL(string:"https://fapi.binance.com" + resource + query) else { throw Failure.invalid }
+            return url
+        }
+    }
+
+    #if canImport(JavaScriptCore)
+    static func load(coin: String, hours: Int, now: Date) async throws -> LiquidationMap {
+        let window = try Window(coin:coin,hours:hours,now:now)
+        guard now <= Date(), Date().timeIntervalSince(now) < 3600 else { throw Failure.invalid }
+        async let marks = Reader.liquidationSeries(window,interest:false)
+        async let interest = Reader.liquidationSeries(window,interest:true)
+        let pair = try await (marks,interest)
+        try Task.checkCancellation()
+        return try decode(window,marks:pair.0,interest:pair.1,now:Date())
+    }
+    #endif
+
+    private struct Observation: Decodable {
+        let symbol, sumOpenInterest: String
+        let timestamp: Int64
+    }
+
+    static func decode(_ w: Window, marks: Data, interest: Data, now: Date) throws -> LiquidationMap {
+        guard marks.count <= 262144, interest.count <= 262144,
+              let rows = try JSONSerialization.jsonObject(with:marks) as? [[Any]],
+              (w.hours+24...w.hours+25).contains(rows.count) else { throw Failure.invalid }
+        let points = try JSONDecoder().decode([Observation].self,from:interest)
+        guard (w.hours+25...w.hours+26).contains(points.count) else { throw Failure.invalid }
+        let first = Date(timeIntervalSince1970:Double(w.start)/1000)
+        let last = first.addingTimeInterval(Double(rows.count)*3600)
+        for (index,row) in rows.enumerated() {
+            guard row.count == 12, row[1...4].allSatisfy({ $0 is String }),
+                  let close = row[6] as? NSNumber,
+                  close.doubleValue == Double(w.start + Int64(index+1)*3_600_000-1)
+            else { throw Failure.invalid }
+        }
+        let bars = try Candle.decode(marks,from:first,to:last,now:now)
+        guard bars.allSatisfy({ $0.low >= 1e-10 && $0.high <= 1e12 }) else { throw Failure.invalid }
+        var levels: [Double] = []
+        for (i,p) in points.enumerated() {
+            guard p.symbol == w.coin+"USDT", p.timestamp == w.start + Int64(i)*3_600_000,
+                  Double(p.timestamp) <= now.timeIntervalSince1970*1000,
+                  let amount = Double(p.sumOpenInterest), amount.isFinite, (1e-10...1e18).contains(amount)
+            else { throw Failure.invalid }
+            levels.append(amount)
+        }
+        let n = min(levels.count-1,bars.count)
+        let through = first.addingTimeInterval(Double(n)*3600)
+        guard Gate.monitoring(through,now:now), now.timeIntervalSince(through) < 7200 else { throw Failure.invalid }
+        let visible = Array(bars[(n-w.hours)..<n])
+        var cells: [Cell] = []
+        var active: [Zone] = []
+        let begin = n-w.hours-24
+        let baseline = levels[begin]
+        for i in begin..<n {
+            let bar = bars[i]
+            // Only older cohorts were exposed during this candle. New interest
+            // becomes knowable at its close, never at its open.
+            active.removeAll { $0.long ? bar.low <= $0.price : bar.high >= $0.price }
+            let delta = levels[i+1]-levels[i]
+            if delta < 0 {
+                let fraction = levels[i+1]/levels[i]
+                for j in active.indices { active[j].size *= fraction }
+            } else if delta > 0 {
+                // Both counterparties, same three hypothetical isolated leverage
+                // levels per side. 0.5% maintenance, no extra collateral or fees.
+                for leverage in [10.0,25.0,50.0] {
+                    let down = bar.close * (1-1/leverage) / 0.995
+                    let up = bar.close * (1+1/leverage) / 1.005
+                    active.append(Zone(price:down,long:true,size:delta/3))
+                    active.append(Zone(price:up,long:false,size:delta/3))
+                }
+            }
+            if i >= n-w.hours {
+                cells += column(active,index:i-(n-w.hours),baseline:baseline)
+            }
+        }
+        let minimum = min(visible.map(\.low).min()!,cells.map(\.price).min() ?? .infinity)
+        let maximum = max(visible.map(\.high).max()!,cells.map(\.price).max() ?? 0)
+        let pad = max((maximum-minimum)*0.035,maximum*0.003)
+        return LiquidationMap(coin:w.coin,hours:w.hours,through:through,candles:visible,
+                              cells:cells,low:max(0,minimum-pad),high:maximum+pad)
+    }
+
+    private struct Zone {
+        let price: Double
+        let long: Bool
+        var size: Double
+    }
+    // Fixed logarithmic 0.3% bins independent of all later prices. The initial
+    // OI sets a constant intensity scale, so reductions remain visible.
+    private static func column(_ active: [Zone], index: Int, baseline: Double) -> [Cell] {
+        var result: [Cell] = []
+        for side in [true,false] {
+            var bins: [Int:(amount:Double,value:Double)] = [:]
+            for z in active where z.long == side && z.size > 1e-24 {
+                let key = Int(floor(log(z.price)/log(1.003)))
+                let old = bins[key] ?? (0,0)
+                bins[key] = (old.0+z.size,old.1+z.price*z.size)
+            }
+            for key in bins.keys.sorted() {
+                guard let b = bins[key] else { continue }
+                result.append(Cell(column:index, price:b.value/b.amount,
+                                   intensity:min(1,100*b.amount/baseline),long:side))
+            }
+        }
+        return result
+    }
+}
+
+extension Reader {
+    // No password parameter. Restrict host, symbol, time span and response size
+    // independently of the credential-bearing Reader.read path.
+    static func liquidationSeries(_ window: LiquidationMap.Window, interest: Bool) async throws -> Data {
+        try Task.checkCancellation()
+        let url = try window.url(interest:interest)
+        let request = URLRequest(url:url,cachePolicy:.reloadIgnoringLocalCacheData,timeoutInterval:14)
+        let (bytes,response) = try await session.bytes(for:request)
+        guard let http = response as? HTTPURLResponse, http.url == url,
+              http.statusCode == 200, http.expectedContentLength <= 262144 else { throw Failure.invalid }
+        var data = Data()
+        for try await byte in bytes {
+            guard data.count < 262144 else { throw Failure.invalid }
+            data.append(byte)
+        }
+        return data
     }
 }

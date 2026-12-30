@@ -3063,3 +3063,223 @@ extension ServerExitMonitorTests {
         }
     }
 }
+
+extension CoinHeatTests {
+    private struct MapInput {
+        let now = Date(timeIntervalSince1970:1_790_000_000)
+        let window: LiquidationMap.Window
+        var rows: [[Any]] = []
+        var points: [[String:Any]] = []
+        init(hours: Int = 24, coin: String = "BTC") throws {
+            window = try .init(coin:coin,hours:hours,now:now)
+            for i in 0...hours+25 {
+                let t = window.start + Int64(i)*3_600_000
+                points.append(["timestamp":t,"symbol":coin+"USDT","sumOpenInterest":i<25 ? "1000" : "1015"])
+                if i < hours+25 { rows.append([t,"100","100","100","100","0",t+3599999,"0",0,"0","0","0"]) }
+            }
+        }
+        func map(at date: Date? = nil) throws -> LiquidationMap {
+            try LiquidationMap.decode(window,marks:JSONSerialization.data(withJSONObject:rows),
+                                      interest:JSONSerialization.data(withJSONObject:points),now:date ?? now)
+        }
+    }
+
+    func testLiquidationHistoryPublicWindows() throws {
+        for h in [24,168] {
+            for coin in ["BTC","ETH","SOL"] {
+                let input = try MapInput(hours:h,coin:coin)
+                let map = try input.map()
+                XCTAssertEqual(map.coin,coin)
+                XCTAssertEqual(map.candles.count,h)
+                XCTAssertEqual(map.candles.first?.id,map.through.addingTimeInterval(-3600*Double(h)))
+                XCTAssertEqual(map.through,SpotLink.end(input.now))
+                XCTAssertEqual(map.cells.count,h*6)
+                for flag in [true,false] {
+                    let url = try input.window.url(interest:flag)
+                    XCTAssertEqual(url.host,"fapi.binance.com")
+                    XCTAssertEqual(url.scheme,"https")
+                    XCTAssertNil(url.user)
+                    XCTAssertTrue(url.absoluteString.contains("symbol="+coin+"USDT"))
+                    XCTAssertTrue(url.absoluteString.contains(flag ? "period=1h" : "interval=1h"))
+                    XCTAssertTrue(url.absoluteString.contains("limit=\(h+(flag ? 26 : 25))&"))
+                }
+            }
+        }
+        XCTAssertThrowsError(try MapInput(hours:25))
+        XCTAssertThrowsError(try MapInput(coin:"BTC&symbol=ETH"))
+        XCTAssertThrowsError(try LiquidationMap.Window(coin:"SOL",hours:24,now:Date(timeIntervalSince1970:.infinity)))
+    }
+
+    func testLiquidationDecayTouchAndCausality() throws {
+        var input = try MapInput()
+        let map = try input.map()
+        let head = map.cells.filter { $0.column == 0 }
+        XCTAssertEqual(head.filter(\.long).count,3)
+        XCTAssertEqual(head[0].price,90/0.995,accuracy:1e-8)
+        XCTAssertEqual(head[0].intensity,0.5,accuracy:1e-8)
+        XCTAssertEqual(head[5].price,110/1.005,accuracy:1e-8)
+        XCTAssertTrue(map.cells.allSatisfy{ map.low < $0.price && $0.price < map.high })
+        input.rows[26][3]="98"
+        input.rows[27][2]="111"
+        for j in 28..<input.points.count { input.points[j]["sumOpenInterest"]="507.5" }
+        let changed = try input.map()
+        XCTAssertEqual(changed.cells.filter{ $0.column == 0 }.map(\.price),head.map(\.price))
+        XCTAssertEqual(changed.cells.filter{ $0.column == 1 }.count,5)
+        let next = changed.cells.filter { $0.column == 2 }
+        XCTAssertEqual(next.count,2)
+        XCTAssertTrue(next.allSatisfy(\.long))
+        XCTAssertEqual(next[0].intensity,0.25,accuracy:1e-8)
+        for j in input.points.indices { input.points[j]["sumOpenInterest"]="1000" }
+        let empty = try input.map()
+        XCTAssertTrue(empty.cells.isEmpty)
+        XCTAssertGreaterThan(empty.high,empty.low)
+        input.points[49]["sumOpenInterest"]="1200"
+        input.rows[48][2]="114"
+        input.rows[48][3]="80"
+        let late = try input.map()
+        XCTAssertEqual(late.cells.count,6)
+        XCTAssertTrue(late.cells.allSatisfy{ $0.column == 23 && $0.intensity == 1 })
+    }
+
+    func testLiquidationGapsClockAndInputChecks() throws {
+        let input = try MapInput()
+        var stale = input
+        stale.points.removeLast()
+        let prior = try stale.map()
+        XCTAssertEqual(prior.through,SpotLink.end(input.now).addingTimeInterval(-3600))
+        XCTAssertEqual(prior.candles.count,24)
+        XCTAssertThrowsError(try stale.map(at:prior.through.addingTimeInterval(7200)))
+        stale.points.removeLast()
+        XCTAssertThrowsError(try stale.map())
+        XCTAssertThrowsError(try input.map(at:SpotLink.end(input.now).addingTimeInterval(-1)))
+        for mutate in [
+            { (f: inout MapInput) in f.points.remove(at:3); return () },
+            { (f: inout MapInput) in f.points[5]=f.points[4] },
+            { (f: inout MapInput) in f.points[0]["symbol"]="ETHUSDT" },
+            { (f: inout MapInput) in f.points[17]["sumOpenInterest"]="inf" },
+            { (f: inout MapInput) in f.points[17]["sumOpenInterest"]="nan" },
+            { (f: inout MapInput) in f.points[17]["sumOpenInterest"]="-10" },
+            { (f: inout MapInput) in f.rows[8][1]="1e305" },
+            { (f: inout MapInput) in f.rows[8][4]="NaN" },
+            { (f: inout MapInput) in f.rows[8][6]=0 },
+            { (f: inout MapInput) in f.rows[32][4]=true },
+            { (f: inout MapInput) in f.rows[10][3]="101" }
+        ] {
+            var broken = input
+            mutate(&broken)
+            XCTAssertThrowsError(try broken.map())
+        }
+    }
+}
+
+
+final class PushReceiptTests: XCTestCase {
+    func testOnlyBoundDeviceIsConfirmed() throws {
+        let legacy = #"{"configured":true,"registered":true,"verified":true,"preferences":{},"legacyEnabled":true}"#
+        let account = try JSONDecoder().decode(NativePushState.self,from:Data(legacy.utf8))
+        XCTAssertFalse(account.confirmed(bound:false))
+        XCTAssertTrue(account.confirmed(bound:true))
+        let pending = #"{"configured":true,"registered":true,"verified":false,"preferences":{},"legacyEnabled":true,"activeElsewhere":true,"testExpiresAt":1700000600000,"retryAt":1700000060000}"#
+        let other = try JSONDecoder().decode(NativePushState.self,from:Data(pending.utf8))
+        XCTAssertFalse(other.confirmed(bound:true))
+        XCTAssertEqual(other.testExpiresAt,1700000600000)
+        XCTAssertEqual(other.retryAt,1700000060000)
+        var broken = account
+        broken.deliveryError = "native_device_invalid"
+        XCTAssertFalse(broken.confirmed(bound:true))
+    }
+
+    func testExplicitAcceptanceAndCode() throws {
+        let receipt = Data(#"{"accepted":true,"legacyEnabled":true}"#.utf8)
+        XCTAssertNoThrow(try PushResponse.check(202,data:receipt,test:true))
+        XCTAssertThrowsError(try PushResponse.check(200,data:receipt,test:true))
+        XCTAssertThrowsError(try PushResponse.check(202,data:receipt,test:false))
+        XCTAssertThrowsError(try PushResponse.check(202,data:Data(#"{"accepted":false}"#.utf8),test:true))
+        XCTAssertTrue(NativePushState.validCode("120456"))
+        for invalid in ["", "12045", "1204567", "12 456", "a23456", "１２３４５６"] {
+            XCTAssertFalse(NativePushState.validCode(invalid))
+        }
+    }
+
+    func testPushFallbackAndRedactedErrors() throws {
+        XCTAssertThrowsError(try PushResponse.check(404,data:Data(),test:false)) {
+            XCTAssertEqual($0 as? PushResponse, .unsupported)
+        }
+        let denied = Data(#"{"error":"native_provider_denied"}"#.utf8)
+        XCTAssertThrowsError(try PushResponse.check(503,data:denied,test:true)) {
+            XCTAssertTrue(PushResponse.message($0).contains("Apple"))
+        }
+        let untrusted = Data(#"{"error":"private test detail"}"#.utf8)
+        XCTAssertThrowsError(try PushResponse.check(503,data:untrusted,test:true)) {
+            XCTAssertFalse(PushResponse.message($0).contains("private test detail"))
+        }
+    }
+}
+
+
+extension RiskCenterTests {
+    func testOnlyIsolatedFuturesLiteGapsCanStayInAlerts() {
+        let now = Date(timeIntervalSince1970:1780000000)
+        let at = now.timeIntervalSince1970*1000
+        var center = RiskCenter()
+        var risk = Depot.Risk(checked:at,count:12,full:false,alerts:[])
+        risk.liteGap = .init(total:1,checked:0,reason:"LITE_SYMBOL",listsUntil:nil)
+        risk.onlyLiteMissing = true
+        risk.openCount = 1
+        XCTAssertTrue(center.ingest(risk,at:now,elapsedMS:1))
+        XCTAssertTrue(center.isLiteInfo(risk,now:now))
+        XCTAssertEqual(center.status(now),.incomplete)
+        XCTAssertFalse(center.isLiteInfo(risk,now:now.addingTimeInterval(1800)))
+        risk.openCount = 2
+        XCTAssertFalse(center.isLiteInfo(risk,now:now))
+        risk.openCount = 1
+        risk.onlyLiteMissing = nil
+        XCTAssertFalse(center.isLiteInfo(risk,now:now))
+        risk.onlyLiteMissing = true
+        let hazard = Depot.Risk(checked:at-1000,count:12,full:false,alerts:[.init(symbol:"BTC",side:"LONG",distance:3,kind:"position",mark:100,boundary:97)])
+        var other = RiskCenter()
+        XCTAssertTrue(other.ingest(hazard,at:now,elapsedMS:1))
+        XCTAssertTrue(other.ingest(risk,at:now,elapsedMS:1))
+        XCTAssertFalse(other.isLiteInfo(risk,now:now))
+    }
+}
+
+#if canImport(SwiftUI) && canImport(UIKit)
+extension CoinHeatTests {
+    @MainActor func testLiquidationChartRendering() throws {
+        for hours in [24,168] {
+            var fixture = try MapInput(hours:hours)
+            for i in fixture.rows.indices {
+                let open = 48_000 + 820 * sin(Double(i) / 5)
+                let close = 48_000 + 820 * sin(Double(i+1) / 5)
+                fixture.rows[i][1] = String(open)
+                fixture.rows[i][2] = String(max(open,close) + 60)
+                fixture.rows[i][3] = String(min(open,close) - 60)
+                fixture.rows[i][4] = String(close)
+                fixture.points[i+1]["sumOpenInterest"] = String(1000 + (i*7) % 46)
+            }
+            let map = try fixture.map()
+            XCTAssertTrue(map.cells.contains { $0.long })
+            XCTAssertTrue(map.cells.contains { !$0.long })
+            for width in [CGFloat(320),390] {
+                for scheme in [ColorScheme.light,.dark] {
+                    let chart = LiquidationChart(map:map)
+                        .padding(.horizontal,16)
+                        .frame(width:width)
+                        .background(scheme == .dark ? Color.black : Color.white)
+                        .environment(\.dynamicTypeSize,width == 320 ? .accessibility2 : .large)
+                        .environment(\.colorScheme,scheme)
+                        .environment(\.locale,Locale(identifier:"de_AT"))
+                    let image = try XCTUnwrap(ImageRenderer(content:chart).uiImage)
+                    XCTAssertEqual(image.size.width,width,accuracy:1)
+                    XCTAssertGreaterThan(image.size.height,100)
+                    let capture = XCTAttachment(image:image)
+                    capture.name = "Liquidationszonen-\(hours)h-\(Int(width))-\(scheme)"
+                    capture.lifetime = .keepAlways
+                    add(capture)
+                }
+            }
+        }
+    }
+}
+#endif

@@ -366,3 +366,14 @@ extension WarningPreview.Draft {
     }
 }
 #endif
+
+extension RiskCenter {
+    // De-emphasize a known coverage gap only. Never change status or acknowledge an incident.
+    func isLiteInfo(_ risk:Depot.Risk, now:Date) -> Bool {
+        guard status(now) == .incomplete, localWarning == nil, incidents.isEmpty, risk.checked == checked,
+              risk.onlyLiteMissing == true, risk.local != true, !risk.full, risk.alerts.isEmpty,
+              (risk.count ?? 0) > 0, let gap = risk.liteGap, gap.reason != nil,
+              gap.total > gap.checked, risk.openCount == gap.total - gap.checked else { return false }
+        return true
+    }
+}

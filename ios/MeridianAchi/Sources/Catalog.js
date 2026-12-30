@@ -699,6 +699,9 @@ function depotProjection(dashboard, history, tickers, dollar, euro, stamp, month
      result.healthCode==='FRESH'&&time(wallet.walletObservedAt)===observedAt&&observedAt<=checked&&
      attempt===result.attemptAt&&attempt===result.syncAt&&
      sources?.contracts===0&&sources.list==='NULL_RESULTS'&&sources.accountDetail==='NULL_POSITIONS'
+   if(reason && lite.total-lite.checked===m.unknownCount && m.status==='PARTIAL' &&
+      m.alerts.length===0 && result.openWarnings===0 && result.healthCode==='FRESH' && result.risk.count>0)
+     result.risk.onlyLiteMissing=true
    result.risk.liteGap={total:lite.total,checked:lite.checked,reason,
      listsUntil:missing?Math.min(checked,observedAt,attempt)+900000:null}
   }

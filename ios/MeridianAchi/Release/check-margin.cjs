@@ -129,3 +129,10 @@ for(const status of ['NO_ACTIVE_TRIGGERS','TRIGGERS_WITHOUT_POSITION','STALE','I
  assert.equal(conflict.verifiedStops.length,0)
  assert.equal(conflict.risk.alerts.length,1)
 }
+
+const liteOnly = change => partial((m,a,s) => { m.unresolvedAlerts=[]; change?.(m,a,s) }).onlyLiteMissing
+assert.equal(liteOnly(),true)
+for (const change of [
+ m=>m.status='ALERT_PARTIAL', m=>m.alerts=[{}], m=>m.unresolvedAlerts=[{}],
+ m=>m.checkedCount=0, m=>m.unknownReasons={LITE_OTHER:1}, m=>m.unknownCount++
+]) assert.notEqual(liteOnly(change),true)
