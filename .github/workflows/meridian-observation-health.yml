@@ -1,0 +1,23 @@
+name: Meridian observation health
+on:
+  schedule:
+    - cron: '49 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    if: github.repository == 'Achi1984/meridian' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          sparse-checkout: scripts/exit-monitor
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: meridian-exit-monitor
+          path: feed
+          persist-credentials: false
+      - run: node scripts/exit-monitor/check.mjs
