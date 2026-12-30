@@ -1,0 +1,100 @@
+workflow,group,state,trigger,cron,run_id,run_utc,run_status,variants,definition
+algo-120.yml,Paper / Vorwärts,active,"9,24,39,54 * * * *",True,52852803145,2026-12-30T22:26:16Z,success,1,main:.github/workflows/algo-120.yml
+algo-240.yml,Paper / Vorwärts,active,"5,20,35,50 * * * *",True,52852607363,2026-12-30T22:25:01Z,success,5,main:.github/workflows/algo-240.yml
+algo-480.yml,Paper / Vorwärts,active,"1,16,31,46 * * * *",True,52853761541,2026-12-30T22:32:26Z,success,1,main:.github/workflows/algo-480.yml
+algo-paper.yml,Paper / Vorwärts,active,"4,19,34,49 * * * *",True,52854388287,2026-12-30T22:36:28Z,success,7,main:.github/workflows/algo-paper.yml
+asset-watch-mirror-watchdog.yml,Wächter,active,"1,6,11,16,21,26,31,36,41,46,51,56 * * * *",True,52853649791,2026-12-30T22:31:43Z,success,0,main:.github/workflows/asset-watch-mirror-watchdog.yml
+asset-watch-mirror.yml,Datensammler,active,"3,8,13,18,23,28,33,38,43,48,53,58 * * * *",True,52854020231,2026-12-30T22:34:05Z,success,0,main:.github/workflows/asset-watch-mirror.yml
+btc-compound-paper.yml,Paper / Vorwärts,active,8 * * * *,True,52850824473,2026-12-30T22:13:51Z,failure,10,main:.github/workflows/btc-compound-paper.yml
+btc-direction-forward.yml,Paper / Vorwärts,active,workflow_run: BTC confirmation quartile forward paper,False,52851149176,2026-12-30T22:15:50Z,success,3,main:.github/workflows/btc-direction-forward.yml
+btc-entry-dashboard-audit.yml,Wächter,active,workflow_run: BTC confirmation quartile forward paper,False,52851149157,2026-12-30T22:15:50Z,success,0,main:.github/workflows/btc-entry-dashboard-audit.yml
+btc-entry-forward.yml,Paper / Vorwärts,active,12 * * * *,True,52850992879,2026-12-30T22:14:55Z,success,2,main:.github/workflows/btc-entry-forward.yml
+btc-fear-forward.yml,Paper / Vorwärts,active,17 4 * * *,True,52678642233,2026-12-30T04:24:28Z,success,1,main:.github/workflows/btc-fear-forward.yml
+btc-funding-carry.yml,Paper / Vorwärts,active,"12 2,10,18 * * *",True,52811232817,2026-12-30T18:17:15Z,success,2,main:.github/workflows/btc-funding-carry.yml
+btc-grid-paper.yml,Paper / Vorwärts,disabled_manually,"7,22,37,52 * * * *",True,49601567760,2026-12-15T17:22:53Z,success,7,main:.github/workflows/btc-grid-paper.yml
+btc-hybrid-short-exception.yml,Paper / Vorwärts,active,23 * * * *,True,52852503118,2026-12-30T22:24:21Z,success,4,main:.github/workflows/btc-hybrid-short-exception.yml
+btc-intermarket-paper.yml,Paper / Vorwärts,active,"35 6,10 6-21 12 *",True,50782055286,2026-12-21T10:37:40Z,success,2,main:.github/workflows/btc-intermarket-paper.yml
+btc-macd-ema200-forward.yml,Paper / Vorwärts,disabled_manually,"3,18,33,48 * * * *",True,49599472469,2026-12-15T17:13:08Z,success,2,main:.github/workflows/btc-macd-ema200-forward.yml
+btc-range-trap.yml,Forschung,active,"21 6,18 6-20 12 *",True,50663246432,2026-12-20T18:28:23Z,success,0,main:.github/workflows/btc-range-trap.yml
+btc-regime-hybrid.yml,Paper / Vorwärts,active,"14 0,6,12,18 * * *",True,52811653457,2026-12-30T18:19:41Z,success,8,main:.github/workflows/btc-regime-hybrid.yml
+btc-scalp-paper.yml,Paper / Vorwärts,disabled_manually,"6,21,36,51 * * * *",True,49600085508,2026-12-15T17:15:57Z,success,5,main:.github/workflows/btc-scalp-paper.yml
+claude-watchdog-15m.yml,Wächter,active,57 * * * *,True,52848983210,2026-12-30T22:02:26Z,success,0,main:.github/workflows/claude-watchdog-15m.yml
+copilot-ci-event-pilot.yml,CI,disabled_manually,workflow_run: MERIDIAN Release Safety,False,38069474849,2026-10-10T16:53:16Z,success,0,main:.github/workflows/copilot-ci-event-pilot.yml
+copilot-coding-pilot.yml,CI,disabled_manually,workflow_run: MERIDIAN Release Safety,False,40000613481,2026-10-23T18:06:42Z,skipped,0,main:.github/workflows/copilot-coding-pilot.yml
+corr-5000.yml,Paper / Vorwärts,active,"3,18,33,48 * * * *",True,52854381666,2026-12-30T22:36:25Z,success,1,main:.github/workflows/corr-5000.yml
+d2-okx-demo.yml,Geschützt,active,23 0 * * *,True,52648135464,2026-12-30T00:42:40Z,success,1,main:.github/workflows/d2-okx-demo.yml
+emerging-spot-paper-forward.yml,Paper / Vorwärts,active,workflow_run: Cross-chain spot discovery,False,52855061026,2026-12-30T22:41:00Z,success,4,main:.github/workflows/emerging-spot-paper-forward.yml
+ena-240.yml,Paper / Vorwärts,active,"7,22,37,52 * * * *",True,52852583430,2026-12-30T22:24:52Z,success,12,main:.github/workflows/ena-240.yml
+ena-480.yml,Paper / Vorwärts,active,"10,25,40,55 * * * *",True,52853033750,2026-12-30T22:27:48Z,success,1,main:.github/workflows/ena-480.yml
+etc-240.yml,Paper / Vorwärts,active,"8,23,38,53 * * * *",True,52852581253,2026-12-30T22:24:51Z,success,12,main:.github/workflows/etc-240.yml
+etc-480.yml,Paper / Vorwärts,active,"13,28,43,58 * * * *",True,52853692857,2026-12-30T22:32:00Z,success,1,main:.github/workflows/etc-480.yml
+eth-usdc-next-block.yml,Datensammler,active,17 * * * *,True,52851999597,2026-12-30T22:21:11Z,success,0,main:.github/workflows/eth-usdc-next-block.yml
+fib-swing-paper.yml,Paper / Vorwärts,disabled_manually,9 * * * *,True,49600391818,2026-12-15T17:17:23Z,success,4,main:.github/workflows/fib-swing-paper.yml
+forward-lab.yml,Forschung,active,35 1 22-31 12 *; 35 1 1-20 1 *; 17 8 21 12 *; 17 8 20 1 *,True,52656459513,2026-12-30T01:40:27Z,failure,18,main:.github/workflows/forward-lab.yml
+forward-pair-funding.yml,Paper / Vorwärts,disabled_manually,"21 0,8,16 * * *",True,46977662141,2026-12-02T21:44:53Z,success,4,main:.github/workflows/forward-pair-funding.yml
+forward-tracker.yml,Geschützt,active,41 3 * * *,True,52673532986,2026-12-30T03:45:36Z,success,5,main:.github/workflows/forward-tracker.yml
+hyperliquid-mm-shadow.yml,Paper / Vorwärts,active,"13,33,53 * * * *",True,52854167702,2026-12-30T22:35:03Z,in_progress,6,main:.github/workflows/hyperliquid-mm-shadow.yml
+icp-120.yml,Paper / Vorwärts,active,"11,26,41,56 * * * *",True,52853011972,2026-12-30T22:27:40Z,success,1,main:.github/workflows/icp-120.yml
+icp-240.yml,Paper / Vorwärts,active,"6,21,36,51 * * * *",True,52852733857,2026-12-30T22:25:48Z,success,5,main:.github/workflows/icp-240.yml
+icp-480.yml,Paper / Vorwärts,active,"12,27,42,57 * * * *",True,52853391390,2026-12-30T22:30:09Z,success,1,main:.github/workflows/icp-480.yml
+icp-paper.yml,Paper / Vorwärts,active,"7,22,37,52 * * * *",True,52852880528,2026-12-30T22:26:47Z,success,1,main:.github/workflows/icp-paper.yml
+lab150.yml,Gemischt,active,8 * * * *,True,52850811454,2026-12-30T22:13:46Z,success,42,main:.github/workflows/lab150.yml
+lab155.yml,Gemischt,active,27 * * * *,True,52853672977,2026-12-30T22:31:52Z,success,8,main:.github/workflows/lab155.yml
+lab170.yml,Forschung,active,37 2 * * *,True,52664815851,2026-12-30T02:41:07Z,success,0,main:.github/workflows/lab170.yml
+lab175.yml,Forschung,active,51 3 * * *,True,52674555497,2026-12-30T03:53:27Z,success,0,main:.github/workflows/lab175.yml
+launch-liquidity-paper.yml,Datensammler,active,37 * * * *,True,52845678664,2026-12-30T21:41:13Z,success,0,main:.github/workflows/launch-liquidity-paper.yml
+launch-short-paper.yml,Paper / Vorwärts,disabled_manually,17 11 * * *,True,47114545835,2026-12-03T13:19:48Z,success,2,main:.github/workflows/launch-short-paper.yml
+low-volatility-rank-weighted-v2-prospective.yml,Paper / Vorwärts,disabled_manually,15 2 * * 0; 15 8 * * 0; 15 11 * * 0,True,46299811182,2026-11-29T19:14:57Z,failure,1,main:.github/workflows/low-volatility-rank-weighted-v2-prospective.yml
+ltc-240.yml,Paper / Vorwärts,active,"9,24,39,54 * * * *",True,52852736991,2026-12-30T22:25:49Z,success,12,main:.github/workflows/ltc-240.yml
+ltc-480.yml,Paper / Vorwärts,active,"11,26,41,56 * * * *",True,52853211059,2026-12-30T22:29:00Z,success,1,main:.github/workflows/ltc-480.yml
+maker-study.yml,Paper / Vorwärts,active,43 6 * * *,True,52697599253,2026-12-30T06:48:10Z,success,16,main:.github/workflows/maker-study.yml
+maker108.yml,Paper / Vorwärts,active,"1,16,31,46 * * * *",True,52853958715,2026-12-30T22:33:41Z,success,1,main:.github/workflows/maker108.yml
+market126.yml,Datensammler,active,"21 1,13 * * *",True,52759363721,2026-12-30T13:25:23Z,success,0,main:.github/workflows/market126.yml
+meridian-exit-monitor.yml,Dashboard,active,27 * * * *,True,52853222393,2026-12-30T22:29:04Z,success,0,main:.github/workflows/meridian-exit-monitor.yml
+meridian-observation-health.yml,Wächter,active,49 * * * *,True,52847370405,2026-12-30T21:52:01Z,success,0,main:.github/workflows/meridian-observation-health.yml
+meridian-snapshot.yml,Dashboard,active,*/5 * * * *,True,52854545908,2026-12-30T22:37:33Z,in_progress,0,main:.github/workflows/meridian-snapshot.yml
+mr-events.yml,Datensammler,active,23 */3 * * *,True,52843366226,2026-12-30T21:26:56Z,success,0,main:.github/workflows/mr-events.yml
+mr-observe.yml,Datensammler,active,47 * * * *,True,52846835708,2026-12-30T21:48:32Z,success,0,main:.github/workflows/mr-observe.yml
+mr-paper.yml,Paper / Vorwärts,active,12 * * * *,True,52851193755,2026-12-30T22:16:07Z,success,4,main:.github/workflows/mr-paper.yml
+multiasset-trend.yml,Paper / Vorwärts,active,"17 10 * 12,1 2-6",True,52729625580,2026-12-30T10:20:10Z,success,2,main:.github/workflows/multiasset-trend.yml
+newcomer-wave-pair.yml,Paper / Vorwärts,disabled_manually,8 * * * *,True,47054499053,2026-12-03T07:00:58Z,failure,3,main:.github/workflows/newcomer-wave-pair.yml
+night-lab.yml,Forschung,active,12 2 * * *,True,52662023544,2026-12-30T02:20:46Z,success,0,main:.github/workflows/night-lab.yml
+northflank-health.yml,Wächter,active,"17,47 * * * *",True,52851600884,2026-12-30T22:18:40Z,success,0,main:.github/workflows/northflank-health.yml
+okx-fib-demo.yml,Demo,active,"3,18,33,48 * * * *",True,52854537173,2026-12-30T22:37:29Z,success,8,main:.github/workflows/okx-fib-demo.yml
+okx-rejection-paper.yml,Paper / Vorwärts,disabled_manually,12 */4 * * *,True,49588248975,2026-12-15T16:22:02Z,success,2,main:.github/workflows/okx-rejection-paper.yml
+okx-short-filter.yml,Demo,active,17 * * * *,True,52851983266,2026-12-30T22:21:05Z,success,1,main:.github/workflows/okx-short-filter.yml
+okx-swing-demo.yml,Demo,disabled_manually,"17 0,12 28-30 11 *; 17 0,12 1-7 12 *",True,47966525489,2026-12-08T01:54:57Z,success,1,main:.github/workflows/okx-swing-demo.yml
+paired-exit.yml,Paper / Vorwärts,disabled_manually,23 */4 * * *,True,47187518262,2026-12-03T19:40:06Z,success,2,main:.github/workflows/paired-exit.yml
+paper-elder-chandelier.yml,Paper / Vorwärts,disabled_manually,"workflow_run: Compare recovery exits A through F, Meridian overnight staged exits",False,,,,3,main:.github/workflows/paper-elder-chandelier.yml
+paper-guarded-wave-g.yml,Paper / Vorwärts,disabled_manually,"workflow_run: Compare recovery exits A through F, Meridian overnight staged exits",False,,,,1,main:.github/workflows/paper-guarded-wave-g.yml
+phase-lab.yml,Forschung,active,38 4 * * *,True,52680676500,2026-12-30T04:40:01Z,success,0,main:.github/workflows/phase-lab.yml
+phase132.yml,Paper / Vorwärts,active,"9 0,1,2 * * *",True,52661831473,2026-12-30T02:19:25Z,success,2,main:.github/workflows/phase132.yml
+portfolio-5000.yml,Paper / Vorwärts,active,"2,17,32,47 * * * *",True,52854412478,2026-12-30T22:36:38Z,success,5,main:.github/workflows/portfolio-5000.yml
+pullback-buyflow-paper.yml,Paper / Vorwärts,disabled_manually,"7,17,27,37,47,57 * * * *",True,46941146085,2026-12-02T18:31:13Z,success,3,main:.github/workflows/pullback-buyflow-paper.yml
+recover-bot-starts.yml,Dashboard,active,"11,26,41,56 * * * * + workflow_run: OKX Fibonacci demo",True,52854584425,2026-12-30T22:37:48Z,success,0,main:.github/workflows/recover-bot-starts.yml
+reversal-board.yml,Dashboard,active,"13,28,43,58 * * * *",True,52853363301,2026-12-30T22:30:00Z,success,0,main:.github/workflows/reversal-board.yml
+runtime-smoke.yml,Wächter,active,"17,47 * * * *",True,52851706404,2026-12-30T22:19:21Z,success,0,main:.github/workflows/runtime-smoke.yml
+short-radar.yml,Gemischt,active,"3,18,33,48 * * * *",True,52854374845,2026-12-30T22:36:22Z,pending,11,main:.github/workflows/short-radar.yml
+small-pool-trailing.yml,Paper / Vorwärts,disabled_manually,workflow_run: Meridian holder concentration paper test,False,46119092174,2026-11-28T06:59:20Z,success,4,main:.github/workflows/small-pool-trailing.yml
+solana-af-dashboard.yml,Dashboard,disabled_manually,workflow_run: Meridian overnight staged exits,False,,,,0,main:.github/workflows/solana-af-dashboard.yml
+solana-buyer-impact.yml,Forschung,active,workflow_run: Solana liquidity exit and buyer filter paper comparison,False,52846051791,2026-12-30T21:43:34Z,success,0,main:.github/workflows/solana-buyer-impact.yml
+solana-graduated-paper.yml,Datensammler,active,1 * * * *,True,52849773870,2026-12-30T22:07:19Z,in_progress,0,main:.github/workflows/solana-graduated-paper.yml
+solana-graduated-results.yml,Dashboard,active,workflow_run: Solana Graduated Paper,False,52853358739,2026-12-30T22:29:58Z,success,0,main:.github/workflows/solana-graduated-results.yml
+solana-insentos-shadow.yml,Paper / Vorwärts,disabled_manually,"7,27,47 * * * *",True,49599820047,2026-12-15T17:14:45Z,success,4,main:.github/workflows/solana-insentos-shadow.yml
+solana-paper-dashboard.yml,Dashboard,disabled_manually,workflow_run: Meridian Solana Meme Paper Bot,False,44958132955,2026-11-21T22:42:31Z,success,0,main:.github/workflows/solana-paper-dashboard.yml
+solana-scanner-live.yml,Datensammler,disabled_manually,"3,13,23,33,43,53 * * * *",True,47185943442,2026-12-03T19:31:28Z,success,0,main:.github/workflows/solana-scanner-live.yml
+spot-discovery.yml,Datensammler,active,*/5 * * * *,True,52853382329,2026-12-30T22:30:06Z,success,0,main:.github/workflows/spot-discovery.yml
+strategy-cadence-audit.yml,Wächter,active,30 19 * * *,True,52824048562,2026-12-30T19:31:04Z,success,0,main:.github/workflows/strategy-cadence-audit.yml
+top100-dashboard.yml,Dashboard,disabled_manually,workflow_run: Top 100 hourly breakout and retest paper pilot,False,45744644870,2026-11-26T02:46:31Z,success,0,main:.github/workflows/top100-dashboard.yml
+top100-runner-paper.yml,Gemischt,active,workflow_run: Cross-chain spot discovery,False,52853646083,2026-12-30T22:31:42Z,success,17,main:.github/workflows/top100-runner-paper.yml
+v12-research.yml,Gemischt,active,17 * * * *,True,52851959914,2026-12-30T22:20:56Z,success,9,main:.github/workflows/v12-research.yml
+v1230-hunter.yml,Forschung,active,51 4 * * *,True,52682668860,2026-12-30T04:55:36Z,success,0,main:.github/workflows/v1230-hunter.yml
+v4-stage-b.yml,Geschützt,active,23 6 9 * *,True,49385030620,2026-12-14T20:27:41Z,success,1,main:.github/workflows/v4-stage-b.yml
+volume-replay.yml,Forschung,disabled_manually,21 3 * * *,True,47020820791,2026-12-03T02:34:39Z,success,0,main:.github/workflows/volume-replay.yml
+volume176.yml,Gemischt,active,"2,17,32,47 * * * *",True,52854008585,2026-12-30T22:34:00Z,success,2,main:.github/workflows/volume176.yml
+wallet-paper.yml,Paper / Vorwärts,active,"2,22,42 * * * *",True,52852423747,2026-12-30T22:23:50Z,in_progress,2,main:.github/workflows/wallet-paper.yml
+whale-copy-forward.yml,Paper / Vorwärts,active,4-59/5 * * * *,True,52853892763,2026-12-30T22:33:15Z,success,2,main:.github/workflows/whale-copy-forward.yml
+winners140.yml,Gemischt,active,"13,28,43,58 * * * *",True,52853719860,2026-12-30T22:32:10Z,success,2,main:.github/workflows/winners140.yml
+wld-breakout-forward.yml,Paper / Vorwärts,active,"9,39 * * * *",True,52850840272,2026-12-30T22:13:57Z,success,1,main:.github/workflows/wld-breakout-forward.yml
+xrp-confirmation-forward.yml,Paper / Vorwärts,disabled_manually,"7,37 * * * *",True,49599908668,2026-12-15T17:15:09Z,success,2,main:.github/workflows/xrp-confirmation-forward.yml
+young120.yml,Paper / Vorwärts,active,"2,17,32,47 * * * *",True,52854373669,2026-12-30T22:36:22Z,success,2,main:.github/workflows/young120.yml
