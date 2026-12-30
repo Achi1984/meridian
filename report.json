@@ -2,7 +2,7 @@
   "version": "V12.150",
   "cutoff": 1797883200000,
   "launch": 1797886800000,
-  "end": 1798657200000,
+  "end": 1798660800000,
   "universe": [
     "BTC",
     "ETH",
@@ -12136,7 +12136,7 @@
         "signals": 3,
         "entries": 3,
         "wins": 0,
-        "last_threshold_pct": 1.3934248862091758,
+        "last_threshold_pct": 1.4807346555906282,
         "recent": [
           {
             "at": 1797908400000,
@@ -12774,7 +12774,7 @@
         "signals": 5,
         "entries": 3,
         "wins": 1,
-        "last_threshold_pct": 1.229755351745786,
+        "last_threshold_pct": 1.2324576830371228,
         "recent": [
           {
             "at": 1797978600000,
@@ -12816,31 +12816,19 @@
         "position": null
       },
       "LTC/0.5": {
-        "net": -114.91437909282328,
-        "stress": -128.08258020674086,
-        "fees": 13.168201113917567,
+        "net": -118.5150670027815,
+        "stress": -131.68074586958912,
+        "fees": 13.16567886680762,
         "funding": -0.3350731133789217,
-        "closed": 9,
-        "open": 1,
-        "dd": 11.783993801966453,
-        "realized": -102.57547025518707,
+        "closed": 10,
+        "open": 0,
+        "dd": 11.851506700278147,
+        "realized": -118.5150670027815,
         "signals": 14,
         "entries": 10,
         "wins": 1,
         "last_threshold_pct": 0.5,
         "recent": [
-          {
-            "at": 1798019100000,
-            "entry": 41.97,
-            "qty": 22.44305990205532,
-            "threshold_pct": 0.5,
-            "funding": 0.0,
-            "exit_time": 1798033500000,
-            "exit_price": 41.5,
-            "net": -11.859563700983166,
-            "fees": 1.3113255470171903,
-            "stress": -13.170889248000357
-          },
           {
             "at": 1798054200000,
             "entry": 42.57,
@@ -12888,15 +12876,21 @@
             "net": -9.964399198348136,
             "fees": 1.2643178973968578,
             "stress": -11.228717095744994
+          },
+          {
+            "at": 1798643700000,
+            "entry": 39.85,
+            "qty": 22.520063481676612,
+            "threshold_pct": 0.5,
+            "funding": -0.0554077717460971,
+            "exit_time": 1798658100000,
+            "exit_price": 39.2,
+            "net": -15.93959674759444,
+            "fees": 1.2461477127585756,
+            "stress": -17.185744460353014
           }
         ],
-        "position": {
-          "at": 1798643700000,
-          "entry": 39.85,
-          "qty": 22.520063481676612,
-          "threshold_pct": 0.5,
-          "funding": -0.0554077717460971
-        }
+        "position": null
       },
       "LTC/1": {
         "net": -98.250580003167,
@@ -13069,7 +13063,7 @@
         "signals": 4,
         "entries": 4,
         "wins": 0,
-        "last_threshold_pct": 1.108202820443536,
+        "last_threshold_pct": 1.0495933835379077,
         "recent": [
           {
             "at": 1797908400000,
@@ -14039,8 +14033,8 @@
     "short_slippage": 0.0,
     "total_costs": 12.676712801044095
   },
-  "observed": 1798657966966,
-  "archive_sha256": "3da84b8112692da6fe4fa50cac5c3e716ed4ed2cace0d15a2c68923dd981c42b",
+  "observed": 1798661695089,
+  "archive_sha256": "a60b955b66c4b0118afad09469c7062bf6c01fcf42c47979f8a9855315ca91bb",
   "selection_id": "d89284b594999ed86e6060953c76231fd9fe61e19fb0d07929db8a9dfd1ef73a",
   "repair": {
     "status": "reconciled",
@@ -14242,8 +14236,8 @@
       "Short": [],
       "Long": []
     },
-    "source_blob_sha": "99b95c390b95a20d335bc3aaae29e627e3202dc2",
-    "asof": 1798654647411,
+    "source_blob_sha": "276d247502167ffadd692b3e2ee55f397930a054",
+    "asof": 1798658066831,
     "retry_queue": []
   }
 }
