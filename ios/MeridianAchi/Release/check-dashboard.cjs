@@ -106,8 +106,16 @@ fixture.shortExitComparison={
 }
 function decodeExit(d) {return JSON.parse(context.decodeReport('compound',JSON.stringify(d)))}
 assert.deepEqual(decodeExit(fixture).shortExits,{start:entryBar,through:exitBar,total:1,pairs:[
-  {id:entryBar,control:1,trial:1.5,controlFee:1,trialFee:0.5,partial:true}
+  {id:entryBar,control:1,trial:1.5,controlFee:1,trialFee:0.5,partial:true,priceDelta:0,fundingDelta:0}
 ]})
+const explained=JSON.parse(JSON.stringify(fixture))
+const exitPair=explained.shortExitComparison.pairs[0]
+Object.assign(exitPair.legs[0],{fill:97,funding:-0.25,net:2.5})
+Object.assign(exitPair,{challengerRealizedNet:2.25,pairedNetDifference:1.25})
+Object.assign(explained.shortExitComparison.summary,{verifiedChallengerNet:2.25,verifiedNetDifference:1.25})
+const attribution=decodeExit(explained).shortExits.pairs[0]
+assert.equal(attribution.priceDelta,1)
+assert.equal(attribution.fundingDelta,-0.25)
 assert.equal(decodeExit(compound).shortExits,null)
 const corruptions=[
   s=>s.version++,s=>s.policy.closeFractionAtNextOpen=0.8,s=>s.summary.verifiedControlNet++,
