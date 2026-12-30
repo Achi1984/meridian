@@ -6,7 +6,7 @@ on:
     - cron: '47 5 * * 2-6'
   workflow_dispatch:
   pull_request:
-    paths: ['scripts/backtest/month_end_flow.py', 'scripts/backtest/test_month_end_flow.py', '.github/workflows/month-end-flow-paper.yml']
+    paths: ['scripts/backtest/month_end_flow.py', 'scripts/backtest/test_month_end_flow.py', 'research/month-end-flow-v1-authorization.json', 'research/MONTH-END-FLOW-V1-PREREGISTRATION.md', '.github/workflows/month-end-flow-paper.yml']
 
 permissions:
   contents: read
@@ -54,6 +54,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          [ -f "$FILE" ] || { echo "not released, nothing to publish"; exit 0; }
           api="repos/$GITHUB_REPOSITORY/contents/$FILE"
           for attempt in 1 2 3 4 5; do
             sha=$(gh api "$api?ref=paper-dashboard-data" --jq .sha 2>/dev/null || true)

@@ -25,7 +25,7 @@ Fonds mit fester Aktien-Anleihen-Quote und Anleihe-Indexfonds handeln zum Monats
 - Wertung: Einstiege ab Schluss des 01.02.2027. Der erste gewertete Tag ist der 02.02.2027.
 - Zwischenprüfung 31.01.2028: nur Technik und Abbruchregel.
 - Entscheidung 31.01.2029: Weiter nur, wenn Buch A und Buch B nach Kosten positiv sind und die Abbruchregel nicht gegriffen hat. Auch dann ist der Effekt nicht bewiesen: Bei einer Sharpe Ratio von 0,8 dauert t = 2 rund sechs Jahre.
-- Abbruch: Rückgang von Buch A auf Tagesbasis ab 15 % (Backtest seit 2003: 11,3 %).
+- Abbruch: Rückgang von Buch A auf Tagesbasis ab 15 % (Backtest seit 2003: 11,3 %). Danach dauerhaft Position 0 in beiden Büchern.
 - Regeländerungen nur als neue Version mit neuem Startdatum.
 
 ## Bekannte Ergebnisse bis 30.11.2026
@@ -46,6 +46,8 @@ Erträge sind Monatssummen, auf ein Jahr hochgerechnet, nach Kosten und Zins wie
 - Jede Zielposition wird vor der nächsten Eröffnung gespeichert und nie überschrieben. Gebucht wird nur aus gespeicherten Zielen.
 - Verpasster Lauf: Position 0, sichtbar in `missed`. Nachträgliche Kursänderungen stehen in `revisions`.
 - Fehlende oder veraltete Kurse und ein unbekanntes Kalenderjahr stoppen den Lauf.
+
+- Ab 01.01.2027 ruft der Bot ohne Freigabe keine Kurse ab. Die Freigabe steht in `month-end-flow-v1-authorization.json`: `approved`, `reviewer`, `evidence` (Link) und der SHA-256 dieser Datei. Jede Änderung an diesem Text hebt sie auf.
 
 ## Offen für das Review
 

@@ -5,6 +5,7 @@ Every run (1) stores the target for the next session before its outcome is known
 (2) books past sessions from the STORED targets, never from recomputed ones.
 """
 import datetime as dt
+import hashlib
 import json
 import os
 import sys
@@ -29,7 +30,24 @@ HOLIDAYS = {
     2026: "01-01 01-19 02-16 04-03 05-25 06-19 07-03 09-07 11-26 12-25",
     2027: "01-01 01-18 02-15 03-26 05-31 06-18 07-05 09-06 11-25 12-24",
     2028: "01-17 02-21 04-14 05-29 06-19 07-04 09-04 11-23 12-25",
+    2029: "01-01 01-15 02-19 03-30 05-28 06-19 07-04 09-03 11-22 12-25",
 }
+
+
+RESEARCH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "research")
+RULES_FILE = os.path.join(RESEARCH, "MONTH-END-FLOW-V1-PREREGISTRATION.md")
+AUTH_FILE = os.path.join(RESEARCH, "month-end-flow-v1-authorization.json")
+LOCK_FROM = dt.datetime(2027, 1, 1, tzinfo=dt.timezone.utc)
+
+
+def authorized(now, auth, rules):
+    """Rolling holdout contract: from 2027 on no price is fetched without a reviewed release
+    that names its evidence and is bound to the exact rules text."""
+    if now < LOCK_FROM:
+        return True
+    return (auth.get("strategy") == ID and auth.get("approved") is True
+            and bool(auth.get("evidence")) and bool(auth.get("reviewer"))
+            and auth.get("rulesSha256") == hashlib.sha256(rules).hexdigest())
 
 
 def is_session(day):
@@ -137,7 +155,7 @@ def target(rows, i, nxt, left):
 def book(rows, targets, start):
     """Daily results. `targets` maps a session to its stored weights.
     A: switch at the deciding close. B: rebalancing leg one open later (TLT is known by calendar)."""
-    out, prev, older = [], {"reb": 0.0, "tlt": 0}, {"reb": 0.0, "tlt": 0}
+    out, prev, exited = [], {"reb": 0.0, "tlt": 0}, False
     for r in rows:
         if r["day"].isoformat() <= start:
             continue
@@ -150,8 +168,11 @@ def book(rows, targets, start):
         t = cur["tlt"] * (r["TLT"] - CASH / 252)
         if cur["tlt"] and not prev["tlt"]:
             t -= COST_TLT
-        # the exit is booked on the last held session of the month
-        if cur["tlt"] and targets.get("exit:" + r["day"].isoformat()):
+        if prev["tlt"] and not cur["tlt"] and not exited:  # early exit (abort or missed run)
+            t -= COST_TLT
+        # the regular exit is booked on the last held session of the month
+        exited = bool(cur["tlt"] and targets.get("exit:" + r["day"].isoformat()))
+        if exited:
             t -= COST_TLT
         out.append({"day": r["day"].isoformat(), "rebA": a, "rebB": b, "tlt": t})
         prev = cur
@@ -181,7 +202,7 @@ def decide(state, rows, now):
     nxt = next_session(last)
     left = sessions_left(nxt)
     key = nxt.isoformat()
-    t = target(rows, i, nxt, left)
+    t = {"reb": 0.0, "tlt": 0} if state["abortedAt"] else target(rows, i, nxt, left)
     if key in log:
         if abs(log[key]["reb"] - t["reb"]) > 0.005 or log[key]["tlt"] != t["tlt"]:
             note = {"session": key, "stored": log[key]["reb"], "recomputed": round(t["reb"], 6)}
@@ -210,12 +231,11 @@ def run(state, px, now):
     if rows[-1]["day"] != expected:
         raise SystemExit(f"last finished session {rows[-1]['day']}, expected {expected}")
     if state is None:
-        state = {"id": ID, "decisions": {}, "revisions": [], "missed": []}
+        state = {"id": ID, "decisions": {}, "revisions": [], "missed": [], "abortedAt": None}
     if state.get("id") != ID:
         raise SystemExit("state belongs to another strategy")
     known = [r["day"].isoformat() for r in rows if r["day"].isoformat() > TECH_START]
     state["missed"] = sorted(set(state["missed"]) | {k for k in known if k not in state["decisions"]})
-    key = decide(state, rows, now)
     targets = {}
     for k, v in state["decisions"].items():
         targets[k] = v
@@ -224,11 +244,15 @@ def run(state, px, now):
     tech = book([r for r in rows if r["day"].isoformat() <= SCORE_START], targets, TECH_START)
     scored = book(rows, targets, SCORE_START)
     s = stats(scored)
+    # the stop is checked before a new target is issued and is final for this version
+    if not state["abortedAt"] and s["A"]["maxDrawdownPct"] <= 100 * ABORT_DD:
+        state["abortedAt"] = rows[-1]["day"].isoformat()
+    key = decide(state, rows, now)
     state.update(asOf=now.astimezone(dt.timezone.utc).isoformat(timespec="seconds"), mode="paper", orders=0,
                  lastSession=rows[-1]["day"].isoformat(), next=dict(state["decisions"][key], session=key) if key else None,
                  technicalRun={"from": TECH_START, "to": SCORE_START, "scored": False, "days": len(tech), "stats": stats(tech)},
                  scored={"from": SCORE_START, "days": len(scored), "stats": s},
-                 abort=s["A"]["maxDrawdownPct"] <= 100 * ABORT_DD, curve=scored[-260:])
+                 curve=scored[-260:])
     return state
 
 
@@ -241,12 +265,16 @@ def summary(st):
         lines += ["Noch keine Entscheidung (Start 04.01.2027) oder Termin verpasst.", ""]
     lines += [f"Gewertet ab {SCORE_START}: {st['scored']['days']} Tage", "", "| Buch | Ergebnis | Rückgang |", "|---|---|---|"]
     lines += [f"| {k} | {v['returnPct']} % | {v['maxDrawdownPct']} % |" for k, v in s.items()]
-    lines += ["", f"Verpasst: {len(st['missed'])} · Datenrevisionen: {len(st['revisions'])} · Abbruch: {'JA' if st['abort'] else 'nein'}", ""]
+    lines += ["", f"Verpasst: {len(st['missed'])} · Datenrevisionen: {len(st['revisions'])} · Abbruch: {st['abortedAt'] or 'nein'}", ""]
     return "\n".join(lines)
 
 
 def main(path):
     now = dt.datetime.now(dt.timezone.utc)
+    with open(AUTH_FILE) as f, open(RULES_FILE, "rb") as g:
+        if not authorized(now, json.load(f), g.read()):
+            print("### Monatsende-Bot ME1 (Paper)\n\nNicht freigegeben. Keine Kurse abgerufen, nichts berechnet.")
+            return
     state = None
     if os.path.exists(path):
         with open(path) as f:

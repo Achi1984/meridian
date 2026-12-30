@@ -91,6 +91,33 @@ class MonthEndFlow(unittest.TestCase):
         with self.assertRaises(SystemExit):
             m.run(None, px, after_close(D(2027, 1, 6)))
 
+    def test_calendar_covers_the_evaluation(self):
+        self.assertEqual(m.sessions_left(D(2028, 12, 1)), 19)
+        self.assertEqual(m.next_session(D(2029, 1, 31)), D(2029, 2, 1))
+
+    def test_locked_from_2027_without_bound_release(self):
+        now, rules = dt.datetime(2027, 1, 1, tzinfo=dt.timezone.utc), b"rules"
+        ok = {"strategy": m.ID, "approved": True, "evidence": "url", "reviewer": "x",
+              "rulesSha256": m.hashlib.sha256(rules).hexdigest()}
+        self.assertTrue(m.authorized(now, ok, rules))
+        self.assertFalse(m.authorized(now, ok, b"changed rules"))
+        for key, bad in (("approved", False), ("approved", "true"), ("evidence", ""), ("reviewer", ""), ("strategy", "x")):
+            self.assertFalse(m.authorized(now, dict(ok, **{key: bad}), rules))
+        self.assertFalse(m.authorized(now, {}, rules))
+
+    def test_abort_flattens_and_stays(self):
+        def jump(i):
+            return (0.10, 0.0, 0.0) if i > 270 else (0.001 * math.sin(i), 0.0, 0.0)
+        state, day = None, D(2027, 1, 4)
+        while day <= D(2027, 3, 1):
+            state = m.run(state, prices(day, jump), after_close(day))
+            day = m.next_session(day)
+        self.assertIsNotNone(state["abortedAt"])
+        after = [v for v in state["decisions"].values() if v["signalDay"] >= state["abortedAt"]]
+        self.assertTrue(after)
+        self.assertTrue(all(v["reb"] == 0 and v["tlt"] == 0 for v in after))
+        self.assertEqual(state["curve"][-1]["rebA"], 0)
+
     def test_booking_costs(self):
         z = dict.fromkeys([s + x for s in m.SYMBOLS for x in ("", "_id", "_on")], 0.0)
         rows = [dict(z, day=D(2027, 2, d)) for d in (22, 23, 24)]
@@ -100,6 +127,9 @@ class MonthEndFlow(unittest.TestCase):
         self.assertAlmostEqual(res[1]["rebA"], -0.0002)
         self.assertAlmostEqual(res[0]["tlt"], -0.0002 - 0.04 / 252)
         self.assertAlmostEqual(res[1]["tlt"], -0.0002 - 0.04 / 252)
+        self.assertEqual(res[2]["tlt"], 0)
+        res = m.book(rows, {"2027-02-22": {"reb": 0, "tlt": 1}}, "2027-02-01")  # early exit is charged once
+        self.assertAlmostEqual(res[1]["tlt"], -0.0002)
         self.assertEqual(res[2]["tlt"], 0)
 
 
