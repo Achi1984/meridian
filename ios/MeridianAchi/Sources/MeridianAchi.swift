@@ -3248,43 +3248,89 @@ struct ExitMonitorCard: View {
         }
     }
 
-    @ViewBuilder private func mix(_ r: ServerExitMonitor) -> some View {
-        Divider()
-        Label("Gewichteter Vergleich · 42 Tage",systemImage:"chart.pie").font(.headline)
-        if let a = r.adaptive, let weight = a.weight, r.metrics?.quality == .ok,
-           now.timeIntervalSince(r.date) < 7200, now.timeIntervalSince1970-r.through/1000 < 10800 {
+    private func unavailable(_ status: ServerExitMonitor.DecisionStatus) -> String {
+        switch status {
+        case .expired: return "Die Entscheidung ist abgelaufen. Der Bericht zeigt den letzten Stand."
+        case .staleData: return "Die BTC-Daten sind mindestens drei Stunden alt."
+        case .paused: return "Die Simulation pausiert."
+        case .unknownPhase: return "Die Marktphase ist noch offen."
+        case .incomplete: return "Gewichtung oder Risikodaten fehlen."
+        case .invalid: return "Die Zeitangaben sind ungültig."
+        case .valid: return "Die Gewichtung fehlt."
+        }
+    }
+
+    private func deadline(_ date: Date) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier:"de_AT")
+        f.timeZone = vienna
+        f.dateFormat = "dd.MM. HH:mm:ss"
+        return f.string(from:date)
+    }
+
+    @ViewBuilder private func progress(_ a: ServerExitMonitor.Adaptive, phase current: ServerExitMonitor.Phase) -> some View {
+        VStack(alignment:.leading,spacing:6) {
+            Text("Vergleichspaare · " + phase(current)).font(.subheadline.bold())
+            ProgressView(value:a.phaseProgress).tint(mint)
+                .accessibilityLabel("Mindestzahl an Paaren in dieser Marktphase")
+                .accessibilityValue("\(a.entries) von mindestens 10")
+            if a.remainingPairs > 0 {
+                Text("\(a.entries) von 10 · noch \(a.remainingPairs) bis zur Mindestzahl")
+            } else {
+                Text("\(a.entries) Paare · Mindestzahl erreicht")
+            }
             if let prior = a.previous {
                 if a.state == .changed {
-                    Text("Phasenwechsel · " + phase(prior) + " → " + phase(r.phase)).foregroundStyle(.orange)
+                    Label("Phasenwechsel von " + phase(prior) + " zu " + phase(current),systemImage:"arrow.triangle.swap")
+                        .foregroundStyle(.orange)
                 } else {
-                    Text("Phase seit dem Vortag gleich · " + phase(prior))
+                    Text("Gleiche Phase an zwei aufeinanderfolgenden Barometertagen.")
                 }
             } else {
-                Text("Vortag zum Phasenvergleich fehlt.")
-            }
-            Text("Nächster simulierter Einstieg").font(.caption).foregroundStyle(.secondary)
-            Text("Basis \(100-weight) % · Teilausstieg \(weight) %").bold()
-            Text("\(a.entries) Paare in der aktuellen Phase · \(a.settled) insgesamt")
-            if let score = a.winScore {
-                Text("Geglättete Trefferquote der Basis " + strategyPercent(score*100,signed:false))
-            } else {
-                Text("Trefferquote offen · mindestens 10 Paare je Phase nötig.").foregroundStyle(.secondary)
+                Text("Für den Vergleich fehlt der vorherige Barometertag.").foregroundStyle(.secondary)
             }
             if let b = a.base, let t = a.trial {
-                Text("Aktuelle Phase · Basis " + strategyPercent(b) + " · Teilausstieg " + strategyPercent(t))
+                Text("Netto · Basis " + strategyPercent(b) + " · Teilausstieg " + strategyPercent(t))
+                if a.phaseAdvantage == false {
+                    Text("Für den Mix muss der Teilausstieg netto über null und vor der Basis liegen.").foregroundStyle(.secondary)
+                }
             }
+            if let score = a.winScore {
+                Text("Geglättete Trefferquote der Basis " + strategyPercent(score*100,signed:false))
+            }
+        }
+    }
+
+    @ViewBuilder private func mix(_ r: ServerExitMonitor) -> some View {
+        let status = r.decisionStatus(at:now)
+        Divider()
+        Label("Simulierter Mix · 42 Tage",systemImage:"chart.pie").font(.headline)
+        if status == .valid, let a = r.adaptive, let weight = a.weight {
+            Text("Basis \(100-weight) % · Teilausstieg \(weight) %").font(.subheadline.bold())
+            Text("Anzeige längstens bis " + deadline(r.decisionUntil) + " Wien. Ein neuer Bericht ersetzt diese Werte.")
+                .font(.caption).foregroundStyle(.secondary)
+            if r.choice == .partial && weight == 0 {
+                Text("Die Regel wählt den Teilausstieg. Der Mix bleibt bis zur zusätzlichen Prüfung vollständig bei der Basis.")
+            }
+            progress(a,phase:r.phase)
             if let m = a.mixed, let ref = a.reference {
-                Text("Alle Phasen · Mix " + strategyPercent(m) + " · Basis " + strategyPercent(ref))
+                Text("Alle Phasen · \(a.settled) Paare").bold()
+                Text("Mix " + strategyPercent(m) + " · Basis " + strategyPercent(ref))
                 Text("Mix bei doppelten Gebühren " + strategyPercent(a.stress))
                 Text("Max. Drawdown des Mix " + strategyPercent(a.drawdown,signed:false))
             } else {
-                Text("Noch kein Abschluss mit vorab erfasstem Gewicht.")
+                Text("Noch kein Abschluss mit vorab erfasstem Gewicht.").foregroundStyle(.secondary)
             }
-            DisclosureGroup("Regeln der Simulation") {
-                Text("Nur zuvor protokollierte BTC-Short-Einstiege mit bekannter Phase. Aus jedem abgeschlossenen Paar aktualisiert sich die Basisquote mit zwei angenommenen Gewinnen und zwei Verlusten als Startwert. Sie ist keine Prognose. Der Mix erhält erst nach der Sechs-Wochen-Prüfung, stabiler Phase, zehn Phasenpaaren und Vorteil auch bei doppelten Gebühren 25 % Teilausstieg. Das Planrisiko bleibt insgesamt 5 USDT je Paar.")
+            DisclosureGroup("Wann sind 25 % Teilausstieg möglich?") {
+                VStack(alignment:.leading,spacing:6) {
+                    Text("Der Mix benötigt die bestandene Sechs-Wochen-Prüfung, eine stabile Phase und mindestens zehn Paare dieser Phase. Der Teilausstieg muss netto positiv sein und die Basis auch bei doppelten Gebühren schlagen. Nur der Server legt das Gewicht fest.")
+                    Text("Gezählt werden Abschlüsse der letzten 42 Tage mit vorab erfasstem Gewicht. Die Zahl kann bei einem Phasenwechsel oder mit der Zeit sinken. Je Paar gelten das damals erfasste Gewicht und 5 USDT Planrisiko.")
+                    Text("Die Trefferquote der Basis berücksichtigt zwei angenommene Gewinne und zwei Verluste als Startwert. Sie beschreibt die Vergangenheit.")
+                }.padding(.top,5)
             }
         } else {
-            Label("Gewichtung offen · Bericht fehlt, ist unvollständig oder zu alt.",systemImage:"clock").foregroundStyle(.orange)
+            Label("Keine aktuelle Gewichtung",systemImage:"clock").foregroundStyle(.orange)
+            Text(unavailable(status)).foregroundStyle(.secondary)
         }
     }
 
@@ -3336,13 +3382,13 @@ struct ExitMonitorCard: View {
     var body: some View {
         VStack(alignment:.leading,spacing:10) {
             Label("BTC Short · adaptive Simulation",systemImage:"arrow.triangle.branch").font(.headline).foregroundStyle(mint)
-            Text("Serverauswertung · keine Botänderung").font(.caption).foregroundStyle(.secondary)
+            Text("Serverdaten unabhängig vom Zeitfilter · keine Botänderung").font(.caption).foregroundStyle(.secondary)
             if let r = report, Gate.monitoring(r.date,now:now) {
                 Text("Serverbericht " + dateText(r.date) + " Wien").foregroundStyle(.secondary)
                 if r.current(at:now) {
                     switch r.choice {
-                    case .basis: Text("Letzte Wahl · Basis").font(.title3.bold())
-                    case .partial: Text("Letzte Wahl · Teilausstieg").font(.title3.bold())
+                    case .basis: Text("Letzte Regelwahl · Basis").font(.title3.bold())
+                    case .partial: Text("Letzte Regelwahl · Teilausstieg").font(.title3.bold())
                     case .paused: Label("Auswertung pausiert",systemImage:"pause.circle").foregroundStyle(.orange)
                     }
                     Text(phase(r.phase) + " · " + reason(r.reason))
@@ -3358,7 +3404,7 @@ struct ExitMonitorCard: View {
             } else {
                 Label("Kein bestätigter Serverbericht verfügbar.",systemImage:"exclamationmark.triangle").foregroundStyle(.orange)
             }
-            DisclosureGroup("Wann wechselt Meridian?") {
+            DisclosureGroup("Wann wechselt die Ausstiegsregel?") {
                 VStack(alignment:.leading,spacing:8) {
                     Text("Der Server prüft stündlich, auch bei geschlossener App. Eine Wahl gilt höchstens zwei Stunden und nur für spätere Einstiege. Fehlende Entscheidungen werden nicht nachgetragen.")
                     Text("In sechs vollständigen 7-Tage-Blöcken muss der Teilausstieg jeweils netto besser sein, insgesamt positiv bleiben und darf keinen höheren Drawdown haben. Sein Vorsprung muss auch ohne jedes einzelne Paar bestehen. Alle Bedingungen gelten auch bei doppelten Gebühren.")
@@ -3519,7 +3565,14 @@ private struct StrategyRanks: View {
             if !missing.isEmpty { Text("Abruf fehlgeschlagen · " + missing.joined(separator:", ")).foregroundStyle(.orange) }
         }.frame(maxWidth:.infinity,alignment:.leading).accentPanel()
         if mode == .overall {
-            ExitMonitorCard(report:monitor,now:now)
+            if let monitor {
+                // Invalidate the card at either boundary, even between minute ticks.
+                TimelineView(.explicit([now,monitor.decisionUntil,monitor.reportUntil].sorted())) { tick in
+                    ExitMonitorCard(report:monitor,now:max(now,tick.date))
+                }
+            } else {
+                ExitMonitorCard(report:nil,now:now)
+            }
             OverallRanks(board:board,exits:exits)
         } else {
             if board.entries.isEmpty {

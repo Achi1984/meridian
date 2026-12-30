@@ -284,6 +284,17 @@ struct ServerExitMonitor: Decodable {
         let weight: Int?
         let entries, settled: Int
         let winScore, base, trial, mixed, reference, drawdown, stress: Double?
+
+        private static let minimumPairs = 10
+        private var countedPairs: Int { min(Self.minimumPairs,max(0,entries)) }
+        var remainingPairs: Int { Self.minimumPairs - countedPairs }
+        var phaseProgress: Double { Double(countedPairs) / Double(Self.minimumPairs) }
+        // Only the normal-cost comparison is published per phase. The server
+        // remains the sole source of the weight, including the fee stress test.
+        var phaseAdvantage: Bool? {
+            guard entries > 0, let base, let trial, base.isFinite, trial.isFinite else { return nil }
+            return trial > max(base,0)
+        }
     }
     var adaptive: Adaptive? = nil
     enum Choice: String, Decodable { case basis, partial, paused }
@@ -310,8 +321,35 @@ struct ServerExitMonitor: Decodable {
     let net, control, dd, controlDD, stress, controlStress: Double?
     let metrics: Metrics?
     var date: Date { Date(timeIntervalSince1970:at/1000) }
+    private var dataDate: Date { Date(timeIntervalSince1970:through/1000) }
+    private static let reportLifetime: TimeInterval = 3*3600
+    private static let decisionLifetime: TimeInterval = 2*3600
+    private static let dataLifetime: TimeInterval = 3*3600
+
+    var reportUntil: Date { date.addingTimeInterval(Self.reportLifetime) }
+
     func current(at now: Date) -> Bool {
-        Gate.monitoring(date,now:now) && now.timeIntervalSince(date) < 3*3600
+        Gate.monitoring(date,now:now) && now < reportUntil
+    }
+
+    enum DecisionStatus: Equatable {
+        case valid, expired, staleData, paused, unknownPhase, incomplete, invalid
+    }
+    // Exclusive upper bound for displaying the simulated mix as current.
+    var decisionUntil: Date {
+        min(date.addingTimeInterval(Self.decisionLifetime), dataDate.addingTimeInterval(Self.dataLifetime))
+    }
+    func decisionStatus(at now: Date) -> DecisionStatus {
+        guard Gate.monitoring(date,now:now) else { return .invalid }
+        guard now < date.addingTimeInterval(Self.decisionLifetime) else { return .expired }
+        guard choice != .paused else { return .paused }
+        guard Gate.monitoring(dataDate,now:date) else { return .invalid }
+        guard now < decisionUntil else { return .staleData }
+        guard phase != .unknown else { return .unknownPhase }
+        guard let metrics, metrics.quality == .ok, metrics.budget != .unavailable,
+              metrics.commonLossDays != nil, metrics.simultaneousPairs != nil,
+              adaptive?.weight != nil else { return .incomplete }
+        return .valid
     }
 }
 
