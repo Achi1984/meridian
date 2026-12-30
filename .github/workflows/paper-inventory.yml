@@ -1,0 +1,63 @@
+name: Paper inventory · evidence
+on:
+  pull_request:
+    paths: ['.github/workflows/paper-inventory.yml', 'scripts/paper_inventory/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/workflows
+      - name: Record workflow state and latest main run without accessing account data
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, time, urllib.request, urllib.parse
+          from pathlib import Path
+          def get(path):
+              req = urllib.request.Request(os.environ['GITHUB_API_URL'] + '/repos/' + os.environ['GITHUB_REPOSITORY'] + '/actions/' + path,
+                                           headers={'Authorization': 'Bearer ' + os.environ['GH_TOKEN']})
+              for attempt in range(3):
+                  try:
+                      with urllib.request.urlopen(req,timeout=20) as r:
+                          return json.load(r)
+                  except OSError:
+                      if attempt == 2:
+                          raise
+                      time.sleep(2**attempt)
+          names = {'btc-grid-paper.yml','btc-scalp-paper.yml','top100-runner-paper.yml','volume176.yml','reversal-board.yml'}
+          for f in Path('.github/workflows').glob('*.y*ml'):
+              if re.search(r'^\s*(?:schedule|workflow_run)\s*:', f.read_text(), re.M):
+                  names.add(f.name)
+          page = 1
+          seen = set()
+          while True:
+              workflows = get(f'workflows?per_page=100&page={page}')['workflows']
+              for w in workflows:
+                  name = w['path'].split('/')[-1]
+                  if name not in names:
+                      continue
+                  seen.add(name)
+                  runs = get(f"workflows/{w['id']}/runs?branch=main&per_page=1")['workflow_runs']
+                  r = runs[0] if runs else {}
+                  print('LEDGER',json.dumps([name,w['state'],r.get('id'),r.get('created_at'),r.get('conclusion') or r.get('status')]),flush=True)
+              if len(workflows)<100:
+                  break
+              page += 1
+          completed = get('workflows/forward-lab.yml/runs?branch=main&status=success&per_page=3')
+          for run in completed['workflow_runs']:
+              print('PROSPECTIVE',run['id'],run['created_at'])
+          print('NOT_REGISTERED',sorted(names-seen))
+          for name in ['fixed-grid-buy-pause','btc-grid-comparison','btc-scalp-paper','reversal-dashboard','lab180-1','algo-snapshot','icp-snapshot']:
+              result = get('artifacts?name='+urllib.parse.quote(name)+'&per_page=1')
+              row = (result['artifacts'] or [{}])[0]
+              print('EVIDENCE',name,result['total_count'],row.get('size_in_bytes'),row.get('id'),row.get('expired'))
+          PY

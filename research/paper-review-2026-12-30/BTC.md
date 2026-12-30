@@ -14,7 +14,7 @@ Alle Beträge in USDT bei 1.000 Startkapital je Konto. [Kernarchive mit Regeln u
 
 Im fallenden Markt verlor passives Halten mit je 50 % BTC und USDT 121,90. Das adaptive Raster lag 25,44 darüber. Der Modellfilter pausierte 1.190-mal und beließ das anfängliche Kursrisiko weitgehend im Konto. Ab 03.12. waren nur Verkäufe möglich. **Alle drei Restbestände waren bei Stopp offen**, bewertet zu 44.990,90 je BTC.
 
-Das Modell verlangt, dass die 15-Minuten-Kerze das Limit um mehr als 0,03 % durchläuft, und berechnet 0,10 % je Ausführung. Die Sammelberichte belegen weder die Reihenfolge innerhalb der Kerze noch einen realisierten Profitfaktor.
+Das Modell verlangt, dass die 15-Minuten-Kerze das Limit um mehr als 0,03 % durchläuft, und berechnet 0,10 % je Ausführung. Im [Nachtrag](https://github.com/Achi1984/meridian/tree/615e1d61afd971e4573cc1e6fa261aa18b30ecf9/archive/paper-bots/btc-grid-paper/supplements/replay) reproduzieren 1.637 Kerzen je Konto und 672 Kerzen Vorlauf die drei Endstände und alle 544 modellierten Ausführungen. Die Reihenfolge echter Kurse innerhalb einer Kerze ist damit nicht belegt.
 
 ## Scalp · 29.11. bis 03.12.
 

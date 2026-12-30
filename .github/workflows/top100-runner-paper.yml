@@ -42,17 +42,31 @@ jobs:
       - run: python -m unittest discover -s scripts/research -p test_top100_runner_capacity.py
       - run: python -m unittest discover -s scripts/research -p test_top100_runner_breadth.py
       - run: python -m unittest discover -s scripts/research -p 'test_top100_runner_stable_ab*.py'
-      - name: Verify the stablecoin comparison can start a new cohort
-        if: hashFiles('published/top100-runner-stable-ab-state.json', 'published/top100-runner-stable-ab.json') == ''
+      - name: Read retirement receipt from the isolated archive
+        id: receipt
+        continue-on-error: true
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: paper-archive
+          path: vault
+          sparse-checkout: /archive/paper-bots/top100-runner-stable-ab/stopped.json
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Preserve the other runner accounts and discovery feed
+        id: observe
         env:
-          GH_TOKEN: ${{ github.token }}
+          VAULT: ${{ steps.receipt.outcome }}
         run: |
           set -euo pipefail
-          revision=$(git -C published rev-parse HEAD)
-          path=top100-runner-stable-ab-state.json
-          history=$(gh api "repos/$GITHUB_REPOSITORY/commits?sha=$revision&path=$path&per_page=1" --jq 'length')
-          if [[ "$history" != 0 ]]; then echo "Missing prior stablecoin comparison checkpoint" >&2; exit 1; fi
-      - run: python scripts/research/top100_runner_paper.py published "$(git -C published rev-parse HEAD)"
+          flag=()
+          if [ "$VAULT" != success ] || [ -e vault/archive/paper-bots/top100-runner-stable-ab/stopped.json ]; then
+            flag=(--skip-stable)
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          elif [[ ! -s published/top100-runner-stable-ab-state.json || ! -s published/top100-runner-stable-ab.json ]]; then
+            echo "::error::Existing stablecoin checkpoint missing"
+            exit 1
+          fi
+          python scripts/research/top100_runner_paper.py published "$(git -C published rev-parse HEAD)" "${flag[@]}"
       - name: Compare one-slot runner variants after costs
         run: python research/rank_replay.py published/top100-runner-capacity.json --forward --output published/top100-runner-rank-comparison.json >> "$GITHUB_STEP_SUMMARY"
       - name: Publish paper journal
@@ -62,7 +76,10 @@ jobs:
           source_head=$(git rev-parse HEAD)
           git config user.name github-actions
           git config user.email github-actions@users.noreply.github.com
-          git add --sparse top100-runner-rank-comparison.json top100-runner-breadth.json top100-runner-capacity.json top100-runner-paper.json top100-runner-audit.json top100-runner-early*.json top100-runner-stable-ab.json top100-runner-stable-ab-state.json
+          if [[ "${{ steps.observe.outputs.skip }}" != true ]]; then
+            git add --sparse top100-runner-stable-ab.json top100-runner-stable-ab-state.json
+          fi
+          git add --sparse top100-runner-rank-comparison.json top100-runner-breadth.json top100-runner-capacity.json top100-runner-paper.json top100-runner-audit.json top100-runner-early*.json
           if git diff --cached --quiet; then exit 0; fi
           mapfile -d '' -t changed < <(git diff --cached --name-only -z)
           git commit -m 'Record Top 100 runner paper observations'
@@ -77,7 +94,14 @@ jobs:
             git rebase --onto FETCH_HEAD HEAD~1
           done
           exit 1
+      - name: Mark missing receipt as an error after publishing the other accounts
+        if: steps.receipt.outcome != 'success'
+        run: exit 1
+      - name: Check both frozen ledgers after publishing the other accounts
+        if: steps.receipt.outcome == 'success' && steps.observe.outputs.skip == 'true'
+        run: PYTHONPATH=scripts/paper_archive python -c "from retire import verify_receipt, Path; verify_receipt(Path('published'), Path('vault'))"
       - name: Summarize paired paper comparison
+        if: hashFiles('vault/archive/paper-bots/top100-runner-stable-ab/stopped.json') == ''
         run: |
           jq -r '. as $r | ["Arm | Net USDT | Closed | Open", "--- | ---: | ---: | ---:"] +
             ([.arms | to_entries[] | "\(.key) | \(.value.netUSDT // "unavailable") | \(.value.closed) | \(.value.open)"]) +

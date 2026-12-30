@@ -1,0 +1,85 @@
+name: ME1 month-end flow (paper only)
+on:
+  schedule:
+    # after the US close and before the next open; the second run is the backup
+    - cron: '23 1 * * 2-6'
+    - cron: '47 5 * * 2-6'
+  workflow_dispatch:
+  pull_request:
+    paths: ['scripts/backtest/month_end_flow.py', 'scripts/backtest/test_month_end_flow.py', 'research/MONTH-END-FLOW-V1-PREREGISTRATION.md', '.github/workflows/month-end-flow-paper.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: meridian-month-end-flow-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/backtest
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Synthetic tests
+        run: cd scripts/backtest && python -m unittest test_month_end_flow
+
+  track:
+    needs: verify
+    if: github.repository == 'Achi1984/meridian' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      FILE: meridian-forward-month-end.json
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/backtest
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Load stored decisions
+        id: previous
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          url="repos/$GITHUB_REPOSITORY/contents/$FILE?ref=paper-dashboard-data"
+          # Start fresh only on a real 404; any other read error stops the run so no decision is lost.
+          if gh api "$url" > "$RUNNER_TEMP/me1.json" 2> "$RUNNER_TEMP/me1.err"; then
+            jq -er 'select(.encoding == "base64") | .content' "$RUNNER_TEMP/me1.json" | base64 --decode > "$RUNNER_TEMP/$FILE"
+            sha=$(jq -er '.sha | select(test("^[0-9a-f]{40}$"))' "$RUNNER_TEMP/me1.json")
+            echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          else
+            grep -q "HTTP 404" "$RUNNER_TEMP/me1.err" || { cat "$RUNNER_TEMP/me1.err"; exit 1; }
+            prior=$(gh api "repos/$GITHUB_REPOSITORY/commits?sha=paper-dashboard-data&path=$FILE&per_page=1" --jq 'length')
+            [[ "$prior" == 0 ]] || { echo "ME1 state missing after initial publication"; exit 1; }
+          fi
+      - name: Decide and book
+        run: |
+          set -euo pipefail
+          python scripts/backtest/month_end_flow.py "$RUNNER_TEMP/$FILE" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Publish to paper-dashboard-data
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ORIGINAL_SHA: ${{ steps.previous.outputs.sha }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY/contents/$FILE"
+          # A concurrent edit must never be replaced with a ledger based on an older snapshot.
+          jq -n --arg sha "$ORIGINAL_SHA" --rawfile state "$RUNNER_TEMP/$FILE" \
+            '{branch:"paper-dashboard-data",message:"Update ME1 month-end flow paper",content:($state|@base64)} + (if $sha=="" then {} else {sha:$sha} end)' > "$RUNNER_TEMP/update.json"
+          for attempt in 1 2 3 4 5; do
+            if gh api -X PUT "$api" --input "$RUNNER_TEMP/update.json" > /dev/null; then exit 0; fi
+            sleep $((2 ** attempt))
+          done
+          exit 1
