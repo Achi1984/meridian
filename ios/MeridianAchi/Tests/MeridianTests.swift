@@ -1087,6 +1087,30 @@ extension PaperSnapshotTests {
         }
     }
 
+    @MainActor func testStrategyOverviewRendering() throws {
+        let board = StrategyBoard(rows:[try ranked("BTC"),try ranked("ETH",fees:false)],
+                                  missing:[],now:now,days:28,metric:.net)
+        XCTAssertEqual(board.entries.count,2)
+        for width in [CGFloat(320),390,430] {
+            for size in [DynamicTypeSize.large,.accessibility2] {
+                for scheme in [ColorScheme.light,.dark] {
+                    let view = StrategyOverview(board:board,filter:.constant(.incomplete))
+                        .environment(\.dynamicTypeSize,size)
+                        .environment(\.colorScheme,scheme)
+                        .environment(\.locale,Locale(identifier:"de_AT"))
+                        .frame(width:width-32)
+                    let image = try XCTUnwrap(ImageRenderer(content:view).uiImage)
+                    XCTAssertGreaterThan(image.size.height,80)
+                    XCTAssertLessThanOrEqual(image.size.width,width)
+                    let capture = XCTAttachment(image:image)
+                    capture.name = "Strategiecheck-\(Int(width))-\(size)-\(scheme)"
+                    capture.lifetime = .keepAlways
+                    add(capture)
+                }
+            }
+        }
+    }
+
     @MainActor func testRankCardRendering() throws {
         let board = StrategyBoard(rows:[try ranked("BTC Trendfolge und Absicherung")],
                                   missing:[],now:now,days:28,metric:.net)

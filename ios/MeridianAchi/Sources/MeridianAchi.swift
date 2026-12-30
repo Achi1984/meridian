@@ -2455,7 +2455,7 @@ private extension StrategyDiagnosis {
     }
 }
 
-private struct StrategyOverview: View {
+struct StrategyOverview: View {
     let board: StrategyBoard
     @Binding var filter: StrategyDiagnosis?
     @Environment(\.dynamicTypeSize) private var size
