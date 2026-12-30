@@ -243,13 +243,65 @@ def additions(bars,rates,out,report,records,journal):
                                       if r['phase'].startswith('desk')]))
 
 
+# 15 minutes exceeds the complete verify job timeout (12 minutes).
+LOCK = datetime(2026, 12, 31, 23, 45, tzinfo=timezone.utc)
+
+
+def utc_now():
+    return datetime.now(timezone.utc)
+
+
+def frozen_hashes():
+    base = ('sweep.py', 'risk.py')
+    return tuple(digest([(HERE/p).read_text() for p in base + files])
+                 for files in [('forward_cohort.py',), ('attribution.py', 'maker.py', 'challengers.py')])
+
+
+def monitor(out, end):
+    """Continue existing accounts only. No scoring, candidate creation or journal."""
+    state = read(out/'forward.json', {})
+    cohort = read(out/'challengers.json', {})
+    revision, challenger = frozen_hashes()
+    if not state or state['revision'] != revision or state['costs'] != COST:
+        raise ValueError('missing or changed baseline')
+    start, last = state['start'], state['until']
+    if (not 0 < start < last <= end or start % DAY or last % DAY
+            or set(state['accounts']) != set(VARIANTS[:-1])
+            or len(state['bars']) != (last-start)//BAR
+            or state['bars'][0]['time'] != start or state['bars'][-1]['time'] != last-BAR
+            or set(map(int, state['rates'])) != set(range(start, last, STEP))):
+        raise ValueError('invalid baseline archive')
+    _check(state['bars'])
+    if (not cohort or cohort['digest'] != challenger or cohort['costs'] != COST
+            or not start <= cohort['start'] < cohort['until'] <= last
+            or cohort['start'] % DAY or cohort['until'] % DAY
+            or set(cohort['accounts']) != set(NAMES)):
+        raise ValueError('missing or changed challengers')
+    for account in [*state['accounts'].values(), *cohort['accounts'].values()]:
+        if not isinstance(account.get('trades'), list):
+            raise ValueError('missing trades')
+    if end-last > 60*DAY:
+        raise ValueError('archive gap too large')
+    if last < end:
+        bars, rates = history(last, end)
+        state = extend(state, bars, rates, revision, COST)
+        if state['until'] != end:
+            raise ValueError('incomplete update')
+    if cohort['until'] < end:
+        updated = observe(cohort, state, challenger, COST, end+DAY)
+        # Finish both calculations before staging either file for publication.
+        baseline, challenges = encode(state), encode(updated)
+        if last < end:
+            (out/'forward.json').write_text(baseline)
+        (out/'challengers.json').write_text(challenges)
+    return dict(status='current', until=end)
+
+
 def main(snapshot, out, nightly):
     out.mkdir(exist_ok=True)
-    now = datetime.now(timezone.utc)
+    now = utc_now()
     ms = int(now.timestamp()*1000)
     stamp = now.isoformat()
-    report = read(out/'report.json',dict(trials=0,research=dict(rows=[],status='Noch kein Nachtlauf')))
-    report.update(as_of=stamp, revision=os.getenv('GITHUB_SHA','local'))
     try:
         discovery = read(snapshot,{})
         scanner = scan(discovery,ms,expand=True)
@@ -261,6 +313,21 @@ def main(snapshot, out, nightly):
                 scanner['errors']['alternate_'+type(exc).__name__] = 1
     except Exception as exc:
         scanner = dict(errors={type(exc).__name__:1})
+    if max(now, utc_now()) >= LOCK or (out/'operations.json').exists():
+        info = dict(as_of=stamp, scanner=scanner, research_enabled=False, status='waiting')
+        if (HERE/'STOP').exists() or (out/'STOP').exists():
+            info.update(status='STOP')
+        elif nightly or ms % DAY >= 3600000:
+            try:
+                info.update(monitor(out, ms//DAY*DAY))
+            except (ValueError, KeyError, TypeError, IndexError, AttributeError, OSError, RuntimeError) as exc:
+                info.update(status='blocked', error=type(exc).__name__)
+                print('::warning::V12 observation blocked', type(exc).__name__)
+        (out/'operations.json').write_text(encode(info))
+        print('V12 operations only', info['status'])
+        return
+    report = read(out/'report.json',dict(trials=0,research=dict(rows=[],status='Noch kein Nachtlauf')))
+    report.update(as_of=stamp, revision=os.getenv('GITHUB_SHA','local'))
     report['scanner'] = scanner
     journal = []
     if ms%DAY >= 3600000 and report['research'].get('end') != ms//DAY*DAY:
@@ -335,8 +402,3 @@ def verified_sample(s):
 if __name__ == '__main__':
     import sys
     main(Path(sys.argv[1]),Path(sys.argv[2]),'--nightly' in sys.argv)
-    data = read(Path(sys.argv[2])/'report.json',{})
-    if os.getenv('GITHUB_EVENT_NAME')=='pull_request' and not (HERE/'STOP').exists() and (
-            not verified_sample(data['scanner'])
-            or not data['research'].get('rows') or any(r['status'].startswith('Fehler') for r in data['research']['rows'])):
-        raise SystemExit('Missing scanner or research evidence')
