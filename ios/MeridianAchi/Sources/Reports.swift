@@ -395,6 +395,7 @@ enum Reader {
     static let usdQuote = "https://api.exchange.coinbase.com/products/USDT-USD/ticker"
     static let eurQuote = "https://api.exchange.coinbase.com/products/USDT-EUR/ticker"
     static let ledgerQuotes = "https://data-api.binance.vision/api/v3/ticker/price"
+    static let mapQuotes = "https://data-api.binance.vision/api/v3/ticker/24hr?type=MINI"
     private static let monitoringPaths: Set<String> = {
         let paths: [String:String] = (try? Catalog.call("endpoints",["1798761600000"])) ?? [:]
         return Set(paths.values)
@@ -403,6 +404,9 @@ enum Reader {
         if authenticated {
             return Gate.allows(.privateDepot,for:.operations,now:now) &&
                 [dashboardURL,historyURL,monthURL,pionexURL].contains(path)
+        }
+        if path.hasPrefix("https://data-api.binance.vision/api/v3/ticker/24hr") {
+            return path == mapQuotes && !Gate.depotOnly(at:now) && Gate.allows(.monitoring,for:.operations,now:now)
         }
         if [usdQuote,eurQuote,ledgerQuotes,krakenUSD,krakenEUR,krakenDirect].contains(path) {
             return Gate.allows(.valuation,for:.operations,now:now)
@@ -2436,5 +2440,84 @@ struct CoinHeat {
         total = result
         tiles = changes
         bars = rows
+    }
+}
+
+struct MarketBoard {
+    struct Quote: Identifiable {
+        let id: String
+        let move, turnover: Double
+        let close: Date
+    }
+    struct Tile: Identifiable {
+        let id: String
+        let quote: Quote?
+        let weight: Double?
+    }
+    private struct Raw: Decodable {
+        let symbol, openPrice, lastPrice, quoteVolume: String
+        let openTime, closeTime: Int64
+        let count: Int
+    }
+    let fetched: Date
+    let prices: [String:Quote]
+
+    init(data: Data, now: Date) throws {
+        let rows = try JSONDecoder().decode([Raw].self,from:data)
+        guard !Gate.depotOnly(at:now), rows.count <= 10000 else { throw Failure.invalid }
+        var result = [String:Quote]()
+        var seen = Set<String>()
+        for r in rows where r.symbol.hasSuffix("USDT") {
+            let code = String(r.symbol.dropLast(4))
+            guard !code.isEmpty, code.count <= 24, code.allSatisfy({ $0.isLetter || $0.isNumber }),
+                  seen.insert(code).inserted else { result[code] = nil; continue }
+            let close = Date(timeIntervalSince1970:Double(r.closeTime)/1000)
+            let span = close.timeIntervalSince1970 - Double(r.openTime)/1000
+            guard (0..<180).contains(now.timeIntervalSince(close)), abs(span-86400) <= 60,
+                  r.count > 0, let volume = Double(r.quoteVolume), volume.isFinite, volume > 0,
+                  let open = Double(r.openPrice), let last = Double(r.lastPrice),
+                  open.isFinite, open > 0, last.isFinite, last > 0 else { continue }
+            let move = (last/open-1)*100
+            guard move.isFinite else { continue }
+            result[code] = Quote(id:code,move:move,turnover:volume,close:close)
+        }
+        guard !result.isEmpty else { throw Failure.invalid }
+        prices = result
+        fetched = now
+    }
+
+    private init(fetched: Date, prices: [String:Quote]) {
+        self.fetched = fetched
+        self.prices = prices
+    }
+    func current(_ now: Date) -> MarketBoard? {
+        guard (0..<180).contains(now.timeIntervalSince(fetched)) else { return nil }
+        let rows = prices.filter { (0..<180).contains(now.timeIntervalSince($0.value.close)) }
+        return rows.isEmpty ? nil : MarketBoard(fetched:fetched,prices:rows)
+    }
+    static func parse(_ data: Data) async throws -> MarketBoard {
+        try MarketBoard(data:data,now:Date())
+    }
+    func relative(_ quote: Quote) -> Double? {
+        guard let btc = prices["BTC"], abs(btc.close.timeIntervalSince(quote.close)) <= 60 else { return nil }
+        return quote.move - btc.move
+    }
+    var top: [Tile] {
+        let leaders = prices.values.sorted {
+            $0.turnover == $1.turnover ? $0.id < $1.id : $0.turnover > $1.turnover
+        }.prefix(50)
+        return leaders.sorted {
+            $0.move == $1.move ? $0.id < $1.id : $0.move > $1.move
+        }.map { Tile(id:$0.id,quote:$0,weight:nil) }
+    }
+    func wallet(_ holdings: [Depot.Holding], total: Double?) -> [Tile] {
+        guard let total, total.isFinite, total > 0,
+              Set(holdings.map(\.symbol)).count == holdings.count,
+              holdings.allSatisfy({ ($0.usd ?? -1) >= 0 }),
+              abs(holdings.compactMap(\.usd).reduce(0,+)-total) < 0.000001 * total else { return [] }
+        return holdings.compactMap { h -> Tile? in
+            guard let usd = h.usd, usd > 0 else { return nil }
+            return Tile(id:h.symbol,quote:prices[h.symbol],weight:usd/total)
+        }.sorted { ($0.weight ?? 0) > ($1.weight ?? 0) }
     }
 }

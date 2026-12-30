@@ -153,8 +153,33 @@ enum RefreshPolicy {
         if favorites.contains(id) { favorites.remove(id) } else { favorites.insert(id) }
         UserDefaults.standard.set(Array(favorites), forKey: "favoriteIDs")
     }
+    @Published private(set) var board: MarketBoard?
+    @Published private(set) var boardBusy = false
+    @Published private(set) var boardFailed = false
+    private var boardRequest: Date?
+    func loadBoard() async {
+        guard valid, !hidden, !depotOnly, !boardBusy,
+              Date().timeIntervalSince(boardRequest ?? .distantPast) >= 60 else { return }
+        let id = generation
+        boardBusy = true
+        boardRequest = Date()
+        boardFailed = false
+        defer { if generation == id { boardBusy = false } }
+        do {
+            let data = try await Reader.read(Reader.mapQuotes)
+            let parsed = try await MarketBoard.parse(data)
+            guard generation == id, valid, !hidden, !depotOnly else { return }
+            board = parsed
+        } catch {
+            if generation == id { board = nil; boardFailed = true }
+        }
+    }
+    func boardReady(_ now: Date) -> Bool {
+        !boardBusy && now.timeIntervalSince(boardRequest ?? .distantPast) >= 60
+    }
     func lock() {
         generation = UUID()
+        board = nil; boardBusy = false; boardFailed = false; boardRequest = nil
         marginWatch = MarginWatch()
         riskCenter = RiskCenter()
         archive = nil; month = ""; storageIssue = false

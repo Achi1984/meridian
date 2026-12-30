@@ -34,7 +34,7 @@ tests="$tmp/Tests/Check/Tests.swift"
     echo 'import XCTest'
     echo '@testable import MeridianAchi'
     sed -E -n -e '/^#if canImport\(SwiftUI\)/,/^#endif/d' \
-        -e '/^(final class|extension) (RiskCenterTests|WorkAreaTests|MarginTests|PaperSnapshotTests|StrategyResilienceTests)[: ]/,/^}/p' \
+        -e '/^(final class|extension) (RiskCenterTests|WorkAreaTests|MarginTests|PaperSnapshotTests|StrategyResilienceTests|CoinHeatTests|MarketBoardTests)[: ]/,/^}/p' \
         Tests/MeridianTests.swift
     # MeridianTests also contains keychain, network and JavaScriptCore tests.
     # Take only self-contained ledger, chart, warning, clock and policy fixtures.
