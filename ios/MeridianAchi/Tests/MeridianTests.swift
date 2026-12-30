@@ -1063,9 +1063,9 @@ import UIKit
 extension PaperSnapshotTests {
     @MainActor func testExitComparisonRendering() throws {
         let start = 1796310000000.0
-        let study = ShortExitStudy(start:start,through:start+86400000,total:3,pairs:[
-            .init(id:start,control:30,trial:4,controlFee:1,trialFee:1,partial:true),
-            .init(id:start+3600000,control:0,trial:7,controlFee:0.5,trialFee:0.5,partial:true)
+        let study = ShortExitStudy(start:start,through:start+86400000,total:2,pairs:[
+            .init(id:start,control:30,trial:4,controlFee:1,trialFee:1,partial:true,riskUSDT:5,notional:200,closedAt:start),
+            .init(id:start+3600000,control:0,trial:7,controlFee:0.5,trialFee:0.5,partial:true,riskUSDT:5,notional:200,closedAt:start+3600000)
         ])
         for width in [CGFloat(320),390,430] {
             for size in [DynamicTypeSize.large,.accessibility2] {
@@ -2285,5 +2285,77 @@ extension StrategyResilienceTests {
         let board = StrategyBoard(rows:[mixed],missing:[],now:boardNow,days:84,metric:.net)
         XCTAssertTrue(board.entries.isEmpty)
         XCTAssertTrue(board.excluded.first?.contains("Journalabgleich") == true)
+    }
+}
+
+final class EqualRiskTests: XCTestCase {
+    private let a = ShortExitStudy.Pair(id:1,control:20,trial:10,controlFee:2,trialFee:1,partial:true,riskUSDT:10,notional:300,closedAt:2)
+    private let b = ShortExitStudy.Pair(id:3,control:-5,trial:-3,controlFee:1,trialFee:1,partial:false,riskUSDT:2.5,notional:100,closedAt:4)
+
+    private func study(_ pairs: [ShortExitStudy.Pair]) -> ShortExitStudy {
+        .init(start:1,through:5,total:pairs.count,pairs:pairs)
+    }
+
+    func testEqualRiskSortedAndStressed() throws {
+        let s = study([b,a])
+        let r = try XCTUnwrap(s.equalRisk(doubled:false))
+        XCTAssertEqual(r.baseline.netPercent,0)
+        XCTAssertEqual(r.candidate.netPercent,-0.1,accuracy:1e-10)
+        XCTAssertEqual(r.baseline.drawdown,1000.0/1010,accuracy:1e-10)
+        XCTAssertEqual(r.candidate.drawdown,600.0/1005,accuracy:1e-10)
+        XCTAssertEqual(try XCTUnwrap(r.sensitivity).lowerBound,-0.5,accuracy:1e-10)
+        XCTAssertEqual(try XCTUnwrap(r.sensitivity).upperBound,0.4,accuracy:1e-10)
+        let stress = try XCTUnwrap(s.equalRisk(doubled:true))
+        XCTAssertEqual(stress.baseline.netPercent,-0.3,accuracy:1e-10)
+        XCTAssertEqual(stress.candidate.netPercent,-0.35,accuracy:1e-10)
+        XCTAssertNil(study([a]).equalRisk(doubled:false)?.sensitivity)
+    }
+
+    func testEqualRiskIncompleteOrImpossible() {
+        for value: Double? in [nil,0,-1,.infinity,.nan,0.001] {
+            var broken = a
+            broken.riskUSDT = value
+            XCTAssertNil(study([broken,b]).equalRisk(doubled:false))
+            XCTAssertNotNil(study([broken,b]).comparison(doubled:false))
+        }
+        var invalid = a
+        invalid.closedAt = 3
+        XCTAssertNil(study([invalid,b]).equalRisk(doubled:false))
+        XCTAssertNil(study([a,a]).equalRisk(doubled:false))
+        XCTAssertNil(ShortExitStudy(start:1,through:5,total:2,pairs:[a]).equalRisk(doubled:false))
+        invalid = a
+        invalid.notional = nil
+        XCTAssertNil(study([invalid]).equalRisk(doubled:false))
+    }
+}
+
+extension EqualRiskTests {
+    func testMatchedEntryEvidence() throws {
+        let js = try XCTUnwrap(JSContext())
+        let source = try XCTUnwrap(Bundle.main.url(forResource:"Catalog",withExtension:"js"))
+        js.evaluateScript(try String(contentsOf:source,encoding:.utf8))
+        let result = js.evaluateScript("""
+        (()=>{
+          const start=1796929200000
+          const d={terms:{version:"btc-directional-close-v1",engine:"a4bbe38d2c28fe56760864f7a67b5aff158de9d9",
+            initialCashUSDT:1000,start,end:1799337600000},through:start+7200000,coveredHours:2,
+            phase:"observing",pendingHours:0,sourceGaps:[],matchedAccounts:{},trades:{}}
+          for(const id of ["original","quartile","directional"]){
+            d.matchedAccounts[id]={equityUSDT:1002,realizedNetUSDT:2,maxDrawdown:0.01,
+              fundingVerified:true,unverifiedFundingHours:[],openNetUSDT:0,openSide:0,closed:1}
+            d.trades[id]=[{entryAt:start,exitAt:start+3600000,side:-1,lot:{entry:100,qty:5},netUSDT:2}]
+          }
+          const rows=matchedEntries(d)
+          if(rows.length!==3||rows[2].netPercent!==0.2||rows[0].drawdown!==1||rows[1].shorts!==1)return false
+          for(const change of [x=>x.pendingHours++,x=>x.trades.original[0].netUSDT++,
+            x=>x.matchedAccounts.quartile.fundingVerified=false,x=>x.trades.directional[0].lot.qty++]){
+            const copy=JSON.parse(JSON.stringify(d))
+            change(copy)
+            if(matchedEntries(copy)!==null)return false
+          }
+          return true
+        })()
+        """)
+        XCTAssertTrue(try XCTUnwrap(result).toBool())
     }
 }

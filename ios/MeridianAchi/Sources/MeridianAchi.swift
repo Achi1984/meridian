@@ -2498,6 +2498,83 @@ private struct StrategyDetail: View {
     }
 }
 
+private struct EntryFilterPanel: View {
+    let report: Report
+    var body: some View {
+        VStack(alignment:.leading,spacing:12) {
+            Label("BTC · Einstiegsfilter",systemImage:"line.3.horizontal.decrease.circle").font(.headline).foregroundStyle(mint)
+            if let books = report.entryBooks, let first = books.first {
+                Text(dateText(Date(timeIntervalSince1970:first.start/1000)) + " – " + dateText(report.date) + " Wien").font(.caption)
+                Text("Je 1.000 USDT Startkapital. Bis zu 5 USDT Risiko und maximal 500 USDT Positionswert. Der Einsatz kann kleiner sein.").font(.footnote)
+                ForEach(books) { book in
+                    Divider()
+                    VStack(alignment:.leading,spacing:4) {
+                        Text(book.id == "original" ? "Basis" : (book.id == "quartile" ? "Äußeres Kursviertel" : "Kerzenrichtung")).bold()
+                        Text("\(book.longs) Long · \(book.shorts) Short").font(.caption).foregroundStyle(.secondary)
+                        Text("Netto " + strategyPercent(book.netPercent) + " · Max. Drawdown " + strategyPercent(book.drawdown,signed:false)).font(.subheadline)
+                    }.accessibilityElement(children:.combine)
+                }
+                Text("Vorwärtstest mit modelliertem Funding. Drawdown laut Kontobericht einschließlich offener Bewertungen im Verlauf. Getrennt vom Vergleich an Paarenden lesen.").font(.caption).foregroundStyle(.secondary)
+            } else {
+                Text("Vergleich offen. Alle drei Konten benötigen abgeschlossene Trades, bestätigtes Funding und einen gemeinsamen lückenlosen Zeitraum.").font(.footnote)
+            }
+        }.frame(maxWidth:.infinity,alignment:.leading).panel()
+    }
+}
+
+private struct EqualRiskPanel: View {
+    let study: ShortExitStudy
+    let doubled: Bool
+
+    private func number(_ value: Double) -> String {
+        (abs(value) < 0.005 ? 0 : value).formatted(.number.locale(Locale(identifier:"de_AT")).precision(.fractionLength(2)))
+    }
+
+    private func metrics(_ label: String, _ path: ShortExitStudy.Path) -> some View {
+        VStack(alignment:.leading,spacing:4) {
+            Text(label).font(.subheadline.bold())
+            Text("Netto \(number(path.netPercent)) %").font(.title3.bold()).monospacedDigit()
+            Text("Max. Drawdown \(number(path.drawdown)) %").font(.footnote).foregroundStyle(.secondary)
+        }.accessibilityElement(children:.combine)
+    }
+
+    var body: some View {
+        VStack(alignment:.leading,spacing:12) {
+            Label("Gleiches Anfangsrisiko",systemImage:"scalemass").font(.headline)
+            if let result = study.equalRisk(doubled:doubled) {
+                Text("\(study.total) abgeschlossene Paare · 1.000 USDT Startkapital · 5 USDT geplantes Risiko je Einstieg").font(.footnote)
+                ViewThatFits(in:.horizontal) {
+                    HStack(alignment:.top,spacing:16) {
+                        metrics("Bisher",result.baseline).fixedSize()
+                        metrics("Teilausstieg",result.candidate).fixedSize()
+                    }
+                    VStack(alignment:.leading,spacing:12) {
+                        metrics("Bisher",result.baseline)
+                        metrics("Teilausstieg",result.candidate)
+                    }
+                }
+                Text("Teilausstieg gegenüber bisher").font(.caption).foregroundStyle(.secondary)
+                Text("\(number(result.delta)) Prozentpunkte netto").font(.headline)
+                if let range = result.sensitivity {
+                    Text("Ohne jeweils ein Paar liegt die Differenz zwischen \(number(range.lowerBound)) und \(number(range.upperBound)) Prozentpunkten.").font(.footnote)
+                    if range.lowerBound < -1e-8 && range.upperBound > 1e-8 {
+                        Label("Ein Paar kann die Rangfolge umkehren.",systemImage:"exclamationmark.triangle").font(.footnote.bold()).foregroundStyle(.orange)
+                    }
+                }
+                Text("Modellrechnung ohne Zinseszins. Anfangsrisiko inklusive Gebühren und Stop-Slippage, keine Verlustgrenze. Drawdown nur an Paarenden.").font(.caption).foregroundStyle(.secondary)
+                if doubled {
+                    Text("Gleiche Mengen, nur Gebühren verdoppelt. Funding und Slippage bleiben gleich.").font(.caption)
+                }
+            } else {
+                Text("Vergleich offen. Für alle Paare müssen Anfangsstopp, Kosten, Kontrollbuchung und ausreichendes Kapital bei getrennten Zeiträumen belegt sein.").font(.footnote)
+            }
+        }
+        .padding(12).frame(maxWidth:.infinity,alignment:.leading)
+        .background(mint.opacity(0.07),in:RoundedRectangle(cornerRadius:14))
+        .accessibilityIdentifier("strategy.equalRisk")
+    }
+}
+
 struct ExitComparisonCard: View {
     let study: ShortExitStudy
     @State private var doubled = false
@@ -2522,11 +2599,13 @@ struct ExitComparisonCard: View {
             VStack(alignment:.leading,spacing:14) {
                 Label("BTC Short · Paper",systemImage:"arrow.triangle.branch").font(.headline).foregroundStyle(mint)
                 Text("Lohnt sich der Teilausstieg?").font(.title2.bold())
-                Text("Beim ersten Schlusskurs mit einem Gewinn in Höhe des Anfangsrisikos wird zur nächsten Eröffnung die halbe Position geschlossen. Der Rest folgt dem angepassten Stopp.").font(.footnote)
+                Text("Fällt der Schlusskurs ab Einstieg um mindestens den Abstand zum Anfangsstopp, wird zur nächsten Eröffnung die halbe Shortposition geschlossen. Ein bereits erreichter Stopp hat Vorrang. Der Rest folgt dem angepassten Stopp.").font(.footnote)
                 Picker("Gebühren",selection:$doubled) {
                     Text("Gemeldet").tag(false)
                     Text("Doppelt").tag(true)
                 }.pickerStyle(.segmented).accessibilityIdentifier("strategy.exitFees")
+                EqualRiskPanel(study:study,doubled:doubled)
+                Text("Ursprüngliche Mengen").font(.headline)
                 layout {
                     leg("Bisheriger Ausstieg",result.control)
                     leg("Mit Teilausstieg",result.trial)
@@ -2976,7 +3055,7 @@ private struct PaperDesk: View {
                 if tab == 7 {
                     Picker("Strategieansicht",selection:$exits) {
                         Text("Rangliste").tag(false)
-                        Text("BTC-Ausstieg").tag(true)
+                        Text("BTC-Vergleich").tag(true)
                     }.pickerStyle(.segmented).accessibilityIdentifier("strategy.view")
                     if exits {
                         if failures.contains("compound") {
@@ -2989,6 +3068,12 @@ private struct PaperDesk: View {
                             ExitComparisonCard(study:study)
                         } else {
                             Label("Kein prüfbarer BTC-Ausstiegsvergleich vorhanden.",systemImage:"doc.text.magnifyingglass").panel()
+                        }
+                        if !failures.contains("btc-direction-forward"), let entries = s.reports["btc-direction-forward"],
+                           Gate.monitoring(entries.date,now:now), now.timeIntervalSince(entries.date) < 86400 {
+                            EntryFilterPanel(report:entries)
+                        } else {
+                            Label("Kein aktueller Bericht zu den BTC-Einstiegsfiltern.",systemImage:"clock").panel()
                         }
                     } else {
                         StrategyRanks(rows:rows,missing:failures,now:now)

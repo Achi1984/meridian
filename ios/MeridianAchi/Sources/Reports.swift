@@ -277,6 +277,12 @@ struct MarketPulse: Decodable {
 }
 
 struct Report: Decodable {
+    struct EntryBook: Decodable, Identifiable {
+        let id: String
+        let start, netPercent, drawdown: Double
+        let longs, shorts: Int
+    }
+    var entryBooks: [EntryBook]? = nil
     var shortExits: ShortExitStudy? = nil
     var pulse: MarketPulse? = nil
     let at: Double
@@ -1658,7 +1664,55 @@ struct ShortExitStudy: Decodable {
         let partial: Bool
         var priceDelta: Double? = nil
         var fundingDelta: Double? = nil
+        var riskUSDT: Double? = nil
+        var notional: Double? = nil
+        var closedAt: Double? = nil
     }
+    struct Path {
+        private(set) var equity = 1000.0
+        private var high = 1000.0
+        private(set) var drawdown = 0.0
+        var netPercent: Double { (equity - 1000) / 10 }
+        mutating func record(_ pnl: Double) -> Bool {
+            equity += pnl
+            guard equity.isFinite, equity > 0 else { return false }
+            high = max(high,equity)
+            drawdown = max(drawdown,100 * ((high-equity)/high))
+            return true
+        }
+    }
+
+    struct MatchedResult {
+        let baseline, candidate: Path
+        let sensitivity: ClosedRange<Double>?
+        var delta: Double { candidate.netPercent - baseline.netPercent }
+    }
+
+    // Fixed planned loss including stop slippage and fees. Stress the same quantities.
+    // Only observe equity when both exits have settled. Never drop an unverified pair.
+    func equalRisk(doubled: Bool) -> MatchedResult? {
+        guard total == pairs.count, comparison(doubled:doubled) != nil else { return nil }
+        var a = Path(), b = Path(), changes = [Double]()
+        var previous: Double?
+        for p in pairs.sorted(by:{ $0.id < $1.id }) {
+            guard let risk = p.riskUSDT, risk.isFinite, risk > 0,
+                  let value = p.notional, value.isFinite, value > 0,
+                  let end = p.closedAt, end.isFinite, end >= p.id, end <= through,
+                  previous.map({ $0 < p.id }) ?? true else { return nil }
+            previous = end
+            let factor = 5 / risk
+            let exposure = value * factor
+            guard exposure > 0, exposure <= min(a.equity,b.equity) else { return nil }
+            let left = (p.control - (doubled ? p.controlFee : 0)) * factor
+            let right = (p.trial - (doubled ? p.trialFee : 0)) * factor
+            guard a.record(left), b.record(right) else { return nil }
+            changes.append((right-left)/10)
+        }
+        let rest = changes.map { b.netPercent - a.netPercent - $0 }
+        guard rest.allSatisfy(\.isFinite), let lo = rest.min(), let hi = rest.max() else { return nil }
+        return MatchedResult(baseline:a,candidate:b,sensitivity:total > 1 ? lo...hi : nil)
+    }
+
     struct Attribution {
         let price, fees, funding: Double
     }

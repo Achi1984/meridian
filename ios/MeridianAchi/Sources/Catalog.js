@@ -127,6 +127,40 @@ function parse(key,d){
 
 // An optional diagnostic. Never suppress the core account when a comparison
 // is missing or inconsistent. Do not copy raw broker records into Swift.
+// These books share a sizing policy, not necessarily the same deployed risk.
+// Read only the three synchronized books, never the older sourceLifetime accounts.
+function matchedEntries(d){
+ try {
+  const terms=d.terms, start=terms.start
+  const close=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=1e-8
+  const empty=x=>Array.isArray(x)&&x.length===0
+  if(terms.version!=='btc-directional-close-v1'||terms.engine!=='a4bbe38d2c28fe56760864f7a67b5aff158de9d9'||
+    terms.initialCashUSDT!==1000||start!==1796929200000||terms.end!==1799337600000||
+    !Number.isSafeInteger(d.through)||d.through<=start||d.through>terms.end||
+    !Number.isSafeInteger(d.coveredHours)||d.through-start!==d.coveredHours*3600000||
+    d.pendingHours!==0||!empty(d.sourceGaps)||!['observing','final'].includes(d.phase))return null
+  return ['original','quartile','directional'].map(id=>{
+   const a=d.matchedAccounts[id], trades=d.trades[id]
+   if(!Array.isArray(trades)||!trades.length||a.closed!==trades.length||a.openSide!==0||a.openNetUSDT!==0||
+      a.fundingVerified!==true||!empty(a.unverifiedFundingHours)||!Number.isFinite(a.maxDrawdown)||
+      a.maxDrawdown<0||a.maxDrawdown>1)throw Error('book')
+   let last=start-1,net=0,longs=0
+   for(const t of trades){
+    const value=t.lot.entry*t.lot.qty
+    if(!Number.isSafeInteger(t.entryAt)||!Number.isSafeInteger(t.exitAt)||t.entryAt<=last||
+       t.exitAt<t.entryAt||t.exitAt>=d.through||![1,-1].includes(t.side)||!Number.isFinite(t.netUSDT)||
+       !Number.isFinite(t.lot.entry)||!Number.isFinite(t.lot.qty)||t.lot.entry<=0||t.lot.qty<=0||
+       !(value>0&&value<=500+1e-8))throw Error('trade')
+    last=t.exitAt
+    net+=t.netUSDT
+    if(t.side===1)longs++
+   }
+   if(!close(net,a.realizedNetUSDT)||!close(1000+net,a.equityUSDT))throw Error('net')
+   return {id,start,longs,shorts:trades.length-longs,netPercent:net/10,drawdown:100*a.maxDrawdown}
+  })
+ }catch{return null}
+}
+
 function shortExits(d,at,through){
  const study=d.shortExitComparison
  if(study==null)return null
@@ -177,7 +211,17 @@ function shortExits(d,at,through){
    }
    check(close(trial,p.challengerRealizedNet)&&close(trial-c.net,p.pairedNetDifference)&&Number.isFinite(trialFee))
    check(close(priceDelta+c.fees-trialFee+fundingDelta,trial-c.net))
-   pairs.push({id:p.entryBar,control:c.net,trial,controlFee:c.fees,trialFee,partial,priceDelta,fundingDelta})
+   // Match btc_compound_paper fixed sizing. Keep old reports readable if evidence is missing.
+   const stopFill=p.initialStop*1.0003
+   const risk=(stopFill-p.entry+0.0005*(stopFill+p.entry))*p.qty
+   const factor=5/risk
+   const matched=positive(p.initialStop)&&p.initialStop>p.entry&&positive(p.targetClose)&&
+     close(p.targetClose,2*p.entry-p.initialStop)&&positive(risk)&&
+     close(c.fees,(p.entry+c.exit)*p.qty*0.0005)&&
+     p.legs.every(l=>close(l.fees,(p.entry+l.fill)*l.qty*0.0005))&&
+     close(t.net.fixed,c.net*factor)&&close(t.fees.fixed,c.fees*factor)&&close(t.funding.fixed,c.funding*factor)
+   pairs.push({id:p.entryBar,control:c.net,trial,controlFee:c.fees,trialFee,partial,priceDelta,fundingDelta,
+     ...(matched?{riskUSDT:risk,notional:p.qty*p.entry,closedAt:Math.max(c.exitBar,last)}:{})})
   }
   // A missing control can invert the result even if the summary reconciles.
   // Wait for the paired exit if a closed primary is still unmatched.
@@ -258,6 +302,7 @@ function decodeReport(key, raw) {
   if(!Array.isArray(d.alarms)||!Array.isArray(d.notes))throw Error('Alarm')
   output={at,rows:[],messages:[...d.alarms,...d.notes].map(x=>typeof x==='string'?x:JSON.stringify(x)),alarmCount:d.alarms.length}
  }else output=parse(key,d)
+ if(key==="btc-direction-forward")output.entryBooks=matchedEntries(d)
  if(output.rows.some(r=>!r.id||!r.name||epoch(r.at)>output.at)||new Set(output.rows.map(r=>r.id)).size!==output.rows.length)throw Error('Zeilen')
  return JSON.stringify(output)
 }
