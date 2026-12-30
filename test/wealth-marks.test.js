@@ -44,3 +44,9 @@ test('server round trip with fallback quote, bounded retention, old rows filtere
    assert.deepEqual(archive.points,[mark]);
  }
 });
+test('Pionex epoch times match the native reader',()=>{
+ for(const stamp of [String(at),String(at/1000),at/1000,new Date(at).toISOString()]){
+   const d=data();d.pionexAccount.walletObservedAt=stamp;
+   assert.equal(wealthMark(d,prices,fx,at).walletAt,at);
+ }
+});

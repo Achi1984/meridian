@@ -821,8 +821,8 @@ const server=http.createServer(async(req,res)=>{
         if(!authorizedRead(req))return writeJson(res,401,{error:"read_token_required"},origin||"");
         try{
           const chart=await readWealth(pool(),portfolioHistoryRangeMs(range));
-          if(chart.points.length)return writeJson(res,200,chart,origin||"");
-        }catch{console.error('[WEALTH_USD_V1] READ_UNAVAILABLE')}
+          return writeJson(res,200,chart,origin||"");
+        }catch{return writeJson(res,503,{error:'chart_unavailable'},origin||"")}
       }
       return writeJson(res,200,await readPortfolioHistory(pool(),{rangeMs:portfolioHistoryRangeMs(u.searchParams.get('range')),limit:2200}),origin||"");
     }

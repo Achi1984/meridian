@@ -3,7 +3,11 @@ import {validateLedgerManualSnapshot} from './ledger-manual-snapshot.js';
 
 const minute=60000, day=1440*minute;
 const number=x=>typeof x==='number'?x:typeof x==='string'&&/^(0|[1-9]\d*)(\.\d+)?$/.test(x)?Number(x):NaN;
-const time=x=>typeof x==='number'?x:typeof x==='string'&&/^\d{4}-\d\d-\d\dT/.test(x)?Date.parse(x):NaN;
+function time(x){
+  if(typeof x==='string'&&/^(?:\d{10}|\d{13})$/.test(x))x=Number(x);
+  if(typeof x==='number')return x<1e11?x*1000:x;
+  return typeof x==='string'&&/^\d{4}-\d\d-\d\dT/.test(x)?Date.parse(x):NaN;
+}
 const fresh=(t,at,ttl)=>Number.isSafeInteger(t)&&t>0&&t<=at&&at-t<ttl;
 const amount=x=>Number.isFinite(x)&&x>=0;
 function valid(p){
