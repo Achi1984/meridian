@@ -1,3 +1,4 @@
+import {attach} from './adaptive.mjs'
 import {readFileSync,writeFileSync} from 'node:fs'
 import {phaseAt,decode,observe} from './engine.mjs'
 import {metrics} from './metrics.mjs'
@@ -15,6 +16,12 @@ try {phase=phaseAt(barometer,now)}catch{}
 try {if(study&&now-study.through<10800000)risk=metrics(btc,wld,now)}catch{}
 const snapshot=observe(study,phase,log,now)
 snapshot.report.metrics=risk
+try { attach(snapshot,study,barometer?.day) } catch {
+  delete snapshot.report.adaptive
+  delete snapshot.log.at(-1).weight
+  delete snapshot.log.at(-1).day
+  console.error("Adaptive comparison unavailable")
+}
 writeFileSync('report.json',JSON.stringify(snapshot.report)+'\n')
 writeFileSync('decisions.json',JSON.stringify(snapshot.log)+'\n')
 console.log('Public observation:',snapshot.report.choice,snapshot.report.reason,'pairs:',snapshot.report.pairs)
