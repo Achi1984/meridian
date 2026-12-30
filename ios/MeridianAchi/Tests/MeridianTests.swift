@@ -3003,3 +3003,63 @@ extension ServerExitMonitorTests {
         }
     }
 }
+
+extension ServerExitMonitorTests {
+    private func portfolioInput() throws -> String {
+        var report = try XCTUnwrap(try JSONSerialization.jsonObject(with:Data(adaptiveSample.utf8)) as? [String:Any])
+        let empty:[String:Any] = ["older":0,"recent":0,"mean":NSNull(),"stress":NSNull(),
+            "olderMean":NSNull(),"recentMean":NSNull(),"recentStress":NSNull(),"drawdown":NSNull()]
+        let positive:[String:Any] = ["older":5,"recent":5,"mean":1,"stress":0.9,
+            "olderMean":1,"recentMean":1,"recentStress":0.9,"drawdown":0]
+        let btc:[String:Any] = ["weight":25,"reason":"cap","bull":empty,"bear":positive,"sideways":empty]
+        let wld:[String:Any] = ["weight":0,"reason":"sample","bull":empty,"bear":empty,"sideways":empty]
+        let comparison:[String:Any] = ["count":10,"net":0,"stress":0,"equalNet":2.5,
+            "equalStress":2.25,"drawdown":0,"equalDrawdown":0]
+        let portfolio:[String:Any] = ["version":1,"through":1699992800000,"skipped":2,
+            "reserve":75,"btc":btc,"wld":wld,"overlaps":2,"commonLossDays":1,"capped":true,
+            "comparison":comparison]
+        report["portfolio"]=portfolio
+        return String(decoding:try JSONSerialization.data(withJSONObject:report),as:UTF8.self)
+    }
+
+    func testJointBudgetExpiresAtEarlierCursor() throws {
+        let r = try monitor(portfolioInput())
+        let p = try XCTUnwrap(r.portfolio)
+        XCTAssertEqual(p.btc.weight,25)
+        XCTAssertEqual(p.wld.reason,.sample)
+        XCTAssertEqual(p.reserve,75)
+        XCTAssertEqual(p.comparison?.equalStress,2.25)
+        XCTAssertEqual(r.portfolioUntil,r.date.addingTimeInterval(3600))
+        XCTAssertFalse(r.portfolioCurrent(at:r.date.addingTimeInterval(-1)))
+        XCTAssertTrue(r.portfolioCurrent(at:r.portfolioUntil.addingTimeInterval(-0.001)))
+        XCTAssertFalse(r.portfolioCurrent(at:r.portfolioUntil))
+        XCTAssertEqual(r.decisionStatus(at:r.portfolioUntil),.valid)
+        XCTAssertNil(try monitor(adaptiveSample).portfolio)
+    }
+
+    func testInvalidPortfolioIsIsolatedFromBtc() throws {
+        let json = try portfolioInput()
+        for (old,new) in [(#""reserve":75"#,#""reserve":0"#),(#""capped":true"#,#""capped":false"#),
+                          (#""reason":"cap""#,#""reason":"eligible""#),(#""older":5"#,#""older":2"#),
+                          (#""equalStress":2.25"#,#""equalStress":9"#),("1699992800000","1700000000001"),
+                          (#""recentStress":0.9"#,#""recentStress":-1"#)] {
+            let input=json.replacingOccurrences(of:old,with:new)
+            XCTAssertNotEqual(json,input)
+            let r=try monitor(input)
+            XCTAssertNil(r.portfolio)
+            XCTAssertFalse(r.portfolioCurrent(at:r.date))
+            XCTAssertEqual(r.adaptive?.weight,25)
+        }
+    }
+
+    @MainActor func testPortfolioCardSmallAndAccessible() throws {
+        let r = try monitor(portfolioInput())
+        for size in [DynamicTypeSize.large,.accessibility2] {
+            for instant in [r.date,r.portfolioUntil] {
+                let view = PortfolioCard(report:r,now:instant)
+                    .environment(\.dynamicTypeSize,size).frame(width:288)
+                XCTAssertNotNil(ImageRenderer(content:view).uiImage)
+            }
+        }
+    }
+}

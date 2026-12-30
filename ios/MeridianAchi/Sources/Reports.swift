@@ -297,6 +297,45 @@ struct ServerExitMonitor: Decodable {
         }
     }
     var adaptive: Adaptive? = nil
+    struct Segment: Decodable {
+        let older, recent: Int
+        let olderMean, recentMean, recentStress, mean, stress, drawdown: Double?
+    }
+    struct Sleeve: Decodable {
+        enum Reason: String, Decodable { case sample, loss, cost, decline, phase, cap, eligible }
+        let reason: Reason
+        let weight: Int
+        let bull, bear, sideways: Segment
+    }
+    struct Portfolio: Decodable {
+        struct Comparison: Decodable {
+            let count: Int
+            let net, stress, drawdown, equalNet, equalStress, equalDrawdown: Double
+        }
+        let version, reserve, skipped, overlaps, commonLossDays: Int
+        let through: Double
+        let capped: Bool
+        let btc, wld: Sleeve
+        let comparison: Comparison?
+    }
+    var portfolio: Portfolio? = nil
+
+    var portfolioUntil: Date {
+        guard let p = portfolio else { return decisionUntil }
+        let cursor = Date(timeIntervalSince1970:p.through/1000)
+        return min(decisionUntil,cursor.addingTimeInterval(Self.dataLifetime))
+    }
+
+    // Display the validated server result only. Never assign a local fallback.
+    func portfolioCurrent(at now: Date) -> Bool {
+        guard decisionStatus(at:now) == .valid, let p = portfolio, p.version == 1,
+              p.through <= through, p.through > 0, now < portfolioUntil,
+              [0,25,50].contains(p.btc.weight), [0,25,50].contains(p.wld.weight),
+              p.reserve == 100 - p.btc.weight - p.wld.weight else { return false }
+        let shared = p.overlaps > 0 || p.commonLossDays > 0 || metrics?.budget == .sharedCap
+        return p.capped == shared && (!shared || max(p.btc.weight,p.wld.weight) <= 25)
+    }
+
     enum Choice: String, Decodable { case basis, partial, paused }
     enum Phase: String, Decodable { case bear, bull, sideways, unknown }
     enum Reason: String, Decodable {
