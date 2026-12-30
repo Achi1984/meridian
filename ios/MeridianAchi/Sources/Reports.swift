@@ -277,6 +277,12 @@ struct MarketPulse: Decodable {
 }
 
 struct Report: Decodable {
+    struct EntryBook: Decodable, Identifiable {
+        let id: String
+        let start, netPercent, drawdown: Double
+        let longs, shorts: Int
+    }
+    var entryBooks: [EntryBook]? = nil
     var shortExits: ShortExitStudy? = nil
     var pulse: MarketPulse? = nil
     let at: Double

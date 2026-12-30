@@ -2328,3 +2328,34 @@ final class EqualRiskTests: XCTestCase {
         XCTAssertNil(study([invalid]).equalRisk(doubled:false))
     }
 }
+
+extension EqualRiskTests {
+    func testMatchedEntryEvidence() throws {
+        let js = try XCTUnwrap(JSContext())
+        let source = try XCTUnwrap(Bundle.main.url(forResource:"Catalog",withExtension:"js"))
+        js.evaluateScript(try String(contentsOf:source,encoding:.utf8))
+        let result = js.evaluateScript("""
+        (()=>{
+          const start=1796929200000
+          const d={terms:{version:"btc-directional-close-v1",engine:"a4bbe38d2c28fe56760864f7a67b5aff158de9d9",
+            initialCashUSDT:1000,start,end:1799337600000},through:start+7200000,coveredHours:2,
+            phase:"observing",pendingHours:0,sourceGaps:[],matchedAccounts:{},trades:{}}
+          for(const id of ["original","quartile","directional"]){
+            d.matchedAccounts[id]={equityUSDT:1002,realizedNetUSDT:2,maxDrawdown:0.01,
+              fundingVerified:true,unverifiedFundingHours:[],openNetUSDT:0,openSide:0,closed:1}
+            d.trades[id]=[{entryAt:start,exitAt:start+3600000,side:-1,lot:{entry:100,qty:5},netUSDT:2}]
+          }
+          const rows=matchedEntries(d)
+          if(rows.length!==3||rows[2].netPercent!==0.2||rows[0].drawdown!==1||rows[1].shorts!==1)return false
+          for(const change of [x=>x.pendingHours++,x=>x.trades.original[0].netUSDT++,
+            x=>x.matchedAccounts.quartile.fundingVerified=false,x=>x.trades.directional[0].lot.qty++]){
+            const copy=JSON.parse(JSON.stringify(d))
+            change(copy)
+            if(matchedEntries(copy)!==null)return false
+          }
+          return true
+        })()
+        """)
+        XCTAssertTrue(try XCTUnwrap(result).toBool())
+    }
+}

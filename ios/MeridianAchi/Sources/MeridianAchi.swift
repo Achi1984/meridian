@@ -2498,6 +2498,30 @@ private struct StrategyDetail: View {
     }
 }
 
+private struct EntryFilterPanel: View {
+    let report: Report
+    var body: some View {
+        VStack(alignment:.leading,spacing:12) {
+            Label("BTC · Einstiegsfilter",systemImage:"line.3.horizontal.decrease.circle").font(.headline).foregroundStyle(mint)
+            if let books = report.entryBooks, let first = books.first {
+                Text(dateText(Date(timeIntervalSince1970:first.start/1000)) + " – " + dateText(report.date) + " Wien").font(.caption)
+                Text("Je 1.000 USDT Startkapital. Bis zu 5 USDT Risiko und maximal 500 USDT Positionswert. Der Einsatz kann kleiner sein.").font(.footnote)
+                ForEach(books) { book in
+                    Divider()
+                    VStack(alignment:.leading,spacing:4) {
+                        Text(book.id == "original" ? "Basis" : (book.id == "quartile" ? "Äußeres Kursviertel" : "Kerzenrichtung")).bold()
+                        Text("\(book.longs) Long · \(book.shorts) Short").font(.caption).foregroundStyle(.secondary)
+                        Text("Netto " + strategyPercent(book.netPercent) + " · Max. Drawdown " + strategyPercent(book.drawdown,signed:false)).font(.subheadline)
+                    }.accessibilityElement(children:.combine)
+                }
+                Text("Vorwärtstest mit modelliertem Funding. Drawdown laut Kontobericht einschließlich offener Bewertungen im Verlauf. Getrennt vom Vergleich an Paarenden lesen.").font(.caption).foregroundStyle(.secondary)
+            } else {
+                Text("Vergleich offen. Alle drei Konten benötigen abgeschlossene Trades, bestätigtes Funding und einen gemeinsamen lückenlosen Zeitraum.").font(.footnote)
+            }
+        }.frame(maxWidth:.infinity,alignment:.leading).panel()
+    }
+}
+
 private struct EqualRiskPanel: View {
     let study: ShortExitStudy
     let doubled: Bool
@@ -2575,7 +2599,7 @@ struct ExitComparisonCard: View {
             VStack(alignment:.leading,spacing:14) {
                 Label("BTC Short · Paper",systemImage:"arrow.triangle.branch").font(.headline).foregroundStyle(mint)
                 Text("Lohnt sich der Teilausstieg?").font(.title2.bold())
-                Text("Beim ersten Schlusskurs mit einem Gewinn in Höhe des Anfangsrisikos wird zur nächsten Eröffnung die halbe Position geschlossen. Der Rest folgt dem angepassten Stopp.").font(.footnote)
+                Text("Fällt der Schlusskurs ab Einstieg um mindestens den Abstand zum Anfangsstopp, wird zur nächsten Eröffnung die halbe Shortposition geschlossen. Ein bereits erreichter Stopp hat Vorrang. Der Rest folgt dem angepassten Stopp.").font(.footnote)
                 Picker("Gebühren",selection:$doubled) {
                     Text("Gemeldet").tag(false)
                     Text("Doppelt").tag(true)
@@ -3031,7 +3055,7 @@ private struct PaperDesk: View {
                 if tab == 7 {
                     Picker("Strategieansicht",selection:$exits) {
                         Text("Rangliste").tag(false)
-                        Text("BTC-Ausstieg").tag(true)
+                        Text("BTC-Vergleich").tag(true)
                     }.pickerStyle(.segmented).accessibilityIdentifier("strategy.view")
                     if exits {
                         if failures.contains("compound") {
@@ -3044,6 +3068,12 @@ private struct PaperDesk: View {
                             ExitComparisonCard(study:study)
                         } else {
                             Label("Kein prüfbarer BTC-Ausstiegsvergleich vorhanden.",systemImage:"doc.text.magnifyingglass").panel()
+                        }
+                        if !failures.contains("btc-direction-forward"), let entries = s.reports["btc-direction-forward"],
+                           Gate.monitoring(entries.date,now:now), now.timeIntervalSince(entries.date) < 86400 {
+                            EntryFilterPanel(report:entries)
+                        } else {
+                            Label("Kein aktueller Bericht zu den BTC-Einstiegsfiltern.",systemImage:"clock").panel()
                         }
                     } else {
                         StrategyRanks(rows:rows,missing:failures,now:now)
