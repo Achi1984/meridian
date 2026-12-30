@@ -7,6 +7,10 @@ import json
 from shadow import preview
 
 
+def display(value):
+    return f"{value:+.5f}" if abs(value) >= Decimal('0.000005') else "0.00000"
+
+
 def example(equity=10000):
     account = dict(equity=equity, day_start=equity, week_start=equity,
                    peak=10000, open_risk=0, group_risk={}, stopped=False)
@@ -54,13 +58,27 @@ def briefing():
 
 if __name__ == '__main__':
     import argparse
-    from replay import reconcile
+    from replay import contributions, stress
     parser = argparse.ArgumentParser()
     parser.add_argument("--btc", type=Path)
     args = parser.parse_args()
-    checks = list(reconcile(args.btc.read_bytes())) if args.btc else []
+    rows = contributions(args.btc.read_bytes()) if args.btc else []
+    checks = list(stress(rows)) if rows else []
     briefing()
     if not checks:
         print("BTC-Rohdaten in diesem Lauf nicht nachgerechnet.")
     for factor, delta, low, high in checks:
         print(f"BTC · {factor}× Gebühren · Δ {delta:+.4f} USDT · ohne je ein Paar {low:+.4f} bis {high:+.4f}")
+
+    if rows:
+        print("\n### BTC-Short · Teilausstieg minus bisheriger Ausstieg in USDT")
+        print("Positive Werte sprechen im jeweiligen Paar für den Teilausstieg. Reihenfolge laut Journal.")
+        print("\n| Paar | Kurs | Gebühren | Funding | Rest | Netto | Ohne dieses Paar |")
+        print("|---|---:|---:|---:|---:|---:|---:|")
+        totals = tuple(map(sum, zip(*rows)))
+        for index, row in enumerate(rows, 1):
+            values = (*row, totals[-1]-row[-1])
+            print(f"| {index} | " + " | ".join(display(v) for v in values) + " |")
+        print("| Gesamt | " + " | ".join(display(v) for v in totals) + " | – |")
+        if checks[0][2] < 0 < checks[0][3]:
+            print("\nDas Weglassen eines einzelnen Paars kann das Vorzeichen ändern. Keine Freigabe.")
