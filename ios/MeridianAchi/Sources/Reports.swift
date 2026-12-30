@@ -1724,6 +1724,47 @@ struct ShortExitStudy: Decodable {
         return MatchedResult(baseline:a,candidate:b,sensitivity:total > 1 ? lo...hi : nil)
     }
 
+    struct Stress {
+        let fullWeeks: Int
+        let scope: MatchedResult?
+        let removed: [Double]
+        let remainder: MatchedResult?
+    }
+
+    // Monday 00:00 UTC. Epoch zero was a Thursday. Cursor is the first unprocessed bar.
+    func stress(weeks: Bool, five: Bool, byCandidate: Bool, doubled: Bool) -> Stress? {
+        guard start.isFinite, through.isFinite, start >= 0, through <= 8.64e15,
+              let normal = equalRisk(doubled:false),
+              !doubled || equalRisk(doubled:true) != nil else { return nil }
+        let week = 604800000.0, monday = 345600000.0
+        let first = ceil((start-monday)/week)*week+monday
+        let until = floor((through-monday)/week)*week+monday
+        let count = max(0,Int((until-first)/week))
+        let rows = (byCandidate ? normal.candidate : normal.baseline).settlements
+        guard rows.allSatisfy({ $0.at < through }) else { return nil }
+        let ordered = pairs.sorted { $0.id < $1.id }
+        let indices = rows.indices.filter { !weeks || (rows[$0].at >= first && rows[$0].at < until) }
+        func key(_ i: Int) -> Double {
+            weeks ? floor((rows[i].at-monday)/week)*week+monday : rows[i].at
+        }
+        func result(skipping: Set<Double>) -> MatchedResult? {
+            let kept = indices.filter { !skipping.contains(key($0)) }.map { ordered[$0] }
+            return ShortExitStudy(start:start,through:through,total:kept.count,pairs:kept).equalRisk(doubled:doubled)
+        }
+        let scope = result(skipping:[])
+        let totals = Dictionary(grouping:indices,by:key).mapValues { group in
+            group.reduce(0.0) { $0 + rows[$1].net }
+        }
+        guard totals.values.allSatisfy(\.isFinite) else { return nil }
+        let eligible = !five || (weeks ? count >= 12 : indices.count >= 6)
+        let winners = totals.filter { $0.value > 1e-8 }.sorted {
+            $0.value == $1.value ? $0.key < $1.key : $0.value > $1.value
+        }
+        let removed = winners.prefix(eligible ? (five ? 5 : 1) : 0).map(\.key)
+        let rest = removed.isEmpty || scope == nil ? nil : result(skipping:Set(removed))
+        return Stress(fullWeeks:count,scope:scope,removed:removed,remainder:rest)
+    }
+
     struct Attribution {
         let price, fees, funding: Double
     }

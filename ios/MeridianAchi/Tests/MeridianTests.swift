@@ -2390,3 +2390,58 @@ extension EqualRiskTests {
         XCTAssertEqual(book.drawdown,4)
     }
 }
+
+final class PairedStressTests: XCTestCase {
+    let monday = 345600000.0, week = 604800000.0
+    private func pair(_ end: Double, _ a: Double, _ b: Double, fee: Double = 0, size: Double = 100) -> ShortExitStudy.Pair {
+        .init(id:end-1,control:a,trial:b,controlFee:fee,trialFee:fee,partial:true,riskUSDT:5,notional:size,closedAt:end)
+    }
+    private func study(_ pairs: [ShortExitStudy.Pair]) -> ShortExitStudy {
+        .init(start:0,through:100,total:pairs.count,pairs:pairs)
+    }
+
+    func testSharedAndFrozenExclusions() throws {
+        let s = study([pair(8,-5,-4),pair(6,9,20),pair(2,10,1,fee:8)])
+        let left = try XCTUnwrap(s.stress(weeks:false,five:false,byCandidate:false,doubled:true))
+        XCTAssertEqual(left.removed,[2])
+        let kept = try XCTUnwrap(left.remainder)
+        XCTAssertEqual(kept.baseline.netPercent,0.4,accuracy:1e-10)
+        XCTAssertEqual(kept.candidate.netPercent,1.6,accuracy:1e-10)
+        XCTAssertEqual(kept.baseline.drawdown,500.0/1009,accuracy:1e-10)
+        XCTAssertEqual(kept.candidate.settlements.map(\.at),[6,8])
+        let right = try XCTUnwrap(s.stress(weeks:false,five:false,byCandidate:true,doubled:false))
+        XCTAssertEqual(right.removed,[6])
+        XCTAssertEqual(try XCTUnwrap(right.remainder).candidate.netPercent,-0.3,accuracy:1e-10)
+        XCTAssertNil(s.stress(weeks:false,five:true,byCandidate:true,doubled:false)?.remainder)
+    }
+
+    func testFullUTCWeeksAndNetting() throws {
+        let end = monday+3*week
+        let pairs = [pair(monday-5,90,90),pair(monday,20,20),pair(monday+20,-22,-22),
+                     pair(monday+week,3,7),pair(monday+2*week,3,-2),pair(end,60,60)]
+        let s = ShortExitStudy(start:monday-100,through:end+10,total:pairs.count,pairs:pairs)
+        let result = try XCTUnwrap(s.stress(weeks:true,five:false,byCandidate:false,doubled:false))
+        XCTAssertEqual(result.fullWeeks,3)
+        XCTAssertEqual(result.removed,[monday+week])
+        XCTAssertEqual(try XCTUnwrap(result.scope).baseline.settlements.count,4)
+        XCTAssertEqual(try XCTUnwrap(result.remainder).baseline.netPercent,0.1,accuracy:1e-10)
+        XCTAssertNil(s.stress(weeks:true,five:true,byCandidate:false,doubled:false)?.remainder)
+        let full = ShortExitStudy(start:monday,through:monday+12*week,total:6,
+            pairs:(0..<6).map { pair(monday+Double($0)*week+10,1,1) })
+        let five = try XCTUnwrap(full.stress(weeks:true,five:true,byCandidate:false,doubled:false))
+        XCTAssertEqual(five.removed.count,5)
+        XCTAssertEqual(try XCTUnwrap(five.remainder).baseline.settlements.count,1)
+    }
+
+    func testNoLossPaddingOrInvalidRemainder() throws {
+        let s = study([pair(2,2,2),pair(4,0,0),pair(6,-3,-3),pair(8,-1,-1),pair(10,-1,-1),pair(12,2,2)])
+        let r = try XCTUnwrap(s.stress(weeks:false,five:true,byCandidate:true,doubled:false))
+        XCTAssertEqual(r.removed,[2,12])
+        XCTAssertEqual(try XCTUnwrap(r.remainder).candidate.netPercent,-0.5,accuracy:1e-10)
+        for rows in [[pair(2,-1,-1)],[pair(2,5,4)],[pair(2,10,10),pair(4,-2,-2,size:1005)]] {
+            let check = try XCTUnwrap(study(rows).stress(weeks:false,five:false,byCandidate:false,doubled:false))
+            XCTAssertNil(check.remainder)
+        }
+        XCTAssertNil(study([pair(100,5,5)]).stress(weeks:false,five:false,byCandidate:false,doubled:false))
+    }
+}
