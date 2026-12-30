@@ -1,16 +1,16 @@
 # Meridian · Morgenbericht V12.170
 
-Auswertung 2026-12-29 UTC · Test 2026-12-04 bis 2026-12-28 exklusiv. Vergleich ab 2026-11-10. Je 24 Tage und 1.000 USDT, keine Übernahme von Gewinnen.
+Auswertung 2026-12-30 UTC · Test 2026-12-05 bis 2026-12-29 exklusiv. Vergleich ab 2026-11-11. Je 24 Tage und 1.000 USDT, keine Übernahme von Gewinnen.
 
 Weitere Prüfung · keine Variante qualifiziert. Kein automatischer Start.
 
 | Hypothese | Vorher | Signale | Trades | Brutto | Kosten | Funding | Netto | Stress | Ohne 3 | DD % | p Holm |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Gegenbewegung | +1.65 | 166 | 115 | +16.31 | 15.34 | +0.02 | +0.99 | -14.35 | -10.58 | 2.19 | 1.0000 |
-| Funding | +2.17 | 17 | 17 | +1.76 | 2.26 | +0.00 | -0.50 | -2.76 | -8.77 | 0.51 | 1.0000 |
-| Preisdifferenz | +0.00 | 1 | 1 | -3.75 | 0.40 | +0.00 | -4.14 | -4.54 | -4.14 | 1.50 | 1.0000 |
-| Relative Stärke | -0.37 | 52 | 42 | +1.66 | 8.41 | +0.02 | -6.73 | -15.14 | -22.37 | 2.10 | 1.0000 |
-| Volumenausbruch | -34.00 | 337 | 193 | -8.10 | 25.75 | +0.02 | -33.83 | -59.58 | -54.22 | 5.80 | 1.0000 |
+| Gegenbewegung | -6.01 | 147 | 102 | +27.56 | 13.62 | +0.03 | +13.97 | +0.34 | +2.52 | 2.12 | 1.0000 |
+| Preisdifferenz | +9.15 | 0 | 0 | +0.00 | 0.00 | +0.00 | +0.00 | +0.00 | +0.00 | 0.00 | 1.0000 |
+| Funding | +2.40 | 14 | 14 | +0.78 | 1.86 | +0.00 | -1.08 | -2.95 | -7.35 | 0.51 | 1.0000 |
+| Relative Stärke | +2.60 | 47 | 37 | +1.86 | 7.41 | +0.02 | -5.53 | -12.94 | -20.39 | 2.10 | 1.0000 |
+| Volumenausbruch | -21.66 | 332 | 194 | -25.45 | 25.90 | +0.02 | -51.32 | -77.22 | -61.38 | 5.90 | 1.0000 |
 
 ## Fünf feste Regeln
 
@@ -28,4 +28,4 @@ Acht Dreitagesblöcke einschließlich Pausen. Einseitiger Vorzeichentest auf pos
 
 7/7 bestanden · Blitzcrash, Doppelauftrag nach Neustart, Veralteter Kurs, Falsche Zeitzone, Stopp verpasst, API-Zeitüberschreitung, Teilausführung
 
-[Daten und Prüfsummen](report.json) · [Simulierte Trades](journal.csv) · [GitHub-Lauf](https://github.com/Achi1984/meridian/actions/runs/52436604591)
+[Daten und Prüfsummen](report.json) · [Simulierte Trades](journal.csv) · [GitHub-Lauf](https://github.com/Achi1984/meridian/actions/runs/52664815851)
