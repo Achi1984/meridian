@@ -2336,6 +2336,23 @@ struct ExitComparisonCard: View {
                     }.font(.footnote).padding(12).frame(maxWidth:.infinity,alignment:.leading)
                         .background(Color.secondary.opacity(0.08),in:RoundedRectangle(cornerRadius:12))
                 }
+                DisclosureGroup("Einfluss einzelner Trades") {
+                    VStack(alignment:.leading,spacing:12) {
+                        Text("Größte Abweichung zuerst. Positive Beträge sprechen für den Teilausstieg.").foregroundStyle(.secondary)
+                        ForEach(result.impacts) { item in
+                            VStack(alignment:.leading,spacing:4) {
+                                Divider()
+                                Text("Einstieg " + dateText(Date(timeIntervalSince1970:item.id/1000)) + " · Wien").bold()
+                                Text(item.partial ? "Mit Teilausstieg" : "Ohne Teilausstieg").foregroundStyle(.secondary)
+                                Text("Beitrag " + number(item.difference,"USDT",signed:true))
+                                    .foregroundStyle(tone(item.difference)).bold()
+                                if let rest = item.without {
+                                    Text("Gesamt ohne dieses Paar " + number(rest,"USDT",signed:true))
+                                }
+                            }.accessibilityElement(children:.combine)
+                        }
+                    }.frame(maxWidth:.infinity,alignment:.leading).padding(.top,8)
+                }.accessibilityIdentifier("strategy.exitImpacts")
                 Text("\(study.pairs.count) von \(study.total) abgeschlossenen Paaren mit bestätigtem Funding. Davon \(study.pairs.filter { $0.partial }.count) mit Teilausstieg.")
                 Text("Ab " + dateText(Date(timeIntervalSince1970:study.start/1000)) + " bis " +
                      dateText(Date(timeIntervalSince1970:study.through/1000)) + " · Wien")

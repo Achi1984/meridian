@@ -1392,7 +1392,13 @@ struct ShortExitStudy: Decodable {
         let id, control, trial, controlFee, trialFee: Double
         let partial: Bool
     }
+    struct Impact: Identifiable {
+        let id, difference: Double
+        let without: Double?
+        let partial: Bool
+    }
     struct Comparison {
+        let impacts: [Impact]
         let control, trial, difference: Double
         let better, equal, worse: Int
         let leaveOneOut: ClosedRange<Double>?
@@ -1421,7 +1427,14 @@ struct ShortExitStudy: Decodable {
         guard a.isFinite, b.isFinite, diff.isFinite, rest.allSatisfy(\.isFinite),
               let low = rest.min(), let high = rest.max() else { return nil }
         let better = changes.filter { $0 > 1e-8 }.count, worse = changes.filter { $0 < -1e-8 }.count
-        return Comparison(control:a,trial:b,difference:diff,better:better,equal:pairs.count-better-worse,
+        let impacts = pairs.indices.map { i in
+            Impact(id:pairs[i].id, difference:changes[i], without:pairs.count > 1 ? rest[i] : nil,
+                   partial:pairs[i].partial)
+        }.sorted { lhs, rhs in
+            if abs(lhs.difference) == abs(rhs.difference) { return lhs.id < rhs.id }
+            return abs(lhs.difference) > abs(rhs.difference)
+        }
+        return Comparison(impacts:impacts,control:a,trial:b,difference:diff,better:better,equal:pairs.count-better-worse,
                           worse:worse,leaveOneOut:pairs.count > 1 ? low...high : nil)
     }
 }
