@@ -19,7 +19,8 @@ class ResearchTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 lab.history(0,lab.STEP)
 
-    def test_journal(self):
+    @patch('lab.utc_now', return_value=datetime(2026,12,29,tzinfo=timezone.utc))
+    def test_journal(self, clock):
         bars=[dict(time=i*lab.BAR,open=100,close=100,low=99,high=101,volume=1) for i in range(960)]
         with tempfile.TemporaryDirectory() as d:
             root=Path(d)

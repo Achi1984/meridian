@@ -17,12 +17,18 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 12
+    outputs:
+      allowed: ${{ steps.scope.outputs.allowed }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - run: python3 -m unittest discover -s scripts/v12
+      - id: scope
+        if: github.ref == 'refs/heads/main' && github.run_attempt == 1 && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+        run: echo "allowed=yes" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
+        if: steps.scope.outputs.allowed == 'yes'
         with:
           ref: paper-dashboard-data
           path: snapshot
@@ -30,7 +36,7 @@ jobs:
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Load only prior V12 results
-        if: github.ref == 'refs/heads/main'
+        if: steps.scope.outputs.allowed == 'yes'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -43,7 +49,8 @@ jobs:
             git archive FETCH_HEAD output | tar -x
           fi
           git config --local --unset credential.helper
-      - name: Scan and run UTC nightly comparison
+      - name: Scan and apply UTC research boundary
+        if: steps.scope.outputs.allowed == 'yes'
         env:
           EVENT: ${{ github.event_name }}
         run: |
@@ -55,13 +62,14 @@ jobs:
           python3 scripts/v12/lab.py snapshot/spot-discovery.json output $mode
           if [ -f previous ]; then mv previous output/previous; fi
       - uses: actions/upload-artifact@v4
+        if: steps.scope.outputs.allowed == 'yes'
         with:
           name: v12-report
           path: output/
           retention-days: 3
   publish:
     needs: verify
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: needs.verify.outputs.allowed == 'yes' && github.run_attempt == 1
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions:
@@ -88,8 +96,18 @@ jobs:
           git config user.name "Meridian V12"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           export GIT_INDEX_FILE="$RUNNER_TEMP/v12-index"
-          git read-tree --empty
-          git add --sparse -f -- output
+          if [ -f output/operations.json ]; then
+            test -n "${expected:-}"
+            git read-tree "$expected"
+            git add --sparse -f -- output/operations.json
+            for file in output/forward.json output/challengers.json; do
+              if [ -f "$file" ]; then git add --sparse -f -- "$file"; fi
+            done
+          else
+            test "$(date -u +%Y%m%d%H%M)" -lt 202701010000
+            git read-tree --empty
+            git add --sparse -f -- output
+          fi
           tree=$(git write-tree)
           commit=$(git commit-tree "$tree" "${parent[@]}" -m "V12 research $GITHUB_RUN_ID")
           git push origin "$commit:refs/heads/v12-data"
