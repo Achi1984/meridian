@@ -1450,7 +1450,29 @@ struct ShortExitStudy: Decodable {
     struct Pair: Decodable, Identifiable {
         let id, control, trial, controlFee, trialFee: Double
         let partial: Bool
+        var priceDelta: Double? = nil
+        var fundingDelta: Double? = nil
     }
+    struct Attribution {
+        let price, fees, funding: Double
+    }
+
+    // Older reports may contain valid net totals without a breakdown.
+    func attribution(doubled: Bool) -> Attribution? {
+        guard let result = comparison(doubled:doubled) else { return nil }
+        var price = 0.0, fees = 0.0, funding = 0.0
+        for pair in pairs {
+            guard let p = pair.priceDelta, let f = pair.fundingDelta else { return nil }
+            let saved = pair.controlFee - pair.trialFee
+            guard abs(p + saved + f - (pair.trial - pair.control)) <= 1e-8 else { return nil }
+            price += p
+            fees += doubled ? 2 * saved : saved
+            funding += f
+        }
+        guard abs(price + fees + funding - result.difference) <= 1e-8 else { return nil }
+        return Attribution(price:price,fees:fees,funding:funding)
+    }
+
     struct Impact: Identifiable {
         let id, difference: Double
         let without: Double?

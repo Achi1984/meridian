@@ -160,17 +160,20 @@ function shortExits(d,at,through){
      Number.isFinite(l.funding)&&close(l.net,(p.entry-fill)*qty-l.fees+l.funding)
    check(c.exit===t.exit&&valid(c,c.exit,p.qty)&&close(t.net.compound,c.net)&&
      close(t.fees.compound,c.fees)&&close(t.funding.compound,c.funding))
-   let trial=0,trialFee=0,last=p.entryBar,observed=p.entryObservedAt
+   let trial=0,trialFee=0,priceDelta=0,fundingDelta=-c.funding,last=p.entryBar,observed=p.entryObservedAt
    const partial=p.legs.length===2
    for(const [i,l] of p.legs.entries()){
     check(time(l.bar,last,through)&&time(l.observedAt,Math.max(l.bar,observed),at)&&l.fundingComplete===true&&
       valid(l,l.fill,l.qty)&&close(l.qty,p.qty/p.legs.length)&&
       (l.reason==='partial_next_open')===(partial&&i===0))
     if(partial&&i===0)check(time(p.triggerBar,p.entryBar,l.bar)&&l.bar===p.triggerBar+3600000)
+    priceDelta+=(c.exit-l.fill)*l.qty
+    fundingDelta+=l.funding
     trial+=l.net; trialFee+=l.fees; last=l.bar; observed=l.observedAt
    }
    check(close(trial,p.challengerRealizedNet)&&close(trial-c.net,p.pairedNetDifference)&&Number.isFinite(trialFee))
-   pairs.push({id:p.entryBar,control:c.net,trial,controlFee:c.fees,trialFee,partial})
+   check(close(priceDelta+c.fees-trialFee+fundingDelta,trial-c.net))
+   pairs.push({id:p.entryBar,control:c.net,trial,controlFee:c.fees,trialFee,partial,priceDelta,fundingDelta})
   }
   // A missing control can invert the result even if the summary reconciles.
   // Wait for the paired exit if a closed primary is still unmatched.

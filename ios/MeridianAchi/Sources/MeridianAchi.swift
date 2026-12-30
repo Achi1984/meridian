@@ -2386,6 +2386,20 @@ struct ExitComparisonCard: View {
                     }.font(.footnote).padding(12).frame(maxWidth:.infinity,alignment:.leading)
                         .background(Color.secondary.opacity(0.08),in:RoundedRectangle(cornerRadius:12))
                 }
+                if let parts = study.attribution(doubled:doubled) {
+                    VStack(alignment:.leading,spacing:8) {
+                        Text("Woher kommt die Differenz?").font(.subheadline.bold())
+                        layout {
+                            leg("Ausstiegskurse",parts.price)
+                            leg("Gebühren",parts.fees)
+                            leg("Funding",parts.funding)
+                        }
+                        Text("Positive Beiträge begünstigen den Teilausstieg. Nur bestätigte Paare. Beträge einzeln gerundet.")
+                            .foregroundStyle(.secondary)
+                    }.accessibilityIdentifier("strategy.exitAttribution")
+                } else {
+                    Text("Aufteilung für diesen Datenstand nicht verfügbar.").foregroundStyle(.secondary)
+                }
                 DisclosureGroup("Einfluss einzelner Trades") {
                     VStack(alignment:.leading,spacing:12) {
                         Text("Größte Abweichung zuerst. Positive Beträge sprechen für den Teilausstieg.").foregroundStyle(.secondary)
