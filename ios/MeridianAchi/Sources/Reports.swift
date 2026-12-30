@@ -586,7 +586,14 @@ struct WatchNotice {
 }
 
 struct Depot: Decodable {
+    var stopProbe: StopProbe? = nil
     var verifiedStops: [ConfirmedStop]? = nil
+    func activeStops(_ now:Date, failed:Bool) -> [ConfirmedStop] {
+        guard !failed, stopProbe == nil else { return [] }
+        let rows = verifiedStops ?? []
+        let counts = Dictionary(grouping:rows,by:\.id)
+        return rows.filter { $0.current(now) && counts[$0.id]?.count == 1 }
+    }
     struct Venue: Decodable, Identifiable {
         let name: String
         let at, until, usd: Double?
@@ -724,14 +731,76 @@ extension Reader {
 
 
 // An owner annotation is not exchange evidence. Never feed this into RiskCenter.
+struct StopProbe: Decodable {
+    let status: String
+    let at: Double
+    func message(_ now: Date) -> String? {
+        let age = now.timeIntervalSince1970*1000 - at
+        guard age >= 0, age < 300000 else { return nil }
+        switch status {
+        case "TRIGGERS_WITHOUT_POSITION": return "Pionex meldet Trigger, aber keine zugehörige Position. Der SL ist nicht zuordenbar."
+        case "NO_ACTIVE_TRIGGERS": return "Die API meldet keine aktiven Positionstrigger. Futures Lite bitte direkt prüfen."
+        case "STALE", "NO_FRESH_POSITION_TIME": return "Der Zeitstempel der Position oder des Triggers ist nicht aktuell."
+        case "INCOMPLETE": return "Die Triggerliste ist unvollständig oder mehrdeutig."
+        case "NO_MATCH": return "Kein Vollausstieg lässt sich eindeutig zuordnen."
+        case "UNAVAILABLE": return "Die Triggerabfrage ist derzeit nicht verfügbar."
+        default: return nil
+        }
+    }
+}
+
+enum StopInput {
+    static func price(_ raw: String) -> Double? {
+        let text = raw.trimmingCharacters(in:.whitespacesAndNewlines)
+        guard text.range(of:#"^[0-9]{1,12}([.,][0-9]{1,12})?$"#,options:.regularExpression) != nil,
+              let value = Double(text.replacingOccurrences(of:",",with:".")),
+              value.isFinite, value > 0, value < 1e12 else { return nil }
+        return value
+    }
+    static func display(_ value: Double) -> String {
+        value.formatted(.number.locale(Locale(identifier:"de_AT")).grouping(.never).precision(.fractionLength(0...12)))
+    }
+    // A possible price only. Ignore unrelated numbers, percent returns and TP/SL pairs.
+    static func suggestion(_ lines: [String]) -> String? {
+        let label = #"(?i)^\s*(?:SL|Stop[\s-]*Loss)(?:\s*[- ]?\s*(?:Preis|Price|Trigger))?\s*[:：]?\s*"#
+        let amount = #"^([0-9]+(?:[.,][0-9]+)?)\s*(?:USDT|USD)?$"#
+        var labels = 0, prices = [String]()
+        for (i,line) in lines.enumerated() {
+            guard let match = line.range(of:label,options:.regularExpression) else { continue }
+            labels += 1
+            var tail = String(line[match.upperBound...]).trimmingCharacters(in:.whitespacesAndNewlines)
+            if tail.isEmpty && i+1 < lines.count { tail = lines[i+1].trimmingCharacters(in:.whitespacesAndNewlines) }
+            guard tail.range(of:amount,options:.regularExpression) != nil else { continue }
+            let value = String(tail.prefix { $0.isNumber || $0 == "," || $0 == "." })
+            guard price(value) != nil else { continue }
+            prices.append(value)
+        }
+        return labels == 1 && prices.count == 1 ? prices.first : nil
+    }
+}
+
 struct StopMemo: Codable, Equatable {
     let market: String
     let short: Bool
-    let entry, stop, liquidation: Double
+    let entry: Double?
+    let stop: Double
+    let liquidation: Double?
     let at: Date
     let order: String?
-    var edge: Double { short ? entry-stop : stop-entry }
-    var buffer: Double { short ? liquidation-stop : stop-liquidation }
+    var edge: Double? { entry.map { short ? $0-stop : stop-$0 } }
+    var buffer: Double? { liquidation.map { short ? $0-stop : stop-$0 } }
+    static func note(market:String, side:String, price:String, entry:String, liquidation:String, at:Date, order:String?) -> Self? {
+        let symbol = market.trimmingCharacters(in:.whitespacesAndNewlines).uppercased()
+        guard symbol.range(of:#"^[A-Z0-9][A-Z0-9_/-]{0,27}$"#,options:.regularExpression) != nil,
+              ["LONG","SHORT"].contains(side), let sl = StopInput.price(price) else { return nil }
+        let open = StopInput.price(entry), liq = StopInput.price(liquidation)
+        guard (entry.isEmpty || open != nil), (liquidation.isEmpty || liq != nil) else { return nil }
+        let short = side == "SHORT"
+        if let liq {
+            guard short ? liq > max(open ?? sl,sl) : liq < min(open ?? sl,sl) else { return nil }
+        }
+        return Self(market:symbol,short:short,entry:open,stop:sl,liquidation:liq,at:at,order:order)
+    }
     static func parse(_ line:String, at:Date, order:String?) -> StopMemo? {
         let v = line.uppercased().split(whereSeparator:{ $0.isWhitespace }).map(String.init)
         guard v.count == 5, !v[0].isEmpty, v[0].count <= 28,
@@ -744,7 +813,7 @@ struct StopMemo: Codable, Equatable {
         }
         guard prices.count == 3 else { return nil }
         let m = StopMemo(market:v[0],short:v[1]=="SHORT",entry:prices[0],stop:prices[1],liquidation:prices[2],at:at,order:order)
-        guard m.edge > 0, m.buffer > m.edge else { return nil }
+        guard let edge = m.edge, let buffer = m.buffer, edge > 0, buffer > edge else { return nil }
         return m
     }
     func current(_ now:Date) -> Bool { now >= at && now.timeIntervalSince(at) < 86400 }
@@ -1258,23 +1327,33 @@ enum StudyFilter19: String, CaseIterable {
 
 // A display break is not a claim about whether an exchange was online.
 struct HistorySegments {
+    struct Gap {
+        let start, end: DailyReturn
+        var duration: TimeInterval { (end.at-start.at)/1000 }
+    }
     struct Sample: Identifiable {
         let point: DailyReturn
         let segment: Int
-        let isolated: Bool
+        let isolated, bordersGap: Bool
         var id: Double { point.at }
     }
     let samples: [Sample]
-    var hasBreak: Bool { (samples.last?.segment ?? 0) > 0 }
+    let gaps: [Gap]
+    var hasBreak: Bool { !gaps.isEmpty }
+    var longestGap: TimeInterval? { gaps.lazy.map(\.duration).max() }
+
     init(_ points: [DailyReturn]) {
         let limit = 30.0 * 60 * 1000
-        var index = 0
+        var breaks = [Gap]()
         samples = points.indices.map { i in
-            let before = i == 0 || points[i].at - points[i-1].at > limit
-            let after = i == points.count-1 || points[i+1].at - points[i].at > limit
-            if before && i > 0 { index += 1 }
-            return Sample(point:points[i], segment:index, isolated:before && after)
+            let before = i > 0 && points[i].at - points[i-1].at > limit
+            let after = i+1 < points.count && points[i+1].at - points[i].at > limit
+            if before { breaks.append(Gap(start:points[i-1],end:points[i])) }
+            return Sample(point:points[i], segment:breaks.count,
+                          isolated:(i == 0 || before) && (i+1 == points.count || after),
+                          bordersGap:before || after)
         }
+        gaps = breaks
     }
 }
 

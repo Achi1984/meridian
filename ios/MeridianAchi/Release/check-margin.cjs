@@ -103,3 +103,29 @@ for(const edit of [
  (a,e)=>a.futuresPositions.push({...e,positionId:'other-id'})
 ])assert.equal(stopView(edit).verifiedStops.length,0)
 console.log('Position-bound stop evidence, expiry and alarm independence passed')
+const noLiq=stopView((a,e)=>{e.liquidationPrice=null})
+assert.equal(noLiq.verifiedStops.length,1)
+assert.equal(noLiq.futures.rows.length,0)
+assert.equal(noLiq.risk,undefined)
+for(const edit of [
+ (a,e)=>e.markPrice=null,(a,e)=>e.stopEvidence.stop=99,
+ (a,e)=>e.positionId='',(a,e)=>e.source='UNKNOWN',
+ (a,e)=>a.futuresPositions.push({...e,symbol:'OTHER'}),
+ (a,e)=>a.readOnly=false,(a,e)=>a.positionsObservedAt=now-300000
+])assert.equal(stopView(edit).verifiedStops?.length??0,0)
+const withoutPosition=stopView(a=>{
+ a.futuresPositions=null
+ a.stopReadStatus='TRIGGERS_WITHOUT_POSITION'
+})
+assert.deepEqual(withoutPosition.stopProbe,{status:'TRIGGERS_WITHOUT_POSITION',at:now})
+assert.equal(withoutPosition.verifiedStops,undefined)
+assert.equal(stopView(a=>a.stopReadStatus='private-data').stopProbe,undefined)
+assert.equal(stopView(a=>{a.snapshotAt=now-300000;a.stopReadStatus='STALE'}).stopProbe,undefined)
+console.log('Stops without liquidation, redacted availability and expiry passed')
+assert.equal(stopView(a=>a.stopReadStatus='MATCHED').verifiedStops.length,1)
+for(const status of ['NO_ACTIVE_TRIGGERS','TRIGGERS_WITHOUT_POSITION','STALE','INCOMPLETE',
+                     'UNAVAILABLE','NO_MATCH','NO_FRESH_POSITION_TIME',null,'OTHER']){
+ const conflict=stopView(a=>a.stopReadStatus=status)
+ assert.equal(conflict.verifiedStops.length,0)
+ assert.equal(conflict.risk.alerts.length,1)
+}

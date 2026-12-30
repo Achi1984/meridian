@@ -1,3 +1,5 @@
+import PhotosUI
+import Vision
 import SwiftUI
 import Charts
 import UIKit
@@ -1456,12 +1458,56 @@ struct WealthChart: View {
     let now: Date
     let rate: Double
     let euro: Bool
+    private var gapStroke: StrokeStyle { StrokeStyle(lineWidth:1.5,lineCap:.round,dash:[4,4]) }
+    private var gapColor: Color { Color.secondary.opacity(0.75) }
+
+    // Keep the guide out of chart data, hit testing and VoiceOver's list of values.
+    private func gapGuides(_ gaps: [HistorySegments.Gap], proxy: ChartProxy) -> some View {
+        GeometryReader { geometry in
+            if let frame = proxy.plotFrame {
+                let origin = geometry[frame].origin
+                Path { path in
+                    for gap in gaps {
+                        guard let left = proxy.position(forX:gap.start.date),
+                              let right = proxy.position(forX:gap.end.date),
+                              let start = proxy.position(forY:gap.start.value*rate),
+                              let end = proxy.position(forY:gap.end.value*rate) else { continue }
+                        path.move(to:CGPoint(x:origin.x+left,y:origin.y+start))
+                        path.addLine(to:CGPoint(x:origin.x+right,y:origin.y+end))
+                    }
+                }.stroke(gapColor,style:gapStroke)
+            }
+        }.allowsHitTesting(false).accessibilityHidden(true)
+    }
+
+    private func gapLegend(count: Int, longest: TimeInterval) -> some View {
+        let minutes = Int((longest/60).rounded())
+        let hours = minutes/60
+        let duration = (longest == Double(minutes*60) ? "" : "ca. ") +
+            (hours > 0 ? "\(hours) Std. " : "") + "\(minutes%60) Min."
+        return VStack(alignment:.leading,spacing:4) {
+            HStack(spacing:8) {
+                Path { line in
+                    line.move(to:CGPoint(x:3,y:4))
+                    line.addLine(to:CGPoint(x:33,y:4))
+                }
+                .stroke(gapColor,style:gapStroke).frame(width:36,height:8)
+                .overlay(alignment:.leading) { Circle().fill(mint).frame(width:6,height:6) }
+                .overlay(alignment:.trailing) { Circle().fill(mint).frame(width:6,height:6) }
+                .accessibilityHidden(true)
+                Text(count == 1 ? "1 Messpause · \(duration)" : "\(count) Messpausen · längste \(duration)")
+                    .font(.caption.bold()).monospacedDigit()
+            }
+            Text("Gestrichelt bei mehr als 30 Min. Abstand. Zwischen den Punkten fehlen Messwerte. Für diesen Verlauf wird keine Rendite berechnet.")
+                .font(.caption2).foregroundStyle(.secondary)
+        }.fixedSize(horizontal:false,vertical:true)
+            .accessibilityElement(children:.combine).accessibilityIdentifier("wealth.gaps")
+    }
+
     private func plot(_ segments: HistorySegments, _ first:DailyReturn, _ last:DailyReturn, _ selected:DailyReturn?, _ color:Color, _ floorValue:Double, _ ceiling:Double) -> some View {
                 Chart {
                     ForEach(segments.samples) { sample in
-                        if sample.isolated {
-                            PointMark(x:.value("Zeit",sample.point.date),y:.value("Wert",sample.point.value*rate)).foregroundStyle(color)
-                        } else {
+                        if !sample.isolated {
                             if !segments.hasBreak && ceiling > floorValue {
                                 AreaMark(x:.value("Zeit",sample.point.date),yStart:.value("Minimum",floorValue),yEnd:.value("Wert",sample.point.value*rate))
                                     .foregroundStyle(LinearGradient(colors:[color.opacity(0.23),color.opacity(0.01)],startPoint:.top,endPoint:.bottom))
@@ -1470,15 +1516,22 @@ struct WealthChart: View {
                                      series:.value("Abschnitt",sample.segment))
                                 .foregroundStyle(color).lineStyle(StrokeStyle(lineWidth:2.5))
                         }
+                        if sample.bordersGap && sample.id != selected?.at {
+                            PointMark(x:.value("Zeit",sample.point.date),y:.value("Wert",sample.point.value*rate))
+                                .foregroundStyle(mint).symbolSize(sample.id == last.at ? 45 : 32)
+                        }
                     }
-                    if selected == nil {
+                    if selected == nil && segments.samples.last?.bordersGap != true {
                         PointMark(x:.value("Zeit",last.date),y:.value("Wert",last.value*rate)).foregroundStyle(color).symbolSize(43)
                     }
                     if let selected {
                         RuleMark(x:.value("Auswahl",selected.date)).foregroundStyle(Color.secondary)
                         PointMark(x:.value("Zeit",selected.date),y:.value("Wert",selected.value*rate)).foregroundStyle(color).symbolSize(65)
                     }
+                }.chartBackground { proxy in
+                    if segments.hasBreak { gapGuides(segments.gaps,proxy:proxy) }
                 }.chartXSelection(value:$selection)
+                        .chartXScale(range:.plotDimension(startPadding:6,endPadding:6))
                         .chartYScale(domain:.automatic(includesZero:false))
                         .chartYAxis(.hidden)
                         .chartXAxis {
@@ -1560,6 +1613,9 @@ struct WealthChart: View {
                     Text("Hoch " + number(ceiling,euro ? "€" : "$"))
                 }.font(.caption).monospacedDigit().foregroundStyle(.secondary)
                 plot(segments,first,last,selected,color,floorValue,ceiling)
+                if let longest = segments.longestGap {
+                    gapLegend(count:segments.gaps.count,longest:longest)
+                }
                 Text(dateText(first.date)+" – "+dateText(last.date)+" Wien"+(euro ? " · heutiger Wechselkurs" : "")).font(.caption).foregroundStyle(.secondary)
                 if window.partial(first.date,last.date) {
                     Label("Teilzeitraum · nur vorhandene Messwerte",systemImage:"clock").font(.caption).foregroundStyle(.secondary)
@@ -1577,9 +1633,9 @@ struct WealthChart: View {
                         Image(systemName:"chevron.right").frame(width:44,height:44)
                     }.disabled(index >= points.count-1).accessibilityLabel("Nächster Messwert")
                 }.buttonStyle(.borderless)
-                if segments.hasBreak {
-                    Label("Messpause über 30 Min. · Keine Renditeberechnung",systemImage:"clock").font(.caption)
-                } else if !portfolio { Text("Inklusive möglicher Ein- und Auszahlungen.").font(.caption).foregroundStyle(.secondary) }
+                if !segments.hasBreak && !portfolio {
+                    Text("Inklusive möglicher Ein- und Auszahlungen.").font(.caption).foregroundStyle(.secondary)
+                }
                 }.font(.footnote)
             } else {
                 if let point = points.first {
@@ -1880,16 +1936,22 @@ private struct ExchangeStopPanel: View {
     @EnvironmentObject var s: Session
     let now: Date
     var body: some View {
-        let stops = (s.depot?.verifiedStops ?? []).filter { $0.current(now) }
+        let stops = s.depot?.activeStops(now,failed:s.depotFailed) ?? []
         VStack(alignment:.leading,spacing:8) {
             Label("Stop-Loss bei Pionex",systemImage:"shield").font(.headline)
-            if stops.isEmpty {
-                Text("Kein aktiver Vollausstieg über die API bestätigt. Prüfe den SL in Pionex.").font(.footnote)
+            if s.depotFailed {
+                Text("Abruf fehlgeschlagen. Letzten SL direkt bei Pionex prüfen.").foregroundStyle(.orange)
+            } else if stops.isEmpty {
+                Text(s.depot?.stopProbe?.message(now) ?? "Kein aktueller, eindeutig zugeordneter Vollausstieg bestätigt.").font(.footnote)
+            }
+            if s.depot?.currentRisk(now)?.liteGap != nil {
+                Text("Futures Lite ist nicht vollständig geprüft. Andere Positionsstopps gelten nicht automatisch für diesen Bot.").font(.caption).foregroundStyle(.orange)
             }
             ForEach(stops) { row in
                 Text(row.symbol + " · " + row.side).bold()
+                LabeledContent("Einstieg",value:StopInput.display(row.entry))
                 LabeledContent(row.profitSide ? "SL auf Gewinnseite vor Kosten" : "Stop-Loss",
-                    value:row.stop.formatted(.number.locale(Locale(identifier:"de_AT")).precision(.fractionLength(0...10))))
+                    value:StopInput.display(row.stop))
                 Text((row.basis == "MARKPRICE" ? "Markpreis" : "Letzter Kurs") + " · " + dateText(Date(timeIntervalSince1970:row.observed/1000))).font(.caption)
             }
             if !stops.isEmpty { Text("Ausführungspreis offen. Abstandswarnungen bleiben aktiv.").font(.caption).foregroundStyle(.secondary) }
@@ -2009,48 +2071,128 @@ private struct LocalRiskEvidence: View {
     }
 }
 
+enum StopPhoto {
+    static func read(_ data: Data) -> String? {
+        guard data.count <= 16_000_000 else { return nil }
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = false
+        request.recognitionLanguages = ["de-DE","en-US"]
+        do { try VNImageRequestHandler(data:data,options:[:]).perform([request]) }
+        catch { return nil }
+        let strings = (request.results ?? []).map { observation -> String in
+            guard let match = observation.topCandidates(1).first, match.confidence >= 0.75 else { return "" }
+            return match.string
+        }
+        return StopInput.suggestion(strings)
+    }
+}
+
 private struct StopMemoPanel: View {
     @EnvironmentObject var s: Session
-    @State private var draft = ""
+    @State private var market = ""
+    @State private var side = ""
+    @State private var price = ""
+    @State private var entry = ""
+    @State private var liquidation = ""
     @State private var bindOrder = false
+    @State private var photo: PhotosPickerItem?
+    @State private var suggestion: String?
+    @State private var scanning = false
+    @State private var feedback = ""
+    @State private var confirm = false
     let now: Date
-    var body: some View {
-        let id = StopMemo.singleID(s.depot?.margin,now:now)
-        let proposal = StopMemo.parse(draft,at:now,order:bindOrder ? id : nil)
+
+    private var fields: some View {
         VStack(alignment:.leading,spacing:10) {
-            Label("Stop-Loss im Gewinn",systemImage:"shield.lefthalf.filled").font(.headline)
+            PhotosPicker(selection:$photo,matching:.images) {
+                Label("SL aus Pionex-Screenshot lesen",systemImage:"text.viewfinder")
+            }.disabled(scanning)
+            Text("Am besten nur die SL-Zeile auswählen. Die Erkennung läuft lokal. Meridian speichert kein Bild.").font(.caption)
+            if scanning { ProgressView("SL wird gesucht …") }
+            if !feedback.isEmpty { Text(feedback).font(.footnote).foregroundStyle(.secondary) }
+            if let suggestion {
+                Button("Vorschlag verwerfen") { photo = nil; self.suggestion = nil; feedback = "" }
+                Button("Vorschlag übernehmen · " + suggestion) {
+                    price = suggestion
+                    self.suggestion = nil
+                    feedback = "Dezimalstelle, Markt und Richtung mit Pionex abgleichen."
+                }.buttonStyle(.bordered)
+            }
+            TextField("Markt, z. B. BTC_USDT",text:$market)
+                .textInputAutocapitalization(.characters).autocorrectionDisabled()
+            Picker("Richtung",selection:$side) {
+                Text("Richtung").tag("")
+                Text("Long").tag("LONG")
+                Text("Short").tag("SHORT")
+            }.pickerStyle(.segmented)
+            TextField("SL-Preis",text:$price).keyboardType(.decimalPad)
+            TextField("Einstieg (optional)",text:$entry).keyboardType(.decimalPad)
+            TextField("Liquidationspreis (optional)",text:$liquidation).keyboardType(.decimalPad)
+            Text("Preise in der Handelswährung, ohne Tausendertrennzeichen.").font(.caption)
+        }.textFieldStyle(.roundedBorder)
+        .onChange(of:photo) { _,_ in
+            suggestion = nil
+            feedback = ""
+        }
+        .task(id:photo) {
+            guard let selected = photo else { return }
+            scanning = true
+            defer { scanning = false }
+            let data = try? await selected.loadTransferable(type:Data.self)
+            guard !Task.isCancelled, s.valid, !s.hidden else { return }
+            let value = await Task.detached(priority:.userInitiated) { data.flatMap(StopPhoto.read) }.value
+            guard !Task.isCancelled, s.valid, !s.hidden else { return }
+            suggestion = value
+            feedback = value == nil ? "Kein eindeutiger SL erkannt. Preis bitte selbst eintragen." : "Vorschlag aus dem Bild · bitte in Pionex prüfen."
+        }
+    }
+
+    var body: some View {
+        let id = s.depotFailed ? nil : StopMemo.singleID(s.depot?.margin,now:now)
+        let proposal = StopMemo.note(market:market,side:side,price:price,entry:entry,
+                                     liquidation:liquidation,at:now,order:bindOrder ? id : nil)
+        VStack(alignment:.leading,spacing:10) {
+            Label("Lokale SL-Notiz",systemImage:"note.text").font(.headline)
             if let m = s.series.stopMemo, m.current(now) {
                 Text(m.market + (m.short ? " · Short" : " · Long")).bold()
-                LabeledContent("Einstieg",value:number(m.entry))
-                LabeledContent("Stop-Loss",value:number(m.stop))
-                LabeledContent("Liquidation geschätzt",value:number(m.liquidation))
-                LabeledContent("Kursvorteil vor Kosten",value:number(m.edge / m.entry * 100,"%"))
-                LabeledContent("Abstand SL bis Liquidation",value:number(m.buffer))
-                Text((m.matches(s.depot?.margin,now:now) ? "Gleiche Futures-Lite-ID" : "Ohne bestätigte Zuordnung") + " · Notiz vom " + dateText(m.at)).font(.caption)
-                Button("Notiz entfernen",role:.destructive) { s.setStopMemo(nil); draft = ""; bindOrder = false }
+                LabeledContent("SL laut Notiz",value:StopInput.display(m.stop))
+                if let open = m.entry, let edge = m.edge {
+                    LabeledContent("Einstieg",value:StopInput.display(open))
+                    LabeledContent("Abstand zum Einstieg vor Kosten",value:number(edge/open*100,"%",signed:true))
+                }
+                if let liq = m.liquidation {
+                    LabeledContent("Liquidation laut Notiz",value:StopInput.display(liq))
+                }
+                Text("Selbst erfasst · " + dateText(m.at) + " · keine Börsenbestätigung").font(.caption)
+                Button("Notiz entfernen",role:.destructive) { s.setStopMemo(nil) }
             }
-            DisclosureGroup("SL manuell vermerken") {
+            DisclosureGroup("Screenshot oder Preis eintragen") {
                 VStack(alignment:.leading,spacing:10) {
-                    Text("Markt, SHORT oder LONG, Einstieg, SL und Liquidationspreis mit Leerzeichen trennen. Keine Tausendertrennzeichen.").font(.footnote)
-                    TextField("Markt Richtung Einstieg SL Liquidation",text:$draft,axis:.vertical)
-                        .autocorrectionDisabled().textInputAutocapitalization(.characters).textFieldStyle(.roundedBorder)
+                    fields
                     if id != nil {
-                        Toggle("Die Notiz gehört zur einzigen erfassten Futures-Lite-ID",isOn:$bindOrder).font(.footnote)
+                        Toggle("Notiz an die einzige Futures-Lite-ID binden",isOn:$bindOrder).font(.footnote)
                     }
                     if let p = proposal {
-                        Text(p.market + (p.short ? " Short" : " Long") + " · SL " + number(p.stop) + " · Puffer " + number(p.buffer)).font(.footnote.bold())
-                        Button("Auf diesem iPhone speichern") {
-                            guard !bindOrder || (id != nil && id == StopMemo.singleID(s.depot?.margin,now:Date())) else { return }
-                            s.setStopMemo(p)
-                            draft = ""
-                            bindOrder = false
-                        }.buttonStyle(.borderedProminent).disabled(bindOrder && id == nil)
-                    } else if !draft.isEmpty {
-                        Text("Prüfe die Richtung und die drei Preise. Der SL muss auf der Gewinnseite liegen.").font(.caption).foregroundStyle(.orange)
+                        Button("Notiz prüfen") { confirm = true }.buttonStyle(.borderedProminent)
+                            .disabled(scanning || suggestion != nil || (bindOrder && id == nil))
+                            .confirmationDialog("SL-Notiz für 24 Stunden speichern?",isPresented:$confirm,titleVisibility:.visible) {
+                                Button("Geprüft und lokal speichern") {
+                                    guard s.valid, !s.hidden, !bindOrder || (!s.depotFailed && id != nil && id == StopMemo.singleID(s.depot?.margin,now:Date())) else { return }
+                                    s.setStopMemo(p)
+                                    market = ""; side = ""; price = ""; entry = ""; liquidation = ""
+                                    photo = nil; bindOrder = false
+                                }
+                                Button("Abbrechen",role:.cancel) {}
+                            } message: {
+                                Text(p.market + (p.short ? " Short" : " Long") + " · SL " + StopInput.display(p.stop) + ". Ersetzt eine vorhandene Notiz. Keine Änderung bei Pionex.")
+                            }
+                    } else if !price.isEmpty {
+                        Text("Markt, Richtung und Preise prüfen.").font(.caption).foregroundStyle(.orange)
                     }
                 }.padding(.top,6)
-            }.onChange(of:id) { _,_ in bindOrder = false }
-            Text("Manuelle Notiz für 24 Stunden. Keine Orderprüfung oder Änderung bei Pionex. Der Ausführungspreis kann abweichen. Warnungen bleiben aktiv.").font(.caption).foregroundStyle(.secondary)
+            }.onChange(of:id) { _,_ in bindOrder = false; confirm = false }
+            Text("24 Stunden auf diesem iPhone. Warnungen bleiben aktiv.").font(.caption).foregroundStyle(.secondary)
             if s.storageIssue { Text("Nur in dieser Sitzung verfügbar.").font(.caption).foregroundStyle(.orange) }
         }.monospacedDigit().panel()
     }
@@ -2079,8 +2221,17 @@ struct RiskBanner: View {
                         } else {
                             Text(status.guidance(s.depot?.currentRisk(now))).font(.footnote).foregroundStyle(.primary)
                         }
+                        let stops = s.depot?.activeStops(now,failed:s.depotFailed) ?? []
+                        if let first = stops.first {
+                            Label(first.symbol + " " + first.side + " · SL " + StopInput.display(first.stop),systemImage:"shield")
+                                .font(.subheadline.bold()).foregroundStyle(mint)
+                            Text("Pionex · " + dateText(Date(timeIntervalSince1970:first.observed/1000)) + (stops.count > 1 ? " · weitere in Details" : "")).font(.caption)
+                            if gap != nil { Text("Zuordnung zu Futures Lite offen").font(.caption).foregroundStyle(.orange) }
+                        } else if gap != nil {
+                            Text("SL nicht bestätigt · Screenshot oder Notiz in Details").font(.caption)
+                        }
                         if let m = s.series.stopMemo, m.current(now) {
-                            Text(m.market + (m.short ? " Short" : " Long") + " · SL " + number(m.stop) + (m.matches(s.depot?.margin,now:now) ? " · manuell" : " · manuelle Notiz"))
+                            Text(m.market + (m.short ? " Short" : " Long") + " · SL " + StopInput.display(m.stop) + " · eigene Notiz")
                                 .font(.caption.bold()).foregroundStyle(.secondary)
                         }
                         if !singleGap, let checked = center.checked {
