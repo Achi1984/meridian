@@ -82,3 +82,24 @@ assert.equal(warning.alerts[0].distance,5)
 assert.equal(warning.liteGap.checked,0)
 console.log('Futures Lite coverage, expiry, privacy and alert checks passed')
 assert.equal(partial(m=>Object.assign(m,{status:'OK',coverageComplete:true,unknownCount:0})).full,false)
+
+function stopView(edit) {
+ const entry={...positions[1],avgPrice:103,stopEvidence:{source:'PIONEX_POSITION_CLOSE_V1',symbol:'BTC_USDT',side:'SHORT',stop:102,basis:'MARKPRICE',observed:now}}
+ const a={source:'PIONEX_READ_API',readOnly:true,positionsObservedAt:now,snapshotAt:now,futuresPositions:[entry],futuresPositionsComplete:true}
+ edit(a,entry)
+ const data={pionexAccountSync:{status:'OK'},pionexAccount:a}
+ const raw=sandbox.depotProjection(JSON.stringify({private:true,data}),'','','','',String(now),'')
+ assert(!raw.includes('hidden-id-'))
+ return JSON.parse(raw)
+}
+const withSL=stopView(()=>{})
+assert.equal(withSL.verifiedStops.length,1)
+assert.equal(withSL.risk.alerts.length,1)
+for(const edit of [
+ a=>a.futuresPositionsComplete=false, (a,e)=>e.stopEvidence.symbol='OTHER',
+ (a,e)=>e.stopEvidence.stop=0,(a,e)=>e.stopEvidence.observed=now+1000,
+ (a,e)=>e.stopEvidence.side='LONG',(a,e)=>e.stopEvidence.basis='UNKNOWN',
+ (a,e)=>e.stopEvidence.observed=now-300000,
+ (a,e)=>a.futuresPositions.push({...e,positionId:'other-id'})
+])assert.equal(stopView(edit).verifiedStops.length,0)
+console.log('Position-bound stop evidence, expiry and alarm independence passed')

@@ -1293,7 +1293,7 @@ struct WealthView: View {
                                     Text("Fehlende Konten zählen nicht als null.").font(.footnote).foregroundStyle(.secondary)
                                 } else if let rate {
                                     Text("Vermögensverlauf").font(.caption.bold()).foregroundStyle(.secondary)
-                                    WealthChart(history:s.series.portfolio(depot.history,now:now), now:now, rate:rate, euro:euro, portfolio:true)
+                                    WealthChart(history:s.series.portfolio(depot.history,now:now), now:now, rate:rate, euro:euro, portfolio:true, archive:depot.history)
                                     if s.storageIssue { Text("Verlauf auf diesem iPhone nicht dauerhaft gespeichert.").font(.caption).foregroundStyle(.orange) }
                                 }
                             }
@@ -1499,13 +1499,40 @@ struct WealthChart: View {
     }
     @State private var details = false
     var portfolio = false
+    var archive: [DailyReturn] = []
+    @State private var from = Date().addingTimeInterval(-6*86400)
+    @State private var through = Date()
+    private var window: DepotWindow { DepotWindow(now:now,hours:hours,from:from,through:through) }
+    private var controls: some View {
+        VStack(spacing:8) {
+            Picker("Verlauf",selection:$hours) {
+                Text("Heute").tag(0)
+                Text("24 h").tag(24)
+                Text("7 T").tag(168)
+                Text("30 T").tag(720)
+                Image(systemName:"calendar").accessibilityLabel("Zeitraum wählen").tag(-1)
+            }.pickerStyle(.segmented).onChange(of:hours) { _,_ in selection = nil }
+            if hours == -1 {
+                let floor = DepotWindow.calendar.startOfDay(for:now.addingTimeInterval(-30*86400))
+                DatePicker("Von",selection:$from,in:floor...now,displayedComponents:.date)
+                    .onChange(of:from) { _,v in selection = nil; if v > through { through = v } }
+                DatePicker("Bis",selection:$through,in:floor...now,displayedComponents:.date)
+                    .onChange(of:through) { _,v in selection = nil; if v < from { from = v } }
+                Text("Wiener Kalendertage · maximal 30 Tage Verlauf").font(.caption2).foregroundStyle(.secondary)
+            }
+        }.environment(\.timeZone,vienna).environment(\.locale,Locale(identifier:"de_AT"))
+    }
     @State private var selection: Date?
     @State private var hours = 24
     var body: some View {
-        let points = history.filter { Gate.depotDate($0.date,now:now) && now.timeIntervalSince($0.date) <= Double(hours*3600) }
+        let points = window.samples(history)
         let segments = HistorySegments(points)
         let selected = VenueSeries.nearest(selection,in:points)
         VStack(alignment:.leading, spacing:8) {
+            controls
+            if portfolio {
+                TransferPanel(archive:archive,window:window,rate:rate,euro:euro,today:hours == 0)
+            }
             if let first = points.first, let last = points.last, points.count > 1 {
                 let delta = last.value-first.value
                 let color = segments.hasBreak ? Color.secondary : delta == 0 ? mint : tone(delta)
@@ -1534,7 +1561,7 @@ struct WealthChart: View {
                 }.font(.caption).monospacedDigit().foregroundStyle(.secondary)
                 plot(segments,first,last,selected,color,floorValue,ceiling)
                 Text(dateText(first.date)+" – "+dateText(last.date)+" Wien"+(euro ? " · heutiger Wechselkurs" : "")).font(.caption).foregroundStyle(.secondary)
-                if last.date.timeIntervalSince(first.date) < Double(hours)*3600*0.98 || now.timeIntervalSince(last.date) > 1800 {
+                if window.partial(first.date,last.date) {
                     Label("Teilzeitraum · nur vorhandene Messwerte",systemImage:"clock").font(.caption).foregroundStyle(.secondary)
                 }
                 DisclosureGroup("Messwerte und Details",isExpanded:$details) {
@@ -1552,8 +1579,7 @@ struct WealthChart: View {
                 }.buttonStyle(.borderless)
                 if segments.hasBreak {
                     Label("Messpause über 30 Min. · Keine Renditeberechnung",systemImage:"clock").font(.caption)
-                } else if portfolio { FlowSummary(points:points,rate:rate,euro:euro) }
-                else { Text("Inklusive möglicher Ein- und Auszahlungen.").font(.caption).foregroundStyle(.secondary) }
+                } else if !portfolio { Text("Inklusive möglicher Ein- und Auszahlungen.").font(.caption).foregroundStyle(.secondary) }
                 }.font(.footnote)
             } else {
                 if let point = points.first {
@@ -1568,11 +1594,7 @@ struct WealthChart: View {
                     Text("Noch keine Messwerte in diesem Zeitraum. Zum Aktualisieren nach unten ziehen.").font(.footnote).foregroundStyle(.secondary)
                 }
             }
-            Picker("Verlauf",selection:$hours) {
-                Text("24 Std.").tag(24)
-                Text("7 Tage").tag(168)
-                Text("30 Tage").tag(720)
-            }.pickerStyle(.segmented).onChange(of:hours) { _,_ in selection = nil }
+
         }
     }
 }
@@ -1854,25 +1876,52 @@ private struct RiskPrices: View {
 }
 
 
-private struct FlowSummary: View {
-    let points:[DailyReturn]
-    let rate:Double
-    let euro:Bool
+private struct ExchangeStopPanel: View {
+    @EnvironmentObject var s: Session
+    let now: Date
     var body: some View {
-        VStack(alignment:.leading,spacing:6) {
-            if let result = FlowResult(points) {
-                LabeledContent("Nettoeinzahlungen",value:number(result.net*rate,euro ? "€":"$",signed:true))
-                LabeledContent("Ergebnis ohne Transfers",value:number(result.change*rate,euro ? "€":"$",signed:true)).bold()
-                if let percent = result.percent {
-                    LabeledContent("Rendite (geschätzt)",value:number(percent,"%",signed:true))
+        let stops = (s.depot?.verifiedStops ?? []).filter { $0.current(now) }
+        VStack(alignment:.leading,spacing:8) {
+            Label("Stop-Loss bei Pionex",systemImage:"shield").font(.headline)
+            if stops.isEmpty {
+                Text("Kein aktiver Vollausstieg über die API bestätigt. Prüfe den SL in Pionex.").font(.footnote)
+            }
+            ForEach(stops) { row in
+                Text(row.symbol + " · " + row.side).bold()
+                LabeledContent(row.profitSide ? "SL auf Gewinnseite vor Kosten" : "Stop-Loss",
+                    value:row.stop.formatted(.number.locale(Locale(identifier:"de_AT")).precision(.fractionLength(0...10))))
+                Text((row.basis == "MARKPRICE" ? "Markpreis" : "Letzter Kurs") + " · " + dateText(Date(timeIntervalSince1970:row.observed/1000))).font(.caption)
+            }
+            if !stops.isEmpty { Text("Ausführungspreis offen. Abstandswarnungen bleiben aktiv.").font(.caption).foregroundStyle(.secondary) }
+        }.panel()
+    }
+}
+
+private struct TransferPanel: View {
+    let archive: [DailyReturn]
+    let window: DepotWindow
+    let rate: Double
+    let euro, today: Bool
+    var body: some View {
+        VStack(alignment:.leading,spacing:4) {
+            if let p = DepotPerformance(archive,window:window) {
+                let unit = euro ? "€" : "$"
+                let partial = window.partial(p.first,p.last)
+                LabeledContent(today && !partial && p.first == window.lower ? "Heute ohne Transfers" : "Ohne Transfers · Messzeitraum",
+                               value:number(p.flow.change*rate,unit,signed:true))
+                    .font(.subheadline.bold()).foregroundStyle(tone(p.flow.change))
+                LabeledContent("Einzahlungen minus Auszahlungen",value:number(p.flow.net*rate,unit,signed:true))
+                Text(dateText(p.first) + " – " + dateText(p.last) + " Wien" + (euro ? " · aktueller Kurs" : "")).foregroundStyle(.secondary)
+                if let pct = p.flow.percent {
+                    Text("Rendite geschätzt · " + number(pct,"%",signed:true) + " · Modified Dietz").foregroundStyle(.secondary)
                 }
-                Text("Modified Dietz · Geldflüsse zum ersten erfassten Zeitpunkt.").foregroundStyle(.secondary)
             } else {
-                Text("Geldflüsse unvollständig · Wertänderung inklusive Transfers.").foregroundStyle(.secondary)
+                Label("Ergebnis ohne Transfers offen · durchgängige Werte mit Geldflüssen fehlen",systemImage:"info.circle").foregroundStyle(.secondary)
             }
         }.monospacedDigit().font(.caption)
     }
 }
+
 
 
 private struct RankBar: View {
@@ -2102,6 +2151,7 @@ private struct RiskOverview: View {
                 }
             }.frame(maxWidth:.infinity,alignment:.leading).panel()
             if !s.hidden {
+                ExchangeStopPanel(now:now)
                 StopMemoPanel(now:now)
                 Toggle("Nur ungelesene Warnungen",isOn:$unreadOnly)
                 if !active.isEmpty && visible.isEmpty {

@@ -470,6 +470,7 @@ struct WatchNotice {
 }
 
 struct Depot: Decodable {
+    var verifiedStops: [ConfirmedStop]? = nil
     struct Venue: Decodable, Identifiable {
         let name: String
         let at, until, usd: Double?
@@ -721,6 +722,64 @@ enum RiskLight: String, Codable {
         case .green: return "Kein Alarm gemeldet"
         }
     }
+}
+
+/// Calendar windows are operational depot views, independent of research cutoffs.
+struct DepotWindow {
+    static var calendar: Calendar {
+        var c = Calendar(identifier:.gregorian)
+        c.timeZone = TimeZone(identifier:"Europe/Vienna")!
+        return c
+    }
+    let lower, upper: Date
+    let now: Date
+    init(now: Date, hours: Int, from: Date, through: Date) {
+        self.now = now
+        let cal = Self.calendar
+        let floor = now.addingTimeInterval(-30 * 86400)
+        if hours == -1 {
+            let start = min(from,through), end = max(from,through)
+            lower = max(floor,cal.startOfDay(for:start))
+            upper = min(now,cal.date(byAdding:.day,value:1,to:cal.startOfDay(for:end))!.addingTimeInterval(-0.001))
+        } else {
+            lower = hours == 0 ? cal.startOfDay(for:now) : now.addingTimeInterval(-Double(min(720,max(1,hours)))*3600)
+            upper = now
+        }
+    }
+    func samples(_ history:[DailyReturn]) -> [DailyReturn] {
+        history.filter { $0.date >= lower && $0.date <= upper && Gate.depotDate($0.date,now:now) && $0.value.isFinite && $0.value >= 0 }
+    }
+    func partial(_ first:Date,_ last:Date) -> Bool {
+        first.timeIntervalSince(lower) > 1800 || upper.timeIntervalSince(last) > 1800
+    }
+}
+
+/// Use only the server's own verified observations for flow adjustment.
+/// Never treat local iPhone samples as deposits or as proof of zero transfers.
+struct DepotPerformance {
+    let first, last: Date
+    let flow: FlowResult
+    init?(_ archive:[DailyReturn], window:DepotWindow) {
+        let points = window.samples(archive)
+        guard let start = points.first, let end = points.last,
+              !HistorySegments(points).hasBreak, let result = FlowResult(points) else { return nil }
+        first = start.date
+        last = end.date
+        flow = result
+    }
+}
+
+struct ConfirmedStop: Decodable, Identifiable {
+    let symbol, side, basis: String
+    let stop, entry, observed: Double
+    var id: String { symbol + "|" + side }
+    func current(_ now:Date) -> Bool {
+        let elapsed = now.timeIntervalSince1970*1000 - observed
+        return elapsed >= 0 && elapsed < 300000 && stop.isFinite && entry.isFinite &&
+               stop > 0 && entry > 0 && ["LONG","SHORT"].contains(side) &&
+               ["MARKPRICE","LASTPRICE"].contains(basis)
+    }
+    var profitSide: Bool { side == "SHORT" ? stop < entry : stop > entry }
 }
 
 struct FlowResult {
