@@ -1,0 +1,91 @@
+name: V12 LTC 240m Reversal Forward
+on:
+  pull_request:
+    paths: ['scripts/alt240/**', '.github/workflows/ltc-240.yml']
+  push:
+    branches: [main]
+    paths: ['scripts/alt240/**', '.github/workflows/ltc-240.yml']
+  schedule:
+    - cron: '9,24,39,54 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ltc-240-${{ github.ref }}
+  cancel-in-progress: false
+env:
+  PYTHONPATH: scripts/alt240:scripts/reversal240:scripts:scripts/v12
+jobs:
+  simulate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts/alt240
+            scripts/reversal240
+            scripts/v12
+          persist-credentials: false
+      - run: python3 -m unittest discover -s scripts/alt240
+      - uses: actions/checkout@v4
+        with:
+          ref: v12-data
+          path: control
+          sparse-checkout: /output/STOP
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: v12-ltc-240
+          path: ledger
+          persist-credentials: false
+      - name: Simulate confirmed LTC 240m candles
+        run: |
+          set -eu
+          test ! -f scripts/v12/STOP
+          test ! -f scripts/reversal240/STOP
+          test ! -f scripts/alt240/STOP
+          test ! -f control/output/STOP
+          test ! -f ledger/STOP
+          python3 scripts/alt240/runner.py LTC
+          git -C ledger rev-parse HEAD > result/previous
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ltc-240-snapshot
+          path: result
+          retention-days: 7
+  publish:
+    needs: simulate
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v12-ltc-240
+          path: ledger
+      - uses: actions/download-artifact@v4
+        with:
+          name: ltc-240-snapshot
+          path: result
+      - name: Persist only the isolated paper state, never force
+        run: |
+          set -eu
+          cd ledger
+          test "$(git rev-parse HEAD)" = "$(cat ../result/previous)"
+          test ! -f STOP
+          cp ../result/state.json state.json
+          if ! grep -Fxq '[]' ../result/events.json; then
+            mkdir -p events
+            cp ../result/events.json "events/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.json"
+            git add events
+          fi
+          git add state.json
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "Meridian LTC 240m Forward"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git commit -m "LTC 240m forward checkpoint $GITHUB_RUN_ID"
+          git push origin HEAD:refs/heads/v12-ltc-240
