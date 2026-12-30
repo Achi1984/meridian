@@ -2445,3 +2445,73 @@ final class PairedStressTests: XCTestCase {
         XCTAssertNil(study([pair(100,5,5)]).stress(weeks:false,five:false,byCandidate:false,doubled:false))
     }
 }
+
+extension StrategyResilienceTests {
+    func testRankingLayersAndTradeoffs() {
+        func p(_ id: String, _ net: Double, _ dd: Double, _ fee: Double, _ trimmed: Double) -> StrategyRanking.Profile {
+            .init(id:id,name:id,detail:"Paper",count:5,net:net,drawdown:dd,fees:fee,stress:net-fee,trimmed:trimmed)
+        }
+        let rows = [p("A",5,2,1,3),p("B",5,2,1,3),p("C",4,1,1,3),
+                    p("D",4,2,1,3),p("E",4,2,2,3),p("F",4,2,2,2)]
+        let result = StrategyRanking(rows.reversed())
+        XCTAssertEqual(result.rows.map(\.id),["A","B","C","D","E","F"])
+        XCTAssertEqual(result.rows.map(\.tier),[1,1,1,2,3,4])
+        XCTAssertEqual(result.rows.last?.superior,"E")
+        XCTAssertEqual(StrategyRanking(rows).rows.map(\.tier),result.rows.map(\.tier))
+        XCTAssertEqual(StrategyRanking([rows[0],rows[0],p("bad",.infinity,1,1,1)]).pending.count,3)
+    }
+
+    func testOverallRankingRequiresVerifiedAccounts() throws {
+        let ok = try snapshot("OK",[trade(0,20,2),trade(7,-3,1)])
+        let one = try snapshot("single",[trade(0,50,1)])
+        let missing = try snapshot("fee",[trade(0,100,nil),trade(7,50,1)])
+        let early = try snapshot("prior",[trade(-1,5,nil),trade(0,20),trade(7,30)])
+        let lag = try snapshot("late",[trade(0,10),trade(1,20)],lag:1)
+        let board = StrategyBoard(rows:[missing,lag,early,ok,one],missing:[],now:boardNow,days:84,metric:.net)
+        let result = StrategyRanking(board:board)
+        XCTAssertEqual(result.rows.map(\.id),[ok.id])
+        XCTAssertEqual(result.pending.count,4)
+        let p = try XCTUnwrap(result.rows.first?.profile)
+        XCTAssertEqual(p.stress,1.4,accuracy:1e-10)
+        XCTAssertEqual(p.trimmed,-0.3,accuracy:1e-10)
+    }
+
+    func testOverallBTCWindowAndCoverage() throws {
+        let start = Date(timeIntervalSince1970:10), end = Date(timeIntervalSince1970:20)
+        func pair(_ stamp: Double, _ a: Double, _ b: Double) -> ShortExitStudy.Pair {
+            .init(id:stamp-1,control:a,trial:b,controlFee:1,trialFee:1,partial:true,riskUSDT:5,notional:100,closedAt:stamp)
+        }
+        let pairs = [pair(20000,100,0),pair(10000,-10,-2),pair(15000,-3,-3)]
+        let study = ShortExitStudy(start:0,through:21000,total:3,pairs:pairs)
+        let result = StrategyRanking.exits(study,start:start,end:end)
+        XCTAssertEqual(result.rows.map(\.tier),[1,2])
+        XCTAssertEqual(result.differentPairs,1)
+        let p = try XCTUnwrap(result.rows.first?.profile)
+        XCTAssertEqual(p.name,"Teilausstieg")
+        XCTAssertEqual(p.count,2)
+        XCTAssertEqual(p.net,-0.5,accuracy:1e-10)
+        XCTAssertEqual(p.stress,-0.7,accuracy:1e-10)
+        XCTAssertEqual(p.fees,0.2,accuracy:1e-10)
+        XCTAssertEqual(p.trimmed,p.net)
+        XCTAssertTrue(StrategyRanking.exits(study,start:start,end:end.addingTimeInterval(2)).rows.isEmpty)
+        let gap = ShortExitStudy(start:0,through:21000,total:4,pairs:pairs)
+        XCTAssertTrue(StrategyRanking.exits(gap,start:start,end:end).rows.isEmpty)
+    }
+}
+
+#if canImport(SwiftUI) && canImport(UIKit)
+extension StrategyResilienceTests {
+    @MainActor func testOverallRendering() throws {
+        let a = try snapshot("Basis",[trade(0,10,1),trade(1,-2,1)])
+        let b = try snapshot("Kandidat",[trade(0,6,1),trade(1,-3,1)])
+        let board = StrategyBoard(rows:[a,b],missing:[],now:boardNow,days:84,metric:.net)
+        for size in [DynamicTypeSize.large,.accessibility2] {
+            let view = VStack { OverallRanks(board:board,exits:nil) }
+                .environment(\.dynamicTypeSize,size).frame(width:288)
+            let image = try XCTUnwrap(ImageRenderer(content:view).uiImage)
+            XCTAssertGreaterThan(image.size.height,200)
+            XCTAssertLessThanOrEqual(image.size.width,288)
+        }
+    }
+}
+#endif

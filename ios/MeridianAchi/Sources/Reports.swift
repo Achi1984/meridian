@@ -2060,3 +2060,113 @@ struct StrategyBoard {
         }
     }
 }
+
+// Compare only like populations. The layer is the longest chain of strictly
+// dominating profiles, never an investment grade or a strategy promotion.
+struct StrategyRanking {
+    struct Profile: Identifiable {
+        let id, name, detail: String
+        let count: Int
+        let net, drawdown, fees, stress, trimmed: Double
+        var valid: Bool {
+            count >= 2 && fees >= 0 && drawdown >= 0 &&
+            [net,drawdown,fees,stress,trimmed].allSatisfy { $0.isFinite && ($0*1e8).isFinite }
+        }
+        // Quantization avoids non-transitive pairwise epsilon comparisons.
+        var criteria: [Double] {
+            [net,-drawdown,-fees,stress,trimmed].map { ($0*1e8).rounded() }
+        }
+        func dominates(_ other: Self) -> Bool {
+            let lhs = criteria, rhs = other.criteria
+            return lhs != rhs && zip(lhs,rhs).allSatisfy { $0.0 >= $0.1 }
+        }
+    }
+    struct Row: Identifiable {
+        let profile: Profile
+        let tier: Int
+        let superior: String?
+        var id: String { profile.id }
+    }
+    let rows: [Row]
+    let pending: [String]
+
+    let differentPairs: Int?
+
+    init(_ profiles: [Profile], pending: [String] = [], differentPairs: Int? = nil) {
+        self.differentPairs = differentPairs
+        let unique = Dictionary(grouping:profiles,by:\.id)
+        var gaps = pending
+        let valid = profiles.filter {
+            guard $0.valid, unique[$0.id]?.count == 1 else {
+                gaps.append($0.name + " · Kennung oder Kennzahlen nicht eindeutig prüfbar")
+                return false
+            }
+            return true
+        }.sorted {
+            let a = $0.criteria, b = $1.criteria
+            return a == b ? $0.id < $1.id : b.lexicographicallyPrecedes(a)
+        }
+        var ranked = [Row]()
+        for item in valid {
+            let best = ranked.filter { $0.profile.dominates(item) }.max { $0.tier < $1.tier }
+            ranked.append(Row(profile:item,tier:(best?.tier ?? 0)+1,superior:best?.profile.name))
+        }
+        rows = ranked.sorted {
+            if $0.tier != $1.tier { return $0.tier < $1.tier }
+            if $0.profile.name != $1.profile.name { return $0.profile.name < $1.profile.name }
+            return $0.id < $1.id
+        }
+        self.pending = gaps.sorted()
+    }
+
+    init(board: StrategyBoard) {
+        var gaps = board.excluded
+        var values = [Profile]()
+        for item in board.entries {
+            let label = item.name + " · " + item.source
+            guard item.completeCosts, let fees = item.fees, let stress = item.stress else {
+                gaps.append(label + " · " + item.diagnosisReason)
+                continue
+            }
+            guard item.count >= 2 else {
+                gaps.append(label + " · nur ein Abschluss")
+                continue
+            }
+            values.append(Profile(id:item.id,name:item.name,detail:item.source,count:item.count,
+                net:item.net,drawdown:item.drawdown,fees:fees,stress:stress,trimmed:item.trimmed))
+        }
+        self.init(values,pending:gaps)
+    }
+
+    static func exits(_ study: ShortExitStudy, start: Date, end: Date) -> Self {
+        let lower = start.timeIntervalSince1970*1000, upper = end.timeIntervalSince1970*1000
+        guard study.start <= lower, lower < upper, study.through >= upper else {
+            return Self([],pending:["BTC · Zeitraum nicht vollständig abgedeckt"])
+        }
+        guard study.total == study.pairs.count, study.equalRisk(doubled:false) != nil,
+              study.pairs.allSatisfy({ ($0.closedAt ?? .infinity) < study.through }) else {
+            return Self([],pending:["BTC · Paarabgleich, Risiko oder Kosten unvollständig"])
+        }
+        let pairs = study.pairs.filter { pair in
+            guard let end = pair.closedAt else { return false }
+            return lower <= end && end < upper
+        }
+        guard pairs.count >= 2 else {
+            return Self([],pending:["BTC · weniger als zwei vollständige Paare"])
+        }
+        let slice = ShortExitStudy(start:study.start,through:upper,total:pairs.count,pairs:pairs)
+        guard let normal = slice.equalRisk(doubled:false), let doubled = slice.equalRisk(doubled:true) else {
+            return Self([],pending:["BTC · Mengen im Vergleichsfenster nicht finanzierbar"])
+        }
+        func profile(_ name: String, _ path: ShortExitStudy.Path, _ stress: ShortExitStudy.Path) -> Profile {
+            let best = max(0,path.settlements.map(\.net).max() ?? 0)
+            return Profile(id:name,name:name,detail:"BTC Short",count:pairs.count,
+                net:path.netPercent,drawdown:path.drawdown,fees:max(0,path.netPercent-stress.netPercent),
+                stress:stress.netPercent,trimmed:path.netPercent-best/10)
+        }
+        let changed = zip(normal.baseline.settlements,normal.candidate.settlements)
+            .filter { abs($0.0.net - $0.1.net) > 1e-8 }.count
+        return Self([profile("Bisher",normal.baseline,doubled.baseline),
+                     profile("Teilausstieg",normal.candidate,doubled.candidate)],differentPairs:changed)
+    }
+}
