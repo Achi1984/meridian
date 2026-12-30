@@ -43,6 +43,7 @@ cubrik-Agents, geplante Aufgaben, Northflank. Neueste zuerst, höchstens zehn Ei
 
 | Datum | Wer | Was |
 |---|---|---|
+| 30.12.2026 | Codex | #3226 · Ein interner Dashboard-Build freigegeben. Push-Berechtigung vor Gruppenzuweisung bei Apple prüfen. Build 27 intern verteilt. |
 | 30.12.2026 | Codex | #3226 · Push-Korrektur für das bestehende Gateway freigegeben. Empfang pro Gerät bestätigen, Web-Push bleibt aktiv. |
 | 30.12.2026 | Codex | #3220 · Freigabe zur internen Verteilung M4.28–33. Build 26 bereits intern verteilt. |
 | 30.12.2026 | Codex | #3214 · Freigabe zur internen Verteilung der Heatmaps und Simulation. Build 25 bereits intern verteilt. |
