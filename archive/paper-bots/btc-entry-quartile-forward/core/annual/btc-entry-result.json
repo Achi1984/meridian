@@ -1,0 +1,4086 @@
+{
+  "inputSHA256": "85295953cbec960298b161ce6428627544effc701480cfaea9a139d5014cc691",
+  "candles": 16776,
+  "fundingReceipts": 2007,
+  "instrument": "BTC-USDT-SWAP",
+  "feePerSide": 0.0005,
+  "slipPerSide": 0.0003,
+  "periods": {
+    "2025": {
+      "normal": {
+        "groups": {
+          "original": {
+            "count": 110,
+            "closed": 110,
+            "open": 0,
+            "realized": -81.64809505823318,
+            "openNet": 0.0,
+            "totalNet": -81.64809505823268,
+            "maxDrawdown": 0.08385463372316215,
+            "excludingTwoBestClosedNet": -138.1816612613219,
+            "winningClosed": 23
+          },
+          "passed": {
+            "count": 72,
+            "closed": 72,
+            "open": 0,
+            "realized": -18.42305239949559,
+            "openNet": 0.0,
+            "totalNet": -18.423052399495077,
+            "maxDrawdown": 0.05046265174514242,
+            "excludingTwoBestClosedNet": -74.95661860258429,
+            "winningClosed": 17
+          },
+          "rejected": {
+            "count": 38,
+            "closed": 38,
+            "open": 0,
+            "realized": -63.22504265873759,
+            "openNet": 0.0,
+            "totalNet": -63.22504265873761,
+            "maxDrawdown": 0.08031982179746211,
+            "excludingTwoBestClosedNet": -89.11340090705812,
+            "winningClosed": 6
+          },
+          "standalone": {
+            "count": 75,
+            "closed": 75,
+            "open": 0,
+            "realized": -26.934801190574884,
+            "openNet": 0.0,
+            "totalNet": -26.934801190574376,
+            "maxDrawdown": 0.056687568886852,
+            "excludingTwoBestClosedNet": -83.46836739366358,
+            "winningClosed": 17
+          },
+          "additional": {
+            "count": 3,
+            "closed": 3,
+            "open": 0,
+            "realized": -8.511748791079292,
+            "openNet": 0.0,
+            "totalNet": -8.511748791079299,
+            "maxDrawdown": 0.011782931504777827,
+            "excludingTwoBestClosedNet": -8.511748791079292,
+            "winningClosed": 0
+          },
+          "displaced": {
+            "count": 0,
+            "closed": 0,
+            "open": 0,
+            "realized": 0.0,
+            "openNet": 0.0,
+            "totalNet": 0.0,
+            "maxDrawdown": 0.0,
+            "excludingTwoBestClosedNet": 0.0,
+            "winningClosed": 0
+          }
+        },
+        "netDelta": 54.71329386765831,
+        "drawdownDifference": -0.02716706483631015,
+        "identicalEntryPaths": false,
+        "rows": {
+          "passed": [
+            {
+              "entryAt": 1736100000000,
+              "side": -1,
+              "exitAt": 1736107200000,
+              "reason": "stop",
+              "starterNotional": 500.00000000000006,
+              "net": -3.418646640605303
+            },
+            {
+              "entryAt": 1736787600000,
+              "side": -1,
+              "exitAt": 1736791200000,
+              "reason": "stop",
+              "starterNotional": 241.95486696053848,
+              "net": -2.095091356157408
+            },
+            {
+              "entryAt": 1737280800000,
+              "side": 1,
+              "exitAt": 1737320400000,
+              "reason": "stop",
+              "starterNotional": 251.96471701021716,
+              "net": -3.4514979547106304
+            },
+            {
+              "entryAt": 1737777600000,
+              "side": 1,
+              "exitAt": 1737781200000,
+              "reason": "gapStop",
+              "starterNotional": 500.0,
+              "net": -3.4085617517408284
+            },
+            {
+              "entryAt": 1738249200000,
+              "side": 1,
+              "exitAt": 1738281600000,
+              "reason": "stop",
+              "starterNotional": 368.0020610149066,
+              "net": -5.0377409307624115
+            },
+            {
+              "entryAt": 1739152800000,
+              "side": -1,
+              "exitAt": 1739156400000,
+              "reason": "stop",
+              "starterNotional": 280.88189697194434,
+              "net": -3.3964977365517983
+            },
+            {
+              "entryAt": 1739710800000,
+              "side": -1,
+              "exitAt": 1739739600000,
+              "reason": "stop",
+              "starterNotional": 500.00000000000006,
+              "net": -1.641327200287877
+            },
+            {
+              "entryAt": 1739808000000,
+              "side": -1,
+              "exitAt": 1739887200000,
+              "reason": "stop",
+              "starterNotional": 310.53663292959624,
+              "net": -3.1218239712308993
+            },
+            {
+              "entryAt": 1739890800000,
+              "side": -1,
+              "exitAt": 1739912400000,
+              "reason": "stop",
+              "starterNotional": 345.5405075737259,
+              "net": 1.0273707301323298
+            },
+            {
+              "entryAt": 1740322800000,
+              "side": -1,
+              "exitAt": 1740351600000,
+              "reason": "stop",
+              "starterNotional": 499.99999999999994,
+              "net": -2.9262924050655994
+            },
+            {
+              "entryAt": 1740423600000,
+              "side": -1,
+              "exitAt": 1740560400000,
+              "reason": "stop",
+              "starterNotional": 397.45501206455606,
+              "net": 21.131823892604963
+            },
+            {
+              "entryAt": 1740625200000,
+              "side": -1,
+              "exitAt": 1740632400000,
+              "reason": "stop",
+              "starterNotional": 322.3250610998761,
+              "net": -5.0
+            },
+            {
+              "entryAt": 1741064400000,
+              "side": -1,
+              "exitAt": 1741064400000,
+              "reason": "stop",
+              "starterNotional": 357.4178982504942,
+              "net": -5.0
+            },
+            {
+              "entryAt": 1741420800000,
+              "side": -1,
+              "exitAt": 1741572000000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": 21.79595775154701
+            },
+            {
+              "entryAt": 1741881600000,
+              "side": -1,
+              "exitAt": 1741917600000,
+              "reason": "stop",
+              "starterNotional": 254.16835133064805,
+              "net": -3.8262599538522473
+            },
+            {
+              "entryAt": 1742209200000,
+              "side": -1,
+              "exitAt": 1742212800000,
+              "reason": "stop",
+              "starterNotional": 500.00000000000006,
+              "net": -3.491186322485275
+            },
+            {
+              "entryAt": 1742292000000,
+              "side": -1,
+              "exitAt": 1742338800000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -0.560156483652045
+            },
+            {
+              "entryAt": 1745049600000,
+              "side": 1,
+              "exitAt": 1745078400000,
+              "reason": "stop",
+              "starterNotional": 499.99999999999994,
+              "net": -2.257631816122668
+            },
+            {
+              "entryAt": 1745247600000,
+              "side": 1,
+              "exitAt": 1745254800000,
+              "reason": "stop",
+              "starterNotional": 285.3816734367123,
+              "net": -5.005509758243517
+            },
+            {
+              "entryAt": 1745265600000,
+              "side": 1,
+              "exitAt": 1745420400000,
+              "reason": "stop",
+              "starterNotional": 491.9656860020045,
+              "net": 26.788603011408163
+            },
+            {
+              "entryAt": 1745582400000,
+              "side": 1,
+              "exitAt": 1745665200000,
+              "reason": "stop",
+              "starterNotional": 383.4231296628648,
+              "net": -2.529597574677448
+            },
+            {
+              "entryAt": 1745863200000,
+              "side": 1,
+              "exitAt": 1745964000000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -0.655963554714987
+            },
+            {
+              "entryAt": 1746738000000,
+              "side": 1,
+              "exitAt": 1746900000000,
+              "reason": "stop",
+              "starterNotional": 281.88534405781024,
+              "net": 0.5133291933462419
+            },
+            {
+              "entryAt": 1746921600000,
+              "side": 1,
+              "exitAt": 1746928800000,
+              "reason": "stop",
+              "starterNotional": 364.22153896097876,
+              "net": -4.867606485771063
+            },
+            {
+              "entryAt": 1747033200000,
+              "side": 1,
+              "exitAt": 1747047600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -2.4735852682832817
+            },
+            {
+              "entryAt": 1747389600000,
+              "side": 1,
+              "exitAt": 1747440000000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -3.59864967354266
+            },
+            {
+              "entryAt": 1747555200000,
+              "side": 1,
+              "exitAt": 1747587600000,
+              "reason": "stop",
+              "starterNotional": 500.00000000000006,
+              "net": 3.5496768824809752
+            },
+            {
+              "entryAt": 1747717200000,
+              "side": 1,
+              "exitAt": 1747720800000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -4.1763939608723915
+            },
+            {
+              "entryAt": 1748394000000,
+              "side": 1,
+              "exitAt": 1748394000000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -3.1111231448364975
+            },
+            {
+              "entryAt": 1750586400000,
+              "side": -1,
+              "exitAt": 1750593600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -3.8132890934831387
+            },
+            {
+              "entryAt": 1751551200000,
+              "side": 1,
+              "exitAt": 1751601600000,
+              "reason": "stop",
+              "starterNotional": 325.74212943527175,
+              "net": -4.209601396930663
+            },
+            {
+              "entryAt": 1752087600000,
+              "side": 1,
+              "exitAt": 1752091200000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": 4.524943675859559
+            },
+            {
+              "entryAt": 1752451200000,
+              "side": 1,
+              "exitAt": 1752501600000,
+              "reason": "stop",
+              "starterNotional": 499.99999999999994,
+              "net": 7.4658118394738615
+            },
+            {
+              "entryAt": 1752699600000,
+              "side": 1,
+              "exitAt": 1752703200000,
+              "reason": "stop",
+              "starterNotional": 473.27921244449703,
+              "net": -5.000000000000001
+            },
+            {
+              "entryAt": 1752728400000,
+              "side": 1,
+              "exitAt": 1752735600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -3.5193633370992354
+            },
+            {
+              "entryAt": 1753520400000,
+              "side": 1,
+              "exitAt": 1753646400000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": 4.104114611770218
+            },
+            {
+              "entryAt": 1753653600000,
+              "side": 1,
+              "exitAt": 1753686000000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -3.0995552795093553
+            },
+            {
+              "entryAt": 1753966800000,
+              "side": 1,
+              "exitAt": 1753966800000,
+              "reason": "stop",
+              "starterNotional": 500.00000000000006,
+              "net": -2.2728932277073484
+            },
+            {
+              "entryAt": 1755986400000,
+              "side": -1,
+              "exitAt": 1755990000000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -2.2645793066559397
+            },
+            {
+              "entryAt": 1756004400000,
+              "side": -1,
+              "exitAt": 1756065600000,
+              "reason": "gapStop",
+              "starterNotional": 500.0,
+              "net": 9.863140492969759
+            },
+            {
+              "entryAt": 1756094400000,
+              "side": -1,
+              "exitAt": 1756098000000,
+              "reason": "gapStop",
+              "starterNotional": 500.00000000000006,
+              "net": -0.24186546209913484
+            },
+            {
+              "entryAt": 1756191600000,
+              "side": -1,
+              "exitAt": 1756191600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -2.547613998641972
+            },
+            {
+              "entryAt": 1756476000000,
+              "side": -1,
+              "exitAt": 1756566000000,
+              "reason": "stop",
+              "starterNotional": 210.97888117534498,
+              "net": 0.46246084539204346
+            },
+            {
+              "entryAt": 1756983600000,
+              "side": -1,
+              "exitAt": 1756987200000,
+              "reason": "stop",
+              "starterNotional": 500.00000000000006,
+              "net": -3.16270759763096
+            },
+            {
+              "entryAt": 1757188800000,
+              "side": -1,
+              "exitAt": 1757199600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -1.8203968255090712
+            },
+            {
+              "entryAt": 1758088800000,
+              "side": 1,
+              "exitAt": 1758110400000,
+              "reason": "stop",
+              "starterNotional": 500.00000000000006,
+              "net": -4.85133764493583
+            },
+            {
+              "entryAt": 1758243600000,
+              "side": 1,
+              "exitAt": 1758254400000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -3.429663272625004
+            },
+            {
+              "entryAt": 1758423600000,
+              "side": 1,
+              "exitAt": 1758427200000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -1.102989630312091
+            },
+            {
+              "entryAt": 1759665600000,
+              "side": 1,
+              "exitAt": 1759669200000,
+              "reason": "gapStop",
+              "starterNotional": 500.0,
+              "net": -2.2786173163450663
+            },
+            {
+              "entryAt": 1759683600000,
+              "side": 1,
+              "exitAt": 1759687200000,
+              "reason": "gapStop",
+              "starterNotional": 500.0,
+              "net": -1.6111230395415732
+            },
+            {
+              "entryAt": 1759942800000,
+              "side": 1,
+              "exitAt": 1759975200000,
+              "reason": "stop",
+              "starterNotional": 476.1276151960827,
+              "net": -4.70337249965089
+            },
+            {
+              "entryAt": 1760623200000,
+              "side": -1,
+              "exitAt": 1760713200000,
+              "reason": "stop",
+              "starterNotional": 418.47801101643364,
+              "net": 15.409876565709654
+            },
+            {
+              "entryAt": 1761652800000,
+              "side": -1,
+              "exitAt": 1761656400000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -2.306926805044688
+            },
+            {
+              "entryAt": 1761728400000,
+              "side": -1,
+              "exitAt": 1761742800000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -3.273753405693037
+            },
+            {
+              "entryAt": 1761746400000,
+              "side": -1,
+              "exitAt": 1761764400000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": 6.3938925170370355
+            },
+            {
+              "entryAt": 1761778800000,
+              "side": -1,
+              "exitAt": 1761804000000,
+              "reason": "stop",
+              "starterNotional": 499.99999999999994,
+              "net": 0.8943343785270812
+            },
+            {
+              "entryAt": 1762131600000,
+              "side": -1,
+              "exitAt": 1762344000000,
+              "reason": "stop",
+              "starterNotional": 453.7709933100025,
+              "net": 29.744963191680533
+            },
+            {
+              "entryAt": 1762498800000,
+              "side": -1,
+              "exitAt": 1762534800000,
+              "reason": "stop",
+              "starterNotional": 500.00000000000006,
+              "net": 0.0887840717502579
+            },
+            {
+              "entryAt": 1762657200000,
+              "side": -1,
+              "exitAt": 1762660800000,
+              "reason": "stop",
+              "starterNotional": 500.00000000000006,
+              "net": -3.19385466624333
+            },
+            {
+              "entryAt": 1762682400000,
+              "side": -1,
+              "exitAt": 1762686000000,
+              "reason": "stop",
+              "starterNotional": 500.00000000000006,
+              "net": -3.179329373417665
+            },
+            {
+              "entryAt": 1762876800000,
+              "side": -1,
+              "exitAt": 1762934400000,
+              "reason": "stop",
+              "starterNotional": 370.5251174999028,
+              "net": -3.313661561915289
+            },
+            {
+              "entryAt": 1763067600000,
+              "side": -1,
+              "exitAt": 1763071200000,
+              "reason": "stop",
+              "starterNotional": 384.8540592540002,
+              "net": -5.0
+            },
+            {
+              "entryAt": 1763276400000,
+              "side": -1,
+              "exitAt": 1763280000000,
+              "reason": "stop",
+              "starterNotional": 500.00000000000006,
+              "net": -2.873911675065458
+            },
+            {
+              "entryAt": 1763568000000,
+              "side": -1,
+              "exitAt": 1763593200000,
+              "reason": "stop",
+              "starterNotional": 173.23776606887006,
+              "net": -2.7797894965314085
+            },
+            {
+              "entryAt": 1763683200000,
+              "side": -1,
+              "exitAt": 1763733600000,
+              "reason": "stop",
+              "starterNotional": 246.05413871166058,
+              "net": 4.410973285796397
+            },
+            {
+              "entryAt": 1763740800000,
+              "side": -1,
+              "exitAt": 1763744400000,
+              "reason": "stop",
+              "starterNotional": 154.87615647558187,
+              "net": -4.343329293619507
+            },
+            {
+              "entryAt": 1763766000000,
+              "side": -1,
+              "exitAt": 1763769600000,
+              "reason": "stop",
+              "starterNotional": 333.31644890936195,
+              "net": -4.502445363457865
+            },
+            {
+              "entryAt": 1764457200000,
+              "side": -1,
+              "exitAt": 1764489600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -2.404247248901961
+            },
+            {
+              "entryAt": 1764892800000,
+              "side": -1,
+              "exitAt": 1764896400000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -3.0556347864751885
+            },
+            {
+              "entryAt": 1765274400000,
+              "side": -1,
+              "exitAt": 1765281600000,
+              "reason": "stop",
+              "starterNotional": 500.00000000000006,
+              "net": -3.4634209791328585
+            },
+            {
+              "entryAt": 1766282400000,
+              "side": -1,
+              "exitAt": 1766304000000,
+              "reason": "stop",
+              "starterNotional": 500.00000000000006,
+              "net": -2.9226918086393074
+            },
+            {
+              "entryAt": 1766512800000,
+              "side": -1,
+              "exitAt": 1766520000000,
+              "reason": "stop",
+              "starterNotional": 348.1529165083321,
+              "net": -5.0
+            }
+          ],
+          "rejected": [
+            {
+              "entryAt": 1737691200000,
+              "side": 1,
+              "exitAt": 1737759600000,
+              "reason": "stop",
+              "starterNotional": 398.3003107297878,
+              "net": 2.3577138234115878
+            },
+            {
+              "entryAt": 1738231200000,
+              "side": 1,
+              "exitAt": 1738238400000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -3.0594522490645506
+            },
+            {
+              "entryAt": 1738339200000,
+              "side": 1,
+              "exitAt": 1738346400000,
+              "reason": "stop",
+              "starterNotional": 346.13554427358974,
+              "net": -4.607931916234497
+            },
+            {
+              "entryAt": 1739138400000,
+              "side": -1,
+              "exitAt": 1739142000000,
+              "reason": "stop",
+              "starterNotional": 269.04823411292085,
+              "net": -3.754792311336171
+            },
+            {
+              "entryAt": 1739329200000,
+              "side": -1,
+              "exitAt": 1739347200000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -4.404909852627348
+            },
+            {
+              "entryAt": 1739779200000,
+              "side": -1,
+              "exitAt": 1739793600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -2.852977980825872
+            },
+            {
+              "entryAt": 1740646800000,
+              "side": -1,
+              "exitAt": 1740650400000,
+              "reason": "gapStop",
+              "starterNotional": 500.0,
+              "net": -1.34107243710969
+            },
+            {
+              "entryAt": 1741406400000,
+              "side": -1,
+              "exitAt": 1741406400000,
+              "reason": "stop",
+              "starterNotional": 500.00000000000006,
+              "net": -3.348785261677697
+            },
+            {
+              "entryAt": 1742065200000,
+              "side": -1,
+              "exitAt": 1742097600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -1.953232727682992
+            },
+            {
+              "entryAt": 1743868800000,
+              "side": -1,
+              "exitAt": 1743876000000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -3.355699903326032
+            },
+            {
+              "entryAt": 1745442000000,
+              "side": 1,
+              "exitAt": 1745463600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -4.357186869363351
+            },
+            {
+              "entryAt": 1746104400000,
+              "side": 1,
+              "exitAt": 1746234000000,
+              "reason": "stop",
+              "starterNotional": 500.00000000000006,
+              "net": 0.2687259511610621
+            },
+            {
+              "entryAt": 1747803600000,
+              "side": 1,
+              "exitAt": 1747810800000,
+              "reason": "stop",
+              "starterNotional": 499.99999999999994,
+              "net": -3.5062572156175977
+            },
+            {
+              "entryAt": 1747915200000,
+              "side": 1,
+              "exitAt": 1747980000000,
+              "reason": "stop",
+              "starterNotional": 499.99999999999994,
+              "net": -3.0693578741401266
+            },
+            {
+              "entryAt": 1752130800000,
+              "side": 1,
+              "exitAt": 1752141600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -2.0473502786911113
+            },
+            {
+              "entryAt": 1752714000000,
+              "side": 1,
+              "exitAt": 1752714000000,
+              "reason": "stop",
+              "starterNotional": 500.00000000000006,
+              "net": -2.779916885152388
+            },
+            {
+              "entryAt": 1753225200000,
+              "side": 1,
+              "exitAt": 1753236000000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -2.8003580800116534
+            },
+            {
+              "entryAt": 1754442000000,
+              "side": -1,
+              "exitAt": 1754456400000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -2.2273262014422412
+            },
+            {
+              "entryAt": 1756083600000,
+              "side": -1,
+              "exitAt": 1756087200000,
+              "reason": "gapStop",
+              "starterNotional": 457.09911179583816,
+              "net": -2.398066857274032
+            },
+            {
+              "entryAt": 1756209600000,
+              "side": -1,
+              "exitAt": 1756209600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -3.171207325637599
+            },
+            {
+              "entryAt": 1756994400000,
+              "side": -1,
+              "exitAt": 1757023200000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -2.0738488541396163
+            },
+            {
+              "entryAt": 1757228400000,
+              "side": -1,
+              "exitAt": 1757228400000,
+              "reason": "stop",
+              "starterNotional": 499.99999999999994,
+              "net": -1.6253415571749077
+            },
+            {
+              "entryAt": 1758186000000,
+              "side": 1,
+              "exitAt": 1758196800000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -1.82795801463816
+            },
+            {
+              "entryAt": 1759752000000,
+              "side": 1,
+              "exitAt": 1759802400000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -0.5086736444428736
+            },
+            {
+              "entryAt": 1760742000000,
+              "side": -1,
+              "exitAt": 1760745600000,
+              "reason": "stop",
+              "starterNotional": 500.00000000000006,
+              "net": 1.2052835651122709
+            },
+            {
+              "entryAt": 1761055200000,
+              "side": -1,
+              "exitAt": 1761055200000,
+              "reason": "stop",
+              "starterNotional": 445.81387775060557,
+              "net": -5.0
+            },
+            {
+              "entryAt": 1761620400000,
+              "side": -1,
+              "exitAt": 1761642000000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -3.4462961000269567
+            },
+            {
+              "entryAt": 1761847200000,
+              "side": -1,
+              "exitAt": 1761865200000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -4.213606783617037
+            },
+            {
+              "entryAt": 1761879600000,
+              "side": -1,
+              "exitAt": 1761883200000,
+              "reason": "gapStop",
+              "starterNotional": 398.71078971325517,
+              "net": -1.9919267582591411
+            },
+            {
+              "entryAt": 1763092800000,
+              "side": -1,
+              "exitAt": 1763218800000,
+              "reason": "stop",
+              "starterNotional": 500.00000000000006,
+              "net": 13.054575792679545
+            },
+            {
+              "entryAt": 1763449200000,
+              "side": -1,
+              "exitAt": 1763449200000,
+              "reason": "stop",
+              "starterNotional": 460.51788101716403,
+              "net": -5.0
+            },
+            {
+              "entryAt": 1763780400000,
+              "side": -1,
+              "exitAt": 1763791200000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -1.417023225221509
+            },
+            {
+              "entryAt": 1764604800000,
+              "side": -1,
+              "exitAt": 1764622800000,
+              "reason": "stop",
+              "starterNotional": 198.24469844143434,
+              "net": -4.343605827717528
+            },
+            {
+              "entryAt": 1764907200000,
+              "side": -1,
+              "exitAt": 1765026000000,
+              "reason": "stop",
+              "starterNotional": 499.99999999999994,
+              "net": 12.833782455640975
+            },
+            {
+              "entryAt": 1765094400000,
+              "side": -1,
+              "exitAt": 1765119600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": 1.9451359394363648
+            },
+            {
+              "entryAt": 1766372400000,
+              "side": -1,
+              "exitAt": 1766386800000,
+              "reason": "stop",
+              "starterNotional": 455.41781461209644,
+              "net": -3.911373204021404
+            },
+            {
+              "entryAt": 1766530800000,
+              "side": -1,
+              "exitAt": 1766610000000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -2.206484499701541
+            },
+            {
+              "entryAt": 1767063600000,
+              "side": -1,
+              "exitAt": 1767063600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -2.288239490003774
+            }
+          ],
+          "additional": [
+            {
+              "entryAt": 1746111600000,
+              "side": 1,
+              "exitAt": 1746234000000,
+              "reason": "stop",
+              "starterNotional": 412.47586346944325,
+              "net": -1.7348522294638624
+            },
+            {
+              "entryAt": 1759777200000,
+              "side": 1,
+              "exitAt": 1759780800000,
+              "reason": "stop",
+              "starterNotional": 500.00000000000006,
+              "net": -4.665167151910281
+            },
+            {
+              "entryAt": 1763143200000,
+              "side": -1,
+              "exitAt": 1763218800000,
+              "reason": "stop",
+              "starterNotional": 278.9339811365976,
+              "net": -2.111729409705149
+            }
+          ],
+          "displaced": []
+        }
+      },
+      "doubleCosts": {
+        "groups": {
+          "original": {
+            "count": 110,
+            "closed": 110,
+            "open": 0,
+            "realized": -158.23218709061908,
+            "openNet": 0.0,
+            "totalNet": -158.23218709061916,
+            "maxDrawdown": 0.15823218709061915,
+            "excludingTwoBestClosedNet": -206.03643712414737,
+            "winningClosed": 21
+          },
+          "passed": {
+            "count": 72,
+            "closed": 72,
+            "open": 0,
+            "realized": -70.16144651786331,
+            "openNet": 0.0,
+            "totalNet": -70.16144651786328,
+            "maxDrawdown": 0.08107820832535884,
+            "excludingTwoBestClosedNet": -117.9656965513916,
+            "winningClosed": 16
+          },
+          "rejected": {
+            "count": 38,
+            "closed": 38,
+            "open": 0,
+            "realized": -88.07074057275578,
+            "openNet": 0.0,
+            "totalNet": -88.07074057275577,
+            "maxDrawdown": 0.10020802814845253,
+            "excludingTwoBestClosedNet": -111.89934368255444,
+            "winningClosed": 5
+          },
+          "standalone": {
+            "count": 75,
+            "closed": 75,
+            "open": 0,
+            "realized": -79.62559765109847,
+            "openNet": 0.0,
+            "totalNet": -79.62559765109859,
+            "maxDrawdown": 0.090431245670889,
+            "excludingTwoBestClosedNet": -127.42984768462676,
+            "winningClosed": 16
+          },
+          "additional": {
+            "count": 3,
+            "closed": 3,
+            "open": 0,
+            "realized": -9.464151133235163,
+            "openNet": 0.0,
+            "totalNet": -9.464151133235191,
+            "maxDrawdown": 0.011781486952700204,
+            "excludingTwoBestClosedNet": -9.464151133235163,
+            "winningClosed": 0
+          },
+          "displaced": {
+            "count": 0,
+            "closed": 0,
+            "open": 0,
+            "realized": 0.0,
+            "openNet": 0.0,
+            "totalNet": 0.0,
+            "maxDrawdown": 0.0,
+            "excludingTwoBestClosedNet": 0.0,
+            "winningClosed": 0
+          }
+        },
+        "netDelta": 78.60658943952058,
+        "drawdownDifference": -0.06780094141973014,
+        "identicalEntryPaths": false,
+        "rows": {
+          "passed": [
+            {
+              "entryAt": 1736100000000,
+              "side": -1,
+              "exitAt": 1736107200000,
+              "reason": "stop",
+              "starterNotional": 500.00000000000006,
+              "net": -4.222247994983183
+            },
+            {
+              "entryAt": 1736787600000,
+              "side": -1,
+              "exitAt": 1736791200000,
+              "reason": "stop",
+              "starterNotional": 224.3417287474902,
+              "net": -2.3035911750991036
+            },
+            {
+              "entryAt": 1737280800000,
+              "side": 1,
+              "exitAt": 1737320400000,
+              "reason": "stop",
+              "starterNotional": 233.39897876596234,
+              "net": -3.567204699345083
+            },
+            {
+              "entryAt": 1737777600000,
+              "side": 1,
+              "exitAt": 1737781200000,
+              "reason": "gapStop",
+              "starterNotional": 484.1039465466484,
+              "net": -4.071288216345903
+            },
+            {
+              "entryAt": 1738249200000,
+              "side": 1,
+              "exitAt": 1738281600000,
+              "reason": "stop",
+              "starterNotional": 329.5488363996091,
+              "net": -5.033787177105907
+            },
+            {
+              "entryAt": 1739152800000,
+              "side": -1,
+              "exitAt": 1739156400000,
+              "reason": "stop",
+              "starterNotional": 257.4620030624507,
+              "net": -3.5285804134748946
+            },
+            {
+              "entryAt": 1739710800000,
+              "side": -1,
+              "exitAt": 1739739600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -2.4429931840380927
+            },
+            {
+              "entryAt": 1739808000000,
+              "side": -1,
+              "exitAt": 1739887200000,
+              "reason": "stop",
+              "starterNotional": 282.1900535752811,
+              "net": -3.291395039435399
+            },
+            {
+              "entryAt": 1739890800000,
+              "side": -1,
+              "exitAt": 1739912400000,
+              "reason": "stop",
+              "starterNotional": 310.8353978939632,
+              "net": 0.4279479282230285
+            },
+            {
+              "entryAt": 1740322800000,
+              "side": -1,
+              "exitAt": 1740351600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -3.729369157731999
+            },
+            {
+              "entryAt": 1740423600000,
+              "side": -1,
+              "exitAt": 1740560400000,
+              "reason": "stop",
+              "starterNotional": 352.2724098056327,
+              "net": 18.186593290472274
+            },
+            {
+              "entryAt": 1740625200000,
+              "side": -1,
+              "exitAt": 1740632400000,
+              "reason": "stop",
+              "starterNotional": 291.90197788683673,
+              "net": -5.0
+            },
+            {
+              "entryAt": 1741064400000,
+              "side": -1,
+              "exitAt": 1741064400000,
+              "reason": "stop",
+              "starterNotional": 320.42453600792527,
+              "net": -5.0
+            },
+            {
+              "entryAt": 1741420800000,
+              "side": -1,
+              "exitAt": 1741572000000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": 21.020073382351516
+            },
+            {
+              "entryAt": 1741881600000,
+              "side": -1,
+              "exitAt": 1741917600000,
+              "reason": "stop",
+              "starterNotional": 234.81537495849943,
+              "net": -3.9144495511576713
+            },
+            {
+              "entryAt": 1742209200000,
+              "side": -1,
+              "exitAt": 1742212800000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -4.2948674872138
+            },
+            {
+              "entryAt": 1742292000000,
+              "side": -1,
+              "exitAt": 1742338800000,
+              "reason": "stop",
+              "starterNotional": 469.2854609627234,
+              "net": -1.2770354456825892
+            },
+            {
+              "entryAt": 1745049600000,
+              "side": 1,
+              "exitAt": 1745078400000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -3.055321908236023
+            },
+            {
+              "entryAt": 1745247600000,
+              "side": 1,
+              "exitAt": 1745254800000,
+              "reason": "stop",
+              "starterNotional": 261.76026098217494,
+              "net": -5.005052193180903
+            },
+            {
+              "entryAt": 1745265600000,
+              "side": 1,
+              "exitAt": 1745420400000,
+              "reason": "stop",
+              "starterNotional": 425.4430874226479,
+              "net": 22.45990907125674
+            },
+            {
+              "entryAt": 1745582400000,
+              "side": 1,
+              "exitAt": 1745665200000,
+              "reason": "stop",
+              "starterNotional": 341.84756735351834,
+              "net": -2.7999245049346873
+            },
+            {
+              "entryAt": 1745863200000,
+              "side": 1,
+              "exitAt": 1745964000000,
+              "reason": "stop",
+              "starterNotional": 497.4891360305144,
+              "net": -1.4481134665708761
+            },
+            {
+              "entryAt": 1746738000000,
+              "side": 1,
+              "exitAt": 1746900000000,
+              "reason": "stop",
+              "starterNotional": 258.8189853750586,
+              "net": 0.05651648515025007
+            },
+            {
+              "entryAt": 1746921600000,
+              "side": 1,
+              "exitAt": 1746928800000,
+              "reason": "stop",
+              "starterNotional": 326.5171533403574,
+              "net": -4.881442454463196
+            },
+            {
+              "entryAt": 1747033200000,
+              "side": 1,
+              "exitAt": 1747047600000,
+              "reason": "stop",
+              "starterNotional": 500.00000000000006,
+              "net": -3.271064972487559
+            },
+            {
+              "entryAt": 1747389600000,
+              "side": 1,
+              "exitAt": 1747440000000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -4.394854470881057
+            },
+            {
+              "entryAt": 1747555200000,
+              "side": 1,
+              "exitAt": 1747587600000,
+              "reason": "stop",
+              "starterNotional": 500.00000000000006,
+              "net": 2.7455723998332413
+            },
+            {
+              "entryAt": 1747717200000,
+              "side": 1,
+              "exitAt": 1747720800000,
+              "reason": "stop",
+              "starterNotional": 500.00000000000006,
+              "net": -4.97196094313054
+            },
+            {
+              "entryAt": 1748394000000,
+              "side": 1,
+              "exitAt": 1748394000000,
+              "reason": "stop",
+              "starterNotional": 499.99999999999994,
+              "net": -3.9078616802217336
+            },
+            {
+              "entryAt": 1750586400000,
+              "side": -1,
+              "exitAt": 1750593600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -4.617324645416618
+            },
+            {
+              "entryAt": 1751551200000,
+              "side": 1,
+              "exitAt": 1751601600000,
+              "reason": "stop",
+              "starterNotional": 295.2813307891352,
+              "net": -4.284315364549535
+            },
+            {
+              "entryAt": 1752087600000,
+              "side": 1,
+              "exitAt": 1752091200000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": 3.71980722153455
+            },
+            {
+              "entryAt": 1752451200000,
+              "side": 1,
+              "exitAt": 1752501600000,
+              "reason": "stop",
+              "starterNotional": 482.82262699943396,
+              "net": 6.4286865874408825
+            },
+            {
+              "entryAt": 1752699600000,
+              "side": 1,
+              "exitAt": 1752703200000,
+              "reason": "stop",
+              "starterNotional": 411.41124023725916,
+              "net": -5.0
+            },
+            {
+              "entryAt": 1752728400000,
+              "side": 1,
+              "exitAt": 1752735600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -4.315652902075594
+            },
+            {
+              "entryAt": 1753520400000,
+              "side": 1,
+              "exitAt": 1753646400000,
+              "reason": "stop",
+              "starterNotional": 499.99999999999994,
+              "net": 3.299280162850861
+            },
+            {
+              "entryAt": 1753653600000,
+              "side": 1,
+              "exitAt": 1753686000000,
+              "reason": "stop",
+              "starterNotional": 499.99999999999994,
+              "net": -3.896346570852872
+            },
+            {
+              "entryAt": 1753966800000,
+              "side": 1,
+              "exitAt": 1753966800000,
+              "reason": "stop",
+              "starterNotional": 499.99999999999994,
+              "net": -3.0705536233986974
+            },
+            {
+              "entryAt": 1755986400000,
+              "side": -1,
+              "exitAt": 1755990000000,
+              "reason": "stop",
+              "starterNotional": 500.00000000000006,
+              "net": -3.06691092126887
+            },
+            {
+              "entryAt": 1756004400000,
+              "side": -1,
+              "exitAt": 1756065600000,
+              "reason": "gapStop",
+              "starterNotional": 500.0,
+              "net": 9.074072385261266
+            },
+            {
+              "entryAt": 1756094400000,
+              "side": -1,
+              "exitAt": 1756098000000,
+              "reason": "gapStop",
+              "starterNotional": 499.99999999999994,
+              "net": -1.041971625799454
+            },
+            {
+              "entryAt": 1756191600000,
+              "side": -1,
+              "exitAt": 1756191600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -3.350257016578418
+            },
+            {
+              "entryAt": 1756476000000,
+              "side": -1,
+              "exitAt": 1756566000000,
+              "reason": "stop",
+              "starterNotional": 197.4348551872399,
+              "net": 0.11738309550770934
+            },
+            {
+              "entryAt": 1756983600000,
+              "side": -1,
+              "exitAt": 1756987200000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -3.966027360137435
+            },
+            {
+              "entryAt": 1757188800000,
+              "side": -1,
+              "exitAt": 1757199600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -2.6222397371299024
+            },
+            {
+              "entryAt": 1758088800000,
+              "side": 1,
+              "exitAt": 1758110400000,
+              "reason": "stop",
+              "starterNotional": 443.9946351396453,
+              "net": -5.013742576599955
+            },
+            {
+              "entryAt": 1758243600000,
+              "side": 1,
+              "exitAt": 1758254400000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -4.2260514870616515
+            },
+            {
+              "entryAt": 1758423600000,
+              "side": 1,
+              "exitAt": 1758427200000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -1.901936651148095
+            },
+            {
+              "entryAt": 1759665600000,
+              "side": 1,
+              "exitAt": 1759669200000,
+              "reason": "gapStop",
+              "starterNotional": 457.714978722917,
+              "net": -2.8161110122226107
+            },
+            {
+              "entryAt": 1759683600000,
+              "side": 1,
+              "exitAt": 1759687200000,
+              "reason": "gapStop",
+              "starterNotional": 443.0987831478707,
+              "net": -2.135302988327608
+            },
+            {
+              "entryAt": 1759942800000,
+              "side": 1,
+              "exitAt": 1759975200000,
+              "reason": "stop",
+              "starterNotional": 413.5595500692353,
+              "net": -4.742641687303593
+            },
+            {
+              "entryAt": 1760623200000,
+              "side": -1,
+              "exitAt": 1760713200000,
+              "reason": "stop",
+              "starterNotional": 368.7075047287335,
+              "net": 13.002253841570441
+            },
+            {
+              "entryAt": 1761652800000,
+              "side": -1,
+              "exitAt": 1761656400000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -3.109305011655392
+            },
+            {
+              "entryAt": 1761728400000,
+              "side": -1,
+              "exitAt": 1761742800000,
+              "reason": "stop",
+              "starterNotional": 500.00000000000006,
+              "net": -4.077195344154267
+            },
+            {
+              "entryAt": 1761746400000,
+              "side": -1,
+              "exitAt": 1761764400000,
+              "reason": "stop",
+              "starterNotional": 494.0669960573803,
+              "net": 5.534597098097619
+            },
+            {
+              "entryAt": 1761778800000,
+              "side": -1,
+              "exitAt": 1761804000000,
+              "reason": "stop",
+              "starterNotional": 488.4558393734435,
+              "net": 0.0932767424622402
+            },
+            {
+              "entryAt": 1762131600000,
+              "side": -1,
+              "exitAt": 1762344000000,
+              "reason": "stop",
+              "starterNotional": 395.86472583694626,
+              "net": 25.344340962271556
+            },
+            {
+              "entryAt": 1762498800000,
+              "side": -1,
+              "exitAt": 1762534800000,
+              "reason": "stop",
+              "starterNotional": 493.6368447698102,
+              "net": -0.7019605830064108
+            },
+            {
+              "entryAt": 1762657200000,
+              "side": -1,
+              "exitAt": 1762660800000,
+              "reason": "stop",
+              "starterNotional": 499.99999999999994,
+              "net": -3.9972086976962165
+            },
+            {
+              "entryAt": 1762682400000,
+              "side": -1,
+              "exitAt": 1762686000000,
+              "reason": "stop",
+              "starterNotional": 500.00000000000006,
+              "net": -3.9826674237043096
+            },
+            {
+              "entryAt": 1762876800000,
+              "side": -1,
+              "exitAt": 1762934400000,
+              "reason": "stop",
+              "starterNotional": 330.9310203461205,
+              "net": -3.4922258152688053
+            },
+            {
+              "entryAt": 1763067600000,
+              "side": -1,
+              "exitAt": 1763071200000,
+              "reason": "stop",
+              "starterNotional": 342.3271335634249,
+              "net": -5.0
+            },
+            {
+              "entryAt": 1763276400000,
+              "side": -1,
+              "exitAt": 1763280000000,
+              "reason": "stop",
+              "starterNotional": 500.00000000000006,
+              "net": -3.676915121167327
+            },
+            {
+              "entryAt": 1763568000000,
+              "side": -1,
+              "exitAt": 1763593200000,
+              "reason": "stop",
+              "starterNotional": 163.96935995128467,
+              "net": -2.896261084179003
+            },
+            {
+              "entryAt": 1763683200000,
+              "side": -1,
+              "exitAt": 1763733600000,
+              "reason": "stop",
+              "starterNotional": 227.86550135062961,
+              "net": 3.7248791076550316
+            },
+            {
+              "entryAt": 1763740800000,
+              "side": -1,
+              "exitAt": 1763744400000,
+              "reason": "stop",
+              "starterNotional": 147.40975064292667,
+              "net": -4.374298993435848
+            },
+            {
+              "entryAt": 1763766000000,
+              "side": -1,
+              "exitAt": 1763769600000,
+              "reason": "stop",
+              "starterNotional": 300.89768179333254,
+              "net": -4.550343804320253
+            },
+            {
+              "entryAt": 1764457200000,
+              "side": -1,
+              "exitAt": 1764489600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -3.2067682196116656
+            },
+            {
+              "entryAt": 1764892800000,
+              "side": -1,
+              "exitAt": 1764896400000,
+              "reason": "stop",
+              "starterNotional": 499.99999999999994,
+              "net": -3.8588367442384
+            },
+            {
+              "entryAt": 1765274400000,
+              "side": -1,
+              "exitAt": 1765281600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -4.267071595591322
+            },
+            {
+              "entryAt": 1766282400000,
+              "side": -1,
+              "exitAt": 1766304000000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -3.7257855361821828
+            },
+            {
+              "entryAt": 1766512800000,
+              "side": -1,
+              "exitAt": 1766520000000,
+              "reason": "stop",
+              "starterNotional": 312.95012982817826,
+              "net": -5.0
+            }
+          ],
+          "rejected": [
+            {
+              "entryAt": 1737691200000,
+              "side": 1,
+              "exitAt": 1737759600000,
+              "reason": "stop",
+              "starterNotional": 353.6103835771411,
+              "net": 1.5249700027465714
+            },
+            {
+              "entryAt": 1738231200000,
+              "side": 1,
+              "exitAt": 1738238400000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -3.8562476105624492
+            },
+            {
+              "entryAt": 1738339200000,
+              "side": 1,
+              "exitAt": 1738346400000,
+              "reason": "stop",
+              "starterNotional": 311.9221273157206,
+              "net": -4.647074053272024
+            },
+            {
+              "entryAt": 1739138400000,
+              "side": -1,
+              "exitAt": 1739142000000,
+              "reason": "stop",
+              "starterNotional": 247.47384718417638,
+              "net": -3.853382624156517
+            },
+            {
+              "entryAt": 1739329200000,
+              "side": -1,
+              "exitAt": 1739347200000,
+              "reason": "stop",
+              "starterNotional": 478.5127075929329,
+              "net": -4.985727499835789
+            },
+            {
+              "entryAt": 1739779200000,
+              "side": -1,
+              "exitAt": 1739793600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -3.655956969445797
+            },
+            {
+              "entryAt": 1740646800000,
+              "side": -1,
+              "exitAt": 1740650400000,
+              "reason": "gapStop",
+              "starterNotional": 500.0,
+              "net": -2.142387981549705
+            },
+            {
+              "entryAt": 1741406400000,
+              "side": -1,
+              "exitAt": 1741406400000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -4.152309752454876
+            },
+            {
+              "entryAt": 1742065200000,
+              "side": -1,
+              "exitAt": 1742097600000,
+              "reason": "stop",
+              "starterNotional": 499.99999999999994,
+              "net": -2.7552084829439942
+            },
+            {
+              "entryAt": 1743868800000,
+              "side": -1,
+              "exitAt": 1743876000000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -4.159232001800924
+            },
+            {
+              "entryAt": 1745442000000,
+              "side": 1,
+              "exitAt": 1745463600000,
+              "reason": "stop",
+              "starterNotional": 483.62636968905844,
+              "net": -4.9838100037498245
+            },
+            {
+              "entryAt": 1746104400000,
+              "side": 1,
+              "exitAt": 1746234000000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -0.5317315319705683
+            },
+            {
+              "entryAt": 1747803600000,
+              "side": 1,
+              "exitAt": 1747810800000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -4.302561194316097
+            },
+            {
+              "entryAt": 1747915200000,
+              "side": 1,
+              "exitAt": 1747980000000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -3.866202583759812
+            },
+            {
+              "entryAt": 1752130800000,
+              "side": 1,
+              "exitAt": 1752141600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -2.845266297278326
+            },
+            {
+              "entryAt": 1752714000000,
+              "side": 1,
+              "exitAt": 1752714000000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -3.5770196713209343
+            },
+            {
+              "entryAt": 1753225200000,
+              "side": 1,
+              "exitAt": 1753236000000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -3.5975025974448855
+            },
+            {
+              "entryAt": 1754442000000,
+              "side": -1,
+              "exitAt": 1754456400000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -3.0296168290627317
+            },
+            {
+              "entryAt": 1756083600000,
+              "side": -1,
+              "exitAt": 1756087200000,
+              "reason": "gapStop",
+              "starterNotional": 398.3980645357539,
+              "net": -2.7297141787653922
+            },
+            {
+              "entryAt": 1756209600000,
+              "side": -1,
+              "exitAt": 1756209600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -3.9745364398017875
+            },
+            {
+              "entryAt": 1756994400000,
+              "side": -1,
+              "exitAt": 1757023200000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -2.875984503407368
+            },
+            {
+              "entryAt": 1757228400000,
+              "side": -1,
+              "exitAt": 1757228400000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -2.426969863093544
+            },
+            {
+              "entryAt": 1758186000000,
+              "side": 1,
+              "exitAt": 1758196800000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -2.6261077368297987
+            },
+            {
+              "entryAt": 1759752000000,
+              "side": 1,
+              "exitAt": 1759802400000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -1.308354641748719
+            },
+            {
+              "entryAt": 1760742000000,
+              "side": -1,
+              "exitAt": 1760745600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": 0.40678721280996666
+            },
+            {
+              "entryAt": 1761055200000,
+              "side": -1,
+              "exitAt": 1761055200000,
+              "reason": "stop",
+              "starterNotional": 389.7887089540516,
+              "net": -5.0
+            },
+            {
+              "entryAt": 1761620400000,
+              "side": -1,
+              "exitAt": 1761642000000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -4.249962880087108
+            },
+            {
+              "entryAt": 1761847200000,
+              "side": -1,
+              "exitAt": 1761865200000,
+              "reason": "stop",
+              "starterNotional": 498.1982384531542,
+              "net": -5.0
+            },
+            {
+              "entryAt": 1761879600000,
+              "side": -1,
+              "exitAt": 1761883200000,
+              "reason": "gapStop",
+              "starterNotional": 353.25963673165165,
+              "net": -2.331900649095091
+            },
+            {
+              "entryAt": 1763092800000,
+              "side": -1,
+              "exitAt": 1763218800000,
+              "reason": "stop",
+              "starterNotional": 480.09204946705006,
+              "net": 11.780538391384876
+            },
+            {
+              "entryAt": 1763449200000,
+              "side": -1,
+              "exitAt": 1763449200000,
+              "reason": "stop",
+              "starterNotional": 400.99551459542477,
+              "net": -5.0
+            },
+            {
+              "entryAt": 1763780400000,
+              "side": -1,
+              "exitAt": 1763791200000,
+              "reason": "stop",
+              "starterNotional": 446.7124811775938,
+              "net": -1.9819938893614208
+            },
+            {
+              "entryAt": 1764604800000,
+              "side": -1,
+              "exitAt": 1764622800000,
+              "reason": "stop",
+              "starterNotional": 186.22816754204885,
+              "net": -4.382714513999295
+            },
+            {
+              "entryAt": 1764907200000,
+              "side": -1,
+              "exitAt": 1765026000000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": 12.048064718413782
+            },
+            {
+              "entryAt": 1765094400000,
+              "side": -1,
+              "exitAt": 1765119600000,
+              "reason": "stop",
+              "starterNotional": 499.99999999999994,
+              "net": 1.1474359807848045
+            },
+            {
+              "entryAt": 1766372400000,
+              "side": -1,
+              "exitAt": 1766386800000,
+              "reason": "stop",
+              "starterNotional": 397.11886177105913,
+              "net": -4.049686100511663
+            },
+            {
+              "entryAt": 1766530800000,
+              "side": -1,
+              "exitAt": 1766610000000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -3.0087766610038345
+            },
+            {
+              "entryAt": 1767063600000,
+              "side": -1,
+              "exitAt": 1767063600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -3.0905971362655067
+            }
+          ],
+          "additional": [
+            {
+              "entryAt": 1746111600000,
+              "side": 1,
+              "exitAt": 1746234000000,
+              "reason": "stop",
+              "starterNotional": 364.72629332191417,
+              "net": -2.1160131230891714
+            },
+            {
+              "entryAt": 1759777200000,
+              "side": 1,
+              "exitAt": 1759780800000,
+              "reason": "stop",
+              "starterNotional": 457.8589719365304,
+              "net": -5.0
+            },
+            {
+              "entryAt": 1763143200000,
+              "side": -1,
+              "exitAt": 1763218800000,
+              "reason": "stop",
+              "starterNotional": 255.82264169119415,
+              "net": -2.3481380101459917
+            }
+          ],
+          "displaced": []
+        }
+      }
+    },
+    "2026JanOct": {
+      "normal": {
+        "groups": {
+          "original": {
+            "count": 116,
+            "closed": 116,
+            "open": 0,
+            "realized": -20.485693902202083,
+            "openNet": 0.0,
+            "totalNet": -20.485693902202,
+            "maxDrawdown": 0.08183401032095117,
+            "excludingTwoBestClosedNet": -98.03009881074146,
+            "winningClosed": 24
+          },
+          "passed": {
+            "count": 71,
+            "closed": 71,
+            "open": 0,
+            "realized": 25.342088589019426,
+            "openNet": 0.0,
+            "totalNet": 25.34208858901934,
+            "maxDrawdown": 0.05074861546901899,
+            "excludingTwoBestClosedNet": -50.734756745380025,
+            "winningClosed": 19
+          },
+          "rejected": {
+            "count": 45,
+            "closed": 45,
+            "open": 0,
+            "realized": -45.82778249122151,
+            "openNet": 0.0,
+            "totalNet": -45.82778249122134,
+            "maxDrawdown": 0.06947354904445113,
+            "excludingTwoBestClosedNet": -88.06393818364282,
+            "winningClosed": 5
+          },
+          "standalone": {
+            "count": 76,
+            "closed": 76,
+            "open": 0,
+            "realized": 17.838503866783086,
+            "openNet": 0.0,
+            "totalNet": 17.838503866783185,
+            "maxDrawdown": 0.05110491004736539,
+            "excludingTwoBestClosedNet": -58.238341467616365,
+            "winningClosed": 21
+          },
+          "additional": {
+            "count": 5,
+            "closed": 5,
+            "open": 0,
+            "realized": -7.503584722236342,
+            "openNet": 0.0,
+            "totalNet": -7.503584722236269,
+            "maxDrawdown": 0.018522981962473928,
+            "excludingTwoBestClosedNet": -12.475319097860256,
+            "winningClosed": 2
+          },
+          "displaced": {
+            "count": 0,
+            "closed": 0,
+            "open": 0,
+            "realized": 0.0,
+            "openNet": 0.0,
+            "totalNet": 0.0,
+            "maxDrawdown": 0.0,
+            "excludingTwoBestClosedNet": 0.0,
+            "winningClosed": 0
+          }
+        },
+        "netDelta": 38.32419776898519,
+        "drawdownDifference": -0.030729100273585774,
+        "identicalEntryPaths": false,
+        "rows": {
+          "passed": [
+            {
+              "entryAt": 1768132800000,
+              "side": 1,
+              "exitAt": 1768143600000,
+              "reason": "stop",
+              "starterNotional": 500.00000000000006,
+              "net": -0.888882856270485
+            },
+            {
+              "entryAt": 1768230000000,
+              "side": 1,
+              "exitAt": 1768370400000,
+              "reason": "stop",
+              "starterNotional": 482.455197511355,
+              "net": 20.046503381743317
+            },
+            {
+              "entryAt": 1768464000000,
+              "side": 1,
+              "exitAt": 1768485600000,
+              "reason": "stop",
+              "starterNotional": 499.99999999999994,
+              "net": -3.2056714386251084
+            },
+            {
+              "entryAt": 1769925600000,
+              "side": -1,
+              "exitAt": 1769929200000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -1.1970615211802518
+            },
+            {
+              "entryAt": 1769976000000,
+              "side": -1,
+              "exitAt": 1770022800000,
+              "reason": "stop",
+              "starterNotional": 277.2389754412707,
+              "net": -2.1770252846804654
+            },
+            {
+              "entryAt": 1770138000000,
+              "side": -1,
+              "exitAt": 1770148800000,
+              "reason": "stop",
+              "starterNotional": 206.2753031427995,
+              "net": 1.8958155953967857
+            },
+            {
+              "entryAt": 1770289200000,
+              "side": -1,
+              "exitAt": 1770339600000,
+              "reason": "stop",
+              "starterNotional": 287.7977769003861,
+              "net": 24.683925888875418
+            },
+            {
+              "entryAt": 1770645600000,
+              "side": -1,
+              "exitAt": 1770645600000,
+              "reason": "stop",
+              "starterNotional": 421.10552274714394,
+              "net": -5.0
+            },
+            {
+              "entryAt": 1770750000000,
+              "side": -1,
+              "exitAt": 1770818400000,
+              "reason": "stop",
+              "starterNotional": 285.78799208015147,
+              "net": 2.289342528259812
+            },
+            {
+              "entryAt": 1770822000000,
+              "side": -1,
+              "exitAt": 1770843600000,
+              "reason": "stop",
+              "starterNotional": 141.9278058960487,
+              "net": -2.9720543215396473
+            },
+            {
+              "entryAt": 1770865200000,
+              "side": -1,
+              "exitAt": 1770894000000,
+              "reason": "stop",
+              "starterNotional": 453.20319318697665,
+              "net": -4.925188623452446
+            },
+            {
+              "entryAt": 1771765200000,
+              "side": -1,
+              "exitAt": 1771826400000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": 18.07537261399868
+            },
+            {
+              "entryAt": 1773154800000,
+              "side": 1,
+              "exitAt": 1773176400000,
+              "reason": "stop",
+              "starterNotional": 155.69619323027717,
+              "net": -4.433305912026121
+            },
+            {
+              "entryAt": 1773187200000,
+              "side": 1,
+              "exitAt": 1773194400000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -2.4695799925716564
+            },
+            {
+              "entryAt": 1773381600000,
+              "side": 1,
+              "exitAt": 1773381600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -2.9835528541807164
+            },
+            {
+              "entryAt": 1773388800000,
+              "side": 1,
+              "exitAt": 1773414000000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": 2.0021421831174506
+            },
+            {
+              "entryAt": 1773759600000,
+              "side": 1,
+              "exitAt": 1773763200000,
+              "reason": "gapStop",
+              "starterNotional": 306.4965315175141,
+              "net": -2.4125513158359397
+            },
+            {
+              "entryAt": 1773993600000,
+              "side": 1,
+              "exitAt": 1774011600000,
+              "reason": "stop",
+              "starterNotional": 465.7075701570121,
+              "net": -5.0
+            },
+            {
+              "entryAt": 1775120400000,
+              "side": -1,
+              "exitAt": 1775138400000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -4.44876978556228
+            },
+            {
+              "entryAt": 1775152800000,
+              "side": -1,
+              "exitAt": 1775174400000,
+              "reason": "stop",
+              "starterNotional": 390.24338015207445,
+              "net": -2.3109647246128593
+            },
+            {
+              "entryAt": 1775559600000,
+              "side": -1,
+              "exitAt": 1775588400000,
+              "reason": "stop",
+              "starterNotional": 302.1217793194141,
+              "net": -4.1156569643003476
+            },
+            {
+              "entryAt": 1776150000000,
+              "side": 1,
+              "exitAt": 1776186000000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -1.1854957954977952
+            },
+            {
+              "entryAt": 1776409200000,
+              "side": 1,
+              "exitAt": 1776499200000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": 12.278712948649032
+            },
+            {
+              "entryAt": 1776733200000,
+              "side": 1,
+              "exitAt": 1776736800000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -4.136300131282177
+            },
+            {
+              "entryAt": 1776866400000,
+              "side": 1,
+              "exitAt": 1776902400000,
+              "reason": "stop",
+              "starterNotional": 463.98134242845566,
+              "net": -4.965639263852256
+            },
+            {
+              "entryAt": 1777456800000,
+              "side": 1,
+              "exitAt": 1777467600000,
+              "reason": "stop",
+              "starterNotional": 478.14122816388766,
+              "net": -5.0
+            },
+            {
+              "entryAt": 1777788000000,
+              "side": 1,
+              "exitAt": 1777788000000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -1.660037701089249
+            },
+            {
+              "entryAt": 1777860000000,
+              "side": 1,
+              "exitAt": 1777888800000,
+              "reason": "stop",
+              "starterNotional": 240.83677458003487,
+              "net": -1.542983594243449
+            },
+            {
+              "entryAt": 1777942800000,
+              "side": 1,
+              "exitAt": 1778076000000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": 7.421785441389104
+            },
+            {
+              "entryAt": 1778317200000,
+              "side": 1,
+              "exitAt": 1778443200000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": 2.7147818210107992
+            },
+            {
+              "entryAt": 1778454000000,
+              "side": 1,
+              "exitAt": 1778457600000,
+              "reason": "stop",
+              "starterNotional": 251.36126886483723,
+              "net": -2.215293852129288
+            },
+            {
+              "entryAt": 1779472800000,
+              "side": -1,
+              "exitAt": 1779544800000,
+              "reason": "stop",
+              "starterNotional": 500.00000000000006,
+              "net": 8.597436345412808
+            },
+            {
+              "entryAt": 1779674400000,
+              "side": -1,
+              "exitAt": 1779674400000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -3.2841600863193534
+            },
+            {
+              "entryAt": 1779789600000,
+              "side": -1,
+              "exitAt": 1779789600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -1.9981130730316727
+            },
+            {
+              "entryAt": 1779854400000,
+              "side": -1,
+              "exitAt": 1779868800000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -2.833883796517756
+            },
+            {
+              "entryAt": 1779998400000,
+              "side": -1,
+              "exitAt": 1780002000000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -3.059201458609014
+            },
+            {
+              "entryAt": 1780009200000,
+              "side": -1,
+              "exitAt": 1780034400000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -3.1027133070190884
+            },
+            {
+              "entryAt": 1780279200000,
+              "side": -1,
+              "exitAt": 1780542000000,
+              "reason": "stop",
+              "starterNotional": 396.43251864120566,
+              "net": 51.392919445524036
+            },
+            {
+              "entryAt": 1780560000000,
+              "side": -1,
+              "exitAt": 1780574400000,
+              "reason": "stop",
+              "starterNotional": 318.83849960965625,
+              "net": -1.954107151456104
+            },
+            {
+              "entryAt": 1781042400000,
+              "side": -1,
+              "exitAt": 1781096400000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -3.725406284652002
+            },
+            {
+              "entryAt": 1781456400000,
+              "side": -1,
+              "exitAt": 1781470800000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -2.9345805999366044
+            },
+            {
+              "entryAt": 1782212400000,
+              "side": -1,
+              "exitAt": 1782212400000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -2.8879721530873423
+            },
+            {
+              "entryAt": 1782219600000,
+              "side": -1,
+              "exitAt": 1782223200000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -4.051443784653842
+            },
+            {
+              "entryAt": 1782237600000,
+              "side": -1,
+              "exitAt": 1782259200000,
+              "reason": "stop",
+              "starterNotional": 500.00000000000006,
+              "net": -4.578907338879971
+            },
+            {
+              "entryAt": 1782349200000,
+              "side": -1,
+              "exitAt": 1782352800000,
+              "reason": "gapStop",
+              "starterNotional": 499.99999999999994,
+              "net": -1.6303235846674486
+            },
+            {
+              "entryAt": 1783339200000,
+              "side": -1,
+              "exitAt": 1783350000000,
+              "reason": "stop",
+              "starterNotional": 472.1931448308926,
+              "net": -0.7963362340941624
+            },
+            {
+              "entryAt": 1784469600000,
+              "side": 1,
+              "exitAt": 1784480400000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -1.075106985945197
+            },
+            {
+              "entryAt": 1784581200000,
+              "side": 1,
+              "exitAt": 1784696400000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": 4.811693154583898
+            },
+            {
+              "entryAt": 1785027600000,
+              "side": 1,
+              "exitAt": 1785045600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -2.029843404932861
+            },
+            {
+              "entryAt": 1785056400000,
+              "side": 1,
+              "exitAt": 1785110400000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": 3.865092991713971
+            },
+            {
+              "entryAt": 1785319200000,
+              "side": 1,
+              "exitAt": 1785326400000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -4.035746905490971
+            },
+            {
+              "entryAt": 1785333600000,
+              "side": 1,
+              "exitAt": 1785333600000,
+              "reason": "stop",
+              "starterNotional": 486.9073205712779,
+              "net": -5.0
+            },
+            {
+              "entryAt": 1785348000000,
+              "side": 1,
+              "exitAt": 1785351600000,
+              "reason": "stop",
+              "starterNotional": 418.8886843063437,
+              "net": -5.0
+            },
+            {
+              "entryAt": 1787346000000,
+              "side": 1,
+              "exitAt": 1787374800000,
+              "reason": "stop",
+              "starterNotional": 478.10188977900617,
+              "net": -5.048306253076101
+            },
+            {
+              "entryAt": 1787565600000,
+              "side": 1,
+              "exitAt": 1787648400000,
+              "reason": "stop",
+              "starterNotional": 465.5513988738188,
+              "net": 7.533747918323971
+            },
+            {
+              "entryAt": 1787817600000,
+              "side": 1,
+              "exitAt": 1787835600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -0.48444419429110985
+            },
+            {
+              "entryAt": 1787878800000,
+              "side": 1,
+              "exitAt": 1787882400000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -3.554220313386549
+            },
+            {
+              "entryAt": 1787914800000,
+              "side": 1,
+              "exitAt": 1787918400000,
+              "reason": "gapStop",
+              "starterNotional": 499.99999999999994,
+              "net": -0.613267537679898
+            },
+            {
+              "entryAt": 1788512400000,
+              "side": 1,
+              "exitAt": 1788523200000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -3.9592336114954243
+            },
+            {
+              "entryAt": 1788645600000,
+              "side": 1,
+              "exitAt": 1788674400000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -2.074406824167108
+            },
+            {
+              "entryAt": 1788955200000,
+              "side": 1,
+              "exitAt": 1788966000000,
+              "reason": "stop",
+              "starterNotional": 499.99999999999994,
+              "net": -4.448964145200576
+            },
+            {
+              "entryAt": 1789351200000,
+              "side": 1,
+              "exitAt": 1789426800000,
+              "reason": "stop",
+              "starterNotional": 438.9166774180682,
+              "net": 5.630075667435228
+            },
+            {
+              "entryAt": 1790067600000,
+              "side": 1,
+              "exitAt": 1790082000000,
+              "reason": "stop",
+              "starterNotional": 370.64779961884955,
+              "net": -2.29638924644041
+            },
+            {
+              "entryAt": 1791093600000,
+              "side": 1,
+              "exitAt": 1791169200000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": 6.484722859433502
+            },
+            {
+              "entryAt": 1791208800000,
+              "side": 1,
+              "exitAt": 1791208800000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -4.453843914778325
+            },
+            {
+              "entryAt": 1791720000000,
+              "side": 1,
+              "exitAt": 1791741600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": 1.8751493350000343
+            },
+            {
+              "entryAt": 1791781200000,
+              "side": 1,
+              "exitAt": 1791795600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -4.668244802180334
+            },
+            {
+              "entryAt": 1792454400000,
+              "side": -1,
+              "exitAt": 1792504800000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -2.4825891364304593
+            },
+            {
+              "entryAt": 1792670400000,
+              "side": -1,
+              "exitAt": 1792760400000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -2.638378712619852
+            },
+            {
+              "entryAt": 1793235600000,
+              "side": -1,
+              "exitAt": 1793282400000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": 0.21154654626907105
+            },
+            {
+              "entryAt": 1793347200000,
+              "side": -1,
+              "exitAt": 1793444400000,
+              "reason": "stop",
+              "starterNotional": 500.00000000000006,
+              "net": 3.4774726968545844
+            }
+          ],
+          "rejected": [
+            {
+              "entryAt": 1767693600000,
+              "side": 1,
+              "exitAt": 1767711600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -0.5813429527587103
+            },
+            {
+              "entryAt": 1768010400000,
+              "side": 1,
+              "exitAt": 1768017600000,
+              "reason": "stop",
+              "starterNotional": 500.00000000000006,
+              "net": -1.7606481712468591
+            },
+            {
+              "entryAt": 1768420800000,
+              "side": 1,
+              "exitAt": 1768442400000,
+              "reason": "stop",
+              "starterNotional": 407.9945088862263,
+              "net": -4.991773390320258
+            },
+            {
+              "entryAt": 1769677200000,
+              "side": -1,
+              "exitAt": 1769749200000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": 26.151485463015348
+            },
+            {
+              "entryAt": 1769911200000,
+              "side": -1,
+              "exitAt": 1769914800000,
+              "reason": "gapStop",
+              "starterNotional": 390.1814055497292,
+              "net": -2.3860321609918955
+            },
+            {
+              "entryAt": 1771207200000,
+              "side": -1,
+              "exitAt": 1771243200000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -4.039952863703006
+            },
+            {
+              "entryAt": 1771351200000,
+              "side": -1,
+              "exitAt": 1771351200000,
+              "reason": "stop",
+              "starterNotional": 325.813973033106,
+              "net": -5.0
+            },
+            {
+              "entryAt": 1771898400000,
+              "side": -1,
+              "exitAt": 1771948800000,
+              "reason": "stop",
+              "starterNotional": 338.080223443911,
+              "net": -0.9268224764508899
+            },
+            {
+              "entryAt": 1771970400000,
+              "side": -1,
+              "exitAt": 1771974000000,
+              "reason": "stop",
+              "starterNotional": 493.9909790007276,
+              "net": -2.303499402366356
+            },
+            {
+              "entryAt": 1772395200000,
+              "side": -1,
+              "exitAt": 1772409600000,
+              "reason": "stop",
+              "starterNotional": 407.7374173610661,
+              "net": -5.005560900565782
+            },
+            {
+              "entryAt": 1772420400000,
+              "side": -1,
+              "exitAt": 1772460000000,
+              "reason": "stop",
+              "starterNotional": 361.32889803919045,
+              "net": -4.987679403583586
+            },
+            {
+              "entryAt": 1772586000000,
+              "side": -1,
+              "exitAt": 1772586000000,
+              "reason": "stop",
+              "starterNotional": 390.2371057071958,
+              "net": -5.0
+            },
+            {
+              "entryAt": 1773086400000,
+              "side": 1,
+              "exitAt": 1773151200000,
+              "reason": "stop",
+              "starterNotional": 405.50952451063694,
+              "net": 1.6498072771420345
+            },
+            {
+              "entryAt": 1773550800000,
+              "side": 1,
+              "exitAt": 1773720000000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": 16.084670229405962
+            },
+            {
+              "entryAt": 1773748800000,
+              "side": 1,
+              "exitAt": 1773752400000,
+              "reason": "gapStop",
+              "starterNotional": 500.0,
+              "net": -2.6945651774026462
+            },
+            {
+              "entryAt": 1774126800000,
+              "side": 1,
+              "exitAt": 1774126800000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -1.7571930650883347
+            },
+            {
+              "entryAt": 1774458000000,
+              "side": 1,
+              "exitAt": 1774479600000,
+              "reason": "regimeAtOpen",
+              "starterNotional": 417.7722158750207,
+              "net": -0.35974316737225653
+            },
+            {
+              "entryAt": 1774825200000,
+              "side": -1,
+              "exitAt": 1774828800000,
+              "reason": "stop",
+              "starterNotional": 325.3045394673034,
+              "net": -1.593311342417302
+            },
+            {
+              "entryAt": 1776294000000,
+              "side": 1,
+              "exitAt": 1776297600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -3.624465843567588
+            },
+            {
+              "entryAt": 1776308400000,
+              "side": 1,
+              "exitAt": 1776333600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -3.6715870136490403
+            },
+            {
+              "entryAt": 1776769200000,
+              "side": 1,
+              "exitAt": 1776772800000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -4.621900621326474
+            },
+            {
+              "entryAt": 1777240800000,
+              "side": 1,
+              "exitAt": 1777244400000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -3.254748296843862
+            },
+            {
+              "entryAt": 1777575600000,
+              "side": 1,
+              "exitAt": 1777665600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": 9.205790354554841
+            },
+            {
+              "entryAt": 1777759200000,
+              "side": 1,
+              "exitAt": 1777766400000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -1.9996366009381934
+            },
+            {
+              "entryAt": 1778806800000,
+              "side": 1,
+              "exitAt": 1778810400000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -3.618492692577256
+            },
+            {
+              "entryAt": 1779976800000,
+              "side": -1,
+              "exitAt": 1779987600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -4.563014062724985
+            },
+            {
+              "entryAt": 1780246800000,
+              "side": -1,
+              "exitAt": 1780261200000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -2.560131737707867
+            },
+            {
+              "entryAt": 1780552800000,
+              "side": -1,
+              "exitAt": 1780556400000,
+              "reason": "gapStop",
+              "starterNotional": 350.1324675063516,
+              "net": -1.0121828073527672
+            },
+            {
+              "entryAt": 1781722800000,
+              "side": -1,
+              "exitAt": 1781877600000,
+              "reason": "stop",
+              "starterNotional": 404.95989706278675,
+              "net": 12.837826367004455
+            },
+            {
+              "entryAt": 1782622800000,
+              "side": -1,
+              "exitAt": 1782633600000,
+              "reason": "stop",
+              "starterNotional": 500.00000000000006,
+              "net": -1.9509054522248406
+            },
+            {
+              "entryAt": 1783904400000,
+              "side": 1,
+              "exitAt": 1783904400000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -4.751852318249607
+            },
+            {
+              "entryAt": 1784066400000,
+              "side": 1,
+              "exitAt": 1784160000000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -1.6163369151322815
+            },
+            {
+              "entryAt": 1784430000000,
+              "side": 1,
+              "exitAt": 1784430000000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -1.7649066322744442
+            },
+            {
+              "entryAt": 1785124800000,
+              "side": 1,
+              "exitAt": 1785142800000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -2.155401489641943
+            },
+            {
+              "entryAt": 1788224400000,
+              "side": 1,
+              "exitAt": 1788224400000,
+              "reason": "stop",
+              "starterNotional": 500.00000000000006,
+              "net": -2.4224409294427276
+            },
+            {
+              "entryAt": 1788498000000,
+              "side": 1,
+              "exitAt": 1788501600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -2.4472949857502275
+            },
+            {
+              "entryAt": 1790294400000,
+              "side": 1,
+              "exitAt": 1790316000000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -3.5903552771365006
+            },
+            {
+              "entryAt": 1790474400000,
+              "side": 1,
+              "exitAt": 1790517600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -0.673875144681913
+            },
+            {
+              "entryAt": 1790683200000,
+              "side": 1,
+              "exitAt": 1790690400000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -3.2907704169255014
+            },
+            {
+              "entryAt": 1791547200000,
+              "side": 1,
+              "exitAt": 1791568800000,
+              "reason": "stop",
+              "starterNotional": 421.539390881233,
+              "net": -4.924015542495692
+            },
+            {
+              "entryAt": 1791655200000,
+              "side": 1,
+              "exitAt": 1791669600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -1.710635695987182
+            },
+            {
+              "entryAt": 1791684000000,
+              "side": 1,
+              "exitAt": 1791687600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -1.4003776652827997
+            },
+            {
+              "entryAt": 1792274400000,
+              "side": -1,
+              "exitAt": 1792278000000,
+              "reason": "stop",
+              "starterNotional": 499.99999999999994,
+              "net": -2.4015126901469346
+            },
+            {
+              "entryAt": 1792879200000,
+              "side": -1,
+              "exitAt": 1792879200000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -2.0898991168806758
+            },
+            {
+              "entryAt": 1792972800000,
+              "side": -1,
+              "exitAt": 1793001600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -2.252497759134965
+            }
+          ],
+          "additional": [
+            {
+              "entryAt": 1769734800000,
+              "side": -1,
+              "exitAt": 1769749200000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": 4.330508722208448
+            },
+            {
+              "entryAt": 1771221600000,
+              "side": -1,
+              "exitAt": 1771232400000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -4.512873896857054
+            },
+            {
+              "entryAt": 1772406000000,
+              "side": -1,
+              "exitAt": 1772409600000,
+              "reason": "stop",
+              "starterNotional": 244.36529266724244,
+              "net": -5.003368091003219
+            },
+            {
+              "entryAt": 1773104400000,
+              "side": 1,
+              "exitAt": 1773151200000,
+              "reason": "stop",
+              "starterNotional": 387.28543619621536,
+              "net": 0.641225653415466
+            },
+            {
+              "entryAt": 1773565200000,
+              "side": 1,
+              "exitAt": 1773579600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -2.959077109999982
+            }
+          ],
+          "displaced": []
+        }
+      },
+      "doubleCosts": {
+        "groups": {
+          "original": {
+            "count": 116,
+            "closed": 116,
+            "open": 0,
+            "realized": -100.5839751569349,
+            "openNet": 0.0,
+            "totalNet": -100.58397515693491,
+            "maxDrawdown": 0.1467574800611865,
+            "excludingTwoBestClosedNet": -171.01586704431497,
+            "winningClosed": 23
+          },
+          "passed": {
+            "count": 71,
+            "closed": 71,
+            "open": 0,
+            "realized": -26.90753023370712,
+            "openNet": 0.0,
+            "totalNet": -26.907530233707348,
+            "maxDrawdown": 0.07168118222018116,
+            "excludingTwoBestClosedNet": -94.14269186714608,
+            "winningClosed": 18
+          },
+          "rejected": {
+            "count": 45,
+            "closed": 45,
+            "open": 0,
+            "realized": -73.67644492322778,
+            "openNet": 0.0,
+            "totalNet": -73.67644492322745,
+            "maxDrawdown": 0.09454593562324254,
+            "excludingTwoBestClosedNet": -114.32360872406349,
+            "winningClosed": 5
+          },
+          "standalone": {
+            "count": 76,
+            "closed": 76,
+            "open": 0,
+            "realized": -37.08272322112252,
+            "openNet": 0.0,
+            "totalNet": -37.082723221122706,
+            "maxDrawdown": 0.07864055209674914,
+            "excludingTwoBestClosedNet": -104.31788485456148,
+            "winningClosed": 20
+          },
+          "additional": {
+            "count": 5,
+            "closed": 5,
+            "open": 0,
+            "realized": -10.175192987415404,
+            "openNet": 0.0,
+            "totalNet": -10.175192987415357,
+            "maxDrawdown": 0.02040207200507327,
+            "excludingTwoBestClosedNet": -13.729089321000723,
+            "winningClosed": 2
+          },
+          "displaced": {
+            "count": 0,
+            "closed": 0,
+            "open": 0,
+            "realized": 0.0,
+            "openNet": 0.0,
+            "totalNet": 0.0,
+            "maxDrawdown": 0.0,
+            "excludingTwoBestClosedNet": 0.0,
+            "winningClosed": 0
+          }
+        },
+        "netDelta": 63.501251935812206,
+        "drawdownDifference": -0.06811692796443736,
+        "identicalEntryPaths": false,
+        "rows": {
+          "passed": [
+            {
+              "entryAt": 1768132800000,
+              "side": 1,
+              "exitAt": 1768143600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -1.6880653453620085
+            },
+            {
+              "entryAt": 1768230000000,
+              "side": 1,
+              "exitAt": 1768370400000,
+              "reason": "stop",
+              "starterNotional": 418.3197587124796,
+              "net": 16.69294895898149
+            },
+            {
+              "entryAt": 1768464000000,
+              "side": 1,
+              "exitAt": 1768485600000,
+              "reason": "stop",
+              "starterNotional": 500.00000000000006,
+              "net": -4.002305992611805
+            },
+            {
+              "entryAt": 1769925600000,
+              "side": -1,
+              "exitAt": 1769929200000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -1.9982186204575618
+            },
+            {
+              "entryAt": 1769976000000,
+              "side": -1,
+              "exitAt": 1770022800000,
+              "reason": "stop",
+              "starterNotional": 254.39460329160886,
+              "net": -2.4068170893604215
+            },
+            {
+              "entryAt": 1770138000000,
+              "side": -1,
+              "exitAt": 1770148800000,
+              "reason": "stop",
+              "starterNotional": 193.30544887543485,
+              "net": 1.4693412841622897
+            },
+            {
+              "entryAt": 1770289200000,
+              "side": -1,
+              "exitAt": 1770339600000,
+              "reason": "stop",
+              "starterNotional": 263.2672924282026,
+              "net": 22.183666423015804
+            },
+            {
+              "entryAt": 1770645600000,
+              "side": -1,
+              "exitAt": 1770645600000,
+              "reason": "stop",
+              "starterNotional": 370.7479236855428,
+              "net": -5.0
+            },
+            {
+              "entryAt": 1770750000000,
+              "side": -1,
+              "exitAt": 1770818400000,
+              "reason": "stop",
+              "starterNotional": 261.5826738238645,
+              "net": 1.67927303263479
+            },
+            {
+              "entryAt": 1770822000000,
+              "side": -1,
+              "exitAt": 1770843600000,
+              "reason": "stop",
+              "starterNotional": 135.62036735308686,
+              "net": -3.060049550942586
+            },
+            {
+              "entryAt": 1770865200000,
+              "side": -1,
+              "exitAt": 1770894000000,
+              "reason": "stop",
+              "starterNotional": 395.432050616625,
+              "net": -4.934676388813266
+            },
+            {
+              "entryAt": 1771765200000,
+              "side": -1,
+              "exitAt": 1771826400000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": 17.29537138501788
+            },
+            {
+              "entryAt": 1773154800000,
+              "side": 1,
+              "exitAt": 1773176400000,
+              "reason": "stop",
+              "starterNotional": 148.46123489145572,
+              "net": -4.460233490580291
+            },
+            {
+              "entryAt": 1773187200000,
+              "side": 1,
+              "exitAt": 1773194400000,
+              "reason": "stop",
+              "starterNotional": 485.376046032337,
+              "net": -3.1714704585586366
+            },
+            {
+              "entryAt": 1773381600000,
+              "side": 1,
+              "exitAt": 1773381600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -3.7804316875735084
+            },
+            {
+              "entryAt": 1773388800000,
+              "side": 1,
+              "exitAt": 1773414000000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": 1.1997802307624907
+            },
+            {
+              "entryAt": 1773759600000,
+              "side": 1,
+              "exitAt": 1773763200000,
+              "reason": "gapStop",
+              "starterNotional": 279.39551764541335,
+              "net": -2.6439333755878676
+            },
+            {
+              "entryAt": 1773993600000,
+              "side": 1,
+              "exitAt": 1774011600000,
+              "reason": "stop",
+              "starterNotional": 405.68399862187067,
+              "net": -5.0
+            },
+            {
+              "entryAt": 1775120400000,
+              "side": -1,
+              "exitAt": 1775138400000,
+              "reason": "stop",
+              "starterNotional": 475.8728186151045,
+              "net": -5.0
+            },
+            {
+              "entryAt": 1775152800000,
+              "side": -1,
+              "exitAt": 1775174400000,
+              "reason": "stop",
+              "starterNotional": 346.5893601970973,
+              "net": -2.6091443056430124
+            },
+            {
+              "entryAt": 1775559600000,
+              "side": -1,
+              "exitAt": 1775588400000,
+              "reason": "stop",
+              "starterNotional": 275.21663654793593,
+              "net": -4.193536618747143
+            },
+            {
+              "entryAt": 1776150000000,
+              "side": 1,
+              "exitAt": 1776186000000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -1.9843686272134862
+            },
+            {
+              "entryAt": 1776409200000,
+              "side": 1,
+              "exitAt": 1776499200000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": 11.465086717246933
+            },
+            {
+              "entryAt": 1776733200000,
+              "side": 1,
+              "exitAt": 1776736800000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -4.931911207540446
+            },
+            {
+              "entryAt": 1776866400000,
+              "side": 1,
+              "exitAt": 1776902400000,
+              "reason": "stop",
+              "starterNotional": 404.3748817020049,
+              "net": -4.9700624756672696
+            },
+            {
+              "entryAt": 1777456800000,
+              "side": 1,
+              "exitAt": 1777467600000,
+              "reason": "stop",
+              "starterNotional": 415.0761967939743,
+              "net": -5.0
+            },
+            {
+              "entryAt": 1777788000000,
+              "side": 1,
+              "exitAt": 1777788000000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -2.458372097042118
+            },
+            {
+              "entryAt": 1777860000000,
+              "side": 1,
+              "exitAt": 1777888800000,
+              "reason": "stop",
+              "starterNotional": 223.82944836094572,
+              "net": -1.7906577812899083
+            },
+            {
+              "entryAt": 1777942800000,
+              "side": 1,
+              "exitAt": 1778076000000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": 6.613474164548432
+            },
+            {
+              "entryAt": 1778317200000,
+              "side": 1,
+              "exitAt": 1778443200000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": 1.9116046619310474
+            },
+            {
+              "entryAt": 1778454000000,
+              "side": 1,
+              "exitAt": 1778457600000,
+              "reason": "stop",
+              "starterNotional": 232.88166001612228,
+              "net": -2.4228622908298685
+            },
+            {
+              "entryAt": 1779472800000,
+              "side": -1,
+              "exitAt": 1779544800000,
+              "reason": "stop",
+              "starterNotional": 499.99999999999994,
+              "net": 7.8070313315929925
+            },
+            {
+              "entryAt": 1779674400000,
+              "side": -1,
+              "exitAt": 1779674400000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -4.087613474525122
+            },
+            {
+              "entryAt": 1779789600000,
+              "side": -1,
+              "exitAt": 1779789600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -2.800151513439781
+            },
+            {
+              "entryAt": 1779854400000,
+              "side": -1,
+              "exitAt": 1779868800000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -3.6368498656715254
+            },
+            {
+              "entryAt": 1779998400000,
+              "side": -1,
+              "exitAt": 1780002000000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -3.862407340532691
+            },
+            {
+              "entryAt": 1780009200000,
+              "side": -1,
+              "exitAt": 1780034400000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -3.906000046654678
+            },
+            {
+              "entryAt": 1780279200000,
+              "side": -1,
+              "exitAt": 1780542000000,
+              "reason": "stop",
+              "starterNotional": 351.46805931954697,
+              "net": 45.05149521042316
+            },
+            {
+              "entryAt": 1780560000000,
+              "side": -1,
+              "exitAt": 1780574400000,
+              "reason": "stop",
+              "starterNotional": 289.0364821913591,
+              "net": -2.235770556537469
+            },
+            {
+              "entryAt": 1781042400000,
+              "side": -1,
+              "exitAt": 1781096400000,
+              "reason": "stop",
+              "starterNotional": 442.28697755949037,
+              "net": -4.006551959466244
+            },
+            {
+              "entryAt": 1781456400000,
+              "side": -1,
+              "exitAt": 1781470800000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -3.737649370224661
+            },
+            {
+              "entryAt": 1782212400000,
+              "side": -1,
+              "exitAt": 1782212400000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -3.690989643353265
+            },
+            {
+              "entryAt": 1782219600000,
+              "side": -1,
+              "exitAt": 1782223200000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -4.855741361577322
+            },
+            {
+              "entryAt": 1782237600000,
+              "side": -1,
+              "exitAt": 1782259200000,
+              "reason": "stop",
+              "starterNotional": 463.2310012298075,
+              "net": -4.987882152862313
+            },
+            {
+              "entryAt": 1782349200000,
+              "side": -1,
+              "exitAt": 1782352800000,
+              "reason": "gapStop",
+              "starterNotional": 500.0,
+              "net": -2.4319573719633416
+            },
+            {
+              "entryAt": 1783339200000,
+              "side": -1,
+              "exitAt": 1783350000000,
+              "reason": "stop",
+              "starterNotional": 409.8287545758577,
+              "net": -1.347516346091484
+            },
+            {
+              "entryAt": 1784469600000,
+              "side": 1,
+              "exitAt": 1784480400000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -1.8741015763284434
+            },
+            {
+              "entryAt": 1784581200000,
+              "side": 1,
+              "exitAt": 1784696400000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": 4.00622076424314
+            },
+            {
+              "entryAt": 1785027600000,
+              "side": 1,
+              "exitAt": 1785045600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -2.8277710995829017
+            },
+            {
+              "entryAt": 1785056400000,
+              "side": 1,
+              "exitAt": 1785110400000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": 3.060647238992478
+            },
+            {
+              "entryAt": 1785319200000,
+              "side": 1,
+              "exitAt": 1785326400000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -4.8314685671931255
+            },
+            {
+              "entryAt": 1785333600000,
+              "side": 1,
+              "exitAt": 1785333600000,
+              "reason": "stop",
+              "starterNotional": 421.6590614659796,
+              "net": -5.0
+            },
+            {
+              "entryAt": 1785348000000,
+              "side": 1,
+              "exitAt": 1785351600000,
+              "reason": "stop",
+              "starterNotional": 369.72572681051355,
+              "net": -5.0
+            },
+            {
+              "entryAt": 1787346000000,
+              "side": 1,
+              "exitAt": 1787374800000,
+              "reason": "stop",
+              "starterNotional": 415.04658350413627,
+              "net": -5.041922725119355
+            },
+            {
+              "entryAt": 1787565600000,
+              "side": 1,
+              "exitAt": 1787648400000,
+              "reason": "stop",
+              "starterNotional": 405.5656150706172,
+              "net": 5.906689952404845
+            },
+            {
+              "entryAt": 1787817600000,
+              "side": 1,
+              "exitAt": 1787835600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -1.284071472981669
+            },
+            {
+              "entryAt": 1787878800000,
+              "side": 1,
+              "exitAt": 1787882400000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -4.3504715436980606
+            },
+            {
+              "entryAt": 1787914800000,
+              "side": 1,
+              "exitAt": 1787918400000,
+              "reason": "gapStop",
+              "starterNotional": 472.0041220387209,
+              "net": -1.3336506112827147
+            },
+            {
+              "entryAt": 1788512400000,
+              "side": 1,
+              "exitAt": 1788523200000,
+              "reason": "stop",
+              "starterNotional": 450.2144597145392,
+              "net": -4.281575007009699
+            },
+            {
+              "entryAt": 1788645600000,
+              "side": 1,
+              "exitAt": 1788674400000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -2.872287053998662
+            },
+            {
+              "entryAt": 1788955200000,
+              "side": 1,
+              "exitAt": 1788966000000,
+              "reason": "stop",
+              "starterNotional": 476.7142841357353,
+              "net": -5.0
+            },
+            {
+              "entryAt": 1789351200000,
+              "side": 1,
+              "exitAt": 1789426800000,
+              "reason": "stop",
+              "starterNotional": 385.22357355157,
+              "net": 4.319395523535825
+            },
+            {
+              "entryAt": 1790067600000,
+              "side": 1,
+              "exitAt": 1790082000000,
+              "reason": "stop",
+              "starterNotional": 331.66660692842675,
+              "net": -2.583389824785742
+            },
+            {
+              "entryAt": 1791093600000,
+              "side": 1,
+              "exitAt": 1791169200000,
+              "reason": "stop",
+              "starterNotional": 500.00000000000006,
+              "net": 5.677377532864699
+            },
+            {
+              "entryAt": 1791208800000,
+              "side": 1,
+              "exitAt": 1791208800000,
+              "reason": "stop",
+              "starterNotional": 476.2715996828446,
+              "net": -5.0
+            },
+            {
+              "entryAt": 1791720000000,
+              "side": 1,
+              "exitAt": 1791741600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": 1.0729270459226328
+            },
+            {
+              "entryAt": 1791781200000,
+              "side": 1,
+              "exitAt": 1791795600000,
+              "reason": "stop",
+              "starterNotional": 458.64523008116095,
+              "net": -5.011415377032661
+            },
+            {
+              "entryAt": 1792454400000,
+              "side": -1,
+              "exitAt": 1792504800000,
+              "reason": "stop",
+              "starterNotional": 499.99999999999994,
+              "net": -3.28518129053244
+            },
+            {
+              "entryAt": 1792670400000,
+              "side": -1,
+              "exitAt": 1792760400000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -3.4412095948051618
+            },
+            {
+              "entryAt": 1793235600000,
+              "side": -1,
+              "exitAt": 1793282400000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -0.5880740791039796
+            },
+            {
+              "entryAt": 1793347200000,
+              "side": -1,
+              "exitAt": 1793444400000,
+              "reason": "stop",
+              "starterNotional": 443.9807590442802,
+              "net": 2.3809265381876648
+            }
+          ],
+          "rejected": [
+            {
+              "entryAt": 1767693600000,
+              "side": 1,
+              "exitAt": 1767711600000,
+              "reason": "stop",
+              "starterNotional": 499.99999999999994,
+              "net": -1.3808636650798143
+            },
+            {
+              "entryAt": 1768010400000,
+              "side": 1,
+              "exitAt": 1768017600000,
+              "reason": "stop",
+              "starterNotional": 499.99999999999994,
+              "net": -2.5588719188001465
+            },
+            {
+              "entryAt": 1768420800000,
+              "side": 1,
+              "exitAt": 1768442400000,
+              "reason": "stop",
+              "starterNotional": 361.2218451399718,
+              "net": -4.992718676089276
+            },
+            {
+              "entryAt": 1769677200000,
+              "side": -1,
+              "exitAt": 1769749200000,
+              "reason": "stop",
+              "starterNotional": 499.99999999999994,
+              "net": 25.38039667695692
+            },
+            {
+              "entryAt": 1769911200000,
+              "side": -1,
+              "exitAt": 1769914800000,
+              "reason": "gapStop",
+              "starterNotional": 346.54042083306905,
+              "net": -2.6758447719644427
+            },
+            {
+              "entryAt": 1771207200000,
+              "side": -1,
+              "exitAt": 1771243200000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -4.844263392318149
+            },
+            {
+              "entryAt": 1771351200000,
+              "side": -1,
+              "exitAt": 1771351200000,
+              "reason": "stop",
+              "starterNotional": 294.7636159393966,
+              "net": -5.0
+            },
+            {
+              "entryAt": 1771898400000,
+              "side": -1,
+              "exitAt": 1771948800000,
+              "reason": "stop",
+              "starterNotional": 304.7787907049943,
+              "net": -1.323993997953248
+            },
+            {
+              "entryAt": 1771970400000,
+              "side": -1,
+              "exitAt": 1771974000000,
+              "reason": "stop",
+              "starterNotional": 426.16813599492116,
+              "net": -2.671157924391639
+            },
+            {
+              "entryAt": 1772395200000,
+              "side": -1,
+              "exitAt": 1772409600000,
+              "reason": "stop",
+              "starterNotional": 360.33527015285597,
+              "net": -5.004915884635062
+            },
+            {
+              "entryAt": 1772420400000,
+              "side": -1,
+              "exitAt": 1772460000000,
+              "reason": "stop",
+              "starterNotional": 323.5677748817986,
+              "net": -4.9889636708502545
+            },
+            {
+              "entryAt": 1772586000000,
+              "side": -1,
+              "exitAt": 1772586000000,
+              "reason": "stop",
+              "starterNotional": 346.5844055467953,
+              "net": -5.0
+            },
+            {
+              "entryAt": 1773086400000,
+              "side": 1,
+              "exitAt": 1773151200000,
+              "reason": "stop",
+              "starterNotional": 359.2747324845384,
+              "net": 0.885142958373937
+            },
+            {
+              "entryAt": 1773550800000,
+              "side": 1,
+              "exitAt": 1773720000000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": 15.266767123878791
+            },
+            {
+              "entryAt": 1773748800000,
+              "side": 1,
+              "exitAt": 1773752400000,
+              "reason": "gapStop",
+              "starterNotional": 500.0,
+              "net": -3.491761830838274
+            },
+            {
+              "entryAt": 1774126800000,
+              "side": 1,
+              "exitAt": 1774126800000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -2.5554206124645096
+            },
+            {
+              "entryAt": 1774458000000,
+              "side": 1,
+              "exitAt": 1774479600000,
+              "reason": "regimeAtOpen",
+              "starterNotional": 368.8566310227466,
+              "net": -0.9075613881907463
+            },
+            {
+              "entryAt": 1774825200000,
+              "side": -1,
+              "exitAt": 1774828800000,
+              "reason": "stop",
+              "starterNotional": 294.3461341846606,
+              "net": -1.914132710448627
+            },
+            {
+              "entryAt": 1776294000000,
+              "side": 1,
+              "exitAt": 1776297600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -4.420619419668999
+            },
+            {
+              "entryAt": 1776308400000,
+              "side": 1,
+              "exitAt": 1776333600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -4.467696598294932
+            },
+            {
+              "entryAt": 1776769200000,
+              "side": 1,
+              "exitAt": 1776772800000,
+              "reason": "stop",
+              "starterNotional": 461.51196518877555,
+              "net": -5.0
+            },
+            {
+              "entryAt": 1777240800000,
+              "side": 1,
+              "exitAt": 1777244400000,
+              "reason": "stop",
+              "starterNotional": 452.9645780324422,
+              "net": -3.670216950992086
+            },
+            {
+              "entryAt": 1777575600000,
+              "side": 1,
+              "exitAt": 1777665600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": 8.395530133666767
+            },
+            {
+              "entryAt": 1777759200000,
+              "side": 1,
+              "exitAt": 1777766400000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -2.7976099981229416
+            },
+            {
+              "entryAt": 1778806800000,
+              "side": 1,
+              "exitAt": 1778810400000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -4.414673238039808
+            },
+            {
+              "entryAt": 1779976800000,
+              "side": -1,
+              "exitAt": 1779987600000,
+              "reason": "stop",
+              "starterNotional": 461.43519613792,
+              "net": -4.95388931120321
+            },
+            {
+              "entryAt": 1780246800000,
+              "side": -1,
+              "exitAt": 1780261200000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -3.3627885280391947
+            },
+            {
+              "entryAt": 1780552800000,
+              "side": -1,
+              "exitAt": 1780556400000,
+              "reason": "gapStop",
+              "starterNotional": 314.5504514862403,
+              "net": -1.413500859279313
+            },
+            {
+              "entryAt": 1781722800000,
+              "side": -1,
+              "exitAt": 1781877600000,
+              "reason": "stop",
+              "starterNotional": 358.1619264731293,
+              "net": 10.7937813725786
+            },
+            {
+              "entryAt": 1782622800000,
+              "side": -1,
+              "exitAt": 1782633600000,
+              "reason": "stop",
+              "starterNotional": 500.00000000000006,
+              "net": -2.7529047743614843
+            },
+            {
+              "entryAt": 1783904400000,
+              "side": 1,
+              "exitAt": 1783904400000,
+              "reason": "stop",
+              "starterNotional": 450.7114222276327,
+              "net": -5.0
+            },
+            {
+              "entryAt": 1784066400000,
+              "side": 1,
+              "exitAt": 1784160000000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -2.4148439188257567
+            },
+            {
+              "entryAt": 1784430000000,
+              "side": 1,
+              "exitAt": 1784430000000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -2.563125696499084
+            },
+            {
+              "entryAt": 1785124800000,
+              "side": 1,
+              "exitAt": 1785142800000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -2.9532120765333514
+            },
+            {
+              "entryAt": 1788224400000,
+              "side": 1,
+              "exitAt": 1788224400000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -3.2199368570241687
+            },
+            {
+              "entryAt": 1788498000000,
+              "side": 1,
+              "exitAt": 1788501600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -3.2447635795805794
+            },
+            {
+              "entryAt": 1790294400000,
+              "side": 1,
+              "exitAt": 1790316000000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -4.386566767290807
+            },
+            {
+              "entryAt": 1790474400000,
+              "side": 1,
+              "exitAt": 1790517600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -1.473286811905534
+            },
+            {
+              "entryAt": 1790683200000,
+              "side": 1,
+              "exitAt": 1790690400000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -4.08731138158948
+            },
+            {
+              "entryAt": 1791547200000,
+              "side": 1,
+              "exitAt": 1791568800000,
+              "reason": "stop",
+              "starterNotional": 371.7869298084818,
+              "net": -4.933065761457019
+            },
+            {
+              "entryAt": 1791655200000,
+              "side": 1,
+              "exitAt": 1791669600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -2.5089144457716395
+            },
+            {
+              "entryAt": 1791684000000,
+              "side": 1,
+              "exitAt": 1791687600000,
+              "reason": "stop",
+              "starterNotional": 499.99999999999994,
+              "net": -2.198997627612176
+            },
+            {
+              "entryAt": 1792274400000,
+              "side": -1,
+              "exitAt": 1792278000000,
+              "reason": "stop",
+              "starterNotional": 486.24746690825674,
+              "net": -3.1158688694983283
+            },
+            {
+              "entryAt": 1792879200000,
+              "side": -1,
+              "exitAt": 1792879200000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -2.892038543068735
+            },
+            {
+              "entryAt": 1792972800000,
+              "side": -1,
+              "exitAt": 1793001600000,
+              "reason": "stop",
+              "starterNotional": 465.1220069001131,
+              "net": -2.841760729999974
+            }
+          ],
+          "additional": [
+            {
+              "entryAt": 1769734800000,
+              "side": -1,
+              "exitAt": 1769749200000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": 3.535433222795434
+            },
+            {
+              "entryAt": 1771221600000,
+              "side": -1,
+              "exitAt": 1771232400000,
+              "reason": "stop",
+              "starterNotional": 467.3054442241225,
+              "net": -4.96998484421944
+            },
+            {
+              "entryAt": 1772406000000,
+              "side": -1,
+              "exitAt": 1772409600000,
+              "reason": "stop",
+              "starterNotional": 226.41479070725973,
+              "net": -5.003121615693802
+            },
+            {
+              "entryAt": 1773104400000,
+              "side": 1,
+              "exitAt": 1773151200000,
+              "reason": "stop",
+              "starterNotional": 344.91093296551696,
+              "net": 0.018463110789885308
+            },
+            {
+              "entryAt": 1773565200000,
+              "side": 1,
+              "exitAt": 1773579600000,
+              "reason": "stop",
+              "starterNotional": 500.0,
+              "net": -3.75598286108748
+            }
+          ],
+          "displaced": []
+        }
+      }
+    }
+  }
+}
