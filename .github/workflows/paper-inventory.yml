@@ -35,7 +35,7 @@ jobs:
                       time.sleep(2**attempt)
           names = {'btc-grid-paper.yml','btc-scalp-paper.yml','top100-runner-paper.yml','volume176.yml','reversal-board.yml'}
           for f in Path('.github/workflows').glob('*.y*ml'):
-              if re.search(r'^\s*schedule\s*:', f.read_text(), re.M):
+              if re.search(r'^\s*(?:schedule|workflow_run)\s*:', f.read_text(), re.M):
                   names.add(f.name)
           page = 1
           seen = set()
@@ -52,6 +52,9 @@ jobs:
               if len(workflows)<100:
                   break
               page += 1
+          completed = get('workflows/forward-lab.yml/runs?branch=main&status=success&per_page=3')
+          for run in completed['workflow_runs']:
+              print('PROSPECTIVE',run['id'],run['created_at'])
           print('NOT_REGISTERED',sorted(names-seen))
           for name in ['fixed-grid-buy-pause','btc-grid-comparison','btc-scalp-paper','reversal-dashboard','lab180-1','algo-snapshot','icp-snapshot']:
               result = get('artifacts?name='+urllib.parse.quote(name)+'&per_page=1')
