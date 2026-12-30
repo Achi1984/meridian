@@ -2235,3 +2235,55 @@ extension PaperSnapshotTests {
     }
 }
 #endif
+
+extension MeridianTests {
+    func testBackgroundWealthIsDisplayOnly() throws {
+        let t = Int(Date().timeIntervalSince1970*1000)-5000
+        let archive = """
+        {"version":"WEALTH_USD_V1","source":"POSTGRES_MANUAL_LEDGER_MARKS","points":[{"at":\(t),"pionex":60,"ledger":10,"okx":5,"walletAt":\(t),"ledgerAt":\(t-90000000),"okxAt":\(t),"fxAt":\(t)}]}
+        """
+        func project(_ json: String) throws -> Depot {
+            try Catalog.call("depotProjection",["{\"private\":true,\"data\":{}}",json,"","","",String(t)])
+        }
+        let d = try project(archive)
+        XCTAssertEqual(d.history.first?.value,75)
+        XCTAssertEqual(d.pionexHistory.first?.value,60)
+        XCTAssertTrue(try project(archive.replacingOccurrences(of:"\"ledger\":10",with:"\"ledger\":null")).history.isEmpty)
+        XCTAssertTrue(try project(archive.replacingOccurrences(of:"\"fxAt\":\(t)",with:"\"fxAt\":\(t-180000)")).history.isEmpty)
+    }
+}
+
+extension StrategyResilienceTests {
+    func testReplayGroupsSimultaneousClosesAndChecksBoundaries() throws {
+        let trades = [trade(2,-1000),trade(0,-100),trade(-1,200),trade(1,-60),trade(0,220)]
+        let replay = try XCTUnwrap(JournalReplay(trades,initial:1000,lower:lower,upper:lower+2*day))
+        XCTAssertTrue(replay.agrees(count:3,net:5,drawdown:100*60.0/1320))
+        XCTAssertFalse(replay.agrees(count:3,net:5,drawdown:5))
+        XCTAssertFalse(replay.agrees(count:2,net:5,drawdown:100*60.0/1320))
+        XCTAssertEqual(replay.lossDays,[Int(lower/day)+1])
+        XCTAssertNil(JournalReplay(trades,initial:0,lower:lower,upper:lower+day))
+    }
+    func testSharedLossOnlyOnComparableDaysWithConfirmedCosts() throws {
+        let a = try snapshot("A",[trade(0,-5),trade(1,-5),trade(2,-5),trade(3,-1)])
+        let b = try snapshot("B",[trade(0,-5),trade(1,-7),trade(1,8),trade(2,-2)])
+        let c = try snapshot("C",[trade(1,-10,nil),trade(2,-10)])
+        let board = StrategyBoard(rows:[c,a,b],missing:[],now:boardNow,days:84,metric:.net)
+        let loss = LossOverlap(board.entries)
+        XCTAssertEqual(loss.accounts,2)
+        XCTAssertEqual(loss.comparable,3)
+        XCTAssertEqual(loss.shared,2)
+        XCTAssertEqual(loss.worstDay,Int(lower/day)+2)
+        XCTAssertEqual(loss.names,["A","B"])
+        XCTAssertEqual(board.entries.first(where: { $0.name == "C" })?.replay.missingFees,1)
+        XCTAssertNil(LossOverlap(Array(board.entries.prefix(1))).worstDay)
+    }
+
+    func testMismatchedJournalIsExcluded() throws {
+        let row = try snapshot("A",[trade(0,12)])
+        let other = try snapshot("B",[trade(0,-12)])
+        let mixed = PaperSnapshot(source:row.source,account:row.account,journal:other.journal,today:nil,flags:[])
+        let board = StrategyBoard(rows:[mixed],missing:[],now:boardNow,days:84,metric:.net)
+        XCTAssertTrue(board.entries.isEmpty)
+        XCTAssertTrue(board.excluded.first?.contains("Journalabgleich") == true)
+    }
+}

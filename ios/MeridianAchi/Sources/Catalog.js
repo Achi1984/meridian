@@ -293,6 +293,27 @@ function validateLedgerManualSnapshot(value,{now=Date.now()}={}){
  return validateLedgerManualSnapshot(value,options)
 }
 function validatedHistory(raw, now, trading=[]){
+ // Independent display series. Never feed estimated Ledger valuations into account authority or returns.
+ if(raw?.version==='WEALTH_USD_V1'){
+  if(raw.source!=='POSTGRES_MANUAL_LEDGER_MARKS'||!Array.isArray(raw.points)||raw.points.length>2200)return []
+  const rows=[],venue=[]
+  let last=0
+  for(const p of raw.points){
+   if(!Number.isSafeInteger(p?.at)||p.at<=last||p.at<Date.UTC(2020,0)||p.at>now||
+      ![p.pionex,p.okx,p.ledger].every(x=>Number.isFinite(x)&&x>=0)||
+      !Number.isSafeInteger(p.walletAt)||p.walletAt>p.at||p.at-p.walletAt>=900000||
+      !Number.isSafeInteger(p.okxAt)||p.okxAt>p.at||p.at-p.okxAt>=86400000||
+      !Number.isSafeInteger(p.ledgerAt)||p.ledgerAt<=0||p.ledgerAt>p.at||
+      !Number.isSafeInteger(p.fxAt)||p.fxAt>p.at||p.at-p.fxAt>=180000)return []
+   const value=p.pionex+p.okx+p.ledger
+   if(!Number.isFinite(value))return []
+   last=p.at
+   rows.push({at:last,value})
+   venue.push({at:last,value:p.pionex})
+  }
+  trading.push(...venue)
+  return rows
+ }
 // Pure projection of stored complete valuations. No account coverage or live-price claim.
 const VERSION='7.64-CANONICAL-PORTFOLIO-HISTORY-V3';
 const SOURCE='POSTGRES_CANONICAL_HISTORY';

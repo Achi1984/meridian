@@ -385,7 +385,8 @@ enum Reader {
                   !password.isEmpty, password.count <= 4096,
                   !password.contains("://"), password.rangeOfCharacter(from: .controlCharacters) == nil else { throw Failure.denied }
             req.setValue("Bearer " + password, forHTTPHeaderField: "Authorization")
-            req.setValue(accept(verification:verification), forHTTPHeaderField: "Accept")
+            let chart = !verification && (path == historyURL || path == monthURL)
+            req.setValue(chart ? "application/vnd.meridian.wealth-v1+json" : accept(verification:verification), forHTTPHeaderField: "Accept")
         }
         guard allows(path,authenticated:password != nil,now:Date()) else { throw Failure.locked }
         let (data, response) = try await session.data(for: req)
@@ -1735,6 +1736,79 @@ enum StrategyDiagnosis: String, CaseIterable {
     case positive = "Im Stresstest positiv"
 }
 
+// Independent arithmetic over reported closures, not an exchange-fill audit.
+struct JournalReplay {
+    let count: Int
+    let net, drawdown: Double
+    let activeDays, lossDays: Set<Int>
+    let missingFees, missingFunding, missingSlip, unknownSide: Int
+
+    init?(_ records: [Trade], initial: Double, lower: Double, upper: Double) {
+        guard lower.isFinite, upper.isFinite, lower < upper, initial.isFinite, initial > 0,
+              records.allSatisfy({ $0.at.isFinite && $0.net.isFinite }) else { return nil }
+        var opening = initial
+        var bookings = [Double:Double]()
+        var n = 0, fees = 0, funding = 0, slip = 0, side = 0
+        for t in records where t.at < upper {
+            if t.at < lower { opening += t.net; continue }
+            bookings[t.at,default:0] += t.net
+            n += 1
+            if !((t.fee ?? -1) >= 0) { fees += 1 }
+            if t.funding == nil { funding += 1 }
+            if t.slip == nil { slip += 1 }
+            if t.side != "LONG" && t.side != "SHORT" { side += 1 }
+        }
+        guard n > 0, opening.isFinite, opening > 0 else { return nil }
+        var balance = opening, high = opening, worst = 0.0
+        var daily = [Int:Double]()
+        for stamp in bookings.keys.sorted() {
+            guard let change = bookings[stamp], let day = Int(exactly:floor(stamp/86400000)) else { return nil }
+            balance += change
+            daily[day,default:0] += change
+            guard balance.isFinite, daily[day]?.isFinite == true else { return nil }
+            high = max(high,balance)
+            worst = max(worst,1-balance/high)
+        }
+        net = (balance/opening-1)*100
+        drawdown = worst*100
+        guard net.isFinite, drawdown.isFinite else { return nil }
+        count = n
+        activeDays = Set(daily.keys)
+        lossDays = Set(daily.filter { $0.value < -1e-10 * opening }.keys)
+        missingFees = fees
+        missingFunding = funding
+        missingSlip = slip
+        unknownSide = side
+    }
+
+    func agrees(count: Int, net: Double, drawdown: Double) -> Bool {
+        self.count == count && abs(self.net-net) <= 1e-8 && abs(self.drawdown-drawdown) <= 1e-8
+    }
+}
+
+struct LossOverlap {
+    let accounts, comparable, shared: Int
+    let worstDay: Int?
+    let names: [String]
+    init(_ entries: [StrategyBoard.Entry]) {
+        let eligible = entries.filter { $0.completeCosts }
+        accounts = eligible.count
+        var activity = [Int:Int](), losses = [Int:[String]]()
+        for item in eligible {
+            for day in item.replay.activeDays { activity[day,default:0] += 1 }
+            for day in item.replay.lossDays { losses[day,default:[]].append(item.name) }
+        }
+        comparable = activity.values.filter { $0 >= 2 }.count
+        let together = losses.filter { $0.value.count >= 2 }
+        shared = together.count
+        let peak = together.max { a,b in
+            a.value.count == b.value.count ? a.key < b.key : a.value.count < b.value.count
+        }
+        worstDay = peak?.key
+        names = peak?.value.sorted() ?? []
+    }
+}
+
 struct StrategyBoard {
     enum Metric: String, CaseIterable {
         case net = "Nettorendite", drawdown = "Max. Drawdown", fees = "Gebühren",
@@ -1753,7 +1827,8 @@ struct StrategyBoard {
         let resilience: StrategyResilience
         let breakdown: PhaseBreakdown
         let uncertainBase: Bool
-        private var completeCosts: Bool {
+        let replay: JournalReplay
+        var completeCosts: Bool {
             !uncertainBase && !uncertain && fees != nil && stress != nil
         }
 
@@ -1825,6 +1900,9 @@ struct StrategyBoard {
             net = sum/base*100
             drawdown = dd
             trimmed = reduced
+            guard let check = JournalReplay(row.account.trades ?? [],initial:initial,lower:lower,upper:upper),
+                  check.agrees(count:trades.count,net:sum/base*100,drawdown:dd) else { return nil }
+            replay = check
             let charge = trades.compactMap(\.fee).reduce(0,+)/base*100
             if trades.allSatisfy({ ($0.fee ?? -1) >= 0 }), charge.isFinite, (net-charge).isFinite {
                 fees = charge
@@ -1861,6 +1939,10 @@ struct StrategyBoard {
                 else { reason = metric == .trimmed ? "Nur ein Abschluss" : "Gebühren fehlen oder sind ungültig" }
             } else if let j = row.journal, j.start > from || j.end < until {
                 reason = "Zeitraum unvollständig"
+            } else if let j = row.journal, j.trades.contains(where:{
+                $0.at >= from.timeIntervalSince1970*1000 && $0.at < until.timeIntervalSince1970*1000
+            }) {
+                reason = "Startwert oder Journalabgleich nicht bestätigt"
             } else { reason = "Kein auswertbarer Abschluss oder Startwert" }
             gaps.append(row.account.name + " · " + row.source + " · " + reason)
         }
