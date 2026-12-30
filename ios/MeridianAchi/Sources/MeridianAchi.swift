@@ -187,7 +187,7 @@ struct Dashboard: View {
                 }
                 Bots()
             }
-            page("Märkte", "chart.xyaxis.line") { PulsePanel(expanded: true); Market() }
+            page("Märkte", "chart.xyaxis.line") { PulsePanel(expanded: true); Market(showBoard:true) }
             }
         }
         .safeAreaInset(edge:.top,spacing:0) {
@@ -517,6 +517,7 @@ private struct CoinMap: View {
 }
 
 struct Market: View {
+    var showBoard = false
     @EnvironmentObject var s: Session
     @AppStorage("showEUR.build12") private var heatEuro = false
     @State private var coin = "BTC"
@@ -560,6 +561,9 @@ struct Market: View {
                         }.panel()
                         Text("BTC Short zeigt realisierte Ergebnisse bei gleichem Berichtsende. " + coin + " zeigt die Kursänderung.").font(.caption).foregroundStyle(.secondary)
                     } else { Text("Keine zeitgleichen Kursdaten.").foregroundStyle(.secondary) }
+                    if showBoard && s.valid && !s.hidden && !s.depotOnly {
+                        MarketTiles(chart:$coin,now:now)
+                    }
                     if s.valid && !s.hidden && !s.depotOnly && !s.depotFailed,
                        let depot = s.depot, let total = depot.accounts.first(where: { $0.name == "Ledger" })?.value(now),
                        !depot.holdings.isEmpty {
@@ -4358,5 +4362,138 @@ private struct NativePushSettings: View {
                 if action=="confirm" { code="";accepted=false;message="Empfang bestätigt. Alt-Alarme bleiben während der Parallelprüfung aktiv." }
             }
         } catch { message="Vorgang nicht bestätigt. Bitte Serverstatus, Verbindung und Testcode prüfen." }
+    }
+}
+
+private struct MarketTiles: View {
+    @EnvironmentObject var s: Session
+    @Binding var chart: String
+    let now: Date
+    @State private var ledger = false
+    @State private var benchmark = false
+    @State private var selected: String?
+    @State private var all = false
+
+    private func delta(_ item: MarketBoard.Tile, _ board: MarketBoard) -> Double? {
+        guard let quote = item.quote else { return nil }
+        return benchmark ? board.relative(quote) : quote.move
+    }
+    private func shade(_ value: Double?) -> Color {
+        guard let value, abs(value) >= 0.005 else { return .secondary }
+        return value > 0 ? mint : coral
+    }
+    private func valueText(_ value: Double?) -> String {
+        guard let value else { return "–" }
+        return number(value,benchmark ? "PP" : "%",signed:true)
+    }
+    private func tile(_ item: MarketBoard.Tile, board: MarketBoard) -> some View {
+        let value = delta(item,board)
+        let color = shade(value)
+        return Button {
+            selected = item.id
+        } label: {
+            VStack(spacing:4) {
+                Text(item.id).font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.65)
+                Text(valueText(value)).font(.caption.bold()).monospacedDigit()
+                if let share = item.weight { Text(number(share*100,"%") + " Anteil").font(.caption2) }
+            }
+            .frame(maxWidth:.infinity,minHeight:52).padding(.vertical,6)
+            .background(color.opacity(0.09 + min(abs(value ?? 0)/10,1)*0.32),in:RoundedRectangle(cornerRadius:12))
+            .overlay(RoundedRectangle(cornerRadius:12).stroke(selected == item.id ? Color.primary : Color.clear))
+        }.buttonStyle(.plain)
+        .accessibilityAddTraits(selected == item.id ? .isSelected : [])
+    }
+    private func detail(_ item: MarketBoard.Tile, board: MarketBoard) -> some View {
+        VStack(alignment:.leading,spacing:6) {
+            Text(item.id + " · 24 Stunden").bold()
+            if let q = item.quote {
+                LabeledContent("Spot",value:number(q.move,"%",signed:true))
+                LabeledContent("Differenz zu BTC",value:number(board.relative(q),"PP",signed:true))
+                LabeledContent("Umsatz",value:number(q.turnover,"USDT"))
+                if SpotLink.coins.contains(item.id) {
+                    Button("Im Kerzenchart anzeigen") { chart = item.id }
+                }
+            } else {
+                Text("Kein aktuelles USDT-Paar. Der Ledger-Anteil bleibt sichtbar.")
+            }
+        }.font(.footnote).monospacedDigit()
+    }
+    private func contents(_ board: MarketBoard) -> some View {
+        let depot = s.depot
+        let total = s.depotFailed ? nil : depot?.accounts.first(where: { $0.name == "Ledger" })?.value(now)
+        let rows = ledger ? board.wallet(depot?.holdings ?? [],total:total) : board.top
+        let visible = all || ledger || rows.count <= 9 ? rows : Array(rows.prefix(5)) + Array(rows.suffix(4))
+        let measured = rows.compactMap { delta($0,board) }
+        let up = measured.filter { $0 > 0 }.count
+        let down = measured.filter { $0 < 0 }.count
+        return VStack(alignment:.leading,spacing:10) {
+            Picker("Coin-Auswahl",selection:$ledger) {
+                Text("Top 50").tag(false)
+                Text("Mein Ledger").tag(true)
+            }.pickerStyle(.segmented)
+            Picker("Vergleich",selection:$benchmark) {
+                Text("Kurs · 24 Std.").tag(false)
+                Text("Gegen BTC").tag(true)
+            }.pickerStyle(.segmented)
+            if rows.isEmpty {
+                Text("Keine aktuelle vollständige Ledger-Bewertung.").font(.footnote)
+            } else {
+                HStack {
+                    Label(String(up),systemImage:"arrow.up.right").foregroundStyle(mint)
+                    Label(String(down),systemImage:"arrow.down.right").foregroundStyle(coral)
+                    Spacer()
+                    Text("\(measured.count) von \(rows.count) mit Daten")
+                }.font(.subheadline.bold())
+                if ledger {
+                    Text("Gewichtung im Ledger").font(.caption.bold())
+                    GeometryReader { area in
+                        HStack(spacing:0) {
+                            ForEach(rows) { item in
+                                Rectangle().fill(shade(delta(item,board)))
+                                    .frame(width:area.size.width * CGFloat(item.weight ?? 0))
+                            }
+                        }
+                    }.frame(height:12).clipShape(Capsule()).accessibilityHidden(true)
+                }
+                Text(benchmark ? "Vorsprung in Prozentpunkten (PP) gegenüber BTC. Grün kann auch einen kleineren Verlust bedeuten." : "Grün zeigt Gewinne, Rot Verluste. Grau bedeutet unverändert oder ohne Kurs (–).")
+                    .font(.caption).foregroundStyle(.secondary)
+                if let item = rows.first(where: { $0.id == selected }) {
+                    detail(item,board:board)
+                }
+                if !all && !ledger && rows.count > 9 { Text("5 stärkste und 4 schwächste nach Kursänderung").font(.caption.bold()) }
+                LazyVGrid(columns:[GridItem(.adaptive(minimum:91),spacing:6)],spacing:6) {
+                    ForEach(visible) { item in
+                        tile(item,board:board)
+                    }
+                }
+                if !ledger && rows.count > 9 {
+                    Button(all ? "Weniger anzeigen" : "Alle \(rows.count) anzeigen") { all.toggle() }
+                }
+                Text(ledger ? "Balkenbreite nach Anteil, Kacheln in derselben Reihenfolge." : "Bis zu 50 aktuelle USDT-Paare nach Umsatz, sortiert nach Kursänderung. Tippe für Details.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Text("Binance Spot · rollierende 24 Std. · Abruf " + dateText(board.fetched) + " Wien. Der Chart nutzt abgeschlossene Stunden.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+    var body: some View {
+        VStack(alignment:.leading,spacing:10) {
+            Label("Markt & Ledger",systemImage:"square.grid.2x2.fill").font(.headline)
+            if let board = s.board?.current(now) {
+                contents(board)
+            } else if s.boardFailed {
+                Text("Kurse nicht verfügbar. Später erneut versuchen.")
+            } else if s.board != nil {
+                Text("Kurse veraltet. Bitte neu laden.")
+            } else {
+                Text("Die umsatzstärksten USDT-Paare und deine Ledger-Coins im Vergleich mit Bitcoin.")
+            }
+            Button {
+                Task { await s.loadBoard() }
+            } label: {
+                Label(s.boardBusy ? "Lädt …" : s.boardReady(now) ? "24-Stunden-Kurse laden" : "Aktualisierung in Kürze",systemImage:"arrow.clockwise")
+                    .frame(minHeight:44)
+            }.disabled(!s.boardReady(now))
+        }.panel()
     }
 }

@@ -2740,3 +2740,58 @@ final class CoinHeatTests: XCTestCase {
         XCTAssertNil(CoinHeat(rows,hours:24,now:end))
     }
 }
+
+final class MarketBoardTests: XCTestCase {
+    let now = Date(timeIntervalSince1970:1798765200)
+    private func ticker(_ code:String,_ last:String = "98",_ volume:Int = 100,_ lag:Int = 0) -> [String:Any] {
+        let t = Int(now.timeIntervalSince1970)*1000 - lag*1000
+        return ["symbol":code+"USDT","openPrice":"100","lastPrice":last,"quoteVolume":String(volume),
+                "closeTime":t,"openTime":t-86400000,"count":20]
+    }
+    private func decode(_ rows:[[String:Any]]) throws -> MarketBoard {
+        try MarketBoard(data:JSONSerialization.data(withJSONObject:rows),now:now)
+    }
+    func testLeadersByTurnoverBeforePerformance() throws {
+        let board = try decode((1...51).map { ticker("C"+String($0),$0 == 1 ? "150" : "99",$0) })
+        XCTAssertEqual(board.top.count,50)
+        XCTAssertFalse(board.top.contains { $0.id == "C1" })
+        XCTAssertTrue(board.top.contains { $0.id == "C51" })
+    }
+    func testNegativeMoveStillBeatsBTC() throws {
+        let b = try decode([ticker("BTC","95"),ticker("ETH")])
+        let eth = try XCTUnwrap(b.prices["ETH"])
+        XCTAssertEqual(eth.move,-2,accuracy:1e-8)
+        XCTAssertEqual(try XCTUnwrap(b.relative(eth)),3,accuracy:1e-8)
+        let late = try decode([ticker("BTC","95",10,62),ticker("ETH")])
+        XCTAssertNil(late.relative(eth))
+        XCTAssertNil(b.current(now.addingTimeInterval(180)))
+        XCTAssertEqual(late.current(now.addingTimeInterval(120))?.top.map(\.id),["ETH"])
+    }
+    func testBadRowsAndDuplicatePairsStayOut() throws {
+        let b = try decode([ticker("BTC"),ticker("BTC"),ticker("X","nan"),ticker("ETH"),
+                            ticker("OLD","99",20,180),ticker("ZERO","99",0),ticker("FUTURE","99",3,-5)])
+        XCTAssertEqual(b.top.map(\.id),["ETH"])
+        XCTAssertNil(b.relative(try XCTUnwrap(b.prices["ETH"])))
+        XCTAssertThrowsError(try decode([ticker("X","0")]))
+    }
+    func testLedgerWeightsKeepUnpricedPairSeparate() throws {
+        let b = try decode([ticker("BTC")])
+        let wallet = [Depot.Holding(symbol:"USDT",quantity:"80",usd:80),
+                      Depot.Holding(symbol:"BTC",quantity:"0.1",usd:20)]
+        let result = b.wallet(wallet,total:100)
+        XCTAssertEqual(result.first?.weight,0.8)
+        XCTAssertNil(result.first?.quote)
+        XCTAssertEqual(result.last?.quote?.id,"BTC")
+        XCTAssertTrue(b.wallet(wallet,total:nil).isEmpty)
+        XCTAssertTrue(b.wallet(wallet,total:120).isEmpty)
+        XCTAssertTrue(b.wallet(wallet+wallet,total:200).isEmpty)
+    }
+}
+extension MeridianTests {
+    func testBoardEndpointPublicOnly() {
+        let now = Date(timeIntervalSince1970:1798765200)
+        XCTAssertTrue(Reader.allows(Reader.mapQuotes,authenticated:false,now:now))
+        XCTAssertFalse(Reader.allows(Reader.mapQuotes,authenticated:true,now:now))
+        XCTAssertFalse(Reader.allows(Reader.mapQuotes+"&symbol=BTCUSDT",authenticated:false,now:now))
+    }
+}
