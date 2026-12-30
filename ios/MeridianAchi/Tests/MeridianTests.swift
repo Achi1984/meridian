@@ -2663,23 +2663,46 @@ final class ExitMonitorTests: XCTestCase {
     }
 }
 
-#if canImport(SwiftUI) && canImport(UIKit)
-extension ExitMonitorTests {
-    @MainActor func testExitMonitorRendering() throws {
-        let suite = UUID().uuidString
-        let db = try XCTUnwrap(UserDefaults(suiteName:suite))
-        defer { db.removePersistentDomain(forName:suite) }
-        let source = study(history(),today)
-        let now = Date(timeIntervalSince1970:today/1000+60)
-        let report = Report(shortExits:source,at:today,rows:[],messages:nil,alarmCount:nil)
-        ExitMonitor.record(report,now:now,defaults:db)
-        for size in [DynamicTypeSize.large,.accessibility2] {
-            let view = ExitMonitorCard(study:source,now:now,defaults:db)
-                .environment(\.dynamicTypeSize,size).frame(width:288)
-            let image = try XCTUnwrap(ImageRenderer(content:view).uiImage)
-            XCTAssertGreaterThan(image.size.height,100)
-            XCTAssertLessThanOrEqual(image.size.width,288)
+final class ServerExitMonitorTests: XCTestCase {
+    private let sample = #"{"version":1,"mode":"shadow","at":1700000000000,"through":1699999000000,"since":1694000000000,"phase":"bear","choice":"partial","reason":"qualified","pairs":7,"switched":1,"missed":1,"net":1.8,"control":1.1,"dd":1,"controlDD":2,"stress":1.2,"controlStress":0.5,"metrics":{"quality":"ok","commonLossDays":1,"simultaneousPairs":2,"budget":"shared_cap","backtest":"unavailable","gapPP":null}}"#
+
+    func testFreshnessAndComparison() throws {
+        let r = try XCTUnwrap(try Catalog.report("exitMonitor",Data(sample.utf8)).exitMonitor)
+        XCTAssertTrue(r.current(at:r.date.addingTimeInterval(10799)))
+        XCTAssertFalse(r.current(at:r.date.addingTimeInterval(10800)))
+        XCTAssertFalse(r.current(at:r.date.addingTimeInterval(-1)))
+        XCTAssertEqual(r.choice,.partial)
+        XCTAssertEqual(r.controlStress,0.5)
+        XCTAssertEqual(r.metrics?.budget,.sharedCap)
+        XCTAssertNil(r.metrics?.gapPP)
+        let paused = #"{"version":1,"mode":"shadow","at":1700000000000,"through":0,"since":null,"phase":"unknown","choice":"paused","reason":"invalid","pairs":0,"switched":0,"missed":0,"net":null,"control":null,"dd":null,"controlDD":null,"stress":null,"controlStress":null,"metrics":null}"#
+        let p = try XCTUnwrap(try Catalog.report("exitMonitor",Data(paused.utf8)).exitMonitor)
+        XCTAssertEqual(p.choice,.paused)
+        XCTAssertNil(p.net)
+    }
+
+    func testRejectsInconsistentReports() throws {
+        for (old,new) in [("shadow","live"),("qualified","history"),("bear","unknown"),
+                          ("1699999000000","1700000000001"),(#""switched":1"#,#""switched":8"#),
+                          (#""dd":1"#,#""dd":-1"#),("1.8","null"),("1.2","1.9"),
+                          ("unavailable","matched"),(#""commonLossDays":1"#,#""commonLossDays":15"#)] {
+            let input = sample.replacingOccurrences(of:old,with:new)
+            XCTAssertThrowsError(try Catalog.report("exitMonitor",Data(input.utf8)),old)
         }
     }
+
+    #if canImport(SwiftUI) && canImport(UIKit)
+    @MainActor func testExitMonitorRendering() throws {
+        let r = try XCTUnwrap(try Catalog.report("exitMonitor",Data(sample.utf8)).exitMonitor)
+        for size in [DynamicTypeSize.large,.accessibility2] {
+            for (report,now) in [(Optional(r),r.date),(r,r.date.addingTimeInterval(10800)),(nil,r.date)] {
+                let view = ExitMonitorCard(report:report,now:now)
+                    .environment(\.dynamicTypeSize,size).frame(width:288)
+                let image = try XCTUnwrap(ImageRenderer(content:view).uiImage)
+                XCTAssertGreaterThan(image.size.height,100)
+                XCTAssertLessThanOrEqual(image.size.width,288)
+            }
+        }
+    }
+    #endif
 }
-#endif

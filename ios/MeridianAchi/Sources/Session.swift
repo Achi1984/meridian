@@ -252,7 +252,7 @@ enum RefreshPolicy {
             error = "Quellenkatalog fehlt."; return
         }
         let full = last == nil || force || RefreshPolicy.fullReload(lastFull: lastFull)
-        let core = ["barometer","compound","watch","server","v12-winners140","v12-volume176","wld-breakout-forward"]
+        let core = ["barometer","compound","exitMonitor","watch","server","v12-winners140","v12-volume176","wld-breakout-forward"]
         let keys = paths.keys.filter { full || core.contains($0) || reports[$0] == nil || missing.contains($0) }
         var failed = Set(missing)
         await withTaskGroup(of: (String,Report?).self) { group in
@@ -264,7 +264,6 @@ enum RefreshPolicy {
                 guard valid, generation == id else { group.cancelAll(); return }
                 if let report, report.at >= (reports[key]?.at ?? 0) {
                     if key == "barometer" { PhaseStamp.record(report,now:Date()) }
-                    if key == "compound" { ExitMonitor.record(report,now:Date()) }
                     reports[key] = report
                     failed.remove(key)
                 } else { failed.insert(key) }
