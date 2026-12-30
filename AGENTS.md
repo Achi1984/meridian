@@ -8,9 +8,11 @@ Christoph setzt die Ziele. Der Lead verteilt eigenständig umsetzbare Arbeitspak
 - Bei Änderungen an PnL, Risiko oder Ausführung eine gezielte Gegenprüfung einholen. Unabhängige Strategieaudits verwenden denselben Code- und Datenstand. Sobald ein Befund belegt ist, die Korrektur genau einmal vergeben und anhand eines Tests abschließen.
 - Der Lead betreut Integration und meldet umgesetzt, getestet und aktiv getrennt. Bei blockierten Agenten unabhängige Entwicklung fortsetzen. Paper- und Demo-Aufträge betreffen ausschließlich die benannte Umgebung.
 
-## Forschungsfenster ab 01.01.2027
+## Entwicklung und Paper
 
-Projektweit gilt ab 2027-01-01T00:00:00Z der [rollierende Holdout-Vertrag](research/rolling-2027/README.md) (Owner #3080). Vor dem Stichtag gilt weiter die alte Jahressperre. Für neue versionierte Forschung sind vorausregistrierte Kalenderfenster und nachgewiesene Release-Receipts zwingend; aktuelle Testdaten bleiben evaluator-only, abgeschlossene freigegebene Daten sind niemals erneut unabhängig. Altprotokolle, laufende Paperbots und M19.183 bleiben eingefroren bzw. unverändert. Kein neuer Lauf, keine Freigabe und kein Zugriff auf 2027-Daten durch bloßen Agentenauftrag ohne die entsprechenden Nachweise. Operative lesende Berichte sind getrennt von Research, keine Änderung an Authentifizierung oder Handelsfreigaben.
+**Owner-Entscheidung 30.12.2026 · [#3231](https://github.com/Achi1984/meridian/issues/3231)** ersetzt #3080 und den [bisherigen Vertrag](research/rolling-2027/README.md) mit sofortiger Wirkung. Keine Jahressperre. Aktuelle Daten sind für Entwicklung, Backtests und Paper zulässig. Regeln und Kosten vor jedem Test festhalten, auch Fehlversuche zählen. Bereits für Entwicklung genutzte Daten sind kein unabhängiger Nachweis.
+
+Höchstens eine neue Handelsidee je Woche testen. Neue Bots brauchen einen bestandenen Backtest und die Freigabe des Owners. Alte Protokolle und Ergebnisse, M19.183 und geschützte Einzelstudien wie Funding Spread V4 Stage B bleiben unverändert. Datenqualität, Authentifizierung, Kosten- und Risikogrenzen gelten weiter. Nur Paper und Demo. Vor einem Stopp vollständiges öffentliches Archiv ohne private Daten anlegen, aus Git zurücklesen, Prüfsummen und Wiederanläufe prüfen. Grenzfälle gesammelt dem Owner vorlegen.
 
 ## Abstimmung zwischen ChatGPT und Claude
 
