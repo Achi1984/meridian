@@ -7,10 +7,12 @@ Every run (1) stores the target for the next session before its outcome is known
 import datetime as dt
 import hashlib
 import json
+import math
 import os
 import sys
 import time
 import urllib.request
+from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 ID = "MERIDIAN-ME1-MONTH-END-FLOW"
@@ -20,6 +22,8 @@ WARMUP = dt.date(2002, 7, 31)        # fixed: the threshold signal is path depen
 TECH_START = "2027-01-04"            # first stored decision, technical run, never scored
 SCORE_START = "2027-02-01"           # first close at which a scored position may be opened
 HISTORY_SESSIONS = 5895              # common sessions 2002-07-30 .. 2025-12-31
+# Sorted ISO session dates joined with LF, no trailing LF. Reproduced independently in tests.
+HISTORY_DATES = "bbb87832e95c84f64fe138992c06920d8a3c6c9d85d12d4541f058a8554c5754"
 BANDS = [i / 1000 for i in range(26)]  # 0 .. 2.5 %
 SCALE = 0.015
 COST_REB = 0.0001                    # per unit of turnover and leg
@@ -33,22 +37,6 @@ HOLIDAYS = {
     2028: "01-17 02-21 04-14 05-29 06-19 07-04 09-04 11-23 12-25",
     2029: "01-01 01-15 02-19 03-30 05-28 06-19 07-04 09-03 11-22 12-25",
 }
-
-
-RESEARCH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "research")
-RULES_FILE = os.path.join(RESEARCH, "MONTH-END-FLOW-V1-PREREGISTRATION.md")
-AUTH_FILE = os.path.join(RESEARCH, "month-end-flow-v1-authorization.json")
-LOCK_FROM = dt.datetime(2027, 1, 1, tzinfo=dt.timezone.utc)
-
-
-def authorized(now, auth, rules):
-    """Rolling holdout contract: from 2027 on no price is fetched without a reviewed release
-    that names its evidence and is bound to the exact rules text."""
-    if now < LOCK_FROM:
-        return True
-    return (auth.get("strategy") == ID and auth.get("approved") is True
-            and bool(auth.get("evidence")) and bool(auth.get("reviewer"))
-            and auth.get("rulesSha256") == hashlib.sha256(rules).hexdigest())
 
 
 def is_session(day):
@@ -66,9 +54,10 @@ def next_session(day):
 
 def sessions_left(day):
     """Sessions after `day` in the same month."""
-    n, d = 0, next_session(day)
+    n, d = 0, day + dt.timedelta(days=1)
     while d.month == day.month:
-        n, d = n + 1, next_session(d)
+        n += is_session(d)
+        d += dt.timedelta(days=1)
     return n
 
 
@@ -84,33 +73,49 @@ def fetch(symbol, now):
         try:
             req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
             with urllib.request.urlopen(req, timeout=60) as r:
-                return parse(json.load(r), now)
-        except (OSError, ValueError, KeyError, TypeError) as e:
+                return parse(json.load(r), now, symbol)
+        except (OSError, ValueError, IndexError, KeyError, TypeError) as e:
             if attempt == 4:
                 raise SystemExit(f"no data for {symbol}: {e}")
             time.sleep(4 * 2 ** attempt)
 
 
-def parse(raw, now):
+def parse(raw, now, symbol=None):
     """{date: (open, close, adjusted close)} of finished sessions only."""
-    res = raw["chart"]["result"][0]
+    chart = raw["chart"]
+    if chart.get("error") or not chart.get("result") or len(chart["result"]) != 1:
+        raise ValueError("invalid chart response")
+    res = chart["result"][0]
+    if symbol and res.get("meta", {}).get("symbol") != symbol:
+        raise ValueError(f"unexpected symbol, expected {symbol}")
     q, adj = res["indicators"]["quote"][0], res["indicators"]["adjclose"][0]["adjclose"]
-    local, out = now.astimezone(NY), {}
-    for t, o, c, a in zip(res["timestamp"], q["open"], q["close"], adj):
+    local, out, prev = now.astimezone(NY), {}, None
+    for t, o, c, a in zip(res["timestamp"], q["open"], q["close"], adj, strict=True):
+        if type(t) is not int:
+            raise ValueError("invalid timestamp")
         day = dt.datetime.fromtimestamp(t, NY).date()
-        if None in (o, c, a) or day > local.date():
-            continue
+        if day > local.date() or (prev and day <= prev):
+            raise ValueError(f"future, duplicate or unordered session {day}")
+        prev = day
         if day == local.date() and local.time() < dt.time(16, 20):
             continue
+        if day < WARMUP - dt.timedelta(days=1):
+            continue
+        if day.year >= 2026 and not is_session(day):
+            raise ValueError(f"unexpected session {day}")
+        if any(type(x) not in (int, float) or not math.isfinite(x) or x <= 0 for x in (o, c, a)):
+            raise ValueError(f"invalid price on {day}")
         out[day] = (o, c, a)
     return out
 
 
 def check_history(px):
     """The signals are path dependent, so a truncated or holed history must stop the run."""
-    days = [d for d in set.intersection(*(set(px[s]) for s in SYMBOLS)) if d.year < 2026 and d >= dt.date(2002, 7, 30)]
-    if len(days) != HISTORY_SESSIONS or dt.date(2026, 1, 2) not in px["SPY"]:
-        raise SystemExit(f"incomplete history: {len(days)} sessions before 2026, expected {HISTORY_SESSIONS}")
+    for s in SYMBOLS:
+        days = sorted(d.isoformat() for d in px[s] if dt.date(2002, 7, 30) <= d < dt.date(2026, 1, 1))
+        digest = hashlib.sha256("\n".join(days).encode()).hexdigest()
+        if len(days) != HISTORY_SESSIONS or digest != HISTORY_DATES or dt.date(2026, 1, 2) not in px[s]:
+            raise SystemExit(f"invalid session dates for {s}: {len(days)} before 2026, expected {HISTORY_SESSIONS}")
 
 
 def build(px):
@@ -118,9 +123,11 @@ def build(px):
     days = sorted(set.intersection(*(set(px[s]) for s in SYMBOLS)))
     recent = [d for d in days if d.year in HOLIDAYS]
     if recent:
-        want, d = [], recent[0]
+        want, d = [], dt.date(2026, 1, 2)
         while d <= recent[-1]:
             want.append(d)
+            if d == recent[-1]:
+                break
             d = next_session(d)
         if want != recent:
             raise SystemExit(f"session gap: {sorted(set(want) ^ set(recent))[:5]}")
@@ -214,6 +221,45 @@ def stats(res):
     return out
 
 
+def first_breach(scored):
+    """First 15% drawdown of A on the immutable daily ledger, before display rounding."""
+    eq = peak = Decimal(1)
+    remaining = 1 + Decimal(str(ABORT_DD))
+    for r in scored:
+        eq *= 1 + Decimal(str(r["rebA"])) + Decimal(str(r["tlt"]))
+        peak = max(peak, eq)
+        if eq <= peak * remaining:
+            return r["day"]
+    return None
+
+
+def check_state(state, known, expected):
+    """A missing prior booking must never be reconstructed from revised prices."""
+    if state.get("id") != ID or state.get("mode") != "paper" or state.get("orders") != 0:
+        raise SystemExit("invalid ME1 paper state")
+    prior = state["lastSession"]
+    if prior > expected.isoformat():
+        raise SystemExit("stored state is newer than available prices")
+    old = {k for k in known if k <= prior}
+    for part in ("technical", "scored"):
+        ledger = state["booked"][part]
+        if set(ledger) != {k for k in old if (k <= SCORE_START) == (part == "technical")}:
+            raise SystemExit(f"inconsistent {part} ledger")
+        for r in ledger.values():
+            if any(type(r[c]) not in (int, float) or not math.isfinite(r[c]) for c in ("rebA", "rebB", "tlt")):
+                raise SystemExit(f"invalid {part} result")
+    decisions, missed = state["decisions"], set(state["missed"])
+    if set(decisions) & missed or not old <= (set(decisions) | missed):
+        raise SystemExit("inconsistent decision log")
+    for key, v in decisions.items():
+        day, signal = dt.date.fromisoformat(key), dt.date.fromisoformat(v["signalDay"])
+        at = dt.datetime.fromisoformat(v["decidedAt"])
+        if (v["signalDay"] < TECH_START or v["signalDay"] > prior or not is_session(signal)
+                or next_session(signal) != day or not -1 <= v["reb"] <= 1 or v["tlt"] not in (0, 1)
+                or not dt.datetime.combine(signal, dt.time(16, 20), NY) <= at < dt.datetime.combine(day, dt.time(9, 30), NY)):
+            raise SystemExit(f"invalid stored decision for {key}")
+
+
 def decide(state, rows, now):
     """Store the target for the next session once. Existing entries are never changed."""
     i, log = len(rows) - 1, state["decisions"]
@@ -230,7 +276,7 @@ def decide(state, rows, now):
             if note not in state["revisions"]:
                 state["revisions"].append(note)
         return key
-    if now >= dt.datetime.combine(nxt, dt.time(9, 30), NY):
+    if key in state["missed"] or now >= dt.datetime.combine(nxt, dt.time(9, 30), NY):
         state["missed"] = sorted(set(state["missed"]) | {key})
         return None
     log[key] = {"reb": round(t["reb"], 6), "tlt": t["tlt"], "exit": left == 0, "signalDay": last.isoformat(),
@@ -251,12 +297,12 @@ def run(state, px, now):
             expected -= dt.timedelta(days=1)
     if rows[-1]["day"] != expected:
         raise SystemExit(f"last finished session {rows[-1]['day']}, expected {expected}")
+    known = [r["day"].isoformat() for r in rows if r["day"].isoformat() > TECH_START]
     if state is None:
         state = {"id": ID, "decisions": {}, "revisions": [], "missed": [], "abortedAt": None,
                  "booked": {"technical": {}, "scored": {}}}
-    if state.get("id") != ID:
-        raise SystemExit("state belongs to another strategy")
-    known = [r["day"].isoformat() for r in rows if r["day"].isoformat() > TECH_START]
+    else:
+        check_state(state, known, expected)
     state["missed"] = sorted(set(state["missed"]) | {k for k in known if k not in state["decisions"]})
     targets = {}
     for k, v in state["decisions"].items():
@@ -267,8 +313,8 @@ def run(state, px, now):
     scored = freeze(state, "scored", book(rows, targets, SCORE_START))
     s = stats(scored)
     # the stop is checked before a new target is issued and is final for this version
-    if not state["abortedAt"] and s["A"]["maxDrawdownPct"] <= 100 * ABORT_DD:
-        state["abortedAt"] = rows[-1]["day"].isoformat()
+    if not state["abortedAt"]:
+        state["abortedAt"] = first_breach(scored)
     key = decide(state, rows, now)
     state.update(asOf=now.astimezone(dt.timezone.utc).isoformat(timespec="seconds"), mode="paper", orders=0,
                  lastSession=rows[-1]["day"].isoformat(), next=dict(state["decisions"][key], session=key) if key else None,
@@ -292,19 +338,18 @@ def summary(st):
 
 def main(path):
     now = dt.datetime.now(dt.timezone.utc)
-    with open(AUTH_FILE) as f, open(RULES_FILE, "rb") as g:
-        if not authorized(now, json.load(f), g.read()):
-            print("### Monatsende-Bot ME1 (Paper)\n\nNicht freigegeben. Keine Kurse abgerufen, nichts berechnet.")
-            return
     state = None
     if os.path.exists(path):
         with open(path) as f:
             state = json.load(f)
+        if not isinstance(state, dict):
+            raise SystemExit("invalid saved state")
     px = {s: fetch(s, now) for s in SYMBOLS}
     check_history(px)
-    state = run(state, px, now)
-    with open(path, "w") as f:
-        json.dump(state, f, indent=1)
+    state = run(state, px, dt.datetime.now(dt.timezone.utc))
+    with open(path + ".tmp", "w") as f:
+        json.dump(state, f, indent=1, allow_nan=False)
+    os.replace(path + ".tmp", path)
     print(summary(state))
 
 

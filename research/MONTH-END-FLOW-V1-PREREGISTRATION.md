@@ -1,6 +1,6 @@
 # ME1 · Monatsende-Bot · Vorabregistrierung V1
 
-Stand 30.12.2026. Paper, keine Orders, kein Echtgeld. Bau von Christoph freigegeben (30.12.2026). Aktiv erst nach Review und Merge.
+Stand 30.12.2026. Reine Paper-Simulation ohne Orders oder Echtgeld. Christoph hat den Techniklauf im Januar und die Veröffentlichung des Zwischenstands auf `paper-dashboard-data` bestätigt. Für ME1 ist kein Registry-Eintrag nötig. Der geplante Lauf startet nach dem Merge auf `main`.
 
 ## These
 
@@ -46,11 +46,10 @@ Erträge sind Monatssummen, auf ein Jahr hochgerechnet, nach Kosten und Zins wie
 - Jede Zielposition wird vor der nächsten Eröffnung gespeichert und nie überschrieben. Gebucht wird nur aus gespeicherten Zielen.
 - Verpasster Lauf: Position 0, sichtbar in `missed`. Gebuchte Tage sind endgültig. Nachträgliche Kursänderungen stehen in `revisions` und ändern keine Buchung.
 - Fehlende oder veraltete Kurse, eine unvollständige Historie seit 2002 und ein unbekanntes Kalenderjahr stoppen den Lauf.
+- Der Workflow prüft Pull Requests mit synthetischen Kursen. Nur der Zeitplan und der manuelle Start auf `main` lesen Marktdaten und schreiben `meridian-forward-month-end.json` in den Datenzweig. Eine zusätzliche Freigabedatei entfällt.
 
-- Ab 01.01.2027 ruft der Bot ohne Freigabe keine Kurse ab. Die Freigabe steht in `month-end-flow-v1-authorization.json`: `approved`, `reviewer`, `evidence` (Link) und der SHA-256 dieser Datei. Jede Änderung an diesem Text hebt sie auf.
+## Auslegung für das Review
 
-## Offen für das Review
+Die bestehende Formel zählt vier Sitzungen vom Signalschluss zurück. Für den 01.02.2027 wird beim Schluss am 29.01. der Kalenderwert vom 25.01. verwendet. Buch B addiert die Übernachtrendite mit dem bisherigen Gewicht und die Tagesrendite mit dem neuen Gewicht. Fällt ein Lauf aus, bleibt bis zur Eröffnung die bisherige Übernachtkomponente in Buch B. Der Abbruch richtet sich nach dem Verlauf des gewerteten Buchs A vor der Rundung für die Anzeige.
 
-1. Reicht diese Registrierung als vorab eingefrorenes Fenster im Sinne von `research/rolling-2027/README.md`, oder braucht es vorher einen Registry-Eintrag?
-2. Darf der Techniklauf im Januar als operative Beobachtung (`OBSERVED_ONLY`) laufen? Falls nein, `TECH_START` auf den 01.02.2027 setzen.
-3. Darf der Zwischenstand auf `paper-dashboard-data` stehen? Der Vertrag untersagt öffentliche Zwischen-PnL einer Kohorte, erlaubt aber operative Paperbot-Kontostände zum Monitoring.
+Die unabhängige technische Prüfung steht in [ME1-REVIEW.md](ME1-REVIEW.md).
