@@ -599,7 +599,7 @@ export async function fetchPionexReadSnapshot({apiKey,apiSecret,fetchImpl=fetch,
   const futures=normalizeFuturesBalances(fut?.data||{});
   const rawPositions=positions?.data?.positions;
   const normalizedPositions=normalizeFuturesPositions(positions?.data||{});
-  const stopCheck=includeStops&&Array.isArray(rawPositions)&&rawPositions.length===normalizedPositions.length
+  const stopCheck=includeStops&&normalizedPositions.length>0&&Array.isArray(rawPositions)&&rawPositions.length===normalizedPositions.length
     ?readPositionStops(normalizedPositions,positions.timestamp,{apiKey,apiSecret,fetchImpl,now}):null;
   const positionsTimestamp=num(positions?.timestamp) ?? positionsRequestedAt;
   const positionsObservedAt=new Date(positionsTimestamp);
@@ -628,7 +628,11 @@ export async function fetchPionexReadSnapshot({apiKey,apiSecret,fetchImpl=fetch,
   }
   const liteSources=walletBotProbe?await supplementLite(wallet,{apiKey,apiSecret,fetchImpl,now}):undefined;
   const spotBalances=normalizeSpotBalances(spot?.data||{});
-  const stopReadStatus=await stopCheck;
+  // Some Lite accounts return positions:null. Probe trigger availability only,
+  // never infer a binding from a wallet bot ID, symbol, count or price.
+  const stopReadStatus=includeStops&&liteSources&&!normalizedPositions.length
+    ?await readPositionStops([],now(),{apiKey,apiSecret,fetchImpl,now})
+    :await stopCheck;
   const at=new Date(now()).toISOString();
   const walletBotRisk=walletBotProbe?buildWalletBotRisk(walletBotProbe,at,wallet?.prices||{}):null;
   return {

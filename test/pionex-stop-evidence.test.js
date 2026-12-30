@@ -41,3 +41,9 @@ test('missing, ambiguous or stale feed never annotates a position',async()=>{
     assert.ok(rows.every(x=>!x.stopEvidence));
   }
 });
+test('Lite without a usable position can only report API availability',async()=>{
+  for(const [opts,expected] of [[{},'TRIGGERS_WITHOUT_POSITION'],[{orders:[]},'NO_ACTIVE_TRIGGERS'],[{fail:true},'UNAVAILABLE']]){
+    const result=await check({rows:[],...opts});
+    assert.deepEqual(result,{rows:[],status:expected});
+  }
+});

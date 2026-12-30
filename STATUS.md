@@ -22,7 +22,7 @@ Maßgeblich sind immer die [offenen PRs](https://github.com/Achi1984/meridian/pu
 
 ## Entschieden
 
-- **Depot #3170** · Freigabe für internen iOS-Test und lesenden Pionex-Abgleich auf dem bestehenden Dienst. Nur aktive, eindeutig gebundene Vollausstiege anzeigen. Keine Order oder Alarmänderung. Live-Nachweis separat im Issue. Rückfall über `PIONEX_READ_STOPS=0`.
+- **Depot #3170** · Freigabe für internen iOS-Test und lesenden Pionex-Abgleich auf dem bestehenden Dienst. Nur aktive, eindeutig gebundene Vollausstiege anzeigen. Keine Order oder Alarmänderung. Dienst f00530b aktiv. Bei Futures Lite ohne Positionsbindung nur Verfügbarkeit der Trigger prüfen, keine automatische Zuordnung. Rückfall über `PIONEX_READ_STOPS=0`.
 
 - **Ab 01.01.2027, 00:00 UTC:** Die pauschale 2027-Forschungssperre wird durch den [rollierenden Holdout-Vertrag](research/rolling-2027/README.md) ersetzt ([Owner #3080](https://github.com/Achi1984/meridian/issues/3080)). Vorab eingefrorene zukünftige Kalenderfenster; Entwicklungszugriff erst nach dokumentierter, geprüfter Freigabe vollständig abgeschlossener Scopes. Alte eingefrorene Protokolle und M19.183 sowie sämtliche Paperbots, Konten und Freigabegrenzen unverändert. Keine Aktivierung.
 

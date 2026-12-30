@@ -4,7 +4,6 @@ import {pionexReadGet} from './pionex-read-client.js';
 // Only the account snapshot receives the redacted projection. No order IDs leave here.
 export async function readPositionStops(rows,positionTime,{apiKey,apiSecret,fetchImpl,now=Date.now}={}){
   try{
-    if(!rows.length)return 'NO_POSITIONS';
     const start=now();
     if(!Number.isSafeInteger(positionTime)||Math.abs(positionTime-start)>30000)return 'NO_FRESH_POSITION_TIME';
     const reply=await pionexReadGet('/uapi/v1/trade/allTriggers',
@@ -23,6 +22,7 @@ export async function readPositionStops(rows,positionTime,{apiKey,apiSecret,fetc
          !['GREATER_EQUAL','LESS_EQUAL'].includes(o.triggerType))return 'INCOMPLETE';
       ids.add(o.triggerId);
     }
+    if(!rows.length)return orders.length?'TRIGGERS_WITHOUT_POSITION':'NO_ACTIVE_TRIGGERS';
     const matches=[];
     for(const r of rows){
       const short=r.side==='SHORT';
