@@ -541,7 +541,7 @@ function depotProjection(dashboard, history, tickers, dollar, euro, stamp, month
     posAt&&snapshot&&posAt<=snapshot&&now-posAt<900000&&Array.isArray(positions)&&positions.length<=500){
   const ids=new Set(),dupes=new Set()
   for(const r of positions){if(ids.has(r?.positionId))dupes.add(r?.positionId);ids.add(r?.positionId)}
-  const alerts=[],details=[]
+  const alerts=[],details=[],stops=[]
   let count=0
   for(const r of positions){
    if(r?.source!=='PIONEX_FUTURES_READ_API'||typeof r.positionId!=='string'||!r.positionId.trim()||dupes.has(r.positionId)||
@@ -552,8 +552,18 @@ function depotProjection(dashboard, history, tickers, dollar, euro, stamp, month
    count++
    const detail={symbol:r.symbol.slice(0,40),side:r.side,kind:'position',mark:r.markPrice,boundary:r.liquidationPrice,distance}
    details.push(detail)
+   const sl=r.stopEvidence
+   if(wallet.futuresPositionsComplete===true&&sl?.source==='PIONEX_POSITION_CLOSE_V1'&&
+      sl.symbol===r.symbol&&sl.side===r.side&&['LASTPRICE','MARKPRICE'].includes(sl.basis)&&
+      Number.isFinite(sl.stop)&&sl.stop>0&&Number.isFinite(r.avgPrice)&&r.avgPrice>0&&
+      Number.isSafeInteger(sl.observed)&&sl.observed<=snapshot&&Math.abs(sl.observed-posAt)<=30000&&
+      now-Math.min(sl.observed,posAt)<300000&&r.symbol.length<=40&&
+      positions.filter(x=>x?.symbol===r.symbol&&x.side===r.side).length===1){
+     stops.push({symbol:r.symbol,side:r.side,stop:sl.stop,entry:r.avgPrice,basis:sl.basis,observed:Math.min(sl.observed,posAt)})
+   }
    if(distance<10)alerts.push(detail)
   }
+  result.verifiedStops=stops
   result.futures={observed:posAt,reported:positions.length,rows:details.sort((a,b)=>a.distance-b.distance)}
   if(count&&!result.risk){
    result.risk={checked:posAt,count,full:false,alerts,local:true}

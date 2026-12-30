@@ -689,6 +689,42 @@ extension RiskCenterTests {
 }
 
 final class WorkAreaTests: XCTestCase {
+    func testDepotViennaDSTAndEndExclusive() throws {
+        let c = DepotWindow.calendar
+        for (m,d,h) in [(3,29,23),(10,25,25)] {
+            let start = try XCTUnwrap(c.date(from:DateComponents(year:2026,month:m,day:d)))
+            let end = start.addingTimeInterval(Double(h)*3600)
+            let day = DepotWindow(now:end.addingTimeInterval(3600),hours:-1,from:start,through:start)
+            XCTAssertEqual(day.upper.timeIntervalSince(day.lower),Double(h)*3600-0.001,accuracy:0.0001)
+            let rows = [start,end.addingTimeInterval(-1),end].map { DailyReturn(at:$0.timeIntervalSince1970*1000,value:100) }
+            XCTAssertEqual(day.samples(rows).count,2)
+            let today = DepotWindow(now:end,hours:0,from:start,through:start)
+            XCTAssertEqual(today.samples(rows).count,1)
+        }
+    }
+    func testDepotFlowsAndGaps() throws {
+        let now = Date(timeIntervalSince1970:1798506000)
+        let w = DepotWindow(now:now,hours:24,from:now,through:now)
+        func row(_ ago:Double,_ value:Double,_ cash:Double?) -> DailyReturn {
+            DailyReturn(at:(now.timeIntervalSince1970-ago)*1000,value:value,flow:cash)
+        }
+        let start = row(1800,100,10)
+        let result = try XCTUnwrap(DepotPerformance([start,row(900,145,60),row(0,120,40)],window:w))
+        XCTAssertEqual(result.flow.net,30)
+        XCTAssertEqual(result.flow.change,-10)
+        XCTAssertNil(DepotPerformance([start,row(900,145,nil),row(0,120,40)],window:w))
+        XCTAssertNil(DepotPerformance([row(1801,100,10),row(0,120,40)],window:w))
+        XCTAssertNil(DepotPerformance([start,row(-1,200,30)],window:w))
+        XCTAssertNil(DepotPerformance([start,start],window:w))
+    }
+    func testExchangeStopExpiryAndSide() {
+        let now = Date(timeIntervalSince1970:1798506000)
+        let row = ConfirmedStop(symbol:"ABC",side:"SHORT",basis:"MARKPRICE",stop:99,entry:100,observed:now.timeIntervalSince1970*1000)
+        XCTAssertTrue(row.profitSide)
+        XCTAssertTrue(row.current(now))
+        XCTAssertFalse(row.current(now.addingTimeInterval(300)))
+        XCTAssertFalse(row.current(now.addingTimeInterval(-1)))
+    }
     func testProtectedResultsAlwaysDenied() {
         for t in [Gate.cutoff.addingTimeInterval(-1), Gate.cutoff, Gate.earliestPlan] {
             for area in [Gate.Area.operations,.innovation,.research] {
