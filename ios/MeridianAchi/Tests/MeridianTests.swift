@@ -2750,6 +2750,44 @@ final class CoinHeatTests: XCTestCase {
         }
     }
 
+    private func activitySample() -> [Candle] {
+        sample().map { Candle(id:$0.id,open:100,high:100,low:100,close:100,turnoverUSDT:50) }
+    }
+    func testHourlySpikeIgnoresOldOutlierAndNeedsClosedHour() throws {
+        var rows = activitySample()
+        rows[1] = Candle(id:rows[1].id,open:100,high:1000,low:100,close:1000,turnoverUSDT:1e9)
+        rows[167] = Candle(id:rows[167].id,open:100,high:100,low:98,close:98,turnoverUSDT:100)
+        let result = try XCTUnwrap(HourlyActivity(rows,now:end))
+        XCTAssertTrue(result.priceSpike)
+        XCTAssertEqual(result.move,-2,accuracy:1e-8)
+        XCTAssertEqual(result.multiple,2)
+        XCTAssertEqual(result.volumeSpike,true)
+        XCTAssertNil(HourlyActivity(rows,now:end.addingTimeInterval(-1)))
+        XCTAssertNil(HourlyActivity(rows,now:end.addingTimeInterval(3600)))
+        rows[2] = rows[3]
+        XCTAssertNil(HourlyActivity(rows,now:end))
+    }
+    func testHourlyMissingVolumeIsNotQuietVolume() throws {
+        var rows = activitySample()
+        let calm = try XCTUnwrap(HourlyActivity(rows,now:end))
+        XCTAssertFalse(calm.priceSpike)
+        XCTAssertEqual(calm.volumeSpike,false)
+        rows[0].turnoverUSDT = nil
+        XCTAssertNil(try XCTUnwrap(HourlyActivity(rows,now:end)).volumeSpike)
+        for i in rows.indices { rows[i].turnoverUSDT = 0 }
+        XCTAssertNil(try XCTUnwrap(HourlyActivity(rows,now:end)).multiple)
+    }
+    func testHourlyQuoteVolumeUsesVerifiedClose() throws {
+        let start = Int64(end.timeIntervalSince1970 - 3600)*1000
+        func decode(_ close:Int64,_ amount:String) throws -> Double? {
+            let raw = Data("[[\(start),2,3,1,3,12,\(close),\"\(amount)\"]]".utf8)
+            return try Candle.decode(raw,from:end.addingTimeInterval(-3600),to:end,now:end).first?.turnoverUSDT
+        }
+        XCTAssertEqual(try decode(start+3599999,"30"),30)
+        XCTAssertNil(try decode(start+3600000,"30"))
+        XCTAssertNil(try decode(start+3599999,"-1"))
+    }
+
     func testMatchesChartWindows() throws {
         let week = try XCTUnwrap(CoinHeat(sample(),hours:168,now:end))
         XCTAssertEqual(week.tiles.count,7)
@@ -2887,5 +2925,19 @@ extension MeridianTests {
         XCTAssertTrue(Reader.allows(path,authenticated:false,now:now))
         XCTAssertFalse(Reader.allows(path,authenticated:true,now:now))
         XCTAssertFalse(Reader.allows(path + "&limit=500",authenticated:false,now:now))
+    }
+}
+
+extension ServerExitMonitorTests {
+    func testAdaptiveMixValidation() throws {
+        let mix = #"{"version":1,"state":"stable","previous":"bear","weight":25,"entries":10,"settled":10,"winScore":0.5,"base":1,"trial":2,"mixed":1.25,"reference":1,"drawdown":0.5,"stress":0.8}"#
+        let input = String(sample.dropLast()).replacingOccurrences(of:#""pairs":7"#,with:#""pairs":10"#) + #","adaptive":"# + mix + "}"
+        let r = try XCTUnwrap(try Catalog.report("exitMonitor",Data(input.utf8)).exitMonitor)
+        XCTAssertEqual(r.adaptive?.weight,25)
+        XCTAssertEqual(r.adaptive?.mixed,1.25)
+        for (old,new) in [("stable","changed"),("25,","50,"),("0.8}","2.8}"),("0.5,","1.5,")] {
+            let bad = input.replacingOccurrences(of:old,with:new)
+            XCTAssertThrowsError(try Catalog.report("exitMonitor",Data(bad.utf8)))
+        }
     }
 }

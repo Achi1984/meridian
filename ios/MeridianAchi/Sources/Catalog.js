@@ -267,6 +267,20 @@ function exitMonitorReport(d){
    check(m.quality!=='ok'||(count(m.commonLossDays)&&count(m.simultaneousPairs)))
    check((m.backtest==='unavailable'&&m.gapPP===null)||(m.backtest==='matched'&&Number.isFinite(m.gapPP)))
  }
+ const a=d.adaptive
+ if(a!=null){
+   check(a.version===1&&['pending','stable','changed'].includes(a.state))
+   check(a.state==='pending'?a.previous===null:
+     ['bear','bull','sideways'].includes(a.previous)&&(a.state==='stable')===(a.previous===d.phase))
+   check(count(a.entries)&&count(a.settled)&&a.entries<=a.settled&&a.settled<=d.pairs)
+   check(a.entries<10?a.winScore===null:Number.isFinite(a.winScore)&&a.winScore>=0&&a.winScore<=1)
+   check([a.base,a.trial].every(x=>a.entries?Number.isFinite(x):x===null))
+   check([a.mixed,a.reference,a.stress,a.drawdown].every(x=>a.settled?Number.isFinite(x):x===null))
+   check(!a.settled||(a.drawdown>=0&&a.drawdown<=100&&a.stress<=a.mixed+1e-8))
+   check(paused||d.phase==='unknown'?a.weight===null&&a.settled===0:[0,25].includes(a.weight))
+   if(a.weight===25)check(d.choice==='partial'&&a.entries>=10&&a.state==='stable'&&
+     a.trial>Math.max(a.base,0)&&m?.quality==='ok'&&m.budget!=='unavailable')
+ }
  return {at:d.at,rows:[],exitMonitor:d}
 }
 
