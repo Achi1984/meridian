@@ -1,6 +1,6 @@
 # V12.103 · Maker-Portfolio auf OKX
 
-Kerzenschluss 30.12.2026 07:15 UTC · 42/50 Märkte · nur Paper
+Kerzenschluss 30.12.2026 07:30 UTC · 42/50 Märkte · nur Paper
 
 | Start USDT | Equity USDT | Netto USDT | Offen | Maker wartet | Abschlüsse |
 |---:|---:|---:|---:|---:|---:|
@@ -14,8 +14,8 @@ Aufträge 47 · Ausführungen 30 · davon teilweise 3 · verfallen 17 · blockie
 
 | Markt | Geld | Brief | Spread in Basispunkten |
 |---|---:|---:|---:|
-| ETH | 1568.0 | 1568.01 | 0.06 |
-| SOL | 59.96 | 59.97 | 1.67 |
+| ETH | 1567.51 | 1567.52 | 0.06 |
+| SOL | 59.87 | 59.88 | 1.67 |
 | LTC | 39.59 | 39.6 | 2.53 |
 
 Ohne Daten oder passenden Kontrakt · BGB, HTX, JST, LEO, M, RAIN, WBT, XMR
