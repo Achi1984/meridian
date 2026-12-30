@@ -2,7 +2,7 @@
   "version": "V12.150",
   "cutoff": 1797883200000,
   "launch": 1797886800000,
-  "end": 1798668000000,
+  "end": 1798671600000,
   "universe": [
     "BTC",
     "ETH",
@@ -12136,7 +12136,7 @@
         "signals": 3,
         "entries": 3,
         "wins": 0,
-        "last_threshold_pct": 1.4590148882639047,
+        "last_threshold_pct": 1.471192426423158,
         "recent": [
           {
             "at": 1797908400000,
@@ -12178,16 +12178,16 @@
         "position": null
       },
       "ENA/0.5": {
-        "net": -13.873704094653231,
-        "stress": -32.77126950272529,
-        "fees": 18.897565408072055,
+        "net": -23.622506165235137,
+        "stress": -43.89478652659257,
+        "fees": 20.27228036135743,
         "funding": -0.16295885350347059,
         "closed": 14,
-        "open": 0,
+        "open": 1,
         "dd": 8.273631253179248,
         "realized": -13.873704094653231,
-        "signals": 33,
-        "entries": 14,
+        "signals": 35,
+        "entries": 15,
         "wins": 7,
         "last_threshold_pct": 0.5,
         "recent": [
@@ -12252,19 +12252,25 @@
             "stress": -25.24902086164173
           }
         ],
-        "position": null
+        "position": {
+          "at": 1798669800000,
+          "entry": 0.12718,
+          "qty": 7753.784367867172,
+          "threshold_pct": 0.5,
+          "funding": 0.0
+        }
       },
       "ENA/1": {
-        "net": -62.04269153768503,
-        "stress": -76.7965389368237,
-        "fees": 14.753847399138662,
+        "net": -71.31529707393626,
+        "stress": -87.37670917633908,
+        "fees": 16.061412102402812,
         "funding": -0.10964666432343867,
         "closed": 11,
-        "open": 0,
+        "open": 1,
         "dd": 8.273631253179248,
         "realized": -62.04269153768503,
-        "signals": 25,
-        "entries": 11,
+        "signals": 27,
+        "entries": 12,
         "wins": 5,
         "last_threshold_pct": 1.0,
         "recent": [
@@ -12329,19 +12335,25 @@
             "stress": -6.474343102898295
           }
         ],
-        "position": null
+        "position": {
+          "at": 1798669800000,
+          "entry": 0.12718,
+          "qty": 7375.0378083213955,
+          "threshold_pct": 1.0,
+          "funding": 0.0
+        }
       },
       "ENA/1.5": {
-        "net": -39.9564105003076,
-        "stress": -51.973581551826385,
-        "fees": 12.01717105151879,
+        "net": -49.447360059228835,
+        "stress": -62.802885319301936,
+        "fees": 13.355525260073103,
         "funding": -0.03274582535281254,
         "closed": 9,
-        "open": 0,
+        "open": 1,
         "dd": 8.273631253179248,
         "realized": -39.9564105003076,
-        "signals": 19,
-        "entries": 9,
+        "signals": 21,
+        "entries": 10,
         "wins": 4,
         "last_threshold_pct": 1.5,
         "recent": [
@@ -12406,19 +12418,25 @@
             "stress": -6.626795842498398
           }
         ],
-        "position": null
+        "position": {
+          "at": 1798669800000,
+          "entry": 0.12718,
+          "qty": 7548.699398487911,
+          "threshold_pct": 1.5,
+          "funding": 0.0
+        }
       },
       "ENA/2": {
-        "net": -64.65985991840547,
-        "stress": -71.26588681808673,
-        "fees": 6.6060268996812574,
+        "net": -73.90659224081486,
+        "stress": -81.81653536534205,
+        "fees": 7.909943124527195,
         "funding": 0.10468213314056922,
         "closed": 5,
-        "open": 0,
+        "open": 1,
         "dd": 8.273631253179248,
         "realized": -64.65985991840547,
-        "signals": 8,
-        "entries": 5,
+        "signals": 10,
+        "entries": 6,
         "wins": 2,
         "last_threshold_pct": 2.0,
         "recent": [
@@ -12483,21 +12501,27 @@
             "stress": -6.456277839264262
           }
         ],
-        "position": null
+        "position": {
+          "at": 1798669800000,
+          "entry": 0.12718,
+          "qty": 7354.459349595806,
+          "threshold_pct": 2.0,
+          "funding": 0.0
+        }
       },
       "ENA/adaptive": {
-        "net": -53.87875657349225,
-        "stress": -64.42210009547472,
-        "fees": 10.543343521982473,
+        "net": -63.23207041902749,
+        "stress": -75.09435962409336,
+        "fees": 11.862289205065867,
         "funding": 0.043608895967627896,
         "closed": 8,
-        "open": 0,
+        "open": 1,
         "dd": 8.273631253179248,
         "realized": -53.87875657349225,
-        "signals": 12,
-        "entries": 8,
+        "signals": 14,
+        "entries": 9,
         "wins": 4,
-        "last_threshold_pct": 1.9630324268884694,
+        "last_threshold_pct": 2.0,
         "recent": [
           {
             "at": 1798328700000,
@@ -12560,19 +12584,25 @@
             "stress": -6.530695471552028
           }
         ],
-        "position": null
+        "position": {
+          "at": 1798669800000,
+          "entry": 0.12718,
+          "qty": 7439.229780048025,
+          "threshold_pct": 1.963565520486724,
+          "funding": 0.0
+        }
       },
       "ETC/0.5": {
-        "net": -96.63581398284143,
-        "stress": -103.17097091558196,
-        "fees": 6.535156932740528,
+        "net": -98.4784571538205,
+        "stress": -106.27791911028197,
+        "fees": 7.799461956461469,
         "funding": -0.32550971292584807,
         "closed": 5,
-        "open": 0,
+        "open": 1,
         "dd": 9.860166647821323,
         "realized": -96.63581398284143,
-        "signals": 7,
-        "entries": 5,
+        "signals": 8,
+        "entries": 6,
         "wins": 1,
         "last_threshold_pct": 0.5,
         "recent": [
@@ -12637,19 +12667,25 @@
             "stress": -12.47434032105224
           }
         ],
-        "position": null
+        "position": {
+          "at": 1798669800000,
+          "entry": 4.686,
+          "qty": 192.77938241936803,
+          "threshold_pct": 0.5,
+          "funding": 0.0
+        }
       },
       "ETC/1": {
-        "net": -69.70389151598383,
-        "stress": -73.7009685935144,
-        "fees": 3.99707707753058,
+        "net": -71.60146925685513,
+        "stress": -76.90054398019679,
+        "fees": 5.29907472334166,
         "funding": -0.23500685034744878,
         "closed": 3,
-        "open": 0,
+        "open": 1,
         "dd": 7.819311215897939,
         "realized": -69.70389151598383,
-        "signals": 5,
-        "entries": 3,
+        "signals": 6,
+        "entries": 4,
         "wins": 1,
         "last_threshold_pct": 1.0,
         "recent": [
@@ -12690,19 +12726,25 @@
             "stress": 2.833636558568962
           }
         ],
-        "position": null
+        "position": {
+          "at": 1798669800000,
+          "entry": 4.686,
+          "qty": 198.52669835339654,
+          "threshold_pct": 1.0,
+          "funding": 0.0
+        }
       },
       "ETC/1.5": {
-        "net": -73.83798715687493,
-        "stress": -76.53460515208337,
-        "fees": 2.6966179952084364,
+        "net": -75.7271323483727,
+        "stress": -79.71996210816268,
+        "fees": 3.99282975978997,
         "funding": -0.19489822817738228,
         "closed": 2,
-        "open": 0,
-        "dd": 7.383798715687496,
+        "open": 1,
+        "dd": 7.57271323483727,
         "realized": -73.83798715687493,
-        "signals": 4,
-        "entries": 2,
+        "signals": 5,
+        "entries": 3,
         "wins": 0,
         "last_threshold_pct": 1.5,
         "recent": [
@@ -12731,19 +12773,25 @@
             "stress": -36.78938021127843
           }
         ],
-        "position": null
+        "position": {
+          "at": 1798669800000,
+          "entry": 4.686,
+          "qty": 197.64447563873773,
+          "threshold_pct": 1.5,
+          "funding": 0.0
+        }
       },
       "ETC/2": {
-        "net": -38.3710536700867,
-        "stress": -39.74522494080493,
-        "fees": 1.374171270718232,
+        "net": -40.33254277757823,
+        "stress": -43.05256362548713,
+        "fees": 2.7200208479089003,
         "funding": -0.09869771112865036,
         "closed": 1,
-        "open": 0,
-        "dd": 3.856823204419879,
+        "open": 1,
+        "dd": 4.033254277757825,
         "realized": -38.3710536700867,
-        "signals": 1,
-        "entries": 1,
+        "signals": 2,
+        "entries": 2,
         "wins": 0,
         "last_threshold_pct": 2.0,
         "recent": [
@@ -12760,21 +12808,27 @@
             "stress": -39.74522494080493
           }
         ],
-        "position": null
+        "position": {
+          "at": 1798669800000,
+          "entry": 4.686,
+          "qty": 205.21317676694693,
+          "threshold_pct": 2.0,
+          "funding": 0.0
+        }
       },
       "ETC/adaptive": {
-        "net": -69.70389151598383,
-        "stress": -73.7009685935144,
-        "fees": 3.99707707753058,
+        "net": -71.60146925685513,
+        "stress": -76.90054398019679,
+        "fees": 5.29907472334166,
         "funding": -0.23500685034744878,
         "closed": 3,
-        "open": 0,
+        "open": 1,
         "dd": 7.819311215897939,
         "realized": -69.70389151598383,
-        "signals": 5,
-        "entries": 3,
+        "signals": 6,
+        "entries": 4,
         "wins": 1,
-        "last_threshold_pct": 1.2748311381161472,
+        "last_threshold_pct": 1.3043327516015664,
         "recent": [
           {
             "at": 1797978600000,
@@ -12813,7 +12867,13 @@
             "stress": 2.833636558568962
           }
         ],
-        "position": null
+        "position": {
+          "at": 1798669800000,
+          "entry": 4.686,
+          "qty": 198.52669835339654,
+          "threshold_pct": 1.2811154312381376,
+          "funding": 0.0
+        }
       },
       "LTC/0.5": {
         "net": -118.5150670027815,
@@ -13063,7 +13123,7 @@
         "signals": 4,
         "entries": 4,
         "wins": 0,
-        "last_threshold_pct": 1.0200675397936412,
+        "last_threshold_pct": 1.0434191094681964,
         "recent": [
           {
             "at": 1797908400000,
@@ -14033,8 +14093,8 @@
     "short_slippage": 0.0,
     "total_costs": 12.676712801044095
   },
-  "observed": 1798668836888,
-  "archive_sha256": "0867b4ff0006285e581c7508b717a7ef9cd9570f38787005a72fd6a15f85151b",
+  "observed": 1798672381322,
+  "archive_sha256": "ef33b6eb7b2206748e860c79a4b3f600e0b406afef5dc61f16225b4ca14d3240",
   "selection_id": "d89284b594999ed86e6060953c76231fd9fe61e19fb0d07929db8a9dfd1ef73a",
   "repair": {
     "status": "reconciled",
