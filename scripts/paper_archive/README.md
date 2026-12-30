@@ -8,6 +8,12 @@ Der Zweig [paper-archive](https://github.com/Achi1984/meridian/tree/paper-archiv
 - `stopped.json` enthält den Commit und das Manifest unter `snapshots/<revision>`. Der Folgejob liest diese Datei vor jeder Ausführung. Bei Leseausfall wird Stable ausgelassen und der Fehler gemeldet. Die übrigen Vergleiche laufen weiter. Der Quellsammler Spot Discovery, der Recovery-Job und alle Wächter bleiben unverändert. Kein Recovery-Ziel nennt Stable oder den gemeinsamen Runner. Nur der gemeinsame Job schreibt das Paar.
 - Die übrigen Archive sind Zwischenstände. `maker_review.py`, `btc_review.py` und `runner_review.py` dokumentieren die Zuordnung der Konten zu Ereignissen, Kursen und Quellständen. Gemischte Jobs werden hier nicht stillgelegt. Vor jedem künftigen Stopp den letzten Stand erneut sichern, offene Positionen abgleichen und alle noch benötigten Belege sichern.
 
+## Befristete Nachsicherung der BTC-Artefakte
+
+Die rund 2.700 Treffer vor Filterung überschreiten ein einzelnes Abrufbudget. Am 31.12.2026 UTC darf ein abgeschlossener planmäßiger Lauf des vorhandenen öffentlichen Exit Monitor auf main ein weiteres Paket anstoßen. Dieser Auslöser liest keine Daten aus dem Monitor, verwendet ausschließlich Code von main und führt weder Stable noch Paperstrategien aus. Andere Tage, PRs und fremde Branches können darüber keinen Archivjob starten. Es gibt keinen neuen Cron. Manuelle Nachsicherung bleibt möglich.
+
+Bei ausstehendem Kontingent ist ein grüner Teillauf nur der Nachweis eines technisch erfolgreichen Pakets. Maßgeblich sind die Zähler pro Bot und die Manifestprüfung. Abgewiesene IDs werden separat protokolliert und blockieren keine späteren IDs. Nach Abschluss aller Versuche führen abgelaufene oder abgewiesene ZIPs zu einem Fehler. Ein gültiger Replay ist zusätzlich anhand von `supplements/replay` zu prüfen.
+
 ## Gegenprüfung
 
 Ein frisch ausgecheckter Datenzweig liegt im Beispiel unter `/tmp/paper-archive`. Jede Abweichung von der Dateiliste, Dateigröße oder dem SHA-256-Wert führt zum Abbruch. Die ausgegebenen Manifest-Hashes mit dem separat festgehaltenen Prüfbericht vergleichen.

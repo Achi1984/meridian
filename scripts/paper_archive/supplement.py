@@ -67,15 +67,17 @@ def save(vault, bot, number):
         else:
             append(vault,bot,'replay',{'candles.json':data,'execution.json':encode(trace)},core,[])
     items = inventory(bot)
-    done = set()
+    done, declined = set(), set()
     for folder in (root/'supplements').glob('batch-*'):
         verify(folder, bot)
+        declined.update(load((folder/'rejected.json').read_bytes()))
         done.update(int(path.stem) for path in folder.glob('*.zip'))
     pending = [a for k,a in sorted(items.items()) if k not in done and not a['expired']]
+    queue = [a for a in pending if a['id'] not in declined]
     saved, rejected = {}, []
     run = os.environ['GITHUB_RUN_ID']+'-'+os.environ['GITHUB_RUN_ATTEMPT']
     # A rejected ZIP never prevents a later verified ZIP from being saved.
-    for item in pending[:number]:
+    for item in queue[:number]:
         aid = item['id']
         try:
             raw = api(f'artifacts/{aid}/zip')
@@ -97,19 +99,19 @@ def save(vault, bot, number):
         gaps.append(str(expired)+' expired')
     print('ARTIFACTS',bot,'eligible',len(items),'new',len(saved),'remaining',remaining,
           'expired',expired,'rejected',rejected[:8],flush=True)
-    if saved or not done:
+    if saved or rejected or (not done and not declined):
         saved['inventory.json'] = encode(list(items.values()))
         saved['rejected.json'] = encode(rejected)
         append(vault,bot,'batch-'+run,saved,core,gaps)
     if gaps:
         print('::warning::'+bot+' · '+', '.join(gaps))
-    return not gaps
+    return not gaps, len(queue) - sum(k.endswith('.zip') for k in saved) - len(rejected)
 
 
 if __name__ == '__main__':
     check(os.environ.get('GITHUB_REF') == 'refs/heads/main' and os.environ.get('GITHUB_REPOSITORY') == 'Achi1984/meridian',
           'only main in the owner repository')
-    complete = True
+    complete, unattempted = True, 0
     for bot in (SCALP,GRID):
         rate = json.loads(subprocess.check_output(['gh','api','rate_limit']))['resources']['core']
         # Protect the existing jobs' shared quota. Reserve at least half the hourly allowance.
@@ -117,7 +119,17 @@ if __name__ == '__main__':
         print('Download budget',budget,flush=True)
         if budget < 1:
             complete = False
+            unattempted += 1
             break
-        complete &= save(Path('vault'),bot,budget)
+        ready, left = save(Path('vault'),bot,budget)
+        complete &= ready
+        unattempted += left
     if not complete:
-        raise SystemExit('Partial evidence only. Resume this manual job when API allowance is available.')
+        print('::warning::Incomplete BTC evidence. See per-bot counts and validated manifests.')
+        if not unattempted:
+            raise SystemExit('Missing or unverified ZIPs require individual investigation.')
+        if os.getenv('GITHUB_STEP_SUMMARY'):
+            with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
+                print('**Teilsicherung.** Weitere Belege ausständig. Kein vollständiger Archivnachweis.', file=summary)
+    else:
+        print('All listed public main ZIPs stored and verified.')

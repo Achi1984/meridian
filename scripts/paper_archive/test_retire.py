@@ -31,3 +31,24 @@ class StopTests(unittest.TestCase):
             marker.write_bytes(encode(row | dict(bot='unknown')))
             with self.assertRaises(ValueError):
                 verify_receipt(folder,folder)
+
+    def test_supplements_do_not_starve_later_artifacts(self):
+        import supplement as s
+        from unittest.mock import patch
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as work:
+            vault = s.Path(work)
+            root = vault/s.ROOT/s.SCALP
+            (root/'core').mkdir(parents=True)
+            (root/'core/manifest.json').write_bytes(b'{}')
+            batch = root/'supplements/batch-0'
+            batch.mkdir(parents=True)
+            (batch/'1.zip').write_bytes(b'already saved')
+            (batch/'rejected.json').write_bytes(b'[2]')
+            items = {n: dict(id=n, expired=False) for n in range(1,4)}
+            with patch.object(s,'verify'), patch.object(s,'inventory',return_value=items), \
+                 patch.object(s,'api',return_value=b'zip') as api, patch.object(s,'valid_artifact'), \
+                 patch.object(s,'append') as append, patch.dict(s.os.environ,GITHUB_RUN_ID='1',GITHUB_RUN_ATTEMPT='1'):
+                self.assertEqual(s.save(vault,s.SCALP,1), (False,0))
+                api.assert_called_once_with('artifacts/3/zip')
+                self.assertIn('3.zip',append.call_args.args[3])
