@@ -1530,11 +1530,22 @@ struct ShortExitStudy: Decodable {
     }
 }
 
+// Operational diagnostics only. Categories never change bot settings or rank.
+enum StrategyDiagnosis: String, CaseIterable {
+    case incomplete = "Kosten ungeklärt"
+    case nonPositive = "Netto nicht positiv"
+    case feeSensitive = "Gebührenkritisch"
+    case concentrated = "Gewinne konzentriert"
+    case shortHistory = "Kurzer Verlauf"
+    case positive = "Im Stresstest positiv"
+}
+
 struct StrategyBoard {
     enum Metric: String, CaseIterable {
         case net = "Nettorendite", drawdown = "Max. Drawdown", fees = "Gebühren",
              stress = "Doppelte Gebühren", trimmed = "Ohne Top-Gewinn",
-             combined = "Bis zu 5 Gewinne entfernt · 2× Gebühren"
+             combined = "Bis zu 5 Gewinne entfernt · 2× Gebühren",
+             weekly = "Ohne Top-Wochen · 2× Gebühren"
         var ascending: Bool { self == .drawdown || self == .fees }
     }
     struct Entry: Identifiable {
@@ -1546,6 +1557,39 @@ struct StrategyBoard {
         let curve: [Double]
         let resilience: StrategyResilience
         let uncertainBase: Bool
+        private var completeCosts: Bool {
+            !uncertainBase && !uncertain && fees != nil && stress != nil
+        }
+
+        // Exclude floating point noise in percentage points, without rounding returns.
+        private var diagnosisAndReason: (StrategyDiagnosis, String) {
+            let epsilon = 1e-8
+            guard completeCosts, let stressed = stress else {
+                return (.incomplete, uncertainBase ? "Die Kosten vor Fensterbeginn sind nicht vollständig belegt."
+                        : "Gebühren, Funding oder Slippage sind nicht vollständig bestätigt.")
+            }
+            if net <= epsilon { return (.nonPositive, "Die abgeschlossenen Trades liefern keinen positiven Nettobeitrag.") }
+            if stressed <= epsilon { return (.feeSensitive, "Mit doppelten Gebühren bleibt kein Gewinn.") }
+            if count > 1 && trimmed <= epsilon {
+                return (.concentrated, "Ohne den besten Abschluss bleibt kein Gewinn.")
+            }
+            if let trades = resilience.trades, let result = trades.doubled, result <= epsilon {
+                return (.concentrated, "Ohne die besten Gewinntrades und mit doppelten Gebühren bleibt kein Gewinn.")
+            }
+            if let blocks = resilience.blocks, let result = blocks.doubled, result <= epsilon {
+                return (.concentrated, "Ohne die stärksten Gewinnwochen und mit doppelten Gebühren bleibt kein Gewinn.")
+            }
+            if resilience.activeBlocks < 6 {
+                return (.shortHistory, "Es fehlen noch aktive 7-Tage-Blöcke für den Wochenvergleich.")
+            }
+            guard resilience.trades?.doubled != nil, resilience.blocks?.doubled != nil else {
+                return (.incomplete, "Kein vollständiger Stresstest berechenbar.")
+            }
+            return (.positive, "Bei doppelten Gebühren bleiben beide Tests positiv, einmal ohne die besten Trades und einmal ohne die besten Wochen.")
+        }
+        var diagnosis: StrategyDiagnosis { diagnosisAndReason.0 }
+        var diagnosisReason: String { diagnosisAndReason.1 }
+
         func value(_ metric: Metric) -> Double? {
             switch metric {
             case .net: return net
@@ -1554,6 +1598,7 @@ struct StrategyBoard {
             case .stress: return stress
             case .trimmed: return count > 1 ? trimmed : nil
             case .combined: return resilience.trades?.doubled
+            case .weekly: return completeCosts ? resilience.blocks?.doubled : nil
             }
         }
         init?(_ row: PaperSnapshot, start: Date, end: Date) {
@@ -1591,7 +1636,7 @@ struct StrategyBoard {
             } else { fees = nil; stress = nil }
             uncertain = trades.contains { $0.funding == nil || $0.uncertain == true || $0.slip == nil }
             uncertainBase = ledger.trades.prefix { $0.at < lower }.contains {
-                $0.uncertain == true || $0.funding == nil || ($0.fee ?? -1) < 0
+                $0.uncertain == true || $0.funding == nil || $0.slip == nil || ($0.fee ?? -1) < 0
             }
             resilience = StrategyResilience(trades,base:base,lower:lower)
             curve = path
@@ -1613,7 +1658,9 @@ struct StrategyBoard {
             else if counts[row.id]?.count != 1 { reason = "Doppelte Kennung" }
             else if let item = Entry(row,start:from,end:until) {
                 if item.value(metric) != nil { valid.append(item); continue }
-                if metric == .combined && item.count < 6 { reason = "Weniger als sechs Abschlüsse" }
+                if metric == .weekly {
+                    reason = item.resilience.activeBlocks < 6 ? "Weniger als sechs aktive 7-Tage-Blöcke" : "Kosten nicht vollständig prüfbar"
+                } else if metric == .combined && item.count < 6 { reason = "Weniger als sechs Abschlüsse" }
                 else { reason = metric == .trimmed ? "Nur ein Abschluss" : "Gebühren fehlen oder sind ungültig" }
             } else if let j = row.journal, j.start > from || j.end < until {
                 reason = "Zeitraum unvollständig"
