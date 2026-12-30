@@ -3,7 +3,7 @@ import csv
 import unittest
 from collections import Counter
 
-from build import LIMIT, REPORT, UNDECIDED, judge, metrics, verify_spot
+from build import LIMIT, REPORT, UNDECIDED, judge, metrics, review_time, verify_spot
 
 
 def read(name):
@@ -12,6 +12,19 @@ def read(name):
 
 
 class DecisionTest(unittest.TestCase):
+    def test_activity_before_inactivity(self):
+        closed="2026-11-30T09:00:00Z"
+        through="2026-12-30T09:00:00Z"
+        self.assertEqual(review_time(closed,None,None,through)[-1],"30 Tage – Owner")
+        for at,gaps in [("2026-12-30T08:59:59Z",False),(through,True),(None,False)]:
+            self.assertEqual(review_time(closed,None,None,at,gaps)[-1],"30 Tage – Beleg prüfen")
+        self.assertEqual(review_time(None,None,None,through),(None,)*4)
+        newer="2026-12-01T10:00:00Z"
+        self.assertEqual(review_time(closed,newer,None,through),
+                         (newer,"Einstieg oder Ausführung","2026-12-31",None))
+        with self.assertRaises(ValueError):
+            review_time(closed,"2026-12-30T10:00:00Z",None,through)
+
     def test_owner_rules(self):
         for n, net, pf, ex3, year, result in [
             (29,-1,0.2,-4,None,UNDECIDED),
@@ -82,6 +95,31 @@ class SnapshotTest(unittest.TestCase):
                 self.assertEqual(v["action"],"Nur archivieren")
             if v["verdict"]==UNDECIDED and v["action"]!="Nur archivieren":
                 self.assertTrue(v["end_date"] and v["end_date"]<=LIMIT)
+
+    def test_deduplicated_review(self):
+        active=[r for r in self.rows if r["state"]=="active"
+                and r["action"]!="Nur archivieren" and r["verdict"]!="GESCHÜTZT"]
+        rows={r["strategy_id"]:r for r in active}
+        self.assertEqual((len(active),len(rows)),(252,250))
+        self.assertEqual(Counter(r["verdict"] for r in rows.values()),{"STOPPEN":10,UNDECIDED:240})
+        due={k for k,r in rows.items() if r["action"]=="30 Tage – Owner"}
+        self.assertEqual(due,{"btc-funding-carry/always","btc-funding-carry/filtered"} |
+            {f"btc-compound-paper/{arm}/{mode}" for arm in ("Long","longStop/control","longStop/protected")
+             for mode in ("fixed","compound")})
+        self.assertTrue(all(rows[k]["verdict"]==UNDECIDED for k in due))
+        self.assertEqual(rows["btc-compound-paper/Long/fixed"]["usable"],"False")
+        self.assertEqual(rows["btc-funding-carry/always"]["review_anchor_utc"],"2026-11-29T17:00:00Z")
+        self.assertEqual([k for k,r in rows.items() if r["action"]=="30 Tage – Beleg prüfen"],
+                         ["wallet-paper/confirmation"])
+        self.assertEqual(rows["wallet-paper/copy"]["review_30d"],"2027-01-02")
+        self.assertEqual(rows["top100-runner-paper/runnerV2/control"]["review_30d"],"2027-01-29")
+        self.assertEqual(rows["okx-fib-demo/demo/4H"]["review_30d"],"")
+        self.assertEqual(rows["okx-fib-demo/paper/30m"]["review_30d"],"2027-01-02")
+        self.assertEqual(sum(r["review_basis"]=="Einstieg oder Ausführung" for r in rows.values()),21)
+        self.assertEqual(sum(not r["review_30d"] for r in rows.values()),54)
+        for r in self.rows:
+            if r["action"] in ("Nur archivieren","Nicht anfassen"):
+                self.assertFalse(r["review_30d"] or r["review_anchor_utc"] or r["review_basis"])
 
     def test_key_balances(self):
         values={r["strategy_id"]:r for r in self.rows}

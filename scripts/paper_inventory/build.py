@@ -14,7 +14,7 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
 
-MAIN = "5f77d696ba6cd245765d3b8f6d72b233de06920b"
+MAIN = "2c63df5d8f01330824ffa62b78c47f94be89cf96"
 PAPER = "bb7e6796032b8518ccc7fa0f5462fa855d70a76e"
 DAY = "2026-12-30"
 LIMIT = "2027-03-31"
@@ -89,6 +89,28 @@ def write_csv(path, rows):
             writer.writerow({k: round(v, 10) if isinstance(v, float) else v for k,v in row.items()})
 
 
+def review_time(latest, activity, empty_since, through, gaps=False):
+    """Keep the age of a trade independent of the quality of its cost estimate."""
+    activity = stamp(activity)
+    if activity and (activity[:10] > DAY or (through and activity > through)):
+        raise ValueError("activity outside data window")
+    if activity and (not latest or activity > latest):
+        anchor, basis = activity, "Einstieg oder Ausführung"
+    elif latest:
+        anchor, basis = latest, "Abschluss"
+    elif empty_since:
+        anchor, basis = empty_since, "Start"
+    else:
+        return None, None, None, None
+    deadline = datetime.fromisoformat(anchor.replace("Z", "+00:00")) + timedelta(days=30)
+    due = deadline.date().isoformat()
+    action = None
+    if due <= DAY:
+        covered = through and datetime.fromisoformat(through.replace("Z", "+00:00")) >= deadline
+        action = "30 Tage – Owner" if covered and not gaps else "30 Tage – Beleg prüfen"
+    return anchor, basis, due, action
+
+
 class Inventory:
     def __init__(self, main, paper, cache):
         self.paper, self.cache, self.main = paper, cache, main
@@ -135,7 +157,8 @@ class Inventory:
     def row(self, workflow, variant, source, start=None, through=None, *, trades=None, pnl="net",
             at="exit_time", closed=None, realized=None, total=None, dd=None, dd_cash=None, cost="",
             currency="USDT", backtest="", note="", complete=False, cutoff=None, proxy=None,
-            annual=None, archive=False, protected=False, kind="Konto", latest=None):
+            annual=None, archive=False, protected=False, kind="Konto", latest=None, activity=None,
+            gaps=False, empty_evidence=False):
         job = self.workflows[workflow]
         is_off = job["state"] == "disabled_manually" or archive
         key = workflow, variant
@@ -162,25 +185,24 @@ class Inventory:
         verdict = judge(closed, realized, pf, ex3, annual) if complete else UNDECIDED
         action = "Prüfen"
         end = min((stamp(cutoff) or LIMIT)[:10], LIMIT)
-        # 30 days are counted from the last recorded close or the launch of an empty ledger.
-        # When the timeline is incomplete, a missing time does not imply no trading.
-        anchor = latest or (start if closed == 0 and complete else None)
-        review = ((datetime.fromisoformat(anchor.replace("Z","+00:00")) + timedelta(days=30)).date().isoformat()
-                  if anchor else None)
+        empty = start if closed == 0 and (complete or empty_evidence) else None
+        anchor, basis, review, due_action = review_time(latest, activity, empty, through, gaps)
         if protected:
             verdict, action, review, end = "GESCHÜTZT", "Nicht anfassen", None, None
+            anchor = basis = None
         elif is_off:
             action, review, end = "Nur archivieren", None, None
+            anchor = basis = None
         elif verdict == "STOPPEN":
             action, end = "Zum Stopp vorlegen", None
+        elif due_action:
+            action = due_action
         elif verdict == "BEHALTEN":
             action, end = "Behalten", None
         elif proxy is not None and proxy < 0:
             action = "Grenzfall Jahrestest – Owner"
         elif not complete:
             action = "Beleg prüfen"
-        elif review and review <= DAY:
-            action = "30 Tage – Owner"
         elif end <= DAY:
             action = "Termin erreicht – Owner"
         # Do not present figures lacking funding as all-in net PnL.
@@ -201,7 +223,8 @@ class Inventory:
             ex_top3=ex3, max_dd_pct=number(dd), max_dd_amount=number(dd_cash), costs=cost,
             evidence=proof, usable=complete, backtest=backtest or "kein Variantenbeleg",
             proxy_365_net=proxy, annual_365_net=annual, verdict=verdict,
-            action=action, review_30d=review, end_date=end, note=note.strip()))
+            action=action, review_30d=review, end_date=end, note=note.strip(),
+            review_anchor_utc=anchor, review_basis=basis))
 
     def save(self, output):
         output.mkdir(parents=True, exist_ok=True)
@@ -305,6 +328,8 @@ def v12(inv):
             ledger = (events if arm == name else [e for item in events if item.get("mode")==arm for e in item["events"]])
             exits = [e for e in ledger if e["action"]=="exit"]
             inv.row(job, arm, source, state["start"], state["observed_until"], trades=exits,
+                    activity=max((p["at"] for p in account["positions"].values()), default=None) if name=="maker108" else None,
+                    gaps=bool(state.get("missed")),
                     closed=account["closed"], realized=account.get("realized"),
                     total=account["equity"] - account["initial"], dd=account["max_dd"],
                     at="at" if name=="maker108" else "exit_time",
@@ -330,6 +355,7 @@ def v12(inv):
     maker = inv.branch("v12-winners140","maker136.json")["engine"]
     inv.row("winners140","V12.136", "v12-winners140:maker136.json#engine",
             maker["start"], maker["observed_until"], closed=maker["closed"], realized=maker["realized"],
+            activity=max((p["at"] for p in maker["positions"].values()), default=None), gaps=bool(maker["missed"]),
             total=maker["net"], dd=maker["max_dd"], cost=MAKER, kind="Schatten",
             complete=not maker["live"], note="Kontoaggregat, keine Exitreihe. rows enthält nur blockierte Signale.")
     port = inv.branch("v12-winners140","portfolio.json")
@@ -419,6 +445,7 @@ def runner(inv):
             q = exits[0]["entryQuote"]
             fee = str(q["feeBpsAssumption"])+"/"+str(q.get("exitFeeBps",q["feeBpsAssumption"]))
         inv.row(job,name,file+".json",a["startedAt"],a["asOf"],trades=exits,
+                activity=max((p["entryAt"] for p in a["positions"].values()), default=None),
                 at="exitAt",pnl="netPnlUSDT",closed=summary.get("closed"),realized=summary["realizedUSDT"],
                 total=number(summary["liquidationEquityUSDT"])-1000 if summary.get("complete") else None,
                 dd_cash=summary.get("observedMaxDrawdownUSDT"),complete=ok,
@@ -433,9 +460,11 @@ def runner(inv):
         for k, a in data["accounts"].items():
             account(group+"/"+k,"top100-runner-"+("stable-ab-state" if group=="Stable" else "breadth"),a,summary[k])
     capacity=inv.get("top100-runner-capacity")
+    opened={key:e["position"]["entryAt"] for key,e in capacity["episodes"].items() if e["status"]=="open"}
     exits=[d["trade"] for d in capacity["episodes"].values() if d["status"]=="closed"]
     summary=capacity["closedSummary"]
     inv.row(job,"Kapazität","top100-runner-capacity.json",capacity["startedAt"],capacity["asOf"],
+            activity=max(opened.values(), default=None),
             trades=exits,at="exitAt",pnl="netPnlUSDT",closed=summary["count"],realized=summary["hypotheticalNetUSDT"],
             cost="OKX Spot 20 bp/Seite + Buch",kind="Gegenprobe",complete=False,
             note="Nicht ausgeführte Einzelchancen ohne Portfoliogrenze. Kein eigenständiger Bot.")
@@ -443,6 +472,7 @@ def runner(inv):
     for k in ("top100","top50"):
         a=rank[k]
         inv.row(job,"Rang/"+k,"top100-runner-rank-comparison.json",rank["startedAt"],rank["asOf"],
+                activity=opened[a["openEventId"]] if a["openEventId"] else None,
                 closed=a["closed"], realized=a["realizedNetUSDT"],cost="OKX Spot + Buch",trades=[x for x in exits if x["eventId"] in a["selectedEventIds"]],at="exitAt",pnl="netPnlUSDT",
                 kind="Vergleich", complete=True, note="Selektion aus verpassten Chancen.")
 
@@ -460,6 +490,7 @@ def bitcoin(inv):
                 else:
                     bt=""
                 inv.row(job,prefix+name+"/"+mode,job+".json",start,through,
+                        activity=book["position"]["entryBar"] if book["position"] else None,
                         closed=a["closed"],trades=trades,realized=a["balance"]-1000,
                         total=a["equity"]-1000,dd=a["drawdown"]*100, complete=not unverified,
                         cost=VOL_COST,backtest=bt,cutoff=data.get("forwardEnd",data.get("end")),
@@ -476,7 +507,7 @@ def bitcoin(inv):
     x=h["shortExitComparison"]
     for arm in ("control","challenger"):
         pairs=[dict(net=p["control"]["net"] if arm=="control" else p["challengerRealizedNet"],
-                    at=p["control"]["exitBar"] if arm=="control" else None) for p in x["pairs"]]
+                    at=p["control"]["exitBar"] if arm=="control" else max(t["bar"] for t in p["legs"])) for p in x["pairs"]]
         inv.row("btc-compound-paper","shortExit/"+arm,"btc-compound-paper.json#shortExitComparison",
                 x["start"],h["asOf"],trades=pairs,at="at",closed=x["summary"]["completedPairs"],
                 complete=all(p["fundingComplete"] for p in x["pairs"]),cost=VOL_COST,kind="Gepaarter Vergleich")
@@ -510,7 +541,13 @@ def bitcoin(inv):
                     complete=b["fundingVerified"],cutoff=terms["end"])
     f=inv.get("btc-funding-carry")
     for k,acct in f["accounts"].items():
-        inv.row("btc-funding-carry",k,"btc-funding-carry.json",f["start"],f["lastObservation"],
+        # A first-hour entry follows uniquely from holding all 90 subsequent settlements.
+        first = (acct["entries"] == 1 and acct["exits"] == 0 and acct["quantity"] > 0
+                 and acct["settlementsHeld"] == acct["observations"]-1)
+        if acct["entries"] and not first:
+            raise ValueError("carry requires individual entry timestamps")
+        inv.row("btc-funding-carry",k,"btc-funding-carry.json",f["start"],acct["decisionAt"],
+                activity=f["start"]+3600000 if first else None,
                 closed=acct["exits"],realized=acct["pnl"] if not acct["quantity"] else None,
                 total=acct["pnl"],dd=acct["drawdown"]*100,cost="Spot 13 bp + Perp 8 bp + Funding",
                 complete=True,note=f"{f['phase']}, {acct['entries']} Einstiege, Restmenge {acct['quantity']} BTC.")
@@ -574,8 +611,11 @@ def other(inv):
             closed=[t for t in ts if t["state"]=="closed"]
             demo=mode=="demo"
             key="demoNetUSDC" if demo else "net"
-            inv.row("okx-fib-demo",mode+"/"+frame,"fib-demo.json#"+mode,min((t["bar"] for t in ts),default=None),
-                    d["asOf"],trades=[t for t in closed if t.get(key) is not None],closed=len(closed),
+            inv.row("okx-fib-demo",mode+"/"+frame,"fib-demo.json#"+mode,min((t["bar"] for t in ts),default=None),d["asOf"],
+                    activity=max((t["entryFillAt"] for t in ts if t.get("entryFillAt")), default=None) if demo else None,
+                    latest=max((t["exitCandleAt"] for t in closed if t.get("exitCandleAt")), default=None) if not demo else None,
+                    gaps=not demo and any(not t.get("exitCandleAt") for t in closed),
+                    trades=[t for t in closed if t.get(key) is not None],closed=len(closed),
                     at="exitFillAt" if demo else "exitCandleAt",pnl=key,
                     kind="OKX Demo" if demo else "Schatten",currency="USDC",complete=demo,
                     cost="Demo-Fills + Gebühren + Funding" if demo else "Nur 5 bp/Seite, vor Funding und Slippage",
@@ -614,20 +654,27 @@ def other(inv):
                 cost="8 bp Gebühr + 5 bp Impact/Seite + Funding",note=f"{d['catchup_bars']} Kerzen nachgeholt.")
     d=inv.get("wallet-paper")
     for arm in ("copy","confirmation"):
+        accepted=[t["decisionAt"] for t in d["confirmation"]["decisions"].values() if t["accepted"]]
+        events=[t["at"] for t in d["events"] if t["delta"]] if arm=="copy" else accepted
         inv.row("wallet-paper",arm,"wallet-paper.json",d["start"],d["lastObserved"],closed=d[arm]["closed"],
+                activity=max(events,default=None), gaps=bool(d["gaps"] or d["skipped"]),
+                empty_evidence=arm=="confirmation" and not accepted,
                 cost="Vor Funding",note=f"manage_only, {d['gaps']} Beobachtungslücken, {d['skipped']} ausgelassen.")
     d=inv.get("whale-copy-forward")
     for arm,a in d["books"]["accounts"].items():
         s=d["summary"][arm]
         inv.row("whale-copy-forward",arm,"whale-copy-forward.json",d["startedAt"],d["checkedAt"],
+                activity=max((t["at"] for t in a["fills"]),default=None),
                 trades=a["cycles"],at="end",closed=s["closed"],realized=s["realizedNet"],total=s["equity"]-1000,
                 dd_cash=s["maxDrawdownUSDT"],cost="Buch + Takergebühr + Funding",complete=s["fundingVerified"])
     d=inv.get("short-radar")
     mt=d["marketTrend"]
     day=mt["daytrader"]
+    position=day.get("position")
     daily=[dict(net=math.fsum(t["pnlBeforeFundingUSDT"] for t in x["fills"]),
                 exit_time=max(t["at"] for t in x["fills"])) for x in day["trades"]]
     inv.row("short-radar","Daytrader","short-radar.json#marketTrend.daytrader",through=d["asOf"],
+            activity=max([position["observedAt"]]+[t["at"] for t in position["fills"]]) if position else None,
             closed=day["closedCount"],trades=daily,realized=day["realizedBeforeFundingUSDT"],
             cost="Vor Funding",note="Vorläufig. Funding fehlt. Tages-DD ist kein Kampagnen-DD.")
     tp=d["daytraderDashboard"]["tp1ForwardComparison"]
@@ -676,14 +723,11 @@ def other(inv):
         label = "invers" if arm["reverse"] else "direkt"
         inv.row("forward-lab",f"{arm['idea']}/{label}/{arm['minutes']}m","artifact:17885161395/prospective/report.json",
                 report["start"],report["cutoff"],cutoff=report["end"],kind="Historische Gegenprobe",
-                closed=arm["n"],realized=arm["net"],cost="7 bp/Seite + Funding",
+                closed=arm["n"],realized=arm["net"],cost="7 bp/Seite + Funding",latest=arm["last"],
                 note=f"Stand 26.12., Lauf 51878864258. Doppelter Kostensatz {arm['stress']:.2f} USDT. "
                      "Lauf 52656459513 fehlgeschlagen, kein neues Artefakt. Kein fortgeschriebenes Konto.")
         line = inv.variants[-1]
-        line.update(profit_factor=arm["profit_factor"],ex_top3=arm["ex_top3"],
-                    last_close_utc=arm["last"], evidence="Historische Einzelsumme")
-        instant = datetime.fromisoformat(arm["last"].replace("Z","+00:00"))
-        line["review_30d"]=(instant+timedelta(days=30)).date().isoformat()
+        line.update(profit_factor=arm["profit_factor"],ex_top3=arm["ex_top3"], evidence="Historische Einzelsumme")
     d=inv.get("emerging-spot-paper")
     for arm, a in d["arms"].items():
         inv.row("emerging-spot-paper-forward",arm,"emerging-spot-paper.json",through=d["generatedAt"],

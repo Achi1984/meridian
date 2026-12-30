@@ -11,7 +11,7 @@
 
 ## Entscheidungen
 
-Zwölf STOPPEN-Zeilen repräsentieren **zehn unterschiedliche Regeln**. Keine Variante weist alle Behaltebedingungen nach.
+Von 316 Zeilen entfallen 57 auf Archive (50 in deaktivierten Workflows und sieben in aktiven), sieben auf Schutzbereiche. Bei den übrigen 252 Zeilen führen die beiden doppelt erfassten BTC-Kontrollen zu **250 eindeutigen Strategie- und Vergleichs-IDs**. Darunter sind 18 historische Gegenproben und 14 Einträge ohne verwertbare Zahlen. Zwölf STOPPEN-Zeilen repräsentieren **zehn unterschiedliche Regeln**. 240 IDs bleiben unentschieden. Keine Variante weist alle Behaltebedingungen nach.
 
 | Gruppe | Grundlage | Konsequenz für die Vorlage |
 |---|---|---|
@@ -23,7 +23,13 @@ Die BTC-Zuordnung folgt dem 1.000-USDT-Einzelkonto mit 5 USDT Stoppbudget, 500 U
 
 19 Vergleichszeilen haben negative Jahrestests anderer Handelsplätze oder abweichender Ausführung. Diese Grenzfälle erfordern eine Entscheidung. Das betrifft insbesondere ALGO 240 mit V12.151 und V12.176 mit V12.177. Letzteres vergleicht den Arm „Volumen + Buch + OI“ auf Binance mit OKX. V12.180 nutzt denselben Job mit eigener Logik. V12.156 hat eine andere Schwelle als die 2-%-Konten, ENA fehlt im Jahrespanel. Andere Haltedauern erben kein Ergebnis von 240 Minuten.
 
-Sechs Zeilen erreichen den Termin zur Prüfung nach 30 Tagen ohne Abschluss. Vier sind Größenmodi der zwei leeren Long-Stopp-Kontrollen. Die beiden Funding-Carry-Arme haben ihre 30 Tage beendet, „always“ hat einen Einstieg und noch Restbestand. Das ist keine Aufforderung, Positionen zu schließen. Der letzte BTC-Compound-Lauf ist fehlgeschlagen. Der letzte forward-lab-Lauf 52656459513 ist fehlgeschlagen und hat kein Artefakt.
+### Vorlage nach 30 Tagen ohne neuen Trade
+
+Acht Zeilen aus zwei Workflows sind zur Entscheidung fällig. Sie bleiben UNENTSCHIEDEN. Die Vorlage löst keine Order oder Deaktivierung aus.
+
+- BTC Compound umfasst sechs Zeilen. Long hat je Größenmodus einen Abschluss am 30.11. um 09:00 UTC. Offene Einstiege fehlen. Ungeklärtes Funding betrifft das Netto, die Handelszeit ist belegt. Beide Long-Stopp-Kontrollen sind in zwei Größenmodi seit 30.11. um 20:00 UTC leer. Der Datenstand reicht am 30.12. bis zur 21-Uhr-Kerze. Der jüngste Workflow-Lauf ist fehlgeschlagen.
+- Funding Carry hat zwei Arme. „always“ hält 0,0066 BTC aus der ersten Entscheidung am 29.11. um 17:00 UTC. Der Einstieg folgt aus einem Kauf, keinem Austritt und 90 gehaltenen Perioden bei 91 Beobachtungen. „filtered“ hat keinen Einstieg. Die letzte Modellentscheidung war am 29.12. um 17:00 UTC.
+- **Zusätzlicher Belegfall**. Wallet confirmation hat seit 30.11. keine angenommene Entscheidung im Bericht. 2.204 Lücken und der Verwaltungsmodus lassen keinen sicheren Schluss auf Inaktivität zu. Wallet copy hat trotz null Abschlüssen am 03.12. um 15:29 UTC eine Position verändert. Der früheste Prüftermin ist der 02.01.2027.
 
 ### Historische Datenlücke im Forward Lab
 
@@ -38,13 +44,13 @@ Das optionale Argument `--prospective /pfad/zum/prospective.zip` überprüft das
 - Profitfaktor = Summe positiver Nettoabschlüsse geteilt durch den Betrag der negativen Summe. `ex_top3` entfernt bis zu drei größte positive Abschlüsse bei unveränderten Stückzahlen. `max_dd_pct` und `max_dd_amount` übernehmen den jeweiligen beobachteten Rückgang, keine Hochrechnung aus Ausstiegen. Innerhalb von Messlücken kann der tatsächliche Rückgang größer sein.
 - `evidence` nennt die Datenform. `usable` kennzeichnet die Verwendbarkeit für diese Prüfung, keine Garantie der Datenvollständigkeit. Bei verkürztem Journal keine Schätzung von PF und Konzentration. Bei Stable ergeben Einstiegsausgabe aus Budget minus Rest und Ausstiegsbrutto × 0,998 die einzeln geprüften Endergebnisse. Je fünf offene Bewertungen sind vom realisierten Netto getrennt.
 - STOPPEN ab 30 Abschlüssen bei negativem Netto oder PF unter eins, ebenso bei negativem zugeordnetem Jahresergebnis nach Kosten. BEHALTEN ab 30 Abschlüssen bei positivem Netto auch ohne die drei größten Gewinner. Andere Fälle bleiben unentschieden. `proxy_365_net` wird separat ausgewiesen. Archive und Schutzbereiche bekommen keine Maßnahme.
-- `review_30d` verwendet den letzten ausgewiesenen Abschluss, bei nachgewiesen leeren Reihen den Start. Das ist ein Vorlagetermin. Ein fehlender Zeitstempel beweist keine Inaktivität. `end_date` ist für offene Prüfungen spätestens der 31.03.2027, gegebenenfalls das frühere dokumentierte Prüfende. Die Termine lösen keine Automatisierung aus.
+- `review_anchor_utc` und `review_basis` dokumentieren die Zeitbasis für `review_30d`. Maßgeblich ist der jüngste nachgewiesene Abschluss, Einstieg oder Teilumsatz, bei leeren Reihen der Start. Reine Preise, Signale, Funding und nicht ausgeführte Aufträge setzen die Frist nicht zurück. 21 IDs stützen sich auf Ausführungen oder Einstiege, 161 auf Abschlüsse, 14 auf den Start. Bei 54 fehlt eine belastbare Zeitbasis. Bei unvollständigen Daten ist das Datum nur der früheste Prüftermin. Vor einer Maßnahme den Zeitraum und offene Positionen erneut abgleichen. `end_date` ist für offene Prüfungen spätestens der 31.03.2027, gegebenenfalls das frühere dokumentierte Prüfende. Die Termine lösen keine Automatisierung aus.
 
 ## Reproduktion
 
 Python 3.11 oder neuer und Git genügen. Ein lesbarer lokaler Git-Objektspeicher muss die in [refs.txt](refs.txt) fixierten 34 Datenstände enthalten. Der Generator prüft die [Eingabe-Prüfsummen](input-sha256.txt) von main, Paper-Dateien und den beiden Inventurlisten vor der Berechnung. Die Liste der Laufdaten kombiniert [GitHub Actions 52854681495](https://github.com/Achi1984/meridian/actions/runs/52854681495) und [52856395278](https://github.com/Achi1984/meridian/actions/runs/52856395278). Die Auswertung nutzt ausschließlich den Datenstand vom 30.12.2026.
 
-- main 5f77d696ba6cd245765d3b8f6d72b233de06920b
+- main 2c63df5d8f01330824ffa62b78c47f94be89cf96
 - paper-dashboard-data bb7e6796032b8518ccc7fa0f5462fa855d70a76e
 
 Im Projektstamm mit vorhandenen lokalen Quellextrakten und einem lokalen Git-Repository ausführen. Die Variablen MAIN, PAPER und CACHE bezeichnen deren Pfade. Das Ausgabeverzeichnis ist temporär.
