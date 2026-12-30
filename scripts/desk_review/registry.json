@@ -1,0 +1,43 @@
+{
+  "inventory_issue": 3030,
+  "scope": "partial",
+  "open_coverage": "Erfasst sind zwei Befunde aus dem Prüfbericht. Frühere Versuche, Überschneidungen und die Gesamtzahl aller Varianten bleiben offen. Die Nachrechnung in #3161 zählt kein weiteres Mal.",
+  "entries": [
+    {
+      "source": 3157,
+      "lead_issue": 3153,
+      "commit": "074264d7330e46521fd005f8fd3ead92b9a5c368",
+      "input_commit": "dd4bc703fadce32cab239dc91b1f069a32ea2d3f",
+      "kind": "monitoring",
+      "rule": "BTC Short mit Teilausstieg",
+      "variants": ["Bei Gewinn in Höhe des Anfangsrisikos die Hälfte zur nächsten Eröffnung schließen und den Stopp für den Rest anpassen."],
+      "controls": ["Bisheriger BTC-Short-Ausstieg bei gleichem Einstieg und gleicher Ausgangsmenge"],
+      "costs": "Gemeldete und doppelte Gebühren auf beiden Seiten des Vergleichs.",
+      "coverage": {
+        "unit": "closed_pairs",
+        "count": 8,
+        "detail": "BTC-USDT-SWAP im Paperjournal vom 03.12. bis 29.12.2026 UTC. Alle acht abgeschlossenen Paare haben bestätigtes Funding. Fünf enthalten einen Teilausstieg."
+      },
+      "decision": "hold",
+      "reason": "Das Weglassen des ersten Paars dreht die Differenz von −12,25 auf +12,87 USDT. Die Betriebsbeobachtung liefert keine unabhängige Stichprobe."
+    },
+    {
+      "source": 3159,
+      "lead_issue": 3158,
+      "commit": "ef6b91b895bf61fd64756ce14a8729d79103bc62",
+      "input_commit": "11e656e84bd009eec7d8b07098c51e62484a387d",
+      "kind": "synthetic",
+      "rule": "Zweiter Schlusskurs zur Gewinnsicherung",
+      "variants": ["Sobald der Kurs mindestens 10 % im Plus war und der verzögerte Index einen Bärenmarkt anzeigt, zwei aufeinanderfolgende Schlusskurse mindestens 2 % unter dem Hoch abwarten. Bei 5 % Rückgang sofort auslösen."],
+      "controls": ["Sofort enger Ausstieg", "Durchgehend 5 % Abstand"],
+      "costs": "25 und 50 Basispunkte je Seite bei jeweils 1.000 Recheneinheiten Startkapital.",
+      "coverage": {
+        "unit": "synthetic_cases",
+        "count": 72,
+        "detail": "Am 29.12.2026 sechs künstliche Preiswege mit sechs Indexwegen und zwei Kostenstufen kombiniert. Je Stufe sind es 36 Fälle mit denselben Pfaden."
+      },
+      "decision": "reject",
+      "reason": "Ohne den Erholungsweg wird der mittlere Vorteil gegenüber dem sofort engen Ausstieg negativ. Gegenüber dem 5-%-Ausstieg hängt er allein am Umkehrweg."
+    }
+  ]
+}

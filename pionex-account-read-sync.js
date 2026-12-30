@@ -3,6 +3,7 @@ import {dispatchNativePush} from './native-push.js';
 import {assessPionexLiquidation} from './pionex-liquidation-risk.js';
 import {syncMultiConfirmations,compareMultiReferences} from './pionex-multi-confirmation.js';
 import {dispatchAssetWatchMirror} from './asset-watch-runtime-dispatch.js';
+import {readPositionStops} from './pionex-stop-evidence.js';
 import pg from 'pg';
 import {pionexReadGet} from './pionex-read-client.js';
 import {PIONEX_FUTURES_GRID_DETAIL_PATH,mergePionexOrderDetail} from './pionex-bot-detail-read.js';
@@ -572,7 +573,7 @@ function safeReadFailure(reason){
     || (reason?.name==='TimeoutError'?'TIMEOUT':'UNAVAILABLE');
 }
 
-export async function fetchPionexReadSnapshot({apiKey,apiSecret,fetchImpl=fetch,now=Date.now}={}){
+export async function fetchPionexReadSnapshot({apiKey,apiSecret,fetchImpl=fetch,now=Date.now,includeStops=false}={}){
   const positionsRequestedAt=now();
   const reads=await Promise.allSettled([
     pionexReadGet('/api/v1/account/balances',{}, {apiKey,apiSecret,fetchImpl,now}),
@@ -598,6 +599,8 @@ export async function fetchPionexReadSnapshot({apiKey,apiSecret,fetchImpl=fetch,
   const futures=normalizeFuturesBalances(fut?.data||{});
   const rawPositions=positions?.data?.positions;
   const normalizedPositions=normalizeFuturesPositions(positions?.data||{});
+  const stopCheck=includeStops&&normalizedPositions.length>0&&Array.isArray(rawPositions)&&rawPositions.length===normalizedPositions.length
+    ?readPositionStops(normalizedPositions,positions.timestamp,{apiKey,apiSecret,fetchImpl,now}):null;
   const positionsTimestamp=num(positions?.timestamp) ?? positionsRequestedAt;
   const positionsObservedAt=new Date(positionsTimestamp);
 
@@ -625,6 +628,11 @@ export async function fetchPionexReadSnapshot({apiKey,apiSecret,fetchImpl=fetch,
   }
   const liteSources=walletBotProbe?await supplementLite(wallet,{apiKey,apiSecret,fetchImpl,now}):undefined;
   const spotBalances=normalizeSpotBalances(spot?.data||{});
+  // Some Lite accounts return positions:null. Probe trigger availability only,
+  // never infer a binding from a wallet bot ID, symbol, count or price.
+  const stopReadStatus=includeStops&&liteSources&&!normalizedPositions.length
+    ?await readPositionStops([],now(),{apiKey,apiSecret,fetchImpl,now})
+    :await stopCheck;
   const at=new Date(now()).toISOString();
   const walletBotRisk=walletBotProbe?buildWalletBotRisk(walletBotProbe,at,wallet?.prices||{}):null;
   return {
@@ -636,6 +644,7 @@ export async function fetchPionexReadSnapshot({apiKey,apiSecret,fetchImpl=fetch,
     futuresBalances:futures.balances,
     isolatedBalances:futures.isolates,
     futuresPositions:normalizedPositions,
+    ...(stopReadStatus?{stopReadStatus}:{}),
     positionsObservedAt:Number.isFinite(positionsObservedAt.getTime()) ? positionsObservedAt.toISOString() : null,
     futuresPositionsComplete:Array.isArray(rawPositions) && rawPositions.length===normalizedPositions.length,
     futuresPositionOmittedCount:Array.isArray(rawPositions) ? rawPositions.length-normalizedPositions.length : null,
@@ -738,7 +747,7 @@ async function updatePrivateState(env,mutate){
 }
 
 export async function runPionexAccountReadOnce({
-  env=process.env,fetchImpl=fetch,now=Date.now,updateState=updatePrivateState,
+  includeStops=false,env=process.env,fetchImpl=fetch,now=Date.now,updateState=updatePrivateState,
   notify=async report=>{
     // Native pilot stays isolated from the existing security alert route.
     const [legacy,native]=await Promise.allSettled([
@@ -760,7 +769,7 @@ export async function runPionexAccountReadOnce({
       }));
       return {ok:false,reason:'missing_credentials'};
     }
-    const snapshot=await fetchPionexReadSnapshot({apiKey:creds.apiKey,apiSecret:creds.apiSecret,fetchImpl,now});
+    const snapshot=await fetchPionexReadSnapshot({apiKey:creds.apiKey,apiSecret:creds.apiSecret,fetchImpl,now,includeStops});
     let liquidationMonitor,referenceMarks;
     try {
       liquidationMonitor=await assessPionexLiquidation(snapshot,{fetchImpl,now,onMarks:marks=>{referenceMarks=marks;}});
@@ -823,6 +832,7 @@ export async function runPionexAccountReadOnce({
       walletBotDetailFailureCount:snapshot.walletBotProbe?.failureCount??0,
       registeredPushDevices:pushStatus,acceptedPushMessages,compactPushMessages,
       liteSources:snapshot.liteSources,
+      ...(snapshot.stopReadStatus?{stopReadStatus:snapshot.stopReadStatus}:{}),
       liquidationCoverage:applied && committedMonitor && {
         checkedAt:committedMonitor.checkedAt,complete:committedMonitor.coverageComplete,
         checked:committedMonitor.checkedCount,unknown:committedMonitor.unknownCount,
@@ -870,7 +880,7 @@ export function startPionexAccountReadSync({env=process.env,fetchImpl=fetch}={})
     return {enabled:false,reason:'no_database'};
   }
   const tick=async()=>{
-    const r=await runPionexAccountReadOnce({env,fetchImpl});
+    const r=await runPionexAccountReadOnce({env,fetchImpl,includeStops:env.PIONEX_READ_STOPS!=='0'});
     console.log('[PIONEX_ACCOUNT_READ]',r.ok?'ok':'not-ready',r);
   };
   setTimeout(tick,9000);
