@@ -1,0 +1,274 @@
+{
+  "extension": {
+    "arms": {
+      "ALGO-120": {
+        "changes": {
+          "no_book -> quoted": 416,
+          "quoted -> quoted": 3
+        },
+        "combined": {
+          "quoted": 419
+        },
+        "combined_coverage": {
+          "internal": 0,
+          "leading": 1,
+          "longest": 1,
+          "observed": 419,
+          "series": 1,
+          "trailing": 0
+        },
+        "first_unquoted": null,
+        "gap_details": [
+          {
+            "ms": 1798732800000,
+            "reason": "not enough values to unpack (expected 1, got 0)"
+          }
+        ],
+        "last_unquoted": null,
+        "latency_ms": {
+          "maximum": 1352,
+          "p50": 766,
+          "p95": 903
+        },
+        "missing_own_trigger": 0,
+        "models": {
+          "explicit": 1,
+          "observed": 419
+        },
+        "own_trigger_minutes": 419,
+        "regular": {
+          "no_book": 416,
+          "quoted": 3
+        }
+      },
+      "ALGO-240": {
+        "changes": {
+          "no_book -> quoted": 416,
+          "quoted -> quoted": 3
+        },
+        "combined": {
+          "quoted": 419
+        },
+        "combined_coverage": {
+          "internal": 0,
+          "leading": 1,
+          "longest": 1,
+          "observed": 419,
+          "series": 1,
+          "trailing": 0
+        },
+        "first_unquoted": null,
+        "gap_details": [
+          {
+            "ms": 1798732800000,
+            "reason": "not enough values to unpack (expected 1, got 0)"
+          }
+        ],
+        "last_unquoted": null,
+        "latency_ms": {
+          "maximum": 1355,
+          "p50": 766,
+          "p95": 909
+        },
+        "missing_own_trigger": 0,
+        "models": {
+          "explicit": 1,
+          "observed": 419
+        },
+        "own_trigger_minutes": 419,
+        "regular": {
+          "no_book": 416,
+          "quoted": 3
+        }
+      },
+      "WLD": {
+        "changes": {
+          "no_book -> quoted": 416,
+          "quoted -> quoted": 3
+        },
+        "combined": {
+          "quoted": 419
+        },
+        "combined_coverage": {
+          "internal": 1,
+          "leading": 0,
+          "longest": 1,
+          "observed": 419,
+          "series": 1,
+          "trailing": 0
+        },
+        "first_unquoted": null,
+        "gap_details": [
+          {
+            "ms": 1798756200000,
+            "reason": "price"
+          }
+        ],
+        "last_unquoted": null,
+        "latency_ms": {
+          "maximum": 1386,
+          "p50": 779,
+          "p95": 947
+        },
+        "missing_own_trigger": 0,
+        "models": {
+          "explicit": 1,
+          "observed": 419
+        },
+        "own_trigger_minutes": 419,
+        "regular": {
+          "no_book": 416,
+          "quoted": 3
+        }
+      }
+    },
+    "begin": 1798732800000,
+    "duplicates": 106,
+    "end": 1798758000000,
+    "expected": 420,
+    "joint": {
+      "internal": 1,
+      "leading": 1,
+      "longest": 1,
+      "observed": 418,
+      "series": 2,
+      "trailing": 0
+    }
+  },
+  "original": {
+    "arms": {
+      "ALGO-120": {
+        "changes": {
+          "no_book -> no_book": 115,
+          "no_book -> quoted": 75,
+          "quoted -> quoted": 1
+        },
+        "combined": {
+          "no_book": 115,
+          "quoted": 76
+        },
+        "combined_coverage": {
+          "internal": 6,
+          "leading": 3739,
+          "longest": 3739,
+          "observed": 76,
+          "series": 3,
+          "trailing": 1
+        },
+        "first_unquoted": 1798720200000,
+        "gap_details": [],
+        "last_unquoted": 1798727100000,
+        "latency_ms": {
+          "maximum": 10486,
+          "p50": 794,
+          "p95": 994
+        },
+        "missing_own_trigger": 132,
+        "models": {
+          "absent": 3631,
+          "observed": 191
+        },
+        "own_trigger_minutes": 59,
+        "regular": {
+          "no_book": 190,
+          "quoted": 1
+        }
+      },
+      "ALGO-240": {
+        "changes": {
+          "no_book -> no_book": 115,
+          "no_book -> quoted": 75,
+          "quoted -> quoted": 1
+        },
+        "combined": {
+          "no_book": 115,
+          "quoted": 76
+        },
+        "combined_coverage": {
+          "internal": 6,
+          "leading": 3739,
+          "longest": 3739,
+          "observed": 76,
+          "series": 3,
+          "trailing": 1
+        },
+        "first_unquoted": 1798720200000,
+        "gap_details": [],
+        "last_unquoted": 1798727100000,
+        "latency_ms": {
+          "maximum": 10486,
+          "p50": 794,
+          "p95": 994
+        },
+        "missing_own_trigger": 132,
+        "models": {
+          "absent": 3631,
+          "observed": 191
+        },
+        "own_trigger_minutes": 59,
+        "regular": {
+          "no_book": 190,
+          "quoted": 1
+        }
+      },
+      "WLD": {
+        "changes": {
+          "no_book -> no_book": 115,
+          "no_book -> quoted": 75,
+          "quoted -> quoted": 1
+        },
+        "combined": {
+          "no_book": 115,
+          "quoted": 76
+        },
+        "combined_coverage": {
+          "internal": 6,
+          "leading": 3739,
+          "longest": 3739,
+          "observed": 76,
+          "series": 3,
+          "trailing": 1
+        },
+        "first_unquoted": 1798720200000,
+        "gap_details": [],
+        "last_unquoted": 1798727100000,
+        "latency_ms": {
+          "maximum": 10490,
+          "p50": 802,
+          "p95": 1083
+        },
+        "missing_own_trigger": 132,
+        "models": {
+          "absent": 3631,
+          "observed": 191
+        },
+        "own_trigger_minutes": 59,
+        "regular": {
+          "no_book": 190,
+          "quoted": 1
+        }
+      }
+    },
+    "begin": 1798502400000,
+    "duplicates": 34,
+    "end": 1798731720000,
+    "expected": 3822,
+    "joint": {
+      "internal": 6,
+      "leading": 3739,
+      "longest": 3739,
+      "observed": 76,
+      "series": 3,
+      "trailing": 1
+    },
+    "reserved_exits": [
+      {
+        "arm": "WLD",
+        "contracts": 131,
+        "early": "no_book",
+        "late": "no_book",
+        "status": "unavailable"
+      }
+    ]
+  }
+}
