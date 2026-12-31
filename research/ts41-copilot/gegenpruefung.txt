@@ -1,0 +1,132 @@
+TS41 · Gegenprüfung historischer Binance-Universen
+Stand: 31.12.2026
+Auftrag: https://github.com/Achi1984/meridian/issues/3255
+Repositorywurzel: /home/runner/work/meridian/meridian/
+Geprüfter Checkout: d40b870e5f455705fd1e4f75232e2031516a43dd
+
+Ergebnis und Grenze
+-------------------
+Im geprüften Bestand ist kein vollständiges, zeitpunktgetreues Register aller
+2024 handelbaren linearen Binance USD-M USDT-Perpetuals samt später entfernten
+Kontrakten, Symbolhistorie und gemeinsam validiertem Kurs-/Fundingpanel belegt.
+Das ist ein Nichtnachweis in den geprüften Quellen, kein Beweis, dass externe
+Daten oder andere Branches nicht existieren. Es wurden weder historische
+Marktdaten heruntergeladen noch eine Marktstudie oder ein Backtest ausgeführt.
+Die nachstehenden Prüfungen sind offene Gegenchecks, keine bereits bestandenen
+Kontrollen oder Freigabe.
+
+Bezugsrahmen: #3254 fordert alle 53 Montagssignale 01.01.–30.12.2024,
+Ausführung bis 07.01.2025 UTC und #3249 auf Commit
+dd87c86819b10e5695acbf6078bd7f67dfb6c645. Die erste 98-Marken-Historie
+beginnt am 26.09.2023 UTC, nicht am 01.01.2024. Die jeweilige Auswahl muss
+am Signalzeitpunkt erfolgen; fehlende Positionen werden nicht ersetzt.
+https://github.com/Achi1984/meridian/issues/3254
+https://github.com/Achi1984/meridian/pull/3249
+
+Belege und Aussagegrenzen
+------------------------
+1. Der Draft #3249 verlangt ein unabhängig belegtes damaliges Universum mit
+   später entfernten Kontrakten, 98 aufeinanderfolgende Tagesmarken und
+   mindestens 10 Mio. USDT Medianumsatz der 30 davor abgeschlossenen Tage.
+   Sein Panel kann ausgelassene Ticker oder falsche Funding-Nullen nicht
+   erkennen. Der dort dokumentierte Vergleich ist synthetisch und kein
+   historischer Datennachweis.
+   https://github.com/Achi1984/meridian/blob/dd87c86819b10e5695acbf6078bd7f67dfb6c645/research/ts151/README.md
+   https://github.com/Achi1984/meridian/blob/dd87c86819b10e5695acbf6078bd7f67dfb6c645/research/ts151/panel.py
+
+2. Der separate Draft #3246 fand in seinem Checkout kein gemeinsames Panel
+   mit zeitpunktgerechter Liquidität, Funding und Delistings. Dieser Befund
+   ist auf den dort geprüften Bestand beschränkt.
+   https://github.com/Achi1984/meridian/blob/ac4b3f90fdc19b120deb4a307103793c2b98f640/research/ts151-copilot/inventar.txt
+
+3. scripts/lab108/data108.py:1-5,71-88,97-126 durchsucht Binance-Vision-
+   Archivpräfixe und bildet monatliche Top-100 nach vollständigem Vormonats-
+   umsatz. scripts/lab108/RESULTS.md:3,11-13,49-55 berichtet einen Lauf ab
+   Dezember 2024, 863 geprüfte Kontrakte und 476 Märkte mit Intraday-Daten;
+   für Dezember werden im Volumenkorb 100/100/100 Kerzenabdeckungen gemeldet,
+   Funding ist separat geprüft. Das ist weder ein Inventar des gesamten
+   Jahres noch der 98-Marken-/30-Tage-Medianfilter. Archivindex, ASCII-
+   Symbolfilter, Näherungsausschlüsse und rückblickende Ersatzliste können
+   Kandidaten auslassen; Archivpräsenz allein beweist weder Vertragstyp noch
+   Handelsstatus. 863 und 476 sind keine 2024-Universumsgrößen.
+
+4. research/PERPETUAL-FACTOR-DATA-V1-FROZEN.md:20-53,61-86 und
+   research/PERPETUAL-FACTOR-DATA-V1-RESULT.md:14-33,42-57 beschreiben
+   Binance-Vision-Monatsarchive für 14 vorab feste Assets mit 4h-Kerzen,
+   Premium und Funding. Der berichtete 14/14-Coverage-Pass bis 2025-12
+   betrifft diesen festen Korb und dessen eigene Regel, nicht alle 2024
+   handelbaren Verträge, deren Liquidität oder Delistings. Ein anderes
+   12-Asset-Ergebnis berichtet Funding-Kontinuität:
+   research/PERPETUAL-TAKER-ORDER-FLOW-V1-DATA-RESULT.md:11-24.
+   Beides sind Berichte über frühere Artefakte, hier nicht erneut geprüft.
+
+5. scripts/lab114/README.md:11-12,22-26 dokumentiert historische
+   CoinMarketCap-Auswahlen und ausdrücklich Kürzelwechselrisiken; die
+   Schnittmenge mit verfügbaren Binance-Kontrakten beginnt dort im Dezember
+   2024. Eine Kapitalisierungsrangliste ist kein Börsenregister. Der Bericht
+   bezeichnet rückblickendes Verwerfen von Fenstern mit fehlenden Kursen oder
+   Funding als Verzerrung. scripts/lab180/universe.py:1-5,23-28 kennzeichnet
+   seine aktuelle Auswahl ausdrücklich als rückblickend und survivorship-/
+   look-ahead-behaftet.
+
+Risiken und konkrete Gegenchecks vor einer Wertung
+-------------------------------------------------
+* Grundgesamtheit / Survivorship: Für jeden der 53 Montage ein eigenständiges
+  Instrumentenregister erstellen: unverwechselbare Kontrakt-ID, Symbol,
+  Underlying, Quote-/Settlement-Asset, linearer Vertragstyp, Listing-,
+  Handelsstatus- und Delisting-Zeiten samt Quelle und Stand. Historische
+  Börsen-Snapshots und archivierte Listing-/Delisting-Ankündigungen gegen
+  Binance-Vision-Kurs- und Funding-Verzeichnisse abgleichen; Differenzen
+  einschließlich nur in einer Quelle vorkommender IDs protokollieren.
+  Aktuelles exchangeInfo oder ein heutiger Archivindex allein beweist keinen
+  damaligen Stand; prüfen, ob überhaupt zeitpunktbezogene Snapshots existieren.
+  Nicht auf heute aktive Symbole, Top-100 oder spätere Datenverfügbarkeit
+  beschränken. Ungeklärte Vollständigkeit sperrt die Wertung.
+
+* Delisting / offene Position: Erst- und Letztbeobachtung der Rohdaten gegen
+  offizielle Handelsende- und Abrechnungsnachweise prüfen. Ein fehlendes ZIP
+  kann Archivlücke, Transportfehler, vor Listing oder nach Delisting bedeuten
+  und beweist für sich keinen dieser Zustände. Positionen vor Handelsende mit
+  tatsächlichem Schluss-/Settlement und allen Fundingereignissen belegen;
+  fehlt ein erforderlicher Nachweis, Woche und Gesamtwertung sperren, nicht
+  das Instrument rückblickend streichen, auffüllen oder einen Preis erfinden.
+
+* Symbolwechsel / Multiplikatoren: Ankündigung und Vertragsmetadaten für alte
+  und neue Symbole samt Wirksamkeitszeit, Kontraktgröße und etwaigem
+  Umtauschfaktor vergleichen. Nur mit belegter Identität und korrekten
+  Einheiten verknüpfen; sonst getrennte IDs und ungeklärten Übergang melden.
+  Kürzelgleichheit, Umbenennung oder ein 1000er-Präfix allein belegen keine
+  kontinuierliche Kursreihe. Doppelte Zuordnung und gleichzeitige alte/neue
+  Verträge je Signaltermin explizit prüfen.
+
+* Zeitfenster und Auswahl: Für jeden Montag das vollständige damalige
+  Kandidatenregister inklusive nicht qualifizierter Titel mit Gründen und
+  Quellbelegen ausgeben. Je Titel exakt 98 aufeinanderfolgende UTC-Tagesopens
+  und den Median der 30 bis zum Signal abgeschlossenen Tagesumsätze in USDT
+  prüfen; BTC und ETH als Faktoren und mindestens zehn geeignete Altcoins
+  nachweisen. Listing, Unterbrechungen, doppelte/fehlende Tage sowie
+  Zeitgrenzen und Quote-Volumen-Einheiten protokollieren. Kein künftig
+  beobachteter Kurs oder Delisting darf die Signalauswahl beeinflussen.
+  Ergebnisse je Montag mit unabhängiger Rekonstruktion abgleichen.
+
+* Funding und Ausführung: Für jeden tatsächlich gehaltenen Vertrag die
+  erwarteten Abrechnungszeitpunkte aus unabhängigem historischem Kalender
+  gegen rohe Events, Raten und Markpreise abgleichen; unbekannt ist nicht
+  null. Auch geänderte Intervalle und Millisekundenversatz prüfen.
+  #3249/panel.py ordnet Ereignisse mit ceil('D') den Intervallen (Vortag,
+  Datum] zu; #3249/residual.py summiert für die Position (Einstieg,
+  Ausstieg]. Events exakt auf Einstieg/Ausstieg und unmittelbar davor/danach
+  separat gegen die vorab festgelegte Abrechnungsregel prüfen. Fehlende
+  Events, Markpreise oder handelbare Tagesopens nicht interpolieren.
+  https://github.com/Achi1984/meridian/blob/dd87c86819b10e5695acbf6078bd7f67dfb6c645/research/ts151/residual.py
+
+* Herkunft / Reproduzierbarkeit: Für jedes Rohobjekt URL, Abrufzeit, Zeitraum,
+  Symbol/ID, Dateigröße, Prüfsumme, Parser- und Codeversion sowie HTTP-/ZIP-
+  Fehler und fehlende Objekte festhalten. Manifest und unveränderte Rohdaten
+  archivieren und zurücklesen; vor und nach Normalisierung Zeilenzahl,
+  UTC-Einheiten, Duplikate, Reihenfolge und Lücken prüfen. Hashgleichheit
+  belegt Identität, nicht Vollständigkeit oder historische Richtigkeit.
+  Quellenkonflikte und jede ungeklärte Lücke als offen ausweisen.
+
+Kein Ergebnis aus dieser Inventur ist eine unabhängige Marktbestätigung,
+ein bestandener Backtest oder eine Bot-/Paper-Freigabe.
