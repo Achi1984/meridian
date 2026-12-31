@@ -1,0 +1,78 @@
+[
+  {
+    "instrument": "ALGO-USDT-SWAP",
+    "signal": null,
+    "started": 1798703417525,
+    "spec": {
+      "instId": "ALGO-USDT-SWAP",
+      "state": "live",
+      "ctType": "linear",
+      "ctValCcy": "ALGO",
+      "ctVal": "10",
+      "ctMult": "1",
+      "minSz": "1",
+      "lotSz": "1",
+      "tickSz": "0.00001"
+    },
+    "request": 1798703421636,
+    "book": {
+      "asks": [
+        [
+          "0.1176",
+          "3",
+          "0",
+          "2"
+        ]
+      ],
+      "bids": [
+        [
+          "0.11757",
+          "532",
+          "0",
+          "5"
+        ]
+      ],
+      "ts": "1798703424301",
+      "seqId": 11174753569
+    },
+    "received": 1798703424403
+  },
+  {
+    "instrument": "WLD-USDT-SWAP",
+    "signal": null,
+    "started": 1798703417528,
+    "spec": {
+      "instId": "WLD-USDT-SWAP",
+      "state": "live",
+      "ctType": "linear",
+      "ctValCcy": "WLD",
+      "ctVal": "1",
+      "ctMult": "1",
+      "minSz": "1",
+      "lotSz": "1",
+      "tickSz": "0.0001"
+    },
+    "request": 1798703421620,
+    "book": {
+      "asks": [
+        [
+          "0.2572",
+          "32103",
+          "0",
+          "13"
+        ]
+      ],
+      "bids": [
+        [
+          "0.2571",
+          "20580",
+          "0",
+          "19"
+        ]
+      ],
+      "ts": "1798703424356",
+      "seqId": 38290298853
+    },
+    "received": 1798703424469
+  }
+]
