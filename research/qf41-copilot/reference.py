@@ -8,13 +8,19 @@ Indices denote consecutive UTC minutes; a bar is labeled by its opening minute.
 The modeled entry is at that minute's open. No price PnL is charged at entry;
 each subsequent minute close is marked relative to entry_fill. Exit net includes
 all fees, slippage and funding and replaces the open price PnL at completion.
+The supplied net is not independently reconciled against those costs. A snapshot
+at minute N contains closes of minute N-1 and all completions at that boundary.
 
 Open exits are booked at the terminal bar's open; close exits at its close.
-For a stop/target supply the implied pre-slippage price and the first minute
-whose range contains it. Its actual intraminute time and the order of its
+For a stop/target supply the implied pre-slippage price, the crossing direction
+and the first triggering minute. Gap-through exits are rejected as unresolved.
+When the threshold equals the open, the exit is booked at the open. Otherwise
+its actual intraminute time and the order of its
 extrema are unknown. Net is booked at that minute's end for the synchronous
 report, not as evidence of the actual execution time. For this bar the
-guaranteed and possible adverse extrema bound the unknown order. Neither
+guaranteed and possible pre-slippage price extrema bound the unknown order.
+The caller must establish any competing stop/target rules independently; this
+reference checks only the supplied exit threshold. Neither
 per-position extreme is summed into a portfolio drawdown. A terminal bar is
 required even for an open exit to verify the modeled exit price.
 
@@ -46,6 +52,7 @@ class Trade:
     quantity: float
     net: float
     exit_price: float | None = None
+    touch_direction: int = 0
 
 
 def wld_quantity(entry_mid, nominal=100):
@@ -66,8 +73,8 @@ def _pnl(trade, price):
     return trade.side * trade.quantity * (price - trade.entry_fill)
 
 
-def _touch(bar, price):
-    return bar.low <= price <= bar.high
+def _touch(bar, price, direction):
+    return bar.high >= price if direction == 1 else bar.low <= price
 
 
 def evaluate(trades, bars):
@@ -97,11 +104,20 @@ def evaluate(trades, bars):
                 raise ValueError(f"missing minute: {t.asset} {minute}")
             _validate_bar(bar)
             selected.append(bar)
+        exit_at_open = t.exit_kind == "open"
         if t.exit_kind == "touch":
-            if any(_touch(b, t.exit_price) for b in selected[:-1]):
+            if t.touch_direction not in (-1, 1):
+                raise ValueError("touch requires crossing direction")
+            if any(_touch(b, t.exit_price, t.touch_direction) for b in selected[:-1]):
                 raise ValueError("exit touched before terminal minute")
-            if not _touch(selected[-1], t.exit_price):
+            if not _touch(selected[-1], t.exit_price, t.touch_direction):
                 raise ValueError("exit not touched in terminal minute")
+            at_open = t.touch_direction * (selected[-1].open - t.exit_price)
+            if at_open > 0 and not math.isclose(selected[-1].open, t.exit_price,
+                                                 rel_tol=1e-9, abs_tol=1e-12):
+                raise ValueError("unresolved gap-through exit")
+            exit_at_open = math.isclose(selected[-1].open, t.exit_price,
+                                        rel_tol=1e-9, abs_tol=1e-12)
         elif not math.isclose(t.exit_price, getattr(selected[-1], t.exit_kind),
                               rel_tol=1e-9, abs_tol=1e-12):
             raise ValueError("model exit price does not match terminal bar")
@@ -116,15 +132,15 @@ def evaluate(trades, bars):
         adverse.append(terminal_open)
         if t.exit_kind == "close":
             adverse.append(terminal.low if t.side == 1 else terminal.high)
-        if t.exit_kind == "touch":
+        if t.exit_kind == "touch" and not exit_at_open:
             adverse.append(t.exit_price)
         guaranteed = min(_pnl(t, p) for p in adverse)
         possible = guaranteed
-        if t.exit_kind == "touch":
+        if t.exit_kind == "touch" and not exit_at_open:
             possible = min(possible, _pnl(t, terminal.low if t.side == 1 else terminal.high))
         extremes[t.name] = {"guaranteed": guaranteed, "possible": possible,
-                            "ambiguous": t.exit_kind == "touch"}
-        exits[t.name] = t.exit_minute + (t.exit_kind != "open")
+                            "ambiguous": t.exit_kind == "touch" and not exit_at_open}
+        exits[t.name] = t.exit_minute + (not exit_at_open)
 
     times = sorted({time for t in trades for time in
                     range(t.start, exits[t.name] + 1)})
@@ -149,6 +165,8 @@ def common_shock(trades, asset_returns):
     """One signed return per asset, applied to all its positions without netting."""
     result = {}
     for t in trades:
+        if t.name in result:
+            raise ValueError("duplicate trade name")
         change = asset_returns[t.asset]
         if not math.isfinite(change) or change < -1:
             raise ValueError("invalid shock")

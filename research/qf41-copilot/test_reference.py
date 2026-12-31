@@ -4,9 +4,10 @@ from reference import Bar, Trade, common_shock, evaluate, simultaneous_losses, w
 
 
 def trade(name, asset="ALGO", side=1, start=0, exit_minute=2,
-          exit_kind="open", entry_fill=100, quantity=1, net=0, exit_price=100):
+          exit_kind="open", entry_fill=100, quantity=1, net=0, exit_price=100,
+          touch_direction=0):
     return Trade(name, asset, side, start, exit_minute, exit_kind,
-                 entry_fill, quantity, net, exit_price)
+                 entry_fill, quantity, net, exit_price, touch_direction)
 
 
 class ReferenceTests(unittest.TestCase):
@@ -62,7 +63,7 @@ class ReferenceTests(unittest.TestCase):
         bars = {("WLD", 0): Bar(100, 101, 99, 100),
                 ("WLD", 1): Bar(100, 110, 80, 85)}
         t = trade("w", "WLD", exit_minute=1, exit_kind="touch",
-                  exit_price=105, net=4)
+                  exit_price=105, net=4, touch_direction=1)
         result = evaluate([t], bars)
         self.assertEqual([s["equity"] for s in result["snapshots"]], [0, 0, 4])
         self.assertEqual(result["extremes"]["w"],
@@ -74,10 +75,31 @@ class ReferenceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "missing minute"):
             evaluate([trade("x")], bars)
         bars[("ALGO", 1)] = Bar(100, 105, 99, 104)
-        t = trade("x", exit_minute=1, exit_kind="touch", exit_price=105)
+        t = trade("x", exit_minute=1, exit_kind="touch", exit_price=105, touch_direction=1)
         self.assertEqual(evaluate([t], bars)["snapshots"][-1]["minute"], 2)
         with self.assertRaisesRegex(ValueError, "before terminal"):
-            evaluate([trade("x", exit_minute=2, exit_kind="touch", exit_price=100)], bars)
+            evaluate([trade("x", exit_minute=2, exit_kind="touch", exit_price=100,
+                            touch_direction=1)], bars)
+
+    def test_touch_open_and_gap_through(self):
+        bars = {("ALGO", 0): Bar(100, 101, 99, 100),
+                ("ALGO", 1): Bar(95, 98, 90, 92)}
+        t = trade("x", exit_minute=1, exit_kind="touch", exit_price=95,
+                  touch_direction=-1, net=-6)
+        result = evaluate([t], bars)
+        self.assertEqual(result["snapshots"][-1]["minute"], 1)
+        self.assertEqual(result["extremes"]["x"]["guaranteed"], -5)
+        self.assertFalse(result["extremes"]["x"]["ambiguous"])
+        bars[("ALGO", 1)] = Bar(94, 98, 90, 92)
+        with self.assertRaisesRegex(ValueError, "unresolved gap-through"):
+            evaluate([t], bars)
+
+    def test_post_exit_bars_are_not_used(self):
+        bars = {("ALGO", 0): Bar(100, 105, 99, 104),
+                ("ALGO", 1): Bar(1, 0, 0, 0)}
+        t = trade("x", exit_minute=0, exit_kind="touch", exit_price=105,
+                  touch_direction=1, net=4)
+        self.assertEqual(evaluate([t], bars)["snapshots"][-1]["equity"], 4)
 
     def test_time_exit_must_match_open_or_close(self):
         bars = {("ALGO", 0): Bar(100, 103, 99, 102)}
@@ -92,6 +114,11 @@ class ReferenceTests(unittest.TestCase):
         result = common_shock(trades, {"ALGO": -.05})
         self.assertEqual(result["positions"], {"120": -50, "240": -50})
         self.assertEqual(result["total"], -100)
+        mixed = common_shock([trades[0], trade("short", side=-1, quantity=10)],
+                             {"ALGO": -.05})
+        self.assertEqual(mixed["positions"], {"120": -50, "short": 50})
+        with self.assertRaisesRegex(ValueError, "duplicate"):
+            common_shock([trades[0], trades[0]], {"ALGO": -.05})
 
     def test_simultaneous_losses_share_one_asset_path(self):
         bars = {("ALGO", 0): Bar(100, 100, 95, 95),
