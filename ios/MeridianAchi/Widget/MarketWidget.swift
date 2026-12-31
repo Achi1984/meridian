@@ -5,6 +5,7 @@ import SwiftUI
 struct QuoteEntry: TimelineEntry {
     let date:Date
     let quote:PublicQuote?
+    var expired = false
 }
 
 struct QuoteProvider: TimelineProvider {
@@ -22,10 +23,10 @@ struct QuoteProvider: TimelineProvider {
             if let quote {
                 let expiry = quote.end.addingTimeInterval(3600)
                 guard expiry > now else {
-                    completion(Timeline(entries:[QuoteEntry(date:now,quote:nil)],policy:.after(retry)))
+                    completion(Timeline(entries:[QuoteEntry(date:now,quote:nil,expired:true)],policy:.after(retry)))
                     return
                 }
-                entries.append(QuoteEntry(date:expiry,quote:nil))
+                entries.append(QuoteEntry(date:expiry,quote:nil,expired:true))
                 refresh = expiry.addingTimeInterval(60)
             }
             completion(Timeline(entries:entries,policy:.after(refresh)))
@@ -57,9 +58,12 @@ struct QuoteTile: View {
                     Text(quote.change/100,format:.percent.precision(.fractionLength(2)))
                     Text("24 h")
                 }.font(.caption.bold()).foregroundStyle(quote.change < 0 ? Color.pink : quote.change > 0 ? Color.mint : Color.primary)
-                Text("Kraken · \(quote.end,style:.time)").font(.caption2)
+                Text("Kraken · \(quote.end,style:.time) Wien").font(.caption2)
+                    .environment(\.timeZone,TimeZone(identifier:"Europe/Vienna") ?? .current)
             } else {
-                Text("Stundenschluss ausstehend").font(.caption)
+                Text(entry.expired ? "Neuer Stundenschluss ausstehend" : "Kein gültiger 24-h-Verlauf").font(.caption)
+                Text("Stand \(entry.date,style:.time) Wien").font(.caption2)
+                    .environment(\.timeZone,TimeZone(identifier:"Europe/Vienna") ?? .current)
             }
             Spacer(minLength:0)
             Text("Meridian Achi").font(.caption2.bold()).foregroundStyle(.secondary)
