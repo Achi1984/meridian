@@ -39,6 +39,8 @@ function parse(key,d){
  if(!r)continue
  const a=r.account??r
  add(name,delta(a.equity,a.startEquity),a.equity,'USDT',r.lifecycle?.status??'Serverbericht',at,'Server')
+ if(['paused','stopped','observing','running','active'].includes(r.lifecycle?.status))
+  rows.at(-1).operation=['running','active'].includes(r.lifecycle.status)?'running':r.lifecycle.status
  }
  }else if(key==='v12-winners140'){
  at=epoch(d.as_of_ms)
@@ -82,6 +84,10 @@ function parse(key,d){
   each(d.accounts,(k,r)=>{
    forward('WLD '+k,r.total_net,r.equity,'Kerzenmodell · inkl. offener Bewertung',null,r.trades)
    const row=rows.at(-1),pos=r.position
+   if(d.mode==='forward_paper' && d.orders_placed===false && d.instrument==='WLD-USDT-SWAP' &&
+      d.rules?.bar_minutes===30 && d.observed_ms===at && Number.isSafeInteger(d.forward_bars) &&
+      d.forward_bars>0 && Number.isSafeInteger(d.next_ms) && d.next_ms<=at && at-d.next_ms<1800000)
+     row.operation='bars'
    if(pos===null)row.open=0
    if(d.instrument==='WLD-USDT-SWAP'&&pos&&[1,-1].includes(pos.side)&&
       [pos.entryFill,pos.quantity,pos.stop,pos.target].every(v=>Number.isFinite(v)&&v>0)&&
@@ -375,7 +381,8 @@ function decodeReport(key, raw) {
  }else if(key==='cubrik'){
   if(d.account!=='demo')throw Error('Demo')
   const at=epoch(d.asOf)
-  output={at,rows:d.agents.map(a=>({id:'cubrik:'+a.key,group:'Demo',name:a.name,net:n(a.realizedUsd),unit:'USD',at,note:'Realisiert · '+(a.status||'') })) }
+  output={at,rows:d.agents.map(a=>({id:'cubrik:'+a.key,group:'Demo',name:a.name,net:n(a.realizedUsd),unit:'USD',at,note:'Realisiert · '+(a.status||''),
+   scheduleNote:typeof a.status!=='string'?null:/^pausiert\b/i.test(a.status)?'paused':/^aktiv seit\b/i.test(a.status)?'active':null })) }
  }else if(key==='mt'){
   if(d.mode!=='paper')throw Error('Modus')
   const at=epoch(d.asOf)

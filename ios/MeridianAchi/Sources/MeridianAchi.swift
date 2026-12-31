@@ -844,6 +844,8 @@ private struct OperationLabel: View {
     let value: PaperOperation
     var body: some View {
         switch value {
+        case .running: Label(value.rawValue,systemImage:"play.circle.fill").foregroundStyle(mint)
+        case .bars: Label(value.rawValue,systemImage:"chart.bar.fill").foregroundStyle(.secondary)
         case .observing: Label(value.rawValue,systemImage:"waveform.path.ecg").foregroundStyle(mint)
         case .paused: Label(value.rawValue,systemImage:"pause.circle").foregroundStyle(.orange)
         case .stopped: Label(value.rawValue,systemImage:"stop.circle.fill").foregroundStyle(coral)
@@ -872,6 +874,9 @@ struct BotDetail: View {
                         Text(a.name).font(.title2.bold())
                         TimelineView(.periodic(from:.now,by:60)) { tick in
                             OperationLabel(value:a.operationAt(tick.date,missing:s.missing))
+                        }
+                        if let note = a.recordedSchedule {
+                            Text(note + " · Kein Live-Abgleich mit Cubrik").font(.caption).foregroundStyle(.secondary)
                         }
                         Text("Betrieb laut letztem Bericht. Offene Positionen und Ergebnis sind davon unabhängig.").font(.caption).foregroundStyle(.secondary)
                         Text(s.hidden ? "••••" : number(a.equity,a.unit)).font(.system(size:34,weight:.bold,design:.rounded)).minimumScaleFactor(0.6).lineLimit(1)
@@ -970,6 +975,7 @@ struct BotRow: View {
                             Label("Abgleich offen", systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
                         }
                         OperationLabel(value:a.operationAt(stamp,missing:s.missing)).font(.caption.bold())
+                        if let note = a.recordedSchedule { Text(note).font(.caption).foregroundStyle(.secondary) }
                         Text(a.group+" · "+dateText(a.date)+(s.hidden ? "" : (a.open.map { " · \($0) Pos." } ?? ""))).font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
@@ -1131,7 +1137,7 @@ struct Bots: View {
             }.pickerStyle(.menu)
         }.onChange(of:operation) { _,_ in group = "Alle"; focus = 0; search = "" }
         DisclosureGroup("Was bedeutet der Status?") {
-            Text("Beobachtet bedeutet, dass die Quelle innerhalb der letzten Stunde eine laufende Beobachtung gemeldet hat. Offen filtert Positionen. Betrieb offen bedeutet, dass die Quelle keinen eindeutigen Betriebsstatus liefert. Daten prüfen weist auf fehlende oder alte Meldungen hin. Bei einem Betriebsfilter wird das Archiv mit durchsucht.").font(.footnote)
+            Text("Läuft erfordert eine ausdrückliche Betriebsmeldung. Kerzen verarbeitet bestätigt nur die letzte Auswertung. Beobachtet bedeutet, dass die Quelle innerhalb der letzten Stunde eine laufende Beobachtung gemeldet hat. Offen filtert Positionen. Demo-Berichte zeigen den dokumentierten Zeitplan, ohne Live-Abfrage bei Cubrik. Betrieb offen bedeutet, dass die Quelle keinen eindeutigen Betriebsstatus liefert. Daten prüfen weist auf fehlende oder alte Meldungen hin. Bei einem Betriebsfilter wird das Archiv mit durchsucht.").font(.footnote)
         }
         if items.isEmpty { Text("Keine passenden Berichte. Filter oder Suche ändern.").foregroundStyle(.secondary) }
         LazyVStack(spacing:6) { ForEach(items) { BotRow(a:$0,stamp:stamp); Divider() } }.panel()

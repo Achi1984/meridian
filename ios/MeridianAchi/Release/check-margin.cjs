@@ -158,3 +158,22 @@ assert.equal(m6Status('legacy-baseline',1798672810937,'stale',null),'retired')
 assert.notEqual(m6Status('legacy-baseline',1798672810938,'stale',null),'retired')
 assert.equal(sandbox.parse('top100-runner-early',{asOf:1798700513894,portfolio:{}}).rows[0].operation,'retired')
 console.log('M6 operation and retirement evidence passed')
+
+const m6Demo=status=>JSON.parse(sandbox.decodeReport('cubrik', JSON.stringify({
+ account:'demo',asOf:now,agents:[{key:'test',name:'Test',status}]
+}))).rows[0]
+assert.equal(m6Demo('Aktiv seit gestern').scheduleNote,'active')
+assert.equal(m6Demo('Pausiert seit gestern').scheduleNote,'paused')
+assert.equal(m6Demo('SOL Short offen').scheduleNote,null)
+assert.equal(m6Demo('Aktiv seit gestern').operation,undefined)
+const m6Server=status=>sandbox.parse('server',{generatedAt:now,researchOnly:true,executionImpact:false,
+ baseline:{lifecycle:{status}}}).rows[0].operation
+assert.equal(m6Server('active'),'running')
+assert.equal(m6Server('paused'),'paused')
+assert.equal(m6Server('unknown'),undefined)
+const m6Wld=lag=>sandbox.parse('wld-breakout-forward',{mode:'forward_paper',instrument:'WLD-USDT-SWAP',
+ orders_placed:false,rules:{bar_minutes:30},accounts:{a:{position:null}},observed_ms:now,next_ms:now-lag,forward_bars:1}).rows[0]
+assert.equal(m6Wld(0).operation,'bars')
+assert.equal(m6Wld(1800000).operation,undefined)
+assert.equal(m6Wld(-1).operation,undefined)
+console.log('M6 distinct sources passed')
