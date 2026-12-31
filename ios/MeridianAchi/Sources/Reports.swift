@@ -1466,7 +1466,7 @@ struct PaperOverview15 {
     let groups: Int
 
     init(reports: [String:Report], missing: [String], now: Date) {
-        let failures = missing.filter { !["research","barometer","watch","BTC","ETH","SOL"].contains($0) }
+        let failures = missing.filter { !["research","barometer","watch","BTC","ETH","SOL","XRP"].contains($0) }
         let rows = PaperSnapshot.collect(reports, missing: failures, now: now)
         count = rows.count
         withPositions = rows.filter { ($0.account.open ?? 0) > 0 }.count
@@ -1626,7 +1626,7 @@ struct RiskSplit {
 
 // Descriptive spot co-movement, never a trading signal or an order input.
 struct SpotLink: Identifiable {
-    static let coins = ["BTC","ETH","SOL"]
+    static let coins = ["BTC","ETH","SOL","XRP"]
     let left, right: String
     let day, threeDays: Double?
     var id: String { left + " / " + right }

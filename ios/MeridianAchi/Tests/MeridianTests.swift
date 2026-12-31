@@ -78,7 +78,7 @@ final class MeridianTests: XCTestCase {
     func testOwnerGuidanceForIncompleteAndExpiredRisk() {
         XCTAssertTrue(RiskCenter.Status.incomplete.guidance(nil).contains("Pionex"))
         XCTAssertTrue(RiskCenter.Status.expired.guidance(nil).contains("aktualisieren"))
-        XCTAssertTrue(RiskCenter.Status.alert.titleForOwner.contains("10 %"))
+        XCTAssertTrue(RiskCenter.Status.alert.titleForOwner(5).contains("5 %"))
     }
     func testLiteCoverageIsIndependentOfWalletFreshness() throws {
         let js = try XCTUnwrap(JSContext())
@@ -492,6 +492,7 @@ extension MeridianTests {
         XCTAssertTrue(Reader.allows(path,authenticated:false,now:Gate.cutoff))
         XCTAssertFalse(Reader.allows(path,authenticated:true,now:Gate.cutoff))
         XCTAssertFalse(Reader.allows(path+"&extra=1",authenticated:false,now:Gate.cutoff))
+        XCTAssertTrue(Reader.allows(path.replacingOccurrences(of:"SOL",with:"XRP"),authenticated:false,now:Gate.cutoff))
         XCTAssertFalse(Reader.allows(path.replacingOccurrences(of:"SOL",with:"XYZ"),authenticated:false,now:Gate.cutoff))
         let future = path.replacingOccurrences(of:String(end-1),with:String(end+3599999))
             .replacingOccurrences(of:String(end-604800000),with:String(end-601200000))
@@ -710,6 +711,23 @@ final class RiskCenterTests: XCTestCase {
     func sample(_ seconds: Double = 0, _ distances: [Double] = [8], full: Bool = true, count: Int? = 3) -> Depot.Risk {
         Depot.Risk(checked:(now.timeIntervalSince1970+seconds)*1000,count:count,full:full,
                    alerts:distances.map { Depot.Risk.Alert(symbol:"TEST",side:"LONG",distance:$0,kind:"position",mark:100,boundary:100-$0) })
+    }
+    func testPersonalLiquidationLimit() throws {
+        XCTAssertEqual(LiquidationLimit.checked(0),5)
+        XCTAssertEqual(LiquidationLimit.checked(11),5)
+        var c = RiskCenter()
+        c.ingest(sample(0,[5,8]),at:now,elapsedMS:1)
+        XCTAssertEqual(c.projected(limit:5).status(now),.clear)
+        XCTAssertNil(c.projected(limit:5).notice(at:now))
+        XCTAssertEqual(c.projected(limit:7).unread,1)
+        XCTAssertEqual(c.projected(limit:7).incidents.values.first?.count,1)
+        XCTAssertEqual(c.projected(limit:10).incidents.values.first?.count,2)
+        XCTAssertEqual(c.projected(limit:5).status(now.addingTimeInterval(1800)),.expired)
+        c.ingest(sample(1,[4.999,7]),at:now.addingTimeInterval(1),elapsedMS:1)
+        XCTAssertNotNil(c.projected(limit:5).notice(at:now.addingTimeInterval(1)))
+        XCTAssertEqual(c.projected(limit:5).incidents.values.first?.count,1)
+        c.ingest(sample(2,[6],full:false),at:now.addingTimeInterval(2),elapsedMS:1)
+        XCTAssertEqual(c.projected(limit:5).status(now.addingTimeInterval(2)),.incomplete)
     }
     func testMissingAndExpired() {
         var c = RiskCenter()
@@ -1568,13 +1586,13 @@ extension PaperSnapshotTests {
     func testSpotReturnsAndFailures() throws {
         let a = hourly(1), b = hourly(2), c = hourly(-1)
         let pairs = SpotLink.pairs(["BTC":a,"ETH":b,"SOL":c],missing:[],now:now)
-        XCTAssertEqual(pairs.map(\.id),["BTC / ETH","BTC / SOL","ETH / SOL"])
+        XCTAssertEqual(pairs.map(\.id),["BTC / ETH","BTC / SOL","BTC / XRP","ETH / SOL","ETH / XRP","SOL / XRP"])
         XCTAssertEqual(try XCTUnwrap(pairs[0].day),1,accuracy:1e-10)
         XCTAssertEqual(try XCTUnwrap(pairs[1].threeDays),-1,accuracy:1e-10)
         let failed = SpotLink.pairs(["BTC":a,"ETH":b,"SOL":c],missing:["ETH"],now:now)
         XCTAssertNil(failed[0].day)
         XCTAssertNotNil(failed[1].day)
-        XCTAssertNil(failed[2].threeDays)
+        XCTAssertNil(failed[3].threeDays)
         XCTAssertNil(SpotLink.measure(a,hourly(0),hours:24,now:now))
     }
     func testSpotRequiresSynchronousClosedHours() {
@@ -2356,7 +2374,7 @@ extension PaperSnapshotTests {
         for width in [CGFloat(320),390,430] {
             for size in [DynamicTypeSize.large,.accessibility2] {
                 for scheme in [ColorScheme.light,.dark] {
-                    let content = MarketSwitch(coin:.constant("BTC"),moves:["BTC":1.2,"ETH":-12.6])
+                    let content = MarketSwitch(coin:.constant("XRP"),moves:["BTC":1.2,"ETH":-12.6,"XRP":2.5])
                         .frame(width:width-32)
                         .environment(\.dynamicTypeSize,size)
                         .environment(\.colorScheme,scheme)
@@ -3287,7 +3305,7 @@ extension CoinHeatTests {
 
     func testLiquidationHistoryPublicWindows() throws {
         for h in [24,168] {
-            for coin in ["BTC","ETH","SOL"] {
+            for coin in ["BTC","ETH","SOL","XRP"] {
                 let input = try MapInput(hours:h,coin:coin)
                 let map = try input.map()
                 XCTAssertEqual(map.coin,coin)
