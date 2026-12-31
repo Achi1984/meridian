@@ -2,7 +2,7 @@
 
 Je 1.000 USDT. Modellierte Vollausführungen. Keine Live-Orders.
 
-Vorwärtstest ab 21.12.2026 UTC. Daten bis ausschließlich 28.12.2026 UTC.
+Vorwärtstest ab 21.12.2026 UTC. Daten bis ausschließlich 29.12.2026 UTC.
 
 ## Vorwärtstest
 
