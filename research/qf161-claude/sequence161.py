@@ -5,12 +5,12 @@ Pro Modellempfang zählt ausschließlich das erste Buch: strikt nach dem Empfang
 keinen Ersatz durch ein späteres Buch. Keine Orders, keine Netzwerkzugriffe.
 """
 MIN = 60_000
-STALE_MS = 5_000  # Börsenzeitstempel höchstens so weit vor der Anfrage
+
 
 
 def _valid_side(levels, sign):
-    """Mindestens ein Level, positive endliche ints/floats, strikt monoton (sign=-1 Bid fallend, +1 Ask steigend)."""
-    if not isinstance(levels, list) or not levels:
+    """20 Level, positive endliche ints/floats, strikt monoton (sign=-1 Bid fallend, +1 Ask steigend)."""
+    if not isinstance(levels, list) or len(levels) != 20:
         return False
     prev = None
     for lv in levels:
@@ -20,6 +20,8 @@ def _valid_side(levels, sign):
         if any(type(x) not in (int, float) or x != x or x in (float('inf'),) for x in (p, q)):
             return False
         if p <= 0 or q <= 0:
+            return False
+        if int(q) != q:
             return False
         if prev is not None and (p - prev) * sign <= 0:
             return False
@@ -53,12 +55,12 @@ def classify(rx, books):
         return 'no_book', None
     first_t = min(b['request'] for b in cands)
     firsts = [b for b in cands if b['request'] == first_t]
-    if len(firsts) > 1:
+    if any(x != firsts[0] for x in firsts[1:]):
         return 'same_time', None
     b = firsts[0]
     if b['received'] < b['request'] or b['received'] // MIN != slot:
         return 'late', None
-    if b['asof'] > b['received'] or b['asof'] < b['request'] - STALE_MS:
+    if b['asof'] > b['received'] or b['asof'] <= rx:
         return 'stale', None
     if not valid_book(b):
         return 'invalid_book', None
