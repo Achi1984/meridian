@@ -4,9 +4,9 @@
   "announcedAt": 1796805338473,
   "start": 1797066000000,
   "end": 1799485200000,
-  "through": 1798732800000,
+  "through": 1798736400000,
   "phase": "forward",
-  "asOf": 1798734635238,
+  "asOf": 1798738592484,
   "publication": {
     "announcementVersion": "43725c4f75a5f0e4f4bd0818630f57a5e267d197d7e8af70010fab83cd5ac61f",
     "remoteCommit": "e816f61a04d367f72713a06bd087822afc0cebea",
@@ -2797,6 +2797,10 @@
     ],
     [
       1798734635233,
+      1798761600000
+    ],
+    [
+      1798738592479,
       1798761600000
     ]
   ],
@@ -16260,6 +16264,35 @@
           "fundingVerified": false
         }
       }
+    },
+    {
+      "hour": 1798732800000,
+      "through": 1798736400000,
+      "observedAt": 1798738592479,
+      "accounts": {
+        "control": {
+          "realizedNet": 6.94228567457526,
+          "openNet": 0.0,
+          "totalNet": 6.94228567457526,
+          "maxDrawdown": 0.01981982500483559,
+          "closed": 6,
+          "openSide": 0,
+          "closedTradesWithUnverifiedFunding": 0,
+          "openUnverifiedFundingHours": [],
+          "fundingVerified": true
+        },
+        "exception": {
+          "realizedNet": 22.341120964793504,
+          "openNet": 0.0,
+          "totalNet": 22.341120964793504,
+          "maxDrawdown": 0.027488904471622777,
+          "closed": 14,
+          "openSide": 0,
+          "closedTradesWithUnverifiedFunding": 2,
+          "openUnverifiedFundingHours": [],
+          "fundingVerified": false
+        }
+      }
     }
   ],
   "dataBatches": [
@@ -19274,6 +19307,15 @@
       "observedAt": 1798734635233,
       "sha256": "8138ff86849f983bed88c87977aca2c1b55f45ef1fd0af1946c1346219280bee",
       "fundingReceipts": {}
+    },
+    {
+      "from": 1798732800000,
+      "through": 1798736400000,
+      "observedAt": 1798738592479,
+      "sha256": "b2395c1230cbab9a1ce3dbe2921c75fd57cd30766cb363b20bb7267913a4a3c6",
+      "fundingReceipts": {
+        "1798732800000": 0.0001
+      }
     }
   ],
   "announcementVersion": "43725c4f75a5f0e4f4bd0818630f57a5e267d197d7e8af70010fab83cd5ac61f",
