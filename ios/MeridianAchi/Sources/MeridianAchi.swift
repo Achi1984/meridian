@@ -181,7 +181,6 @@ struct Dashboard: View {
             if !s.depotOnly {
                 page("Märkte", "chart.xyaxis.line") { Market(showBoard:true) }
                 page("Bots", "cpu") {
-                    NavigationLink { PaperDesk(tab:7) } label: { RankLaunch() }.buttonStyle(.plain)
                     Bots()
                 }
             }
@@ -230,7 +229,6 @@ struct Dashboard: View {
                         HStack(spacing:8) {
                             Brand()
                             Spacer()
-                            if s.depotBusy { ProgressView().controlSize(.small) }
                             privacy
                             lock
                         }
@@ -734,7 +732,75 @@ private struct LiquidationPanel: View {
     }
 }
 
+enum DashboardTabs {
+    static func candle(at cursor: Date?, in rows: [Candle], duration: TimeInterval) -> Candle? {
+        guard let cursor, duration > 0,
+              let nearest = rows.min(by: { abs($0.id.timeIntervalSince(cursor)) < abs($1.id.timeIntervalSince(cursor)) }),
+              abs(nearest.id.timeIntervalSince(cursor)) <= duration / 2 else { return nil }
+        return nearest
+    }
+
+    static func move(open: Double, close: Double) -> Double? {
+        guard open.isFinite, close.isFinite, open > 0, close > 0 else { return nil }
+        let value = (close / open - 1) * 100
+        return value.isFinite ? value : nil
+    }
+
+    static func toggle(_ current: PaperOperation?, _ tapped: PaperOperation) -> PaperOperation? {
+        current == tapped ? nil : tapped
+    }
+
+    static func valuation(_ stamp: Double?, now: Date, failed: Bool) -> String? {
+        if failed { return "Abruf fehlgeschlagen · letzter Stand" }
+        guard let stamp, stamp.isFinite else { return nil }
+        let date = Date(timeIntervalSince1970:stamp / 1000)
+        guard Gate.depotDate(date,now:now) else { return nil }
+        return "Bewertung · " + dateText(date) + " Wien"
+    }
+}
+
+private struct SpotReadout: View {
+    let first: Candle
+    let last: Candle
+    let selected: Candle?
+    let duration: TimeInterval
+    let low: Double
+    let high: Double
+    var body: some View {
+        let start = selected ?? first
+        let end = selected ?? last
+        let move = DashboardTabs.move(open:start.open,close:end.close)
+        VStack(alignment:.leading,spacing:6) {
+            ViewThatFits(in:.horizontal) {
+                HStack { prices(end.close,move) }
+                VStack(alignment:.leading) { prices(end.close,move) }
+            }
+            Text(selected == nil ? "Binance Spot · Zeitraum" : "Kerze ab " + dateText(start.id) + " Wien")
+                .font(.caption).foregroundStyle(.secondary)
+            LazyVGrid(columns:[GridItem(.adaptive(minimum:118),alignment:.leading)],alignment:.leading,spacing:6) {
+                field("Eröffnung",start.open)
+                field("Schluss",end.close)
+                field("Tief",selected?.low ?? low)
+                field("Hoch",selected?.high ?? high)
+            }
+            Text((duration == 3600 ? "1 Std." : "6 Std.") + " je Kerze · Zum Ablesen über den Chart streichen")
+                .font(.caption2).foregroundStyle(.secondary)
+        }.monospacedDigit()
+    }
+    @ViewBuilder private func prices(_ value: Double,_ change: Double?) -> some View {
+        Text(number(value,"USDT")).font(.headline).fixedSize()
+        Text(number(change,"%",signed:true)).font(.subheadline.bold()).foregroundStyle(tone(change)).fixedSize()
+    }
+    private func field(_ title: String,_ value: Double) -> some View {
+        VStack(alignment:.leading,spacing:2) {
+            Text(title).font(.caption2).foregroundStyle(.secondary)
+            Text(number(value)).font(.subheadline.weight(.medium))
+        }.accessibilityElement(children:.combine)
+    }
+}
+
 struct Market: View {
+    @State private var spotCursor: Date?
     var showBoard = false
     @EnvironmentObject var s: Session
     @AppStorage("showEUR.build12") private var heatEuro = false
@@ -791,20 +857,28 @@ struct Market: View {
 
     @ViewBuilder private func spot(_ now: Date) -> some View {
         let rows = bars(now)
-        if let last = rows.last {
+        if let first = rows.first, let last = rows.last {
+            let duration: TimeInterval = hours == 24 ? 3600 : 21600
+            let selected = DashboardTabs.candle(at:spotCursor,in:rows,duration:duration)
             let low = rows.map(\.low).min() ?? 0
             let high = rows.map(\.high).max() ?? 1
             VStack(alignment:.leading,spacing:10) {
-                HStack {
-                    Text(number(last.close,"USDT")).font(.headline)
-                    Spacer()
-                    Text("Binance Spot").font(.caption).foregroundStyle(.secondary)
+                SpotReadout(first:first,last:last,selected:selected,duration:duration,low:low,high:high)
+                Chart {
+                    if let selected {
+                        RuleMark(x:.value("Auswahl",selected.id)).foregroundStyle(Color.secondary)
+                            .lineStyle(StrokeStyle(lineWidth:1,dash:[3,3]))
+                    }
+                    ForEach(rows) { c in
+                        let color = c.close >= c.open ? mint : coral
+                        RuleMark(x:.value("Zeit",c.id),yStart:.value("Tief",c.low),yEnd:.value("Hoch",c.high)).foregroundStyle(color)
+                        RectangleMark(x:.value("Zeit",c.id),yStart:.value("Von",min(c.open,c.close)),yEnd:.value("Bis",max(c.open,c.close)),width:.fixed(6)).foregroundStyle(color)
+                    }
                 }
-                Chart(rows) { c in
-                    let color = c.close >= c.open ? mint : coral
-                    RuleMark(x:.value("Zeit",c.id),yStart:.value("Tief",c.low),yEnd:.value("Hoch",c.high)).foregroundStyle(color)
-                    RectangleMark(x:.value("Zeit",c.id),yStart:.value("Von",min(c.open,c.close)),yEnd:.value("Bis",max(c.open,c.close)),width:.fixed(6)).foregroundStyle(color)
-                }
+                .chartXSelection(value:$spotCursor)
+                .onChange(of:coin) { _,_ in spotCursor = nil }
+                .onChange(of:hours) { _,_ in spotCursor = nil }
+                .onDisappear { spotCursor = nil }
                 .chartYScale(domain:low...max(low+0.01,high))
                 .frame(height:210)
                 .environment(\.timeZone,vienna)
@@ -1075,24 +1149,22 @@ struct Bots: View {
     @State private var group = "Alle"
     @State private var focus = 0
     @State private var operation: PaperOperation?
+    @State private var research = false
     var body: some View {
-        TimelineView(.periodic(from:.now,by:60)) { tick in
-            VStack(alignment:.leading,spacing:12) { list(at:tick.date) }
-        }
-    }
-    @ViewBuilder private func list(at stamp: Date) -> some View {
-        let matches = s.allAccounts.filter { a in
-            guard group == "Alle" || a.group == group else { return false }
-            guard search.isEmpty || a.name.localizedCaseInsensitiveContains(search) else { return false }
-            switch focus {
-            case 1: return (a.open ?? 0) > 0
-            case 2: return a.trades != nil || a.daily != nil
-            case 3: return s.favorites.contains(a.id)
-            default: return true
+        Picker("Bots",selection:$research) {
+            Text("Betrieb").tag(false)
+            Text("Auswertungen").tag(true)
+        }.pickerStyle(.segmented)
+        if research {
+            NavigationLink { PaperDesk(tab:7) } label: { RankLaunch() }.buttonStyle(.plain)
+            studies
+        } else {
+            TimelineView(.periodic(from:.now,by:60)) { tick in
+                VStack(alignment:.leading,spacing:12) { list(at:tick.date) }
             }
         }
-        let result = PaperList(matches,now:stamp,missing:s.missing,operation:operation)
-        let items = result.visible
+    }
+    @ViewBuilder private var studies: some View {
         M5Study()
         DisclosureGroup("Weitere Auswertungen") {
             VStack(alignment:.leading,spacing:10) {
@@ -1132,6 +1204,42 @@ struct Bots: View {
                 DisclosureGroup("Tagesbericht und Forschung") { PaperLaunch15(); PaperHome() }
             }.padding(.top,10)
         }.font(.subheadline)
+    }
+    private func quickFilters(_ counts: [PaperOperation:Int]) -> some View {
+        LazyVGrid(columns:[GridItem(.adaptive(minimum:128),spacing:8)],spacing:8) {
+            ForEach([PaperOperation.running,.paused,.stopped,.gap],id:\.self) { state in
+                let selected = operation == state
+                let count = counts[state,default:0]
+                Button {
+                    operation = DashboardTabs.toggle(operation,state)
+                } label: {
+                    HStack(spacing:5) {
+                        if selected { Image(systemName:"checkmark") }
+                        Text(state.rawValue).font(.caption.bold()).fixedSize(horizontal:false,vertical:true)
+                        Spacer(minLength:2)
+                        Text(String(count)).font(.headline).monospacedDigit()
+                    }.padding(.horizontal,10).frame(minHeight:44)
+                        .background(selected ? mint.opacity(0.18) : Color.secondary.opacity(0.09),in:RoundedRectangle(cornerRadius:12))
+                }.buttonStyle(.plain)
+                    .accessibilityLabel(state.rawValue + " · " + String(count))
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }
+    }
+    @ViewBuilder private func list(at stamp: Date) -> some View {
+        let matches = s.allAccounts.filter { a in
+            guard group == "Alle" || a.group == group else { return false }
+            guard search.isEmpty || a.name.localizedCaseInsensitiveContains(search) else { return false }
+            switch focus {
+            case 1: return (a.open ?? 0) > 0
+            case 2: return a.trades != nil || a.daily != nil
+            case 3: return s.favorites.contains(a.id)
+            default: return true
+            }
+        }
+        let result = PaperList(matches,now:stamp,missing:s.missing,operation:operation)
+        let items = result.visible
+        quickFilters(result.counts)
         Picker("Ansicht",selection:$focus) {
             Text("Alle").tag(0)
             Text("Offen").tag(1)
@@ -1451,7 +1559,22 @@ struct WatchPanel: View {
 struct Alerts: View {
     @EnvironmentObject var s: Session
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 30)) { tick in RiskBanner(now:tick.date,details:true) }
+        TimelineView(.periodic(from:.now,by:15)) { tick in
+            RiskBanner(now:tick.date,details:true)
+            if !s.hidden && s.riskCenter.unread > 0 {
+                let pending = s.riskCenter.incidents.values.filter { !$0.seen }.sorted { $0.distance < $1.distance }
+                if !pending.isEmpty {
+                    VStack(alignment:.leading,spacing:8) {
+                        Text("Ungelesene Warnungen · " + String(pending.count)).font(.headline)
+                        Text("Lesen schaltet keine Warnung ab. Aktive Risiken bleiben in der Risikoübersicht.")
+                            .font(.caption).foregroundStyle(.secondary)
+                        ForEach(pending) { item in
+                            IncidentCard(item:item,now:tick.date)
+                        }
+                    }
+                }
+            }
+        }
         NavigationLink { NativePushSettings() } label: {
             HStack {
                 Label("Push prüfen",systemImage:"bell.badge.fill").font(.headline)
@@ -1793,12 +1916,22 @@ struct WealthView: View {
                                     .font(.subheadline.bold()).foregroundStyle(.secondary)
                                 Spacer()
                                 DisplayCurrency()
+                                Button { Task { await s.refreshDepot(force:true) } } label: {
+                                    Group {
+                                        if s.depotBusy { ProgressView().controlSize(.small) }
+                                        else { Image(systemName:"arrow.clockwise") }
+                                    }.frame(width:44,height:44)
+                                }.disabled(s.depotBusy).accessibilityLabel("Depot aktualisieren")
                             }
                             if let amount = total ?? depot.subtotal(now) {
                                 Text(depotMoney(amount,rate ?? 1,euro && rate != nil,s.hidden))
                                     .font(.system(.largeTitle,design:.rounded,weight:.bold)).monospacedDigit().minimumScaleFactor(0.7)
                             }
                             if !s.hidden {
+                                if total != nil, let stamp = DashboardTabs.valuation(depot.pricedAt,now:now,failed:s.depotFailed) {
+                                    Text(stamp).font(.caption).monospacedDigit()
+                                        .foregroundStyle(s.depotFailed ? Color.orange : Color.secondary)
+                                }
                                 if !missing.isEmpty {
                                     Label("\(3 - missing.count) von 3 Konten · Offen: " + missing.joined(separator:", "),
                                           systemImage:"exclamationmark.triangle").foregroundStyle(.orange)
@@ -1915,10 +2048,12 @@ struct AllocationView: View {
             if !s.hidden, let total, total > 0 {
                 layout {
                     ForEach(depot.accounts) { row in
-                        VStack(alignment:.leading,spacing:4) {
-                            Text(row.name).font(.caption)
-                            Text(number(100*(row.usd ?? 0)/total,"%")).font(.subheadline.bold()).foregroundStyle(venueTint(row.name))
-                        }.frame(maxWidth:.infinity,alignment:.leading)
+                        NavigationLink { VenueDetail(name:row.name) } label: {
+                            VStack(alignment:.leading,spacing:4) {
+                                Label(row.name,systemImage:venueIcon(row.name)).font(.caption)
+                                Text(number(100*(row.usd ?? 0)/total,"%")).font(.subheadline.bold()).foregroundStyle(venueTint(row.name))
+                            }.frame(maxWidth:.infinity,minHeight:44,alignment:.leading).contentShape(Rectangle())
+                        }.buttonStyle(.plain).accessibilityHint("Kontodetails öffnen")
                     }
                 }
             }
@@ -2898,6 +3033,32 @@ struct RiskBanner: View {
     }
 }
 
+private struct IncidentCard: View {
+    @EnvironmentObject var s: Session
+    let item: RiskCenter.Incident
+    let now: Date
+    var body: some View {
+        let current = s.riskCenter.confirmed(item,now:now)
+        return VStack(alignment:.leading,spacing:8) {
+            Text(item.id.symbol + " · " + item.id.side).font(.headline)
+            Text((item.id.kind == "bot" ? "Bot" : "Position") + (item.count == 1 ? " · 1 Meldung" : " · \(item.count) Meldungen")).font(.caption)
+            if current {
+                Text(item.distance <= 0 ? "Grenze erreicht" : item.distance > 9.99 ? "< 10 %" : item.distance < 0.01 ? "< 0,01 %" : number(item.distance,"%"))
+                    .font(.title.bold()).foregroundStyle(coral)
+                Text("Kleinster gemeldeter Abstand dieser Gruppe").font(.caption)
+                if item.seen {
+                    Label("Gelesen · Risiko bleibt aktiv",systemImage:"checkmark")
+                } else {
+                    Button("Als gelesen markieren") { s.acknowledge(item) }.buttonStyle(.bordered)
+                }
+            } else {
+                Text("Letzte Warnung nicht erneut bestätigt. Keine Entwarnung.").foregroundStyle(.orange)
+                Text(dateText(Date(timeIntervalSince1970:item.checked/1000))).font(.caption)
+            }
+        }.frame(maxWidth:.infinity,alignment:.leading).panel()
+    }
+}
+
 private struct RiskOverview: View {
     @EnvironmentObject var s: Session
     @State private var unreadOnly = false
@@ -2954,7 +3115,7 @@ private struct RiskOverview: View {
                     Text("Alle Warnungen gelesen. Die Risiken bleiben sichtbar, wenn du den Filter ausschaltest.").font(.footnote)
                 }
                 ForEach(visible) { item in
-                    incident(item,now:now)
+                    IncidentCard(item:item,now:now)
                 }
             } else if !active.isEmpty {
                 Label("Warnungen durch Sichtschutz verdeckt",systemImage:"eye.slash").foregroundStyle(coral)
@@ -3012,26 +3173,6 @@ private struct RiskOverview: View {
             }
             Text("Push-Status unter Alerts prüfen.").foregroundStyle(.secondary)
         }.font(.footnote).frame(maxWidth:.infinity,alignment:.leading).panel()
-    }
-    private func incident(_ item: RiskCenter.Incident, now: Date) -> some View {
-        let current = s.riskCenter.confirmed(item,now:now)
-        return VStack(alignment:.leading,spacing:8) {
-            Text(item.id.symbol + " · " + item.id.side).font(.headline)
-            Text((item.id.kind == "bot" ? "Bot" : "Position") + (item.count == 1 ? " · 1 Meldung" : " · \(item.count) Meldungen")).font(.caption)
-            if current {
-                Text(item.distance <= 0 ? "Grenze erreicht" : item.distance > 9.99 ? "< 10 %" : item.distance < 0.01 ? "< 0,01 %" : number(item.distance,"%"))
-                    .font(.title.bold()).foregroundStyle(coral)
-                Text("Kleinster gemeldeter Abstand dieser Gruppe").font(.caption)
-                if item.seen {
-                    Label("Gelesen · Risiko bleibt aktiv",systemImage:"checkmark")
-                } else {
-                    Button("Als gelesen markieren") { s.acknowledge(item) }.buttonStyle(.bordered)
-                }
-            } else {
-                Text("Letzte Warnung nicht erneut bestätigt. Keine Entwarnung.").foregroundStyle(.orange)
-                Text(dateText(Date(timeIntervalSince1970:item.checked/1000))).font(.caption)
-            }
-        }.frame(maxWidth:.infinity,alignment:.leading).panel()
     }
     private func sources(now: Date) -> some View {
         VStack(alignment:.leading,spacing:10) {
