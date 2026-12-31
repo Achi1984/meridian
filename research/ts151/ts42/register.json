@@ -1,0 +1,371 @@
+{
+  "source": "0530aeaad859ae3c219e273d9541d68688958142",
+  "coverage": "partial",
+  "effective_trials": null,
+  "legacy": [
+    {
+      "attemptId": "attempt-lowvol-v1-discovery",
+      "strategyIdentity": "CROSS-SECTIONAL-LOW-VOLATILITY-V1-FROZEN",
+      "stage": "DISCOVERY",
+      "attemptClass": "FEATURE_EVALUATION",
+      "status": "COMPLETED",
+      "runIdentity": {
+        "provider": "github_actions",
+        "runId": "37129972221",
+        "runAttempt": "UNKNOWN"
+      },
+      "resultRecordRef": "result-lowvol-v1-discovery",
+      "sourceRefs": [
+        "lowvol_v1",
+        "evidence_review"
+      ]
+    },
+    {
+      "attemptId": "attempt-lowvol-v2-funding-invalid",
+      "strategyIdentity": "LOW-VOLATILITY-RANK-WEIGHTED-V2-FROZEN",
+      "stage": "DEVELOPMENT",
+      "attemptClass": "TECHNICAL_EVALUATION",
+      "status": "TECHNICAL_INVALID",
+      "runIdentity": {
+        "provider": "github_actions",
+        "runId": "37131815781",
+        "runAttempt": "UNKNOWN"
+      },
+      "sourceRefs": [
+        "lowvol_v2_correction",
+        "matrix",
+        "evidence_review"
+      ]
+    },
+    {
+      "attemptId": "attempt-lowvol-v2-development",
+      "strategyIdentity": "LOW-VOLATILITY-RANK-WEIGHTED-V2-FROZEN",
+      "stage": "DEVELOPMENT",
+      "attemptClass": "STRATEGY_EVALUATION",
+      "status": "COMPLETED",
+      "runIdentity": {
+        "provider": "github_actions",
+        "runId": "37132394717",
+        "runAttempt": "UNKNOWN"
+      },
+      "resultRecordRef": "result-lowvol-v2-development",
+      "sourceRefs": [
+        "lowvol_v2_development",
+        "matrix",
+        "receipt_verification"
+      ]
+    },
+    {
+      "attemptId": "attempt-lowvol-v2-repro-check",
+      "strategyIdentity": "LOW-VOLATILITY-RANK-WEIGHTED-V2-FROZEN",
+      "stage": "DEVELOPMENT_REPRODUCIBILITY_CHECK",
+      "attemptClass": "STRATEGY_EVALUATION",
+      "status": "COMPLETED",
+      "runIdentity": {
+        "provider": "github_actions",
+        "runId": "37132982310",
+        "runAttempt": "UNKNOWN"
+      },
+      "sourceRefs": [
+        "lowvol_v2_development",
+        "matrix",
+        "evidence_review"
+      ]
+    },
+    {
+      "attemptId": "attempt-lowvol-v2-holdout",
+      "strategyIdentity": "LOW-VOLATILITY-RANK-WEIGHTED-V2-FROZEN",
+      "stage": "HISTORICAL_HOLDOUT",
+      "attemptClass": "STRATEGY_EVALUATION",
+      "status": "COMPLETED",
+      "runIdentity": {
+        "provider": "github_actions",
+        "runId": "37133809945",
+        "runAttempt": "UNKNOWN"
+      },
+      "resultRecordRef": "result-lowvol-v2-holdout",
+      "sourceRefs": [
+        "lowvol_v2_holdout",
+        "matrix",
+        "receipt_verification"
+      ]
+    },
+    {
+      "attemptId": "attempt-lowvol-v2-source-probe-1",
+      "strategyIdentity": "LOW-VOLATILITY-RANK-WEIGHTED-V2-FROZEN",
+      "stage": "PROSPECTIVE_SOURCE_PROBE",
+      "attemptClass": "OPERATIONAL_WORKFLOW",
+      "status": "FAILED",
+      "runIdentity": {
+        "provider": "github_actions",
+        "runId": "37143326461",
+        "runAttempt": "UNKNOWN"
+      },
+      "sourceRefs": [
+        "lowvol_v2_prospective_start",
+        "lowvol_v2_start_authorization",
+        "matrix"
+      ]
+    },
+    {
+      "attemptId": "attempt-lowvol-v2-source-probe-2",
+      "strategyIdentity": "LOW-VOLATILITY-RANK-WEIGHTED-V2-FROZEN",
+      "stage": "PROSPECTIVE_SOURCE_PROBE",
+      "attemptClass": "OPERATIONAL_WORKFLOW",
+      "status": "FAILED",
+      "runIdentity": {
+        "provider": "github_actions",
+        "runId": "37143595493",
+        "runAttempt": "UNKNOWN"
+      },
+      "sourceRefs": [
+        "lowvol_v2_prospective_start",
+        "lowvol_v2_start_authorization",
+        "evidence_review"
+      ]
+    },
+    {
+      "attemptId": "attempt-lowvol-v2-start-verification",
+      "strategyIdentity": "LOW-VOLATILITY-RANK-WEIGHTED-V2-FROZEN",
+      "stage": "PROSPECTIVE_START_SOURCE_VERIFICATION",
+      "attemptClass": "OPERATIONAL_WORKFLOW",
+      "status": "COMPLETED",
+      "runIdentity": {
+        "provider": "github_actions",
+        "runId": "37143900156",
+        "runAttempt": "UNKNOWN"
+      },
+      "sourceRefs": [
+        "lowvol_v2_prospective_start",
+        "lowvol_v2_start_authorization",
+        "evidence_review"
+      ]
+    },
+    {
+      "attemptId": "attempt-lowvol-v2-prospective-snapshot",
+      "strategyIdentity": "LOW-VOLATILITY-RANK-WEIGHTED-V2-FROZEN",
+      "stage": "PROSPECTIVE_BOUNDARY_SNAPSHOT",
+      "attemptClass": "PROSPECTIVE_COLLECTION",
+      "status": "COMPLETED",
+      "runIdentity": {
+        "provider": "github_actions",
+        "runId": "38125893276",
+        "runAttempt": "UNKNOWN"
+      },
+      "sourceRefs": [
+        "receipt_verification",
+        "evidence_review",
+        "matrix"
+      ]
+    },
+    {
+      "attemptId": "attempt-lowvol-v2-prospective-retry-1",
+      "strategyIdentity": "LOW-VOLATILITY-RANK-WEIGHTED-V2-FROZEN",
+      "stage": "PROSPECTIVE_SNAPSHOT_PRESERVATION_RETRY",
+      "attemptClass": "PROSPECTIVE_COLLECTION",
+      "status": "COMPLETED",
+      "runIdentity": {
+        "provider": "github_actions",
+        "runId": "38149124458",
+        "runAttempt": "UNKNOWN"
+      },
+      "sourceRefs": [
+        "receipt_verification",
+        "evidence_review"
+      ]
+    },
+    {
+      "attemptId": "attempt-lowvol-v2-prospective-retry-2",
+      "strategyIdentity": "LOW-VOLATILITY-RANK-WEIGHTED-V2-FROZEN",
+      "stage": "PROSPECTIVE_SNAPSHOT_PRESERVATION_RETRY",
+      "attemptClass": "PROSPECTIVE_COLLECTION",
+      "status": "COMPLETED",
+      "runIdentity": {
+        "provider": "github_actions",
+        "runId": "38156356512",
+        "runAttempt": "UNKNOWN"
+      },
+      "sourceRefs": [
+        "receipt_verification",
+        "evidence_review"
+      ]
+    },
+    {
+      "attemptId": "attempt-crossvenue-v1-discovery",
+      "strategyIdentity": "CROSS-VENUE-FUNDING-SPREAD-V1-FROZEN",
+      "stage": "DISCOVERY",
+      "attemptClass": "STRATEGY_EVALUATION",
+      "status": "COMPLETED",
+      "runIdentity": {
+        "provider": "github_actions",
+        "runId": "36526460897",
+        "runAttempt": "UNKNOWN"
+      },
+      "resultRecordRef": "result-crossvenue-v1-discovery",
+      "sourceRefs": [
+        "crossvenue_v1_discovery",
+        "matrix",
+        "evidence_review"
+      ]
+    },
+    {
+      "attemptId": "attempt-crossvenue-v1-transfer",
+      "strategyIdentity": "CROSS-VENUE-FUNDING-SPREAD-V1-FROZEN",
+      "stage": "TRANSFER_HOLDOUT",
+      "attemptClass": "STRATEGY_EVALUATION",
+      "status": "COMPLETED",
+      "runIdentity": {
+        "provider": "github_actions",
+        "runId": "36527605999",
+        "runAttempt": "UNKNOWN"
+      },
+      "resultRecordRef": "result-crossvenue-v1-transfer",
+      "sourceRefs": [
+        "crossvenue_v1_transfer",
+        "matrix",
+        "evidence_review"
+      ]
+    },
+    {
+      "attemptId": "attempt-crossvenue-v2-validation",
+      "strategyIdentity": "CROSS-VENUE-FUNDING-SPREAD-V2-FROZEN",
+      "stage": "VALIDATION",
+      "attemptClass": "STRATEGY_EVALUATION",
+      "status": "COMPLETED",
+      "runIdentity": {
+        "provider": "github_actions",
+        "runId": "36563826168",
+        "runAttempt": "UNKNOWN"
+      },
+      "resultRecordRef": "result-crossvenue-v2-validation",
+      "sourceRefs": [
+        "crossvenue_v2",
+        "matrix",
+        "evidence_review"
+      ]
+    },
+    {
+      "attemptId": "attempt-tsmom-v2-discovery",
+      "strategyIdentity": "PAPER-PROFIT-TSMOM-V2",
+      "stage": "DISCOVERY",
+      "attemptClass": "STRATEGY_EVALUATION",
+      "status": "COMPLETED",
+      "runIdentity": {
+        "provider": "github_actions",
+        "runId": "36748128411",
+        "runAttempt": "UNKNOWN"
+      },
+      "resultRecordRef": "result-tsmom-v2-discovery",
+      "sourceRefs": [
+        "tsmom_v2",
+        "matrix",
+        "evidence_review"
+      ]
+    },
+    {
+      "attemptId": "attempt-breakout-v1-discovery",
+      "strategyIdentity": "PAPER-PROFIT-REGIME-TREND-BREAKOUT-V1",
+      "stage": "DISCOVERY",
+      "attemptClass": "STRATEGY_EVALUATION",
+      "status": "COMPLETED",
+      "runIdentity": {
+        "provider": "github_actions",
+        "runId": "37102449505",
+        "runAttempt": "UNKNOWN"
+      },
+      "resultRecordRef": "result-breakout-v1-discovery",
+      "sourceRefs": [
+        "breakout_v1_discovery",
+        "matrix",
+        "evidence_review"
+      ]
+    },
+    {
+      "attemptId": "attempt-breakout-v1-holdout",
+      "strategyIdentity": "PAPER-PROFIT-REGIME-TREND-BREAKOUT-V1",
+      "stage": "HISTORICAL_HOLDOUT",
+      "attemptClass": "STRATEGY_EVALUATION",
+      "status": "COMPLETED",
+      "runIdentity": {
+        "provider": "github_actions",
+        "runId": "37113947919",
+        "runAttempt": "UNKNOWN"
+      },
+      "resultRecordRef": "result-breakout-v1-holdout",
+      "sourceRefs": [
+        "breakout_v1_holdout",
+        "matrix",
+        "evidence_review"
+      ]
+    },
+    {
+      "attemptId": "attempt-takerflow-v1-development",
+      "strategyIdentity": "PERPETUAL-TAKER-ORDER-FLOW-V1-FROZEN",
+      "stage": "DEVELOPMENT",
+      "attemptClass": "STRATEGY_EVALUATION",
+      "status": "COMPLETED",
+      "runIdentity": {
+        "provider": "github_actions",
+        "runId": "36609900324",
+        "runAttempt": "UNKNOWN"
+      },
+      "resultRecordRef": "result-takerflow-v1-development",
+      "sourceRefs": [
+        "takerflow_v1",
+        "matrix"
+      ]
+    },
+    {
+      "attemptId": "attempt-takerflow-v2-feature-validation",
+      "strategyIdentity": "PERPETUAL-TAKER-ORDER-FLOW-RELATIVE-STRENGTH-V2-FROZEN",
+      "stage": "FEATURE_VALIDATION",
+      "attemptClass": "FEATURE_EVALUATION",
+      "status": "COMPLETED",
+      "runIdentity": {
+        "provider": "github_actions",
+        "runId": "37115162706",
+        "runAttempt": "UNKNOWN"
+      },
+      "resultRecordRef": "result-takerflow-v2-feature-validation",
+      "sourceRefs": [
+        "takerflow_v2",
+        "matrix"
+      ]
+    },
+    {
+      "attemptId": "attempt-regime-grid-v2-discovery",
+      "strategyIdentity": "REGIME-GATED-GRID-V2-FROZEN",
+      "stage": "DISCOVERY",
+      "attemptClass": "STRATEGY_EVALUATION",
+      "status": "COMPLETED",
+      "runIdentity": {
+        "provider": "github_actions",
+        "runId": "36547247431",
+        "runAttempt": "UNKNOWN"
+      },
+      "resultRecordRef": "result-regime-grid-v2-discovery",
+      "sourceRefs": [
+        "regime_grid_v2",
+        "matrix"
+      ]
+    }
+  ],
+  "ts41": {
+    "id": 3254,
+    "decision": "2026-12-31",
+    "parameters": 1,
+    "control": "raw",
+    "candidate": "residual",
+    "data": "../ts41/SHA256SUMS",
+    "signal_count": 53,
+    "diagnostic_only": true,
+    "issues": [
+      "DIA validation cutoff corrected before evaluation",
+      "missing direct settlement prices",
+      "BLZ cash twice",
+      "11 modeled settlements"
+    ],
+    "forward_first_signal": "2027-01-04",
+    "forward_weeks": 0
+  }
+}
