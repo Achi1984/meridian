@@ -23,8 +23,10 @@ Anfragen zum gleichen Zeitpunkt teilen die freie Kapazität proportional.
 Es gibt keine spätere Aufstockung.
 
 Für den kombinierten Fall wird zuerst `F` auf die Anfrage angewendet, danach das
-Limit. Der zusätzliche Stress zieht ausgewiesene Gebühren, Slippage und nur
-positives Funding nochmals vom Basis-Netto ab; er berechnet `F` **nicht** neu.
+Limit. Das ist eine explizite Lesart der Referenz, keine bestätigte zusätzliche
+Festlegung des Vorabprotokolls. Der zusätzliche Stress zieht ausgewiesene
+Gebühren, Slippage und nur positives Funding nochmals vom Basis-Netto ab; er
+berechnet `F` **nicht** neu.
 Die fiktiven Kosten im Test sind Beträge auf demselben Nominal wie das Netto;
 bei verkleinerter Position müssen alle Beträge proportional skaliert werden.
 
@@ -70,3 +72,5 @@ Die Referenz ist ein Testmodell für die angegebenen gültigen synthetischen
 Eingaben, kein allgemeiner Positionsverwalter und nicht an Bots angeschlossen.
 Der synthetische Abschlusszeitpunkt muss vor oder gleich der Meldung liegen;
 seine Belegungsfreigabe wird unabhängig davon in den Anfragen angegeben.
+Freigegeben wird jeweils die ganze synthetische Position; Teilfreigaben werden
+nicht modelliert. Nominal- und Kostenbeträge sind `Decimal`-Werte.
