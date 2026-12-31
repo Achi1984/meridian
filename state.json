@@ -1,27 +1,27 @@
 {
-  "cash": 967.7726296593978,
-  "closed": 1,
-  "equity": 994.5646425286652,
+  "cash": 994.7711837617619,
+  "closed": 2,
+  "equity": 994.7711837617619,
   "initial": 1000,
   "live": false,
-  "mark": 4.819,
+  "mark": 4.813,
   "market": "ETC-USDT-SWAP",
   "minutes": 480,
   "mode": "paper",
-  "net": -31.469810576164022,
-  "next": 1798698600000,
-  "observed_until": 1798698600000,
-  "pending": [],
-  "position": {
-    "at": 1798669800000,
-    "entry": 4.686,
-    "entry_fee": 0.6779711325966851,
-    "funding": 0.07958863184142204,
-    "qty": 206.68591323598716
-  },
+  "net": -5.228816238238,
+  "next": 1798700400000,
+  "observed_until": 1798700400000,
+  "pending": [
+    {
+      "amount": 968.5301894238358,
+      "at": 1798669800000,
+      "net": 26.240994337926022
+    }
+  ],
+  "position": null,
   "role": "forward",
   "start": 1797856200000,
   "status": "observing",
-  "tail": "bf74fa800d73f17e6e4fe5e874b603e7fdca773a5d1fc2a18f17d0c26d598322",
+  "tail": "25a332a31f3c111a33257e9e9a0ab1e2ca514de5d0e660d68cdded3f5153664e",
   "version": "V12.87"
 }
