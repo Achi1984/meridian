@@ -1,0 +1,244 @@
+{
+  "modes": {
+    "U": {
+      "net": 14.502132389746917,
+      "close_dd": 7.0665504099691905,
+      "dd_ms": 1798564380000,
+      "worst_open": 2.6164486292808884,
+      "worst_open_ms": 1798304760000,
+      "both_losing_minutes": 79.0,
+      "worst_asset": {
+        "ALGO": 2.7893469606566863,
+        "WLD": 1.9037310342702618
+      },
+      "breach_ms": [],
+      "hit_minutes": 0,
+      "locked_minutes": 0,
+      "sum_entries": 2498.701142197789,
+      "peak": 181.8181818181818,
+      "stress_net": 9.670105195907848,
+      "shock": {
+        "5": {
+          "loss": 10.0,
+          "buffer": 988.1818181818181
+        },
+        "10": {
+          "loss": 19.090909090909093,
+          "buffer": 979.0909090909091
+        }
+      },
+      "zero_buffer_shock": 5.485,
+      "hours_usdt": 11634.227064222148,
+      "allocated": 38,
+      "peak_stress_used": 10.0
+    },
+    "lot": {
+      "net": 14.502132389746917,
+      "close_dd": 7.0665504099691905,
+      "dd_ms": 1798564380000,
+      "worst_open": 2.6164486292808884,
+      "worst_open_ms": 1798304760000,
+      "both_losing_minutes": 79.0,
+      "worst_asset": {
+        "ALGO": 2.7893469606566863,
+        "WLD": 1.9037310342702618
+      },
+      "breach_ms": [],
+      "hit_minutes": 0,
+      "locked_minutes": 0,
+      "sum_entries": 2498.701142197789,
+      "peak": 181.8181818181818,
+      "stress_net": 9.670105195907848,
+      "shock": {
+        "5": {
+          "loss": 10.0,
+          "buffer": 988.1818181818181
+        },
+        "10": {
+          "loss": 19.090909090909093,
+          "buffer": 979.0909090909091
+        }
+      },
+      "zero_buffer_shock": 5.485,
+      "hours_usdt": 11634.227064222148,
+      "allocated": 38,
+      "peak_stress_used": 10.0
+    },
+    "G": {
+      "net": 14.667851273804649,
+      "close_dd": 6.610594412830519,
+      "dd_ms": 1798619460000,
+      "worst_open": 2.6164486292808884,
+      "worst_open_ms": 1798304760000,
+      "both_losing_minutes": 79.0,
+      "worst_asset": {
+        "ALGO": 2.7893469606566863,
+        "WLD": 1.9037310342702618
+      },
+      "breach_ms": [],
+      "hit_minutes": 0,
+      "locked_minutes": 0,
+      "sum_entries": 2405.1969028827907,
+      "peak": 181.8181818181818,
+      "stress_net": 9.976046443577482,
+      "shock": {
+        "5": {
+          "loss": 10.0,
+          "buffer": 988.1818181818181
+        },
+        "10": {
+          "loss": 19.090909090909093,
+          "buffer": 979.0909090909091
+        }
+      },
+      "zero_buffer_shock": 5.485,
+      "hours_usdt": 11447.218585592153,
+      "allocated": 37,
+      "peak_stress_used": 10.0
+    }
+  },
+  "equal_entries": {
+    "U": {
+      "factor": 0.9625788623793742,
+      "net": 13.959446097797663,
+      "stress_net": 9.30823885856585,
+      "close_dd": 6.802112054574644,
+      "worst_open": 2.5185381450472706,
+      "peak": 175.01433861443167,
+      "sum_entries": 2405.1969028827907,
+      "hours_usdt": 11198.861052142282
+    },
+    "G": {
+      "factor": 1.0,
+      "net": 14.667851273804649,
+      "stress_net": 9.976046443577482,
+      "close_dd": 6.610594412830519,
+      "worst_open": 2.6164486292808884,
+      "peak": 181.8181818181818,
+      "sum_entries": 2405.1969028827907,
+      "hours_usdt": 11447.218585592153
+    }
+  },
+  "equal_time_weighted": {
+    "U": {
+      "factor": 0.9839260074951529,
+      "net": 14.269025222409825,
+      "stress_net": 9.514667997467742,
+      "close_dd": 6.952962731644222,
+      "worst_open": 2.57439185362451,
+      "peak": 178.89563772639144,
+      "sum_entries": 2458.5370387662488,
+      "hours_usdt": 11447.218585592153
+    },
+    "G": {
+      "factor": 1.0,
+      "net": 14.667851273804649,
+      "stress_net": 9.976046443577482,
+      "close_dd": 6.610594412830519,
+      "worst_open": 2.6164486292808884,
+      "peak": 181.8181818181818,
+      "sum_entries": 2405.1969028827907,
+      "hours_usdt": 11447.218585592153
+    }
+  },
+  "net_delta": 0.16571888405773194,
+  "lot_effect": 0.0,
+  "lock_effect": 0.16571888405773194,
+  "by_changed_entry": [
+    {
+      "ms": 1797982200000,
+      "delta": 0.16571888405773216,
+      "without": -2.220446049250313e-16
+    }
+  ],
+  "books": [
+    {
+      "asset": "ALGO",
+      "side": "asks",
+      "ms": 1798703552051,
+      "slip_bp": 0.4748652707853296,
+      "lots": 154,
+      "levels": 2,
+      "volume_usdt": 181.1126,
+      "minimum_met": true,
+      "fill_confirmed": false
+    },
+    {
+      "asset": "ALGO",
+      "side": "bids",
+      "ms": 1798703552051,
+      "slip_bp": 0.0,
+      "lots": 154,
+      "levels": 1,
+      "volume_usdt": 181.0886,
+      "minimum_met": true,
+      "fill_confirmed": false
+    },
+    {
+      "asset": "WLD",
+      "side": "asks",
+      "ms": 1798703552006,
+      "slip_bp": 0.0,
+      "lots": 389,
+      "levels": 1,
+      "volume_usdt": 99.8563,
+      "minimum_met": true,
+      "fill_confirmed": false
+    },
+    {
+      "asset": "WLD",
+      "side": "bids",
+      "ms": 1798703552006,
+      "slip_bp": 0.0,
+      "lots": 389,
+      "levels": 1,
+      "volume_usdt": 99.8174,
+      "minimum_met": true,
+      "fill_confirmed": false
+    },
+    {
+      "asset": "ALGO",
+      "side": "asks",
+      "ms": 1798706217350,
+      "slip_bp": 0.11028398125167982,
+      "lots": 155,
+      "levels": 2,
+      "volume_usdt": 181.352,
+      "minimum_met": true,
+      "fill_confirmed": false
+    },
+    {
+      "asset": "ALGO",
+      "side": "bids",
+      "ms": 1798706217350,
+      "slip_bp": 2.32719090961786,
+      "lots": 155,
+      "levels": 4,
+      "volume_usdt": 181.2923,
+      "minimum_met": true,
+      "fill_confirmed": false
+    },
+    {
+      "asset": "WLD",
+      "side": "asks",
+      "ms": 1798706217308,
+      "slip_bp": 0.0,
+      "lots": 389,
+      "levels": 1,
+      "volume_usdt": 99.8174,
+      "minimum_met": true,
+      "fill_confirmed": false
+    },
+    {
+      "asset": "WLD",
+      "side": "bids",
+      "ms": 1798706217308,
+      "slip_bp": 0.0,
+      "lots": 389,
+      "levels": 1,
+      "volume_usdt": 99.7785,
+      "minimum_met": true,
+      "fill_confirmed": false
+    }
+  ]
+}
