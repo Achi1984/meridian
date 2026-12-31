@@ -31,6 +31,13 @@ def sources():
         yield "wld", f"accounts.baseline.ledger[{index}]", trade
 
 
+def funding(value):
+    # The original JSON uses both 0 and 0.0. Preserve every nonzero amount.
+    if type(value) not in (int, float):
+        raise ValueError("Unexpected funding value")
+    return 0 if value == 0 else value
+
+
 def write(source, output):
     writer = csv.writer(output, lineterminator="\n")
     writer.writerow(["strategy_id", "source", "exit_ms", "gross", "funding_paid",
@@ -38,11 +45,11 @@ def write(source, output):
     for name, path, event in source:
         if name == "wld":
             writer.writerow([WLD, path, event["exit_bar_ms"], event["gross"],
-                             event["funding_paid"], "", "", event["fees"],
+                             funding(event["funding_paid"]), "", "", event["fees"],
                              event["slippage"], event["net"]])
         else:
             writer.writerow([ALGO[name], path, event["exit_time"], event["gross"],
-                             event["funding"], event["entry_fee"], event["exit_fee"],
+                             funding(event["funding"]), event["entry_fee"], event["exit_fee"],
                              "", "", event["net"]])
 
 
