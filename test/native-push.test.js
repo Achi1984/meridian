@@ -23,8 +23,8 @@ test('APNs config is disabled by default; JWT is valid ES256 and cached',()=>{
 });
 test('10%, 5% escalation, exact boundary and deduplication',()=>{
   assert.deepEqual(ids(eventPlan(sample(10),{},now)),[]);
-  assert.deepEqual(ids(eventPlan(sample(9.9),{},now)),['risk10:position:x']);
-  assert.deepEqual(ids(eventPlan(sample(4.9),{delivered:['risk10:position:x']},now)),['risk5:position:x']);
+  assert.deepEqual(ids(eventPlan(sample(9.9),{liquidationPct:10},now)),['risk10:position:x']);
+  assert.deepEqual(ids(eventPlan(sample(4.9),{liquidationPct:10,delivered:['risk10:position:x']},now)),['risk5:position:x']);
   assert.deepEqual(ids(eventPlan(sample(4.9),{},now)),['risk5:position:x']);
   assert.deepEqual(ids(eventPlan(sample(4.9),{delivered:['risk10:position:x','risk5:position:x']},now)),[]);
 });
@@ -63,7 +63,7 @@ test('registration, test receipt, verification and revocation keep legacy enable
 });
 test('provider rejection does not count as delivered and invalid token loses verification',async()=>{
   const db=pool(); db.data.value={token,verifiedAt:now};
-  const r=await dispatchNativePush(db,sample(9),{env,now:time,send:async()=>{throw Object.assign(Error('rejected'),{status:410})}});
+  const r=await dispatchNativePush(db,sample(4),{env,now:time,send:async()=>{throw Object.assign(Error('rejected'),{status:410})}});
   assert.equal(r.accepted,0);assert.equal(db.data.value.verifiedAt,undefined);assert.deepEqual(db.data.value.delivered,[]);
 });
 
@@ -169,10 +169,10 @@ test('only allowlisted diagnostics leave APNs, retry status clears after a succe
 test('payload or topic failures retain verification for the next new sample',async()=>{
   const {db,request}=scenario({token,verifiedAt:now});
   const reject=async()=>{throw Object.assign(Error('rejected'),{status:400,reason:'BadTopic'})};
-  const r=await dispatchNativePush(db,sample(5),{env,send:reject,now:time});
+  const r=await dispatchNativePush(db,sample(4),{env,send:reject,now:time});
   assert.equal(r.accepted,0);assert.equal(db.data.value.verifiedAt,now);
   assert.equal((await request('status',{token}))[1].deliveryError,'native_provider_denied');
-  const next=await dispatchNativePush(db,sample(5,{checkedAt:new Date(now+1000).toISOString()}),{env,send:async()=>true,now:()=>now+1000});
+  const next=await dispatchNativePush(db,sample(4,{checkedAt:new Date(now+1000).toISOString()}),{env,send:async()=>true,now:()=>now+1000});
   assert.equal(next.accepted,1);
   assert.equal((await request('status',{token}))[1].deliveryError,undefined);
 });
@@ -209,4 +209,41 @@ test('transport binds a test to production APNs, uses its real expiry and discar
     else await assert.rejects(call,error=>error.deliveryError===code&&!JSON.stringify(error).includes(token));
     assert(closed);
   }
+});
+
+test('native liquidation limit is strict, verified and device-bound',async()=>{
+  const {request,db}=scenario({token,verifiedAt:now,pending:{token:replacement},delivered:['coverage']});
+  assert.equal((await request('status',{token}))[1].liquidationPct,5);
+  assert.equal((await request('threshold',{token:replacement,liquidationPct:2}))[0],409);
+  for(const n of [null,0,11,'5',2.2,true])assert.equal((await request('threshold',{token,liquidationPct:n}))[0],400);
+  for(let n=1;n<=10;n++){
+    assert.equal((await request('threshold',{token,liquidationPct:n}))[1].liquidationPct,n);
+    assert.equal((await request('status',{token}))[1].liquidationPct,n);
+    assert.deepEqual(ids(eventPlan(sample(n),db.data.value,now)),[]);
+    assert.deepEqual(ids(eventPlan(sample(n-0.01),db.data.value,now)),['risk'+n+':position:x']);
+  }
+  assert.deepEqual(db.data.value.delivered,['coverage']);
+  assert.deepEqual(ids(eventPlan(sample(5),{},now)),[]);
+  assert.deepEqual(ids(eventPlan(sample(2),{liquidationPct:8},now)),['risk5:position:x']);
+  assert.deepEqual(ids(eventPlan(sample(2),{liquidationPct:3,delivered:['risk3:position:x']},now)),[]);
+});
+
+test('changing the threshold during a critical episode never sends a downgrade',()=>{
+  const d={liquidationPct:8,delivered:['risk5:position:x']};
+  for(const distance of [4,6,8]){
+    const p=eventPlan(sample(distance),d,now);
+    assert.deepEqual(ids(p),[]);
+    d.delivered=[...p.delivered];
+  }
+  assert.deepEqual(ids(eventPlan(sample(7),d,now)),['risk8:position:x']);
+});
+
+test('threshold edits transfer delivery only for equal or weaker active levels',()=>{
+  for(const [from,to,distance] of [[3,5,2],[5,8,6],[7,10,6],[2,9,1]]){
+    const p=eventPlan(sample(distance),{liquidationPct:to,delivered:['risk'+from+':position:x']},now);
+    assert.deepEqual(ids(p),[]);
+    assert(p.delivered.has('risk'+to+':position:x'));
+  }
+  assert.deepEqual(ids(eventPlan(sample(2),{liquidationPct:3,delivered:['risk5:position:x']},now)),['risk3:position:x']);
+  assert.deepEqual(ids(eventPlan(sample(6),{liquidationPct:8,delivered:['risk3:bot:x']},now)),['risk8:position:x']);
 });
