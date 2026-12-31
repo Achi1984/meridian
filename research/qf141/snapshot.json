@@ -1,0 +1,71 @@
+{
+  "closed_days": {
+    "technical": {
+      "begin": 1798502400000,
+      "end": 1798675200000,
+      "failures": {},
+      "missing_minutes": {
+        "ALGO-120": 2880,
+        "ALGO-240": 2880,
+        "WLD": 2880
+      },
+      "pairs": 0,
+      "portfolio_delta": null,
+      "selection": {
+        "no_warning": 9
+      },
+      "stability": null,
+      "unresolved": {
+        "incomplete": 9
+      },
+      "weeks": {
+        "2026-12-28": {
+          "full": false,
+          "negative": 0,
+          "neutral": 0,
+          "paired_delta": null,
+          "pairs": 0,
+          "positive": 0
+        }
+      }
+    }
+  },
+  "portfolio": {
+    "technical": {
+      "begin": 1798502400000,
+      "end": 1798731720000,
+      "failures": {
+        "unavailable": 1,
+        "unresolved": 1
+      },
+      "missing_minutes": {
+        "ALGO-120": 3631,
+        "ALGO-240": 3631,
+        "WLD": 3631
+      },
+      "pairs": 0,
+      "portfolio_delta": null,
+      "selection": {
+        "first": 1,
+        "no_warning": 9,
+        "unresolved": 1
+      },
+      "stability": null,
+      "unresolved": {
+        "incomplete": 9,
+        "pending": 1
+      },
+      "weeks": {
+        "2026-12-28": {
+          "full": false,
+          "negative": 0,
+          "neutral": 0,
+          "paired_delta": null,
+          "pairs": 0,
+          "positive": 0
+        }
+      }
+    }
+  },
+  "source_sha256": "604068ad3eb931ff5a653379634241cf9a80a0798b7a99c902942ac6c32a836c"
+}
