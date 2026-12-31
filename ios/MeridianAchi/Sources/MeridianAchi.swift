@@ -1037,6 +1037,10 @@ struct Bots: View {
                     Label("Ausführung und Risiko", systemImage: "clock")
                         .frame(maxWidth: .infinity, alignment: .leading).panel()
                 }
+                NavigationLink { QF40BudgetView() } label: {
+                    Label("Gemeinsames Risikobudget", systemImage: "gauge")
+                        .frame(maxWidth: .infinity, alignment: .leading).panel()
+                }
                 NavigationLink { QFResearchView() } label: {
                     Label("Residual Momentum · Risiko", systemImage: "chart.bar")
                         .frame(maxWidth: .infinity, alignment: .leading).panel()
@@ -5416,6 +5420,52 @@ private enum QFReport {
     static let positive: Double = 0.8532120119432163
     static let loss: Double = 0.2315
     static let drawdown: Double = 0.588990788339478
+}
+
+// QF40 · Frozen paper study #3293. No account data or order controls.
+private struct QF40BudgetView: View {
+    var body: some View {
+        List {
+            Section("Historisches Modell · 31.12.2026") {
+                Label("Rot · Modell über der Vergleichsgrenze", systemImage: "exclamationmark.octagon.fill")
+                    .foregroundStyle(.red).font(.headline)
+                LabeledContent("Gemeinsame Grenze", value: "1.000 USDT")
+                LabeledContent("Spitze im Original", value: "2.100 USDT")
+                LabeledContent("Über der Grenze", value: "24,75 Std.")
+                LabeledContent("Spitze mit Begrenzung", value: "1.000 USDT")
+                Text("Die Grenze gilt für das gesamte Positionsvolumen. Sie begrenzt den möglichen Verlust nicht direkt.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            Section("Ursprüngliche Positionsgrößen") {
+                LabeledContent("ALGO 120", value: "1.000 USDT")
+                LabeledContent("ALGO 240", value: "1.000 USDT")
+                LabeledContent("WLD", value: "100 USDT")
+                Text("Beide ALGO-Strategien teilen sich im Vergleich eine Grenze von 1.000 USDT. Gegenläufige Positionen zählen jeweils voll.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            Section("Gemeinsames Limit im Modell") {
+                LabeledContent("Netto mit Limit", value: "+63,09 USDT")
+                LabeledContent("Mit zusätzlicher EWMA-Skalierung", value: "+61,70 USDT")
+                Text("Der größte Rückgang aus abgeschlossenen Trades sank mit der Skalierung von 23,56 auf 18,78 USDT. Verluste während offener Positionen fehlen.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            Section("Verlauf der letzten Abschlüsse") {
+                Label("Gelb · WLD beobachten", systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.orange)
+                Text("WLD im Schnitt je Trade von +0,99 auf −1,44 USDT im Vergleich der letzten beiden Fünfergruppen. Die offene Position ist ausgenommen.")
+                Text("ALGO 120 hat neun und ALGO 240 acht Abschlüsse. Für den Vergleich sind je zehn nötig.")
+            }
+            Section("Aussagekraft") {
+                Label("Gelb · Ausführung ungeklärt", systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.orange).font(.headline)
+                Text("39 Modellabschlüsse und eine offene WLD-Position. Die Stichproben sind klein. Tatsächliche Ausführungspreise und Zeitpunkte sind nicht belegt.")
+                Text("Nur historische Simulation. Keine Live-Daten, keine Änderung der Bots und keine Handelsfreigabe.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .navigationTitle("Risikobudget")
+        .navigationBarTitleDisplayMode(.inline)
+    }
 }
 
 private struct TS70EvidenceView: View {
