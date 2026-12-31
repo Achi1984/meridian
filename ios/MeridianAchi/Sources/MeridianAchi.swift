@@ -1045,6 +1045,10 @@ struct Bots: View {
                     Label("Gemeinsames Risikobudget", systemImage: "gauge")
                         .frame(maxWidth: .infinity, alignment: .leading).panel()
                 }
+                NavigationLink { QF50RiskView() } label: {
+                    Label("Zwischenverluste und Stresstest", systemImage: "chart.line.downtrend.xyaxis")
+                        .frame(maxWidth: .infinity, alignment: .leading).panel()
+                }
                 NavigationLink { QFResearchView() } label: {
                     Label("Residual Momentum · Risiko", systemImage: "chart.bar")
                         .frame(maxWidth: .infinity, alignment: .leading).panel()
@@ -5424,6 +5428,65 @@ private enum QFReport {
     static let positive: Double = 0.8532120119432163
     static let loss: Double = 0.2315
     static let drawdown: Double = 0.588990788339478
+}
+
+// QF50 · One complete snapshot, no account connection or actions.
+// A flat arm must supply zero. A missing arm never counts as flat.
+enum QF50Budget {
+    enum Arm: CaseIterable, Hashable { case algo120, algo240, wld }
+    struct Sample {
+        let arm: Arm
+        let gross: Double
+        let observedAt: Date
+    }
+    enum Status: Equatable { case unknown, withinLimit, overLimit }
+
+    static func assess(_ samples: [Sample], asOf: Date, maxAge: TimeInterval) -> Status {
+        guard maxAge.isFinite, maxAge > 0, samples.count == Arm.allCases.count else { return .unknown }
+        var seen = Set<Arm>()
+        var total = 0.0
+        for sample in samples {
+            let age = asOf.timeIntervalSince(sample.observedAt)
+            guard seen.insert(sample.arm).inserted, sample.gross.isFinite, sample.gross >= 0,
+                  age.isFinite, age >= 0, age <= maxAge else { return .unknown }
+            total += sample.gross
+        }
+        guard total.isFinite else { return .unknown }
+        return total > 1_000 ? .overLimit : .withinLimit
+    }
+}
+
+private struct QF50RiskView: View {
+    var body: some View {
+        List {
+            Section("Historisches Modell · 31.12.2026") {
+                Label("Automatische Überwachung inaktiv", systemImage: "bell.slash")
+                    .font(.headline)
+                Text("ALGO 120, ALGO 240 und WLD teilen sich im Modell 1.000 USDT Positionsvolumen. EWMA passt die Größe anhand früherer Abschlüsse an.")
+                Text("10.515 Kursminuten über beide Märkte, davon elf ohne Umsatz. Die Modellpreise sind keine bestätigten Ausführungen. Für WLD wurde der Verlauf in der letzten 30-Minuten-Kerze rekonstruiert. Innerhalb einer Minute können höhere Verluste aufgetreten sein.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            Section("Größter Rückgang vom Höchststand") {
+                LabeledContent("Nur Limit", value: "38,45 USDT")
+                LabeledContent("Limit und EWMA", value: "33,57 USDT")
+                Text("Bewertung zum Minutenschluss einschließlich offener Positionen.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            Section("Größter offener Kursverlust") {
+                LabeledContent("Nur Limit", value: "14,39 USDT")
+                LabeledContent("Limit und EWMA", value: "16,90 USDT")
+                Text("Die offenen Positionen werden jeweils zur selben Minute bewertet. Mit EWMA fiel der größte offene Verlust höher aus, obwohl der Rückgang vom Höchststand kleiner war.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            Section("Stressfall mit Limit und EWMA") {
+                LabeledContent("Größter Modellverlust", value: "105,00 USDT")
+                Text("Angenommen sind 10 % gegen jede Position und 0,5 % Schließungskosten auf das Einstiegsvolumen. Das ist keine Liquidationsprognose.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .navigationTitle("Zwischenverluste")
+        .navigationBarTitleDisplayMode(.inline)
+    }
 }
 
 // QF40 · Frozen paper study #3293. No account data or order controls.

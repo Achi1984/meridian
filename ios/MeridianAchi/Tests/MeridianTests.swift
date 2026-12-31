@@ -3298,3 +3298,25 @@ extension CoinHeatTests {
     }
 }
 #endif
+
+final class QF50BudgetTests: XCTestCase {
+    private let t = Date(timeIntervalSince1970: 1_798_000_000)
+    private func sample(_ arm: QF50Budget.Arm, _ gross: Double, age: Double = 0) -> QF50Budget.Sample {
+        .init(arm: arm, gross: gross, observedAt: t.addingTimeInterval(-age))
+    }
+
+    func testSharedLimitAndFlatArm() {
+        let both = [sample(.algo120, 600), sample(.algo240, 400, age: 60)]
+        XCTAssertEqual(QF50Budget.assess(both + [sample(.wld, 0)], asOf: t, maxAge: 60), .withinLimit)
+        XCTAssertEqual(QF50Budget.assess(both + [sample(.wld, 1)], asOf: t, maxAge: 60), .overLimit)
+    }
+
+    func testIncompleteDuplicateInvalidOrStale() {
+        let pair = [sample(.algo120, 800), sample(.algo240, 800)]
+        XCTAssertEqual(QF50Budget.assess(pair, asOf: t, maxAge: 60), .unknown)
+        for bad in [sample(.algo120, 0), sample(.wld, .nan), sample(.wld, -1), sample(.wld, .infinity),
+                    sample(.wld, 0, age: 61), sample(.wld, 0, age: -1)] {
+            XCTAssertEqual(QF50Budget.assess(pair + [bad], asOf: t, maxAge: 60), .unknown)
+        }
+    }
+}
