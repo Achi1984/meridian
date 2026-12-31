@@ -91,3 +91,10 @@ class Test(unittest.TestCase):
             self.assertIsNone(result['forward']['stability'])
             self.assertIn('partial', result['technical']['weeks'][label(T-WEEK)]['blocked'])
             self.assertEqual(result['forward']['weeks'][label(T)]['longest'], 10080)
+
+    def test_strict_failure_at_week_boundary(self):
+        p = dict(weeks={label(t):dict(pairs=1) for t in (T,T+WEEK)}, portfolio_delta=None)
+        events = [dict(bar=T+WEEK, selection='first', windows={'journal':{'strict':{'status':'no_book'}}})]
+        result = weeks(T,T+2*WEEK,[True]*20160,p,True,events)
+        self.assertEqual(result[label(T)]['failures'], {})
+        self.assertEqual(result[label(T+WEEK)]['failures'], {'no_book':1})

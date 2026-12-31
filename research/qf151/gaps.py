@@ -117,12 +117,25 @@ def grid(rows, books, lo, hi):
     return result, common
 
 
-def weeks(lo, hi, common, phase, matched):
+def weeks(lo, hi, common, phase, matched, events=()):
     result = {}
     for start in range(monday(lo), hi, WEEK):
         left, right = max(lo, start), min(hi, start+WEEK)
         stats = runs(common[(left-lo)//MIN:(right-lo)//MIN])
+        failures = Counter()
+        for event in events:
+            if not left <= event['bar'] < right:
+                continue
+            kind = event['selection']
+            if kind in ('unresolved', 'unassigned'):
+                failures[kind] += 1
+            if kind == 'first':
+                status = event['windows']['journal']['strict']['status']
+                if status != 'paired':
+                    failures[status] += 1
         reasons = []
+        if failures:
+            reasons.append('strict_pair_failure')
         if right-left != WEEK:
             reasons.append('partial')
         if stats['series']:
@@ -133,7 +146,7 @@ def weeks(lo, hi, common, phase, matched):
             reasons.append('no_strict_pairs')
         if phase['portfolio_delta'] is None:
             reasons.append('incomplete_portfolio')
-        result[label(start)] = dict(**stats, blocked=reasons)
+        result[label(start)] = dict(**stats, blocked=reasons, failures=dict(failures))
     return result
 
 
@@ -145,7 +158,7 @@ def diagnose(audit, original, later):
         base, common = grid(*original, lo, hi)
         matched = base['coverage'] == audit['portfolio'][key]['coverage']
         current, updated = grid(original[0]+later[0], original[1]+later[1], lo, hi)
-        by_week = weeks(lo, hi, common, phase, matched)
+        by_week = weeks(lo, hi, common, phase, matched, audit['exits'])
         out[key] = dict(begin=lo, end=hi, original=base, matches_qf131=matched,
                         strict_pairs=phase['pairs'], failures=phase['failures'],
                         weeks=by_week, stability=phase['stability'] if matched else None,

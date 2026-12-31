@@ -156,11 +156,16 @@
     "weeks": {
       "2026-12-28": {
         "blocked": [
+          "strict_pair_failure",
           "partial",
           "missing_minutes",
           "no_strict_pairs",
           "incomplete_portfolio"
         ],
+        "failures": {
+          "unavailable": 1,
+          "unresolved": 1
+        },
         "internal": 0,
         "leading": 3630,
         "longest": 3630,
