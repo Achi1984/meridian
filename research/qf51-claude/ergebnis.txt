@@ -1,0 +1,71 @@
+Budget nominal max: 181.8182; Zeilen 39
+## Original joint (Bezugsnominal)
+Netto gesamt: 116.6155 | Stressnetto: 86.7202
+Spitze Nominal gesamt: 2100.00 (start 1797931800000) | offener Stressverlust: 115.50 USDT WARNUNG >= 10 (Eintrittssperre bis flach)
+  Spitze ALGO: Nominal 2000.00, Stressverlust 110.00 USDT
+  Spitze WLD: Nominal 100.00, Stressverlust 5.50 USDT
+  ALGO: n=17 Netto 110.1166 Stress 86.0197
+  WLD: n=22 Netto 6.4988 Stress 0.7004
+  Arm ALGO-120: Netto 68.4185
+  Arm ALGO-240: Netto 41.6981
+  Arm WLD: Netto 6.4988
+## Vergleich (gemeinsames Los, 10 USDT Stressbudget)
+Netto gesamt: 15.3953 | Stressnetto: 10.7898
+Spitze Nominal gesamt: 181.82 (start 1797931800000) | offener Stressverlust: 10.00 USDT WARNUNG >= 10 (Eintrittssperre bis flach)
+  Spitze ALGO: Nominal 181.82, Stressverlust 10.00 USDT
+  Spitze WLD: Nominal 100.00, Stressverlust 5.50 USDT
+  ALGO: n=17 Netto 10.3703 Stress 8.4511
+  WLD: n=22 Netto 5.0250 Stress 2.3387
+  Arm ALGO-120: Netto 6.2676
+  Arm ALGO-240: Netto 4.1027
+  Arm WLD: Netto 5.0250
+## CSV-Spalte joint (Referenz, nur Gegenprobe)
+Netto gesamt: 61.7010 | Stressnetto: 46.9933
+Spitze Nominal gesamt: 1000.00 (start 1797972300000) | offener Stressverlust: 55.00 USDT WARNUNG >= 10 (Eintrittssperre bis flach)
+  Spitze ALGO: Nominal 1000.00, Stressverlust 55.00 USDT
+  Spitze WLD: Nominal 100.00, Stressverlust 5.50 USDT
+  ALGO: n=17 Netto 57.4034 Stress 45.4684
+  WLD: n=22 Netto 4.2976 Stress 1.5249
+  Arm ALGO-120: Netto 35.7339
+  Arm ALGO-240: Netto 21.6695
+  Arm WLD: Netto 4.2976
+## Vergleich je Zeile (nom gegen CSV joint/limit)
+ALGO-120 1797931800000 nom=  74.756 blockiert=0 csv_joint= 483.847 csv_limit= 450.0
+ALGO-120 1797956100000 nom=  89.005 blockiert=0 csv_joint= 489.529 csv_limit= 500.0
+ALGO-120 1797972300000 nom=  93.504 blockiert=0 csv_joint= 514.273 csv_limit= 500.0
+ALGO-120 1797982200000 nom=   0.000 blockiert=1 csv_joint= 514.273 csv_limit= 500.0
+ALGO-120 1798299900000 nom= 100.824 blockiert=0 csv_joint= 554.534 csv_limit= 500.0
+ALGO-120 1798449300000 nom=  82.992 blockiert=0 csv_joint= 535.217 csv_limit= 450.0
+ALGO-120 1798514100000 nom=  82.242 blockiert=0 csv_joint= 532.552 csv_limit= 450.0
+ALGO-120 1798563600000 nom= 100.691 blockiert=0 csv_joint= 553.800 csv_limit= 500.0
+ALGO-120 1798619400000 nom=  97.663 blockiert=0 csv_joint= 537.147 csv_limit= 500.0
+ALGO-240 1797931800000 nom=  74.756 blockiert=0 csv_joint= 483.847 csv_limit= 450.0
+ALGO-240 1797956100000 nom=  92.813 blockiert=0 csv_joint= 510.471 csv_limit= 500.0
+ALGO-240 1797972300000 nom=  88.314 blockiert=0 csv_joint= 485.727 csv_limit= 500.0
+ALGO-240 1798299900000 nom=  80.994 blockiert=0 csv_joint= 445.466 csv_limit= 500.0
+ALGO-240 1798449300000 nom=  67.160 blockiert=0 csv_joint= 433.117 csv_limit= 450.0
+ALGO-240 1798514100000 nom=  67.187 blockiert=0 csv_joint= 435.059 csv_limit= 450.0
+ALGO-240 1798563600000 nom=  81.127 blockiert=0 csv_joint= 446.200 csv_limit= 500.0
+ALGO-240 1798619400000 nom=  84.155 blockiert=0 csv_joint= 462.853 csv_limit= 500.0
+WLD      1797102000000 nom= 100.000 blockiert=0 csv_joint= 100.000 csv_limit= 100.0
+WLD      1797139800000 nom=  89.787 blockiert=0 csv_joint=  89.787 csv_limit= 100.0
+WLD      1797269400000 nom=  89.880 blockiert=0 csv_joint=  89.880 csv_limit= 100.0
+WLD      1797316200000 nom=  89.880 blockiert=0 csv_joint=  89.880 csv_limit= 100.0
+WLD      1797379200000 nom=  55.261 blockiert=0 csv_joint=  55.261 csv_limit= 100.0
+WLD      1797438600000 nom=  54.458 blockiert=0 csv_joint=  54.458 csv_limit= 100.0
+WLD      1797503400000 nom=  53.734 blockiert=0 csv_joint=  53.734 csv_limit= 100.0
+WLD      1797514200000 nom=  53.090 blockiert=0 csv_joint=  53.090 csv_limit= 100.0
+WLD      1797519600000 nom=  53.090 blockiert=0 csv_joint=  53.090 csv_limit= 100.0
+WLD      1797624000000 nom=  43.389 blockiert=0 csv_joint=  43.389 csv_limit= 100.0
+WLD      1797652800000 nom=  37.792 blockiert=0 csv_joint=  37.792 csv_limit= 100.0
+WLD      1797663600000 nom=  34.124 blockiert=0 csv_joint=  34.124 csv_limit= 100.0
+WLD      1797800400000 nom=  34.586 blockiert=0 csv_joint=  34.586 csv_limit= 100.0
+WLD      1797885000000 nom=  34.586 blockiert=0 csv_joint=  34.586 csv_limit= 100.0
+WLD      1797930000000 nom=  32.306 blockiert=0 csv_joint=  32.306 csv_limit= 100.0
+WLD      1797937200000 nom=  32.306 blockiert=0 csv_joint=  32.306 csv_limit= 100.0
+WLD      1798047000000 nom=  30.651 blockiert=0 csv_joint=  30.651 csv_limit= 100.0
+WLD      1798106400000 nom=  31.162 blockiert=0 csv_joint=  31.162 csv_limit= 100.0
+WLD      1798414200000 nom=  31.667 blockiert=0 csv_joint=  31.667 csv_limit= 100.0
+WLD      1798509600000 nom=  32.389 blockiert=0 csv_joint=  32.389 csv_limit= 100.0
+WLD      1798572600000 nom=   0.000 blockiert=0 csv_joint=  32.875 csv_limit= 100.0
+WLD      1798621200000 nom=   0.000 blockiert=0 csv_joint=   0.000 csv_limit=   0.0
