@@ -1,6 +1,6 @@
 # Meridian · Strategievergleich
 
-**Daten bis 31.12.2026 13:00 UTC** · Nur Paper · USDT · Stundenabschluss exklusiv
+**Daten bis 31.12.2026 14:00 UTC** · Nur Paper · USDT · Stundenabschluss exklusiv
 
 ## V12.150 · Eigenständiges Kombi-Portfolio
 
@@ -8,7 +8,7 @@ Start 21.12.2026 21:00 UTC · 1.000 USDT · 50 % Reversal, 50 % Short. Freie Ant
 
 | Kontowert | Netto | Stress netto | Freier Anteil |
 |---:|---:|---:|---:|
-| +1081,00 | +81,00 | +66,23 | 50% |
+| +1074,20 | +74,20 | +59,44 | 50% |
 
 | Richtung | Bester Kandidat | 21 Tage Stress | 9 Tage netto | 9 Tage Stress | Aufnahme |
 |---|---|---:|---:|---:|---|
@@ -37,16 +37,16 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 | Markt / Regel | Zu | Offen | Netto | Stress | Kosten | Funding | Max. DD % |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | ALGO/1 | 17 | 0 | +178,07 | +154,12 | 23.94 | -0,18 | 9.38 |
-| ALGO/0.5 | 20 | 1 | +162,00 | +132,46 | 29.53 | +0,22 | 8.88 |
+| ALGO/0.5 | 20 | 1 | +148,41 | +118,89 | 29.52 | +0,22 | 8.88 |
 | ALGO/1.5 | 13 | 0 | +85,52 | +67,25 | 18.27 | +0,05 | 7.74 |
 | ALGO/2 | 8 | 0 | +41,70 | +30,46 | 11.24 | -0,01 | 4.90 |
 | ALGO/adaptive | 11 | 0 | +37,58 | +22,14 | 15.44 | +0,03 | 6.18 |
-| ENA/0.5 | 15 | 0 | +9,60 | -10,70 | 20.30 | -0,26 | 8.27 |
+| ENA/0.5 | 15 | 1 | +9,59 | -12,11 | 21.70 | -0,26 | 8.27 |
 | LTC/2 | 2 | 0 | -1,21 | -4,00 | 2.79 | +0,00 | 1.82 |
 | ETC/2 | 2 | 0 | -9,45 | -12,19 | 2.74 | -0,18 | 4.03 |
-| ENA/1.5 | 10 | 0 | -17,11 | -30,49 | 13.38 | -0,13 | 8.27 |
+| ENA/1.5 | 10 | 1 | -17,11 | -31,87 | 14.76 | -0,13 | 8.27 |
 | ENA/adaptive | 9 | 0 | -31,36 | -43,25 | 11.88 | -0,05 | 8.27 |
-| ENA/1 | 12 | 0 | -39,72 | -55,80 | 16.08 | -0,20 | 8.27 |
+| ENA/1 | 12 | 1 | -39,73 | -57,15 | 17.43 | -0,20 | 8.27 |
 | ETC/1 | 4 | 0 | -41,72 | -47,04 | 5.32 | -0,31 | 7.82 |
 | ETC/adaptive | 4 | 0 | -41,72 | -47,04 | 5.32 | -0,31 | 7.82 |
 | ENA/2 | 6 | 0 | -42,40 | -50,33 | 7.93 | +0,01 | 8.27 |
@@ -66,9 +66,9 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 
 | Schwelle | Märkte | Zu gesamt | Ø Netto | Ø Stress |
 |---|---:|---:|---:|---:|
-| 0.5 | 5 | 67 | -20,18 | -38,55 |
-| 1 | 5 | 49 | -15,01 | -28,30 |
-| 1.5 | 5 | 31 | -15,49 | -23,98 |
+| 0.5 | 5 | 67 | -22,90 | -41,54 |
+| 1 | 5 | 49 | -15,01 | -28,57 |
+| 1.5 | 5 | 31 | -15,49 | -24,26 |
 | 2 | 5 | 19 | -11,12 | -16,34 |
 | adaptive | 5 | 32 | -35,45 | -44,14 |
 
