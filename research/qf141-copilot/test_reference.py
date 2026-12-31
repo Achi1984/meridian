@@ -69,6 +69,19 @@ class FirstWarningReference(unittest.TestCase):
         self.assertEqual((phase['paired_delta'], phase['complete_delta']), (2, None))
         self.assertIsNone(reference([], COVERED)['phases']['technical']['complete_delta'])
 
+    def test_no_budget_is_explicit_failure_not_silent_exclusion(self):
+        rows = [warning(), warning(arm='ALGO-120', status='no_budget', delta=None)]
+        phase = reference(rows, COVERED)['phases']['technical']
+        self.assertEqual((phase['selected'], phase['paired'], phase['failures']),
+                         (2, 1, {'no_budget': 1}))
+        self.assertIsNone(phase['complete_delta'])
+
+    def test_old_position_with_first_warning_after_new_year(self):
+        first = warning(bar=FORWARD+MIN)
+        selected, = reference([first], COVERED)['selected']
+        self.assertLess(selected['start'], FORWARD)
+        self.assertEqual((selected['phase'], selected['week']), ('forward', '2026-12-28'))
+
     def test_non_provisional_does_not_lock(self):
         ignored = warning(provisional=False)
         first = warning(bar=FORWARD+MIN)

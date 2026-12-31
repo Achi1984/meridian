@@ -27,6 +27,8 @@ def reference(warnings, coverage):
     The strict journal pair is represented only by its status and synthetic
     early-minus-late value. Phase and week use the candle, selection uses
     receipt time, and the same position stays locked across the phase boundary.
+    Any supplied non-paired status blocks the phase, including no_budget;
+    unlike QF131's portfolio scope, this reference does not exclude it.
     """
     if set(coverage) != {'technical', 'forward'} or any(
             type(value) is not bool for value in coverage.values()):
