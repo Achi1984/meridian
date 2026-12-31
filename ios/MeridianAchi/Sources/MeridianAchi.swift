@@ -1122,6 +1122,10 @@ struct Bots: View {
                     Label("Portfoliorisiko und ALGO-Gruppierung", systemImage: "shield.lefthalf.filled")
                         .frame(maxWidth: .infinity, alignment: .leading).panel()
                 }
+                NavigationLink { QF80QualityView() } label: {
+                    Label("Datenqualität und Vorwärtsprüfung", systemImage: "checklist")
+                        .frame(maxWidth: .infinity, alignment: .leading).panel()
+                }
                 NavigationLink { QFResearchView() } label: {
                     Label("Residual Momentum · Risiko", systemImage: "chart.bar")
                         .frame(maxWidth: .infinity, alignment: .leading).panel()
@@ -5636,6 +5640,76 @@ struct QF70Portfolio {
         // No available budget displayed when admission is blocked.
         return Summary(status: status, observedAt: time, gross: gross,
                        remaining: status == .withinBudget ? max(0, headroom) : 0, pnl: pnl)
+    }
+}
+
+// QF80 · One offline monitor per portfolio. No notification or order API.
+struct QF80Monitor {
+    typealias Status = QF60RiskMonitor.Status
+    enum Decision: Equatable {
+        case unavailable, incomplete, gap, stale, unpaired, outOfOrder
+        case clear, duplicate, candidate(Status)
+    }
+    private var lastSlot: Double?
+    private var reported: [Status] = []
+
+    mutating func evaluate(complete: Bool, marketAt: Date?, paperAt: Date?,
+                           gap: Bool, risk: QF70Portfolio.Summary?, now: Date,
+                           maxAge: TimeInterval) -> Decision {
+        guard complete else { return .incomplete }
+        guard !gap else { return .gap }
+        guard let marketAt, let paperAt, let risk, risk.status != .unknown,
+              maxAge.isFinite, maxAge > 0 else { return .unavailable }
+        let stamps = [marketAt, paperAt, risk.observedAt]
+        guard stamps.allSatisfy({ stamp in
+            let age = now.timeIntervalSince(stamp)
+            return age.isFinite && age >= 0 && age <= maxAge
+        }) else { return .stale }
+        let slot = floor(marketAt.timeIntervalSince1970 / 60)
+        guard stamps.allSatisfy({ floor($0.timeIntervalSince1970 / 60) == slot }) else {
+            return .unpaired
+        }
+        // Only a new validated minute may change the episode.
+        if let lastSlot {
+            if slot < lastSlot { return .outOfOrder }
+            if slot == lastSlot { return .duplicate }
+        }
+        lastSlot = slot
+        if risk.status == .withinBudget {
+            reported.removeAll()
+            return .clear
+        }
+        guard !reported.contains(risk.status) else { return .duplicate }
+        reported.append(risk.status)
+        return .candidate(risk.status)
+    }
+}
+
+private struct QF80QualityView: View {
+    var body: some View {
+        List {
+            Section("Datenverbindung") {
+                Label("Live-Daten in der App fehlen", systemImage: "antenna.radiowaves.left.and.right.slash")
+                Text("Die App erhält noch keine gemeinsamen Minutendaten für ALGO 120, ALGO 240 und WLD.")
+                LabeledContent("Aktuelles Risiko", value: "Unbekannt")
+                LabeledContent("Risikowarnungen für diese Prüfung", value: "Inaktiv")
+            }
+            Section("Vorwärtsprüfung") {
+                LabeledContent("Beginn", value: "04.01.2027 · 00:00 UTC")
+                LabeledContent("Zielintervall", value: "1 Minute")
+                LabeledContent("Erforderliche Minutenpaare", value: "10.080 pro Woche")
+                Text("Für jede Minute werden die Varianten mit und ohne ALGO-Gruppierung verglichen. Überlappende Aufnahmen zählen nur einmal. Fehlende oder ungültige Minuten verhindern die Wochenwertung.")
+                Text("Eine bestätigte Vorwärtsrendite liegt in dieser Ansicht noch nicht vor.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            Section("Vorgesehene Warnprüfung") {
+                Text("Marktpreise, Paper-Positionen und Risikostand müssen aktuell sein und zur selben UTC-Minute gehören.")
+                Text("Bei Lücken bleibt die Warnprüfung gesperrt. Erst ein gültiger Stand innerhalb des Budgets setzt die Prüfung für denselben Warnfall zurück.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .navigationTitle("Datenqualität")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
