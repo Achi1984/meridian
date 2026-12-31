@@ -21,7 +21,7 @@ concurrency:
   group: achi-internal-testflight
   cancel-in-progress: false
 env:
-  APP_SHA: 1f0926f166235b0fd57fd19bad5f189248a9c447
+  APP_SHA: 0465a13e8a2a34533eddc7a909eca3b08b5c0a86
 jobs:
   verify:
     if: ${{ !(inputs.temporary_signing && inputs.native_push_signing) && github.repository == 'Achi1984/meridian' && github.event.repository.private == false }}
