@@ -16,6 +16,8 @@ Maßgeblich sind immer die [offenen PRs](https://github.com/Achi1984/meridian/pu
 
 - **Pionex #3084 / #3099** · Konto- und Bot-Abruf melden `APIKEY_EXPIRED`. Die Wallet wird bei Teilausfällen gesondert geprüft. Bis zum bestätigten Live-Abgleich bleibt die Risikodeckung offen.
 
+- **M5 #3236** · [Zwischenarchiv](https://github.com/Achi1984/meridian/tree/352085f4d2145009d58d2b737d4b94e2edf4f30d). Early wird nur nach abschließendem Archivabgleich im gemeinsamen Lauf eingefroren. Die Quittung `archive/paper-bots/top100-runner-early/stopped.json` auf `paper-archive` ist maßgeblich. Eine verlorene Dashboard-Kopie wird nur bei identischen Journalen wiederhergestellt. Fehlt die Verlustbedingung, läuft Early weiter. Bei ungeklärtem Archivstatus pausieren nur die Early-Buchungen. Der Paarvergleich endet am letzten Early-Stand. Offene Positionen bleiben als offen erfasst. Die anderen Arme und Discovery laufen weiter.
+
 ## Paper-Betrieb und offene Entscheidungen
 
 - **#3231** · [Inventur](research/paper-inventory-2026-12-30/README.md) mit 69 aktiven Zeitplänen vor ME1 und zehn unterschiedlichen Stoppkandidaten. [Archivprüfung und Lehren](research/paper-review-2026-12-30/README.md). Grid und Scalp bereits inaktiv. Stable A/B am 31.12. um 00:20 Wien [gestoppt](https://github.com/Achi1984/meridian/blob/5b35c9d9ac686d8129ad9b7b8a9a1bd288517039/archive/paper-bots/top100-runner-stable-ab/stopped.json). 28 Manifeste bestätigt, BTC-ZIP-Nachsicherung separat. Bei acht weiteren Kandidaten fehlen Belege oder eine Trennung von Vergleich und Datenversorgung.
