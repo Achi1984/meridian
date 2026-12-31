@@ -1049,6 +1049,10 @@ struct Bots: View {
                     Label("Zwischenverluste und Stresstest", systemImage: "chart.line.downtrend.xyaxis")
                         .frame(maxWidth: .infinity, alignment: .leading).panel()
                 }
+                NavigationLink { QF60RiskView() } label: {
+                    Label("Verlustlimit und ALGO-Belegung", systemImage: "shield")
+                        .frame(maxWidth: .infinity, alignment: .leading).panel()
+                }
                 NavigationLink { QFResearchView() } label: {
                     Label("Residual Momentum · Risiko", systemImage: "chart.bar")
                         .frame(maxWidth: .infinity, alignment: .leading).panel()
@@ -5453,6 +5457,99 @@ enum QF50Budget {
         }
         guard total.isFinite else { return .unknown }
         return total > 1_000 ? .overLimit : .withinLimit
+    }
+}
+
+// Offline snapshot evaluator. No subscriptions, account changes or orders.
+// Each arm supplies only its slice. Flat arms explicitly report zero with no lot.
+struct QF60RiskMonitor {
+    typealias Arm = QF50Budget.Arm
+    struct Sample {
+        let arm: Arm
+        let lot: String?
+        let gross: Decimal
+        let openPnL: Decimal
+        let observedAt: Date
+    }
+    enum Status: Equatable { case unknown, sharedLotConflict, overBudget, lossLocked, withinBudget }
+    private(set) var lossLocked = false
+    private var latest: Date?
+
+    mutating func assess(_ samples: [Sample], asOf: Date, maxAge: TimeInterval) -> Status {
+        guard let time = samples.first?.observedAt, maxAge.isFinite, maxAge > 0,
+              samples.count == Arm.allCases.count else { return .unknown }
+        let age = asOf.timeIntervalSince(time)
+        guard age.isFinite, age >= 0, age <= maxAge else { return .unknown }
+        if let latest, time < latest { return .unknown }
+        var seen = Set<Arm>()
+        var algoLots = Set<String>()
+        var gross: Decimal = 0
+        var algo: Decimal = 0
+        var wld: Decimal = 0
+        for sample in samples {
+            guard seen.insert(sample.arm).inserted, sample.observedAt == time,
+                  sample.gross.isFinite, sample.gross >= 0, sample.openPnL.isFinite else { return .unknown }
+            if sample.gross == 0 {
+                guard sample.lot == nil, sample.openPnL == 0 else { return .unknown }
+                continue
+            }
+            guard let id = sample.lot, !id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                else { return .unknown }
+            gross += sample.gross
+            if sample.arm == .wld {
+                wld += sample.openPnL
+            } else {
+                algoLots.insert(id)
+                algo += sample.openPnL
+            }
+        }
+        let portfolio = algo + wld
+        guard gross.isFinite, algo.isFinite, wld.isFinite, portfolio.isFinite else { return .unknown }
+        if gross == 0 && latest != time { lossLocked = false }
+        latest = time
+        if algo <= -10 || wld <= -10 || portfolio <= -10 { lossLocked = true }
+        if lossLocked { return .lossLocked }
+        if algoLots.count > 1 { return .sharedLotConflict }
+        // 10 USDT / (5% + 50 bp), rounded down to cents.
+        return gross > Decimal(18181) / 100 ? .overBudget : .withinBudget
+    }
+}
+
+private struct QF60RiskView: View {
+    var body: some View {
+        List {
+            Section("Historisches Modell · 31.12.2026") {
+                Label("Live-Überwachung inaktiv", systemImage: "bell.slash").font(.headline)
+                Text("ALGO 120 und 240 teilen sich bei gleichem Einstieg eine Position. Solange sie offen ist, kommt keine zweite ALGO-Position hinzu.")
+                Text("Für ALGO und WLD zusammen sind 10 USDT als Verlustbudget angesetzt. Bei 5 % Kursverlust und 0,5 % Schließungskosten entspricht das auf Cent abgerundet 181,81 USDT Positionsvolumen.")
+                Text("Bei 10 % Kursverlust plus Kosten wären es bereits 19,09 USDT. Die Modellrechnung löst keine Orders aus.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            Section("Größter offener Verlust im Portfolio") {
+                LabeledContent("Bisheriges Limit mit EWMA", value: "17,12 USDT")
+                LabeledContent("Gemeinsames Verlustbudget", value: "2,62 USDT")
+                Text("Zeitgleiche Bewertung der offenen Positionen zu Markpreisen am Minutenschluss.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            Section("Größter Rückgang vom Höchststand") {
+                LabeledContent("Bisheriges Limit mit EWMA", value: "33,08 USDT")
+                LabeledContent("Gemeinsames Verlustbudget", value: "6,61 USDT")
+                Text("Enthält auch abgeschlossene Trades. Verluste innerhalb einer Minute können höher sein.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            Section("Ergebnis der 39 Modellabschlüsse") {
+                LabeledContent("Bisheriges Limit mit EWMA", value: "+61,70 USDT")
+                LabeledContent("Gemeinsames Verlustbudget", value: "+14,67 USDT")
+                Text("Das neue Budget verringert auch das eingesetzte Kapital. Die historischen Ausführungspreise sind nicht bestätigt.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            Section("Vorgesehene Warnregel") {
+                Text("Ab 10 USDT offenem Verlust bei ALGO, WLD oder im gesamten Portfolio bleibt der Einstieg im Prüfmodell gesperrt, bis alle Positionen geschlossen sind.")
+                Text("Fehlende oder veraltete Daten heben die Sperre nicht auf.")
+            }
+        }
+        .navigationTitle("Gemeinsames Verlustlimit")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
