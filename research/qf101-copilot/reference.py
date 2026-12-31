@@ -8,7 +8,7 @@ ARMS = ("WLD", "ALGO-120", "ALGO-240")
 
 
 def reservations(reports):
-    """Reserve at model entry; release only strictly after the first exit report.
+    """Reserve at model entry; release strictly after the exit's first receipt.
 
     An absent exit remains reserved. Repeated reports of the same event may
     arrive later but cannot change its model time, direction, or first receipt.

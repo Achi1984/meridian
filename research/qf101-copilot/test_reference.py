@@ -32,14 +32,14 @@ class ReservationReferenceTests(unittest.TestCase):
             entry("ALGO-120", 0), entry("ALGO-240", 0), entry("WLD", 0),
             exit_report("ALGO-120", 0, 10, 12),
             exit_report("ALGO-240", 0, 20, 23),
-            entry("ALGO-120", 13), entry("ALGO-240", 23),
+            entry("ALGO-120", 13), entry("ALGO-240", 13), entry("ALGO-240", 23),
             entry("ALGO-120", 24), entry("ALGO-240", 24),
         ]
         history = reservations(reports)
         self.assertEqual(history[0]["accepted"],
                          (("ALGO-120", 0), ("ALGO-240", 0), ("WLD", 0)))
         self.assertEqual(history[1]["active"], (("ALGO-240", 0), ("WLD", 0)))
-        self.assertEqual(history[1]["blocked"], (("ALGO-120", 13),))
+        self.assertEqual(history[1]["blocked"], (("ALGO-120", 13), ("ALGO-240", 13)))
         self.assertEqual(history[2]["blocked"], (("ALGO-240", 23),))
         self.assertEqual(history[3]["accepted"], (("ALGO-120", 24), ("ALGO-240", 24)))
         self.assertEqual(history[3]["active"],
@@ -70,6 +70,18 @@ class ReservationReferenceTests(unittest.TestCase):
         self.assertEqual(history[4]["accepted"], (("WLD", 21),))
         self.assertEqual(history[4]["active"], (("ALGO-120", 0), ("WLD", 21)))
         self.assertEqual(history[5]["blocked"], (("ALGO-120", 100),))
+
+    def test_missing_wld_exit_and_blocked_exit_cannot_release_old_position(self):
+        reports = [
+            entry("WLD", 0, received=5), entry("WLD", 1),
+            exit_report("WLD", 1, 2, 3), entry("WLD", 4),
+            entry("WLD", 100),
+        ]
+        history = reservations(reports)
+        self.assertEqual(history[0]["accepted"], (("WLD", 0),))
+        for row in history[1:]:
+            self.assertEqual(row["active"], (("WLD", 0),))
+            self.assertEqual(row["blocked"], (("WLD", row["time"]),))
 
     def test_conflicts_and_invalid_clocks_fail_closed(self):
         cases = [
