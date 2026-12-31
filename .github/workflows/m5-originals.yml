@@ -1,0 +1,32 @@
+name: M5 original journal replay
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/m5-originals.yml'
+      - 'scripts/m5_profit/**'
+      - 'research/m5-profit/**'
+permissions:
+  contents: read
+jobs:
+  reproduce:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Fetch the public source commits and compare the complete extract
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin \
+            f6dd3f9f6935bcf2b171327e193f44b58c8a6747 \
+            c0d064adfda46fd89c788ceaa6bbcc1eb6938c06 \
+            bb7e6796032b8518ccc7fa0f5462fa855d70a76e
+          python3 -B scripts/m5_profit/extract.py > "$RUNNER_TEMP/exits.csv"
+          cmp "$RUNNER_TEMP/exits.csv" research/m5-profit/exits.csv
+          sha256sum "$RUNNER_TEMP/exits.csv"
+          python3 -B -m unittest discover -s scripts/m5_profit
+          python3 -B scripts/m5_profit/check.py > "$RUNNER_TEMP/results.csv"
+          sha256sum "$RUNNER_TEMP/results.csv"
+          wc -l "$RUNNER_TEMP/"{exits,results}.csv
