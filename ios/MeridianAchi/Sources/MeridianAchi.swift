@@ -271,6 +271,113 @@ struct Dashboard: View {
     }
 }
 
+// Read-only summary. A wallet value, a risk report and a matched stop
+// are independent observations. No cached total can certify the other two.
+enum M5Wallet: Equatable {
+    case unavailable, expired, credentials, sync, wallet, stale, current
+    static func assess(_ code: String?, priced: Bool, failed: Bool) -> Self {
+        guard !failed else { return .unavailable }
+        switch code {
+        case "KEY_EXPIRED": return .expired
+        case "NOT_CONFIGURED": return .credentials
+        case "SYNC_FAILED", "NO_SYNC": return .sync
+        case "WALLET_FAILED", "NO_VALUE": return .wallet
+        case "STALE", "NO_TIME": return .stale
+        case "FRESH": return priced ? .current : .stale
+        default: return .unavailable
+        }
+    }
+    var title: String {
+        switch self {
+        case .unavailable: return "Abruf offen"
+        case .expired: return "API-Schlüssel abgelaufen"
+        case .credentials: return "Lesezugang fehlt"
+        case .sync: return "Abgleich offen"
+        case .wallet: return "Wallet fehlt"
+        case .stale: return "Bewertung nicht aktuell"
+        case .current: return "Wallet aktuell"
+        }
+    }
+}
+
+private struct M5Brief: View {
+    @EnvironmentObject var s: Session
+    @EnvironmentObject var device: NativePushDevice
+    let now: Date
+    private var wallet: M5Wallet {
+        let value = s.depot?.accounts.first(where: { $0.name == "Pionex" })?.value(now)
+        return .assess(s.depot?.healthCode, priced:value != nil, failed:s.depotFailed)
+    }
+    private var push: String {
+        if device.permission == .notDetermined { return "Mitteilungen einrichten" }
+        if !device.allowed { return "Mitteilungen ausgeschaltet" }
+        if device.registrationFailed { return "Apple-Registrierung prüfen" }
+        if device.token == nil { return "Warte auf Apple" }
+        if !device.quiet.isEmpty { return "Darstellung prüfen" }
+        return "Empfang prüfen"
+    }
+    private func line(_ label: String, _ detail: String, _ icon: String, _ tint: Color) -> some View {
+        HStack(spacing:10) {
+            Image(systemName:icon).frame(width:22).foregroundStyle(tint)
+            VStack(alignment:.leading,spacing:2) {
+                Text(label).font(.caption).foregroundStyle(.secondary)
+                Text(detail).font(.subheadline.weight(.semibold)).fixedSize(horizontal:false,vertical:true)
+            }
+            Spacer()
+            Image(systemName:"chevron.right").font(.caption2).foregroundStyle(.secondary)
+        }.frame(minHeight:44).contentShape(Rectangle()).accessibilityElement(children:.combine)
+    }
+    private var protection: String {
+        guard let depot = s.depot, !s.depotFailed, let risk = depot.currentRisk(now) else {
+            return "Risikodaten offen"
+        }
+        let count = depot.activeStops(now,failed:false).count
+        let text = count == 0 ? "Kein Vollausstieg belegt" : "\(count) bestätigte Vollausstiege"
+        return risk.liteGap == nil ? text : text + " · Lite-Zuordnung offen"
+    }
+    var body: some View {
+        VStack(alignment:.leading,spacing:8) {
+            HStack {
+                Text("Heute im Blick").font(.headline)
+                Spacer()
+                Button { Task { await s.refreshDepot(force:true) } } label: {
+                    Image(systemName:"arrow.clockwise").frame(width:44,height:44)
+                }.disabled(s.depotBusy).accessibilityLabel("Depot aktualisieren")
+            }
+            if s.hidden {
+                Label("Details ausgeblendet",systemImage:"eye.slash").font(.footnote)
+            } else {
+                if let depot = s.depot {
+                    NavigationLink { VenueDetail(name:"Pionex") } label: {
+                        line("Pionex",wallet.title,"wallet.pass",wallet == .current ? mint : .orange)
+                    }
+                    if wallet != .current {
+                        Text(wallet == .expired || wallet == .credentials
+                            ? "Lesezugang am Server prüfen. Keine Schlüssel in der App eingeben."
+                            : "Letzter erfolgreicher Abgleich: " + (depot.syncAt.map { dateText(Date(timeIntervalSince1970:$0/1000)) } ?? "unbekannt"))
+                            .font(.caption).foregroundStyle(.orange)
+                    }
+                    NavigationLink { RiskOverview() } label: {
+                        line("Positionsschutz",protection,"shield",s.riskCenter.status(now).color)
+                    }
+                } else {
+                    Label(s.depotFailed ? "Depotabruf fehlgeschlagen" : "Warte auf Depotdaten",systemImage:"clock")
+                        .font(.footnote)
+                }
+                Divider()
+                NavigationLink { NativePushSettings() } label: {
+                    line("Push auf diesem iPhone",push,"bell",device.allowed ? .primary : .orange)
+                }
+                if !s.depotOnly {
+                    NavigationLink { PaperDesk(tab:7) } label: {
+                        line("Paper · getrennt vom Depot",s.missing.isEmpty ? "Strategien vergleichen" : "Datenlücken prüfen","chart.bar",s.missing.isEmpty ? mint : .orange)
+                    }
+                }
+            }
+        }.buttonStyle(.plain).panel()
+    }
+}
+
 struct Home: View {
     var body: some View { WealthView(allocation:false) }
 }
@@ -1478,6 +1585,7 @@ struct WealthView: View {
             let now = context.date
             VStack(alignment:.leading, spacing:16) {
                 if s.depot != nil || s.depotFailed { RiskBanner(now:now) }
+                if !allocation { M5Brief(now:now) }
                 if let depot = s.depot {
                     let rate = depot.rate(now,euro:euro)
                     let total = depot.total(now)
@@ -3704,6 +3812,15 @@ struct OverallRanks: View {
                 value("Netto bei 2× Gebühren",p.stress)
                 value("Ohne besten Gewinn",p.trimmed)
             }
+            DisclosureGroup("M5 · Profitabilität prüfen") {
+                VStack(alignment:.leading,spacing:6) {
+                    Text(p.count < 30 ? "Noch \(30 - p.count) Abschlüsse bis zur ersten Prüfung" : "Mindestens 30 Abschlüsse")
+                    Text(p.net > 0 ? "Netto positiv" : "Netto nicht positiv")
+                    Text(p.drawdown < 10 ? "Drawdown unter 10 %" : "Drawdown ab 10 %")
+                    Text("Separat prüfen: Profitfaktor über 1,3, positives Netto ohne die drei größten Gewinne und bei doppelten Ausführungskosten. Benchmark, unabhängiger Zeitraum und Gegenprüfung erforderlich.")
+                        .foregroundStyle(.secondary)
+                }.font(.footnote).frame(maxWidth:.infinity,alignment:.leading)
+            }
             if let evidence = p.evidence {
                 Divider()
                 EvidencePanel(data:evidence,paired:false)
@@ -4756,6 +4873,9 @@ struct NativePushState: Decodable {
     func confirmed(bound: Bool) -> Bool {
         bound && configured && registered && verified && activeElsewhere != true && deliveryError == nil
     }
+    func usable(bound: Bool, allowed: Bool, registrationFailed: Bool) -> Bool {
+        allowed && !registrationFailed && confirmed(bound:bound)
+    }
     static func validCode(_ code: String) -> Bool {
         code.utf8.count == 6 && code.utf8.allSatisfy { (48...57).contains($0) }
     }
@@ -4779,7 +4899,7 @@ private struct NativePushSettings: View {
     @State private var removing = false
 
     private var bound: Bool { device.token != nil && boundToken == device.token }
-    private var verified: Bool { state?.confirmed(bound:bound) == true }
+    private var verified: Bool { state?.usable(bound:bound,allowed:device.allowed,registrationFailed:device.registrationFailed) == true }
     private var title: String {
         if !device.allowed { return "Mitteilungen ausgeschaltet" }
         if device.registrationFailed { return "Apple-Registrierung fehlt" }
@@ -4814,7 +4934,7 @@ private struct NativePushSettings: View {
                     }
                 }
             }
-            if device.allowed, let state, state.configured, device.token != nil {
+            if device.allowed, !device.registrationFailed, let state, state.configured, device.token != nil {
                 Section("Empfangstest") {
                     TimelineView(.periodic(from:.now, by:1)) { context in
                         VStack(alignment:.leading,spacing:8) {
@@ -4826,7 +4946,9 @@ private struct NativePushSettings: View {
                                     else { Task { await submit("test") } }
                                 }.buttonStyle(.borderedProminent).disabled(busy)
                             }
-                            if challengeToken == device.token && expires > context.date {
+                            if challengeToken == device.token && expires <= context.date {
+                                Text("Testcode abgelaufen. Neuen Test senden.").font(.footnote).foregroundStyle(.orange)
+                            } else if challengeToken == device.token && expires > context.date {
                                 Text((device.lastTest ?? .distantPast) >= sent
                                      ? "Test empfangen. Code aus der Mitteilung eingeben."
                                      : "Von Apple angenommen. Code aus der Mitteilung eingeben.")
@@ -4883,7 +5005,7 @@ private struct NativePushSettings: View {
         if !Task.isCancelled { await refresh() }
     }
     private func refresh() async {
-        guard !busy,s.valid,device.allowed,let token = device.token else { return }
+        guard !busy,s.valid,device.allowed,!device.registrationFailed,let token = device.token else { return }
         let id = UUID()
         request = id
         do {
@@ -4900,6 +5022,7 @@ private struct NativePushSettings: View {
             state = result
             boundToken = local ? token : nil
             message = ""
+            if !local { clearCode() }
             if local {
                 if let until = result.testExpiresAt {
                     challengeToken = token
@@ -4915,7 +5038,7 @@ private struct NativePushSettings: View {
         }
     }
     private func submit(_ action: String) async {
-        guard !busy,s.valid,device.allowed,let token = device.token else { return }
+        guard !busy,s.valid,device.allowed,!device.registrationFailed,let token = device.token else { return }
         let id = UUID()
         request = id; busy = true; message = ""
         defer { if request == id { busy = false } }
@@ -4934,6 +5057,11 @@ private struct NativePushSettings: View {
                 state?.deliveryError = nil
                 code = ""; sent = at; challengeToken = token; expires = at.addingTimeInterval(600)
             } else {
+                if action == "confirm", challengeToken == token, Date() >= expires {
+                    code = ""
+                    message = "Testcode abgelaufen. Neuen Test senden."
+                    return
+                }
                 guard action == "confirm" ? NativePushState.validCode(code) : (action == "unsubscribe" && bound) else { return }
                 let data = try await s.nativePush(action,token:token,code:action=="confirm" ? code:nil)
                 guard request == id, token == device.token else { return }
