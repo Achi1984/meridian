@@ -1,12 +1,12 @@
 # MR09 · Short nach Freigabe im Bärenmarkt
 
-Paper · 2026-12-31T15:16:02+00:00 · MR-Daten 52984757293
+Paper · 2026-12-31T16:18:00+00:00 · MR-Daten 52993697118
 
 Start 1.000 USDT · Equity 1001.71 · Netto +1.71
 Kosten inkl. Ausstiegsreserve 0.159 · Funding +0.739 · Netto bei doppelten Kosten +1.548
 Maximaler Rückgang 3.34 % · Offen 0 · Geschlossen 1
 
-Kalender unvollständig
+Kein passender Termin
 
 ## Positionen
 - H · Short · geschlossen · +1.707 USDT
