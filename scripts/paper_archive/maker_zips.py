@@ -7,10 +7,11 @@ import time
 import zipfile
 from pathlib import Path
 
-from archive import ARTIFACTS, check, encode, load, valid_artifact, verify
+from archive import ARTIFACTS, digest, check, encode, load, valid_artifact, verify
 from maker_review import MAKER, snapshot
 from supplement import ROOT, api, append, inventory
 
+SEED_HASH = 'sha256:40becb06687eb7a95d0c854618ab8eab9ac23daac221c2c54bb3701a60a7fbf2'
 WORKFLOW = 'maker108.yml'
 NAME = 'maker108-snapshot'
 MEMBERS = {'state.json', 'events.json', 'depth.json', 'previous', 'Dashboard.md'}
@@ -33,11 +34,28 @@ def validate(item, raw):
               and isinstance(load(z.read('depth.json')), dict), 'wrong Maker evidence')
 
 
-def collect(vault, budget):
+def seed_ids(folder):
+    # This separate archive precedes the supplemental batches. GitHub expires
+    # run artifacts after seven days, so recheck the bytes, not just the IDs.
+    index = (folder/'inventory.json').read_bytes()
+    check('sha256:' + digest(index) == SEED_HASH, 'unexpected oldest batch')
+    ids = set()
+    for item in load(index):
+        aid = item['id']
+        check(type(aid) is int and aid > 0 and aid not in ids, 'duplicate seed')
+        data = (folder/f'{aid}.zip').read_bytes()
+        check(len(data) == item['bytes'], 'wrong seed size')
+        validate(item, data)
+        ids.add(aid)
+    check(len(ids) == 100, 'oldest batch incomplete')
+    return ids
+
+
+def collect(vault, budget, initial=()):
     root = vault / ROOT / MAKER
     verify(root / 'core', MAKER)
     core = load((root / 'core/manifest.json').read_bytes())
-    done, declined = set(), set()
+    done, declined = set(initial), set()
     for folder in (root / 'supplements').glob('maker-zips-*'):
         verify(folder, MAKER)
         done.update(int(p.stem) for p in folder.glob('*.zip'))
@@ -84,4 +102,4 @@ if __name__ == '__main__':
     check(budget > 0, 'preserve API capacity')
     # Only this dedicated process includes Maker in the existing archive allowlist.
     ARTIFACTS[MAKER] = SPEC
-    collect(Path('vault'), budget)
+    collect(Path('vault'), budget, seed_ids(Path('oldest/maker108-20261224')))
