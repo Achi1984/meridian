@@ -15,7 +15,10 @@ Für beide Arme werden feste Regelidentitäten und deren Aufzeichnungszeit vor d
 Start verlangt. Jede Beobachtung enthält Zeit, Aufzeichnungszeit, Regelidentität
 und einen endlichen `Decimal`-Wert. Abweichende Regeln, doppelte, fehlende,
 verschobene oder ungleich datierte Minuten und unplausible Aufzeichnungszeiten
-verhindern einen Vergleich. Diese Zeit- und Regelangaben sind ausschließlich
+verhindern einen Vergleich. Für exakte Summen sind die Werte auf höchstens
+18 Stellen vor und nach dem Dezimalpunkt und 36 signifikante Stellen begrenzt.
+Jeder Wochenbericht enthält die eingegebenen Regeln und `as_of`. Diese Zeit-
+und Regelangaben einschließlich `as_of` sind ausschließlich
 Behauptungen der Eingabe: Die Referenz authentifiziert sie nicht und beweist
 weder unveränderliche Vorabregistrierung noch tatsächlichen Datenempfang.
 

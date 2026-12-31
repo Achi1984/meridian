@@ -30,6 +30,8 @@ class ForwardWeekTests(unittest.TestCase):
         self.assertEqual(len(result), 2)
         for i, week in enumerate(result):
             self.assertTrue(week["complete"])
+            self.assertEqual(week["as_of"], START + 2 * WEEK)
+            self.assertEqual(week["rules"], RULES)
             self.assertEqual((week["start"], week["end"]),
                              (START + i * WEEK, START + (i + 1) * WEEK))
             self.assertEqual(week["totals"], {"U": Decimal(-SLOTS_PER_WEEK),
@@ -88,7 +90,8 @@ class ForwardWeekTests(unittest.TestCase):
                 data = observations()
                 data["U"][0] = replace(data["U"][0], at=at)
                 paired_weeks(RULES, data, START + WEEK)
-        for value in (Decimal("NaN"), Decimal("Infinity"), 1.0):
+        for value in (Decimal("NaN"), Decimal("Infinity"), 1.0,
+                      Decimal("1e18"), Decimal("1e-19"), Decimal("1e999999")):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 data = observations()
                 data["U"][0] = replace(data["U"][0], value=value)
@@ -97,6 +100,14 @@ class ForwardWeekTests(unittest.TestCase):
             paired_weeks(RULES, {"U": [], "G": []}, START - MINUTE)
         with self.assertRaises(ValueError):
             paired_weeks(RULES, {"U": []}, START + WEEK)
+
+    def test_exact_sum_even_with_small_and_large_values(self):
+        data = observations()
+        data["U"] = [replace(item, value=Decimal("0.0000000001"))
+                     for item in data["U"]]
+        data["U"][0] = replace(data["U"][0], value=Decimal("1e17"))
+        week = paired_weeks(RULES, data, START + WEEK)[0]
+        self.assertEqual(week["totals"]["U"], Decimal("100000000000000000.0000010079"))
 
 
 if __name__ == "__main__":

@@ -3,7 +3,7 @@
 from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from decimal import Decimal
+from decimal import Decimal, localcontext
 
 
 START = datetime(2027, 1, 4, tzinfo=timezone.utc)
@@ -61,8 +61,11 @@ def paired_weeks(rules, observations, as_of):
             _utc(item.recorded_at)
             if not START <= item.at < end:
                 raise ValueError("observation outside closed forward weeks")
-            if not isinstance(item.value, Decimal) or not item.value.is_finite():
-                raise ValueError("values must be finite Decimals")
+            if (not isinstance(item.value, Decimal) or not item.value.is_finite()
+                    or item.value.as_tuple().exponent < -18
+                    or item.value.adjusted() > 17
+                    or len(item.value.as_tuple().digits) > 36):
+                raise ValueError("values must be bounded finite Decimals")
             buckets[(item.at - START) // WEEK][arm].append(item)
 
     weeks = []
@@ -90,15 +93,19 @@ def paired_weeks(rules, observations, as_of):
         result = {
             "start": start,
             "end": start + WEEK,
+            "as_of": as_of,
+            "rules": rules,
             "complete": not errors,
             "errors": sorted(errors),
             "totals": None,
             "difference_u_minus_g": None,
         }
         if not errors:
-            totals = {arm: sum((item.value for item in bucket[arm]), Decimal(0))
-                      for arm in ARMS}
-            result["totals"] = totals
-            result["difference_u_minus_g"] = totals["U"] - totals["G"]
+            with localcontext() as context:
+                context.prec = 50
+                totals = {arm: sum((item.value for item in bucket[arm]), Decimal(0))
+                          for arm in ARMS}
+                result["totals"] = totals
+                result["difference_u_minus_g"] = totals["U"] - totals["G"]
         weeks.append(result)
     return weeks
