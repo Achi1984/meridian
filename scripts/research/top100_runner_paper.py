@@ -214,13 +214,15 @@ def main(folder, revision, *, skip_stable=False):
     update_retry(state, now, books, clock, observe_exits)
     discovery = json.loads((folder/"spot-discovery.json").read_bytes())
     coverage = update_coverage(state, manifest["state"], events, now, revision, discovery)
-    early_path = folder / "top100-runner-early-state.json"
-    early = json.loads(early_path.read_bytes()) if early_path.exists() else {}
-    early_report = update_early(early, manifest["state"], discovery, events, revision,
-                                clock(), clock, books, advance, coverage)
-    early_report["matchedEpisodes"] = reconcile(early_report, early["account"], state)
-    (folder/"top100-runner-early.json").write_text(json.dumps(early_report, allow_nan=False)+"\n")
-    early_path.write_text(json.dumps(early, allow_nan=False)+"\n")
+    # Frozen ledgers remain available at the original paths for historical readers.
+    if not (folder / "top100-runner-early-retired.json").exists():
+        early_path = folder / "top100-runner-early-state.json"
+        early = json.loads(early_path.read_bytes()) if early_path.exists() else {}
+        early_report = update_early(early, manifest["state"], discovery, events, revision,
+                                    clock(), clock, books, advance, coverage)
+        early_report["matchedEpisodes"] = reconcile(early_report, early["account"], state)
+        (folder/"top100-runner-early.json").write_text(json.dumps(early_report, allow_nan=False)+"\n")
+        early_path.write_text(json.dumps(early, allow_nan=False)+"\n")
     capacity_path = folder / "top100-runner-capacity.json"
     capacity = json.loads(capacity_path.read_bytes()) if capacity_path.exists() else {}
     track_capacity(capacity, state, events, now, books, clock, advance, observe_exits)
