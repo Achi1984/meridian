@@ -4,9 +4,9 @@
   "announcedAt": 1796805338473,
   "start": 1797066000000,
   "end": 1799485200000,
-  "through": 1798700400000,
+  "through": 1798704000000,
   "phase": "forward",
-  "asOf": 1798702216138,
+  "asOf": 1798705948493,
   "publication": {
     "announcementVersion": "43725c4f75a5f0e4f4bd0818630f57a5e267d197d7e8af70010fab83cd5ac61f",
     "remoteCommit": "e816f61a04d367f72713a06bd087822afc0cebea",
@@ -32,14 +32,14 @@
       },
       "compound": {
         "balance": 997.877580960197,
-        "equity": 1012.0456667968343,
+        "equity": 1014.0265855351882,
         "peak": 1018.055258019394,
         "drawdown": 0.01981982500483559,
         "closed": 5
       },
       "fixed": {
         "balance": 997.9485963083508,
-        "equity": 1012.1468167183176,
+        "equity": 1014.1319487386681,
         "peak": 1018.055258019394,
         "drawdown": 0.019750069117230762,
         "closed": 5
@@ -153,7 +153,7 @@
       ],
       "sign": 1,
       "decision": {
-        "closeMs": 1798700400000,
+        "closeMs": 1798704000000,
         "reason": "Position gehalten"
       }
     },
@@ -171,14 +171,14 @@
       },
       "compound": {
         "balance": 1013.1377927197153,
-        "equity": 1027.5225464064172,
+        "equity": 1029.5337586797723,
         "peak": 1041.7750474808363,
         "drawdown": 0.027488904471622777,
         "closed": 13
       },
       "fixed": {
         "balance": 1013.5949117168157,
-        "equity": 1027.7931321267824,
+        "equity": 1029.7782641471329,
         "peak": 1041.5552157707023,
         "drawdown": 0.026844764089820505,
         "closed": 13
@@ -464,7 +464,7 @@
       ],
       "sign": 1,
       "decision": {
-        "closeMs": 1798700400000,
+        "closeMs": 1798704000000,
         "reason": "Position gehalten"
       }
     }
@@ -2736,6 +2736,10 @@
     [
       1798702216132,
       1798704000000
+    ],
+    [
+      1798705948484,
+      1798732800000
     ]
   ],
   "scheduleErrors": [],
@@ -15937,6 +15941,35 @@
           "fundingVerified": false
         }
       }
+    },
+    {
+      "hour": 1798700400000,
+      "through": 1798704000000,
+      "observedAt": 1798705948484,
+      "accounts": {
+        "control": {
+          "realizedNet": -2.1224190398030487,
+          "openNet": 16.149004574991295,
+          "totalNet": 14.026585535188246,
+          "maxDrawdown": 0.01981982500483559,
+          "closed": 5,
+          "openSide": 1,
+          "closedTradesWithUnverifiedFunding": 0,
+          "openUnverifiedFundingHours": [],
+          "fundingVerified": true
+        },
+        "exception": {
+          "realizedNet": 13.137792719715321,
+          "openNet": 16.39596596005697,
+          "totalNet": 29.53375867977229,
+          "maxDrawdown": 0.027488904471622777,
+          "closed": 13,
+          "openSide": 1,
+          "closedTradesWithUnverifiedFunding": 2,
+          "openUnverifiedFundingHours": [],
+          "fundingVerified": false
+        }
+      }
     }
   ],
   "dataBatches": [
@@ -18900,14 +18933,21 @@
       "observedAt": 1798702216132,
       "sha256": "a7d9c14baa842bb826b199aee05c13048858f40ac82000dae4cd3850530bb1ae",
       "fundingReceipts": {}
+    },
+    {
+      "from": 1798700400000,
+      "through": 1798704000000,
+      "observedAt": 1798705948484,
+      "sha256": "16859d6a63babd7eeced42c0dd990eb1e7af3c6a0025e909aacfc8ea951e9f83",
+      "fundingReceipts": {}
     }
   ],
   "announcementVersion": "43725c4f75a5f0e4f4bd0818630f57a5e267d197d7e8af70010fab83cd5ac61f",
   "results": {
     "control": {
       "realizedNet": -2.1224190398030487,
-      "openNet": 14.168085836637374,
-      "totalNet": 12.045666796834325,
+      "openNet": 16.149004574991295,
+      "totalNet": 14.026585535188246,
       "maxDrawdown": 0.01981982500483559,
       "closed": 5,
       "openSide": 1,
@@ -18917,8 +18957,8 @@
     },
     "exception": {
       "realizedNet": 13.137792719715321,
-      "openNet": 14.384753686701856,
-      "totalNet": 27.522546406417177,
+      "openNet": 16.39596596005697,
+      "totalNet": 29.53375867977229,
       "maxDrawdown": 0.027488904471622777,
       "closed": 13,
       "openSide": 1,
