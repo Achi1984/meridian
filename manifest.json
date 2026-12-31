@@ -1,0 +1,136 @@
+{
+  "accounts": {
+    "BTC/original": {
+      "closed": 6,
+      "markedUSDT": 17.206695681118134,
+      "open": 1,
+      "realizedUSDT": 1.4422882615649903
+    },
+    "BTC/quartile": {
+      "closed": 4,
+      "markedUSDT": 0,
+      "open": 0,
+      "realizedUSDT": 7.274406270754086
+    },
+    "Breadth/noUsdPegs": {
+      "closed": 85,
+      "entryMarks": 1,
+      "open": 5,
+      "realizedUSDT": -49.26507647497696
+    },
+    "Breadth/original": {
+      "closed": 85,
+      "entryMarks": 1,
+      "open": 5,
+      "realizedUSDT": -41.95591518814206
+    },
+    "Early": {
+      "closed": 58,
+      "entryMarks": 0,
+      "open": 3,
+      "realizedUSDT": -53.84890301303772
+    },
+    "Maker108": {
+      "closed": 34,
+      "open": 5,
+      "pending": 0,
+      "realizedUSDT": -222.65681969862118
+    },
+    "Runner": {
+      "closed": 101,
+      "entryMarks": 1,
+      "open": 5,
+      "realizedUSDT": -28.94002213385802
+    },
+    "V12.136": {
+      "closed": 41,
+      "open": 4,
+      "pending": 0,
+      "realizedUSDT": -162.7382296657909
+    }
+  },
+  "files": {
+    "paper-dashboard-data/btc-direction-forward.json": {
+      "bytes": 108742,
+      "sha256": "3cad4e06b89040e24ba32380f07ecdcee85d94aa2c13602a8b576efc41c67c26"
+    },
+    "paper-dashboard-data/btc-entry-quartile-forward.json": {
+      "bytes": 153315,
+      "sha256": "c8d6a6a1aabca793bb0009333c6b1fb3786896541e31d93c605f134fbdee826f"
+    },
+    "paper-dashboard-data/top100-runner-audit.json": {
+      "bytes": 1331740,
+      "sha256": "b453de38e939858451d8d8bb9def1022bf5cc3eccc0de5a0d74f5f6a69a81b5c"
+    },
+    "paper-dashboard-data/top100-runner-breadth.json": {
+      "bytes": 2440029,
+      "sha256": "53c1f319c0ec066731dfd4f71557c12df616deea87fa52d9a8d04152c2bdab09"
+    },
+    "paper-dashboard-data/top100-runner-capacity.json": {
+      "bytes": 294924,
+      "sha256": "5a4e124ea5ba1eafbe4eecc8a6903157a75946481cd83e6c4dc26c94ae8e9691"
+    },
+    "paper-dashboard-data/top100-runner-early-state.json": {
+      "bytes": 320152,
+      "sha256": "94314be5eacdbc54fa7d7a33eaf4e28463e65f48d1a89c5fd22dd389c5891828"
+    },
+    "paper-dashboard-data/top100-runner-early.json": {
+      "bytes": 80160,
+      "sha256": "65d208a9fbec2f3fd7e9878a85a0db5dcb5a6fbf6f4e453c9d25c4f0e8c15fc7"
+    },
+    "paper-dashboard-data/top100-runner-paper.json": {
+      "bytes": 696625,
+      "sha256": "a0d7d86fc7c24a81d7a623c66a8a6e4ba9e968964bc94dcefece42903039d696"
+    },
+    "paper-dashboard-data/top100-runner-rank-comparison.json": {
+      "bytes": 1982,
+      "sha256": "21701764a74a426e673894b941c6111b5b5b2a0e1d68da8b4c2368d27ba3365a"
+    },
+    "v12-maker108/Dashboard.md": {
+      "bytes": 1023,
+      "sha256": "a9a919639f6521ad281977147f1e088685717ac61e7372afeb40e8c80d2ca42f"
+    },
+    "v12-maker108/depth.json": {
+      "bytes": 1376,
+      "sha256": "28e6e319ac3e460595ccfa38db59095d9ad1c775d8d12ce9ead20a78bd13af77"
+    },
+    "v12-maker108/events/52915928462-1.json": {
+      "bytes": 381,
+      "sha256": "3305cb2c22ec7853d8d292ee951553cf124154a36b0f8e8e5bba2b7c221d9bb4"
+    },
+    "v12-maker108/state.json": {
+      "bytes": 1773,
+      "sha256": "71a2cfc34d1cbb594ac970da0387536db04aa9674fb21b7fdd7e7da3cf62a717"
+    },
+    "v12-winners140/Dashboard.md": {
+      "bytes": 13022,
+      "sha256": "7912d6a085db47d7846b99e0af591b65e3e5bf77cbbb1c373c383613ae002719"
+    },
+    "v12-winners140/maker136.json": {
+      "bytes": 59788,
+      "sha256": "ae34519c9d870920a32432cc8a106748818db3ee7fd2a50cfdc94de414fdc87d"
+    },
+    "v12-winners140/portfolio.json": {
+      "bytes": 809,
+      "sha256": "4b6218f7d738b6c3f59534fef42fb05669bb6fa3f7fd2cfa573ba06c279f7168"
+    },
+    "v12-winners140/report.json": {
+      "bytes": 44253,
+      "sha256": "8c41b82f5b0d3b3271160a057bcf4f955a386c0d69a3ef90440bf01a1dc3b4b9"
+    }
+  },
+  "schema": 1,
+  "status": "interim",
+  "commits": {
+    "paper-dashboard-data": "b94cc856c9cedb0d968c38f2c30330116432b38c",
+    "v12-maker108": "dc5feb01ae618fd18082797b626d0ac9383d3fc0",
+    "v12-winners140": "42ca2ba2157fb13b4630d5322670ecd905c74ee8",
+    "spot": "78a802111461736f5d44940d0d0d8c96955725b5",
+    "main": "9fdd128bd053f898ce7aec2a7a1906e205e7397d",
+    "paper-archive": "6e85720fd42ea5cad011a937cd64207232c2702a"
+  },
+  "gaps": [
+    "Shared sources remain active. Not a shutdown receipt.",
+    "Git history retained through parent links. Expiring workflow artifacts are not included."
+  ]
+}
