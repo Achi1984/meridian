@@ -1370,8 +1370,13 @@ struct BotRow: View {
                         if !warnings.isEmpty {
                             Label("Abgleich offen", systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
                         }
-                        OperationLabel(value:a.operationAt(stamp,missing:s.missing)).font(.caption.bold())
-                        if let note = a.recordedSchedule(at:stamp,missing:s.missing) { Text(note + " · kein Live-Abgleich").font(.caption).foregroundStyle(.secondary) }
+                        if let note = a.recordedSchedule(at:stamp,missing:s.missing) {
+                            Text(note + " · kein Live-Abgleich").font(.caption).foregroundStyle(.secondary)
+                        } else if a.operationAt(stamp,missing:s.missing) == .unknown {
+                            Text("Nur Bericht").font(.caption).foregroundStyle(.secondary)
+                        } else {
+                            OperationLabel(value:a.operationAt(stamp,missing:s.missing)).font(.caption.bold())
+                        }
                         Text(a.group+" · "+dateText(a.date)+(s.hidden ? "" : (a.open.map { " · \($0) Pos." } ?? ""))).font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
@@ -1461,6 +1466,26 @@ private struct QFResearchView: View {
     }
 }
 
+enum BotShelf: Int {
+    case operating = 0, archive = 1, reports = 3
+
+    static func place(_ row:Account, now:Date, missing:[String]) -> Self {
+        if row.group == "Archiv" || row.operation == "retired" { return .archive }
+        // Open exposure stays visible even if a report stops updating.
+        if (row.open ?? 0) > 0 || row.position != nil { return .operating }
+        if row.operation == "stopped" { return .archive }
+        switch row.operationAt(now,missing:missing) {
+        case .running, .bars, .observing: return .operating
+        case .paused, .unknown, .gap, .stopped: return .reports
+        }
+    }
+
+    static func priority(_ row:Account, favorites:Set<String>) -> Int {
+        let open = (row.open ?? 0) > 0 || row.position != nil
+        return (open ? 0 : 2) + (favorites.contains(row.id) ? 0 : 1)
+    }
+}
+
 struct Bots: View {
     @EnvironmentObject var s: Session
     @State private var search = ""
@@ -1468,14 +1493,18 @@ struct Bots: View {
     @State private var focus = 0
     @State private var operation: PaperOperation?
     @State private var section = 0
+    @State private var showGaps = false
     var body: some View {
         Picker("Bots",selection:$section) {
             Text("Betrieb").tag(0)
+            Text("Berichte").tag(3)
             Text("Archiv").tag(1)
             Text("Analysen").tag(2)
         }.pickerStyle(.segmented).onChange(of:section) { _,_ in
+            search = ""
             group = "Alle"
-            operation = nil
+            operation = showGaps && section == 3 ? .gap : nil
+            showGaps = false
             focus = 0
         }
         if section == 2 {
@@ -1534,7 +1563,7 @@ struct Bots: View {
     }
     private func quickFilters(_ counts: [PaperOperation:Int]) -> some View {
         LazyVGrid(columns:[GridItem(.adaptive(minimum:128),spacing:8)],spacing:8) {
-            ForEach([PaperOperation.running,.paused,.stopped,.gap],id:\.self) { state in
+            ForEach(PaperOperation.allCases.filter { counts[$0,default:0] > 0 || operation == $0 },id:\.self) { state in
                 let selected = operation == state
                 let count = counts[state,default:0]
                 Button {
@@ -1554,23 +1583,41 @@ struct Bots: View {
         }
     }
     @ViewBuilder private func list(at stamp: Date) -> some View {
-        let archived = section == 1
-        let scope = DashboardReview.scope(s.allAccounts,archive:archived)
+        let shelf = BotShelf(rawValue:section) ?? .operating
+        let lists = Dictionary(grouping:s.allAccounts) { BotShelf.place($0,now:stamp,missing:s.missing) }
+        let scope = lists[shelf,default:[]]
+        let issues = lists[.reports,default:[]].filter { $0.operationAt(stamp,missing:s.missing) == .gap }.count
         let matches = scope.filter { a in
             guard group == "Alle" || a.group == group else { return false }
             guard DashboardReview.matches(a,search:search) else { return false }
             switch focus {
-            case 1: return (a.open ?? 0) > 0
+            case 1: return (a.open ?? 0) > 0 || a.position != nil
             case 2: return a.trades != nil || a.daily != nil
             case 3: return s.favorites.contains(a.id)
             default: return true
             }
         }
         let result = PaperList(matches,now:stamp,missing:s.missing,operation:operation)
-        let items = archived && operation == nil ? result.archived : result.visible
-        if archived {
-            Label("Archivierte Berichte · kein Nachweis eines Betriebsstopps",systemImage:"archivebox")
+        let items = matches.filter { operation == nil || $0.operationAt(stamp,missing:s.missing) == operation }
+            .sorted { BotShelf.priority($0,favorites:s.favorites) < BotShelf.priority($1,favorites:s.favorites) }
+        if shelf == .archive {
+            Label("Ausgesonderte und gestoppte Berichte · Historie bleibt erhalten",systemImage:"archivebox")
                 .font(.caption).foregroundStyle(.secondary)
+        } else if shelf == .reports {
+            Text("Pausierte Konten und Berichte ohne aktuellen Betriebsnachweis.").font(.caption).foregroundStyle(.secondary)
+        } else {
+            if issues > 0 {
+                Button { showGaps = true; section = 3 } label: {
+                    HStack {
+                        Label("\(issues) Berichte mit Datenlücken",systemImage:"clock.badge.exclamationmark")
+                        Spacer()
+                        Image(systemName:"chevron.right")
+                    }.font(.subheadline.bold()).foregroundStyle(.orange).frame(minHeight:44)
+                }
+            }
+            if scope.isEmpty {
+                Text("Keine aktuelle Betriebsmeldung oder bekannte offene Position. Unter Berichte findest du die übrigen Konten.").font(.subheadline)
+            }
         }
         quickFilters(result.counts)
         Picker("Ansicht",selection:$focus) {
@@ -1616,10 +1663,10 @@ struct Bots: View {
                 }.font(.caption.bold()).frame(minHeight:44).accessibilityLabel("Alle Filter zurücksetzen")
             }
         }
-        DisclosureGroup("Was bedeutet der Status?") {
-            Text("Läuft erfordert eine ausdrückliche Betriebsmeldung. Kerzen verarbeitet bestätigt nur die letzte Auswertung. Beobachtet bedeutet, dass die Quelle innerhalb der letzten Stunde eine laufende Beobachtung gemeldet hat. Offen filtert Positionen. Demo-Berichte zeigen den dokumentierten Zeitplan, ohne Live-Abfrage bei Cubrik. Unbekannt bedeutet, dass die Quelle keinen eindeutigen Betriebsstatus liefert. Daten prüfen weist auf fehlende oder alte Meldungen hin. Die Zähler gelten für die gewählte Liste und berücksichtigen die Suche.").font(.footnote)
+        DisclosureGroup("Status und Sortierung") {
+            Text("Offene Positionen stehen zuerst, Favoriten innerhalb jeder Gruppe oben. Läuft erfordert eine ausdrückliche Betriebsmeldung. Kerzen verarbeitet bestätigt nur die letzte Auswertung. Beobachtet bedeutet, dass die Quelle innerhalb der letzten Stunde eine laufende Beobachtung gemeldet hat. Offen filtert Positionen. Demo-Berichte zeigen den dokumentierten Zeitplan, ohne Live-Abfrage bei Cubrik. Unbekannt bedeutet, dass die Quelle keinen eindeutigen Betriebsstatus liefert. Daten prüfen weist auf fehlende oder alte Meldungen hin. Die Zähler gelten für die gewählte Liste und berücksichtigen die Suche.").font(.footnote)
         }.font(.caption).foregroundStyle(.secondary)
-        if items.isEmpty { Text("Keine passenden Berichte. Filter oder Suche ändern.").foregroundStyle(.secondary) }
+        if items.isEmpty && !scope.isEmpty { Text("Keine passenden Berichte. Filter oder Suche ändern.").foregroundStyle(.secondary) }
         if !items.isEmpty { LazyVStack(spacing:6) { ForEach(items) { BotRow(a:$0,stamp:stamp); Divider() } }.panel() }
 
     }
