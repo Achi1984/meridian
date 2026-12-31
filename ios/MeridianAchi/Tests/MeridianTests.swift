@@ -3774,3 +3774,33 @@ final class QF80MonitorTests: XCTestCase {
         XCTAssertEqual(check(&m, .sharedLotConflict, minute: 2), .duplicate)
     }
 }
+
+extension MeridianTests {
+    @MainActor func testPaperCalendarViennaAndSelection() throws {
+        let raw = #"{"id":"Short","name":"BTC","group":"Paper","unit":"USDT","at":1767315600000,"through":1767315600000,"started":1767225600000,"initial":1000,"trades":[{"at":1767308399000,"net":20},{"at":1767308400000,"net":-10}]}"#
+        let row = try JSONDecoder().decode(Account.self,from:Data(raw.utf8))
+        let all = try XCTUnwrap(ClosedPeriod(row,period:.all))
+        let m = PaperMonth(all,selection:nil)
+        XCTAssertEqual(m.days.compactMap { $0.net },[20,-10])
+        XCTAssertEqual(m.padding,3)
+        XCTAssertTrue(m.days.allSatisfy { $0.partial })
+        XCTAssertNil(m.previous)
+        XCTAssertNil(m.next)
+        XCTAssertEqual(PaperMonth.factor(all.trades),2)
+        XCTAssertNil(PaperMonth.factor(Array(all.trades.prefix(1))))
+        XCTAssertEqual(PaperMonth.today(all,now:row.date),-10)
+        XCTAssertNil(PaperMonth.today(all,now:row.date.addingTimeInterval(86400)))
+        for width in [CGFloat(288),358,398] {
+            let card = PaperCalendarView(ledger:all,unit:"USDT").frame(width:width)
+            XCTAssertNotNil(ImageRenderer(content:card).uiImage)
+        }
+    }
+
+    func testPaperOrderFilters() throws {
+        let raw = #"[{"id":"a","name":"A","group":"V12","unit":"USDT","at":100000,"closed":2,"netPct":8,"maxDD":10},{"id":"b","name":"B","group":"V12","unit":"USDT","at":100000,"closed":11,"netPct":4,"maxDD":2},{"id":"c","name":"C","group":"V12","unit":"USDT","at":100000,"closed":31,"netPct":2},{"id":"d","name":"D","group":"V12","unit":"USDT","at":100000,"closed":45,"netPct":20,"operation":"retired"}]"#
+        let rows = try JSONDecoder().decode([Account].self,from:Data(raw.utf8))
+        XCTAssertEqual(PaperOrder.net.sorted(rows,minimum:10).map(\.id),["b","c"])
+        XCTAssertEqual(PaperOrder.risk.sorted(rows,minimum:0).map(\.id),["b","a"])
+        XCTAssertEqual(PaperOrder.trades.sorted(rows,minimum:0).map(\.id),["c","b","a"])
+    }
+}
