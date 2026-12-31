@@ -88,6 +88,12 @@ def verify_checkpoint(folder):
         path = folder / 'supplements' / f'{aid}.zip'
         check(not path.is_symlink() and not path.parent.is_symlink()
               and record(path.read_bytes())['sha256'] == sha, 'unexpected supplement')
+    from winners_evidence import validate_zip
+    winner = folder / 'supplements' / '18308374605.zip'
+    verified = validate_zip(winner.read_bytes(), 'sha256:12d25bd0d6cfe42fb1e43204ef37b013532f028a78b96fa7369732f0ba96514b')
+    account = expected['accounts']['V12.136']
+    check(all(verified[k] == account[k] for k in ('closed', 'open')),
+          'Winners supplement does not match checkpoint')
     return expected['accounts']
 
 
