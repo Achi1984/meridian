@@ -45,7 +45,7 @@ Residual und Rohmomentum korrelieren wöchentlich mit 0,577. Wöchentlich 50:50,
 | Kostenstress | 1.173,90 | 60,85 % | 40,53 % |
 | Ohne fünf beste Mischwochen | 637,31 | 62,08 % | 84,93 % |
 
-Gegenüber Residual allein sinkt das Endkapital und steigt der maximale Rückgang. Keine unterwöchige Marginprüfung. Claude #3284 bestätigt Endstände und historische Rückgänge auf identischer Datei (Lauf 52921929008, Artefakt 18311898222). Die Simulation gehört nicht zu dieser Gegenrechnung.
+Gegenüber Residual allein sinkt das Endkapital und steigt der maximale Rückgang. Keine unterwöchige Marginprüfung. Claude #3285 bestätigt Endstände und historische Rückgänge auf identischer Datei (Lauf 52921929008, Artefakt 18311898222). Die Simulation gehört nicht zu dieser Gegenrechnung.
 
 ## QF30 · Unsicherheit
 
