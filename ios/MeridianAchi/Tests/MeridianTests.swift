@@ -556,6 +556,35 @@ extension MeridianTests {
     }
 }
 
+final class DashboardTabsTests: XCTestCase {
+    func testCandleSelectionKeepsGapsAndRespectsZoom() {
+        let start = Date(timeIntervalSince1970:1798761600)
+        let rows = [0.0,3600,10800].map { Candle(id:start.addingTimeInterval($0),open:2,high:4,low:1,close:3) }
+        XCTAssertNil(DashboardTabs.candle(at:nil,in:rows,duration:3600))
+        XCTAssertNil(DashboardTabs.candle(at:start.addingTimeInterval(7200),in:rows,duration:3600))
+        XCTAssertEqual(DashboardTabs.candle(at:start.addingTimeInterval(3400),in:rows,duration:3600)?.id,rows[1].id)
+        XCTAssertEqual(DashboardTabs.candle(at:start.addingTimeInterval(6000),in:[rows[0]],duration:21600)?.id,start)
+    }
+    func testSpotPerformanceUsesOpenAndRejectsBadQuotes() {
+        XCTAssertEqual(DashboardTabs.move(open:100,close:125),25)
+        XCTAssertEqual(DashboardTabs.move(open:100,close:75),-25)
+        XCTAssertNil(DashboardTabs.move(open:0,close:10))
+        XCTAssertNil(DashboardTabs.move(open:1,close:.infinity))
+    }
+    func testOperatingFilterResetsOnSecondTap() {
+        XCTAssertEqual(DashboardTabs.toggle(nil,.running),.running)
+        XCTAssertEqual(DashboardTabs.toggle(.running,.stopped),.stopped)
+        XCTAssertNil(DashboardTabs.toggle(.gap,.gap))
+    }
+    func testHomeValuationDoesNotClaimFutureOrFailedUpdates() {
+        let now = Date(timeIntervalSince1970:1798761600)
+        XCTAssertNil(DashboardTabs.valuation(1798761601000,now:now,failed:false))
+        XCTAssertNil(DashboardTabs.valuation(nil,now:now,failed:false))
+        XCTAssertEqual(DashboardTabs.valuation(1798761600000,now:now,failed:false),"Bewertung · 01.01. 01:00 Wien")
+        XCTAssertTrue(DashboardTabs.valuation(1798761600000,now:now,failed:true)?.contains("fehlgeschlagen") == true)
+    }
+}
+
 final class Home3352Tests: XCTestCase {
     func testOnlyConcreteWalletAndStopActions() {
         XCTAssertNil(HomeActions.wallet(.current))
