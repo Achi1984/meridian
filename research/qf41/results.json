@@ -1,0 +1,399 @@
+{
+  "candles": 10515,
+  "zero_volume": 11,
+  "scenarios": {
+    "original": {
+      "net": 116.61545671467958,
+      "close_dd": 73.16533761374282,
+      "dd_ms": 1798564380000,
+      "worst_open": 33.945477222633926,
+      "worst_open_ms": 1797932520000,
+      "both_losing_minutes": 79.0,
+      "peak": 2100.0,
+      "stress": {
+        "5": {
+          "loss": 115.5,
+          "buffer": 863.5
+        },
+        "10": {
+          "loss": 220.50000000000003,
+          "buffer": 758.5
+        }
+      },
+      "zero_buffer_shock": 0.46119047619047615,
+      "worst_trade": {
+        "ALGO-120": 20.343356157586545,
+        "ALGO-240": 20.343356157586545,
+        "WLD": 2.0000000000000084
+      }
+    },
+    "ewma": {
+      "net": 112.18929929494473,
+      "close_dd": 61.02508187613579,
+      "dd_ms": 1798564380000,
+      "worst_open": 35.956166364553596,
+      "worst_open_ms": 1797932520000,
+      "both_losing_minutes": 79.0,
+      "peak": 2032.3062173365995,
+      "stress": {
+        "5": {
+          "loss": 111.77684195351297,
+          "buffer": 867.900095873121
+        },
+        "10": {
+          "loss": 213.39215282034297,
+          "buffer": 766.284785006291
+        }
+      },
+      "zero_buffer_shock": 0.47705183326680517,
+      "worst_trade": {
+        "ALGO-120": 20.343356157586545,
+        "ALGO-240": 20.343356157586545,
+        "WLD": 1.999999999999997
+      }
+    },
+    "limit": {
+      "net": 63.08832520324865,
+      "close_dd": 38.4475388099721,
+      "dd_ms": 1798564380000,
+      "worst_open": 14.390467461044931,
+      "worst_open_ms": 1798304760000,
+      "both_losing_minutes": 79.0,
+      "peak": 1000.0,
+      "stress": {
+        "5": {
+          "loss": 55.0,
+          "buffer": 935.0
+        },
+        "10": {
+          "loss": 105.00000000000001,
+          "buffer": 885.0
+        }
+      },
+      "zero_buffer_shock": 0.985,
+      "worst_trade": {
+        "ALGO-120": 9.154510270913946,
+        "ALGO-240": 9.154510270913946,
+        "WLD": 2.0000000000000084
+      }
+    },
+    "joint": {
+      "net": 61.700979926810135,
+      "close_dd": 33.56757233952569,
+      "dd_ms": 1798564380000,
+      "worst_open": 16.901987896298408,
+      "worst_open_ms": 1797932520000,
+      "both_losing_minutes": 79.0,
+      "peak": 1000.0000000000002,
+      "stress": {
+        "5": {
+          "loss": 55.000000000000014,
+          "buffer": 935.0
+        },
+        "10": {
+          "loss": 105.00000000000003,
+          "buffer": 885.0
+        }
+      },
+      "zero_buffer_shock": 0.9849999999999998,
+      "worst_trade": {
+        "ALGO-120": 9.843069636101852,
+        "ALGO-240": 9.843069636101852,
+        "WLD": 1.999999999999997
+      }
+    }
+  },
+  "mid_control": {
+    "original": {
+      "close_dd": 73.16533761374282,
+      "worst_open": 33.94399208687787
+    },
+    "ewma": {
+      "close_dd": 61.02508187613579,
+      "worst_open": 35.9556865733685
+    },
+    "limit": {
+      "close_dd": 38.4475388099721,
+      "worst_open": 14.390467461044931
+    },
+    "joint": {
+      "close_dd": 33.56757233952569,
+      "worst_open": 16.90150810511331
+    }
+  },
+  "trades": [
+    {
+      "arm": "ALGO-120",
+      "start": 1797931800000,
+      "exit_boundary": 1797939000000,
+      "trigger": false,
+      "adverse": 20.343356157586545
+    },
+    {
+      "arm": "ALGO-120",
+      "start": 1797956100000,
+      "exit_boundary": 1797963300000,
+      "trigger": false,
+      "adverse": 8.05600843962796
+    },
+    {
+      "arm": "ALGO-120",
+      "start": 1797972300000,
+      "exit_boundary": 1797979500000,
+      "trigger": false,
+      "adverse": 13.06882286573902
+    },
+    {
+      "arm": "ALGO-120",
+      "start": 1797982200000,
+      "exit_boundary": 1797989400000,
+      "trigger": false,
+      "adverse": 12.452281403381296
+    },
+    {
+      "arm": "ALGO-120",
+      "start": 1798299900000,
+      "exit_boundary": 1798307100000,
+      "trigger": false,
+      "adverse": 15.582034830430862
+    },
+    {
+      "arm": "ALGO-120",
+      "start": 1798449300000,
+      "exit_boundary": 1798456500000,
+      "trigger": false,
+      "adverse": 0.9583133684715176
+    },
+    {
+      "arm": "ALGO-120",
+      "start": 1798514100000,
+      "exit_boundary": 1798521300000,
+      "trigger": false,
+      "adverse": 5.512380263871313
+    },
+    {
+      "arm": "ALGO-120",
+      "start": 1798563600000,
+      "exit_boundary": 1798570800000,
+      "trigger": false,
+      "adverse": 5.258386219401607
+    },
+    {
+      "arm": "ALGO-120",
+      "start": 1798619400000,
+      "exit_boundary": 1798626600000,
+      "trigger": false,
+      "adverse": 3.6400575637010064
+    },
+    {
+      "arm": "ALGO-240",
+      "start": 1797931800000,
+      "exit_boundary": 1797946200000,
+      "trigger": false,
+      "adverse": 20.343356157586545
+    },
+    {
+      "arm": "ALGO-240",
+      "start": 1797956100000,
+      "exit_boundary": 1797970500000,
+      "trigger": false,
+      "adverse": 8.05600843962796
+    },
+    {
+      "arm": "ALGO-240",
+      "start": 1797972300000,
+      "exit_boundary": 1797986700000,
+      "trigger": false,
+      "adverse": 13.06882286573902
+    },
+    {
+      "arm": "ALGO-240",
+      "start": 1798299900000,
+      "exit_boundary": 1798314300000,
+      "trigger": false,
+      "adverse": 17.048579285059585
+    },
+    {
+      "arm": "ALGO-240",
+      "start": 1798449300000,
+      "exit_boundary": 1798463700000,
+      "trigger": false,
+      "adverse": 13.12889314805938
+    },
+    {
+      "arm": "ALGO-240",
+      "start": 1798514100000,
+      "exit_boundary": 1798528500000,
+      "trigger": false,
+      "adverse": 18.796313030905463
+    },
+    {
+      "arm": "ALGO-240",
+      "start": 1798563600000,
+      "exit_boundary": 1798578000000,
+      "trigger": false,
+      "adverse": 5.258386219401607
+    },
+    {
+      "arm": "ALGO-240",
+      "start": 1798619400000,
+      "exit_boundary": 1798633800000,
+      "trigger": false,
+      "adverse": 3.6400575637010064
+    },
+    {
+      "arm": "WLD",
+      "start": 1797102000000,
+      "exit_boundary": 1797128700000,
+      "trigger": true,
+      "adverse": 1.999999999999997
+    },
+    {
+      "arm": "WLD",
+      "start": 1797139800000,
+      "exit_boundary": 1797226200000,
+      "trigger": false,
+      "adverse": 0.9731886608955963
+    },
+    {
+      "arm": "WLD",
+      "start": 1797269400000,
+      "exit_boundary": 1797315660000,
+      "trigger": true,
+      "adverse": 0.8903661316824434
+    },
+    {
+      "arm": "WLD",
+      "start": 1797316200000,
+      "exit_boundary": 1797325560000,
+      "trigger": true,
+      "adverse": 2.0000000000000084
+    },
+    {
+      "arm": "WLD",
+      "start": 1797379200000,
+      "exit_boundary": 1797390900000,
+      "trigger": true,
+      "adverse": 2.0000000000000084
+    },
+    {
+      "arm": "WLD",
+      "start": 1797438600000,
+      "exit_boundary": 1797439680000,
+      "trigger": true,
+      "adverse": 1.9999999999999976
+    },
+    {
+      "arm": "WLD",
+      "start": 1797503400000,
+      "exit_boundary": 1797506580000,
+      "trigger": true,
+      "adverse": 1.9999999999999967
+    },
+    {
+      "arm": "WLD",
+      "start": 1797514200000,
+      "exit_boundary": 1797519300000,
+      "trigger": true,
+      "adverse": 0.6580004335688905
+    },
+    {
+      "arm": "WLD",
+      "start": 1797519600000,
+      "exit_boundary": 1797526500000,
+      "trigger": true,
+      "adverse": 2.000000000000001
+    },
+    {
+      "arm": "WLD",
+      "start": 1797624000000,
+      "exit_boundary": 1797645900000,
+      "trigger": true,
+      "adverse": 0.9481138763095838
+    },
+    {
+      "arm": "WLD",
+      "start": 1797652800000,
+      "exit_boundary": 1797659640000,
+      "trigger": true,
+      "adverse": 0.04997501249374242
+    },
+    {
+      "arm": "WLD",
+      "start": 1797663600000,
+      "exit_boundary": 1797667740000,
+      "trigger": true,
+      "adverse": 1.9999999999999942
+    },
+    {
+      "arm": "WLD",
+      "start": 1797800400000,
+      "exit_boundary": 1797884880000,
+      "trigger": true,
+      "adverse": 0.9146548582933505
+    },
+    {
+      "arm": "WLD",
+      "start": 1797885000000,
+      "exit_boundary": 1797892380000,
+      "trigger": true,
+      "adverse": 2.0000000000000075
+    },
+    {
+      "arm": "WLD",
+      "start": 1797930000000,
+      "exit_boundary": 1797935940000,
+      "trigger": true,
+      "adverse": 0.6942942710755735
+    },
+    {
+      "arm": "WLD",
+      "start": 1797937200000,
+      "exit_boundary": 1797939120000,
+      "trigger": true,
+      "adverse": 2.0000000000000013
+    },
+    {
+      "arm": "WLD",
+      "start": 1798047000000,
+      "exit_boundary": 1798051800000,
+      "trigger": true,
+      "adverse": 2.000000000000008
+    },
+    {
+      "arm": "WLD",
+      "start": 1798106400000,
+      "exit_boundary": 1798122660000,
+      "trigger": true,
+      "adverse": 2.0
+    },
+    {
+      "arm": "WLD",
+      "start": 1798414200000,
+      "exit_boundary": 1798500600000,
+      "trigger": false,
+      "adverse": 0.5366890985014197
+    },
+    {
+      "arm": "WLD",
+      "start": 1798509600000,
+      "exit_boundary": 1798530180000,
+      "trigger": true,
+      "adverse": 2.0000000000000027
+    },
+    {
+      "arm": "WLD",
+      "start": 1798572600000,
+      "exit_boundary": 1798575180000,
+      "trigger": true,
+      "adverse": 2.000000000000006
+    },
+    {
+      "arm": "WLD",
+      "start": 1798621200000,
+      "exit_boundary": 1798653060000,
+      "trigger": true,
+      "adverse": 2.0000000000000027
+    }
+  ]
+}
