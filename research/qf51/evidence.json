@@ -1,0 +1,59 @@
+{
+  "model_delay_min": {
+    "ALGO-120": {
+      "entry": 26.931783333333332,
+      "exit": 26.975616666666667,
+      "fills": 0,
+      "liquidation_distance": null
+    },
+    "ALGO-240": {
+      "entry": 25.60845,
+      "exit": 25.068975000000002,
+      "fills": 0,
+      "liquidation_distance": null
+    },
+    "WLD": {
+      "entry": 14.040266666666668,
+      "exit": 44.32863333333333,
+      "fills": 0,
+      "liquidation_distance": null
+    }
+  },
+  "unrelated_depth_snapshot": {
+    "ALGO-USDT-SWAP": {
+      "asks": {
+        "lots": 154,
+        "levels": 2,
+        "volume_usdt": 181.1126,
+        "minimum_met": true,
+        "fill_confirmed": false
+      },
+      "bids": {
+        "lots": 154,
+        "levels": 1,
+        "volume_usdt": 181.0886,
+        "minimum_met": true,
+        "fill_confirmed": false
+      }
+    },
+    "WLD-USDT-SWAP": {
+      "asks": {
+        "lots": 389,
+        "levels": 1,
+        "volume_usdt": 99.8563,
+        "minimum_met": true,
+        "fill_confirmed": false
+      },
+      "bids": {
+        "lots": 389,
+        "levels": 1,
+        "volume_usdt": 99.8174,
+        "minimum_met": true,
+        "fill_confirmed": false
+      }
+    }
+  },
+  "first_week_ms": 1799020800000,
+  "complete_weeks_at_registration": 0,
+  "forward_result": null
+}
