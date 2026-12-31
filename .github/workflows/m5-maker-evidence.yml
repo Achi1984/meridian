@@ -36,6 +36,12 @@ jobs:
         with:
           ref: paper-archive
           path: vault
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 9fcd54b5ddd3ab5e1470a92e06671bf559e6474c
+          path: oldest
+          persist-credentials: false
+          sparse-checkout: maker108-20261224
       - run: python3 scripts/paper_archive/maker_zips.py
         env:
           GH_TOKEN: ${{ github.token }}
