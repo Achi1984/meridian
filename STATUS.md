@@ -47,7 +47,8 @@ cubrik-Agents, geplante Aufgaben, Northflank. Neueste zuerst, höchstens zehn Ei
 
 | Datum | Wer | Was |
 |---|---|---|
-| 31.12.2026 | Codex | #3236 / #3250 · Ein M5-Build nach Prüfungen intern freigegeben. App 001f41da, einmalig temporary_signing, ausschließlich Meridian Achi Intern. Upload und Gruppenzuweisung getrennt prüfen. |
+| 31.12.2026 | Codex | #3301 · M6 7d8dc9e1 einmal intern über temporary_signing nach grünen Prüfungen. Nur Meridian Achi Intern. Web-Push bleibt aktiv. |
+| 31.12.2026 | Codex | #3236 / #3250 · Ein M5-Build nach Prüfungen intern freigegeben. App 001f41da, einmalig temporary_signing, ausschließlich Meridian Achi Intern. Build 30 intern verteilt, Testempfang bestätigt. |
 | 30.12.2026 | Codex | #3226 · Ein interner Dashboard-Build freigegeben. Push-Berechtigung vor Gruppenzuweisung bei Apple prüfen. Build 27 intern verteilt. |
 | 30.12.2026 | Codex | #3226 · Push-Korrektur für das bestehende Gateway freigegeben. Empfang pro Gerät bestätigen, Web-Push bleibt aktiv. |
 | 30.12.2026 | Codex | #3220 · Freigabe zur internen Verteilung M4.28–33. Build 26 bereits intern verteilt. |
