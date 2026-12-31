@@ -30,6 +30,7 @@ jobs:
             /top100-runner-capacity.json
             /top100-runner-paper.json
             /top100-runner-audit.json
+            /top100-runner-early-retired.json
             /top100-runner-early-state.json
             /top100-runner-stable-ab-state.json
             /top100-runner-stable-ab.json
@@ -52,6 +53,19 @@ jobs:
           sparse-checkout: /archive/paper-bots/top100-runner-stable-ab/stopped.json
           sparse-checkout-cone-mode: false
           persist-credentials: false
+      - name: Read Early archive without changing the existing Stable receipt
+        id: earlyvault
+        continue-on-error: true
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: paper-archive
+          path: early-vault
+          sparse-checkout: archive/paper-bots/top100-runner-early
+      - name: Reconcile Early and verify its archive before freezing
+        id: early
+        if: steps.earlyvault.outcome == 'success'
+        continue-on-error: true
+        run: python scripts/paper_archive/retire_early.py
       - name: Preserve the other runner accounts and discovery feed
         id: observe
         env:
@@ -87,13 +101,16 @@ jobs:
             git push origin HEAD:paper-dashboard-data && exit 0
             git fetch --depth=2 origin paper-dashboard-data
             # Reuse the original observations only if none of our staged outputs changed.
-            if ! git diff --quiet "$source_head" FETCH_HEAD -- "${changed[@]}"; then
+            if ! git diff --quiet "$source_head" FETCH_HEAD -- "${changed[@]}" top100-runner-early*.json; then
               echo "A runner output changed on the dashboard branch; stale observation discarded." >&2
               exit 1
             fi
             git rebase --onto FETCH_HEAD HEAD~1
           done
           exit 1
+      - name: Report incomplete Early archive after preserving other accounts
+        if: steps.early.outcome != 'success'
+        run: exit 1
       - name: Mark missing receipt as an error after publishing the other accounts
         if: steps.receipt.outcome != 'success'
         run: exit 1
