@@ -21,7 +21,7 @@ concurrency:
   group: achi-internal-testflight
   cancel-in-progress: false
 env:
-  APP_SHA: 5d5cb56864619dc9052e06a1245849ecb8c331f5
+  APP_SHA: 48adba746419eeb444b6b97f9ccff776b20175ce
 jobs:
   verify:
     if: ${{ !(inputs.temporary_signing && inputs.native_push_signing) && github.repository == 'Achi1984/meridian' && github.event.repository.private == false }}
@@ -130,6 +130,7 @@ jobs:
           args=(-quiet -project MeridianAchi.xcodeproj -scheme MeridianAchi -configuration Release
             -destination 'generic/platform=iOS' DEVELOPMENT_TEAM="$TEAM" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER")
           inspect_archive() {
+            codesign --verify --strict "$app/PlugIns/MeridianMarket.appex" &&
             codesign --verify --strict "$app" &&
             codesign -d --entitlements - --xml "$app" > "$rights" &&
             test "$(plutil -extract aps-environment raw "$rights")" = production &&
@@ -144,6 +145,11 @@ jobs:
             app="$archive/Products/Applications/MeridianAchi.app"
             xcodebuild "${args[@]}" -archivePath "$archive" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO archive
             test ! -e "$app/embedded.mobileprovision"
+            widget="$app/PlugIns/MeridianMarket.appex"
+            plutil -create xml1 "$RUNNER_TEMP/widget.plist"
+            /usr/libexec/PlistBuddy -c "Add :application-identifier string $TEAM.$bundle.widget" \
+              -c "Add :com.apple.developer.team-identifier string $TEAM" "$RUNNER_TEMP/widget.plist"
+            codesign --force --sign - --timestamp=none --generate-entitlement-der --entitlements "$RUNNER_TEMP/widget.plist" "$widget"
             plutil -create xml1 "$RUNNER_TEMP/push.plist"
             /usr/libexec/PlistBuddy -c 'Add :aps-environment string production' \
               -c "Add :application-identifier string $TEAM.$bundle" \
@@ -154,6 +160,10 @@ jobs:
           test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = "$bundle"
           test "$(plutil -extract CFBundleVersion raw "$app/Info.plist")" = "$GITHUB_RUN_NUMBER"
           test ! -e "$app/embedded.mobileprovision"
+          widget="$app/PlugIns/MeridianMarket.appex"
+          test "$(plutil -extract CFBundleIdentifier raw "$widget/Info.plist")" = "$bundle.widget"
+          test "$(plutil -extract CFBundleVersion raw "$widget/Info.plist")" = "$GITHUB_RUN_NUMBER"
+          test ! -e "$widget/embedded.mobileprovision"
           test -x "$app/MeridianAchi"
           mv "$archive" "$RUNNER_TEMP/Achi.xcarchive"
           echo "Archive verified with aps-environment production for requested app"
