@@ -1,6 +1,6 @@
 {
-  "cash": 895.8544729629756,
-  "closed": 5,
+  "cash": 897.0584947892605,
+  "closed": 6,
   "equity": 897.0584947892605,
   "initial": 1000,
   "live": false,
@@ -8,26 +8,25 @@
   "market": "ENA-USDT-SWAP",
   "minutes": 480,
   "mode": "paper",
-  "net": -103.42699970188983,
-  "next": 1798698600000,
-  "observed_until": 1798698600000,
+  "net": -102.94150521073918,
+  "next": 1798699500000,
+  "observed_until": 1798699500000,
   "pending": [
     {
       "amount": 927.0211731379575,
       "at": 1798629300000,
       "net": -30.448172839847473
+    },
+    {
+      "amount": 896.57300029811,
+      "at": 1798669800000,
+      "net": 0.485494491150648
     }
   ],
-  "position": {
-    "at": 1798669800000,
-    "entry": 0.12718,
-    "entry_fee": 0.627601100208677,
-    "funding": 0.09092623492565674,
-    "qty": 7049.638310254049
-  },
+  "position": null,
   "role": "paper",
   "start": 1797856200000,
   "status": "observing",
-  "tail": "559c861248c1afaea8acfbb06e2761060bf86170107df1e45b7b59f9b9c9e2c3",
+  "tail": "c3a6101daa3b23d8ae4d908313922ddd06ea309b903d4374b5d39b4195d0de00",
   "version": "V12.85"
 }
