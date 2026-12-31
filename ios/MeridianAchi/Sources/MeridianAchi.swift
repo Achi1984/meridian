@@ -830,6 +830,54 @@ struct SpotReadout: View {
     }
 }
 
+enum DashboardReview {
+    static func gap(at cursor: Date?, in segments: HistorySegments) -> HistorySegments.Gap? {
+        guard let cursor else { return nil }
+        return segments.gaps.first { $0.start.date < cursor && cursor < $0.end.date }
+    }
+    static func scope(_ rows: [Account], archive: Bool) -> [Account] {
+        rows.filter { ($0.group == "Archiv") == archive }
+    }
+    static func matches(_ row: Account, search: String) -> Bool {
+        let query = search.trimmingCharacters(in:.whitespacesAndNewlines)
+        return query.isEmpty || [row.name,row.group,row.id].contains { $0.localizedCaseInsensitiveContains(query) }
+    }
+    static func displayRate(_ rate: Double?, euro: Bool) -> (factor: Double, euro: Bool) {
+        guard euro, let rate, rate.isFinite, rate > 0 else { return (1,false) }
+        return (rate,true)
+    }
+}
+
+struct MarketSwitch: View {
+    @Binding var coin: String
+    let moves: [String:Double]
+    @Environment(\.dynamicTypeSize) private var size
+    var body: some View {
+        let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(spacing:6)) : AnyLayout(HStackLayout(spacing:6))
+        layout {
+            ForEach(SpotLink.coins,id:\.self) { symbol in
+                let move = moves[symbol]
+                let selected = coin == symbol
+                Button { coin = symbol } label: {
+                    VStack(spacing:3) {
+                        HStack(spacing:4) {
+                            if selected { Image(systemName:"checkmark").font(.caption2.bold()) }
+                            Text(symbol).font(.subheadline.bold())
+                        }
+                        Text(number(move,"%",signed:true)).font(.caption.bold()).monospacedDigit()
+                            .foregroundStyle(tone(move)).minimumScaleFactor(0.8)
+                    }.padding(.vertical,6).frame(maxWidth:.infinity,minHeight:48)
+                        .background(selected ? mint.opacity(0.12) : Color.secondary.opacity(0.08),in:RoundedRectangle(cornerRadius:12))
+                        .overlay(RoundedRectangle(cornerRadius:12).strokeBorder(selected ? mint : .clear,lineWidth:1))
+                }.buttonStyle(.plain)
+                    .accessibilityLabel(symbol + " Spot")
+                    .accessibilityValue(move == nil ? "Keine vollständigen Daten" : number(move,"%",signed:true))
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }
+    }
+}
+
 struct Market: View {
     @State private var spotCursor: Date?
     var showBoard = false
@@ -837,7 +885,13 @@ struct Market: View {
     @AppStorage("showEUR.build12") private var heatEuro = false
     @State private var coin = "BTC"
     @State private var hours = 24
-    @State private var futures = true
+    @AppStorage("markets.futures") private var futures = true
+    private var timePicker: some View {
+        Picker("Zeitraum",selection:$hours) {
+            Text("24 Std.").tag(24)
+            Text("7 Tage").tag(168)
+        }.pickerStyle(.menu).fixedSize()
+    }
     private var allowed: Bool { s.valid && !s.hidden && !s.depotOnly }
     var body: some View {
         TimelineView(.periodic(from:.now,by:60)) { clock in
@@ -849,14 +903,27 @@ struct Market: View {
                         Text("Spot").tag(false)
                     }.pickerStyle(.segmented)
                 }
-                HStack(spacing:10) {
-                    Picker("Markt",selection:$coin) {
-                        ForEach(SpotLink.coins,id:\.self) { Text($0).tag($0) }
-                    }.pickerStyle(.segmented)
-                    Picker("Zeitraum",selection:$hours) {
-                        Text("24 Std.").tag(24)
-                        Text("7 Tage").tag(168)
-                    }.pickerStyle(.menu).fixedSize()
+                if showBoard && allowed && !futures {
+                    let moves = SpotLink.coins.reduce(into:[String:Double]()) { values, key in
+                        if !s.missing.contains(key), let series = s.market[key] {
+                            values[key] = CoinHeat(series,hours:hours,now:now)?.total
+                        }
+                    }
+                    VStack(spacing:6) {
+                        HStack {
+                            Text("Spot · abgeschlossene Stunden").font(.caption).foregroundStyle(.secondary)
+                            Spacer()
+                            timePicker
+                        }
+                        MarketSwitch(coin:$coin,moves:moves)
+                    }
+                } else {
+                    HStack(spacing:10) {
+                        Picker("Markt",selection:$coin) {
+                            ForEach(SpotLink.coins,id:\.self) { Text($0).tag($0) }
+                        }.pickerStyle(.segmented)
+                        timePicker
+                    }
                 }
                 if showBoard && allowed && futures {
                     LiquidationPanel(coin:coin,hours:hours,now:now).id("\(coin)-\(hours)")
@@ -887,7 +954,7 @@ struct Market: View {
     }
 
     @ViewBuilder private func spot(_ now: Date) -> some View {
-        let rows = bars(now)
+        let rows: [Candle] = s.missing.contains(coin) ? [] : bars(now)
         if let first = rows.first, let last = rows.last {
             let duration: TimeInterval = hours == 24 ? 3600 : 21600
             let selected = DashboardTabs.candle(at:spotCursor,in:rows,duration:duration)
@@ -1180,13 +1247,18 @@ struct Bots: View {
     @State private var group = "Alle"
     @State private var focus = 0
     @State private var operation: PaperOperation?
-    @State private var research = false
+    @State private var section = 0
     var body: some View {
-        Picker("Bots",selection:$research) {
-            Text("Betrieb").tag(false)
-            Text("Auswertungen").tag(true)
-        }.pickerStyle(.segmented)
-        if research {
+        Picker("Bots",selection:$section) {
+            Text("Betrieb").tag(0)
+            Text("Archiv").tag(1)
+            Text("Analysen").tag(2)
+        }.pickerStyle(.segmented).onChange(of:section) { _,_ in
+            group = "Alle"
+            operation = nil
+            focus = 0
+        }
+        if section == 2 {
             NavigationLink { PaperDesk(tab:7) } label: { RankLaunch() }.buttonStyle(.plain)
             studies
         } else {
@@ -1262,9 +1334,11 @@ struct Bots: View {
         }
     }
     @ViewBuilder private func list(at stamp: Date) -> some View {
-        let matches = s.allAccounts.filter { a in
+        let archived = section == 1
+        let scope = DashboardReview.scope(s.allAccounts,archive:archived)
+        let matches = scope.filter { a in
             guard group == "Alle" || a.group == group else { return false }
-            guard search.isEmpty || a.name.localizedCaseInsensitiveContains(search) else { return false }
+            guard DashboardReview.matches(a,search:search) else { return false }
             switch focus {
             case 1: return (a.open ?? 0) > 0
             case 2: return a.trades != nil || a.daily != nil
@@ -1273,7 +1347,11 @@ struct Bots: View {
             }
         }
         let result = PaperList(matches,now:stamp,missing:s.missing,operation:operation)
-        let items = result.visible
+        let items = archived && operation == nil ? result.archived : result.visible
+        if archived {
+            Label("Archivierte Berichte · kein Nachweis eines Betriebsstopps",systemImage:"archivebox")
+                .font(.caption).foregroundStyle(.secondary)
+        }
         quickFilters(result.counts)
         Picker("Ansicht",selection:$focus) {
             Text("Alle").tag(0)
@@ -1291,7 +1369,7 @@ struct Bots: View {
             }
             Menu {
                 Picker("Gruppe",selection:$group) {
-                    ForEach(["Alle"]+Set(s.allAccounts.map(\.group)).sorted(),id:\.self) { Text($0).tag($0) }
+                    ForEach(["Alle"]+Set(scope.map(\.group)).sorted(),id:\.self) { Text($0).tag($0) }
                 }
                 Picker("Betrieb",selection:$operation) {
                     Text("Alle").tag(nil as PaperOperation?)
@@ -1305,7 +1383,7 @@ struct Bots: View {
             }.accessibilityLabel("Gruppe und Betrieb filtern")
         }.padding(.leading,12).frame(minHeight:44).background(.thinMaterial,in:RoundedRectangle(cornerRadius:12))
         HStack {
-            Text("\(items.count + result.archived.count) Treffer").font(.caption.bold()).foregroundStyle(.secondary)
+            Text("\(items.count) Treffer").font(.caption.bold()).foregroundStyle(.secondary)
             if group != "Alle" { Text(group).font(.caption) }
             if let operation { Text(operation.rawValue).font(.caption.bold()).foregroundStyle(mint) }
             Spacer(minLength:0)
@@ -1319,16 +1397,10 @@ struct Bots: View {
             }
         }
         DisclosureGroup("Was bedeutet der Status?") {
-            Text("Läuft erfordert eine ausdrückliche Betriebsmeldung. Kerzen verarbeitet bestätigt nur die letzte Auswertung. Beobachtet bedeutet, dass die Quelle innerhalb der letzten Stunde eine laufende Beobachtung gemeldet hat. Offen filtert Positionen. Demo-Berichte zeigen den dokumentierten Zeitplan, ohne Live-Abfrage bei Cubrik. Unbekannt bedeutet, dass die Quelle keinen eindeutigen Betriebsstatus liefert. Daten prüfen weist auf fehlende oder alte Meldungen hin. Bei einem Betriebsfilter wird das Archiv mit durchsucht.").font(.footnote)
+            Text("Läuft erfordert eine ausdrückliche Betriebsmeldung. Kerzen verarbeitet bestätigt nur die letzte Auswertung. Beobachtet bedeutet, dass die Quelle innerhalb der letzten Stunde eine laufende Beobachtung gemeldet hat. Offen filtert Positionen. Demo-Berichte zeigen den dokumentierten Zeitplan, ohne Live-Abfrage bei Cubrik. Unbekannt bedeutet, dass die Quelle keinen eindeutigen Betriebsstatus liefert. Daten prüfen weist auf fehlende oder alte Meldungen hin. Die Zähler gelten für die gewählte Liste und berücksichtigen die Suche.").font(.footnote)
         }.font(.caption).foregroundStyle(.secondary)
-        if items.isEmpty && result.archived.isEmpty { Text("Keine passenden Berichte. Filter oder Suche ändern.").foregroundStyle(.secondary) }
+        if items.isEmpty { Text("Keine passenden Berichte. Filter oder Suche ändern.").foregroundStyle(.secondary) }
         if !items.isEmpty { LazyVStack(spacing:6) { ForEach(items) { BotRow(a:$0,stamp:stamp); Divider() } }.panel() }
-        if operation == nil && !result.archived.isEmpty {
-            DisclosureGroup("Archiv · \(result.archived.count) Einträge") {
-                Text("Aus der aktiven Liste entfernt. Vergleichsdaten können weiterlaufen. Die Archivansicht bestätigt keinen Betriebsstopp.").font(.caption)
-                ForEach(result.archived) { BotRow(a:$0,stamp:stamp); Divider() }
-            }.panel()
-        }
 
     }
 }
@@ -1598,18 +1670,28 @@ struct WatchPanel: View {
 }
 struct Alerts: View {
     @EnvironmentObject var s: Session
+    @State private var allWarnings = false
     var body: some View {
         TimelineView(.periodic(from:.now,by:15)) { tick in
             RiskBanner(now:tick.date,details:true)
-            if !s.hidden && s.riskCenter.unread > 0 {
-                let pending = s.riskCenter.incidents.values.filter { !$0.seen }.sorted { $0.distance < $1.distance }
-                if !pending.isEmpty {
-                    VStack(alignment:.leading,spacing:8) {
-                        Label("\(pending.count) ungelesen",systemImage:"bell.badge")
-                            .font(.subheadline.bold()).foregroundStyle(coral)
-                        ForEach(pending) { item in
-                            IncidentCard(item:item,now:tick.date)
+            if !s.hidden && !s.riskCenter.incidents.isEmpty {
+                let active = s.riskCenter.incidents.values.sorted { $0.distance < $1.distance }
+                let pending = active.filter { !$0.seen }
+                let visible = allWarnings ? active : pending
+                VStack(alignment:.leading,spacing:8) {
+                    Picker("Warnungen",selection:$allWarnings) {
+                        Text("Ungelesen · " + String(pending.count)).tag(false)
+                        Text("Alle · " + String(active.count)).tag(true)
+                    }.pickerStyle(.segmented)
+                    if visible.isEmpty {
+                        Button { allWarnings = true } label: {
+                            Label("Gelesene Warnungen prüfen (\(active.count))",systemImage:"eye")
+                                .font(.subheadline.bold()).frame(minHeight:44)
                         }
+                        Text("Alle gelesen. Der Risikostatus bleibt unverändert.").font(.caption).foregroundStyle(.secondary)
+                    }
+                    ForEach(visible) { item in
+                        IncidentCard(item:item,now:tick.date)
                     }
                 }
             }
@@ -2076,6 +2158,8 @@ struct VenueRow: View {
                     .monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
                 if let share = DashboardSummary.share(value:row.value(now),total:portfolioTotal,hidden:s.hidden) {
                     Text(number(share,"%")).font(.caption.bold()).monospacedDigit().foregroundStyle(color)
+                    ProgressView(value:share,total:100).progressViewStyle(.linear)
+                        .tint(color).frame(width:76).accessibilityHidden(true)
                 }
             }
             Image(systemName:"chevron.right").font(.caption).foregroundStyle(.secondary)
@@ -2094,12 +2178,16 @@ struct AllocationView: View {
     let now: Date
     var body: some View {
         let total = depot.total(now)
-        VStack(alignment:.leading,spacing:16) {
+        let currency = DashboardReview.displayRate(depot.rate(now,euro:euro),euro:euro)
+        VStack(alignment:.leading,spacing:10) {
             layout {
                 VStack(alignment:.leading,spacing:6) {
                     Text("Gesamtvermögen").foregroundStyle(.secondary)
-                    Text(depotMoney(total,depot.rate(now,euro:euro),euro,s.hidden))
-                        .font(.title.bold()).lineLimit(1).minimumScaleFactor(0.6)
+                    Text(depotMoney(total,currency.factor,currency.euro,s.hidden))
+                        .font(.system(.title,design:.rounded,weight:.bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+                    if !s.hidden, let stamp = DashboardTabs.valuation(depot.pricedAt,now:now,failed:s.depotFailed) {
+                        Text(stamp).font(.caption).foregroundStyle(s.depotFailed ? Color.orange : Color.secondary)
+                    }
                 }
                 if !size.isAccessibilitySize { Spacer() }
                 if !s.hidden, let total, total > 0 {
@@ -2278,6 +2366,9 @@ struct WealthChart: View {
             }
             if let selected {
                 RuleMark(x:.value("Auswahl",selected.date)).foregroundStyle(Color.secondary)
+            } else if let selection, DashboardReview.gap(at:selection,in:segments) != nil {
+                RuleMark(x:.value("Messpause",selection)).foregroundStyle(Color.orange)
+                    .lineStyle(StrokeStyle(lineWidth:1,dash:[3,3]))
             }
         }
         .chartBackground { proxy in
@@ -2390,13 +2481,18 @@ struct WealthChart: View {
     var body: some View {
         let points = window.samples(history)
         let segments = HistorySegments(points)
-        let selected = VenueSeries.nearest(selection,in:points)
+        let pause = DashboardReview.gap(at:selection,in:segments)
+        let selected = pause == nil ? VenueSeries.nearest(selection,in:points) : nil
         VStack(alignment:.leading, spacing:8) {
             controls
             if let first = points.first, let last = points.last, points.count > 1 {
                 let delta = last.value-first.value
                 let color = segments.hasBreak ? Color.secondary : delta == 0 ? mint : tone(delta)
-                if let selected {
+                if let pause {
+                    Label("Keine Messung · " + dateText(pause.start.date) + " – " + dateText(pause.end.date),
+                          systemImage:"clock.badge.exclamationmark")
+                        .font(.caption.bold()).foregroundStyle(.orange)
+                } else if let selected {
                     HStack {
                         Text(number(selected.value*rate,euro ? "€" : "$")).bold()
                         Spacer()
@@ -2410,7 +2506,7 @@ struct WealthChart: View {
                             Text(number(100 * delta / first.value,"%",signed:true)).font(.subheadline.bold()).foregroundStyle(color)
                         }
                     }.monospacedDigit()
-                    Text("Inkl. Ein- und Auszahlungen").font(.caption2).foregroundStyle(.secondary)
+                    Text("Zeitraum inkl. Ein- und Auszahlungen").font(.caption2).foregroundStyle(.secondary)
                 }
                 let floorValue = (points.map(\.value).min() ?? 0) * rate
                 let ceiling = (points.map(\.value).max() ?? 0) * rate
@@ -2418,12 +2514,14 @@ struct WealthChart: View {
                     let close = HomeReference.close(history,ending:window.upper)
                     homePlot(segments,first,last,selected,close,floorValue,ceiling)
                     if let close {
-                        Text("Vortag · " + number(close.value*rate,euro ? "€" : "$") + " · " + dateText(close.date) + " Wien")
-                            .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                        HStack(spacing:6) {
+                            Capsule().fill(Color.secondary).frame(width:18,height:1)
+                            Text("Vortag · " + number(close.value*rate,euro ? "€" : "$") + " · " + dateText(close.date) + " Wien")
+                        }.font(.caption).foregroundStyle(.secondary).monospacedDigit()
                     } else {
                         Text("Vortagsschluss fehlt · Verlauf neutral").font(.caption).foregroundStyle(.secondary)
                     }
-                    if showBTC { HomeBitcoinLabel(date:(selected ?? last).date,now:now) }
+                    if showBTC { HomeBitcoinLabel(date:selected?.date ?? selection ?? last.date,now:now) }
                 } else {
                     plot(segments,first,last,selected,color,floorValue,ceiling)
                 }
