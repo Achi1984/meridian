@@ -120,16 +120,23 @@ export function eventPlan(monitor,device,now=Date.now()){
   if(monitor.coverageComplete===false&&Number.isSafeInteger(change?.at)&&change.at<=now&&now-change.at<MAX_AGE&&['margin','investment'].includes(change.kind))
     add('change:'+change.at,'margin','Meridian · Futures Lite Änderung','Einsatz oder Margin geändert. Liquidationsabstand bitte direkt prüfen.');
   const delivered=new Set(device.delivered??[]);
+  // Transfer delivery across threshold edits only for the same assessed
+  // position and equal or weaker active levels. A tighter crossing still alerts.
+  const prior=new Map();
+  for(const id of delivered){
+    const match=/^risk(10|[1-9]):(.+)$/.exec(id);
+    if(match)prior.set(match[2],Math.min(prior.get(match[2])??11,Number(match[1])));
+  }
+  for(const id of active.keys()){
+    const match=/^risk(10|[1-9]):(.+)$/.exec(id);
+    if(match&&prior.get(match[2])<=Number(match[1]))delivered.add(id);
+  }
   for(const id of delivered){
     if(active.has(id))continue;
     if(id.startsWith('change:')||id.startsWith('ref:')){delivered.delete(id);continue}
     const risk=/^risk(?:10|[1-9]):(.+)$/.exec(id);
     if(monitor.coverageComplete===true||risk&&assessed.has(risk[1]))delivered.delete(id);
     // Missing positions in partial polls never prove recovery.
-  }
-  // A threshold edit during an active critical incident must not send a downgrade.
-  if(limit>5)for(const id of active.keys()){
-    if(id.startsWith('risk5:')&&delivered.has(id))delivered.add('risk'+limit+':'+id.slice(6));
   }
   const prefs=preferences(device.preferences);
   const pending=[...active.values()].filter(e=>prefs[e.category]&&!delivered.has(e.id));

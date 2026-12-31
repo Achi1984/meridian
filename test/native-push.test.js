@@ -237,3 +237,13 @@ test('changing the threshold during a critical episode never sends a downgrade',
   }
   assert.deepEqual(ids(eventPlan(sample(7),d,now)),['risk8:position:x']);
 });
+
+test('threshold edits transfer delivery only for equal or weaker active levels',()=>{
+  for(const [from,to,distance] of [[3,5,2],[5,8,6],[7,10,6],[2,9,1]]){
+    const p=eventPlan(sample(distance),{liquidationPct:to,delivered:['risk'+from+':position:x']},now);
+    assert.deepEqual(ids(p),[]);
+    assert(p.delivered.has('risk'+to+':position:x'));
+  }
+  assert.deepEqual(ids(eventPlan(sample(2),{liquidationPct:3,delivered:['risk5:position:x']},now)),['risk3:position:x']);
+  assert.deepEqual(ids(eventPlan(sample(6),{liquidationPct:8,delivered:['risk3:bot:x']},now)),['risk8:position:x']);
+});
