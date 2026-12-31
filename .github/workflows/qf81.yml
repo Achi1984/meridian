@@ -1,0 +1,71 @@
+name: QF81 public shadow positions
+on:
+  schedule:
+    - cron: '21 * * * *'
+    - cron: '47 3 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths: ['research/qf81/**', '.github/workflows/qf81.yml']
+  push:
+    branches: [main]
+    paths: ['research/qf81/**', '.github/workflows/qf81.yml']
+permissions:
+  contents: read
+jobs:
+  observe:
+    if: github.event.schedule != '47 3 * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 85
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          sparse-checkout: |
+            /research/qf81/
+            /research/qf71/observe.py
+            /scripts/reversal120/paper.py
+            /scripts/reversal240/paper.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - run: python3 -B -m unittest
+        working-directory: research/qf81
+      - name: Observe provisional positions
+        env:
+          MINUTES: ${{ github.event_name == 'schedule' && '75' || '1' }}
+        run: python3 research/qf81/shadow.py --minutes "$MINUTES" --source "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" > shadow.jsonl
+      - run: python3 research/qf81/report.py shadow.jsonl | tee report.json
+        shell: bash
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: qf81-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            shadow.jsonl
+            report.json
+          retention-days: 30
+          if-no-files-found: error
+  compare:
+    if: github.event_name == 'schedule' && github.event.schedule == '47 3 * * *'
+    permissions:
+      contents: read
+      actions: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          sparse-checkout: |
+            /research/qf81/
+            /research/qf71/observe.py
+            /scripts/reversal120/paper.py
+            /scripts/reversal240/paper.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - run: python3 research/qf81/daily.py > comparison.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: comparison-${{ github.run_id }}-${{ github.run_attempt }}
+          path: comparison.json
+          retention-days: 30
+          if-no-files-found: error
