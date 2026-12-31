@@ -1033,6 +1033,10 @@ struct Bots: View {
                     Label("Strategien vergleichen",systemImage:"flask").frame(maxWidth:.infinity,alignment:.leading).panel()
                 }
                 CompareLink()
+                NavigationLink { TS80EvidenceView() } label: {
+                    Label("Ausführungsqualität und Vorwärtstest", systemImage: "clock")
+                        .frame(maxWidth: .infinity, alignment: .leading).panel()
+                }
                 NavigationLink { TS70EvidenceView() } label: {
                     Label("Ausführung und Risiko", systemImage: "clock")
                         .frame(maxWidth: .infinity, alignment: .leading).panel()
@@ -5492,5 +5496,34 @@ private struct TS70EvidenceView: View {
             }
         }
         .navigationTitle("Strategieprüfung")
+    }
+}
+
+private struct TS80EvidenceView: View {
+    var body: some View {
+        List {
+            Section("Prüfstand 31.12.2026 · keine Live-Daten") {
+                Label("Vorwärtsnachweis offen", systemImage: "clock")
+                Text("0 unabhängig belegte Abschlüsse seit Prüfstart. Die Rendite ist noch unbekannt.")
+                Text("Die beiden Orderbuchproben waren keinem Handelssignal zugeordnet.")
+            }
+            Section("OKX · 07:50 UTC · beste Preisstufe") {
+                Text("ALGO · 1.000 USDT").font(.headline)
+                Text("850 Kontrakte benötigt. 3 zum Kauf und 532 zum Verkauf verfügbar. Spread 2,55 Basispunkte.")
+                Text("WLD · 100 USDT").font(.headline)
+                Text("388 Kontrakte benötigt. Beide Seiten hatten ausreichend Menge. Spread 3,89 Basispunkte.")
+                Text("Einzelaufnahme ohne Ausführungsbestätigung. Weitere Preisstufen wurden nicht gemessen.").font(.footnote)
+            }
+            Section("RE134 · Risiko vorab geschätzt") {
+                Text("Januar 2021 bis November 2026 · Basiskosten · erste Eröffnung")
+                Text("RE134 · 6,12 % pro Jahr · 5,11 % Volatilität · 6,03 % maximaler Rückgang")
+                Text("Feste ETF-Quote · 4,78 % pro Jahr · 5,26 % Volatilität · 8,81 % maximaler Rückgang")
+                Text("5 % Zielvolatilität aus 252 früheren Tagesrenditen. RE134 lag in acht verwandten historischen Vergleichen vorn.").font(.footnote)
+            }
+            Section("Gemeinsames Budget") {
+                Text("Das begrenzte ALGO- und WLD-Modell belegt in der Spitze alle 1.000 USDT. Für Momentum fehlt ein gemeinsamer Beobachtungszeitraum.")
+            }
+        }
+        .navigationTitle("Ausführungsqualität")
     }
 }
