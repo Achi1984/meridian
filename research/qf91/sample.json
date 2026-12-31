@@ -1,0 +1,273 @@
+{
+  "pins": {
+    "ALGO-120": "bec2c823ae885c3034ebaa42ab22d8d8db27d68c",
+    "ALGO-240": "bc2712e9c598e21440dab473d19c357d04a4766e",
+    "WLD": "defa92cbc8cbf1210092050c10a9225ae50f90da"
+  },
+  "receipt_visibility": {
+    "U": {
+      "peak_nominal": 181.8181818181818,
+      "peak_stress": 10.0
+    },
+    "G": {
+      "peak_nominal": 181.8181818181818,
+      "peak_stress": 10.0
+    }
+  },
+  "closed": 39,
+  "opens": {
+    "WLD": {
+      "arm": "WLD",
+      "start": 1798673400000,
+      "entry": 0.25762875,
+      "qty": 388.1554368446844,
+      "side": 1,
+      "entry_known": 1798677132519,
+      "clock": "paper_receipt",
+      "revision": "defa92cbc8cbf1210092050c10a9225ae50f90da",
+      "entry_source": "accounts.baseline.position"
+    }
+  },
+  "latency": {
+    "ALGO-120": {
+      "entry": {
+        "legs": 9,
+        "timed": 9,
+        "median_minutes": 27.183316666666666,
+        "max_minutes": 38.24998333333333
+      },
+      "exit": {
+        "legs": 9,
+        "timed": 9,
+        "median_minutes": 27.31665,
+        "max_minutes": 30.91665
+      }
+    },
+    "ALGO-240": {
+      "entry": {
+        "legs": 8,
+        "timed": 8,
+        "median_minutes": 25.824983333333336,
+        "max_minutes": 36.26665
+      },
+      "exit": {
+        "legs": 8,
+        "timed": 8,
+        "median_minutes": 25.29165,
+        "max_minutes": 29.683316666666666
+      }
+    },
+    "WLD": {
+      "entry": {
+        "legs": 23,
+        "timed": 23,
+        "median_minutes": 43.01838333333333,
+        "max_minutes": 66.18578333333333
+      },
+      "exit": {
+        "legs": 22,
+        "timed": 22,
+        "median_minutes": 14.328633333333332,
+        "max_minutes": 40.57631666666667
+      }
+    }
+  },
+  "closed_model": {
+    "kind": "model_intervals_only",
+    "initial_each": 1000.0,
+    "nominal_cap": 181.8181818181818,
+    "loss_limit": 10.0,
+    "closed": 39,
+    "net_delta": 0.16571888405773372,
+    "U": {
+      "allocated": 38,
+      "peak": 181.8181818181818,
+      "sum_entries": 2498.701142197787,
+      "extra_algo_denied": 0,
+      "stress_cost": 4.832027193839068,
+      "worst_open": null,
+      "lock_minutes": null,
+      "net": 14.502132389746915,
+      "stress_net": 9.670105195907848,
+      "close_dd": 5.6013231795399845,
+      "peak_stress_used": 10.0,
+      "current": null,
+      "current_by_arm": null,
+      "remaining": null
+    },
+    "G": {
+      "allocated": 37,
+      "peak": 181.8181818181818,
+      "sum_entries": 2405.19690288279,
+      "extra_algo_denied": 1,
+      "stress_cost": 4.6918048302271655,
+      "worst_open": null,
+      "lock_minutes": null,
+      "net": 14.667851273804649,
+      "stress_net": 9.976046443577484,
+      "close_dd": 5.6013231795399845,
+      "peak_stress_used": 10.0,
+      "current": null,
+      "current_by_arm": null,
+      "remaining": null
+    }
+  },
+  "including_open": {
+    "kind": "model_intervals_only",
+    "initial_each": 1000.0,
+    "nominal_cap": 181.8181818181818,
+    "loss_limit": 10.0,
+    "closed": 39,
+    "net_delta": 0.16571888405773372,
+    "U": {
+      "allocated": 39,
+      "peak": 181.8181818181818,
+      "sum_entries": 2532.5142369842843,
+      "extra_algo_denied": 0,
+      "stress_cost": 4.832027193839068,
+      "worst_open": null,
+      "lock_minutes": null,
+      "net": 14.502132389746915,
+      "stress_net": 9.670105195907848,
+      "close_dd": 5.6013231795399845,
+      "peak_stress_used": 10.0,
+      "current": 33.813094786497274,
+      "current_by_arm": {
+        "ALGO-120": 0.0,
+        "ALGO-240": 0.0,
+        "WLD": 33.813094786497274
+      },
+      "remaining": 8.14027978674265
+    },
+    "G": {
+      "allocated": 38,
+      "peak": 181.8181818181818,
+      "sum_entries": 2439.0099976692873,
+      "extra_algo_denied": 1,
+      "stress_cost": 4.6918048302271655,
+      "worst_open": null,
+      "lock_minutes": null,
+      "net": 14.667851273804649,
+      "stress_net": 9.976046443577484,
+      "close_dd": 5.6013231795399845,
+      "peak_stress_used": 10.0,
+      "current": 33.813094786497274,
+      "current_by_arm": {
+        "ALGO-120": 0.0,
+        "ALGO-240": 0.0,
+        "WLD": 33.813094786497274
+      },
+      "remaining": 8.14027978674265
+    }
+  },
+  "delayed_release": {
+    "U": {
+      "peak_nominal": 214.12439915478134,
+      "peak_stress": 11.776841953512974,
+      "delayed_batches": 4,
+      "above_limit": [
+        {
+          "start": 1797937200000,
+          "nominal": 214.12439915478134,
+          "unconfirmed": 32.30621733659953,
+          "stress": 11.776841953512974,
+          "arms": [
+            "WLD",
+            "ALGO-120",
+            "ALGO-240",
+            "WLD"
+          ]
+        }
+      ]
+    },
+    "G": {
+      "peak_nominal": 214.12439915478134,
+      "peak_stress": 11.776841953512974,
+      "delayed_batches": 4,
+      "above_limit": [
+        {
+          "start": 1797937200000,
+          "nominal": 214.12439915478134,
+          "unconfirmed": 32.30621733659953,
+          "stress": 11.776841953512974,
+          "arms": [
+            "WLD",
+            "ALGO-120",
+            "ALGO-240",
+            "WLD"
+          ]
+        }
+      ]
+    }
+  },
+  "totals": {
+    "ALGO-120": {
+      "fees": 12.656755864923948,
+      "slippage": 0.0,
+      "funding": 0.004550884295340632,
+      "net": 68.41850028499292
+    },
+    "ALGO-240": {
+      "fees": 11.237060235789365,
+      "slippage": 0.0,
+      "funding": 0.007986084869833585,
+      "net": 41.69814766414814
+    },
+    "WLD": {
+      "fees": 3.5257602601304168,
+      "slippage": 2.2036032170653588,
+      "funding": -0.010235804707233774,
+      "net": 6.498808765538539
+    }
+  },
+  "exchange_fills": null,
+  "shadow": {
+    "begin": 1798717740000,
+    "end": 1798719900000,
+    "expected": 36,
+    "observed": 36,
+    "missing": 0,
+    "duplicates": 0,
+    "repeat_events": 0,
+    "arm_gaps": {},
+    "events": [],
+    "counts": {},
+    "exchange_fills": null,
+    "conditional_risk": {
+      "matched_active_minutes": 36,
+      "conditional_before_costs": {
+        "U": {
+          "min_open": -0.4893886151493257,
+          "stress_peak": 1.85972021325735,
+          "threshold_samples": 0
+        },
+        "G": {
+          "min_open": -0.4893886151493257,
+          "stress_peak": 1.85972021325735,
+          "threshold_samples": 0
+        }
+      },
+      "eligible_for_qf71": false
+    }
+  },
+  "forward": {
+    "until": 1798720440000,
+    "minutes": 75,
+    "duplicates": 0,
+    "valid": 0,
+    "causes": {
+      "ALGO-120:stale": 75,
+      "ALGO-240:stale": 75,
+      "WLD:stale": 68
+    },
+    "last_valid_paper": null,
+    "first_failure": null,
+    "weeks": [],
+    "overlap_including_checkpoint": 0,
+    "continuous_prefix": {
+      "minutes": 0,
+      "observed": null
+    }
+  },
+  "method": "Technical sample only. Shadow from local QF81 11:49-12:24 UTC. Independent QF71 artifact 18330580879, run 52955096590. No weekly return."
+}
