@@ -227,7 +227,7 @@ enum PaperOperation: String, CaseIterable {
     case paused = "Pausiert"
     case stopped = "Gestoppt"
     case gap = "Daten prüfen"
-    case unknown = "Betrieb offen"
+    case unknown = "Unbekannt"
     static func assess(_ flag: String?, age: TimeInterval, failed: Bool) -> Self {
         guard age.isFinite, age >= 0 else { return .gap }
         if flag == "retired" { return .stopped }
@@ -246,11 +246,29 @@ enum PaperOperation: String, CaseIterable {
     }
 }
 
+struct PaperList {
+    let visible, archived: [Account]
+    let counts: [PaperOperation:Int]
+    init(_ accounts: [Account], now: Date, missing: [String], operation: PaperOperation?) {
+        let pairs = accounts.map { ($0, $0.operationAt(now,missing:missing)) }
+        counts = pairs.reduce(into: [PaperOperation:Int]()) { total, pair in
+            total[pair.1,default:0] += 1
+        }
+        if let operation {
+            visible = pairs.filter { $0.1 == operation }.map { $0.0 }
+            archived = []
+        } else {
+            visible = accounts.filter { $0.group != "Archiv" }
+            archived = accounts.filter { $0.group == "Archiv" }
+        }
+    }
+}
+
 struct Account: Identifiable, Decodable {
     var operation: String? = nil
     var scheduleNote: String? = nil
-    var recordedSchedule: String? {
-        guard id.hasPrefix("cubrik:") else { return nil }
+    func recordedSchedule(at now: Date, missing: [String]) -> String? {
+        guard id.hasPrefix("cubrik:"), operationAt(now,missing:missing) != .gap else { return nil }
         switch scheduleNote {
         case "paused": return "Demo-Bericht · pausiert"
         case "active": return "Demo-Bericht · aktiv"
