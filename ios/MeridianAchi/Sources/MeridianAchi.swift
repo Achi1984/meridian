@@ -2610,6 +2610,15 @@ struct WealthView: View {
                                     Image(systemName:"chevron.right").font(.caption)
                                 }.frame(minHeight:44)
                             }.buttonStyle(.plain)
+                        } else if !s.depotOnly {
+                            let failed = s.missing.contains("barometer")
+                            let outdated = s.reports["barometer"].map {
+                                $0.pulse?.stale(fetched:$0.date,now:now) == true
+                            } ?? false
+                            Label(failed ? "Marktphase · Abruf fehlgeschlagen" :
+                                outdated ? "Marktphase · Stand veraltet" : "Marktphase · Daten fehlen oder sind ungültig",
+                                systemImage:"clock.badge.exclamationmark")
+                                .font(.caption).foregroundStyle(.secondary)
                         }
                         M5Brief(now:now)
                     }
@@ -2823,7 +2832,8 @@ struct RelativeWealth: View {
             let item = HourlyComparison.selected(rows,at:cursor)
             VStack(alignment:.leading,spacing:9) {
                 if let item {
-                Text(dateText(item.id) + " Wien").font(.caption.bold())
+                Text("BTC-Schluss · " + dateText(item.id) + " Wien").font(.caption.bold())
+                Text("Depotstand · " + dateText(item.snapshot) + " Wien").font(.caption).foregroundStyle(.secondary)
                 HStack {
                     SummaryMetric(label:"Depot · USD",value:number(item.portfolio,"%",signed:true),tint:mint)
                     SummaryMetric(label:"BTC/USD",value:number(item.bitcoin,"%",signed:true),tint:.orange)
@@ -2842,7 +2852,12 @@ struct RelativeWealth: View {
                     .chartXAxis { AxisMarks(values:.automatic(desiredCount:3)) }
                     .environment(\.timeZone,vienna)
                 Text("Ab \(dateText(first.id)) bis \(dateText(last.id)) Wien · Depot inkl. Ein- und Auszahlungen. Depotstand höchstens 15 Min. vor dem BTC-Stundenschluss.").font(.caption2)
-                if last.segment > 0 { Label("Datenlücken im Vergleich",systemImage:"clock").font(.caption).foregroundStyle(.orange) }
+                let missing = HourlyComparison.missingHours(rows)
+                Text("\(rows.count) gemeinsame Stundenwerte von \(rows.count + missing)").font(.caption).monospacedDigit()
+                if last.segment > 0 {
+                    Label(missing > 0 ? "Fehlende Stundenwerte im Vergleich" : "Lücke im Depotverlauf",systemImage:"clock")
+                        .font(.caption).foregroundStyle(.orange)
+                }
             }.foregroundStyle(.primary)
         } else {
             Text("Noch keine zwei gemeinsamen Stundenwerte im Zeitraum.").font(.caption)
@@ -2874,7 +2889,11 @@ private struct HomeBitcoinLabel: View {
                     } catch { if !Task.isCancelled { prices = [] } }
                 }
             DisclosureGroup("Depot und Bitcoin vergleichen") {
-                RelativeWealth(rows:HourlyComparison.match(samples,prices)).padding(.top,8)
+                if prices.isEmpty {
+                    Text("Keine BTC-Stundenschlüsse verfügbar").font(.caption)
+                } else {
+                    RelativeWealth(rows:HourlyComparison.match(samples,prices)).padding(.top,8)
+                }
             }.font(.subheadline)
         }
     }

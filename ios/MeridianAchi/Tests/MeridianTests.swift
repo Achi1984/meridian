@@ -3819,9 +3819,16 @@ extension MeridianTests {
         XCTAssertEqual(result.last?.segment,1)
         let gap = HourlyComparison.match(history,[prices[1],prices[3]])
         XCTAssertEqual(gap.last?.segment,1)
+        XCTAssertEqual(HourlyComparison.missingHours(gap),1)
+        XCTAssertEqual(HourlyComparison.missingHours(result),0)
+        XCTAssertEqual(result.first?.snapshot,history[1].date)
         XCTAssertNil(HourlyComparison.selected(gap,at:prices[2].date))
         XCTAssertEqual(HourlyComparison.selected(gap,at:prices[3].date)?.id,prices[3].date)
         XCTAssertTrue(HourlyComparison.match([sample(44,100)],prices).isEmpty)
+        let boundary = HourlyComparison.match([sample(45,100)],prices)
+        XCTAssertEqual(boundary.first?.snapshot,sample(45,100).date)
+        XCTAssertEqual(HourlyComparison.missingHours(boundary),0)
+        XCTAssertEqual(HourlyComparison.missingHours([]),0)
         XCTAssertTrue(HourlyComparison.match(history,prices+prices).isEmpty)
     }
     func testMarketLightQuality() {
