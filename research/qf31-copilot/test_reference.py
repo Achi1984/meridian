@@ -76,6 +76,27 @@ class SyntheticReferenceTest(unittest.TestCase):
         self.assertEqual(result["old"], D(600))
         self.assertEqual(occupancy[7], D(1000))
 
+        original, _ = allocate([
+            dict(request, nominal=D(500)) if request["id"] == "a" else request
+            for request in requests
+        ], limit=D(10000))
+        limited, _ = allocate([
+            dict(request, nominal=D(500)) if request["id"] == "a" else request
+            for request in requests
+        ])
+        ewma, _ = allocate(requests, limit=D(10000))
+        self.assertEqual((original["a"], original["b"]), (D(500), D(300)))
+        self.assertEqual((limited["a"], limited["b"]), (D(250), D(150)))
+        self.assertAlmostEqual(float(ewma["a"]), 362.7381250550058)
+        self.assertEqual(ewma["b"], D(300))
+
+    def test_zero_request_does_not_divide_by_zero(self):
+        result, occupancy = allocate([
+            {"id": "zero", "entry": 0, "exit": 1, "nominal": D(0)},
+        ])
+        self.assertEqual(result["zero"], D(0))
+        self.assertEqual(occupancy[0], D(0))
+
     def test_stress_adds_costs_without_changing_ewma_input(self):
         self.assertEqual(stress_net(D(-20), D(2), D(1), D("-0.5")), D(-23))
         self.assertEqual(stress_net(D(-20), D(2), D(1), D("0.5")), D("-23.5"))
