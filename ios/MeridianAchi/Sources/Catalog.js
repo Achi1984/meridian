@@ -739,6 +739,7 @@ function depotProjection(dashboard, history, tickers, dollar, euro, stamp, month
       typeof r.symbol!=='string'||!r.symbol.trim()||!['LONG','SHORT'].includes(r.side))continue;
    // Position binding is supplied by the server. Liquidation coverage is independent.
    const sl=r.stopEvidence
+   let boundStop=false
    if((wallet.stopReadStatus===undefined||wallet.stopReadStatus==='MATCHED')&&
       wallet.futuresPositionsComplete===true&&Number.isFinite(r.markPrice)&&r.markPrice>0&&
       (sl?.basis!=='MARKPRICE'||(r.side==='LONG'?sl.stop<r.markPrice:sl.stop>r.markPrice))&&sl?.source==='PIONEX_POSITION_CLOSE_V1'&&
@@ -747,6 +748,7 @@ function depotProjection(dashboard, history, tickers, dollar, euro, stamp, month
       Number.isSafeInteger(sl.observed)&&sl.observed<=snapshot&&Math.abs(sl.observed-posAt)<=30000&&
       now-Math.min(sl.observed,posAt)<300000&&r.symbol.length<=40&&
       positions.filter(x=>x?.symbol===r.symbol&&x.side===r.side).length===1){
+     boundStop=true
      stops.push({symbol:r.symbol,side:r.side,stop:sl.stop,entry:r.avgPrice,basis:sl.basis,observed:Math.min(sl.observed,posAt)})
    }
    if(![r.markPrice,r.liquidationPrice].every(n=>Number.isFinite(n)&&n>0))continue
@@ -754,6 +756,8 @@ function depotProjection(dashboard, history, tickers, dollar, euro, stamp, month
    if(!Number.isFinite(distance))continue
    count++
    const detail={symbol:r.symbol.slice(0,40),side:r.side,kind:'position',mark:r.markPrice,boundary:r.liquidationPrice,distance}
+   if(Number.isFinite(r.avgPrice)&&r.avgPrice>0)detail.entry=r.avgPrice
+   detail.boundStop=boundStop
    details.push(detail)
    if(distance<10)alerts.push(detail)
   }

@@ -2370,11 +2370,36 @@ extension PaperSnapshotTests {
 
 #if canImport(SwiftUI) && canImport(UIKit)
 extension PaperSnapshotTests {
+    @MainActor func testVisualRiskLevels() throws {
+        var row = Depot.Risk.Alert(symbol:"XRP",side:"SHORT",distance:4,kind:"position",mark:100,boundary:104,entry:102,boundStop:true)
+        let sl = ConfirmedStop(symbol:"XRP",side:"SHORT",basis:"MARKPRICE",stop:101,entry:102,observed:0)
+        XCTAssertEqual(RiskPlot.points(row,stops:[sl]).map { $0.1 },[100,101,102,104])
+        XCTAssertEqual(RiskPlot.fraction(-1),0)
+        XCTAssertEqual(RiskPlot.fraction(5),0.25)
+        XCTAssertEqual(RiskPlot.fraction(42),1)
+        let display = VStack {
+            DistanceDial(row:row,limit:5)
+            PriceRail(row:row,stops:[sl])
+        }.frame(width:268)
+        XCTAssertNotNil(ImageRenderer(content:display).uiImage)
+        row.boundStop = false
+        XCTAssertEqual(RiskPlot.points(row,stops:[sl]).count,3)
+        row.entry = nil
+        XCTAssertEqual(RiskPlot.points(row,stops:[sl]).count,2)
+        let now = Date(timeIntervalSince1970:1798761600)
+        let at = now.timeIntervalSince1970*1000
+        var depot = Depot(accounts:[],history:[],holdings:[],pricedAt:at,fx:nil,fxUntil:nil,risk:nil,pionexHistory:[])
+        depot.futures = Depot.Futures(observed:at,reported:1,rows:[row])
+        XCTAssertEqual(RiskPlot.nearest(depot,now:now,failed:false)?.distance,4)
+        XCTAssertNil(RiskPlot.nearest(depot,now:now,failed:true))
+        XCTAssertNil(RiskPlot.nearest(depot,now:now.addingTimeInterval(900),failed:false))
+    }
+
     @MainActor func testMarketSwitchRendering() throws {
         for width in [CGFloat(320),390,430] {
             for size in [DynamicTypeSize.large,.accessibility2] {
                 for scheme in [ColorScheme.light,.dark] {
-                    let content = MarketSwitch(coin:.constant("XRP"),moves:["BTC":1.2,"ETH":-12.6,"XRP":2.5])
+                    let content = MarketSwitch(coin:.constant("XRP"),moves:["BTC":1.2,"ETH":-12.6,"XRP":2.5],trends:["BTC":[1,2,1.5],"ETH":[3,2,1],"XRP":[2,2,2]])
                         .frame(width:width-32)
                         .environment(\.dynamicTypeSize,size)
                         .environment(\.colorScheme,scheme)
