@@ -2820,22 +2820,24 @@ struct RelativeWealth: View {
     @State private var cursor:Date?
     var body: some View {
         if let first = rows.first, let last = rows.last, rows.count >= 2 {
-            let item = cursor.flatMap { time in
-                rows.min { abs($0.id.timeIntervalSince(time)) < abs($1.id.timeIntervalSince(time)) }
-            } ?? last
+            let item = HourlyComparison.selected(rows,at:cursor)
             VStack(alignment:.leading,spacing:9) {
+                if let item {
                 Text(dateText(item.id) + " Wien").font(.caption.bold())
                 HStack {
                     SummaryMetric(label:"Depot · USD",value:number(item.portfolio,"%",signed:true),tint:mint)
                     SummaryMetric(label:"BTC/USD",value:number(item.bitcoin,"%",signed:true),tint:.orange)
+                }
+                } else {
+                    Label("Keine gemeinsamen Daten an dieser Stelle",systemImage:"clock").font(.caption).frame(minHeight:60)
                 }
                 Chart(rows) { row in
                     LineMark(x:.value("Zeit",row.id),y:.value("Depot",row.portfolio),series:.value("Reihe","D\(row.segment)"))
                         .foregroundStyle(mint)
                     LineMark(x:.value("Zeit",row.id),y:.value("BTC",row.bitcoin),series:.value("Reihe","B\(row.segment)"))
                         .foregroundStyle(Color.orange).lineStyle(StrokeStyle(lineWidth:2,dash:[5,3]))
-                    PointMark(x:.value("Zeit",row.id),y:.value("Depot",row.portfolio)).symbolSize(row.id == item.id ? 42 : 5).foregroundStyle(mint)
-                    PointMark(x:.value("Zeit",row.id),y:.value("BTC",row.bitcoin)).symbolSize(row.id == item.id ? 42 : 5).foregroundStyle(Color.orange)
+                    PointMark(x:.value("Zeit",row.id),y:.value("Depot",row.portfolio)).symbolSize(row.id == item?.id ? 42 : 5).foregroundStyle(mint)
+                    PointMark(x:.value("Zeit",row.id),y:.value("BTC",row.bitcoin)).symbolSize(row.id == item?.id ? 42 : 5).foregroundStyle(Color.orange)
                 }.chartXSelection(value:$cursor).frame(height:145)
                     .chartXAxis { AxisMarks(values:.automatic(desiredCount:3)) }
                     .environment(\.timeZone,vienna)

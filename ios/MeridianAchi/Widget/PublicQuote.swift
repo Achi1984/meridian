@@ -12,6 +12,7 @@ struct PublicQuote {
         else { return nil }
         // Exclude the open candle. Require 25 consecutive closes for a 24h change.
         let hour = Int(now.timeIntervalSince1970/3600)*3600
+        guard let open = rows.last, open.count == 8, open[0] as? Int == hour else { return nil }
         var prices = [Double]()
         for (i,row) in rows.dropLast().suffix(25).enumerated() {
             guard row.count == 8, let start = row[0] as? Int, start == hour-(25-i)*3600,

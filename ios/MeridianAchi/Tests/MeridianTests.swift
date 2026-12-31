@@ -3816,7 +3816,11 @@ extension MeridianTests {
         XCTAssertEqual(result.first?.portfolio,0)
         XCTAssertEqual(result[1].portfolio,-10,accuracy:0.0001)
         XCTAssertEqual(result[1].bitcoin,(98.0/110.0-1)*100,accuracy:0.0001)
-        XCTAssertEqual(result.last?.segment,2)
+        XCTAssertEqual(result.last?.segment,1)
+        let gap = HourlyComparison.match(history,[prices[1],prices[3]])
+        XCTAssertEqual(gap.last?.segment,1)
+        XCTAssertNil(HourlyComparison.selected(gap,at:prices[2].date))
+        XCTAssertEqual(HourlyComparison.selected(gap,at:prices[3].date)?.id,prices[3].date)
         XCTAssertTrue(HourlyComparison.match([sample(44,100)],prices).isEmpty)
         XCTAssertTrue(HourlyComparison.match(history,prices+prices).isEmpty)
     }
@@ -3844,6 +3848,9 @@ extension MeridianTests {
         XCTAssertEqual(quote.usd,124)
         XCTAssertEqual(quote.change,24,accuracy:0.0001)
         XCTAssertNil(try PublicQuote(data(),now:now.addingTimeInterval(3600)))
+        rows[25][0] = hour+3600
+        XCTAssertNil(try PublicQuote(data(),now:now))
+        rows[25][0] = hour
         rows[10][0] = hour
         XCTAssertNil(try PublicQuote(data(),now:now))
     }

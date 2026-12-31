@@ -3050,6 +3050,13 @@ struct HourlyComparison: Identifiable {
     let id:Date
     let portfolio, bitcoin:Double
     let segment:Int
+    static func selected(_ rows:[Self], at time:Date?) -> Self? {
+        guard let time else { return rows.last }
+        guard let right = rows.firstIndex(where:{ $0.id >= time }) else { return nil }
+        if rows[right].id == time { return rows[right] }
+        guard right > 0, rows[right-1].segment == rows[right].segment else { return nil }
+        return time.timeIntervalSince(rows[right-1].id) < rows[right].id.timeIntervalSince(time) ? rows[right-1] : rows[right]
+    }
     static func match(_ samples:[DailyReturn], _ closes:[DailyReturn]) -> [Self] {
         let series = HistorySegments(samples).samples
         var output = [Self]()
