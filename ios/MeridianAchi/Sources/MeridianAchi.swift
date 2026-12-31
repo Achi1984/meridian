@@ -304,6 +304,32 @@ enum M5Wallet: Equatable {
     }
 }
 
+enum HomeActions {
+    static func wallet(_ status: M5Wallet) -> String? {
+        switch status {
+        case .expired, .credentials: return status.title + " · Lesezugang prüfen"
+        case .wallet, .stale, .sync: return status.title + " · erneut abrufen"
+        case .current, .unavailable: return nil
+        }
+    }
+
+    static func needsProtectionReview(positions: Int?, stops: Int) -> Bool {
+        guard let positions, positions > 0 else { return false }
+        // A shortfall warrants review. Equal counts never certify coverage.
+        return stops < positions
+    }
+
+    static func pushIssue(_ result: NativePushState?, bound: Bool, age: TimeInterval) -> String? {
+        guard bound, age >= 0, age < 300, let result else { return nil }
+        if result.deliveryError != nil { return "Zustellung fehlgeschlagen · Push prüfen" }
+        if result.activeElsewhere == true { return "Anderes Gerät aktiv · Zuordnung prüfen" }
+        if result.configured && result.registered && !result.verified && result.activeElsewhere == false {
+            return "Empfang auf diesem iPhone bestätigen"
+        }
+        return nil
+    }
+}
+
 private struct M5Brief: View {
     @EnvironmentObject var s: Session
     @EnvironmentObject var device: NativePushDevice
@@ -316,21 +342,12 @@ private struct M5Brief: View {
     @State private var checkedToken: String?
     @State private var pushResult: NativePushState?
     @State private var checkedAt = Date.distantPast
-    private var push: String {
-        if device.permission == .notDetermined { return "Mitteilungen einrichten" }
-        if !device.allowed { return "Mitteilungen ausgeschaltet" }
+    private var push: String? {
+        if device.permission == .denied { return "Mitteilungen in iOS aktivieren" }
+        guard device.allowed else { return nil }
         if device.registrationFailed { return "Apple-Registrierung prüfen" }
-        if device.token == nil { return "Warte auf Apple" }
-        if !device.quiet.isEmpty { return "Darstellung prüfen" }
-        if checkedToken == device.token, let result = pushResult,
-           now.timeIntervalSince(checkedAt) >= 0, now.timeIntervalSince(checkedAt) < 300 {
-            if result.activeElsewhere == nil { return "Gerätebindung prüfen" }
-            if result.confirmed(bound:checkedToken == device.token) { return "Empfang bestätigt" }
-            if result.deliveryError != nil { return "Zustellung fehlgeschlagen" }
-            if result.activeElsewhere == true { return "Anderes Gerät aktiv" }
-            if result.registered { return "Bestätigung ausstehend" }
-        }
-        return "Empfang prüfen"
+        return HomeActions.pushIssue(pushResult,bound:device.token != nil && checkedToken == device.token,
+                                     age:now.timeIntervalSince(checkedAt))
     }
     private func line(_ label: String, _ detail: String, _ icon: String, _ tint: Color) -> some View {
         HStack(spacing:10) {
@@ -343,69 +360,55 @@ private struct M5Brief: View {
             Image(systemName:"chevron.right").font(.caption2).foregroundStyle(.secondary)
         }.frame(minHeight:44).contentShape(Rectangle()).accessibilityElement(children:.combine)
     }
-    private var protection: String {
-        guard let depot = s.depot, !s.depotFailed, let risk = depot.currentRisk(now) else {
-            return "Risikodaten offen"
-        }
-        let count = depot.activeStops(now,failed:false).count
-        let text = count == 0 ? "Kein Vollausstieg belegt" : "\(count) bestätigte Vollausstiege"
-        return risk.liteGap == nil ? text : text + " · Lite-Zuordnung offen"
+    private var reviewStops: Bool {
+        guard let depot = s.depot, !s.depotFailed, let risk = depot.currentRisk(now) else { return false }
+        return HomeActions.needsProtectionReview(positions:risk.count,stops:depot.activeStops(now,failed:false).count)
     }
     var body: some View {
-        VStack(alignment:.leading,spacing:8) {
-            HStack {
-                Text("Heute im Blick").font(.headline)
-                Spacer()
-                Button { Task { await s.refreshDepot(force:true) } } label: {
-                    Image(systemName:"arrow.clockwise").frame(width:44,height:44)
-                }.disabled(s.depotBusy).accessibilityLabel("Depot aktualisieren")
+        let walletAction = s.depot == nil ? nil : HomeActions.wallet(wallet)
+        let protection = reviewStops
+        let pushAction = push
+        VStack(spacing:0) {
+            if !s.hidden && (walletAction != nil || protection || pushAction != nil) {
+                VStack(alignment:.leading,spacing:6) {
+                    Text("Heute im Blick").font(.headline)
+                    if protection {
+                        NavigationLink { RiskOverview() } label: {
+                            line("Positionsschutz","Vollausstiege in Pionex prüfen","shield",.orange)
+                        }
+                    }
+                    if let walletAction {
+                        NavigationLink { VenueDetail(name:"Pionex") } label: {
+                            line("Pionex",walletAction,"wallet.pass",.orange)
+                        }
+                        if wallet != .expired && wallet != .credentials {
+                            Button("Depot aktualisieren") { Task { await s.refreshDepot(force:true) } }
+                                .disabled(s.depotBusy).frame(minHeight:44).foregroundStyle(mint)
+                        }
+                    }
+                    if let pushAction {
+                        NavigationLink { NativePushSettings() } label: {
+                            line("Push auf diesem iPhone",pushAction,"bell",.orange)
+                        }
+                    }
+                }.buttonStyle(.plain).panel()
             }
-            if s.hidden {
-                Label("Details ausgeblendet",systemImage:"eye.slash").font(.footnote)
-            } else {
-                if let depot = s.depot {
-                    NavigationLink { VenueDetail(name:"Pionex") } label: {
-                        line("Pionex",wallet.title,"wallet.pass",wallet == .current ? mint : .orange)
-                    }
-                    if wallet != .current {
-                        Text(wallet == .expired || wallet == .credentials
-                            ? "Lesezugang am Server prüfen. Keine Schlüssel in der App eingeben."
-                            : "Letzter erfolgreicher Abgleich: " + (depot.syncAt.map { dateText(Date(timeIntervalSince1970:$0/1000)) } ?? "unbekannt"))
-                            .font(.caption).foregroundStyle(.orange)
-                    }
-                    NavigationLink { RiskOverview() } label: {
-                        line("Positionsschutz",protection,"shield",s.riskCenter.status(now).color)
-                    }
-                } else {
-                    Label(s.depotFailed ? "Depotabruf fehlgeschlagen" : "Warte auf Depotdaten",systemImage:"clock")
-                        .font(.footnote)
-                }
-                Divider()
-                NavigationLink { NativePushSettings() } label: {
-                    line("Push auf diesem iPhone",push,"bell",device.allowed ? .primary : .orange)
-                }
-                .task(id:phase == .active && device.allowed && !device.registrationFailed ? device.token : nil) {
-                    checkedToken = nil
-                    pushResult = nil
-                    guard phase == .active, device.allowed, !device.registrationFailed,
-                          let token = device.token, s.valid else { return }
-                    while !Task.isCancelled {
-                        guard let data = try? await s.nativePush("status",token:token),
-                              let result = try? JSONDecoder().decode(NativePushState.self,from:data),
-                              !Task.isCancelled, s.valid, device.token == token else { return }
-                        checkedToken = token
-                        checkedAt = Date()
-                        pushResult = result
-                        do { try await Task.sleep(for:.seconds(300)) } catch { return }
-                    }
-                }
-                if !s.depotOnly {
-                    NavigationLink { PaperDesk(tab:7) } label: {
-                        line("Paper · getrennt vom Depot",s.missing.isEmpty ? "Strategien vergleichen" : "Datenlücken prüfen","chart.bar",s.missing.isEmpty ? mint : .orange)
-                    }
-                }
+        }
+        .task(id:phase == .active && s.valid && !s.hidden && device.allowed && !device.registrationFailed ? device.token : nil) {
+            checkedToken = nil
+            pushResult = nil
+            guard phase == .active, !s.hidden, device.allowed, !device.registrationFailed,
+                  let token = device.token, s.valid else { return }
+            while !Task.isCancelled {
+                guard let data = try? await s.nativePush("status",token:token),
+                      let result = try? JSONDecoder().decode(NativePushState.self,from:data),
+                      !Task.isCancelled, s.valid, device.token == token else { return }
+                checkedToken = token
+                checkedAt = Date()
+                pushResult = result
+                do { try await Task.sleep(for:.seconds(300)) } catch { return }
             }
-        }.buttonStyle(.plain).panel()
+        }
     }
 }
 
@@ -1118,6 +1121,10 @@ struct Bots: View {
                     Label("Verlustlimit und ALGO-Belegung", systemImage: "shield")
                         .frame(maxWidth: .infinity, alignment: .leading).panel()
                 }
+                NavigationLink { QF70RiskView() } label: {
+                    Label("Portfoliorisiko und ALGO-Gruppierung", systemImage: "shield.lefthalf.filled")
+                        .frame(maxWidth: .infinity, alignment: .leading).panel()
+                }
                 NavigationLink { QFResearchView() } label: {
                     Label("Residual Momentum · Risiko", systemImage: "chart.bar")
                         .frame(maxWidth: .infinity, alignment: .leading).panel()
@@ -1772,7 +1779,7 @@ struct WealthView: View {
             let now = context.date
             VStack(alignment:.leading, spacing:16) {
                 if s.depot != nil || s.depotFailed { RiskBanner(now:now) }
-                if !allocation { M5Brief(now:now) }
+                if !allocation && s.depot == nil { M5Brief(now:now) }
                 if let depot = s.depot {
                     let rate = depot.rate(now,euro:euro)
                     let total = depot.total(now)
@@ -1797,13 +1804,14 @@ struct WealthView: View {
                                           systemImage:"exclamationmark.triangle").foregroundStyle(.orange)
                                     Text("Fehlende Konten zählen nicht als null.").font(.footnote).foregroundStyle(.secondary)
                                 } else if let rate {
-                                    WealthChart(history:s.series.portfolio(depot.history,now:now), now:now, rate:rate, euro:euro, portfolio:true, archive:depot.history)
+                                    WealthChart(history:s.series.portfolio(depot.history,now:now), now:now, rate:rate, euro:euro, portfolio:true, archive:depot.history, showBTC:s.valid && !s.depotOnly && !s.hidden)
                                     if s.storageIssue { Text("Verlauf auf diesem iPhone nicht dauerhaft gespeichert.").font(.caption).foregroundStyle(.orange) }
                                 }
                             }
                         }.frame(maxWidth:.infinity,alignment:.leading).accentPanel()
                     }
                     if rate == nil { Text("EUR-Kurs fehlt · Verfügbare Kontowerte in USD").font(.footnote) }
+                    if !allocation { M5Brief(now:now) }
                     HStack {
                         Text(allocation ? "Konten & Wallets" : "Konten").font(.headline)
                         Spacer()
@@ -1918,6 +1926,85 @@ struct AllocationView: View {
     }
 }
 
+enum HomeReference {
+    // The last observation at or before midnight, within the chart's gap tolerance.
+    static func close(_ history: [DailyReturn], ending day: Date) -> DailyReturn? {
+        let boundary = DepotWindow.calendar.startOfDay(for: day)
+        return history.last {
+            $0.value.isFinite && $0.value >= 0 && $0.date <= boundary &&
+            boundary.timeIntervalSince($0.date) <= 1800
+        }
+    }
+
+    static func ticks(_ start: Date, _ end: Date) -> [Date] {
+        let span = end.timeIntervalSince(start)
+        guard span > 0 else { return [] }
+        let step = [60, 300, 900, 1800, 3600, 7200, 10800, 14400, 21600, 43200, 86400, 172800, 604800]
+            .map { Double($0) }.last { $0 <= span / 3 } ?? 1
+        let origin = DepotWindow.calendar.startOfDay(for:start)
+        let offset = start.timeIntervalSince(origin)
+        return [0.2, 0.5, 0.8].map { fraction in
+            let target = offset + span * fraction
+            let rounded = (target / step).rounded() * step
+            return origin.addingTimeInterval(abs(rounded - target) <= span * 0.10 ? rounded : target)
+        }
+    }
+}
+
+enum HomeBitcoin {
+    static let url = "https://api.kraken.com/0/public/OHLC?pair=XBTUSD&interval=60"
+
+    static func decode(_ data: Data, now: Date) throws -> [DailyReturn] {
+        guard let json = try JSONSerialization.jsonObject(with:data) as? [String:Any],
+              let errors = json["error"] as? [String], errors.isEmpty,
+              let result = json["result"] as? [String:Any],
+              let rows = result["XXBTZUSD"] as? [[Any]], (2...720).contains(rows.count)
+        else { throw Failure.invalid }
+        var prices = [DailyReturn]()
+        // Kraken always includes an unfinished final candle.
+        for row in rows.dropLast() {
+            guard row.count == 8, let start = row[0] as? Int, start % 3600 == 0,
+                  let raw = row[4] as? String, let close = Double(raw), close.isFinite, close > 0
+            else { throw Failure.invalid }
+            let end = Double(start) + 3600
+            guard Gate.depotDate(Date(timeIntervalSince1970:end),now:now),
+                  end * 1000 > (prices.last?.at ?? 0) else { throw Failure.invalid }
+            prices.append(DailyReturn(at:end * 1000,value:close))
+        }
+        return prices
+    }
+
+    static func price(_ prices: [DailyReturn], at date: Date) -> DailyReturn? {
+        prices.last { $0.date <= date && date.timeIntervalSince($0.date) < 3600 }
+    }
+}
+
+private struct HomeBitcoinLabel: View {
+    @EnvironmentObject var session: Session
+    @State private var prices = [DailyReturn]()
+    let date: Date
+    let now: Date
+    var body: some View {
+        if session.valid && !session.hidden && !session.depotOnly && Gate.monitoring(now,now:now) {
+            Group {
+                if let quote = HomeBitcoin.price(prices,at:date) {
+                    Text("BTC/USD  " + number(quote.value,"$") + " · " + dateText(quote.date) + " Wien")
+                        .accessibilityLabel("Bitcoin, Kraken Stundenschluss " + number(quote.value,"USD") + " am " + dateText(quote.date) + " Wien")
+                } else {
+                    Text("BTC/USD · kein passender Stundenschluss")
+                }
+            }.font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                .task(id:Int(now.timeIntervalSince1970 / 3600)) {
+                    do {
+                        let data = try await Reader.read(HomeBitcoin.url)
+                        let decoded = try HomeBitcoin.decode(data,now:Date())
+                        if !Task.isCancelled { prices = decoded }
+                    } catch { if !Task.isCancelled { prices = [] } }
+                }
+        }
+    }
+}
+
 struct WealthChart: View {
     let history: [DailyReturn]
     let now: Date
@@ -1969,6 +2056,76 @@ struct WealthChart: View {
             .accessibilityElement(children:.combine).accessibilityIdentifier("wealth.gaps")
     }
 
+    private func homePlot(_ segments: HistorySegments, _ first: DailyReturn, _ last: DailyReturn,
+                          _ selected: DailyReturn?, _ reference: DailyReturn?, _ low: Double, _ high: Double) -> some View {
+        let baseline = (reference?.value ?? first.value) * rate
+        let padding = max(0.01, (max(high,baseline) - min(low,baseline)) * 0.06)
+        let bottom = min(low,baseline) - padding
+        let top = max(high,baseline) + padding
+        let split = CGFloat((top - baseline) / (top - bottom))
+        let up = reference == nil ? Color.secondary : mint
+        let down = reference == nil ? Color.secondary : coral
+        let ink = LinearGradient(stops:[
+            .init(color:up,location:0), .init(color:up,location:split),
+            .init(color:down,location:split), .init(color:down,location:1)
+        ],startPoint:.top,endPoint:.bottom)
+        let intraday = last.date.timeIntervalSince(first.date) <= 86400
+        return Chart {
+            if reference != nil {
+                RuleMark(y:.value("Vortag",baseline))
+                    .foregroundStyle(Color.secondary).lineStyle(StrokeStyle(lineWidth:0.8))
+            }
+            ForEach(segments.samples) { sample in
+                let value = sample.point.value * rate
+                if !sample.isolated {
+                    LineMark(x:.value("Zeit",sample.point.date),y:.value("Depot",value),
+                             series:.value("Abschnitt",sample.segment))
+                        .foregroundStyle(ink).alignsMarkStylesWithPlotArea()
+                        .lineStyle(StrokeStyle(lineWidth:2.5,lineJoin:.round))
+                }
+                if sample.bordersGap || sample.id == (selected ?? last).at {
+                    PointMark(x:.value("Zeit",sample.point.date),y:.value("Depot",value))
+                        .foregroundStyle(reference == nil ? Color.secondary : tone(value - baseline))
+                        .symbolSize(sample.id == selected?.at ? 65 : 35)
+                }
+            }
+            if let selected {
+                RuleMark(x:.value("Auswahl",selected.date)).foregroundStyle(Color.secondary)
+            }
+        }
+        .chartBackground { proxy in
+            if segments.hasBreak { gapGuides(segments.gaps,proxy:proxy) }
+        }
+        .chartXSelection(value:$selection)
+        .chartXScale(range:.plotDimension(startPadding:6,endPadding:6))
+        .chartYScale(domain:bottom...top)
+        .chartYAxis {
+            AxisMarks(position:.trailing,values:.automatic(desiredCount:4)) { tick in
+                AxisGridLine()
+                AxisValueLabel {
+                    if let amount = tick.as(Double.self) {
+                        Text(number(amount,euro ? "€" : "$")).font(.caption2).monospacedDigit()
+                    }
+                }
+            }
+        }
+        .chartXAxis {
+            AxisMarks(values:HomeReference.ticks(first.date,last.date)) { tick in
+                AxisGridLine()
+                AxisValueLabel(centered:false,anchor:.top) {
+                    if let date = tick.as(Date.self) {
+                        let stamp = dateText(date)
+                        Text(verbatim:intraday ? String(stamp.suffix(5)) : String(stamp.prefix(5)))
+                            .font(.caption2).monospacedDigit()
+                    }
+                }
+            }
+        }
+        .environment(\.locale,Locale(identifier:"de_AT"))
+        .environment(\.timeZone,vienna)
+        .frame(height:180)
+    }
+
     private func plot(_ segments: HistorySegments, _ first:DailyReturn, _ last:DailyReturn, _ selected:DailyReturn?, _ color:Color, _ floorValue:Double, _ ceiling:Double) -> some View {
                 Chart {
                     ForEach(segments.samples) { sample in
@@ -2018,6 +2175,7 @@ struct WealthChart: View {
     @State private var details = false
     var portfolio = false
     var archive: [DailyReturn] = []
+    var showBTC = false
     @State private var from = Date().addingTimeInterval(-6*86400)
     @State private var through = Date()
     private var window: DepotWindow { DepotWindow(now:now,hours:hours,from:from,through:through) }
@@ -2069,7 +2227,19 @@ struct WealthChart: View {
                 }
                 let floorValue = (points.map(\.value).min() ?? 0) * rate
                 let ceiling = (points.map(\.value).max() ?? 0) * rate
-                plot(segments,first,last,selected,color,floorValue,ceiling)
+                if portfolio {
+                    let close = HomeReference.close(history,ending:window.upper)
+                    homePlot(segments,first,last,selected,close,floorValue,ceiling)
+                    if let close {
+                        Text("Vortag · " + number(close.value*rate,euro ? "€" : "$") + " · " + dateText(close.date) + " Wien")
+                            .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                    } else {
+                        Text("Vortagsschluss fehlt · Verlauf neutral").font(.caption).foregroundStyle(.secondary)
+                    }
+                    if showBTC { HomeBitcoinLabel(date:(selected ?? last).date,now:now) }
+                } else {
+                    plot(segments,first,last,selected,color,floorValue,ceiling)
+                }
                 if let longest = segments.longestGap {
                     gapLegend(count:segments.gaps.count,longest:longest)
                 }
@@ -5604,6 +5774,67 @@ struct QF60RiskMonitor {
         if algoLots.count > 1 { return .sharedLotConflict }
         // 10 USDT / (5% + 50 bp), rounded down to cents.
         return gross > Decimal(18181) / 100 ? .overBudget : .withinBudget
+    }
+}
+
+// QF70 · Keep one adapter for each uninterrupted account stream.
+// The current account summaries lack synchronized lot IDs and mark PnL.
+// No automatic source or actions are enabled.
+struct QF70Portfolio {
+    struct Summary {
+        let status: QF60RiskMonitor.Status
+        let observedAt: Date
+        let gross: Decimal
+        let remaining: Decimal
+        let pnl: Decimal
+    }
+
+    private var monitor = QF60RiskMonitor()
+
+    mutating func evaluate(_ samples: [QF60RiskMonitor.Sample], asOf: Date,
+                           maxAge: TimeInterval) -> Summary? {
+        let status = monitor.assess(samples, asOf: asOf, maxAge: maxAge)
+        guard status != .unknown, let time = samples.first?.observedAt else { return nil }
+        let gross = samples.reduce(Decimal.zero) { $0 + $1.gross }
+        let pnl = samples.reduce(Decimal.zero) { $0 + $1.openPnL }
+        let headroom = Decimal(10) - gross * (Decimal(55) / 1000)
+        guard gross.isFinite, pnl.isFinite, headroom.isFinite else { return nil }
+        // No available budget displayed when admission is blocked.
+        return Summary(status: status, observedAt: time, gross: gross,
+                       remaining: status == .withinBudget ? max(0, headroom) : 0, pnl: pnl)
+    }
+}
+
+private struct QF70RiskView: View {
+    private func comparison(_ title: String, net: String, drawdown: String) -> some View {
+        Section(title) {
+            LabeledContent("Netto", value: "\(net) USDT")
+            LabeledContent("Größter Rückgang", value: "\(drawdown) USDT")
+        }
+    }
+
+    var body: some View {
+        List {
+            Section("Gemeinsames Stressbudget") {
+                Label("Live-Prüfung inaktiv", systemImage: "bell.slash")
+                LabeledContent("Verbleibendes Budget", value: "Unbekannt")
+                Text("Für die Prüfung müssen ALGO 120, ALGO 240 und WLD gleichzeitig aktuelle Positionsgrößen und offene Ergebnisse melden. Die ALGO-Anteile brauchen eine gemeinsame Positionskennung.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            Section("Historischer Vergleich · 31.12.2026") {
+                Text("39 Einstiegsanfragen mit derselben EWMA-Gewichtung und derselben Obergrenze von rund 181,82 USDT. Das Stressbudget von 10 USDT setzt 5 % Kursverlust und 0,5 % Schließungskosten voraus.")
+                Text("Die Gruppierung teilt einen gemeinsamen ALGO-Einstieg auf beide Laufzeiten auf und verhindert weitere Einstiege, bis die Position geschlossen ist.")
+            }
+            comparison("Ohne ALGO-Gruppierung", net: "+14,50", drawdown: "7,07")
+            comparison("Mit ALGO-Gruppierung", net: "+14,67", drawdown: "6,61")
+            Section("Einordnung") {
+                Text("Der größte offene Verlust betrug in beiden Varianten 2,62 USDT.")
+                Text("Die einzige Abweichung war ein entfallener ALGO-120-Einstieg. Ohne diesen Fall ist das Ergebnis gleich. Die eingesetzten Beträge unterscheiden sich trotz gleicher Obergrenze. Die Rückgänge basieren auf minütlichen Markpreisen. Ausführungen sind nicht bestätigt.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .navigationTitle("Portfoliorisiko")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

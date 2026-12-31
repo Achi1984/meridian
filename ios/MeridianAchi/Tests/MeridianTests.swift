@@ -556,6 +556,68 @@ extension MeridianTests {
     }
 }
 
+final class Home3352Tests: XCTestCase {
+    func testOnlyConcreteWalletAndStopActions() {
+        XCTAssertNil(HomeActions.wallet(.current))
+        XCTAssertNil(HomeActions.wallet(.unavailable))
+        for status in [M5Wallet.expired,.credentials,.sync,.wallet,.stale] {
+            XCTAssertNotNil(HomeActions.wallet(status))
+        }
+        XCTAssertFalse(HomeActions.needsProtectionReview(positions:nil,stops:0))
+        XCTAssertFalse(HomeActions.needsProtectionReview(positions:0,stops:0))
+        XCTAssertFalse(HomeActions.needsProtectionReview(positions:2,stops:2))
+        XCTAssertTrue(HomeActions.needsProtectionReview(positions:2,stops:1))
+    }
+
+    func testOnlyFreshBoundPushIssues() throws {
+        func state(_ verified: Bool, _ elsewhere: Bool) -> NativePushState {
+            NativePushState(configured:true,registered:true,verified:verified,legacyEnabled:true,
+                            preferences:[:],testExpiresAt:nil,retryAt:nil,activeElsewhere:elsewhere)
+        }
+        XCTAssertNil(HomeActions.pushIssue(nil,bound:true,age:1))
+        XCTAssertNil(HomeActions.pushIssue(state(true,false),bound:true,age:1))
+        XCTAssertNil(HomeActions.pushIssue(state(false,false),bound:false,age:1))
+        XCTAssertNil(HomeActions.pushIssue(state(false,false),bound:true,age:300))
+        XCTAssertNil(HomeActions.pushIssue(state(false,false),bound:true,age:-1))
+        XCTAssertNotNil(HomeActions.pushIssue(state(false,false),bound:true,age:1))
+        XCTAssertNotNil(HomeActions.pushIssue(state(true,true),bound:true,age:1))
+        var failed = state(true,false)
+        failed.deliveryError = "failed"
+        XCTAssertNotNil(HomeActions.pushIssue(failed,bound:true,age:1))
+    }
+}
+
+final class Home3349Tests: XCTestCase {
+    func testViennaBoundaryAndStaleReference() throws {
+        for day in ["2026-03-29T12:00:00Z","2026-10-25T12:00:00Z"] {
+            let date = try XCTUnwrap(ISO8601DateFormatter().date(from:day))
+            let midnight = DepotWindow.calendar.startOfDay(for:date).timeIntervalSince1970 * 1000
+            let stale = DailyReturn(at:midnight-1800001,value:90)
+            let after = DailyReturn(at:midnight+1,value:120)
+            XCTAssertNil(HomeReference.close([stale,after],ending:date))
+            let prior = DailyReturn(at:midnight-60000,value:110)
+            XCTAssertEqual(HomeReference.close([stale,prior,after],ending:date)?.value,110)
+            XCTAssertEqual(HomeReference.close([prior,DailyReturn(at:midnight,value:100),after],ending:date)?.value,100)
+            let ticks = HomeReference.ticks(date.addingTimeInterval(-86400),date)
+            XCTAssertEqual(ticks.count,3)
+            XCTAssertEqual(Set(ticks).count,3)
+        }
+    }
+
+    func testBTCUsesOnlyClosedHoursAndNoStaleSubstitute() throws {
+        let data = Data(#"{"error":[],"result":{"XXBTZUSD":[[1798761600,"1","2","1","2","1","3",1],[1798765200,"2","4","2","4","3","2",1]]}}"#.utf8)
+        let end = Date(timeIntervalSince1970:1798765200)
+        let prices = try HomeBitcoin.decode(data,now:end)
+        XCTAssertEqual(prices.count,1)
+        XCTAssertNil(HomeBitcoin.price(prices,at:end.addingTimeInterval(-1)))
+        XCTAssertEqual(HomeBitcoin.price(prices,at:end)?.value,2)
+        XCTAssertNil(HomeBitcoin.price(prices,at:end.addingTimeInterval(3600)))
+        XCTAssertTrue(Reader.allows(HomeBitcoin.url,authenticated:false,now:end))
+        XCTAssertFalse(Reader.allows(HomeBitcoin.url,authenticated:true,now:end))
+        XCTAssertFalse(Reader.allows(HomeBitcoin.url+"&extra=1",authenticated:false,now:end))
+    }
+}
+
 final class RiskCenterTests: XCTestCase {
     let now = Date(timeIntervalSince1970:1_790_000_000)
     func sample(_ seconds: Double = 0, _ distances: [Double] = [8], full: Bool = true, count: Int? = 3) -> Depot.Risk {
@@ -3423,5 +3485,55 @@ final class PaperListTests: XCTestCase {
         XCTAssertNil(rows[0].recordedSchedule(at:now.addingTimeInterval(86400),missing:[]))
         XCTAssertNil(rows[0].recordedSchedule(at:now.addingTimeInterval(-1),missing:[]))
         XCTAssertEqual(PaperList([],now:now,missing:[],operation:nil).counts.count,0)
+    }
+}
+
+final class QF70PortfolioTests: XCTestCase {
+    private let t = Date(timeIntervalSince1970: 1_798_000_000)
+
+    private func snapshot(_ a: Decimal, _ b: Decimal, _ w: Decimal,
+                          loss: Decimal = 0, offset: Double = 0,
+                          secondLot: String = "A") -> [QF60RiskMonitor.Sample] {
+        let time = t.addingTimeInterval(offset)
+        return [
+            .init(arm: .algo120, lot: a == 0 ? nil : "A", gross: a, openPnL: loss, observedAt: time),
+            .init(arm: .algo240, lot: b == 0 ? nil : secondLot, gross: b, openPnL: 0, observedAt: time),
+            .init(arm: .wld, lot: w == 0 ? nil : "W", gross: w, openPnL: 0, observedAt: time)
+        ]
+    }
+
+    func testOneBudgetAcrossAllSlices() throws {
+        var portfolio = QF70Portfolio()
+        let result = try XCTUnwrap(portfolio.evaluate(snapshot(25, 50, 25, loss: -2), asOf: t, maxAge: 60))
+        XCTAssertEqual(result.status, .withinBudget)
+        XCTAssertEqual(result.gross, 100)
+        XCTAssertEqual(result.pnl, -2)
+        XCTAssertEqual(result.remaining, Decimal(45) / 10)
+    }
+
+    func testBlockedAndUnavailableHaveNoSpendableBudget() throws {
+        var portfolio = QF70Portfolio()
+        let split = snapshot(50, 50, 0, secondLot: "B")
+        let conflict = try XCTUnwrap(portfolio.evaluate(split, asOf: t, maxAge: 60))
+        XCTAssertEqual(conflict.status, .sharedLotConflict)
+        XCTAssertEqual(conflict.remaining, 0)
+        XCTAssertNil(portfolio.evaluate([], asOf: t, maxAge: 60))
+        let stale = snapshot(0, 0, 0, offset: -61)
+        XCTAssertNil(portfolio.evaluate(stale, asOf: t, maxAge: 60))
+        let excess = try XCTUnwrap(portfolio.evaluate(snapshot(100, 100, 0), asOf: t, maxAge: 60))
+        XCTAssertEqual(excess.status, .overBudget)
+        XCTAssertEqual(excess.remaining, 0)
+    }
+
+    func testLossLockSurvivesMissingDataUntilAllFlat() throws {
+        var portfolio = QF70Portfolio()
+        let loss = try XCTUnwrap(portfolio.evaluate(snapshot(50, 50, 0, loss: -10), asOf: t, maxAge: 60))
+        XCTAssertEqual(loss.status, .lossLocked)
+        XCTAssertNil(portfolio.evaluate([], asOf: t, maxAge: 60))
+        let next = t.addingTimeInterval(1)
+        let active = try XCTUnwrap(portfolio.evaluate(snapshot(0, 0, 25, offset: 1), asOf: next, maxAge: 60))
+        XCTAssertEqual(active.remaining, 0)
+        let flat = try XCTUnwrap(portfolio.evaluate(snapshot(0, 0, 0, offset: 2), asOf: t.addingTimeInterval(2), maxAge: 60))
+        XCTAssertEqual(flat.remaining, 10)
     }
 }

@@ -558,6 +558,7 @@ enum Reader {
             return Gate.allows(.privateDepot,for:.operations,now:now) &&
                 [dashboardURL,historyURL,monthURL,pionexURL].contains(path)
         }
+        if path == HomeBitcoin.url { return Gate.monitoring(now,now:now) && Gate.allows(.monitoring,for:.operations,now:now) }
         if path.hasPrefix(FlowCheck.base) { return FlowCheck.allows(path,now:now) }
         if path.hasPrefix("https://data-api.binance.vision/api/v3/ticker/24hr") {
             return path == mapQuotes && !Gate.depotOnly(at:now) && Gate.allows(.monitoring,for:.operations,now:now)
