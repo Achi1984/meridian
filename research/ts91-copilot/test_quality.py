@@ -50,9 +50,11 @@ class QualityTests(unittest.TestCase):
                 row = run()
                 row["observations"][INSTRUMENTS[0]]["raw"][field] = value
                 self.assertEqual(quality([row], 0, SLOT)["slots"][0]["instruments"][INSTRUMENTS[0]], "invalid_order")
-        row = run()
-        row["observations"][INSTRUMENTS[0]]["raw"]["book"]["ts"] = "invalid"
-        self.assertEqual(quality([row], 0, SLOT)["slots"][0]["instruments"][INSTRUMENTS[0]], "missing")
+        for timestamp in ("invalid", "9" * 5000):
+            with self.subTest(timestamp=timestamp[:10]):
+                row = run()
+                row["observations"][INSTRUMENTS[0]]["raw"]["book"]["ts"] = timestamp
+                self.assertEqual(quality([row], 0, SLOT)["slots"][0]["instruments"][INSTRUMENTS[0]], "missing")
 
     def test_first_scheduled_run_wins_even_if_duplicate_would_repair(self):
         first = run(10)

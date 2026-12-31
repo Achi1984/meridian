@@ -20,7 +20,7 @@ def _integer(value):
 def _book_time(value):
     if _integer(value):
         return value
-    if isinstance(value, str) and value.isascii() and value.isdecimal():
+    if isinstance(value, str) and len(value) <= 20 and value.isascii() and value.isdecimal():
         return int(value)
     return None
 
