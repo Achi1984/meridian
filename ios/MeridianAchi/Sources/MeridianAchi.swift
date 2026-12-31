@@ -1312,6 +1312,9 @@ struct BotDetail: View {
                                         SummaryMetric(label:"Trefferquote",value:number(ledger.winRate,"%"))
                                     }
                                     MiniTrend(prices:ledger.points.map(\.balance),change:ledger.net)
+                    if ledger.trades.contains(where:{ $0.uncertain == true || $0.funding == nil }) {
+                        Text("Funding teilweise ungeprüft").font(.caption).foregroundStyle(.orange)
+                    }
                                     LabeledContent("Letzter Abschluss",value:number(last.net,a.unit,signed:true))
                                     Text(dateText(Date(timeIntervalSince1970:last.at/1000))+" Wien · seit Start · realisiert").font(.caption).foregroundStyle(.secondary)
                                     if PaperMonth.factor(ledger.trades) == nil { Text("Kein Verlusttrade für den Profitfaktor.").font(.caption) }
@@ -1508,6 +1511,7 @@ private struct PaperCockpit: View {
     @EnvironmentObject var s: Session
     let rows:[Account]
     let now:Date
+    @State private var calendarAccount:Account?
     @AppStorage("bots.pinnedCockpit") private var pinned = ""
     var body: some View {
         let options = rows.sorted { BotShelf.priority($0,favorites:s.favorites) < BotShelf.priority($1,favorites:s.favorites) }
@@ -1523,17 +1527,22 @@ private struct PaperCockpit: View {
                 if !journals.isEmpty {
                     Menu {
                         ForEach(journals) { item in
-                            if let ledger = ClosedPeriod(item,period:.all) {
-                                NavigationLink(item.name) {
-                                    ScrollView {
-                                        if !s.hidden {
-                                            PaperCalendarView(ledger:ledger,unit:item.unit).padding()
-                                        }
-                                    }.navigationTitle(item.name)
-                                }
-                            }
+                            Button(item.name) { calendarAccount = item }
                         }
                     } label: { Label("Kalender · Konto wählen",systemImage:"calendar").font(.subheadline) }
+                    .sheet(item:$calendarAccount) { selected in
+                        NavigationStack {
+                            ScrollView {
+                                if s.valid && !s.hidden, let item = journals.first(where:{ $0.id == selected.id }),
+                                   let ledger = ClosedPeriod(item,period:.all) {
+                                    Text(item.name).font(.headline)
+                                    Text("Journal bis " + dateText(ledger.end) + " Wien").font(.caption)
+                                    PaperCalendarView(ledger:ledger,unit:item.unit).padding()
+                                }
+                            }.navigationTitle("Abschlüsse").navigationBarTitleDisplayMode(.inline)
+                                .toolbar { ToolbarItem(placement:.confirmationAction) { Button("Fertig") { calendarAccount = nil } } }
+                        }
+                    }
                 }
             }
             if s.hidden { Label("Werte ausgeblendet",systemImage:"eye.slash").font(.caption) }
@@ -1558,11 +1567,14 @@ private struct PaperCockpit: View {
                 let day = a.operationAt(now,missing:s.missing) == .gap ? nil : ledger.flatMap { PaperMonth.today($0,now:now) }
                 LazyVGrid(columns:[GridItem(.adaptive(minimum:88),alignment:.leading)],alignment:.leading,spacing:8) {
                     SummaryMetric(label:"Heute realisiert",value:number(day,a.unit,signed:true),tint:tone(day))
-                    SummaryMetric(label:"Netto gemeldet",value:number(a.net,a.unit,signed:true),tint:tone(a.net))
+                    SummaryMetric(label:a.id.hasPrefix("wld-breakout-forward:") ? "Netto inkl. offen" : "Netto gemeldet",value:number(a.net,a.unit,signed:true),tint:tone(a.net))
                     SummaryMetric(label:"Positionen",value:a.open.map(String.init) ?? "–")
                 }
                 if let ledger, !ledger.trades.isEmpty {
                     MiniTrend(prices:ledger.points.map(\.balance),change:ledger.net)
+                    if ledger.trades.contains(where:{ $0.uncertain == true || $0.funding == nil }) {
+                        Text("Funding teilweise ungeprüft").font(.caption).foregroundStyle(.orange)
+                    }
                     Text("Realisierte Salden · Journal bis " + dateText(ledger.end) + " Wien").font(.caption).foregroundStyle(.secondary)
                 } else {
                     Text("Stand " + dateText(a.date) + " Wien · – keine Tagesdaten").font(.caption).foregroundStyle(.secondary)
@@ -2372,7 +2384,7 @@ struct ComparisonList: View {
                         Text("Ab 10").tag(10)
                         Text("Ab 30").tag(30)
                     }.pickerStyle(.segmented)
-                    Text(order == .risk ? "Kleinster maximaler Rückgang zuerst. Fehlende Werte sind ausgeschlossen." : "Höchster Wert zuerst. Balken zeigen immer die Nettorendite.").font(.caption)
+                    Text(order == .risk ? "Kleinster maximaler Rückgang zuerst. Fehlende Werte sind ausgeschlossen." : "Höchster Wert zuerst.").font(.caption)
                     TextField("Bot oder Version suchen", text: $query).textFieldStyle(.roundedBorder)
                     if visible.isEmpty { Text("Mindestens zwei vergleichbare Konten nötig. Suche oder Filter ändern.") }
                     ForEach(visible) { group in ComparisonCard(order:order,group:group) }
@@ -2400,12 +2412,16 @@ struct ComparisonCard: View {
                                 Text("#\((group.rows.firstIndex { order.metric($0) == order.metric(row) } ?? index) + 1)").font(.caption.bold()).foregroundStyle(.secondary)
                                 Text(row.version ?? row.name).font(.headline)
                                 Spacer()
-                                Text(number(row.netPct,"%",signed:true)).bold().foregroundStyle(tone(row.netPct))
+                                switch order {
+                                case .net: Text(number(row.netPct,"%",signed:true)).bold().foregroundStyle(tone(row.netPct))
+                                case .risk: Text(number(order.metric(row),"%")).bold()
+                                case .trades: Text(String(row.closed ?? 0)).bold()
+                                }
                                 Image(systemName:"chevron.right").font(.caption)
                             }
                             if row.version != nil { Text(row.name).font(.caption).foregroundStyle(.secondary) }
                             if (row.closed ?? 0) < 10 { Text("Weniger als 10 Abschlüsse").font(.caption.bold()).foregroundStyle(.orange) }
-                            RankBar(value:row.netPct ?? 0,scale:scale)
+                            if order == .net { RankBar(value:row.netPct ?? 0,scale:scale) }
                             Text(number(row.net,"USDT",signed:true)+" · \(row.closed ?? 0) Abschlüsse").font(.subheadline)
                             Text("Kosten "+number(row.reportedCost,"USDT")+" · Max. Drawdown "+number(row.maxDD,"%")).font(.caption).foregroundStyle(.secondary)
                         }.contentShape(Rectangle())
