@@ -26,6 +26,9 @@ FEE_BPS = "20"
 FEE = Fraction(FEE_BPS) / 10000
 
 
+BREADTH_KEYS = {"breadth-original": "original", "breadth-no-usd-pegs": "noUsdPegs"}
+
+
 def clock():
     return time.time_ns() // 1_000_000
 
@@ -194,7 +197,12 @@ def write_stable_ab(folder, events, series, revision):
     report_path.write_text(json.dumps(report, allow_nan=False, indent=2) + "\n")
 
 
-def main(folder, revision, *, skip_stable=False, allow_early=False):
+def parked(folder, retired, key):
+    """A retired or paused ledger is read-only. Its receipt file also locks it."""
+    return key in retired or (folder / f"top100-runner-{key}-retired.json").exists()
+
+
+def main(folder, revision, *, skip_stable=False, allow_early=False, retired=frozenset()):
     path = folder / "top100-runner-paper.json"
     now = clock()
     state = json.loads(path.read_bytes()) if path.exists() else dict(
@@ -209,11 +217,16 @@ def main(folder, revision, *, skip_stable=False, allow_early=False):
         if sha256(data).hexdigest() != match[1]:
             raise ValueError("signal archive hash mismatch")
         events.extend(json.loads(gzip.decompress(data)))
-    advance(state, events, now, series=manifest["state"]["observations"]["series"])
-    update_shadow(state, state["asOf"])
-    update_retry(state, now, books, clock, observe_exits)
+    # A retired Runner ledger is neither advanced nor rewritten: no booking, no simulated sale.
+    frozen = parked(folder, retired, "paper")
+    if not frozen:
+        advance(state, events, now, series=manifest["state"]["observations"]["series"])
+        update_shadow(state, state["asOf"])
+        update_retry(state, now, books, clock, observe_exits)
     discovery = json.loads((folder/"spot-discovery.json").read_bytes())
-    coverage = update_coverage(state, manifest["state"], events, now, revision, discovery)
+    # Coverage only feeds the Early diagnostic. For a frozen ledger use a scratch copy.
+    coverage = update_coverage(dict(runnerCoverage=state.get("runnerCoverage", {"recentCompleted": []}))
+                               if frozen else state, manifest["state"], events, now, revision, discovery)
     # Frozen ledgers remain available at the original paths for historical readers.
     if allow_early and not (folder / "top100-runner-early-retired.json").exists():
         early_path = folder / "top100-runner-early-state.json"
@@ -231,16 +244,20 @@ def main(folder, revision, *, skip_stable=False, allow_early=False):
     breadth_path = folder / "top100-runner-breadth.json"
     breadth = json.loads(breadth_path.read_bytes()) if breadth_path.exists() else {}
     update_breadth(breadth, discovery, manifest["state"]["observations"]["series"],
-                   events, revision, clock(), clock, books, advance)
+                   events, revision, clock(), clock, books, advance,
+                   retired=tuple(arm for key, arm in BREADTH_KEYS.items() if parked(folder, retired, key)))
     breadth_path.write_text(json.dumps(breadth, allow_nan=False, sort_keys=True)+"\n")
-    state["sourceRevision"] = revision
-    (folder/"top100-runner-audit.json").write_text(json.dumps(dict(build_report(state), runnerCoverage=coverage,
-        quoteRetryShadow=retry_report(state["quoteRetryShadow"])), allow_nan=False)+"\n")
-    path.write_text(json.dumps(state, allow_nan=False, sort_keys=True)+"\n")
+    if not frozen:
+        state["sourceRevision"] = revision
+        (folder/"top100-runner-audit.json").write_text(json.dumps(dict(build_report(state), runnerCoverage=coverage,
+            quoteRetryShadow=retry_report(state["quoteRetryShadow"])), allow_nan=False)+"\n")
+        path.write_text(json.dumps(state, allow_nan=False, sort_keys=True)+"\n")
     if not skip_stable:
         write_stable_ab(folder, events, manifest["state"]["observations"]["series"], revision)
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]), sys.argv[2], skip_stable="--skip-stable" in sys.argv[3:],
-         allow_early="--allow-early" in sys.argv[3:])
+    flags = sys.argv[3:]
+    gone = next((x.split("=", 1)[1] for x in flags if x.startswith("--retired=")), "")
+    main(Path(sys.argv[1]), sys.argv[2], skip_stable="--skip-stable" in flags,
+         allow_early="--allow-early" in flags, retired=frozenset(filter(None, gone.split(","))))

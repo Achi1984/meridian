@@ -131,7 +131,7 @@ def scan_coverage(discovery, events, decisions, revision):
                 paperEntries=sum(d.get('status')=='paper_entry' for d in selected))
 
 
-def update(study, discovery, series, events, revision, now, clock, fetch, advance):
+def update(study, discovery, series, events, revision, now, clock, fetch, advance, retired=()):
     start = study.setdefault('startedAt', now)
     study.setdefault('rules', dict(initialCashUSDT='1000', minPeers=MIN_PEERS,
         intervalMinutes=60, maxSignalDataAgeMinutes=10, majority='strict; signal asset excluded',
@@ -161,6 +161,8 @@ def update(study, discovery, series, events, revision, now, clock, fetch, advanc
     eligible = [e for e in events if e['type']=='breakout' and 1 <= e['rank'] <= 100
                 and start <= millis(e['detectedAt']) <= now]
     for arm in ARMS:
+        if arm in retired and arm in accounts:
+            continue  # frozen ledger: no new decision, no booking, no new valuation
         account = accounts.setdefault(arm, dict(startedAt=start, cashUSDT='1000', positions={},
                                                  closed=[], decisions={}, feeBpsPerSide='20'))
         accepted = []
@@ -195,7 +197,8 @@ def update(study, discovery, series, events, revision, now, clock, fetch, advanc
     cohort['summary'] = {k:summarize(a) for k,a in cohort['accounts'].items()}
     for acc in summaries.values():
         acc['asOf'] = end
-    study.update(asOf=end, sourceRevision=revision, summary={k:summarize(a) for k,a in summaries.items()})
+    study.update(asOf=end, sourceRevision=revision)
+    study.setdefault('summary', {}).update({k:summarize(a) for k,a in summaries.items()})
     scans = study.setdefault('okxScanCoverage', [])
     scan = scan_coverage(discovery, events, accounts['original']['decisions'], revision)
     if not scans or scan['observedAt'] > scans[-1]['observedAt']:
