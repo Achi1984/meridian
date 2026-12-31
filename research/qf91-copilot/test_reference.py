@@ -54,6 +54,15 @@ class AttributionTest(unittest.TestCase):
         self.assertTrue(all(r['status'] == 'compatible' for r in result))
         self.assertTrue(all(r['at'] == T and r['model_seen'] == T + 2 for r in result))
 
+    def test_algo_exit_and_new_entry_at_same_bar(self):
+        events = [event('exit', T), event('entry', T)]
+        for arm in ARMS[:2]:
+            with self.subTest(arm=arm):
+                result = attribute([row(T, {arm: events})], [pub(arm, T + MIN, *events)])
+                self.assertEqual({r['action'] for r in result}, {'entry', 'exit'})
+                self.assertEqual(len(result), 2)
+                self.assertTrue(all(r['at'] == T and r['status'] == 'compatible' for r in result))
+
     def test_missing_and_publication_first_are_not_backdated(self):
         e, x = event('entry', T), event('exit', T + 30 * MIN, -1)
         observations = [row(T, gaps=('WLD',)),

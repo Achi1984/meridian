@@ -12,6 +12,8 @@ oder Vergleich mit produktiven Daten ist hier nicht vorhanden.
 
 Identität ist Arm, Aktion, Modell-Kerzenbeginn und Richtung. Bei überlappenden
 Minuten gilt der früheste Satz nach `(start, source)`, einschließlich Fehlern.
+Ein dadurch verdrängter späterer Lauf zählt auch bei einem Gap nicht als
+Modellbeobachtung; die Zeitangaben beziehen sich nur auf ausgewählte Sätze.
 Wiederholte Ereignisse über Minuten oder Publikationen zählen einmal; mehrere
 gleiche Identitäten innerhalb eines Satzes sind nicht unterscheidbar und werden
 abgelehnt. Einstieg und Ausstieg sowie Richtungswechsel innerhalb einer Kerze
@@ -26,3 +28,6 @@ einer eindeutigen Intrabar-Zeit. Vorläufige Modellereignisse können sich ände
 die Referenz speichert das Flag der ersten Beobachtung und bestätigt keine
 endgültige Modellhistorie. Preise, Gebühren, Funding, PnL und QF71-Zulassung
 werden weder geprüft noch abgeleitet.
+
+Ein späterer Journaladapter muss insbesondere ALGO-Ausstiege anhand von
+`exit_time` statt des dort enthaltenen Einstiegsfelds `at` normalisieren.
