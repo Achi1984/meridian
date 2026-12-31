@@ -3050,6 +3050,14 @@ struct HourlyComparison: Identifiable {
     let id:Date
     let portfolio, bitcoin:Double
     let segment:Int
+    let snapshot:Date
+
+    // Count only absent UTC closes between observed endpoints, not segment boundaries.
+    static func missingHours(_ rows:[Self]) -> Int {
+        guard let first = rows.first, let last = rows.last else { return 0 }
+        return max(0,Int(last.id.timeIntervalSince(first.id)/3600) + 1 - rows.count)
+    }
+
     static func selected(_ rows:[Self], at time:Date?) -> Self? {
         guard let time else { return rows.last }
         guard let right = rows.firstIndex(where:{ $0.id >= time }) else { return nil }
@@ -3076,7 +3084,7 @@ struct HourlyComparison: Identifiable {
             let p = (point.value/base.0-1)*100, b = (close.value/base.1-1)*100
             guard p.isFinite, b.isFinite else { continue }
             if let last = output.last, sample.segment != lastSegment || close.date.timeIntervalSince(last.id) != 3600 { part += 1 }
-            output.append(Self(id:close.date,portfolio:p,bitcoin:b,segment:part))
+            output.append(Self(id:close.date,portfolio:p,bitcoin:b,segment:part,snapshot:point.date))
             lastSegment = sample.segment
         }
         return output
