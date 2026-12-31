@@ -556,6 +556,26 @@ extension MeridianTests {
     }
 }
 
+final class DashboardSummaryTests: XCTestCase {
+    func testOnlyCompleteHomeAccountsCanFold() {
+        XCTAssertTrue(DashboardSummary.canFoldAccounts(allocation:false,complete:true,failed:false))
+        XCTAssertFalse(DashboardSummary.canFoldAccounts(allocation:true,complete:true,failed:false))
+        XCTAssertFalse(DashboardSummary.canFoldAccounts(allocation:false,complete:false,failed:false))
+        XCTAssertFalse(DashboardSummary.canFoldAccounts(allocation:false,complete:true,failed:true))
+    }
+
+    func testShareNeedsVisibleCompleteAndValidInputs() {
+        XCTAssertEqual(DashboardSummary.share(value:25,total:100,hidden:false),25)
+        XCTAssertEqual(DashboardSummary.share(value:0,total:100,hidden:false),0)
+        XCTAssertNil(DashboardSummary.share(value:25,total:100,hidden:true))
+        XCTAssertNil(DashboardSummary.share(value:nil,total:100,hidden:false))
+        XCTAssertNil(DashboardSummary.share(value:25,total:nil,hidden:false))
+        XCTAssertNil(DashboardSummary.share(value:0,total:0,hidden:false))
+        XCTAssertNil(DashboardSummary.share(value:.infinity,total:100,hidden:false))
+        XCTAssertNil(DashboardSummary.share(value:101,total:100,hidden:false))
+    }
+}
+
 final class DashboardTabsTests: XCTestCase {
     func testCandleSelectionKeepsGapsAndRespectsZoom() {
         let start = Date(timeIntervalSince1970:1798761600)
@@ -2294,6 +2314,27 @@ extension PaperSnapshotTests {
 
 #if canImport(SwiftUI) && canImport(UIKit)
 extension PaperSnapshotTests {
+    @MainActor func testCompactSpotCards() throws {
+        let c = Candle(id:Date(timeIntervalSince1970:1798761600),open:98200,high:101250,low:95700,close:100025)
+        for width in [CGFloat(320),390,430] {
+            for size in [DynamicTypeSize.large,.accessibility2] {
+                for scheme in [ColorScheme.light,.dark] {
+                    let content = SpotReadout(first:c,last:c,selected:c,duration:3600,low:c.low,high:c.high)
+                        .panel().frame(width:width-32)
+                        .environment(\.dynamicTypeSize,size)
+                        .environment(\.colorScheme,scheme)
+                    let image = try XCTUnwrap(ImageRenderer(content:content).uiImage)
+                    XCTAssertEqual(image.size.width,width-32,accuracy:1)
+                    XCTAssertGreaterThan(image.size.height,80)
+                    let capture = XCTAttachment(image:image)
+                    capture.name = "Spot-\(Int(width))-\(size)-\(scheme)"
+                    capture.lifetime = .keepAlways
+                    add(capture)
+                }
+            }
+        }
+    }
+
     @MainActor func testOvernightWealthChartRendering() throws {
         let points = overnightHistory
         for size in [DynamicTypeSize.large,.accessibility2] {
@@ -3564,5 +3605,53 @@ final class QF70PortfolioTests: XCTestCase {
         XCTAssertEqual(active.remaining, 0)
         let flat = try XCTUnwrap(portfolio.evaluate(snapshot(0, 0, 0, offset: 2), asOf: t.addingTimeInterval(2), maxAge: 60))
         XCTAssertEqual(flat.remaining, 10)
+    }
+}
+
+final class QF80MonitorTests: XCTestCase {
+    private let t = Date(timeIntervalSince1970: 1_799_020_800)
+    private func check(_ monitor: inout QF80Monitor, _ status: QF60RiskMonitor.Status,
+                       minute: Int = 0, complete: Bool = true, gap: Bool = false,
+                       marketOffset: Double = 0, paperOffset: Double = 0,
+                       riskOffset: Double = 0) -> QF80Monitor.Decision {
+        let stamp = t.addingTimeInterval(Double(minute) * 60)
+        let risk = QF70Portfolio.Summary(status: status, observedAt: stamp.addingTimeInterval(riskOffset),
+                                         gross: 100, remaining: 0, pnl: -10)
+        return monitor.evaluate(complete: complete, marketAt: stamp.addingTimeInterval(marketOffset),
+                                paperAt: stamp.addingTimeInterval(paperOffset), gap: gap, risk: risk,
+                                now: stamp.addingTimeInterval(10), maxAge: 60)
+    }
+
+    func testSuppressUnreliableSamples() {
+        var m = QF80Monitor()
+        XCTAssertEqual(check(&m, .lossLocked, complete: false), .incomplete)
+        XCTAssertEqual(check(&m, .lossLocked, gap: true), .gap)
+        XCTAssertEqual(check(&m, .lossLocked, marketOffset: -51), .stale)
+        XCTAssertEqual(check(&m, .lossLocked, paperOffset: 11), .stale)
+        XCTAssertEqual(check(&m, .lossLocked, riskOffset: -51), .stale)
+        XCTAssertEqual(check(&m, .lossLocked, paperOffset: -1), .unpaired)
+        XCTAssertEqual(check(&m, .unknown), .unavailable)
+        XCTAssertEqual(m.evaluate(complete: true, marketAt: t, paperAt: nil, gap: false,
+                                  risk: nil, now: t, maxAge: 60), .unavailable)
+        XCTAssertEqual(check(&m, .lossLocked), .candidate(.lossLocked))
+    }
+
+    func testNoRearmFromInvalidOrReplayedMinute() {
+        var m = QF80Monitor()
+        XCTAssertEqual(check(&m, .overBudget), .candidate(.overBudget))
+        XCTAssertEqual(check(&m, .withinBudget), .duplicate)
+        XCTAssertEqual(check(&m, .withinBudget, minute: 1, gap: true), .gap)
+        XCTAssertEqual(check(&m, .overBudget, minute: 2), .duplicate)
+        XCTAssertEqual(check(&m, .withinBudget, minute: 1), .outOfOrder)
+        XCTAssertEqual(check(&m, .overBudget, minute: 3), .duplicate)
+        XCTAssertEqual(check(&m, .withinBudget, minute: 4), .clear)
+        XCTAssertEqual(check(&m, .overBudget, minute: 5), .candidate(.overBudget))
+    }
+
+    func testDistinctRiskEventsInSameEpisode() {
+        var m = QF80Monitor()
+        XCTAssertEqual(check(&m, .sharedLotConflict), .candidate(.sharedLotConflict))
+        XCTAssertEqual(check(&m, .lossLocked, minute: 1), .candidate(.lossLocked))
+        XCTAssertEqual(check(&m, .sharedLotConflict, minute: 2), .duplicate)
     }
 }
