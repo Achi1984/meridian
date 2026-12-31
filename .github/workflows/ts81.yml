@@ -1,0 +1,35 @@
+name: TS81 public book samples
+on:
+  schedule:
+    - cron: '1,16,31,46 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['research/ts81/**', '.github/workflows/ts81.yml']
+  pull_request:
+    paths: ['research/ts81/**', '.github/workflows/ts81.yml']
+permissions:
+  contents: read
+jobs:
+  sample:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          sparse-checkout: research/ts81
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - run: python3 -m unittest
+        working-directory: research/ts81
+      - name: Read public market and paper summaries
+        env:
+          SOURCE: ${{ github.event_name }}
+        run: python3 research/ts81/observe.py "$SOURCE" > sample.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: ts81-${{ github.run_id }}-${{ github.run_attempt }}
+          path: sample.json
+          retention-days: 30
+          if-no-files-found: error

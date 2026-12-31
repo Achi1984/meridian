@@ -1,0 +1,7 @@
+# TS81–83 · Öffentliche Stichproben
+
+Isolierter Beobachter zu #3317 mit Leserechten. Alle 15 Minuten ab Minute 1 UTC bei aktivem Workflow auf main. Pro Lauf genau eine Aufnahme je ALGO/WLD mit 20 Preisstufen und unabhängiger Abruf der öffentlichen Paper-Zusammenfassungen. Keine Secrets, Handelszugriffe oder Änderungen der Paperdateien. initial.json enthält den lokalen manuellen Vorabtest. Die Auswertung nutzt die eingefrorene TS71-Logik aus #3312. Einstand 1.000 USDT ALGO und 100 USDT WLD als getrennte Modellgrößen.
+
+Die Zeitstempel sind getrennt. Die Kontoauszüge können älter sein als die Quote. Die Preisstufen belegen weder ein Signal noch einen Fill. Keine Tickhistorie. Eine verspätete oder ausgefallene Probe wird nicht ersetzt. Aufnahmen liegen 30 Tage als GitHub-Actions-Artefakte ts81-RUN-ATTEMPT vor, danach verfallen sie. Ein fehlgeschlagener Abruf markiert den Job als Fehler und erhält Teilresultate. Anhalten über den eigenen TS81-Workflow.
+
+Lokal python3 -m unittest und python3 observe.py. Für coverage aus observe.py die entpackten sample.json als Liste von Objekten und vollständige Viertelstundengrenzen in UTC-ms übergeben. Auswertung nach tatsächlichem Start, nicht geplanter Auslösung. Nur erster schedule-Lauf je Viertelstunde, bis Minute 5 einschließlich, Eingang im selben Slot. Bei verspätetem Start über eine Intervallgrenze hinaus ist der ursprüngliche Slot unbekannt. Nur verwertbare Buchzeiten werden gezählt. Manuelle Proben, PR- und Push-Läufe sind separat.
