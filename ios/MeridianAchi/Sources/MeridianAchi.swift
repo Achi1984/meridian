@@ -853,8 +853,8 @@ struct MarketSwitch: View {
     let moves: [String:Double]
     @Environment(\.dynamicTypeSize) private var size
     var body: some View {
-        let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(spacing:6)) : AnyLayout(HStackLayout(spacing:6))
-        layout {
+        let columns = Array(repeating:GridItem(.flexible(),spacing:6), count:size.isAccessibilitySize ? 1 : 2)
+        LazyVGrid(columns:columns,spacing:6) {
             ForEach(SpotLink.coins,id:\.self) { symbol in
                 let move = moves[symbol]
                 let selected = coin == symbol
@@ -1668,12 +1668,80 @@ struct WatchPanel: View {
         }.frame(maxWidth: .infinity, alignment: .leading).panel()
     }
 }
+private struct LimitControl: View {
+    @EnvironmentObject var s: Session
+    @EnvironmentObject var device: NativePushDevice
+    @Environment(\.scenePhase) private var phase
+    @State private var remote: Int?
+    @State private var saving = false
+    @State private var failed = false
+    @State private var request = UUID()
+
+    var body: some View {
+        VStack(alignment:.leading,spacing:8) {
+            Label("Liquidationsabstand",systemImage:"scope").font(.headline)
+            Stepper(value:Binding(get:{ s.liquidationPct },set:{ s.saveLimit($0) }),in:LiquidationLimit.range) {
+                Text("Unter \(s.liquidationPct) %").font(.title3.bold()).monospacedDigit()
+            }.disabled(saving)
+            HStack {
+                ForEach([3,5,7,10],id:\.self) { pct in
+                    Button { s.saveLimit(pct) } label: {
+                        Text("\(pct) %").font(.subheadline.bold()).frame(maxWidth:.infinity,minHeight:44)
+                            .background(s.liquidationPct == pct ? mint.opacity(0.18) : Color.secondary.opacity(0.08),in:Capsule())
+                    }.buttonStyle(.plain).accessibilityAddTraits(s.liquidationPct == pct ? .isSelected : [])
+                }
+            }.disabled(saving)
+            Text("App sofort · Standard 5 % · Je kleiner der Wert, desto später die Warnung.")
+                .font(.caption).foregroundStyle(.secondary)
+            Divider()
+            if let remote {
+                Label("iPhone-Push · unter \(remote) %",systemImage:remote == s.liquidationPct ? "checkmark.circle" : "arrow.triangle.2.circlepath")
+                    .font(.subheadline.bold())
+            } else {
+                Text("Push-Grenze nicht bestätigt").font(.subheadline.bold())
+            }
+            if remote != s.liquidationPct, device.token != nil, device.allowed {
+                Button(saving ? "Wird geprüft …" : "Für Push übernehmen") {
+                    Task { await sync(save:true) }
+                }.buttonStyle(.bordered).disabled(saving)
+            }
+            if failed { Text("Nur in der App gespeichert. Push-Verbindung und Serverversion prüfen.").font(.caption).foregroundStyle(.orange) }
+            if s.liquidationPct > 5 || (remote ?? 0) > 5 {
+                Text("Bei einer Push-Grenze über 5 % folgt unter 5 % ein kritischer Alarm.").font(.caption)
+            }
+            Text("Web-Alarme und Datenlücken bleiben unverändert.").font(.caption).foregroundStyle(.secondary)
+        }.panel()
+        .task(id:phase == .active && device.allowed ? device.token : nil) { await sync(save:false) }
+    }
+    @MainActor private func sync(save: Bool) async {
+        let id = UUID()
+        request = id
+        remote = nil
+        failed = false
+        saving = false
+        guard phase == .active, device.allowed, let token = device.token, s.valid else { return }
+        let limit = s.liquidationPct
+        saving = save
+        defer { if request == id { saving = false } }
+        do {
+            let data = try await s.nativePush(save ? "threshold" : "status",token:token,limit:save ? limit : nil)
+            let result = try JSONDecoder().decode(NativePushState.self,from:data)
+            guard request == id, device.token == token, s.valid, !Task.isCancelled else { return }
+            if result.confirmed(bound:true), let value = result.liquidationPct, LiquidationLimit.range.contains(value) {
+                remote = value
+            }
+            failed = save && remote != limit
+        } catch { if request == id { failed = save } }
+    }
+}
+
 struct Alerts: View {
     @EnvironmentObject var s: Session
     @State private var allWarnings = false
     var body: some View {
         TimelineView(.periodic(from:.now,by:15)) { tick in
             RiskBanner(now:tick.date,details:true)
+            LimitControl()
             if !s.hidden && !s.riskCenter.incidents.isEmpty {
                 let active = s.riskCenter.incidents.values.sorted { $0.distance < $1.distance }
                 let pending = active.filter { !$0.seen }
@@ -2713,6 +2781,7 @@ private struct WalletBreakdown: View {
         switch symbol {
         case "BTC": return venueTint("Pionex")
         case "ETH": return adaptive(.systemIndigo, .systemIndigo)
+        case "XRP": return adaptive(.systemBlue,.systemBlue)
         case "SOL": return adaptive(.systemPurple, .systemPurple)
         default: return mint
         }
@@ -2755,24 +2824,32 @@ private struct WalletBreakdown: View {
     }
 }
 
+private func limitText(_ distance:Double,_ limit:Int) -> String {
+    if distance <= 0 { return "Grenze erreicht" }
+    if distance < 0.01 { return "< 0,01 %" }
+    if distance < Double(limit), distance >= Double(limit)-0.005 { return "< \(limit) %" }
+    return number(distance,"%")
+}
+
 private struct DistanceScale: View {
+    let limit: Int
     let distance: Double
     var body: some View {
         VStack(spacing:8) {
             GeometryReader { geo in
                 let w = geo.size.width
                 HStack(spacing:2) {
-                    Capsule().fill(coral.opacity(0.78))
+                    Capsule().fill(coral.opacity(0.78)).frame(width:w*CGFloat(limit)/20)
                     Capsule().fill(Color.secondary.opacity(0.24))
                 }.frame(height:8).offset(y:6)
-                Rectangle().fill(Color.primary).frame(width:2,height:20).position(x:w/2,y:10)
+                Rectangle().fill(Color.primary).frame(width:2,height:20).position(x:w*CGFloat(limit)/20,y:10)
                 Circle().fill(coral).frame(width:16,height:16)
                     .overlay(Circle().stroke(Color.primary, lineWidth:2))
                     .position(x:w*CGFloat(min(1,max(0,distance/20))),y:10)
             }.frame(height:20)
             HStack { Text("0 %"); Spacer(); Text("20 %") }
-                .overlay(Text("Schwelle 10 %").bold()).font(.caption).foregroundStyle(.secondary)
-        }.accessibilityElement(children:.ignore).accessibilityLabel("Warnschwelle 10 Prozent")
+                .overlay(Text("Schwelle \(limit) %").bold()).font(.caption).foregroundStyle(.secondary)
+        }.accessibilityElement(children:.ignore).accessibilityLabel("Warnschwelle \(limit) Prozent")
     }
 }
 
@@ -2788,14 +2865,15 @@ struct PionexStatus: View {
             HStack {
                 Text("Risikoprüfung").font(.headline)
                 Spacer()
-                Label(light.title,systemImage:light == .green ? "checkmark.circle.fill" : light == .red ? "exclamationmark.octagon.fill" : "exclamationmark.triangle.fill")
+                Label(light == .red ? "Unter \(s.liquidationPct) %" : light.title,systemImage:light == .green ? "checkmark.circle.fill" : light == .red ? "exclamationmark.octagon.fill" : "exclamationmark.triangle.fill")
                     .foregroundStyle(light == .red ? coral : light == .green ? mint : venueTint("Pionex")).font(.subheadline.bold())
             }
             if let risk {
-                if !risk.alerts.isEmpty {
-                    if s.hidden { Label("Warnung unter 10 %",systemImage:"exclamationmark.triangle.fill").foregroundStyle(coral).panel() }
+                let triggered = risk.alerts.filter { $0.distance < Double(s.liquidationPct) }
+                if !triggered.isEmpty {
+                    if s.hidden { Label("Warnung unter \(s.liquidationPct) %",systemImage:"exclamationmark.triangle.fill").foregroundStyle(coral).panel() }
                     else {
-                        ForEach(Array(risk.alerts.sorted { $0.distance < $1.distance }.enumerated()),id:\.offset) { _, alert in
+                        ForEach(Array(triggered.sorted { $0.distance < $1.distance }.enumerated()),id:\.offset) { _, alert in
                             VStack(alignment:.leading,spacing:14) {
                                 HStack {
                                     Text(alert.symbol).font(.headline)
@@ -2804,8 +2882,8 @@ struct PionexStatus: View {
                                     Spacer()
                                     Image(systemName:"exclamationmark.triangle.fill").foregroundStyle(coral)
                                 }
-                                Text(alert.distance <= 0 ? "Grenze erreicht" : alert.distance > 9.99 ? "< 10 %" : alert.distance < 0.01 ? "< 0,01 %" : number(alert.distance,"%")).font(.system(size:32,weight:.bold,design:.rounded)).foregroundStyle(coral)
-                                DistanceScale(distance:alert.distance).accessibilityLabel("Liquidationsabstand mit Warnschwelle 10 Prozent")
+                                Text(limitText(alert.distance,s.liquidationPct)).font(.system(size:32,weight:.bold,design:.rounded)).foregroundStyle(coral)
+                                DistanceScale(limit:s.liquidationPct,distance:alert.distance)
                                 Divider()
                                 RiskPrices(alert:alert)
                             }.panel()
@@ -2817,8 +2895,8 @@ struct PionexStatus: View {
                         Label("Prüfung unvollständig",systemImage:"exclamationmark.triangle.fill")
                             .foregroundStyle(venueTint("Pionex")).font(.headline)
                         Text("Die Daten decken möglicherweise nicht alle Positionen ab.").font(.subheadline).foregroundStyle(.secondary)
-                    } else if risk.alerts.isEmpty {
-                        Label("Kein Abstand unter 10 % gemeldet",systemImage:"checkmark.circle.fill").foregroundStyle(mint)
+                    } else if triggered.isEmpty {
+                        Label("Kein Abstand unter \(s.liquidationPct) % gemeldet",systemImage:"checkmark.circle.fill").foregroundStyle(mint)
                     } else { Text("Prüfung vollständig").bold() }
                     if !s.hidden, let count = risk.count {
                         Divider()
@@ -2923,9 +3001,9 @@ private struct RankBar: View {
 }
 
 extension RiskCenter.Status {
-    var titleForOwner: String {
+    func titleForOwner(_ limit:Int) -> String {
         switch self {
-        case .alert: return "Liquidationsabstand unter 10 %"
+        case .alert: return "Liquidationsabstand unter \(limit) %"
         case .unknown: return "Risikodaten fehlen"
         case .expired: return "Risikodaten veraltet"
         case .incomplete: return "Prüfung unvollständig"
@@ -2944,7 +3022,7 @@ extension RiskCenter.Status {
             return "Nicht alle Risiken sind bestätigt. Öffne die Details und prüfe fehlende Liquidationspreise in Pionex."
         case .unknown, .expired: return "Nach unten ziehen, um die Daten zu aktualisieren. Bis dahin direkt in Pionex prüfen."
         case .conflict: return "Vergleiche die Positionen und Liquidationspreise direkt mit Pionex."
-        case .clear: return "Für die letzte vollständige Prüfung wurde kein Abstand unter 10 % gemeldet."
+        case .clear: return "Bei der letzten vollständigen Prüfung lag kein Abstand unter deiner Grenze."
         }
     }
 }
@@ -2952,7 +3030,7 @@ extension RiskCenter.Status {
 private extension RiskCenter.Status {
     var label: String {
         switch self {
-        case .alert: return "Abstand unter 10 %"
+        case .alert: return "Warnschwelle unterschritten"
         case .unknown: return "Prüfung offen"
         case .expired: return "Prüfung veraltet"
         case .incomplete: return "Prüfung unvollständig"
@@ -2976,13 +3054,13 @@ private struct LocalRiskEvidence: View {
         if let warning = s.riskCenter.localWarning {
             let fresh = warning.fresh(now)
             VStack(alignment:.leading,spacing:6) {
-                Label(fresh ? "Lokale Warnung · unter 10 %" : "Frühere Warnung ungeklärt",
+                Label(fresh ? "Lokale Warnung · unter \(s.liquidationPct) %" : "Frühere Warnung ungeklärt",
                       systemImage:"exclamationmark.triangle.fill")
                     .foregroundStyle(fresh ? coral : Color.orange)
                 if !s.hidden {
                     Text("iPhone · " + stamp(warning.at) + " Wien")
                     if fresh {
-                        Text(warning.distance <= 0 ? "Grenze erreicht" : warning.distance > 9.99 ? "Abstand unter 10 %" : "Abstand " + number(warning.distance,"%"))
+                        Text(limitText(warning.distance,s.liquidationPct))
                             .font(.title2.bold()).monospacedDigit()
                     }
                     Text("Serverbericht bestätigt keine Entwarnung. Position direkt bei Pionex prüfen.")
@@ -3137,15 +3215,15 @@ struct RiskBanner: View {
                     Image(systemName:info ? "info.circle" : status == .clear ? "checkmark.shield" : "exclamationmark.shield.fill")
                         .font(.title3).foregroundStyle(info ? Color.secondary : status.color)
                     VStack(alignment:.leading,spacing:4) {
-                        Text(info ? "Pionex · Datenlücke" : "Pionex · " + status.titleForOwner)
+                        Text(info ? "Pionex · Datenlücke" : "Pionex · " + status.titleForOwner(s.liquidationPct))
                             .font(.subheadline.bold()).foregroundStyle(info ? Color.primary : status.color)
                         if !s.hidden {
                             if info {
                                 Text("Futures Lite · Abstand unbekannt").font(.caption).foregroundStyle(.secondary)
                             } else if status != .clear {
                                 if status == .alert, !s.depotFailed,
-                                   let alert = s.depot?.currentRisk(now)?.alerts.min(by:{ $0.distance < $1.distance }) {
-                                    let gapText = alert.distance <= 0 ? "Grenze erreicht" : alert.distance > 9.99 ? "< 10 %" : alert.distance < 0.01 ? "< 0,01 %" : number(alert.distance,"%")
+                                   let alert = s.depot?.currentRisk(now)?.alerts.filter({ $0.distance < Double(s.liquidationPct) }).min(by:{ $0.distance < $1.distance }) {
+                                    let gapText = limitText(alert.distance,s.liquidationPct)
                                     Text(alert.symbol + " " + alert.side + " · " + gapText).font(.subheadline.bold())
                                     Text("Markpreis " + StopInput.display(alert.mark) + " · Liquidation " + StopInput.display(alert.boundary)).font(.caption).monospacedDigit()
                                 }
@@ -3192,7 +3270,7 @@ private struct IncidentCard: View {
         return VStack(alignment:.leading,spacing:8) {
             let kind = item.id.kind == "bot" ? "Bot" : "Position"
             let count = item.count == 1 ? "1 Meldung" : "\(item.count) Meldungen"
-            let distance = item.distance <= 0 ? "Grenze erreicht" : item.distance > 9.99 ? "< 10 %" : item.distance < 0.01 ? "< 0,01 %" : number(item.distance,"%")
+            let distance = limitText(item.distance,s.liquidationPct)
             LazyVGrid(columns:[GridItem(.adaptive(minimum:124),alignment:.leading)],alignment:.leading,spacing:6) {
                 SummaryMetric(label:kind + " · " + count,value:item.id.symbol + " · " + item.id.side)
                 if current { SummaryMetric(label:"Kleinster Abstand",value:distance,tint:coral) }
@@ -4743,7 +4821,7 @@ private struct PaperDesk: View {
         }.navigationTitle("Paper-Cockpit").navigationBarTitleDisplayMode(.inline)
     }
     private func desk(now: Date) -> some View {
-        let failures = s.missing.filter { !["research","barometer","watch","exitMonitor","BTC","ETH","SOL"].contains($0) }
+        let failures = s.missing.filter { !["research","barometer","watch","exitMonitor","BTC","ETH","SOL","XRP"].contains($0) }
         let rows = PaperSnapshot.collect(s.reports,missing:failures,now:now)
         let selected = rows.filter { item in
             (tab != 1 || item.today != nil) &&
@@ -5263,8 +5341,8 @@ private struct PositionPanel13: View {
                                 Text(row.side).font(.caption.bold()).foregroundStyle(.secondary)
                             }
                             Spacer()
-                            Text(row.distance < 10 && row.distance >= 9.995 ? "< 10 %" : number(row.distance,"%"))
-                                .monospacedDigit().bold().foregroundStyle(row.distance < 10 ? coral : Color.primary)
+                            Text(limitText(row.distance,s.liquidationPct))
+                                .monospacedDigit().bold().foregroundStyle(row.distance < Double(s.liquidationPct) ? coral : Color.primary)
                         }
                         if expanded {
                             LabeledContent("Markpreis",value:String(row.mark))
@@ -5276,7 +5354,7 @@ private struct PositionPanel13: View {
                             .frame(minHeight:44)
                     }
                 }
-                Text("Lokale Teilprüfung ohne Bots · Warnschwelle unter 10 %").font(.footnote).foregroundStyle(.secondary)
+                Text("Lokale Teilprüfung ohne Bots · Warnschwelle unter \(s.liquidationPct) %").font(.footnote).foregroundStyle(.secondary)
             } else {
                 Text("Keine aktuellen Positionsdaten für die Einzelansicht.").foregroundStyle(.secondary)
             }
@@ -5526,6 +5604,7 @@ struct NativePushState: Decodable {
     let testExpiresAt, retryAt: Double?
     let activeElsewhere: Bool?
     var deliveryError: String?
+    var liquidationPct: Int?
     // GET /status describes the entire pilot account. Only a token-bound
     // response can prove that this iPhone has been confirmed.
     func confirmed(bound: Bool) -> Bool {

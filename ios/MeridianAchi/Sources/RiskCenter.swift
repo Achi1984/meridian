@@ -377,3 +377,27 @@ extension RiskCenter {
         return true
     }
 }
+
+enum LiquidationLimit {
+    static let key = "alerts.liquidationPct"
+    static let standard = 5
+    static let range = 1...10
+    static func checked(_ value: Int) -> Int { range.contains(value) ? value : standard }
+}
+
+extension RiskCenter {
+    // Keep the 10% source snapshot intact for replay, coverage and acknowledgments.
+    func projected(limit: Int) -> Self {
+        let bound = Double(LiquidationLimit.checked(limit))
+        var view = self
+        view.incidents = incidents.filter { $0.value.distance < bound }
+        for (key,item) in view.incidents where item.checked == checked {
+            if let values = lastGroups[key] {
+                view.incidents[key] = Incident(id:key,distance:item.distance,
+                    count:values.filter { $0 < bound }.count,checked:item.checked,seen:item.seen)
+            }
+        }
+        if let localWarning, localWarning.distance >= bound { view.localWarning = nil }
+        return view
+    }
+}

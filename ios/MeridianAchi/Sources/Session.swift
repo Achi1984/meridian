@@ -139,10 +139,16 @@ enum PushResponse: Error, Equatable {
         } catch { storageIssue = true }
     }
     @Published private(set) var marginWatch = MarginWatch()
-    @Published private(set) var riskCenter = RiskCenter()
+    @Published private var sourceCenter = RiskCenter()
+    @Published private(set) var liquidationPct = LiquidationLimit.checked(UserDefaults.standard.integer(forKey:LiquidationLimit.key))
+    var riskCenter: RiskCenter { sourceCenter.projected(limit:liquidationPct) }
+    func saveLimit(_ value:Int) {
+        liquidationPct = LiquidationLimit.checked(value)
+        UserDefaults.standard.set(liquidationPct,forKey:LiquidationLimit.key)
+    }
     func acknowledge(_ incident: RiskCenter.Incident) {
         guard valid else { return }
-        riskCenter.acknowledge(incident,now:Date())
+        sourceCenter.acknowledge(incident,now:Date())
     }
     @Published private(set) var depot: Depot?
     @Published private(set) var depotBusy = false
@@ -150,8 +156,8 @@ enum PushResponse: Error, Equatable {
     private var readSecret: String?
 
     // Explicit, owner-authenticated notification requests, never an order endpoint.
-    func nativePush(_ action:String,token:String?=nil,code:String?=nil) async throws -> Data {
-        guard valid, let secret=readSecret, ["status","register","test","confirm","unsubscribe"].contains(action),
+    func nativePush(_ action:String,token:String?=nil,code:String?=nil,limit:Int?=nil) async throws -> Data {
+        guard valid, let secret=readSecret, ["threshold","status","register","test","confirm","unsubscribe"].contains(action),
               !secret.isEmpty,secret.count<=4096,!secret.contains("://"),
               secret.rangeOfCharacter(from:.controlCharacters)==nil,
               let url=URL(string:"https://\(Reader.gateway)/api/private/native-push/\(action)") else { throw Failure.denied }
@@ -166,7 +172,10 @@ enum PushResponse: Error, Equatable {
             req.setValue("application/json",forHTTPHeaderField:"Content-Type")
             var body=["token":token]
             if let code,action=="confirm" { body["code"]=code }
-            req.httpBody=try JSONEncoder().encode(body)
+            if action == "threshold" {
+                guard let limit, LiquidationLimit.range.contains(limit) else { throw Failure.invalid }
+                req.httpBody = try JSONSerialization.data(withJSONObject:["token":token,"liquidationPct":limit] as [String:Any])
+            } else { req.httpBody=try JSONEncoder().encode(body) }
         }
         let (data,response)=try await Reader.session.data(for:req)
         guard generation == id, valid else { throw Failure.denied }
@@ -258,7 +267,7 @@ enum PushResponse: Error, Equatable {
         checking = nil; flow = nil; flowError = nil; lastProbe = nil
         board = nil; boardBusy = false; boardFailed = false; boardRequest = nil
         marginWatch = MarginWatch()
-        riskCenter = RiskCenter()
+        sourceCenter = RiskCenter()
         archive = nil; month = ""; storageIssue = false
         series = VenueSeries(); readSecret = nil; depot = nil; depotBusy = false; depotFailed = false; cadence = DepotCadence()
         expiry?.cancel()
@@ -323,7 +332,7 @@ enum PushResponse: Error, Equatable {
             guard valid, id == generation else { return }
             let receivedAt = Date()
             marginWatch.ingest(next.margin,now:receivedAt)
-            guard riskCenter.ingest(next.risk,at:receivedAt,elapsedMS:elapsed(),futures:next.currentFutures(receivedAt)) else {
+            guard sourceCenter.ingest(next.risk,at:receivedAt,elapsedMS:elapsed(),futures:next.currentFutures(receivedAt)) else {
                 depot = nil
                 depotFailed = true
                 return
@@ -338,7 +347,7 @@ enum PushResponse: Error, Equatable {
             guard id == generation else { return }
             if case Failure.denied = error { lock(); return }
             marginWatch.ingest(nil,now:Date())
-            riskCenter.ingest(nil,at:Date(),elapsedMS:elapsed())
+            sourceCenter.ingest(nil,at:Date(),elapsedMS:elapsed())
             depotFailed = true
             depot = nil
         }
