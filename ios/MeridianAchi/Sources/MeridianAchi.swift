@@ -5819,12 +5819,10 @@ private struct TS70EvidenceView: View {
 private struct TS80EvidenceView: View {
     var body: some View {
         List {
-            TS100Evidence()
+            TS100Evidence(weeks: [], asOf: 1798711200000)
             TS90EvidenceSections()
-            Section("Prüfstand 31.12.2026 · keine Live-Daten") {
-                Label("Vorwärtsnachweis offen", systemImage: "clock")
-                Text("0 unabhängig belegte Abschlüsse seit Prüfstart. Die Rendite ist noch unbekannt.")
-                Text("Die historischen Orderbuchproben waren keinem Handelssignal zugeordnet.")
+            Section("Historische Stichproben · keine Live-Daten") {
+                Text("Die Orderbuchproben waren keinem Handelssignal zugeordnet.")
             }
             Section("OKX · 07:50 UTC · beste Preisstufe") {
                 Text("ALGO · 1.000 USDT").font(.headline)
@@ -5910,16 +5908,24 @@ enum TS99Forward {
 }
 
 private struct TS100Evidence: View {
+    // Frozen TS61 selection and audit cutoff in UTC milliseconds. No fabricated zero weeks.
+    let weeks: [TS99Forward.Week]
+    let asOf: Int64
     var body: some View {
         Group {
             Section("Vorwärtsprüfung · 31.12.2026") {
                 Label("Freigabe offen", systemImage: "lock")
-                Text("Noch keine vollständige, unabhängig belegte Woche. Eine fehlende Rendite bleibt offen.")
+                if let net = TS99Forward.total(weeks, from: 1798701249000, through: asOf, rules: "TS61-3279") {
+                    Text("Geprüfte Wochen · \(weeks.count)")
+                    Text("Netto · \(net, specifier: "%.2f") USDT")
+                } else {
+                    Text("Noch kein lückenloser Nachweis ab 31.12.2026 um 07:14 UTC. Nettoergebnis offen.")
+                }
                 Text("Orderbuch vor der Umstellung · 3 von 5 Viertelstunden rechtzeitig für beide Märkte. 08:45 bis 10:00 UTC.").font(.footnote)
                 Text("Für die Prüfung müssen alle Wochen seit Auswahl vollständig sein. Regelstand, Ausführung und Kosten müssen belegt sein.").font(.footnote)
             }
             DisclosureGroup("Gemeinsames Verlustbudget") {
-                Text("ALGO und WLD teilen sich die Hälfte. Die zweite Hälfte ist für einen Momentum-Korb reserviert.")
+                Text("Im Modell teilen sich ALGO und WLD die Hälfte. Die zweite Hälfte ist für einen Momentum-Korb reserviert.")
                 Text("Bei 5 % Gegenbewegung und 0,5 % Kosten liegt der modellierte Spitzenverlust bei 10 USDT. Bei 10 % Gegenbewegung sind es 19,09 USDT.")
                 Text("Beim größeren Schock würde das Modell in 140 von 389 Stunden über dem Budget liegen. Ohne gemeinsame Begrenzung läge die Spitze bei 124,09 USDT.")
                 Text("12. bis 29. Dezember 2026 · Nur Modellgrößen. Für RE134 fehlen zeitgleiche Daten.").font(.footnote)
