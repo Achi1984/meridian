@@ -32,3 +32,9 @@ Vor realen Tests sind das vollständige damalige Universum, der Liquiditätsfilt
 - TS38 · weeks.csv enthält alle Wochen und Richtungen. paired.csv prüft dieselben Wochen beider Modelle. Ab 52 Wochen deskriptives 95-Prozent-Intervall der mittleren Nettodifferenz per zirkulärem Block-Bootstrap mit vier Wochen, 10.000 Wiederholungen und Seed 3243.
 - TS39 · ranking.csv ordnet nur tatsächlich ausgewertete Konten nach Endwert. Positiver Vorsprung, positive Intervalluntergrenze und Endwert über 1.000 auch bei Stress und nach Ausschluss der besten fünf Wochen sind Voraussetzungen für weitere Prüfung. Diese Diagnose ersetzt keine unabhängige Bestätigung oder Korrektur für frühere Versuche.
 - TS40 · Keine automatische Freigabe. Gemeinsame Rangliste der sechs Familien erst mit vergleichbaren geprüften Ergebnissen. Neue Bots benötigen bestandenen Backtest und Owner-Freigabe.
+
+### Aufbau des Eingabepanels nach der Datenprüfung TS37
+
+`panel.prepare(daily, events)` erzeugt das CSV-Schema aus zwei pandas-Tabellen. Quelle für einen späteren Lauf sind lineare Binance USD-M USDT-Perps. Vor Auswertung festgelegt sind 98 aufeinanderfolgende handelbare Tagesmarken und mindestens 10 Mio. USDT Medianumsatz der 30 davor abgeschlossenen Tage. Keine Optimierung der Schwelle. Alle qualifizierten Altcoins verwenden. Die Auswahl der Grundgesamtheit einschließlich später entfernter Kontrakte muss unabhängig belegt sein.
+
+daily enthält date, symbol, price, tradable (0/1 zum Tagesbeginn), quote_volume (abgeschlossener Vortag) und expected_utc (durch | getrennte ISO-Zeitstempel aus unabhängigem Funding-Kalender). events enthält symbol, time, rate und mark. Abweichende Termine oder fehlende Abrechnungen an vollständigen Handelstagen sperren die Berechnung. Für offene Positionen bei Handelsende bleibt die Studie bis zum Nachweis einer Ausstiegsabrechnung gesperrt. Kein Download und keine automatische Datenergänzung.
