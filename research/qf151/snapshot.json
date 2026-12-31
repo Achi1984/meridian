@@ -1,0 +1,178 @@
+{
+  "technical": {
+    "begin": 1798502400000,
+    "end": 1798731720000,
+    "failures": {
+      "unavailable": 1,
+      "unresolved": 1
+    },
+    "later_diagnostic": {
+      "common": {
+        "internal": 0,
+        "leading": 3630,
+        "longest": 3630,
+        "observed": 192,
+        "series": 1,
+        "trailing": 0
+      },
+      "lost": 0,
+      "newly_observed": 1
+    },
+    "matches_qf131": true,
+    "original": {
+      "arms": {
+        "ALGO-120": {
+          "counts": {
+            "absent": 3631,
+            "observed": 191
+          },
+          "internal": 0,
+          "leading": 3630,
+          "longest": 3630,
+          "observed": 191,
+          "series": 2,
+          "trailing": 1
+        },
+        "ALGO-240": {
+          "counts": {
+            "absent": 3631,
+            "observed": 191
+          },
+          "internal": 0,
+          "leading": 3630,
+          "longest": 3630,
+          "observed": 191,
+          "series": 2,
+          "trailing": 1
+        },
+        "WLD": {
+          "counts": {
+            "absent": 3631,
+            "observed": 191
+          },
+          "internal": 0,
+          "leading": 3630,
+          "longest": 3630,
+          "observed": 191,
+          "series": 2,
+          "trailing": 1
+        }
+      },
+      "book_requests": {
+        "ALGO-120": {
+          "after_receipt": 76,
+          "only_before_or_at_receipt": 115
+        },
+        "ALGO-240": {
+          "after_receipt": 76,
+          "only_before_or_at_receipt": 115
+        },
+        "WLD": {
+          "after_receipt": 76,
+          "only_before_or_at_receipt": 115
+        }
+      },
+      "common": {
+        "internal": 0,
+        "leading": 3630,
+        "longest": 3630,
+        "observed": 191,
+        "series": 2,
+        "trailing": 1
+      },
+      "coverage": {
+        "ALGO-120": {
+          "diagnostic": {
+            "eligible": 191,
+            "failures": {
+              "invalid_book": 16
+            },
+            "two_sided": 175
+          },
+          "duplicates": 34,
+          "expected": 3822,
+          "explicit_gaps": 0,
+          "longest_gap": 3630,
+          "missing": 3631,
+          "observed": 191,
+          "strict": {
+            "eligible": 191,
+            "failures": {
+              "no_book": 115
+            },
+            "two_sided": 76
+          }
+        },
+        "ALGO-240": {
+          "diagnostic": {
+            "eligible": 191,
+            "failures": {
+              "invalid_book": 16
+            },
+            "two_sided": 175
+          },
+          "duplicates": 34,
+          "expected": 3822,
+          "explicit_gaps": 0,
+          "longest_gap": 3630,
+          "missing": 3631,
+          "observed": 191,
+          "strict": {
+            "eligible": 191,
+            "failures": {
+              "no_book": 115
+            },
+            "two_sided": 76
+          }
+        },
+        "WLD": {
+          "diagnostic": {
+            "eligible": 191,
+            "failures": {
+              "invalid_book": 20
+            },
+            "two_sided": 171
+          },
+          "duplicates": 34,
+          "expected": 3822,
+          "explicit_gaps": 0,
+          "longest_gap": 3630,
+          "missing": 3631,
+          "observed": 191,
+          "strict": {
+            "eligible": 191,
+            "failures": {
+              "no_book": 115
+            },
+            "two_sided": 76
+          }
+        }
+      },
+      "duplicates": 34,
+      "expected": 3822
+    },
+    "stability": null,
+    "strict_pairs": 0,
+    "weeks": {
+      "2026-12-28": {
+        "blocked": [
+          "strict_pair_failure",
+          "partial",
+          "missing_minutes",
+          "no_strict_pairs",
+          "incomplete_portfolio"
+        ],
+        "failures": {
+          "unavailable": 1,
+          "unresolved": 1
+        },
+        "internal": 0,
+        "leading": 3630,
+        "longest": 3630,
+        "observed": 191,
+        "series": 2,
+        "trailing": 1
+      }
+    }
+  }
+}
