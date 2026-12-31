@@ -2390,7 +2390,8 @@ extension PaperSnapshotTests {
         let at = now.timeIntervalSince1970*1000
         var depot = Depot(accounts:[],history:[],holdings:[],pricedAt:at,fx:nil,fxUntil:nil,risk:nil,pionexHistory:[])
         depot.futures = Depot.Futures(observed:at,reported:1,rows:[row])
-        XCTAssertEqual(RiskPlot.nearest(depot,now:now,failed:false)?.distance,4)
+        XCTAssertEqual(RiskPlot.nearest(depot,now:now,failed:false)?.row.distance,4)
+        XCTAssertEqual(RiskPlot.nearest(depot,now:now,failed:false)?.time,at)
         XCTAssertNil(RiskPlot.nearest(depot,now:now,failed:true))
         XCTAssertNil(RiskPlot.nearest(depot,now:now.addingTimeInterval(900),failed:false))
     }

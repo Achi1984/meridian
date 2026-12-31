@@ -905,10 +905,27 @@ enum RiskPlot {
     static func fraction(_ distance:Double) -> CGFloat {
         CGFloat(min(1,max(0,distance / 20)))
     }
-    static func nearest(_ depot:Depot?, now:Date, failed:Bool) -> Depot.Risk.Alert? {
+    struct Reading {
+        let row:Depot.Risk.Alert
+        let time:Double
+        let source:String
+    }
+    static func nearest(_ depot:Depot?, now:Date, failed:Bool) -> Reading? {
         guard !failed, let depot else { return nil }
-        let rows = (depot.currentRisk(now)?.alerts ?? []) + (depot.currentFutures(now)?.rows ?? [])
-        return rows.filter { $0.distance.isFinite }.min { $0.distance < $1.distance }
+        var values:[Reading] = []
+        if let risk = depot.currentRisk(now) {
+            for row in risk.alerts where row.distance.isFinite {
+                values.append(Reading(row:row,time:risk.checked,source:risk.local == true ? "Lokale Prüfung" : "Serverbericht"))
+            }
+        }
+        if let futures = depot.currentFutures(now) {
+            for row in futures.rows where row.distance.isFinite {
+                values.append(Reading(row:row,time:futures.observed,source:"Futures"))
+            }
+        }
+        return values.min { a,b in
+            a.row.distance == b.row.distance ? a.time > b.time : a.row.distance < b.row.distance
+        }
     }
     static func series(_ heat:CoinHeat) -> [Double] {
         guard let start = heat.bars.first?.open else { return [] }
@@ -1885,8 +1902,9 @@ private struct LimitControl: View {
         VStack(alignment:.leading,spacing:8) {
             Label("Liquidationsabstand",systemImage:"scope").font(.headline)
             if !s.hidden {
-                if let row = RiskPlot.nearest(s.depot,now:now,failed:s.depotFailed) {
-                    DistanceDial(row:row,limit:s.liquidationPct)
+                if let reading = RiskPlot.nearest(s.depot,now:now,failed:s.depotFailed) {
+                    DistanceDial(row:reading.row,limit:s.liquidationPct)
+                    Text(reading.source + " · " + stamp(reading.time) + " Wien").font(.caption).foregroundStyle(.secondary).frame(maxWidth:.infinity)
                     if !s.riskCenter.complete { Text("Teilprüfung · weitere Abstände offen").font(.caption).foregroundStyle(.orange) }
                 } else {
                     Text("Kein aktueller Einzelabstand verfügbar").font(.caption).foregroundStyle(.secondary)
