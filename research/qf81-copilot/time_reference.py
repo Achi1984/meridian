@@ -13,6 +13,7 @@ class Sample:
     minute: int
     mark_at: int
     paper_at: int
+    published_at: int
     model_at: int
 
 
@@ -29,15 +30,18 @@ def assess(samples, start, checkpoint, candle_close, confirmation_at, decision_a
     expected = start
     for row in samples:
         if not isinstance(row, Sample) or any(
-            type(t) is not int for t in (row.minute, row.mark_at, row.paper_at, row.model_at)
+            type(t) is not int for t in (
+                row.minute, row.mark_at, row.paper_at, row.published_at, row.model_at
+            )
         ):
             raise ValueError("invalid sample")
         if row.minute != expected or row.minute > boundary:
             return False
-        if not (row.minute <= row.mark_at < row.minute + MINUTE
+        if not (row.minute <= row.mark_at <= row.model_at
                 and row.minute <= row.model_at < row.minute + MINUTE):
             return False
-        if not 0 <= row.model_at - row.paper_at <= PAPER_MAX_AGE:
+        if not (row.paper_at <= row.published_at <= row.model_at
+                and 0 <= row.model_at - row.paper_at <= PAPER_MAX_AGE):
             return False
         expected += MINUTE
 

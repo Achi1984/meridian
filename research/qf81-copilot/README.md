@@ -2,9 +2,11 @@
 
 Offline-Referenz und Unittests: `python3 -m unittest discover -s research/qf81-copilot -p 'test_*.py'`.
 Keine Netzwerkzugriffe, Konten, Orders oder Marktdaten. Minutenmarke,
-Marktzeit, Paperstand und eigene Modellbeobachtung bleiben getrennt. Das
-Paperalter wird gegenüber der Modellbeobachtung geprüft; fünf Minuten sind
-einschließlich. Zusätzlich prüft ein Test die bestehende QF71-Quellprüfung.
+Marktzeit, Paperdatenstand, Paperpublikation und eigene Modellbeobachtung bleiben
+getrennt. Das Paperalter wird anhand des Datenstands gegenüber der
+Modellbeobachtung geprüft; fünf Minuten sind einschließlich. Eine neue
+Publikation ersetzt keinen alten Datenstand. Zusätzlich prüft ein Test die
+bestehende QF71-Quellprüfung.
 
 Die synthetischen 120- und 240-Minuten-Prüfpunkte stehen für ALGO-Haltedauern,
 30 Minuten für eine WLD-Kerze, nicht für deren Haltedauer. Ein Zeitnachweis

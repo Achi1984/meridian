@@ -10,7 +10,7 @@ START = 1_800_000_000_000 // MINUTE * MINUTE
 
 def timeline(checkpoint):
     return [
-        Sample(t, t + 1, t, t + 2)
+        Sample(t, t + 1, t, t + 1, t + 2)
         for t in range(START, START + (checkpoint + 1) * MINUTE, MINUTE)
     ]
 
@@ -43,28 +43,32 @@ class TimeReferenceTests(unittest.TestCase):
     def test_fresh_mark_does_not_refresh_paper(self):
         rows = timeline(30)
         boundary = START + 30 * MINUTE
-        rows[-1] = Sample(boundary, boundary + 1, boundary - 5 * MINUTE + 2, boundary + 2)
+        rows[-1] = Sample(boundary, boundary + 1, boundary - 5 * MINUTE + 2, boundary + 1, boundary + 2)
         self.assertTrue(check(rows, 30, boundary, boundary + 2))
-        rows[-1] = Sample(boundary, boundary + 1, boundary - 5 * MINUTE + 1, boundary + 2)
+        rows[-1] = Sample(boundary, boundary + 1, boundary - 5 * MINUTE + 1, boundary + 1, boundary + 2)
         self.assertFalse(check(rows, 30, boundary, boundary + 2))
-        rows[-1] = Sample(boundary, boundary + 1, boundary + 3, boundary + 2)
+        rows[-1] = Sample(boundary, boundary + 1, boundary + 3, boundary + 1, boundary + 2)
+        self.assertFalse(check(rows, 30, boundary, boundary + 2))
+        rows[-1] = Sample(boundary, boundary + 1, boundary, boundary + 3, boundary + 2)
         self.assertFalse(check(rows, 30, boundary, boundary + 2))
 
     def test_late_confirmation_and_no_backdating(self):
-        rows = timeline(30)
-        boundary = START + 30 * MINUTE
-        self.assertFalse(check(rows, 30, boundary - 1, boundary + 2))
-        self.assertFalse(check(rows, 30, boundary + 10, boundary + 2))
-        self.assertTrue(check(rows, 30, boundary + 10, boundary + 10))
-        self.assertFalse(check(rows, 30, boundary + MINUTE, boundary + MINUTE))
-        self.assertFalse(check(rows, 30, boundary, boundary + 1))
+        for checkpoint in (120, 240, 30):
+            with self.subTest(checkpoint=checkpoint):
+                rows = timeline(checkpoint)
+                boundary = START + checkpoint * MINUTE
+                self.assertFalse(check(rows, checkpoint, boundary - 1, boundary + 2))
+                self.assertFalse(check(rows, checkpoint, boundary + 10, boundary + 2))
+                self.assertTrue(check(rows, checkpoint, boundary + 10, boundary + 10))
+                self.assertFalse(check(rows, checkpoint, boundary + MINUTE, boundary + MINUTE))
+                self.assertFalse(check(rows, checkpoint, boundary, boundary + 1))
 
     def test_distinct_minute_and_model_clocks(self):
         rows = timeline(30)
         boundary = START + 30 * MINUTE
-        rows[-1] = Sample(boundary, boundary + MINUTE, boundary, boundary + 2)
+        rows[-1] = Sample(boundary, boundary + MINUTE, boundary, boundary + 1, boundary + 2)
         self.assertFalse(check(rows, 30, boundary, boundary + 2))
-        rows[-1] = Sample(boundary, boundary + 1, boundary, boundary - 1)
+        rows[-1] = Sample(boundary, boundary + 1, boundary, boundary + 1, boundary - 1)
         self.assertFalse(check(rows, 30, boundary, boundary + 2))
 
     def test_existing_observer_keeps_paper_timestamp_separate(self):
