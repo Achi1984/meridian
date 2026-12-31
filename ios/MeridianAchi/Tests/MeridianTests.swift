@@ -4,6 +4,18 @@ import XCTest
 @testable import MeridianAchi
 
 final class MeridianTests: XCTestCase {
+    func testM6OperationIsNotPositionCountOrProfit() throws {
+        let data = Data(#"{"id":"v12-winners140:ALGO 120","name":"ALGO 120","unit":"USDT","group":"V12","at":100000,"open":0,"net":-20,"operation":"observing"}"#.utf8)
+        let a = try JSONDecoder().decode(Account.self,from:data)
+        XCTAssertEqual(a.operationAt(a.date,missing:[]), .observing)
+        XCTAssertEqual(a.operationAt(a.date,missing:["v12-winners140"]), .gap)
+        XCTAssertEqual(a.operationAt(a.date.addingTimeInterval(3600),missing:[]), .gap)
+        XCTAssertEqual(PaperOperation.assess("paused",age:0,failed:false), .paused)
+        XCTAssertEqual(PaperOperation.assess("retired",age:90000,failed:false), .stopped)
+        XCTAssertEqual(PaperOperation.assess("observing",age:-1,failed:false), .gap)
+        XCTAssertEqual(PaperOperation.assess(nil,age:10,failed:false), .unknown)
+        XCTAssertEqual(PaperOperation.assess("fresh",age:10,failed:false), .unknown)
+    }
     func testStopMemoDirectionAndProfitSide() throws {
         let now = Date()
         let m = try XCTUnwrap(StopMemo.parse("ABC-M Short 100,5 99 104",at:now,order:nil))

@@ -49,6 +49,12 @@ function parse(key,d){
  const ok=r.observed_ms!=null
  const archived=['v12-maker108','legacy-runner','legacy-baseline','legacy-excludeUsdStablecoins'].includes(r.branch)
  add(name,ok?r.total_net_usdt:null,ok?r.equity_usdt:null,'USDT',[r.version,ok?r.health:'Stand fehlt',...(r.warnings||[])].filter(Boolean).join(' · '),r.observed_ms??at,archived?'Archiv':r.role==='legacy'?'Vergleich':r.role==='forward'?'Forward':'V12',r.open,r.closed)
+ // Pinned final observations only. A later report must not inherit a stop.
+ const stable=['legacy-baseline','legacy-excludeUsdStablecoins'].includes(r.branch)
+ if(stable && r.observed_ms===1798672810937)rows.at(-1).operation='retired'
+ else if(ok && r.health==='fresh' && r.source_status==='observing')rows.at(-1).operation='observing'
+ else if(ok && r.health==='fresh' && ['paused','stopped'].includes(r.source_status))rows.at(-1).operation=r.source_status
+ else if(!ok || r.health!=='fresh')rows.at(-1).operation='gap'
  if(r.role==='paper'&&ok&&d.accounts.includes(r)){
   const row=rows[rows.length-1], base=n(r.initial_usdt)
   const start=r.start_ms==null?null:epoch(r.start_ms)
@@ -117,7 +123,7 @@ function parse(key,d){
  const trades=d.paper.filter(t=>t.frame===frame)
  add('FIB '+frame,null,null,'','Paper-Beobachtung',at,'Paper',trades.filter(t=>t.state==='open').length,trades.filter(t=>t.state==='closed').length)}break
  case 'top100-runner-early':{const v=d.portfolio?.liquidationEquityUSDT
- add('Top 100 Early',null,v?Number(v):null,'USDT','Liquidationswert · Vergleichsdaten',at,'Archiv');break}
+ add('Top 100 Early',null,v?Number(v):null,'USDT','Liquidationswert · Vergleichsdaten',at,'Archiv');if(at===1798700513894)rows.at(-1).operation='retired';break}
  case 'emerging-spot-paper':each(d.arms,(k,r)=>add('Spot '+k,delta(r.netEquity,d.initialCashPerArm),r.netEquity,'USDC','',at,'Paper',r.open,r.closed));break
  case 'okx-rejection-paper':for(const k of ['historyFilter','control'])add('OKX '+k,null,d[k].equity,'USDT','Archiv',at,'Archiv',d[k].open,d[k].closed);break
  case 'okx-demo-pilot':case 'okx-swing-demo':case 'okx-filter-demo':add(key,null,null,'',d.action??d.observation?.flatStartSignal??'Demo',at,'Demo',null,d.closed);break
