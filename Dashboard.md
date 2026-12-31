@@ -1,12 +1,12 @@
 # V12.103 · Maker-Portfolio auf OKX
 
-Kerzenschluss 31.12.2026 00:45 UTC · 42/50 Märkte · nur Paper
+Kerzenschluss 31.12.2026 01:00 UTC · 42/50 Märkte · nur Paper
 
 | Start USDT | Equity USDT | Netto USDT | Offen | Maker wartet | Abschlüsse |
 |---:|---:|---:|---:|---:|---:|
-| 5000 | 4801.79 | -198.21 | 1 | 0 | 34 |
+| 5000 | 4808.07 | -191.93 | 1 | 0 | 34 |
 
-Kosten bisher 29.02 USDT · Funding gezahlt -21.22 USDT · Max. Rückgang 6.55 % · Netto bei doppelten Handelskosten -227.95 USDT
+Kosten bisher 29.02 USDT · Funding gezahlt -21.22 USDT · Max. Rückgang 6.55 % · Netto bei doppelten Handelskosten -221.67 USDT
 
 Aufträge 55 · Ausführungen 35 · davon teilweise 3 · verfallen 20 · blockiert 215 · verpasste Zeitfenster 20
 
@@ -14,9 +14,9 @@ Aufträge 55 · Ausführungen 35 · davon teilweise 3 · verfallen 20 · blockie
 
 | Markt | Geld | Brief | Spread in Basispunkten |
 |---|---:|---:|---:|
-| ETH | 1625.33 | 1625.34 | 0.06 |
-| SOL | 61.16 | 61.17 | 1.63 |
-| LTC | 40.43 | 40.44 | 2.47 |
+| ETH | 1647.32 | 1647.33 | 0.06 |
+| SOL | 61.74 | 61.75 | 1.62 |
+| LTC | 41.13 | 41.14 | 2.43 |
 
 Ohne Daten oder passenden Kontrakt · BGB, HTX, JST, LEO, M, RAIN, WBT, XMR
 
