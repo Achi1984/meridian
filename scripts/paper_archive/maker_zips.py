@@ -17,12 +17,19 @@ MEMBERS = {'state.json', 'events.json', 'depth.json', 'previous', 'Dashboard.md'
 SPEC = {WORKFLOW: {NAME: sorted(MEMBERS)}}
 
 
+def validate_state(state):
+    check(isinstance(state, dict) and all(isinstance(state.get(k), dict)
+          for k in ('positions', 'pending')), 'wrong position or order map')
+    snapshot(state)
+
+
 def validate(item, raw):
     valid_artifact(MAKER, item, raw)
     with zipfile.ZipFile(io.BytesIO(raw)) as z:
         check(set(z.namelist()) == MEMBERS, 'missing Maker evidence')
-        snapshot(load(z.read('state.json')))
-        check(isinstance(load(z.read('events.json')), list)
+        validate_state(load(z.read('state.json')))
+        events = load(z.read('events.json'))
+        check(isinstance(events, list) and all(isinstance(item, dict) for item in events)
               and isinstance(load(z.read('depth.json')), dict), 'wrong Maker evidence')
 
 
@@ -30,35 +37,43 @@ def collect(vault, budget):
     root = vault / ROOT / MAKER
     verify(root / 'core', MAKER)
     core = load((root / 'core/manifest.json').read_bytes())
-    done = set()
+    done, declined = set(), set()
     for folder in (root / 'supplements').glob('maker-zips-*'):
         verify(folder, MAKER)
         done.update(int(p.stem) for p in folder.glob('*.zip'))
+        previous = load((folder / 'rejected.json').read_bytes())
+        check(isinstance(previous, list) and all(type(i) is int and i > 0 for i in previous),
+              'invalid rejection history')
+        declined.update(previous)
+    declined -= done
+    seen = done | declined
     items = inventory(MAKER)
-    expired = [i for i in items if i not in done and items[i]['expired']]
-    pending = sorted((v for i, v in items.items() if not v['expired'] and i not in done),
+    expired = [i for i in items if i not in seen and items[i]['expired']]
+    pending = sorted((v for i, v in items.items() if not v['expired'] and i not in seen),
                      key=lambda v: (v['created_at'], v['id']))
     saved, rejected = {}, []
     for item in pending[:budget]:
         aid = item['id']
         try:
             raw = api(f'artifacts/{aid}/zip')
-            validate(item, raw)
         except subprocess.CalledProcessError:
             break
-        except (ValueError, KeyError, TypeError, zipfile.BadZipFile):
+        try:
+            validate(item, raw)
+        except Exception:  # Malformed ZIP/JSON must not discard earlier validated evidence.
             rejected.append(aid)
             continue
         saved[f'{aid}.zip'] = raw
         time.sleep(0.25)
-    remaining = len(pending) - len(saved)
-    gaps = [f'{remaining} verfügbar und noch nicht gesichert', f'{len(expired)} abgelaufen']
+    remaining = len(pending) - len(saved) - len(rejected)
+    gaps = [f'{remaining} verfügbar und noch nicht gesichert', f'{len(expired)} abgelaufen',
+            f'{len(declined) + len(rejected)} separat abgewiesen']
     print('Maker108', len(saved), 'neue ZIPs', gaps, 'abgewiesen', rejected, flush=True)
-    if saved or rejected or (not done and expired):
+    if saved or rejected or (not done and not declined and expired and not any((root / "supplements").glob("maker-zips-*"))):
         run = os.environ['GITHUB_RUN_ID'] + '-' + os.environ['GITHUB_RUN_ATTEMPT']
         saved.update({'inventory.json': encode(list(items.values())), 'rejected.json': encode(rejected)})
-        append(vault, MAKER, 'maker-zips-' + run, saved, core, gaps if remaining or expired else [])
-    check(not remaining and not expired, 'Partial preservation. See counts and inventory. No stop.')
+        append(vault, MAKER, 'maker-zips-' + run, saved, core, gaps if remaining or expired or declined or rejected else [])
+    check(not remaining and not expired and not declined and not rejected, 'Partial preservation. See counts and inventory. No stop.')
 
 
 if __name__ == '__main__':
