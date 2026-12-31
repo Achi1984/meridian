@@ -80,6 +80,14 @@ def verify_checkpoint(folder):
     expected.pop('commits')
     expected.pop('gaps')
     check(describe(folder) == expected, 'checkpoint data or balance mismatch')
+    # These are the two exact main-run ZIPs. Older artifacts require separate inventory.
+    for aid, sha in (
+        (18309083089, '534bc4efb8714fa1b4f846f6083b3298d2d472517dc06d4fb437285e3b0e8e7d'),
+        (18308374605, '12d25bd0d6cfe42fb1e43204ef37b013532f028a78b96fa7369732f0ba96514b'),
+    ):
+        path = folder / 'supplements' / f'{aid}.zip'
+        check(not path.is_symlink() and not path.parent.is_symlink()
+              and record(path.read_bytes())['sha256'] == sha, 'unexpected supplement')
     return expected['accounts']
 
 
