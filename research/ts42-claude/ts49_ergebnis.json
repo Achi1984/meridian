@@ -1,0 +1,31 @@
+{
+ "n": 53,
+ "modelle": {
+  "raw": {
+   "sharpe_woche": 0.07971368139613542,
+   "endkapital": 1183.3117118284654,
+   "sharpe_ohne_top5": -0.14723092226633672,
+   "endkapital_ohne_top5": 478.9391290982143,
+   "summe_top5": 0.9946583569067327
+  },
+  "residual": {
+   "sharpe_woche": 0.14334794532075884,
+   "endkapital": 1637.8007503511756,
+   "sharpe_ohne_top5": -0.10466414259849033,
+   "endkapital_ohne_top5": 630.9640412725302,
+   "summe_top5": 1.0609648840241568
+  }
+ },
+ "teilungen": {
+  "anzahl": 70,
+  "rangwechsel": 48,
+  "train_sieger": {
+   "raw": 24,
+   "residual": 46
+  },
+  "test_sieger": {
+   "raw": 24,
+   "residual": 46
+  }
+ }
+}
