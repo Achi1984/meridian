@@ -2483,6 +2483,9 @@ struct PulsePanel: View {
         } else if !s.busy {
             Label("Marktbarometer derzeit nicht verfügbar", systemImage: "clock").font(.footnote)
         }
+        if expanded && !s.depotOnly {
+            PhaseHistoryView(history:ObservedPhase.history(PhaseStamp.archive + PhaseStamp.cached(),through:Date().timeIntervalSince1970 * 1000))
+        }
     }
 }
 
@@ -2619,6 +2622,9 @@ struct WealthView: View {
                                 outdated ? "Marktphase · Stand veraltet" : "Marktphase · Daten fehlen oder sind ungültig",
                                 systemImage:"clock.badge.exclamationmark")
                                 .font(.caption).foregroundStyle(.secondary)
+                            NavigationLink("Phasenverlauf") {
+                                ScrollView { PulsePanel(expanded:true).padding() }.navigationTitle("Marktphase")
+                            }
                         }
                         M5Brief(now:now)
                     }
@@ -2888,6 +2894,7 @@ private struct HomeBitcoinLabel: View {
                         if !Task.isCancelled { prices = decoded }
                     } catch { if !Task.isCancelled { prices = [] } }
                 }
+            PhaseReturnsView(samples:samples,now:now)
             DisclosureGroup("Depot und Bitcoin vergleichen") {
                 if prices.isEmpty {
                     Text("Keine BTC-Stundenschlüsse verfügbar").font(.caption)
@@ -3876,7 +3883,17 @@ private struct RiskOverview: View {
                     LabeledContent(s.depot?.risk?.local == true ? "Lokale Prüfung" : "Berichtszeit",value:dateText(Date(timeIntervalSince1970:time/1000)))
                 }
                 if let risk = s.depot?.currentRisk(now) {
-                    if !s.hidden, let n = risk.count { LabeledContent("Geprüft",value:String(n)) }
+                    if !s.hidden && !s.depotFailed && risk.checked == c.checked && status == .alert,
+                       let priority = RiskPriority(risk.alerts,threshold:s.liquidationPct) {
+                        let alert = priority.nearest
+                        LabeledContent("Unter \(s.liquidationPct) %",value:String(priority.count))
+                        Label(alert.symbol + " " + alert.side + " · " + limitText(alert.distance,s.liquidationPct),
+                              systemImage:"exclamationmark.triangle.fill")
+                            .font(.headline).foregroundStyle(coral)
+                        DistanceScale(limit:s.liquidationPct,distance:alert.distance)
+                        Text("Kleinster gemeldeter Abstand zur Liquidation").font(.caption).foregroundStyle(.secondary)
+                    }
+                    if !s.hidden && !s.depotFailed, let n = risk.count { LabeledContent("Geprüft",value:String(n)) }
                     if !s.hidden && !s.depotFailed, let open = risk.openCount {
                         LabeledContent("Ungeprüft", value: String(open)).foregroundStyle(.orange)
                         LiteCheck(risk: risk, now: now)
@@ -7042,5 +7059,64 @@ private struct TS90EvidenceSections: View {
                 Text("Nur geschlossene Paperpositionen. Die Woche ab 29. Dezember ist separat. Das Nominal misst die Belegung, keine Verlusthöhe.").font(.footnote)
             }
         }
+    }
+}
+
+private struct PhaseHistoryView: View {
+    let history:[ObservedPhase]
+    var body: some View {
+        VStack(alignment:.leading,spacing:10) {
+            Label("Phasenverlauf",systemImage:"clock.arrow.circlepath").font(.headline)
+            Text("Zuletzt erfasst · Wiener Zeit").font(.caption).foregroundStyle(.secondary)
+            if history.isEmpty {
+                Text("Keine Beobachtungen verfügbar")
+            }
+            ForEach(Array(history.suffix(12).reversed())) { row in
+                let phase = PhaseChoice(rawValue:row.name) ?? .unknown
+                HStack {
+                    Circle().fill(phase == .bull ? mint : phase == .bear ? coral : Color.secondary)
+                        .frame(width:8,height:8)
+                    Text(phase.title)
+                    Spacer()
+                    Text(dateText(Date(timeIntervalSince1970:row.id/1000))).foregroundStyle(.secondary)
+                }.font(.subheadline).monospacedDigit().accessibilityElement(children:.combine)
+            }
+        }.frame(maxWidth:.infinity,alignment:.leading).panel()
+    }
+}
+
+private struct PhaseReturnsView: View {
+    let samples:[DailyReturn]
+    let now: Date
+    @State private var expanded = false
+    var body: some View {
+        DisclosureGroup("Depot nach Marktphase",isExpanded:$expanded) {
+            if expanded {
+                let end = now.timeIntervalSince1970 * 1000
+                let history = ObservedPhase.history(PhaseStamp.archive + PhaseStamp.cached(),through:end)
+                let result = PhaseChanges(samples,history:history,through:end)
+                VStack(alignment:.leading,spacing:10) {
+                    Text("Ø Wertänderung in USD je Stundenpaar").font(.caption.bold())
+                    if result.changes.isEmpty {
+                        Text("Keine zusammenhängenden Stundenpaare").font(.caption)
+                    }
+                    ForEach([PhaseChoice.bull,.sideways,.bear,.unknown],id:\.self) { phase in
+                        if let row = result.changes[phase.rawValue] {
+                            HStack {
+                                Text(phase.title)
+                                Text("× \(row.count)").foregroundStyle(.secondary)
+                                Spacer()
+                                Text(number(row.mean,"%",signed:true)).bold().foregroundStyle(tone(row.mean))
+                            }.monospacedDigit().accessibilityElement(children:.combine)
+                        }
+                    }
+                    if result.skipped > 0 {
+                        Text("Wegen Lücken ausgelassene Übergänge · \(result.skipped)").foregroundStyle(.orange)
+                    }
+                    Text("Phase vor dem ersten Depotstand jedes Paars. Die Stände sind zur vollen Stunde höchstens 15 Minuten alt. Ein- und Auszahlungen sind enthalten.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }.padding(.top,8)
+            }
+        }.font(.subheadline)
     }
 }
