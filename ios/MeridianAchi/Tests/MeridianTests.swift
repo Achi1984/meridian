@@ -3475,3 +3475,51 @@ final class QF70PortfolioTests: XCTestCase {
         XCTAssertEqual(flat.remaining, 10)
     }
 }
+
+final class QF80MonitorTests: XCTestCase {
+    private let t = Date(timeIntervalSince1970: 1_799_020_800)
+    private func check(_ monitor: inout QF80Monitor, _ status: QF60RiskMonitor.Status,
+                       minute: Int = 0, complete: Bool = true, gap: Bool = false,
+                       marketOffset: Double = 0, paperOffset: Double = 0,
+                       riskOffset: Double = 0) -> QF80Monitor.Decision {
+        let stamp = t.addingTimeInterval(Double(minute) * 60)
+        let risk = QF70Portfolio.Summary(status: status, observedAt: stamp.addingTimeInterval(riskOffset),
+                                         gross: 100, remaining: 0, pnl: -10)
+        return monitor.evaluate(complete: complete, marketAt: stamp.addingTimeInterval(marketOffset),
+                                paperAt: stamp.addingTimeInterval(paperOffset), gap: gap, risk: risk,
+                                now: stamp.addingTimeInterval(10), maxAge: 60)
+    }
+
+    func testSuppressUnreliableSamples() {
+        var m = QF80Monitor()
+        XCTAssertEqual(check(&m, .lossLocked, complete: false), .incomplete)
+        XCTAssertEqual(check(&m, .lossLocked, gap: true), .gap)
+        XCTAssertEqual(check(&m, .lossLocked, marketOffset: -51), .stale)
+        XCTAssertEqual(check(&m, .lossLocked, paperOffset: 11), .stale)
+        XCTAssertEqual(check(&m, .lossLocked, riskOffset: -51), .stale)
+        XCTAssertEqual(check(&m, .lossLocked, paperOffset: -1), .unpaired)
+        XCTAssertEqual(check(&m, .unknown), .unavailable)
+        XCTAssertEqual(m.evaluate(complete: true, marketAt: t, paperAt: nil, gap: false,
+                                  risk: nil, now: t, maxAge: 60), .unavailable)
+        XCTAssertEqual(check(&m, .lossLocked), .candidate(.lossLocked))
+    }
+
+    func testNoRearmFromInvalidOrReplayedMinute() {
+        var m = QF80Monitor()
+        XCTAssertEqual(check(&m, .overBudget), .candidate(.overBudget))
+        XCTAssertEqual(check(&m, .withinBudget), .duplicate)
+        XCTAssertEqual(check(&m, .withinBudget, minute: 1, gap: true), .gap)
+        XCTAssertEqual(check(&m, .overBudget, minute: 2), .duplicate)
+        XCTAssertEqual(check(&m, .withinBudget, minute: 1), .outOfOrder)
+        XCTAssertEqual(check(&m, .overBudget, minute: 3), .duplicate)
+        XCTAssertEqual(check(&m, .withinBudget, minute: 4), .clear)
+        XCTAssertEqual(check(&m, .overBudget, minute: 5), .candidate(.overBudget))
+    }
+
+    func testDistinctRiskEventsInSameEpisode() {
+        var m = QF80Monitor()
+        XCTAssertEqual(check(&m, .sharedLotConflict), .candidate(.sharedLotConflict))
+        XCTAssertEqual(check(&m, .lossLocked, minute: 1), .candidate(.lossLocked))
+        XCTAssertEqual(check(&m, .sharedLotConflict, minute: 2), .duplicate)
+    }
+}
