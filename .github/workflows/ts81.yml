@@ -1,7 +1,10 @@
 name: TS81 public book samples
 on:
   schedule:
-    - cron: '1,16,31,46 * * * *'
+    - cron: '14 * * * *'
+    - cron: '29 * * * *'
+    - cron: '44 * * * *'
+    - cron: '59 * * * *'
   workflow_dispatch:
   push:
     branches: [main]
@@ -24,8 +27,9 @@ jobs:
         working-directory: research/ts81
       - name: Read public market and paper summaries
         env:
+          TRIGGER: ${{ github.event.schedule }}
           SOURCE: ${{ github.event_name }}
-        run: python3 research/ts81/observe.py "$SOURCE" > sample.json
+        run: python3 research/ts81/measure.py > sample.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
