@@ -5565,6 +5565,7 @@ private struct TS70EvidenceView: View {
 private struct TS80EvidenceView: View {
     var body: some View {
         List {
+            TS90EvidenceSections()
             Section("Prüfstand 31.12.2026 · keine Live-Daten") {
                 Label("Vorwärtsnachweis offen", systemImage: "clock")
                 Text("0 unabhängig belegte Abschlüsse seit Prüfstart. Die Rendite ist noch unbekannt.")
@@ -5583,10 +5584,48 @@ private struct TS80EvidenceView: View {
                 Text("Feste ETF-Quote · 4,78 % pro Jahr · 5,26 % Volatilität · 8,81 % maximaler Rückgang")
                 Text("5 % Zielvolatilität aus 252 früheren Tagesrenditen. RE134 lag in acht verwandten historischen Vergleichen vorn.").font(.footnote)
             }
-            Section("Gemeinsames Budget") {
-                Text("Das begrenzte ALGO- und WLD-Modell belegt in der Spitze alle 1.000 USDT. Für Momentum fehlt ein gemeinsamer Beobachtungszeitraum.")
-            }
         }
         .navigationTitle("Ausführungsqualität")
+    }
+}
+
+enum TS90Evidence {
+    static func budgetStatus(peak: Double?, limit: Double) -> String {
+        guard let peak, peak.isFinite, peak >= 0, limit.isFinite, limit > 0 else {
+            return "Belegung unbekannt"
+        }
+        return peak > limit ? "Budget überschritten" : "Im Nominalrahmen"
+    }
+}
+
+private struct TS90EvidenceSections: View {
+    var body: some View {
+        Group {
+            Section("Prüfkriterien · 31.12.2026") {
+                Label("Keine Handelsfreigabe", systemImage: "lock")
+                Text("ALGO und WLD · Die Stichproben zeigen verfügbare Mengen. Für eine Bewertung fehlen zeitlich zugeordnete Signale, Ausführungen und Kosten.")
+                Text("RE134 · Die bisher geforderten 12 % Jahresrendite wurden verfehlt.")
+                Text("Momentum · Das Ergebnis ohne die fünf besten Wochen und die statistische Untergrenze verfehlten die Vorgaben.")
+            }
+            Section("Orderbuchtiefe · 07:52 UTC") {
+                Text("ALGO · 850 Kontrakte über 4 Kauf- oder 5 Verkaufsstufen. WLD · 389 Kontrakte auf der ersten Stufe.")
+                Text("Separate Aufnahme mit 20 Preisstufen je Seite. Ohne Börsenbestätigung bleibt der Ausführungspreis unbekannt.").font(.footnote)
+            }
+            Section("RE134 und die defensive Alternative") {
+                Text("Januar 2021 bis November 2026 · Erste Eröffnung · 5 % Zielvolatilität")
+                Text("Jahresrendite nach Basiskosten").font(.headline)
+                Text("RE134 6,12 % · ETF-Mix mit 50 % Cash 5,87 % · SPY und Gold 5,58 %")
+                Text("Bei höheren Kosten").font(.headline)
+                Text("Aus 1.000 USD wurden mit RE134 1.389,12 USD und mit dem ETF-Mix 1.388,58 USD. Der Abstand betrug nur 0,54 USD.")
+                Text("Maximaler Rückgang im Stresstest · RE134 6,47 % · ETF-Mix 8,47 %")
+                Text("Der ETF-Mix teilt die investierte Hälfte gleich auf SPY, QQQ und GLD auf. Die andere Hälfte erhält Zinsen. Alle Ergebnisse sind historisch.").font(.footnote)
+            }
+            Section("Momentum und Paperkonten · Dezember 2026") {
+                Label(TS90Evidence.budgetStatus(peak: 2000, limit: 1000), systemImage: "exclamationmark.triangle")
+                Text("Mit einem Momentum-Korb von 1.000 USDT stieg das gemeinsame Nominal im Modell auf bis zu 3.100 USDT. Mit der Begrenzung für ALGO und WLD waren es noch 2.000 USDT.")
+                Text("In den verfügbaren Abschnitten der drei abgeschlossenen Momentum-Wochen lagen beide Varianten 140 Std. 45 Min. über dem gemeinsamen Limit von 1.000 USDT.")
+                Text("Nur geschlossene Paperpositionen. Die Woche ab 29. Dezember ist separat. Das Nominal misst die Belegung, keine Verlusthöhe.").font(.footnote)
+            }
+        }
     }
 }
