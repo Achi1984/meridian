@@ -3090,3 +3090,65 @@ struct HourlyComparison: Identifiable {
         return output
     }
 }
+
+// Read-only evidence. The time of observation is distinct from the UTC day it describes.
+struct ObservedPhase: Identifiable {
+    let id: Double
+    let name: String
+    let expires: Double
+    static func history(_ stamps: [PhaseStamp], through end: Double) -> [Self] {
+        let groups = Dictionary(grouping: stamps.filter { $0.valid && $0.known <= end }, by: \.known)
+        return groups.keys.sorted().compactMap { time -> Self? in
+            guard let group = groups[time] else { return nil }
+            let phases = Set(group.compactMap { $0.normalized })
+            let expiry = group.map { min($0.day + 48 * PhaseStamp.hour, ($0.fetched ?? $0.known) + 30 * PhaseStamp.hour) }.min() ?? time
+            return Self(id:time, name:phases.count == 1 ? (phases.first ?? "unknown") : "unknown", expires:expiry)
+        }
+    }
+}
+
+struct PhaseChanges {
+    struct Result {
+        var count = 0
+        var mean = 0.0
+        mutating func record(_ change: Double) {
+            count += 1
+            mean += (change - mean) / Double(count)
+        }
+    }
+    private(set) var changes = [String:Result]()
+    private(set) var skipped = 0
+    init(_ samples:[DailyReturn], history:[ObservedPhase], through end:Double) {
+        guard samples.allSatisfy({ $0.at.isFinite && $0.at <= end && $0.value.isFinite && $0.value > 0 }),
+              zip(samples,samples.dropFirst()).allSatisfy({ $0.0.at < $0.1.at }) else { return }
+        let hour = PhaseStamp.hour
+        var closes = [Double:HistorySegments.Sample]()
+        for sample in HistorySegments(samples).samples {
+            let close = (sample.point.at/hour).rounded(.up)*hour
+            if close <= end && close-sample.point.at <= 900000 { closes[close] = sample }
+        }
+        let times = closes.keys.sorted()
+        var index = 0
+        for (start,finish) in zip(times,times.dropFirst()) {
+            guard finish-start == hour, let a = closes[start], let b = closes[finish],
+                  a.segment == b.segment else { skipped += 1; continue }
+            while index < history.count && history[index].id < a.point.at { index += 1 }
+            let prior = index > 0 ? history[index-1] : nil
+            let key = (prior?.expires ?? 0) > a.point.at ? (prior?.name ?? "unknown") : "unknown"
+            let change = (b.point.value/a.point.value - 1) * 100
+            guard change.isFinite else { skipped += 1; continue }
+            changes[key, default:Result()].record(change)
+        }
+    }
+}
+
+struct RiskPriority {
+    let count: Int
+    let nearest: Depot.Risk.Alert
+    init?(_ alerts:[Depot.Risk.Alert], threshold:Int) {
+        let active = alerts.filter { $0.distance.isFinite && $0.distance < Double(threshold) }
+        guard let closest = active.min(by:{ $0.distance < $1.distance }) else { return nil }
+        count = active.count
+        nearest = closest
+    }
+}

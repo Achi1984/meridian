@@ -3862,3 +3862,50 @@ extension MeridianTests {
         XCTAssertNil(try PublicQuote(data(),now:now))
     }
 }
+
+extension MeridianTests {
+    func testObservedPhaseConflictAndFuture() {
+        let h = PhaseStamp.hour
+        let observations = [PhaseStamp(day:0,known:h,phase:"bear"),
+                            PhaseStamp(day:0,known:h,phase:"bull"),
+                            PhaseStamp(day:0,known:2*h,phase:"range"),
+                            PhaseStamp(day:0,known:3*h,phase:"bear")]
+        let history = ObservedPhase.history(observations,through:2*h)
+        XCTAssertEqual(history.map(\.name),["unknown","sideways"])
+    }
+
+    func testPriorPhaseUsesSnapshotBeforeHour() {
+        let h = PhaseStamp.hour
+        let rows = [DailyReturn(at:0.75*h,value:100),DailyReturn(at:1.25*h,value:103),
+                    DailyReturn(at:1.75*h,value:110),DailyReturn(at:2.25*h,value:116),
+                    DailyReturn(at:2.75*h,value:99)]
+        let history = ObservedPhase.history([PhaseStamp(day:0,known:0.5*h,phase:"bear"),
+                                             PhaseStamp(day:0,known:0.75*h,phase:"bull")],through:3*h)
+        let result = PhaseChanges(rows,history:history,through:3*h)
+        XCTAssertEqual(result.changes["bear"]?.mean ?? 0,10,accuracy:0.00001)
+        XCTAssertEqual(result.changes["bull"]?.mean ?? 0,-10,accuracy:0.00001)
+        XCTAssertTrue(PhaseChanges(rows,history:history,through:2*h).changes.isEmpty)
+    }
+
+    func testExpiredPhaseAndBrokenHistory() {
+        let h = PhaseStamp.hour
+        let rows = [DailyReturn(at:31*h,value:100),DailyReturn(at:31.5*h,value:103),
+                    DailyReturn(at:32*h,value:110),DailyReturn(at:33*h,value:93)]
+        let history = ObservedPhase.history([PhaseStamp(day:0,known:h,phase:"bear")],through:33*h)
+        let result = PhaseChanges(rows,history:history,through:33*h)
+        XCTAssertEqual(result.changes["unknown"]?.count,1)
+        XCTAssertNil(result.changes["bear"])
+        XCTAssertEqual(result.skipped,1)
+        XCTAssertTrue(PhaseChanges(rows+rows,history:history,through:33*h).changes.isEmpty)
+    }
+
+    func testRiskPriorityUsesCurrentThreshold() {
+        let alerts = [5.0,2.0,1.0,Double.nan].map {
+            Depot.Risk.Alert(symbol:"BTC",side:"LONG",distance:$0,kind:"position",mark:100,boundary:100-$0)
+        }
+        let result = RiskPriority(alerts,threshold:5)
+        XCTAssertEqual(result?.count,2)
+        XCTAssertEqual(result?.nearest.distance,1)
+        XCTAssertNil(RiskPriority(alerts,threshold:1))
+    }
+}
