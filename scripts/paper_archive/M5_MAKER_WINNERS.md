@@ -12,7 +12,7 @@ python3 -m unittest discover -s scripts/paper_archive
 1. **ZIP-Abdeckung**: Jede gelistete ID ist gesichert. Abgelaufene oder abgewiesene ohne Kopie, Kopien ohne Inventareintrag und leere Listen blockieren.
 2. **Historien**: Checkpoints zeitlich geordnet, ohne doppelte Prüfsumme. Die Summe der Ausstiege ergibt das realisierte Ergebnis, ihre Zahl die Abschlüsse.
 3. **Kosten**: Gebühren, Funding und Stress-Ergebnis müssen vorhanden und endlich sein.
-4. **Negative Ergebnisse**: Realisiert und gesamt müssen mit dem Vorzeichen ausdrücklich ausgewiesen sein. Offene Positionen bleiben offen, nie als verkauft.
+4. **Negative Ergebnisse**: Realisiert und gesamt müssen beide strikt negativ und ausdrücklich ausgewiesen sein. Mindestens 30 bestätigte Abschlüsse sind erforderlich. Offene Positionen bleiben offen, nie als verkauft.
 5. **Stichprobe**: Deterministisch (Seed + SHA-256), bis 20 gesicherte ZIPs, alle müssen übereinstimmen.
 6. **Rücklesen**: Manifest aus Git gleich dem lokal erzeugten.
 7. **Sperre pro ID**: Schreiber `maker108.yml` bzw. `winners140.yml`, Schreibsperre und Wiederanlaufsperre belegt.

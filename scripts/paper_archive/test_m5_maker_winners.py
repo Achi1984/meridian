@@ -10,7 +10,7 @@ def dossier(id_=m.MAKER):
         id=id_,
         zips=dict(listed=zips, stored=zips, expired=[], rejected=[]),
         index=[dict(asOf=t, sha256=str(t)) for t in (1, 2, 3)],
-        exitNets=[-10.0, -5.5, 3.0], account=dict(realized=-12.5, net=-20.0, closed=3, open=2),
+        exitNets=[-10.0, -5.5, 3.0] + [0.0] * 27, account=dict(realized=-12.5, net=-20.0, closed=30, open=2),
         costs=dict(feesUSDT=4.0, fundingPaidUSDT=1.0, stressNetUSDT=-25.0),
         negatives=dict(realizedNegative=True, netNegative=True), openNotSold=True,
         sample=dict(seed='s', checked=m.sample_ids(zips, 's'), matched=m.sample_ids(zips, 's')),
@@ -28,6 +28,21 @@ class Gate(unittest.TestCase):
     def test_complete_dossier_passes_for_each_id(self):
         for id_ in (m.MAKER, m.WINNERS):
             self.assertEqual(m.assess(dossier(id_))['blockers'], [])
+
+    def test_non_losses_and_short_histories_block_even_when_consistent(self):
+        for id_ in (m.MAKER, m.WINNERS):
+            for value in (0.0, 1.0):
+                for key in ('net', 'realized'):
+                    d = dossier(id_)
+                    d['account'][key] = value
+                    d['negatives'][key+'Negative'] = False
+                    if key == 'realized':
+                        d['exitNets'] = [value] + [0.0] * 29
+                    self.assertFalse(m.assess(d)['stopPrepared'])
+            d = dossier(id_)
+            d['exitNets'].pop()
+            d['account']['closed'] = 29
+            self.assertFalse(m.assess(d)['stopPrepared'])
 
     def test_ids_are_independent(self):
         d = dossier(m.WINNERS)
@@ -69,3 +84,4 @@ class Gate(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+

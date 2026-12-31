@@ -84,6 +84,10 @@ def costs(d, blockers):
 def results(d, blockers):
     a = d['account']
     realized, net = number(a['realized'], 'realized'), number(a['net'], 'net')
+    if net >= 0 or realized >= 0:
+        blockers.append('Ergebnis: beide Nettoergebnisse müssen negativ sein')
+    if type(a['closed']) is not int or a['closed'] < 30:
+        blockers.append('Historie: weniger als 30 bestätigte Abschlüsse')
     stated = d['negatives']
     # Losses must be stated, never netted away or omitted.
     if stated.get('realizedNegative') is not (realized < 0) or stated.get('netNegative') is not (net < 0):
@@ -134,10 +138,11 @@ def assess(d):
 
 def main(path):
     out = [assess(d) for d in json.loads(Path(path).read_text())]
-    check({o['id'] for o in out} == {MAKER, WINNERS}, 'both IDs must be assessed separately')
+    check(len(out) == 2 and {o['id'] for o in out} == {MAKER, WINNERS}, 'both IDs must be assessed separately')
     print(json.dumps(out, ensure_ascii=False, indent=1))
     return out
 
 
 if __name__ == '__main__':
     main(sys.argv[1])
+
