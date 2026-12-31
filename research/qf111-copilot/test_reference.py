@@ -33,6 +33,18 @@ class ExitComparison(unittest.TestCase):
             early_net=D('-44.2280'), late_net=D('5.8070'),
             difference=D('-50.0350')))
 
+    def test_depth_adjusted_entry_is_charged_once(self):
+        long = compare(1, 3100, 100, 101, 10, '.0007',
+                       book(99, 101), book(101, 103, bid_sizes=[1] + [2] * 19))
+        short = compare(-1, 3100, 100, 101, 10, '.0007',
+                        book(99, 101), book(97, 99, ask_sizes=[1] + [2] * 19))
+        self.assertEqual((long['contracts'], long['early_net'], long['late_net'],
+                          long['difference']),
+                         (3, D('-74.1930'), D('-24.2280'), D('-49.9650')))
+        self.assertEqual((short['contracts'], short['early_net'], short['late_net'],
+                          short['difference']),
+                         (3, D('-14.2490'), D('35.7860'), D('-50.0350')))
+
     def test_reverse_and_equal_comparisons(self):
         for side in (1, -1):
             low, high = book(98, 99), book(101, 102)
@@ -59,6 +71,9 @@ class ExitComparison(unittest.TestCase):
         unordered = copy.deepcopy(valid)
         unordered['asks'][1][0] = 101
         bad_books.append(unordered)
+        unordered_bids = copy.deepcopy(valid)
+        unordered_bids['bids'][1][0] = 99
+        bad_books.append(unordered_bids)
         insufficient = book(99, 101, [1] * 20, [1] * 20)
         for side in (1, -1):
             for bad in bad_books:
