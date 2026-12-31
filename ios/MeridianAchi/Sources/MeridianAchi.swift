@@ -2860,6 +2860,7 @@ struct RelativeWealth: View {
                 Text("Ab \(dateText(first.id)) bis \(dateText(last.id)) Wien · Depot inkl. Ein- und Auszahlungen. Depotstand höchstens 15 Min. vor dem BTC-Stundenschluss.").font(.caption2)
                 let missing = HourlyComparison.missingHours(rows)
                 Text("\(rows.count) gemeinsame Stundenwerte von \(rows.count + missing)").font(.caption).monospacedDigit()
+                MatchedPhasePanel(rows:rows)
                 if last.segment > 0 {
                     Label(missing > 0 ? "Fehlende Stundenwerte im Vergleich" : "Lücke im Depotverlauf",systemImage:"clock")
                         .font(.caption).foregroundStyle(.orange)
@@ -3886,16 +3887,27 @@ private struct RiskOverview: View {
                     if !s.hidden && !s.depotFailed && risk.checked == c.checked && status == .alert,
                        let priority = RiskPriority(risk.alerts,threshold:s.liquidationPct) {
                         let alert = priority.nearest
-                        LabeledContent("Unter \(s.liquidationPct) %",value:String(priority.count))
-                        Label(alert.symbol + " " + alert.side + " · " + limitText(alert.distance,s.liquidationPct),
-                              systemImage:"exclamationmark.triangle.fill")
-                            .font(.headline).foregroundStyle(coral)
-                        DistanceScale(limit:s.liquidationPct,distance:alert.distance)
-                        Text("Kleinster gemeldeter Abstand zur Liquidation").font(.caption).foregroundStyle(.secondary)
+                        VStack(alignment:.leading,spacing:5) {
+                            Label(alert.symbol + " " + alert.side + " · " + limitText(alert.distance,s.liquidationPct),
+                                  systemImage:"exclamationmark.triangle.fill")
+                                .font(.headline).foregroundStyle(coral)
+                            DistanceScale(limit:s.liquidationPct,distance:alert.distance)
+                            Text("Kleinster gemeldeter Abstand · \(priority.count) unter \(s.liquidationPct) %")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
                     }
-                    if !s.hidden && !s.depotFailed, let n = risk.count { LabeledContent("Geprüft",value:String(n)) }
+                    if !s.hidden && !s.depotFailed, let n = risk.count {
+                        HStack {
+                            Text("Geprüft · \(n)")
+                            if let open = risk.openCount {
+                                Text("Ungeprüft · \(open)").foregroundStyle(.orange)
+                            }
+                        }.font(.subheadline.bold()).monospacedDigit()
+                    }
                     if !s.hidden && !s.depotFailed, let open = risk.openCount {
-                        LabeledContent("Ungeprüft", value: String(open)).foregroundStyle(.orange)
+                        if risk.count == nil {
+                            Text("Ungeprüft · \(open)").foregroundStyle(.orange)
+                        }
                         LiteCheck(risk: risk, now: now)
                     } else if !c.complete {
                         Text("Ein Teil der Positionen ist ungeprüft.").foregroundStyle(.orange)
@@ -7118,5 +7130,42 @@ private struct PhaseReturnsView: View {
                 }.padding(.top,8)
             }
         }.font(.subheadline)
+    }
+}
+
+private struct MatchedPhasePanel: View {
+    let rows:[HourlyComparison]
+    @Environment(\.dynamicTypeSize) private var size
+
+    private func comparison(_ name:String,_ p:Double,_ b:Double) -> some View {
+        let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment:.leading)) : AnyLayout(HStackLayout())
+        return layout {
+            Text(name).font(.caption.bold()).frame(maxWidth:.infinity,alignment:.leading)
+            Text("Depot " + number(p,"%",signed:true)).foregroundStyle(mint)
+            Text("BTC " + number(b,"%",signed:true)).foregroundStyle(.orange)
+        }.font(.caption).monospacedDigit().accessibilityElement(children:.combine)
+    }
+
+    var body: some View {
+        let stamps = PhaseStamp.archive + PhaseStamp.cached()
+        let end = (rows.last?.id.timeIntervalSince1970 ?? 0) * 1000
+        let stats = MatchedPhaseStats(rows,history:ObservedPhase.history(stamps,through:end))
+        VStack(alignment:.leading,spacing:10) {
+            Divider()
+            if stats.pairs == 0 {
+                Text("Keine zusammenhängenden Stundenpaare für den Vergleich.").font(.caption)
+            } else {
+                Text("Ø Änderung je Stundenpaar").font(.subheadline.bold())
+                ForEach([PhaseChoice.bull,.sideways,.bear,.unknown],id:\.self) { phase in
+                    if let pair = stats.changes[phase.rawValue] {
+                        comparison(phase.title + " · " + String(pair.portfolio.count),pair.portfolio.mean,pair.bitcoin.mean)
+                    }
+                }
+                Divider()
+                comparison("Max. Drawdown",0-stats.portfolioLoss,0-stats.bitcoinLoss)
+                Text("Gleiche Stunden für beide Reihen. Maßgeblich ist die vor dem ersten Depotstand bekannte Phase. Der Drawdown misst den größten Rückgang vom Hoch der Stundenschlüsse. Nach jeder Datenlücke wird das Hoch neu bestimmt.")
+                    .font(.caption2).foregroundStyle(.secondary)
+            }
+        }
     }
 }

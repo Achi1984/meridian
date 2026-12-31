@@ -3152,3 +3152,46 @@ struct RiskPriority {
         nearest = closest
     }
 }
+
+// The chart is rebased to zero percent. Restore its 100-based levels before
+// computing returns. Only adjacent matched closes can form a comparable pair.
+struct MatchedPhaseStats {
+    struct Pair {
+        var portfolio = PhaseChanges.Result()
+        var bitcoin = PhaseChanges.Result()
+    }
+    private(set) var changes = [String:Pair]()
+    private(set) var portfolioLoss = 0.0
+    private(set) var bitcoinLoss = 0.0
+    private(set) var pairs = 0
+
+    init(_ rows:[HourlyComparison], history:[ObservedPhase]) {
+        var portfolioHigh = 0.0
+        var bitcoinHigh = 0.0
+        var index = 0
+        for (a,b) in zip(rows,rows.dropFirst()) {
+            let p = a.portfolio + 100, q = b.portfolio + 100
+            let x = a.bitcoin + 100, y = b.bitcoin + 100
+            let dp = (q / p - 1) * 100
+            let db = (y / x - 1) * 100
+            guard a.segment == b.segment, b.id.timeIntervalSince(a.id) == 3600,
+                  [p,q,x,y].allSatisfy({ $0.isFinite && $0 > 0 }),
+                  dp.isFinite, db.isFinite else {
+                portfolioHigh = 0
+                bitcoinHigh = 0
+                continue
+            }
+            portfolioHigh = max(portfolioHigh,max(p,q))
+            bitcoinHigh = max(bitcoinHigh,max(x,y))
+            portfolioLoss = max(portfolioLoss,(1-q/portfolioHigh)*100)
+            bitcoinLoss = max(bitcoinLoss,(1-y/bitcoinHigh)*100)
+            let start = a.snapshot.timeIntervalSince1970 * 1000
+            while index < history.count && history[index].id < start { index += 1 }
+            let prior = index > 0 ? history[index-1] : nil
+            let key = (prior?.expires ?? 0) > start ? (prior?.name ?? "unknown") : "unknown"
+            changes[key,default:Pair()].portfolio.record(dp)
+            changes[key,default:Pair()].bitcoin.record(db)
+            pairs += 1
+        }
+    }
+}
