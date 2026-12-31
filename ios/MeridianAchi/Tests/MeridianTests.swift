@@ -3320,3 +3320,16 @@ final class QF50BudgetTests: XCTestCase {
         }
     }
 }
+
+final class TS90EvidenceTests: XCTestCase {
+    func testBudgetBoundary() {
+        XCTAssertEqual(TS90Evidence.budgetStatus(peak: 1000, limit: 1000), "Im Nominalrahmen")
+        XCTAssertEqual(TS90Evidence.budgetStatus(peak: 2000, limit: 1000), "Budget überschritten")
+    }
+    func testInvalidCoverage() {
+        for x: Double? in [nil, -1.0, Double.nan, Double.infinity] {
+            XCTAssertEqual(TS90Evidence.budgetStatus(peak: x, limit: 1000), "Belegung unbekannt")
+        }
+        XCTAssertEqual(TS90Evidence.budgetStatus(peak: 0, limit: 0), "Belegung unbekannt")
+    }
+}
