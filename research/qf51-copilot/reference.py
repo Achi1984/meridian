@@ -8,7 +8,7 @@ time. No prices are carried forward. The original, externally supplied EWMA
 factor is used even when earlier hypothetical requests were rejected.
 """
 
-from decimal import Decimal as D
+from decimal import Decimal as D, ROUND_CEILING, ROUND_DOWN
 from itertools import groupby
 
 
@@ -16,6 +16,7 @@ LOSS_LIMIT = D("10")
 STRESS_RATE = D("0.055")
 NOMINAL_LIMIT = LOSS_LIMIT / STRESS_RATE
 ZERO = D(0)
+PRECISION = D("0.000000000000000001")
 
 
 def _decimal(value, minimum, maximum=None):
@@ -39,9 +40,11 @@ def simulate(requests, snapshots):
 
     All events at a timestamp use one snapshot. Exits release first, then open
     positions are marked and the lock is checked before the entire entry batch.
-    New positions are marked as well; their losses affect subsequent batches.
-    Individual losses are summed without offsetting profitable positions.
-    Returns allocations by id and a chronological trace, never forced exits.
+    New positions are marked as well; their losses affect subsequent batches,
+    not the already admitted simultaneous batch. The fixed nominal stress cap
+    is not reduced by current PnL. Individual losses are summed without
+    offsetting profitable positions. Allocations round down and individual
+    losses round up to 1e-18 USDT. Returns a trace, never forced exits.
     """
     ids = set()
     for row in requests:
@@ -74,8 +77,9 @@ def simulate(requests, snapshots):
             asset = position["asset"]
             if asset not in prices:
                 raise ValueError(f"missing synchronized price for {asset} at {time}")
-            change = position["side"] * (prices[asset] / position["price"] - D(1))
-            loss = max(ZERO, -change * position["allocated"])
+            change = position["side"] * (prices[asset] - position["price"])
+            loss = max(ZERO, -change * position["allocated"] / position["price"])
+            loss = loss.quantize(PRECISION, rounding=ROUND_CEILING)
             by_asset[asset] = by_asset.get(asset, ZERO) + loss
         return by_asset
 
@@ -107,6 +111,7 @@ def simulate(requests, snapshots):
             group_total = sum(values, ZERO)
             for row, demand in zip(groups[asset], values):
                 amount = lots[asset] * ratio * demand / group_total if group_total else ZERO
+                amount = amount.quantize(PRECISION, rounding=ROUND_DOWN)
                 allocations[row["id"]] = amount
                 if amount:
                     active.append({**row, "allocated": amount})

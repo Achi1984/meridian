@@ -25,6 +25,7 @@ class SyntheticRiskReferenceTest(unittest.TestCase):
         self.assertAlmostEqual(allocations["a120"], D(80) * ratio * D(2) / D(3))
         self.assertAlmostEqual(allocations["a240"], D(80) * ratio / D(3))
         self.assertAlmostEqual(allocations["wld"], D(120) * ratio)
+        self.assertLessEqual(trace[0]["occupied"], NOMINAL_LIMIT)
         self.assertAlmostEqual(trace[0]["occupied"], NOMINAL_LIMIT)
         self.assertEqual(simulate(list(reversed(requests)), snapshots), (allocations, trace))
 
@@ -115,7 +116,26 @@ class SyntheticRiskReferenceTest(unittest.TestCase):
                                                  1: {"A": D(100)}})
         self.assertEqual(allocations["zero"], D(0))
         self.assertEqual(allocations["full"], D(0))
-        self.assertEqual(trace[1]["occupied"], NOMINAL_LIMIT)
+        self.assertLessEqual(trace[1]["occupied"], NOMINAL_LIMIT)
+        self.assertAlmostEqual(trace[1]["occupied"], NOMINAL_LIMIT)
+
+    def test_rounding_keeps_budget_and_warns_conservatively_at_threshold(self):
+        requests = [request("a", "ALGO", 0, 2, "200"),
+                    request("b", "WLD", 1, 3, "10")]
+        allocations, trace = simulate(requests, {
+            0: {"ALGO": D(100)}, 1: {"ALGO": D("94.5")},
+        })
+        self.assertLessEqual(trace[0]["occupied"], NOMINAL_LIMIT)
+        self.assertEqual(trace[1]["open_loss"], D(10))
+        self.assertTrue(trace[1]["warning"])
+        self.assertEqual(allocations["b"], D(0))
+
+    def test_many_simultaneous_groups_never_exceed_capacity(self):
+        requests = [request(str(i), str(i), 0, 1, str(i + 1)) for i in range(50)]
+        snapshots = {0: {str(i): D(100) for i in range(50)}}
+        allocations, trace = simulate(requests, snapshots)
+        self.assertLessEqual(sum(allocations.values()), NOMINAL_LIMIT)
+        self.assertLessEqual(trace[0]["occupied"], NOMINAL_LIMIT)
 
 
 if __name__ == "__main__":
