@@ -556,6 +556,44 @@ extension MeridianTests {
     }
 }
 
+final class DashboardReviewTests: XCTestCase {
+    func testGapHasOpenBoundariesAndNoPhantomMeasurements() {
+        let start = DailyReturn(at:1798761600000,value:100)
+        let end = DailyReturn(at:start.at+3600000,value:110)
+        let split = HistorySegments([start,end])
+        XCTAssertNil(DashboardReview.gap(at:nil,in:split))
+        XCTAssertNil(DashboardReview.gap(at:start.date,in:split))
+        XCTAssertNil(DashboardReview.gap(at:end.date,in:split))
+        XCTAssertNotNil(DashboardReview.gap(at:start.date.addingTimeInterval(60),in:split))
+        let continuous = HistorySegments([start,DailyReturn(at:start.at+1800000,value:105),end])
+        XCTAssertNil(DashboardReview.gap(at:start.date.addingTimeInterval(60),in:continuous))
+    }
+
+    func testArchiveStaysOutOfOperatingCountsAndSearch() throws {
+        let data = Data(#"[{"id":"a:btc","name":"Alpha","group":"Paper","at":100000,"unit":"USD","operation":"running"},{"id":"b:eth","name":"Beta","group":"Archiv","at":100000,"unit":"USD","operation":"retired"}]"#.utf8)
+        let rows = try JSONDecoder().decode([Account].self,from:data)
+        let active = DashboardReview.scope(rows,archive:false)
+        let archive = DashboardReview.scope(rows,archive:true)
+        XCTAssertEqual(active.map(\.name),["Alpha"])
+        XCTAssertEqual(archive.map(\.name),["Beta"])
+        XCTAssertTrue(DashboardReview.matches(rows[0],search:"  BTC "))
+        XCTAssertTrue(DashboardReview.matches(rows[0],search:"paper"))
+        XCTAssertFalse(DashboardReview.matches(rows[0],search:"eth"))
+        XCTAssertEqual(PaperList(active,now:rows[0].date,missing:[],operation:.stopped).visible.count,0)
+        XCTAssertEqual(PaperList(archive,now:rows[0].date,missing:[],operation:.stopped).visible.count,1)
+    }
+
+    func testMissingExchangeRateUsesDollars() {
+        for rate in [nil,0,-1,Double.infinity,Double.nan] as [Double?] {
+            let currency = DashboardReview.displayRate(rate,euro:true)
+            XCTAssertFalse(currency.euro)
+            XCTAssertEqual(currency.factor,1)
+        }
+        XCTAssertEqual(DashboardReview.displayRate(0.9,euro:true).factor,0.9)
+        XCTAssertFalse(DashboardReview.displayRate(0.9,euro:false).euro)
+    }
+}
+
 final class DashboardSummaryTests: XCTestCase {
     func testOnlyCompleteHomeAccountsCanFold() {
         XCTAssertTrue(DashboardSummary.canFoldAccounts(allocation:false,complete:true,failed:false))
@@ -2314,6 +2352,22 @@ extension PaperSnapshotTests {
 
 #if canImport(SwiftUI) && canImport(UIKit)
 extension PaperSnapshotTests {
+    @MainActor func testMarketSwitchRendering() throws {
+        for width in [CGFloat(320),390,430] {
+            for size in [DynamicTypeSize.large,.accessibility2] {
+                for scheme in [ColorScheme.light,.dark] {
+                    let content = MarketSwitch(coin:.constant("BTC"),moves:["BTC":1.2,"ETH":-12.6])
+                        .frame(width:width-32)
+                        .environment(\.dynamicTypeSize,size)
+                        .environment(\.colorScheme,scheme)
+                    let image = try XCTUnwrap(ImageRenderer(content:content).uiImage)
+                    XCTAssertEqual(image.size.width,width-32,accuracy:1)
+                    XCTAssertGreaterThanOrEqual(image.size.height,48)
+                }
+            }
+        }
+    }
+
     @MainActor func testCompactSpotCards() throws {
         let c = Candle(id:Date(timeIntervalSince1970:1798761600),open:98200,high:101250,low:95700,close:100025)
         for width in [CGFloat(320),390,430] {
