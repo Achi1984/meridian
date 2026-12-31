@@ -1,0 +1,55 @@
+name: QF121 early warning reliability
+on:
+  schedule:
+    - cron: '19 7 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths: ['research/qf121/**', '.github/workflows/qf121.yml']
+  push:
+    branches: [main]
+    paths: ['research/qf121/**', '.github/workflows/qf121.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          sparse-checkout: |
+            /research/qf121/
+            /research/qf111/
+            /research/qf101/
+            /research/qf91/
+            /research/qf71/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - run: python3 -B -m unittest
+        working-directory: research/qf121
+      - name: Check public journals
+        if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+        run: python3 -B research/qf121/audit121.py > audit.json
+      - name: Reconcile scheduled observations and journals on main
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'push')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B research/qf121/audit121.py --archive > audit.json
+      - run: |
+          python3 - <<'PY'
+          import json
+          with open('audit.json') as f:
+              a=json.load(f)
+          print('shadow minutes',a['shadow_minutes'],'missing',a['missing'])
+          print('book samples',a['book_samples'],'pairs',a['paired'])
+          print('exit statuses',[x['status'] for x in a['exits']])
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: qf121-${{ github.run_id }}-${{ github.run_attempt }}
+          path: audit.json
+          retention-days: 30
+          if-no-files-found: error
