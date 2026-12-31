@@ -1,11 +1,35 @@
 {
- "asOf": "2026-12-30T00:42:50+00:00",
+ "asOf": "2026-12-31T00:40:48+00:00",
  "id": "MERIDIAN-D2-OKX-DEMO",
  "mode": "live",
  "venue": "OKX EEA demo (x-simulated-trading)",
- "actions": [],
+ "actions": [
+  {
+   "coin": "BTC",
+   "kind": "entry",
+   "body": {
+    "instId": "BTC-USD_UM_XPERP-310328",
+    "tdMode": "cross",
+    "side": "buy",
+    "ordType": "market",
+    "sz": "0.5475",
+    "clOrdId": "MD2BTC20261231E",
+    "attachAlgoOrds": [
+     {
+      "slTriggerPx": "45583.3",
+      "slOrdPx": "-1",
+      "slTriggerPxType": "index"
+     }
+    ]
+   },
+   "sent": true,
+   "ordId": "4233738846066556928",
+   "sCode": "0"
+  }
+ ],
  "notes": [
-  "keine X-Perp im Demo-Konto: SOL, AVAX"
+  "keine X-Perp im Demo-Konto: SOL, AVAX",
+  "BTC: Signal Long am 2026-12-30, Schluss 49945.3, Stop 45583.3429"
  ],
  "errors": [],
  "positions": [
@@ -14,10 +38,10 @@
    "instId": "ETH-USD_UM_XPERP-310328",
    "pos": "13858",
    "avgPx": "1587.58",
-   "upl": "-636.0821999999981"
+   "upl": "490.1574600000016"
   }
  ],
- "equityUsd": "392863.44400823355",
+ "equityUsd": "398070.4116340169",
  "instruments": {
   "BTC": "BTC-USD_UM_XPERP-310328",
   "ETH": "ETH-USD_UM_XPERP-310328",
