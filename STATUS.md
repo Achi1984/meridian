@@ -47,6 +47,7 @@ cubrik-Agents, geplante Aufgaben, Northflank. Neueste zuerst, höchstens zehn Ei
 
 | Datum | Wer | Was |
 |---|---|---|
+| 31.12.2026 | Codex | #3378 · Nach Build 34 einmalig dbd510c5 über temporary_signing nach bestandenen Prüfungen ausschließlich an Meridian Achi Intern. |
 | 31.12.2026 | Codex | #3368 · Nach Build 33 (#3352) einmalige Freigabe für 862e9769 mit QF80 nach bestandenen Prüfungen über temporary_signing ausschließlich an Meridian Achi Intern. |
 | 31.12.2026 | Codex | #3332 · M6.1 1f0926f1 einmalig über temporary_signing nach bestandenen Prüfungen ausschließlich an Meridian Achi Intern. Web-Push bleibt aktiv. |
 | 31.12.2026 | Codex | #3301 · M6 7d8dc9e1 als Build 31 intern verteilt. |
