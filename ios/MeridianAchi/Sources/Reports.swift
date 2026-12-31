@@ -222,6 +222,8 @@ struct PaperPosition: Decodable {
 
 enum PaperOperation: String, CaseIterable {
     case observing = "Beobachtet"
+    case running = "Läuft"
+    case bars = "Kerzen verarbeitet"
     case paused = "Pausiert"
     case stopped = "Gestoppt"
     case gap = "Daten prüfen"
@@ -235,6 +237,8 @@ enum PaperOperation: String, CaseIterable {
         guard age < 3600 else { return .gap }
         switch flag {
         case "observing": return .observing
+        case "running": return .running
+        case "bars": return .bars
         case "paused": return .paused
         case "stopped": return .stopped
         default: return .unknown
@@ -244,6 +248,15 @@ enum PaperOperation: String, CaseIterable {
 
 struct Account: Identifiable, Decodable {
     var operation: String? = nil
+    var scheduleNote: String? = nil
+    var recordedSchedule: String? {
+        guard id.hasPrefix("cubrik:") else { return nil }
+        switch scheduleNote {
+        case "paused": return "Demo-Bericht · pausiert"
+        case "active": return "Demo-Bericht · aktiv"
+        default: return nil
+        }
+    }
     func operationAt(_ now: Date, missing: [String]) -> PaperOperation {
         let key = id.split(separator:":").first.map(String.init) ?? id
         return .assess(operation, age:now.timeIntervalSince(date), failed:missing.contains(key))
