@@ -10,7 +10,11 @@ SPECS = {
 
 
 def close(arm, side, contracts, bids, asks):
-    """Price whole contracts individually, or block the entire quote."""
+    """Price whole contracts individually, or block the entire quote.
+
+    Fees apply to gross notional; closing a short is a negative cash flow.
+    Inputs are synthetic levels, not validated exchange-book evidence.
+    """
     if (arm not in SPECS or type(side) is not int or side not in (1, -1)
             or type(contracts) is not int or contracts <= 0):
         raise ValueError('invalid synthetic position')
