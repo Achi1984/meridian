@@ -4,13 +4,17 @@ from decimal import Decimal as D
 from itertools import groupby
 
 
-def variance_at(closures, arm, entry, order="reported"):
+def variance_at(closures, arm, entry, order):
     if order not in ("reported", "exit"):
         raise ValueError("order must be reported or exit")
+    if any(row["nominal"] <= 0 or row["reported"] < row["exit"] for row in closures):
+        raise ValueError("invalid closure")
+    if len({row["id"] for row in closures}) != len(closures):
+        raise ValueError("duplicate closure id")
     variance = D("0.0001")
     eligible = [
         row for row in closures
-        if row["arm"] == arm and row["exit"] <= entry and row["reported"] < entry
+        if row["arm"] == arm and row["exit"] < entry and row["reported"] < entry
     ]
     other = "exit" if order == "reported" else "reported"
     for row in sorted(eligible, key=lambda row: (row[order], row[other], row["id"])):
@@ -19,8 +23,8 @@ def variance_at(closures, arm, entry, order="reported"):
     return variance
 
 
-def factor_at(closures, arm, entry):
-    return min(D(1), D("0.01") / variance_at(closures, arm, entry).sqrt())
+def factor_at(closures, arm, entry, order):
+    return min(D(1), D("0.01") / variance_at(closures, arm, entry, order).sqrt())
 
 
 def stress_net(net, fees, slippage, funding):
@@ -28,6 +32,10 @@ def stress_net(net, fees, slippage, funding):
 
 
 def allocate(requests, limit=D(1000)):
+    if limit < 0 or any(row["nominal"] < 0 or row["exit"] <= row["entry"] for row in requests):
+        raise ValueError("invalid request")
+    if len({row["id"] for row in requests}) != len(requests):
+        raise ValueError("duplicate request id")
     active = []
     allocations = {}
     occupancy = {}

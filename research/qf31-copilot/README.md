@@ -13,7 +13,7 @@ Ausführung, keine Freigabe und kein unabhängiger Performance-Nachweis.
 
 Pro Arm ist die Startvarianz 0,01²; je verfügbarem Abschluss gilt
 `v = 0,94*v + 0,06*(netto/nominal)²` und `F = min(1, 0,01/sqrt(v))`.
-Keine Tages- oder Jahreshochrechnung. Ein Abschluss ist nur bei `exit <= einstieg`
+Keine Tages- oder Jahreshochrechnung. Ein Abschluss ist nur bei `exit < einstieg`
 und `protokolliert < einstieg` verfügbar; eine Meldung exakt zum Einstieg zählt
 nicht. Bei gleichem Zeitstempel wird Nominal zum Modell-Ausgang vor neuen
 Anfragen freigegeben. Bei WLD ist der Modell-Ausgang das Ende der
@@ -29,8 +29,8 @@ Die fiktiven Kosten im Test sind Beträge auf demselben Nominal wie das Netto;
 bei verkleinerter Position müssen alle Beträge proportional skaliert werden.
 
 **Offene Festlegung:** Das Protokoll benennt keine Reihenfolge, wenn eine ältere
-Meldung nach einer neueren eingeht. Die Referenz verwendet Meldereihenfolge und
-zeigt zusätzlich Abschlussreihenfolge mit vollständiger Neuberechnung. Bei drei
+Meldung nach einer neueren eingeht. Die Referenz verlangt die explizite Wahl von
+Melde- oder Abschlussreihenfolge und berechnet jeweils vollständig neu. Bei drei
 Abschlüssen `(exit, meldung, rendite) = (1,2,+2%), (2,5,-3%), (3,3,+1%)`
 ergibt sich vor Einstieg 4 jeweils `v=0,00011692`. Vor Einstieg 6 ergeben sich
 `0,0001639048` nach Meldereihenfolge und `0,0001610248` nach Abschlussreihenfolge.
@@ -68,3 +68,5 @@ PYTHONDONTWRITEBYTECODE=1 python -m unittest discover -s research/qf31-copilot -
 
 Die Referenz ist ein Testmodell für die angegebenen gültigen synthetischen
 Eingaben, kein allgemeiner Positionsverwalter und nicht an Bots angeschlossen.
+Der synthetische Abschlusszeitpunkt muss vor oder gleich der Meldung liegen;
+seine Belegungsfreigabe wird unabhängig davon in den Anfragen angegeben.

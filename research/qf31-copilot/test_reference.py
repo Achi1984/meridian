@@ -14,15 +14,15 @@ class SyntheticReferenceTest(unittest.TestCase):
             {"id": "c", "arm": "B", "exit": 1, "reported": 1,
              "nominal": D(100), "net": D(-10)},
         ]
-        self.assertEqual(variance_at(closures, "A", 5), D("0.0001"))
-        self.assertEqual(variance_at(closures, "A", 6), D("0.0001"))
-        self.assertEqual(factor_at(closures, "A", 6), D(1))
-        self.assertEqual(variance_at(closures, "A", 7), D("0.000190"))
-        self.assertAlmostEqual(float(factor_at(closures, "A", 7)), 0.7254762501100116)
-        self.assertEqual(variance_at(closures, "A", 8), D("0.000190"))
-        self.assertEqual(variance_at(closures, "A", 9), D("0.00020260"))
-        self.assertLess(factor_at(closures, "B", 5), D(1))
-        self.assertEqual(factor_at([], "B", 5), D(1))
+        self.assertEqual(variance_at(closures, "A", 5, "reported"), D("0.0001"))
+        self.assertEqual(variance_at(closures, "A", 6, "reported"), D("0.0001"))
+        self.assertEqual(factor_at(closures, "A", 6, "reported"), D(1))
+        self.assertEqual(variance_at(closures, "A", 7, "reported"), D("0.000190"))
+        self.assertAlmostEqual(float(factor_at(closures, "A", 7, "reported")), 0.7254762501100116)
+        self.assertEqual(variance_at(closures, "A", 8, "reported"), D("0.000190"))
+        self.assertEqual(variance_at(closures, "A", 9, "reported"), D("0.00020260"))
+        self.assertLess(factor_at(closures, "B", 5, "reported"), D(1))
+        self.assertEqual(factor_at([], "B", 5, "reported"), D(1))
 
     def test_delayed_out_of_order_report_changes_ordering_convention(self):
         closures = [
@@ -33,7 +33,7 @@ class SyntheticReferenceTest(unittest.TestCase):
             {"id": "3", "arm": "A", "exit": 3, "reported": 3,
              "nominal": D(100), "net": D(1)},
         ]
-        self.assertEqual(variance_at(closures, "A", 4), D("0.00011692"))
+        self.assertEqual(variance_at(closures, "A", 4, "reported"), D("0.00011692"))
         self.assertEqual(variance_at(closures, "A", 6, "exit"), D("0.0001610248"))
         self.assertEqual(variance_at(closures, "A", 6, "reported"), D("0.0001639048"))
 
@@ -64,7 +64,7 @@ class SyntheticReferenceTest(unittest.TestCase):
     def test_combined_scales_requests_before_proportional_limit(self):
         closures = [{"id": "a", "arm": "A", "exit": 2, "reported": 6,
                      "nominal": D(500), "net": D(-20)}]
-        factor = factor_at(closures, "A", 7)
+        factor = factor_at(closures, "A", 7, "reported")
         requests = [
             {"id": "old", "entry": 0, "exit": 9, "nominal": D(600)},
             {"id": "a", "entry": 7, "exit": 10, "nominal": D(500) * factor},
@@ -97,9 +97,20 @@ class SyntheticReferenceTest(unittest.TestCase):
         self.assertEqual(result["zero"], D(0))
         self.assertEqual(occupancy[0], D(0))
 
-    def test_stress_adds_costs_without_changing_ewma_input(self):
+    def test_stress_adds_costs_to_net(self):
         self.assertEqual(stress_net(D(-20), D(2), D(1), D("-0.5")), D(-23))
         self.assertEqual(stress_net(D(-20), D(2), D(1), D("0.5")), D("-23.5"))
+
+    def test_rejects_invalid_synthetic_inputs(self):
+        closure = {"id": "a", "arm": "A", "exit": 5, "reported": 4,
+                   "nominal": D(500), "net": D(-20)}
+        with self.assertRaises(ValueError):
+            variance_at([closure], "A", 6, "reported")
+        request = {"id": "a", "entry": 0, "exit": 1, "nominal": D(100)}
+        with self.assertRaises(ValueError):
+            allocate([request, request])
+        with self.assertRaises(ValueError):
+            allocate([dict(request, exit=0)])
 
 
 if __name__ == "__main__":
