@@ -227,3 +227,13 @@ test('native liquidation limit is strict, verified and device-bound',async()=>{
   assert.deepEqual(ids(eventPlan(sample(2),{liquidationPct:8},now)),['risk5:position:x']);
   assert.deepEqual(ids(eventPlan(sample(2),{liquidationPct:3,delivered:['risk3:position:x']},now)),[]);
 });
+
+test('changing the threshold during a critical episode never sends a downgrade',()=>{
+  const d={liquidationPct:8,delivered:['risk5:position:x']};
+  for(const distance of [4,6,8]){
+    const p=eventPlan(sample(distance),d,now);
+    assert.deepEqual(ids(p),[]);
+    d.delivered=[...p.delivered];
+  }
+  assert.deepEqual(ids(eventPlan(sample(7),d,now)),['risk8:position:x']);
+});

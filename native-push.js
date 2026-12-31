@@ -127,6 +127,10 @@ export function eventPlan(monitor,device,now=Date.now()){
     if(monitor.coverageComplete===true||risk&&assessed.has(risk[1]))delivered.delete(id);
     // Missing positions in partial polls never prove recovery.
   }
+  // A threshold edit during an active critical incident must not send a downgrade.
+  if(limit>5)for(const id of active.keys()){
+    if(id.startsWith('risk5:')&&delivered.has(id))delivered.add('risk'+limit+':'+id.slice(6));
+  }
   const prefs=preferences(device.preferences);
   const pending=[...active.values()].filter(e=>prefs[e.category]&&!delivered.has(e.id));
   // Critical threshold replaces the warning at the same sample, but escalation can still trigger later.
