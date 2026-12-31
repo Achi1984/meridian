@@ -237,7 +237,11 @@ struct Dashboard: View {
                     }
                     if name != "Alerts" && !s.error.isEmpty { Text(s.error).foregroundStyle(.orange).font(.footnote) }
                     if !s.missing.isEmpty && name == "Bots" {
-                        Text("\(s.missing.count) Quellen fehlen oder sind veraltet").foregroundStyle(.orange).font(.footnote)
+                        DisclosureGroup(s.missing.count == 1 ? "Eine Quelle fehlt oder ist veraltet" : "\(s.missing.count) Quellen fehlen oder sind veraltet") {
+                            ForEach(s.missing,id:\.self) { key in
+                                Text(key == "server" ? "Paperbericht des Servers" : key).textSelection(.enabled)
+                            }
+                        }.foregroundStyle(.orange).font(.footnote)
                     }
                     content()
                 }.padding(.horizontal,16).padding(.bottom,78).frame(maxWidth:.infinity,alignment:.leading)
@@ -308,12 +312,23 @@ private struct M5Brief: View {
         let value = s.depot?.accounts.first(where: { $0.name == "Pionex" })?.value(now)
         return .assess(s.depot?.healthCode, priced:value != nil, failed:s.depotFailed)
     }
+    @Environment(\.scenePhase) private var phase
+    @State private var checkedToken: String?
+    @State private var pushResult: NativePushState?
+    @State private var checkedAt = Date.distantPast
     private var push: String {
         if device.permission == .notDetermined { return "Mitteilungen einrichten" }
         if !device.allowed { return "Mitteilungen ausgeschaltet" }
         if device.registrationFailed { return "Apple-Registrierung prüfen" }
         if device.token == nil { return "Warte auf Apple" }
         if !device.quiet.isEmpty { return "Darstellung prüfen" }
+        if checkedToken == device.token, let result = pushResult,
+           now.timeIntervalSince(checkedAt) >= 0, now.timeIntervalSince(checkedAt) < 300 {
+            if result.confirmed(bound:true) { return "Empfang bestätigt" }
+            if result.deliveryError != nil { return "Zustellung fehlgeschlagen" }
+            if result.activeElsewhere == true { return "Anderes Gerät aktiv" }
+            if result.registered { return "Bestätigung ausstehend" }
+        }
         return "Empfang prüfen"
     }
     private func line(_ label: String, _ detail: String, _ icon: String, _ tint: Color) -> some View {
@@ -367,6 +382,21 @@ private struct M5Brief: View {
                 Divider()
                 NavigationLink { NativePushSettings() } label: {
                     line("Push auf diesem iPhone",push,"bell",device.allowed ? .primary : .orange)
+                }
+                .task(id:phase == .active && device.allowed && !device.registrationFailed ? device.token : nil) {
+                    checkedToken = nil
+                    pushResult = nil
+                    guard phase == .active, device.allowed, !device.registrationFailed,
+                          let token = device.token, s.valid else { return }
+                    while !Task.isCancelled {
+                        guard let data = try? await s.nativePush("status",token:token),
+                              let result = try? JSONDecoder().decode(NativePushState.self,from:data),
+                              !Task.isCancelled, s.valid, device.token == token else { return }
+                        checkedToken = token
+                        checkedAt = Date()
+                        pushResult = result
+                        do { try await Task.sleep(for:.seconds(300)) } catch { return }
+                    }
                 }
                 if !s.depotOnly {
                     NavigationLink { PaperDesk(tab:7) } label: {
@@ -810,6 +840,19 @@ struct Market: View {
         return (last.close/first.open-1)*100
     }
 }
+private struct OperationLabel: View {
+    let value: PaperOperation
+    var body: some View {
+        switch value {
+        case .observing: Label(value.rawValue,systemImage:"waveform.path.ecg").foregroundStyle(mint)
+        case .paused: Label(value.rawValue,systemImage:"pause.circle").foregroundStyle(.orange)
+        case .stopped: Label(value.rawValue,systemImage:"stop.circle.fill").foregroundStyle(coral)
+        case .gap: Label(value.rawValue,systemImage:"clock.badge.exclamationmark").foregroundStyle(.orange)
+        case .unknown: Label(value.rawValue,systemImage:"questionmark.circle").foregroundStyle(.secondary)
+        }
+    }
+}
+
 struct BotDetail: View {
     @EnvironmentObject var s: Session
     let id: String
@@ -827,6 +870,10 @@ struct BotDetail: View {
                             }.accessibilityLabel("Favorit")
                         }
                         Text(a.name).font(.title2.bold())
+                        TimelineView(.periodic(from:.now,by:60)) { tick in
+                            OperationLabel(value:a.operationAt(tick.date,missing:s.missing))
+                        }
+                        Text("Betrieb laut letztem Bericht. Offene Positionen und Ergebnis sind davon unabhängig.").font(.caption).foregroundStyle(.secondary)
                         Text(s.hidden ? "••••" : number(a.equity,a.unit)).font(.system(size:34,weight:.bold,design:.rounded)).minimumScaleFactor(0.6).lineLimit(1)
                         if !s.hidden {
                             Text(number(a.net,a.unit,signed:true) + (a.id == "Short" || a.id == "Long" ? " · realisiert" : " · gemeldet")).foregroundStyle(tone(a.net)).bold()
@@ -909,6 +956,7 @@ private struct OpenPaperTrade: View {
 struct BotRow: View {
     @EnvironmentObject var s: Session
     let a: Account
+    var stamp = Date()
     private var warnings: [String] { s.reports["watch"]?.warnings(for: a.id) ?? [] }
     var body: some View {
         HStack {
@@ -921,7 +969,8 @@ struct BotRow: View {
                         if !warnings.isEmpty {
                             Label("Abgleich offen", systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
                         }
-                        Text(a.group+" · "+dateText(a.date)+(s.hidden ? "" : (a.open.map { " · \($0) offen" } ?? ""))).font(.caption).foregroundStyle(.secondary)
+                        OperationLabel(value:a.operationAt(stamp,missing:s.missing)).font(.caption.bold())
+                        Text(a.group+" · "+dateText(a.date)+(s.hidden ? "" : (a.open.map { " · \($0) Pos." } ?? ""))).font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
                     Text(s.hidden ? "••••" : number(a.net,a.unit,signed:true)).font(.subheadline.bold()).foregroundStyle(s.hidden ? Color.secondary : tone(a.net))
@@ -1015,8 +1064,15 @@ struct Bots: View {
     @State private var search = ""
     @State private var group = "Alle"
     @State private var focus = 0
+    @State private var operation: PaperOperation?
     var body: some View {
-        let scoped = s.accounts.filter { (group == "Alle" || group == $0.group) && (search.isEmpty || $0.name.localizedCaseInsensitiveContains(search)) }
+        TimelineView(.periodic(from:.now,by:60)) { tick in
+            VStack(alignment:.leading,spacing:12) { list(at:tick.date) }
+        }
+    }
+    @ViewBuilder private func list(at stamp: Date) -> some View {
+        let pool = operation == nil ? s.accounts : s.allAccounts
+        let scoped = pool.filter { operation == nil || $0.operationAt(stamp,missing:s.missing) == operation }.filter { (group == "Alle" || group == $0.group) && (search.isEmpty || $0.name.localizedCaseInsensitiveContains(search)) }
         let items = scoped.filter { a in
             switch focus {
             case 1: return (a.open ?? 0) > 0
@@ -1064,12 +1120,25 @@ struct Bots: View {
                 ForEach(["Alle"]+Set(s.accounts.map(\.group)).sorted(),id:\.self) { Text($0).tag($0) }
             }
         }
+        HStack {
+            Text("Betrieb").font(.subheadline.bold())
+            Spacer()
+            Picker("Betrieb",selection:$operation) {
+                Text("Alle").tag(nil as PaperOperation?)
+                ForEach(PaperOperation.allCases,id:\.self) { item in
+                    Text(item.rawValue).tag(Optional(item))
+                }
+            }.pickerStyle(.menu)
+        }.onChange(of:operation) { _,_ in group = "Alle"; focus = 0; search = "" }
+        DisclosureGroup("Was bedeutet der Status?") {
+            Text("Beobachtet bedeutet, dass die Quelle innerhalb der letzten Stunde eine laufende Beobachtung gemeldet hat. Offen filtert Positionen. Betrieb offen bedeutet, dass die Quelle keinen eindeutigen Betriebsstatus liefert. Daten prüfen weist auf fehlende oder alte Meldungen hin. Bei einem Betriebsfilter wird das Archiv mit durchsucht.").font(.footnote)
+        }
         if items.isEmpty { Text("Keine passenden Berichte. Filter oder Suche ändern.").foregroundStyle(.secondary) }
-        LazyVStack(spacing:6) { ForEach(items) { BotRow(a:$0); Divider() } }.panel()
-        if !s.archivedAccounts.isEmpty {
+        LazyVStack(spacing:6) { ForEach(items) { BotRow(a:$0,stamp:stamp); Divider() } }.panel()
+        if operation == nil && !s.archivedAccounts.isEmpty {
             DisclosureGroup("Archiv · \(s.archivedAccounts.count) Einträge") {
                 Text("Aus der aktiven Liste entfernt. Vergleichsdaten können weiterlaufen. Die Archivansicht bestätigt keinen Betriebsstopp.").font(.caption)
-                ForEach(s.archivedAccounts) { BotRow(a:$0); Divider() }
+                ForEach(s.archivedAccounts) { BotRow(a:$0,stamp:stamp); Divider() }
             }.panel()
         }
 
@@ -2586,6 +2655,12 @@ struct RiskBanner: View {
                             if info {
                                 Text("Futures Lite · Abstand unbekannt").font(.caption).foregroundStyle(.secondary)
                             } else if status != .clear {
+                                if status == .alert, !s.depotFailed,
+                                   let alert = s.depot?.currentRisk(now)?.alerts.min(by:{ $0.distance < $1.distance }) {
+                                    let gapText = alert.distance <= 0 ? "Grenze erreicht" : alert.distance > 9.99 ? "< 10 %" : alert.distance < 0.01 ? "< 0,01 %" : number(alert.distance,"%")
+                                    Text(alert.symbol + " " + alert.side + " · " + gapText).font(.subheadline.bold())
+                                    Text("Markpreis " + StopInput.display(alert.mark) + " · Liquidation " + StopInput.display(alert.boundary)).font(.caption).monospacedDigit()
+                                }
                                 Text(status.guidance(s.depot?.currentRisk(now))).font(.footnote).foregroundStyle(.primary)
                             }
                             if open {

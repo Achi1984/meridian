@@ -220,7 +220,34 @@ struct PaperPosition: Decodable {
     let catchup: Bool
 }
 
+enum PaperOperation: String, CaseIterable {
+    case observing = "Beobachtet"
+    case paused = "Pausiert"
+    case stopped = "Gestoppt"
+    case gap = "Daten prüfen"
+    case unknown = "Betrieb offen"
+    static func assess(_ flag: String?, age: TimeInterval, failed: Bool) -> Self {
+        guard age.isFinite, age >= 0 else { return .gap }
+        if flag == "retired" { return .stopped }
+        guard !failed, age < 86400, flag != "gap" else { return .gap }
+        guard let flag else { return .unknown }
+        // Never extend a transient source status from an old cached observation.
+        guard age < 3600 else { return .gap }
+        switch flag {
+        case "observing": return .observing
+        case "paused": return .paused
+        case "stopped": return .stopped
+        default: return .unknown
+        }
+    }
+}
+
 struct Account: Identifiable, Decodable {
+    var operation: String? = nil
+    func operationAt(_ now: Date, missing: [String]) -> PaperOperation {
+        let key = id.split(separator:":").first.map(String.init) ?? id
+        return .assess(operation, age:now.timeIntervalSince(date), failed:missing.contains(key))
+    }
     var withoutBest: Double? = nil
     var position: PaperPosition? = nil
     let id, name, group, unit: String

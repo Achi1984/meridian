@@ -147,3 +147,14 @@ assert.equal(m5Result.rows.find(r=>r.name==='ALGO 120').group,'V12')
 assert.equal(m5Result.rows.find(r=>r.name==='MAKER108 EXTRA').group,'V12')
 assert.equal(sandbox.parse('top100-runner-early',{generatedAt:now,portfolio:{liquidationEquityUSDT:990}}).rows[0].group,'Archiv')
 console.log('M5 archive routing passed')
+
+const m6Status=(branch,stamp,health,source_status)=>sandbox.parse('v12-winners140',{
+ as_of_ms:now,accounts:[{...testAccount(branch),observed_ms:stamp,health,source_status,open:0}],legacy:[]
+}).rows[0].operation
+assert.equal(m6Status('v12-algo-120',now,'fresh','observing'),'observing')
+assert.equal(m6Status('v12-algo-120',now,'stale','observing'),'gap')
+assert.equal(m6Status('v12-algo-120',now,'fresh',null),undefined)
+assert.equal(m6Status('legacy-baseline',1798672810937,'stale',null),'retired')
+assert.notEqual(m6Status('legacy-baseline',1798672810938,'stale',null),'retired')
+assert.equal(sandbox.parse('top100-runner-early',{asOf:1798700513894,portfolio:{}}).rows[0].operation,'retired')
+console.log('M6 operation and retirement evidence passed')
