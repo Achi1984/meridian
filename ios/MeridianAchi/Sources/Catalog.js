@@ -49,7 +49,7 @@ function parse(key,d){
  if(typeof r.branch!=='string')throw Error('Konto')
  const name=r.name||r.branch.replace(/^v12-|^mr-paper-/,'').replaceAll('-',' ').toUpperCase()
  const ok=r.observed_ms!=null
- const archived=['v12-maker108','legacy-runner','legacy-baseline','legacy-excludeUsdStablecoins'].includes(r.branch)
+ const archived=['legacy-Long-fixed','v12-maker108','legacy-runner','legacy-baseline','legacy-excludeUsdStablecoins'].includes(r.branch)
  add(name,ok?r.total_net_usdt:null,ok?r.equity_usdt:null,'USDT',[r.version,ok?r.health:'Stand fehlt',...(r.warnings||[])].filter(Boolean).join(' · '),r.observed_ms??at,archived?'Archiv':r.role==='legacy'?'Vergleich':r.role==='forward'?'Forward':'V12',r.open,r.closed)
  // Pinned final observations only. A later report must not inherit a stop.
  const stable=['legacy-baseline','legacy-excludeUsdStablecoins'].includes(r.branch)

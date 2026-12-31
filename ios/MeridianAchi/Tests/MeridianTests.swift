@@ -209,6 +209,16 @@ extension MeridianTests {
 }
 
 extension MeridianTests {
+    func testLegacyLongFixedLivesInArchive() throws {
+        let t = 1767225600000
+        let legacy:[[String:Any]] = ["Long","Short"].map { side in
+            ["branch":"legacy-"+side+"-fixed","name":"BTC "+side+" fixed","role":"legacy","observed_ms":t,"health":"fresh"]
+        }
+        let body:[String:Any] = ["as_of_ms":t,"accounts":[],"legacy":legacy]
+        let report = try Catalog.report("v12-winners140", JSONSerialization.data(withJSONObject:body))
+        XCTAssertEqual(report.rows.map { $0.group },["Archiv","Vergleich"])
+    }
+
     func testMatchedV12Comparison() throws {
         let t = 1767225600000
         let now = Date(timeIntervalSince1970: Double(t)/1000)
@@ -568,6 +578,17 @@ final class DashboardReviewTests: XCTestCase {
         XCTAssertNotNil(DashboardReview.gap(at:start.date.addingTimeInterval(60),in:split))
         let continuous = HistorySegments([start,DailyReturn(at:start.at+1800000,value:105),end])
         XCTAssertNil(DashboardReview.gap(at:start.date.addingTimeInterval(60),in:continuous))
+    }
+
+    func testBotShelvesSeparateEvidenceFromReports() throws {
+        let data = Data(#"[{"id":"a","name":"ALGO","group":"V12","at":100000,"unit":"USDT","operation":"observing"},{"id":"b","name":"Fear","group":"Signal","at":100000,"unit":""},{"id":"c","name":"Paused","group":"Demo","at":100000,"unit":"USD","operation":"paused"},{"id":"d","name":"Retired","group":"Paper","at":100000,"unit":"USD","operation":"retired"},{"id":"e","name":"Open","group":"Paper","at":100000,"unit":"USD","operation":"gap","open":1},{"id":"f","name":"Stopped","group":"Paper","at":100000,"unit":"USD","operation":"stopped"},{"id":"g","name":"Old","group":"Archiv","at":100000,"unit":"USD","operation":"observing"}]"#.utf8)
+        let rows = try JSONDecoder().decode([Account].self,from:data)
+        let now = rows[0].date
+        XCTAssertEqual(rows.map { BotShelf.place($0,now:now,missing:[]) },
+                       [.operating,.reports,.reports,.archive,.operating,.archive,.archive])
+        XCTAssertEqual(BotShelf.place(rows[0],now:now.addingTimeInterval(3600),missing:[]),.reports)
+        XCTAssertEqual(BotShelf.place(rows[0],now:now,missing:["a"]),.reports)
+        XCTAssertLessThan(BotShelf.priority(rows[4],favorites:[]),BotShelf.priority(rows[0],favorites:["a"]))
     }
 
     func testArchiveStaysOutOfOperatingCountsAndSearch() throws {
