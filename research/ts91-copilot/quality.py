@@ -1,10 +1,12 @@
 """Offline reference for TS81-style observations; all times are UTC Unix ms.
 
 The first scheduled run by start time owns its slot, including any gaps.
-Duplicate and manual runs cannot repair it. Results are snapshots, not returns
-or evidence of fills. The caller must retain a result rather than recompute it
-with subsequently discovered runs if an immutable historical record is needed.
+Duplicate and manual runs cannot repair it. Sealed results remain unchanged
+within the ledger, and are not returns or evidence of fills. Persist the ledger
+or its results separately if they must survive a process restart.
 """
+
+from copy import deepcopy
 
 SLOT = 15 * 60 * 1000
 DEADLINE = 5 * 60 * 1000
@@ -23,7 +25,7 @@ def _book_time(value):
     return None
 
 
-def _quality(observation, run_start, slot, instrument):
+def _quality(observation, run_start, slot, instrument, as_of):
     if not isinstance(observation, dict) or observation.get("usable") is not True:
         return "missing"
     raw = observation.get("raw")
@@ -36,6 +38,8 @@ def _quality(observation, run_start, slot, instrument):
     measured = _book_time(book.get("ts"))
     if not all(_integer(t) for t in (started, request, measured, received)):
         return "missing"
+    if received > as_of:
+        return "missing"
     if not slot <= run_start <= started <= request <= measured <= received:
         return "invalid_order"
     if received > slot + DEADLINE:
@@ -43,12 +47,7 @@ def _quality(observation, run_start, slot, instrument):
     return "usable"
 
 
-def quality(rows, start, stop):
-    """Assess scheduled slots in [start, stop); stop and start are UTC grid boundaries.
-
-    Inputs follow TS81's start/source/observations and raw book/received format.
-    Rows with the same start retain their input order; the first owns the slot.
-    """
+def _snapshot(rows, start, stop, as_of):
     if not _integer(start) or not _integer(stop) or start % SLOT or stop % SLOT or start >= stop:
         raise ValueError("range must consist of complete UTC quarter hours")
     rows = list(rows)
@@ -62,7 +61,7 @@ def quality(rows, start, stop):
     duplicates = manual = 0
     for row in sorted(rows, key=lambda row: row["start"]):
         run_start = row["start"]
-        if not start <= run_start < stop:
+        if not start <= run_start < stop or run_start > as_of:
             continue
         if row["source"] != "schedule":
             manual += 1
@@ -71,13 +70,37 @@ def quality(rows, start, stop):
         result = slots[slot]
         if result["run_start"] is not None:
             duplicates += 1
+            if run_start == result["run_start"]:
+                result["instruments"] = dict.fromkeys(INSTRUMENTS, "ambiguous_duplicate")
             continue
         result["run_start"] = run_start
         observations = row.get("observations")
         if not isinstance(observations, dict):
             observations = {}
         result["instruments"] = {
-            instrument: _quality(observations.get(instrument), run_start, slot, instrument)
+            instrument: _quality(observations.get(instrument), run_start, slot, instrument, as_of)
             for instrument in INSTRUMENTS
         }
     return {"slots": slots, "duplicates": duplicates, "other_runs": manual}
+
+
+class QualityLedger:
+    """Seal complete UTC slots once using TS81-shaped observations.
+
+    as_of is a local UTC Unix-ms time at or after the final slot's deadline.
+    Later inputs cannot change sealed slot results; counters describe only the
+    inputs to the current call. Equal-start scheduled runs are ambiguous.
+    """
+
+    def __init__(self):
+        self._slots = {}
+
+    def seal(self, rows, start, stop, as_of):
+        if not _integer(as_of) or not _integer(stop) or as_of < stop - SLOT + DEADLINE:
+            raise ValueError("cannot seal before the last slot deadline")
+        result = _snapshot(rows, start, stop, as_of)
+        for slot, outcome in result["slots"].items():
+            if slot not in self._slots:
+                self._slots[slot] = deepcopy(outcome)
+            result["slots"][slot] = deepcopy(self._slots[slot])
+        return result
