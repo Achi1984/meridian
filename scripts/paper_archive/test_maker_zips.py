@@ -32,3 +32,38 @@ class MakerZip(unittest.TestCase):
                             {'depth.json': '{"apiKey":"test"}'}, {'previous': 'main'}]:
                 with self.assertRaises(ValueError):
                     m.validate(*self.package(**invalid))
+
+
+    def test_bad_snapshot_fields(self):
+        for key in ('positions', 'pending'):
+            with self.assertRaises(ValueError):
+                m.validate_state({key: [], ('positions' if key == 'pending' else 'pending'): {}})
+
+    def test_resume_after_rejection(self):
+        from pathlib import Path
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(m.ARTIFACTS,{m.MAKER:m.SPEC}), \
+                patch.object(m,'verify'), patch.object(m,'append') as append, \
+                patch.object(m,'inventory') as inventory, patch.object(m,'api') as api, \
+                patch.dict(m.os.environ, GITHUB_RUN_ID='1', GITHUB_RUN_ATTEMPT='1'):
+            root = Path(tmp)/m.ROOT/m.MAKER
+            (root/'core').mkdir(parents=True)
+            (root/'core/manifest.json').write_bytes(b'{}')
+            bad = self.package(**{'events.json':'['*2000+']'*2000})
+            good = self.package()
+            inventory.return_value = {i:dict(pair[0],id=i,expired=False,created_at='a')
+                                      for i,pair in enumerate([bad,good],1)}
+            api.side_effect = [bad[1],good[1]]
+            with self.assertRaisesRegex(ValueError,'Partial'):
+                m.collect(Path(tmp),2)
+            files = append.call_args.args[3]
+            self.assertEqual(m.load(files['rejected.json']),[1])
+            self.assertEqual(files['2.zip'],good[1])
+            sub = root/'supplements/maker-zips-1-1'
+            sub.mkdir(parents=True)
+            for name,data in files.items():
+                (sub/name).write_bytes(data)
+            with self.assertRaisesRegex(ValueError,'Partial'):
+                m.collect(Path(tmp),2)
+            self.assertEqual(api.call_count,2)
+            append.assert_called_once()
