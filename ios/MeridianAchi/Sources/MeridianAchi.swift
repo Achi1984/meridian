@@ -971,6 +971,45 @@ private struct M5Study: View {
     }
 }
 
+private struct QFResearchView: View {
+    private func estimate(_ title: String, _ value: Double) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.subheadline)
+            Text(value.formatted(.percent.precision(.fractionLength(1))))
+                .font(.title2.weight(.semibold)).monospacedDigit()
+        }.accessibilityElement(children: .combine)
+    }
+
+    var body: some View {
+        List {
+            Section("Residual Momentum · TS41") {
+                Label(QFReport.synthetic ? "Synthetische Testdaten" : "Historische Studie", systemImage: "flask")
+                Text("\(QFReport.weeks) Wochen · \(QFReport.source)")
+                Text("Fest im Build enthalten. Keine Live-Daten und keine Handelsfreigabe.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            Section("Aus 1.000 USD nach Kosten") {
+                Text("Alle 53 Wochen · 1.637,80 USD")
+                Text("Ohne die fünf besten Wochen · 630,96 USD")
+                    .foregroundStyle(.orange)
+                Text("Der Gewinn hängt stark von wenigen Wochen ab. Rückgänge innerhalb einer Woche sind hier nicht erfasst.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            Section("Bayes-Schätzung") {
+                estimate("Wahrscheinlichkeit für einen positiven mittleren Nettoertrag pro Woche", QFReport.positive)
+                Text("Das Modell schätzt den Mittelwert über viele Wochen. Einzelne Wochen können auch bei positivem Mittelwert Verluste bringen.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            Section("10.000 Simulationen über je 52 Wochen") {
+                estimate("Anteil der Verläufe mit Endverlust", QFReport.loss)
+                estimate("Maximaler Rückgang vom Höchststand · 95. Perzentil", abs(QFReport.drawdown))
+                Text("Rund 5 % der simulierten Verläufe fallen zeitweise noch tiefer. Die kurze Datenreihe begrenzt die Aussagekraft.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+        }.navigationTitle("QF · Risiko").navigationBarTitleDisplayMode(.inline)
+    }
+}
+
 struct Bots: View {
     @EnvironmentObject var s: Session
     @State private var search = ""
@@ -994,6 +1033,10 @@ struct Bots: View {
                     Label("Strategien vergleichen",systemImage:"flask").frame(maxWidth:.infinity,alignment:.leading).panel()
                 }
                 CompareLink()
+                NavigationLink { QFResearchView() } label: {
+                    Label("Residual Momentum · Risiko", systemImage: "chart.bar")
+                        .frame(maxWidth: .infinity, alignment: .leading).panel()
+                }
                 DisclosureGroup("Tagesbericht und Forschung") { PaperLaunch15(); PaperHome() }
             }.padding(.top,10)
         }.font(.subheadline)
@@ -5359,4 +5402,14 @@ private struct RadarPanel: View {
             }.padding(.top,8).font(.subheadline).monospacedDigit()
         }
     }
+}
+
+// QF20 · #3269 · TS41 0530aeaa, offline snapshot
+private enum QFReport {
+    static let source = "02.01.2024 – 07.01.2025"
+    static let synthetic = false
+    static let weeks = 53
+    static let positive: Double = 0.8532120119432163
+    static let loss: Double = 0.2315
+    static let drawdown: Double = 0.588990788339478
 }
