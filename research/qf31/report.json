@@ -1,0 +1,598 @@
+{
+  "open_excluded": {
+    "arm": "WLD",
+    "start": 1798673400000,
+    "nominal": 100.0,
+    "net": null
+  },
+  "quality": {
+    "ALGO-120": {
+      "n": 9,
+      "history": [],
+      "latest": null
+    },
+    "ALGO-240": {
+      "n": 8,
+      "history": [],
+      "latest": null
+    },
+    "WLD": {
+      "n": 22,
+      "history": [
+        {
+          "n": 10,
+          "previous": 0.043560097971154475,
+          "recent": 0.9890948705541375,
+          "warning": false
+        },
+        {
+          "n": 11,
+          "previous": 0.04856329288129997,
+          "recent": 2.588071510554142,
+          "warning": false
+        },
+        {
+          "n": 12,
+          "previous": -0.6117897128759273,
+          "recent": 2.5916547123086473,
+          "warning": false
+        },
+        {
+          "n": 13,
+          "previous": -0.6123468957071531,
+          "recent": 2.5962831916146936,
+          "warning": false
+        },
+        {
+          "n": 14,
+          "previous": -0.6105965614380383,
+          "recent": 2.5942715930527327,
+          "warning": false
+        },
+        {
+          "n": 15,
+          "previous": 0.9890948705541375,
+          "recent": 2.593556801060563,
+          "warning": false
+        },
+        {
+          "n": 16,
+          "previous": 2.588071510554142,
+          "recent": 0.9956361610605609,
+          "warning": false
+        },
+        {
+          "n": 17,
+          "previous": 2.5916547123086473,
+          "recent": 0.9920529593060523,
+          "warning": false
+        },
+        {
+          "n": 18,
+          "previous": 2.5962831916146936,
+          "recent": -0.6104961599999965,
+          "warning": true
+        },
+        {
+          "n": 19,
+          "previous": 2.5942715930527327,
+          "recent": 0.15707261477232937,
+          "warning": false
+        },
+        {
+          "n": 20,
+          "previous": 2.593556801060563,
+          "recent": -1.440848025227675,
+          "warning": true
+        },
+        {
+          "n": 21,
+          "previous": 0.9956361610605609,
+          "recent": -1.4419040252276765,
+          "warning": true
+        },
+        {
+          "n": 22,
+          "previous": 0.9920529593060523,
+          "recent": -1.4435056964781472,
+          "warning": true
+        }
+      ],
+      "latest": {
+        "n": 22,
+        "previous": 0.9920529593060523,
+        "recent": -1.4435056964781472,
+        "warning": true
+      }
+    }
+  },
+  "scenarios": {
+    "original": {
+      "exposure": {
+        "peak": 2100.0,
+        "algo_peak": 2000.0,
+        "over_hours": 24.75,
+        "both_hours": 17.25,
+        "triple_hours": 7.5
+      },
+      "total": {
+        "closed": {
+          "net": 116.61545671467958,
+          "max_closed_dd": 43.391637843547514,
+          "loss_run": 5,
+          "recovery_hours": [
+            52.0,
+            89.0,
+            60.0,
+            12.0,
+            1.5,
+            177.0
+          ],
+          "unrecovered": true,
+          "open_recovery_hours": 0.0
+        },
+        "stress": {
+          "net": 86.7201823529641,
+          "max_closed_dd": 54.32427661020444,
+          "loss_run": 5,
+          "recovery_hours": [
+            52.0,
+            92.5,
+            60.0,
+            12.0,
+            1.5,
+            177.0
+          ],
+          "unrecovered": true,
+          "open_recovery_hours": 0.0
+        },
+        "sum_nominal": 19200.0,
+        "skipped": 0,
+        "reduced": 0
+      },
+      "arms": {
+        "ALGO-120": {
+          "closed": {
+            "net": 68.41850028499292,
+            "max_closed_dd": 14.892775560052167,
+            "loss_run": 2,
+            "recovery_hours": [
+              161.5
+            ],
+            "unrecovered": false,
+            "open_recovery_hours": null
+          },
+          "stress": {
+            "net": 55.661917115942444,
+            "max_closed_dd": 17.784135179526405,
+            "loss_run": 2,
+            "recovery_hours": [
+              161.5
+            ],
+            "unrecovered": false,
+            "open_recovery_hours": null
+          },
+          "sum_nominal": 9000.0,
+          "skipped": 0,
+          "reduced": 0
+        },
+        "ALGO-240": {
+          "closed": {
+            "net": 41.69814766414814,
+            "max_closed_dd": 36.355648219346136,
+            "loss_run": 3,
+            "recovery_hours": [],
+            "unrecovered": true,
+            "open_recovery_hours": 88.75
+          },
+          "stress": {
+            "net": 30.357824923657752,
+            "max_closed_dd": 40.53305675807583,
+            "loss_run": 3,
+            "recovery_hours": [],
+            "unrecovered": true,
+            "open_recovery_hours": 88.75
+          },
+          "sum_nominal": 8000.0,
+          "skipped": 0,
+          "reduced": 0
+        },
+        "WLD": {
+          "closed": {
+            "net": 6.4988087655385405,
+            "max_closed_dd": 11.632250082390737,
+            "loss_run": 4,
+            "recovery_hours": [
+              52.0,
+              89.0,
+              60.0,
+              12.0
+            ],
+            "unrecovered": true,
+            "open_recovery_hours": 198.0
+          },
+          "stress": {
+            "net": 0.7004403133639139,
+            "max_closed_dd": 13.470501243237486,
+            "loss_run": 4,
+            "recovery_hours": [
+              52.0,
+              92.5,
+              60.0,
+              12.0
+            ],
+            "unrecovered": true,
+            "open_recovery_hours": 198.0
+          },
+          "sum_nominal": 2200.0,
+          "skipped": 0,
+          "reduced": 0
+        }
+      }
+    },
+    "ewma": {
+      "exposure": {
+        "peak": 2032.3062173365995,
+        "algo_peak": 2000.0,
+        "over_hours": 17.75,
+        "both_hours": 17.25,
+        "triple_hours": 7.5
+      },
+      "total": {
+        "closed": {
+          "net": 112.18929929494473,
+          "max_closed_dd": 32.98798204900524,
+          "loss_run": 5,
+          "recovery_hours": [
+            52.0,
+            92.5,
+            60.0,
+            12.0,
+            1.5,
+            163.5
+          ],
+          "unrecovered": true,
+          "open_recovery_hours": 0.0
+        },
+        "stress": {
+          "net": 86.96874596112214,
+          "max_closed_dd": 42.38411281112568,
+          "loss_run": 5,
+          "recovery_hours": [
+            52.0,
+            155.0,
+            12.0,
+            1.5,
+            177.0
+          ],
+          "unrecovered": true,
+          "open_recovery_hours": 0.0
+        },
+        "sum_nominal": 16846.30884312786,
+        "skipped": 0,
+        "reduced": 33
+      },
+      "arms": {
+        "ALGO-120": {
+          "closed": {
+            "net": 66.14887813411077,
+            "max_closed_dd": 14.890757639620956,
+            "loss_run": 2,
+            "recovery_hours": [
+              161.5
+            ],
+            "unrecovered": false,
+            "open_recovery_hours": null
+          },
+          "stress": {
+            "net": 53.62743866950448,
+            "max_closed_dd": 17.780409803882385,
+            "loss_run": 2,
+            "recovery_hours": [
+              161.5
+            ],
+            "unrecovered": false,
+            "open_recovery_hours": null
+          },
+          "sum_nominal": 8833.373780693575,
+          "skipped": 0,
+          "reduced": 5
+        },
+        "ALGO-240": {
+          "closed": {
+            "net": 42.481661023024046,
+            "max_closed_dd": 29.37845749304671,
+            "loss_run": 3,
+            "recovery_hours": [],
+            "unrecovered": true,
+            "open_recovery_hours": 88.75
+          },
+          "stress": {
+            "net": 32.643675134405896,
+            "max_closed_dd": 32.75299855766806,
+            "loss_run": 3,
+            "recovery_hours": [],
+            "unrecovered": true,
+            "open_recovery_hours": 88.75
+          },
+          "sum_nominal": 6932.572542741475,
+          "skipped": 0,
+          "reduced": 7
+        },
+        "WLD": {
+          "closed": {
+            "net": 3.5587601378099203,
+            "max_closed_dd": 5.6013231795399845,
+            "loss_run": 4,
+            "recovery_hours": [
+              52.0,
+              92.5,
+              60.0,
+              12.0
+            ],
+            "unrecovered": true,
+            "open_recovery_hours": 198.0
+          },
+          "stress": {
+            "net": 0.6976321572117485,
+            "max_closed_dd": 6.263876573503641,
+            "loss_run": 4,
+            "recovery_hours": [
+              52.0,
+              155.0,
+              12.0
+            ],
+            "unrecovered": true,
+            "open_recovery_hours": 198.0
+          },
+          "sum_nominal": 1080.36251969281,
+          "skipped": 0,
+          "reduced": 21
+        }
+      }
+    },
+    "limit": {
+      "exposure": {
+        "peak": 1000.0,
+        "algo_peak": 1000.0,
+        "over_hours": 0.0,
+        "both_hours": 17.25,
+        "triple_hours": 6.0
+      },
+      "total": {
+        "closed": {
+          "net": 63.08832520324865,
+          "max_closed_dd": 23.560688924874455,
+          "loss_run": 5,
+          "recovery_hours": [
+            52.0,
+            89.0,
+            60.0,
+            12.0,
+            1.5,
+            177.0
+          ],
+          "unrecovered": false,
+          "open_recovery_hours": null
+        },
+        "stress": {
+          "net": 45.92762143016045,
+          "max_closed_dd": 29.273708663885742,
+          "loss_run": 5,
+          "recovery_hours": [
+            52.0,
+            92.5,
+            60.0,
+            12.0,
+            1.5
+          ],
+          "unrecovered": true,
+          "open_recovery_hours": 179.0
+        },
+        "sum_nominal": 10300.0,
+        "skipped": 1,
+        "reduced": 17
+      },
+      "arms": {
+        "ALGO-120": {
+          "closed": {
+            "net": 32.76886071684862,
+            "max_closed_dd": 7.446387780026085,
+            "loss_run": 2,
+            "recovery_hours": [
+              161.5
+            ],
+            "unrecovered": false,
+            "open_recovery_hours": null
+          },
+          "stress": {
+            "net": 26.60172521417864,
+            "max_closed_dd": 8.892067589763203,
+            "loss_run": 2,
+            "recovery_hours": [
+              161.5
+            ],
+            "unrecovered": false,
+            "open_recovery_hours": null
+          },
+          "sum_nominal": 4350.0,
+          "skipped": 0,
+          "reduced": 9
+        },
+        "ALGO-240": {
+          "closed": {
+            "net": 21.605286564609116,
+            "max_closed_dd": 16.90157118660513,
+            "loss_run": 3,
+            "recovery_hours": [],
+            "unrecovered": true,
+            "open_recovery_hours": 88.75
+          },
+          "stress": {
+            "net": 16.14474257761943,
+            "max_closed_dd": 18.851071390170063,
+            "loss_run": 3,
+            "recovery_hours": [],
+            "unrecovered": true,
+            "open_recovery_hours": 88.75
+          },
+          "sum_nominal": 3850.0,
+          "skipped": 0,
+          "reduced": 8
+        },
+        "WLD": {
+          "closed": {
+            "net": 8.714177921790906,
+            "max_closed_dd": 9.416880926138372,
+            "loss_run": 4,
+            "recovery_hours": [
+              52.0,
+              89.0,
+              60.0,
+              12.0
+            ],
+            "unrecovered": true,
+            "open_recovery_hours": 176.5
+          },
+          "stress": {
+            "net": 3.1811536383623844,
+            "max_closed_dd": 10.989787918239013,
+            "loss_run": 4,
+            "recovery_hours": [
+              52.0,
+              92.5,
+              60.0,
+              12.0
+            ],
+            "unrecovered": true,
+            "open_recovery_hours": 176.5
+          },
+          "sum_nominal": 2100.0,
+          "skipped": 1,
+          "reduced": 0
+        }
+      }
+    },
+    "joint": {
+      "exposure": {
+        "peak": 1000.0000000000002,
+        "algo_peak": 1000.0000000000002,
+        "over_hours": 0.0,
+        "both_hours": 17.25,
+        "triple_hours": 6.0
+      },
+      "total": {
+        "closed": {
+          "net": 61.700979926810135,
+          "max_closed_dd": 18.7815944258863,
+          "loss_run": 5,
+          "recovery_hours": [
+            52.0,
+            92.5,
+            60.0,
+            12.0,
+            1.5,
+            163.5
+          ],
+          "unrecovered": false,
+          "open_recovery_hours": null
+        },
+        "stress": {
+          "net": 46.99330000119457,
+          "max_closed_dd": 23.9858969514654,
+          "loss_run": 5,
+          "recovery_hours": [
+            52.0,
+            155.0,
+            12.0,
+            1.5,
+            177.0
+          ],
+          "unrecovered": false,
+          "open_recovery_hours": null
+        },
+        "sum_nominal": 9464.924764569825,
+        "skipped": 1,
+        "reduced": 37
+      },
+      "arms": {
+        "ALGO-120": {
+          "closed": {
+            "net": 35.733901528549836,
+            "max_closed_dd": 8.187201746608906,
+            "loss_run": 2,
+            "recovery_hours": [
+              161.5
+            ],
+            "unrecovered": false,
+            "open_recovery_hours": null
+          },
+          "stress": {
+            "net": 29.051667935519056,
+            "max_closed_dd": 9.73018320200765,
+            "loss_run": 2,
+            "recovery_hours": [
+              161.5
+            ],
+            "unrecovered": false,
+            "open_recovery_hours": null
+          },
+          "sum_nominal": 4715.171973958588,
+          "skipped": 0,
+          "reduced": 9
+        },
+        "ALGO-240": {
+          "closed": {
+            "net": 21.669510067263598,
+            "max_closed_dd": 15.906387759417168,
+            "loss_run": 3,
+            "recovery_hours": [],
+            "unrecovered": true,
+            "open_recovery_hours": 88.75
+          },
+          "stress": {
+            "net": 16.416701521518238,
+            "max_closed_dd": 17.735602430601777,
+            "loss_run": 3,
+            "recovery_hours": [],
+            "unrecovered": true,
+            "open_recovery_hours": 88.75
+          },
+          "sum_nominal": 3702.7394845743843,
+          "skipped": 0,
+          "reduced": 8
+        },
+        "WLD": {
+          "closed": {
+            "net": 4.2975683309966906,
+            "max_closed_dd": 5.6013231795399845,
+            "loss_run": 4,
+            "recovery_hours": [
+              52.0,
+              92.5,
+              60.0,
+              12.0
+            ],
+            "unrecovered": true,
+            "open_recovery_hours": 176.5
+          },
+          "stress": {
+            "net": 1.52493054415728,
+            "max_closed_dd": 6.263876573503641,
+            "loss_run": 4,
+            "recovery_hours": [
+              52.0,
+              155.0,
+              12.0
+            ],
+            "unrecovered": true,
+            "open_recovery_hours": 176.5
+          },
+          "sum_nominal": 1047.0133060368532,
+          "skipped": 1,
+          "reduced": 20
+        }
+      }
+    }
+  }
+}
