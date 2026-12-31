@@ -1,6 +1,6 @@
 # Meridian · Strategievergleich
 
-**Daten bis 31.12.2026 11:00 UTC** · Nur Paper · USDT · Stundenabschluss exklusiv
+**Daten bis 31.12.2026 12:00 UTC** · Nur Paper · USDT · Stundenabschluss exklusiv
 
 ## V12.150 · Eigenständiges Kombi-Portfolio
 
@@ -8,7 +8,7 @@ Start 21.12.2026 21:00 UTC · 1.000 USDT · 50 % Reversal, 50 % Short. Freie Ant
 
 | Kontowert | Netto | Stress netto | Freier Anteil |
 |---:|---:|---:|---:|
-| +1080,97 | +80,97 | +66,90 | 50% |
+| +1078,47 | +78,47 | +64,41 | 50% |
 
 | Richtung | Bester Kandidat | 21 Tage Stress | 9 Tage netto | 9 Tage Stress | Aufnahme |
 |---|---|---:|---:|---:|---|
@@ -37,7 +37,7 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 | Markt / Regel | Zu | Offen | Netto | Stress | Kosten | Funding | Max. DD % |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | ALGO/1 | 17 | 0 | +178,07 | +154,12 | 23.94 | -0,18 | 9.38 |
-| ALGO/0.5 | 19 | 1 | +161,94 | +133,80 | 28.13 | +0,22 | 8.88 |
+| ALGO/0.5 | 20 | 0 | +156,95 | +128,82 | 28.13 | +0,22 | 8.88 |
 | ALGO/1.5 | 13 | 0 | +85,52 | +67,25 | 18.27 | +0,05 | 7.74 |
 | ALGO/2 | 8 | 0 | +41,70 | +30,46 | 11.24 | -0,01 | 4.90 |
 | ALGO/adaptive | 11 | 0 | +37,58 | +22,14 | 15.44 | +0,03 | 6.18 |
@@ -58,15 +58,15 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 | ICP/adaptive | 3 | 0 | -70,62 | -74,68 | 4.06 | -0,05 | 7.64 |
 | LTC/adaptive | 5 | 0 | -71,15 | -77,85 | 6.70 | -0,19 | 8.65 |
 | ICP/1 | 9 | 0 | -78,74 | -90,62 | 11.89 | +0,06 | 9.53 |
-| ICP/0.5 | 13 | 1 | -88,98 | -107,50 | 18.52 | -0,02 | 10.97 |
+| ICP/0.5 | 13 | 1 | -83,35 | -101,88 | 18.52 | -0,02 | 10.97 |
 | LTC/1 | 7 | 0 | -92,91 | -102,14 | 9.23 | -0,28 | 10.79 |
-| LTC/0.5 | 11 | 1 | -119,28 | -134,93 | 15.64 | -0,37 | 12.79 |
+| LTC/0.5 | 12 | 0 | -119,07 | -134,71 | 15.64 | -0,37 | 12.79 |
 
 **Mittelwert je Konto** · gleich gewichtet über die verfügbaren Märkte.
 
 | Schwelle | Märkte | Zu gesamt | Ø Netto | Ø Stress |
 |---|---:|---:|---:|---:|
-| 0.5 | 5 | 64 | -21,24 | -39,32 |
+| 0.5 | 5 | 66 | -21,07 | -39,15 |
 | 1 | 5 | 49 | -15,01 | -28,30 |
 | 1.5 | 5 | 31 | -15,49 | -23,98 |
 | 2 | 5 | 19 | -11,12 | -16,34 |
