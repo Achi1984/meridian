@@ -1,0 +1,63 @@
+name: QF71 public observation
+on:
+  schedule:
+    - cron: '17 * * * *'
+    - cron: '37 3 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths: ['research/qf71/**', '.github/workflows/qf71.yml']
+  push:
+    branches: [main]
+    paths: ['research/qf71/**', '.github/workflows/qf71.yml']
+permissions:
+  contents: read
+jobs:
+  sample:
+    if: github.event.schedule != '37 3 * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 85
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          sparse-checkout: research/qf71
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - run: python3 -m unittest
+        working-directory: research/qf71
+      - name: Observe seven public sources
+        env:
+          MINUTES: ${{ github.event_name == 'schedule' && '75' || '1' }}
+        run: python3 research/qf71/observe.py --minutes "$MINUTES" --source "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" > samples.jsonl
+      - run: python3 research/qf71/archive.py samples.jsonl
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: qf71-${{ github.run_id }}-${{ github.run_attempt }}
+          path: samples.jsonl
+          retention-days: 30
+          if-no-files-found: error
+  audit:
+    if: github.event_name == 'schedule' && github.event.schedule == '37 3 * * *'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          sparse-checkout: research/qf71
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Replay completed UTC days from scheduled main runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 research/qf71/archive.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: audit-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            history.gz
+            report.json
+          retention-days: 30
+          if-no-files-found: error
