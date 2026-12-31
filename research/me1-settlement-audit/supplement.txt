@@ -20,3 +20,6 @@ cal 1997-01 2002-07 12.3 t 0.59
 4 E ohne 2008, K1 Buch B
 {'months': 275, 'days': 5763, 'active_days': 5763, 'net_pa': 5.55, 't': 3.37, 'sharpe': 0.72, 'pf_month': 1.7, 'pf_day': 1.15, 'maxdd': -16.3, 'hit': 58, 'ex_top5': 2.46}
 rebB {'months': 275, 'days': 5763, 'active_days': 5763, 'net_pa': 1.5, 't': 1.25, 'sharpe': 0.26, 'pf_month': 1.24, 'pf_day': 1.05, 'maxdd': -24.1, 'hit': 51, 'ex_top5': -1.19}
+5 V, TLT-Näherung nur bis 01.2002 (amtliche 30-Jahres-Reihe danach ausgesetzt)
+tlt {'months': 265, 'days': 5577, 'active_days': 1325, 'net_pa': 2.32, 't': 1.75, 'sharpe': 0.42, 'pf_month': 1.36, 'pf_day': 1.17, 'maxdd': -31.7, 'hit': 53, 'ex_top5': 0.19}
+tlt_tbill {'months': 265, 'days': 5577, 'active_days': 1325, 'net_pa': 1.68, 't': 1.25, 'sharpe': 0.3, 'pf_month': 1.25, 'pf_day': 1.12, 'maxdd': -36.7, 'hit': 52, 'ex_top5': -0.42}

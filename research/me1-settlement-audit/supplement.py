@@ -34,3 +34,6 @@ print("4 E ohne 2008, K1 Buch B")
 b = g["bk"]["K1"].B; b = cut(b, "2003-01", "2026-11")
 print(metr(b[b.index.year != 2008]))
 c = g["bk"]["K1"].rebB; c = cut(c, "2003-01", "2026-11"); print("rebB", metr(c[c.index.year != 2008]))
+print("5 V, TLT-Näherung nur bis 01.2002 (amtliche 30-Jahres-Reihe danach ausgesetzt)")
+for c in ("tlt", "tlt_tbill"):
+    print(c, metr(cut(g["v"][c], "1980-01", "2002-01")))

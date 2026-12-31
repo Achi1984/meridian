@@ -77,12 +77,14 @@ In den ME1-Unterlagen fand sich keine frühere Nutzung dieser Daten. Es sind Nä
 |---|---|---|---|---|---|---|
 | Rebalancing | 271 | 5.702 | −3,1 % | −2,8 | 0,61 | −59,7 % |
 | davon 06.1995–07.2002 | 86 | 1.805 | −1,8 % | −0,8 | 0,80 | −27,3 % |
-| TLT-Regel, T-Bill als Zins | 271 | 5.702 | +1,6 % | 1,2 | 1,24 | −36,7 % |
+| TLT-Regel, K0 mit 4 % Zins | 271 | 5.702 | +2,2 % | 1,7 | 1,35 | −31,7 % |
+| davon 06.1995–07.2002 | 86 | 1.805 | +4,0 % | 2,0 | 1,74 | −7,5 % |
+| TLT-Regel, T-Bill als Zins (Zusatz) | 271 | 5.702 | +1,6 % | 1,2 | 1,24 | −36,7 % |
 | davon 06.1995–07.2002 | 86 | 1.805 | +3,9 % | 2,0 | 1,70 | −7,5 % |
 
 Die Näherung ist brauchbar: Von 04.2006 bis 12.2025 liefert sie +9,8 % statt +10,0 % für Rebalancing und +4,7 % statt +4,5 % für TLT, Tageskorrelation 0,95 und 0,96. Damals gab es weniger Fonds mit fester Quote und andere Aktien-Anleihen-Korrelationen. Der Verlust widerlegt die heutige These also nicht, eine unabhängige Bestätigung fehlt aber.
 
-**Datenhinweis:** Das US-Finanzministerium setzte die 30-Jahres-Reihe von Februar 2002 bis Februar 2006 aus. Die geladene FRED-Datei enthält für diese Zeit trotzdem Tageswerte, deren Herkunft wir nicht geprüft haben. Betroffen ist nur die TLT-Näherung von Februar bis Juli 2002. Endet sie im Januar 2002, ergeben sich +1,7 % statt +1,6 % p.a. (t = 1,3, 265 Monate). ME1 selbst nutzt diese Reihe nicht.
+**Datenhinweis:** Das US-Finanzministerium setzte die 30-Jahres-Reihe von Februar 2002 bis Februar 2006 aus. Die geladene FRED-Datei enthält für diese Zeit trotzdem Tageswerte, deren Herkunft wir nicht geprüft haben. Betroffen ist nur die TLT-Näherung von Februar bis Juli 2002. Endet sie im Januar 2002, ergeben sich mit T-Bill +1,7 % statt +1,6 % p.a. (t = 1,3, 265 Monate, [supplement.txt](supplement.txt) Punkt 5). ME1 selbst nutzt diese Reihe nicht.
 
 ## Gegenrechnung
 
@@ -108,7 +110,8 @@ K1: 1 / 2 / 2 bp je Seite (SPY / IEF / TLT), Leihe 0,30 % / 0,75 % p.a., Finanzi
 
 1. Das Kalendersignal wurde an 13 verschobenen Fenstern geprüft statt an zufälligen.
 2. Nach dem Codex-Review wurde die TLT-Vorperiode zusätzlich bis Januar 2002 gerechnet (siehe Datenhinweis).
-3. `supplement.py` entstand nach Sicht der ersten Ergebnisse: Güte der Näherung, Vorperiode je Teilsignal, verschobenes Studienfenster, Ergebnis ohne 2008. Beides ändert die Entscheidung nicht.
+3. `supplement.py` entstand nach Sicht der ersten Ergebnisse: Güte der Näherung, Vorperiode je Teilsignal, verschobenes Studienfenster, Ergebnis ohne 2008. Keine der Ergänzungen ändert die Entscheidung.
+4. Die TLT-Vorperiode wird zusätzlich mit T-Bill statt 4 % gerechnet, weil der Zins damals höher lag.
 
 ## Betrieb, nur beobachtet
 
