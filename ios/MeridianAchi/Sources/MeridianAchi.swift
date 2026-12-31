@@ -7096,7 +7096,7 @@ private struct PhaseReturnsView: View {
                 let history = ObservedPhase.history(PhaseStamp.archive + PhaseStamp.cached(),through:end)
                 let result = PhaseChanges(samples,history:history,through:end)
                 VStack(alignment:.leading,spacing:10) {
-                    Text("Ø Wertänderung in USD je Stundenpaar").font(.caption.bold())
+                    Text("Ø Änderung des USD-Depotwerts je Stundenpaar (%)").font(.caption.bold())
                     if result.changes.isEmpty {
                         Text("Keine zusammenhängenden Stundenpaare").font(.caption)
                     }
