@@ -32,7 +32,7 @@ def phase(event, receipt, breadth):
     return vote['reason']
 
 
-def reconcile(account, report, votes):
+def reconcile(account, report, votes, *, checkpoint=False):
     opened, closed, decisions = account['positions'], account['closed'], account['decisions']
     all_trades = [*closed, *opened.values()]
     ids = {x['eventId'] for x in all_trades}
@@ -44,14 +44,22 @@ def reconcile(account, report, votes):
     by_exit, by_phase = defaultdict(list), defaultdict(list)
     delays, positions, journal, no_reference, no_book = [], [], [], [], []
     for t in all_trades:
-        event, entry, quote = t['eventId'], t['entryQuote'], t['lastExitQuote']
+        event, entry, quote = t['eventId'], t['entryQuote'], t.get('lastExitQuote')
+        # An entry-time valuation is neither a later sell quote nor an exit.
+        same_book = quote is None
+        if same_book:
+            check(checkpoint and opened.get(t['symbol']) is t and 'lastExitQuote' not in t
+                  and 'lastExitAttempt' not in t, 'no verified later quote')
+            gross_at_entry = D(entry['netSaleQuote']) + D(entry['sellFeeQuote'])
+            quote = dict(grossUSDT=gross_at_entry, netUSDT=entry['netSaleQuote'],
+                         fullSizeBase=entry['sellBase'], at=entry['bookTimeMs'])
         decision = decisions[event]
         at, qty, cost = t['entryAt'], D(t['sellBase']), D(t['costUSDT'])
         gross, net = D(quote['grossUSDT']), D(quote['netUSDT'])
         check(entry['ordersSent'] == 0 and entry['status'] == 'observed' and entry['quote'] == 'USDT'
               and entry['instrument'] == t['symbol'] and decision['asset'] == t['asset']
               and entry['bookTimeMs'] == at and account['startedAt'] <= decision['detectedAt'] <= at
-              and at < quote['at'] <= account['asOf'], 'invalid paper fill')
+              and (at == quote['at'] if same_book else at < quote['at']) and quote['at'] <= account['asOf'], 'invalid paper fill')
         check(cost > 0 and cost + D(entry['unspentQuote']) == D(entry['budget']) == 100
               and D(entry['feeBpsAssumption']) == 20
               and D(entry['buyBase']) * FEE == D(entry['buyFeeBase'])
@@ -72,7 +80,7 @@ def reconcile(account, report, votes):
         if t['symbol'] in opened and opened[t['symbol']]['eventId'] == event:
             mark = report['marks'][t['symbol']]
             check('exitAt' not in t and not t.get('reason')
-                  and mark['source'] == 'full_size_exit' and mark['reason'] is None
+                  and mark['source'] == ('entry_round_trip' if same_book else 'full_size_exit') and mark['reason'] is None
                   and mark['quoteAt'] == quote['at'] and D(mark['netUSDT']) == net
                   and 0 <= account['asOf'] - quote['at'] == mark['ageMs'] <= 60000
                   and t.get('lastExitAttempt', {}).get('at', -1) < quote['at'], 'missing open quote')

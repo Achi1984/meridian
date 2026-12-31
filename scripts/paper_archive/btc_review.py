@@ -49,7 +49,28 @@ def receipt(value):
     return digest(json.dumps(value, sort_keys=True, separators=(',', ':'), allow_nan=False).encode())
 
 
-def check_books(entry, direction):
+def verify_balance(account, trades, *, checkpoint=False):
+    # A running book may have a final marked lot. Never count that lot as realized.
+    opened = [x for x in trades if x['exitAt'] is None]
+    closed = [x for x in trades if x['exitAt'] is not None]
+    mark = 0
+    if opened:
+        check(checkpoint and len(opened) == 1 and opened[0] is trades[-1]
+              and opened[0]['side'] in (-1, 1) and account['openSide'] == opened[0]['side']
+              and opened[0]['lot']['qty'] > 0 and opened[0]['lot']['entry'] > 0, 'unverified open lot')
+        mark = opened[0]['netUSDT']
+    else:
+        check(not account['openSide'], 'missing open lot')
+    metrics = stats([x['netUSDT'] for x in closed])
+    check(mark == account['openNetUSDT'] and account['fundingVerified']
+          and not account['unverifiedFundingHours'] and all(x['exitAt'] for x in closed)
+          and metrics['closed'] == account['closed']
+          and abs(metrics['realizedUSDT'] - account['realizedNetUSDT']) < 1e-8
+          and abs(metrics['realizedUSDT'] + mark + 1000 - account['equityUSDT']) < 1e-8, 'book mismatch')
+    return metrics
+
+
+def check_books(entry, direction, *, checkpoint=False):
     terms = {key: entry[key] for key in ('version', 'announcedAt', 'start', 'end', 'rules')}
     t = direction['terms']
     check(receipt(terms) == entry['announcementDigest'] == t['sourceAnnouncement']
@@ -91,12 +112,7 @@ def check_books(entry, direction):
     result = {}
     for arm, trades in direction['trades'].items():
         account = direction['matchedAccounts'][arm]
-        metrics = stats([x['netUSDT'] for x in trades])
-        check(not account['openSide'] and not account['openNetUSDT'] and account['fundingVerified']
-              and not account['unverifiedFundingHours'] and all(x['exitAt'] for x in trades)
-              and metrics['closed'] == account['closed']
-              and abs(metrics['realizedUSDT'] - account['realizedNetUSDT']) < 1e-8
-              and abs(metrics['realizedUSDT'] + 1000 - account['equityUSDT']) < 1e-8, 'book mismatch')
+        metrics = verify_balance(account, trades, checkpoint=checkpoint)
         result[arm] = metrics
     check(direction['trades']['directional'] == direction['trades']['original'], 'cohort changed')
     return result
