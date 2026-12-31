@@ -90,18 +90,23 @@ export async function sendAPNS(c,token,event,{now=Date.now,open=connect}={}){
   });
 }
 function event(id,category,title,body){return {id,category,title,body}}
+const validLimit=n=>Number.isInteger(n)&&n>=1&&n<=10;
+const limitFor=d=>validLimit(d.liquidationPct)?d.liquidationPct:5;
 export function eventPlan(monitor,device,now=Date.now()){
   const checked=Date.parse(monitor?.checkedAt);
   if(!Number.isFinite(checked)||checked>now||now-checked>MAX_AGE||!Array.isArray(monitor?.alerts)||checked<=(device.lastCheck??0))return null;
   const active=new Map();
   const add=(...args)=>{const item=event(...args);active.set(item.id,item)};
+  const limit=limitFor(device);
   const assessed=new Set(monitor.assessedKeys??[]);
   for(const a of monitor.alerts){
     if(!['bot','position'].includes(a?.kind)||typeof a.id!=='string'||!Number.isFinite(a.distancePct)||a.distancePct>=10)continue;
     const id=a.kind+':'+a.id;
-    add('risk10:'+id,'liquidation','Meridian · Liquidationswarnung','Bestätigter Abstand unter 10 %. Bitte Position direkt prüfen.');
-    if(a.distancePct<5)add('risk5:'+id,'liquidation','Meridian · Kritischer Liquidationsabstand','Bestätigter Abstand unter 5 %. Bitte Position direkt prüfen.');
     assessed.add(id);
+    if(a.distancePct>=limit)continue;
+    if(limit>5)add('risk'+limit+':'+id,'liquidation','Meridian · Liquidationswarnung','Bestätigter Abstand unter '+limit+' %. Bitte Position direkt prüfen.');
+    const critical=Math.min(limit,5);
+    if(a.distancePct<critical)add('risk'+critical+':'+id,'liquidation','Meridian · Kritischer Liquidationsabstand','Bestätigter Abstand unter '+critical+' %. Bitte Position direkt prüfen.');
   }
   if(monitor.coverageComplete===false&&['PARTIAL','ALERT_PARTIAL','UNAVAILABLE'].includes(monitor.status))
     add('coverage','coverage','Meridian · Datenabdeckung eingeschränkt','Liquidationsabstand nicht vollständig bestätigt. Bitte Pionex prüfen.');
@@ -118,7 +123,7 @@ export function eventPlan(monitor,device,now=Date.now()){
   for(const id of delivered){
     if(active.has(id))continue;
     if(id.startsWith('change:')||id.startsWith('ref:')){delivered.delete(id);continue}
-    const risk=/^risk(?:10|5):(.+)$/.exec(id);
+    const risk=/^risk(?:10|[1-9]):(.+)$/.exec(id);
     if(monitor.coverageComplete===true||risk&&assessed.has(risk[1]))delivered.delete(id);
     // Missing positions in partial polls never prove recovery.
   }
@@ -126,7 +131,7 @@ export function eventPlan(monitor,device,now=Date.now()){
   const pending=[...active.values()].filter(e=>prefs[e.category]&&!delivered.has(e.id));
   // Critical threshold replaces the warning at the same sample, but escalation can still trigger later.
   const urgent=new Set(pending.filter(e=>e.id.startsWith('risk5:')).map(e=>e.id.slice(6)));
-  return {checked,delivered,pending:pending.filter(e=>!e.id.startsWith('risk10:')||!urgent.has(e.id.slice(7)))};
+  return {checked,delivered,pending:pending.filter(e=>limit<=5||!e.id.startsWith('risk'+limit+':')||!urgent.has(e.id.slice(e.id.indexOf(':')+1)))};
 }
 async function withRow(pool,fn){
   const db=await pool.connect();
@@ -152,6 +157,7 @@ function match(root,token){
 function deviceStatus(root,c,token,now){
   const device=match(root,token)??{},ch=device.challenge;
   const result={...status(device,c),activeElsewhere:root.token!==token&&status(root,c).verified};
+  if(device===root&&result.verified)result.liquidationPct=limitFor(device);
   if(Number.isSafeInteger(ch?.expires)&&ch.expires>now&&ch.tries<5)result.testExpiresAt=ch.expires;
   if(Number.isSafeInteger(device.testRequestedAt)&&device.testRequestedAt+TEST_INTERVAL>now)
     result.retryAt=device.testRequestedAt+TEST_INTERVAL;
@@ -168,7 +174,7 @@ export async function nativePushRoute(req,path,pool,readJsonBody,{env=process.en
   try{
     const action=path.slice(PREFIX.length);
     const legacy=req.method==='GET'&&path===PREFIX+'status';
-    if(!legacy&&(req.method!=='POST'||!['status','register','preferences','test','confirm','unsubscribe'].includes(action)))return [404,{error:'native_route_unavailable'}];
+    if(!legacy&&(req.method!=='POST'||!['status','register','threshold','preferences','test','confirm','unsubscribe'].includes(action)))return [404,{error:'native_route_unavailable'}];
     const b=legacy?null:await readJsonBody(req,8192);
     if(!legacy&&!validToken(b?.token))return [400,{error:'invalid_device'}];
     if(action==='status'){
@@ -194,6 +200,12 @@ export async function nativePushRoute(req,path,pool,readJsonBody,{env=process.en
       if(action==='unsubscribe'){
         if(d===root)replace(root,root.pending??{});
         else delete root.pending;
+        return result();
+      }
+      if(action==='threshold'){
+        if(!c||d!==root||!status(d,c).verified)return [409,{error:'native_not_verified'}];
+        if(!validLimit(b.liquidationPct))return [400,{error:'invalid_threshold'}];
+        d.liquidationPct=b.liquidationPct;
         return result();
       }
       if(action==='preferences'){d.preferences=preferences(b.preferences);return result()}
@@ -236,7 +248,7 @@ export async function dispatchNativePush(pool,monitor,{env=process.env,now=Date.
       if(now()-plan.checked>MAX_AGE)break;
       try{
         await send(c,d.token,e);delete d.deliveryError;accepted++;plan.delivered.add(e.id);
-        if(e.id.startsWith('risk5:'))plan.delivered.add('risk10:'+e.id.slice(6));
+        if(limitFor(d)>5&&e.id.startsWith('risk5:'))plan.delivered.add('risk'+limitFor(d)+':'+e.id.slice(6));
       }catch(error){
         failed(d,error);
         // Retain remaining events for the next fresh sample; never claim an APNs rejection delivered.
