@@ -1772,7 +1772,7 @@ struct WealthView: View {
             let now = context.date
             VStack(alignment:.leading, spacing:16) {
                 if s.depot != nil || s.depotFailed { RiskBanner(now:now) }
-                if !allocation { M5Brief(now:now) }
+                if !allocation && s.depot == nil { M5Brief(now:now) }
                 if let depot = s.depot {
                     let rate = depot.rate(now,euro:euro)
                     let total = depot.total(now)
@@ -1797,13 +1797,14 @@ struct WealthView: View {
                                           systemImage:"exclamationmark.triangle").foregroundStyle(.orange)
                                     Text("Fehlende Konten zählen nicht als null.").font(.footnote).foregroundStyle(.secondary)
                                 } else if let rate {
-                                    WealthChart(history:s.series.portfolio(depot.history,now:now), now:now, rate:rate, euro:euro, portfolio:true, archive:depot.history)
+                                    WealthChart(history:s.series.portfolio(depot.history,now:now), now:now, rate:rate, euro:euro, portfolio:true, archive:depot.history, showBTC:s.valid && !s.depotOnly && !s.hidden)
                                     if s.storageIssue { Text("Verlauf auf diesem iPhone nicht dauerhaft gespeichert.").font(.caption).foregroundStyle(.orange) }
                                 }
                             }
                         }.frame(maxWidth:.infinity,alignment:.leading).accentPanel()
                     }
                     if rate == nil { Text("EUR-Kurs fehlt · Verfügbare Kontowerte in USD").font(.footnote) }
+                    if !allocation { M5Brief(now:now) }
                     HStack {
                         Text(allocation ? "Konten & Wallets" : "Konten").font(.headline)
                         Spacer()
@@ -1918,6 +1919,85 @@ struct AllocationView: View {
     }
 }
 
+enum HomeReference {
+    // The last observation at or before midnight, within the chart's gap tolerance.
+    static func close(_ history: [DailyReturn], ending day: Date) -> DailyReturn? {
+        let boundary = DepotWindow.calendar.startOfDay(for: day)
+        return history.last {
+            $0.value.isFinite && $0.value >= 0 && $0.date <= boundary &&
+            boundary.timeIntervalSince($0.date) <= 1800
+        }
+    }
+
+    static func ticks(_ start: Date, _ end: Date) -> [Date] {
+        let span = end.timeIntervalSince(start)
+        guard span > 0 else { return [] }
+        let step = [60, 300, 900, 1800, 3600, 7200, 10800, 14400, 21600, 43200, 86400, 172800, 604800]
+            .map { Double($0) }.last { $0 <= span / 3 } ?? 1
+        let origin = DepotWindow.calendar.startOfDay(for:start)
+        let offset = start.timeIntervalSince(origin)
+        return [0.2, 0.5, 0.8].map { fraction in
+            let target = offset + span * fraction
+            let rounded = (target / step).rounded() * step
+            return origin.addingTimeInterval(abs(rounded - target) <= span * 0.10 ? rounded : target)
+        }
+    }
+}
+
+enum HomeBitcoin {
+    static let url = "https://api.kraken.com/0/public/OHLC?pair=XBTUSD&interval=60"
+
+    static func decode(_ data: Data, now: Date) throws -> [DailyReturn] {
+        guard let json = try JSONSerialization.jsonObject(with:data) as? [String:Any],
+              let errors = json["error"] as? [String], errors.isEmpty,
+              let result = json["result"] as? [String:Any],
+              let rows = result["XXBTZUSD"] as? [[Any]], (2...720).contains(rows.count)
+        else { throw Failure.invalid }
+        var prices = [DailyReturn]()
+        // Kraken always includes an unfinished final candle.
+        for row in rows.dropLast() {
+            guard row.count == 8, let start = row[0] as? Int, start % 3600 == 0,
+                  let raw = row[4] as? String, let close = Double(raw), close.isFinite, close > 0
+            else { throw Failure.invalid }
+            let end = Double(start) + 3600
+            guard Gate.depotDate(Date(timeIntervalSince1970:end),now:now),
+                  end * 1000 > (prices.last?.at ?? 0) else { throw Failure.invalid }
+            prices.append(DailyReturn(at:end * 1000,value:close))
+        }
+        return prices
+    }
+
+    static func price(_ prices: [DailyReturn], at date: Date) -> DailyReturn? {
+        prices.last { $0.date <= date && date.timeIntervalSince($0.date) < 3600 }
+    }
+}
+
+private struct HomeBitcoinLabel: View {
+    @EnvironmentObject var session: Session
+    @State private var prices = [DailyReturn]()
+    let date: Date
+    let now: Date
+    var body: some View {
+        if session.valid && !session.hidden && !session.depotOnly && Gate.monitoring(now,now:now) {
+            Group {
+                if let quote = HomeBitcoin.price(prices,at:date) {
+                    Text("BTC/USD  " + number(quote.value,"$") + " · " + dateText(quote.date) + " Wien")
+                        .accessibilityLabel("Bitcoin, Kraken Stundenschluss " + number(quote.value,"USD") + " am " + dateText(quote.date) + " Wien")
+                } else {
+                    Text("BTC/USD · kein passender Stundenschluss")
+                }
+            }.font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                .task(id:Int(now.timeIntervalSince1970 / 3600)) {
+                    do {
+                        let data = try await Reader.read(HomeBitcoin.url)
+                        let decoded = try HomeBitcoin.decode(data,now:Date())
+                        if !Task.isCancelled { prices = decoded }
+                    } catch { if !Task.isCancelled { prices = [] } }
+                }
+        }
+    }
+}
+
 struct WealthChart: View {
     let history: [DailyReturn]
     let now: Date
@@ -1969,6 +2049,76 @@ struct WealthChart: View {
             .accessibilityElement(children:.combine).accessibilityIdentifier("wealth.gaps")
     }
 
+    private func homePlot(_ segments: HistorySegments, _ first: DailyReturn, _ last: DailyReturn,
+                          _ selected: DailyReturn?, _ reference: DailyReturn?, _ low: Double, _ high: Double) -> some View {
+        let baseline = (reference?.value ?? first.value) * rate
+        let padding = max(0.01, (max(high,baseline) - min(low,baseline)) * 0.06)
+        let bottom = min(low,baseline) - padding
+        let top = max(high,baseline) + padding
+        let split = CGFloat((top - baseline) / (top - bottom))
+        let up = reference == nil ? Color.secondary : mint
+        let down = reference == nil ? Color.secondary : coral
+        let ink = LinearGradient(stops:[
+            .init(color:up,location:0), .init(color:up,location:split),
+            .init(color:down,location:split), .init(color:down,location:1)
+        ],startPoint:.top,endPoint:.bottom)
+        let intraday = last.date.timeIntervalSince(first.date) <= 86400
+        return Chart {
+            if reference != nil {
+                RuleMark(y:.value("Vortag",baseline))
+                    .foregroundStyle(Color.secondary).lineStyle(StrokeStyle(lineWidth:0.8))
+            }
+            ForEach(segments.samples) { sample in
+                let value = sample.point.value * rate
+                if !sample.isolated {
+                    LineMark(x:.value("Zeit",sample.point.date),y:.value("Depot",value),
+                             series:.value("Abschnitt",sample.segment))
+                        .foregroundStyle(ink).alignsMarkStylesWithPlotArea()
+                        .lineStyle(StrokeStyle(lineWidth:2.5,lineJoin:.round))
+                }
+                if sample.bordersGap || sample.id == (selected ?? last).at {
+                    PointMark(x:.value("Zeit",sample.point.date),y:.value("Depot",value))
+                        .foregroundStyle(reference == nil ? Color.secondary : tone(value - baseline))
+                        .symbolSize(sample.id == selected?.at ? 65 : 35)
+                }
+            }
+            if let selected {
+                RuleMark(x:.value("Auswahl",selected.date)).foregroundStyle(Color.secondary)
+            }
+        }
+        .chartBackground { proxy in
+            if segments.hasBreak { gapGuides(segments.gaps,proxy:proxy) }
+        }
+        .chartXSelection(value:$selection)
+        .chartXScale(range:.plotDimension(startPadding:6,endPadding:6))
+        .chartYScale(domain:bottom...top)
+        .chartYAxis {
+            AxisMarks(position:.trailing,values:.automatic(desiredCount:4)) { tick in
+                AxisGridLine()
+                AxisValueLabel {
+                    if let amount = tick.as(Double.self) {
+                        Text(number(amount,euro ? "€" : "$")).font(.caption2).monospacedDigit()
+                    }
+                }
+            }
+        }
+        .chartXAxis {
+            AxisMarks(values:HomeReference.ticks(first.date,last.date)) { tick in
+                AxisGridLine()
+                AxisValueLabel(centered:false,anchor:.top) {
+                    if let date = tick.as(Date.self) {
+                        let stamp = dateText(date)
+                        Text(verbatim:intraday ? String(stamp.suffix(5)) : String(stamp.prefix(5)))
+                            .font(.caption2).monospacedDigit()
+                    }
+                }
+            }
+        }
+        .environment(\.locale,Locale(identifier:"de_AT"))
+        .environment(\.timeZone,vienna)
+        .frame(height:180)
+    }
+
     private func plot(_ segments: HistorySegments, _ first:DailyReturn, _ last:DailyReturn, _ selected:DailyReturn?, _ color:Color, _ floorValue:Double, _ ceiling:Double) -> some View {
                 Chart {
                     ForEach(segments.samples) { sample in
@@ -2018,6 +2168,7 @@ struct WealthChart: View {
     @State private var details = false
     var portfolio = false
     var archive: [DailyReturn] = []
+    var showBTC = false
     @State private var from = Date().addingTimeInterval(-6*86400)
     @State private var through = Date()
     private var window: DepotWindow { DepotWindow(now:now,hours:hours,from:from,through:through) }
@@ -2069,7 +2220,19 @@ struct WealthChart: View {
                 }
                 let floorValue = (points.map(\.value).min() ?? 0) * rate
                 let ceiling = (points.map(\.value).max() ?? 0) * rate
-                plot(segments,first,last,selected,color,floorValue,ceiling)
+                if portfolio {
+                    let close = HomeReference.close(history,ending:window.upper)
+                    homePlot(segments,first,last,selected,close,floorValue,ceiling)
+                    if let close {
+                        Text("Vortag · " + number(close.value*rate,euro ? "€" : "$") + " · " + dateText(close.date) + " Wien")
+                            .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                    } else {
+                        Text("Vortagsschluss fehlt · Verlauf neutral").font(.caption).foregroundStyle(.secondary)
+                    }
+                    if showBTC { HomeBitcoinLabel(date:(selected ?? last).date,now:now) }
+                } else {
+                    plot(segments,first,last,selected,color,floorValue,ceiling)
+                }
                 if let longest = segments.longestGap {
                     gapLegend(count:segments.gaps.count,longest:longest)
                 }
