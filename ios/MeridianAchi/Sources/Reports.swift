@@ -829,6 +829,8 @@ struct Depot: Decodable {
             let distance: Double
             let kind: String
             let mark, boundary: Double
+            var entry: Double? = nil
+            var boundStop: Bool? = nil
         }
         struct LiteGap: Decodable {
             let total, checked: Int

@@ -848,9 +848,226 @@ enum DashboardReview {
     }
 }
 
+struct AssetBadge: View {
+    let symbol:String
+    var size:CGFloat = 24
+    var body: some View {
+        ZStack {
+            switch symbol {
+            case "BTC":
+                Circle().fill(Color(red:0.97,green:0.57,blue:0.08))
+                Image(systemName:"bitcoinsign").font(.system(size:size*0.68,weight:.heavy)).foregroundStyle(.white).rotationEffect(.degrees(14))
+            case "ETH","SOL","XRP":
+                Circle().fill(symbol == "ETH" ? Color(red:0.30,green:0.39,blue:0.83) : .black)
+                Canvas { ctx,box in
+                    let w = box.width/100
+                    func p(_ x:CGFloat,_ y:CGFloat) -> CGPoint { CGPoint(x:x*w,y:y*w) }
+                    func shape(_ points:[CGPoint]) -> Path {
+                        var path = Path()
+                        path.addLines(points)
+                        path.closeSubpath()
+                        return path
+                    }
+                    if symbol == "ETH" {
+                        for i in [CGFloat(29),71] {
+                            let tint = Color.white.opacity(i < 50 ? 1 : 0.65)
+                            ctx.fill(shape([p(50,10),p(i,51),p(50,62)]),with:.color(tint))
+                            ctx.fill(shape([p(50,68),p(i,56),p(50,89)]),with:.color(tint))
+                            ctx.fill(shape([p(50,42),p(i,51),p(50,62)]),with:.color(.black.opacity(0.18)))
+                        }
+                    } else if symbol == "SOL" {
+                        let grad = Gradient(colors:[Color(red:0.1,green:1,blue:0.75),Color(red:0.72,green:0.23,blue:1)])
+                        for i in 0..<3 {
+                            let y = CGFloat(24+i*20), dx:CGFloat = i == 1 ? 0 : 11
+                            let bar = shape([p(18+dx,y),p(71+dx,y),p(82-dx,y+12),p(29-dx,y+12)])
+                            ctx.fill(bar,with:.linearGradient(grad,startPoint:p(64,20),endPoint:p(32,80)))
+                        }
+                    } else {
+                        for sign in [CGFloat(1),-1] {
+                            var curve = Path()
+                            curve.move(to:p(20,50-23*sign))
+                            curve.addLine(to:p(38,50-7*sign))
+                            curve.addQuadCurve(to:p(62,50-7*sign),control:p(50,50+3*sign))
+                            curve.addLine(to:p(80,50-23*sign))
+                            ctx.stroke(curve,with:.color(.white),style:StrokeStyle(lineWidth:8*w,lineCap:.round))
+                        }
+                    }
+                }
+            default:
+                Circle().fill(Color.secondary.opacity(0.15))
+                Text(String(symbol.prefix(1))).font(.system(size:size*0.48,weight:.bold))
+            }
+        }.frame(width:size,height:size).overlay(Circle().strokeBorder(.secondary.opacity(0.28))).accessibilityHidden(true)
+    }
+}
+
+enum RiskPlot {
+    static func fraction(_ distance:Double) -> CGFloat {
+        CGFloat(min(1,max(0,distance / 20)))
+    }
+    struct Reading {
+        let row:Depot.Risk.Alert
+        let time:Double
+        let source:String
+    }
+    static func nearest(_ depot:Depot?, now:Date, failed:Bool) -> Reading? {
+        guard !failed, let depot else { return nil }
+        var values:[Reading] = []
+        if let risk = depot.currentRisk(now) {
+            for row in risk.alerts where row.distance.isFinite {
+                values.append(Reading(row:row,time:risk.checked,source:risk.local == true ? "Lokale Prüfung" : "Serverbericht"))
+            }
+        }
+        if let futures = depot.currentFutures(now) {
+            for row in futures.rows where row.distance.isFinite {
+                values.append(Reading(row:row,time:futures.observed,source:"Futures"))
+            }
+        }
+        return values.min { a,b in
+            a.row.distance == b.row.distance ? a.time > b.time : a.row.distance < b.row.distance
+        }
+    }
+    static func series(_ heat:CoinHeat) -> [Double] {
+        guard let start = heat.bars.first?.open else { return [] }
+        return [start] + heat.bars.map(\.close)
+    }
+    static func points(_ row:Depot.Risk.Alert, stops:[ConfirmedStop]) -> [(String,Double)] {
+        var levels = [("Liquidation",row.boundary),("Markpreis",row.mark)]
+        if let entry = row.entry, entry.isFinite, entry > 0 {
+            levels.append(("Einstieg",entry))
+            if row.boundStop == true, let stop = stops.first(where:{
+                $0.symbol == row.symbol && $0.side == row.side && $0.entry == entry
+            }) {
+                levels.append((stop.basis == "MARKPRICE" ? "SL · Mark" : "SL · Letzter",stop.stop))
+            }
+        }
+        return levels.filter { $0.1.isFinite && $0.1 > 0 }.sorted { $0.1 < $1.1 }
+    }
+}
+
+struct MiniTrend: View {
+    let prices:[Double]
+    let change:Double?
+    var body: some View {
+        Canvas { context,size in
+            guard prices.count > 1, let low = prices.min(), let high = prices.max() else { return }
+            let tint = tone(change)
+            func point(_ i:Int) -> CGPoint {
+                let fraction = high > low ? (prices[i]-low)/(high-low) : 0.5
+                return CGPoint(x:3+(size.width-6)*CGFloat(i)/CGFloat(prices.count-1),
+                               y:4+(size.height-8)*CGFloat(1-fraction))
+            }
+            let first = point(0), last = point(prices.count-1)
+            var line = Path()
+            line.move(to:first)
+            for i in prices.indices.dropFirst() { line.addLine(to:point(i)) }
+            var fill = line
+            fill.addLine(to:CGPoint(x:last.x,y:size.height))
+            fill.addLine(to:CGPoint(x:first.x,y:size.height))
+            fill.closeSubpath()
+            context.fill(fill,with:.linearGradient(Gradient(colors:[tint.opacity(0.23),.clear]),startPoint:.zero,endPoint:CGPoint(x:0,y:size.height)))
+            var base = Path()
+            base.move(to:first)
+            base.addLine(to:CGPoint(x:last.x,y:first.y))
+            context.stroke(base,with:.color(.secondary.opacity(0.45)),style:StrokeStyle(lineWidth:1,dash:[3,3]))
+            context.stroke(line,with:.color(tint),style:StrokeStyle(lineWidth:1.6,lineJoin:.round))
+            context.fill(Path(ellipseIn:CGRect(x:last.x-2.5,y:last.y-2.5,width:5,height:5)),with:.color(tint))
+        }.frame(height:34).padding(.horizontal,8).accessibilityHidden(true)
+    }
+}
+
+struct DistanceDial: View {
+    let row:Depot.Risk.Alert
+    let limit:Int
+    var body: some View {
+        VStack(spacing:4) {
+            ZStack(alignment:.bottom) {
+                Canvas { context,size in
+                    let r = min(size.width/2-10,size.height-10)
+                    guard r > 0 else { return }
+                    let c = CGPoint(x:size.width/2,y:size.height-6)
+                    func point(_ value:Double,_ radius:CGFloat) -> CGPoint {
+                        let angle = Double.pi * (1+Double(RiskPlot.fraction(value)))
+                        return CGPoint(x:c.x+radius*CGFloat(cos(angle)),y:c.y+radius*CGFloat(sin(angle)))
+                    }
+                    func arc(_ end:Double) -> Path {
+                        var path = Path()
+                        path.addArc(center:c,radius:r,startAngle:.degrees(180),endAngle:.degrees(180+9*end),clockwise:false)
+                        return path
+                    }
+                    let stroke = StrokeStyle(lineWidth:10,lineCap:.round)
+                    context.stroke(arc(20),with:.color(.secondary.opacity(0.25)),style:stroke)
+                    context.stroke(arc(Double(limit)),with:.color(coral),style:stroke)
+                    var tick = Path()
+                    tick.move(to:point(Double(limit),r-11))
+                    tick.addLine(to:point(Double(limit),r+8))
+                    context.stroke(tick,with:.color(.primary),lineWidth:2)
+                    let p = point(row.distance,r)
+                    let dot = Path(ellipseIn:CGRect(x:p.x-7,y:p.y-7,width:14,height:14))
+                    context.fill(dot,with:.color(.primary))
+                    context.stroke(dot,with:.color(Color(uiColor:.systemBackground)),lineWidth:2)
+                }.accessibilityHidden(true)
+                Text(limitText(row.distance,limit)).font(.title2.bold()).monospacedDigit()
+                    .foregroundStyle(row.distance < Double(limit) ? coral : Color.primary)
+                    .lineLimit(1).minimumScaleFactor(0.55).frame(maxWidth:145)
+            }.frame(width:224,height:114)
+            HStack { Text("0 %"); Spacer(); Text("20 %+") }.frame(width:224).font(.caption2).foregroundStyle(.secondary).accessibilityHidden(true)
+            Text(row.symbol + " · " + row.side).font(.subheadline.bold())
+            Text("Kleinster bekannter Abstand · Grenze \(limit) %").font(.caption).foregroundStyle(.secondary)
+        }.frame(maxWidth:.infinity).accessibilityElement(children:.combine)
+    }
+}
+
+struct PriceRail: View {
+    let row:Depot.Risk.Alert
+    let stops:[ConfirmedStop]
+    private func tint(_ name:String) -> Color {
+        switch name {
+        case "Liquidation": return coral
+        case "Einstieg": return .secondary
+        case "Markpreis": return mint
+        default: return .orange
+        }
+    }
+    var body: some View {
+        let levels = RiskPlot.points(row,stops:stops)
+        VStack(spacing:5) {
+            Canvas { context,size in
+                guard let lo = levels.first?.1, let hi = levels.last?.1 else { return }
+                let y = size.height/2
+                var line = Path()
+                line.move(to:CGPoint(x:6,y:y))
+                line.addLine(to:CGPoint(x:size.width-6,y:y))
+                context.stroke(line,with:.color(.secondary.opacity(0.4)),lineWidth:3)
+                for (i,p) in levels.enumerated() {
+                    let x = 6 + (size.width-12)*CGFloat(hi > lo ? (p.1-lo)/(hi-lo) : 0.5)
+                    let offset = CGFloat(i)*12-CGFloat(levels.count-1)*6
+                    var stem = Path()
+                    stem.move(to:CGPoint(x:x,y:y))
+                    stem.addLine(to:CGPoint(x:x,y:y+offset))
+                    context.stroke(stem,with:.color(tint(p.0)),lineWidth:1.5)
+                    context.fill(Path(ellipseIn:CGRect(x:x-5,y:y+offset-5,width:10,height:10)),with:.color(tint(p.0)))
+                }
+            }.frame(height:48).accessibilityHidden(true)
+            ForEach(levels.indices,id:\.self) { i in
+                let p = levels[i]
+                LabeledContent {
+                    Text(StopInput.display(p.1)).monospacedDigit()
+                } label: {
+                    HStack { Circle().fill(tint(p.0)).frame(width:9,height:9); Text(p.0) }
+                }
+            }
+            if !levels.contains(where:{ $0.0.hasPrefix("SL") }) {
+                Text("Kein eindeutig bestätigter SL").foregroundStyle(.secondary)
+            }
+        }.font(.caption)
+    }
+}
+
 struct MarketSwitch: View {
     @Binding var coin: String
     let moves: [String:Double]
+    var trends:[String:[Double]] = [:]
     @Environment(\.dynamicTypeSize) private var size
     var body: some View {
         let columns = Array(repeating:GridItem(.flexible(),spacing:6), count:size.isAccessibilitySize ? 1 : 2)
@@ -862,8 +1079,11 @@ struct MarketSwitch: View {
                     VStack(spacing:3) {
                         HStack(spacing:4) {
                             if selected { Image(systemName:"checkmark").font(.caption2.bold()) }
+                            AssetBadge(symbol:symbol)
                             Text(symbol).font(.subheadline.bold())
                         }
+                        if let values = trends[symbol] { MiniTrend(prices:values,change:move) }
+                        else { Text("Keine Daten").font(.caption2).foregroundStyle(.secondary).frame(height:34) }
                         Text(number(move,"%",signed:true)).font(.caption.bold()).monospacedDigit()
                             .foregroundStyle(tone(move)).minimumScaleFactor(0.8)
                     }.padding(.vertical,6).frame(maxWidth:.infinity,minHeight:48)
@@ -904,9 +1124,9 @@ struct Market: View {
                     }.pickerStyle(.segmented)
                 }
                 if showBoard && allowed && !futures {
-                    let moves = SpotLink.coins.reduce(into:[String:Double]()) { values, key in
+                    let heats = SpotLink.coins.reduce(into:[String:CoinHeat]()) { values, key in
                         if !s.missing.contains(key), let series = s.market[key] {
-                            values[key] = CoinHeat(series,hours:hours,now:now)?.total
+                            values[key] = CoinHeat(series,hours:hours,now:now)
                         }
                     }
                     VStack(spacing:6) {
@@ -915,7 +1135,7 @@ struct Market: View {
                             Spacer()
                             timePicker
                         }
-                        MarketSwitch(coin:$coin,moves:moves)
+                        MarketSwitch(coin:$coin,moves:heats.mapValues { $0.total },trends:heats.mapValues { RiskPlot.series($0) })
                     }
                 } else {
                     HStack(spacing:10) {
@@ -1669,6 +1889,7 @@ struct WatchPanel: View {
     }
 }
 private struct LimitControl: View {
+    let now:Date
     @EnvironmentObject var s: Session
     @EnvironmentObject var device: NativePushDevice
     @Environment(\.scenePhase) private var phase
@@ -1680,6 +1901,15 @@ private struct LimitControl: View {
     var body: some View {
         VStack(alignment:.leading,spacing:8) {
             Label("Liquidationsabstand",systemImage:"scope").font(.headline)
+            if !s.hidden {
+                if let reading = RiskPlot.nearest(s.depot,now:now,failed:s.depotFailed) {
+                    DistanceDial(row:reading.row,limit:s.liquidationPct)
+                    Text(reading.source + " · " + stamp(reading.time) + " Wien").font(.caption).foregroundStyle(.secondary).frame(maxWidth:.infinity)
+                    if !s.riskCenter.complete { Text("Teilprüfung · weitere Abstände offen").font(.caption).foregroundStyle(.orange) }
+                } else {
+                    Text("Kein aktueller Einzelabstand verfügbar").font(.caption).foregroundStyle(.secondary)
+                }
+            }
             Stepper(value:Binding(get:{ s.liquidationPct },set:{ s.saveLimit($0) }),in:LiquidationLimit.range) {
                 Text("Unter \(s.liquidationPct) %").font(.title3.bold()).monospacedDigit()
             }.disabled(saving)
@@ -1741,7 +1971,7 @@ struct Alerts: View {
     var body: some View {
         TimelineView(.periodic(from:.now,by:15)) { tick in
             RiskBanner(now:tick.date,details:true)
-            LimitControl()
+            LimitControl(now:tick.date)
             if !s.hidden && !s.riskCenter.incidents.isEmpty {
                 let active = s.riskCenter.incidents.values.sorted { $0.distance < $1.distance }
                 let pending = active.filter { !$0.seen }
@@ -2795,9 +3025,7 @@ private struct WalletBreakdown: View {
                 ForEach(hidden ? items : items.sorted { ($0.usd ?? 0) > ($1.usd ?? 0) },id:\.symbol) { item in
                     let color = tint(item.symbol)
                     HStack(spacing:12) {
-                        Text(["BTC":"₿","ETH":"♦","SOL":"≋"][item.symbol] ?? String(item.symbol.prefix(1)))
-                            .font(.title2.bold()).foregroundStyle(color)
-                            .frame(width:42,height:42).background(color.opacity(0.13),in:Circle()).accessibilityHidden(true)
+                        AssetBadge(symbol:item.symbol,size:38)
                         VStack(alignment:.leading,spacing:6) {
                             HStack {
                                 Text(item.symbol).bold()
@@ -5344,13 +5572,14 @@ private struct PositionPanel13: View {
                             Text(limitText(row.distance,s.liquidationPct))
                                 .monospacedDigit().bold().foregroundStyle(row.distance < Double(s.liquidationPct) ? coral : Color.primary)
                         }
-                        if expanded {
-                            LabeledContent("Markpreis",value:String(row.mark))
-                            LabeledContent("Liquidationspreis",value:String(row.boundary))
+                        if !s.depotFailed {
+                            PriceRail(row:row,stops:depot.activeStops(now,failed:false))
+                        } else {
+                            Text("Letzter Abruf fehlgeschlagen").font(.caption).foregroundStyle(.orange)
                         }
                     }
                     if !data.rows.isEmpty {
-                        Button(expanded ? "Weniger anzeigen" : "Alle Positionen mit Preisen") { expanded.toggle() }
+                        Button(expanded ? "Weniger anzeigen" : "Alle Positionen anzeigen") { expanded.toggle() }
                             .frame(minHeight:44)
                     }
                 }
@@ -5840,6 +6069,7 @@ private struct HourlyActivityPanel: View {
                     let unusual = activity.priceSpike || activity.volumeSpike == true
                     VStack(alignment:.leading,spacing:4) {
                         HStack {
+                            AssetBadge(symbol:symbol)
                             Text(symbol).bold()
                             Spacer()
                             Text(number(activity.move,"%",signed:true)).foregroundStyle(tone(activity.move))
