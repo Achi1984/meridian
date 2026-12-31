@@ -3804,3 +3804,54 @@ extension MeridianTests {
         XCTAssertEqual(PaperOrder.trades.sorted(rows,minimum:0).map(\.id),["c","b","a"])
     }
 }
+
+extension MeridianTests {
+    func testSharedHoursNoLookAhead() {
+        let start = 1767225600000.0
+        func sample(_ minute:Int,_ value:Double) -> DailyReturn { DailyReturn(at:start+Double(minute)*60000,value:value) }
+        let prices = [sample(0,100),sample(60,110),sample(120,98),sample(180,115)]
+        let history = [sample(1,7),sample(50,200),sample(61,1),sample(90,1),sample(119,180),sample(180,220)]
+        let result = HourlyComparison.match(history,prices)
+        XCTAssertEqual(result.count,3)
+        XCTAssertEqual(result.first?.portfolio,0)
+        XCTAssertEqual(result[1].portfolio,-10,accuracy:0.0001)
+        XCTAssertEqual(result[1].bitcoin,(98.0/110.0-1)*100,accuracy:0.0001)
+        XCTAssertEqual(result.last?.segment,1)
+        let gap = HourlyComparison.match(history,[prices[1],prices[3]])
+        XCTAssertEqual(gap.last?.segment,1)
+        XCTAssertNil(HourlyComparison.selected(gap,at:prices[2].date))
+        XCTAssertEqual(HourlyComparison.selected(gap,at:prices[3].date)?.id,prices[3].date)
+        XCTAssertTrue(HourlyComparison.match([sample(44,100)],prices).isEmpty)
+        XCTAssertTrue(HourlyComparison.match(history,prices+prices).isEmpty)
+    }
+    func testMarketLightQuality() {
+        let now = Date(timeIntervalSince1970:1767225600)
+        for (phase,light) in [("bull",MarketLight.bull),("range",.sideways),("bear",.bear)] {
+            let pulse = MarketPulse(day:now.timeIntervalSince1970*1000,score:42,asof:"2025-12-31",phase:phase,count:50,checks:[true,true,false,false],values:[1,2,3,4],dominance:nil,fear:nil)
+            XCTAssertEqual(MarketLight(pulse,fetched:now,now:now,failed:false),light)
+            XCTAssertNil(MarketLight(pulse,fetched:now,now:now,failed:true))
+            XCTAssertNil(MarketLight(pulse,fetched:now,now:now.addingTimeInterval(31*3600),failed:false))
+        }
+    }
+    func testPublicWidgetCloses() throws {
+        let hour = 1767225600
+        var rows = [[Any]]()
+        for i in 0...25 {
+            let stamp = hour-(25-i)*3600
+            rows.append([stamp,"","","",String(100+i),"","",0])
+        }
+        let now = Date(timeIntervalSince1970:Double(hour+15))
+        func data() throws -> Data {
+            try JSONSerialization.data(withJSONObject:["error":[],"result":["XXBTZUSD":rows]] as [String:Any])
+        }
+        let quote = try XCTUnwrap(PublicQuote(data(),now:now))
+        XCTAssertEqual(quote.usd,124)
+        XCTAssertEqual(quote.change,24,accuracy:0.0001)
+        XCTAssertNil(try PublicQuote(data(),now:now.addingTimeInterval(3600)))
+        rows[25][0] = hour+3600
+        XCTAssertNil(try PublicQuote(data(),now:now))
+        rows[25][0] = hour
+        rows[10][0] = hour
+        XCTAssertNil(try PublicQuote(data(),now:now))
+    }
+}
