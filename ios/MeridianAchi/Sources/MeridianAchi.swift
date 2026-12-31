@@ -5819,11 +5819,12 @@ private struct TS70EvidenceView: View {
 private struct TS80EvidenceView: View {
     var body: some View {
         List {
+            TS100Evidence()
             TS90EvidenceSections()
             Section("Prüfstand 31.12.2026 · keine Live-Daten") {
                 Label("Vorwärtsnachweis offen", systemImage: "clock")
                 Text("0 unabhängig belegte Abschlüsse seit Prüfstart. Die Rendite ist noch unbekannt.")
-                Text("Die beiden Orderbuchproben waren keinem Handelssignal zugeordnet.")
+                Text("Die historischen Orderbuchproben waren keinem Handelssignal zugeordnet.")
             }
             Section("OKX · 07:50 UTC · beste Preisstufe") {
                 Text("ALGO · 1.000 USDT").font(.headline)
@@ -5879,6 +5880,56 @@ private struct TS90EvidenceSections: View {
                 Text("Mit einem Momentum-Korb von 1.000 USDT stieg das gemeinsame Nominal im Modell auf bis zu 3.100 USDT. Mit der Begrenzung für ALGO und WLD waren es noch 2.000 USDT.")
                 Text("In den verfügbaren Abschnitten der drei abgeschlossenen Momentum-Wochen lagen beide Varianten 140 Std. 45 Min. über dem gemeinsamen Limit von 1.000 USDT.")
                 Text("Nur geschlossene Paperpositionen. Die Woche ab 29. Dezember ist separat. Das Nominal misst die Belegung, keine Verlusthöhe.").font(.footnote)
+            }
+        }
+    }
+}
+
+enum TS99Forward {
+    struct Week {
+        let start: Int64
+        let rules: String
+        let complete: Bool
+        let verified: Bool
+        let net: Double
+    }
+
+    // Seven-day UTC windows, as in research/ts61/forward.py.
+    static let week: Int64 = 604800000
+    static func total(_ rows: [Week], from start: Int64, through end: Int64, rules: String) -> Double? {
+        guard start >= 0, end >= start, !rules.isEmpty, !rows.isEmpty,
+              Int64(rows.count) == (end - start) / week else { return nil }
+        var result = 0.0
+        for (i, row) in rows.sorted(by: { $0.start < $1.start }).enumerated() {
+            guard row.start == start + Int64(i) * week, row.rules == rules,
+                  row.complete, row.verified, row.net.isFinite else { return nil }
+            result += row.net
+        }
+        return result.isFinite ? result : nil
+    }
+}
+
+private struct TS100Evidence: View {
+    var body: some View {
+        Group {
+            Section("Vorwärtsprüfung · 31.12.2026") {
+                Label("Freigabe offen", systemImage: "lock")
+                Text("Noch keine vollständige, unabhängig belegte Woche. Eine fehlende Rendite bleibt offen.")
+                Text("Orderbuch vor der Umstellung · 3 von 5 Viertelstunden rechtzeitig für beide Märkte. 08:45 bis 10:00 UTC.").font(.footnote)
+                Text("Für die Prüfung müssen alle Wochen seit Auswahl vollständig sein. Regelstand, Ausführung und Kosten müssen belegt sein.").font(.footnote)
+            }
+            DisclosureGroup("Gemeinsames Verlustbudget") {
+                Text("ALGO und WLD teilen sich die Hälfte. Die zweite Hälfte ist für einen Momentum-Korb reserviert.")
+                Text("Bei 5 % Gegenbewegung und 0,5 % Kosten liegt der modellierte Spitzenverlust bei 10 USDT. Bei 10 % Gegenbewegung sind es 19,09 USDT.")
+                Text("Beim größeren Schock würde das Modell in 140 von 389 Stunden über dem Budget liegen. Ohne gemeinsame Begrenzung läge die Spitze bei 124,09 USDT.")
+                Text("12. bis 29. Dezember 2026 · Nur Modellgrößen. Für RE134 fehlen zeitgleiche Daten.").font(.footnote)
+            }
+            DisclosureGroup("RE134 · Beitrag von ETF-Quote und BTC") {
+                Text("Januar 2021 bis November 2026 · Erste Eröffnung bei erhöhten Kosten")
+                Text("RE134 · 5,72 % pro Jahr · 6,47 % maximaler Rückgang")
+                Text("Feste Quote ohne BTC · 5,80 % pro Jahr · 8,46 % maximaler Rückgang")
+                Text("RE134 endete 6,10 USD hinter dem Vergleich je 1.000 USD. Die variable ETF-Quote verringerte den Rückgang.")
+                Text("Hier behalten beide Modelle 50 USD separat. Die feste ETF-Quote startet mit 475 USD vor Gebühren. Der ältere Vergleich unten startet mit 500 USD.").font(.footnote)
             }
         }
     }

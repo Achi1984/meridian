@@ -3475,3 +3475,24 @@ final class QF70PortfolioTests: XCTestCase {
         XCTAssertEqual(flat.remaining, 10)
     }
 }
+
+final class TS99ForwardTests: XCTestCase {
+    let w = TS99Forward.week
+    func row(_ t: Int64, _ value: Double, _ verified: Bool = true) -> TS99Forward.Week {
+        .init(start: t, rules: "fixed", complete: true, verified: verified, net: value)
+    }
+    func testZeroRequiresEvidence() {
+        XCTAssertNil(TS99Forward.total([], from: 0, through: w, rules: "fixed"))
+        XCTAssertEqual(TS99Forward.total([row(w, -2), row(0, 2)], from: 0, through: 2*w, rules: "fixed"), 0)
+    }
+    func testRejectsMissingOrRepeatedWeeks() {
+        for t in [Int64(0), 2*w] {
+            XCTAssertNil(TS99Forward.total([row(0, 1), row(t, 1)], from: 0, through: 2*w, rules: "fixed"))
+        }
+    }
+    func testRejectsUnverifiedAndChangedRules() {
+        XCTAssertNil(TS99Forward.total([row(0, 1, false)], from: 0, through: w, rules: "fixed"))
+        XCTAssertNil(TS99Forward.total([row(0, 1)], from: 0, through: w, rules: "changed"))
+        XCTAssertNil(TS99Forward.total([row(0, .nan)], from: 0, through: w, rules: "fixed"))
+    }
+}
