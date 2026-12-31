@@ -1304,7 +1304,27 @@ struct BotDetail: View {
                             Text(a.closed.map(String.init) ?? "–").bold()
                         }.font(.subheadline).panel()
                         if let position = a.position { OpenPaperTrade(p:position) }
-                        if a.trades != nil { Performance(account:a) }
+                        if let ledger = ClosedPeriod(a,period:.all) {
+                            VStack(alignment:.leading,spacing:10) {
+                                if let last = ledger.trades.last {
+                                    HStack {
+                                        SummaryMetric(label:"Profitfaktor",value:number(PaperMonth.factor(ledger.trades)))
+                                        SummaryMetric(label:"Trefferquote",value:number(ledger.winRate,"%"))
+                                    }
+                                    MiniTrend(prices:ledger.points.map(\.balance),change:ledger.net)
+                    if ledger.trades.contains(where:{ $0.uncertain == true || $0.funding == nil }) {
+                        Text("Funding teilweise ungeprüft").font(.caption).foregroundStyle(.orange)
+                    }
+                                    LabeledContent("Letzter Abschluss",value:number(last.net,a.unit,signed:true))
+                                    Text(dateText(Date(timeIntervalSince1970:last.at/1000))+" Wien · seit Start · realisiert").font(.caption).foregroundStyle(.secondary)
+                                    if PaperMonth.factor(ledger.trades) == nil { Text("Kein Verlusttrade für den Profitfaktor.").font(.caption) }
+                                }
+                                DisclosureGroup("Performance-Kalender") {
+                                    PaperCalendarView(ledger:ledger,unit:a.unit)
+                                }
+                            }.panel()
+                            Performance(account:a)
+                        }
                         else if let daily = a.daily { DailyChart(series:daily,cost:a.costPct).panel() }
                         else { Text("Kein vollständiges Handelsjournal für Kurve und Trefferquote.").font(.footnote).foregroundStyle(.secondary) }
                         VStack(alignment:.leading,spacing:10) {
@@ -1486,6 +1506,145 @@ enum BotShelf: Int {
     }
 }
 
+
+private struct PaperCockpit: View {
+    @EnvironmentObject var s: Session
+    let rows:[Account]
+    let now:Date
+    @State private var calendarAccount:Account?
+    @AppStorage("bots.pinnedCockpit") private var pinned = ""
+    var body: some View {
+        let options = rows.sorted { BotShelf.priority($0,favorites:s.favorites) < BotShelf.priority($1,favorites:s.favorites) }
+        let picked = options.first { $0.id == pinned } ?? options.first
+        VStack(alignment:.leading,spacing:9) {
+            HStack {
+                Label("Paper · \(rows.count) Konten",systemImage:"cpu").font(.subheadline.bold())
+                Spacer()
+                NavigationLink { ComparisonList() } label: { Label("Rangliste",systemImage:"list.number").font(.subheadline.bold()) }
+            }
+            if !s.hidden {
+                let journals = s.allAccounts.filter { BotShelf.place($0,now:now,missing:s.missing) != .archive && ClosedPeriod($0,period:.all) != nil }
+                if !journals.isEmpty {
+                    Menu {
+                        ForEach(journals) { item in
+                            Button(item.name) { calendarAccount = item }
+                        }
+                    } label: { Label("Kalender · Konto wählen",systemImage:"calendar").font(.subheadline) }
+                    .sheet(item:$calendarAccount) { selected in
+                        NavigationStack {
+                            ScrollView {
+                                if s.valid && !s.hidden, let item = journals.first(where:{ $0.id == selected.id }),
+                                   let ledger = ClosedPeriod(item,period:.all) {
+                                    Text(item.name).font(.headline)
+                                    Text("Journal bis " + dateText(ledger.end) + " Wien").font(.caption)
+                                    PaperCalendarView(ledger:ledger,unit:item.unit).padding()
+                                }
+                            }.navigationTitle("Abschlüsse").navigationBarTitleDisplayMode(.inline)
+                                .toolbar { ToolbarItem(placement:.confirmationAction) { Button("Fertig") { calendarAccount = nil } } }
+                        }
+                    }
+                }
+            }
+            if s.hidden { Label("Werte ausgeblendet",systemImage:"eye.slash").font(.caption) }
+            else if let a = picked {
+                HStack {
+                    Menu {
+                        ForEach(options) { row in
+                            Button { pinned = row.id } label: {
+                                if row.id == a.id { Label(row.name,systemImage:"checkmark") }
+                                else { Text(row.name) }
+                            }
+                        }
+                    } label: {
+                        HStack { Text(a.name).bold(); Image(systemName:"chevron.down").font(.caption) }.frame(minHeight:44)
+                    }.accessibilityLabel("Konto wechseln, " + a.name)
+                    Spacer()
+                    NavigationLink { BotDetail(id:a.id) } label: {
+                        Label("Details",systemImage:"chevron.right").font(.caption.bold()).frame(minHeight:44)
+                    }
+                }
+                let ledger = ClosedPeriod(a,period:.all)
+                let day = a.operationAt(now,missing:s.missing) == .gap ? nil : ledger.flatMap { PaperMonth.today($0,now:now) }
+                LazyVGrid(columns:[GridItem(.adaptive(minimum:88),alignment:.leading)],alignment:.leading,spacing:8) {
+                    SummaryMetric(label:"Heute realisiert",value:number(day,a.unit,signed:true),tint:tone(day))
+                    SummaryMetric(label:a.id.hasPrefix("wld-breakout-forward:") ? "Netto inkl. offen" : "Netto gemeldet",value:number(a.net,a.unit,signed:true),tint:tone(a.net))
+                    SummaryMetric(label:"Positionen",value:a.open.map(String.init) ?? "–")
+                }
+                if let ledger, !ledger.trades.isEmpty {
+                    MiniTrend(prices:ledger.points.map(\.balance),change:ledger.net)
+                    if ledger.trades.contains(where:{ $0.uncertain == true || $0.funding == nil }) {
+                        Text("Funding teilweise ungeprüft").font(.caption).foregroundStyle(.orange)
+                    }
+                    Text("Realisierte Salden · Journal bis " + dateText(ledger.end) + " Wien").font(.caption).foregroundStyle(.secondary)
+                } else {
+                    Text("Stand " + dateText(a.date) + " Wien · – keine Tagesdaten").font(.caption).foregroundStyle(.secondary)
+                }
+                if a.operationAt(now,missing:s.missing) == .gap {
+                    Label("Daten prüfen · letzter gemeldeter Stand",systemImage:"clock").font(.caption).foregroundStyle(.orange)
+                }
+            }
+        }.panel()
+    }
+}
+
+struct PaperCalendarView: View {
+    let ledger:ClosedPeriod
+    let unit:String
+    @State private var page:Date?
+    @State private var selection:Date?
+    private func title(_ date:Date,_ pattern:String) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier:"de_AT")
+        f.timeZone = vienna
+        f.dateFormat = pattern
+        return f.string(from:date)
+    }
+    var body: some View {
+        let month = PaperMonth(ledger,selection:page)
+        let chosen = month.days.first { $0.id == selection } ?? month.days.last(where:{ !$0.trades.isEmpty }) ?? month.days.last
+        VStack(alignment:.leading,spacing:8) {
+            HStack {
+                Button { page = month.previous; selection = nil } label: {
+                    Image(systemName:"chevron.left").frame(width:44,height:44)
+                }.disabled(month.previous == nil).accessibilityLabel("Voriger Monat")
+                Spacer()
+                Text(title(month.first,"MMMM yyyy")).font(.headline)
+                Spacer()
+                Button { page = month.next; selection = nil } label: {
+                    Image(systemName:"chevron.right").frame(width:44,height:44)
+                }.disabled(month.next == nil).accessibilityLabel("Nächster Monat")
+            }
+            LazyVGrid(columns:Array(repeating:GridItem(.flexible(),spacing:3),count:7),spacing:4) {
+                ForEach(["Mo","Di","Mi","Do","Fr","Sa","So"],id:\.self) { Text($0).font(.caption2.bold()).foregroundStyle(.secondary) }
+                let skip = month.padding + (month.days.first.map { PaperMonth.calendar.component(.day,from:$0.id)-1 } ?? 0)
+                ForEach(0..<skip,id:\.self) { _ in Color.clear.frame(height:34).accessibilityHidden(true) }
+                ForEach(month.days) { day in
+                    let color = tone(day.net)
+                    Button { selection = day.id } label: {
+                        VStack(spacing:1) {
+                            Text(String(PaperMonth.calendar.component(.day,from:day.id))).font(.caption.bold())
+                            Text(day.net.map { $0 > 0 ? "+" : ($0 < 0 ? "−" : "0") } ?? "·").font(.caption2.bold()).foregroundStyle(color)
+                        }.frame(maxWidth:.infinity,minHeight:38)
+                            .background(color.opacity(day.net == nil ? 0.06 : 0.18),in:RoundedRectangle(cornerRadius:7))
+                            .overlay(RoundedRectangle(cornerRadius:7).strokeBorder(day.id == chosen?.id ? Color.primary : .clear,lineWidth:1.5))
+                    }.buttonStyle(.plain)
+                    .accessibilityLabel(title(day.id,"d. MMMM") + " · " + (day.net == nil ? "Keine Abschlüsse" : number(day.net,unit,signed:true)))
+                    .accessibilityAddTraits(day.id == chosen?.id ? .isSelected : [])
+                }
+            }
+            if let d = chosen {
+                Divider()
+                Text(title(d.id,"dd.MM.yyyy") + " · \(d.trades.count) Abschlüsse" + (d.partial ? " · Teiltag" : "")).font(.caption.bold())
+                if let net = d.net { Text(number(net,unit,signed:true)).font(.title3.bold()).foregroundStyle(tone(net)) }
+            }
+            Text("Wien · Netto am Abschlusstag. Punkt = kein Abschluss. Leer = außerhalb des Journals.").font(.caption).foregroundStyle(.secondary)
+            if ledger.trades.contains(where:{ $0.uncertain == true || $0.funding == nil }) {
+                Text("Funding teilweise ungeprüft").font(.caption).foregroundStyle(.orange)
+            }
+        }
+    }
+}
+
 struct Bots: View {
     @EnvironmentObject var s: Session
     @State private var search = ""
@@ -1600,6 +1759,7 @@ struct Bots: View {
         let result = PaperList(matches,now:stamp,missing:s.missing,operation:operation)
         let items = matches.filter { operation == nil || $0.operationAt(stamp,missing:s.missing) == operation }
             .sorted { BotShelf.priority($0,favorites:s.favorites) < BotShelf.priority($1,favorites:s.favorites) }
+        if shelf == .operating { PaperCockpit(rows:scope,now:stamp) }
         if shelf == .archive {
             Label("Ausgesonderte und gestoppte Berichte · Historie bleibt erhalten",systemImage:"archivebox")
                 .font(.caption).foregroundStyle(.secondary)
@@ -2196,23 +2356,38 @@ struct CompareLink: View {
 }
 
 struct ComparisonList: View {
+    @State private var order = PaperOrder.net
+    @State private var minimum = 0
     @State private var query = ""
     @EnvironmentObject var s: Session
     var body: some View {
         let groups = Comparison.available(s.reports, missing: s.missing, now: Date())
-        let visible = groups.filter { $0.containsName(query) }
+        let visible = groups.compactMap { group -> Comparison? in
+            let rows = order.sorted(group.rows,minimum:minimum)
+            let filtered = Comparison(id:group.id,rows:rows)
+            return rows.count > 1 && filtered.containsName(query) ? filtered : nil
+        }
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text("Netto seit Start · Paper").font(.title2.bold())
+                Text("Strategievergleich · Paper").font(.title2.bold())
                 Text("Pro Gruppe gleiche Familie, gleiches Startkapital und identische Zeitpunkte für Start und Stand. Nur abgeglichene Salden mit mindestens einem Abschluss und Daten unter 24 Stunden.").font(.footnote)
                 Text("Quellen erfassen Kosten und Funding unterschiedlich. Wenige Abschlüsse sind kein belastbarer Leistungsnachweis.").font(.footnote).foregroundStyle(.orange)
                 if s.missing.contains("v12-winners140") { Text("V12-Abruf unvollständig. Vergleich pausiert.").foregroundStyle(.orange) }
                 if groups.isEmpty { Text("Derzeit keine passenden Vergleichspaare. Alle Konten findest du unter Bots.") }
                 if s.hidden { Label("Rangliste ausgeblendet",systemImage:"eye.slash") }
                 else if !groups.isEmpty {
+                    Picker("Sortierung",selection:$order) {
+                        ForEach(PaperOrder.allCases,id:\.self) { Text($0.rawValue).tag($0) }
+                    }.pickerStyle(.segmented)
+                    Picker("Mindestzahl an Abschlüssen",selection:$minimum) {
+                        Text("Alle").tag(0)
+                        Text("Ab 10").tag(10)
+                        Text("Ab 30").tag(30)
+                    }.pickerStyle(.segmented)
+                    Text(order == .risk ? "Kleinster maximaler Rückgang zuerst. Fehlende Werte sind ausgeschlossen." : "Höchster Wert zuerst.").font(.caption)
                     TextField("Bot oder Version suchen", text: $query).textFieldStyle(.roundedBorder)
-                    if visible.isEmpty { Text("Keine Vergleichsgruppe gefunden.") }
-                    ForEach(visible) { group in ComparisonCard(group: group) }
+                    if visible.isEmpty { Text("Mindestens zwei vergleichbare Konten nötig. Suche oder Filter ändern.") }
+                    ForEach(visible) { group in ComparisonCard(order:order,group:group) }
                 }
             }.padding()
         }.navigationTitle("V12 · Rangliste")
@@ -2220,6 +2395,7 @@ struct ComparisonList: View {
 }
 
 struct ComparisonCard: View {
+    var order: PaperOrder = .net
     @EnvironmentObject var s: Session
     let group: Comparison
     var body: some View {
@@ -2233,14 +2409,19 @@ struct ComparisonCard: View {
                     NavigationLink { BotDetail(id:row.id) } label: {
                         VStack(alignment:.leading,spacing:7) {
                             HStack {
-                                Text("#\(index+1)").font(.caption.bold()).foregroundStyle(.secondary)
+                                Text("#\((group.rows.firstIndex { order.metric($0) == order.metric(row) } ?? index) + 1)").font(.caption.bold()).foregroundStyle(.secondary)
                                 Text(row.version ?? row.name).font(.headline)
                                 Spacer()
-                                Text(number(row.netPct,"%",signed:true)).bold().foregroundStyle(tone(row.netPct))
+                                switch order {
+                                case .net: Text(number(row.netPct,"%",signed:true)).bold().foregroundStyle(tone(row.netPct))
+                                case .risk: Text(number(order.metric(row),"%")).bold()
+                                case .trades: Text(String(row.closed ?? 0)).bold()
+                                }
                                 Image(systemName:"chevron.right").font(.caption)
                             }
                             if row.version != nil { Text(row.name).font(.caption).foregroundStyle(.secondary) }
-                            RankBar(value:row.netPct ?? 0,scale:scale)
+                            if (row.closed ?? 0) < 10 { Text("Weniger als 10 Abschlüsse").font(.caption.bold()).foregroundStyle(.orange) }
+                            if order == .net { RankBar(value:row.netPct ?? 0,scale:scale) }
                             Text(number(row.net,"USDT",signed:true)+" · \(row.closed ?? 0) Abschlüsse").font(.subheadline)
                             Text("Kosten "+number(row.reportedCost,"USDT")+" · Max. Drawdown "+number(row.maxDD,"%")).font(.caption).foregroundStyle(.secondary)
                         }.contentShape(Rectangle())

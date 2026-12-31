@@ -2968,3 +2968,68 @@ extension Reader {
         return data
     }
 }
+
+enum PaperOrder: String, CaseIterable {
+    case net = "Netto", risk = "Rückgang", trades = "Abschlüsse"
+    func metric(_ a:Account) -> Double? {
+        switch self {
+        case .net: return a.netPct
+        case .risk: return a.maxDD.map { abs($0) }
+        case .trades: return a.closed.map { Double($0) }
+        }
+    }
+    func sorted(_ rows:[Account], minimum:Int) -> [Account] {
+        rows.filter { ($0.closed ?? 0) >= minimum && metric($0)?.isFinite == true &&
+            $0.operation != "retired" && $0.operation != "stopped" && $0.group == "V12"
+        }.sorted { a,b in
+            guard let x = metric(a), let y = metric(b), x != y else { return a.id < b.id }
+            return self == .risk ? x < y : x > y
+        }
+    }
+}
+
+struct PaperMonth {
+    static var calendar:Calendar {
+        var c = Calendar(identifier:.gregorian)
+        c.timeZone = TimeZone(identifier:"Europe/Vienna")!
+        c.locale = Locale(identifier:"de_AT")
+        c.firstWeekday = 2
+        return c
+    }
+    struct Day: Identifiable {
+        let id:Date
+        let partial:Bool
+        let trades:[Trade]
+        var net:Double? { trades.isEmpty ? nil : trades.reduce(0){ $0 + $1.net } }
+    }
+    let first:Date
+    let padding:Int
+    let days:[Day]
+    let previous, next:Date?
+    init(_ ledger:ClosedPeriod, selection:Date?) {
+        let c = Self.calendar
+        let focus = min(ledger.end,max(ledger.start,selection ?? ledger.end))
+        let month = c.dateInterval(of:.month,for:focus)!
+        first = month.start
+        padding = (c.component(.weekday,from:month.start)+5)%7
+        previous = ledger.start < month.start ? month.start.addingTimeInterval(-1) : nil
+        next = ledger.end >= month.end ? month.end : nil
+        let grouped = Dictionary(grouping:ledger.trades) { c.startOfDay(for:Date(timeIntervalSince1970:$0.at/1000)) }
+        days = (0..<c.range(of:.day,in:.month,for:focus)!.count).compactMap { offset in
+            guard let day = c.date(byAdding:.day,value:offset,to:month.start),
+                  let end = c.date(byAdding:.day,value:1,to:day),
+                  day <= ledger.end, end > ledger.start else { return nil }
+            return Day(id:day,partial:day < ledger.start || end > ledger.end,trades:grouped[day] ?? [])
+        }
+    }
+    static func today(_ ledger:ClosedPeriod, now:Date) -> Double? {
+        guard ledger.end <= now, calendar.isDate(ledger.end,inSameDayAs:now) else { return nil }
+        return ledger.trades.filter { $0.at >= calendar.startOfDay(for:now).timeIntervalSince1970*1000 }.reduce(0){ $0 + $1.net }
+    }
+    static func factor(_ trades:[Trade]) -> Double? {
+        let loss = trades.reduce(0.0){ $0 - min($1.net,0) }
+        let gain = trades.reduce(0.0){ $0 + max($1.net,0) }
+        guard loss > 0, loss.isFinite, (gain/loss).isFinite else { return nil }
+        return gain/loss
+    }
+}
