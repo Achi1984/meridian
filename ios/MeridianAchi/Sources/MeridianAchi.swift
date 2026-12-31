@@ -934,6 +934,43 @@ struct BotRow: View {
         }.padding(.vertical,2)
     }
 }
+// Immutable historical reference from #3241, independent of the current
+// live report clock. Never included in totals, rankings or trading decisions.
+private struct M5Sample: Identifiable {
+    let id: String
+    let trades: Int
+    let net, trimmed, stress: String
+    static let snapshot = [
+        Self(id:"ALGO 120",trades:9,net:"+68,42",trimmed:"+8,70",stress:"+55,76"),
+        Self(id:"ALGO 240",trades:8,net:"+41,70",trimmed:"−23,38",stress:"+30,46"),
+        Self(id:"WLD",trades:22,net:"+6,50",trimmed:"−10,88",stress:"+0,77")
+    ]
+}
+
+private struct M5Study: View {
+    @EnvironmentObject var s: Session
+    var body: some View {
+        DisclosureGroup("Kostencheck · 30.12.2026") {
+            if s.hidden { Text("Details ausgeblendet") }
+            else {
+                VStack(alignment:.leading,spacing:10) {
+                    Text("Historischer Paper-Test · USDT").font(.caption.bold()).foregroundStyle(.secondary)
+                    ForEach(M5Sample.snapshot) { row in
+                        Divider()
+                        Text(row.id + " · \(row.trades) von 30 Abschlüssen").font(.subheadline.bold())
+                        ProgressView(value:Double(row.trades),total:30).tint(.orange)
+                        LabeledContent("Netto",value:row.net)
+                        LabeledContent("Ohne Top 3",value:row.trimmed)
+                        LabeledContent("Doppelte Kosten",value:row.stress)
+                    }
+                    Text("Gleiche Ausführungen, Funding einmal berechnet. Beide Belastungstests sind getrennt. Für alle drei fehlen noch Abschlüsse und unabhängige Nachweise.")
+                        .foregroundStyle(.secondary)
+                }.font(.footnote).monospacedDigit().padding(.top,8)
+            }
+        }.panel()
+    }
+}
+
 struct Bots: View {
     @EnvironmentObject var s: Session
     @State private var search = ""
@@ -949,6 +986,7 @@ struct Bots: View {
             default: return true
             }
         }
+        M5Study()
         DisclosureGroup("Weitere Auswertungen") {
             VStack(alignment:.leading,spacing:10) {
                 PaperDeskLink()
@@ -982,8 +1020,8 @@ struct Bots: View {
         if items.isEmpty { Text("Keine passenden Berichte. Filter oder Suche ändern.").foregroundStyle(.secondary) }
         LazyVStack(spacing:6) { ForEach(items) { BotRow(a:$0); Divider() } }.panel()
         if !s.archivedAccounts.isEmpty {
-            DisclosureGroup("Archiv · \(s.archivedAccounts.count) frühere Tests") {
-                Text("Aus der aktiven Liste entfernt. Frühere Ergebnisse bleiben lesbar.").font(.caption)
+            DisclosureGroup("Archiv · \(s.archivedAccounts.count) Einträge") {
+                Text("Aus der aktiven Liste entfernt. Vergleichsdaten können weiterlaufen. Die Archivansicht bestätigt keinen Betriebsstopp.").font(.caption)
                 ForEach(s.archivedAccounts) { BotRow(a:$0); Divider() }
             }.panel()
         }

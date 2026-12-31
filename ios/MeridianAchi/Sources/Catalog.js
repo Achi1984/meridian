@@ -47,7 +47,8 @@ function parse(key,d){
  if(typeof r.branch!=='string')throw Error('Konto')
  const name=r.name||r.branch.replace(/^v12-|^mr-paper-/,'').replaceAll('-',' ').toUpperCase()
  const ok=r.observed_ms!=null
- add(name,ok?r.total_net_usdt:null,ok?r.equity_usdt:null,'USDT',[r.version,ok?r.health:'Stand fehlt',...(r.warnings||[])].filter(Boolean).join(' · '),r.observed_ms??at,r.role==='legacy'?'Vergleich':r.role==='forward'?'Forward':'V12',r.open,r.closed)
+ const archived=['v12-maker108','legacy-runner','legacy-baseline','legacy-excludeUsdStablecoins'].includes(r.branch)
+ add(name,ok?r.total_net_usdt:null,ok?r.equity_usdt:null,'USDT',[r.version,ok?r.health:'Stand fehlt',...(r.warnings||[])].filter(Boolean).join(' · '),r.observed_ms??at,archived?'Archiv':r.role==='legacy'?'Vergleich':r.role==='forward'?'Forward':'V12',r.open,r.closed)
  if(r.role==='paper'&&ok&&d.accounts.includes(r)){
   const row=rows[rows.length-1], base=n(r.initial_usdt)
   const start=r.start_ms==null?null:epoch(r.start_ms)
@@ -116,7 +117,7 @@ function parse(key,d){
  const trades=d.paper.filter(t=>t.frame===frame)
  add('FIB '+frame,null,null,'','Paper-Beobachtung',at,'Paper',trades.filter(t=>t.state==='open').length,trades.filter(t=>t.state==='closed').length)}break
  case 'top100-runner-early':{const v=d.portfolio?.liquidationEquityUSDT
- add('Top 100 Early',null,v?Number(v):null,'USDT','Liquidationswert');break}
+ add('Top 100 Early',null,v?Number(v):null,'USDT','Liquidationswert · Vergleichsdaten',at,'Archiv');break}
  case 'emerging-spot-paper':each(d.arms,(k,r)=>add('Spot '+k,delta(r.netEquity,d.initialCashPerArm),r.netEquity,'USDC','',at,'Paper',r.open,r.closed));break
  case 'okx-rejection-paper':for(const k of ['historyFilter','control'])add('OKX '+k,null,d[k].equity,'USDT','Archiv',at,'Archiv',d[k].open,d[k].closed);break
  case 'okx-demo-pilot':case 'okx-swing-demo':case 'okx-filter-demo':add(key,null,null,'',d.action??d.observation?.flatStartSignal??'Demo',at,'Demo',null,d.closed);break
