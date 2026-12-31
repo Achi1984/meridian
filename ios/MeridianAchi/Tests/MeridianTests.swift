@@ -3425,3 +3425,53 @@ final class PaperListTests: XCTestCase {
         XCTAssertEqual(PaperList([],now:now,missing:[],operation:nil).counts.count,0)
     }
 }
+
+final class QF70PortfolioTests: XCTestCase {
+    private let t = Date(timeIntervalSince1970: 1_798_000_000)
+
+    private func snapshot(_ a: Decimal, _ b: Decimal, _ w: Decimal,
+                          loss: Decimal = 0, offset: Double = 0,
+                          secondLot: String = "A") -> [QF60RiskMonitor.Sample] {
+        let time = t.addingTimeInterval(offset)
+        return [
+            .init(arm: .algo120, lot: a == 0 ? nil : "A", gross: a, openPnL: loss, observedAt: time),
+            .init(arm: .algo240, lot: b == 0 ? nil : secondLot, gross: b, openPnL: 0, observedAt: time),
+            .init(arm: .wld, lot: w == 0 ? nil : "W", gross: w, openPnL: 0, observedAt: time)
+        ]
+    }
+
+    func testOneBudgetAcrossAllSlices() throws {
+        var portfolio = QF70Portfolio()
+        let result = try XCTUnwrap(portfolio.evaluate(snapshot(25, 50, 25, loss: -2), asOf: t, maxAge: 60))
+        XCTAssertEqual(result.status, .withinBudget)
+        XCTAssertEqual(result.gross, 100)
+        XCTAssertEqual(result.pnl, -2)
+        XCTAssertEqual(result.remaining, Decimal(45) / 10)
+    }
+
+    func testBlockedAndUnavailableHaveNoSpendableBudget() throws {
+        var portfolio = QF70Portfolio()
+        let split = snapshot(50, 50, 0, secondLot: "B")
+        let conflict = try XCTUnwrap(portfolio.evaluate(split, asOf: t, maxAge: 60))
+        XCTAssertEqual(conflict.status, .sharedLotConflict)
+        XCTAssertEqual(conflict.remaining, 0)
+        XCTAssertNil(portfolio.evaluate([], asOf: t, maxAge: 60))
+        let stale = snapshot(0, 0, 0, offset: -61)
+        XCTAssertNil(portfolio.evaluate(stale, asOf: t, maxAge: 60))
+        let excess = try XCTUnwrap(portfolio.evaluate(snapshot(100, 100, 0), asOf: t, maxAge: 60))
+        XCTAssertEqual(excess.status, .overBudget)
+        XCTAssertEqual(excess.remaining, 0)
+    }
+
+    func testLossLockSurvivesMissingDataUntilAllFlat() throws {
+        var portfolio = QF70Portfolio()
+        let loss = try XCTUnwrap(portfolio.evaluate(snapshot(50, 50, 0, loss: -10), asOf: t, maxAge: 60))
+        XCTAssertEqual(loss.status, .lossLocked)
+        XCTAssertNil(portfolio.evaluate([], asOf: t, maxAge: 60))
+        let next = t.addingTimeInterval(1)
+        let active = try XCTUnwrap(portfolio.evaluate(snapshot(0, 0, 25, offset: 1), asOf: next, maxAge: 60))
+        XCTAssertEqual(active.remaining, 0)
+        let flat = try XCTUnwrap(portfolio.evaluate(snapshot(0, 0, 0, offset: 2), asOf: t.addingTimeInterval(2), maxAge: 60))
+        XCTAssertEqual(flat.remaining, 10)
+    }
+}
