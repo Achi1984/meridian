@@ -82,6 +82,8 @@ In den ME1-Unterlagen fand sich keine frühere Nutzung dieser Daten. Es sind Nä
 
 Die Näherung ist brauchbar: Von 04.2006 bis 12.2025 liefert sie +9,8 % statt +10,0 % für Rebalancing und +4,7 % statt +4,5 % für TLT, Tageskorrelation 0,95 und 0,96. Damals gab es weniger Fonds mit fester Quote und andere Aktien-Anleihen-Korrelationen. Der Verlust widerlegt die heutige These also nicht, eine unabhängige Bestätigung fehlt aber.
 
+**Datenhinweis:** Das US-Finanzministerium setzte die 30-Jahres-Reihe von Februar 2002 bis Februar 2006 aus. Die geladene FRED-Datei enthält für diese Zeit trotzdem Tageswerte, deren Herkunft wir nicht geprüft haben. Betroffen ist nur die TLT-Näherung von Februar bis Juli 2002. Endet sie im Januar 2002, ergeben sich +1,7 % statt +1,6 % p.a. (t = 1,3, 265 Monate). ME1 selbst nutzt diese Reihe nicht.
+
 ## Gegenrechnung
 
 - `crosscheck.py` setzt ME1 allein aus dem Regeltext um und importiert weder Bot noch `audit.py`. An 6.037 Tagen beträgt die größte Abweichung je Tag 4e-16. Netto, Profitfaktor und Rückgang von Buch B unter K1 stimmen in allen Regimen überein.
@@ -105,7 +107,8 @@ K1: 1 / 2 / 2 bp je Seite (SPY / IEF / TLT), Leihe 0,30 % / 0,75 % p.a., Finanzi
 ## Abweichungen vom Protokoll
 
 1. Das Kalendersignal wurde an 13 verschobenen Fenstern geprüft statt an zufälligen.
-2. `supplement.py` entstand nach Sicht der ersten Ergebnisse: Güte der Näherung, Vorperiode je Teilsignal, verschobenes Studienfenster, Ergebnis ohne 2008. Es ändert die Entscheidung nicht.
+2. Nach dem Codex-Review wurde die TLT-Vorperiode zusätzlich bis Januar 2002 gerechnet (siehe Datenhinweis).
+3. `supplement.py` entstand nach Sicht der ersten Ergebnisse: Güte der Näherung, Vorperiode je Teilsignal, verschobenes Studienfenster, Ergebnis ohne 2008. Beides ändert die Entscheidung nicht.
 
 ## Betrieb, nur beobachtet
 
