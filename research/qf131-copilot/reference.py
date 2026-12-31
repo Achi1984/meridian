@@ -10,14 +10,14 @@ SPECS = {
 }
 
 
-def _number(value):
+def _number(value, *, zero=False):
     if isinstance(value, bool):
         raise ValueError("invalid number")
     try:
         result = Decimal(str(value))
     except (InvalidOperation, ValueError):
         raise ValueError("invalid number") from None
-    if not result.is_finite() or result <= 0:
+    if not result.is_finite() or result < 0 or (not zero and result == 0):
         raise ValueError("invalid number")
     return result
 
@@ -33,17 +33,20 @@ def _quote(books, asset, side, contracts, unit, fee, at, mode, until):
     if until <= deadline:
         return {"status": "pending"}
     candidates = []
-    for book in books:
-        if book["asset"] != asset:
-            continue
-        request = _time(book["request"])
-        if at < request <= deadline:
-            candidates.append(book)
+    try:
+        for book in books:
+            if book["asset"] != asset:
+                continue
+            request = _time(book["request"])
+            if at < request <= deadline:
+                candidates.append(book)
+    except (KeyError, TypeError, ValueError):
+        return {"status": "invalid_book"}
     if not candidates:
         return {"status": "no_book"}
     request = min(book["request"] for book in candidates)
     first = [book for book in candidates if book["request"] == request]
-    if len(first) != 1:
+    if any(book != first[0] for book in first[1:]):
         return {"status": "ambiguous_book"}
     book = first[0]
     try:
@@ -107,7 +110,7 @@ def portfolio(positions, warnings, books, window_start, window_end, until, warni
         if journal is not None and _time(journal) <= start:
             raise ValueError("invalid journal time")
         asset, unit, fee = SPECS[p["arm"]]
-        contracts = int(_number(p["nominal"]) // (_number(p["entry"]) * unit))
+        contracts = int(_number(p["nominal"], zero=True) // (_number(p["entry"]) * unit))
         by_id[identity] = (p, asset, unit, fee, contracts)
 
     selected = {}

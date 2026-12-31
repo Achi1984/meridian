@@ -51,6 +51,7 @@ class SharedPortfolio(unittest.TestCase):
         self.assertIsNone(result["summaries"]["15m"]["strict"]["net_delta"])
 
     def test_first_false_alarm_blocks_later_signal_even_with_missing_price(self):
+        self.warnings[0]["classification"] = "false_alarm"
         self.warnings.insert(0, dict(position="long", at=3 * MINUTE, provisional=True))
         self.books = [b for b in self.books if not (
             b["asset"] == "ALGO" and b["request"] == self.early + 1)]
@@ -68,6 +69,17 @@ class SharedPortfolio(unittest.TestCase):
         result = self.run_reference()["positions"]["long"]["comparisons"]["journal"]["strict"]
         self.assertEqual(result["early"]["status"], "invalid_book")
         self.assertIsNone(result["net_delta"])
+
+    def test_duplicate_books_and_unorderable_request(self):
+        self.books.append(copy.deepcopy(self.books[0]))
+        row = self.run_reference()["positions"]["long"]["comparisons"]["journal"]["strict"]
+        self.assertEqual(row["status"], "paired")
+        self.books[-1]["bids"][0] = ("99", 10)
+        row = self.run_reference()["positions"]["long"]["comparisons"]["journal"]["strict"]
+        self.assertEqual(row["early"]["status"], "ambiguous_book")
+        self.books[-1]["request"] = None
+        row = self.run_reference()["positions"]["long"]["comparisons"]["journal"]["strict"]
+        self.assertEqual(row["early"]["status"], "invalid_book")
 
     def test_strict_and_60_second_diagnostic_are_separate(self):
         self.books[0] = book("ALGO", 2 * MINUTE + 1, 100, 101)
@@ -143,6 +155,23 @@ class SharedPortfolio(unittest.TestCase):
         self.assertIsNone(result["summaries"]["journal"]["strict"]["net_delta"])
         before[0]["nominal"] = "1"
         self.assertEqual(self.positions, before)
+
+    def test_zero_and_negative_nominal(self):
+        self.positions[0]["nominal"] = "0"
+        result = self.run_reference()
+        self.assertEqual(result["positions"]["long"]["comparisons"]["journal"]["strict"]["status"],
+                         "no_reserved_lot")
+        self.assertIsNone(result["summaries"]["journal"]["strict"]["net_delta"])
+        self.positions[0]["nominal"] = "-1"
+        with self.assertRaises(ValueError):
+            self.run_reference()
+
+    def test_books_before_warning_receipt_are_not_used(self):
+        receipt = self.early + MINUTE
+        self.warnings[0]["at"] = receipt
+        self.books.append(book("ALGO", receipt + 1, 80, 81))
+        row = self.run_reference()["positions"]["long"]["comparisons"]["journal"]["strict"]
+        self.assertEqual(row["early"]["request"], receipt + 1)
 
     def test_future_or_nonprovisional_warning_does_not_replace_first(self):
         self.warnings += [dict(position="long", at=self.early - 1, provisional=False),
