@@ -136,3 +136,14 @@ for (const change of [
  m=>m.status='ALERT_PARTIAL', m=>m.alerts=[{}], m=>m.unresolvedAlerts=[{}],
  m=>m.checkedCount=0, m=>m.unknownReasons={LITE_OTHER:1}, m=>m.unknownCount++
 ]) assert.notEqual(liteOnly(change),true)
+
+const m5Branches=['v12-maker108','legacy-runner','legacy-baseline','legacy-excludeUsdStablecoins','v12-algo-120','v12-maker108-extra']
+const testAccount=branch=>({branch,role:branch.startsWith('legacy-')?'legacy':'paper',observed_ms:now,equity_usdt:983})
+const m5Result=sandbox.parse('v12-winners140',{as_of_ms:now,accounts:m5Branches.filter(b=>!b.startsWith('legacy-')).map(testAccount),legacy:m5Branches.filter(b=>b.startsWith('legacy-')).map(testAccount)})
+assert.equal(m5Result.rows.length,6)
+assert.equal(m5Result.rows.filter(r=>r.group==='Archiv').length,4)
+assert.ok(m5Result.rows.every(r=>r.equity===983))
+assert.equal(m5Result.rows.find(r=>r.name==='ALGO 120').group,'V12')
+assert.equal(m5Result.rows.find(r=>r.name==='MAKER108 EXTRA').group,'V12')
+assert.equal(sandbox.parse('top100-runner-early',{generatedAt:now,portfolio:{liquidationEquityUSDT:990}}).rows[0].group,'Archiv')
+console.log('M5 archive routing passed')
