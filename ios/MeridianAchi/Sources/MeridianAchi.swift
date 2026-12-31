@@ -324,7 +324,8 @@ private struct M5Brief: View {
         if !device.quiet.isEmpty { return "Darstellung prüfen" }
         if checkedToken == device.token, let result = pushResult,
            now.timeIntervalSince(checkedAt) >= 0, now.timeIntervalSince(checkedAt) < 300 {
-            if result.confirmed(bound:true) { return "Empfang bestätigt" }
+            if result.activeElsewhere == nil { return "Gerätebindung prüfen" }
+            if result.confirmed(bound:checkedToken == device.token) { return "Empfang bestätigt" }
             if result.deliveryError != nil { return "Zustellung fehlgeschlagen" }
             if result.activeElsewhere == true { return "Anderes Gerät aktiv" }
             if result.registered { return "Bestätigung ausstehend" }
@@ -874,9 +875,9 @@ struct BotDetail: View {
                         Text(a.name).font(.title2.bold())
                         TimelineView(.periodic(from:.now,by:60)) { tick in
                             OperationLabel(value:a.operationAt(tick.date,missing:s.missing))
-                        }
-                        if let note = a.recordedSchedule {
-                            Text(note + " · Kein Live-Abgleich mit Cubrik").font(.caption).foregroundStyle(.secondary)
+                            if let note = a.recordedSchedule(at:tick.date,missing:s.missing) {
+                                Text(note + " · Kein Live-Abgleich mit Cubrik").font(.caption).foregroundStyle(.secondary)
+                            }
                         }
                         Text("Betrieb laut letztem Bericht. Offene Positionen und Ergebnis sind davon unabhängig.").font(.caption).foregroundStyle(.secondary)
                         Text(s.hidden ? "••••" : number(a.equity,a.unit)).font(.system(size:34,weight:.bold,design:.rounded)).minimumScaleFactor(0.6).lineLimit(1)
@@ -918,7 +919,7 @@ struct BotDetail: View {
                                 LabeledContent("Max. Drawdown",value:number(a.maxDD,"%"))
                                 Text("Kosten werden nicht erneut abgezogen.").font(.caption)
                             }
-                            if let note = a.note, !note.isEmpty { Text(note).font(.footnote) }
+                            if let note = a.note, !note.isEmpty { Text(a.id.hasPrefix("cubrik:") ? "Berichtsnotiz vom " + dateText(a.date) + " · " + note : note).font(.footnote) }
                             Text("– bedeutet nicht ausgewiesen.").font(.caption).foregroundStyle(.secondary)
                         }.frame(maxWidth:.infinity,alignment:.leading).panel()
                     }
@@ -975,7 +976,7 @@ struct BotRow: View {
                             Label("Abgleich offen", systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
                         }
                         OperationLabel(value:a.operationAt(stamp,missing:s.missing)).font(.caption.bold())
-                        if let note = a.recordedSchedule { Text(note).font(.caption).foregroundStyle(.secondary) }
+                        if let note = a.recordedSchedule(at:stamp,missing:s.missing) { Text(note + " · kein Live-Abgleich").font(.caption).foregroundStyle(.secondary) }
                         Text(a.group+" · "+dateText(a.date)+(s.hidden ? "" : (a.open.map { " · \($0) Pos." } ?? ""))).font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
@@ -1077,9 +1078,9 @@ struct Bots: View {
         }
     }
     @ViewBuilder private func list(at stamp: Date) -> some View {
-        let pool = operation == nil ? s.accounts : s.allAccounts
-        let scoped = pool.filter { operation == nil || $0.operationAt(stamp,missing:s.missing) == operation }.filter { (group == "Alle" || group == $0.group) && (search.isEmpty || $0.name.localizedCaseInsensitiveContains(search)) }
-        let items = scoped.filter { a in
+        let matches = s.allAccounts.filter { a in
+            guard group == "Alle" || a.group == group else { return false }
+            guard search.isEmpty || a.name.localizedCaseInsensitiveContains(search) else { return false }
             switch focus {
             case 1: return (a.open ?? 0) > 0
             case 2: return a.trades != nil || a.daily != nil
@@ -1087,6 +1088,8 @@ struct Bots: View {
             default: return true
             }
         }
+        let result = PaperList(matches,now:stamp,missing:s.missing,operation:operation)
+        let items = result.visible
         M5Study()
         DisclosureGroup("Weitere Auswertungen") {
             VStack(alignment:.leading,spacing:10) {
@@ -1095,8 +1098,24 @@ struct Bots: View {
                     Label("Strategien vergleichen",systemImage:"flask").frame(maxWidth:.infinity,alignment:.leading).panel()
                 }
                 CompareLink()
+                NavigationLink { TS80EvidenceView() } label: {
+                    Label("Ausführungsqualität und Vorwärtstest", systemImage: "clock")
+                        .frame(maxWidth: .infinity, alignment: .leading).panel()
+                }
                 NavigationLink { TS70EvidenceView() } label: {
                     Label("Ausführung und Risiko", systemImage: "clock")
+                        .frame(maxWidth: .infinity, alignment: .leading).panel()
+                }
+                NavigationLink { QF40BudgetView() } label: {
+                    Label("Gemeinsames Risikobudget", systemImage: "gauge")
+                        .frame(maxWidth: .infinity, alignment: .leading).panel()
+                }
+                NavigationLink { QF50RiskView() } label: {
+                    Label("Zwischenverluste und Stresstest", systemImage: "chart.line.downtrend.xyaxis")
+                        .frame(maxWidth: .infinity, alignment: .leading).panel()
+                }
+                NavigationLink { QF60RiskView() } label: {
+                    Label("Verlustlimit und ALGO-Belegung", systemImage: "shield")
                         .frame(maxWidth: .infinity, alignment: .leading).panel()
                 }
                 NavigationLink { QFResearchView() } label: {
@@ -1120,10 +1139,10 @@ struct Bots: View {
             }
         }.padding(.horizontal,12).frame(minHeight:44).background(.thinMaterial,in:RoundedRectangle(cornerRadius:14))
         HStack {
-            Text("\(items.count) Einträge").font(.subheadline.bold()).foregroundStyle(.secondary)
+            Text("\(items.count + result.archived.count) Treffer").font(.subheadline.bold()).foregroundStyle(.secondary)
             Spacer()
             Picker("Gruppe",selection:$group) {
-                ForEach(["Alle"]+Set(s.accounts.map(\.group)).sorted(),id:\.self) { Text($0).tag($0) }
+                ForEach(["Alle"]+Set(s.allAccounts.map(\.group)).sorted(),id:\.self) { Text($0).tag($0) }
             }
         }
         HStack {
@@ -1132,19 +1151,27 @@ struct Bots: View {
             Picker("Betrieb",selection:$operation) {
                 Text("Alle").tag(nil as PaperOperation?)
                 ForEach(PaperOperation.allCases,id:\.self) { item in
-                    Text(item.rawValue).tag(Optional(item))
+                    Text("\(item.rawValue) · \(result.counts[item,default:0])").tag(Optional(item))
                 }
             }.pickerStyle(.menu)
-        }.onChange(of:operation) { _,_ in group = "Alle"; focus = 0; search = "" }
-        DisclosureGroup("Was bedeutet der Status?") {
-            Text("Läuft erfordert eine ausdrückliche Betriebsmeldung. Kerzen verarbeitet bestätigt nur die letzte Auswertung. Beobachtet bedeutet, dass die Quelle innerhalb der letzten Stunde eine laufende Beobachtung gemeldet hat. Offen filtert Positionen. Demo-Berichte zeigen den dokumentierten Zeitplan, ohne Live-Abfrage bei Cubrik. Betrieb offen bedeutet, dass die Quelle keinen eindeutigen Betriebsstatus liefert. Daten prüfen weist auf fehlende oder alte Meldungen hin. Bei einem Betriebsfilter wird das Archiv mit durchsucht.").font(.footnote)
         }
-        if items.isEmpty { Text("Keine passenden Berichte. Filter oder Suche ändern.").foregroundStyle(.secondary) }
-        LazyVStack(spacing:6) { ForEach(items) { BotRow(a:$0,stamp:stamp); Divider() } }.panel()
-        if operation == nil && !s.archivedAccounts.isEmpty {
-            DisclosureGroup("Archiv · \(s.archivedAccounts.count) Einträge") {
+        if operation != nil || group != "Alle" || focus != 0 || !search.isEmpty {
+            Button("Alle Filter zurücksetzen") {
+                operation = nil
+                focus = 0
+                group = "Alle"
+                search = ""
+            }.font(.footnote)
+        }
+        DisclosureGroup("Was bedeutet der Status?") {
+            Text("Läuft erfordert eine ausdrückliche Betriebsmeldung. Kerzen verarbeitet bestätigt nur die letzte Auswertung. Beobachtet bedeutet, dass die Quelle innerhalb der letzten Stunde eine laufende Beobachtung gemeldet hat. Offen filtert Positionen. Demo-Berichte zeigen den dokumentierten Zeitplan, ohne Live-Abfrage bei Cubrik. Unbekannt bedeutet, dass die Quelle keinen eindeutigen Betriebsstatus liefert. Daten prüfen weist auf fehlende oder alte Meldungen hin. Bei einem Betriebsfilter wird das Archiv mit durchsucht.").font(.footnote)
+        }
+        if items.isEmpty && result.archived.isEmpty { Text("Keine passenden Berichte. Filter oder Suche ändern.").foregroundStyle(.secondary) }
+        if !items.isEmpty { LazyVStack(spacing:6) { ForEach(items) { BotRow(a:$0,stamp:stamp); Divider() } }.panel() }
+        if operation == nil && !result.archived.isEmpty {
+            DisclosureGroup("Archiv · \(result.archived.count) Einträge") {
                 Text("Aus der aktiven Liste entfernt. Vergleichsdaten können weiterlaufen. Die Archivansicht bestätigt keinen Betriebsstopp.").font(.caption)
-                ForEach(s.archivedAccounts) { BotRow(a:$0,stamp:stamp); Divider() }
+                ForEach(result.archived) { BotRow(a:$0,stamp:stamp); Divider() }
             }.panel()
         }
 
@@ -5499,6 +5526,204 @@ private enum QFReport {
     static let drawdown: Double = 0.588990788339478
 }
 
+// QF50 · One complete snapshot, no account connection or actions.
+// A flat arm must supply zero. A missing arm never counts as flat.
+enum QF50Budget {
+    enum Arm: CaseIterable, Hashable { case algo120, algo240, wld }
+    struct Sample {
+        let arm: Arm
+        let gross: Double
+        let observedAt: Date
+    }
+    enum Status: Equatable { case unknown, withinLimit, overLimit }
+
+    static func assess(_ samples: [Sample], asOf: Date, maxAge: TimeInterval) -> Status {
+        guard maxAge.isFinite, maxAge > 0, samples.count == Arm.allCases.count else { return .unknown }
+        var seen = Set<Arm>()
+        var total = 0.0
+        for sample in samples {
+            let age = asOf.timeIntervalSince(sample.observedAt)
+            guard seen.insert(sample.arm).inserted, sample.gross.isFinite, sample.gross >= 0,
+                  age.isFinite, age >= 0, age <= maxAge else { return .unknown }
+            total += sample.gross
+        }
+        guard total.isFinite else { return .unknown }
+        return total > 1_000 ? .overLimit : .withinLimit
+    }
+}
+
+// Offline snapshot evaluator. No subscriptions, account changes or orders.
+// Each arm supplies only its slice. Flat arms explicitly report zero with no lot.
+struct QF60RiskMonitor {
+    typealias Arm = QF50Budget.Arm
+    struct Sample {
+        let arm: Arm
+        let lot: String?
+        let gross: Decimal
+        let openPnL: Decimal
+        let observedAt: Date
+    }
+    enum Status: Equatable { case unknown, sharedLotConflict, overBudget, lossLocked, withinBudget }
+    private(set) var lossLocked = false
+    private var latest: Date?
+
+    mutating func assess(_ samples: [Sample], asOf: Date, maxAge: TimeInterval) -> Status {
+        guard let time = samples.first?.observedAt, maxAge.isFinite, maxAge > 0,
+              samples.count == Arm.allCases.count else { return .unknown }
+        let age = asOf.timeIntervalSince(time)
+        guard age.isFinite, age >= 0, age <= maxAge else { return .unknown }
+        if let latest, time < latest { return .unknown }
+        var seen = Set<Arm>()
+        var algoLots = Set<String>()
+        var gross: Decimal = 0
+        var algo: Decimal = 0
+        var wld: Decimal = 0
+        for sample in samples {
+            guard seen.insert(sample.arm).inserted, sample.observedAt == time,
+                  sample.gross.isFinite, sample.gross >= 0, sample.openPnL.isFinite else { return .unknown }
+            if sample.gross == 0 {
+                guard sample.lot == nil, sample.openPnL == 0 else { return .unknown }
+                continue
+            }
+            guard let id = sample.lot, !id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                else { return .unknown }
+            gross += sample.gross
+            if sample.arm == .wld {
+                wld += sample.openPnL
+            } else {
+                algoLots.insert(id)
+                algo += sample.openPnL
+            }
+        }
+        let portfolio = algo + wld
+        guard gross.isFinite, algo.isFinite, wld.isFinite, portfolio.isFinite else { return .unknown }
+        if gross == 0 && latest != time { lossLocked = false }
+        latest = time
+        if algo <= -10 || wld <= -10 || portfolio <= -10 { lossLocked = true }
+        if lossLocked { return .lossLocked }
+        if algoLots.count > 1 { return .sharedLotConflict }
+        // 10 USDT / (5% + 50 bp), rounded down to cents.
+        return gross > Decimal(18181) / 100 ? .overBudget : .withinBudget
+    }
+}
+
+private struct QF60RiskView: View {
+    var body: some View {
+        List {
+            Section("Historisches Modell · 31.12.2026") {
+                Label("Live-Überwachung inaktiv", systemImage: "bell.slash").font(.headline)
+                Text("ALGO 120 und 240 teilen sich bei gleichem Einstieg eine Position. Solange sie offen ist, kommt keine zweite ALGO-Position hinzu.")
+                Text("Für ALGO und WLD zusammen sind 10 USDT als Verlustbudget angesetzt. Bei 5 % Kursverlust und 0,5 % Schließungskosten entspricht das auf Cent abgerundet 181,81 USDT Positionsvolumen.")
+                Text("Bei 10 % Kursverlust plus Kosten wären es bereits 19,09 USDT. Die Modellrechnung löst keine Orders aus.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            Section("Größter offener Verlust im Portfolio") {
+                LabeledContent("Bisheriges Limit mit EWMA", value: "17,12 USDT")
+                LabeledContent("Gemeinsames Verlustbudget", value: "2,62 USDT")
+                Text("Zeitgleiche Bewertung der offenen Positionen zu Markpreisen am Minutenschluss.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            Section("Größter Rückgang vom Höchststand") {
+                LabeledContent("Bisheriges Limit mit EWMA", value: "33,08 USDT")
+                LabeledContent("Gemeinsames Verlustbudget", value: "6,61 USDT")
+                Text("Enthält auch abgeschlossene Trades. Verluste innerhalb einer Minute können höher sein.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            Section("Ergebnis der 39 Modellabschlüsse") {
+                LabeledContent("Bisheriges Limit mit EWMA", value: "+61,70 USDT")
+                LabeledContent("Gemeinsames Verlustbudget", value: "+14,67 USDT")
+                Text("Das neue Budget verringert auch das eingesetzte Kapital. Die historischen Ausführungspreise sind nicht bestätigt.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            Section("Vorgesehene Warnregel") {
+                Text("Ab 10 USDT offenem Verlust bei ALGO, WLD oder im gesamten Portfolio bleibt der Einstieg im Prüfmodell gesperrt, bis alle Positionen geschlossen sind.")
+                Text("Fehlende oder veraltete Daten heben die Sperre nicht auf.")
+            }
+        }
+        .navigationTitle("Gemeinsames Verlustlimit")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct QF50RiskView: View {
+    var body: some View {
+        List {
+            Section("Historisches Modell · 31.12.2026") {
+                Label("Automatische Überwachung inaktiv", systemImage: "bell.slash")
+                    .font(.headline)
+                Text("ALGO 120, ALGO 240 und WLD teilen sich im Modell 1.000 USDT Positionsvolumen. EWMA passt die Größe anhand früherer Abschlüsse an.")
+                Text("10.515 Kursminuten über beide Märkte, davon elf ohne Umsatz. Die Modellpreise sind keine bestätigten Ausführungen. Für WLD wurde der Verlauf in der letzten 30-Minuten-Kerze rekonstruiert. Innerhalb einer Minute können höhere Verluste aufgetreten sein.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            Section("Größter Rückgang vom Höchststand") {
+                LabeledContent("Nur Limit", value: "38,45 USDT")
+                LabeledContent("Limit und EWMA", value: "33,57 USDT")
+                Text("Bewertung zum Minutenschluss einschließlich offener Positionen.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            Section("Größter offener Kursverlust") {
+                LabeledContent("Nur Limit", value: "14,39 USDT")
+                LabeledContent("Limit und EWMA", value: "16,90 USDT")
+                Text("Die offenen Positionen werden jeweils zur selben Minute bewertet. Mit EWMA fiel der größte offene Verlust höher aus, obwohl der Rückgang vom Höchststand kleiner war.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            Section("Stressfall mit Limit und EWMA") {
+                LabeledContent("Größter Modellverlust", value: "105,00 USDT")
+                Text("Angenommen sind 10 % gegen jede Position und 0,5 % Schließungskosten auf das Einstiegsvolumen. Das ist keine Liquidationsprognose.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .navigationTitle("Zwischenverluste")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+// QF40 · Frozen paper study #3293. No account data or order controls.
+private struct QF40BudgetView: View {
+    var body: some View {
+        List {
+            Section("Historisches Modell · 31.12.2026") {
+                Label("Rot · Modell über der Vergleichsgrenze", systemImage: "exclamationmark.octagon.fill")
+                    .foregroundStyle(.red).font(.headline)
+                LabeledContent("Gemeinsame Grenze", value: "1.000 USDT")
+                LabeledContent("Spitze im Original", value: "2.100 USDT")
+                LabeledContent("Über der Grenze", value: "24,75 Std.")
+                LabeledContent("Spitze mit Begrenzung", value: "1.000 USDT")
+                Text("Die Grenze gilt für das gesamte Positionsvolumen. Sie begrenzt den möglichen Verlust nicht direkt.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            Section("Ursprüngliche Positionsgrößen") {
+                LabeledContent("ALGO 120", value: "1.000 USDT")
+                LabeledContent("ALGO 240", value: "1.000 USDT")
+                LabeledContent("WLD", value: "100 USDT")
+                Text("Beide ALGO-Strategien teilen sich im Vergleich eine Grenze von 1.000 USDT. Gegenläufige Positionen zählen jeweils voll.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            Section("Gemeinsames Limit im Modell") {
+                LabeledContent("Netto mit Limit", value: "+63,09 USDT")
+                LabeledContent("Mit zusätzlicher EWMA-Skalierung", value: "+61,70 USDT")
+                Text("Der größte Rückgang aus abgeschlossenen Trades sank mit der Skalierung von 23,56 auf 18,78 USDT. Verluste während offener Positionen fehlen.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            Section("Verlauf der letzten Abschlüsse") {
+                Label("Gelb · WLD beobachten", systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.orange)
+                Text("WLD im Schnitt je Trade von +0,99 auf −1,44 USDT im Vergleich der letzten beiden Fünfergruppen. Die offene Position ist ausgenommen.")
+                Text("ALGO 120 hat neun und ALGO 240 acht Abschlüsse. Für den Vergleich sind je zehn nötig.")
+            }
+            Section("Aussagekraft") {
+                Label("Gelb · Ausführung ungeklärt", systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.orange).font(.headline)
+                Text("39 Modellabschlüsse und eine offene WLD-Position. Die Stichproben sind klein. Tatsächliche Ausführungspreise und Zeitpunkte sind nicht belegt.")
+                Text("Nur historische Simulation. Keine Live-Daten, keine Änderung der Bots und keine Handelsfreigabe.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .navigationTitle("Risikobudget")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
 private struct TS70EvidenceView: View {
     var body: some View {
         List {
@@ -5523,5 +5748,73 @@ private struct TS70EvidenceView: View {
             }
         }
         .navigationTitle("Strategieprüfung")
+    }
+}
+
+private struct TS80EvidenceView: View {
+    var body: some View {
+        List {
+            TS90EvidenceSections()
+            Section("Prüfstand 31.12.2026 · keine Live-Daten") {
+                Label("Vorwärtsnachweis offen", systemImage: "clock")
+                Text("0 unabhängig belegte Abschlüsse seit Prüfstart. Die Rendite ist noch unbekannt.")
+                Text("Die beiden Orderbuchproben waren keinem Handelssignal zugeordnet.")
+            }
+            Section("OKX · 07:50 UTC · beste Preisstufe") {
+                Text("ALGO · 1.000 USDT").font(.headline)
+                Text("850 Kontrakte benötigt. 3 zum Kauf und 532 zum Verkauf verfügbar. Spread 2,55 Basispunkte.")
+                Text("WLD · 100 USDT").font(.headline)
+                Text("388 Kontrakte benötigt. Beide Seiten hatten ausreichend Menge. Spread 3,89 Basispunkte.")
+                Text("Einzelaufnahme ohne Ausführungsbestätigung. Weitere Preisstufen wurden nicht gemessen.").font(.footnote)
+            }
+            Section("RE134 · Risiko vorab geschätzt") {
+                Text("Januar 2021 bis November 2026 · Basiskosten · erste Eröffnung")
+                Text("RE134 · 6,12 % pro Jahr · 5,11 % Volatilität · 6,03 % maximaler Rückgang")
+                Text("Feste ETF-Quote · 4,78 % pro Jahr · 5,26 % Volatilität · 8,81 % maximaler Rückgang")
+                Text("5 % Zielvolatilität aus 252 früheren Tagesrenditen. RE134 lag in acht verwandten historischen Vergleichen vorn.").font(.footnote)
+            }
+        }
+        .navigationTitle("Ausführungsqualität")
+    }
+}
+
+enum TS90Evidence {
+    static func budgetStatus(peak: Double?, limit: Double) -> String {
+        guard let peak, peak.isFinite, peak >= 0, limit.isFinite, limit > 0 else {
+            return "Belegung unbekannt"
+        }
+        return peak > limit ? "Budget überschritten" : "Im Nominalrahmen"
+    }
+}
+
+private struct TS90EvidenceSections: View {
+    var body: some View {
+        Group {
+            Section("Prüfkriterien · 31.12.2026") {
+                Label("Keine Handelsfreigabe", systemImage: "lock")
+                Text("ALGO und WLD · Die Stichproben zeigen verfügbare Mengen. Für eine Bewertung fehlen zeitlich zugeordnete Signale, Ausführungen und Kosten.")
+                Text("RE134 · Die bisher geforderten 12 % Jahresrendite wurden verfehlt.")
+                Text("Momentum · Das Ergebnis ohne die fünf besten Wochen und die statistische Untergrenze verfehlten die Vorgaben.")
+            }
+            Section("Orderbuchtiefe · 07:52 UTC") {
+                Text("ALGO · 850 Kontrakte über 4 Kauf- oder 5 Verkaufsstufen. WLD · 389 Kontrakte auf der ersten Stufe.")
+                Text("Separate Aufnahme mit 20 Preisstufen je Seite. Ohne Börsenbestätigung bleibt der Ausführungspreis unbekannt.").font(.footnote)
+            }
+            Section("RE134 und die defensive Alternative") {
+                Text("Januar 2021 bis November 2026 · Erste Eröffnung · 5 % Zielvolatilität")
+                Text("Jahresrendite nach Basiskosten").font(.headline)
+                Text("RE134 6,12 % · ETF-Mix mit 50 % Cash 5,87 % · SPY und Gold 5,58 %")
+                Text("Bei höheren Kosten").font(.headline)
+                Text("Aus 1.000 USD wurden mit RE134 1.389,12 USD und mit dem ETF-Mix 1.388,58 USD. Der Abstand betrug nur 0,54 USD.")
+                Text("Maximaler Rückgang im Stresstest · RE134 6,47 % · ETF-Mix 8,47 %")
+                Text("Der ETF-Mix teilt die investierte Hälfte gleich auf SPY, QQQ und GLD auf. Die andere Hälfte erhält Zinsen. Alle Ergebnisse sind historisch.").font(.footnote)
+            }
+            Section("Momentum und Paperkonten · Dezember 2026") {
+                Label(TS90Evidence.budgetStatus(peak: 2000, limit: 1000), systemImage: "exclamationmark.triangle")
+                Text("Mit einem Momentum-Korb von 1.000 USDT stieg das gemeinsame Nominal im Modell auf bis zu 3.100 USDT. Mit der Begrenzung für ALGO und WLD waren es noch 2.000 USDT.")
+                Text("In den verfügbaren Abschnitten der drei abgeschlossenen Momentum-Wochen lagen beide Varianten 140 Std. 45 Min. über dem gemeinsamen Limit von 1.000 USDT.")
+                Text("Nur geschlossene Paperpositionen. Die Woche ab 29. Dezember ist separat. Das Nominal misst die Belegung, keine Verlusthöhe.").font(.footnote)
+            }
+        }
     }
 }

@@ -3313,3 +3313,115 @@ extension CoinHeatTests {
     }
 }
 #endif
+
+final class QF50BudgetTests: XCTestCase {
+    private let t = Date(timeIntervalSince1970: 1_798_000_000)
+    private func sample(_ arm: QF50Budget.Arm, _ gross: Double, age: Double = 0) -> QF50Budget.Sample {
+        .init(arm: arm, gross: gross, observedAt: t.addingTimeInterval(-age))
+    }
+
+    func testSharedLimitAndFlatArm() {
+        let both = [sample(.algo120, 600), sample(.algo240, 400, age: 60)]
+        XCTAssertEqual(QF50Budget.assess(both + [sample(.wld, 0)], asOf: t, maxAge: 60), .withinLimit)
+        XCTAssertEqual(QF50Budget.assess(both + [sample(.wld, 1)], asOf: t, maxAge: 60), .overLimit)
+    }
+
+    func testIncompleteDuplicateInvalidOrStale() {
+        let pair = [sample(.algo120, 800), sample(.algo240, 800)]
+        XCTAssertEqual(QF50Budget.assess(pair, asOf: t, maxAge: 60), .unknown)
+        for bad in [sample(.algo120, 0), sample(.wld, .nan), sample(.wld, -1), sample(.wld, .infinity),
+                    sample(.wld, 0, age: 61), sample(.wld, 0, age: -1)] {
+            XCTAssertEqual(QF50Budget.assess(pair + [bad], asOf: t, maxAge: 60), .unknown)
+        }
+    }
+}
+
+final class QF60RiskTests: XCTestCase {
+    private let t = Date(timeIntervalSince1970: 1_798_000_000)
+    private func sample(_ arm: QF60RiskMonitor.Arm, _ gross: Decimal = 0, _ pnl: Decimal = 0,
+                        lot: String? = nil, offset: Double = 0) -> QF60RiskMonitor.Sample {
+        .init(arm: arm, lot: lot, gross: gross, openPnL: pnl, observedAt: t.addingTimeInterval(offset))
+    }
+
+    func testSharedLotAndGrossBoundary() {
+        var monitor = QF60RiskMonitor()
+        let algo = [sample(.algo120, 80, lot: "A"), sample(.algo240, 80, lot: "A")]
+        let wld = sample(.wld, Decimal(2181) / 100, lot: "B")
+        XCTAssertEqual(monitor.assess(algo + [wld], asOf: t, maxAge: 60), .withinBudget)
+        XCTAssertEqual(monitor.assess(algo + [sample(.wld, 22, lot: "B")], asOf: t, maxAge: 60), .overBudget)
+        let duplicate = [algo[0], sample(.algo240, 80, lot: "C"), wld]
+        XCTAssertEqual(monitor.assess(duplicate, asOf: t, maxAge: 60), .sharedLotConflict)
+    }
+
+    func testLossByAssetAndAcrossAssets() {
+        for (x, y, z) in [(-6, -4, 5), (1, 1, -10), (-5, 1, -6)] {
+            var monitor = QF60RiskMonitor()
+            let samples = [sample(.algo120, 60, Decimal(x), lot: "A"), sample(.algo240, 60, Decimal(y), lot: "A"),
+                           sample(.wld, 60, Decimal(z), lot: "B")]
+            XCTAssertEqual(monitor.assess(samples, asOf: t, maxAge: 60), .lossLocked)
+        }
+    }
+
+    func testLossPersistsUntilFreshCompleteFlatSnapshot() {
+        var monitor = QF60RiskMonitor()
+        let loss = [sample(.algo120, 100, -11, lot: "A"), sample(.algo240), sample(.wld)]
+        let now = t.addingTimeInterval(1)
+        XCTAssertEqual(monitor.assess(loss, asOf: t, maxAge: 60), .lossLocked)
+        let oldFlat = QF60RiskMonitor.Arm.allCases.map { sample($0, offset: -1) }
+        XCTAssertEqual(monitor.assess(oldFlat, asOf: now, maxAge: 60), .unknown)
+        XCTAssertEqual(monitor.assess([], asOf: now, maxAge: 60), .unknown)
+        XCTAssertTrue(monitor.lossLocked)
+        let remaining = [sample(.algo120), sample(.algo240), sample(.wld, 50, 1, lot: "B")]
+        XCTAssertEqual(monitor.assess(remaining, asOf: t, maxAge: 60), .lossLocked)
+        let flat = QF60RiskMonitor.Arm.allCases.map { sample($0, offset: 1) }
+        XCTAssertEqual(monitor.assess(flat, asOf: now, maxAge: 60), .withinBudget)
+        XCTAssertFalse(monitor.lossLocked)
+    }
+
+    func testInvalidSnapshots() {
+        var monitor = QF60RiskMonitor()
+        let arms = [sample(.algo120), sample(.algo240)]
+        for bad in [sample(.algo120), sample(.wld, -1), sample(.wld, 0, 1), sample(.wld, 10),
+                    sample(.wld, 10, .nan, lot: "B"), sample(.wld, offset: -1)] {
+            XCTAssertEqual(monitor.assess(arms + [bad], asOf: t, maxAge: 60), .unknown)
+        }
+        let flat = arms + [sample(.wld)]
+        for offset in [-1.0, 61.0] {
+            XCTAssertEqual(monitor.assess(flat, asOf: t.addingTimeInterval(offset), maxAge: 60), .unknown)
+        }
+    }
+}
+
+final class TS90EvidenceTests: XCTestCase {
+    func testBudgetBoundary() {
+        XCTAssertEqual(TS90Evidence.budgetStatus(peak: 1000, limit: 1000), "Im Nominalrahmen")
+        XCTAssertEqual(TS90Evidence.budgetStatus(peak: 2000, limit: 1000), "Budget überschritten")
+    }
+    func testInvalidCoverage() {
+        for x: Double? in [nil, -1.0, Double.nan, Double.infinity] {
+            XCTAssertEqual(TS90Evidence.budgetStatus(peak: x, limit: 1000), "Belegung unbekannt")
+        }
+        XCTAssertEqual(TS90Evidence.budgetStatus(peak: 0, limit: 0), "Belegung unbekannt")
+    }
+}
+
+final class PaperListTests: XCTestCase {
+    func testArchiveFilterAndScheduleAge() throws {
+        let data = Data(#"[{"id":"cubrik:test","name":"Demo","group":"Demo","at":100000,"unit":"USD","scheduleNote":"active"},{"id":"early","name":"Early","group":"Archiv","at":100000,"unit":"USD","operation":"retired","open":3}]"#.utf8)
+        let rows = try JSONDecoder().decode([Account].self,from:data)
+        let now = rows[0].date
+        let all = PaperList(rows,now:now,missing:[],operation:nil)
+        XCTAssertEqual(all.visible.count,1)
+        XCTAssertEqual(all.archived.count,1)
+        XCTAssertEqual(all.counts[.stopped],1)
+        XCTAssertEqual(all.counts[.unknown],1)
+        let stopped = PaperList(rows,now:now,missing:[],operation:.stopped)
+        XCTAssertEqual(stopped.visible.first?.id,"early")
+        XCTAssertTrue(stopped.archived.isEmpty)
+        XCTAssertNotNil(rows[0].recordedSchedule(at:now,missing:[]))
+        XCTAssertNil(rows[0].recordedSchedule(at:now,missing:["cubrik"]))
+        XCTAssertNil(rows[0].recordedSchedule(at:now.addingTimeInterval(86400),missing:[]))
+        XCTAssertNil(rows[0].recordedSchedule(at:now.addingTimeInterval(-1),missing:[]))
+        XCTAssertEqual(PaperList([],now:now,missing:[],operation:nil).counts.count,0)
+    }
+}
