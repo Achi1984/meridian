@@ -1033,6 +1033,10 @@ struct Bots: View {
                     Label("Strategien vergleichen",systemImage:"flask").frame(maxWidth:.infinity,alignment:.leading).panel()
                 }
                 CompareLink()
+                NavigationLink { TS70EvidenceView() } label: {
+                    Label("Ausführung und Risiko", systemImage: "clock")
+                        .frame(maxWidth: .infinity, alignment: .leading).panel()
+                }
                 NavigationLink { QFResearchView() } label: {
                     Label("Residual Momentum · Risiko", systemImage: "chart.bar")
                         .frame(maxWidth: .infinity, alignment: .leading).panel()
@@ -5412,4 +5416,31 @@ private enum QFReport {
     static let positive: Double = 0.8532120119432163
     static let loss: Double = 0.2315
     static let drawdown: Double = 0.588990788339478
+}
+
+private struct TS70EvidenceView: View {
+    var body: some View {
+        List {
+            Section("Historische Prüfung · 31.12.2026") {
+                Label("Ausführung offen", systemImage: "clock")
+                Text("Für 39 abgeschlossene Modelltrades fehlen zeitgenaue Geld- und Briefkurse mit verfügbarer Menge. Eine WLD-Position war noch offen.")
+                Text("Seit Auswahl der Prüfregeln liegen noch keine vollständigen neuen Wochen vor.").foregroundStyle(.secondary)
+            }
+            Section("Zeit nach dem Modelleinstieg") {
+                Text("ALGO 120 · 9 Einstiege · 26,93 Min.")
+                Text("ALGO 240 · 8 Einstiege · 25,61 Min.")
+                Text("WLD · 22 Einstiege · 14,04 Min.")
+                Text("Median bis zur Ausgabe des ALGO-Laufs bzw. zur ersten protokollierten WLD-Signalbeobachtung. Die Zeitpunkte messen unterschiedliche Schritte.").font(.footnote)
+                Text("Beide ALGO-Konten waren im Modell 17 Std. 15 Min. gleichzeitig investiert.")
+            }
+            Section("RE134 und feste ETF-Quote") {
+                Text("2020 bis November 2026 · Basiskosten · 1 Tag Verzögerung")
+                Text("RE134 · 5,78 % pro Jahr · 6,15 % maximaler Rückgang")
+                Text("RE81 · 4,79 % pro Jahr · 7,23 % maximaler Rückgang")
+                Text("Bei nachträglich auf 5 % angeglichener Jahresvolatilität lag RE134 in 8 von 8 Szenarien bei der Rendite vorn und in 6 von 8 beim Rückgang.")
+                Text("Die Gewichtung setzt Kenntnis des gesamten Zeitraums voraus. Die Szenarien verwenden dieselben Kursreihen. Keine Handelsfreigabe.").font(.footnote)
+            }
+        }
+        .navigationTitle("Strategieprüfung")
+    }
 }
