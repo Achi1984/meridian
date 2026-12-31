@@ -556,6 +556,37 @@ extension MeridianTests {
     }
 }
 
+final class Home3349Tests: XCTestCase {
+    func testViennaBoundaryAndStaleReference() throws {
+        for day in ["2026-03-29T12:00:00Z","2026-10-25T12:00:00Z"] {
+            let date = try XCTUnwrap(ISO8601DateFormatter().date(from:day))
+            let midnight = DepotWindow.calendar.startOfDay(for:date).timeIntervalSince1970 * 1000
+            let stale = DailyReturn(at:midnight-1800001,value:90)
+            let after = DailyReturn(at:midnight+1,value:120)
+            XCTAssertNil(HomeReference.close([stale,after],ending:date))
+            let prior = DailyReturn(at:midnight-60000,value:110)
+            XCTAssertEqual(HomeReference.close([stale,prior,after],ending:date)?.value,110)
+            XCTAssertEqual(HomeReference.close([prior,DailyReturn(at:midnight,value:100),after],ending:date)?.value,100)
+            let ticks = HomeReference.ticks(date.addingTimeInterval(-86400),date)
+            XCTAssertEqual(ticks.count,3)
+            XCTAssertEqual(Set(ticks).count,3)
+        }
+    }
+
+    func testBTCUsesOnlyClosedHoursAndNoStaleSubstitute() throws {
+        let data = Data(#"{"error":[],"result":{"XXBTZUSD":[[1798761600,"1","2","1","2","1","3",1],[1798765200,"2","4","2","4","3","2",1]]}}"#.utf8)
+        let end = Date(timeIntervalSince1970:1798765200)
+        let prices = try HomeBitcoin.decode(data,now:end)
+        XCTAssertEqual(prices.count,1)
+        XCTAssertNil(HomeBitcoin.price(prices,at:end.addingTimeInterval(-1)))
+        XCTAssertEqual(HomeBitcoin.price(prices,at:end)?.value,2)
+        XCTAssertNil(HomeBitcoin.price(prices,at:end.addingTimeInterval(3600)))
+        XCTAssertTrue(Reader.allows(HomeBitcoin.url,authenticated:false,now:end))
+        XCTAssertFalse(Reader.allows(HomeBitcoin.url,authenticated:true,now:end))
+        XCTAssertFalse(Reader.allows(HomeBitcoin.url+"&extra=1",authenticated:false,now:end))
+    }
+}
+
 final class RiskCenterTests: XCTestCase {
     let now = Date(timeIntervalSince1970:1_790_000_000)
     func sample(_ seconds: Double = 0, _ distances: [Double] = [8], full: Bool = true, count: Int? = 3) -> Depot.Risk {
@@ -3423,36 +3454,5 @@ final class PaperListTests: XCTestCase {
         XCTAssertNil(rows[0].recordedSchedule(at:now.addingTimeInterval(86400),missing:[]))
         XCTAssertNil(rows[0].recordedSchedule(at:now.addingTimeInterval(-1),missing:[]))
         XCTAssertEqual(PaperList([],now:now,missing:[],operation:nil).counts.count,0)
-    }
-}
-
-final class Home3349Tests: XCTestCase {
-    func testViennaBoundaryAndStaleReference() throws {
-        for day in ["2026-03-29T12:00:00Z","2026-10-25T12:00:00Z"] {
-            let date = try XCTUnwrap(ISO8601DateFormatter().date(from:day))
-            let midnight = DepotWindow.calendar.startOfDay(for:date).timeIntervalSince1970 * 1000
-            let stale = DailyReturn(at:midnight-1800001,value:90)
-            let after = DailyReturn(at:midnight+1,value:120)
-            XCTAssertNil(HomeReference.close([stale,after],ending:date))
-            let prior = DailyReturn(at:midnight-60000,value:110)
-            XCTAssertEqual(HomeReference.close([stale,prior,after],ending:date)?.value,110)
-            XCTAssertEqual(HomeReference.close([prior,DailyReturn(at:midnight,value:100),after],ending:date)?.value,100)
-            let ticks = HomeReference.ticks(date.addingTimeInterval(-86400),date)
-            XCTAssertEqual(ticks.count,3)
-            XCTAssertEqual(Set(ticks).count,3)
-        }
-    }
-
-    func testBTCUsesOnlyClosedHoursAndNoStaleSubstitute() throws {
-        let data = Data(#"{"error":[],"result":{"XXBTZUSD":[[1798761600,"1","2","1","2","1","3",1],[1798765200,"2","4","2","4","3","2",1]]}}"#.utf8)
-        let end = Date(timeIntervalSince1970:1798765200)
-        let prices = try HomeBitcoin.decode(data,now:end)
-        XCTAssertEqual(prices.count,1)
-        XCTAssertNil(HomeBitcoin.price(prices,at:end.addingTimeInterval(-1)))
-        XCTAssertEqual(HomeBitcoin.price(prices,at:end)?.value,2)
-        XCTAssertNil(HomeBitcoin.price(prices,at:end.addingTimeInterval(3600)))
-        XCTAssertTrue(Reader.allows(HomeBitcoin.url,authenticated:false,now:end))
-        XCTAssertFalse(Reader.allows(HomeBitcoin.url,authenticated:true,now:end))
-        XCTAssertFalse(Reader.allows(HomeBitcoin.url+"&extra=1",authenticated:false,now:end))
     }
 }
