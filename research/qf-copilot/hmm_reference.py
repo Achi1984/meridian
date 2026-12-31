@@ -2,6 +2,14 @@
 
 Run ``python research/qf-copilot/hmm_reference.py`` to emit the seeded
 observations and per-step predictions, filtered probabilities and log losses.
+Run ``python -m unittest discover -s research/qf-copilot -p 'test_*.py'`` for
+the independent path-enumeration checks. Output includes the observations so
+other implementations can use the same series even across Python versions.
+
+The prior is available before the current observation; the posterior includes
+it. Log losses are negative log *densities* and can be negative. The static
+comparison uses a fresh 50:50 mixture at every step. One synthetic realization
+does not establish model superiority or operational suitability.
 The separately developed QF implementation must still be compared with this
 output; agreement of the reference with its own tests is not that comparison.
 """

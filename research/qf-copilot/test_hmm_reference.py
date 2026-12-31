@@ -50,7 +50,10 @@ class HMMReferenceTests(unittest.TestCase):
             self.assertEqual(full[:length], filter_observations(observations[:length] + [0.3, -0.3])[:length])
 
     def test_unlikely_observations_remain_normalized(self):
-        for row in filter_observations([1.0, -1.0, 0.0] * 10):
+        rows = filter_observations([1.0, -1.0, 0.0] * 10)
+        self.assertAlmostEqual(rows[0]["posterior"][0], 0.0)
+        self.assertAlmostEqual(rows[0]["posterior"][1], 1.0)
+        for row in rows:
             self.assertAlmostEqual(sum(row["prior"]), 1.0)
             self.assertAlmostEqual(sum(row["posterior"]), 1.0)
             self.assertTrue(math.isfinite(row["hmm_log_loss"]))
@@ -64,6 +67,10 @@ class HMMReferenceTests(unittest.TestCase):
     def test_seeded_series_is_reproducible(self):
         self.assertEqual(synthetic_observations(), synthetic_observations())
         self.assertEqual(len(synthetic_observations()), 365)
+        for actual, expected in zip(synthetic_observations(3), (
+            0.010164958445096586, -0.016680852356277937, -0.012322215741426114
+        )):
+            self.assertAlmostEqual(actual, expected, places=14)
 
 
 if __name__ == "__main__":
