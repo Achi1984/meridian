@@ -1,0 +1,142 @@
+{
+  "duplicates": 0,
+  "closed": 39,
+  "model_peak": 10.0,
+  "visibility": {
+    "U": {
+      "peak_nominal": 181.8181818181818,
+      "peak_stress": 10.0
+    },
+    "G": {
+      "peak_nominal": 181.8181818181818,
+      "peak_stress": 10.0
+    }
+  },
+  "delayed": {
+    "peak_nominal": 214.12439915478134,
+    "peak_stress": 11.776841953512974,
+    "delayed_batches": 4,
+    "above_limit": [
+      {
+        "start": 1797937200000,
+        "nominal": 214.12439915478134,
+        "unconfirmed": 32.30621733659953,
+        "stress": 11.776841953512974,
+        "arms": [
+          "WLD",
+          "ALGO-120",
+          "ALGO-240",
+          "WLD"
+        ]
+      }
+    ]
+  },
+  "guarded_peak": 10.0,
+  "open_nominal": 33.813094786497274,
+  "open_stress": 1.85972021325735,
+  "remaining": 8.14027978674265,
+  "loss_lock_observed": null,
+  "technical_probes": {
+    "ALGO": {
+      "quoted": 75
+    },
+    "WLD": {
+      "quoted": 65,
+      "over_nominal": 10
+    }
+  },
+  "pins": {
+    "ALGO-120": "c96b33ebda18c618fff110b7f34ed6c956bffba4",
+    "ALGO-240": "8dd3dde7d671773fcac0f5b2d04a618985efc9a6",
+    "WLD": "e7ef580b8d470a1f8788752bbe66a4f486280737"
+  },
+  "timing": {
+    "WLD": {
+      "before_exit_bar": 18,
+      "ended": 1,
+      "inside_exit_bar": 3,
+      "open_in_journal": 1
+    },
+    "ALGO-120": {
+      "before_exit_bar": 9
+    },
+    "ALGO-240": {
+      "before_exit_bar": 8
+    }
+  },
+  "admission": {
+    "reserved": 34,
+    "pending_same_asset": 4,
+    "baseline_zero": 2
+  },
+  "book_minutes": 75,
+  "duplicate_minutes": 0,
+  "first_minute": 1798715940000,
+  "last_minute": 1798720380000,
+  "quoted_roundtrips": 0,
+  "exchange_fills": null,
+  "verified_return": null,
+  "exceptions": [
+    {
+      "arm": "WLD",
+      "start": 1797316200000,
+      "G": 89.88009291098783,
+      "until": 1797327936373,
+      "reserved": 0.0,
+      "status": "pending_same_asset",
+      "lot": null,
+      "timing": "before_exit_bar"
+    },
+    {
+      "arm": "WLD",
+      "start": 1797519600000,
+      "G": 53.08998129327329,
+      "until": 1797527596085,
+      "reserved": 0.0,
+      "status": "pending_same_asset",
+      "lot": null,
+      "timing": "before_exit_bar"
+    },
+    {
+      "arm": "WLD",
+      "start": 1797885000000,
+      "G": 34.58593305227741,
+      "until": 1797894861525,
+      "reserved": 0.0,
+      "status": "pending_same_asset",
+      "lot": null,
+      "timing": "before_exit_bar"
+    },
+    {
+      "arm": "WLD",
+      "start": 1797937200000,
+      "G": 32.30621733659953,
+      "until": 1797941973501,
+      "reserved": 0.0,
+      "status": "pending_same_asset",
+      "lot": null,
+      "timing": "inside_exit_bar"
+    },
+    {
+      "arm": "ALGO-120",
+      "start": 1797982200000,
+      "G": 0.0,
+      "until": 1797991020999,
+      "reserved": 0.0,
+      "status": "baseline_zero",
+      "lot": null,
+      "timing": "before_exit_bar"
+    },
+    {
+      "arm": "WLD",
+      "start": 1798621200000,
+      "G": 0.0,
+      "until": 1798654634301,
+      "reserved": 0.0,
+      "status": "baseline_zero",
+      "lot": null,
+      "timing": "before_exit_bar"
+    }
+  ],
+  "source": "QF91 run 52968939119 and QF71 run 52955096590. Technical probes only, no event-time books."
+}
