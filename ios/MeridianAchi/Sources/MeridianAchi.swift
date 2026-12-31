@@ -1118,6 +1118,10 @@ struct Bots: View {
                     Label("Verlustlimit und ALGO-Belegung", systemImage: "shield")
                         .frame(maxWidth: .infinity, alignment: .leading).panel()
                 }
+                NavigationLink { QF70RiskView() } label: {
+                    Label("Portfoliorisiko und ALGO-Gruppierung", systemImage: "shield.lefthalf.filled")
+                        .frame(maxWidth: .infinity, alignment: .leading).panel()
+                }
                 NavigationLink { QFResearchView() } label: {
                     Label("Residual Momentum · Risiko", systemImage: "chart.bar")
                         .frame(maxWidth: .infinity, alignment: .leading).panel()
@@ -5604,6 +5608,67 @@ struct QF60RiskMonitor {
         if algoLots.count > 1 { return .sharedLotConflict }
         // 10 USDT / (5% + 50 bp), rounded down to cents.
         return gross > Decimal(18181) / 100 ? .overBudget : .withinBudget
+    }
+}
+
+// QF70 · Keep one adapter for each uninterrupted account stream.
+// The current account summaries lack synchronized lot IDs and mark PnL.
+// No automatic source or actions are enabled.
+struct QF70Portfolio {
+    struct Summary {
+        let status: QF60RiskMonitor.Status
+        let observedAt: Date
+        let gross: Decimal
+        let remaining: Decimal
+        let pnl: Decimal
+    }
+
+    private var monitor = QF60RiskMonitor()
+
+    mutating func evaluate(_ samples: [QF60RiskMonitor.Sample], asOf: Date,
+                           maxAge: TimeInterval) -> Summary? {
+        let status = monitor.assess(samples, asOf: asOf, maxAge: maxAge)
+        guard status != .unknown, let time = samples.first?.observedAt else { return nil }
+        let gross = samples.reduce(Decimal.zero) { $0 + $1.gross }
+        let pnl = samples.reduce(Decimal.zero) { $0 + $1.openPnL }
+        let headroom = Decimal(10) - gross * (Decimal(55) / 1000)
+        guard gross.isFinite, pnl.isFinite, headroom.isFinite else { return nil }
+        // No available budget displayed when admission is blocked.
+        return Summary(status: status, observedAt: time, gross: gross,
+                       remaining: status == .withinBudget ? max(0, headroom) : 0, pnl: pnl)
+    }
+}
+
+private struct QF70RiskView: View {
+    private func comparison(_ title: String, net: String, drawdown: String) -> some View {
+        Section(title) {
+            LabeledContent("Netto", value: "\(net) USDT")
+            LabeledContent("Größter Rückgang", value: "\(drawdown) USDT")
+        }
+    }
+
+    var body: some View {
+        List {
+            Section("Gemeinsames Stressbudget") {
+                Label("Live-Prüfung inaktiv", systemImage: "bell.slash")
+                LabeledContent("Verbleibendes Budget", value: "Unbekannt")
+                Text("Für die Prüfung müssen ALGO 120, ALGO 240 und WLD gleichzeitig aktuelle Positionsgrößen und offene Ergebnisse melden. Die ALGO-Anteile brauchen eine gemeinsame Positionskennung.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            Section("Historischer Vergleich · 31.12.2026") {
+                Text("39 Einstiegsanfragen mit derselben EWMA-Gewichtung und derselben Obergrenze von rund 181,82 USDT. Das Stressbudget von 10 USDT setzt 5 % Kursverlust und 0,5 % Schließungskosten voraus.")
+                Text("Die Gruppierung teilt einen gemeinsamen ALGO-Einstieg auf beide Laufzeiten auf und verhindert weitere Einstiege, bis die Position geschlossen ist.")
+            }
+            comparison("Ohne ALGO-Gruppierung", net: "+14,50", drawdown: "7,07")
+            comparison("Mit ALGO-Gruppierung", net: "+14,67", drawdown: "6,61")
+            Section("Einordnung") {
+                Text("Der größte offene Verlust betrug in beiden Varianten 2,62 USDT.")
+                Text("Die einzige Abweichung war ein entfallener ALGO-120-Einstieg. Ohne diesen Fall ist das Ergebnis gleich. Die eingesetzten Beträge unterscheiden sich trotz gleicher Obergrenze. Die Rückgänge basieren auf minütlichen Markpreisen. Ausführungen sind nicht bestätigt.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .navigationTitle("Portfoliorisiko")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
