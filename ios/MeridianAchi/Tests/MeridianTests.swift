@@ -3909,3 +3909,47 @@ extension MeridianTests {
         XCTAssertNil(RiskPriority(alerts,threshold:1))
     }
 }
+
+extension MeridianTests {
+    private func pairedHour(_ hour:Int,_ depot:Double,_ btc:Double,_ segment:Int = 0) -> HourlyComparison {
+        let date = Date(timeIntervalSince1970:Double(hour)*3600)
+        return HourlyComparison(id:date,portfolio:depot,bitcoin:btc,segment:segment,snapshot:date.addingTimeInterval(-600))
+    }
+
+    func testMatchedPhaseRebasesReturnsAndUsesEarlierSnapshot() throws {
+        let stamp = 3000000.0
+        let history = [ObservedPhase(id:stamp-1,name:"bear",expires:stamp+1),
+                       ObservedPhase(id:stamp,name:"bull",expires:stamp+4000000)]
+        let result = MatchedPhaseStats([pairedHour(1,0,0),pairedHour(2,20,-20),pairedHour(3,8,-12)],history:history)
+        XCTAssertEqual(result.pairs,2)
+        XCTAssertEqual(try XCTUnwrap(result.changes["bear"]).portfolio.mean,20,accuracy:0.00001)
+        let bull = try XCTUnwrap(result.changes["bull"])
+        XCTAssertEqual(bull.portfolio.mean,-10,accuracy:0.00001)
+        XCTAssertEqual(bull.bitcoin.mean,10,accuracy:0.00001)
+        XCTAssertEqual(result.portfolioLoss,10,accuracy:0.00001)
+        XCTAssertEqual(result.bitcoinLoss,20,accuracy:0.00001)
+    }
+
+    func testMatchedDrawdownResetsAcrossBothGapKinds() {
+        let rows = [pairedHour(1,0,0),pairedHour(2,100,50),pairedHour(3,0,0,1),
+                    pairedHour(4,-5,-6,1),pairedHour(6,-50,-50,1),pairedHour(7,-55,-51,1)]
+        let result = MatchedPhaseStats(rows,history:[])
+        XCTAssertEqual(result.changes["unknown"]?.bitcoin.count,3)
+        XCTAssertEqual(result.portfolioLoss,10,accuracy:0.00001)
+        XCTAssertEqual(result.bitcoinLoss,6,accuracy:0.00001)
+    }
+
+    func testMatchedDrawdownUsesRunningHighAndExpiredPhase() {
+        let history = [ObservedPhase(id:1,name:"bull",expires:3000000)]
+        let result = MatchedPhaseStats([pairedHour(1,0,0),pairedHour(2,-10,10),pairedHour(3,-19,21)],history:history)
+        XCTAssertNil(result.changes["bull"])
+        XCTAssertEqual(result.changes["unknown"]?.portfolio.count,2)
+        XCTAssertEqual(result.portfolioLoss,19,accuracy:0.00001)
+        XCTAssertEqual(result.bitcoinLoss,0)
+    }
+
+    func testMatchedComparisonRequiresTwoUsableCloses() {
+        let rows = [pairedHour(1,0,0),pairedHour(2,-100,0),pairedHour(3,0,0),pairedHour(5,1,1)]
+        XCTAssertEqual(MatchedPhaseStats(rows,history:[]).pairs,0)
+    }
+}
