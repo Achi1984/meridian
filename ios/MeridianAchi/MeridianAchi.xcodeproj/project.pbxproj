@@ -39,6 +39,10 @@
 			isa = PBXBuildFile;
 			fileRef = AC1D00000000000000000010 /* Tests/MeridianTests.swift */;
 		};
+ BC3700000000000000000001 = {isa = PBXBuildFile; fileRef = BC3700000000000000000002; };
+ BC3700000000000000000003 = {isa = PBXBuildFile; fileRef = BC3700000000000000000004; };
+ BC3700000000000000000005 = {isa = PBXBuildFile; fileRef = BC3700000000000000000004; };
+ BC3700000000000000000006 = {isa = PBXBuildFile; fileRef = BC3700000000000000000007; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -49,6 +53,7 @@
 			remoteGlobalIDString = AC1D00000000000000000004 /* MeridianAchi */;
 			remoteInfo = "MeridianAchi";
 		};
+ BC3700000000000000000012 = {isa = PBXContainerItemProxy; containerPortal = AC1D00000000000000000001; proxyType = 1; remoteGlobalIDString = BC3700000000000000000008; remoteInfo = MeridianMarket; };
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
@@ -114,6 +119,9 @@
 			path = "MeridianAchiTests.xctest";
 			sourceTree = "BUILT_PRODUCTS_DIR";
 		};
+ BC3700000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Widget/MarketWidget.swift"; sourceTree = "<group>"; };
+ BC3700000000000000000004 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Widget/PublicQuote.swift"; sourceTree = "<group>"; };
+ BC3700000000000000000007 = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; path = MeridianMarket.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -131,12 +139,15 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+ BC3700000000000000000011 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXFrameworksBuildPhase section */
 
+ BC3700000000000000000016 = {isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = ""; dstSubfolderSpec = 13; files = (BC3700000000000000000006,); name = "Embed App Extensions"; runOnlyForDeploymentPostprocessing = 0; };
 /* Begin PBXGroup section */
 		AC1D00000000000000000002 /* PBXGroup */ = {
 			isa = PBXGroup;
 			children = (
+ BC3700000000000000000002,BC3700000000000000000004,
 				AC1D0000000000000000000A /* Sources/MeridianAchi.swift */,
 				AC1D0000000000000000000B /* Sources/Session.swift */,
 				AC1D0000000000000000000C /* Sources/Reports.swift */,
@@ -153,6 +164,7 @@
 			isa = PBXGroup;
 			children = (
 				AC1D00000000000000000012 /* MeridianAchi.app */,
+ BC3700000000000000000007,
 				AC1D00000000000000000013 /* MeridianAchiTests.xctest */,
 			);
 			sourceTree = "<group>";
@@ -168,10 +180,12 @@
 				AC1D00000000000000000014 /* PBXSourcesBuildPhase */,
 				AC1D00000000000000000016 /* PBXFrameworksBuildPhase */,
 				AC1D00000000000000000015 /* PBXResourcesBuildPhase */,
+ BC3700000000000000000016,
 			);
 			buildRules = (
 			);
 			dependencies = (
+ BC3700000000000000000013,
 			);
 			name = "MeridianAchi";
 			productName = "MeridianAchi";
@@ -195,6 +209,7 @@
 			productReference = AC1D00000000000000000013 /* MeridianAchiTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
+ BC3700000000000000000008 = {isa = PBXNativeTarget; buildConfigurationList = BC3700000000000000000009; buildPhases = (BC3700000000000000000010,BC3700000000000000000011,); buildRules = (); dependencies = (); name = MeridianMarket; productName = MeridianMarket; productReference = BC3700000000000000000007; productType = "com.apple.product-type.app-extension"; };
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -217,6 +232,7 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
+ BC3700000000000000000008,
 				AC1D00000000000000000004 /* MeridianAchi */,
 				AC1D00000000000000000005 /* MeridianAchiTests */,
 			);
@@ -252,10 +268,12 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+ BC3700000000000000000005,
 				AC1D00000000000000000074 /* PBXBuildFile */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+ BC3700000000000000000010 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (BC3700000000000000000001,BC3700000000000000000003,); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -264,6 +282,7 @@
 			target = AC1D00000000000000000004 /* MeridianAchi */;
 			targetProxy = AC1D00000000000000000019 /* PBXContainerItemProxy */;
 		};
+ BC3700000000000000000013 = {isa = PBXTargetDependency; target = BC3700000000000000000008; targetProxy = BC3700000000000000000012; };
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
@@ -385,6 +404,14 @@
 			};
 			name = "Release";
 		};
+ BC3700000000000000000014 = {isa = XCBuildConfiguration; name = Debug; buildSettings = {
+APPLICATION_EXTENSION_API_ONLY = YES; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; INFOPLIST_FILE = "Widget/Info.plist"; MARKETING_VERSION = 1.0; PRODUCT_BUNDLE_IDENTIFIER = "at.meridianachi.mobile.widget"; PRODUCT_NAME = "$(TARGET_NAME)"; SKIP_INSTALL = YES; TARGETED_DEVICE_FAMILY = 1; SUPPORTS_MACCATALYST = NO;
+LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks",);
+}; };
+ BC3700000000000000000015 = {isa = XCBuildConfiguration; name = Release; buildSettings = {
+APPLICATION_EXTENSION_API_ONLY = YES; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; INFOPLIST_FILE = "Widget/Info.plist"; MARKETING_VERSION = 1.0; PRODUCT_BUNDLE_IDENTIFIER = "at.meridianachi.mobile.widget"; PRODUCT_NAME = "$(TARGET_NAME)"; SKIP_INSTALL = YES; TARGETED_DEVICE_FAMILY = 1; SUPPORTS_MACCATALYST = NO;
+LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks",);
+}; };
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -415,6 +442,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = "Release";
 		};
+ BC3700000000000000000009 = {isa = XCConfigurationList; buildConfigurations = (BC3700000000000000000014,BC3700000000000000000015,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 /* End XCConfigurationList section */
 	};
 	rootObject = AC1D00000000000000000001 /* PBXProject */;

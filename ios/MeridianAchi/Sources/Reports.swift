@@ -3033,3 +3033,45 @@ struct PaperMonth {
         return gain/loss
     }
 }
+
+enum MarketLight:Int {
+    case bear, sideways, bull
+    init?(_ pulse: MarketPulse, fetched:Date, now:Date, failed:Bool) {
+        guard pulse.usable(fetched:fetched,now:now,failed:failed) else { return nil }
+        switch pulse.phase {
+        case "bull": self = .bull
+        case "bear": self = .bear
+        default: self = .sideways
+        }
+    }
+}
+
+struct HourlyComparison: Identifiable {
+    let id:Date
+    let portfolio, bitcoin:Double
+    let segment:Int
+    static func match(_ samples:[DailyReturn], _ closes:[DailyReturn]) -> [Self] {
+        let series = HistorySegments(samples).samples
+        var output = [Self]()
+        var index = 0, part = 0, lastSegment = -1
+        var base:(Double,Double)?
+        guard zip(samples,samples.dropFirst()).allSatisfy({ $0.0.at < $0.1.at }),
+              zip(closes,closes.dropFirst()).allSatisfy({ $0.0.at < $0.1.at }) else { return [] }
+        for close in closes {
+            while index < series.count && series[index].point.at <= close.at { index += 1 }
+            guard index > 0 else { continue }
+            let sample = series[index-1], point = sample.point
+            guard close.at.truncatingRemainder(dividingBy:3600000) == 0,
+                  close.at-point.at <= 900000, point.value.isFinite, point.value > 0,
+                  close.value.isFinite, close.value > 0 else { continue }
+            if base == nil { base = (point.value,close.value) }
+            guard let base else { continue }
+            let p = (point.value/base.0-1)*100, b = (close.value/base.1-1)*100
+            guard p.isFinite, b.isFinite else { continue }
+            if let last = output.last, sample.segment != lastSegment || close.date.timeIntervalSince(last.id) != 3600 { part += 1 }
+            output.append(Self(id:close.date,portfolio:p,bitcoin:b,segment:part))
+            lastSegment = sample.segment
+        }
+        return output
+    }
+}

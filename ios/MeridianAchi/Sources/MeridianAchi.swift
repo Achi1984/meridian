@@ -2462,7 +2462,9 @@ struct PulsePanel: View {
                             .accessibilityLabel("Marktbarometer")
                             .accessibilityValue(number(pulse.score) + " von 100")
                             VStack(alignment: .leading, spacing: 5) {
-                                Text(pulse.title).font(.title3.bold())
+                                if let light = MarketLight(pulse,fetched:report.date,now:context.date,failed:false) {
+                                    PhaseSignal(light:light,title:pulse.title)
+                                }
                                 Text(pulse.recovery).font(.subheadline)
                                 Text("\(pulse.count) Altcoins · BTC").font(.caption).foregroundStyle(.secondary)
                             }
@@ -2597,7 +2599,20 @@ struct WealthView: View {
                         }.frame(maxWidth:.infinity,alignment:.leading).accentPanel()
                     }
                     if rate == nil { Text("EUR-Kurs fehlt · Verfügbare Kontowerte in USD").font(.footnote) }
-                    if !allocation { M5Brief(now:now) }
+                    if !allocation {
+                        if !s.depotOnly, let report = s.reports["barometer"], let pulse = report.pulse,
+                           let light = MarketLight(pulse,fetched:report.date,now:now,failed:s.missing.contains("barometer")) {
+                            NavigationLink { ScrollView { PulsePanel(expanded:true).padding() }.navigationTitle("Marktphase") } label: {
+                                HStack {
+                                    PhaseSignal(light:light,title:pulse.title)
+                                    Spacer()
+                                    Text(pulse.asof).font(.caption).foregroundStyle(.secondary)
+                                    Image(systemName:"chevron.right").font(.caption)
+                                }.frame(minHeight:44)
+                            }.buttonStyle(.plain)
+                        }
+                        M5Brief(now:now)
+                    }
                     let accounts = VStack(spacing:7) {
                         ForEach(depot.accounts) { row in
                             if row.name != depot.accounts.first?.name { Divider() }
@@ -2780,7 +2795,61 @@ enum HomeBitcoin {
     }
 }
 
+
+private struct PhaseSignal: View {
+    let light:MarketLight
+    let title:String
+    var body: some View {
+        HStack(spacing:8) {
+            HStack(spacing:5) {
+                ForEach(0..<3,id:\.self) { i in
+                    let active = light.rawValue == i
+                    let color:Color = i == 0 ? coral : i == 1 ? .orange : mint
+                    Circle().fill(active ? color : Color.secondary.opacity(0.18))
+                        .frame(width:12,height:12)
+                        .overlay(Circle().strokeBorder(active ? Color.primary.opacity(0.7) : .clear))
+                }
+            }.padding(7).background(Color.secondary.opacity(0.1),in:Capsule()).accessibilityHidden(true)
+            Text(title).font(.subheadline.bold())
+        }.accessibilityElement(children:.combine)
+    }
+}
+
+struct RelativeWealth: View {
+    let rows:[HourlyComparison]
+    @State private var cursor:Date?
+    var body: some View {
+        if let first = rows.first, let last = rows.last, rows.count >= 2 {
+            let item = cursor.flatMap { time in
+                rows.min { abs($0.id.timeIntervalSince(time)) < abs($1.id.timeIntervalSince(time)) }
+            } ?? last
+            VStack(alignment:.leading,spacing:9) {
+                Text(dateText(item.id) + " Wien").font(.caption.bold())
+                HStack {
+                    SummaryMetric(label:"Depot · USD",value:number(item.portfolio,"%",signed:true),tint:mint)
+                    SummaryMetric(label:"BTC/USD",value:number(item.bitcoin,"%",signed:true),tint:.orange)
+                }
+                Chart(rows) { row in
+                    LineMark(x:.value("Zeit",row.id),y:.value("Depot",row.portfolio),series:.value("Reihe","D\(row.segment)"))
+                        .foregroundStyle(mint)
+                    LineMark(x:.value("Zeit",row.id),y:.value("BTC",row.bitcoin),series:.value("Reihe","B\(row.segment)"))
+                        .foregroundStyle(Color.orange).lineStyle(StrokeStyle(lineWidth:2,dash:[5,3]))
+                    PointMark(x:.value("Zeit",row.id),y:.value("Depot",row.portfolio)).symbolSize(row.id == item.id ? 42 : 5).foregroundStyle(mint)
+                    PointMark(x:.value("Zeit",row.id),y:.value("BTC",row.bitcoin)).symbolSize(row.id == item.id ? 42 : 5).foregroundStyle(Color.orange)
+                }.chartXSelection(value:$cursor).frame(height:145)
+                    .chartXAxis { AxisMarks(values:.automatic(desiredCount:3)) }
+                    .environment(\.timeZone,vienna)
+                Text("Ab \(dateText(first.id)) bis \(dateText(last.id)) Wien · Depot inkl. Ein- und Auszahlungen. Depotstand höchstens 15 Min. vor dem BTC-Stundenschluss.").font(.caption2)
+                if last.segment > 0 { Label("Datenlücken im Vergleich",systemImage:"clock").font(.caption).foregroundStyle(.orange) }
+            }.foregroundStyle(.primary)
+        } else {
+            Text("Noch keine zwei gemeinsamen Stundenwerte im Zeitraum.").font(.caption)
+        }
+    }
+}
+
 private struct HomeBitcoinLabel: View {
+    let samples:[DailyReturn]
     @EnvironmentObject var session: Session
     @State private var prices = [DailyReturn]()
     let date: Date
@@ -2802,6 +2871,9 @@ private struct HomeBitcoinLabel: View {
                         if !Task.isCancelled { prices = decoded }
                     } catch { if !Task.isCancelled { prices = [] } }
                 }
+            DisclosureGroup("Depot und Bitcoin vergleichen") {
+                RelativeWealth(rows:HourlyComparison.match(samples,prices)).padding(.top,8)
+            }.font(.subheadline)
         }
     }
 }
@@ -3047,7 +3119,7 @@ struct WealthChart: View {
                     } else {
                         Text("Vortagsschluss fehlt · Verlauf neutral").font(.caption).foregroundStyle(.secondary)
                     }
-                    if showBTC { HomeBitcoinLabel(date:selected?.date ?? selection ?? last.date,now:now) }
+                    if showBTC { HomeBitcoinLabel(samples:points,date:selected?.date ?? selection ?? last.date,now:now) }
                 } else {
                     plot(segments,first,last,selected,color,floorValue,ceiling)
                 }
