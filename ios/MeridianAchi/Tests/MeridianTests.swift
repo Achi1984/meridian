@@ -3174,11 +3174,26 @@ extension CoinHeatTests {
 
 
 final class PushReceiptTests: XCTestCase {
+    func testM5WalletDoesNotTrustCachedPrices() {
+        for (code, expected) in [("KEY_EXPIRED", M5Wallet.expired), ("FRESH", .current),
+                                 ("WALLET_FAILED", .wallet), ("NO_TIME", .stale),
+                                 ("SYNC_FAILED", .sync), ("NOT_CONFIGURED", .credentials),
+                                 ("NEW_STATUS", .unavailable)] {
+            XCTAssertEqual(M5Wallet.assess(code,priced:true,failed:false),expected)
+            XCTAssertEqual(M5Wallet.assess(code,priced:true,failed:true),.unavailable)
+        }
+        XCTAssertEqual(M5Wallet.assess("FRESH",priced:false,failed:false),.stale)
+        XCTAssertEqual(M5Wallet.assess(nil,priced:true,failed:false),.unavailable)
+    }
     func testOnlyBoundDeviceIsConfirmed() throws {
         let legacy = #"{"configured":true,"registered":true,"verified":true,"preferences":{},"legacyEnabled":true}"#
         let account = try JSONDecoder().decode(NativePushState.self,from:Data(legacy.utf8))
         XCTAssertFalse(account.confirmed(bound:false))
         XCTAssertTrue(account.confirmed(bound:true))
+        XCTAssertFalse(account.usable(bound:true,allowed:false,registrationFailed:false))
+        XCTAssertFalse(account.usable(bound:true,allowed:true,registrationFailed:true))
+        XCTAssertFalse(account.usable(bound:false,allowed:true,registrationFailed:false))
+        XCTAssertTrue(account.usable(bound:true,allowed:true,registrationFailed:false))
         let pending = #"{"configured":true,"registered":true,"verified":false,"preferences":{},"legacyEnabled":true,"activeElsewhere":true,"testExpiresAt":1700000600000,"retryAt":1700000060000}"#
         let other = try JSONDecoder().decode(NativePushState.self,from:Data(pending.utf8))
         XCTAssertFalse(other.confirmed(bound:true))
