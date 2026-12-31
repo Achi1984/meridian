@@ -44,6 +44,13 @@ class ReferenceTests(unittest.TestCase):
         self.assertEqual(result["decisions"][0]["status"], "gap_before_warning")
         self.assertEqual(result["decisions"][0]["missing"], [BAR])
 
+    def test_discarded_later_sample_cannot_add_a_warning(self):
+        first = observation(0)
+        later = observation(0, [WARNING], started=BAR + 2, received=BAR + 6, source="2-1")
+        result = audit([later, first], [])
+        self.assertEqual(result["decisions"], [])
+        self.assertEqual(result["duplicate_rows"], 1)
+
     def test_missing_minute_and_explicit_gap_are_not_false_alarms(self):
         evidence = journal(through=BAR + 31 * M)
         for rows, missing in (
@@ -77,6 +84,14 @@ class ReferenceTests(unittest.TestCase):
         self.assertEqual((result["status"], result["receipt"]), ("reason_changed", "after_warning"))
         result = decision(rows, [replace(record, exit_reported_at=None)])
         self.assertEqual((result["status"], result["receipt"]), ("confirmed", None))
+        result = decision(rows, [replace(record, position=replace(POSITION, entry=51))])
+        self.assertEqual((result["status"], result["receipt"]), ("open", None))
+
+    def test_exit_before_warning_is_not_an_open_position(self):
+        rows = [observation(0), observation(1, [WARNING])]
+        record = journal(exit_bar=BAR - 30 * M, reason="time",
+                         exit_reported_at=BAR)
+        self.assertEqual(decision(rows, [record])["status"], "warning_after_exit")
 
     def test_late_warning_does_not_change_confirmation(self):
         rows = [observation(i) for i in range(32)]
@@ -112,7 +127,16 @@ class ReferenceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             audit([], [journal(exit_bar=BAR, reason="stop", through=BAR)])
         with self.assertRaises(ValueError):
+            audit([], [journal(exit_bar=BAR + 60 * M, reason="stop")])
+        with self.assertRaises(ValueError):
+            audit([], [journal(exit_bar=BAR, reason="stop", exit_reported_at=BAR + M)])
+        with self.assertRaises(ValueError):
+            audit([], [journal(recorded_at=BAR + M, exit_bar=BAR, reason="stop")])
+        with self.assertRaises(ValueError):
             audit([observation(0, [WARNING, WARNING])], [])
+        other = replace(WARNING, position=replace(POSITION, start=POSITION.start - M))
+        with self.assertRaises(ValueError):
+            audit([observation(0, [WARNING]), observation(1, [other])], [])
 
 
 if __name__ == "__main__":

@@ -3,6 +3,8 @@
 All times are integer milliseconds. A journal's ``through`` is an explicit
 inclusive witness that the exact position still existed at that model time,
 not the time at which a file was read. An exit bar is its start, not a fill.
+Only the earliest started sample per arm and minute is used, even if it is a
+gap. Evidence exactly at the end of the bar is not evidence *beyond* it.
 """
 from dataclasses import dataclass
 
@@ -79,12 +81,14 @@ def audit(observations, journals):
                 (type(record.through) is not int or not p.start <= record.through <= record.recorded_at)
                 or record.exit_bar is not None and
                 (type(record.exit_bar) is not int or record.exit_bar % STEPS[p.arm]
-                 or record.exit_bar < p.start or not record.reason
+                 or not p.start <= record.exit_bar <= record.recorded_at or not record.reason
+                 or p.arm == "WLD" and record.recorded_at < record.exit_bar + STEPS[p.arm]
                  or record.through is not None and record.through >= record.exit_bar)
                 or record.exit_bar is None and (record.reason is not None or record.exit_reported_at is not None)
                 or record.exit_reported_at is not None and
                 (type(record.exit_reported_at) is not int
-                 or not record.exit_bar <= record.exit_reported_at <= record.recorded_at)):
+                 or not record.exit_bar <= record.exit_reported_at <= record.recorded_at
+                 or p.arm == "WLD" and record.exit_reported_at < record.exit_bar + STEPS[p.arm])):
             raise ValueError("invalid journal evidence")
         identity = (p.arm, p.start)
         if identity in book:
@@ -107,6 +111,8 @@ def audit(observations, journals):
                 raise ValueError("ambiguous warning")
             seen.add(key)
             if key in first:
+                if first[key][0].position != p:
+                    raise ValueError("conflicting warning position")
                 repeats += 1
                 continue
             first[key] = (warning, row)
@@ -118,12 +124,15 @@ def audit(observations, journals):
         missing = [slot for slot in range(warning.bar, row.slot + MINUTE, MINUTE)
                    if (p.arm, slot) not in selected or selected[p.arm, slot].gap]
         receipt = None
-        if record and record.exit_bar == warning.bar and record.exit_reported_at is not None:
+        if (record and record.position == p and record.exit_bar == warning.bar
+                and record.exit_reported_at is not None):
             receipt = "after_warning" if record.exit_reported_at > row.received else "before_or_equal"
         if missing:
             status = "gap_before_warning"
         elif record is None or record.position != p:
             status = "open"
+        elif record.exit_bar is not None and record.exit_bar < warning.bar:
+            status = "warning_after_exit"
         elif record.exit_bar == warning.bar:
             status = "confirmed" if record.reason == warning.reason else "reason_changed"
         elif record.through is not None and record.through > warning.bar + STEPS[p.arm]:
