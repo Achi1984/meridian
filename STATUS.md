@@ -47,6 +47,7 @@ cubrik-Agents, geplante Aufgaben, Northflank. Neueste zuerst, höchstens zehn Ei
 
 | Datum | Wer | Was |
 |---|---|---|
+| 31.12.2026 | Codex | #3393 · Nach Build 35 einmalig 5d5cb568 mit XRP, Tacho, Kursverläufen, Positionsskala und Icons nach bestandenen Prüfungen über temporary_signing ausschließlich an Meridian Achi Intern. |
 | 31.12.2026 | Codex | #3393 · Rollout #3391 auf bestehendem Northflank-Dienst freigegeben. Native Liquidationswarnung unter 5 % als Standard, 1–10 % pro bestätigtem Gerät. Web-Push unverändert. |
 | 31.12.2026 | Codex | #3378 · Nach Build 34 einmalig dbd510c5 über temporary_signing nach bestandenen Prüfungen ausschließlich an Meridian Achi Intern. |
 | 31.12.2026 | Codex | #3368 · Nach Build 33 (#3352) einmalige Freigabe für 862e9769 mit QF80 nach bestandenen Prüfungen über temporary_signing ausschließlich an Meridian Achi Intern. |
