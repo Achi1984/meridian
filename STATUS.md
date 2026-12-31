@@ -16,7 +16,7 @@ Maßgeblich sind immer die [offenen PRs](https://github.com/Achi1984/meridian/pu
 
 - **Pionex #3084 / #3099** · Konto- und Bot-Abruf melden `APIKEY_EXPIRED`. Die Wallet wird bei Teilausfällen gesondert geprüft. Bis zum bestätigten Live-Abgleich bleibt die Risikodeckung offen.
 
-- **M5 #3236** · [Zwischenarchiv](https://github.com/Achi1984/meridian/tree/352085f4d2145009d58d2b737d4b94e2edf4f30d). Early wird nur nach abschließendem Archivabgleich im gemeinsamen Lauf eingefroren. Betriebsnachweis ist `top100-runner-early-retired.json` auf `paper-dashboard-data`. Der Paarvergleich endet am letzten Early-Stand. Offene Positionen bleiben als offen erfasst. Die anderen Arme und Discovery laufen weiter.
+- **M5 #3236** · [Zwischenarchiv](https://github.com/Achi1984/meridian/tree/352085f4d2145009d58d2b737d4b94e2edf4f30d). Early wird nur nach abschließendem Archivabgleich im gemeinsamen Lauf eingefroren. Die Quittung `archive/paper-bots/top100-runner-early/stopped.json` auf `paper-archive` ist maßgeblich. Eine verlorene Dashboard-Kopie wird nur bei identischen Journalen wiederhergestellt. Fehlt die Verlustbedingung, läuft Early weiter. Bei ungeklärtem Archivstatus pausieren nur die Early-Buchungen. Der Paarvergleich endet am letzten Early-Stand. Offene Positionen bleiben als offen erfasst. Die anderen Arme und Discovery laufen weiter.
 
 ## Paper-Betrieb und offene Entscheidungen
 

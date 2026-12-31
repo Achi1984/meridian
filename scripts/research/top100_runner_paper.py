@@ -194,7 +194,7 @@ def write_stable_ab(folder, events, series, revision):
     report_path.write_text(json.dumps(report, allow_nan=False, indent=2) + "\n")
 
 
-def main(folder, revision, *, skip_stable=False):
+def main(folder, revision, *, skip_stable=False, allow_early=False):
     path = folder / "top100-runner-paper.json"
     now = clock()
     state = json.loads(path.read_bytes()) if path.exists() else dict(
@@ -215,7 +215,7 @@ def main(folder, revision, *, skip_stable=False):
     discovery = json.loads((folder/"spot-discovery.json").read_bytes())
     coverage = update_coverage(state, manifest["state"], events, now, revision, discovery)
     # Frozen ledgers remain available at the original paths for historical readers.
-    if not (folder / "top100-runner-early-retired.json").exists():
+    if allow_early and not (folder / "top100-runner-early-retired.json").exists():
         early_path = folder / "top100-runner-early-state.json"
         early = json.loads(early_path.read_bytes()) if early_path.exists() else {}
         early_report = update_early(early, manifest["state"], discovery, events, revision,
@@ -242,4 +242,5 @@ def main(folder, revision, *, skip_stable=False):
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]), sys.argv[2], skip_stable="--skip-stable" in sys.argv[3:])
+    main(Path(sys.argv[1]), sys.argv[2], skip_stable="--skip-stable" in sys.argv[3:],
+         allow_early="--allow-early" in sys.argv[3:])
