@@ -1,0 +1,68 @@
+name: M5 public Maker evidence
+on:
+  pull_request:
+    paths: ['scripts/paper_archive/maker_zips.py', 'scripts/paper_archive/test_maker_zips.py', '.github/workflows/m5-maker-evidence.yml']
+  push:
+    branches: [main]
+    paths: ['.github/workflows/m5-maker-evidence.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -v -s scripts/paper_archive
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 9fcd54b5ddd3ab5e1470a92e06671bf559e6474c
+          path: seed
+          persist-credentials: false
+          sparse-checkout: maker108-20261224
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 352085f4d2145009d58d2b737d4b94e2edf4f30d
+          path: checkpoint
+          persist-credentials: false
+      - name: Verify the original evidence before any publication
+        run: |
+          set -euo pipefail
+          python3 scripts/paper_archive/m5_checkpoint.py checkpoint
+          PYTHONPATH=scripts/paper_archive python3 - <<'PY'
+          import maker_zips as m
+          m.ARTIFACTS[m.MAKER] = m.SPEC
+          ids = m.seed_ids(m.Path('seed/maker108-20261224'))
+          print('Independent seed readback:',len(ids),'verified Maker ZIPs')
+          PY
+  preserve:
+    needs: verify
+    if: github.repository == 'Achi1984/meridian' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: m5-maker-archive-append
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: paper-archive
+          path: vault
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 9fcd54b5ddd3ab5e1470a92e06671bf559e6474c
+          path: oldest
+          persist-credentials: false
+          sparse-checkout: maker108-20261224
+      - run: python3 scripts/paper_archive/maker_zips.py
+        env:
+          GH_TOKEN: ${{ github.token }}

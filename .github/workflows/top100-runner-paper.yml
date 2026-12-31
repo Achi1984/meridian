@@ -1,5 +1,7 @@
 name: Top 100 breakout runner paper
 on:
+  pull_request:
+    paths: ['scripts/paper_archive/*retire_early.py', 'scripts/research/top100_runner_paper.py', '.github/workflows/top100-runner-paper.yml']
   workflow_run:
     workflows: ["Cross-chain spot discovery"]
     types: [completed]
@@ -9,11 +11,24 @@ on:
     branches: [main]
     paths: ['scripts/research/top100_runner_*.py', 'research/rank_replay.py', '.github/workflows/top100-runner-paper.yml']
 permissions:
-  contents: write
-concurrency: top100-runner-paper
+  contents: read
 jobs:
+  early_checks:
+    name: Early retirement and restart tests
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Run test_retire_early.py by name
+        run: python3 -m unittest discover -v -s scripts/paper_archive -p 'test_retire_early.py'
   observe:
-    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || (github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.event != 'pull_request'))
+    concurrency: top100-runner-paper
+    permissions:
+      contents: write
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || (github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.event != 'pull_request'))
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -30,6 +45,7 @@ jobs:
             /top100-runner-capacity.json
             /top100-runner-paper.json
             /top100-runner-audit.json
+            /top100-runner-early-retired.json
             /top100-runner-early-state.json
             /top100-runner-stable-ab-state.json
             /top100-runner-stable-ab.json
@@ -52,10 +68,43 @@ jobs:
           sparse-checkout: /archive/paper-bots/top100-runner-stable-ab/stopped.json
           sparse-checkout-cone-mode: false
           persist-credentials: false
+      - name: Read Early archive without changing the existing Stable receipt
+        id: earlyvault
+        continue-on-error: true
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: paper-archive
+          path: early-vault
+          persist-credentials: false
+          sparse-checkout: archive/paper-bots/top100-runner-early
+      - name: Reconcile Early and verify its archive before freezing
+        id: early
+        if: steps.earlyvault.outcome == 'success'
+        continue-on-error: true
+        env:
+          EARLY_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Never persist the archive credential in the checkout used by later steps.
+          export GIT_ASKPASS="$(mktemp)" GIT_TERMINAL_PROMPT=0
+          trap 'rm -f "$GIT_ASKPASS"' EXIT
+          cat > "$GIT_ASKPASS" <<'ASK'
+          #!/bin/sh
+          case "$1" in
+            Username*https://github.com* ) echo x-access-token ;;
+            Password*https://x-access-token@github.com* ) echo "$EARLY_TOKEN" ;;
+            * ) exit 1 ;;
+          esac
+          ASK
+          chmod 700 "$GIT_ASKPASS"
+          python scripts/paper_archive/retire_early.py
       - name: Preserve the other runner accounts and discovery feed
         id: observe
         env:
           VAULT: ${{ steps.receipt.outcome }}
+          EARLY_VAULT: ${{ steps.earlyvault.outcome }}
+          EARLY_CHECK: ${{ steps.early.outcome }}
+          EARLY_ACTIVE: ${{ steps.early.outputs.active }}
         run: |
           set -euo pipefail
           flag=()
@@ -65,6 +114,9 @@ jobs:
           elif [[ ! -s published/top100-runner-stable-ab-state.json || ! -s published/top100-runner-stable-ab.json ]]; then
             echo "::error::Existing stablecoin checkpoint missing"
             exit 1
+          fi
+          if [[ "$EARLY_VAULT" == success && "$EARLY_CHECK" == success && "$EARLY_ACTIVE" == true ]]; then
+            flag+=(--allow-early)
           fi
           python scripts/research/top100_runner_paper.py published "$(git -C published rev-parse HEAD)" "${flag[@]}"
       - name: Compare one-slot runner variants after costs
@@ -87,13 +139,16 @@ jobs:
             git push origin HEAD:paper-dashboard-data && exit 0
             git fetch --depth=2 origin paper-dashboard-data
             # Reuse the original observations only if none of our staged outputs changed.
-            if ! git diff --quiet "$source_head" FETCH_HEAD -- "${changed[@]}"; then
+            if ! git diff --quiet "$source_head" FETCH_HEAD -- "${changed[@]}" 'top100-runner-early*.json'; then
               echo "A runner output changed on the dashboard branch; stale observation discarded." >&2
               exit 1
             fi
             git rebase --onto FETCH_HEAD HEAD~1
           done
           exit 1
+      - name: Report incomplete Early archive after preserving other accounts
+        if: steps.earlyvault.outcome != 'success' || steps.early.outcome != 'success'
+        run: exit 1
       - name: Mark missing receipt as an error after publishing the other accounts
         if: steps.receipt.outcome != 'success'
         run: exit 1
