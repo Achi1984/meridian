@@ -29,19 +29,57 @@ private func tone(_ x: Double?) -> Color {
     guard let x, x != 0 else { return .secondary }
     return x > 0 ? mint : coral
 }
-extension View {
-    func accentPanel() -> some View {
-        let shape = RoundedRectangle(cornerRadius:25,style:.continuous)
-        return padding(18)
-            .background(LinearGradient(colors:[mint.opacity(0.13),Color.indigo.opacity(0.085),Color.clear],startPoint:.topLeading,endPoint:.bottomTrailing),in:shape)
-            .background(adaptive(UIColor(red:0.050,green:0.099,blue:0.145,alpha:1),.white),in:shape)
-            .overlay(shape.strokeBorder(mint.opacity(0.2),lineWidth:1).allowsHitTesting(false))
-    }
-    func panel() -> some View {
-        padding(16).background(adaptive(UIColor(red:0.067,green:0.105,blue:0.157,alpha:1),.white),in: RoundedRectangle(cornerRadius: 20))
-            .overlay(RoundedRectangle(cornerRadius:20).strokeBorder(Color.primary.opacity(0.07),lineWidth:1).allowsHitTesting(false))
+private struct DashboardSurface: ViewModifier {
+    let emphasized: Bool
+    @Environment(\.colorSchemeContrast) private var contrast
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius:18,style:.continuous)
+        let border: Color = emphasized ? mint : .primary
+        let strength: Double = contrast == .increased ? 0.48 : (emphasized ? 0.24 : 0.09)
+        content.padding(.horizontal,14).padding(.vertical,12)
+            .background {
+                ZStack {
+                    shape.fill(adaptive(UIColor(red:0.060,green:0.102,blue:0.152,alpha:1),.white))
+                    if emphasized {
+                        shape.fill(LinearGradient(colors:[mint.opacity(0.13),Color.indigo.opacity(0.06),.clear],
+                                                  startPoint:.topLeading,endPoint:.bottomTrailing))
+                    }
+                }.allowsHitTesting(false)
+            }
+            .overlay(shape.strokeBorder(border.opacity(strength),lineWidth:1).allowsHitTesting(false))
     }
 }
+extension View {
+    func accentPanel() -> some View { modifier(DashboardSurface(emphasized:true)) }
+    func panel() -> some View { modifier(DashboardSurface(emphasized:false)) }
+}
+
+enum DashboardSummary {
+    static func canFoldAccounts(allocation: Bool, complete: Bool, failed: Bool) -> Bool {
+        !allocation && complete && !failed
+    }
+    static func share(value: Double?, total: Double?, hidden: Bool) -> Double? {
+        guard !hidden, let value, let total, total.isFinite, value.isFinite,
+              total > 0, value >= 0, value <= total else { return nil }
+        return value / total * 100
+    }
+}
+
+struct SummaryMetric: View {
+    let label: String
+    let value: String
+    var tint: Color = .primary
+    var body: some View {
+        VStack(alignment:.leading,spacing:2) {
+            Text(label).font(.caption).foregroundStyle(.secondary)
+            Text(value).font(.system(.subheadline,design:.rounded,weight:.semibold))
+                .monospacedDigit().foregroundStyle(tint)
+        }.fixedSize(horizontal:false,vertical:true)
+            .frame(maxWidth:.infinity,alignment:.leading)
+            .accessibilityElement(children:.combine)
+    }
+}
+
 @main struct MeridianAchi: App {
     @UIApplicationDelegateAdaptor(NativePushDevice.self) private var pushDevice
     @StateObject private var session = Session()
@@ -242,7 +280,7 @@ struct Dashboard: View {
                         }.foregroundStyle(.orange).font(.footnote)
                     }
                     content()
-                }.padding(.horizontal,16).padding(.bottom,78).frame(maxWidth:.infinity,alignment:.leading)
+                }.padding(.horizontal,16).padding(.bottom,24).frame(maxWidth:.infinity,alignment:.leading)
             }
             .background(LinearGradient(colors:[adaptive(UIColor(red:0.036,green:0.123,blue:0.143,alpha:1),.systemGroupedBackground),navy],startPoint:.topTrailing,endPoint:.center).ignoresSafeArea())
             .refreshable { await s.refreshDepot(force: true); await s.refresh(force: true) }
@@ -369,7 +407,7 @@ private struct M5Brief: View {
         VStack(spacing:0) {
             if !s.hidden && (walletAction != nil || protection || pushAction != nil) {
                 VStack(alignment:.leading,spacing:6) {
-                    Text("Heute im Blick").font(.headline)
+                    Label("Heute im Blick",systemImage:"checklist").font(.subheadline.bold()).foregroundStyle(.orange)
                     if protection {
                         NavigationLink { RiskOverview() } label: {
                             line("Positionsschutz","Vollausstiege in Pionex prüfen","shield",.orange)
@@ -759,7 +797,7 @@ enum DashboardTabs {
     }
 }
 
-private struct SpotReadout: View {
+struct SpotReadout: View {
     let first: Candle
     let last: Candle
     let selected: Candle?
@@ -775,27 +813,20 @@ private struct SpotReadout: View {
                 HStack { prices(end.close,move) }
                 VStack(alignment:.leading) { prices(end.close,move) }
             }
-            Text(selected == nil ? "Binance Spot · Zeitraum" : "Kerze ab " + dateText(start.id) + " Wien")
+            Text(selected == nil ? "Binance Spot · Schlusskurs" : "Schluss · Kerze ab " + dateText(start.id) + " Wien")
                 .font(.caption).foregroundStyle(.secondary)
-            LazyVGrid(columns:[GridItem(.adaptive(minimum:118),alignment:.leading)],alignment:.leading,spacing:6) {
-                field("Eröffnung",start.open)
-                field("Schluss",end.close)
-                field("Tief",selected?.low ?? low)
-                field("Hoch",selected?.high ?? high)
+            LazyVGrid(columns:[GridItem(.adaptive(minimum:88),alignment:.leading)],alignment:.leading,spacing:6) {
+                SummaryMetric(label:"Eröffnung",value:number(start.open))
+                SummaryMetric(label:"Tief",value:number(selected?.low ?? low))
+                SummaryMetric(label:"Hoch",value:number(selected?.high ?? high))
             }
-            Text((duration == 3600 ? "1 Std." : "6 Std.") + " je Kerze · Zum Ablesen über den Chart streichen")
+            Text((duration == 3600 ? "1 Std." : "6 Std.") + " je Kerze · Zum Ablesen streichen")
                 .font(.caption2).foregroundStyle(.secondary)
         }.monospacedDigit()
     }
     @ViewBuilder private func prices(_ value: Double,_ change: Double?) -> some View {
-        Text(number(value,"USDT")).font(.headline).fixedSize()
-        Text(number(change,"%",signed:true)).font(.subheadline.bold()).foregroundStyle(tone(change)).fixedSize()
-    }
-    private func field(_ title: String,_ value: Double) -> some View {
-        VStack(alignment:.leading,spacing:2) {
-            Text(title).font(.caption2).foregroundStyle(.secondary)
-            Text(number(value)).font(.subheadline.weight(.medium))
-        }.accessibilityElement(children:.combine)
+        Text(number(value,"USDT")).font(.headline).fixedSize(horizontal:false,vertical:true)
+        Text(number(change,"%",signed:true)).font(.subheadline.bold()).foregroundStyle(tone(change)).fixedSize(horizontal:false,vertical:true)
     }
 }
 
@@ -811,7 +842,7 @@ struct Market: View {
     var body: some View {
         TimelineView(.periodic(from:.now,by:60)) { clock in
             let now = clock.date
-            VStack(spacing:14) {
+            VStack(spacing:10) {
                 if showBoard && allowed {
                     Picker("Chart",selection:$futures) {
                         Text("Liquidationszonen").tag(true)
@@ -1160,7 +1191,7 @@ struct Bots: View {
             studies
         } else {
             TimelineView(.periodic(from:.now,by:60)) { tick in
-                VStack(alignment:.leading,spacing:12) { list(at:tick.date) }
+                VStack(alignment:.leading,spacing:8) { list(at:tick.date) }
             }
         }
     }
@@ -1195,6 +1226,10 @@ struct Bots: View {
                 }
                 NavigationLink { QF70RiskView() } label: {
                     Label("Portfoliorisiko und ALGO-Gruppierung", systemImage: "shield.lefthalf.filled")
+                        .frame(maxWidth: .infinity, alignment: .leading).panel()
+                }
+                NavigationLink { QF80QualityView() } label: {
+                    Label("Datenqualität und Vorwärtsprüfung", systemImage: "checklist")
                         .frame(maxWidth: .infinity, alignment: .leading).panel()
                 }
                 NavigationLink { QFResearchView() } label: {
@@ -1246,41 +1281,46 @@ struct Bots: View {
             Text("Kurven").tag(2)
             Text("Favoriten").tag(3)
         }.pickerStyle(.segmented)
-        HStack {
+        HStack(spacing:8) {
             Image(systemName:"magnifyingglass").foregroundStyle(.secondary)
             TextField("Bot suchen",text:$search).autocorrectionDisabled()
             if !search.isEmpty {
-                Button { search = "" } label: { Image(systemName:"xmark.circle.fill") }.accessibilityLabel("Suche löschen")
+                Button { search = "" } label: {
+                    Image(systemName:"xmark.circle.fill").frame(width:44,height:44)
+                }.accessibilityLabel("Suche löschen")
             }
-        }.padding(.horizontal,12).frame(minHeight:44).background(.thinMaterial,in:RoundedRectangle(cornerRadius:14))
-        HStack {
-            Text("\(items.count + result.archived.count) Treffer").font(.subheadline.bold()).foregroundStyle(.secondary)
-            Spacer()
-            Picker("Gruppe",selection:$group) {
-                ForEach(["Alle"]+Set(s.allAccounts.map(\.group)).sorted(),id:\.self) { Text($0).tag($0) }
-            }
-        }
-        HStack {
-            Text("Betrieb").font(.subheadline.bold())
-            Spacer()
-            Picker("Betrieb",selection:$operation) {
-                Text("Alle").tag(nil as PaperOperation?)
-                ForEach(PaperOperation.allCases,id:\.self) { item in
-                    Text("\(item.rawValue) · \(result.counts[item,default:0])").tag(Optional(item))
+            Menu {
+                Picker("Gruppe",selection:$group) {
+                    ForEach(["Alle"]+Set(s.allAccounts.map(\.group)).sorted(),id:\.self) { Text($0).tag($0) }
                 }
-            }.pickerStyle(.menu)
-        }
-        if operation != nil || group != "Alle" || focus != 0 || !search.isEmpty {
-            Button("Alle Filter zurücksetzen") {
-                operation = nil
-                focus = 0
-                group = "Alle"
-                search = ""
-            }.font(.footnote)
+                Picker("Betrieb",selection:$operation) {
+                    Text("Alle").tag(nil as PaperOperation?)
+                    ForEach(PaperOperation.allCases,id:\.self) { item in
+                        Text("\(item.rawValue) · \(result.counts[item,default:0])").tag(Optional(item))
+                    }
+                }
+            } label: {
+                Image(systemName:operation != nil || group != "Alle" ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+                    .font(.title3).frame(width:44,height:44)
+            }.accessibilityLabel("Gruppe und Betrieb filtern")
+        }.padding(.leading,12).frame(minHeight:44).background(.thinMaterial,in:RoundedRectangle(cornerRadius:12))
+        HStack {
+            Text("\(items.count + result.archived.count) Treffer").font(.caption.bold()).foregroundStyle(.secondary)
+            if group != "Alle" { Text(group).font(.caption) }
+            if let operation { Text(operation.rawValue).font(.caption.bold()).foregroundStyle(mint) }
+            Spacer(minLength:0)
+            if operation != nil || group != "Alle" || focus != 0 || !search.isEmpty {
+                Button("Zurücksetzen") {
+                    operation = nil
+                    focus = 0
+                    group = "Alle"
+                    search = ""
+                }.font(.caption.bold()).frame(minHeight:44).accessibilityLabel("Alle Filter zurücksetzen")
+            }
         }
         DisclosureGroup("Was bedeutet der Status?") {
             Text("Läuft erfordert eine ausdrückliche Betriebsmeldung. Kerzen verarbeitet bestätigt nur die letzte Auswertung. Beobachtet bedeutet, dass die Quelle innerhalb der letzten Stunde eine laufende Beobachtung gemeldet hat. Offen filtert Positionen. Demo-Berichte zeigen den dokumentierten Zeitplan, ohne Live-Abfrage bei Cubrik. Unbekannt bedeutet, dass die Quelle keinen eindeutigen Betriebsstatus liefert. Daten prüfen weist auf fehlende oder alte Meldungen hin. Bei einem Betriebsfilter wird das Archiv mit durchsucht.").font(.footnote)
-        }
+        }.font(.caption).foregroundStyle(.secondary)
         if items.isEmpty && result.archived.isEmpty { Text("Keine passenden Berichte. Filter oder Suche ändern.").foregroundStyle(.secondary) }
         if !items.isEmpty { LazyVStack(spacing:6) { ForEach(items) { BotRow(a:$0,stamp:stamp); Divider() } }.panel() }
         if operation == nil && !result.archived.isEmpty {
@@ -1565,9 +1605,8 @@ struct Alerts: View {
                 let pending = s.riskCenter.incidents.values.filter { !$0.seen }.sorted { $0.distance < $1.distance }
                 if !pending.isEmpty {
                     VStack(alignment:.leading,spacing:8) {
-                        Text("Ungelesene Warnungen · " + String(pending.count)).font(.headline)
-                        Text("Lesen schaltet keine Warnung ab. Aktive Risiken bleiben in der Risikoübersicht.")
-                            .font(.caption).foregroundStyle(.secondary)
+                        Label("\(pending.count) ungelesen",systemImage:"bell.badge")
+                            .font(.subheadline.bold()).foregroundStyle(coral)
                         ForEach(pending) { item in
                             IncidentCard(item:item,now:tick.date)
                         }
@@ -1575,18 +1614,24 @@ struct Alerts: View {
                 }
             }
         }
-        NavigationLink { NativePushSettings() } label: {
-            HStack {
-                Label("Push prüfen",systemImage:"bell.badge.fill").font(.headline)
-                Spacer()
-                Image(systemName:"chevron.right").font(.caption).foregroundStyle(.secondary)
-            }.accentPanel()
-        }
-        if !s.depotOnly {
-            DisclosureGroup("Systemberichte") {
-                PaperDiagnostics().padding(.top,8)
-            }.panel()
-        }
+        VStack(alignment:.leading,spacing:4) {
+            NavigationLink { NativePushSettings() } label: {
+                HStack {
+                    Label("Push auf diesem iPhone",systemImage:"bell.badge.fill").font(.subheadline.bold())
+                    Spacer()
+                    Image(systemName:"chevron.right").font(.caption).foregroundStyle(.secondary)
+                }.frame(minHeight:44).contentShape(Rectangle())
+            }.buttonStyle(.plain)
+            if !s.depotOnly {
+                Divider()
+                DisclosureGroup {
+                    PaperDiagnostics().padding(.top,8)
+                } label: {
+                    Label("Systemberichte",systemImage:"list.bullet.rectangle")
+                        .font(.subheadline.bold()).frame(minHeight:44)
+                }
+            }
+        }.panel()
     }
 }
 
@@ -1900,7 +1945,7 @@ struct WealthView: View {
     var body: some View {
         TimelineView(.periodic(from:.now, by:15)) { context in
             let now = context.date
-            VStack(alignment:.leading, spacing:16) {
+            VStack(alignment:.leading, spacing:10) {
                 if s.depot != nil || s.depotFailed { RiskBanner(now:now) }
                 if !allocation && s.depot == nil { M5Brief(now:now) }
                 if let depot = s.depot {
@@ -1945,19 +1990,31 @@ struct WealthView: View {
                     }
                     if rate == nil { Text("EUR-Kurs fehlt · Verfügbare Kontowerte in USD").font(.footnote) }
                     if !allocation { M5Brief(now:now) }
-                    HStack {
-                        Text(allocation ? "Konten & Wallets" : "Konten").font(.headline)
-                        Spacer()
-                        Label("Nur Lesen",systemImage:"lock.shield").font(.caption).foregroundStyle(.secondary)
-                    }
-                    VStack(spacing:10) {
+                    let accounts = VStack(spacing:7) {
                         ForEach(depot.accounts) { row in
-                            if row.name != "Pionex" { Divider() }
+                            if row.name != depot.accounts.first?.name { Divider() }
                             NavigationLink { VenueDetail(name:row.name) } label: {
-                                VenueRow(row:row, now:now, rate:rate ?? 1, euro:euro && rate != nil)
-                            }.buttonStyle(.plain)
+                                VenueRow(row:row, now:now, rate:rate ?? 1, euro:euro && rate != nil, portfolioTotal:total)
+                            }.buttonStyle(.plain).accessibilityHint("Kontodetails öffnen")
                         }
-                    }.panel()
+                    }
+                    if DashboardSummary.canFoldAccounts(allocation:allocation,complete:total != nil,failed:s.depotFailed) {
+                        DisclosureGroup {
+                            accounts.padding(.top,6)
+                        } label: {
+                            Label("Konten · " + String(depot.accounts.count),systemImage:"wallet.pass")
+                                .font(.subheadline.bold()).frame(minHeight:44)
+                        }.panel()
+                    } else {
+                        VStack(alignment:.leading,spacing:8) {
+                            HStack {
+                                Text("Konten & Wallets").font(.subheadline.bold())
+                                Spacer()
+                                Label("Nur Lesen",systemImage:"lock.shield").font(.caption).foregroundStyle(.secondary)
+                            }
+                            accounts
+                        }.panel()
+                    }
                     if allocation {
                         DisclosureGroup("Daten und Einstellungen") {
                             VStack(alignment:.leading,spacing:10) {
@@ -2002,10 +2059,11 @@ struct VenueRow: View {
     let now: Date
     let rate: Double?
     let euro: Bool
+    var portfolioTotal: Double? = nil
     var body: some View {
         let color = venueTint(row.name)
         layout {
-            Image(systemName:venueIcon(row.name)).foregroundStyle(color).frame(width:40,height:40).background(color.opacity(0.14),in:Circle())
+            Image(systemName:venueIcon(row.name)).foregroundStyle(color).frame(width:32,height:32).background(color.opacity(0.14),in:Circle())
             VStack(alignment:.leading,spacing:4) {
                 Text(row.name).bold()
                 if row.value(now) == nil { LastKnown12(name:row.name,now:now) }
@@ -2013,9 +2071,15 @@ struct VenueRow: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             if !size.isAccessibilitySize { Spacer() }
-            Text(depotMoney(row.value(now),rate,euro,s.hidden)).bold().monospacedDigit().lineLimit(1).minimumScaleFactor(0.65)
+            VStack(alignment:size.isAccessibilitySize ? .leading : .trailing,spacing:3) {
+                Text(depotMoney(row.value(now),rate,euro,s.hidden)).font(.subheadline.bold())
+                    .monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+                if let share = DashboardSummary.share(value:row.value(now),total:portfolioTotal,hidden:s.hidden) {
+                    Text(number(share,"%")).font(.caption.bold()).monospacedDigit().foregroundStyle(color)
+                }
+            }
             Image(systemName:"chevron.right").font(.caption).foregroundStyle(.secondary)
-        }.contentShape(Rectangle())
+        }.frame(minHeight:48).contentShape(Rectangle())
     }
 }
 
@@ -2042,22 +2106,10 @@ struct AllocationView: View {
                     Chart(depot.accounts) { row in
                         SectorMark(angle:.value("Anteil",(row.usd ?? 0)/total),innerRadius:.ratio(0.72),angularInset:1)
                             .foregroundStyle(venueTint(row.name))
-                    }.frame(width:104,height:104)
+                    }.frame(width:82,height:82)
                 }
             }
-            if !s.hidden, let total, total > 0 {
-                layout {
-                    ForEach(depot.accounts) { row in
-                        NavigationLink { VenueDetail(name:row.name) } label: {
-                            VStack(alignment:.leading,spacing:4) {
-                                Label(row.name,systemImage:venueIcon(row.name)).font(.caption)
-                                Text(number(100*(row.usd ?? 0)/total,"%")).font(.subheadline.bold()).foregroundStyle(venueTint(row.name))
-                            }.frame(maxWidth:.infinity,minHeight:44,alignment:.leading).contentShape(Rectangle())
-                        }.buttonStyle(.plain).accessibilityHint("Kontodetails öffnen")
-                    }
-                }
-            }
-        }.panel()
+        }.accentPanel()
     }
 }
 
@@ -3040,16 +3092,20 @@ private struct IncidentCard: View {
     var body: some View {
         let current = s.riskCenter.confirmed(item,now:now)
         return VStack(alignment:.leading,spacing:8) {
-            Text(item.id.symbol + " · " + item.id.side).font(.headline)
-            Text((item.id.kind == "bot" ? "Bot" : "Position") + (item.count == 1 ? " · 1 Meldung" : " · \(item.count) Meldungen")).font(.caption)
+            let kind = item.id.kind == "bot" ? "Bot" : "Position"
+            let count = item.count == 1 ? "1 Meldung" : "\(item.count) Meldungen"
+            let distance = item.distance <= 0 ? "Grenze erreicht" : item.distance > 9.99 ? "< 10 %" : item.distance < 0.01 ? "< 0,01 %" : number(item.distance,"%")
+            LazyVGrid(columns:[GridItem(.adaptive(minimum:124),alignment:.leading)],alignment:.leading,spacing:6) {
+                SummaryMetric(label:kind + " · " + count,value:item.id.symbol + " · " + item.id.side)
+                if current { SummaryMetric(label:"Kleinster Abstand",value:distance,tint:coral) }
+            }
             if current {
-                Text(item.distance <= 0 ? "Grenze erreicht" : item.distance > 9.99 ? "< 10 %" : item.distance < 0.01 ? "< 0,01 %" : number(item.distance,"%"))
-                    .font(.title.bold()).foregroundStyle(coral)
-                Text("Kleinster gemeldeter Abstand dieser Gruppe").font(.caption)
                 if item.seen {
                     Label("Gelesen · Risiko bleibt aktiv",systemImage:"checkmark")
                 } else {
                     Button("Als gelesen markieren") { s.acknowledge(item) }.buttonStyle(.bordered)
+                        .accessibilityHint("Das Risiko bleibt aktiv.")
+                    Text("Das Risiko bleibt nach dem Lesen sichtbar.").font(.caption2).foregroundStyle(.secondary)
                 }
             } else {
                 Text("Letzte Warnung nicht erneut bestätigt. Keine Entwarnung.").foregroundStyle(.orange)
@@ -5943,6 +5999,76 @@ struct QF70Portfolio {
         // No available budget displayed when admission is blocked.
         return Summary(status: status, observedAt: time, gross: gross,
                        remaining: status == .withinBudget ? max(0, headroom) : 0, pnl: pnl)
+    }
+}
+
+// QF80 · One offline monitor per portfolio. No notification or order API.
+struct QF80Monitor {
+    typealias Status = QF60RiskMonitor.Status
+    enum Decision: Equatable {
+        case unavailable, incomplete, gap, stale, unpaired, outOfOrder
+        case clear, duplicate, candidate(Status)
+    }
+    private var lastSlot: Double?
+    private var reported: [Status] = []
+
+    mutating func evaluate(complete: Bool, marketAt: Date?, paperAt: Date?,
+                           gap: Bool, risk: QF70Portfolio.Summary?, now: Date,
+                           maxAge: TimeInterval) -> Decision {
+        guard complete else { return .incomplete }
+        guard !gap else { return .gap }
+        guard let marketAt, let paperAt, let risk, risk.status != .unknown,
+              maxAge.isFinite, maxAge > 0 else { return .unavailable }
+        let stamps = [marketAt, paperAt, risk.observedAt]
+        guard stamps.allSatisfy({ stamp in
+            let age = now.timeIntervalSince(stamp)
+            return age.isFinite && age >= 0 && age <= maxAge
+        }) else { return .stale }
+        let slot = floor(marketAt.timeIntervalSince1970 / 60)
+        guard stamps.allSatisfy({ floor($0.timeIntervalSince1970 / 60) == slot }) else {
+            return .unpaired
+        }
+        // Only a new validated minute may change the episode.
+        if let lastSlot {
+            if slot < lastSlot { return .outOfOrder }
+            if slot == lastSlot { return .duplicate }
+        }
+        lastSlot = slot
+        if risk.status == .withinBudget {
+            reported.removeAll()
+            return .clear
+        }
+        guard !reported.contains(risk.status) else { return .duplicate }
+        reported.append(risk.status)
+        return .candidate(risk.status)
+    }
+}
+
+private struct QF80QualityView: View {
+    var body: some View {
+        List {
+            Section("Datenverbindung") {
+                Label("Live-Daten in der App fehlen", systemImage: "antenna.radiowaves.left.and.right.slash")
+                Text("Die App erhält noch keine gemeinsamen Minutendaten für ALGO 120, ALGO 240 und WLD.")
+                LabeledContent("Aktuelles Risiko", value: "Unbekannt")
+                LabeledContent("Risikowarnungen für diese Prüfung", value: "Inaktiv")
+            }
+            Section("Vorwärtsprüfung") {
+                LabeledContent("Beginn", value: "04.01.2027 · 00:00 UTC")
+                LabeledContent("Zielintervall", value: "1 Minute")
+                LabeledContent("Erforderliche Minutenpaare", value: "10.080 pro Woche")
+                Text("Für jede Minute werden die Varianten mit und ohne ALGO-Gruppierung verglichen. Überlappende Aufnahmen zählen nur einmal. Fehlende oder ungültige Minuten verhindern die Wochenwertung.")
+                Text("Eine bestätigte Vorwärtsrendite liegt in dieser Ansicht noch nicht vor.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            Section("Vorgesehene Warnprüfung") {
+                Text("Marktpreise, Paper-Positionen und Risikostand müssen aktuell sein und zur selben UTC-Minute gehören.")
+                Text("Bei Lücken bleibt die Warnprüfung gesperrt. Erst ein gültiger Stand innerhalb des Budgets setzt die Prüfung für denselben Warnfall zurück.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .navigationTitle("Datenqualität")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
