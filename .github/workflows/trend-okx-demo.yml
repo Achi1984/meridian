@@ -1,0 +1,97 @@
+name: Trend OKX demo executor (paper only, not started)
+# NICHT GESTARTET. Der Zeitplan fehlt absichtlich. Start nur nach Freigabe durch Christoph in einem eigenen PR:
+#   schedule:
+#     - cron: '10 0 * * *'          # Signal und Orders
+#     - cron: '40 6,12,18 * * *'    # nur Verlustgrenze, keine Einstiege
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'dry sendet nichts. kill schließt alle BTC/ETH-Positionen des Trend-Demokontos und stoppt dauerhaft'
+        required: true
+        default: dry
+        type: choice
+        options: [dry, kill]
+      confirm:
+        description: 'Nur für kill: NOTAUS eintippen'
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trend-okx-demo
+  cancel-in-progress: false
+
+jobs:
+  execute:
+    if: >-
+      github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.mode == 'dry' ||
+      (inputs.mode == 'kill' && inputs.confirm == 'NOTAUS' && github.actor == 'Achi1984'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Tests
+        run: python3 -m unittest discover -s scripts/research -p test_trend_okx_demo_executor.py
+      - name: Load ledger
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Only a real 404 counts as first start. Any other failure stops the run.
+          code=$(curl -sS -o raw.json -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" \
+            -H 'Accept: application/vnd.github.raw+json' \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/contents/okx-demo-trend.json?ref=paper-dashboard-data")
+          case "$code" in
+            200) mv raw.json state-in.json; echo "SOURCE=state-in.json" >> "$GITHUB_ENV" ;;
+            404) echo "SOURCE=new" >> "$GITHUB_ENV" ;;
+            *) echo "Ledger nicht lesbar: HTTP $code"; exit 1 ;;
+          esac
+      - name: Run executor (demo endpoint only)
+        shell: bash
+        env:
+          MODE: ${{ github.event_name == 'schedule' && (github.event.schedule == '10 0 * * *' && 'live' || 'watch') || inputs.mode }}
+          OKX_TREND_DEMO_API_KEY: ${{ secrets.OKX_TREND_DEMO_API_KEY }}
+          OKX_TREND_DEMO_SECRET_KEY: ${{ secrets.OKX_TREND_DEMO_SECRET_KEY }}
+          OKX_TREND_DEMO_PASSPHRASE: ${{ secrets.OKX_TREND_DEMO_PASSPHRASE }}
+          OKX_DEMO_API_KEY: ${{ secrets.OKX_DEMO_API_KEY }}  # nur um den D2-Key auszuschließen
+        run: |
+          set -o pipefail
+          python3 scripts/research/trend_okx_demo_executor.py "$SOURCE" okx-demo-trend.json | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: okx-demo-trend
+          path: okx-demo-trend.json
+          if-no-files-found: ignore
+
+  publish:
+    needs: execute
+    if: always() && needs.execute.result != 'skipped' && (github.event_name == 'schedule' || inputs.mode == 'kill')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: okx-demo-trend
+      - name: Publish ledger to paper-dashboard-data
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test -f okx-demo-trend.json
+          api="repos/$GITHUB_REPOSITORY/contents/okx-demo-trend.json"
+          for attempt in 1 2 3 4 5; do
+            sha=$(gh api "$api?ref=paper-dashboard-data" --jq .sha 2>/dev/null || true)
+            jq -n --arg sha "$sha" --rawfile state okx-demo-trend.json \
+              '{branch:"paper-dashboard-data",message:"Update trend OKX demo ledger",content:($state|@base64)} + (if $sha=="" then {} else {sha:$sha} end)' > update.json
+            if gh api -X PUT "$api" --input update.json >/dev/null; then exit 0; fi
+            sleep $((2 ** attempt))
+          done
+          exit 1

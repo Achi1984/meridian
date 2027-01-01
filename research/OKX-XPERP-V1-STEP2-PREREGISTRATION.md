@@ -66,3 +66,5 @@ Nur offene Datendetails, festgelegt vor jeder Ergebnisrechnung. Regel, Größe u
 - Rückgang aus 5-Minuten-Hoch und -Tief je Teilkonto, für das Gesamtkonto zeitgleich aus den ungünstigen Extremen. Das ist vorsichtig gerechnet.
 - Ende: Bewertung zum letzten Schluss am 31.12.2026 inklusive Ausstiegskosten. Alle Dateien mit SHA-256 geprüft, bei Lücken Abbruch ohne Ergebnis.
 - Code: `research/okx-xperp-v1/step3.py`, vor dem Lauf committet.
+
+**01.01.2027, nach Schritt 3:** Christoph hat den Stopp bei 30 % und das eigene Unterkonto bestätigt. Im Demo-Betrieb bleibt bei fehlenden Tageskerzen eine bestehende Position offen. Der Rückgang wird viermal täglich geprüft.
