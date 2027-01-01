@@ -1,0 +1,25 @@
+name: WT30
+on:
+  pull_request:
+    paths: ['research/wt30/**', '.github/workflows/wt30-3724.yml']
+permissions:
+  contents: read
+jobs:
+  replay:
+    if: github.head_ref == 'research/wt30-3724'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/lab102
+            scripts/basket96
+            research/wt36
+            research/wt30
+      - run: python -m unittest discover -s research/wt36
+      - run: |
+          cd research/wt30
+          python -m unittest discover
+          if test -f futures.py && test -f study.py; then python study.py futures; fi
