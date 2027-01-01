@@ -1,3 +1,4 @@
+import math
 import unittest
 
 from rebalance import calculate_rebalance
@@ -45,12 +46,38 @@ class RebalanceTests(unittest.TestCase):
             self.assertAlmostEqual(result["cash"], 0.0)
 
     def test_cash_never_goes_negative(self):
-        for result in (
-            calculate_rebalance({"AAA": 100.0}, 0.0, {"BBB": 1.0}, 14),
-            calculate_rebalance({}, 100.0, {"AAA": 1.0}, 14),
-        ):
+        cases = (
+            ({"AAA": 100.0}, 0.0, {"BBB": 1.0}),
+            ({}, 100.0, {"AAA": 1.0}),
+            ({"AAA": 25.0}, 75.0, {"AAA": 0.1, "BBB": 0.2, "CCC": 0.7}),
+        )
+        for case in cases:
+            result = calculate_rebalance(*case, 14)
             self.assertGreaterEqual(result["cash_after_sales"], 0.0)
             self.assertGreaterEqual(result["cash"], 0.0)
+            self.assertAlmostEqual(
+                result["cash"],
+                result["net_wealth"] * (1 - math.fsum(case[2].values())),
+            )
+            self.assertAlmostEqual(
+                math.fsum(result["positions"].values()) + result["cash"],
+                result["net_wealth"],
+            )
+            self.assertAlmostEqual(
+                result["net_wealth"],
+                result["initial_wealth"] - result["total_fees"],
+            )
+
+    def test_high_valid_fee_and_zero_wealth(self):
+        high_fee = calculate_rebalance(
+            {"OLD": 100.0}, 0.0, {"NEW": 1.0}, 9_999
+        )
+        self.assertAlmostEqual(high_fee["net_wealth"], 100 * 0.0001 / 1.9999)
+        self.assertAlmostEqual(high_fee["cash"], 0.0)
+
+        zero_wealth = calculate_rebalance({}, 0.0, {"NEW": 1.0}, 7)
+        self.assertEqual(zero_wealth["net_wealth"], 0.0)
+        self.assertEqual(zero_wealth["total_fees"], 0.0)
 
     def test_invalid_inputs(self):
         invalid_cases = (
