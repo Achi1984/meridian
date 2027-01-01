@@ -1,0 +1,59 @@
+{
+  "algo": {
+    "observed_utc": "2027-01-01T13:00:00+00:00",
+    "elapsed_since_QT100_min": 90.0,
+    "trades": 9,
+    "legs": 18,
+    "quotes": 0,
+    "fills": 0,
+    "delay_minutes_min_median_max": [
+      17.67095,
+      26.954566666666665,
+      38.038383333333336
+    ],
+    "paper_usdt": 68.41850028498826,
+    "entry_first_delta": -22.808861223773814,
+    "exit_second_delta": 42.68531012076438,
+    "minute7": 88.29494918197882,
+    "minute14": 75.62427005654463,
+    "minute7_better": 4,
+    "minute7_minus_model_without_largest_improvement": -17.67416114838279,
+    "minute7_sign_flips": 1,
+    "verified_net": null,
+    "kelly": null
+  },
+  "mt": {
+    "as_of": "2027-01-01T03:46:27+00:00",
+    "pending": "2027-01-01",
+    "model_pct": -1.5032000000000045,
+    "reported_costs_pct": 0.056,
+    "prior_date_model_pct": -1.5720999999999985,
+    "model_max_dd_pct": 1.8422999999999967,
+    "elapsed_dates": 16,
+    "unconfirmed_dates": 16,
+    "financing": [
+      0,
+      135
+    ],
+    "missing_by_market": {
+      "BTC": 15,
+      "ETH": 15,
+      "SOL": 15,
+      "XAU": 15,
+      "XAG": 15,
+      "CL": 15,
+      "SPY": 15,
+      "QQQ": 15,
+      "EWY": 15
+    },
+    "gross_usd_on_1000": 309.6,
+    "net_usd_on_1000": -275.8,
+    "single_event_delta_usd_by_bp": {
+      "1": -0.03096,
+      "2": -0.06192
+    },
+    "historical_financing": null,
+    "verified_net": null,
+    "kelly": null
+  }
+}
