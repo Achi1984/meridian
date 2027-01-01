@@ -1,0 +1,37 @@
+{
+  "state_until": "2027-01-01T13:15:00+00:00",
+  "paper_net_usdt": 68.41850028499292,
+  "exits": 9,
+  "last_log": "2026-12-30T10:56:31.650000+00:00",
+  "log_delay_min_median": {
+    "entry": 26.931783333333332,
+    "exit": 26.975616666666667
+  },
+  "legs": 18,
+  "verified_quotes": 0,
+  "verified_fills": 0,
+  "execution_net": null,
+  "execution_kelly": null,
+  "separate_probes": {
+    "53143704480": {
+      "slot": "2027-01-01T13:15:00+00:00",
+      "book": "2027-01-01T13:15:48.301000+00:00",
+      "received": "2027-01-01T13:15:48.356000+00:00",
+      "spread_bp": 0.903546419697312,
+      "contracts": 903,
+      "levels": 4,
+      "buy_usdt_before_fees": 999.6006,
+      "within_1000_before_fees": true
+    },
+    "53145245681": {
+      "slot": "2027-01-01T13:30:00+00:00",
+      "book": "2027-01-01T13:30:00.352000+00:00",
+      "received": "2027-01-01T13:30:00.432000+00:00",
+      "spread_bp": 4.47127207690588,
+      "contracts": 894,
+      "levels": 8,
+      "buy_usdt_before_fees": 1000.2556,
+      "within_1000_before_fees": false
+    }
+  }
+}
