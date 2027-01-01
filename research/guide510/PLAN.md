@@ -1,0 +1,7 @@
+# Guide510 · Vorabplan #3738
+
+GT191–210 je zehn Prüfungen pro Guide460-Panel. Neue Shorts im BTC-Rückgang unter −2 % in sieben Tagen. Cutler RSI14 unter 30 auf abgeschlossenen 4h-Kerzen des Coins als primäres Veto. Zweite Diagnose nach Kursverlust von mindestens 2 ATR20 in sechs Kerzen. BTC-Stundenrückgang ab 1 % mit sinkendem OI in den letzten 24h als Näherung für Verkaufsdruck. Fehlende Abdeckung getrennt. Nur Attribution, keine weitere Nachbesetzung. 8/16 bp wie Guide410.
+
+LF151–170 je fünf Prüfungen insgesamt und je Jahr 2024–26. WLD dynamisch wie LF131. Original, ab erstem 30m-Schluss mit mindestens +2 % in Handelsrichtung Stopp ab Folgekerze auf Einstieg oder +1 %, sofortiger Ausstieg am nächsten Open als Kontrolle. Zusätzlich Stopp auf Einstieg mit passivem Einstieg nach PF104. Sonst Originalsignale, Lücken zum schlechteren Open, Stop vor Ziel. Funding, 11 bp aktiv und 5 bp passiv, doppelt, Kostengrenze. Keine Wiederbelegung.
+
+PF121–130 gleiche geplante Risikosumme in 2025 und 2026. Volatilität der täglichen geschlossenen Nettoergebnisse im jeweiligen Vorjahr Jan–Nov bei 100 USDT je Trade, inklusive Nulltage. Ziel kleinste positive Standardabweichung der fünf Einzelstrategien, pro Kombination gleich verteilen. WLD und ETH 30m, ALGO 120/240 und BTC 4h Trend einzeln, WLD mit jeweils einer Alternative und WLD/BTC/ALGO120 zu Dritteln. Feste Nominale im Testjahr, 1.000 USDT, keine Wiederanlage, 11/22 bp pro Seite und Funding. Gleiche Monate, BTC am Ende November glattstellen. Keine Anpassung nach Ergebnis. Keine Aktivierung.
