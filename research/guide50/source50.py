@@ -50,7 +50,17 @@ def day_data(pin):
     digest,key = pin.split()
     day = key.split('/')[-1][:10]
     base = int(datetime.fromisoformat(day).replace(tzinfo=timezone.utc).timestamp())
-    liq = liquidation(day,digest,base)
+    try:
+        liq = liquidation(day,digest,base)
+    except urllib.error.HTTPError as error:
+        if error.code!=503:
+            raise
+        # A transport failure can use only the archived cluster direction.
+        # Non-clusters have no documented dominant side in the backup.
+        with open('ref140.csv') as f:
+            liq = [dict(backup=-int(x['side']),reports=int(x['reports']))
+                   for x in csv.DictReader(f) if x['time'][:10]==day]
+        assert len(liq)==24
     lines,h = fetch('daily/metrics/BTCUSDT/BTCUSDT-metrics-'+day)
     hashes,oi,prices = [h],{},[]
     for r in csv.DictReader(lines):
@@ -79,7 +89,7 @@ def day_data(pin):
     for i,b in enumerate(liq):
         t=i*3600
         row=[base+t,b,oi.get(t+300),oi.get(t+900)]
-        if b[0][2]!=b[1][2]:
+        if isinstance(b,dict) or b[0][2]!=b[1][2]:
             row.append([[v.get(t+m*60) for m in (0,15,20,55)] for v in prices])
         out.append(row)
     return [day,hashes,out]
