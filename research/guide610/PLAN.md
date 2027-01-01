@@ -1,0 +1,7 @@
+# Guide610 · Plan vor Auswertung
+
+GT231–250 je zehn Attributionen je Gruppe aus Guide560. Gesamtdelta 2026 in vermiedene Verluste, verpasste Gewinne und Folgeeffekt aufteilen. Halbjahre, erste vier Quartale, Beitrag des stärksten entfallenen Gewinners, Vorjahre und Kostenstress. 8/16 bp plus Funding. Keine neuen Schwellen.
+
+LF191–210 Vergleich bisherige Teilgruppe gegen eigenständigen WLD-Lauf. BTC-Schluss der letzten abgeschlossenen 4h-Kerze am Einstieg gegenüber 42 Kerzen zuvor innerhalb ±2 % einschließlich. Nur neue Einstiege sperren, jedes Gegensignal schließt bestehende Position, kein Zwangsausstieg beim Phasenwechsel. Sonst Guide560 base unverändert. Januar bis November 2024–26 einzeln und zusammen. Zusatzfenster getrennt ab 03.08.2023 bis Ende 2023 sowie Dezember 2024 und 2025, jeweils Start ohne Position und Schlussbewertung am Ende. Beide Richtungen, gemeinsame und neue Trades, 11/22 bp je Seite, Funding und Konzentration prüfen. Keine Wahl nach Ergebnis.
+
+PF141–150 je fünf Ausführungen für Haupt- und Zusatzfenster. Jeweils 1.000 USDT Start ohne Wiederanlage. 100 fix aktiv, dynamisch aktiv, dynamisch passiv, dynamisch aktiv bei steigender Volatilität sonst passiv, dieselbe Mischung mit Halbierung der aktiven Größe. Trend der Volatilität wie PF115. Limit 2 bp Abstand vom vorherigen Schluss, strikt durchhandelt in erster Minute, nicht kreuzend, kein Nachkauf. Verpasste Signale belegen keine Folgekerze. Stop/Ziel für gefüllte Limits weiterhin am aktiven Referenzpreis. 5 bp passiv, sonst 11, doppelt stressen. Keine Aktivierung.
