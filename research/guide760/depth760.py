@@ -12,6 +12,24 @@ def stream():
         with gzip.GzipFile(fileobj=response) as gz:
             yield from io.TextIOWrapper(gz,encoding='utf-8-sig')
 
-if __name__=='__main__':
+def snapshots():
+    targets=[t*1000+d for t in (1792031400,1792078200) for d in (0,250,1000)]
     it=stream()
-    print(json.dumps([next(it)[:4000] for i in range(5)]))
+    assert next(it).startswith('"timeMs","exchTimeMs"')
+    out={}
+    for line in it:
+        received,exchange,_=line.split(',',2)
+        if int(exchange)<targets[0] or int(received)<targets[0]:
+            continue
+        r=line.strip().split(',')
+        while targets and min(int(exchange),int(received))>=targets[0]:
+            stamp=targets.pop(0)
+            assert max(int(exchange),int(received))-stamp<=5000
+            out[stamp]=r
+        if not targets:
+            break
+    assert not targets
+    return out
+
+if __name__=='__main__':
+    print(json.dumps(snapshots()))
