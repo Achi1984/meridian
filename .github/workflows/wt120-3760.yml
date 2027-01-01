@@ -24,12 +24,11 @@ jobs:
       - run: |
           cd research/wt120
           python -m unittest discover
-          python -u study120.py
+          python -u diagnostic.py
       - uses: actions/upload-artifact@v4
         with:
           name: wt120
           path: |
             research/wt120/sources.json
-            research/wt120/results.csv
-            research/wt120/inputs.json
+            research/wt120/pairs.json
           retention-days: 7
