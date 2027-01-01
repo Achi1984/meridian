@@ -39,3 +39,19 @@ class Frozen(unittest.TestCase):
         self.assertEqual([x[0] for x in dates],[str(d) for d in calendar() if d.day==1])
         self.assertTrue(all(x[1] and x[2] is None for x in dates))
         self.assertTrue(all(x[1:] == ['false',[]] for x in indices))
+
+    def test_depth(self):
+        rows=json.loads(Path('depth.json').read_text())
+        self.assertEqual(len(rows),4)
+        checks={x['book'][0]:x['book'] for x in load().values()}
+        for r in rows:
+            ms=r[0]
+            if len(r)==2:
+                self.assertEqual(r[1],'stale')
+                self.assertIsNone(checks[ms][3])
+                continue
+            _,d,size,exchange,receive,levels=r
+            self.assertTrue(all(0<=ms*1000-int(t)<=1000000 for t in (exchange,receive)))
+            self.assertEqual(levels[0], [checks[ms][5],checks[ms][7]] if d==1 else [checks[ms][4],checks[ms][6]])
+            self.assertLess(levels[0][1],size)
+            self.assertGreaterEqual(sum(v for p,v in levels),size)
