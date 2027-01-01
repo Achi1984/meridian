@@ -42,6 +42,9 @@ class NetTests(unittest.TestCase):
         self.assertTrue(math.isfinite(result))
         self.assertAlmostEqual(result / 1e308, 10 / 19999)
 
+    def test_return_outside_float_range(self):
+        self.assertEqual(net(0.1, 1e308, 0), math.inf)
+
 
 if __name__ == "__main__":
     unittest.main()

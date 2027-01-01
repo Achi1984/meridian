@@ -6,7 +6,8 @@ def net(entry, exit_price, bps):
 
     The purchase notional plus its fee consumes the initial cash; the sale
     fee is charged on the sale proceeds. Prices must be positive and finite,
-    and bps must be finite and in [0, 10000).
+    and bps must be finite and in [0, 10000). Returns infinity if the net
+    return exceeds the floating-point range.
     """
     if not math.isfinite(entry) or entry <= 0:
         raise ValueError("entry must be positive and finite")
