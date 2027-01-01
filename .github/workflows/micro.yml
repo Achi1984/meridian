@@ -1,0 +1,42 @@
+name: Sunday minutes
+on:
+  pull_request:
+    paths: ['scripts/micro/**', '.github/workflows/micro.yml']
+permissions:
+  contents: read
+jobs:
+  minute:
+    timeout-minutes: 8
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: |
+          for f in ES/1min/ES_1min_2025-06-20_2026-10-09 NQ/1min/NQ_1min_{2024-06-21_2024-12-31,2025-01-01_2025-12-31,2026-01-01_2026-10-08}; do
+            curl -fsSL --retry 2 "https://raw.githubusercontent.com/kfccolonel1/BARS/b8f2d8ab36e44c289036ce093bf7c9f04073a7d9/${f}_stitched.csv" -o bars
+            sha256sum bars >> hashes.txt
+            awk -F, 'NR==1 || substr($1,12,2)=="18" || substr($1,12,2)=="19"' bars > "${f##*/}.csv"
+          done
+          diff scripts/micro/hashes.txt hashes.txt
+          curl -fsSL --retry 2 'https://www.kaggle.com/api/v1/datasets/download/tgtanalytics/nq-futures-1min-bar-2022-2025?datasetVersionNumber=1' -o nq.zip
+          curl -fsSL --retry 2 https://huggingface.co/datasets/Khanhpham1992/es-futures-1m/resolve/3e05c0408e59cec1b4ec8ca6f26e5ab058a95e09/es_continuous_1m.parquet -o es.parquet
+
+          pip install pyarrow==20.0.0
+          python -m unittest discover -s scripts/micro -v
+          python scripts/micro/study.py
+          diff scripts/micro/summary.csv summary.csv
+          diff scripts/micro/audit.csv audit.csv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: micro-results
+          path: |
+            ledger.csv
+            summary.csv
+            coverage.csv
+            comparison.csv
+            audit.csv
+          retention-days: 30
