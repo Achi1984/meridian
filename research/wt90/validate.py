@@ -70,11 +70,13 @@ def dump(name,content):
 def main():
     from history import get,START,END,BAR,stamp
     data,rates,gaps,oi,events=get()
+    import bench
     def idx(t):
         return (t-START)//BAR
     first=idx(stamp(2022,1))
     end=idx(END)
     assert first>=97 and end==len(data['BTC'])
+    bench.run(data,rates,gaps,first,end)
     a=candidates('ALGO',data,rates,gaps,oi,events)
     b=candidates('SOL',data,rates,gaps,oi,events)
     book={'ALGO':a['regime'],'SOL':b['burst']}

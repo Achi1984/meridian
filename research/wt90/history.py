@@ -1,6 +1,7 @@
 """WT90. Historical inputs on an absolute UTC grid. No interpolation."""
 from concurrent.futures import ThreadPoolExecutor
 import json
+from datetime import datetime,timezone
 from pathlib import Path
 import sys
 
@@ -38,12 +39,32 @@ def _month(task):
     def url(kind):
         return f.source(s+'USDT',month,kind).replace('-2026-',f'-{year}-')
     try:
+        raw={}
         for row in f.rows(url('15m'),files):
-            if f.ms(row[0])<START:
+            t=f.ms(row[0])
+            if t<START:
                 continue
-            bars.append(_validate(row,lo+len(bars)*BAR))
-        if lo+len(bars)*BAR!=hi:
-            raise ValueError(f'incomplete grid: {len(bars)} / {(hi-lo)//BAR}')
+            if t in raw or t%BAR or not lo<=t<hi:
+                raise ValueError(f'bad bar {t}')
+            raw[t]=row
+        for day in range(lo,hi,96*BAR):
+            required=range(day,day+96*BAR,BAR)
+            if all(t in raw for t in required):
+                continue
+            date=datetime.fromtimestamp(day/1000,timezone.utc).date()
+            daily=url('15m').replace('/monthly/','/daily/').replace('.zip',f'-{date.day:02}.zip')
+            recovered={}
+            for row in f.rows(daily,files):
+                t=f.ms(row[0])
+                if t not in required or t in recovered:
+                    raise ValueError(f'bad daily grid {t}')
+                recovered[t]=_validate(row,t)
+                if t in raw and recovered[t]!=_validate(raw[t],t):
+                    raise ValueError(f'daily conflict {t}')
+                raw[t]=row
+            print('H90 daily',s,str(date),len(recovered),flush=True)
+        for t in range(lo,hi,BAR):
+            bars.append(_validate(raw[t],t))
         if s!='BTC':  # BTC only supplies closed prices.
             for row in f.rows(url('fundingRate'),files):
                 t,h,r=f.funding(row)
