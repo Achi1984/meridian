@@ -1,0 +1,33 @@
+name: Guide460 archive check
+on:
+  pull_request:
+    types: [opened, synchronize]
+    paths: [.github/workflows/guide460-3719.yml]
+permissions:
+  contents: read
+jobs:
+  archive:
+    if: github.head_ref == 'research/guide460-3719' && github.event.pull_request.head.repo.full_name == github.repository
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [2024,2025,2026]
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            research/guide460
+            research/guide20
+            research/guide210
+            research/guide360
+            research/guide-3586
+            research/guide260
+      - run: python3 research/guide460/fetch460.py ${{ matrix.part }} > part${{ matrix.part }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: part${{ matrix.part }}
+          path: part${{ matrix.part }}
+          retention-days: 2
