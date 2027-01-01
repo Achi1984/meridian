@@ -1,0 +1,25 @@
+name: Guide110 research
+on:
+  pull_request:
+    types: [synchronize]
+    paths: ['research/guide110/extra110.py']
+permissions:
+  contents: read
+jobs:
+  panel:
+    if: github.head_ref == 'research/guide110-3624' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [0,1,2,3,4,5]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - working-directory: research/guide110
+        run: |
+          python3 extra110.py ${{ matrix.group }} > records
+          wc -l records
+          gzip -nc records | base64 -w 900 | sed 's/^/PACK /'
