@@ -1,0 +1,112 @@
+{
+  "forward": {
+    "begin": 1798761600000,
+    "cases": [],
+    "end": 1798768800000,
+    "missing_minutes": {
+      "ALGO-120": 7,
+      "ALGO-240": 7,
+      "WLD": 6
+    },
+    "outcomes": {},
+    "paired_only": null,
+    "portfolio_delta": null,
+    "selection": {},
+    "unresolved": {}
+  },
+  "technical": {
+    "begin": 1798720200000,
+    "cases": [
+      {
+        "arm": "WLD",
+        "bar": 1798722000000,
+        "contracts": 131,
+        "early": {
+          "known": 1798722848212,
+          "missing": null,
+          "status": "no_book"
+        },
+        "effect": null,
+        "late": {
+          "known": 1798724547527,
+          "missing": null,
+          "status": "no_book"
+        },
+        "reserved": 33.813094786497274,
+        "side": 1,
+        "status": "unavailable",
+        "warning": "confirmed"
+      },
+      {
+        "arm": "WLD",
+        "bar": 1798731000000,
+        "contracts": 141,
+        "early": {
+          "actual_slippage": null,
+          "best": 0.2254,
+          "best_contracts": 34000,
+          "delay_ms": 646,
+          "fee": 0.02542512,
+          "fill": null,
+          "impact_bp": 0.0,
+          "impact_usdt": 0.0,
+          "known": 1798731368218,
+          "request": 1798731368712,
+          "status": "quoted",
+          "vwap": 0.2254
+        },
+        "effect": {
+          "delta": -0.18344664,
+          "early_net": 2.38348333392,
+          "extra_loss": 0.0,
+          "late_net": 2.56692997392,
+          "loss_avoided": 0.0,
+          "profit_missed": 0.18344664,
+          "profit_saved": 0.0
+        },
+        "late": {
+          "actual_slippage": null,
+          "best": 0.2241,
+          "best_contracts": 33869,
+          "delay_ms": 815,
+          "fee": 0.02527848,
+          "fill": null,
+          "impact_bp": 0.0,
+          "impact_usdt": 0.0,
+          "known": 1798733797348,
+          "request": 1798733798001,
+          "status": "quoted",
+          "vwap": 0.2241
+        },
+        "reserved": 34.262036720661825,
+        "side": -1,
+        "status": "paired",
+        "warning": "confirmed"
+      }
+    ],
+    "end": 1798761600000,
+    "missing_minutes": {
+      "ALGO-120": 1,
+      "ALGO-240": 1,
+      "WLD": 1
+    },
+    "outcomes": {
+      "paired": 1,
+      "unavailable": 1
+    },
+    "paired_only": {
+      "delta": -0.18344664,
+      "early_net": 2.38348333392,
+      "extra_loss": 0.0,
+      "late_net": 2.56692997392,
+      "loss_avoided": 0.0,
+      "profit_missed": 0.18344664,
+      "profit_saved": 0.0
+    },
+    "portfolio_delta": null,
+    "selection": {
+      "first": 2
+    },
+    "unresolved": {}
+  }
+}
