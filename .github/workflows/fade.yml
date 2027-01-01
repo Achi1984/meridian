@@ -1,0 +1,32 @@
+name: News fade
+on:
+  pull_request:
+    paths: ['scripts/fade/**', '.github/workflows/fade.yml']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: |
+          cd scripts/fade
+          python -m unittest discover -v
+          sha256sum -c inputs.sha256
+          python report.py
+          sha256sum -c outputs.sha256
+          git diff --exit-code -- coverage.csv summary.csv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fade-results
+          path: |
+            scripts/fade/coverage.csv
+            scripts/fade/ledger.csv
+            scripts/fade/summary.csv
+          retention-days: 30
