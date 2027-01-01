@@ -4,11 +4,7 @@ from math import isclose
 import csv
 from compare300 import collect,cast,candidate,Path,json,stamp,BAR,ARMS,COSTS,span,signals,ORIGIN
 from oracles.pnl300_ref import net
-from importlib.util import find_spec
-if find_spec("oracles.exit300_ref"):
-    from oracles.exit300_ref import exit_ref
-else:
-    exit_ref=None
+from oracles.exit300_ref import exit_ref
 from validate import replay
 
 def audit(data,rows):
@@ -23,14 +19,14 @@ def audit(data,rows):
             decimal=precise(frames,x["side"],arm=="secure")
             if not decimal or decimal[0]!=last-j or abs(decimal[1]-x["price"])>1e-10:
                 mismatches.append([j,arm,decimal])
-            hit=exit_ref(frames,x['side'],arm=='secure') if exit_ref else decimal
+            hit=exit_ref(frames,x['side'],arm=='secure')
             assert hit and hit[0]==last-j and isclose(hit[1],x['price'],rel_tol=1e-12),(j,arm,hit,x)
             carry=[(data['bars'][t][0],data['rates'][t]) for t in range(j+1,last+1) if t in data['rates']]
             for bp,value in zip(COSTS,x['net']):
                 expected=net(frames[0][0],hit[1],x['side'],carry,bp)
                 assert abs(expected-value)<1e-12,(j,arm,bp)
             n+=1
-    return dict(claude_exits=n if exit_ref else 0,exits=n,net=n*len(COSTS),decimal_differences=mismatches)
+    return dict(claude_exits=n,exits=n,net=n*len(COSTS),decimal_differences=mismatches)
 
 def prior(data):
     rows=[]
