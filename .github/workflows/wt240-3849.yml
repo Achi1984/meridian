@@ -1,0 +1,30 @@
+name: WT240 validation
+on:
+  pull_request:
+    paths: ['research/wt240/**', '.github/workflows/wt240-3849.yml']
+permissions:
+  contents: read
+jobs:
+  replay:
+    if: github.head_ref == 'research/wt240-3849'
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/lab102
+            scripts/basket96
+            research/wt36
+            research/wt30
+            research/wt60
+            research/wt90
+            research/wt120
+            research/wt150
+            research/wt180
+            research/wt240
+      - run: |
+          cd research/wt240
+          python3 -m pip install --quiet pyarrow==22.0.0
+          python3 -u sources.py

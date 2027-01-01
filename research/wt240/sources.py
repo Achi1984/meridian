@@ -1,0 +1,39 @@
+"""Frozen Dec 1 overlap, Dec 2–8 new, UTC. No credentials."""
+import sys,json,time,hashlib,io
+from pathlib import Path
+from urllib.request import urlopen
+from urllib.error import HTTPError
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'wt180'))
+from run import emit,DAY,BAR,cascade,flags,select,trade,stamp,extension
+from history import collect
+START=stamp(2026,12)
+H=3600000
+BASE='https://api.cryptohftdata.com/download?file=binance_futures/'
+def fetch():
+    import pyarrow.parquet as pq
+    files={}
+    for i in range(192):
+        key=f'2026-12-{1+i//24:02}/{i%24:02}/SOLUSDT_liquidations.parquet'
+        now=time.monotonic()
+        try:
+            with urlopen(BASE+key,timeout=18) as res: raw=res.read(2000001)
+            if len(raw)>2000000 or raw[:4]!=b'PAR1':raise ValueError('not parquet')
+            cols=['symbol','trade_time','event_time','received_time','side','price','quantity']
+            tab=pq.read_table(io.BytesIO(raw),columns=cols)
+            rows=[]
+            for x in tab.to_pylist():
+                if x['symbol']!='SOLUSDT' or x['side'] not in ('BUY','SELL'):raise ValueError('identity')
+                t,e,a=map(int,(x['trade_time'],x['event_time'],x['received_time']))
+                if not 0<float(x['price'])*float(x['quantity'])<float('inf'):raise ValueError('value')
+                if not (START+i*H<=a//1000000<START+(i+1)*H):raise ValueError('hour')
+                if max(abs(a//1000000-k) for k in (t,e))>H:raise ValueError('clock')
+                rows.append([t,e,a//1000000,1 if x['side']=='BUY' else -1])
+            files[i]=[hashlib.sha256(raw).hexdigest(),rows]
+            print('HOUR',i,len(rows))
+        except Exception as exc:
+            files[i]=[None,str(exc)]
+            print('HOUR',i,str(exc)[:160])
+            if getattr(exc,'code',0) in (401,403,429) or i>=4 and not any(v[0] for v in files.values()):break
+        time.sleep(max(0,1.08+now-time.monotonic()))
+    emit('hours.json',json.dumps(files,separators=(',',':')))
+if __name__=='__main__':fetch()
