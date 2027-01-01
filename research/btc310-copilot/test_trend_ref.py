@@ -29,6 +29,7 @@ class TrendTests(unittest.TestCase):
             ([1.0] * 20, 1),
             ([1.0] * 22, 1),
             ([1.0] * 21, 1),
+            ([2.0**i for i in range(21)], 1),
             ([1.0] * 20 + [0.0], 1),
             ([1.0] * 20 + [-1.0], 1),
             ([1.0] * 20 + [math.nan], 1),
@@ -40,7 +41,7 @@ class TrendTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     trend(opens, side)
 
-    def test_extreme_positive_opens_do_not_overflow_ratios(self):
+    def test_extreme_positive_opens_produce_finite_results(self):
         opens = [1e-300, 1e300] * 10 + [1e-300]
         volatility, strength, acceleration = trend(opens, 1)
         self.assertTrue(math.isfinite(volatility))
