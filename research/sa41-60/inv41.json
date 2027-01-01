@@ -1,0 +1,65 @@
+{
+  "cutoff_utc": "2027-01-01T09:07:50+00:00",
+  "rows": 316,
+  "unique_ids": 314,
+  "repeated_ids": [
+    "btc-entry-forward/original",
+    "btc-entry-forward/quartile"
+  ],
+  "exact_source_labels": 92,
+  "shared_labels": 52,
+  "ids_in_shared_sources": 274,
+  "largest_source_groups": {
+    "v12-lab150:report.json#forward": 41,
+    "artifact:17885161395/prospective/report.json": 18,
+    "v12-maker-data:maker-output/forward.json": 16,
+    "v12-ena-240:state.json + events/*.json": 12,
+    "v12-etc-240:state.json + events/*.json": 12
+  },
+  "independent_trials": null,
+  "selection_adjusted_probability": null,
+  "usable_closed_net": 186,
+  "median_closures": 5.0,
+  "loss": 136,
+  "flat": 0,
+  "positive": 50,
+  "positive_under_ten_closures": 39,
+  "too_few_to_remove_three": 19,
+  "evaluable_top3": 26,
+  "nonpositive_after_three_with_trades": 24,
+  "positive_without_top3": 2,
+  "nonpositive_without_top3": 43,
+  "unknown_top3": 5,
+  "positive_survivors": [
+    "algo-120/V12.61",
+    "okx-fib-demo/demo/15m"
+  ],
+  "protected": 7,
+  "registered_archive": 8,
+  "new_archive_recommendations": 0,
+  "latest_register_utc": "2026-12-30T22:35:08+00:00",
+  "missing_register_time": 19,
+  "dated_after_cut": 0,
+  "exits": {
+    "models": {
+      "algo-120/V12.61": {
+        "n": 9,
+        "net": 68.4185,
+        "without_top3": 8.69996
+      },
+      "algo-240/V12.67": {
+        "n": 8,
+        "net": 41.698148,
+        "without_top3": -23.378962
+      },
+      "wld-breakout-forward/baseline": {
+        "n": 22,
+        "net": 6.498809,
+        "without_top3": -10.877421
+      }
+    },
+    "inferred_shared_algo_starts": 8,
+    "inferred_unique_algo_starts": 9,
+    "exits_after_cut": 0
+  }
+}
