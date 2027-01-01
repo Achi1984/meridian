@@ -1,6 +1,6 @@
 # Meridian · Strategievergleich
 
-**Daten bis 01.01.2027 22:00 UTC** · Nur Paper · USDT · Stundenabschluss exklusiv
+**Daten bis 01.01.2027 23:00 UTC** · Nur Paper · USDT · Stundenabschluss exklusiv
 
 ## V12.150 · Eigenständiges Kombi-Portfolio
 
@@ -59,14 +59,14 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 | ENA/1.5 | 13 | 0 | -91,07 | -108,33 | 17.26 | -0,16 | 10.46 |
 | LTC/1 | 7 | 0 | -92,91 | -102,14 | 9.23 | -0,28 | 10.79 |
 | ENA/1 | 15 | 0 | -111,98 | -131,86 | 19.87 | -0,24 | 12.22 |
-| ETC/0.5 | 7 | 0 | -115,56 | -124,65 | 9.09 | -0,40 | 11.96 |
+| ETC/0.5 | 7 | 1 | -117,38 | -127,71 | 10.33 | -0,40 | 11.96 |
 | LTC/0.5 | 12 | 0 | -119,07 | -134,71 | 15.64 | -0,37 | 12.79 |
 
 **Mittelwert je Konto** · gleich gewichtet über die verfügbaren Märkte.
 
 | Schwelle | Märkte | Zu gesamt | Ø Netto | Ø Stress |
 |---|---:|---:|---:|---:|
-| 0.5 | 5 | 74 | -55,42 | -75,34 |
+| 0.5 | 5 | 74 | -55,79 | -75,95 |
 | 1 | 5 | 52 | -29,46 | -43,51 |
 | 1.5 | 5 | 34 | -30,29 | -39,55 |
 | 2 | 5 | 21 | -13,43 | -19,17 |
@@ -76,8 +76,8 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 
 | Markt / Regel | Zu | Offen | Netto | Stress | Kosten | Funding | Max. DD % |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| BTC/fixed | 2 | 1 | +5,44 | +3,11 | 2.33 | +0,03 | 0.83 |
-| BTC/compound | 2 | 1 | +5,38 | +3,06 | 2.32 | +0,03 | 0.83 |
+| BTC/fixed | 2 | 1 | +8,07 | +5,74 | 2.33 | +0,03 | 0.83 |
+| BTC/compound | 2 | 1 | +7,99 | +5,68 | 2.32 | +0,03 | 0.83 |
 | SOL/fixed | 2 | 0 | +4,20 | +2,36 | 1.84 | -0,06 | 1.34 |
 | SOL/compound | 2 | 0 | +4,18 | +2,34 | 1.84 | -0,05 | 1.34 |
 | ENA/compound | 2 | 0 | -7,78 | -8,74 | 0.96 | -0,00 | 1.27 |
