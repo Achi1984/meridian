@@ -89,6 +89,26 @@ class PaperTest(unittest.TestCase):
         bot.advance(state, bars, rates, B + DAY, lambda c, d: 1)
         self.assertEqual(state["books"]["basis"]["trades"][0]["entryAt"], B + 2 * BAR)
 
+    def test_pending_stops_do_not_need_a_signal(self):
+        bars, rates, _ = market(2, 2, 0.)
+        state = bot.new_state()
+        bot.advance(state, bars, rates, B + DAY + 2 * BAR, lambda c, d: -1)
+
+        def fail(coin, day):
+            raise ValueError("gap")
+        one = copy.deepcopy(state)
+        for book in state["books"].values():
+            book["halt"] = True
+        bot.advance(state, bars, rates, B + 2 * DAY, fail)
+        for book in state["books"].values():
+            self.assertEqual(book["stoppedAt"], B + DAY + 2 * BAR)
+        one["books"]["stress"]["halt"] = True       # nur ein Buch: Nachholen zum selben Kurs
+        with self.assertRaises(ValueError):
+            bot.advance(one, bars, rates, B + 2 * DAY, fail)
+        bot.advance(one, bars, rates, B + 2 * DAY, lambda c, d: -1)
+        self.assertEqual(one["books"]["stress"], state["books"]["stress"])
+        self.assertIsNone(one["books"]["basis"]["stoppedAt"])
+
     def test_before_start_nothing_is_read(self):
         with patch.object(bot, "fetch", side_effect=AssertionError):
             state = bot.run(bot.new_state(), B - 1)

@@ -162,7 +162,9 @@ def advance(state, bars, rates, until, get_signal=read_signal):
     t = state["cursor"]
     while t < until:
         targets = None
-        if t % DAY == 2 * BAR:
+        # A halted book needs no signal. If only one is halted, a failed signal read keeps the shared
+        # cursor; the next run books that stop at the same candle open.
+        if t % DAY == 2 * BAR and not all(b["halt"] for b in state["books"].values()):
             day = t // DAY * DAY
             key = datetime.fromtimestamp(day / 1000, timezone.utc).strftime("%Y-%m-%d")
             if key not in state["signals"]:
