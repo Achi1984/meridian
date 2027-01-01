@@ -1,0 +1,34 @@
+name: WT90
+on:
+  pull_request:
+    paths: ['research/wt90/**', '.github/workflows/wt90-3743.yml']
+permissions:
+  contents: read
+jobs:
+  archive:
+    if: github.head_ref == 'research/wt90-3743'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/lab102
+            scripts/basket96
+            research/wt36
+            research/wt30
+            research/wt60
+            research/wt90
+      - run: |
+          cd research/wt90
+          python -m unittest discover
+          python -u validate.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wt90
+          path: |
+            research/wt90/sources.json
+            research/wt90/results.csv
+            research/wt90/replay.json
+          retention-days: 7
