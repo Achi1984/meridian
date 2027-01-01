@@ -15,7 +15,7 @@ def _amount(value):
 
 
 def compare(*, selection, pair_status, source_verified, reserved_contracts,
-            side, entry_notional, entry_fee, early, late):
+            entry_contracts, side, entry_notional, entry_fee, early, late):
     """Return no metrics unless the complete, source-verified pair is eligible."""
     if selection != 'first':
         return {'status': 'not_first'}
@@ -25,9 +25,13 @@ def compare(*, selection, pair_status, source_verified, reserved_contracts,
         return {'status': 'unverified_pair'}
     if not isinstance(early, dict) or not isinstance(late, dict):
         return {'status': 'missing_pair'}
-    if any(type(leg.get('contracts')) is not int
-           or leg['contracts'] != reserved_contracts for leg in (early, late)):
+    if (type(entry_contracts) is not int or entry_contracts != reserved_contracts
+            or any(type(leg.get('contracts')) is not int
+                   or leg['contracts'] != reserved_contracts for leg in (early, late))):
         return {'status': 'incomplete_size'}
+    if (type(early.get('request')) is not int or type(late.get('request')) is not int
+            or not 0 <= early['request'] < late['request']):
+        return {'status': 'unverified_pair'}
     if type(side) is not int or side not in (-1, 1):
         raise ValueError('invalid side')
     try:

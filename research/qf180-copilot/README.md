@@ -5,9 +5,12 @@ Optimierung oder Änderung an bestehenden Entwürfen. Nur synthetische Beispiele
 ein Vergleich mit dem künftigen gemeinsamen Bericht steht noch aus.
 
 `compare` setzt die erste Warnung, ein striktes, quellengebunden verifiziertes
-Paar und dieselbe positive ganze reservierte Kontraktzahl an beiden Enden voraus.
-Diese Evidenz wird übergeben, nicht von dieser Rechnung selbst geprüft. Fehlende
-oder abgelehnte Paare und unvollständige Größen liefern keine Kennzahlen.
+Paar und dieselbe positive ganze reservierte Kontraktzahl bei Einstieg und beiden
+Ausstiegen voraus. Die Buchanfragen müssen zeitlich geordnet sein. `source_verified`
+bestätigt die externe Prüfung beider Quellen einschließlich Tiefe, VWAP und Gebühren;
+diese Evidenz wird übergeben, nicht von dieser Rechnung selbst geprüft. Fehlende
+oder abgelehnte Paare und unvollständige Größen liefern keine Kennzahlen; ungültige
+Zahlen lösen `ValueError` aus.
 Einstiegs- und Ausstiegsnotional umfassen jeweils die gesamte Position; Gebühren
 sind absolute positive Beträge je Seite. Netto ist vor Funding und kein Fill.
 

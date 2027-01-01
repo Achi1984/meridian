@@ -11,9 +11,10 @@ from opportunity import MIN, evaluate
 
 def inputs():
     return dict(selection='first', pair_status='paired', source_verified=True,
-                reserved_contracts=2, side=1, entry_notional='200', entry_fee='1',
-                early=dict(contracts=2, notional='191', fee='1'),
-                late=dict(contracts=2, notional='181', fee='1'))
+                reserved_contracts=2, entry_contracts=2, side=1,
+                entry_notional='200', entry_fee='1',
+                early=dict(contracts=2, notional='191', fee='1', request=1),
+                late=dict(contracts=2, notional='181', fee='1', request=2))
 
 
 class ReferenceTests(unittest.TestCase):
@@ -26,6 +27,7 @@ class ReferenceTests(unittest.TestCase):
             ('191', '211', '-11', '9', '0', '11', '9', '0'),
             ('211', '191', '9', '-11', '11', '0', '0', '9'),
             ('202', '202', '0', '0', '0', '0', '0', '0'),
+            ('202', '191', '0', '-11', '11', '0', '0', '0'),
         ]
         for early, late, a, b, avoided, extra, missed, secured in cases:
             with self.subTest(early=early, late=late):
@@ -43,8 +45,8 @@ class ReferenceTests(unittest.TestCase):
     def test_short_fee_bearing_cashflows(self):
         data = inputs()
         data.update(side=-1, entry_fee='0.16',
-                    early=dict(contracts=2, notional='190', fee='0.152'),
-                    late=dict(contracts=2, notional='210', fee='0.168'))
+                    early=dict(contracts=2, notional='190', fee='0.152', request=1),
+                    late=dict(contracts=2, notional='210', fee='0.168', request=2))
         result = compare(**data)
         self.assertEqual(result['early_net'], Decimal('9.688'))
         self.assertEqual(result['late_net'], Decimal('-10.328'))
@@ -66,7 +68,7 @@ class ReferenceTests(unittest.TestCase):
         row = evaluate(quotes, trade, 100, start, start+17*MIN)['journal']['strict']
         self.assertEqual(row['status'], 'paired')
         result = compare(selection='first', pair_status=row['status'],
-                         source_verified=True, reserved_contracts=1, side=1,
+                         source_verified=True, reserved_contracts=1, entry_contracts=1, side=1,
                          entry_notional='100', entry_fee='0.08',
                          early=row['early'], late=row['late'])
         for field in ('early_net', 'late_net', 'missed_profit', 'loss_avoided'):
@@ -79,6 +81,8 @@ class ReferenceTests(unittest.TestCase):
             ({'reserved_contracts': None}, 'no_reservation'),
             ({'reserved_contracts': 0}, 'no_reservation'),
             ({'reserved_contracts': True}, 'no_reservation'),
+            ({'entry_contracts': 1}, 'incomplete_size'),
+            ({'entry_contracts': True}, 'incomplete_size'),
             ({'pair_status': 'unavailable'}, 'unverified_pair'),
             ({'pair_status': 'shared_book'}, 'unverified_pair'),
             ({'source_verified': False}, 'unverified_pair'),
@@ -86,7 +90,10 @@ class ReferenceTests(unittest.TestCase):
             ({'early': None}, 'missing_pair'),
             ({'late': {}}, 'incomplete_size'),
             ({'late': dict(contracts=1, notional='100', fee='1')}, 'incomplete_size'),
-            ({'early': dict(contracts=2, notional='191')}, 'missing_pair'),
+            ({'early': dict(contracts=2, notional='191', request=1)}, 'missing_pair'),
+            ({'late': dict(contracts=2, notional='181', fee='1')}, 'unverified_pair'),
+            ({'late': dict(contracts=2, notional='181', fee='1', request=1)}, 'unverified_pair'),
+            ({'late': dict(contracts=2, notional='181', fee='1', request=0)}, 'unverified_pair'),
         ]
         for changes, status in cases:
             with self.subTest(changes=changes):
@@ -97,8 +104,8 @@ class ReferenceTests(unittest.TestCase):
     def test_invalid_numeric_values_are_rejected(self):
         for changes in ({'side': True}, {'side': 0}, {'entry_notional': 0},
                         {'entry_fee': '-1'}, {'entry_fee': 'NaN'},
-                        {'late': dict(contracts=2, notional='Infinity', fee=0)},
-                        {'late': dict(contracts=2, notional='200', fee=True)}):
+                        {'late': dict(contracts=2, notional='Infinity', fee=0, request=2)},
+                        {'late': dict(contracts=2, notional='200', fee=True, request=2)}):
             with self.subTest(changes=changes):
                 data = inputs()
                 data.update(changes)
