@@ -9,10 +9,6 @@ jobs:
     if: github.head_ref == 'research/wt270-3858'
     runs-on: ubuntu-latest
     timeout-minutes: 38
-    strategy:
-      fail-fast: false
-      matrix:
-        month: [10, 11]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -31,11 +27,16 @@ jobs:
             research/wt270
       - run: |
           cd research/wt270
-          python3 -m pip install --quiet pyarrow==22.0.0
-          python3 -u archive270.py ${{ matrix.month }}
-          sha256sum hours*.json
+          python3 inputs270.py
+      - run: |
+          cd research/wt270
+          python3 loss270.py
+        if: always()
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: wt270-${{ matrix.month }}
+          name: wt270-inputs
           retention-days: 1
-          path: research/wt270/hours*.json
+          path: |
+            research/wt270/context.json
+            research/wt270/loss.json
