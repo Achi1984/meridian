@@ -1,0 +1,103 @@
+M19.183 · Unabhängige Gegenprüfung, 27.12.2026
+
+Ergebnis: KEINE ABNAHME AB ROHDATEN, KEINE FREIGABE.
+Der private ZIP-Auszug war für diese Prüfung nicht verfügbar und wurde nicht
+angefordert oder geöffnet. Keine Strategie, kein Replay und keine PnL-Simulation
+wurde ausgeführt. Nur veröffentlichte Git-Objekte, Identitätsfelder und die
+ausdrücklich angeforderten vier vorhandenen Summen wurden geprüft. Die
+Auswertung belegt weder einzelne Signale und Orders noch Ausführbarkeit,
+historische Verfügbarkeit, Lizenz, Vollständigkeit oder korrekte Kosten.
+
+Prüfgrundlage (jeweils über Git-Objekte, nicht aus dem Arbeitsbaum):
+* debebe0e36ef95f769eab106a7727665df16800b:docs/decision-183/
+* 76be224287752ed6dc916646055039dbab9f281a:scripts/m19100/
+* Die sieben weiteren, in definitions.csv selbst genannten Quellcommits für
+  die Zuordnung der Definitionen; nur Kennungen und Auswahlmetadaten, keine
+  nach dem Stichtag liegenden Beobachtungs- oder Ergebniswerte verwendet.
+
+BELEGT: Modusbindung
+study195.py:23–51 routet den Satelliten mit Regel 183; in :83–86 wird
+books['183'] mit ledger(sat), dessen Standardmodus algo_long ist, aufgebaut.
+Dieser Ledger-Aufruf übergibt limited=False an study180.ledger. study185.py:12–30
+und :34–40 zeigen die 183-Route sowie beide möglichen Limited-Varianten.
+Die AST-Prüfung in check.py überprüft die genannten Bindungen statisch, ohne
+Meridian-Code zu importieren oder auszuführen. Das bestätigt nicht eigenständig
+die Gleichheit sämtlicher Replay-Einzelereignisse.
+
+BELEGT: Vergleich vorhandener Aggregate
+Die scores195.csv der Prüfakte ist bytegleich mit der des Studiencommits.
+Replay-Eintritte sind ALGO + Rotation; der Netto-Vergleich berücksichtigt die
+Rundung der CSV auf sechs Nachkommastellen (maximal 0,0000005 USDT).
+
+Zeitraum / bp     ALGO + Rotation = n   Replay netto            CSV netto
+early 2022–23 / 7    34 + 147 = 181   -166.60160797460082    -166.601608
+early 2022–23 / 14   34 + 147 = 181   -267.79134058138186    -267.791341
+OKX 2024–26 / 7      74 + 175 = 249   1420.496677453339      1420.496677
+OKX 2024–26 / 14     74 + 175 = 249   1244.430046213235      1244.430046
+
+Das ist ein Abgleich zweier vorliegender Ausgaben, keine unabhängige
+Wiederholung des privaten Replay-Laufs und kein Nachweis der Übereinstimmung
+einzelner Ereignisse. Insbesondere beweist die Übereinstimmung mit der als
+2024–26 bezeichneten Originaltabelle nicht, dass ihr Ergebnis ausschließlich
+bis zum 30.11.2026 erzeugt wurde.
+
+BELEGT: Definitionen und bedingte Planung
+definitions.csv enthält 178 verschiedene Kennungen und 178 verschiedene
+Quellzeilen in 15 commitgebundenen Tabellen. Für jede Zeile wurden die
+angegebene Position und die passenden Identitäts-/Auswahlfelder geprüft.
+Das stützt die Untergrenze von 178 dokumentierten Schlüsseln nach der
+Zählregel der Prüfakte, nicht die Vollständigkeit aller Versuche, deren
+statistische Unabhängigkeit oder die Zugehörigkeit aller Schlüssel zu einer
+gemeinsamen Hypothesenfamilie. Doppelzählungen sachlich gleicher Regeln und
+nicht dokumentierte Auswahlversuche sind durch den Kennungsabgleich allein
+nicht ausgeschlossen. K bleibt unbekannt; 178 ist keine Freigabeschwelle.
+
+Eigene exakte Bruchrechnung: H0 p=1/2, Alternative p=13/20, einseitiges
+alpha=0,05/178=1/3560; kritischer Bereich Siege >= c, unabhängige Tage.
+Für jedes n ab 1 und den kleinsten unter H0 zulässigen ganzzahligen c wurde
+die obere Binomialsumme geprüft. Erstmals mindestens 80 % Teststärke bei:
+  n=202, c=126: H0-Schwanz 0,000266649773; Teststärke 0,804419396269.
+  n=202, c=125: H0-Schwanz 0,000448907119, also zu groß.
+  n=201, c=126: H0-Schwanz 0,000197175438; Teststärke 0,777742344541.
+Diese Rechnung gilt nur für den bezeichneten Einzeltest und seine Annahmen,
+nicht für den weiteren Zufallsvergleich oder eine Handelsfreigabe. Ein
+größeres tatsächliches K kann die Anforderungen verschärfen.
+
+STICHTAG UND LÜCKEN
+* Verbindlich ist 30.11.2026 23:59:59... UTC, also die exklusive Grenze
+  01.12.2026 00:00 UTC. 2027 ist gesperrt. Die historische phase130.py:13–14,
+  :34–42 und short125.py:15–17 verlangen dagegen den 21.12.2026 exklusiv;
+  daily175.py:50–70 erzwingt Raster und Originaldigest. Das längere
+  Originalraster umfasst 20 unzulässige Dezembertage. Der Originalpfad kann
+  daher nicht ohne gesondert geprüfte Anpassung mit dem zulässigen Auszug
+  gleichgesetzt werden; daraus folgt kein Nachweis, dass spätere Kurse in
+  einem bestimmten Ergebnis verwendet wurden.
+* REPRO.md:20–26 dokumentiert weitere fehlende Eingaben des vollständigen
+  Originalpfads: 26 BTC-/ETH-Monatsarchive für Dezember 2020 und 2021,
+  m198out/signals.csv und accounts.csv, m198final/coverage.csv, m199transfer,
+  vier Vergleichs-NPZ und Referenzen wie baseline.json, frozen170.sha256 und
+  scores180.csv. Das sind dokumentierte Abhängigkeiten/Lücken, kein von uns
+  überprüfter aktueller privater Archivbestand.
+* Nach Issue-Kommentar meldete Codex zunächst 13 von 16 Quelldateien mit
+  Zeilen nach dem Stichtag; Original-/Auszugshashes und Zuordnung müssen
+  nachvollziehbar sein. Ein weiterer Kommentar meldet 577 Dateien im privaten
+  ZIP v2 und die Schließung von neun bekannten Archivlücken. Diese Aussagen
+  wurden hier nicht ab Rohdaten überprüft und beheben nicht automatisch die
+  oben genannten Abhängigkeiten des gesamten historischen Programmpfads.
+* MA03 und MA05, vollständige Versuchslisten, genaue Hypothesenfamilie,
+  damalige Verfügbarkeit, Rechte und der unabhängige ALGO-Kohortenaufbau
+  bleiben offen (TRACE.md:5–14, COUNT.md:53–55, REPRO.md:23–26).
+  Übereinstimmung von Signal-, Order-, Kosten- und Kontenereignissen ab
+  Rohdaten bleibt ebenfalls offen. Keine Aktivierung, keine Änderung des
+  Stichtags, keine Nutzung gesperrter Beobachtungen.
+
+REPRODUKTION DIESER PRÜFUNG
+Python 3 und Git, nur Standardbibliothek; kein Netzwerkzugriff beim Lauf.
+Die genannten Git-Objekte müssen zuvor lokal verfügbar sein. Im Repository:
+  PYTHONDONTWRITEBYTECODE=1 python3 docs/copilot-review-183/check.py
+  PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s docs/copilot-review-183 -p 'test_*.py' -v
+
+Tatsächlich ausgeführt: beide Befehle erfolgreich; vier unittest-Testfälle
+bestanden. Sie prüfen insbesondere falsche Modusbindung, veränderte oder
+fehlende/duplizierte Summen, falsche/duplizierte Definitionen und die exakten
+Binomialschwellen. Keine Rohdatenprüfung und kein historisches Audit ausgeführt.
