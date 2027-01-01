@@ -1,0 +1,24 @@
+name: Historical listing inputs 2333
+on:
+  push:
+    branches: [research/stop2333]
+    paths: ['scripts/stop2333/minutes.py', '.github/workflows/minutes.yml']
+permissions:
+  contents: read
+jobs:
+  archive:
+    strategy:
+      matrix:
+        i: [0,1,2,3,4,5,6,7]
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: cd scripts/stop2333 && python3 minutes.py ${{ matrix.i }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paths-${{ matrix.i }}
+          path: scripts/stop2333/paths*.jsonl
+          retention-days: 30
