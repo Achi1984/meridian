@@ -3195,3 +3195,36 @@ struct MatchedPhaseStats {
         }
     }
 }
+
+// Local to the visible cockpit. Distances are observations, never interpolated.
+struct CockpitRisk {
+    struct Point: Identifiable, Equatable {
+        let id: Double
+        let distance: Double
+        let instrument: String
+        let source: String
+        var date: Date { Date(timeIntervalSince1970:id/1000) }
+    }
+    private(set) var points = [Point]()
+    mutating func record(_ point:Point?) {
+        guard let point, point.id.isFinite, point.id > 0, point.distance.isFinite else { return }
+        if let last = points.last {
+            guard last.id <= point.id else { return }
+            if last.id == point.id { points.removeLast() }
+        }
+        points.append(point)
+        if points.count > 60 { points.removeFirst(points.count-60) }
+    }
+
+    // Percentage-point difference over the final continuous set of matched closes.
+    static func lead(_ rows:[HourlyComparison]) -> Double? {
+        guard let end = rows.last else { return nil }
+        let start = (rows.lastIndex(where:{ $0.segment != end.segment }) ?? -1) + 1
+        guard start < rows.count - 1 else { return nil }
+        let first = rows[start]
+        let levels = [first.portfolio,first.bitcoin,end.portfolio,end.bitcoin].map { 100 + $0 }
+        guard levels.allSatisfy({ $0.isFinite && $0 > 0 }) else { return nil }
+        let value = 100 * (levels[2]/levels[0] - levels[3]/levels[1])
+        return value.isFinite ? value : nil
+    }
+}

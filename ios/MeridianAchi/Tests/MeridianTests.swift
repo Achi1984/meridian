@@ -3953,3 +3953,37 @@ extension MeridianTests {
         XCTAssertEqual(MatchedPhaseStats(rows,history:[]).pairs,0)
     }
 }
+
+extension MeridianTests {
+    func testRiskTrailDeduplicatesAndRejectsBackfill() {
+        var trail = CockpitRisk()
+        for stamp in [3.0,3.0,2.0,Double.nan] {
+            trail.record(.init(id:stamp,distance:4,instrument:"A",source:"S"))
+        }
+        trail.record(nil)
+        trail.record(.init(id:4,distance:.infinity,instrument:"A",source:"S"))
+        XCTAssertEqual(trail.points.map(\.id),[3.0])
+    }
+
+    func testRiskTrailBoundedAndSigned() {
+        var trail = CockpitRisk()
+        for i in 1...61 {
+            trail.record(.init(id:Double(i),distance:0-Double(i),instrument:"B",source:"S"))
+        }
+        XCTAssertEqual(trail.points.count,60)
+        XCTAssertEqual(trail.points.first?.id,2)
+        XCTAssertEqual(trail.points.last?.distance,-61)
+    }
+
+    func testRelativePerformanceAfterGap() throws {
+        let rows = [pairedHour(1,0,0),pairedHour(4,20,-20,1),pairedHour(5,32,-24,1)]
+        XCTAssertEqual(try XCTUnwrap(CockpitRisk.lead(rows)),15,accuracy:0.00001)
+        XCTAssertNil(CockpitRisk.lead(Array(rows.prefix(2))))
+    }
+
+    func testRelativePerformanceUnknown() {
+        XCTAssertNil(CockpitRisk.lead([]))
+        XCTAssertNil(CockpitRisk.lead([pairedHour(1,-100,1),pairedHour(2,0,0)]))
+        XCTAssertNil(CockpitRisk.lead([pairedHour(1,0,0),pairedHour(2,.nan,0)]))
+    }
+}

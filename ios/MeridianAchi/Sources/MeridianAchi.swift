@@ -2603,6 +2603,9 @@ struct WealthView: View {
                     }
                     if rate == nil { Text("EUR-Kurs fehlt · Verfügbare Kontowerte in USD").font(.footnote) }
                     if !allocation {
+                        if s.valid && !s.hidden {
+                            CockpitRiskStrip(now:now).panel()
+                        }
                         if !s.depotOnly, let report = s.reports["barometer"], let pulse = report.pulse,
                            let light = MarketLight(pulse,fetched:report.date,now:now,failed:s.missing.contains("barometer")) {
                             NavigationLink { ScrollView { PulsePanel(expanded:true).padding() }.navigationTitle("Marktphase") } label: {
@@ -2895,12 +2898,23 @@ private struct HomeBitcoinLabel: View {
                         if !Task.isCancelled { prices = decoded }
                     } catch { if !Task.isCancelled { prices = [] } }
                 }
+            let matched = HourlyComparison.match(samples,prices)
+            if let lead = CockpitRisk.lead(matched), let end = matched.last,
+               let start = matched.first(where:{ $0.segment == end.segment }) {
+                HStack {
+                    Label("Depot − BTC",systemImage:"chart.line.uptrend.xyaxis").font(.caption.bold())
+                    Spacer()
+                    Text(number(lead,"Prozentpunkte",signed:true)).font(.caption.bold()).monospacedDigit().foregroundStyle(tone(lead))
+                }
+                Text("USD · " + dateText(start.id) + " – " + dateText(end.id) + " Wien · inkl. Ein- und Auszahlungen")
+                    .font(.caption2).foregroundStyle(.secondary)
+            }
             PhaseReturnsView(samples:samples,now:now)
             DisclosureGroup("Depot und Bitcoin vergleichen") {
                 if prices.isEmpty {
                     Text("Keine BTC-Stundenschlüsse verfügbar").font(.caption)
                 } else {
-                    RelativeWealth(rows:HourlyComparison.match(samples,prices)).padding(.top,8)
+                    RelativeWealth(rows:matched).padding(.top,8)
                 }
             }.font(.subheadline)
         }
@@ -7167,5 +7181,58 @@ private struct MatchedPhasePanel: View {
                     .font(.caption2).foregroundStyle(.secondary)
             }
         }
+    }
+}
+
+private struct CockpitRiskStrip: View {
+    @EnvironmentObject private var session: Session
+    @Environment(\.dynamicTypeSize) private var size
+    @State private var trail = CockpitRisk()
+    @State private var expanded = false
+    let now: Date
+    private var reading: CockpitRisk.Point? {
+        guard session.valid && !session.hidden,
+              let value = RiskPlot.nearest(session.depot,now:now,failed:session.depotFailed) else { return nil }
+        return CockpitRisk.Point(id:value.time,distance:value.row.distance,
+                                  instrument:value.row.symbol+" "+value.row.side,source:value.source)
+    }
+    var body: some View {
+        let current = reading
+        DisclosureGroup(isExpanded:$expanded) {
+            VStack(alignment:.leading,spacing:8) {
+                if let current {
+                    Text(current.instrument + " · " + current.source + " · " + dateText(current.date) + " Wien")
+                } else {
+                    Text("Kein aktueller Abstand verfügbar.").foregroundStyle(.secondary)
+                }
+                if trail.points.count >= 2 {
+                    Chart(trail.points) { point in
+                        PointMark(x:.value("Zeit",point.date),y:.value("Abstand in Prozent",point.distance))
+                            .symbolSize(24)
+                            .foregroundStyle(point.distance < Double(session.liquidationPct) ? coral : mint)
+                            .accessibilityLabel(Text(point.instrument + " " + dateText(point.date)))
+                            .accessibilityValue(Text(number(point.distance,"%")))
+                    }.frame(height:96)
+                        .chartXAxis { AxisMarks(values:.automatic(desiredCount:3)) }
+                        .environment(\.timeZone,vienna)
+                    if let low = trail.points.min(by:{ $0.distance < $1.distance }) {
+                        Text("Tiefster Abstand · " + number(low.distance,"%") + " · " + low.instrument + " · " + dateText(low.date))
+                    }
+                } else {
+                    Text("Verlauf ab zwei Messungen").foregroundStyle(.secondary)
+                }
+                Text("Je Messung der kleinste gemeldete Abstand zur Liquidation. Positionen und Quellen können wechseln. Bis zu 60 Messungen in dieser Ansicht, ohne Speicherung.").foregroundStyle(.secondary)
+                NavigationLink { RiskOverview() } label: { Label("Risikoprüfung",systemImage:"shield") }
+            }.font(.caption).padding(.top,6)
+        } label: {
+            let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment:.leading)) : AnyLayout(HStackLayout())
+            layout {
+                Label("Liquidationsabstand",systemImage:"waveform.path.ecg").frame(maxWidth:.infinity,alignment:.leading)
+                if let current {
+                    Text(limitText(current.distance,session.liquidationPct)).monospacedDigit()
+                        .foregroundStyle(current.distance < Double(session.liquidationPct) ? coral : Color.primary)
+                } else { Text("Offen").foregroundStyle(.secondary) }
+            }.font(.subheadline.bold()).frame(minHeight:44)
+        }.onChange(of:current,initial:true) { _,value in trail.record(value) }
     }
 }
