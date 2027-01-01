@@ -39,3 +39,5 @@ Für einen Neuaufbau die Archivteile aus Guide210, Guide360, Guide410, Guide610 
     python prepare710.py
 
 Die Eingabetabellen und Prüfsummen mit der versionierten Fassung vergleichen. Optional python cross710.py mit separat bereitgestellten Referenzen [cap_ref.py aus Claude #3830](https://github.com/Achi1984/meridian/issues/3830) und [breadth_ref.py von Copilot #3832](https://github.com/Achi1984/meridian/blob/2beaee17c26a9e3b728513eb5b77d19d6a156502/research/guide710-copilot/breadth_ref.py).
+
+Die unabhängigen Berechnungen aus dem [Claude-Lauf](https://github.com/Achi1984/meridian/actions/runs/53202161518) und dem Copilot-Entwurf stimmen bei 4.613 Budgetentscheidungen über alle Szenarien und 107 Signalprüfungen überein. Alle sechs lokalen Tests bestanden. Tabellen, Prüfsummen und Ergebnisbericht wurden aus den abgelegten Quellen reproduziert.
