@@ -1,0 +1,131 @@
+{
+  "end": 1798793100000,
+  "coverage": {
+    "technical": {
+      "ALGO-120": {
+        "minutes": {
+          "missing": 2190,
+          "missing_trigger": 132,
+          "quoted": 557,
+          "gap": 1
+        },
+        "median_ms": 774,
+        "max_ms": 1352
+      },
+      "ALGO-240": {
+        "minutes": {
+          "missing": 2190,
+          "missing_trigger": 132,
+          "quoted": 557,
+          "gap": 1
+        },
+        "median_ms": 774,
+        "max_ms": 1355
+      },
+      "WLD": {
+        "minutes": {
+          "missing": 2190,
+          "missing_trigger": 132,
+          "quoted": 557,
+          "gap": 1
+        },
+        "median_ms": 784,
+        "max_ms": 1386
+      }
+    },
+    "forward": {
+      "ALGO-120": {
+        "minutes": {
+          "gap": 3,
+          "quoted": 513,
+          "missing": 9
+        },
+        "median_ms": 768,
+        "max_ms": 1225
+      },
+      "ALGO-240": {
+        "minutes": {
+          "gap": 3,
+          "quoted": 513,
+          "missing": 9
+        },
+        "median_ms": 768,
+        "max_ms": 1225
+      },
+      "WLD": {
+        "minutes": {
+          "quoted": 514,
+          "missing": 9,
+          "gap": 2
+        },
+        "median_ms": 773.5,
+        "max_ms": 1344
+      }
+    }
+  },
+  "duplicates": 294,
+  "events": [
+    {
+      "phase": "technical",
+      "arm": "WLD",
+      "bar": 1798722000000,
+      "model_seen": 1798722848212,
+      "position_side": 1,
+      "selection": "first",
+      "delta": null,
+      "source": "52964895219-1",
+      "contracts": 131,
+      "early": {
+        "status": "missing_trigger"
+      },
+      "status": "missing_trigger"
+    },
+    {
+      "phase": "technical",
+      "arm": "WLD",
+      "bar": 1798731000000,
+      "model_seen": 1798731368218,
+      "position_side": -1,
+      "selection": "first",
+      "delta": null,
+      "source": "52981450015-1",
+      "contracts": 141,
+      "early": {
+        "status": "quoted",
+        "side": "asks",
+        "contracts": 141,
+        "unit": 1,
+        "fill": null,
+        "actual_slippage": null,
+        "request": 1798731368763,
+        "asof": 1798731368905,
+        "received": 1798731368995,
+        "delay_ms": 777,
+        "vwap": 0.2254,
+        "notional": 31.7814,
+        "fee": 0.02542512,
+        "impact_bp": -0.0,
+        "net": -31.80682512
+      },
+      "prior_sources": [
+        "52990295495-1"
+      ],
+      "request_difference_ms": 51,
+      "same_cash_flow": true,
+      "status": "different_first_book"
+    },
+    {
+      "phase": "forward",
+      "arm": "WLD",
+      "bar": 1798785000000,
+      "model_seen": 1798785248297,
+      "position_side": -1,
+      "selection": "no_budget",
+      "delta": null,
+      "source": "53094503949-1",
+      "status": "no_budget"
+    }
+  ],
+  "actual_fills": null,
+  "portfolio_return": null
+}
