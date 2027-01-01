@@ -60,7 +60,7 @@ test('R129: Claude, credential and cache-save gates remain decision-controlled',
 test('R130: no action-expression interpolation in either shell run script',()=>{
   assert.doesNotMatch(runScript('Compute cheap development fingerprint'),/\$\{\{/);
   assert.doesNotMatch(runScript('Decide whether Claude is needed'),/\$\{\{/);
-  for(const key of ['CACHE_HIT','CI_PENDING','UNRESOLVED_REQUEST','MAILBOX_REVIEW_PENDING']) assert.match(WORKFLOW,new RegExp(`          ${key}: \\$\\{\\{`));
+  for(const key of ['CACHE_HIT','CI_PENDING','UNRESOLVED_REQUEST','TARGET_MODE','SELECTED_REQUEST','REQUEST_COMMENT_ID','MAILBOX_REVIEW_PENDING']) assert.match(WORKFLOW,new RegExp(`          ${key}: \\$\\{\\{`));
 });
 test('R130: permissions unchanged and Node runtime explicitly selected',()=>{
   assert.match(WORKFLOW,/permissions:\n  contents: read\n  issues: write\n  pull-requests: read\n  actions: read\n  id-token: write/);
@@ -180,7 +180,7 @@ function shell(which, fixture={}, extraEnv={}) {
   const run=spawnSync('bash',['-c',script],{cwd:dir,encoding:'utf8',timeout:10000,
     env:{...process.env,PATH:join(dir,'bin')+':'+process.env.PATH,FIXTURE:join(dir,'fixture.json'),GH_CALLS:calls,
       GITHUB_REPOSITORY:'Achi1984/meridian',GITHUB_OUTPUT:output,GH_TOKEN:'fixture-only',
-      FIXED_STATUS_COMMENT_ID:'6198924473',STATE_FINGERPRINT:FP,CACHE_HIT:'',CI_PENDING:'false',UNRESOLVED_REQUEST:'',MAILBOX_REVIEW_PENDING:'false',...extraEnv}});
+      FIXED_STATUS_COMMENT_ID:'6198924473',STATE_FINGERPRINT:FP,CACHE_HIT:'',CI_PENDING:'false',UNRESOLVED_REQUEST:'',TARGET_MODE:'AUTO_PR',SELECTED_REQUEST:'',REQUEST_COMMENT_ID:'',MAILBOX_REVIEW_PENDING:'false',...extraEnv}});
   const text=existsSync(output)?readFileSync(output,'utf8'):'';
   const result={...run,text,values:Object.fromEntries(text.trim().split('\n').filter(Boolean).map(x=>{const n=x.indexOf('=');return[x.slice(0,n),x.slice(n+1)]})),
     calls:existsSync(calls)?readFileSync(calls,'utf8'):'',sentinel:existsSync(join(dir,'SENTINEL'))};
@@ -199,7 +199,7 @@ for(const fixture of [{fail:'/issues/'},{fail:'/pulls?'},{pages:[{message:'failu
     const a=shell('state',fixture);assert.notEqual(a.status,0);assert.equal(a.text,'');
   });
 }
-for(const [env,reason] of [[{CACHE_HIT:'true'},'UNCHANGED'],[{CI_PENDING:'true'},'CI_PENDING'],[{UNRESOLVED_REQUEST:key(),MAILBOX_REVIEW_PENDING:'true'},'MAILBOX_REVIEW_PENDING']]) {
+for(const [env,reason] of [[{CACHE_HIT:'true'},'UNCHANGED'],[{CI_PENDING:'true'},'CI_PENDING'],[{UNRESOLVED_REQUEST:key(),TARGET_MODE:'REQUEST',SELECTED_REQUEST:key(),REQUEST_COMMENT_ID:'1',MAILBOX_REVIEW_PENDING:'true'},'MAILBOX_REVIEW_PENDING']]) {
   test(`real decision path suppresses ${reason}`,()=>{
     const a=shell('decision',{},env);assert.equal(a.status,0,a.stderr);assert.equal(a.values.reason,reason);assert.equal(a.values.run_claude,'false');assert.equal(a.calls,'');
   });
@@ -412,7 +412,7 @@ for(const pendingA of [false,true])for(const pendingB of [false,true]) {
   assert.equal(a.values.selected_request,key('A'));assert.equal(a.values.request_comment_id,'1');
   assert.match(a.calls,new RegExp('head_sha='+H+'&'));assert.doesNotMatch(a.calls,new RegExp('head_sha='+H2+'&'));
   assert.equal(a.values.ci_pending,String(pendingA));
-  const decision=shell('decision',{pages:[[req('A')]]},{STATE_FINGERPRINT:a.values.fingerprint,UNRESOLVED_REQUEST:a.values.unresolved_request,CI_PENDING:a.values.ci_pending});
+  const decision=shell('decision',{pages:[[req('A')]]},{STATE_FINGERPRINT:a.values.fingerprint,UNRESOLVED_REQUEST:a.values.unresolved_request,TARGET_MODE:a.values.target_mode,SELECTED_REQUEST:a.values.selected_request,REQUEST_COMMENT_ID:a.values.request_comment_id,CI_PENDING:a.values.ci_pending});
   assert.equal(decision.status,0,decision.stderr);assert.equal(decision.values.reason,pendingA?'CI_PENDING':'STATE_CHANGED');
  });
 }
@@ -468,4 +468,41 @@ for(const links of [[],null,undefined,[link(595,H),link(596,H)],[{number:595,hea
 test('#3455: main exact request still uses head-scoped CI without a PR association requirement',()=>{
  const row=ciRow(M,false,[]);const a=shell('state',{pages:[[req('MAIN',{head:M,pr:null,base:null})]],runPages:[{workflow_runs:[row]}]});
  assert.equal(a.status,0,a.stderr);assert.equal(a.values.ci_pending,'false');assert.equal(a.values.ci_summary,'MERIDIAN Release Safety:completed:success');
+});
+
+test('#3455: attempted oldest request without canonical receipt keeps dedupe, but emits explicit waiting reason',()=>{
+ const a=req('A'),b=req('B',{head:H2,pr:596,commentId:3,time:NOW-1200000});
+ const noncanonical=res('A',{verdict:'REVISION REQUIRED'});
+ const exact=res('A',{verdict:'NEEDS_MORE_EVIDENCE'});
+ const fixture={prPages:[[pr(),other()]],runPagesByHead:{[H]:ci(H),[H2]:ci(H2)}};
+ const onlyA=shell('state',{...fixture,pages:[[a]]});
+ const both=shell('state',{...fixture,pages:[[a,noncanonical,b]]});
+ for(const result of [onlyA,both]) {
+  assert.equal(result.status,0,result.stderr);assert.equal(result.values.selected_request,key('A'));
+  assert.equal(result.values.request_comment_id,'1');
+ }
+ assert.equal(onlyA.values.fingerprint,both.values.fingerprint);
+ assert.equal(both.values.unresolved_request,[key('A'),key('B',H2,B)].sort().join('|'));
+ const cached=shell('decision',{pages:[[a,noncanonical,b]]},{
+   STATE_FINGERPRINT:both.values.fingerprint,CACHE_HIT:'true',UNRESOLVED_REQUEST:both.values.unresolved_request,
+   TARGET_MODE:both.values.target_mode,SELECTED_REQUEST:both.values.selected_request,REQUEST_COMMENT_ID:both.values.request_comment_id
+ });
+ assert.equal(cached.status,0,cached.stderr);assert.equal(cached.values.run_claude,'false');
+ assert.equal(cached.values.reason,'REQUEST_ATTEMPTED_WITHOUT_CANONICAL_RECEIPT');
+ assert.match(cached.stdout,/::warning::Selected request comment 1 was previously attempted but remains unresolved without a canonical receipt/);
+ assert.match(cached.stdout,/Later requests wait for canonical receipt, expiry, or explicit handoff; no automatic retry/);
+ assert.equal(cached.calls,'');
+ const next=shell('state',{...fixture,pages:[[a,exact,b]]});
+ assert.equal(next.status,0,next.stderr);assert.equal(next.values.selected_request,key('B',H2,B));
+ assert.equal(next.values.request_comment_id,'3');assert.notEqual(next.values.fingerprint,both.values.fingerprint);
+ assert.equal(next.values.unresolved_request,key('B',H2,B));
+});
+test('#3455: attempted request warning rejects unsafe or inconsistent selected tuple/comment outputs',()=>{
+ const valid={UNRESOLVED_REQUEST:key(),TARGET_MODE:'REQUEST',SELECTED_REQUEST:key(),REQUEST_COMMENT_ID:'1',CACHE_HIT:'true'};
+ for(const patch of [{REQUEST_COMMENT_ID:'1\n::error::injected'},{SELECTED_REQUEST:key('OTHER')},
+    {TARGET_MODE:'AUTO_PR'},{UNRESOLVED_REQUEST:''},{REQUEST_COMMENT_ID:''}]) {
+  const d=shell('decision',{}, {...valid,...patch});
+  assert.notEqual(d.status,0);assert.equal(d.text,'');assert.equal(d.calls,'');
+  assert.doesNotMatch(d.stdout,/::warning::/);
+ }
 });
