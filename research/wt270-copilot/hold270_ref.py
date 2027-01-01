@@ -2,7 +2,10 @@
 
 
 def choose(rows):
-    """Return indices accepted in chronological order, including exit bars."""
+    """Choose chronological (entry, exit) UTC candle starts in milliseconds.
+
+    Entries must be ordered and no later than their exit; exit bars are occupied.
+    """
     accepted = []
     exit_bar = None
     for index, (entry, end) in enumerate(rows):
