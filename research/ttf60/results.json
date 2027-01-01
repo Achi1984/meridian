@@ -1,0 +1,560 @@
+{
+  "14bp_lag0": {
+    "atr": {
+      "cost": 183.27,
+      "dd": -43.164,
+      "end": 2494.25,
+      "impact": {
+        "avoided_loss_pp": 2.102,
+        "better": 7,
+        "foregone_gain_pp": 2.66,
+        "missed_winners": 4,
+        "negative_delta_pp": 11.731,
+        "positive_delta_pp": 2.102,
+        "worse": 5
+      },
+      "sales": {
+        "atr": 8
+      },
+      "years": {
+        "2022": -14.018,
+        "2023": 137.762,
+        "2024": 52.177,
+        "2025": 6.159,
+        "2026": -24.476
+      }
+    },
+    "base": {
+      "cost": 174.43,
+      "dd": -43.729,
+      "end": 2751.75,
+      "impact": {
+        "avoided_loss_pp": 0,
+        "better": 0,
+        "foregone_gain_pp": 0,
+        "missed_winners": 0,
+        "negative_delta_pp": 0,
+        "positive_delta_pp": 0,
+        "worse": 0
+      },
+      "sales": {},
+      "years": {
+        "2022": -14.018,
+        "2023": 135.384,
+        "2024": 50.664,
+        "2025": 18.467,
+        "2026": -23.823
+      }
+    },
+    "cross": {
+      "cost": 404.16,
+      "dd": -41.683,
+      "end": 2786.28,
+      "impact": {
+        "avoided_loss_pp": 79.036,
+        "better": 55,
+        "foregone_gain_pp": 31.125,
+        "missed_winners": 23,
+        "negative_delta_pp": 81.802,
+        "positive_delta_pp": 80.28,
+        "worse": 49
+      },
+      "sales": {
+        "cross": 88
+      },
+      "years": {
+        "2022": -9.807,
+        "2023": 157.96,
+        "2024": 38.15,
+        "2025": 6.023,
+        "2026": -18.238
+      }
+    },
+    "div": {
+      "cost": 239.63,
+      "dd": -38.154,
+      "end": 3046.57,
+      "impact": {
+        "avoided_loss_pp": 32.529,
+        "better": 30,
+        "foregone_gain_pp": 25.681,
+        "missed_winners": 15,
+        "negative_delta_pp": 31.973,
+        "positive_delta_pp": 37.303,
+        "worse": 25
+      },
+      "sales": {
+        "div": 48
+      },
+      "years": {
+        "2022": -9.105,
+        "2023": 109.504,
+        "2024": 86.853,
+        "2025": 10.152,
+        "2026": -22.27
+      }
+    },
+    "half": {
+      "cost": 58.55,
+      "dd": -24.436,
+      "end": 1795.12,
+      "impact": {
+        "avoided_loss_pp": 145.976,
+        "better": 102,
+        "foregone_gain_pp": 212.927,
+        "missed_winners": 74,
+        "negative_delta_pp": 212.927,
+        "positive_delta_pp": 145.976,
+        "worse": 74
+      },
+      "sales": {},
+      "years": {
+        "2022": -6.981,
+        "2023": 58.845,
+        "2024": 26.204,
+        "2025": 9.862,
+        "2026": -12.375
+      }
+    },
+    "joint": {
+      "cost": 373.75,
+      "dd": -42.166,
+      "end": 2847.47,
+      "impact": {
+        "avoided_loss_pp": 115.202,
+        "better": 74,
+        "foregone_gain_pp": 83.564,
+        "missed_winners": 43,
+        "negative_delta_pp": 125.157,
+        "positive_delta_pp": 120.966,
+        "worse": 65
+      },
+      "sales": {
+        "atr": 2,
+        "cross": 76,
+        "div": 36
+      },
+      "years": {
+        "2022": 0.0,
+        "2023": 116.138,
+        "2024": 41.087,
+        "2025": 5.866,
+        "2026": -11.796
+      }
+    },
+    "short": {
+      "cost": 122.73,
+      "dd": -29.122,
+      "end": 967.86,
+      "funding": 29.701,
+      "trades": 77,
+      "years": {
+        "2022": 22.191,
+        "2023": -4.923,
+        "2024": -10.655,
+        "2025": 1.737,
+        "2026": -8.347
+      }
+    },
+    "skip": {
+      "cost": 153.67,
+      "dd": -44.609,
+      "end": 3088.85,
+      "impact": {
+        "avoided_loss_pp": 40.751,
+        "better": 24,
+        "foregone_gain_pp": 31.153,
+        "missed_winners": 11,
+        "negative_delta_pp": 31.329,
+        "positive_delta_pp": 40.751,
+        "worse": 13
+      },
+      "sales": {},
+      "years": {
+        "2022": 0.0,
+        "2023": 115.731,
+        "2024": 41.128,
+        "2025": 18.467,
+        "2026": -14.361
+      }
+    }
+  },
+  "14bp_lag1": {
+    "atr": {
+      "cost": 181.83,
+      "dd": -43.648,
+      "end": 2669.66,
+      "impact": {
+        "avoided_loss_pp": 0.078,
+        "better": 1,
+        "foregone_gain_pp": 0.139,
+        "missed_winners": 1,
+        "negative_delta_pp": 7.49,
+        "positive_delta_pp": 0.078,
+        "worse": 3
+      },
+      "sales": {
+        "atr": 3
+      },
+      "years": {
+        "2022": -9.053,
+        "2023": 130.501,
+        "2024": 49.06,
+        "2025": 7.395,
+        "2026": -20.448
+      }
+    },
+    "base": {
+      "cost": 184.14,
+      "dd": -43.648,
+      "end": 2885.54,
+      "impact": {
+        "avoided_loss_pp": 0,
+        "better": 0,
+        "foregone_gain_pp": 0,
+        "missed_winners": 0,
+        "negative_delta_pp": 0,
+        "positive_delta_pp": 0,
+        "worse": 0
+      },
+      "sales": {},
+      "years": {
+        "2022": -9.053,
+        "2023": 132.775,
+        "2024": 49.06,
+        "2025": 14.945,
+        "2026": -20.448
+      }
+    },
+    "cross": {
+      "cost": 473.47,
+      "dd": -38.84,
+      "end": 2972.8,
+      "impact": {
+        "avoided_loss_pp": 70.57,
+        "better": 51,
+        "foregone_gain_pp": 41.99,
+        "missed_winners": 22,
+        "negative_delta_pp": 85.384,
+        "positive_delta_pp": 84.364,
+        "worse": 53
+      },
+      "sales": {
+        "cross": 88
+      },
+      "years": {
+        "2022": -8.753,
+        "2023": 217.856,
+        "2024": 35.535,
+        "2025": -5.207,
+        "2026": -20.221
+      }
+    },
+    "div": {
+      "cost": 241.3,
+      "dd": -37.377,
+      "end": 2926.64,
+      "impact": {
+        "avoided_loss_pp": 32.234,
+        "better": 26,
+        "foregone_gain_pp": 30.738,
+        "missed_winners": 16,
+        "negative_delta_pp": 37.572,
+        "positive_delta_pp": 33.139,
+        "worse": 29
+      },
+      "sales": {
+        "div": 48
+      },
+      "years": {
+        "2022": -6.699,
+        "2023": 115.644,
+        "2024": 77.979,
+        "2025": 3.362,
+        "2026": -20.929
+      }
+    },
+    "half": {
+      "cost": 60.55,
+      "dd": -24.412,
+      "end": 1832.93,
+      "impact": {
+        "avoided_loss_pp": 137.842,
+        "better": 104,
+        "foregone_gain_pp": 206.515,
+        "missed_winners": 72,
+        "negative_delta_pp": 206.515,
+        "positive_delta_pp": 137.842,
+        "worse": 72
+      },
+      "sales": {},
+      "years": {
+        "2022": -4.308,
+        "2023": 57.324,
+        "2024": 25.921,
+        "2025": 7.991,
+        "2026": -10.466
+      }
+    },
+    "joint": {
+      "cost": 420.54,
+      "dd": -35.287,
+      "end": 2777.62,
+      "impact": {
+        "avoided_loss_pp": 109.153,
+        "better": 60,
+        "foregone_gain_pp": 97.134,
+        "missed_winners": 45,
+        "negative_delta_pp": 136.695,
+        "positive_delta_pp": 123.08,
+        "worse": 76
+      },
+      "sales": {
+        "cross": 76,
+        "div": 36
+      },
+      "years": {
+        "2022": 0.0,
+        "2023": 158.817,
+        "2024": 40.045,
+        "2025": -9.771,
+        "2026": -15.069
+      }
+    },
+    "short": {
+      "cost": 122.96,
+      "dd": -24.697,
+      "end": 995.6,
+      "funding": 29.737,
+      "trades": 77,
+      "years": {
+        "2022": 21.96,
+        "2023": -3.663,
+        "2024": -7.179,
+        "2025": -0.244,
+        "2026": -8.486
+      }
+    },
+    "skip": {
+      "cost": 150.03,
+      "dd": -43.642,
+      "end": 2878.63,
+      "impact": {
+        "avoided_loss_pp": 33.775,
+        "better": 19,
+        "foregone_gain_pp": 35.979,
+        "missed_winners": 17,
+        "negative_delta_pp": 36.188,
+        "positive_delta_pp": 33.775,
+        "worse": 18
+      },
+      "sales": {},
+      "years": {
+        "2022": 0.0,
+        "2023": 105.03,
+        "2024": 42.994,
+        "2025": 14.945,
+        "2026": -14.58
+      }
+    }
+  },
+  "7bp_lag0": {
+    "atr": {
+      "cost": 93.82,
+      "dd": -42.797,
+      "end": 2594.19,
+      "impact": {
+        "avoided_loss_pp": 2.124,
+        "better": 7,
+        "foregone_gain_pp": 2.627,
+        "missed_winners": 4,
+        "negative_delta_pp": 11.5,
+        "positive_delta_pp": 2.124,
+        "worse": 5
+      },
+      "sales": {
+        "atr": 8
+      },
+      "years": {
+        "2022": -13.839,
+        "2023": 139.9,
+        "2024": 53.938,
+        "2025": 7.271,
+        "2026": -23.996
+      }
+    },
+    "base": {
+      "cost": 89.16,
+      "dd": -43.366,
+      "end": 2854.27,
+      "impact": {
+        "avoided_loss_pp": 0,
+        "better": 0,
+        "foregone_gain_pp": 0,
+        "missed_winners": 0,
+        "negative_delta_pp": 0,
+        "positive_delta_pp": 0,
+        "worse": 0
+      },
+      "sales": {},
+      "years": {
+        "2022": -13.839,
+        "2023": 137.169,
+        "2024": 52.407,
+        "2025": 19.551,
+        "2026": -23.34
+      }
+    },
+    "cross": {
+      "cost": 211.91,
+      "dd": -40.879,
+      "end": 3016.35,
+      "impact": {
+        "avoided_loss_pp": 80.375,
+        "better": 57,
+        "foregone_gain_pp": 30.263,
+        "missed_winners": 23,
+        "negative_delta_pp": 79.092,
+        "positive_delta_pp": 81.751,
+        "worse": 47
+      },
+      "sales": {
+        "cross": 88
+      },
+      "years": {
+        "2022": -9.431,
+        "2023": 162.826,
+        "2024": 41.58,
+        "2025": 8.173,
+        "2026": -17.26
+      }
+    },
+    "div": {
+      "cost": 123.32,
+      "dd": -37.711,
+      "end": 3193.07,
+      "impact": {
+        "avoided_loss_pp": 32.691,
+        "better": 30,
+        "foregone_gain_pp": 25.316,
+        "missed_winners": 15,
+        "negative_delta_pp": 31.233,
+        "positive_delta_pp": 37.61,
+        "worse": 25
+      },
+      "sales": {
+        "div": 48
+      },
+      "years": {
+        "2022": -8.914,
+        "2023": 111.773,
+        "2024": 89.661,
+        "2025": 11.499,
+        "2026": -21.722
+      }
+    },
+    "half": {
+      "cost": 29.58,
+      "dd": -24.196,
+      "end": 1828.5,
+      "impact": {
+        "avoided_loss_pp": 144.91,
+        "better": 101,
+        "foregone_gain_pp": 213.701,
+        "missed_winners": 75,
+        "negative_delta_pp": 213.701,
+        "positive_delta_pp": 144.91,
+        "worse": 75
+      },
+      "sales": {},
+      "years": {
+        "2022": -6.885,
+        "2023": 59.463,
+        "2024": 26.934,
+        "2025": 10.367,
+        "2026": -12.098
+      }
+    },
+    "joint": {
+      "cost": 195.44,
+      "dd": -41.307,
+      "end": 3071.8,
+      "impact": {
+        "avoided_loss_pp": 116.101,
+        "better": 74,
+        "foregone_gain_pp": 82.579,
+        "missed_winners": 44,
+        "negative_delta_pp": 122.418,
+        "positive_delta_pp": 122.098,
+        "worse": 65
+      },
+      "sales": {
+        "atr": 2,
+        "cross": 76,
+        "div": 36
+      },
+      "years": {
+        "2022": 0.0,
+        "2023": 120.464,
+        "2024": 44.83,
+        "2025": 8.273,
+        "2026": -11.146
+      }
+    },
+    "short": {
+      "cost": 63.02,
+      "dd": -26.363,
+      "end": 1021.49,
+      "funding": 30.439,
+      "trades": 77,
+      "years": {
+        "2022": 25.582,
+        "2023": -4.684,
+        "2024": -10.328,
+        "2025": 2.27,
+        "2026": -6.945
+      }
+    },
+    "skip": {
+      "cost": 78.26,
+      "dd": -44.252,
+      "end": 3186.01,
+      "impact": {
+        "avoided_loss_pp": 40.235,
+        "better": 24,
+        "foregone_gain_pp": 31.274,
+        "missed_winners": 12,
+        "negative_delta_pp": 31.377,
+        "positive_delta_pp": 40.235,
+        "worse": 13
+      },
+      "sales": {},
+      "years": {
+        "2022": 0.0,
+        "2023": 117.208,
+        "2024": 42.858,
+        "2025": 19.551,
+        "2026": -14.116
+      }
+    }
+  },
+  "bull4": 9,
+  "hashes": {
+    "ADA.csv": "a8104aad5158312b68e60268fa0e449f8a3e7e196cc7ac86ff55ddc74e62bee1",
+    "ADA.hl": "8163114c6176003ba74d581ada0560c1f82a2e0bf4517dae85aacafee1f4148c",
+    "BNB.csv": "95da44d280659dec8712fccdbecefa89804290dd8686b77392c3afc986e429e1",
+    "BNB.hl": "92f452fb27cad98d25d6d86896c6bb199dc3931e2e6fcf5c93d0095a213a2261",
+    "BTC.csv": "65c95cb1638500b4b53b94ec8c75f599cd034346442b135cce6b69aafb251dd2",
+    "BTC.hl": "96c9d783e3e28fb7ad6c67b08543ced78c2314ba53253e8bbd43eddfb6faf821",
+    "ETH.csv": "5f8113d288e9d5a8282a086b9a9e4e9f102e5aa422ee615d9919e4ada5c018fb",
+    "ETH.hl": "b7907b35ceeea8b7399804a15af4410796e98f5b8bbc66104c5e89f218857a90",
+    "SOL.csv": "0348b37310b5d2bc7d7b490160b8e3ebb44113b289e7bc9a40ee8f2f7d467a78",
+    "SOL.hl": "a3adb079f4e5be89ffca8aca25d81a7727d9f5dc2ccc575691c5c2735852557f",
+    "XRP.csv": "8bdb353bccce70d3e6276164b25ff141402e6f2f96122d73cd1a4831c0afdf18",
+    "XRP.hl": "2ac5641bf63e3b6249b4a8db95e89fed8d9cc7650dc3c246a88266c4ef6d0698",
+    "fundingRate.csv": "c9eb4a99e4af2daa9feceb87f189578bd76155a3153792dddcf5632de4e193a5",
+    "klines.csv": "4312978cc4be111a09887dc0af5e72087b5e1a80a789f80f4a0fabc0c38b02b8",
+    "markPriceKlines.csv": "63b0aa1d97f38e268d7c140cad3005414fae437b0cf4d22d90e31e081c40e3e5"
+  },
+  "recovery": 25
+}
