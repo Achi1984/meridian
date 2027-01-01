@@ -1,0 +1,38 @@
+{
+  "closed": 9,
+  "model_net": 68.41850028499292,
+  "median_delay_min": 26.93178333333333,
+  "verified_pairs": 0,
+  "execution_net": null,
+  "last_log": 1798628191650,
+  "first_book": 1798715945001,
+  "last_book": 1798768385000,
+  "total": 1050,
+  "duplicates": 180,
+  "expected": 875,
+  "capacity": {
+    "observed": 870,
+    "full": 870,
+    "excluded": {},
+    "median_bp": 6.370972882711241,
+    "median_rtt_ms": 238.0
+  },
+  "separate_forward_coverage": {
+    "expected": 525,
+    "observed": 513,
+    "missing": 9,
+    "explicit_gaps": 3,
+    "longest_gap": 6,
+    "duplicates": 124,
+    "strict": {
+      "eligible": 513,
+      "two_sided": 513,
+      "failures": {}
+    },
+    "diagnostic": {
+      "eligible": 513,
+      "two_sided": 513,
+      "failures": {}
+    }
+  }
+}

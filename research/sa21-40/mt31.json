@@ -1,0 +1,77 @@
+{
+  "model_weights_only": [
+    {
+      "as_of": "2026-12-22T03:46:45+00:00",
+      "orders": 0,
+      "model_return_pct": -1.15,
+      "reported_costs_pct": 0.047,
+      "long_pct": 4.97,
+      "short_abs_pct": 25.97,
+      "gross_pct": 30.94,
+      "net_pct": -21.0,
+      "short_abs_pct_by_group": {
+        "ETF": 3.35,
+        "futures": 12.95,
+        "crypto": 9.67
+      },
+      "illustrative_etf_borrow_usd_per_day_per_1000_at_1pp_pa": 0.0009178082
+    },
+    {
+      "as_of": "2026-12-31T03:46:36+00:00",
+      "orders": 0,
+      "model_return_pct": -1.77,
+      "reported_costs_pct": 0.056,
+      "long_pct": 1.69,
+      "short_abs_pct": 29.27,
+      "gross_pct": 30.96,
+      "net_pct": -27.58,
+      "short_abs_pct_by_group": {
+        "ETF": 6.61,
+        "futures": 13.19,
+        "crypto": 9.47
+      },
+      "illustrative_etf_borrow_usd_per_day_per_1000_at_1pp_pa": 0.0018109589
+    },
+    {
+      "as_of": "2027-01-01T03:46:27+00:00",
+      "orders": 0,
+      "model_return_pct": -1.5,
+      "reported_costs_pct": 0.056,
+      "long_pct": 1.69,
+      "short_abs_pct": 29.27,
+      "gross_pct": 30.96,
+      "net_pct": -27.58,
+      "short_abs_pct_by_group": {
+        "ETF": 6.61,
+        "futures": 13.19,
+        "crypto": 9.47
+      },
+      "illustrative_etf_borrow_usd_per_day_per_1000_at_1pp_pa": 0.0018109589
+    }
+  ],
+  "fields_present": [
+    "asOf",
+    "costsPct",
+    "curve",
+    "days",
+    "decisionDate",
+    "firstAllocation",
+    "id",
+    "mode",
+    "orders",
+    "returnPct",
+    "sharpe",
+    "weights"
+  ],
+  "curve_days": 17,
+  "verified_days": 0,
+  "revisions": 4,
+  "corrected_historical_net": null,
+  "missing_evidence": [
+    "dated futures quantities, expiries and marks",
+    "fills on both sides of each roll and fees by execution",
+    "signed financing, ETF borrow and crypto funding by period",
+    "confirmed final prices and calendar for each market"
+  ],
+  "sensitivity_only": "Rounded ETF short model weights, +1 percentage point annual borrow, ACT/365. No extrapolation across dates."
+}

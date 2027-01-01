@@ -1,0 +1,68 @@
+{
+  "begin": 1798588800000,
+  "end": 1798793100000,
+  "pins": {
+    "ALGO-120": "3babd4ecf81508c3c5a79cd6801a0662f4bc2bd8",
+    "ALGO-240": "426e24bcbf16ab7156b90a8e16c178efdfb5e8db",
+    "WLD": "98324cd51100efdfd36958ce870938c0ffd7e8e3"
+  },
+  "verified_return": null,
+  "actual_fills": null,
+  "coverage": {
+    "technical": {
+      "expected": 2880,
+      "observed": 689,
+      "missing": 2190,
+      "explicit_gaps": 1,
+      "longest_gap": 2190,
+      "duplicates": 170,
+      "strict": {
+        "eligible": 689,
+        "two_sided": 574,
+        "failures": {
+          "no_book": 115
+        }
+      },
+      "diagnostic": {
+        "eligible": 688,
+        "two_sided": 672,
+        "failures": {
+          "invalid_book": 16
+        }
+      }
+    },
+    "forward": {
+      "expected": 525,
+      "observed": 513,
+      "missing": 9,
+      "explicit_gaps": 3,
+      "longest_gap": 6,
+      "duplicates": 124,
+      "strict": {
+        "eligible": 513,
+        "two_sided": 513,
+        "failures": {}
+      },
+      "diagnostic": {
+        "eligible": 513,
+        "two_sided": 513,
+        "failures": {}
+      }
+    }
+  },
+  "exits": [
+    {
+      "arm": "ALGO-120",
+      "action": "exit",
+      "bar": 1798626600000,
+      "position_side": 1,
+      "model_seen": null,
+      "journal_seen": 1798628203999,
+      "status": "incomplete",
+      "provisional": null,
+      "receipt_status": "journal_only",
+      "phase": "technical",
+      "selection": "no_warning"
+    }
+  ]
+}
