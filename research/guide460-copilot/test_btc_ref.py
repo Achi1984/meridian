@@ -30,6 +30,9 @@ class BtcPhaseTests(unittest.TestCase):
         self.assertEqual(state(Decimal("0.1"), Decimal("0.102000000000000001")), 1)
         self.assertEqual(state(10**400, 103 * 10**398), 1)
 
+    def test_float_values_are_not_rounded_to_decimal(self):
+        self.assertEqual(state(0.1, 0.098), -1)
+
 
 if __name__ == "__main__":
     unittest.main()
