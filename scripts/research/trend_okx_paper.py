@@ -212,7 +212,10 @@ def run(state, now):
 
 
 def main(source, out):
+    now = int(time.time() * 1000)
     if source == "new":
+        if now >= BEGIN + DAY:      # a missing ledger is then a loss, not a first start
+            sys.exit("ledger missing after the start day: restore it from the paper-dashboard-data history")
         state = new_state()
     else:
         with open(source) as f:
@@ -220,7 +223,7 @@ def main(source, out):
         if (state.get("id"), state.get("version"), state.get("startMs"), state.get("contracts")) != (
                 "MERIDIAN-TREND-OKX-PAPER", 1, BEGIN, CONTRACTS):
             sys.exit("unknown state file")
-    run(state, int(time.time() * 1000))
+    run(state, now)
     with open(out, "w") as f:
         json.dump(state, f, indent=1, sort_keys=True)
     print(json.dumps({k: state[k] for k in ("cursor", "error", "stale", "summary")}, indent=1, ensure_ascii=False))

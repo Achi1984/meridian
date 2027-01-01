@@ -2,6 +2,7 @@ import copy
 import json
 import random
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -108,6 +109,17 @@ class PaperTest(unittest.TestCase):
         bot.advance(one, bars, rates, B + 2 * DAY, lambda c, d: -1)
         self.assertEqual(one["books"]["stress"], state["books"]["stress"])
         self.assertIsNone(one["books"]["basis"]["stoppedAt"])
+
+    def test_new_ledger_only_until_the_end_of_the_start_day(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(bot, "fetch", side_effect=AssertionError), \
+                patch("builtins.print"):
+            out = Path(folder) / "state.json"
+            with patch.object(bot.time, "time", lambda: (B + DAY) / 1000), self.assertRaises(SystemExit):
+                bot.main("new", str(out))
+            self.assertFalse(out.exists())
+            with patch.object(bot.time, "time", lambda: (B - DAY) / 1000):
+                bot.main("new", str(out))
+            self.assertTrue(out.exists())
 
     def test_before_start_nothing_is_read(self):
         with patch.object(bot, "fetch", side_effect=AssertionError):

@@ -30,7 +30,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          # Only a real 404 counts as first start. Any other failure stops the run.
+          # Only a real 404 may start a ledger, and the script accepts that only until the end of 02.01.2027.
           code=$(curl -sS -o raw.json -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" \
             -H 'Accept: application/vnd.github.raw+json' \
             "https://api.github.com/repos/$GITHUB_REPOSITORY/contents/okx-trend-paper.json?ref=paper-dashboard-data")
