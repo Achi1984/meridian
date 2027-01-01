@@ -68,3 +68,14 @@ Nur offene Datendetails, festgelegt vor jeder Ergebnisrechnung. Regel, Größe u
 - Code: `research/okx-xperp-v1/step3.py`, vor dem Lauf committet.
 
 **01.01.2027, nach Schritt 3:** Christoph hat den Stopp bei 30 % und das eigene Unterkonto bestätigt. Im Demo-Betrieb bleibt bei fehlenden Tageskerzen eine bestehende Position offen. Der Rückgang wird viermal täglich geprüft.
+
+## Ergänzung Paper-Betrieb · 01.01.2027, vor dem ersten Einstieg
+
+Christoph hat im Chat den Umbau auf einen reinen Paper-Bot, Merge und Start nach bestandener Prüfung freigegeben. Er ersetzt vorerst den Demo-Betrieb aus Schritt 4. Regel, Größe, Kosten, 30-%-Stopp und Kriterien bleiben gleich.
+
+- **Beginn 02.01.2027 00:00 UTC**, erster möglicher Einstieg 00:10 UTC. Auswertung nicht vor dem 02.07.2027.
+- Ausführung zur Eröffnung der 5-Minuten-Kerze um 00:10 UTC von `BTC-USD_UM_XPERP-310404` und `ETH-USD_UM_XPERP-310404`, Funding von OKX. Signal weiter aus Binance-Spot-Tageskerzen.
+- Basis mit 16 bp und Stress mit 32 bp je Seite laufen als zwei getrennte Bücher mit je 1.000 USD.
+- Ein verspäteter Lauf holt die Kerzen nach. Die Entscheidung nutzt nur Tage, die vor dem Termin abgeschlossen waren. Fehlen Daten, bleibt der Stand stehen.
+- Der 30-%-Stopp wird auf jeder 5-Minuten-Kerze geprüft und zur nächsten Eröffnung ausgeführt, danach kein Einstieg mehr.
+- Echte Fills und Teilfüllungen werden nicht geprüft. Die Bedingung „Abweichung zum Modell erklärbar“ entfällt dadurch.

@@ -1,5 +1,7 @@
 # Schritt 4 · Demo-Bot, gebaut und nicht gestartet
 
+> **Zurückgestellt am 01.01.2027.** Stattdessen läuft ein Paper-Bot ohne Key: `scripts/research/trend_okx_paper.py`, Workflow `trend-okx-paper.yml`, Stand `okx-trend-paper.json` auf `paper-dashboard-data`.
+
 Freigabe zum Bau durch Christoph am 01.01.2027: Stopp bei 30 % Rückgang, eigenes Unterkonto. **Der Start braucht eine weitere Freigabe.**
 
 `scripts/research/trend_okx_demo_executor.py` handelt Teil A der [Vorregistrierung](../OKX-XPERP-V1-STEP2-PREREGISTRATION.md) auf OKX-EWR-Demo. Der Workflow `trend-okx-demo.yml` hat keinen Zeitplan. Von Hand gibt es nur `dry` und `kill`.
