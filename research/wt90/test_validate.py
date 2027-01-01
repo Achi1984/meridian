@@ -35,3 +35,9 @@ class Checks(unittest.TestCase):
                 yield [t,10,11,9,10,20,t+h.BAR-1,200,2,10]
         with patch.object(h.f,'rows',side_effect=fake):
             self.assertEqual(len(_month(('BTC',(2021,12),(2022,1)))[1]),192)
+
+    def test_no_halt_fill(self):
+        data={'SOL':[(100,100,100,100,0,0)]*100}
+        book={'SOL':[(97,0,'SOL',96,1,0,999)]}
+        row,tape=replay('SOL','all',book,data,{'SOL':{}},{'SOL':set()},97,100)
+        self.assertEqual((row[4],tape),(1,[]))

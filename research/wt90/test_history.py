@@ -35,3 +35,8 @@ class HistoryTests(unittest.TestCase):
         self.assertEqual(len(bars),192)
         self.assertEqual(len(grid),6)
         self.assertEqual(min(rates),0)
+
+    def test_flat_halt(self):
+        t=h.START
+        row=[t,100,100,100,100,0,t+h.BAR-1,0,0,0]
+        self.assertEqual(h._validate(row,t),(100,100,100,100,0,0))
