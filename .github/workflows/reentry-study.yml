@@ -1,0 +1,33 @@
+name: Reentry attribution
+on:
+  pull_request:
+    paths: ['scripts/reentry/**', '.github/workflows/reentry-study.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  reproduce:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch frozen baseline and inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17572037400/zip" > original.zip
+          gh api "repos/$GITHUB_REPOSITORY/contents/scripts/hold_steps/steps.py?ref=3a18ad17a3a8a79f2bbf14674c502b5ced89aeaf" --jq .content | base64 -d > steps.py
+      - name: Reproduce both studies
+        run: |
+          export PYTHONPATH="$PWD"
+          python3 -m unittest discover -s scripts/reentry -v
+          python3 scripts/reentry/diagnose.py original.zip
+          python3 scripts/reentry/recovery.py original.zip
+          for name in episodes recovery; do diff -u "scripts/reentry/$name.csv" "$name.csv"; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reentry-ledgers
+          path: '*.csv'
+          retention-days: 30
