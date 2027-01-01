@@ -98,7 +98,7 @@ def walk(levels,qty,buy):
 
 
 def okx():
-    raw=pinned('../qt141-160/evidence_inputs.json','b69cfe896bf853adea28dd3b03ee76846f5535ae3e8cc9265aa877b8f0a3cdca')
+    raw=pinned('quotes_samples.json','3e8d0ee4b38360b21d172e680c06c9c79bec2f73337a6d172cdf7c8e509b6177')
     rows=[]
     for run,o in json.loads(raw)['observations'].items():
         r=o['algo']['raw']
