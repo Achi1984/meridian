@@ -1,0 +1,35 @@
+{
+  "first_full_minute": 29979908,
+  "account_exclusive_end": 29979915,
+  "incremental_closed": 0,
+  "observations": [
+    {
+      "run": 53118273564,
+      "minute": 29979918,
+      "contracts": 908,
+      "delay_from_slot_ms": 182757,
+      "within_slot_60s": false,
+      "signal": null,
+      "round_trip_bp": 5.049589105691561
+    },
+    {
+      "run": 53119482258,
+      "minute": 29979930,
+      "contracts": 903,
+      "delay_from_slot_ms": 558,
+      "within_slot_60s": true,
+      "signal": null,
+      "round_trip_bp": 3.6667141017781364
+    }
+  ],
+  "ts81_only_before_account_end": {
+    "valid": 0,
+    "missing": 7,
+    "explicit": 0,
+    "longest": 7
+  },
+  "historical_paper_net": 68.41850028499292,
+  "verified_new_pairs": 0,
+  "executable_net": null,
+  "continuous_book_evidence": false
+}
