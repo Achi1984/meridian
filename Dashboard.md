@@ -1,6 +1,6 @@
 # V12.115 · Young Short · fixed · Paper
 
-2027-01-01 07:45 UTC · observing · 480 Minuten · keine Echtgeldaufträge
+2027-01-01 08:15 UTC · observing · 480 Minuten · keine Echtgeldaufträge
 
 Start 1.000 USDT · Equity 1000.00 · Netto +0.00 · maximaler Rückgang 0.00 %
 
@@ -8,7 +8,7 @@ Gebühren und Ausführungskosten 0.00 · Funding gezahlt +0.00 · Netto bei dopp
 
 Jung im Monatskorb – · mit Kursdaten –
 
-Offen 0 · wartend 0 · geschlossen 0 · blockiert 16 · verpasste Intervalle 73
+Offen 0 · wartend 0 · geschlossen 0 · blockiert 16 · verpasste Intervalle 74
 
 ## Marktbarometer · bear
 
