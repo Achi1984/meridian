@@ -42,7 +42,7 @@ class FlushTests(unittest.TestCase):
         bars[0] = replace(bars[0], open=105, high=105, close=105)
         result, = flush_signals(bars)
         self.assertEqual(result.atr, 2.2)
-        bars[21] = replace(bars[21], close=93.4)
+        bars[21] = replace(bars[21], close=93.5)
         self.assertEqual(flush_signals(bars), [])
         bars = fixture()
         for i in range(1, 11):
@@ -64,6 +64,18 @@ class FlushTests(unittest.TestCase):
         bars = fixture()
         bars.append(Bar(23*HOUR, 102, 104, 100, 103, 10))
         self.assertEqual(flush_signals(bars), [Signal(21, 22, 1, 2)])
+
+    def test_confirmation_uses_immediately_previous_bar(self):
+        bars = fixture()[:22]
+        bars.extend([Bar(22*HOUR, 93, 94, 92, 93.5, 10),
+                     Bar(23*HOUR, 93.5, 96, 93, 95, 10)])
+        self.assertEqual(flush_signals(bars), [Signal(21, 23, 1, 2)])
+
+        bars = fixture(-1)[:22]
+        bars.extend([Bar(22*HOUR, 107, 108, 106, 107, 10),
+                     Bar(23*HOUR, 107, 108, 104, 105, 10)])
+        self.assertEqual(flush_signals(bars, [Funding(20*HOUR, -.001)]),
+                         [Signal(21, 23, -1, 2)])
 
     def test_short_confirmation_and_funding_are_strictly_prior(self):
         bars = fixture(-1)
