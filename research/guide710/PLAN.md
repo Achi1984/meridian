@@ -1,0 +1,7 @@
+# Guide710 · Prüfplan #3829
+
+LF231–250 je zehn Auswertungen für WLD und SOL. Unveränderte aktive dynamische Guide610-Regel. Binance Januar–November 2024–26 zusammen und einzeln. Ergänzung 03.08.–31.12.2023 sowie Dezember 2024 und 2025 getrennt. Direktvergleich Binance und OKX vom 15.10. bis 30.11.2026 mit identischer Binance-BTC-Phase. Dezember 2026 bis einschließlich 30.12. auf OKX mit dortiger BTC-Phase. Nur vollständige Kerzen und Funding, fehlende Fenster offen ausweisen. 11/22/33 bp je Seite, Funding unverändert. Kein Austausch der Regeln nach Ergebnis.
+
+GT271–290 je zehn Diagnosen pro Guide560-Gruppe für den gemeinsamen Zeitraum 2024–November 2026. Nur zusätzliche Shorts in BTC-Abwärtsphasen ab 2 ATR untersuchen. Bestätigung durch Mehrheit negativer 7-Tage-Renditen der anderen Altcoins im ursprünglichen Panel, relative Schwäche gegenüber BTC und beides. BTC unter −2 %. Identische 42 abgeschlossene 4h-Kerzen. Attribution der ursprünglichen Fälle ohne weitere Nachbesetzung. 8/16/24 bp.
+
+PF161–170 je fünf Varianten im Hauptzeitraum und in den drei Binance-Zusatzfenstern. 1.000 USDT, keine Wiederanlage. WLD und SOL je dynamisch aktiv, Limit, Mix und Halb mit gemeinsamer Grenze 100 USDT sowie aktiv mit 200 USDT als Kontrolle. Bei Gleichstand WLD zuerst. Ganze Position oder auslassen, keine Wiederbelegung gesperrter Signale. Ausführung wie Guide660. Kosten 5 bp passiv und 11 bp aktiv sowie doppelt und dreifach. Konzentration, Budgetkonflikte und realisierter Drawdown. Keine Aktivierung.
