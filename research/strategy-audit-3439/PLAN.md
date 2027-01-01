@@ -1,0 +1,7 @@
+# Vorabfestlegung · 01.01.2027 · #3439
+
+Ein neuer Test als Adaption von [Faber](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=962461). RE81 als zusammengesetzter ETF-Index statt fünf Einzelmärkte. Je TS61-Fenster nach zehn Monatsenden starten. Letzter Monatsstand strikt über Mittel der letzten zehn inklusive aktuellem bedeutet voll investiert, sonst unverzinstes Cash. Umschichtung erst zum Schluss des nächsten Handelstags, Stress zusätzlich mit zweitem Schluss. 10 bp je Wechsel inklusive Einstieg und Schlussverkauf, 25 bp im Stress zusätzlich zu internen Modellkosten. Einmalig 1.000 USD je Pfad. Gleiche äußere Kosten für RE81 und RE134 ohne Filter, gleicher Beginn. Kein Hebel.
+
+Daten aus #3292 ebcc356fabcc8023e0045d1e49bb78a7d7af654f, research/ts61/daily.csv.gz. Zwei unabhängige Starts, intern Basis und Stress, Lag 1 und 2 jeweils auch als äußere Verzögerung. Keine Parameterwahl. Nur vertiefen, wenn Netto-Endwert über RE81 und maximaler Rückgang höchstens wie RE81 in allen acht Kombinationen. Historische Diagnose auf bekannten Daten. Kein unabhängiger Nachweis. Keine weitere neue Idee diese Woche in diesem Paket.
+
+Inventur auf main 15feb1c. Strategie-ID einmal zählen. STOPPEN mit negativem Abschlussnetto ins Forschungsarchiv, positive Kontrollreihen separat zurückstellen. Schutz vor allen anderen Urteilen. Ausführbarkeit und Stichprobe separat bewerten. Keine Betriebsänderungen.
