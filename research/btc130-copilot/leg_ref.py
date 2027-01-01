@@ -1,10 +1,14 @@
 """Isolated reference settlement for a leveraged position."""
 
+from math import isfinite
+
 
 def settle(side, lev, fee, entry, exit, marks, carry):
-    """Return the exit PnL or -1.0 if a mark or the execution liquidates."""
+    """Pair each mark with its carry; check execution with the final carry."""
     if not marks or len(marks) != len(carry):
         raise ValueError("marks and carry must be non-empty and equally long")
+    if not all(isfinite(value) for value in (side, lev, fee, entry, exit, *marks, *carry)):
+        raise ValueError("settlement inputs must be finite")
 
     def pnl(price, funding):
         return lev * (side * (price - entry - funding) - fee * (entry + price)) / entry

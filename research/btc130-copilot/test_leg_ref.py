@@ -30,6 +30,16 @@ class SettleTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     settle(1, 2, 0, 100, 100, marks, carry)
 
+    def test_nonfinite_inputs_are_rejected(self):
+        args = [1, 2, 0, 100, 100, [100, 100], [0, 0]]
+        for index in range(7):
+            for value in (float("nan"), float("inf"), float("-inf")):
+                invalid = args.copy()
+                invalid[index] = [100, value] if index == 5 else [0, value] if index == 6 else value
+                with self.subTest(index=index, value=value):
+                    with self.assertRaises(ValueError):
+                        settle(*invalid)
+
 
 if __name__ == "__main__":
     unittest.main()
