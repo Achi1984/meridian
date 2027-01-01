@@ -1,8 +1,8 @@
-name: Guide20 research
+name: Guide20 direct
 on:
   pull_request:
-    types: [opened]
-    paths: ['research/guide20/markets.py']
+    types: [synchronize]
+    paths: ['research/guide20/direct.py']
 permissions:
   contents: read
 jobs:
@@ -21,6 +21,6 @@ jobs:
       - working-directory: research/guide20
         run: |
           python3 -m unittest -v
-          python3 markets.py ${{ matrix.group }} > records
+          python3 direct.py ${{ matrix.group }} > records
           grep '^META' records | cut -c1-240
           gzip -nc records | base64 -w 900 | sed 's/^/PACK /'
