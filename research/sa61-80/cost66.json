@@ -1,0 +1,41 @@
+{
+  "ALGO120_paper_USDT": {
+    "closed": 9,
+    "gross": 81.07980703421221,
+    "funding_income": -0.00455088429534063,
+    "recorded_cost": 12.656755864923948,
+    "cost_1x": {
+      "net": 68.41850028499292,
+      "positive": 7,
+      "excluding_best_3": 8.69996028246946
+    },
+    "cost_2x": {
+      "net": 55.76174442006897,
+      "positive": 6,
+      "excluding_best_3": 0.28797873757129705
+    },
+    "as_of_ms": 1798796700000,
+    "stress_scope": "7 to 14 bp per side, unchanged funding",
+    "actual_live_net": null
+  },
+  "BTC_Fib_15m_demo_USDC": {
+    "closed": 26,
+    "gross": 1.18162,
+    "funding_income": -0.0006062496797857,
+    "recorded_cost": 0.12575373,
+    "cost_1x": {
+      "net": 1.0552600203202143,
+      "positive": 11,
+      "excluding_best_3": 0.1087734743788105
+    },
+    "cost_2x": {
+      "net": 0.9295062903202143,
+      "positive": 11,
+      "excluding_best_3": -0.0010978956211895
+    },
+    "unfilled": 12,
+    "as_of_ms": 1798797151349,
+    "stress_scope": "recorded demo fees only, fills and signed funding unchanged",
+    "actual_live_net": null
+  }
+}
