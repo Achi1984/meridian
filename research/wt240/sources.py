@@ -1,11 +1,9 @@
 """Frozen Dec 1 overlap, Dec 2–8 new, UTC. No credentials."""
-import sys,json,time,hashlib,io
+import sys,time,hashlib,io,json
 from pathlib import Path
 from urllib.request import urlopen
-from urllib.error import HTTPError
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'wt180'))
-from run import emit,DAY,BAR,cascade,flags,select,trade,stamp,extension
-from history import collect
+from run import stamp
 START=stamp(2026,12)
 H=3600000
 BASE='https://api.cryptohftdata.com/download?file=binance_futures/'

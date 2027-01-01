@@ -1,5 +1,6 @@
 """Recorded paths and deterministic bounds against independently written oracles."""
-from validate import *
+import json
+from validate import START,Path,clock,complete
 from oracles.clock_ref import clock as reference
 from oracles.coverage_ref import complete as covered
 from itertools import product

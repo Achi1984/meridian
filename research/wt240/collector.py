@@ -63,14 +63,24 @@ def spans(db):
             yield last[1],t
         last=s,t,e
 
+def merged(intervals):
+    start=stop=None
+    for a,b in intervals:
+        if stop is not None and a==stop:
+            stop=b
+        else:
+            if stop is not None:yield start,stop
+            start,stop=a,b
+    if stop is not None:yield start,stop
+
 def status(db):
-    parts=list(spans(db))
-    bars=sorted({b//BAR*BAR for a,b in parts})
+    parts=list(merged(spans(db)))
+    bars=[b for a,z in parts for b in range((a+BAR-1)//BAR*BAR,z-BAR+1,BAR)]
     return dict(beats=db.execute('select count(*) from heartbeat').fetchone()[0],
                 events=db.execute('select count(*) from events').fetchone()[0],
                 connections=db.execute("select count(*) from log where kind='open'").fetchone()[0],
                 errors=list(db.execute("select detail,count(*) from log where kind='error' group by detail")),
-                intervals=parts,complete_bars=[b for b in bars if complete(b,b+BAR,parts)])
+                intervals=parts,complete_bars=bars)
 
 def now():return time.time_ns()//1000000
 

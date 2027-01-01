@@ -1,11 +1,13 @@
 """Frozen WT180 follow, SOL only. No replacement of missing time by zeros."""
 from collections import Counter,defaultdict
-from sources import *
-from collector import clock,complete,spans
+import json
+from sources import START,H,Path
+from run import BAR,DAY,cascade,flags,select,trade
+from collector import clock,complete,spans,merged
 from report import summary
 
 def from_recorder(db,start,end):
-    if start%BAR or end%BAR or not complete(start,end,list(spans(db))):
+    if start%BAR or end%BAR or not complete(start,end,list(merged(spans(db)))):
         raise ValueError('incomplete recording')
     return [(t,rx,d) for t,rx,d in db.execute(
         'select t,rx,d from events where rx>=? and rx<? order by rx',(start,end))]
@@ -74,7 +76,8 @@ def main():
             if name=='new':
                 counts2,path2=replay(groups,data,origin,prior[-1]['exit'])
                 out.update(continuation=summary('carry',path2),continuation_path=path2)
-        print(name,{k:v for k,v in out.items() if k!='path'})
-    Path('results.json').write_text(json.dumps(results,indent=2)+'\n')
+        print(name,{k:v for k,v in out.items() if not k.endswith('path')})
+    return results
 
-if __name__=='__main__':main()
+if __name__=='__main__':
+    Path('results.json').write_text(json.dumps(main(),indent=2)+'\n')
