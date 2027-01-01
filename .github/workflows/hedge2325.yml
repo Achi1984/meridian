@@ -1,0 +1,18 @@
+name: ETH hedge replay
+on:
+  pull_request:
+    paths: ['scripts/hedge2325/**', '.github/workflows/hedge2325.yml']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          cd scripts/hedge2325
+          python3 -m unittest discover -v
+          python3 hedge.py
+          git diff --exit-code -- results.csv
