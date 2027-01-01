@@ -1,0 +1,230 @@
+{
+ "algo-120": {
+  "entries": 9,
+  "entry_times": [
+   1797931800000,
+   1797956100000,
+   1797972300000,
+   1797982200000,
+   1798299900000,
+   1798449300000,
+   1798514100000,
+   1798563600000,
+   1798619400000
+  ],
+  "fee_bp_max": 7.0,
+  "fee_bp_min": 6.999999999999999,
+  "fees": 12.656755864923948,
+  "fees_share_of_gross": 0.1561024418765987,
+  "flip_p": 0.08984375,
+  "funding": 0.004550884295340632,
+  "funding_consistent": true,
+  "funding_only_two_settlements": 2,
+  "funding_trades_crossing": 2,
+  "funding_trades_nonzero": 2,
+  "gross": 81.07980703421221,
+  "gross_loss": -14.892775560052169,
+  "gross_profit": 83.31127584504509,
+  "last_exit_ms": 1798626600000,
+  "max_dd_closed_pct": 1.4505575423631645,
+  "max_dd_closed_usdt": 14.892775560052087,
+  "mean": 7.602055587221435,
+  "n": 9,
+  "net": 68.41850028499292,
+  "net_double_fees": 55.761744420068965,
+  "net_ex_top3": 8.699960282469462,
+  "open_position": null,
+  "profit_factor": 5.594073147017416,
+  "recalc_gross_max_abs_err": 0.0,
+  "recalc_net_max_abs_err": 2.220446049250313e-16,
+  "sd": 11.591775937842867,
+  "span_days": 9.552083333333334,
+  "state_closed_matches": true,
+  "state_net_matches": true,
+  "t": 1.9674437190603897,
+  "top3_share_of_gross_profit": 0.7168122129541867,
+  "top3_share_of_net": 0.8728419908909092,
+  "top3_sum": 59.718540002523454,
+  "wins": 7
+ },
+ "algo-240": {
+  "entries": 8,
+  "entry_times": [
+   1797931800000,
+   1797956100000,
+   1797972300000,
+   1798299900000,
+   1798449300000,
+   1798514100000,
+   1798563600000,
+   1798619400000
+  ],
+  "fee_bp_max": 7.0,
+  "fee_bp_min": 6.999999999999999,
+  "fees": 11.237060235789365,
+  "fees_share_of_gross": 0.21224749377632884,
+  "flip_p": 0.3828125,
+  "funding": 0.007986084869833585,
+  "funding_consistent": true,
+  "funding_only_two_settlements": 2,
+  "funding_trades_crossing": 2,
+  "funding_trades_nonzero": 2,
+  "gross": 52.94319398480733,
+  "gross_loss": -36.355648219346136,
+  "gross_profit": 78.05379588349427,
+  "last_exit_ms": 1798633800000,
+  "max_dd_closed_pct": 3.4393926290252557,
+  "max_dd_closed_usdt": 36.35564821934622,
+  "mean": 5.212268458018517,
+  "n": 8,
+  "net": 41.69814766414814,
+  "net_double_fees": 30.461087428358773,
+  "net_ex_top3": -23.378961906360303,
+  "open_position": null,
+  "profit_factor": 2.1469510160448486,
+  "recalc_gross_max_abs_err": 0.0,
+  "recalc_net_max_abs_err": 3.552713678800501e-15,
+  "sd": 16.064606897634608,
+  "span_days": 9.53125,
+  "state_closed_matches": true,
+  "state_net_matches": true,
+  "stress_net": 30.461087428358766,
+  "t": 0.9177019756573875,
+  "top3_share_of_gross_profit": 0.8337468899993631,
+  "top3_share_of_net": 1.5606714738185221,
+  "top3_sum": 65.07710957050844,
+  "wins": 5
+ },
+ "algo_overlap": {
+  "entries_120": 9,
+  "entries_240": 8,
+  "lab150_same_net_as_240": true,
+  "only_120": [
+   1797982200000
+  ],
+  "shared": 8
+ },
+ "inventory_compare": {
+  "algo-120": {
+   "dd_closed_vs_inventory_pct": [
+    1.4505575423631645,
+    2.8522247295
+   ],
+   "inventory": {
+    "backtest": "Nur Familie V12.156 1,5% 240m -455.51 USDT, andere Schwelle bzw. Dauer",
+    "closed": 9,
+    "costs": "OKX 7 bp/Seite pauschal + Funding",
+    "ex_top3": 8.6999602825,
+    "max_dd_pct": 2.8522247295,
+    "net": 68.418500285,
+    "pf": 5.594073147,
+    "proxy_365_net": ""
+   },
+   "match": {
+    "closed": true,
+    "ex_top3": true,
+    "net": true,
+    "pf": true
+   }
+  },
+  "algo-240": {
+   "dd_closed_vs_inventory_pct": [
+    3.4393926290252557,
+    4.9016455298
+   ],
+   "inventory": {
+    "backtest": "V12.151 ALGO 2% 240m, Binance statt OKX, v12-lab155:year.json 365/2.0/fixed",
+    "closed": 8,
+    "costs": "OKX 7 bp/Seite pauschal + Funding",
+    "ex_top3": -23.3789619064,
+    "max_dd_pct": 4.9016455298,
+    "net": 41.6981476641,
+    "pf": 2.146951016,
+    "proxy_365_net": "-310.3126979693"
+   },
+   "match": {
+    "closed": true,
+    "ex_top3": true,
+    "net": true,
+    "pf": true
+   }
+  },
+  "wld": {
+   "dd_closed_vs_inventory_pct": [
+    1.1425100905528995,
+    1.1425100906
+   ],
+   "inventory": {
+    "backtest": "wld-gate-60d.json baseline 60 Trades 23.01 USDT",
+    "closed": 22,
+    "costs": "8 bp Geb\u00fchr + 5 bp Impact/Seite + Funding",
+    "ex_top3": -10.8774207051,
+    "max_dd_pct": 1.1425100906,
+    "net": 6.4988087655,
+    "pf": 1.2100200419,
+    "proxy_365_net": ""
+   },
+   "match": {
+    "closed": true,
+    "ex_top3": true,
+    "net": true,
+    "pf": true
+   }
+  }
+ },
+ "wld": {
+  "catchup_bars": 26,
+  "catchup_share": 0.02826086956521739,
+  "entry_receipt_lag_min_max": 66.18578333333333,
+  "entry_receipt_lag_min_median": 43.01838333333333,
+  "expected_bars": 920,
+  "fees": 3.5257602601304168,
+  "fees_plus_slippage_share_of_gross": 0.4689305355496625,
+  "flip_p": 0.7127764361178194,
+  "forward_bars": 920,
+  "funding": -0.010235804707233774,
+  "funding_consistent": true,
+  "funding_trades_crossing": 10,
+  "funding_trades_nonzero": 10,
+  "gate60d": {
+   "forward_net_per_trade": 0.29540039843356997,
+   "net": 23.011119094405622,
+   "net_ex_top3": 5.581216875323065,
+   "net_per_trade": 0.383518651573427,
+   "period": [
+    "2026-10-12T00:00:00+00:00",
+    "2026-12-11T00:00:00+00:00"
+   ],
+   "trades": 60
+  },
+  "gross": 12.217936438027081,
+  "gross_loss": -30.943755207756542,
+  "gross_profit": 37.44256397329508,
+  "last_exit_ms": 1798651800000,
+  "long": 13,
+  "max_dd_closed_pct": 1.1425100905528995,
+  "max_dd_closed_usdt": 11.63225008239067,
+  "mean": 0.29540039843356997,
+  "n": 22,
+  "net": 6.498808765538539,
+  "net_ex_top3": -10.877420705108719,
+  "profit_factor": 1.2100200419084723,
+  "reasons": {
+   "stop": 14,
+   "target": 6,
+   "time": 2
+  },
+  "recalc_net_max_abs_err": 0.0,
+  "sd": 3.5940578368421843,
+  "short": 9,
+  "slippage": 2.2036032170653588,
+  "span_days": 19.176467511574074,
+  "summary_matches": true,
+  "t": 0.38551151572126935,
+  "top3_share_of_gross_profit": 0.4640769121217338,
+  "top3_share_of_net": 2.6737560832361766,
+  "top3_sum": 17.376229470647257,
+  "trades_with_catchup": 2,
+  "wins": 8
+ }
+}
