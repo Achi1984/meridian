@@ -1,0 +1,36 @@
+name: WT270 validation
+on:
+  pull_request:
+    paths: ['research/wt270/**', '.github/workflows/wt270-3858.yml']
+permissions:
+  contents: read
+jobs:
+  replay:
+    if: github.head_ref == 'research/wt270-3858'
+    runs-on: ubuntu-latest
+    timeout-minutes: 38
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/lab102
+            scripts/basket96
+            research/wt36
+            research/wt30
+            research/wt60
+            research/wt90
+            research/wt120
+            research/wt150
+            research/wt180
+            research/wt240
+            research/wt270
+      - run: |
+          cd research/wt270
+          python3 retry270.py
+          cat retry.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wt270-retry
+          retention-days: 1
+          path: research/wt270/retry.json
