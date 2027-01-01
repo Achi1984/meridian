@@ -1,0 +1,33 @@
+name: WT210 validation
+on:
+  pull_request:
+    paths: ['research/wt210/**', '.github/workflows/wt210-3824.yml']
+permissions:
+  contents: read
+jobs:
+  replay:
+    if: github.head_ref == 'research/wt210-3824'
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    strategy:
+      fail-fast: false
+      matrix:
+        market: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/lab102
+            scripts/basket96
+            research/wt36
+            research/wt30
+            research/wt60
+            research/wt90
+            research/wt120
+            research/wt150
+            research/wt180
+            research/wt210
+      - run: |
+          cd research/wt210
+          python3 -u exits.py ${{ matrix.market }}
