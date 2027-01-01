@@ -1,0 +1,456 @@
+[
+ {
+  "name": "alle_treffer_schwelle_score_genau_1",
+  "now_ms": 1769817600000,
+  "metrics": {
+   "volsurge": {
+    "timestamp": 1769817600000,
+    "SCORE": 1.0
+   },
+   "trades": {
+    "timestamp": 1769817600000,
+    "FLOW": 0.5
+   },
+   "movers": {
+    "timestamp": 1769817600000,
+    "PCT_5M": 0.1
+   },
+   "liquidations": {
+    "timestamp": 1769817600000,
+    "SHORT_5M": 10
+   }
+  },
+  "expected": {
+   "OS01": true,
+   "OS02": true
+  }
+ },
+ {
+  "name": "score_knapp_unter_1",
+  "now_ms": 1769817600000,
+  "metrics": {
+   "volsurge": {
+    "timestamp": 1769817600000,
+    "SCORE": 0.999
+   },
+   "trades": {
+    "timestamp": 1769817600000,
+    "FLOW": 0.5
+   },
+   "movers": {
+    "timestamp": 1769817600000,
+    "PCT_5M": 0.1
+   },
+   "liquidations": {
+    "timestamp": 1769817600000,
+    "SHORT_5M": 10
+   }
+  },
+  "expected": {
+   "OS01": false,
+   "OS02": true
+  }
+ },
+ {
+  "name": "flow_null_ist_kein_treffer",
+  "now_ms": 1769817600000,
+  "metrics": {
+   "volsurge": {
+    "timestamp": 1769817600000,
+    "SCORE": 1.0
+   },
+   "trades": {
+    "timestamp": 1769817600000,
+    "FLOW": 0
+   },
+   "movers": {
+    "timestamp": 1769817600000,
+    "PCT_5M": 0.1
+   },
+   "liquidations": {
+    "timestamp": 1769817600000,
+    "SHORT_5M": 10
+   }
+  },
+  "expected": {
+   "OS01": false,
+   "OS02": false
+  }
+ },
+ {
+  "name": "pct_5m_null",
+  "now_ms": 1769817600000,
+  "metrics": {
+   "volsurge": {
+    "timestamp": 1769817600000,
+    "SCORE": 1.0
+   },
+   "trades": {
+    "timestamp": 1769817600000,
+    "FLOW": 0.5
+   },
+   "movers": {
+    "timestamp": 1769817600000,
+    "PCT_5M": 0
+   },
+   "liquidations": {
+    "timestamp": 1769817600000,
+    "SHORT_5M": 10
+   }
+  },
+  "expected": {
+   "OS01": true,
+   "OS02": false
+  }
+ },
+ {
+  "name": "short_5m_negativ",
+  "now_ms": 1769817600000,
+  "metrics": {
+   "volsurge": {
+    "timestamp": 1769817600000,
+    "SCORE": 1.0
+   },
+   "trades": {
+    "timestamp": 1769817600000,
+    "FLOW": 0.5
+   },
+   "movers": {
+    "timestamp": 1769817600000,
+    "PCT_5M": 0.1
+   },
+   "liquidations": {
+    "timestamp": 1769817600000,
+    "SHORT_5M": -1
+   }
+  },
+  "expected": {
+   "OS01": true,
+   "OS02": false
+  }
+ },
+ {
+  "name": "alter_genau_90000_gueltig",
+  "now_ms": 1769817690000,
+  "metrics": {
+   "volsurge": {
+    "timestamp": 1769817600000,
+    "SCORE": 1.0
+   },
+   "trades": {
+    "timestamp": 1769817600000,
+    "FLOW": 0.5
+   },
+   "movers": {
+    "timestamp": 1769817600000,
+    "PCT_5M": 0.1
+   },
+   "liquidations": {
+    "timestamp": 1769817600000,
+    "SHORT_5M": 10
+   }
+  },
+  "expected": {
+   "OS01": true,
+   "OS02": true
+  }
+ },
+ {
+  "name": "alter_90001_veraltet_alle",
+  "now_ms": 1769817690001,
+  "metrics": {
+   "volsurge": {
+    "timestamp": 1769817600000,
+    "SCORE": 1.0
+   },
+   "trades": {
+    "timestamp": 1769817600000,
+    "FLOW": 0.5
+   },
+   "movers": {
+    "timestamp": 1769817600000,
+    "PCT_5M": 0.1
+   },
+   "liquidations": {
+    "timestamp": 1769817600000,
+    "SHORT_5M": 10
+   }
+  },
+  "expected": {
+   "OS01": null,
+   "OS02": null
+  }
+ },
+ {
+  "name": "alter_negativ_zukunft",
+  "now_ms": 1769817599999,
+  "metrics": {
+   "volsurge": {
+    "timestamp": 1769817600000,
+    "SCORE": 1.0
+   },
+   "trades": {
+    "timestamp": 1769817600000,
+    "FLOW": 0.5
+   },
+   "movers": {
+    "timestamp": 1769817600000,
+    "PCT_5M": 0.1
+   },
+   "liquidations": {
+    "timestamp": 1769817600000,
+    "SHORT_5M": 10
+   }
+  },
+  "expected": {
+   "OS01": null,
+   "OS02": null
+  }
+ },
+ {
+  "name": "nur_liquidations_veraltet",
+  "now_ms": 1769817600000,
+  "metrics": {
+   "volsurge": {
+    "timestamp": 1769817600000,
+    "SCORE": 1.0
+   },
+   "trades": {
+    "timestamp": 1769817600000,
+    "FLOW": 0.5
+   },
+   "movers": {
+    "timestamp": 1769817600000,
+    "PCT_5M": 0.1
+   },
+   "liquidations": {
+    "timestamp": 1769817509999,
+    "SHORT_5M": 5
+   }
+  },
+  "expected": {
+   "OS01": true,
+   "OS02": null
+  }
+ },
+ {
+  "name": "veraltet_aber_andere_bedingung_falsch",
+  "now_ms": 1769817600000,
+  "metrics": {
+   "volsurge": {
+    "timestamp": 1769817509999,
+    "SCORE": 5
+   },
+   "trades": {
+    "timestamp": 1769817600000,
+    "FLOW": -1
+   },
+   "movers": {
+    "timestamp": 1769817600000,
+    "PCT_5M": 0.1
+   },
+   "liquidations": {
+    "timestamp": 1769817600000,
+    "SHORT_5M": 10
+   }
+  },
+  "expected": {
+   "OS01": false,
+   "OS02": false
+  }
+ },
+ {
+  "name": "movers_fehlt",
+  "now_ms": 1769817600000,
+  "metrics": {
+   "volsurge": {
+    "timestamp": 1769817600000,
+    "SCORE": 1.0
+   },
+   "trades": {
+    "timestamp": 1769817600000,
+    "FLOW": 0.5
+   },
+   "liquidations": {
+    "timestamp": 1769817600000,
+    "SHORT_5M": 10
+   }
+  },
+  "expected": {
+   "OS01": true,
+   "OS02": null
+  }
+ },
+ {
+  "name": "feld_fehlt_flow",
+  "now_ms": 1769817600000,
+  "metrics": {
+   "volsurge": {
+    "timestamp": 1769817600000,
+    "SCORE": 1.0
+   },
+   "trades": {
+    "timestamp": 1769817600000
+   },
+   "movers": {
+    "timestamp": 1769817600000,
+    "PCT_5M": 0.1
+   },
+   "liquidations": {
+    "timestamp": 1769817600000,
+    "SHORT_5M": 10
+   }
+  },
+  "expected": {
+   "OS01": null,
+   "OS02": null
+  }
+ },
+ {
+  "name": "timestamp_fehlt_volsurge",
+  "now_ms": 1769817600000,
+  "metrics": {
+   "volsurge": {
+    "SCORE": 3
+   },
+   "trades": {
+    "timestamp": 1769817600000,
+    "FLOW": 0.5
+   },
+   "movers": {
+    "timestamp": 1769817600000,
+    "PCT_5M": 0.1
+   },
+   "liquidations": {
+    "timestamp": 1769817600000,
+    "SHORT_5M": 10
+   }
+  },
+  "expected": {
+   "OS01": null,
+   "OS02": true
+  }
+ },
+ {
+  "name": "score_nan_als_null",
+  "now_ms": 1769817600000,
+  "metrics": {
+   "volsurge": {
+    "timestamp": 1769817600000,
+    "SCORE": null
+   },
+   "trades": {
+    "timestamp": 1769817600000,
+    "FLOW": 0.5
+   },
+   "movers": {
+    "timestamp": 1769817600000,
+    "PCT_5M": 0.1
+   },
+   "liquidations": {
+    "timestamp": 1769817600000,
+    "SHORT_5M": 10
+   }
+  },
+  "expected": {
+   "OS01": null,
+   "OS02": true
+  }
+ },
+ {
+  "name": "flow_string",
+  "now_ms": 1769817600000,
+  "metrics": {
+   "volsurge": {
+    "timestamp": 1769817600000,
+    "SCORE": 1.0
+   },
+   "trades": {
+    "timestamp": 1769817600000,
+    "FLOW": "1"
+   },
+   "movers": {
+    "timestamp": 1769817600000,
+    "PCT_5M": 0.1
+   },
+   "liquidations": {
+    "timestamp": 1769817600000,
+    "SHORT_5M": 10
+   }
+  },
+  "expected": {
+   "OS01": null,
+   "OS02": null
+  }
+ },
+ {
+  "name": "flow_bool_nicht_zahl",
+  "now_ms": 1769817600000,
+  "metrics": {
+   "volsurge": {
+    "timestamp": 1769817600000,
+    "SCORE": 1.0
+   },
+   "trades": {
+    "timestamp": 1769817600000,
+    "FLOW": true
+   },
+   "movers": {
+    "timestamp": 1769817600000,
+    "PCT_5M": 0.1
+   },
+   "liquidations": {
+    "timestamp": 1769817600000,
+    "SHORT_5M": 10
+   }
+  },
+  "expected": {
+   "OS01": null,
+   "OS02": null
+  }
+ },
+ {
+  "name": "timestamp_string",
+  "now_ms": 1769817600000,
+  "metrics": {
+   "volsurge": {
+    "timestamp": 1769817600000,
+    "SCORE": 1.0
+   },
+   "trades": {
+    "timestamp": 1769817600000,
+    "FLOW": 0.5
+   },
+   "movers": {
+    "timestamp": "x",
+    "PCT_5M": 1
+   },
+   "liquidations": {
+    "timestamp": 1769817600000,
+    "SHORT_5M": 10
+   }
+  },
+  "expected": {
+   "OS01": true,
+   "OS02": null
+  }
+ },
+ {
+  "name": "leere_antwort",
+  "now_ms": 1769817600000,
+  "metrics": {},
+  "expected": {
+   "OS01": null,
+   "OS02": null
+  }
+ },
+ {
+  "name": "metrics_keine_map",
+  "now_ms": 1769817600000,
+  "metrics": [],
+  "expected": {
+   "OS01": null,
+   "OS02": null
+  }
+ }
+]
