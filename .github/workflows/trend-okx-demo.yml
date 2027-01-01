@@ -58,7 +58,7 @@ jobs:
           OKX_TREND_DEMO_API_KEY: ${{ secrets.OKX_TREND_DEMO_API_KEY }}
           OKX_TREND_DEMO_SECRET_KEY: ${{ secrets.OKX_TREND_DEMO_SECRET_KEY }}
           OKX_TREND_DEMO_PASSPHRASE: ${{ secrets.OKX_TREND_DEMO_PASSPHRASE }}
-          OKX_DEMO_API_KEY: ${{ secrets.OKX_DEMO_API_KEY }}  # nur um den D2-Key auszuschließen
+          OKX_TREND_DEMO_UID: ${{ secrets.OKX_TREND_DEMO_UID }}  # Konto-ID des Trend-Unterkontos, trennt von D2
         run: |
           set -o pipefail
           python3 scripts/research/trend_okx_demo_executor.py "$SOURCE" okx-demo-trend.json | tee -a "$GITHUB_STEP_SUMMARY"

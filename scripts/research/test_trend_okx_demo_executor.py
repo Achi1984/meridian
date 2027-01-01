@@ -68,6 +68,9 @@ class TrendTest(unittest.TestCase):
             p = patch.object(bot, name, value)
             p.start()
             self.addCleanup(p.stop)
+        p = patch.dict("os.environ", OKX_TREND_DEMO_UID="2")
+        p.start()
+        self.addCleanup(p.stop)
         p = patch.object(bot.time, "sleep", lambda s: None)
         p.start()
         self.addCleanup(p.stop)
@@ -156,8 +159,10 @@ class TrendTest(unittest.TestCase):
             with self.assertRaises(PreflightError):
                 self.go()
             setattr(self.ex, field, old)
-        with patch.dict("os.environ", OKX_DEMO_API_KEY="k"), self.assertRaises(PreflightError):
-            self.go()
+        for uid in ("", "3"):   # fehlt oder anderes Konto, zum Beispiel D2
+            for mode in ("live", "kill"):
+                with patch.dict("os.environ", OKX_TREND_DEMO_UID=uid), self.assertRaises(PreflightError):
+                    self.go(mode)
         self.assertEqual(self.ex.posts, 0)
 
     def test_kill_closes_and_stops(self):
@@ -169,9 +174,27 @@ class TrendTest(unittest.TestCase):
     def test_rejected_order_is_an_error(self):
         def reject(*a, **k):
             raise VenueError(200, "POST", bot.ORDER, {"code": "1", "data": [{"sCode": "51008"}]})
-        with patch.object(bot, "request", reject), self.assertRaises(PreflightError):
-            self.go()
+        with patch.object(bot, "request", reject):
+            self.assertEqual(len(self.go()["errors"]), 2)
         self.assertEqual(self.state["trades"], [])
+
+    def reject_btc(self, method, path, keys, body="", expires=None):
+        if "BTC" in body:
+            raise VenueError(200, "POST", bot.ORDER, {"code": "1", "data": [{"sCode": "51008"}]})
+        return self.ex.request(method, path, keys, body)
+
+    def test_failed_btc_close_does_not_block_eth(self):
+        for case in ("stop", "signal"):
+            with self.subTest(case):
+                self.setUp()
+                self.go()
+                if case == "stop":
+                    self.ex.px = {"BTC": D(81000), "ETH": D(2600)}
+                else:
+                    self.targets = {"BTC": 0, "ETH": 0}
+                with patch.object(bot, "request", self.reject_btc):
+                    self.assertEqual(len(self.go(now=NOW + bot.DAY)["errors"]), 1)
+                self.assertEqual(list(self.ex.pos), [IDS["BTC"]])
 
 
 class SignalTest(unittest.TestCase):

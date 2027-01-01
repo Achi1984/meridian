@@ -2,7 +2,7 @@
 
 Rules: research/OKX-XPERP-V1-STEP2-PREREGISTRATION.md, part A.
 - Demo endpoint only: okx_demo_preflight.request pins eea.okx.com and x-simulated-trading: 1.
-- Own account and own key. The D2 key, a withdrawal key or any unknown position is refused.
+- Own sub-account, pinned by OKX_TREND_DEMO_UID. Withdrawal keys and unknown positions are refused.
 - Signal from 60 closed Binance spot days. Missing data: no order at all.
 - Model ledger: 500 USD per coin, 0.5x notional at entry, real fills, fees and funding from OKX.
 - 30 % below the ledger's peak: close everything and stay stopped.
@@ -29,6 +29,9 @@ CASH = {"USD", "USDC"}
 
 class Halt(Exception):
     """Ledger and exchange disagree. Nothing may be traded until a person has looked."""
+
+
+ERRORS = (PreflightError, Halt, OSError, KeyError, IndexError, ValueError, ArithmeticError)
 
 
 def now_ms():
@@ -244,25 +247,29 @@ def round_down(value, step):
 
 
 def account_check(keys):
-    d2 = os.environ.get("OKX_DEMO_API_KEY", "")
-    if d2 and d2 == keys[0]:
-        raise PreflightError("trend bot must not use the D2 key")
     cfg = get("/api/v5/account/config", keys)[0]
+    expected = os.environ.get("OKX_TREND_DEMO_UID", "")
+    if not expected or cfg.get("uid") != expected:
+        raise PreflightError("key does not belong to the configured trend sub-account")
     perms = set(cfg["perm"].split(","))
     if "trade" not in perms or "withdraw" in perms:
         raise PreflightError("demo key must have trade permission and no withdraw permission")
     if cfg.get("posMode") != "net_mode":
         raise PreflightError("expects net position mode")
-    if cfg.get("uid") and cfg.get("uid") == cfg.get("mainUid"):
+    if cfg["uid"] == cfg["mainUid"]:
         raise PreflightError("expects a demo sub-account, not the main demo account")
 
 
-def close_all(state, keys, label):
+def close_all(state, keys, label, report):
+    """Each coin on its own: a failed close must not keep the other position open."""
     stamp = datetime.now(timezone.utc).strftime("%y%m%d%H%M")
     for coin, book in state["coins"].items():
         if D(book["contracts"]) != 0:
-            settle(state, keys, send(keys, close_body(book["instId"], D(book["contracts"]),
-                                                      f"{TAG}{coin}{stamp}{label}")))
+            try:
+                settle(state, keys, send(keys, close_body(book["instId"], D(book["contracts"]),
+                                                          f"{TAG}{coin}{stamp}{label}")))
+            except ERRORS as error:
+                report["errors"].append(f"{coin}: {type(error).__name__}: {error}")
 
 
 def kill(state, keys, report):
@@ -275,7 +282,7 @@ def kill(state, keys, report):
             try:
                 send(keys, close_body(r["instId"], D(r["pos"]), f"{TAG}{coin}{stamp}K", r.get("mgnMode", "cross")))
                 report["notes"].append(f"{coin}: geschlossen")
-            except (PreflightError, Halt, OSError, KeyError) as error:
+            except ERRORS as error:
                 report["errors"].append(f"{coin}: {type(error).__name__}: {error}")
     left = [r["instId"] for r in get("/api/v5/account/positions", keys) if D(r.get("pos") or "0") != 0]
     if left:
@@ -287,30 +294,39 @@ def kill(state, keys, report):
 
 def trade(state, keys, targets, day, dry, report):
     for coin in COINS:
-        book, target = state["coins"][coin], targets[coin]
-        held = D(book["contracts"])
-        side = 1 if held > 0 else -1 if held < 0 else 0
-        if side == target:
-            continue
-        if held:
-            report["actions"].append({"coin": coin, "kind": "exit", "sent": not dry})
-            if not dry:
-                settle(state, keys, send(keys, close_body(book["instId"], held, f"{TAG}{coin}{day}X")))
-        if not target:
-            continue
-        row = contract(keys, coin)
-        px = D(get("/api/v5/public/mark-price", keys, instType="FUTURES", instId=row["instId"])[0]["markPx"])
-        cash = D(state["coins"][coin]["cash"])
-        size = round_down(LEVERAGE * cash / px / D(row["ctVal"]), D(row["lotSz"])) if cash > 0 else D(0)
-        if size < D(row["minSz"]):
-            report["notes"].append(f"{coin}: Größe unter Mindestmenge")
-            continue
-        report["actions"].append({"coin": coin, "kind": "entry", "side": target, "contracts": str(size),
-                                  "sent": not dry})
+        try:
+            trade_coin(coin, state, keys, targets, day, dry, report)
+        except Halt:
+            raise
+        except ERRORS as error:
+            report["errors"].append(f"{coin}: {type(error).__name__}: {error}")
+
+
+def trade_coin(coin, state, keys, targets, day, dry, report):
+    book, target = state["coins"][coin], targets[coin]
+    held = D(book["contracts"])
+    side = 1 if held > 0 else -1 if held < 0 else 0
+    if side == target:
+        return
+    if held:
+        report["actions"].append({"coin": coin, "kind": "exit", "sent": not dry})
         if not dry:
-            settle(state, keys, send(keys, {
-                "instId": row["instId"], "tdMode": "cross", "side": "buy" if target > 0 else "sell",
-                "ordType": "market", "sz": str(size), "clOrdId": f"{TAG}{coin}{day}E"}))
+            settle(state, keys, send(keys, close_body(book["instId"], held, f"{TAG}{coin}{day}X")))
+    if not target:
+        return
+    row = contract(keys, coin)
+    px = D(get("/api/v5/public/mark-price", keys, instType="FUTURES", instId=row["instId"])[0]["markPx"])
+    cash = D(state["coins"][coin]["cash"])
+    size = round_down(LEVERAGE * cash / px / D(row["ctVal"]), D(row["lotSz"])) if cash > 0 else D(0)
+    if size < D(row["minSz"]):
+        report["notes"].append(f"{coin}: Größe unter Mindestmenge")
+        return
+    report["actions"].append({"coin": coin, "kind": "entry", "side": target, "contracts": str(size),
+                              "sent": not dry})
+    if not dry:
+        settle(state, keys, send(keys, {
+            "instId": row["instId"], "tdMode": "cross", "side": "buy" if target > 0 else "sell",
+            "ordType": "market", "sz": str(size), "clOrdId": f"{TAG}{coin}{day}E"}))
 
 
 def run(mode, state, keys, report, now):
@@ -338,7 +354,7 @@ def run(mode, state, keys, report, now):
             state["stopped"] = {"at": now, "reason": "Rückgang 30 %"}
     if state["stopped"]:
         if mode != "dry":
-            close_all(state, keys, "S")
+            close_all(state, keys, "S", report)
     elif targets and total > peak * (1 - MAX_DRAWDOWN):
         trade(state, keys, targets, datetime.fromtimestamp(now / 1000, timezone.utc).strftime("%y%m%d"),
               mode == "dry", report)
@@ -364,7 +380,7 @@ def main(source, out):
               "actions": [], "notes": [], "errors": []}
     try:
         run(mode, state, tuple(os.environ.get(n, "") for n in NAMES), report, now)
-    except (PreflightError, Halt, OSError, KeyError, IndexError, ValueError, ArithmeticError) as error:
+    except ERRORS as error:
         report["errors"].append(f"{type(error).__name__}: {error}")
     state["report"] = report
     with open(out, "w") as f:
