@@ -70,8 +70,8 @@ def simulate(spot, bars, rates, start, end, cost):
 def drawdown(path, begin):
     peak, worst = begin, 0.
     for low, high in path:
+        peak = max(peak, high)          # vorsichtig: Hoch vor Tief derselben Kerze
         worst = max(worst, 1 - low / peak)
-        peak = max(peak, high)
     return worst
 
 

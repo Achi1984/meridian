@@ -39,6 +39,7 @@ class Step3Test(unittest.TestCase):
 
     def test_drawdown(self):
         self.assertAlmostEqual(drawdown([(100, 120), (90, 110)], 100), .25)
+        self.assertAlmostEqual(drawdown([(90, 120)], 100), .25)
 
 
 if __name__ == '__main__':
