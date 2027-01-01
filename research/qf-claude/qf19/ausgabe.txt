@@ -1,0 +1,14 @@
+== A netto wie vorgegeben (Kosten enthalten)
+tage=364 wochen=52 summe=0.000000 gesamt=-0.005187 maxdd=-0.015036
+wochenrendite min=-0.00010000 max=-0.00010000 std=0.00e+00
+tagesstd=0.005345  wochen-bootstrap 95%=(-0.005186762072952877, -0.005186762072952877)
+== B Kosten ein zweites Mal abgezogen (Fehlerfall)
+tage=364 wochen=52 summe=-0.072800 gesamt=-0.075044 maxdd=-0.084021
+wochenrendite min=-0.00149906 max=-0.00149906 std=0.00e+00
+tagesstd=0.005345  wochen-bootstrap 95%=(-0.07504447325526087, -0.07504447325526087)
+doppelte Kosten: Differenz Gesamt=-0.069858, 364*cost=0.0728
+== C brutto = netto + Kosten, dann einmal netto
+tage=364 wochen=52 summe=0.000000 gesamt=-0.005187 maxdd=-0.015036
+wochenrendite min=-0.00010000 max=-0.00010000 std=0.00e+00
+tagesstd=0.005345  wochen-bootstrap 95%=(-0.005186762072952877, -0.005186762072952877)
+tag-iid-bootstrap 95%=(-0.1780, 0.2151)
