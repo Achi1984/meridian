@@ -60,7 +60,6 @@ jobs:
         run: |
           set -euo pipefail
           now_epoch=$(date -u +%s)
-          cutoff=$((now_epoch - 172800))
           tmp=$(mktemp -d)
           trap 'rm -rf "$tmp"' EXIT
 
@@ -78,31 +77,41 @@ jobs:
           [[ "$unresolved_request" != *$'\n'* && "$unresolved_request" != *$'\r'* ]]
           [[ "$unresolved_request" =~ ^[-A-Za-z0-9._@\|]*$ ]]
 
-          active=$(jq -c --argjson cutoff "$cutoff" '
-            [.prs[]
-             | select(.headRefName != "governance-watchdog-quota-r1")
-             | select((.title | test("research"; "i")) | not)
-             | . + {updatedEpoch:(.updatedAt | fromdateiso8601)}
-             | select(.updatedEpoch >= $cutoff)]
-            | sort_by(.updatedEpoch, .number) | last // empty
-          ' "$tmp/resolved.json")
-          active_pr=""
-          active_head=""
-          active_base=""
+          # The validated resolver picks one exact target before CI. Do not query
+          # the unrelated recent draft when a real owner request is pending.
+          target_mode=$(jq -er '.target.mode' "$tmp/resolved.json")
+          active_pr=$(jq -r '.target.pr // ""' "$tmp/resolved.json")
+          active_head=$(jq -r '.target.head // ""' "$tmp/resolved.json")
+          active_base=$(jq -r '.target.base // ""' "$tmp/resolved.json")
+          selected_request=$(jq -r '.target.requestKey' "$tmp/resolved.json")
+          request_comment_id=$(jq -r '.target.requestCommentId // ""' "$tmp/resolved.json")
+          [[ "$target_mode" =~ ^(REQUEST|AUTO_PR|MAIN_ONLY)$ ]]
+          [[ -z "$active_pr" || "$active_pr" =~ ^[1-9][0-9]*$ ]]
+          [[ -z "$active_head" || "$active_head" =~ ^[a-f0-9]{40}$ ]]
+          [[ -z "$active_base" || "$active_base" =~ ^[a-f0-9]{40}$ ]]
+          [[ "$selected_request" =~ ^[-A-Za-z0-9._@]*$ ]]
+          [[ -z "$request_comment_id" || "$request_comment_id" =~ ^[1-9][0-9]*$ ]]
+          if [ "$target_mode" = "REQUEST" ]; then
+            [[ -n "$selected_request" && -n "$request_comment_id" && -n "$active_head" ]]
+            [[ -n "$active_pr" || "$active_head" = "$main_sha" ]]
+          elif [ "$target_mode" = "AUTO_PR" ]; then
+            [[ -n "$active_pr" && -n "$active_head" && -n "$active_base" ]]
+            [[ -z "$selected_request" && -z "$request_comment_id" ]]
+          else
+            [[ -z "$active_pr" && -z "$active_head" && -z "$active_base" ]]
+            [[ -z "$selected_request" && -z "$request_comment_id" ]]
+          fi
           ci_summary="NO_ACTIVE_PR"
           ci_pending="false"
 
-          if [ -n "$active" ]; then
-            active_pr=$(jq -r '.number' <<<"$active")
-            active_head=$(jq -r '.headRefOid' <<<"$active")
-            active_base=$(jq -r '.baseRefOid' <<<"$active")
+          if [ -n "$active_head" ]; then
             gh api --paginate --slurp -X GET \
               "repos/${GITHUB_REPOSITORY}/actions/runs?head_sha=${active_head}&per_page=100" > "$tmp/run-pages.json"
-            runs=$(jq -ce '
+            runs=$(jq -ce --arg head "$active_head" '
               if type != "array" or length == 0 then error("invalid run pages") else . end
               | [.[] | if type == "object" and (.workflow_runs | type) == "array"
                  then .workflow_runs[] else error("invalid run page") end]
-              | if all(.[]; (.name | type) == "string" and (.status | type) == "string"
+              | if all(.[]; (.name | type) == "string" and (.status | type) == "string" and .head_sha == $head
                    and (.conclusion == null or (.conclusion | type) == "string"))
                 then . else error("invalid run records") end
               | [ .[] | . as $r | select(["MERIDIAN Release Safety", "MERIDIAN Visual QA",
@@ -123,11 +132,12 @@ jobs:
                 .total_count >= 0 and .total_count == (.total_count | floor) and
                 (.workflow_runs | type) == "array"
               then (.total_count > 0 | tostring) else error("invalid mailbox run state") end')
-          raw="${main_sha}|${active_pr}|${active_head}|${unresolved_request}"
+          raw="v2|${main_sha}|${target_mode}|${active_pr}|${active_head}|${active_base}|${selected_request}|${request_comment_id}"
           fingerprint=$(printf '%s' "$raw" | sha256sum | awk '{print $1}')
 
           # Nothing reaches GITHUB_OUTPUT until all remote reads and shape checks succeed.
           for value in "$fingerprint" "$main_sha" "$active_pr" "$active_head" "$active_base" \
+            "$target_mode" "$selected_request" "$request_comment_id" \
             "$ci_summary" "$ci_pending" "$unresolved_request" "$mailbox_review_pending" "$rejected_owner_requests"; do
             [[ "$value" != *$'\n'* && "$value" != *$'\r'* ]]
           done
@@ -137,6 +147,9 @@ jobs:
             printf 'active_pr=%s\n' "$active_pr"
             printf 'active_head=%s\n' "$active_head"
             printf 'active_base=%s\n' "$active_base"
+            printf 'target_mode=%s\n' "$target_mode"
+            printf 'selected_request=%s\n' "$selected_request"
+            printf 'request_comment_id=%s\n' "$request_comment_id"
             printf 'ci_summary=%s\n' "$ci_summary"
             printf 'ci_pending=%s\n' "$ci_pending"
             printf 'unresolved_request=%s\n' "$unresolved_request"
@@ -224,24 +237,26 @@ jobs:
             Fixed status comment: ${{ steps.destination.outputs.comment_id }}
             Live main: ${{ steps.state.outputs.main_sha }}
             State fingerprint: ${{ steps.state.outputs.fingerprint }}
-            Active recent non-research PR: ${{ steps.state.outputs.active_pr || 'NONE' }}
-            Active PR head: ${{ steps.state.outputs.active_head || 'NONE' }}
-            Active PR base: ${{ steps.state.outputs.active_base || 'NONE' }}
+            Review target mode: ${{ steps.state.outputs.target_mode }}
+            Active review PR (automatic or requested): ${{ steps.state.outputs.active_pr || 'NONE' }}
+            Selected review head: ${{ steps.state.outputs.active_head || 'NONE' }}
+            Selected review base: ${{ steps.state.outputs.active_base || 'NONE' }}
             Relevant CI: ${{ steps.state.outputs.ci_summary }}
-            Unanswered Claude request(s): ${{ steps.state.outputs.unresolved_request || 'NONE' }}
+            Selected unanswered Claude request: ${{ steps.state.outputs.selected_request || 'NONE' }}
+            Selected request comment ID: ${{ steps.state.outputs.request_comment_id || 'NONE' }}
 
             You are Claude, MERIDIAN's independent reviewer/challenger and architecture sparring partner.
             ChatGPT remains Lead, implementer and sole merge owner.
 
             First read MERIDIAN_LIVE_CHECKPOINT.json, MERIDIAN_GO.md and the latest relevant context from Issue #942.
-            If an unanswered CROSS_MODEL_REQUEST exists, process that exact request and do not create a separate watchdog recommendation for the same head.
-            Otherwise, if an active PR exists, independently inspect its exact head/base, diff and relevant CI. Challenge correctness, UX simplicity, architecture and regressions.
-            If neither exists, inspect current main and propose exactly one high-value next development step aligned with "Complex inside — simple outside".
+            In REQUEST mode, process only the selected exact CROSS_MODEL_REQUEST comment ID and tuple, not another request. Re-read the owner comment and live target; if the request has already been answered or its exact target changed, stop without making an unrelated recommendation. A main-only request has no PR; use its pinned head/base scope. The relevant CI shown above is for the selected head, not for an unrelated active draft.
+            Otherwise, in AUTO_PR mode, independently inspect the selected PR's exact head/base, diff and relevant CI. Challenge correctness, UX simplicity, architecture and regressions.
+            In MAIN_ONLY mode, inspect current main and propose exactly one high-value next development step aligned with "Complex inside — simple outside".
 
             Repository code is read-only in this run. Never merge, push, edit files, dispatch workflows or change research/trading authorization.
             V2 SOURCE_AUDIT and all canonical execution/PnL/Discovery/Validation/Holdout/Paper/Live gates remain untouched unless the user has explicitly authorized them.
 
-            If answering an existing CROSS_MODEL_REQUEST, post exactly one request-specific CROSS_MODEL_RESPONSE to Issue #942 using its required format. Otherwise update only the validated fixed status comment via PATCH repos/${{ github.repository }}/issues/comments/${{ steps.destination.outputs.comment_id }}; never create another watchdog status comment. Preserve the first-line marker and use:
+            If answering the selected CROSS_MODEL_REQUEST, post exactly one request-specific CROSS_MODEL_RESPONSE to Issue #942. Start at the first line with CROSS_MODEL_RESPONSE followed by the exact request ID; use the literal case-sensitive fields reviewed_head:, reviewed_base: (required if requested), and verdict:. Include the full exact SHAs without prose on those lines; verdict must be GREEN_LIGHT, REVISION_REQUIRED, or NEEDS_MORE_EVIDENCE. Never treat a human-readable paraphrase as delivery proof. Otherwise update only the validated fixed status comment via PATCH repos/${{ github.repository }}/issues/comments/${{ steps.destination.outputs.comment_id }}; never create another watchdog status comment. Preserve the first-line marker and use:
             CROSS_MODEL_STATUS CLAUDE-DEVELOPMENT-WATCHDOG
             fingerprint: ${{ steps.state.outputs.fingerprint }}
             main: ${{ steps.state.outputs.main_sha }}
