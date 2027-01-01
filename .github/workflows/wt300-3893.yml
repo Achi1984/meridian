@@ -9,10 +9,6 @@ jobs:
     if: github.head_ref == 'research/wt300-3893'
     runs-on: ubuntu-latest
     timeout-minutes: 38
-    strategy:
-      fail-fast: false
-      matrix:
-        month: [6, 7, 8]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -31,11 +27,10 @@ jobs:
             research/wt300
       - run: |
           cd research/wt300
-          python3 -m pip install --quiet pyarrow==22.0.0 zstandard==0.25.0
-          python3 -u archive300.py ${{ matrix.month }}
-          sha256sum hours*.json
+          python3 retry300.py
+          cat retry.json
       - uses: actions/upload-artifact@v4
         with:
-          name: wt300-${{ matrix.month }}
+          name: wt300-retry
           retention-days: 1
-          path: research/wt300/hours*.json
+          path: research/wt300/retry.json
