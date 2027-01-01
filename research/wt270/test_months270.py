@@ -34,3 +34,28 @@ class Months(TestCase):
         counts,path,all_rows=check_ledger(groups,data)
         self.assertEqual(counts['confirmed'],3)
         self.assertEqual(path,[all_rows[0],all_rows[2]])
+
+class Bounds(TestCase):
+    def test_all_choices(self):
+        from bounds270 import bounds
+        from paths270 import metrics,enumerate_paths
+        from itertools import product
+        for optional in product([0,1],repeat=5):
+            rows=[dict(t=i+1,exit=i+2,optional=o,r=r,z=r-.01)
+                  for i,(o,r) in enumerate(zip(optional,[.02,-.01,-.02,.03,-.01]))]
+            paths=enumerate_paths(rows)
+            for m,name in enumerate(('end','double','triple'),1):
+                values=[metrics([rows[i] for i in path])[name] for path in paths]
+                low,high=bounds(rows,m)
+                self.assertAlmostEqual(low,min(values))
+                self.assertAlmostEqual(high,max(values))
+
+    def test_gaps_preserved(self):
+        import json
+        from pathlib import Path
+        missing=json.loads(Path('months.json').read_text())['missing']
+        self.assertEqual(len(missing),39)
+        self.assertEqual(set(missing),set(json.loads(Path('retry.json').read_text())))
+        result=json.loads(Path('paths.json').read_text())
+        self.assertEqual(result['paths'],32)
+        self.assertLess(result['combined']['end'][1],150)

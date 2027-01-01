@@ -14,6 +14,15 @@ Das [CryptoHFTData-Archiv](https://www.cryptohftdata.com/exchanges/binance) wurd
 
 [Copilot #3861](https://github.com/Achi1984/meridian/blob/a2598ac85b4fca6196a67f480ce2e887143f7073/research/wt270-copilot/hold270_ref.py) bestimmt die Belegung ein zweites Mal anhand der einzeln simulierten möglichen Intervalle. Die Kontrolle prüft die Belegung, nicht den vorgelagerten Signalfilter.
 
+### Durchgehende Rechnung bei unklarer Abdeckung
+
+Die einzelnen Blöcke in months.json und trades.csv dienen nur der Quellenprüfung. Für die Schlussfolgerung gilt die separate Berechnung in [paths.json](paths.json). Der [zweite Abruf](https://github.com/Achi1984/meridian/actions/runs/53206555202) über den versionierten Downloadpfad ergab ebenfalls 39-mal HTTP 404. Auch wenn eine Datei wegen ausbleibender Meldungen fehlen kann, bleibt die Stunde in der konservativen Rechnung unbekannt. Die beiden Kontrolltage zeigen für die zwei dort fehlenden Stunden bei Tardis keine im selben Balken empfangenen Ereignisse. Wir belassen auch diese Stunden in der Unsicherheitsrechnung.
+
+1. Alle 255 bekannten, vor Belegungsprüfung qualifizierten Signale bleiben verbindlich. Für die 156 Viertelstunden ohne Archivdatei wird ohne Erfindung von Liquidationsmeldungen geprüft, ob BTC, OI und Handelsdruck überhaupt eine Richtung zulassen. Der positive Ausgangsdruck schließt die Gegenrichtung aus. Nur 28 Zeitpunkte erlauben einen hypothetischen Einstieg.
+2. [bounds270.py](bounds270.py) berechnet die Grenzen nach jedem Ereignis. Ein bereits belegter Platz verhindert jeden neuen Einstieg bis einschließlich des Ausstiegsbalkens. Bei freiem Platz muss ein bekanntes Signal gehandelt werden. Ein unbekanntes zulässiges Signal darf fehlen oder vorliegen. Für identische Belegungsenden genügen die niedrigste und höchste Kontogröße, weil alle weiteren Renditefaktoren positiv sind. Das Konto wird an keiner Lücke und an keinem Monatswechsel zurückgesetzt.
+3. [paths270.py](paths270.py) zählt separat alle verschiedenen Positionenfolgen ohne Zusammenfassung nach Kapital auf. Sieben der 28 optionalen Einstiege werden in mindestens einem Pfad erreicht. Alle 32 Folgen werden zusätzlich mit der Copilot-Referenz zur Belegung abgeglichen. In jedem Pfad bleibt die am 31. Oktober um 13 Uhr UTC eröffnete Position bis einschließlich 1. November um 12.15 Uhr UTC belegt. Für die Monatsdarstellung ist der Einstiegsmonat maßgeblich. Die Spalten end, double und triple sind jeweils Minimum und Maximum.
+4. Die Spannen sind modellbedingte Grenzen unter der Annahme, dass vorhandene Stunden und Marktdaten verlässlich sind. Sie sind keine Konfidenzintervalle, Wahrscheinlichkeiten oder beobachteten Kontostände. Unbemerkte Ausfälle innerhalb vorhandener Stunden, Ausführungsabweichungen und vor dem 1. Oktober eröffnete Positionen sind nicht erfasst.
+
 ## WT251–260 · Kursweg im Dezember
 
 Die Prüfsumme der WT240-Handelsfolge und die elf Einstiegspreise sind fixiert. Der erste Umsatz jeder Einstiegskerze muss den Preis bestätigen. Die Tagesarchive vom 6. bis 8. Dezember werden auf SHA-256, Reihenfolge, Zeit, Preis und Menge geprüft. Auswertung vom Einstieg bis zum ersten Stop- oder Zielkontakt einschließlich dieser Transaktion. Danach gibt es keine Rückschau auf spätere Kurse. Maximale günstige und ungünstige Bewegung sind vor Kosten in Positionsrichtung gemessen und schließen den Nullpunkt ein. Ein Stopkontakt kann über den Modellstop hinausreichen. Das Modellkonto verwendet unveränderte WT240-Renditen.
@@ -43,6 +52,9 @@ python3 archive270.py 10
 python3 archive270.py 11
 python3 inputs270.py
 python3 months270.py
+python3 retry270.py
+python3 bounds270.py
+python3 paths270.py
 python3 loss270.py
 python3 review270.py
 python3 check270.py
