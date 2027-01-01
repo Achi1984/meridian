@@ -89,7 +89,7 @@ def coverage(slots, index, lo, hi, arm):
                 max_ms=max(delay,default=None))
 
 
-def check(e, slots, index):
+def check(e, slots, index, positions=None):
     arm, rx = e['arm'], e['model_seen']
     slot = rx//MIN*MIN
     out = dict(phase=e['phase'], arm=arm, bar=e['bar'], model_seen=rx,
@@ -125,6 +125,10 @@ def check(e, slots, index):
     # The journal has no QF81 trigger. Require its original strict book,
     # including clocks, depth, fees and side, from the pinned raw data.
     late = e['journal_seen']
+    if late is None and e.get('status') == 'false_alarm' and positions is not None:
+        late = positions[arm,e['position_start']].get('exit_known')
+    if type(late) is not int or late <= rx:
+        return dict(out, status='unverified_journal_clock')
     ls = late//MIN*MIN
     sources = [s for (s,m), rows in index.items() if m == ls and any(
         r.get('ms') == ls and _quote([r],arm,e['position_side'],size,late,True) == ref['late']
@@ -134,10 +138,10 @@ def check(e, slots, index):
     delta = q['net'] - ref['late']['net']
     if not isclose(delta, ref['net_delta'], abs_tol=1e-10):
         raise ValueError('cash flow mismatch')
-    return dict(out, status='paired', late_source=sources[0], late=ref['late'], delta=delta)
+    return dict(out, status='paired', verified_at=late, late_source=sources[0], late=ref['late'], delta=delta)
 
 
-def replay(report, rows, books):
+def replay(report, rows, books, positions=None):
     slots, dup = choose(rows,report['begin'],report['end'])
     if len(slots) != report['shadow_minutes']:
         raise ValueError('coverage mismatch')
@@ -150,7 +154,7 @@ def replay(report, rows, books):
         if not (hi <= FORWARD if phase == 'technical' else lo >= FORWARD):
             raise ValueError('phase overlap')
         phases[phase] = {a:coverage(slots,index,lo,hi,a) for a in ARMS}
-    events = [check(e,slots,index) for e in report['exits'] if e['provisional']]
+    events = [check(e,slots,index,positions) for e in report['exits'] if e['provisional']]
     return dict(end=report['end'], coverage=phases, duplicates=dup, events=events,
                 actual_fills=None, portfolio_return=None)
 
