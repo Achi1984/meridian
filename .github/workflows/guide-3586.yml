@@ -1,8 +1,8 @@
 name: Guide historical check 3586
 on:
   pull_request:
-    types: [opened]
-    paths: ['research/guide-3586/replay.py']
+    types: [synchronize]
+    paths: ['research/guide-3586/control.py']
 permissions:
   contents: read
 jobs:
@@ -14,4 +14,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: python3 research/guide-3586/replay.py
+      - working-directory: research/guide-3586
+        run: |
+          python3 -m unittest -v
+          python3 control.py
