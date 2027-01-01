@@ -2,7 +2,7 @@
   "version": "V12.150",
   "cutoff": 1797883200000,
   "launch": 1797886800000,
-  "end": 1798761600000,
+  "end": 1798765200000,
   "universe": [
     "BTC",
     "ETH",
@@ -12136,7 +12136,7 @@
         "signals": 3,
         "entries": 3,
         "wins": 0,
-        "last_threshold_pct": 1.6009793296290913,
+        "last_threshold_pct": 1.5887067483329051,
         "recent": [
           {
             "at": 1797908400000,
@@ -12810,7 +12810,7 @@
         "signals": 7,
         "entries": 4,
         "wins": 2,
-        "last_threshold_pct": 1.7489888479982811,
+        "last_threshold_pct": 1.7561559941218146,
         "recent": [
           {
             "at": 1797978600000,
@@ -13135,7 +13135,7 @@
         "signals": 5,
         "entries": 5,
         "wins": 1,
-        "last_threshold_pct": 1.3995787382184581,
+        "last_threshold_pct": 1.357964876606106,
         "recent": [
           {
             "at": 1797908400000,
@@ -13203,16 +13203,16 @@
     },
     "short": {
       "BTC/compound": {
-        "net": -5.0,
-        "stress": -5.6082409691254025,
-        "fees": 0.38015002928480013,
-        "slippage": 0.22808962231244867,
+        "net": -4.714282355582951,
+        "stress": -6.238061569473979,
+        "fees": 0.9523615899281824,
+        "slippage": 0.5714166668115405,
         "funding": 0.0,
         "closed": 1,
-        "open": 0,
+        "open": 1,
         "dd": 0.5000000000000004,
         "realized": -5.0,
-        "signals": 1,
+        "signals": 2,
         "trades": [
           {
             "entry_ms": 1798603200000,
@@ -13226,20 +13226,33 @@
             "slippage": 0.22808962231244867,
             "funding": 0.0,
             "stress": -5.6082409691254025
+          },
+          {
+            "entry_ms": 1798761600000,
+            "end_ms": 1798765200000,
+            "closed": false,
+            "qty": 0.011606340575453757,
+            "entry": 49338.593980000005,
+            "exit_or_mark": 49264.67497,
+            "net": 0.2857176444170486,
+            "fees": 0.5722115606433823,
+            "slippage": 0.3433270444990918,
+            "funding": 0.0,
+            "stress": -0.6298206003485763
           }
         ]
       },
       "BTC/fixed": {
-        "net": -5.0,
-        "stress": -5.6082409691254025,
-        "fees": 0.38015002928480013,
-        "slippage": 0.22808962231244867,
+        "net": -4.712846588525579,
+        "stress": -6.241226497113922,
+        "fees": 0.9552370249062898,
+        "slippage": 0.5731419283416866,
         "funding": 0.0,
         "closed": 1,
-        "open": 0,
+        "open": 1,
         "dd": 0.5000000000000004,
         "realized": -5.0,
-        "signals": 1,
+        "signals": 2,
         "trades": [
           {
             "entry_ms": 1798603200000,
@@ -13253,6 +13266,19 @@
             "slippage": 0.22808962231244867,
             "funding": 0.0,
             "stress": -5.6082409691254025
+          },
+          {
+            "entry_ms": 1798761600000,
+            "end_ms": 1798765200000,
+            "closed": false,
+            "qty": 0.0116646638949284,
+            "entry": 49338.593980000005,
+            "exit_or_mark": 49264.67497,
+            "net": 0.28715341147442075,
+            "fees": 0.5750869956214897,
+            "slippage": 0.345052306029238,
+            "funding": 0.0,
+            "stress": -0.6329855279885191
           }
         ]
       },
@@ -14117,8 +14143,8 @@
     "short_slippage": 0.0,
     "total_costs": 14.74657009312414
   },
-  "observed": 1798763761141,
-  "archive_sha256": "ac858cd5bed81734719b8f21f0fe0bfec55b6ac491e6e177acb0928e42a8e183",
+  "observed": 1798766145228,
+  "archive_sha256": "0f898aa9943ec64459cca77ee9a2c84802c9d109b8aeda2e5c7edbff19162da5",
   "selection_id": "d89284b594999ed86e6060953c76231fd9fe61e19fb0d07929db8a9dfd1ef73a",
   "repair": {
     "status": "reconciled",
