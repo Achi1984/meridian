@@ -5,7 +5,7 @@ from decimal import Decimal, InvalidOperation
 
 def _number(value, positive=False):
     try:
-        number = Decimal(str(value))
+        number = Decimal(value) if type(value) is int else Decimal(str(value))
     except (InvalidOperation, ValueError, TypeError) as exc:
         raise ValueError("invalid number") from exc
     if not number.is_finite() or number < 0 or (positive and number == 0):
@@ -14,7 +14,7 @@ def _number(value, positive=False):
 
 
 def _sum_sign(terms):
-    """Compare a weighted decimal sum using sparse base-10 carries."""
+    """Compare a weighted sum of nonnegative decimals using sparse base-10 carries."""
     digits = {}
     for number, factor in terms:
         _, coefficient, exponent = number.as_tuple()

@@ -1,7 +1,9 @@
 import unittest
 from decimal import Decimal, Inexact, localcontext
+from fractions import Fraction
+from random import Random
 
-from catch_ref import catchup
+from catch_ref import _sum_sign, catchup
 
 
 class TestCatchup(unittest.TestCase):
@@ -42,6 +44,22 @@ class TestCatchup(unittest.TestCase):
         self.assertTrue(catchup(1, "1.0007", huge, [tiny] * 30 + [huge] * 30))
         self.assertFalse(catchup(1, "1.0007", "5e999999998",
                                  [tiny] * 30 + [huge] * 30))
+
+    def test_large_integers(self):
+        opening = 10 ** 5000
+        self.assertTrue(catchup(opening, opening + 1, 1, [1] * 60))
+        self.assertFalse(catchup(opening, opening * 10008 // 10000, 1, [1] * 60))
+
+    def test_sparse_sum_against_fractions(self):
+        random = Random(3646)
+        for _ in range(1000):
+            terms = [
+                (Decimal((0, tuple(map(int, str(random.randrange(10**12)))),
+                          random.randrange(-30, 31))), random.randrange(-10007, 10008))
+                for _ in range(3)
+            ]
+            expected = sum((Fraction(value) * factor for value, factor in terms), Fraction())
+            self.assertEqual(_sum_sign(terms), (expected > 0) - (expected < 0))
 
     def test_invalid_inputs(self):
         for bad in (0, -1, "NaN", "sNaN", "Infinity", "-Infinity", None, "bad"):
