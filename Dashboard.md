@@ -1,15 +1,15 @@
 # MR08 · Short nach Freigabe
 
-Paper · 2027-01-01T22:15:56+00:00 · MR-Daten 53204625350
+Paper · 2027-01-01T23:15:43+00:00 · MR-Daten 53211709874
 
-Start 1.000 USDT · Equity 1006.73 · Netto +6.73
-Kosten inkl. Ausstiegsreserve 0.315 · Funding +0.756 · Netto bei doppelten Kosten +6.412
+Start 1.000 USDT · Equity 1007.92 · Netto +7.92
+Kosten inkl. Ausstiegsreserve 0.314 · Funding +0.756 · Netto bei doppelten Kosten +7.611
 Maximaler Rückgang 3.35 % · Offen 1 · Geschlossen 1
 
 Kein passender Termin
 
 ## Positionen
-- EIGEN · Short · offen · +4.973 USDT
+- EIGEN · Short · offen · +6.171 USDT
 - H · Short · geschlossen · +1.754 USDT
 
 ## Nächste erfasste Termine
