@@ -1,0 +1,764 @@
+import Foundation
+import JavaScriptCore
+
+enum Failure: Error { case invalid, locked, denied }
+
+enum Gate {
+    static let cutoff = Date(timeIntervalSince1970: 1798761600)
+    enum Area { case research, innovation, operations }
+    enum Input { case report, privateDepot, valuation, localPlan, protectedResults }
+    static func allows(_ input: Input, for area: Area, now: Date) -> Bool {
+        switch (area,input) {
+        case (.operations,.privateDepot), (.operations,.valuation), (.innovation,.localPlan):
+            return true
+        case (.research,.report):
+            return now < cutoff
+        default:
+            return false
+        }
+    }
+    static func depotOnly(at now: Date) -> Bool {
+        !allows(.report,for:.research,now:now)
+    }
+    // Calendar eligibility only. This never grants access to results.
+    static let earliestPlan = Date(timeIntervalSince1970:1830297600) // 2028-01-01 UTC
+    static let developmentEnd = Date(timeIntervalSince1970:1796083200) // 2026-12-01 exclusive
+    static func validWindow(start: Date, end: Date, now: Date) -> Bool {
+        allows(.localPlan,for:.innovation,now:now) &&
+        start >= earliestPlan && start > now && end > start &&
+        start.timeIntervalSince1970.isFinite && end.timeIntervalSince1970.isFinite
+    }
+    static func developmentInput(event: Date, known: Date, now: Date) -> Bool {
+        permits(event,now:now) && known >= event && known <= now && known < developmentEnd
+    }
+    static func deadline(from now: Date) -> Date {
+        let end = now.addingTimeInterval(900)
+        return depotOnly(at:now) ? end : min(end,cutoff)
+    }
+    static func depotDate(_ date: Date, now: Date) -> Bool {
+        date >= Date(timeIntervalSince1970:1577836800) && date <= now
+    }
+    static func permits(_ date: Date, now: Date = Date()) -> Bool {
+        date >= Date(timeIntervalSince1970: 1577836800) && date <= now && date < cutoff
+    }
+}
+
+struct Trade: Decodable {
+    let at: Double
+    let net: Double
+    let fee, funding, slip: Double?
+    let uncertain: Bool?
+}
+
+struct DailyReturn: Codable, Identifiable {
+    var flow: Double?
+    init(at:Double,value:Double,flow:Double? = nil) {
+        self.at = at
+        self.value = value
+        self.flow = flow
+    }
+    let at, value: Double
+    var id: Double { at }
+    var date: Date { Date(timeIntervalSince1970: at / 1000) }
+}
+
+struct PaperPosition: Decodable {
+    let side: String
+    let entry, quantity, stop, target, at: Double
+    let unrealized: Double?
+    let catchup: Bool
+}
+
+struct Account: Identifiable, Decodable {
+    var position: PaperPosition? = nil
+    let id, name, group, unit: String
+    let note: String?
+    let at: Double
+    let net, equity, peak, through: Double?
+    let open, closed: Int?
+    let trades: [Trade]?
+    let daily: [DailyReturn]?
+    let costPct: Double?
+    let initial, started, reportedCost, maxDD, netPct: Double?
+    let cohort, version: String?
+    var date: Date { Date(timeIntervalSince1970: at / 1000) }
+    var drawdown: Double? {
+        guard let equity, let peak, peak > 0 else { return nil }
+        return 100 * (1 - equity / peak)
+    }
+}
+
+struct MarketPulse: Decodable {
+    let day, score: Double
+    let asof, phase: String
+    let count: Int
+    let checks: [Bool]
+    let values: [Double]
+    let dominance, fear: Double?
+    var passed: Int { checks.filter { $0 }.count }
+    var title: String {
+        switch phase {
+        case "bear": return "Bärenmarkt"
+        case "bull": return "Bullenmarkt"
+        case "neutral", "sideways", "range": return "Seitwärts"
+        default: return "Phase unklar"
+        }
+    }
+    func stale(fetched: Date, now: Date) -> Bool {
+        now.timeIntervalSince(fetched) >= 30 * 3600 ||
+        now.timeIntervalSince1970 - day / 1000 >= 48 * 3600
+    }
+}
+
+struct Report: Decodable {
+    var pulse: MarketPulse? = nil
+    let at: Double
+    let rows: [Account]
+    let messages: [String]?
+    let alarmCount: Int?
+    var date: Date { Date(timeIntervalSince1970: at / 1000) }
+}
+
+struct Candle: Identifiable {
+    let id: Date
+    let open, high, low, close: Double
+    static func decode(_ data: Data, from: Date, to: Date) throws -> [Candle] {
+        guard Gate.permits(from), Gate.permits(to), to > from,
+              let rows = try JSONSerialization.jsonObject(with: data) as? [[Any]],
+              rows.count * 3600 == Int(to.timeIntervalSince(from)) else { throw Failure.invalid }
+        return try rows.enumerated().map { index, row in
+            guard row.count >= 5, let raw = row[0] as? NSNumber else { throw Failure.invalid }
+            let date = Date(timeIntervalSince1970: raw.doubleValue / 1000)
+            let v = row[1...4].compactMap { Double(String(describing: $0)) }
+            guard date == from.addingTimeInterval(Double(index * 3600)), v.count == 4,
+                  v.allSatisfy({ $0.isFinite && $0 > 0 }),
+                  v[1] >= max(v[0],v[3]), v[2] <= min(v[0],v[3]) else { throw Failure.invalid }
+            return Candle(id: date, open: v[0], high: v[1], low: v[2], close: v[3])
+        }
+    }
+}
+
+// Create each context on the calling thread. Only bundled code is evaluated.
+enum Catalog {
+    static func call<T: Decodable>(_ name: String, _ arguments: [String]) throws -> T {
+        guard let url = Bundle.main.url(forResource: "Catalog", withExtension: "js"),
+              let js = JSContext() else { throw Failure.invalid }
+        js.evaluateScript(try String(contentsOf: url, encoding: .utf8))
+        guard js.exception == nil, let fn = js.objectForKeyedSubscript(name),
+              let value = fn.call(withArguments: arguments), js.exception == nil,
+              let text = value.toString() else { throw Failure.invalid }
+        return try JSONDecoder().decode(T.self, from: Data(text.utf8))
+    }
+    static func report(_ key: String, _ data: Data) throws -> Report {
+        guard let body = String(data: data, encoding: .utf8) else { throw Failure.invalid }
+        let r: Report = try call("decodeReport", [key, body])
+        guard Gate.permits(r.date), r.rows.allSatisfy({ Gate.permits($0.date) }) else { throw Failure.invalid }
+        return r
+    }
+}
+
+final class RedirectBlock: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+        completionHandler(nil)
+    }
+}
+
+enum Reader {
+    static let gateway = "p01--achi-meridian--ttvk44grdlp7.code.run"
+    static let session: URLSession = {
+        let c = URLSessionConfiguration.ephemeral
+        c.urlCache = nil
+        c.httpCookieStorage = nil
+        c.urlCredentialStorage = nil
+        c.timeoutIntervalForResource = 22
+        c.httpMaximumConnectionsPerHost = 4
+        return URLSession(configuration: c, delegate: RedirectBlock(), delegateQueue: nil)
+    }()
+    static let usdQuote = "https://api.exchange.coinbase.com/products/USDT-USD/ticker"
+    static let eurQuote = "https://api.exchange.coinbase.com/products/USDT-EUR/ticker"
+    static let ledgerQuotes = "https://data-api.binance.vision/api/v3/ticker/price"
+    static func allows(_ path:String, authenticated:Bool, now:Date) -> Bool {
+        if authenticated {
+            return Gate.allows(.privateDepot,for:.operations,now:now) &&
+                [dashboardURL,historyURL,monthURL].contains(path)
+        }
+        if [usdQuote,eurQuote,ledgerQuotes].contains(path) {
+            return Gate.allows(.valuation,for:.operations,now:now)
+        }
+        return Gate.allows(.report,for:.research,now:now)
+    }
+    static func read(_ path: String, password: String? = nil, verification: Bool = false) async throws -> Data {
+        guard let url = URL(string: path), url.scheme == "https",
+              [gateway,"raw.githubusercontent.com","api.binance.com","api.exchange.coinbase.com","data-api.binance.vision"].contains(url.host ?? ""),
+              url.user == nil, url.password == nil else { throw Failure.locked }
+        var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 14)
+        req.httpMethod = "GET"
+        if let password {
+            guard allows(path,authenticated:true,now:Date()), (!verification || path == historyURL),
+                  !password.isEmpty, password.count <= 4096,
+                  !password.contains("://"), password.rangeOfCharacter(from: .controlCharacters) == nil else { throw Failure.denied }
+            req.setValue("Bearer " + password, forHTTPHeaderField: "Authorization")
+            req.setValue(accept(verification:verification), forHTTPHeaderField: "Accept")
+        }
+        guard allows(path,authenticated:password != nil,now:Date()) else { throw Failure.locked }
+        let (data, response) = try await session.data(for: req)
+        guard let http = response as? HTTPURLResponse else { throw Failure.invalid }
+        if [401,403].contains(http.statusCode) { throw Failure.denied }
+        guard http.statusCode == 200, allows(path,authenticated:password != nil,now:Date()),
+              data.count <= (password == nil ? 8_388_608 : (path == dashboardURL ? 524_288 : 3_145_728)) else { throw Failure.invalid }
+        return data
+    }
+    static func accept(verification: Bool) -> String {
+        verification ? "application/vnd.meridian.access+json" : "application/json"
+    }
+    static func verify(_ value: String) async throws {
+        let data = try await read(historyURL,password:value,verification:true)
+        struct Access: Decodable { let verified: Bool }
+        guard try JSONDecoder().decode(Access.self,from:data).verified else { throw Failure.invalid }
+    }
+    static func load(_ key: String, _ path: String) async throws -> Report {
+        guard !Gate.depotOnly(at:Date()) else { throw Failure.locked }
+        let data = try await read(path)
+        guard !Gate.depotOnly(at:Date()) else { throw Failure.locked }
+        try Task.checkCancellation()
+        return try Catalog.report(key, data)
+    }
+    static func candles(_ symbol: String, end: Date) async throws -> [Candle] {
+        let start = end.addingTimeInterval(-168 * 3600)
+        guard !Gate.depotOnly(at:Date()), Gate.permits(end), ["BTC","ETH"].contains(symbol) else { throw Failure.invalid }
+        let data = try await read("https://api.binance.com/api/v3/klines?interval=1h&limit=168&symbol=\(symbol)USDT&startTime=\(Int(start.timeIntervalSince1970)*1000)&endTime=\(Int(end.timeIntervalSince1970)*1000-1)")
+        return try Candle.decode(data, from: start, to: end)
+    }
+}
+
+extension Report {
+    var alarms: [String] { Array((messages ?? []).prefix(max(0, alarmCount ?? 0))) }
+    var notes: [String] { Array((messages ?? []).dropFirst(max(0, alarmCount ?? 0))) }
+    func olderThanDay(at now: Date) -> Bool { now.timeIntervalSince(date) >= 86400 }
+}
+
+extension Report {
+    func warnings(for accountID: String) -> [String] {
+        let prefix: String
+        switch accountID {
+        case "cubrik:mt-multi-asset": prefix = "MT"
+        case "cubrik:d2-donchian": prefix = "D2"
+        default: return []
+        }
+        return (messages ?? []).filter { message in
+            var text = message.trimmingCharacters(in: .whitespacesAndNewlines)
+            if text.hasPrefix("Ledger:") {
+                text = String(text.dropFirst(7)).trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            return text.hasPrefix(prefix + ":") || text.hasPrefix(prefix + " ")
+        }
+    }
+}
+
+struct BalancePoint: Identifiable {
+    let id: Int
+    let time: Date
+    let balance: Double
+}
+
+extension Account {
+    var balances: [BalancePoint] {
+        guard let initial, let started, let trades else { return [] }
+        var balance = initial
+        var points = [BalancePoint(id: 0, time: Date(timeIntervalSince1970: started / 1000), balance: balance)]
+        for trade in trades.sorted(by: { $0.at < $1.at }) {
+            balance += trade.net
+            points.append(BalancePoint(id: points.count, time: Date(timeIntervalSince1970: trade.at / 1000), balance: balance))
+        }
+        return points
+    }
+    var closedFees: Double? {
+        guard let trades, !trades.isEmpty, trades.allSatisfy({ $0.fee != nil }) else { return nil }
+        return trades.compactMap(\.fee).reduce(0,+)
+    }
+    var closedDrawdown: Double? {
+        guard let initial, initial > 0, balances.count > 1 else { return nil }
+        var high = initial
+        var worst = 0.0
+        for p in balances {
+            high = max(high, p.balance)
+            worst = max(worst, 100 * (high - p.balance) / high)
+        }
+        return worst
+    }
+}
+
+struct Comparison: Identifiable {
+    let id: String
+    let rows: [Account]
+    static func matched(_ report: Report?, now: Date = Date()) -> [Comparison] {
+        guard let report, !report.olderThanDay(at: now) else { return [] }
+        var groups = [String:[Account]]()
+        for row in report.rows {
+            guard let key = row.cohort, row.netPct != nil, row.group == "V12",
+                  now.timeIntervalSince(row.date) < 86400, row.date <= now else { continue }
+            groups[key, default: []].append(row)
+        }
+        return groups.compactMap { key, items -> Comparison? in
+            guard items.count > 1 else { return nil }
+            let sorted = items.sorted {
+                if $0.netPct == $1.netPct { return $0.id < $1.id }
+                return ($0.netPct ?? 0) > ($1.netPct ?? 0)
+            }
+            return Comparison(id: key, rows: sorted)
+        }.sorted { $0.id < $1.id }
+    }
+}
+
+enum ReportingPeriod: String, CaseIterable {
+    case day = "Tag", week = "Woche", month = "Monat", all = "Gesamt"
+    func start(for end: Date) -> Date {
+        var calendar = Calendar(identifier: .iso8601)
+        calendar.timeZone = TimeZone(identifier: "Europe/Vienna")!
+        switch self {
+        case .day: return calendar.startOfDay(for: end)
+        case .week: return calendar.dateInterval(of: .weekOfYear, for: end)!.start
+        case .month: return calendar.dateInterval(of: .month, for: end)!.start
+        case .all: return .distantPast
+        }
+    }
+}
+
+struct ClosedPeriod {
+    let start, end: Date
+    let partial: Bool
+    let trades: [Trade]
+    let points: [BalancePoint]
+    var wins: Int { trades.filter { $0.net > 0 }.count }
+    var winRate: Double? { trades.isEmpty ? nil : 100 * Double(wins) / Double(trades.count) }
+    func selected(_ date: Date?) -> BalancePoint? {
+        guard let date else { return nil }
+        return points.last { $0.time <= date } ?? points.first
+    }
+    var net: Double { trades.reduce(0) { $0 + $1.net } }
+    var percent: Double? {
+        guard let base = points.first?.balance, base > 0 else { return nil }
+        return 100 * net / base
+    }
+    func sum(_ field: KeyPath<Trade, Double?>) -> Double? {
+        let values = trades.compactMap { $0[keyPath: field] }
+        return values.count == trades.count ? values.reduce(0, +) : nil
+    }
+    var drawdown: Double? {
+        guard var peak = points.first?.balance, peak > 0 else { return nil }
+        var dd = 0.0
+        for p in points {
+            peak = max(peak, p.balance)
+            dd = max(dd, 100 * (peak - p.balance) / peak)
+        }
+        return dd
+    }
+    init?(_ account: Account, period: ReportingPeriod) {
+        guard let initial = account.initial, let started = account.started,
+              let through = account.through, let records = account.trades,
+              account.closed == nil || account.closed == records.count,
+              through >= started, through <= account.at, account.at < 1798761600000 else { return nil }
+        let until = Date(timeIntervalSince1970: through/1000)
+        let requested = period.start(for: until)
+        let since = Date(timeIntervalSince1970: started/1000)
+        let lower = max(since, requested)
+        var balance = initial
+        var rows = [Trade]()
+        var values = [BalancePoint]()
+        for t in records.sorted(by: { $0.at < $1.at }) {
+            guard t.at >= started, t.at <= through else { return nil }
+            let time = Date(timeIntervalSince1970: t.at/1000)
+            if time >= lower {
+                if values.isEmpty { values.append(BalancePoint(id: 0, time: lower, balance: balance)) }
+                rows.append(t)
+                values.append(BalancePoint(id: values.count, time: time, balance: balance + t.net))
+            }
+            balance += t.net
+        }
+        if values.isEmpty { values.append(BalancePoint(id: 0, time: lower, balance: balance)) }
+        if values.last?.time != until { values.append(BalancePoint(id: values.count, time: until, balance: balance)) }
+        start = lower
+        end = until
+        partial = period != .all && since > requested
+        trades = rows
+        points = values
+    }
+}
+
+// Candidate for a future notification provider. No registration or delivery.
+struct WatchNotice {
+    let title = "Meridian Achi"
+    let body = "Neue Warnung im Wächterbericht. Details in der App öffnen."
+    init?(previous: Report?, current: Report, now: Date) {
+        guard let previous, let count = current.alarmCount, count > 0,
+              previous.alarmCount != nil, current.at > previous.at,
+              now < Gate.cutoff, Gate.permits(current.date, now: now),
+              !current.olderThanDay(at: now),
+              !Set(current.alarms).subtracting(previous.alarms).isEmpty else { return nil }
+    }
+}
+
+struct Depot: Decodable {
+    struct Venue: Decodable, Identifiable {
+        let name: String
+        let at, until, usd: Double?
+        var id: String { name }
+        func value(_ now: Date) -> Double? {
+            guard let at, Gate.depotDate(Date(timeIntervalSince1970:at/1000),now:now), let until, now.timeIntervalSince1970 * 1000 < until else { return nil }
+            return usd
+        }
+    }
+    struct Holding: Decodable {
+        let symbol, quantity: String
+        let usd: Double?
+    }
+    struct Risk: Decodable {
+        struct Alert: Decodable {
+            let symbol, side: String
+            let distance: Double
+            let kind: String
+            let mark, boundary: Double
+        }
+        let checked: Double
+        let count: Int?
+        let full: Bool
+        let alerts: [Alert]
+    }
+    let accounts: [Venue]
+    let history: [DailyReturn]
+    let holdings: [Holding]
+    let pricedAt, fx, fxUntil: Double?
+    struct Margin: Decodable {
+        struct Row: Decodable, Equatable {
+            let id, token, category: String
+            let value: Double
+        }
+        let observed: Double
+        let rows: [Row]
+    }
+    var margin: Margin? = nil
+    let risk: Risk?
+    let pionexHistory: [DailyReturn]
+    func currentRisk(_ now: Date) -> Risk? {
+        guard let risk, Gate.depotDate(Date(timeIntervalSince1970:risk.checked/1000),now:now), now.timeIntervalSince1970*1000 - risk.checked < 1800000 else { return nil }
+        return risk
+    }
+    func total(_ now: Date) -> Double? {
+        let values = accounts.compactMap { $0.value(now) }
+        guard values.count == 3 else { return nil }
+        return values.reduce(0,+)
+    }
+    func rate(_ now: Date, euro: Bool) -> Double? {
+        guard euro else { return 1 }
+        guard let fxUntil, now.timeIntervalSince1970*1000 < fxUntil else { return nil }
+        return fx
+    }
+}
+
+extension Reader {
+    static var historyURL: String { "https://\(gateway)/api/private/portfolio-history?range=1w" }
+    static var monthURL: String { "https://\(gateway)/api/private/portfolio-history?range=1m" }
+    static var dashboardURL: String { "https://\(gateway)/api/private/dashboard" }
+    static func optionalText(_ url: String, secret: String? = nil) async -> String {
+        guard let data = try? await read(url, password: secret) else { return "" }
+        return String(data: data, encoding: .utf8) ?? ""
+    }
+    static func depot(_ password: String, month: String) async throws -> Depot {
+        let stamp = String(Int(Date().timeIntervalSince1970 * 1000))
+        async let usd = optionalText(usdQuote)
+        async let eur = optionalText(eurQuote)
+        async let prices = optionalText(ledgerQuotes)
+        let data = try await read(dashboardURL, password: password)
+        guard let body = String(data: data, encoding: .utf8) else { throw Failure.invalid }
+        let archive: String
+        do {
+            archive = String(decoding:try await read(historyURL,password:password),as:UTF8.self)
+        } catch Failure.denied { throw Failure.denied }
+        catch { archive = "" }
+        let arguments = await [body, archive, prices, usd, eur, stamp, month]
+        try Task.checkCancellation()
+        return try Catalog.call("depotProjection", arguments)
+    }
+}
+
+
+struct VenueSeries: Codable {
+    mutating func prune(now:Date) {
+        for name in Array(data.keys) {
+            data[name] = data[name]?.filter {
+                Gate.depotDate($0.date,now:now) && now.timeIntervalSince($0.date) <= 30*86400 && $0.value.isFinite && $0.value >= 0
+            }
+        }
+    }
+    func combined(_ name:String, archive:[DailyReturn]) -> [DailyReturn] {
+        let local = points(name)
+        guard !archive.isEmpty else { return local }
+        var values = Dictionary(uniqueKeysWithValues:local.map { ($0.at,$0) })
+        for item in archive { values[item.at] = item }
+        return values.values.sorted { $0.at < $1.at }
+    }
+    private var data: [String:[DailyReturn]] = [:]
+    mutating func record(_ depot: Depot, now: Date) {
+        prune(now:now)
+        for row in depot.accounts {
+            guard let usd = row.value(now), usd.isFinite, usd >= 0,
+                  let at = row.name == "Ledger" ? depot.pricedAt : row.at,
+                  Gate.depotDate(Date(timeIntervalSince1970:at/1000),now:now) else { continue }
+            var list = data[row.name] ?? []
+            if let last = list.last, at <= last.at { continue }
+            list.append(DailyReturn(at:at,value:usd))
+            data[row.name] = Array(list.suffix(24000))
+        }
+    }
+    func points(_ name: String) -> [DailyReturn] { data[name] ?? [] }
+    static func nearest(_ date: Date?, in points: [DailyReturn]) -> DailyReturn? {
+        guard let date else { return nil }
+        return points.min { abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date)) }
+    }
+}
+
+enum RiskLight: String, Codable {
+    case red, amber, green
+    init(_ risk: Depot.Risk?) {
+        guard let risk else { self = .amber; return }
+        if !risk.alerts.isEmpty { self = .red }
+        else if risk.full && (risk.count ?? 0) > 0 { self = .green }
+        else { self = .amber }
+    }
+    var title: String {
+        switch self {
+        case .red: return "Abstand unter 10 %"
+        case .amber: return "Prüfung offen"
+        case .green: return "Kein Alarm gemeldet"
+        }
+    }
+}
+
+struct FlowResult {
+    let net, change: Double
+    let percent: Double?
+    init?(_ samples: [DailyReturn]) {
+        guard let first = samples.first, let last = samples.last, last.at > first.at,
+              let initial = first.flow, let final = last.flow else { return nil }
+        var previous = first
+        var capital = first.value
+        for item in samples.dropFirst() {
+            guard item.at > previous.at, let flow = item.flow, let before = previous.flow else { return nil }
+            // Modified Dietz estimate using the first observation of each net flow.
+            capital += (flow-before) * ((last.at-item.at)/(last.at-first.at))
+            previous = item
+        }
+        net = final-initial
+        change = last.value-first.value-net
+        guard net.isFinite, change.isFinite, capital.isFinite else { return nil }
+        let result = capital > 0 ? 100*change/capital : Double.nan
+        percent = result.isFinite ? result : nil
+    }
+}
+
+// Read-only diagnostics. Never sum accounts across strategies or currencies.
+struct PaperSnapshot: Identifiable {
+    let source: String
+    let account: Account
+    let journal: ClosedPeriod?
+    let today: ClosedPeriod?
+    let flags: [String]
+    var id: String { source + "/" + account.id }
+    var hasCost: Bool {
+        account.reportedCost != nil || account.costPct != nil ||
+        (journal?.trades.isEmpty == false && journal?.sum(\.fee) != nil)
+    }
+    static func collect(_ reports: [String:Report], missing: [String], now: Date) -> [Self] {
+        guard !Gate.depotOnly(at:now) else { return [] }
+        let start = ReportingPeriod.day.start(for:now)
+        var list = [Self]()
+        for (key,report) in reports where key != "research" && Gate.permits(report.date,now:now) {
+            for a in report.rows where ["Paper","V12","Server","Forward"].contains(a.group)
+                && Gate.permits(a.date,now:report.date) {
+                let ledger = ClosedPeriod(a,period:.all)
+                let day = ClosedPeriod(a,period:.day)
+                let current = day.flatMap { $0.end >= start ? $0 : nil }
+                var warnings = [String]()
+                if missing.contains(key) { warnings.append("Letzter Abruf fehlgeschlagen") }
+                if now.timeIntervalSince(ledger?.end ?? a.date) >= 86400 { warnings.append("Stand mindestens 24 h alt") }
+                if a.net == nil { warnings.append("Ergebnis fehlt") }
+                if a.trades != nil && ledger == nil { warnings.append("Journal widersprüchlich") }
+                if let ledger, !ledger.trades.isEmpty {
+                    if ledger.trades.contains(where:{ $0.uncertain == true || $0.funding == nil }) {
+                        warnings.append("Funding ungeprüft")
+                    }
+                    if ledger.sum(\.fee) == nil { warnings.append("Gebühren unvollständig") }
+                    if key == "wld-breakout-forward" && ledger.sum(\.slip) == nil { warnings.append("Slippage unvollständig") }
+                } else if a.reportedCost == nil && a.costPct == nil {
+                    warnings.append("Kosten offen")
+                }
+                if let current, current.net < 0 { warnings.append("Tagesverlust") }
+                list.append(Self(source:key,account:a,journal:ledger,today:current,flags:warnings))
+            }
+        }
+        return list.sorted { $0.id < $1.id }
+    }
+}
+
+// Fixed ECO200 summaries, 2026-12-28. Static and paired observations are distinct.
+struct DepthReference: Identifiable {
+    let id, covered, expected, low, median, high: Int
+    let immediate, doubledFee, fees, spread, depth, funding: Double
+    var pairedMean: Double { (fees + spread + depth + funding) / Double(covered) }
+    static func rows(at now: Date) -> [Self] {
+        guard !Gate.depotOnly(at:now) else { return [] }
+        return [
+            Self(id:120,covered:5,expected:6,low:3,median:6,high:8,immediate:2.171774010,
+                 doubledFee:3.570048020,fees:7.039416230,spread:0.75865,depth:2.96140,funding:0.099387100),
+            Self(id:240,covered:4,expected:5,low:2,median:5,high:8,immediate:2.031464665,
+                 doubledFee:3.429379330,fees:5.648057030,spread:0.43270,depth:1.97290,funding:0.103450440)
+        ]
+    }
+}
+
+// Scenario amounts are independent of account balances. No trading interface.
+struct SharedBudget {
+    enum Scenario: String, CaseIterable {
+        case peak = "V12-Spitze", manual = "Eigene Werte"
+    }
+    static func amount(_ raw: String) -> Double? {
+        let text = raw.trimmingCharacters(in:.whitespaces)
+        guard text.range(of:"^[0-9]{1,10}([.,][0-9]{1,2})?$",options:.regularExpression) != nil
+        else { return nil }
+        return Double(text.replacingOccurrences(of:",",with:"."))
+    }
+    let capital, gross, shock: Double
+    let limit: Double?
+    var required: Double { gross * shock / 100 }
+    var exposure: Double { gross / capital * 100 }
+    var uncovered: Double { max(0,gross-capital) }
+    var remaining: Double? { limit.map { $0 - required } }
+    init?(capital: String, limit: String, shock: Int, scenario: Scenario,
+          entries: [String:String], available: Set<String>) {
+        guard let base = Self.amount(capital), base > 0, [1,5].contains(shock) else { return nil }
+        if limit.isEmpty { self.limit = nil }
+        else {
+            guard let cap = Self.amount(limit), cap <= base else { return nil }
+            self.limit = cap
+        }
+        self.capital = base
+        self.shock = Double(shock)
+        switch scenario {
+        case .peak: gross = 22777.43
+        case .manual:
+            guard !entries.isEmpty, Set(entries.keys).isSubset(of:available) else { return nil }
+            var cents: Int64 = 0
+            for raw in entries.values {
+                guard let amount = Self.amount(raw) else { return nil }
+                let next = cents.addingReportingOverflow(Int64((amount*100).rounded()))
+                guard !next.overflow else { return nil }
+                cents = next.partialValue
+            }
+            gross = Double(cents)/100
+        }
+    }
+}
+
+struct BotEconomics {
+    let count: Int
+    let net, losses, gains, worst, average, withoutBest: Double
+    let feeStress: Double?
+    let provisional: Bool
+    init?(_ row: PaperSnapshot) {
+        guard let ledger = row.journal, !ledger.trades.isEmpty,
+              ledger.trades.allSatisfy({ $0.net.isFinite }), ledger.net.isFinite else { return nil }
+        let amounts = ledger.trades.map(\.net)
+        count = amounts.count
+        net = ledger.net
+        losses = amounts.filter { $0 < 0 }.reduce(0,+)
+        gains = amounts.filter { $0 > 0 }.reduce(0,+)
+        worst = amounts.min() ?? 0
+        average = ledger.net / Double(amounts.count)
+        withoutBest = ledger.net - max(0,amounts.max() ?? 0)
+        provisional = ledger.trades.contains { $0.uncertain == true || $0.funding == nil }
+        // Only a sensitivity of reported net to one additional fee charge.
+        if ledger.trades.allSatisfy({ ($0.fee ?? -1) >= 0 }), let total = ledger.sum(\.fee), total.isFinite {
+            feeStress = ledger.net - total
+        } else { feeStress = nil }
+    }
+}
+
+struct MarketReview {
+    let phase: String?
+    let flags: [String]
+    init?(report: Report?, failed: Bool, rows: [PaperSnapshot], now: Date) {
+        guard !Gate.depotOnly(at:now) else { return nil }
+        var issues = [String]()
+        if let report, let p = report.pulse, !failed,
+           Gate.permits(report.date,now:now),
+           Gate.permits(Date(timeIntervalSince1970:p.day/1000),now:report.date),
+           !p.stale(fetched:report.date,now:now), p.checks.count == 4,
+           ["bull","bear","neutral","sideways","range"].contains(p.phase) {
+            phase = p.title
+            if p.phase == "bear" { issues.append("Bärenmarkt laut Tagesbericht") }
+            if p.passed < 4 { issues.append("Erholungskriterien erfüllt · " + String(p.passed) + "/4") }
+        } else {
+            phase = nil
+            issues.append("Marktphase fehlt oder ist veraltet")
+        }
+        let losses = rows.filter { ($0.today?.net ?? 0) < 0 }.count
+        let absent = rows.filter { $0.today == nil }.count
+        if rows.isEmpty { issues.append("Keine Paperberichte verfügbar") }
+        if losses > 0 { issues.append("Negative Tagesjournale · " + String(losses)) }
+        if absent > 0 { issues.append("Ohne heutiges Journal · " + String(absent)) }
+        flags = issues
+    }
+}
+
+// WLD is the only adapter that binds an instrument and side to an open paper row.
+struct PaperOverlap {
+    struct Side: Identifiable {
+        let id: String
+        let names: [String]
+        let sameEntryCount: Int
+    }
+    let sides: [Side]
+    let unknown, outside: Int
+    let snapshot: Date
+    var multiple: Bool { sides.contains { $0.names.count > 1 } }
+    static func assess(_ rows:[PaperSnapshot], failed:Bool, now:Date) -> Self? {
+        guard !Gate.depotOnly(at:now), !failed else { return nil }
+        let wld = rows.filter { $0.source == "wld-breakout-forward" }
+        guard let first = wld.first, Set(wld.map(\.id)).count == wld.count,
+              wld.allSatisfy({ $0.account.at == first.account.at }),
+              Gate.permits(first.account.date,now:now),
+              now.timeIntervalSince(first.account.date) < 1800 else { return nil }
+        var groups = [String:[(String,Double)]]()
+        var gaps = 0
+        for row in wld {
+            let a = row.account
+            if a.open == 0 && a.position == nil { continue }
+            guard a.open == 1, let p = a.position, !p.catchup,
+                  ["SHORT","LONG"].contains(p.side), p.quantity > 0, p.entry > 0,
+                  Gate.permits(Date(timeIntervalSince1970:p.at/1000),now:a.date),
+                  let start = a.started, p.at >= start else { gaps += 1; continue }
+            groups[p.side,default:[]].append((a.name,p.at))
+        }
+        let sides = groups.keys.sorted().map { key -> Side in
+            let members = groups[key] ?? []
+            let biggest = Dictionary(grouping:members,by:{ $0.1 }).values.map(\.count).max() ?? 0
+            return Side(id:key,names:members.map { $0.0 }.sorted(),sameEntryCount:biggest)
+        }
+        return Self(sides:sides,unknown:gaps,outside:rows.count-wld.count,snapshot:first.account.date)
+    }
+}
+
+struct OperatingCosts {
+    let extra, after, perClose: Double
+    let uncertain: Bool
+    init?(_ row: PaperSnapshot, hosting:String, data:String, ai:String, other:String) {
+        guard row.account.unit == "USDT", let e = BotEconomics(row),
+              let h = SharedBudget.amount(hosting), let d = SharedBudget.amount(data),
+              let a = SharedBudget.amount(ai), let o = SharedBudget.amount(other) else { return nil }
+        extra = h + d + a + o
+        after = e.net - extra
+        perClose = after / Double(e.count)
+        uncertain = e.provisional || row.journal?.sum(\.fee) == nil || row.journal?.sum(\.slip) == nil
+    }
+}

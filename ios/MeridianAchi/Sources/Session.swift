@@ -1,0 +1,275 @@
+import SwiftUI
+import LocalAuthentication
+import Security
+import CryptoKit
+
+enum Vault {
+    static var query: [String:Any] {
+        [kSecClass as String:kSecClassGenericPassword,
+         kSecAttrService as String:"at.meridianachi.readonly",
+         kSecAttrAccount as String:"dashboard"]
+    }
+    static func remove() -> Bool {
+        let status = SecItemDelete(query as CFDictionary)
+        return status == errSecSuccess || status == errSecItemNotFound
+    }
+    static func save(_ password: String) -> Bool {
+        var item = query
+        guard LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil),
+              let control = SecAccessControlCreateWithFlags(nil, kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly,
+                                                            .biometryCurrentSet, nil), remove() else { return false }
+        item[kSecAttrAccessControl as String] = control
+        item[kSecValueData as String] = Data(password.utf8)
+        return SecItemAdd(item as CFDictionary, nil) == errSecSuccess
+    }
+    static func unlock() async throws -> String {
+        try await Task.detached(priority: .userInitiated) {
+            var item = query
+            let context = LAContext()
+            context.localizedReason = "Meridian-Lesezugang entsperren"
+            item[kSecUseAuthenticationContext as String] = context
+            item[kSecReturnData as String] = true
+            var value: CFTypeRef?
+            guard SecItemCopyMatching(item as CFDictionary, &value) == errSecSuccess,
+                  let bytes = value as? Data, let text = String(data: bytes, encoding: .utf8) else { throw Failure.denied }
+            return text
+        }.value
+    }
+}
+
+enum RefreshPolicy {
+    static func fullReload(lastFull: Date?, now: Date = Date()) -> Bool {
+        guard let lastFull else { return true }
+        return now.timeIntervalSince(lastFull) >= 600
+    }
+}
+
+@MainActor final class Session: ObservableObject {
+    private(set) var series = VenueSeries()
+    private var archive: DeviceHistory?
+    private var month = ""
+    @Published private(set) var storageIssue = false
+    func clearLocalHistory() {
+        do {
+            try archive?.remove()
+            series = VenueSeries()
+            storageIssue = archive == nil
+        } catch { storageIssue = true }
+    }
+    @Published private(set) var marginWatch = MarginWatch()
+    @Published private(set) var riskCenter = RiskCenter()
+    func acknowledge(_ incident: RiskCenter.Incident) {
+        guard valid else { return }
+        riskCenter.acknowledge(incident,now:Date())
+    }
+    @Published private(set) var depot: Depot?
+    @Published private(set) var depotBusy = false
+    @Published private(set) var depotFailed = false
+    private var readSecret: String?
+    private(set) var cadence = DepotCadence()
+    @Published var opened = false
+    @Published var busy = false
+    @Published var error = ""
+    @Published var reports: [String:Report] = [:]
+    @Published var market: [String:[Candle]] = [:]
+    @Published var missing: [String] = []
+    @Published var hidden = false
+    @Published var last: Date?
+    @Published var favorites = Set(UserDefaults.standard.stringArray(forKey: "favoriteIDs") ?? [])
+    private var lastFull: Date?
+    private var expires = Date.distantPast
+    private var generation = UUID()
+    private var expiry: Task<Void,Never>?
+    var accounts: [Account] {
+        reports.filter { $0.key != "research" }.values.flatMap { $0.rows }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+    var short: Account? { reports["compound"]?.rows.first { $0.id == "Short" } }
+    private(set) var depotOnly = Gate.depotOnly(at:Date())
+    var valid: Bool { opened && Date() < expires && depotOnly == Gate.depotOnly(at:Date()) }
+    func star(_ id: String) {
+        if favorites.contains(id) { favorites.remove(id) } else { favorites.insert(id) }
+        UserDefaults.standard.set(Array(favorites), forKey: "favoriteIDs")
+    }
+    func lock() {
+        generation = UUID()
+        marginWatch = MarginWatch()
+        riskCenter = RiskCenter()
+        archive = nil; month = ""; storageIssue = false
+        series = VenueSeries(); readSecret = nil; depot = nil; depotBusy = false; depotFailed = false; cadence = DepotCadence()
+        expiry?.cancel()
+        opened = false
+        busy = false
+        reports = [:]; market = [:]; missing = []; last = nil; lastFull = nil; error = ""
+    }
+    func login(_ text: String?, save: Bool) async {
+        guard !busy, !opened else { return }
+        busy = true; error = ""
+        let id = generation
+        do {
+            let password: String
+            if let text { password = text.trimmingCharacters(in: .whitespacesAndNewlines) }
+            else { password = try await Vault.unlock() }
+            guard id == generation else { return }
+            try await Reader.verify(password)
+            guard id == generation else { return }
+            if save && !Vault.save(password) { error = "Biometrie konnte nicht eingerichtet werden." }
+            let loginTime = Date()
+            depotOnly = Gate.depotOnly(at:loginTime)
+            expires = Gate.deadline(from:loginTime)
+            expiry = Task { [weak self] in
+                guard let deadline = self?.expires else { return }
+                try? await Task.sleep(nanoseconds: UInt64(max(0,deadline.timeIntervalSinceNow)*1e9))
+                if !Task.isCancelled && self?.generation == id { self?.lock() }
+            }
+            do {
+                let store = try DeviceHistory.open(secret:password)
+                archive = store
+                series = try store.load(now:Date())
+            } catch { storageIssue = true }
+            readSecret = password
+            opened = true; busy = false
+            Task { await self.refreshDepot(force: true, loginID: id) }
+            await refresh(force: true)
+        } catch {
+            if id == generation {
+                busy = false
+                self.error = "Anmeldung nicht bestätigt. Bitte Lesezugang und Verbindung prüfen."
+            }
+        }
+    }
+    func refreshDepot(force: Bool = false, loginID: UUID? = nil) async {
+        if let loginID, loginID != generation { return }
+        guard valid, let secret = readSecret, !depotBusy,
+              cadence.begin(at:DispatchTime.now().uptimeNanoseconds,manual:force) else { return }
+        let id = generation
+        let started = DispatchTime.now().uptimeNanoseconds
+        func elapsed() -> Int {
+            Int((DispatchTime.now().uptimeNanoseconds - started) / 1_000_000)
+        }
+        depotBusy = true
+        defer { if generation == id { depotBusy = false } }
+        do {
+            if month.isEmpty {
+                let result = await Reader.optionalText(Reader.monthURL,secret:secret)
+                guard valid, id == generation else { return }
+                month = result
+            }
+            let next = try await Reader.depot(secret, month:month)
+            guard valid, id == generation else { return }
+            let receivedAt = Date()
+            marginWatch.ingest(next.margin,now:receivedAt)
+            guard riskCenter.ingest(next.risk,at:receivedAt,elapsedMS:elapsed()) else {
+                depot = nil
+                depotFailed = true
+                return
+            }
+            series.record(next,now:receivedAt)
+            if !storageIssue {
+                do { try archive?.save(series) } catch { storageIssue = true }
+            }
+            depot = next
+            depotFailed = false
+        } catch {
+            guard id == generation else { return }
+            if case Failure.denied = error { lock(); return }
+            marginWatch.ingest(nil,now:Date())
+            riskCenter.ingest(nil,at:Date(),elapsedMS:elapsed())
+            depotFailed = true
+            depot = nil
+        }
+    }
+    func refresh(force: Bool = false) async {
+        guard valid else { if opened { lock() }; return }
+        guard !depotOnly, !Gate.depotOnly(at:Date()) else { return }
+        guard !busy, force || Date().timeIntervalSince(last ?? .distantPast) >= 30 else { return }
+        let id = generation
+        busy = true
+        defer { if generation == id { busy = false } }
+        guard let paths: [String:String] = try? Catalog.call("endpoints", []) else {
+            error = "Quellenkatalog fehlt."; return
+        }
+        let full = last == nil || force || RefreshPolicy.fullReload(lastFull: lastFull)
+        let core = ["barometer","compound","watch","server","v12-winners140","v12-volume176","wld-breakout-forward"]
+        let keys = paths.keys.filter { full || core.contains($0) || reports[$0] == nil || missing.contains($0) }
+        var failed = Set(missing)
+        await withTaskGroup(of: (String,Report?).self) { group in
+            for key in keys {
+                let path = paths[key]!
+                group.addTask { (key, try? await Reader.load(key, path)) }
+            }
+            for await (key,report) in group {
+                guard valid, generation == id else { group.cancelAll(); return }
+                if let report, report.at >= (reports[key]?.at ?? 0) {
+                    reports[key] = report
+                    failed.remove(key)
+                } else { failed.insert(key) }
+            }
+        }
+        guard valid, generation == id else { return }
+        if let through = short?.through {
+            let end = Date(timeIntervalSince1970: through/1000)
+            for coin in ["BTC","ETH"] {
+                if market[coin]?.last?.id == end.addingTimeInterval(-3600) { continue }
+                market[coin] = nil
+                let result = try? await Reader.candles(coin, end: end)
+                guard valid, generation == id else { return }
+                market[coin] = result
+                if result == nil { failed.insert(coin) } else { failed.remove(coin) }
+            }
+        }
+        guard !Task.isCancelled, valid, generation == id else { return }
+        if full { lastFull = Date() }
+        missing = failed.sorted()
+        last = Date()
+    }
+}
+
+struct DeviceHistory {
+    let url: URL
+    let key: SymmetricKey
+    static func open(secret:String) throws -> DeviceHistory {
+        let q:[String:Any] = [kSecClass as String:kSecClassGenericPassword,
+            kSecAttrService as String:"at.meridianachi.history.v1", kSecAttrAccount as String:"device"]
+        var read = q
+        read[kSecReturnData as String] = true
+        var item: CFTypeRef?
+        let status = SecItemCopyMatching(read as CFDictionary,&item)
+        let master: SymmetricKey
+        if status == errSecItemNotFound {
+            master = SymmetricKey(size:.bits256)
+            var add = q
+            add[kSecValueData as String] = master.withUnsafeBytes { Data($0) }
+            add[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+            guard SecItemAdd(add as CFDictionary,nil) == errSecSuccess else { throw Failure.locked }
+        } else {
+            guard status == errSecSuccess, let bytes = item as? Data, bytes.count == 32 else { throw Failure.locked }
+            master = SymmetricKey(data:bytes)
+        }
+        let base = try FileManager.default.url(for:.applicationSupportDirectory,in:.userDomainMask,appropriateFor:nil,create:true)
+        var folder = base.appendingPathComponent("VenueHistory",isDirectory:true)
+        try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)
+        var flags = URLResourceValues()
+        flags.isExcludedFromBackup = true
+        try folder.setResourceValues(flags)
+        let info = Data(secret.utf8)
+        let key = HKDF<SHA256>.deriveKey(inputKeyMaterial:master,salt:Data("history.v1".utf8),info:info,outputByteCount:32)
+        let file = HMAC<SHA256>.authenticationCode(for:info,using:master).map { String(format:"%02x",$0) }.joined()
+        return DeviceHistory(url:folder.appendingPathComponent(file),key:key)
+    }
+    func save(_ history:VenueSeries) throws {
+        let box = try AES.GCM.seal(JSONEncoder().encode(history),using:key)
+        guard let data = box.combined else { throw Failure.invalid }
+        try data.write(to:url,options:[.atomic,.completeFileProtection])
+    }
+    func load(now:Date) throws -> VenueSeries {
+        guard FileManager.default.fileExists(atPath:url.path) else { return VenueSeries() }
+        let box = try AES.GCM.SealedBox(combined:Data(contentsOf:url))
+        var state = try JSONDecoder().decode(VenueSeries.self,from:AES.GCM.open(box,using:key))
+        state.prune(now:now)
+        return state
+    }
+    func remove() throws {
+        if FileManager.default.fileExists(atPath:url.path) { try FileManager.default.removeItem(at:url) }
+    }
+}

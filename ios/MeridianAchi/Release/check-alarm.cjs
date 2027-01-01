@@ -1,0 +1,32 @@
+'use strict'
+const {assess}=require('./alarm-preview.cjs')
+const assert=require('node:assert/strict')
+const now=1790000000000
+const fact={kind:'private-risk',at:now,complete:true,critical:1,overlap:0}
+const a=assess(null,fact,now)
+assert.equal(a.status,'review')
+assert.deepEqual(a.preview,{title:'Meridian',body:'Bitte die Risikoübersicht prüfen.'})
+assert.equal(a.send,false)
+assert.equal(assess(a.state,fact,now).status,'repeat')
+assert.equal(assess(a.state,{...fact,critical:0},now).status,'conflict')
+assert.equal(assess(a.state,{...fact,at:now-1},now).status,'conflict')
+for(const x of [{kind:'paper'},{token:'private'},{critical:-1},{at:now+1},{at:now-1800000},{overlap:1.5}]){
+  const r=assess(a.state,{...fact,...x},now)
+  assert.equal(r.status,'unknown')
+  assert.equal(r.state,a.state)
+  assert.equal(r.preview,null)
+  assert.equal(r.send,false)
+}
+const partial=assess(a.state,{...fact,at:now+1,complete:false,critical:0},now+1)
+assert.equal(partial.status,'unknown')
+assert.equal(partial.state.heldCritical,1)
+const same=assess(partial.state,{...fact,at:now+2},now+2)
+assert.equal(same.status,'active')
+assert.equal(same.preview,null)
+const worse=assess(same.state,{...fact,at:now+3,overlap:1},now+3)
+assert.equal(worse.status,'review')
+assert.equal(worse.send,false)
+const clear=assess(worse.state,{...fact,at:now+4,critical:0},now+4)
+assert.equal(clear.status,'clear')
+assert.equal(clear.preview,null)
+console.log('Offline alarm reducer passed')

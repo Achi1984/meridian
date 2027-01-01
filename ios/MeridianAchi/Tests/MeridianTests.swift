@@ -1,0 +1,946 @@
+import JavaScriptCore
+import CryptoKit
+import XCTest
+@testable import MeridianAchi
+
+final class MeridianTests: XCTestCase {
+    func testCutoff() {
+        let edge = Date(timeIntervalSince1970:1798761600)
+        XCTAssertFalse(Gate.permits(edge,now:edge))
+        XCTAssertTrue(Gate.permits(edge.addingTimeInterval(-1),now:edge))
+        XCTAssertFalse(Gate.permits(edge.addingTimeInterval(-1),now:edge.addingTimeInterval(-2)))
+    }
+    func testBundleContract() throws {
+        let paths: [String:String] = try Catalog.call("endpoints",[])
+        XCTAssertTrue(paths.values.allSatisfy { $0.hasPrefix("https://") })
+        XCTAssertNotNil(paths["compound"])
+        let input = Data(#"{"asOf":"2026-01-01T10:00:00Z","mode":"paper","returnPct":null}"#.utf8)
+        let result = try Catalog.report("mt", input)
+        XCTAssertNil(result.rows.first?.net)
+        XCTAssertThrowsError(try Catalog.report("mt", Data(#"{"asOf":"2027-01-01T00:00:00Z","mode":"paper"}"#.utf8)))
+    }
+    func testCandleGaps() {
+        let t = Date(timeIntervalSince1970:1767225600)
+        XCTAssertThrowsError(try Candle.decode(Data("[]".utf8),from:t,to:t.addingTimeInterval(3600)))
+    }
+}
+
+extension MeridianTests {
+    @MainActor func testExpiredSessionClearsDashboardBeforeReload() async {
+        let session = Session()
+        XCTAssertFalse(session.opened)
+        session.opened = true
+        session.last = Date()
+        session.busy = true
+        session.missing = ["mt"]
+        session.reports["mt"] = Report(at: 1767225600000, rows: [], messages: ["Test"], alarmCount: 1)
+        session.market["ETH"] = [Candle(id: Date(), open: 2, high: 3, low: 1, close: 3)]
+        await session.refresh(force: true)
+        XCTAssertFalse(session.opened)
+        XCTAssertFalse(session.busy)
+        XCTAssertNil(session.last)
+        XCTAssertTrue(session.reports.isEmpty && session.market.isEmpty && session.missing.isEmpty)
+    }
+
+    @MainActor func testBlankPasswordStaysLocked() async {
+        let session = Session()
+        await session.login("  ", save: false)
+        XCTAssertFalse(session.opened)
+        XCTAssertFalse(session.busy)
+        XCTAssertFalse(session.error.isEmpty)
+    }
+
+    func testReloadInterval() {
+        let t = Date(timeIntervalSince1970: 1767225600)
+        XCTAssertTrue(RefreshPolicy.fullReload(lastFull: nil, now: t))
+        XCTAssertFalse(RefreshPolicy.fullReload(lastFull: t, now: t.addingTimeInterval(599)))
+        XCTAssertTrue(RefreshPolicy.fullReload(lastFull: t, now: t.addingTimeInterval(600)))
+    }
+
+    func testGreenAndRedCandles() throws {
+        let start = Date(timeIntervalSince1970: 1767225600)
+        let end = start.addingTimeInterval(7200)
+        let raw = Data("[[1767225600000,2,4,1,3],[1767229200000,3,4,1,2]]".utf8)
+        let candles = try Candle.decode(raw, from: start, to: end)
+        XCTAssertEqual(candles.count, 2)
+        XCTAssertGreaterThan(candles[0].close, candles[0].open)
+        XCTAssertLessThan(candles[1].close, candles[1].open)
+        let wrongHigh = Data("[[1767225600000,2,1,1,3],[1767229200000,3,4,1,2]]".utf8)
+        XCTAssertThrowsError(try Candle.decode(wrongHigh, from: start, to: end))
+    }
+}
+
+extension MeridianTests {
+    func testAlarmAndNoteStaySeparate() throws {
+        let input = Data(#"{"asOf":"2026-01-02T00:00:00Z","alarms":["D2"],"notes":["MT"]}"#.utf8)
+        let report = try Catalog.report("watch", input)
+        XCTAssertEqual(report.alarms, ["D2"])
+        XCTAssertEqual(report.notes, ["MT"])
+        XCTAssertFalse(report.olderThanDay(at: report.date.addingTimeInterval(86399)))
+        XCTAssertTrue(report.olderThanDay(at: report.date.addingTimeInterval(86400)))
+    }
+    func testNoteIsNotAnAlarm() throws {
+        let input = Data(#"{"asOf":"2026-01-02T00:00:00Z","alarms":[],"notes":["Prüfen"]}"#.utf8)
+        let report = try Catalog.report("watch", input)
+        XCTAssertTrue(report.alarms.isEmpty)
+        XCTAssertEqual(report.notes, ["Prüfen"])
+    }
+    func testMissingAlarmArrayFailsClosed() {
+        let input = Data(#"{"asOf":"2026-01-02T00:00:00Z","notes":[]}"#.utf8)
+        XCTAssertThrowsError(try Catalog.report("watch", input))
+    }
+}
+
+extension MeridianTests {
+    func testWatchWarningsOnlyMatchRelevantDemoAccount() {
+        let report = Report(at: 1767225600000, rows: [], messages: ["D2: ETH fehlt", "Ledger: MT unklar", "MT2: Test", "D20: Test"], alarmCount: 1)
+        XCTAssertEqual(report.warnings(for: "cubrik:mt-multi-asset"), ["Ledger: MT unklar"])
+        XCTAssertEqual(report.warnings(for: "cubrik:d2-donchian"), ["D2: ETH fehlt"])
+        XCTAssertTrue(report.warnings(for: "mt").isEmpty)
+        XCTAssertTrue(report.warnings(for: "Short").isEmpty)
+    }
+}
+
+extension MeridianTests {
+    func testMatchedV12Comparison() throws {
+        let t = 1767225600000
+        let now = Date(timeIntervalSince1970: Double(t)/1000)
+        var rows = [[String:Any]]()
+        for i in 0...8 {
+            let profit = i == 1 ? 20 : 10
+            let base = i == 2 ? 5000 : 1000
+            let item: [String:Any] = [
+                "branch":"v12-test-\(i)", "version":"test", "family": i == 3 ? "basket" : "single",
+                "initial_usdt":base, "total_net_usdt":profit, "equity_usdt":base + profit + (i == 4 ? 1 : 0),
+                "role": i == 5 ? "forward" : "paper", "health":"fresh", "closed": i == 6 ? 0 : 2,
+                "observed_ms": t - (i == 7 ? 1000 : 0), "start_ms": t - (i == 8 ? 60000 : 120000)
+            ]
+            rows.append(item)
+        }
+        let body: [String:Any] = ["as_of_ms":t, "accounts":rows, "legacy":[]]
+        let report = try Catalog.report("v12-winners140", JSONSerialization.data(withJSONObject: body))
+        let groups = Comparison.matched(report, now: now)
+        XCTAssertEqual(groups.count, 1)
+        XCTAssertEqual(groups.first?.rows.compactMap(\.netPct), [2.0,1.0])
+        XCTAssertNil(groups.first?.rows.first?.reportedCost)
+        XCTAssertTrue(Comparison.matched(report, now: now.addingTimeInterval(86400)).isEmpty)
+    }
+
+    func testClosedPerformanceAndUnknownFees() throws {
+        let raw = #"{"id":"Short","name":"BTC","group":"Paper","unit":"USDT","at":1767225600000,"started":1767225500000,"initial":1000,"trades":[{"at":1767225580000,"net":-110},{"at":1767225520000,"net":100,"fee":2}]}"#
+        let account = try JSONDecoder().decode(Account.self, from: Data(raw.utf8))
+        XCTAssertEqual(account.balances.map(\.balance), [1000,1100,990])
+        XCTAssertEqual(try XCTUnwrap(account.closedDrawdown), 10, accuracy: 0.0001)
+        XCTAssertNil(account.closedFees)
+    }
+}
+
+extension MeridianTests {
+    func testBarometerDatesAndCriteria() throws {
+        let raw = #"{"day":1767312000000,"asof":"2026-01-01","fetched":1767315600000,"phase":"bear","score":7.74,"count":42,"btc30":-17,"ethbtc30":15,"breadth7":11,"beat_btc90":38,"criteria":{"btc30":true,"ethbtc30":true,"breadth7":true,"beat_btc90":false},"passed":3,"watch":false}"#
+        let report = try Catalog.report("barometer", Data(raw.utf8))
+        let pulse = try XCTUnwrap(report.pulse)
+        XCTAssertEqual(pulse.title, "Bärenmarkt")
+        XCTAssertEqual(pulse.passed, 3)
+        XCTAssertEqual(pulse.values, [-17,15,11,38])
+        XCTAssertTrue(report.rows.isEmpty)
+        XCTAssertFalse(pulse.stale(fetched: report.date, now: report.date.addingTimeInterval(107999)))
+        XCTAssertTrue(pulse.stale(fetched: report.date, now: report.date.addingTimeInterval(108000)))
+        for (old, new) in [("7.74","110"),("1767315600000","1798761600000"),("2026-01-01","2026-01-03"),("false}","true}")] {
+            let input = raw.replacingOccurrences(of: old, with: new)
+            XCTAssertThrowsError(try Catalog.report("barometer", Data(input.utf8)))
+        }
+    }
+}
+
+extension MeridianTests {
+    func testViennaBoundaryAndFunding() throws {
+        let raw = #"{"id":"Short","name":"BTC","group":"Paper","unit":"USDT","at":1767315600000,"through":1767315600000,"started":1767225600000,"initial":1000,"trades":[{"at":1767308399000,"net":20,"fee":2},{"at":1767308400000,"net":-10,"fee":1,"funding":-0.5}]}"#
+        let account = try JSONDecoder().decode(Account.self, from: Data(raw.utf8))
+        let day = try XCTUnwrap(ClosedPeriod(account, period: .day))
+        XCTAssertEqual(day.points.first?.balance, 1020)
+        XCTAssertEqual(day.net, -10)
+        XCTAssertEqual(day.sum(\.funding), -0.5)
+        for period in [ReportingPeriod.week, .month, .all] {
+            let item = try XCTUnwrap(ClosedPeriod(account, period: period))
+            XCTAssertEqual(item.net, 10)
+            XCTAssertNil(item.sum(\.funding))
+            XCTAssertEqual(item.partial, period != .all)
+        }
+    }
+
+    func testWatchNoticeRequiresNewAlarm() {
+        let now = Date(timeIntervalSince1970: 1767315600)
+        let old = Report(at: 1767315500000, rows: [], messages: [], alarmCount: 0)
+        let alert = Report(at: 1767315600000, rows: [], messages: ["Private"], alarmCount: 1)
+        XCTAssertNil(WatchNotice(previous: nil, current: alert, now: now))
+        XCTAssertNil(WatchNotice(previous: alert, current: alert, now: now))
+        XCTAssertNil(WatchNotice(previous: old, current: alert, now: Gate.cutoff))
+        XCTAssertFalse(WatchNotice(previous: old, current: alert, now: now)?.body.contains("Private") ?? true)
+    }
+
+    func testWLDLedgerAndMTSeries() throws {
+        let raw = #"{"observed_ms":1767315600000,"start_ms":1767225600000,"rules":{"initial_usdt":1000},"accounts":{"baseline":{"trades":1,"net":2,"total_net":3,"equity":1003,"ledger":[{"exit_bar_ms":1767312000000,"net":2,"fees":0.1,"slippage":0.05,"funding_paid":0.2}]}}}"#
+        let report = try Catalog.report("wld-breakout-forward", Data(raw.utf8))
+        let row = try XCTUnwrap(report.rows.first)
+        XCTAssertEqual(row.net, 3)
+        XCTAssertEqual(row.trades?.first?.funding, -0.2)
+        XCTAssertEqual(ClosedPeriod(row, period: .all)?.net, 2)
+        let mt = #"{"asOf":"2026-01-02T03:00:00Z","mode":"paper","curve":[["2026-01-01",1],["2026-01-02",1.01]]}"#
+        let values = try Catalog.report("mt", Data(mt.utf8))
+        XCTAssertEqual(try XCTUnwrap(values.rows.first?.daily?.last?.value), 1, accuracy: 0.0001)
+    }
+}
+
+extension MeridianTests {
+    func testDepotProjectionAndExpiry() throws {
+        let now = Int(Date().timeIntervalSince1970*1000)-5000
+        let date = Date(timeIntervalSince1970: Double(now)/1000)
+        let raw = """
+        {"private":true,"data":{"portfolio":{"pionexEquityUsd":80,"pionexEquityCurrency":"USD","pionexEquityUpdatedAt":\(now),"ledgerManualSnapshot":{"source":"USER_MANUAL_SNAPSHOT","observedAt":"2026-01-01T10:00:00.000Z","holdings":[{"symbol":"BTC","quantity":"0.01"}]},"manualVenueBalances":[{"venue":"OKX","source":"OKX_READ_API_ASSET_VALUATION","updatedAt":\(now),"valueUsd":20}]},"pionexLiquidationMonitor":{"checkedAt":\(now),"thresholdPct":10,"coverageComplete":false,"status":"PARTIAL","alerts":[],"checkedCount":1,"unknownCount":1}}}
+        """
+        let prices = #"[{"symbol":"BTCUSDT","price":"50000"}]"#
+        let usd = "{\"price\":\"1\",\"time\":\(now)}"
+        let eur = "{\"price\":\"0.9\",\"time\":\(now)}"
+        let depot: Depot = try Catalog.call("depotProjection", [raw,"",prices,usd,eur,String(now)])
+        XCTAssertEqual(depot.total(date),600)
+        XCTAssertEqual(depot.rate(date,euro:true),0.9)
+        XCTAssertEqual(depot.currentRisk(date)?.full,false)
+        XCTAssertNil(depot.currentRisk(date.addingTimeInterval(1801)))
+        XCTAssertNil(depot.total(date.addingTimeInterval(181)))
+        XCTAssertNil(depot.total(date.addingTimeInterval(901)))
+        let missing: Depot = try Catalog.call("depotProjection", [raw,"","",usd,eur,String(now)])
+        XCTAssertNil(missing.total(date))
+        XCTAssertEqual(missing.accounts.first?.usd,80)
+        XCTAssertEqual(missing.holdings.first?.quantity,"0.01")
+    }
+    func testCredentialsStayOnPrivateReadPaths() async {
+        for url in ["https://api.exchange.coinbase.com/products/USDT-USD/ticker",
+                    "https://data-api.binance.vision/api/v3/ticker/price",
+                    "https://\(Reader.gateway)/api/private/dashboard?other=1"] {
+            do {
+                _ = try await Reader.read(url,password:"invalid-test-value")
+                XCTFail("Unexpected request")
+            } catch Failure.denied {} catch { XCTFail("Unexpected error") }
+        }
+    }
+}
+
+extension MeridianTests {
+    func testSessionSeriesUsesSeparateSourceTimesAndIgnoresDuplicates() {
+        let t = 1768000000000.0
+        let now = Date(timeIntervalSince1970:t/1000)
+        var series = VenueSeries()
+        func sample(_ stamp:Double) -> Depot {
+            let venues = [
+                Depot.Venue(name:"OKX",at:t-300000,until:t+900000,usd:200),
+                Depot.Venue(name:"Ledger",at:t-800000,until:t+900000,usd:500),
+                Depot.Venue(name:"Pionex",at:t,until:t-1,usd:100)]
+            return Depot(accounts:venues,history:[],holdings:[],pricedAt:stamp,fx:nil,fxUntil:nil,risk:nil,pionexHistory:[])
+        }
+        for stamp in [t-120000,t,t,t-60000,t+1000] {
+            series.record(sample(stamp),now:now)
+        }
+        XCTAssertEqual(series.points("Ledger").map { $0.at },[t-120000,t])
+        XCTAssertEqual(series.points("OKX").count,1)
+        XCTAssertTrue(series.points("Pionex").isEmpty)
+        series.record(sample(t),now:Gate.cutoff)
+        XCTAssertTrue(series.points("Ledger").isEmpty)
+    }
+    func testChartNearestUsesObservedPointsOnly() {
+        let points = [DailyReturn(at:1000,value:40),DailyReturn(at:4000,value:20)]
+        XCTAssertNil(VenueSeries.nearest(nil,in:points))
+        XCTAssertNil(VenueSeries.nearest(Date(),in:[]))
+        XCTAssertEqual(VenueSeries.nearest(Date(timeIntervalSince1970:3),in:points)?.value,20)
+    }
+    func testArchiveSeparatesTradingFromSpotAndCarriesAlertPrices() throws {
+        let t = Int(Date().timeIntervalSince1970*1000)-5000
+        let raw = """
+        {"private":true,"data":{"pionexLiquidationMonitor":{"checkedAt":\(t),"thresholdPct":10,"coverageComplete":true,"status":"ALERT","alerts":[{"symbol":"BTC","kind":"position","side":"LONG","distancePct":8,"liquidationPrice":92,"markPrice":100}],"checkedCount":1,"unknownCount":0}}}
+        """
+        let history = """
+        {"version":"7.64-CANONICAL-PORTFOLIO-HISTORY-V3","source":"POSTGRES_CANONICAL_HISTORY","points":[{"timestamp":\(t),"totalUsd":100,"spotUsd":70,"tradingUsd":30,"sourceStatus":{"spot":"STRICT_AUTHORITY","trading":"PIONEX_EQUITY","tradingFresh":true,"tradingAuthorityVersion":"PIONEX_FRESH_V1","tradingSource":"TEST","tradingUpdatedAt":\(t)}}],"rawPointCount":1,"excludedIncompletePoints":0}
+        """
+        let depot: Depot = try Catalog.call("depotProjection",[raw,history,"","","",String(t)])
+        XCTAssertEqual(depot.history.first?.value,100)
+        XCTAssertEqual(depot.pionexHistory.first?.value,30)
+        XCTAssertEqual(depot.risk?.alerts.first?.boundary,92)
+        XCTAssertEqual(depot.risk?.alerts.first?.mark,100)
+        let bad = history.replacingOccurrences(of:"PIONEX_EQUITY",with:"UNVERIFIED")
+        let missing: Depot = try Catalog.call("depotProjection",[raw,bad,"","","",String(t)])
+        XCTAssertTrue(missing.pionexHistory.isEmpty)
+    }
+}
+
+extension MeridianTests {
+    func testReadAndVerifyAreDistinct() {
+        XCTAssertEqual(Reader.accept(verification:false),"application/json")
+        XCTAssertEqual(Reader.accept(verification:true),"application/vnd.meridian.access+json")
+        XCTAssertTrue(Reader.monthURL.hasSuffix("?range=1m"))
+    }
+    func testDietzWithDepositAndWithdrawal() throws {
+        let start = DailyReturn(at:1,value:100,flow:10)
+        let middle = DailyReturn(at:2,value:150,flow:60)
+        let end = DailyReturn(at:3,value:140,flow:40)
+        let result = try XCTUnwrap(FlowResult([start,middle,end]))
+        XCTAssertEqual(result.net,30)
+        XCTAssertEqual(result.change,10)
+        XCTAssertEqual(result.percent,8)
+        XCTAssertNil(FlowResult([start,DailyReturn(at:2,value:150),end]))
+        XCTAssertNil(FlowResult([end,start]))
+        XCTAssertNil(FlowResult([DailyReturn(at:1,value:0,flow:0),end])?.percent)
+    }
+    func testRiskLightRequiresCoverage() {
+        XCTAssertEqual(RiskLight(nil),.amber)
+        XCTAssertEqual(RiskLight(Depot.Risk(checked:1,count:0,full:true,alerts:[])),.amber)
+        XCTAssertEqual(RiskLight(Depot.Risk(checked:1,count:1,full:false,alerts:[])),.amber)
+        XCTAssertEqual(RiskLight(Depot.Risk(checked:1,count:1,full:true,alerts:[])),.green)
+        let alert = Depot.Risk.Alert(symbol:"BTC",side:"LONG",distance:8,kind:"position",mark:100,boundary:92)
+        XCTAssertEqual(RiskLight(Depot.Risk(checked:1,count:1,full:false,alerts:[alert])),.red)
+    }
+    func testDeviceHistoryRoundTripAndIsolation() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let store = DeviceHistory(url:file,key:SymmetricKey(size:.bits256))
+        defer { try? store.remove() }
+        var state = VenueSeries()
+        let now = Date()
+        let t = now.timeIntervalSince1970*1000 - 2000
+        let venue = Depot.Venue(name:"OKX",at:t,until:t+900000,usd:42)
+        let depot = Depot(accounts:[venue],history:[],holdings:[],pricedAt:t,fx:nil,fxUntil:nil,risk:nil,pionexHistory:[])
+        state.record(depot,now:now)
+        try store.save(state)
+        let loaded = try store.load(now:now)
+        XCTAssertEqual(loaded.points("OKX").first?.value,42)
+        XCTAssertTrue(loaded.points("Ledger").isEmpty)
+        XCTAssertThrowsError(try DeviceHistory(url:file,key:SymmetricKey(size:.bits256)).load(now:now))
+        XCTAssertNoThrow(try store.load(now:Gate.cutoff))
+        try store.remove()
+        XCTAssertTrue(try store.load(now:now).points("OKX").isEmpty)
+    }
+    func testMonthlyArchiveAndFlowValidation() throws {
+        let t = Int(Date().timeIntervalSince1970*1000)-5000
+        let raw = """
+        {"version":"7.64-CANONICAL-PORTFOLIO-HISTORY-V3","source":"POSTGRES_CANONICAL_HISTORY","points":[{"timestamp":\(t),"totalUsd":100,"spotUsd":70,"tradingUsd":30,"cumulativeCashflowUsd":25,"cashflowAdjustedTotalUsd":75,"sourceStatus":{"spot":"STRICT_AUTHORITY","trading":"PIONEX_EQUITY","tradingFresh":true,"tradingAuthorityVersion":"PIONEX_FRESH_V1","tradingSource":"TEST","tradingUpdatedAt":\(t)}}],"rawPointCount":1,"excludedIncompletePoints":0}
+        """
+        let shell = #"{"private":true,"data":{}}"#
+        let d: Depot = try Catalog.call("depotProjection",[shell,raw,"","","",String(t),raw])
+        XCTAssertEqual(d.history.count,1)
+        XCTAssertEqual(d.history.first?.flow,25)
+        XCTAssertNil(d.pionexHistory.first?.flow)
+        let bad = raw.replacingOccurrences(of:"TotalUsd\":75",with:"TotalUsd\":77")
+        let m: Depot = try Catalog.call("depotProjection",[shell,"","","","",String(t),bad])
+        XCTAssertEqual(m.history.count,1)
+        XCTAssertNil(m.history.first?.flow)
+    }
+}
+
+extension MeridianTests {
+    func testPaperCursorAndFlatTrade() throws {
+        let raw = #"{"id":"Short","name":"BTC","group":"Paper","unit":"USDT","at":1767315600000,"through":1767315600000,"started":1767225600000,"initial":1000,"closed":3,"trades":[{"at":1767308399000,"net":20},{"at":1767308400000,"net":-10},{"at":1767308400000,"net":0}]}"#
+        let row = try JSONDecoder().decode(Account.self,from:Data(raw.utf8))
+        let all = try XCTUnwrap(ClosedPeriod(row,period:.all))
+        XCTAssertEqual(all.wins,1)
+        XCTAssertEqual(try XCTUnwrap(all.winRate),100.0/3,accuracy:0.00001)
+        XCTAssertNil(all.selected(nil))
+        XCTAssertEqual(all.selected(Date(timeIntervalSince1970:1767308399.5))?.balance,1020)
+        XCTAssertEqual(all.selected(Date(timeIntervalSince1970:1767308400))?.balance,1010)
+        XCTAssertEqual(ClosedPeriod(row,period:.day)?.winRate,0)
+        let incomplete = raw.replacingOccurrences(of:"closed\":3",with:"closed\":4")
+        XCTAssertNil(ClosedPeriod(try JSONDecoder().decode(Account.self,from:Data(incomplete.utf8)),period:.all))
+    }
+    func testOpenPaperTradeDoesNotCountAsWin() throws {
+        let raw = #"{"instrument":"WLD-USDT-SWAP","observed_ms":1767315600000,"start_ms":1767225600000,"rules":{"initial_usdt":1000},"accounts":{"baseline":{"trades":0,"net":0,"total_net":3,"equity":1003,"ledger":[],"unrealized_net":3,"position":{"side":-1,"entryAt":1767312000000,"entryFill":0.25,"quantity":100,"stop":0.26,"target":0.22,"entry_catchup":true}}}}"#
+        func decode(_ text:String) throws -> Account {
+            let report = try Catalog.report("wld-breakout-forward",Data(text.utf8))
+            return try XCTUnwrap(report.rows.first)
+        }
+        let row = try decode(raw)
+        XCTAssertEqual(row.open,1)
+        XCTAssertEqual(row.position?.side,"SHORT")
+        XCTAssertEqual(row.position?.unrealized,3)
+        XCTAssertTrue(row.position?.catchup == true)
+        XCTAssertNil(try XCTUnwrap(ClosedPeriod(row,period:.all)).winRate)
+        XCTAssertNil(try decode(raw.replacingOccurrences(of:"1767312000000",with:"1798761600000")).position)
+        XCTAssertNil(try decode(raw.replacingOccurrences(of:"0.25",with:"-1")).open)
+    }
+}
+
+extension MeridianTests {
+    func testDepotModeAtUTCTransition() {
+        let edge = Gate.cutoff
+        let before = edge.addingTimeInterval(-1)
+        XCTAssertFalse(Gate.depotOnly(at:before))
+        XCTAssertEqual(Gate.deadline(from:before),edge)
+        XCTAssertTrue(Gate.depotOnly(at:edge))
+        XCTAssertEqual(Gate.deadline(from:edge),edge.addingTimeInterval(900))
+        XCTAssertTrue(Gate.depotDate(edge,now:edge))
+        XCTAssertFalse(Gate.depotDate(edge,now:before))
+        XCTAssertFalse(Gate.permits(edge,now:edge.addingTimeInterval(1)))
+        XCTAssertTrue(Gate.depotOnly(at:edge.addingTimeInterval(366*86400)))
+    }
+
+    func testOnlyDepotNetworkPathsRemain() throws {
+        let sources:[String:String] = try Catalog.call("endpoints",[])
+        XCTAssertFalse(sources.isEmpty)
+        for t in [Gate.cutoff,Gate.cutoff.addingTimeInterval(86400)] {
+            for path in Array(sources.values) + ["https://api.binance.com/api/v3/klines",Reader.ledgerQuotes+"?symbol=BTCUSDT",Reader.dashboardURL+"/other"] {
+                XCTAssertFalse(Reader.allows(path,authenticated:false,now:t))
+                XCTAssertFalse(Reader.allows(path,authenticated:true,now:t))
+            }
+            for path in [Reader.dashboardURL,Reader.historyURL,Reader.monthURL] {
+                XCTAssertTrue(Reader.allows(path,authenticated:true,now:t))
+                XCTAssertFalse(Reader.allows(path,authenticated:false,now:t))
+            }
+            for path in [Reader.usdQuote,Reader.eurQuote,Reader.ledgerQuotes] {
+                XCTAssertTrue(Reader.allows(path,authenticated:false,now:t))
+                XCTAssertFalse(Reader.allows(path,authenticated:true,now:t))
+            }
+        }
+    }
+
+    func testIsolatedClockPrivateDepotAndBlockedReport() throws {
+        let js = try XCTUnwrap(JSContext())
+        let source = try XCTUnwrap(Bundle.main.url(forResource:"Catalog",withExtension:"js"))
+        js.evaluateScript(try String(contentsOf:source,encoding:.utf8))
+        js.evaluateScript("Date.now = () => 1798761602000")
+        let raw = """
+        {"private":true,"data":{"portfolio":{"pionexEquityUsd":80,"pionexEquityCurrency":"USD","pionexEquityUpdatedAt":1798761600000,"ledgerManualSnapshot":{"source":"USER_MANUAL_SNAPSHOT","observedAt":"2027-01-01T00:00:00.000Z","holdings":[{"symbol":"BTC","quantity":"0.01"}]},"manualVenueBalances":[{"venue":"OKX","source":"OKX_READ_API_ASSET_VALUATION","updatedAt":1798761600000,"valueUsd":20}]},"pionexLiquidationMonitor":{"checkedAt":1798761600000,"thresholdPct":10,"coverageComplete":true,"status":"OK","alerts":[],"checkedCount":1,"unknownCount":0},"research":{"secret":"OMIT_ME"}}}
+        """
+        let history = """
+        {"version":"7.64-CANONICAL-PORTFOLIO-HISTORY-V3","source":"POSTGRES_CANONICAL_HISTORY","points":[{"timestamp":1798761600000,"totalUsd":600,"spotUsd":520,"tradingUsd":80,"sourceStatus":{"spot":"STRICT_AUTHORITY","trading":"PIONEX_EQUITY","tradingFresh":true,"tradingAuthorityVersion":"PIONEX_FRESH_V1","tradingSource":"TEST","tradingUpdatedAt":1798761600000}}],"rawPointCount":1,"excludedIncompletePoints":0}
+        """
+        let quote = #"{"price":"1","time":1798761600000}"#
+        let prices = #"[{"symbol":"BTCUSDT","price":"50000"}]"#
+        let fn = try XCTUnwrap(js.objectForKeyedSubscript("depotProjection"))
+        let body = try XCTUnwrap(fn.call(withArguments:[raw,history,prices,quote,quote,"1798761600000",""])?.toString())
+        XCTAssertFalse(body.contains("OMIT_ME"))
+        let depot = try JSONDecoder().decode(Depot.self,from:Data(body.utf8))
+        let now = Gate.cutoff.addingTimeInterval(2)
+        XCTAssertEqual(depot.total(now),600)
+        XCTAssertEqual(depot.history.first?.value,600)
+        XCTAssertEqual(RiskLight(depot.currentRisk(now)),.green)
+        XCTAssertNil(depot.currentRisk(now.addingTimeInterval(1800)))
+        var series = VenueSeries()
+        series.record(depot,now:now)
+        XCTAssertEqual(series.points("Ledger").first?.value,500)
+        XCTAssertNil(js.exception)
+        js.evaluateScript("decodeReport('mt', JSON.stringify({asOf:1798761600000,mode:'paper'}))")
+        XCTAssertNotNil(js.exception)
+    }
+}
+
+final class RiskCenterTests: XCTestCase {
+    let now = Date(timeIntervalSince1970:1_790_000_000)
+    func sample(_ seconds: Double = 0, _ distances: [Double] = [8], full: Bool = true, count: Int? = 3) -> Depot.Risk {
+        Depot.Risk(checked:(now.timeIntervalSince1970+seconds)*1000,count:count,full:full,
+                   alerts:distances.map { Depot.Risk.Alert(symbol:"TEST",side:"LONG",distance:$0,kind:"position",mark:100,boundary:100-$0) })
+    }
+    func testMissingAndExpired() {
+        var c = RiskCenter()
+        XCTAssertEqual(c.status(now),.unknown)
+        c.ingest(sample(0,[]),at:now,elapsedMS:90)
+        XCTAssertEqual(c.status(now),.clear)
+        XCTAssertEqual(c.status(now.addingTimeInterval(1800)),.expired)
+        XCTAssertEqual(c.status(now.addingTimeInterval(-1)),.expired)
+    }
+    func testPartialDoesNotClear() {
+        var c = RiskCenter()
+        c.ingest(sample(),at:now,elapsedMS:1)
+        c.ingest(sample(1,[],full:false),at:now.addingTimeInterval(1),elapsedMS:1)
+        XCTAssertEqual(c.status(now.addingTimeInterval(1)),.incomplete)
+        XCTAssertEqual(c.incidents.count,1)
+        c.ingest(sample(2,[]),at:now.addingTimeInterval(2),elapsedMS:1)
+        XCTAssertTrue(c.incidents.isEmpty)
+        XCTAssertTrue(c.changes.first?.action == .cleared)
+    }
+    func testEmptyIsNotGreen() {
+        var c = RiskCenter()
+        c.ingest(sample(0,[],count:0),at:now,elapsedMS:1)
+        XCTAssertEqual(c.status(now),.incomplete)
+    }
+    func testDuplicateAndWorse() throws {
+        var c = RiskCenter()
+        c.ingest(sample(0,[9,8]),at:now,elapsedMS:12)
+        let item = try XCTUnwrap(c.incidents.values.first)
+        XCTAssertEqual(item.count,2)
+        XCTAssertEqual(item.distance,8)
+        c.acknowledge(item,now:now)
+        c.ingest(sample(0,[8,9]),at:now,elapsedMS:2)
+        XCTAssertEqual(c.unread,0)
+        XCTAssertEqual(c.changes.count,2)
+        XCTAssertEqual(c.status(now),.alert)
+        c.ingest(sample(2,[7]),at:now.addingTimeInterval(2),elapsedMS:3)
+        c.acknowledge(item,now:now.addingTimeInterval(2))
+        XCTAssertEqual(c.unread,1)
+    }
+    func testRollback() {
+        var c = RiskCenter()
+        c.ingest(sample(),at:now,elapsedMS:1)
+        XCTAssertFalse(c.ingest(sample(-1,[]),at:now,elapsedMS:1))
+        XCTAssertEqual(c.status(now),.conflict)
+        XCTAssertEqual(c.unread,1)
+        XCTAssertTrue(c.ingest(sample(1,[]),at:now.addingTimeInterval(1),elapsedMS:1))
+        XCTAssertEqual(c.status(now.addingTimeInterval(1)),.clear)
+    }
+    func testConflictAndFailure() {
+        var c = RiskCenter()
+        c.ingest(sample(),at:now,elapsedMS:2)
+        XCTAssertFalse(c.ingest(sample(0,[]),at:now,elapsedMS:3))
+        c.ingest(nil,at:now,elapsedMS:123)
+        XCTAssertEqual(c.durationMS,123)
+        XCTAssertEqual(c.status(now),.conflict)
+        XCTAssertEqual(c.unread,1)
+    }
+    func testFutureData() {
+        var c = RiskCenter()
+        XCTAssertFalse(c.ingest(sample(1),at:now,elapsedMS:0))
+        XCTAssertEqual(c.status(now),.unknown)
+    }
+    func testPrivateModeContinues() {
+        var c = RiskCenter()
+        let date = Gate.cutoff.addingTimeInterval(20)
+        c.ingest(sample(date.timeIntervalSince(now)),at:date,elapsedMS:1)
+        XCTAssertEqual(c.status(date),.alert)
+    }
+    func testHistoryLimit() {
+        var c = RiskCenter()
+        for i in 0..<72 {
+            c.ingest(sample(Double(i),i%2 == 0 ? [8] : []),at:now.addingTimeInterval(Double(i)),elapsedMS:1)
+        }
+        XCTAssertEqual(c.changes.count,50)
+    }
+    let bar: Int64 = 1_789_999_200_000
+    func event(_ stage: ReceiptTrace.Stage, _ delay: Int64, _ version:String = "one") -> ReceiptTrace.Event {
+        .init(stage:stage,source:["archive","reader","producer","receiver"][stage.rawValue],
+              revision:version,ms:bar+delay,uncertainty:1)
+    }
+    func testTrace() {
+        for h in [120,240] {
+            var t = ReceiptTrace(minutes:h,bar:bar)
+            XCTAssertTrue(t.accept(event(.finalBar,10),now:now))
+            XCTAssertFalse(t.accept(event(.finalBar,10),now:now))
+            XCTAssertTrue(t.accept(event(.inputs,20),now:now))
+            XCTAssertTrue(t.accept(event(.produced,30),now:now))
+            XCTAssertNil(t.delay(at:now))
+            XCTAssertTrue(t.accept(event(.received,40),now:now))
+            XCTAssertEqual(t.delay(at:now),39...41)
+            XCTAssertNil(t.delay(at:Gate.cutoff))
+        }
+    }
+    func testConflictingTrace() {
+        var t = ReceiptTrace(minutes:120,bar:bar)
+        t.accept(event(.finalBar,10),now:now)
+        XCTAssertFalse(t.accept(event(.inputs,50,"two"),now:now))
+        XCTAssertTrue(t.invalid)
+    }
+    func testUnknownOrderAndOverlap() {
+        var t = ReceiptTrace(minutes:240,bar:bar)
+        XCTAssertFalse(t.accept(event(.received,50),now:now))
+        var u = ReceiptTrace(minutes:240,bar:bar)
+        u.accept(event(.finalBar,10),now:now)
+        XCTAssertFalse(u.accept(event(.inputs,11),now:now))
+    }
+    func testCutoffAndOverflow() {
+        var t = ReceiptTrace(minutes:240,bar:bar)
+        XCTAssertFalse(t.accept(event(.finalBar,10),now:Gate.cutoff))
+        var u = ReceiptTrace(minutes:240,bar:bar)
+        XCTAssertFalse(u.accept(.init(stage:.finalBar,source:"archive",revision:"one",ms:bar,uncertainty:.max),now:now))
+    }
+}
+
+extension RiskCenterTests {
+    func testNoticeOnlyForCurrentUnseenRisk() throws {
+        var c = RiskCenter()
+        c.ingest(sample(),at:now,elapsedMS:5)
+        let first = try XCTUnwrap(c.notice(at:now))
+        c.ingest(sample(),at:now,elapsedMS:6)
+        XCTAssertEqual(first,c.notice(at:now))
+        XCTAssertNil(c.notice(at:now.addingTimeInterval(1800)))
+        c.acknowledge(try XCTUnwrap(c.incidents.values.first),now:now)
+        XCTAssertNil(c.notice(at:now))
+        c.ingest(sample(1,[6]),at:now.addingTimeInterval(1),elapsedMS:5)
+        XCTAssertNotEqual(first,c.notice(at:now.addingTimeInterval(1)))
+        XCTAssertEqual(c.unread,1)
+    }
+    func testOfflineEnvelope() throws {
+        let entries = [event(.finalBar,10),event(.inputs,20),event(.produced,30),event(.received,40)]
+        func data(_ symbol:String,_ events:[ReceiptTrace.Event]) throws -> Data {
+            try JSONEncoder().encode(ReceiptTrace.Batch(schema:1,instrument:symbol,minutes:120,bar:bar,events:events))
+        }
+        let good = try data("ALGO-USDT-SWAP",entries)
+        XCTAssertEqual(ReceiptTrace.decodeOffline(good,now:now),39...41)
+        XCTAssertNil(ReceiptTrace.decodeOffline(good,now:Gate.cutoff))
+        XCTAssertNil(ReceiptTrace.decodeOffline(try data("BTC",entries),now:now))
+        XCTAssertNil(ReceiptTrace.decodeOffline(try data("ALGO-USDT-SWAP",entries+[event(.inputs,50)]),now:now))
+        XCTAssertNil(ReceiptTrace.decodeOffline(Data(),now:now))
+    }
+}
+
+final class WorkAreaTests: XCTestCase {
+    func testProtectedResultsAlwaysDenied() {
+        for t in [Gate.cutoff.addingTimeInterval(-1), Gate.cutoff, Gate.earliestPlan] {
+            for area in [Gate.Area.operations,.innovation,.research] {
+                XCTAssertFalse(Gate.allows(.protectedResults,for:area,now:t))
+            }
+        }
+    }
+    func testNoCrossUse() {
+        let t = Gate.cutoff.addingTimeInterval(-1)
+        XCTAssertTrue(Gate.allows(.report,for:.research,now:t))
+        XCTAssertFalse(Gate.allows(.report,for:.research,now:Gate.cutoff))
+        XCTAssertFalse(Gate.allows(.report,for:.research,now:Gate.earliestPlan))
+        XCTAssertTrue(Gate.allows(.privateDepot,for:.operations,now:Gate.cutoff))
+        XCTAssertTrue(Gate.allows(.valuation,for:.operations,now:Gate.cutoff))
+        XCTAssertTrue(Gate.allows(.localPlan,for:.innovation,now:Gate.cutoff))
+        for area in [Gate.Area.innovation,.research] {
+            XCTAssertFalse(Gate.allows(.privateDepot,for:area,now:t))
+            XCTAssertFalse(Gate.allows(.valuation,for:area,now:t))
+        }
+        for area in [Gate.Area.innovation,.operations] {
+            XCTAssertFalse(Gate.allows(.report,for:area,now:t))
+        }
+    }
+    func testWindowIsFutureOnly() {
+        let a = Gate.earliestPlan, b = a.addingTimeInterval(86400)
+        XCTAssertEqual(ISO8601DateFormatter().string(from:a),"2028-01-01T00:00:00Z")
+        XCTAssertTrue(Gate.validWindow(start:a,end:b,now:Gate.cutoff))
+        XCTAssertFalse(Gate.validWindow(start:a.addingTimeInterval(-1),end:b,now:Gate.cutoff))
+        XCTAssertFalse(Gate.validWindow(start:a,end:b,now:a))
+        XCTAssertFalse(Gate.validWindow(start:a,end:a,now:Gate.cutoff))
+        XCTAssertFalse(Gate.validWindow(start:b,end:a,now:Gate.cutoff))
+    }
+    func testRevisionAfterNovemberRejected() {
+        let k = Gate.developmentEnd, t = k.addingTimeInterval(-1)
+        XCTAssertEqual(ISO8601DateFormatter().string(from:k),"2026-12-01T00:00:00Z")
+        XCTAssertTrue(Gate.developmentInput(event:t,known:t,now:k))
+        XCTAssertFalse(Gate.developmentInput(event:t,known:k,now:Gate.cutoff))
+        XCTAssertFalse(Gate.developmentInput(event:k,known:k,now:k))
+        XCTAssertFalse(Gate.developmentInput(event:t,known:t.addingTimeInterval(-1),now:k))
+        XCTAssertFalse(Gate.developmentInput(event:t,known:t,now:t.addingTimeInterval(-1)))
+    }
+}
+
+final class MarginTests: XCTestCase {
+    let t = Date(timeIntervalSince1970:1790000000)
+    func sample(_ second: Double,_ value: Double,_ token: String = "USDT") -> Depot.Margin {
+        .init(observed:t.addingTimeInterval(second).timeIntervalSince1970*1000,
+              rows:[.init(id:"fixture",token:token,category:"lite",value:value)])
+    }
+    func testMissingZeroAndReplay() {
+        var m = MarginWatch()
+        m.ingest(sample(0,5),now:t)
+        XCTAssertNil(m.event)
+        m.ingest(nil,now:t)
+        XCTAssertEqual(m.status(t),.unavailable)
+        let now = t.addingTimeInterval(2)
+        m.ingest(sample(2,0),now:now)
+        let first = m.notice(now)
+        XCTAssertNotNil(first)
+        XCTAssertEqual(m.deltas.first?.previous,5)
+        XCTAssertEqual(m.deltas.first?.current,0)
+        m.ingest(sample(2,0),now:now)
+        XCTAssertEqual(first,m.event)
+        m.ingest(sample(2,9),now:now)
+        XCTAssertEqual(m.status(now),.conflict)
+        XCTAssertNil(m.notice(now))
+        m.ingest(sample(3,10),now:t.addingTimeInterval(3))
+        XCTAssertNil(m.event)
+    }
+    func testFreshnessAndIdentity() {
+        var m = MarginWatch()
+        m.ingest(sample(1,1),now:t)
+        XCTAssertNil(m.stamp)
+        m.ingest(sample(0,1),now:t)
+        XCTAssertEqual(m.status(t.addingTimeInterval(900)),.stale)
+        m.ingest(sample(900,2),now:t.addingTimeInterval(900))
+        XCTAssertNil(m.event)
+        m.ingest(sample(901,3,"BTC"),now:t.addingTimeInterval(901))
+        XCTAssertNil(m.event)
+        m.ingest(sample(900,2),now:t.addingTimeInterval(901))
+        XCTAssertEqual(m.status(t.addingTimeInterval(901)),.conflict)
+    }
+    func testInvalidAndDuplicate() {
+        var m = MarginWatch()
+        let x = sample(0,2)
+        m.ingest(.init(observed:x.observed,rows:x.rows+x.rows),now:t)
+        XCTAssertNil(m.stamp)
+        for value in [-1,Double.infinity,Double.nan] {
+            m.ingest(sample(0,value),now:t)
+            XCTAssertNil(m.stamp)
+        }
+    }
+    func testWarningPreview() {
+        var m = MarginWatch(), p = WarningPreview()
+        let now = t.addingTimeInterval(1)
+        m.ingest(sample(0,2),now:t)
+        m.ingest(sample(1,3),now:now)
+        func draft(_ bg:Bool,_ ok:Bool,_ valid:Bool) -> WarningPreview.Draft? {
+            p.prepare(risk:RiskCenter(),margin:m,now:now,background:bg,authorized:ok,sessionValid:valid)
+        }
+        XCTAssertNil(draft(false,true,true))
+        XCTAssertNil(draft(true,false,true))
+        XCTAssertNil(draft(true,true,false))
+        XCTAssertEqual(draft(true,true,true)?.body,"Bitte die Risikoübersicht prüfen.")
+        XCTAssertNil(draft(true,true,true))
+        m = MarginWatch()
+        XCTAssertNil(draft(true,true,true))
+    }
+    func testProjectionDecode() throws {
+        let data = Data(#"{"accounts":[],"history":[],"holdings":[],"pionexHistory":[],"margin":{"observed":1790000000000,"rows":[{"id":"fixture","token":"USD","category":"lite","value":2}]}}"#.utf8)
+        XCTAssertEqual(try JSONDecoder().decode(Depot.self,from:data).margin?.rows.first?.value,2)
+    }
+}
+
+extension MarginTests {
+    func testCadence() {
+        var c = DepotCadence()
+        XCTAssertTrue(c.begin(at:0,manual:false))
+        XCTAssertEqual(c.remaining(at:1),120)
+        XCTAssertFalse(c.begin(at:119_999_999_999,manual:false))
+        XCTAssertTrue(c.begin(at:120_000_000_000,manual:false))
+        XCTAssertTrue(c.begin(at:121_000_000_000,manual:true))
+        XCTAssertEqual(c.remaining(at:240_000_000_000),1)
+        XCTAssertTrue(c.begin(at:241_000_000_000,manual:false))
+    }
+    func testExpiredBackgroundPreview() {
+        var m = MarginWatch(), p = WarningPreview()
+        m.ingest(sample(0,2),now:t)
+        m.ingest(sample(1,4),now:t.addingTimeInterval(1))
+        XCTAssertNil(p.prepare(risk:RiskCenter(),margin:m,now:t.addingTimeInterval(901),
+                               background:true,authorized:true,sessionValid:true))
+    }
+}
+
+final class PaperSnapshotTests: XCTestCase {
+    let now = Date(timeIntervalSince1970:1790000000)
+    func rows(_ group:String = "Paper", source:String = "compound", offset:Double = 0,
+              missing:Bool = false, closed:Int = 1, uncertain:Bool = false) throws -> [PaperSnapshot] {
+        let stamp = Int(now.timeIntervalSince1970*1000)
+        let end = stamp + Int(offset*1000)
+        let json = """
+        {"at":\(stamp),"rows":[{"id":"a","name":"A","group":"\(group)","unit":"USDT","at":\(stamp),"net":5,"closed":\(closed),"initial":1000,"started":\(end-172800000),"through":\(end),"trades":[{"at":\(end),"net":-2,"fee":1,"funding":-0.1,"uncertain":\(uncertain)}]}]}
+        """
+        let r = try JSONDecoder().decode(Report.self,from:Data(json.utf8))
+        return PaperSnapshot.collect([source:r],missing:missing ? [source] : [],now:now)
+    }
+    func testRealizedVersusReported() throws {
+        let r = try XCTUnwrap(rows("Forward",source:"wld-breakout-forward").first)
+        XCTAssertEqual(r.account.net,5)
+        XCTAssertEqual(r.today?.net,-2)
+        XCTAssertEqual(r.journal?.sum(\.funding),-0.1)
+        XCTAssertNil(r.journal?.sum(\.slip))
+        XCTAssertTrue(r.flags.contains("Tagesverlust"))
+        XCTAssertTrue(r.flags.contains("Slippage unvollständig"))
+    }
+    func testStaleAndFuture() throws {
+        let r = try XCTUnwrap(rows(offset:-86400,missing:true).first)
+        XCTAssertNil(r.today)
+        XCTAssertEqual(r.flags.count,2)
+        XCTAssertNil(try rows(offset:1).first?.journal)
+        XCTAssertNil(try rows(closed:2).first?.journal)
+        XCTAssertTrue(try rows(uncertain:true).first!.flags.contains("Funding ungeprüft"))
+    }
+    func testSeparation() throws {
+        for g in ["Demo","Archiv","Vergleich","Portfolio"] { XCTAssertTrue(try rows(g).isEmpty) }
+        XCTAssertTrue(try rows(source:"research").isEmpty)
+        let item = try XCTUnwrap(rows().first)
+        let r = Report(at:item.account.at,rows:[item.account],messages:nil,alarmCount:nil)
+        XCTAssertTrue(PaperSnapshot.collect(["compound":r],missing:[],now:Gate.cutoff).isEmpty)
+        XCTAssertTrue(DepthReference.rows(at:Gate.cutoff).isEmpty)
+    }
+    func testECO200() {
+        let r = DepthReference.rows(at:now)
+        XCTAssertEqual(r.map(\.covered),[5,4])
+        XCTAssertEqual(r[0].pairedMean,2.171770666,accuracy:1e-9)
+        XCTAssertEqual(r[1].pairedMean,2.0392768675,accuracy:1e-9)
+    }
+}
+
+extension PaperSnapshotTests {
+    func testViennaDayBoundary() throws {
+        let start = ReportingPeriod.day.start(for:now)
+        let offset = start.timeIntervalSince(now)
+        XCTAssertNotNil(try rows(offset:offset).first?.today)
+        XCTAssertNil(try rows(offset:offset-1).first?.today)
+        XCTAssertEqual(ISO8601DateFormatter().string(from:start).suffix(9),"22:00:00Z")
+        let winter = Date(timeIntervalSince1970:1798200000)
+        XCTAssertEqual(ISO8601DateFormatter().string(from:ReportingPeriod.day.start(for:winter)).suffix(9),"23:00:00Z")
+    }
+    func testAbsentValuesStayUnknown() throws {
+        let json = #"{"at":1790000000000,"rows":[{"id":"test","name":"Test","unit":"USDT","at":1790000000000,"group":"Paper","equity":1020}]}"#
+        let report = try JSONDecoder().decode(Report.self,from:Data(json.utf8))
+        let rows = PaperSnapshot.collect(["A":report,"B":report],missing:[],now:now)
+        XCTAssertEqual(Set(rows.map(\.id)).count,2)
+        XCTAssertFalse(rows[0].hasCost)
+        XCTAssertNil(rows[0].account.net)
+        XCTAssertNil(rows[0].today)
+        XCTAssertTrue(rows[0].flags.contains("Kosten offen"))
+        XCTAssertTrue(PaperSnapshot.collect(["A":report],missing:[],now:now.addingTimeInterval(-1)).isEmpty)
+    }
+}
+
+extension PaperSnapshotTests {
+    func testSharedBudgetReference() throws {
+        let b = try XCTUnwrap(SharedBudget(capital:"10000",limit:"1000",shock:5,scenario:.peak,entries:[:],available:[]))
+        XCTAssertEqual(b.required,1138.8715,accuracy:0.00001)
+        XCTAssertEqual(b.uncovered,12777.43,accuracy:0.001)
+        XCTAssertEqual(try XCTUnwrap(b.remaining),-138.8715,accuracy:0.00001)
+    }
+    func testNoSilentBudgetAssumptions() throws {
+        for x in ["", "-1","1.000,00","NaN","100.009","1e3"] { XCTAssertNil(SharedBudget.amount(x)) }
+        let selected = ["A":"10,50","B":"10.50"]
+        func make(_ ids:Set<String>, _ cap:String = "1000", _ limit:String = "") -> SharedBudget? {
+            SharedBudget(capital:cap,limit:limit,shock:1,scenario:.manual,entries:selected,available:ids)
+        }
+        XCTAssertNil(make(["A"]))
+        XCTAssertNil(make(["A","B"],"0"))
+        XCTAssertNil(make(["A","B"],"100","101"))
+        let b = try XCTUnwrap(make(["A","B"]))
+        XCTAssertEqual(b.gross,21)
+        XCTAssertNil(b.remaining)
+        XCTAssertEqual(b.required,0.21,accuracy:0.00001)
+    }
+    func testLossAnalysis() throws {
+        let r = try XCTUnwrap(rows(uncertain:true).first)
+        let e = try XCTUnwrap(BotEconomics(r))
+        XCTAssertEqual(e.net,-2)
+        XCTAssertEqual(e.losses,-2)
+        XCTAssertEqual(e.gains,0)
+        XCTAssertEqual(e.withoutBest,-2)
+        XCTAssertEqual(e.feeStress,-3)
+        XCTAssertTrue(e.provisional)
+        XCTAssertNil(BotEconomics(try XCTUnwrap(rows(closed:2).first)))
+    }
+    func testPhaseSafety() throws {
+        let pulse = MarketPulse(day:now.timeIntervalSince1970*1000,score:20,asof:"test",phase:"bear",
+                                count:4,checks:[true,true,false,false],values:[],dominance:nil,fear:nil)
+        let report = Report(pulse:pulse,at:pulse.day,rows:[],messages:nil,alarmCount:nil)
+        let accounts = try rows()
+        func review(_ date:Date,_ failed:Bool = false) -> MarketReview? {
+            MarketReview(report:report,failed:failed,rows:accounts,now:date)
+        }
+        XCTAssertEqual(review(now)?.phase,"Bärenmarkt")
+        XCTAssertTrue(review(now)?.flags.contains("Negative Tagesjournale · 1") == true)
+        XCTAssertNil(review(now,true)?.phase)
+        XCTAssertNil(review(now.addingTimeInterval(30*3600))?.phase)
+        XCTAssertNil(review(now.addingTimeInterval(-1))?.phase)
+        XCTAssertNil(review(Gate.cutoff))
+    }
+}
+
+#if canImport(SwiftUI) && canImport(UIKit)
+import SwiftUI
+import UIKit
+
+final class IPhoneBudgetAcceptance: XCTestCase {
+    @MainActor func testBudgetRendering() throws {
+        for width in [CGFloat(320),375,430] {
+            for size in [DynamicTypeSize.large,.accessibility2] {
+                let b = try XCTUnwrap(SharedBudget(capital:"10000",limit:"1000",shock:5,
+                                                   scenario:.peak,entries:[:],available:[]))
+                let view = BudgetResult(b:b)
+                    .environment(\.dynamicTypeSize,size)
+                    .environment(\.locale,Locale(identifier:"de_AT"))
+                    .frame(width:width-32)
+                let renderer = ImageRenderer(content:view)
+                let image = try XCTUnwrap(renderer.uiImage)
+                XCTAssertGreaterThan(image.size.height,60)
+                XCTAssertLessThanOrEqual(image.size.width,width)
+                let capture = XCTAttachment(image:image)
+                capture.name = "Budget-\(Int(width))-\(size)"
+                capture.lifetime = .keepAlways
+                add(capture)
+            }
+        }
+    }
+    @MainActor func testLockedSessionClearsPaperRows() {
+        let session = Session()
+        session.reports["sample"] = Report(at:1790000000000,rows:[],messages:[],alarmCount:nil)
+        session.lock()
+        XCTAssertTrue(session.reports.isEmpty)
+        XCTAssertFalse(session.valid)
+    }
+}
+#endif
+
+extension PaperSnapshotTests {
+    func testMixedLedger() throws {
+        let json = """
+        {"at":1790000000000,"rows":[{"id":"test","name":"Test","unit":"USDT","at":1790000000000,
+        "group":"Paper","initial":1000,"started":1789999990000,"through":1790000000000,"closed":3,
+        "trades":[{"at":1789999991000,"net":12,"fee":1,"funding":0},
+        {"at":1789999992000,"net":-4,"fee":1,"funding":0},{"at":1789999993000,"net":2,"funding":0}]}]}
+        """
+        let r = try JSONDecoder().decode(Report.self,from:Data(json.utf8))
+        let item = try XCTUnwrap(PaperSnapshot.collect(["test":r],missing:[],now:now).first)
+        let e = try XCTUnwrap(BotEconomics(item))
+        XCTAssertEqual(e.net,10)
+        XCTAssertEqual(e.gains,14)
+        XCTAssertEqual(e.losses,-4)
+        XCTAssertEqual(e.withoutBest,-2)
+        XCTAssertNil(e.feeStress)
+    }
+}
+
+extension PaperSnapshotTests {
+    func wld(_ sides:[String], catchup:Bool = false) throws -> [PaperSnapshot] {
+        let ms = now.timeIntervalSince1970*1000
+        let rows:[[String:Any]] = sides.enumerated().map { i,side in
+            let pos:[String:Any] = ["entry":10,"quantity":1,"stop":9,"target":12,"at":ms-(i==2 ? 2000:1000),"side":side,"catchup":catchup]
+            return ["id":String(i),"name":String(i),"group":"Forward","unit":"USDT","at":ms,"open":1,"position":pos,"started":ms-3000]
+        }
+        let json = try JSONSerialization.data(withJSONObject:["at":ms,"rows":rows])
+        let report = try JSONDecoder().decode(Report.self,from:json)
+        return PaperSnapshot.collect(["wld-breakout-forward":report],missing:[],now:now)
+    }
+    func testOverlapDirectionAndClock() throws {
+        let items = try wld(["LONG","LONG","LONG","SHORT","?"])
+        let found = try XCTUnwrap(PaperOverlap.assess(items,failed:false,now:now))
+        XCTAssertEqual(found.sides.map { $0.names.count },[3,1])
+        XCTAssertEqual(found.sides.first?.sameEntryCount,2)
+        XCTAssertEqual(found.unknown,1)
+        XCTAssertTrue(found.multiple)
+        XCTAssertNil(PaperOverlap.assess(items,failed:true,now:now))
+        XCTAssertNil(PaperOverlap.assess(items+items,failed:false,now:now))
+        XCTAssertNil(PaperOverlap.assess(items,failed:false,now:now.addingTimeInterval(1800)))
+        XCTAssertNil(PaperOverlap.assess(items,failed:false,now:Gate.cutoff))
+    }
+    func testOppositeAndCatchup() throws {
+        let a = try wld(["LONG","SHORT"])
+        XCTAssertEqual(PaperOverlap.assess(a,failed:false,now:now)?.multiple,false)
+        let b = try wld(["LONG","LONG"],catchup:true)
+        XCTAssertEqual(PaperOverlap.assess(b,failed:false,now:now)?.unknown,2)
+        XCTAssertNil(PaperOverlap.assess(try rows(),failed:false,now:now))
+    }
+    func testExtraCosts() throws {
+        let row = try XCTUnwrap(rows().first)
+        XCTAssertNil(OperatingCosts(row,hosting:"",data:"0",ai:"0",other:"0"))
+        let c = try XCTUnwrap(OperatingCosts(row,hosting:"0,60",data:"0.20",ai:"0",other:"0.20"))
+        XCTAssertEqual(c.after,-3,accuracy:0.0001)
+        XCTAssertTrue(c.uncertain)
+        XCTAssertEqual(c.perClose,c.after)
+    }
+}
+
+#if canImport(SwiftUI) && canImport(UIKit)
+extension IPhoneBudgetAcceptance {
+    @MainActor func testOverlapRendering() throws {
+        let group = PaperOverlap.Side(id:"LONG",names:["Modell A","Modell B"],sameEntryCount:2)
+        let report = PaperOverlap(sides:[group],unknown:1,outside:3,snapshot:Date(timeIntervalSince1970:1790000000))
+        for width in [CGFloat(320),430] {
+            for item in [nil,report] as [PaperOverlap?] {
+                let view = OverlapPanel(report:item).environment(\.dynamicTypeSize,.accessibility2)
+                    .frame(width:width-32)
+                let renderer = ImageRenderer(content:view)
+                let image = try XCTUnwrap(renderer.uiImage)
+                XCTAssertGreaterThan(image.size.height,60)
+                XCTAssertLessThanOrEqual(image.size.width,width)
+                let capture = XCTAttachment(image:image)
+                capture.name = "WLD-\(Int(width))-\(item == nil ? "unavailable" : "overlap")"
+                capture.lifetime = .keepAlways
+                add(capture)
+            }
+        }
+    }
+}
+#endif
