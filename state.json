@@ -4,7 +4,7 @@
     "arbitrum:2027-01-14": {
       "day": 1799884800,
       "first": 1798592042,
-      "seen": 1798757296,
+      "seen": 1798760910,
       "symbol": "ARB"
     },
     "codatta:2026-12-23": {
@@ -22,7 +22,7 @@
     "ethena:2027-01-05": {
       "day": 1799107200,
       "first": 1797876411,
-      "seen": 1798757296,
+      "seen": 1798760910,
       "symbol": "ENA"
     },
     "humanity:2026-12-23": {
@@ -46,25 +46,25 @@
     "recall:2027-01-15": {
       "day": 1799971200,
       "first": 1798678299,
-      "seen": 1798757296,
+      "seen": 1798760910,
       "symbol": "RECALL"
     },
     "sei-network:2027-01-12": {
       "day": 1799712000,
       "first": 1798429717,
-      "seen": 1798757296,
+      "seen": 1798760910,
       "symbol": "SEI"
     },
     "starknet:2027-01-13": {
       "day": 1799798400,
       "first": 1798506289,
-      "seen": 1798757296,
+      "seen": 1798760910,
       "symbol": "STRK"
     },
     "sui:2027-01-01": {
       "day": 1798761600,
       "first": 1797876411,
-      "seen": 1798757296,
+      "seen": 1798760910,
       "symbol": "SUI"
     }
   },
@@ -89,19 +89,39 @@
       "updated": 1798677204
     }
   ],
-  "equity": 1001.7536456261229,
+  "equity": 1001.5640711580378,
   "halt": false,
   "initial": 1000,
-  "last": 1798758944,
+  "last": 1798763868,
   "max_dd": 0.03345006927441696,
   "paper": true,
   "peak": 1009.3716275816997,
-  "positions": {},
-  "seen": 1798757296,
-  "source": "53050854913",
+  "positions": {
+    "EIGEN": {
+      "at": 1798763868,
+      "cadence": 14400,
+      "cost": 0.16002364066193853,
+      "due": 1799366400,
+      "entry": 0.06768,
+      "funding": 0.0,
+      "gross": -0.02955082742315639,
+      "key": "eigenlayer:2026-12-31",
+      "mark": 0.0677,
+      "net": -0.18957446808509493,
+      "next": 1798776000,
+      "qty": 1477.5413711583924,
+      "side": -1,
+      "source": "53057712857",
+      "symbol": "EIGEN",
+      "updated": 1798763868
+    }
+  },
+  "seen": 1798760910,
+  "source": "53057712857",
   "start": 1797878812,
-  "status": "Kein passender Termin",
+  "status": "Freigabefenster \u00b7 EIGEN er\u00f6ffnet \u00b7 RECALL \u00b7 Liquidit\u00e4t",
   "used": [
-    "humanity:2026-12-23"
+    "humanity:2026-12-23",
+    "eigenlayer:2026-12-31"
   ]
 }
