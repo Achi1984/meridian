@@ -27,9 +27,19 @@ class PassiveTest(unittest.TestCase):
     def test_invalid_side_and_tick(self):
         with self.assertRaises(ValueError):
             passive('other', 100, 99, 101, 0.01)
-        for tick in (0, -0.01, 'NaN', 'Infinity'):
+        for tick in (0, -0.01, 'NaN', 'Infinity', 'abc'):
             with self.subTest(tick=tick), self.assertRaises(ValueError):
                 passive(1, 100, 99, 101, tick)
+
+    def test_invalid_opening_and_relevant_extreme(self):
+        for opening in (0, -1, 'NaN', 'Infinity', 'abc'):
+            with self.subTest(opening=opening), self.assertRaises(ValueError):
+                passive(1, opening, 99, 101, 0.01)
+        for extreme in ('NaN', 'Infinity', '-Infinity', 'abc'):
+            with self.subTest(extreme=extreme, side='long'), self.assertRaises(ValueError):
+                passive('long', 100, extreme, 101, 0.01)
+            with self.subTest(extreme=extreme, side='short'), self.assertRaises(ValueError):
+                passive('short', 100, 99, extreme, 0.01)
 
 
 if __name__ == '__main__':
