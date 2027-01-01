@@ -1,0 +1,35 @@
+name: WT150
+on:
+  pull_request:
+    paths: ['research/wt150/**', '.github/workflows/wt150-3770.yml']
+permissions:
+  contents: read
+jobs:
+  archive:
+    if: github.head_ref == 'research/wt150-3770'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/lab102
+            scripts/basket96
+            research/wt36
+            research/wt30
+            research/wt60
+            research/wt90
+            research/wt120
+            research/wt150
+      - run: |
+          cd research/wt150
+          python -m unittest discover
+          python -u extra.py
+          python -u run150.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wt150
+          path: |
+            research/wt150/*.json
+          retention-days: 7
