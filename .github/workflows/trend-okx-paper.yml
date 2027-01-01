@@ -1,0 +1,62 @@
+name: Trend OKX paper (BTC/ETH, no key, no orders)
+on:
+  schedule:
+    - cron: '37 0,6,12,18 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trend-okx-paper
+  cancel-in-progress: false
+
+jobs:
+  advance:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Tests
+        run: python3 -m unittest discover -s scripts/research -p test_trend_okx_paper.py
+      - name: Load ledger
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Only a real 404 may start a ledger, and the script accepts that only until the end of 02.01.2027.
+          code=$(curl -sS -o raw.json -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" \
+            -H 'Accept: application/vnd.github.raw+json' \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/contents/okx-trend-paper.json?ref=paper-dashboard-data")
+          case "$code" in
+            200) mv raw.json state-in.json; echo "SOURCE=state-in.json" >> "$GITHUB_ENV" ;;
+            404) echo "SOURCE=new" >> "$GITHUB_ENV" ;;
+            *) echo "Ledger nicht lesbar: HTTP $code"; exit 1 ;;
+          esac
+      - name: Advance paper ledger (public data only)
+        shell: bash
+        run: |
+          set -o pipefail
+          python3 scripts/research/trend_okx_paper.py "$SOURCE" okx-trend-paper.json | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Publish ledger to paper-dashboard-data
+        if: always() && hashFiles('okx-trend-paper.json') != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY/contents/okx-trend-paper.json"
+          for attempt in 1 2 3 4 5; do
+            sha=$(gh api "$api?ref=paper-dashboard-data" --jq .sha 2>/dev/null) || sha=""
+            jq -n --arg sha "$sha" --rawfile state okx-trend-paper.json \
+              '{branch:"paper-dashboard-data",message:"Update trend OKX paper ledger",content:($state|@base64)} + (if $sha=="" then {} else {sha:$sha} end)' > update.json
+            if gh api -X PUT "$api" --input update.json >/dev/null; then exit 0; fi
+            sleep $((2 ** attempt))
+          done
+          exit 1
