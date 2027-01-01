@@ -4,9 +4,9 @@
   "announcedAt": 1796805338473,
   "start": 1797066000000,
   "end": 1799485200000,
-  "through": 1798808400000,
+  "through": 1798812000000,
   "phase": "forward",
-  "asOf": 1798810177370,
+  "asOf": 1798813812033,
   "publication": {
     "announcementVersion": "43725c4f75a5f0e4f4bd0818630f57a5e267d197d7e8af70010fab83cd5ac61f",
     "remoteCommit": "e816f61a04d367f72713a06bd087822afc0cebea",
@@ -2885,6 +2885,10 @@
     ],
     [
       1798810177363,
+      1798819200000
+    ],
+    [
+      1798813812025,
       1798819200000
     ]
   ],
@@ -16957,6 +16961,35 @@
           "fundingVerified": false
         }
       }
+    },
+    {
+      "hour": 1798808400000,
+      "through": 1798812000000,
+      "observedAt": 1798813812025,
+      "accounts": {
+        "control": {
+          "realizedNet": 6.94228567457526,
+          "openNet": 0.0,
+          "totalNet": 6.94228567457526,
+          "maxDrawdown": 0.01981982500483559,
+          "closed": 6,
+          "openSide": 0,
+          "closedTradesWithUnverifiedFunding": 0,
+          "openUnverifiedFundingHours": [],
+          "fundingVerified": true
+        },
+        "exception": {
+          "realizedNet": 22.341120964793504,
+          "openNet": 0.0,
+          "totalNet": 22.341120964793504,
+          "maxDrawdown": 0.027488904471622777,
+          "closed": 14,
+          "openSide": 0,
+          "closedTradesWithUnverifiedFunding": 2,
+          "openUnverifiedFundingHours": [],
+          "fundingVerified": false
+        }
+      }
     }
   ],
   "dataBatches": [
@@ -20109,6 +20142,13 @@
       "through": 1798808400000,
       "observedAt": 1798810177363,
       "sha256": "ac4ad76d974075ce6627530b5abaf77f82f454dc30d6a239ddf570825f324ed9",
+      "fundingReceipts": {}
+    },
+    {
+      "from": 1798808400000,
+      "through": 1798812000000,
+      "observedAt": 1798813812025,
+      "sha256": "c1b5afbc87189a3d963edb7b55e62987b290911538d3bfa5cc576ebe457eddf8",
       "fundingReceipts": {}
     }
   ],
