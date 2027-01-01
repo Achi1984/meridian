@@ -1,0 +1,30 @@
+name: Reserve portfolio
+on:
+  pull_request:
+    paths: ['scripts/reserve/**', '.github/workflows/reserve-study.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  reproduce:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch frozen inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17572037400/zip" > original.zip
+      - name: Reproduce
+        run: |
+          python3 -m unittest discover -s scripts/reserve -v
+          python3 scripts/reserve/portfolio.py original.zip
+          diff -u scripts/reserve/results.csv results.csv
+          diff -u scripts/reserve/allocations.csv allocations.csv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reserve-ledgers
+          path: '*.csv'
+          retention-days: 30
