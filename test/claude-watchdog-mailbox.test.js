@@ -26,7 +26,7 @@ function res(id='R130-REVIEW',o={}) {
   return {id:commentId,user,created_at:new Date(time).toISOString().replace('.000Z','Z'),
     body:`**Claude finished @Achi1984's task in 1m** —— [View job](https://github.com/Achi1984/meridian/actions/runs/1)\n\n---\nCROSS_MODEL_RESPONSE ${id}\nverdict: ${verdict}\nreviewed_head: ${head}`+(base?`\nreviewed_base: ${base}`:'')};
 }
-function pr(o={}) { return {number:595,state:'open',head:{sha:H,ref:'r130-test'},base:{sha:B},title:'R130 safety fix',draft:true,updated_at:'2026-10-07T06:00:00Z',...o}; }
+function pr(o={}) { return {number:595,state:'open',head:{sha:H,ref:'r130-test'},base:{sha:B,ref:'main'},title:'R130 safety fix',draft:true,updated_at:'2026-10-07T06:00:00Z',...o}; }
 function audit(pages,o={}) {return resolveMailbox({pages,prPages:[[pr()]],mainSha:M,nowMs:NOW,...o});}
 const key=(id='R130-REVIEW',h=H,b=B)=>`${id}@${h}@${b||'NONE'}`;
 const state=(comments,o={})=>audit([comments],o).items[0]?.state;
@@ -60,7 +60,7 @@ test('R129: Claude, credential and cache-save gates remain decision-controlled',
 test('R130: no action-expression interpolation in either shell run script',()=>{
   assert.doesNotMatch(runScript('Compute cheap development fingerprint'),/\$\{\{/);
   assert.doesNotMatch(runScript('Decide whether Claude is needed'),/\$\{\{/);
-  for(const key of ['CACHE_HIT','CI_PENDING','UNRESOLVED_REQUEST','MAILBOX_REVIEW_PENDING']) assert.match(WORKFLOW,new RegExp(`          ${key}: \\$\\{\\{`));
+  for(const key of ['CACHE_HIT','CI_PENDING','UNRESOLVED_REQUEST','TARGET_MODE','SELECTED_REQUEST','REQUEST_COMMENT_ID','MAILBOX_REVIEW_PENDING']) assert.match(WORKFLOW,new RegExp(`          ${key}: \\$\\{\\{`));
 });
 test('R130: permissions unchanged and Node runtime explicitly selected',()=>{
   assert.match(WORKFLOW,/permissions:\n  contents: read\n  issues: write\n  pull-requests: read\n  actions: read\n  id-token: write/);
@@ -126,7 +126,7 @@ test('closed PR retires delivery, never review authority',()=>{
   const a=audit([[req()]],{prPages:[[]]});assert.equal(a.items[0].state,'RETIRED_TARGET');assert.equal(a.reviewAuthorization,false);
 });
 test('replaced PR head retires delivery',()=>assert.equal(state([req()],{prPages:[[pr({head:{sha:H2,ref:'new'}})]]}),'RETIRED_TARGET'));
-test('changed PR base retires the old exact-base request',()=>assert.equal(state([req()],{prPages:[[pr({base:{sha:H2}})]]}),'RETIRED_TARGET'));
+test('changed PR base retires the old exact-base request',()=>assert.equal(state([req()],{prPages:[[pr({base:{sha:H2,ref:'main'}})]]}),'RETIRED_TARGET'));
 test('current-main audit survives absence of open PRs',()=>assert.equal(audit([[req(undefined,{head:M,pr:null})]],{prPages:[[]]}).unresolved,key(undefined,M)));
 test('head on a later PR page is not wrongly retired',()=>assert.equal(state([req()],{prPages:[[],[pr()]]}),'UNRESOLVED'));
 test('explicit same-target supersedes retires only the named scope',()=>{
@@ -171,16 +171,16 @@ function shell(which, fixture={}, extraEnv={}) {
   mkdirSync(join(dir,'scripts'));mkdirSync(join(dir,'bin'));
   copyFileSync(join(ROOT,'scripts/watchdog-mailbox.mjs'),join(dir,'scripts/watchdog-mailbox.mjs'));
   writeFileSync(join(dir,'fixture.json'),JSON.stringify({pages:[[req()],[res()]],prPages:[[pr()]],main:M,
-    runPages:[{workflow_runs:[{name:'MERIDIAN Release Safety',status:'completed',conclusion:'success'}]}],
+    runPages:[{workflow_runs:[{name:'MERIDIAN Release Safety',head_sha:H,status:'completed',conclusion:'success',pull_requests:[{number:595,head:{sha:H},base:{sha:B}}]}]}],
     reviewRuns:{total_count:0,workflow_runs:[]},...fixture}));
-  writeFileSync(join(dir,'bin','gh'),`#!${process.execPath}\nconst fs=require('node:fs');const f=JSON.parse(fs.readFileSync(process.env.FIXTURE,'utf8'));const a=process.argv.slice(2);const q=a.join(' ');fs.appendFileSync(process.env.GH_CALLS,q+'\\n');if(f.fail&&q.includes(f.fail))process.exit(17);let out;if(q.includes('commits/main')){process.stdout.write(f.main+'\\n');process.exit(0)}else if(q.includes('/pulls?'))out=f.prPages;else if(q.includes('/issues/${MAILBOX_ISSUE}/comments?'))out=f.pages;else if(q.includes('/actions/runs?'))out=f.runPages;else if(q.includes('/actions/workflows/')){console.log(JSON.stringify(f.reviewRuns));process.exit(0)}else process.exit(18);if(!a.includes('--paginate')||!a.includes('--slurp'))process.exit(19);console.log(JSON.stringify(out));`,{mode:0o755});
+  writeFileSync(join(dir,'bin','gh'),`#!${process.execPath}\nconst fs=require('node:fs');const f=JSON.parse(fs.readFileSync(process.env.FIXTURE,'utf8'));const a=process.argv.slice(2);const q=a.join(' ');fs.appendFileSync(process.env.GH_CALLS,q+'\\n');if(f.fail&&q.includes(f.fail))process.exit(17);let out;if(q.includes('commits/main')){process.stdout.write(f.main+'\\n');process.exit(0)}else if(q.includes('/pulls?'))out=f.prPages;else if(q.includes('/issues/${MAILBOX_ISSUE}/comments?'))out=f.pages;else if(q.includes('/actions/runs?')){const sha=/head_sha=([a-f0-9]{40})/.exec(q)?.[1];out=f.runPagesByHead?f.runPagesByHead[sha]:f.runPages;if(!out)process.exit(20)}else if(q.includes('/actions/workflows/')){console.log(JSON.stringify(f.reviewRuns));process.exit(0)}else process.exit(18);if(!a.includes('--paginate')||!a.includes('--slurp'))process.exit(19);console.log(JSON.stringify(out));`,{mode:0o755});
   writeFileSync(join(dir,'bin','date'),`#!${process.execPath}\nconsole.log(${NOW/1000});`,{mode:0o755});
   const script=runScript(which==='state'?'Compute cheap development fingerprint':'Decide whether Claude is needed');
   const output=join(dir,'output');const calls=join(dir,'calls');
   const run=spawnSync('bash',['-c',script],{cwd:dir,encoding:'utf8',timeout:10000,
     env:{...process.env,PATH:join(dir,'bin')+':'+process.env.PATH,FIXTURE:join(dir,'fixture.json'),GH_CALLS:calls,
       GITHUB_REPOSITORY:'Achi1984/meridian',GITHUB_OUTPUT:output,GH_TOKEN:'fixture-only',
-      FIXED_STATUS_COMMENT_ID:'6198924473',STATE_FINGERPRINT:FP,CACHE_HIT:'',CI_PENDING:'false',UNRESOLVED_REQUEST:'',MAILBOX_REVIEW_PENDING:'false',...extraEnv}});
+      FIXED_STATUS_COMMENT_ID:'6198924473',STATE_FINGERPRINT:FP,CACHE_HIT:'',CI_PENDING:'false',UNRESOLVED_REQUEST:'',TARGET_MODE:'AUTO_PR',SELECTED_REQUEST:'',REQUEST_COMMENT_ID:'',MAILBOX_REVIEW_PENDING:'false',...extraEnv}});
   const text=existsSync(output)?readFileSync(output,'utf8'):'';
   const result={...run,text,values:Object.fromEntries(text.trim().split('\n').filter(Boolean).map(x=>{const n=x.indexOf('=');return[x.slice(0,n),x.slice(n+1)]})),
     calls:existsSync(calls)?readFileSync(calls,'utf8'):'',sentinel:existsSync(join(dir,'SENTINEL'))};
@@ -199,7 +199,7 @@ for(const fixture of [{fail:'/issues/'},{fail:'/pulls?'},{pages:[{message:'failu
     const a=shell('state',fixture);assert.notEqual(a.status,0);assert.equal(a.text,'');
   });
 }
-for(const [env,reason] of [[{CACHE_HIT:'true'},'UNCHANGED'],[{CI_PENDING:'true'},'CI_PENDING'],[{UNRESOLVED_REQUEST:key(),MAILBOX_REVIEW_PENDING:'true'},'MAILBOX_REVIEW_PENDING']]) {
+for(const [env,reason] of [[{CACHE_HIT:'true'},'UNCHANGED'],[{CI_PENDING:'true'},'CI_PENDING'],[{UNRESOLVED_REQUEST:key(),TARGET_MODE:'REQUEST',SELECTED_REQUEST:key(),REQUEST_COMMENT_ID:'1',MAILBOX_REVIEW_PENDING:'true'},'MAILBOX_REVIEW_PENDING']]) {
   test(`real decision path suppresses ${reason}`,()=>{
     const a=shell('decision',{},env);assert.equal(a.status,0,a.stderr);assert.equal(a.values.reason,reason);assert.equal(a.values.run_claude,'false');assert.equal(a.calls,'');
   });
@@ -341,4 +341,168 @@ test('fixed status uses fresh edit on old seed and rejects missing edit timestam
  assert.equal(seen([[fixedStatus({created_at:'2026-01-01T00:00:00Z'})]],pin),true);
  assert.throws(()=>seen([[fixedStatus({updated_at:undefined})]],pin),/invalid API timestamp/);
  assert.equal(seen([[fixedStatus({updated_at:'2026-10-07T06:00:00Z'})]],pin),false);
+});
+
+const relay=(head=H2,o={})=>pr({number:2102,title:'permanent event relay',head:{sha:head,ref:'paper-dashboard-data'},
+  base:{sha:B,ref:'cubrik-fib15m-relay-base'},updated_at:'2026-10-07T06:29:00Z',...o});
+const other=(o={})=>pr({number:596,head:{sha:H2,ref:'another-draft'},updated_at:'2026-10-07T06:28:00Z',...o});
+const link=(number,head,base=B)=>({number,head:{sha:head},base:{sha:base}});
+const ciRow=(head,pending=false,links=[link(head===H?595:596,head)])=>({name:'MERIDIAN Release Safety',head_sha:head,status:pending?'in_progress':'completed',conclusion:pending?null:'success',pull_requests:links});
+const ci=(head,pending=false)=>[{workflow_runs:[ciRow(head,pending)]}];
+
+test('#3455: precise relay-only exclusion, case-sensitive branch pair; other drafts remain candidates',()=>{
+ const a=audit([[]],{prPages:[[pr(),relay()]]});
+ assert.equal(a.target.mode,'AUTO_PR');assert.equal(a.target.pr,595);assert.equal(a.prs.length,2);
+ for(const p of [relay(H2,{number:2103}),relay(H2,{base:{sha:B,ref:'another-base'}}),relay(H2,{head:{sha:H2,ref:'another-head'}})]) {
+  assert.equal(audit([[]],{prPages:[[pr(),p]]}).target.pr,p.number);
+ }
+ assert.equal(audit([[]],{prPages:[[relay()]]}).target.mode,'MAIN_ONLY');
+});
+test('#3455: full resolver accepts explicit exact request on relay',()=>{
+ const a=audit([[req('RELAY',{head:H2,pr:2102})]],{prPages:[[pr()],[relay()]]});
+ assert.equal(a.items[0].state,'UNRESOLVED');assert.equal(a.target.mode,'REQUEST');assert.equal(a.target.pr,2102);
+ assert.equal(a.target.requestKey,key('RELAY',H2,B));assert.equal(a.reviewAuthorization,false);
+});
+test('#3455: malformed and conflicting base refs fail closed',()=>{
+ for(const bad of [undefined,null,'','main\nother',123]) {
+   assert.throws(()=>audit([[]],{prPages:[[relay(H2,{base:{sha:B,ref:bad}})]]}),/invalid open PR API shape/);
+ }
+ assert.throws(()=>audit([[]],{prPages:[[relay()],[relay(H2,{base:{sha:B,ref:'different'}})]]}),/conflicting PR snapshots/);
+});
+test('#3455: deterministic oldest unresolved comment, retry owns its comment, complete unresolved set preserved',()=>{
+ const b=req('B',{head:H2,pr:596,commentId:2}),a=req('A',{commentId:1});
+ const fixture={prPages:[[other()],[pr()]]};
+ const first=audit([[b],[a]],fixture);
+ assert.equal(first.target.pr,595);assert.equal(first.target.requestCommentId,1);
+ assert.equal(first.unresolved,[key('A'),key('B',H2,B)].sort().join('|'));
+ const retry=req('A',{commentId:3,time:NOW-1200000});
+ const next=audit([[retry,a,b]],fixture);
+ assert.equal(next.target.pr,596);assert.equal(next.target.requestCommentId,2);
+ assert.equal(next.unresolved,first.unresolved);
+ const wrong=res('A',{base:H2,commentId:4});
+ assert.equal(audit([[a,b,wrong]],fixture).target.pr,595);
+ const exact=res('A',{commentId:4});
+ assert.equal(audit([[a,b,exact]],fixture).target.pr,596);
+});
+test('#3455: explicit request precedence is not limited by auto age, research title or relay filters',()=>{
+ const old=pr({title:'Research draft',updated_at:'2026-10-01T06:00:00Z'});
+ assert.equal(audit([[req()]],{prPages:[[old,other()]]}).target.pr,595);
+});
+test('#3455: relay head churn does not change automatic selection fingerprint or CI target',()=>{
+ const fixture={pages:[[]]};
+ const first=shell('state',{...fixture,prPages:[[pr(),relay()]]});
+ const second=shell('state',{...fixture,prPages:[[pr(),relay(M)]]});
+ assert.equal(first.status,0,first.stderr);assert.equal(second.status,0,second.stderr);
+ assert.equal(first.values.fingerprint,second.values.fingerprint);
+ assert.equal(first.values.active_pr,'595');assert.match(first.calls,new RegExp('head_sha='+H+'&'));
+ assert.doesNotMatch(first.calls,new RegExp('head_sha='+H2+'&'));
+});
+test('#3455: only relay leaves existing architecture fallback and no CI lookup',()=>{
+ const a=shell('state',{pages:[[]],prPages:[[relay()]]});
+ assert.equal(a.status,0,a.stderr);assert.equal(a.values.target_mode,'MAIN_ONLY');
+ assert.equal(a.values.active_pr,'');assert.doesNotMatch(a.calls,/\/actions\/runs\?/);
+ const decision=shell('decision',{pages:[[]]},{STATE_FINGERPRINT:a.values.fingerprint});
+ assert.equal(decision.values.reason,'STATE_CHANGED');
+});
+for(const pendingA of [false,true])for(const pendingB of [false,true]) {
+ test(`#3455: exact old A request gets own CI, A pending=${pendingA}, newer B pending=${pendingB}`,()=>{
+  const fixture={pages:[[req('A')]],prPages:[[pr(),other()]],runPagesByHead:{[H]:ci(H,pendingA),[H2]:ci(H2,pendingB)}};
+  const a=shell('state',fixture);
+  assert.equal(a.status,0,a.stderr);assert.equal(a.values.target_mode,'REQUEST');assert.equal(a.values.active_pr,'595');
+  assert.equal(a.values.selected_request,key('A'));assert.equal(a.values.request_comment_id,'1');
+  assert.match(a.calls,new RegExp('head_sha='+H+'&'));assert.doesNotMatch(a.calls,new RegExp('head_sha='+H2+'&'));
+  assert.equal(a.values.ci_pending,String(pendingA));
+  const decision=shell('decision',{pages:[[req('A')]]},{STATE_FINGERPRINT:a.values.fingerprint,UNRESOLVED_REQUEST:a.values.unresolved_request,TARGET_MODE:a.values.target_mode,SELECTED_REQUEST:a.values.selected_request,REQUEST_COMMENT_ID:a.values.request_comment_id,CI_PENDING:a.values.ci_pending});
+  assert.equal(decision.status,0,decision.stderr);assert.equal(decision.values.reason,pendingA?'CI_PENDING':'STATE_CHANGED');
+ });
+}
+test('#3455: requested current main uses own CI despite newer unrelated PR',()=>{
+ const a=shell('state',{pages:[[req('MAIN',{head:M,pr:null,base:null})]],prPages:[[other()]],runPagesByHead:{[M]:ci(M),[H2]:ci(H2,true)}});
+ assert.equal(a.status,0,a.stderr);assert.equal(a.values.target_mode,'REQUEST');assert.equal(a.values.active_pr,'');
+ assert.equal(a.values.active_head,M);assert.match(a.calls,new RegExp('head_sha='+M+'&'));assert.equal(a.values.ci_pending,'false');
+});
+test('#3455: base-only change at same auto head changes fingerprint',()=>{
+ const one=shell('state',{pages:[[]]}),two=shell('state',{pages:[[]],prPages:[[pr({base:{sha:H2,ref:'main'}})]]});
+ assert.equal(one.status,0,one.stderr);assert.equal(two.status,0,two.stderr);
+ assert.notEqual(one.values.fingerprint,two.values.fingerprint);
+});
+test('#3455: malformed or wrong-head CI rows are not evidence and produce no outputs',()=>{
+ const a=shell('state',{pages:[[req()]],runPages:ci(H2)});
+ assert.notEqual(a.status,0);assert.equal(a.text,'');
+});
+test('#3455: selected request and exact CI target are bound in the Claude prompt',()=>{
+ assert.match(WORKFLOW,/Selected request comment ID: \$\{\{ steps\.state\.outputs\.request_comment_id/);
+ assert.match(WORKFLOW,/Selected unanswered Claude request: \$\{\{ steps\.state\.outputs\.selected_request/);
+ assert.match(WORKFLOW,/process only the selected exact CROSS_MODEL_REQUEST comment ID and tuple/);
+ assert.match(WORKFLOW,/literal case-sensitive fields reviewed_head:, reviewed_base:/);
+});
+
+test('#3455: same head different PR and same PR different base pending runs do not block exact target',()=>{
+ const fixture={pages:[[req('A')]],prPages:[[pr(),other({head:{sha:H,ref:'same-head'}})]],
+  runPages:[{workflow_runs:[ciRow(H,false,[link(595,H)]),ciRow(H,true,[link(596,H)]),ciRow(H,true,[link(595,H,H2)])]}]};
+ const a=shell('state',fixture);
+ assert.equal(a.status,0,a.stderr);assert.equal(a.values.active_pr,'595');
+ assert.equal(a.values.ci_pending,'false');
+ assert.equal(a.values.ci_summary,'MERIDIAN Release Safety:completed:success');
+});
+test('#3455: same-head unrelated completed runs cannot supply successful CI while exact target pending',()=>{
+ const a=shell('state',{pages:[[req('A')]],runPages:[{workflow_runs:[ciRow(H,true,[link(595,H)]),ciRow(H,false,[link(596,H)]),ciRow(H,false,[link(595,H,H2)])]}]});
+ assert.equal(a.status,0,a.stderr);assert.equal(a.values.ci_pending,'true');
+ assert.equal(a.values.ci_summary,'MERIDIAN Release Safety:in_progress:-');
+});
+test('#3455: only known same-head unrelated runs are not relevant CI',()=>{
+ const a=shell('state',{pages:[[req('A')]],runPages:[{workflow_runs:[ciRow(H,true,[link(596,H)]),ciRow(H,false,[link(595,H,H2)])]}]});
+ assert.equal(a.status,0,a.stderr);assert.equal(a.values.ci_pending,'false');assert.equal(a.values.ci_summary,'NO_RELEVANT_CI');
+});
+for(const links of [[],null,undefined,[link(595,H),link(596,H)],[{number:595,head:{sha:H}}]]) {
+ test(`#3455: missing or ambiguous association is unknown, not proof: ${JSON.stringify(links)}`,()=>{
+  for(const pending of [false,true]) {
+   const row=ciRow(H,pending,links);if(links===undefined)delete row.pull_requests;
+   const a=shell('state',{pages:[[req('A')]],runPages:[{workflow_runs:[row]}]});
+   assert.equal(a.status,0,a.stderr);assert.equal(a.values.ci_pending,String(pending));
+   assert.match(a.values.ci_summary,/UNKNOWN_PR_ASSOCIATION$/);
+   assert.doesNotMatch(a.values.ci_summary,/success/);
+  }
+ });
+}
+test('#3455: main exact request still uses head-scoped CI without a PR association requirement',()=>{
+ const row=ciRow(M,false,[]);const a=shell('state',{pages:[[req('MAIN',{head:M,pr:null,base:null})]],runPages:[{workflow_runs:[row]}]});
+ assert.equal(a.status,0,a.stderr);assert.equal(a.values.ci_pending,'false');assert.equal(a.values.ci_summary,'MERIDIAN Release Safety:completed:success');
+});
+
+test('#3455: attempted oldest request without canonical receipt keeps dedupe, but emits explicit waiting reason',()=>{
+ const a=req('A'),b=req('B',{head:H2,pr:596,commentId:3,time:NOW-1200000});
+ const noncanonical=res('A',{verdict:'REVISION REQUIRED'});
+ const exact=res('A',{verdict:'NEEDS_MORE_EVIDENCE'});
+ const fixture={prPages:[[pr(),other()]],runPagesByHead:{[H]:ci(H),[H2]:ci(H2)}};
+ const onlyA=shell('state',{...fixture,pages:[[a]]});
+ const both=shell('state',{...fixture,pages:[[a,noncanonical,b]]});
+ for(const result of [onlyA,both]) {
+  assert.equal(result.status,0,result.stderr);assert.equal(result.values.selected_request,key('A'));
+  assert.equal(result.values.request_comment_id,'1');
+ }
+ assert.equal(onlyA.values.fingerprint,both.values.fingerprint);
+ assert.equal(both.values.unresolved_request,[key('A'),key('B',H2,B)].sort().join('|'));
+ const cached=shell('decision',{pages:[[a,noncanonical,b]]},{
+   STATE_FINGERPRINT:both.values.fingerprint,CACHE_HIT:'true',UNRESOLVED_REQUEST:both.values.unresolved_request,
+   TARGET_MODE:both.values.target_mode,SELECTED_REQUEST:both.values.selected_request,REQUEST_COMMENT_ID:both.values.request_comment_id
+ });
+ assert.equal(cached.status,0,cached.stderr);assert.equal(cached.values.run_claude,'false');
+ assert.equal(cached.values.reason,'REQUEST_ATTEMPTED_WITHOUT_CANONICAL_RECEIPT');
+ assert.match(cached.stdout,/::warning::Selected request comment 1 was previously attempted but remains unresolved without a canonical receipt/);
+ assert.match(cached.stdout,/Later requests wait for canonical receipt, expiry, or explicit handoff; no automatic retry/);
+ assert.equal(cached.calls,'');
+ const next=shell('state',{...fixture,pages:[[a,exact,b]]});
+ assert.equal(next.status,0,next.stderr);assert.equal(next.values.selected_request,key('B',H2,B));
+ assert.equal(next.values.request_comment_id,'3');assert.notEqual(next.values.fingerprint,both.values.fingerprint);
+ assert.equal(next.values.unresolved_request,key('B',H2,B));
+});
+test('#3455: attempted request warning rejects unsafe or inconsistent selected tuple/comment outputs',()=>{
+ const valid={UNRESOLVED_REQUEST:key(),TARGET_MODE:'REQUEST',SELECTED_REQUEST:key(),REQUEST_COMMENT_ID:'1',CACHE_HIT:'true'};
+ for(const patch of [{REQUEST_COMMENT_ID:'1\n::error::injected'},{SELECTED_REQUEST:key('OTHER')},
+    {TARGET_MODE:'AUTO_PR'},{UNRESOLVED_REQUEST:''},{REQUEST_COMMENT_ID:''}]) {
+  const d=shell('decision',{}, {...valid,...patch});
+  assert.notEqual(d.status,0);assert.equal(d.text,'');assert.equal(d.calls,'');
+  assert.doesNotMatch(d.stdout,/::warning::/);
+ }
 });
