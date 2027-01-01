@@ -1,0 +1,17 @@
+name: Guide historical check 3586
+on:
+  pull_request:
+    types: [opened]
+    paths: ['research/guide-3586/replay.py']
+permissions:
+  contents: read
+jobs:
+  diagnostic:
+    if: github.head_ref == 'research/guide-3586' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 research/guide-3586/replay.py
