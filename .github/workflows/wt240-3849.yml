@@ -26,17 +26,11 @@ jobs:
             research/wt240
       - run: |
           cd research/wt240
-          python3 -m pip install --quiet websockets==16.0
-          python3 collector.py /tmp/wt.db 75 > live.json &
-          pid=$!
-          python3 -u inputs240.py
-          wait "$pid"
-          cat live.json
+          python3 -m pip install --quiet pyarrow==22.0.0
+          python3 -u sources.py
+          sha256sum hours.json
       - uses: actions/upload-artifact@v4
-        if: always()
         with:
-          name: wt240-check
+          name: wt240-fill-check
           retention-days: 1
-          path: |
-            research/wt240/inputs.json
-            research/wt240/live.json
+          path: research/wt240/hours.json

@@ -18,13 +18,15 @@ def fetch():
         try:
             with urlopen(BASE+key,timeout=18) as res: raw=res.read(2000001)
             if len(raw)>2000000 or raw[:4]!=b'PAR1':raise ValueError('not parquet')
-            cols=['symbol','trade_time','event_time','received_time','side','price','quantity']
+            cols=['symbol','trade_time','event_time','received_time','side','order_status','average_price','filled_quantity']
             tab=pq.read_table(io.BytesIO(raw),columns=cols)
             rows=[]
             for x in tab.to_pylist():
                 if x['symbol']!='SOLUSDT' or x['side'] not in ('BUY','SELL'):raise ValueError('identity')
                 t,e,a=map(int,(x['trade_time'],x['event_time'],x['received_time']))
-                if not 0<float(x['price'])*float(x['quantity'])<float('inf'):raise ValueError('value')
+                if x['order_status']=='EXPIRED' and float(x['filled_quantity'])==0:continue
+                if x['order_status'] not in ('FILLED','EXPIRED'):raise ValueError('status')
+                if not all(0<float(x[k])<float('inf') for k in ('average_price','filled_quantity')):raise ValueError('value')
                 if not (START+i*H<=a//1000000<START+(i+1)*H):raise ValueError('hour')
                 if max(abs(a//1000000-k) for k in (t,e))>H:raise ValueError('clock')
                 rows.append([t,e,a//1000000,1 if x['side']=='BUY' else -1])
@@ -35,5 +37,5 @@ def fetch():
             print('HOUR',i,str(exc)[:160])
             if getattr(exc,'code',0) in (401,403,429) or i>=4 and not any(v[0] for v in files.values()):break
         time.sleep(max(0,1.08+now-time.monotonic()))
-    emit('hours.json',json.dumps(files,separators=(',',':')))
+    Path('hours.json').write_text(json.dumps(files,separators=(',',':')))
 if __name__=='__main__':fetch()
