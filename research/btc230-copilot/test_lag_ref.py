@@ -15,6 +15,13 @@ class FlagsTest(unittest.TestCase):
         self.assertEqual(flags([1.0] * 200 + [3.0]), (True, False))
         self.assertEqual(flags([1.0] * 199 + [3.0, 1.0]), (False, True))
 
+    def test_lagged_phase_matches_current_phase_without_last_open(self):
+        opens = [float(i % 7 + 1) for i in range(250)]
+        for length in (0, 199, 200, 201, 250):
+            with self.subTest(length=length):
+                sample = opens[:length]
+                self.assertEqual(flags(sample)[1], flags(sample[:-1])[0])
+
     def test_older_history_is_not_in_the_windows(self):
         opens = [1000.0] + [1.0] * 200 + [2.0]
         original = opens.copy()
