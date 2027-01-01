@@ -1,0 +1,113 @@
+TS02/37 · Statische Daten- und Duplikatprüfung für #3243
+Stand: 31.12.2026; geprüfter Git-Stand: 45b1188517a3cafb033a4190eae8c165cdc1b4b6
+Repositorywurzel aller folgenden Pfade: /home/runner/work/meridian/meridian/
+Auftrag: https://github.com/Achi1984/meridian/issues/3245
+Vorgabe: https://github.com/Achi1984/meridian/issues/3243
+
+Ergebnis
+--------
+Im geprüften Checkout wurde kein fertiges, für #3243 gemeinsam nachgewiesenes
+Panel gefunden. Es gibt substantielle Daten- und Strategievorgänger, aber keine
+hier belegte Kombination aus BTC, ETH, mindestens zehn zeitpunktgerecht
+liquiditätsgeprüften Altcoin-USDT-Perps, Tageskursen, tatsächlichem Funding und
+historischer Delisting-Abdeckung. Das ist ein Nichtnachweis im untersuchten
+Bestand, kein Beweis, dass externe Artefakte oder andere Branches nicht
+existieren. Fehlende Pflichtdaten sperren laut #3243 die Wertung.
+
+Die Prüfung las Dateien und veröffentlichte Issue-Vorgaben; sie führte keine
+Backtests, Datenabrufe, Orders oder Betriebsänderungen durch. Frühere Ergebnisse
+unten werden nur als bestehende Evidenz referenziert, nicht neu gerechnet.
+
+Studieninventar und Abgrenzung
+-----------------------------
+* Residual Momentum: In der untersuchten Auswahl kein identischer 90-Tage-OLS-
+  Ansatz aus #3243 belegt. Ein naher Vorgänger ist R42 Relative Momentum:
+  research/momentum_walkforward.py:1-38 und
+  research/R42-MOMENTUM-CARRY-AUDIT-2026-09-14.md:35-50. Dort werden
+  30-Tage-Renditen gerankt und die vier Beine mit einer BTC-Beta-Grenze
+  geprüft; das ist keine Rangfolge der 7-Tage-Residuen aus dem Dreifaktormodell
+  von #3243. Der dokumentierte Walk-forward lehnte die damalige Hypothese ab;
+  erneute Tests derselben Regel auf derselben Stichprobe sind kein unabhängiger
+  Nachweis. Pairs-Residuen unten sind ebenfalls kein Residual-Momentum-Beleg.
+* Pairs: research/PAIRS-OFFLINE-V1.md:24-46,53-72 dokumentiert acht feste
+  Assets, 28 Paare und ein versiegeltes Walk-forward ohne zulässigen Einstieg.
+  Dieselben Regeln erneut zu lockern wäre nachträgliche Optimierung; das
+  Ergebnis widerlegt nicht sämtliche Paarstrategien.
+* Reversion: research/BTC-ETH-RELATIVE-MEAN-REVERSION-V1-EVIDENCE.md:1-21
+  untersucht BTC/ETH-4h-Paare. 219 abgeschlossene Paare sind vor Funding nach
+  modellierten Kosten negativ; für null Trades ist Funding vollständig
+  abgerechnet. Kein Nach-Funding-Urteil und kein Altcoin-Residualpanel.
+  Zusätzlich enthält research/CROSS-SECTIONAL-PERPETUAL-FACTOR-V1-RESULT.md:14-18,40-46
+  ein 7-Tage-Premium-Reversion-Faktorbuch.
+* ETF: scripts/research/multiasset_trend.py:1-14,40-66 und
+  scripts/research/multiasset_history.py:1-17,40-49 enthalten SPY-, GLD- und
+  SLV-Halte-/Trendvarianten sowie historische Jahresvergleiche; sie sind keine
+  Perp-Studie. research/paper-inventory-2026-12-30/variants.csv:226-227
+  verweist für zwei Vorwärtsvarianten auf paper-dashboard-data und nennt 16
+  gemeinsame Handelstage ohne Einzeljournal. Nicht mit einem unabhängigen
+  Einzelvariantenbeleg verwechseln.
+* Carry: research/CROSS-SECTIONAL-FUNDING-CARRY-V1-FROZEN.md:12-24,26-55,59-69
+  friert ein separates Funding-Carry-Transferdesign auf vier Assets ein.
+  research/CROSS-SECTIONAL-PERPETUAL-FACTOR-V1-RESULT.md:40-46,76-89
+  dokumentiert ein positives Carry-Buch innerhalb einer insgesamt gescheiterten
+  Multifaktorvalidierung. Das bereits gesehene Ergebnis ist keine unabhängige
+  Validierung eines Nachfolgers; kein Funding-only-Rettungsversuch innerhalb V1.
+* Multifaktor: research/CROSS-SECTIONAL-PERPETUAL-FACTOR-V1-RESULT.md:12-18,22-35,70-89
+  kombiniert 12-Wochen-Momentum, Funding Carry und Premium Reversion;
+  zeitliche Validierung fehlgeschlagen, keine Neugewichtung oder Promotion.
+  research/SELF-HISTORY-PERP-FACTOR-V3-FROZEN.md:25-59,78-85 zeigt eine
+  weitere verwandte Faktorlinie. Diese sind keine identische #3243-OLS-Regel.
+
+Panel: konkrete Kandidaten und offene Nachweise
+----------------------------------------------
+1. scripts/lab108/data108.py:1-5,97-126,129-185,188-240 verwendet
+   Binance-USD-M-Archive, vollständigen Vormonatsumsatz für monatliche Top-100-
+   Ranglisten, 15m-Kerzen und Funding. Delistete Kontrakte sollen erhalten
+   bleiben; das ist noch kein vollständiges zeitpunktgetreues Delistingregister.
+   Die 1d-Dateien dienen dem Umsatzranking; ein gemeinsames fertig validiertes
+   Tageskurs-/Funding-/Delistingpanel für #3243 ist damit nicht nachgewiesen.
+   Die erzeugten Marktdateien und das Manifest liegen im beim Abruf gewählten
+   Zielordner, nicht in den genannten Code- und Ergebnisdateien.
+   scripts/lab108/README.md:5-10,21-27 und
+   scripts/lab108/RESULTS.md:11-13,49-78 belegen einen früheren Lauf, 476 Märkte
+   mit Intraday-Daten und monatliche Abdeckung; einzelne Monate haben weniger
+   vollständige Kerzen als gewählte Kontrakte. Die gemeldeten Monatszahlen
+   belegen weder ein gemeinsames 90-Tage-Trainingsfenster pro Entscheidung
+   noch lückenloses Funding und Delistings für die #3243-Auswahl. Die statische
+   Top-50-Vergleichsgruppe ist rückblickend; der feste Fallback bei nicht
+   verfügbarem Archivindex ist auswahlverzerrt. Symbolfilter sind Näherungen.
+2. research/PERPETUAL-FACTOR-DATA-V1-FROZEN.md:20-53,61-86 und
+   research/PERPETUAL-FACTOR-DATA-V1-RESULT.md:14-33,37-57 beschreiben
+   14 feste Binance-USDT-Perps einschließlich BTC und ETH, 4h-Kerzen und
+   Funding sowie monatliche Archivverfügbarkeit. 14/14 erfüllen die dortige
+   historische Coverage-Regel bis 2025-12; die Regel ist keine belegte
+   zeitpunktgetreue Liquiditätsprüfung oder Delisting-Abdeckung. SUI wird erst
+   2025-05 eligible. Die Quelle berichtet Archiv-Coverage und verweist auf
+   ein Workflow-Artefakt, nicht auf ein hier geprüftes fertiges Tagespanel.
+   Die Factor-Studie selbst verwendet zehn Assets insgesamt:
+   research/CROSS-SECTIONAL-PERPETUAL-FACTOR-V1-RESULT.md:12-18.
+3. scripts/lab160/panel.py:1-13,20-41,44-69 kombiniert 15m-Kerzen und
+   realisiertes Funding mit Validierung, umfasst aber nur acht Coins insgesamt,
+   darunter BTC und ETH. scripts/lab180/universe.py:1-5,23-28 benennt seine
+   Auswahl ausdrücklich als rückblickend und survivorship-/look-ahead-behaftet.
+
+Vor einer Wertung für #3243 sind mindestens zu belegen: konkreter unveränderter
+Datensatz samt Quelle und Zeitraum; tägliche UTC-Kurse und Funding-Zeitstempel
+je Instrument mit Lückenprüfung; BTC/ETH und mindestens zehn geeignete Altcoins
+für die jeweiligen Signal- und Trainingszeitpunkte; historisch verfügbare,
+vorab definierte Liquiditätsauswahl ohne Zukunftsinformation; Listing- und
+Delisting-Zeiten einschließlich Behandlung fehlender Daten und offener
+Positionen. Verfügbarkeit eines Archivs oder einer Rangliste allein ersetzt
+diese gemeinsame Prüfung nicht. #3243 legt keinen konkreten gesamten
+Auswertungszeitraum fest; dieser muss für eine spätere Prüfung benannt werden.
+
+Wochenlimit und Schutz
+---------------------
+AGENTS.md:11-15 erlaubt aktuelle Daten für Entwicklung, Backtests und Paper;
+Regeln und Kosten müssen vor jedem Test feststehen, Fehlversuche zählen, und
+für Entwicklung benutzte Daten sind kein unabhängiger Nachweis. Höchstens eine
+neue Handelsidee je Woche testen. Die statische Inventur hier ist kein solcher
+Test und belegt weder, dass der Wochenplatz frei ist, noch eine Freigabe für
+einen späteren Test. STATUS.md:25-29 bestätigt die Owner-Entscheidung #3231.
+Alte Protokolle und Ergebnisse, M19.183 und geschützte Einzelstudien bleiben
+unverändert; kein Bot, iOS-Code oder Betrieb wurde geändert.
