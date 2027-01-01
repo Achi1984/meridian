@@ -27,6 +27,8 @@ class ConfirmTest(unittest.TestCase):
                 self.assertTrue(confirm(side, 100, 100 + side, 100, 100 if side == 1 else 0))
         self.assertTrue(confirm(1, 100, 101, 1e308, 1e308))
         self.assertTrue(confirm(-1, 100, 99, 1e308, 0))
+        self.assertFalse(confirm(1, 100, 101, 10**400, 1.0))
+        self.assertTrue(confirm(-1, 100, 99, 10**400, 1.0))
 
     def test_invalid_inputs(self):
         valid = [1, 100, 101, 100, 60]

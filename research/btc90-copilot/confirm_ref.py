@@ -1,6 +1,7 @@
 """Isolated reference for BTC breakout and taker-volume confirmation."""
 
 import math
+from fractions import Fraction
 
 
 def confirm(side, threshold, price, quote, buy):
@@ -15,6 +16,7 @@ def confirm(side, threshold, price, quote, buy):
     if threshold <= 0 or price <= 0 or quote <= 0 or not 0 <= buy <= quote:
         raise ValueError("invalid price or volume")
 
+    imbalance = 2 * Fraction(buy) - Fraction(quote)
     if side == 1:
-        return price > threshold and buy > quote - buy
-    return price < threshold and buy < quote - buy
+        return price > threshold and imbalance > 0
+    return price < threshold and imbalance < 0
