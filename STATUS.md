@@ -1,6 +1,6 @@
 # Meridian · Status
 
-**Zuerst lesen.** Gemeinsamer Stand für Christoph, ChatGPT und Claude. Höchstens eine Seite, Altes löschen statt anhängen. Regeln: [AGENTS.md](AGENTS.md). Stand 31.12.2026, Wien.
+**Zuerst lesen.** Gemeinsamer Stand für Christoph, ChatGPT und Claude. Höchstens eine Seite, Altes löschen statt anhängen. Regeln: [AGENTS.md](AGENTS.md). Stand 01.01.2027, Wien.
 
 ## Zuständig
 
@@ -26,6 +26,8 @@ Maßgeblich sind immer die [offenen PRs](https://github.com/Achi1984/meridian/pu
 - **Trend BTC/ETH #3475** · Reiner Paper-Bot auf öffentlichen OKX-X-Perp-Daten, von Christoph am 01.01.2027 freigegeben, zuständig Claude. Erster Einstieg frühestens 02.01. 00:10 UTC, Auswertung ab 02.07.2027. [Regeln](research/OKX-XPERP-V1-STEP2-PREREGISTRATION.md). Demo-Variante gebaut, nicht gestartet. BTC-Daytrader unverändert, Auswertung bei 100 Abschlüssen, spätestens 30.04.2027.
 
 ## Entschieden
+
+- **Owner-Entscheidung 01.01.2027 · [#3583](https://github.com/Achi1984/meridian/issues/3583)** Ab sofort dürfen beliebig viele Handelsideen parallel entwickelt und getestet werden. Die Wochenbegrenzung entfällt. Alle Versuche einschließlich verworfener Varianten je Ideenfamilie dokumentieren und Mehrfachtests bei der Bewertung berücksichtigen. Botfreigaben bleiben separat.
 
 - **Depot #3170** · Freigabe für internen iOS-Test und lesenden Pionex-Abgleich auf dem bestehenden Dienst. Nur aktive, eindeutig gebundene Vollausstiege anzeigen. Keine Order oder Alarmänderung. Dienst f00530b aktiv. Bei Futures Lite ohne Positionsbindung nur Verfügbarkeit der Trigger prüfen, keine automatische Zuordnung. Rückfall über `PIONEX_READ_STOPS=0`.
 
