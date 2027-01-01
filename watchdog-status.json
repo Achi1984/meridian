@@ -1,8 +1,9 @@
 {
-  "asOf": "2026-12-31T04:09:51Z",
+  "asOf": "2027-01-01T04:10:01Z",
   "ok": false,
   "alarms": [
-    "D2: ETH-Long fehlt seit 26.12., Tracker und OKX halten ETH long"
+    "D2: ETH-Long fehlt seit 26.12., Tracker und OKX halten ETH long",
+    "D2: AVAX-Short fehlt seit 30.12., Tracker hält AVAX short"
   ],
   "notes": [
     "D2: BTC- und ETH-Long-Signale blockiert, weil MT dort Positionen hält",
@@ -57,20 +58,14 @@
       "side": "short",
       "agent": "MT",
       "stop": null
-    },
-    {
-      "symbol": "XAU/USD",
-      "side": "short",
-      "agent": "Aurum",
-      "stop": 3589.71
     }
   ],
   "exposure": {
-    "cryptoNetUsd": -2176,
-    "cryptoNetPctEquity": -2.14,
+    "cryptoNetUsd": -2105,
+    "cryptoNetPctEquity": -2.07,
     "byAgent": {
       "D2": 0,
-      "MT": -2176
+      "MT": -2105
     }
   },
   "mt": {
@@ -80,19 +75,19 @@
         "market": "BTC",
         "instrument": "BTC/USDC",
         "targetUsd": -634,
-        "actualUsd": -768
+        "actualUsd": -737
       },
       {
         "market": "ETH",
         "instrument": "ETH/USDC",
         "targetUsd": -630,
-        "actualUsd": -750
+        "actualUsd": -725
       },
       {
         "market": "SOL",
         "instrument": "SOL/USDC",
         "targetUsd": -606,
-        "actualUsd": -657
+        "actualUsd": -643
       },
       {
         "market": "Gold",
@@ -104,25 +99,25 @@
         "market": "Silber",
         "instrument": "XAG/USDT",
         "targetUsd": -930,
-        "actualUsd": -928
+        "actualUsd": -934
       },
       {
         "market": "Öl",
         "instrument": "CL/USDT",
         "targetUsd": 338,
-        "actualUsd": 325
+        "actualUsd": 331
       },
       {
         "market": "S&P 500",
         "instrument": "SPY/USDT",
         "targetUsd": -654,
-        "actualUsd": -643
+        "actualUsd": -638
       },
       {
         "market": "Nasdaq 100",
         "instrument": "QQQ/USDT",
         "targetUsd": -432,
-        "actualUsd": -457
+        "actualUsd": -452
       },
       {
         "market": "Südkorea",
