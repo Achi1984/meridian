@@ -171,7 +171,7 @@ function shell(which, fixture={}, extraEnv={}) {
   mkdirSync(join(dir,'scripts'));mkdirSync(join(dir,'bin'));
   copyFileSync(join(ROOT,'scripts/watchdog-mailbox.mjs'),join(dir,'scripts/watchdog-mailbox.mjs'));
   writeFileSync(join(dir,'fixture.json'),JSON.stringify({pages:[[req()],[res()]],prPages:[[pr()]],main:M,
-    runPages:[{workflow_runs:[{name:'MERIDIAN Release Safety',head_sha:H,status:'completed',conclusion:'success'}]}],
+    runPages:[{workflow_runs:[{name:'MERIDIAN Release Safety',head_sha:H,status:'completed',conclusion:'success',pull_requests:[{number:595,head:{sha:H},base:{sha:B}}]}]}],
     reviewRuns:{total_count:0,workflow_runs:[]},...fixture}));
   writeFileSync(join(dir,'bin','gh'),`#!${process.execPath}\nconst fs=require('node:fs');const f=JSON.parse(fs.readFileSync(process.env.FIXTURE,'utf8'));const a=process.argv.slice(2);const q=a.join(' ');fs.appendFileSync(process.env.GH_CALLS,q+'\\n');if(f.fail&&q.includes(f.fail))process.exit(17);let out;if(q.includes('commits/main')){process.stdout.write(f.main+'\\n');process.exit(0)}else if(q.includes('/pulls?'))out=f.prPages;else if(q.includes('/issues/${MAILBOX_ISSUE}/comments?'))out=f.pages;else if(q.includes('/actions/runs?')){const sha=/head_sha=([a-f0-9]{40})/.exec(q)?.[1];out=f.runPagesByHead?f.runPagesByHead[sha]:f.runPages;if(!out)process.exit(20)}else if(q.includes('/actions/workflows/')){console.log(JSON.stringify(f.reviewRuns));process.exit(0)}else process.exit(18);if(!a.includes('--paginate')||!a.includes('--slurp'))process.exit(19);console.log(JSON.stringify(out));`,{mode:0o755});
   writeFileSync(join(dir,'bin','date'),`#!${process.execPath}\nconsole.log(${NOW/1000});`,{mode:0o755});
@@ -346,7 +346,9 @@ test('fixed status uses fresh edit on old seed and rejects missing edit timestam
 const relay=(head=H2,o={})=>pr({number:2102,title:'permanent event relay',head:{sha:head,ref:'paper-dashboard-data'},
   base:{sha:B,ref:'cubrik-fib15m-relay-base'},updated_at:'2026-10-07T06:29:00Z',...o});
 const other=(o={})=>pr({number:596,head:{sha:H2,ref:'another-draft'},updated_at:'2026-10-07T06:28:00Z',...o});
-const ci=(head,pending=false)=>[{workflow_runs:[{name:'MERIDIAN Release Safety',head_sha:head,status:pending?'in_progress':'completed',conclusion:pending?null:'success'}]}];
+const link=(number,head,base=B)=>({number,head:{sha:head},base:{sha:base}});
+const ciRow=(head,pending=false,links=[link(head===H?595:596,head)])=>({name:'MERIDIAN Release Safety',head_sha:head,status:pending?'in_progress':'completed',conclusion:pending?null:'success',pull_requests:links});
+const ci=(head,pending=false)=>[{workflow_runs:[ciRow(head,pending)]}];
 
 test('#3455: precise relay-only exclusion, case-sensitive branch pair; other drafts remain candidates',()=>{
  const a=audit([[]],{prPages:[[pr(),relay()]]});
@@ -433,4 +435,37 @@ test('#3455: selected request and exact CI target are bound in the Claude prompt
  assert.match(WORKFLOW,/Selected unanswered Claude request: \$\{\{ steps\.state\.outputs\.selected_request/);
  assert.match(WORKFLOW,/process only the selected exact CROSS_MODEL_REQUEST comment ID and tuple/);
  assert.match(WORKFLOW,/literal case-sensitive fields reviewed_head:, reviewed_base:/);
+});
+
+test('#3455: same head different PR and same PR different base pending runs do not block exact target',()=>{
+ const fixture={pages:[[req('A')]],prPages:[[pr(),other({head:{sha:H,ref:'same-head'}})]],
+  runPages:[{workflow_runs:[ciRow(H,false,[link(595,H)]),ciRow(H,true,[link(596,H)]),ciRow(H,true,[link(595,H,H2)])]}]};
+ const a=shell('state',fixture);
+ assert.equal(a.status,0,a.stderr);assert.equal(a.values.active_pr,'595');
+ assert.equal(a.values.ci_pending,'false');
+ assert.equal(a.values.ci_summary,'MERIDIAN Release Safety:completed:success');
+});
+test('#3455: same-head unrelated completed runs cannot supply successful CI while exact target pending',()=>{
+ const a=shell('state',{pages:[[req('A')]],runPages:[{workflow_runs:[ciRow(H,true,[link(595,H)]),ciRow(H,false,[link(596,H)]),ciRow(H,false,[link(595,H,H2)])]}]});
+ assert.equal(a.status,0,a.stderr);assert.equal(a.values.ci_pending,'true');
+ assert.equal(a.values.ci_summary,'MERIDIAN Release Safety:in_progress:-');
+});
+test('#3455: only known same-head unrelated runs are not relevant CI',()=>{
+ const a=shell('state',{pages:[[req('A')]],runPages:[{workflow_runs:[ciRow(H,true,[link(596,H)]),ciRow(H,false,[link(595,H,H2)])]}]});
+ assert.equal(a.status,0,a.stderr);assert.equal(a.values.ci_pending,'false');assert.equal(a.values.ci_summary,'NO_RELEVANT_CI');
+});
+for(const links of [[],null,undefined,[link(595,H),link(596,H)],[{number:595,head:{sha:H}}]]) {
+ test(`#3455: missing or ambiguous association is unknown, not proof: ${JSON.stringify(links)}`,()=>{
+  for(const pending of [false,true]) {
+   const row=ciRow(H,pending,links);if(links===undefined)delete row.pull_requests;
+   const a=shell('state',{pages:[[req('A')]],runPages:[{workflow_runs:[row]}]});
+   assert.equal(a.status,0,a.stderr);assert.equal(a.values.ci_pending,String(pending));
+   assert.match(a.values.ci_summary,/UNKNOWN_PR_ASSOCIATION$/);
+   assert.doesNotMatch(a.values.ci_summary,/success/);
+  }
+ });
+}
+test('#3455: main exact request still uses head-scoped CI without a PR association requirement',()=>{
+ const row=ciRow(M,false,[]);const a=shell('state',{pages:[[req('MAIN',{head:M,pr:null,base:null})]],runPages:[{workflow_runs:[row]}]});
+ assert.equal(a.status,0,a.stderr);assert.equal(a.values.ci_pending,'false');assert.equal(a.values.ci_summary,'MERIDIAN Release Safety:completed:success');
 });
