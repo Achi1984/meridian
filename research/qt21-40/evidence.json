@@ -1,0 +1,111 @@
+{
+  "algo": {
+    "legs": {
+      "entry": {
+        "count": 9,
+        "median_delay_min": 26.931783333333332,
+        "max_delay_min": 38.038383333333336,
+        "unfavorable": 6,
+        "median_adverse_bp": 29.08562079621868,
+        "worst_bp": 188.57660924750607
+      },
+      "exit": {
+        "count": 9,
+        "median_delay_min": 26.975616666666667,
+        "max_delay_min": 30.699616666666667,
+        "unfavorable": 3,
+        "median_adverse_bp": -13.913366107038971,
+        "worst_bp": 60.91462860260077
+      }
+    },
+    "matched_pairs": 0,
+    "execution_net": null,
+    "paper": {
+      "closed": 9,
+      "mode": "paper",
+      "version": "V12.61",
+      "net": 68.41850028499292,
+      "observed_until": 1798797600000,
+      "live": false
+    },
+    "old_books": 870,
+    "valid": 870,
+    "excluded": {},
+    "median": {
+      "contracts": 889.0,
+      "spread_bp": 0.9071529024876999,
+      "sweep_bp": 6.370972882711241,
+      "extra_bp": 4.719244042223751,
+      "latency_ms": 238.0
+    },
+    "max_sweep_bp": 15.26907510118423,
+    "ts81": [
+      {
+        "run": 53117040870,
+        "minute": 29979906,
+        "contracts": 906,
+        "delay_from_slot_ms": 382741,
+        "within_slot_60s": false,
+        "signal": null,
+        "round_trip_bp": 4.083551687833026
+      },
+      {
+        "run": 53118273564,
+        "minute": 29979918,
+        "contracts": 908,
+        "delay_from_slot_ms": 182757,
+        "within_slot_60s": false,
+        "signal": null,
+        "round_trip_bp": 5.049589105691561
+      },
+      {
+        "run": 53119482258,
+        "minute": 29979930,
+        "contracts": 903,
+        "delay_from_slot_ms": 558,
+        "within_slot_60s": true,
+        "signal": null,
+        "round_trip_bp": 3.6667141017781364
+      },
+      {
+        "run": 53123230273,
+        "minute": 29979965,
+        "contracts": 903,
+        "delay_from_slot_ms": 325010,
+        "within_slot_60s": false,
+        "signal": null,
+        "round_trip_bp": 2.689179368263863
+      },
+      {
+        "run": 53124468633,
+        "minute": 29979976,
+        "contracts": 904,
+        "delay_from_slot_ms": 118137,
+        "within_slot_60s": false,
+        "signal": null,
+        "round_trip_bp": 3.653294455533116
+      }
+    ]
+  },
+  "mt": {
+    "as_of": "2027-01-01T03:46:27+00:00",
+    "gross_pct": 30.96,
+    "net_pct": -27.58,
+    "by_group_pct": {
+      "ETF": 6.61,
+      "futures": 14.879999999999999,
+      "crypto": 9.47
+    },
+    "gross_share_pct": {
+      "ETF": 21.35012919896641,
+      "futures": 48.06201550387597,
+      "crypto": 30.587855297157628
+    },
+    "financing_cells": [
+      0,
+      135
+    ],
+    "corrected_net": null,
+    "correlation_to_re134": null
+  }
+}
