@@ -161,6 +161,7 @@ def study(label,data,rates,gaps,oi,origin,start,end,liqs=None):
 def local(folder):
     rows=[]
     for label,day,coins in [('early','2026-07-04',['SOL','SUI','BTC']),
+                            ('late_pair','2026-10-02',['SOL','SUI','BTC']),
                             ('late','2026-10-02',['SOL','SUI','BTC','HYPE'])]:
         origin=datetime.fromisoformat(day).replace(tzinfo=timezone.utc)-97*STEP
         data={}
