@@ -1,0 +1,12 @@
+# Meridian JB01–08
+Forschung ohne Freigabe. JB02 verliert im Haupttest und gewinnt nur unter fraglichen Ausführungsannahmen. Kein robuster Vorteil.
+JB00 bis JB08 siehe PLAN.md. Keine Kombinationen oder Parametersuche. Frühere Stichprobe bereits bekannt, keine unabhängige Bestätigung. 2027 gesperrt.
+
+## Reproduktion
+Python 3, pandas und numpy. Aus https://github.com/Aryan092/fds-indx-data/tree/master/indx_data die SPY_1min.csv und QQQ_1min.csv als SPY1.csv und QQQ1.csv neben JB.py ablegen. sha256sum -c Daten.sha256, dann python JB.py, python audit/verify.py und python check.py. Rohkurse sind nicht enthalten. JB05 und JB07 separat in ihren Verzeichnissen gemäß den Hinweisen. Für JB07 bei Verwendung der Originaldateien den alternativen BTC.csv/ETH.csv-Export weglassen.
+summary, side und year zeigen USD-Ergebnisse, win und dd in Prozent auf geschlossenen Positionen. double verdoppelt Kosten, ex5 entfernt fünf beste Trades je Gruppe. Getrennte Konten, kein Zinseszins, fixes nominales Limit auch nach Verlusten. Keine Leihkosten oder Optionsprämien.
+
+## Grenzen
+Vollständige Sitzungen 03.06.2024 bis 31.12.2025 inklusive sechs verkürzter Tage, fünf Tage Vorlauf. Minuten-Eröffnung und Schluss bei SPY in allen und bei QQQ fast allen Minuten gleich. Daher nur Preisstichproben. Kein verifizierter Ausführungspreis. Haupttest aus Minuten-Eröffnung und Schluss. JB02_raw verwendet alle Hochs und Tiefs, einschließlich extremer Ausschläge, sowohl für Kursmarken als auch für Ausstiege. JB02_raw_snapshot_exit ist eine nachträgliche Diagnose mit denselben Rohmarken und Stopps, Ausstiege nur nach Minuten-Eröffnung und Schluss. Andere Haltedauern beeinflussen Folgeeinstiege. Kein zusätzlicher Kandidat.
+Ausbruch über Schlusskurs, Retest bei erster Berührung mit passendem Kerzenkörper und EMA, bei JB02 stattdessen erste Rückkehr per Schluss mit passendem Körper. Bei mehreren Signalen nächste Marke zum Schluss. Einstieg nächste Eröffnung, Stopp hinter Signalkerze, Ziel nächste bekannte Marke, bei Doppelberührung Stopp zuerst. Ausstieg spätestens zum Sitzungsschluss.
+JB08 übersetzt die Trendklassen aus regime-v1.js, Version 7.38, für reguläre US-Sitzungen. 15m, 1h und 4h ab 09.30 einschließlich abgeschlossener verkürzter Schlussintervalle. EMA20/50 auf 1h und 4h, ADX14 auf 4h mindestens 20, Expansion vorrangig ausgeschlossen. Volumen relativ zu 20 Vorperioden. Keine vollständige Produktionspipeline.
