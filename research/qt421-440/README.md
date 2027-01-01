@@ -12,7 +12,7 @@ USDT je Serie, keine Wiederanlage. Gleiche geplante Trades pro Zeile. Nominal pr
 | ALGO 240 |7/8|5,28|48,43|0|37,79|42,09|
 | WLD |12/22|−6,55|1,30|12,78|18,76|−0,52|
 
-Der identische ausgelassene ALGO-Einstieg ist beim kurzen Horizont ein Gewinn und beim langen ein Verlust. Die acht Starttermine von ALGO 240 kommen alle auch bei ALGO 120 vor. Keine Addition oder Wertung als unabhängige Bestätigung. Bei ALGO 240 erklären 37,79 von 43,15 Vorteil nur diesen einen Ausfall. Insgesamt spart der reine Gebührentausch bei den ausgeführten Einstiegen 4,00 / 3,50 / 1,32. WLD ohne besten Maker-Trade ergibt −5,43. Deshalb keine Umstellung.
+Die ausgelassenen Einstiege betreffen unterschiedliche Termine. Bei sieben der acht gemeinsamen Signale unterscheiden sich die Referenzminuten. Daher lässt sich der Unterschied nicht allein der Haltedauer zuschreiben. Die acht Starttermine von ALGO 240 kommen alle auch bei ALGO 120 vor. Keine Addition oder Wertung als unabhängige Bestätigung. Bei ALGO 240 erklären 37,79 von 43,15 Vorteil nur diesen einen Ausfall. Insgesamt spart der reine Gebührentausch bei den ausgeführten Einstiegen 4,00 / 3,50 / 1,32. WLD ohne besten Maker-Trade ergibt −5,43. Deshalb keine Umstellung.
 
 ## Prüfplan und Grenzen
 
@@ -21,7 +21,7 @@ Der identische ausgelassene ALGO-Einstieg ist beim kurzen Horizont ein Gewinn un
 - QT431–435 berechnen linearen Gewinn, Kosten beider Seiten, verpasste Gewinner und vermiedene Verluste sowie den Preiseffekt. In summary.csv gilt Taker − missed + avoided = matched. same_fee verwendet den Limitpreis mit aktiven Kosten. maker zieht die günstigeren Einstiegskosten ab. Annahmen je Seite in bp inklusive modellierter Reibung aktiv 7 ALGO bzw. 13 WLD, passiv 2. Funding bleibt als signierter TS51-Betrag konstant, auch bei geänderter Zeit. Keine garantierten Fills, kein Orderbuch, keine Latenz, Warteschlange oder Teilfüllung modelliert.
 - QT436–440 verdoppeln Kosten, entfernen den besten Gewinn als Diagnose, prüfen den WLD-Empfangszeitpunkt, vergleichen identische Termine und prüfen die Stichprobengröße für Kelly. Jede Serie bleibt unter 30 Ausführungen. Keine Kelly-Freigabe. ledger.csv enthält die Einzelwerte.
 
-WLD hat 22 ergänzend abgerufene OKX-Minuten in receipt.json. Bei einem späten Einstieg fallen Ein- und Ausstieg auf denselben Zeitpunkt (excluded.csv). Dessen −7,92 Maker-Ergebnis im ursprünglichen Lauf erklärt den scheinbaren Sprung auf +8,25 beim späteren Einstieg. Auf den gemeinsamen 21 Terminen (common.csv) sinkt Maker von +9,23 auf +8,25 trotz 11 statt später 15 Ausführungen. Taker steigt von +1,54 auf +5,02. Der Ausstiegszeitpunkt bleibt gleich.
+WLD hat 22 ergänzend abgerufene OKX-Minuten in receipt.json. Bei einem späten Einstieg fallen Ein- und Ausstieg auf denselben Zeitpunkt (excluded.csv). Dessen −7,92 Maker-Ergebnis im ursprünglichen Lauf erklärt den scheinbaren Sprung auf +8,25 beim späteren Einstieg. Auf den gemeinsamen 21 Terminen (common.csv) sinkt Maker von +9,23 auf +8,25 bei einem Anstieg von 11 auf 15 Ausführungen. Taker steigt von +1,54 auf +5,02. Der Ausstiegszeitpunkt bleibt gleich.
 
 ## Reproduktion ab Branchwurzel
 
