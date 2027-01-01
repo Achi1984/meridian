@@ -1,3 +1,4 @@
+import copy
 import unittest
 from datetime import datetime, timezone
 
@@ -56,6 +57,25 @@ class ComparisonTest(unittest.TestCase):
             self.assertEqual(s['summary'][arm]['netExBestAssetUSDT'], '0')
         step(T+3000,[e], [])
         self.assertTrue(all(a['closed']==1 for a in s['summary'].values()))
+
+    def test_retired_control_arms_freeze_while_third_arm_continues(self):
+        s = {}
+        discovery = dict(observedAt=iso(T), assets=[])
+        def step(at, events, retired=()):
+            update(s, discovery, {}, events, 'rev', at, lambda:at, feed(at, '0.999'), advance, retired=retired)
+        step(T, [signal(T-1)])
+        s['snapshots'][-1]['votes'] = dict.fromkeys(FLOATING, True)
+        step(T+1000, [signal(T+1000)])
+        before = {a: copy.deepcopy(s['accounts'][a]) for a in ARMS[:2]}
+        summary = copy.deepcopy({a: s['summary'][a] for a in ARMS[:2]})
+        step(T+2000, [dict(signal(T+2000), eventId='later')], retired=ARMS[:2])
+        for arm in ARMS[:2]:
+            self.assertEqual(s['accounts'][arm], before[arm])
+            self.assertEqual(s['summary'][arm], summary[arm])
+            self.assertNotIn('later', s['accounts'][arm]['decisions'])
+        self.assertIn('later', s['accounts'][ARMS[2]]['decisions'])
+        self.assertEqual(s['asOf'], T+2000)
+
 
 class ScanCounts(unittest.TestCase):
     def test_persistent_and_new_breakouts_are_distinct(self):
