@@ -1,0 +1,57 @@
+{
+  "paper": {
+    "closed": 9,
+    "mode": "paper",
+    "version": "V12.61",
+    "net": 68.41850028499292,
+    "observed_until": 1798799400000,
+    "live": false
+  },
+  "book": {
+    "run": 53125787495,
+    "minute": 29979990,
+    "contracts": 905,
+    "delay_from_slot_ms": 365,
+    "within_slot_60s": true,
+    "signal": null,
+    "round_trip_bp": 3.379973432348516
+  },
+  "verified_fill_result": null,
+  "mt": {
+    "as_of": "2027-01-01T03:46:27+00:00",
+    "gross_pct": 30.96,
+    "net_pct": -27.58,
+    "by_group_pct": {
+      "ETF": 6.61,
+      "futures": 14.879999999999999,
+      "crypto": 9.47
+    },
+    "gross_share_pct": {
+      "ETF": 21.35012919896641,
+      "futures": 48.06201550387597,
+      "crypto": 30.587855297157628
+    },
+    "financing_cells": [
+      0,
+      135
+    ],
+    "corrected_net": null,
+    "correlation_to_re134": null
+  },
+  "common_names": {
+    "SPY": -0.0327,
+    "QQQ": -0.0216,
+    "BTC": -0.032
+  },
+  "korea_etf_weight": -0.0118,
+  "gold_instruments": [
+    "GLD",
+    "XAU"
+  ],
+  "daily_short_cost_per_extra_1pp_on_1000": {
+    "ETF": 0.0018109589041095887,
+    "futures": 0.0036136986301369867,
+    "crypto": 0.0025945205479452056
+  },
+  "joint_return": null
+}
