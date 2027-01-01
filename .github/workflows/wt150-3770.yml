@@ -25,8 +25,7 @@ jobs:
       - run: |
           cd research/wt150
           python -m unittest discover
-          python -u extra.py
-          python -u run150.py
+          python -u supplemental.py
       - uses: actions/upload-artifact@v4
         with:
           name: wt150
