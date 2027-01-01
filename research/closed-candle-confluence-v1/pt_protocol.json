@@ -1,0 +1,16 @@
+{
+  "id": "PT01-04-synthetic-v1",
+  "registration_status": "SYNTHETIC_REFERENCE_ONLY_NOT_A_HISTORICAL_OR_2027_REGISTRATION",
+  "source_commit": "1f71583471c6f622fee34ebe7708102cf5606cf3",
+  "base_main_commit": "5906c92a197ac83abee2ddbd535664a37e640772",
+  "instruments": ["BTC-USDT-SWAP", "ETH-USDT-SWAP", "SOL-USDT-SWAP", "LINK-USDT-SWAP", "AVAX-USDT-SWAP", "SUI-USDT-SWAP"],
+  "allowed_data_kind": "synthetic",
+  "cutoff_exclusive_utc": "2027-01-01T00:00:00Z",
+  "historical_gate": "BLOCKED_INSUFFICIENT_POINT_IN_TIME_AND_EXECUTION_EVIDENCE",
+  "pt01": {"signal_universe": "valid directional close beyond prior 20-bar range; valid non-BOS counted separately", "control": "BOS", "challenger": "at least 4/5 binary factors including mandatory BOS", "entry_latency_ms": 250, "max_quote_delay_ms": 1000, "holding_ms_after_entry": 3600000, "mid_notional_usdt": 100, "leverage": 1, "fee_bps_per_side": 8, "slippage_bps_per_side": 2, "funding": "explicit signed full holding-period cashflow required; None excludes entire matched comparison", "stress": "2x positive friction and adverse funding; credits unchanged", "drawdown": "realized exit sequence only, not a portfolio DD"},
+  "pt02": {"drop_each_non_bos_factor_once": ["directional_body", "relative_volume", "ema_alignment", "vwap_alignment"], "retained_factors_required": "3/4 incl mandatory BOS", "no_parameter_search": true, "stress_subset": "remove five highest BOS net trades or entry ISO weeks, same IDs across all six arms, ties by ID/week", "missing_data_policy": "suppress aggregate comparisons, report all exclusions; valid intentional skip is zero only on a paired BOS opportunity"},
+  "pt03": {"model_id": "fixture-model", "version": "synthetic-v1", "deadline_ms": 10000, "same_information": "hash-bound approved view with deterministic label/score excluded", "invalid_missing_late": "SKIP with known and unknown costs reported", "model_calls": 0},
+  "pt04": {"sample_horizon_ms": 14400000, "risk_distance": "same supplied synthetic R for both arms", "tp1_r": 1, "tp1_fraction": 0.5, "tp2_r": 3, "fee_bps_per_side": 8, "extra_exit_slippage_bps": 2, "initial_stop_r": -1, "cost_aware_runner": "never less protective than raw entry; known funding only; no stop loosening, gaps can lose"},
+  "historical_next_step": "separately freeze source, vintage/receipt, instrument, quote/depth/latency, fee/funding settlement coverage, delistings, time windows and statistical gates before authorized evaluation; no selection on measured results",
+  "execution_authorized": false
+}
