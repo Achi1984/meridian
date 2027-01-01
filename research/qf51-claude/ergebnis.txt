@@ -1,0 +1,74 @@
+Cap = 10.0/0.055 = 181.818182 USDT nominal; Zeilen: 39
+
+Referenz joint
+  net             61.700980
+  cost            14.707680
+  stress          46.993300
+  nominal_summe   9464.924765
+  spitze_gesamt   1000.000000
+  spitze_ALGO     1000.000000
+  spitze_WLD      100.000000
+  netto_ALGO      57.403412
+  netto_WLD       4.297568
+  stress_ALGO     45.468369
+  stress_WLD      1.524931
+  aktiv_zeilen    38
+  max. Stressverlust (Spitze gesamt*0.055) 55.000000 USDT
+
+Vergleich EWMA
+  net             14.667851
+  cost            4.691805
+  stress          9.976046
+  nominal_summe   2405.196903
+  spitze_gesamt   181.818182
+  spitze_ALGO     181.818182
+  spitze_WLD      100.000000
+  netto_ALGO      10.370283
+  netto_WLD       4.297568
+  stress_ALGO     8.451116
+  stress_WLD      1.524931
+  aktiv_zeilen    37
+  max. Stressverlust (Spitze gesamt*0.055) 10.000000 USDT
+
+Blockierte ALGO-Zeilen (Index/Arm/start): [(3, 'ALGO-120', 1797982200000)]
+
+Vergleich je Zeile (idx arm nominal):
+   0 ALGO-120 74.755982
+   1 ALGO-120 89.005361
+   2 ALGO-120 93.504239
+   3 ALGO-120 0.000000
+   4 ALGO-120 100.824446
+   5 ALGO-120 82.991670
+   6 ALGO-120 82.242496
+   7 ALGO-120 100.690864
+   8 ALGO-120 97.663012
+   9 ALGO-240 74.755982
+  10 ALGO-240 92.812821
+  11 ALGO-240 88.313943
+  12 ALGO-240 80.993736
+  13 ALGO-240 67.159875
+  14 ALGO-240 67.186682
+  15 ALGO-240 81.127318
+  16 ALGO-240 84.155169
+  17 WLD      100.000000
+  18 WLD      89.787212
+  19 WLD      89.880093
+  20 WLD      89.880093
+  21 WLD      55.260509
+  22 WLD      54.457672
+  23 WLD      53.734054
+  24 WLD      53.089981
+  25 WLD      53.089981
+  26 WLD      43.389245
+  27 WLD      37.792224
+  28 WLD      34.124466
+  29 WLD      34.585933
+  30 WLD      34.585933
+  31 WLD      32.306217
+  32 WLD      32.306217
+  33 WLD      30.650998
+  34 WLD      31.162112
+  35 WLD      31.666637
+  36 WLD      32.389004
+  37 WLD      32.874724
+  38 WLD      0.000000
