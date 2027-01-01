@@ -107,7 +107,7 @@ jobs:
           if [ -n "$active_head" ]; then
             gh api --paginate --slurp -X GET \
               "repos/${GITHUB_REPOSITORY}/actions/runs?head_sha=${active_head}&per_page=100" > "$tmp/run-pages.json"
-            runs=$(jq -ce --arg head "$active_head" '
+            runs=$(jq -ce --arg head "$active_head" --arg pr "$active_pr" --arg base "$active_base" '
               if type != "array" or length == 0 then error("invalid run pages") else . end
               | [.[] | if type == "object" and (.workflow_runs | type) == "array"
                  then .workflow_runs[] else error("invalid run page") end]
@@ -119,8 +119,27 @@ jobs:
               | if all(.[]; (.status | test("^[a-z_]+$")) and
                    ((.conclusion // "none") | test("^[a-z_]+$")))
                 then . else error("invalid run state") end
+              | def valid_link:
+                  try (type == "object" and (.number | type) == "number" and
+                    .number > 0 and .number == (.number | floor) and
+                    (.head.sha | type) == "string" and (.head.sha | test("^[a-f0-9]{40}$")) and
+                    (.base.sha | type) == "string" and (.base.sha | test("^[a-f0-9]{40}$"))) catch false;
+              def association:
+                if $pr == "" then "MATCH"
+                elif (.pull_requests | type) != "array" or (.pull_requests | length) == 0 then "UNKNOWN"
+                elif any(.pull_requests[]; valid_link | not) then "UNKNOWN"
+                else [.pull_requests[] | ((.number | tostring) == $pr and .head.sha == $head and .base.sha == $base)] as $matches
+                  | if all($matches[]; .) then "MATCH"
+                    elif any($matches[]; .) then "UNKNOWN"
+                    else "UNRELATED" end
+                end;
+              map(. + {targetAssociation:association}) | map(select(.targetAssociation != "UNRELATED"))
             ' "$tmp/run-pages.json")
-            ci_summary=$(jq -r '[.[] | "\(.name):\(.status):\(.conclusion // "-")"] | unique | sort | join("|")' <<<"$runs")
+            # A known different PR/base cannot gate this target. Unknown attribution
+            # stays conservative while pending and is never summarized as success.
+            ci_summary=$(jq -r '[.[] | if .targetAssociation == "UNKNOWN"
+              then "\(.name):\(.status):UNKNOWN_PR_ASSOCIATION"
+              else "\(.name):\(.status):\(.conclusion // "-")" end] | unique | sort | join("|")' <<<"$runs")
             [ -n "$ci_summary" ] || ci_summary="NO_RELEVANT_CI"
             ci_pending=$(jq -r 'any(.[]; .status != "completed")' <<<"$runs")
           fi
@@ -249,7 +268,7 @@ jobs:
             ChatGPT remains Lead, implementer and sole merge owner.
 
             First read MERIDIAN_LIVE_CHECKPOINT.json, MERIDIAN_GO.md and the latest relevant context from Issue #942.
-            In REQUEST mode, process only the selected exact CROSS_MODEL_REQUEST comment ID and tuple, not another request. Re-read the owner comment and live target; if the request has already been answered or its exact target changed, stop without making an unrelated recommendation. A main-only request has no PR; use its pinned head/base scope. The relevant CI shown above is for the selected head, not for an unrelated active draft.
+            In REQUEST mode, process only the selected exact CROSS_MODEL_REQUEST comment ID and tuple, not another request. Re-read the owner comment and live target; if the request has already been answered or its exact target changed, stop without making an unrelated recommendation. A main-only request has no PR; use its pinned head/base scope. The relevant CI shown above is scoped to the selected head and excludes runs positively attributed to a different PR/head/base. UNKNOWN_PR_ASSOCIATION means no unique evidence of that PR/base: pending unknown runs defer this check, completed unknown runs are not evidence of success. Re-read actual CI associations before concluding anything. Main-only requests have no PR association requirement.
             Otherwise, in AUTO_PR mode, independently inspect the selected PR's exact head/base, diff and relevant CI. Challenge correctness, UX simplicity, architecture and regressions.
             In MAIN_ONLY mode, inspect current main and propose exactly one high-value next development step aligned with "Complex inside — simple outside".
 
@@ -263,7 +282,7 @@ jobs:
             active_pr: ${{ steps.state.outputs.active_pr || 'NONE' }}
             verdict: GREEN_LIGHT | REVISION_REQUIRED | NEEDS_MORE_EVIDENCE
             Then concise evidence and exactly one recommended next action for ChatGPT.
-            GREEN_LIGHT requires the complete requested review scope, exact current main/head/base and successful completed relevant CI for the exact head, with literal Executed checks recording actual commands/results and run IDs. Partial reviews, missing or pending checks and no active review target require NEEDS_MORE_EVIDENCE. A workflow success alone is not a review verdict.
+            GREEN_LIGHT requires the complete requested review scope, exact current main/head/base and successful completed relevant CI for the exact head, with literal Executed checks recording actual commands/results and run IDs. Partial reviews, missing or pending checks, unresolved CI attribution for required checks and no active review target require NEEDS_MORE_EVIDENCE. A workflow success alone is not a review verdict.
             Before a status PATCH, re-read the configured comment and verify its id, issue_url, owner Achi1984 and first-line marker match the validated destination. Stop on mismatch or unknown write outcome; never retry, create a replacement comment, or modify another comment.
 
             Only if a genuine product/research decision requires the user, additionally include:
