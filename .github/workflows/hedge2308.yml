@@ -1,0 +1,33 @@
+name: Hedge 2308
+on:
+  pull_request:
+    paths: ['scripts/hedge/**', '.github/workflows/hedge2308.yml']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: frozen
+          ref: 53e8907b4b7115fbe82e107f34cbbb7c4f6b04a1
+          sparse-checkout: scripts/shorts
+          persist-credentials: false
+      - run: |
+          cat frozen/scripts/shorts/windows.jsonl.* > windows.jsonl
+          cd scripts/hedge
+          python -m unittest discover -v
+          python study.py ../../windows.jsonl
+          sha256sum -c checks.sha256
+          git diff --exit-code -- results.csv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hedge2308
+          path: |
+            scripts/hedge/results.csv
+            scripts/hedge/ledger.csv
+          retention-days: 30
