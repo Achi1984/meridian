@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url';
 
 const SHA = /^[a-f0-9]{40}$/;
 const isSha = value => typeof value === 'string' && SHA.test(value);
+const isRef = value => typeof value === 'string' && value.length > 0 && !/[\x00-\x20\x7f]/.test(value);
 const KEY = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 const OWNER = Object.freeze({ login: 'Achi1984', id: 319562141, type: 'User' });
 const REVIEWER = Object.freeze({ login: 'claude[bot]', id: 209825114, type: 'Bot' });
@@ -48,11 +49,11 @@ function prsFrom(pages) {
   const byNumber = new Map();
   for (const p of flatten(pages, 'PR')) {
     if (!p || !positive(p.number) || p.state !== 'open' || !isSha(p.head?.sha || '') ||
-        !isSha(p.base?.sha || '') || typeof p.head?.ref !== 'string' ||
+        !isSha(p.base?.sha || '') || !isRef(p.head?.ref) || !isRef(p.base?.ref) ||
         typeof p.title !== 'string' || typeof p.draft !== 'boolean') fail('invalid open PR API shape');
     at(p.updated_at);
     const row = { number:p.number, title:p.title, headRefName:p.head.ref, headRefOid:p.head.sha,
-      baseRefOid:p.base.sha, isDraft:p.draft, updatedAt:p.updated_at };
+      baseRefName:p.base.ref, baseRefOid:p.base.sha, isDraft:p.draft, updatedAt:p.updated_at };
     if (byNumber.has(p.number) && JSON.stringify(byNumber.get(p.number)) !== JSON.stringify(row)) fail('conflicting PR snapshots');
     byNumber.set(p.number, row);
   }
@@ -159,6 +160,33 @@ export function seenFingerprint({ pages, fingerprint, nowMs, statusCommentId = n
   });
 }
 
+/**
+ * Select one delivery target only after complete mailbox resolution.
+ * Exact owner requests take precedence over auto-selection, including the relay.
+ * Oldest unresolved comment goes first; a retry's current comment ID is binding.
+ * The relay exclusion is deliberately a three-part identity, not a draft rule.
+ */
+function selectReviewTarget({ items, prs, mainSha, nowMs }) {
+  const request = items.filter(x => x.state === 'UNRESOLVED')
+    .sort((a,b) => a.commentId-b.commentId)[0];
+  if (request) {
+    const target = request.pr === null ? null : prs.find(p => p.number === request.pr);
+    if (request.pr !== null && (!target || target.headRefOid !== request.head ||
+        (request.base !== null && target.baseRefOid !== request.base))) fail('inconsistent request target');
+    return { mode:'REQUEST', pr:request.pr, head:request.pr === null ? mainSha : target.headRefOid,
+      base:request.pr === null ? request.base : target.baseRefOid,
+      requestKey:tuple(request), requestCommentId:request.commentId };
+  }
+  const active = prs.filter(p => p.headRefName !== 'governance-watchdog-quota-r1' &&
+    !/research/i.test(p.title) && at(p.updatedAt) >= nowMs-172800000 &&
+    !(p.number === 2102 && p.headRefName === 'paper-dashboard-data' &&
+      p.baseRefName === 'cubrik-fib15m-relay-base'))
+    .sort((a,b) => at(a.updatedAt)-at(b.updatedAt) || a.number-b.number).at(-1);
+  if (!active) return { mode:'MAIN_ONLY', pr:null, head:null, base:null, requestKey:'', requestCommentId:null };
+  return { mode:'AUTO_PR', pr:active.number, head:active.headRefOid, base:active.baseRefOid,
+    requestKey:'', requestCommentId:null };
+}
+
 export function resolveMailbox({ pages, prPages, mainSha, nowMs }) {
   if (!isSha(mainSha || '') || (!Number.isSafeInteger(nowMs) || nowMs < 0)) fail('invalid live state');
   const comments = commentsFrom(pages), prs = prsFrom(prPages);
@@ -192,7 +220,8 @@ export function resolveMailbox({ pages, prPages, mainSha, nowMs }) {
   });
   const unresolved = [...new Set(items.filter(x => x.state === 'UNRESOLVED').map(tuple))].sort().join('|');
   if (/[\r\n]/.test(unresolved) || unresolved.length > 16384) fail('invalid unresolved output');
-  return { schema:'MERIDIAN-WATCHDOG-MAILBOX-V1', reviewAuthorization:false, executionImpact:false, unresolved, items, prs, diagnostics };
+  const target = selectReviewTarget({items, prs, mainSha, nowMs});
+  return { schema:'MERIDIAN-WATCHDOG-MAILBOX-V1', reviewAuthorization:false, executionImpact:false, unresolved, items, prs, diagnostics, target };
 }
 
 function cli(args) {
