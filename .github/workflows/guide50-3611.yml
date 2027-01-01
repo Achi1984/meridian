@@ -1,0 +1,25 @@
+name: Guide50 research
+on:
+  pull_request:
+    types: [opened]
+    paths: ['research/guide50/source50.py']
+permissions:
+  contents: read
+jobs:
+  panel:
+    if: github.head_ref == 'research/guide50-3611' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [0,1,2,3,4,5,6,7]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - working-directory: research/guide50
+        run: |
+          python3 source50.py ${{ matrix.group }} > records
+          wc -l records
+          gzip -nc records | base64 -w 900 | sed 's/^/PACK /'
