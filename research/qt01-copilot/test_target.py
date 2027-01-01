@@ -43,6 +43,7 @@ class TargetTests(unittest.TestCase):
         for index in range(63):
             recent.append(recent[-1] * (1.01 if index % 2 else 0.99))
         self.assertAlmostEqual(target([1000000.0] + recent), target(recent))
+        self.assertEqual(target([0.0] + [100.0] * 64), 1.0)
 
     def test_rejects_invalid_closes(self):
         for closes in (
