@@ -65,7 +65,35 @@ def inventory():
     write('coverage.csv','date observed messages_in_bar bursts',(
         [d,int(d in known),*known.get(d,('',''))] for d in map(str,calendar())))
 
+
+def contribution():
+    rows=list(select(source()))
+    before=value([r for r in rows if day(r)[:4]<'2025'])
+    after=value([r for r in rows if day(r)[:4]<='2025'])
+    rest=value([r for r in rows if day(r)[:4]!='2025'])
+    print('2025',before,after,after-before,(after-before)/(value(rows)-150),
+          'including compounding',(value(rows)-rest)/(value(rows)-150))
+
+def depth():
+    by_ms={x['book'][0]:x['book'] for x in load().values()}
+    for row in json.loads(Path('depth.json').read_text()):
+        if len(row)!=6:
+            print(row)
+            continue
+        ms,d,qty,a,b,levels=row
+        assert by_ms[ms][:3]==[ms,d,qty]
+        assert all(0<=ms*1000-int(t)<=1000000 for t in (a,b))
+        remaining=qty
+        cost=0
+        for p,q in levels:
+            used=min(q,remaining)
+            cost+=used*p
+            remaining-=used
+        print(ms,'levels',len(levels),'residual',remaining,'vwap',cost/qty if not remaining else None)
+
 if __name__=='__main__':
     years()
     analyze()
     inventory()
+    contribution()
+    depth()
