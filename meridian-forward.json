@@ -1,6 +1,6 @@
 {
- "asOf": "2026-12-31T03:46:11+00:00",
- "expectedBarDay": "2026-12-30",
+ "asOf": "2027-01-01T03:46:00+00:00",
+ "expectedBarDay": "2026-12-31",
  "forwardStart": "2026-12-16",
  "fundingIncluded": false,
  "source": "issue #2105, scripts/backtest/forward_tracker.py",
@@ -9,7 +9,7 @@
    "label": "Donchian 20/10",
    "coins": {
     "BTC": {
-     "lastBarDay": "2026-12-29",
+     "lastBarDay": "2026-12-30",
      "barStatus": "stale",
      "missingBarDays": 1,
      "pendingExit": null,
@@ -18,7 +18,7 @@
      "open": null
     },
     "ETH": {
-     "lastBarDay": "2026-12-29",
+     "lastBarDay": "2026-12-30",
      "barStatus": "stale",
      "missingBarDays": 1,
      "pendingExit": null,
@@ -29,11 +29,11 @@
       "entry": 1588.45,
       "stop": 1409.204286,
       "since": "2026-12-26",
-      "unrealizedPct": -0.17
+      "unrealizedPct": 0.02
      }
     },
     "SOL": {
-     "lastBarDay": "2026-12-29",
+     "lastBarDay": "2026-12-30",
      "barStatus": "stale",
      "missingBarDays": 1,
      "pendingExit": null,
@@ -42,25 +42,16 @@
      "open": null
     },
     "XRP": {
-     "lastBarDay": "2026-12-29",
+     "lastBarDay": "2026-12-30",
      "barStatus": "stale",
      "missingBarDays": 1,
-     "pendingExit": {
-      "signalDay": "2026-12-29",
-      "expectedOpenDay": "2026-12-30"
-     },
-     "closedTrades": 1,
-     "realizedPct": -0.33,
-     "open": {
-      "side": "long",
-      "entry": 0.8186,
-      "stop": 0.743443,
-      "since": "2026-12-26",
-      "unrealizedPct": -0.55
-     }
+     "pendingExit": null,
+     "closedTrades": 2,
+     "realizedPct": -0.89,
+     "open": null
     },
     "DOGE": {
-     "lastBarDay": "2026-12-29",
+     "lastBarDay": "2026-12-30",
      "barStatus": "stale",
      "missingBarDays": 1,
      "pendingExit": null,
@@ -69,23 +60,29 @@
      "open": null
     },
     "AVAX": {
-     "lastBarDay": "2026-12-29",
+     "lastBarDay": "2026-12-30",
      "barStatus": "stale",
      "missingBarDays": 1,
      "pendingExit": null,
      "closedTrades": 0,
-     "realizedPct": 0.0,
-     "open": null
+     "realizedPct": -0.01,
+     "open": {
+      "side": "short",
+      "entry": 5.494,
+      "stop": 6.036143,
+      "since": "2026-12-30",
+      "unrealizedPct": -0.15
+     }
     }
    },
-   "avgRealizedPct": -0.19,
-   "closedTrades": 3
+   "avgRealizedPct": -0.28,
+   "closedTrades": 4
   },
   "D3": {
    "label": "Donchian 40/15",
    "coins": {
     "BTC": {
-     "lastBarDay": "2026-12-29",
+     "lastBarDay": "2026-12-30",
      "barStatus": "stale",
      "missingBarDays": 1,
      "pendingExit": null,
@@ -94,7 +91,7 @@
      "open": null
     },
     "ETH": {
-     "lastBarDay": "2026-12-29",
+     "lastBarDay": "2026-12-30",
      "barStatus": "stale",
      "missingBarDays": 1,
      "pendingExit": null,
@@ -103,7 +100,7 @@
      "open": null
     },
     "SOL": {
-     "lastBarDay": "2026-12-29",
+     "lastBarDay": "2026-12-30",
      "barStatus": "stale",
      "missingBarDays": 1,
      "pendingExit": null,
@@ -112,7 +109,7 @@
      "open": null
     },
     "XRP": {
-     "lastBarDay": "2026-12-29",
+     "lastBarDay": "2026-12-30",
      "barStatus": "stale",
      "missingBarDays": 1,
      "pendingExit": null,
@@ -121,7 +118,7 @@
      "open": null
     },
     "DOGE": {
-     "lastBarDay": "2026-12-29",
+     "lastBarDay": "2026-12-30",
      "barStatus": "stale",
      "missingBarDays": 1,
      "pendingExit": null,
@@ -130,7 +127,7 @@
      "open": null
     },
     "AVAX": {
-     "lastBarDay": "2026-12-29",
+     "lastBarDay": "2026-12-30",
      "barStatus": "stale",
      "missingBarDays": 1,
      "pendingExit": null,
@@ -146,7 +143,7 @@
    "label": "Donchian 20/10 + OI-Filter",
    "coins": {
     "BTC": {
-     "lastBarDay": "2026-12-29",
+     "lastBarDay": "2026-12-30",
      "barStatus": "stale",
      "missingBarDays": 1,
      "pendingExit": null,
@@ -155,7 +152,7 @@
      "open": null
     },
     "ETH": {
-     "lastBarDay": "2026-12-29",
+     "lastBarDay": "2026-12-30",
      "barStatus": "stale",
      "missingBarDays": 1,
      "pendingExit": null,
@@ -164,7 +161,7 @@
      "open": null
     },
     "SOL": {
-     "lastBarDay": "2026-12-29",
+     "lastBarDay": "2026-12-30",
      "barStatus": "stale",
      "missingBarDays": 1,
      "pendingExit": null,
@@ -173,25 +170,16 @@
      "open": null
     },
     "XRP": {
-     "lastBarDay": "2026-12-29",
+     "lastBarDay": "2026-12-30",
      "barStatus": "stale",
      "missingBarDays": 1,
-     "pendingExit": {
-      "signalDay": "2026-12-29",
-      "expectedOpenDay": "2026-12-30"
-     },
-     "closedTrades": 1,
-     "realizedPct": -0.33,
-     "open": {
-      "side": "long",
-      "entry": 0.8186,
-      "stop": 0.743443,
-      "since": "2026-12-26",
-      "unrealizedPct": -0.55
-     }
+     "pendingExit": null,
+     "closedTrades": 2,
+     "realizedPct": -0.89,
+     "open": null
     },
     "DOGE": {
-     "lastBarDay": "2026-12-29",
+     "lastBarDay": "2026-12-30",
      "barStatus": "stale",
      "missingBarDays": 1,
      "pendingExit": null,
@@ -200,17 +188,23 @@
      "open": null
     },
     "AVAX": {
-     "lastBarDay": "2026-12-29",
+     "lastBarDay": "2026-12-30",
      "barStatus": "stale",
      "missingBarDays": 1,
      "pendingExit": null,
      "closedTrades": 0,
-     "realizedPct": 0.0,
-     "open": null
+     "realizedPct": -0.01,
+     "open": {
+      "side": "short",
+      "entry": 5.494,
+      "stop": 6.036143,
+      "since": "2026-12-30",
+      "unrealizedPct": -0.15
+     }
     }
    },
-   "avgRealizedPct": -0.14,
-   "closedTrades": 2
+   "avgRealizedPct": -0.23,
+   "closedTrades": 3
   }
  },
  "d2ClusterPaper": {
