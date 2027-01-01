@@ -25,7 +25,7 @@ function classify({ verdict='GREEN_LIGHT', head=HEAD, base=BASE, user=REVIEWER,
   return resolveMailbox({
     pages:[[request],[response]],
     prPages:[[{ number:1, state:'open', head:{ sha:HEAD, ref:'synthetic-pilot' },
-      base:{ sha:BASE }, title:'Synthetic compatibility fixture', draft:true,
+      base:{ sha:BASE, ref:'main' }, title:'Synthetic compatibility fixture', draft:true,
       updated_at:'2026-10-10T11:00:00Z' }]],
     mainSha:OTHER, nowMs:NOW
   });
