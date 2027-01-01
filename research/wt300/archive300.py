@@ -19,7 +19,14 @@ def fetch(month):
         now=time.monotonic()
         try:
             with urlopen(BASE+key,timeout=18) as res: raw=res.read(2000001)
-            if len(raw)>2000000 or raw[:4]!=b'PAR1':raise ValueError('not parquet')
+            digest=hashlib.sha256(raw).hexdigest()
+            if len(raw)>2000000:raise ValueError('file size')
+            if raw[:4]==bytes.fromhex('28b52ffd'):
+                import zstandard
+                with zstandard.ZstdDecompressor(max_window_size=32768).stream_reader(raw) as stream:
+                    raw=stream.read(16000001)
+            if raw[:4]!=b'PAR1' or len(raw)>16000000:raise ValueError(('invalid format',raw[:6].hex()))
+            if i<2:print(pq.ParquetFile(io.BytesIO(raw)).schema_arrow)
             cols=['symbol','trade_time','event_time','received_time','side','order_status','average_price','filled_quantity']
             tab=pq.read_table(io.BytesIO(raw),columns=cols)
             rows=[]
@@ -32,7 +39,7 @@ def fetch(month):
                 if not (START+i*H<=a//1000000<START+(i+1)*H):raise ValueError('hour')
                 if max(abs(a//1000000-k) for k in (t,e))>H:raise ValueError('clock')
                 rows.append([t,e,a//1000000,1 if x['side']=='BUY' else -1])
-            files[i]=[hashlib.sha256(raw).hexdigest(),rows]
+            files[i]=[digest,rows]
             print('HOUR',i,len(rows))
         except Exception as exc:
             files[i]=[None,str(exc)]
