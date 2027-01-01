@@ -48,6 +48,23 @@ class LongPositionSizeTests(unittest.TestCase):
             4,
         )
 
+    def test_accepts_supported_extreme_decimal_values(self):
+        self.assertEqual(
+            long_position_size(
+                10_000,
+                100,
+                90,
+                Decimal("1.5e-300"),
+                0,
+                0,
+            ),
+            4,
+        )
+        self.assertEqual(
+            long_position_size(Decimal("1e300"), 100, 99, 0, 0, 0),
+            3 * 10**297,
+        )
+
     def test_returns_zero_when_less_than_one_unit_fits(self):
         self.assertEqual(
             long_position_size(100, 100, 99, 1, 0, 0),
@@ -94,6 +111,7 @@ class LongPositionSizeTests(unittest.TestCase):
             {"equity": -1},
             {"equity": float("inf")},
             {"equity": Decimal("NaN")},
+            {"equity": Decimal("1e100000000")},
             {"entry_price": 0},
             {"entry_price": float("inf")},
             {"stop_price": 100},
@@ -101,6 +119,7 @@ class LongPositionSizeTests(unittest.TestCase):
             {"stop_price": None},
             {"cost_per_unit": -1},
             {"cost_per_unit": Decimal("Infinity")},
+            {"cost_per_unit": Decimal("1e-100000000")},
             {"daily_loss_fraction": -0.01},
             {"daily_loss_fraction": float("nan")},
             {"daily_loss_fraction": 1.01},
@@ -108,6 +127,7 @@ class LongPositionSizeTests(unittest.TestCase):
             {"drawdown_fraction": Decimal("sNaN")},
             {"drawdown_fraction": 1.01},
             {"entry_price": True},
+            {"equity": True},
             {"cost_per_unit": "1"},
         )
         for override in invalid_cases:

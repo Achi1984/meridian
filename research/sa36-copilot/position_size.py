@@ -7,6 +7,8 @@ from typing import Union
 
 Number = Union[int, float, Decimal]
 
+MAX_ADJUSTED_EXPONENT = 300
+MAX_DECIMAL_DIGITS = 1000
 RISK_FRACTION = Fraction(5, 1000)
 NOTIONAL_FRACTION = Fraction(30, 100)
 DAILY_LOSS_LIMIT = Fraction(1, 100)
@@ -24,6 +26,12 @@ def _decimal(value: Number, name: str) -> Decimal:
         raise ValueError(f"{name} must be a finite number") from None
     if not result.is_finite():
         raise ValueError(f"{name} must be a finite number")
+    parts = result.as_tuple()
+    if (
+        abs(result.adjusted()) > MAX_ADJUSTED_EXPONENT
+        or len(parts.digits) > MAX_DECIMAL_DIGITS
+    ):
+        raise ValueError(f"{name} is outside supported precision")
     return result
 
 
@@ -40,7 +48,9 @@ def long_position_size(
 
     Loss and drawdown inputs are non-negative fractions (for example, 0.01
     means 1%). Invalid values raise ValueError. This function is a research
-    reference only and does not place or manage orders.
+    reference only and does not place or manage orders. Finite decimal inputs
+    are limited to adjusted exponents from -300 through 300 and 1,000
+    coefficient digits to keep exact arithmetic bounded.
     """
     equity_value = Fraction(_decimal(equity, "equity"))
     entry = Fraction(_decimal(entry_price, "entry_price"))
