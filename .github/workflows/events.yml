@@ -1,0 +1,43 @@
+name: Macro events
+on:
+  pull_request:
+    paths: ['scripts/events/**', '.github/workflows/events.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  minute:
+    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Fetch frozen snapshots
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17594207327/zip" > crypto.zip
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17595930950/zip" > markets.zip
+          unzip crypto.zip crypto.json
+          unzip markets.zip fx.json index.json
+      - run: |
+          python -m unittest discover -s scripts/events -v
+          python scripts/events/report.py
+          for name in primary surprises conditional summary reactions; do diff scripts/events/$name.csv $name.csv; done
+          sha256sum -c scripts/events/outputs.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macro-evaluation
+          path: |
+            ledger.csv
+            coverage.csv
+            summary.csv
+            reactions.csv
+            conditional.csv
+            primary.csv
+            surprises.csv
+          retention-days: 30
