@@ -27,16 +27,12 @@ jobs:
             research/wt270
       - run: |
           cd research/wt270
-          python3 inputs270.py
-      - run: |
-          cd research/wt270
-          python3 loss270.py
-        if: always()
+          python3 -m pip install --quiet websockets==16.0
+          python3 -m unittest test_ops270
+          python3 rehearsal.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: wt270-inputs
+          name: wt270-rehearsal
           retention-days: 1
-          path: |
-            research/wt270/context.json
-            research/wt270/loss.json
+          path: research/wt270/rehearsal.json
