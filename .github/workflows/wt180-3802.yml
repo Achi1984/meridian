@@ -1,0 +1,33 @@
+name: WT180 validation
+on:
+  pull_request:
+    paths: ['research/wt180/**', '.github/workflows/wt180-3802.yml']
+permissions:
+  contents: read
+jobs:
+  replay:
+    if: github.head_ref == 'research/wt180-3802'
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    strategy:
+      fail-fast: false
+      matrix:
+        market: [SOL, extra, ETH, XRP, DOT, WLD]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/lab102
+            scripts/basket96
+            research/wt36
+            research/wt30
+            research/wt60
+            research/wt90
+            research/wt120
+            research/wt150
+            research/wt180
+      - run: |
+          cd research/wt180
+          python3 -m unittest discover
+          python3 -u run.py ${{ matrix.market }}
