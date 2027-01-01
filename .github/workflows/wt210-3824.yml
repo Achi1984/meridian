@@ -9,10 +9,6 @@ jobs:
     if: github.head_ref == 'research/wt210-3824'
     runs-on: ubuntu-latest
     timeout-minutes: 22
-    strategy:
-      fail-fast: false
-      matrix:
-        market: [0, 1, 2, 3]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -30,4 +26,4 @@ jobs:
             research/wt210
       - run: |
           cd research/wt210
-          python3 -u exits.py ${{ matrix.market }}
+          python3 -u inventory.py
