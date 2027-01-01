@@ -1,7 +1,6 @@
 """Independent, offline catch-up signal."""
 
 from decimal import Decimal, InvalidOperation
-from fractions import Fraction
 
 
 def _number(value, positive=False):
@@ -14,6 +13,33 @@ def _number(value, positive=False):
     return number
 
 
+def _sum_sign(terms):
+    """Compare a weighted decimal sum using sparse base-10 carries."""
+    digits = {}
+    for number, factor in terms:
+        _, coefficient, exponent = number.as_tuple()
+        for offset, digit in enumerate(reversed(coefficient)):
+            position = exponent + offset
+            digits[position] = digits.get(position, 0) + factor * digit
+
+    carry = 0
+    nonzero = False
+    last = None
+    for position in sorted(digits):
+        if last is not None:
+            gap = position - last - 1
+            while gap and carry not in (0, -1):
+                carry, digit = divmod(carry, 10)
+                nonzero |= digit != 0
+                gap -= 1
+            if gap and carry == -1:
+                nonzero = True
+        carry, digit = divmod(carry + digits[position], 10)
+        nonzero |= digit != 0
+        last = position
+    return -1 if carry < 0 else 1 if carry > 0 or nonzero else 0
+
+
 def catchup(opening, close, volume, previous):
     if not isinstance(previous, list) or len(previous) != 60:
         raise ValueError("previous must contain exactly 60 volumes")
@@ -24,7 +50,7 @@ def catchup(opening, close, volume, previous):
 
     return (
         opening < close
-        and Fraction(close) <= Fraction(opening) * Fraction(10007, 10000)
+        and _sum_sign(((close, 10000), (opening, -10007))) <= 0
         and volume > 0
-        and 2 * Fraction(volume) >= Fraction(history[29]) + Fraction(history[30])
+        and _sum_sign(((volume, 2), (history[29], -1), (history[30], -1))) >= 0
     )

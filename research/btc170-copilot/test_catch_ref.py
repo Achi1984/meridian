@@ -33,6 +33,16 @@ class TestCatchup(unittest.TestCase):
                                     ["1"] * 30 + ["1.00000000000000000002"] * 30))
             self.assertFalse(catchup("1", "1.00070000000000000001", 1, [1] * 60))
 
+    def test_extreme_exponents(self):
+        tiny = "1e-999999999"
+        huge = "1e999999999"
+        self.assertTrue(catchup(tiny, "1.0007e-999999999", 1, [1] * 60))
+        self.assertFalse(catchup(huge, "1.0008e999999999", 1, [1] * 60))
+        self.assertFalse(catchup(1, "1.0007", tiny, [1] * 60))
+        self.assertTrue(catchup(1, "1.0007", huge, [tiny] * 30 + [huge] * 30))
+        self.assertFalse(catchup(1, "1.0007", "5e999999998",
+                                 [tiny] * 30 + [huge] * 30))
+
     def test_invalid_inputs(self):
         for bad in (0, -1, "NaN", "sNaN", "Infinity", "-Infinity", None, "bad"):
             for index in (0, 1):
