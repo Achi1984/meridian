@@ -1,0 +1,862 @@
+{
+  "21bp_lag0": {
+    "alt": {
+      "cost": 246.47,
+      "dd": -32.84,
+      "end": 1940.76,
+      "events": {
+        "weekly_ADA": 2,
+        "weekly_BNB": 4,
+        "weekly_BTC": 71,
+        "weekly_ETH": 11,
+        "weekly_SOL": 17,
+        "weekly_XRP": 6
+      },
+      "impact": {
+        "avoided_loss_pp": 59.579,
+        "better": 63,
+        "foregone_gain_pp": 99.217,
+        "missed_winners": 55,
+        "negative_delta_pp": 102.11,
+        "positive_delta_pp": 59.984,
+        "worse": 73
+      },
+      "years": {
+        "2022": -13.847,
+        "2023": 99.504,
+        "2024": 33.011,
+        "2025": 13.138,
+        "2026": -24.967
+      }
+    },
+    "base": {
+      "cost": 255.96,
+      "dd": -44.09,
+      "end": 2652.91,
+      "events": {},
+      "impact": {
+        "avoided_loss_pp": 0,
+        "better": 0,
+        "foregone_gain_pp": 0,
+        "missed_winners": 0,
+        "negative_delta_pp": 0,
+        "positive_delta_pp": 0,
+        "worse": 0
+      },
+      "years": {
+        "2022": -14.197,
+        "2023": 133.612,
+        "2024": 48.941,
+        "2025": 17.392,
+        "2026": -24.304
+      }
+    },
+    "both": {
+      "cost": 238.58,
+      "dd": -41.496,
+      "end": 2103.47,
+      "events": {
+        "both": 22
+      },
+      "impact": {
+        "avoided_loss_pp": 23.264,
+        "better": 22,
+        "foregone_gain_pp": 21.432,
+        "missed_winners": 9,
+        "negative_delta_pp": 26.231,
+        "positive_delta_pp": 23.962,
+        "worse": 14
+      },
+      "years": {
+        "2022": -14.197,
+        "2023": 84.131,
+        "2024": 51.12,
+        "2025": 15.874,
+        "2026": -23.968
+      }
+    },
+    "combined": {
+      "cost": 358.49,
+      "dd": -29.843,
+      "end": 2688.05,
+      "events": {
+        "midweek": 31,
+        "weekly_ADA": 2,
+        "weekly_BNB": 3,
+        "weekly_BTC": 71,
+        "weekly_ETH": 6,
+        "weekly_SOL": 17,
+        "weekly_XRP": 8
+      },
+      "impact": {
+        "avoided_loss_pp": 94.623,
+        "better": 67,
+        "foregone_gain_pp": 101.846,
+        "missed_winners": 53,
+        "negative_delta_pp": 109.075,
+        "positive_delta_pp": 98.668,
+        "worse": 70
+      },
+      "years": {
+        "2022": -8.926,
+        "2023": 94.038,
+        "2024": 80.151,
+        "2025": 9.446,
+        "2026": -22.853
+      }
+    },
+    "daily": {
+      "cost": 237.14,
+      "dd": -36.522,
+      "end": 1355.4,
+      "events": {
+        "midweek": 71,
+        "weekly_ADA": 2,
+        "weekly_BNB": 3,
+        "weekly_BTC": 67,
+        "weekly_ETH": 6,
+        "weekly_SOL": 14,
+        "weekly_XRP": 8
+      },
+      "impact": {
+        "avoided_loss_pp": 90.827,
+        "better": 84,
+        "foregone_gain_pp": 143.439,
+        "missed_winners": 65,
+        "negative_delta_pp": 152.144,
+        "positive_delta_pp": 94.792,
+        "worse": 79
+      },
+      "years": {
+        "2022": -13.22,
+        "2023": 55.891,
+        "2024": 13.137,
+        "2025": 13.754,
+        "2026": -22.15
+      }
+    },
+    "paired_base": {
+      "cost": 215.69,
+      "dd": -47.28,
+      "end": 2092.48,
+      "events": {},
+      "impact": {
+        "avoided_loss_pp": 0,
+        "better": 0,
+        "foregone_gain_pp": 0,
+        "missed_winners": 0,
+        "negative_delta_pp": 0,
+        "positive_delta_pp": 0,
+        "worse": 0
+      },
+      "years": {
+        "2022": -14.197,
+        "2023": 98.994,
+        "2024": 37.914,
+        "2025": 17.392,
+        "2026": -24.304
+      }
+    },
+    "paired_combined": {
+      "cost": 317.42,
+      "dd": -29.843,
+      "end": 2324.48,
+      "events": {
+        "midweek": 30,
+        "weekly_ADA": 2,
+        "weekly_BNB": 3,
+        "weekly_BTC": 67,
+        "weekly_ETH": 6,
+        "weekly_SOL": 14,
+        "weekly_XRP": 8
+      },
+      "impact": {
+        "avoided_loss_pp": 89.899,
+        "better": 66,
+        "foregone_gain_pp": 85.359,
+        "missed_winners": 50,
+        "negative_delta_pp": 92.561,
+        "positive_delta_pp": 93.939,
+        "worse": 66
+      },
+      "years": {
+        "2022": -8.926,
+        "2023": 74.59,
+        "2024": 73.138,
+        "2025": 9.446,
+        "2026": -22.853
+      }
+    },
+    "restore": {
+      "cost": 258.28,
+      "dd": -41.237,
+      "end": 2280.96,
+      "events": {
+        "both": 22,
+        "restored": 10
+      },
+      "impact": {
+        "avoided_loss_pp": 20.101,
+        "better": 19,
+        "foregone_gain_pp": 16.563,
+        "missed_winners": 8,
+        "negative_delta_pp": 20.869,
+        "positive_delta_pp": 27.349,
+        "worse": 14
+      },
+      "years": {
+        "2022": -14.197,
+        "2023": 81.206,
+        "2024": 55.727,
+        "2025": 24.186,
+        "2026": -24.141
+      }
+    },
+    "ttf40": {
+      "cost": 349.26,
+      "dd": -38.593,
+      "end": 2906.8,
+      "events": {
+        "midweek": 31
+      },
+      "impact": {
+        "avoided_loss_pp": 32.367,
+        "better": 30,
+        "foregone_gain_pp": 26.046,
+        "missed_winners": 15,
+        "negative_delta_pp": 32.712,
+        "positive_delta_pp": 36.998,
+        "worse": 25
+      },
+      "years": {
+        "2022": -9.296,
+        "2023": 107.261,
+        "2024": 84.087,
+        "2025": 8.821,
+        "2026": -22.815
+      }
+    },
+    "ttf70": {
+      "cost": 322.6,
+      "dd": -31.1,
+      "end": 2624.67,
+      "events": {
+        "weekly_ADA": 2,
+        "weekly_BNB": 3,
+        "weekly_BTC": 71,
+        "weekly_ETH": 6,
+        "weekly_SOL": 17,
+        "weekly_XRP": 8
+      },
+      "impact": {
+        "avoided_loss_pp": 70.707,
+        "better": 54,
+        "foregone_gain_pp": 78.883,
+        "missed_winners": 49,
+        "negative_delta_pp": 79.959,
+        "positive_delta_pp": 70.827,
+        "worse": 66
+      },
+      "years": {
+        "2022": -13.847,
+        "2023": 119.134,
+        "2024": 55.654,
+        "2025": 17.912,
+        "2026": -24.251
+      }
+    }
+  },
+  "21bp_lag1": {
+    "alt": {
+      "cost": 272.14,
+      "dd": -34.803,
+      "end": 2273.85,
+      "events": {
+        "weekly_ADA": 2,
+        "weekly_BNB": 4,
+        "weekly_BTC": 71,
+        "weekly_ETH": 11,
+        "weekly_SOL": 17,
+        "weekly_XRP": 6
+      },
+      "impact": {
+        "avoided_loss_pp": 62.101,
+        "better": 65,
+        "foregone_gain_pp": 91.053,
+        "missed_winners": 54,
+        "negative_delta_pp": 94.348,
+        "positive_delta_pp": 63.976,
+        "worse": 71
+      },
+      "years": {
+        "2022": -12.313,
+        "2023": 108.642,
+        "2024": 41.09,
+        "2025": 9.589,
+        "2026": -19.618
+      }
+    },
+    "base": {
+      "cost": 270.2,
+      "dd": -44.011,
+      "end": 2781.13,
+      "events": {},
+      "impact": {
+        "avoided_loss_pp": 0,
+        "better": 0,
+        "foregone_gain_pp": 0,
+        "missed_winners": 0,
+        "negative_delta_pp": 0,
+        "positive_delta_pp": 0,
+        "worse": 0
+      },
+      "years": {
+        "2022": -9.246,
+        "2023": 131.003,
+        "2024": 47.331,
+        "2025": 13.906,
+        "2026": -20.95
+      }
+    },
+    "both": {
+      "cost": 232.25,
+      "dd": -38.059,
+      "end": 1952.67,
+      "events": {
+        "both": 22
+      },
+      "impact": {
+        "avoided_loss_pp": 26.593,
+        "better": 22,
+        "foregone_gain_pp": 27.344,
+        "missed_winners": 10,
+        "negative_delta_pp": 32.032,
+        "positive_delta_pp": 27.256,
+        "worse": 14
+      },
+      "years": {
+        "2022": -9.246,
+        "2023": 80.001,
+        "2024": 41.318,
+        "2025": 6.173,
+        "2026": -20.333
+      }
+    },
+    "combined": {
+      "cost": 337.66,
+      "dd": -27.35,
+      "end": 2560.57,
+      "events": {
+        "midweek": 31,
+        "weekly_ADA": 2,
+        "weekly_BNB": 3,
+        "weekly_BTC": 71,
+        "weekly_ETH": 6,
+        "weekly_SOL": 17,
+        "weekly_XRP": 8
+      },
+      "impact": {
+        "avoided_loss_pp": 91.177,
+        "better": 69,
+        "foregone_gain_pp": 108.922,
+        "missed_winners": 50,
+        "negative_delta_pp": 114.037,
+        "positive_delta_pp": 91.641,
+        "worse": 68
+      },
+      "years": {
+        "2022": -10.044,
+        "2023": 103.939,
+        "2024": 55.998,
+        "2025": 6.296,
+        "2026": -15.828
+      }
+    },
+    "daily": {
+      "cost": 237.18,
+      "dd": -32.83,
+      "end": 1415.87,
+      "events": {
+        "midweek": 71,
+        "weekly_ADA": 2,
+        "weekly_BNB": 3,
+        "weekly_BTC": 67,
+        "weekly_ETH": 6,
+        "weekly_SOL": 14,
+        "weekly_XRP": 8
+      },
+      "impact": {
+        "avoided_loss_pp": 95.716,
+        "better": 89,
+        "foregone_gain_pp": 139.878,
+        "missed_winners": 59,
+        "negative_delta_pp": 149.866,
+        "positive_delta_pp": 101.726,
+        "worse": 74
+      },
+      "years": {
+        "2022": -10.96,
+        "2023": 54.35,
+        "2024": 10.637,
+        "2025": 10.881,
+        "2026": -16.02
+      }
+    },
+    "paired_base": {
+      "cost": 205.99,
+      "dd": -45.199,
+      "end": 1964.13,
+      "events": {},
+      "impact": {
+        "avoided_loss_pp": 0,
+        "better": 0,
+        "foregone_gain_pp": 0,
+        "missed_winners": 0,
+        "negative_delta_pp": 0,
+        "positive_delta_pp": 0,
+        "worse": 0
+      },
+      "years": {
+        "2022": -9.246,
+        "2023": 83.864,
+        "2024": 30.726,
+        "2025": 13.906,
+        "2026": -20.95
+      }
+    },
+    "paired_combined": {
+      "cost": 269.38,
+      "dd": -28.131,
+      "end": 1963.52,
+      "events": {
+        "midweek": 30,
+        "weekly_ADA": 2,
+        "weekly_BNB": 3,
+        "weekly_BTC": 67,
+        "weekly_ETH": 6,
+        "weekly_SOL": 14,
+        "weekly_XRP": 8
+      },
+      "impact": {
+        "avoided_loss_pp": 89.389,
+        "better": 69,
+        "foregone_gain_pp": 96.976,
+        "missed_winners": 45,
+        "negative_delta_pp": 101.949,
+        "positive_delta_pp": 89.848,
+        "worse": 63
+      },
+      "years": {
+        "2022": -10.044,
+        "2023": 65.891,
+        "2024": 47.06,
+        "2025": 6.296,
+        "2026": -15.828
+      }
+    },
+    "restore": {
+      "cost": 232.67,
+      "dd": -37.696,
+      "end": 1839.73,
+      "events": {
+        "both": 22,
+        "restored": 10
+      },
+      "impact": {
+        "avoided_loss_pp": 20.822,
+        "better": 18,
+        "foregone_gain_pp": 25.933,
+        "missed_winners": 9,
+        "negative_delta_pp": 31.649,
+        "positive_delta_pp": 21.488,
+        "worse": 16
+      },
+      "years": {
+        "2022": -9.246,
+        "2023": 68.271,
+        "2024": 45.876,
+        "2025": 3.662,
+        "2026": -20.334
+      }
+    },
+    "ttf40": {
+      "cost": 351.77,
+      "dd": -37.825,
+      "end": 2791.68,
+      "events": {
+        "midweek": 31
+      },
+      "impact": {
+        "avoided_loss_pp": 32.318,
+        "better": 25,
+        "foregone_gain_pp": 31.262,
+        "missed_winners": 17,
+        "negative_delta_pp": 38.45,
+        "positive_delta_pp": 32.985,
+        "worse": 30
+      },
+      "years": {
+        "2022": -6.898,
+        "2023": 113.315,
+        "2024": 75.323,
+        "2025": 2.114,
+        "2026": -21.483
+      }
+    },
+    "ttf70": {
+      "cost": 315.66,
+      "dd": -30.68,
+      "end": 2672.24,
+      "events": {
+        "weekly_ADA": 2,
+        "weekly_BNB": 3,
+        "weekly_BTC": 71,
+        "weekly_ETH": 6,
+        "weekly_SOL": 17,
+        "weekly_XRP": 8
+      },
+      "impact": {
+        "avoided_loss_pp": 68.469,
+        "better": 59,
+        "foregone_gain_pp": 81.616,
+        "missed_winners": 44,
+        "negative_delta_pp": 82.695,
+        "positive_delta_pp": 68.587,
+        "worse": 61
+      },
+      "years": {
+        "2022": -12.313,
+        "2023": 116.414,
+        "2024": 42.614,
+        "2025": 16.184,
+        "2026": -15.014
+      }
+    }
+  },
+  "7bp_lag0": {
+    "alt": {
+      "cost": 86.47,
+      "dd": -31.943,
+      "end": 2119.95,
+      "events": {
+        "weekly_ADA": 2,
+        "weekly_BNB": 4,
+        "weekly_BTC": 71,
+        "weekly_ETH": 11,
+        "weekly_SOL": 17,
+        "weekly_XRP": 6
+      },
+      "impact": {
+        "avoided_loss_pp": 59.685,
+        "better": 63,
+        "foregone_gain_pp": 98.615,
+        "missed_winners": 55,
+        "negative_delta_pp": 100.781,
+        "positive_delta_pp": 60.141,
+        "worse": 73
+      },
+      "years": {
+        "2022": -13.495,
+        "2023": 103.848,
+        "2024": 36.76,
+        "2025": 15.372,
+        "2026": -23.807
+      }
+    },
+    "base": {
+      "cost": 89.16,
+      "dd": -43.366,
+      "end": 2854.27,
+      "events": {},
+      "impact": {
+        "avoided_loss_pp": 0,
+        "better": 0,
+        "foregone_gain_pp": 0,
+        "missed_winners": 0,
+        "negative_delta_pp": 0,
+        "positive_delta_pp": 0,
+        "worse": 0
+      },
+      "years": {
+        "2022": -13.839,
+        "2023": 137.169,
+        "2024": 52.407,
+        "2025": 19.551,
+        "2026": -23.34
+      }
+    },
+    "both": {
+      "cost": 83.55,
+      "dd": -40.706,
+      "end": 2286.61,
+      "events": {
+        "both": 22
+      },
+      "impact": {
+        "avoided_loss_pp": 23.36,
+        "better": 23,
+        "foregone_gain_pp": 21.307,
+        "missed_winners": 9,
+        "negative_delta_pp": 25.734,
+        "positive_delta_pp": 24.268,
+        "worse": 13
+      },
+      "years": {
+        "2022": -13.839,
+        "2023": 87.386,
+        "2024": 55.233,
+        "2025": 18.403,
+        "2026": -22.945
+      }
+    },
+    "combined": {
+      "cost": 127.11,
+      "dd": -28.096,
+      "end": 2976.43,
+      "events": {
+        "midweek": 31,
+        "weekly_ADA": 2,
+        "weekly_BNB": 3,
+        "weekly_BTC": 71,
+        "weekly_ETH": 6,
+        "weekly_SOL": 17,
+        "weekly_XRP": 8
+      },
+      "impact": {
+        "avoided_loss_pp": 95.006,
+        "better": 67,
+        "foregone_gain_pp": 100.553,
+        "missed_winners": 53,
+        "negative_delta_pp": 106.59,
+        "positive_delta_pp": 99.055,
+        "worse": 70
+      },
+      "years": {
+        "2022": -8.55,
+        "2023": 98.711,
+        "2024": 85.977,
+        "2025": 12.306,
+        "2026": -21.58
+      }
+    },
+    "daily": {
+      "cost": 84.35,
+      "dd": -35.448,
+      "end": 1522.87,
+      "events": {
+        "midweek": 71,
+        "weekly_ADA": 2,
+        "weekly_BNB": 3,
+        "weekly_BTC": 67,
+        "weekly_ETH": 6,
+        "weekly_SOL": 14,
+        "weekly_XRP": 8
+      },
+      "impact": {
+        "avoided_loss_pp": 91.174,
+        "better": 86,
+        "foregone_gain_pp": 141.874,
+        "missed_winners": 65,
+        "negative_delta_pp": 149.065,
+        "positive_delta_pp": 95.824,
+        "worse": 77
+      },
+      "years": {
+        "2022": -12.801,
+        "2023": 60.657,
+        "2024": 17.378,
+        "2025": 16.986,
+        "2026": -20.835
+      }
+    },
+    "paired_base": {
+      "cost": 75.15,
+      "dd": -46.6,
+      "end": 2256.54,
+      "events": {},
+      "impact": {
+        "avoided_loss_pp": 0,
+        "better": 0,
+        "foregone_gain_pp": 0,
+        "missed_winners": 0,
+        "negative_delta_pp": 0,
+        "positive_delta_pp": 0,
+        "worse": 0
+      },
+      "years": {
+        "2022": -13.839,
+        "2023": 102.236,
+        "2024": 41.303,
+        "2025": 19.551,
+        "2026": -23.34
+      }
+    },
+    "paired_combined": {
+      "cost": 112.44,
+      "dd": -28.553,
+      "end": 2573.88,
+      "events": {
+        "midweek": 30,
+        "weekly_ADA": 2,
+        "weekly_BNB": 3,
+        "weekly_BTC": 67,
+        "weekly_ETH": 6,
+        "weekly_SOL": 14,
+        "weekly_XRP": 8
+      },
+      "impact": {
+        "avoided_loss_pp": 90.132,
+        "better": 66,
+        "foregone_gain_pp": 84.132,
+        "missed_winners": 50,
+        "negative_delta_pp": 90.16,
+        "positive_delta_pp": 94.179,
+        "worse": 66
+      },
+      "years": {
+        "2022": -8.55,
+        "2023": 78.669,
+        "2024": 78.866,
+        "2025": 12.306,
+        "2026": -21.58
+      }
+    },
+    "restore": {
+      "cost": 90.76,
+      "dd": -40.398,
+      "end": 2490.8,
+      "events": {
+        "both": 22,
+        "restored": 10
+      },
+      "impact": {
+        "avoided_loss_pp": 20.474,
+        "better": 20,
+        "foregone_gain_pp": 16.42,
+        "missed_winners": 8,
+        "negative_delta_pp": 20.355,
+        "positive_delta_pp": 28.096,
+        "worse": 13
+      },
+      "years": {
+        "2022": -13.839,
+        "2023": 84.787,
+        "2024": 60.224,
+        "2025": 27.005,
+        "2026": -23.121
+      }
+    },
+    "ttf40": {
+      "cost": 123.32,
+      "dd": -37.711,
+      "end": 3193.07,
+      "events": {
+        "midweek": 31
+      },
+      "impact": {
+        "avoided_loss_pp": 32.691,
+        "better": 30,
+        "foregone_gain_pp": 25.316,
+        "missed_winners": 15,
+        "negative_delta_pp": 31.233,
+        "positive_delta_pp": 37.61,
+        "worse": 25
+      },
+      "years": {
+        "2022": -8.914,
+        "2023": 111.773,
+        "2024": 89.661,
+        "2025": 11.499,
+        "2026": -21.722
+      }
+    },
+    "ttf70": {
+      "cost": 113.82,
+      "dd": -30.182,
+      "end": 2883.84,
+      "events": {
+        "weekly_ADA": 2,
+        "weekly_BNB": 3,
+        "weekly_BTC": 71,
+        "weekly_ETH": 6,
+        "weekly_SOL": 17,
+        "weekly_XRP": 8
+      },
+      "impact": {
+        "avoided_loss_pp": 70.977,
+        "better": 54,
+        "foregone_gain_pp": 77.71,
+        "missed_winners": 49,
+        "negative_delta_pp": 78.064,
+        "positive_delta_pp": 71.017,
+        "worse": 66
+      },
+      "years": {
+        "2022": -13.495,
+        "2023": 123.928,
+        "2024": 60.403,
+        "2025": 20.581,
+        "2026": -23.028
+      }
+    }
+  },
+  "by_coin": {
+    "ADA": {
+      "delta_pp": -8.266,
+      "different": 2,
+      "warn": 2,
+      "weeks": 4
+    },
+    "BNB": {
+      "delta_pp": 4.4012,
+      "different": 3,
+      "warn": 4,
+      "weeks": 5
+    },
+    "ETH": {
+      "delta_pp": -5.1535,
+      "different": 7,
+      "warn": 11,
+      "weeks": 17
+    },
+    "SOL": {
+      "delta_pp": -11.128,
+      "different": 18,
+      "warn": 17,
+      "weeks": 37
+    },
+    "XRP": {
+      "delta_pp": -13.521,
+      "different": 12,
+      "warn": 6,
+      "weeks": 15
+    }
+  },
+  "coverage": {
+    "ADA": 4,
+    "BNB": 5,
+    "BTC": 1106,
+    "ETH": 17,
+    "SOL": 37,
+    "XRP": 15
+  },
+  "excluded": [
+    "2023-12-11",
+    "2023-12-18",
+    "2023-12-25",
+    "2024-02-12",
+    "2024-02-19",
+    "2024-07-15"
+  ],
+  "missing": [
+    "(('BTC', datetime.date(2023, 12, 13)), \"('BTC', datetime.date(2023, 12, 13))\")",
+    "(('BTC', datetime.date(2023, 12, 18)), \"('BTC', datetime.date(2023, 12, 18))\")",
+    "(('BTC', datetime.date(2024, 2, 16)), \"('BTC', datetime.date(2024, 2, 16))\")",
+    "(('BTC', datetime.date(2024, 7, 10)), \"('BTC', datetime.date(2024, 7, 10))\")"
+  ],
+  "sha256": {
+    "alerts.csv": "776bb4fe0d51e2d26d93a9a2b61c1b0367793a4fe274d040122da68fbcd387f8",
+    "buys.csv": "2f1f05587099e4ffce8c0c14fa7340e501ec50cf5a0109a8e0d4544cceac2f6f",
+    "weekly.csv": "94d6a4235ea2cdc413342e3117db9d540e2b7030c7ea2478952cd75f210b8dd5"
+  }
+}
