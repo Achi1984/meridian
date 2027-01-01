@@ -1,0 +1,31 @@
+name: Core satellite
+on:
+  pull_request:
+    paths: ['scripts/core_satellite/**', '.github/workflows/core_satellite-study.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  reproduce:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch frozen inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17572037400/zip" > original.zip
+      - name: Reproduce
+        run: |
+          python3 -m unittest discover -s scripts/core_satellite -v
+          python3 scripts/core_satellite/simulation.py original.zip
+          diff -u scripts/core_satellite/results.csv results.csv
+          diff -u scripts/core_satellite/supplement.csv supplement.csv
+          diff -u scripts/core_satellite/allocations.csv allocations.csv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: core_satellite-ledgers
+          path: '*.csv'
+          retention-days: 30
