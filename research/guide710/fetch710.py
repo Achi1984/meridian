@@ -61,7 +61,7 @@ def okx(symbol,start,end,bar=None):
         for retry in range(3):
             try:
                 time.sleep(.25)
-                with urllib.request.urlopen(url,timeout=18) as response:
+                with urllib.request.urlopen(urllib.request.Request(url,headers={'User-Agent':'Meridian-paper/1'}),timeout=20) as response:
                     packet=json.load(response)
                 assert packet['code']=='0' and packet['data'], (symbol,route,cursor,packet.get('msg'))
                 break
