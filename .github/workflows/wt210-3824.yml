@@ -26,4 +26,4 @@ jobs:
             research/wt210
       - run: |
           cd research/wt210
-          python3 -u inventory.py
+          python3 -u depth210.py
