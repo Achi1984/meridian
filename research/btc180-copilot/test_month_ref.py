@@ -21,6 +21,10 @@ class OmitTests(unittest.TestCase):
     def test_omitted_large_value_does_not_hide_small_values(self):
         self.assertEqual(omit([(1, 1e16), (2, 1.0)])[1], 1.0)
 
+    def test_retained_values_are_summed_accurately(self):
+        rows = [(2, 1e16), (2, 1.0), (2, -1e16)]
+        self.assertEqual(omit(rows)[1], 1.0)
+
 
 if __name__ == "__main__":
     unittest.main()
