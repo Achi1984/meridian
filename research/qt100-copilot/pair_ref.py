@@ -37,6 +37,8 @@ def metrics(a: Sequence[float], b: Sequence[float]) -> tuple[int, float, float]:
         balance_a *= 1 + return_a
         balance_b *= 1 + return_b
         combined_wealth = balance_a + balance_b
+        if not math.isfinite(combined_wealth):
+            raise ValueError("combined wealth exceeds finite float range")
         peak = max(peak, combined_wealth)
         max_drawdown = max(max_drawdown, (peak - combined_wealth) / peak)
 

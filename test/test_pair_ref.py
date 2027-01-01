@@ -47,6 +47,10 @@ class MetricsTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     metrics([invalid], [0.0])
 
+    def test_rejects_wealth_that_overflows_float_range(self):
+        with self.assertRaisesRegex(ValueError, "finite float range"):
+            metrics([1e308], [0.0])
+
     def test_returns_zero_drawdown_for_nondeclining_combined_wealth(self):
         _, _, max_drawdown = metrics([0.1, 0.0], [0.0, 0.1])
 
