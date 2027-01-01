@@ -37,6 +37,12 @@ class Step3Test(unittest.TestCase):
         r = simulate(spot, flat(2, 100.), {}, 0, 2 * DAY, 0.)
         self.assertEqual(r['trades'][0]['exitAt'], DAY + 2 * BAR)
 
+    def test_final_costs_count_as_drawdown(self):
+        spot = {(i - 60) * DAY: float(i + 1) for i in range(60)}
+        r = simulate(spot, flat(1, 100.), {}, 0, DAY, .0016)
+        self.assertAlmostEqual(r['final'], 499.2)
+        self.assertAlmostEqual(drawdown(r['path'], 500), .0016)
+
     def test_drawdown(self):
         self.assertAlmostEqual(drawdown([(100, 120), (90, 110)], 100), .25)
         self.assertAlmostEqual(drawdown([(90, 120)], 100), .25)

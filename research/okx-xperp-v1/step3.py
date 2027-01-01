@@ -64,6 +64,7 @@ def simulate(spot, bars, rates, start, end, cost):
         cash += qty * (c - entry) - fee
         fees += fee
         trades[-1].update(openAtEnd=True, mark=c, net=cash - before)
+    path.append((cash, cash))           # Endstand nach Ausstiegskosten
     return dict(final=cash, fees=fees, funding=paid, trades=trades, path=path)
 
 

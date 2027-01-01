@@ -19,7 +19,7 @@ Ein Lauf am 01.01.2027 mit dem vorher committeten Code `4ad4f91b`. Regeln: [Vorr
 - Nicht geprüft: Drehungen, Ausstiege im Markt, Seitwärtsphasen, echte Fills auf OKX X-Perps. Binance diente als Ersatz.
 - Dass #1504 im November 2026 einen Abwärtstrend meldete, war beim Festlegen bekannt. Der Zeitraum ist deshalb nur eingeschränkt unabhängig.
 
-**Korrektur nach Codex-Review.** Der Rückgang zählte ein neues Hoch erst ab der nächsten Kerze, entgegen der Vorregistrierung. Behoben und mit denselben Daten wiederholt: alle Werte einschließlich Rückgang unverändert. Keine Regel- oder Parameteränderung.
+**Korrektur nach Codex-Review.** Der Rückgang zählte ein neues Hoch erst ab der nächsten Kerze, entgegen der Vorregistrierung. Außerdem fehlten die Ausstiegskosten am Ende im Rückgang. Beides behoben und mit denselben Daten wiederholt: alle Werte einschließlich Rückgang unverändert. Keine Regel- oder Parameteränderung.
 
 Codex prüfte den Code, hatte aber keine Rohdaten. Eine unabhängige Nachrechnung der Ergebnisse steht noch aus. Schritt 4 startet nur mit neuer Freigabe durch Christoph.
 
