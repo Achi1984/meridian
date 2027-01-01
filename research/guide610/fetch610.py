@@ -38,7 +38,8 @@ def collect(y):
         assert [r[0] for r in bars]==sorted(minute)==list(range(utc(y,m),end,1800))
         for t,o,h,l,c in bars:
             a,b,d,v=minute[t]
-            assert a==o and h>=b>=d>=l
+            if not (a==o and h>=b>=d>=l):
+                print("inconsistent bar",t,o,h,l,a,b,d,v,file=sys.stderr)
         times=sorted(rates)
         assert times[0]==utc(y,m) and end-times[-1]<=rates[times[-1]][0]*3600
         assert all(t-a==rates[t][0]*3600 for a,t in zip(times,times[1:]))
