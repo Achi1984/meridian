@@ -1,0 +1,87 @@
+{
+ "asOf": 1798812441102,
+ "books": {
+  "basis": {
+   "coins": {
+    "BTC": {
+     "before": 500.0,
+     "cash": 500.0,
+     "entry": 0.0,
+     "fees": 0.0,
+     "funding": 0.0,
+     "qty": 0.0
+    },
+    "ETH": {
+     "before": 500.0,
+     "cash": 500.0,
+     "entry": 0.0,
+     "fees": 0.0,
+     "funding": 0.0,
+     "qty": 0.0
+    }
+   },
+   "costPerSide": 0.0016,
+   "halt": false,
+   "maxDrawdown": 0.0,
+   "peak": 1000.0,
+   "stoppedAt": null,
+   "trades": []
+  },
+  "stress": {
+   "coins": {
+    "BTC": {
+     "before": 500.0,
+     "cash": 500.0,
+     "entry": 0.0,
+     "fees": 0.0,
+     "funding": 0.0,
+     "qty": 0.0
+    },
+    "ETH": {
+     "before": 500.0,
+     "cash": 500.0,
+     "entry": 0.0,
+     "fees": 0.0,
+     "funding": 0.0,
+     "qty": 0.0
+    }
+   },
+   "costPerSide": 0.0032,
+   "halt": false,
+   "maxDrawdown": 0.0,
+   "peak": 1000.0,
+   "stoppedAt": null,
+   "trades": []
+  }
+ },
+ "contracts": {
+  "BTC": "BTC-USD_UM_XPERP-310404",
+  "ETH": "ETH-USD_UM_XPERP-310404"
+ },
+ "cursor": 1798848000000,
+ "daily": [],
+ "error": null,
+ "id": "MERIDIAN-TREND-OKX-PAPER",
+ "signals": {},
+ "stale": false,
+ "startMs": 1798848000000,
+ "summary": {
+  "basis": {
+   "closed": 0,
+   "equity": 1000.0,
+   "maxDrawdownPct": 0.0,
+   "net": 0.0,
+   "open": {},
+   "stoppedAt": null
+  },
+  "stress": {
+   "closed": 0,
+   "equity": 1000.0,
+   "maxDrawdownPct": 0.0,
+   "net": 0.0,
+   "open": {},
+   "stoppedAt": null
+  }
+ },
+ "version": 1
+}
