@@ -44,7 +44,7 @@ def load(symbol, year):
                 if kind == '4h':
                     o,h,l,c,v = map(float, row[1:6])
                     if not (t % 1000 == 0 and 0 < l <= min(o,c) <= max(o,c) <= h
-                            and v > 0 and math.isfinite(h+v)):
+                            and v > 0 and all(math.isfinite(x) for x in (o,h,l,c,v))):
                         raise ValueError('OHLCV')
                     bars.append((t//1000,o,h,l,c))
                 else:
