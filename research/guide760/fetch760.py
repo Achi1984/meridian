@@ -60,19 +60,8 @@ def candles(c,y):
     return list(sorted(bars.values()))
 
 def book():
-    a=ts(2026,10,15)
-    out={}
-    for module in (6,4):
-        try:
-            f=files('WLD',module,a,a+86400)
-            out[str(module)]=f
-            if f:
-                break
-        except Exception as e:
-            out[str(module)]=str(e)
-    for route,args in [('public/instruments',{'instType':'SWAP'}),('market/books',{'sz':50})]:
-        out[route]=api(route,instId='WLD-USDT-SWAP',**args)
-    return out
+    row=api('public/instruments',instId='WLD-USDT-SWAP',instType='SWAP')[0]
+    return {k:row[k] for k in ('instId','ctVal','ctMult','ctValCcy','lotSz','minSz','tickSz')}
 
 if __name__=='__main__':
     i=int(sys.argv[1])
