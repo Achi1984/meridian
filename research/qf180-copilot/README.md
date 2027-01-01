@@ -2,7 +2,8 @@
 
 Isolierte Offline-Referenz für #3869 und #3872. Keine Datenabfrage, Orders,
 Optimierung oder Änderung an bestehenden Entwürfen. Nur synthetische Beispiele;
-ein Vergleich mit dem künftigen gemeinsamen Bericht steht noch aus.
+ein Vergleich mit dem künftigen gemeinsamen Bericht steht noch aus. Ein Test
+vergleicht die Arithmetik mit QF121; er prüft keine Quellenevidenz.
 
 `compare` setzt die erste Warnung, ein striktes, quellengebunden verifiziertes
 Paar und dieselbe positive ganze reservierte Kontraktzahl bei Einstieg und beiden
@@ -10,7 +11,7 @@ Ausstiegen voraus. Die Buchanfragen müssen zeitlich geordnet sein. `source_veri
 bestätigt die externe Prüfung beider Quellen einschließlich Tiefe, VWAP und Gebühren;
 diese Evidenz wird übergeben, nicht von dieser Rechnung selbst geprüft. Fehlende
 oder abgelehnte Paare und unvollständige Größen liefern keine Kennzahlen; ungültige
-Zahlen lösen `ValueError` aus.
+Beträge lösen `ValueError` aus.
 Einstiegs- und Ausstiegsnotional umfassen jeweils die gesamte Position; Gebühren
 sind absolute positive Beträge je Seite. Netto ist vor Funding und kein Fill.
 
