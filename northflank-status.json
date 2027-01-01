@@ -1,33 +1,22 @@
 {
  "id": "MERIDIAN-NORTHFLANK-HEALTH",
- "asOf": "2027-01-01T12:48:43Z",
+ "asOf": "2027-01-01T13:19:11Z",
  "ok": true,
  "last": {
-  "at": "2027-01-01T12:48:43Z",
+  "at": "2027-01-01T13:19:11Z",
   "health": 200,
   "ok": true,
   "db": true,
   "engine": true,
   "marketFresh": true,
   "gateway": 200,
-  "uptimeSec": 63902,
+  "uptimeSec": 65728,
   "deploymentSha": "15feb1c02efd4a42205fb32ac414a1ac84a55bb7"
  },
- "restarts24h": 3,
+ "restarts24h": 2,
  "failedProbes24h": 0,
  "probes24h": 48,
  "history": [
-  {
-   "at": "2026-12-31T13:20:11Z",
-   "health": 200,
-   "ok": true,
-   "db": true,
-   "engine": true,
-   "marketFresh": true,
-   "gateway": 200,
-   "uptimeSec": 1238,
-   "deploymentSha": "3e36af1e578e6ea79f5bb249cc3cebd49ed13061"
-  },
   {
    "at": "2026-12-31T13:48:50Z",
    "health": 200,
@@ -543,6 +532,17 @@
    "marketFresh": true,
    "gateway": 200,
    "uptimeSec": 63902,
+   "deploymentSha": "15feb1c02efd4a42205fb32ac414a1ac84a55bb7"
+  },
+  {
+   "at": "2027-01-01T13:19:11Z",
+   "health": 200,
+   "ok": true,
+   "db": true,
+   "engine": true,
+   "marketFresh": true,
+   "gateway": 200,
+   "uptimeSec": 65728,
    "deploymentSha": "15feb1c02efd4a42205fb32ac414a1ac84a55bb7"
   }
  ]
