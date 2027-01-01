@@ -1,0 +1,37 @@
+name: V12.196-200 runner comparison
+on:
+  pull_request:
+    paths: ['scripts/lab200/**', '.github/workflows/lab200.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        panel: [older, recent]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check controls
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for flag in scripts/{lab200,lab195,lab190,lab185,lab180,v12,reversal240}/STOP; do test ! -f "$flag"; done
+          for branch in v12-data v12-lab180; do
+            gh api "repos/$GITHUB_REPOSITORY/git/trees/$branch?recursive=1" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert not d["truncated"] and not any(x["path"] in ("STOP","output/STOP") for x in d["tree"])'
+          done
+      - run: python3 -m unittest discover -s scripts/lab200 -v
+      - run: python3 -u scripts/lab200/runners.py ${{ matrix.panel }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: research200-${{ matrix.panel }}
+          path: ${{ matrix.panel }}.json
+          if-no-files-found: error
+          retention-days: 14
+
