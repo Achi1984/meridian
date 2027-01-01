@@ -1,6 +1,6 @@
 # BTC161–170 · Lohnt sich der Nachkauf?
 
-Vorabregeln #3643 auf #3636. Historische Diagnose auf bereits verwendeten Daten (Binance USD-M ALGOUSDT, Januar bis November 2026). Keine Umstellung. Bei positivem BTC-Regime fehlen 14 von 62 Maker-Ausführungen. In zwölf Fällen steigt der Preis bis zum ersten Schluss bereits über 7 bp, in zwei bleibt er gleich. Die Volumenregel kommt so gar nicht zum Tragen. Kein einziger adaptiver Nachkauf, auch nicht unter den übrigen 97 Signalen. Das Verhalten bei ausgelöstem Wechsel ist historisch ungeprüft.
+Vorabregeln #3643 auf #3636. Historische Diagnose auf bereits verwendeten Daten (Binance USD-M ALGOUSDT, Januar bis November 2026). Keine Umstellung. Bei positivem BTC-Regime fehlen 14 von 62 Maker-Ausführungen. In zwölf Fällen steigt der Preis bis zum ersten Schluss bereits über 7 bp, einmal bleibt er gleich. Ein Anstieg von 2,29 bp scheitert an zu geringem Volumen. Kein einziger adaptiver Nachkauf, auch nicht unter den übrigen 97 Signalen. Das Verhalten bei ausgelöstem Wechsel ist historisch ungeprüft.
 
 | BTC aufwärts, 120 Minuten | Anzahl | Netto | Doppelte Kosten | Ohne September, normal |
 |---|---:|---:|---:|---:|
