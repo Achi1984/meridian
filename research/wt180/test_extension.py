@@ -1,3 +1,4 @@
+import run  # install sibling research paths
 import unittest
 from unittest.mock import patch
 import extension as e
