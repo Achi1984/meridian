@@ -1,0 +1,66 @@
+{
+  "before": {
+    "ok": false,
+    "issues": [
+      "insufficient_history"
+    ],
+    "age_ms": 222,
+    "start_ms": 1798839000000,
+    "last_ms": 1798840455142,
+    "gap_ms": null,
+    "free_bytes": 91863793664
+  },
+  "snapshot": {
+    "sha256": "7f3c9717254855f726bb1bc47d20f3e6b4766b7c5396f1d5a730b8d94da5b561",
+    "rows": {
+      "heartbeat": 120,
+      "events": 0,
+      "log": 1
+    },
+    "bytes": 28672
+  },
+  "source": {
+    "beats": 150,
+    "events": 0,
+    "connections": 1,
+    "errors": [],
+    "intervals": [
+      [
+        1798840336123,
+        1798840485127
+      ]
+    ],
+    "complete_bars": []
+  },
+  "recovered": {
+    "beats": 330,
+    "events": 1,
+    "connections": 2,
+    "errors": [],
+    "intervals": [
+      [
+        1798840336123,
+        1798840455142
+      ],
+      [
+        1798840488120,
+        1798840697127
+      ]
+    ],
+    "complete_bars": []
+  },
+  "after": {
+    "ok": false,
+    "issues": [
+      "gap"
+    ],
+    "age_ms": 2255,
+    "start_ms": 1798839000000,
+    "last_ms": 1798840697127,
+    "gap_ms": [
+      1798840455142,
+      1798840488120
+    ],
+    "free_bytes": 91863220224
+  }
+}
