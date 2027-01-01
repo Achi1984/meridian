@@ -41,7 +41,7 @@ def replay(arm,period,book,data,rates,gaps,start,end):
         way='plain' if s=='ALGO' else 'follow'
         last,r=settle(data,rates,gaps,item,end,way)
         free=last+1
-        if r is None:
+        if r is None or any(not data[s][t][4] for t in range(j,last+1)):
             missing+=1
             continue
         trades.append(r)

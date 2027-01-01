@@ -31,7 +31,7 @@ def run(data,rates,gaps,first,end):
                 if j<free or i>=z:
                     continue
                 free=i
-                if any(j<t<=i for t in gaps['ALGO']):
+                if any(j<t<=i for t in gaps['ALGO']) or not bars[j][4] or not bars[i][4]:
                     missed+=1
                     continue
                 buy,sale=bars[j][0],bars[i][0]

@@ -27,7 +27,11 @@ def _validate(row, expected):
     if t!=expected:
         raise ValueError(f'gap or duplicate: expected {expected}, observed {t}')
     if float(row[5])==0:
-        raise ValueError(f'untradeable 15m archive bar at {t}, no synthetic fill')
+        price=float(row[1])
+        if not (0<price<float('inf') and all(float(v)==price for v in row[2:5])
+                and float(row[9])==0 and f.ms(row[6])==t+BAR-1):
+            raise ValueError(f'inconsistent halted bar at {t}')
+        return (price,price,price,price,0.,0.)
     return f._bar(row)
 
 
@@ -98,6 +102,7 @@ def get(manifest='sources.json'):
             samples.append(index(t))
             events['SOL'].update({i+SHIFT:v for i,v in values.items()})
             files[url]=digest
+    print('H90 halted',{s:[j for j,x in enumerate(b) if not x[4]] for s,b in data.items()},flush=True)
     gaps={'BTC':set()}
     for s in ('ALGO','SOL'):
         gaps[s]={index(t) for t in f.gaps(grids[s],START,END)}
