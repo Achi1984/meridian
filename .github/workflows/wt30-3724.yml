@@ -22,4 +22,14 @@ jobs:
       - run: |
           cd research/wt30
           python -m unittest discover
-          if test -f futures.py && test -f study.py; then python study.py futures; fi
+          python -u study.py futures
+      - run: |
+          cd research/wt30
+          WT_OI=1 python -u study.py futures
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wt30
+          path: |
+            research/wt30/*.json
+            research/wt30/comparison.csv
+          retention-days: 7
