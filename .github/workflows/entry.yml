@@ -1,0 +1,31 @@
+name: Entry study
+on:
+  pull_request:
+    paths: ['scripts/entry/**', '.github/workflows/entry.yml']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          cd scripts/entry
+          cat sample*.jsonl > features.jsonl
+          sha256sum -c inputs.sha256
+          python -m unittest discover -v
+          python study.py
+          sha256sum -c outputs.sha256
+          git diff --exit-code -- decisions.csv effects.csv summary.csv splits.csv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: entry-study
+          path: |
+            scripts/entry/decisions.csv
+            scripts/entry/effects.csv
+            scripts/entry/summary.csv
+            scripts/entry/splits.csv
+          retention-days: 30
