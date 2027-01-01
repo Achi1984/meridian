@@ -29,7 +29,7 @@ def book(request, best_bid):
 
 
 def reference(levels, contracts, unit, fee, side):
-    """Expand individual synthetic contracts independently of the QF111 loop."""
+    """Expand contracts independently; fixed hand values anchor the formulas."""
     prices = [D(price) for price, size in levels for _ in range(int(size))]
     if len(prices) < contracts:
         return None
@@ -117,6 +117,28 @@ class BookImpactTest(unittest.TestCase):
                     self.assertAlmostEqual(result['early']['impact_bp'], float(ref['impact_bp']))
                     if count == 2:
                         self.assertEqual(result['early']['impact_bp'], 0)
+
+    def test_sizing_at_lot_boundary_and_below_one_lot(self):
+        trade = dict(arm='WLD', side=1, entry=100, exit_known=T + 2 * MIN)
+        for nominal, status, contracts in ((D('499.99'), 'paired', 4),
+                                           (D('500'), 'paired', 5),
+                                           (D('99.99'), 'no_reserved_lot', None)):
+            with self.subTest(nominal=nominal):
+                result = evaluate(self.books, trade, nominal, T, T + 4 * MIN)['journal']['strict']
+                self.assertEqual(result['status'], status)
+                self.assertEqual(result['early'].get('contracts'), contracts)
+                if contracts is None:
+                    self.assertIsNone(result['net_delta'])
+
+    def test_following_minute_is_diagnostic_only(self):
+        early = T + 10
+        late = T + 2 * MIN + 10
+        books = [book(T + MIN + 5, '100'), book(T + 3 * MIN + 5, '90')]
+        result = compare_quotes(books, 'WLD', 1, 4, early, late)
+        self.assertEqual(result['strict']['status'], 'unavailable')
+        self.assertEqual(result['strict']['early']['status'], 'no_book')
+        self.assertIsNone(result['strict']['net_delta'])
+        self.assertEqual(result['diagnostic']['status'], 'paired')
 
     def test_missing_depth_blocks_either_endpoint_without_fallback(self):
         for side in (1, -1):
