@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [0,1,2,3,4,5,6]
+        part: [7]
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -25,7 +25,7 @@ jobs:
             research/guide360
             research/guide-3586
             research/guide260
-      - run: python3 research/guide760/fetch760.py ${{ matrix.part }} > part${{ matrix.part }}
+      - run: python3 research/guide760/depth760.py ${{ matrix.part }} > part${{ matrix.part }}
       - uses: actions/upload-artifact@v4
         with:
           name: part${{ matrix.part }}
