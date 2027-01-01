@@ -26,7 +26,7 @@ function res(id='R130-REVIEW',o={}) {
   return {id:commentId,user,created_at:new Date(time).toISOString().replace('.000Z','Z'),
     body:`**Claude finished @Achi1984's task in 1m** —— [View job](https://github.com/Achi1984/meridian/actions/runs/1)\n\n---\nCROSS_MODEL_RESPONSE ${id}\nverdict: ${verdict}\nreviewed_head: ${head}`+(base?`\nreviewed_base: ${base}`:'')};
 }
-function pr(o={}) { return {number:595,state:'open',head:{sha:H,ref:'r130-test'},base:{sha:B},title:'R130 safety fix',draft:true,updated_at:'2026-10-07T06:00:00Z',...o}; }
+function pr(o={}) { return {number:595,state:'open',head:{sha:H,ref:'r130-test'},base:{sha:B,ref:'main'},title:'R130 safety fix',draft:true,updated_at:'2026-10-07T06:00:00Z',...o}; }
 function audit(pages,o={}) {return resolveMailbox({pages,prPages:[[pr()]],mainSha:M,nowMs:NOW,...o});}
 const key=(id='R130-REVIEW',h=H,b=B)=>`${id}@${h}@${b||'NONE'}`;
 const state=(comments,o={})=>audit([comments],o).items[0]?.state;
@@ -126,7 +126,7 @@ test('closed PR retires delivery, never review authority',()=>{
   const a=audit([[req()]],{prPages:[[]]});assert.equal(a.items[0].state,'RETIRED_TARGET');assert.equal(a.reviewAuthorization,false);
 });
 test('replaced PR head retires delivery',()=>assert.equal(state([req()],{prPages:[[pr({head:{sha:H2,ref:'new'}})]]}),'RETIRED_TARGET'));
-test('changed PR base retires the old exact-base request',()=>assert.equal(state([req()],{prPages:[[pr({base:{sha:H2}})]]}),'RETIRED_TARGET'));
+test('changed PR base retires the old exact-base request',()=>assert.equal(state([req()],{prPages:[[pr({base:{sha:H2,ref:'main'}})]]}),'RETIRED_TARGET'));
 test('current-main audit survives absence of open PRs',()=>assert.equal(audit([[req(undefined,{head:M,pr:null})]],{prPages:[[]]}).unresolved,key(undefined,M)));
 test('head on a later PR page is not wrongly retired',()=>assert.equal(state([req()],{prPages:[[],[pr()]]}),'UNRESOLVED'));
 test('explicit same-target supersedes retires only the named scope',()=>{
@@ -171,9 +171,9 @@ function shell(which, fixture={}, extraEnv={}) {
   mkdirSync(join(dir,'scripts'));mkdirSync(join(dir,'bin'));
   copyFileSync(join(ROOT,'scripts/watchdog-mailbox.mjs'),join(dir,'scripts/watchdog-mailbox.mjs'));
   writeFileSync(join(dir,'fixture.json'),JSON.stringify({pages:[[req()],[res()]],prPages:[[pr()]],main:M,
-    runPages:[{workflow_runs:[{name:'MERIDIAN Release Safety',status:'completed',conclusion:'success'}]}],
+    runPages:[{workflow_runs:[{name:'MERIDIAN Release Safety',head_sha:H,status:'completed',conclusion:'success'}]}],
     reviewRuns:{total_count:0,workflow_runs:[]},...fixture}));
-  writeFileSync(join(dir,'bin','gh'),`#!${process.execPath}\nconst fs=require('node:fs');const f=JSON.parse(fs.readFileSync(process.env.FIXTURE,'utf8'));const a=process.argv.slice(2);const q=a.join(' ');fs.appendFileSync(process.env.GH_CALLS,q+'\\n');if(f.fail&&q.includes(f.fail))process.exit(17);let out;if(q.includes('commits/main')){process.stdout.write(f.main+'\\n');process.exit(0)}else if(q.includes('/pulls?'))out=f.prPages;else if(q.includes('/issues/${MAILBOX_ISSUE}/comments?'))out=f.pages;else if(q.includes('/actions/runs?'))out=f.runPages;else if(q.includes('/actions/workflows/')){console.log(JSON.stringify(f.reviewRuns));process.exit(0)}else process.exit(18);if(!a.includes('--paginate')||!a.includes('--slurp'))process.exit(19);console.log(JSON.stringify(out));`,{mode:0o755});
+  writeFileSync(join(dir,'bin','gh'),`#!${process.execPath}\nconst fs=require('node:fs');const f=JSON.parse(fs.readFileSync(process.env.FIXTURE,'utf8'));const a=process.argv.slice(2);const q=a.join(' ');fs.appendFileSync(process.env.GH_CALLS,q+'\\n');if(f.fail&&q.includes(f.fail))process.exit(17);let out;if(q.includes('commits/main')){process.stdout.write(f.main+'\\n');process.exit(0)}else if(q.includes('/pulls?'))out=f.prPages;else if(q.includes('/issues/${MAILBOX_ISSUE}/comments?'))out=f.pages;else if(q.includes('/actions/runs?')){const sha=/head_sha=([a-f0-9]{40})/.exec(q)?.[1];out=f.runPagesByHead?f.runPagesByHead[sha]:f.runPages;if(!out)process.exit(20)}else if(q.includes('/actions/workflows/')){console.log(JSON.stringify(f.reviewRuns));process.exit(0)}else process.exit(18);if(!a.includes('--paginate')||!a.includes('--slurp'))process.exit(19);console.log(JSON.stringify(out));`,{mode:0o755});
   writeFileSync(join(dir,'bin','date'),`#!${process.execPath}\nconsole.log(${NOW/1000});`,{mode:0o755});
   const script=runScript(which==='state'?'Compute cheap development fingerprint':'Decide whether Claude is needed');
   const output=join(dir,'output');const calls=join(dir,'calls');
@@ -341,4 +341,96 @@ test('fixed status uses fresh edit on old seed and rejects missing edit timestam
  assert.equal(seen([[fixedStatus({created_at:'2026-01-01T00:00:00Z'})]],pin),true);
  assert.throws(()=>seen([[fixedStatus({updated_at:undefined})]],pin),/invalid API timestamp/);
  assert.equal(seen([[fixedStatus({updated_at:'2026-10-07T06:00:00Z'})]],pin),false);
+});
+
+const relay=(head=H2,o={})=>pr({number:2102,title:'permanent event relay',head:{sha:head,ref:'paper-dashboard-data'},
+  base:{sha:B,ref:'cubrik-fib15m-relay-base'},updated_at:'2026-10-07T06:29:00Z',...o});
+const other=(o={})=>pr({number:596,head:{sha:H2,ref:'another-draft'},updated_at:'2026-10-07T06:28:00Z',...o});
+const ci=(head,pending=false)=>[{workflow_runs:[{name:'MERIDIAN Release Safety',head_sha:head,status:pending?'in_progress':'completed',conclusion:pending?null:'success'}]}];
+
+test('#3455: precise relay-only exclusion, case-sensitive branch pair; other drafts remain candidates',()=>{
+ const a=audit([[]],{prPages:[[pr(),relay()]]});
+ assert.equal(a.target.mode,'AUTO_PR');assert.equal(a.target.pr,595);assert.equal(a.prs.length,2);
+ for(const p of [relay(H2,{number:2103}),relay(H2,{base:{sha:B,ref:'another-base'}}),relay(H2,{head:{sha:H2,ref:'another-head'}})]) {
+  assert.equal(audit([[]],{prPages:[[pr(),p]]}).target.pr,p.number);
+ }
+ assert.equal(audit([[]],{prPages:[[relay()]]}).target.mode,'MAIN_ONLY');
+});
+test('#3455: full resolver accepts explicit exact request on relay',()=>{
+ const a=audit([[req('RELAY',{head:H2,pr:2102})]],{prPages:[[pr()],[relay()]]});
+ assert.equal(a.items[0].state,'UNRESOLVED');assert.equal(a.target.mode,'REQUEST');assert.equal(a.target.pr,2102);
+ assert.equal(a.target.requestKey,key('RELAY',H2,B));assert.equal(a.reviewAuthorization,false);
+});
+test('#3455: malformed and conflicting base refs fail closed',()=>{
+ for(const bad of [undefined,null,'','main\nother',123]) {
+   assert.throws(()=>audit([[]],{prPages:[[relay(H2,{base:{sha:B,ref:bad}})]]}),/invalid open PR API shape/);
+ }
+ assert.throws(()=>audit([[]],{prPages:[[relay()],[relay(H2,{base:{sha:B,ref:'different'}})]]}),/conflicting PR snapshots/);
+});
+test('#3455: deterministic oldest unresolved comment, retry owns its comment, complete unresolved set preserved',()=>{
+ const b=req('B',{head:H2,pr:596,commentId:2}),a=req('A',{commentId:1});
+ const fixture={prPages:[[other()],[pr()]]};
+ const first=audit([[b],[a]],fixture);
+ assert.equal(first.target.pr,595);assert.equal(first.target.requestCommentId,1);
+ assert.equal(first.unresolved,[key('A'),key('B',H2,B)].sort().join('|'));
+ const retry=req('A',{commentId:3,time:NOW-1200000});
+ const next=audit([[retry,a,b]],fixture);
+ assert.equal(next.target.pr,596);assert.equal(next.target.requestCommentId,2);
+ assert.equal(next.unresolved,first.unresolved);
+ const wrong=res('A',{base:H2,commentId:4});
+ assert.equal(audit([[a,b,wrong]],fixture).target.pr,595);
+ const exact=res('A',{commentId:4});
+ assert.equal(audit([[a,b,exact]],fixture).target.pr,596);
+});
+test('#3455: explicit request precedence is not limited by auto age, research title or relay filters',()=>{
+ const old=pr({title:'Research draft',updated_at:'2026-10-01T06:00:00Z'});
+ assert.equal(audit([[req()]],{prPages:[[old,other()]]}).target.pr,595);
+});
+test('#3455: relay head churn does not change automatic selection fingerprint or CI target',()=>{
+ const fixture={pages:[[]]};
+ const first=shell('state',{...fixture,prPages:[[pr(),relay()]]});
+ const second=shell('state',{...fixture,prPages:[[pr(),relay(M)]]});
+ assert.equal(first.status,0,first.stderr);assert.equal(second.status,0,second.stderr);
+ assert.equal(first.values.fingerprint,second.values.fingerprint);
+ assert.equal(first.values.active_pr,'595');assert.match(first.calls,new RegExp('head_sha='+H+'&'));
+ assert.doesNotMatch(first.calls,new RegExp('head_sha='+H2+'&'));
+});
+test('#3455: only relay leaves existing architecture fallback and no CI lookup',()=>{
+ const a=shell('state',{pages:[[]],prPages:[[relay()]]});
+ assert.equal(a.status,0,a.stderr);assert.equal(a.values.target_mode,'MAIN_ONLY');
+ assert.equal(a.values.active_pr,'');assert.doesNotMatch(a.calls,/\/actions\/runs\?/);
+ const decision=shell('decision',{pages:[[]]},{STATE_FINGERPRINT:a.values.fingerprint});
+ assert.equal(decision.values.reason,'STATE_CHANGED');
+});
+for(const pendingA of [false,true])for(const pendingB of [false,true]) {
+ test(`#3455: exact old A request gets own CI, A pending=${pendingA}, newer B pending=${pendingB}`,()=>{
+  const fixture={pages:[[req('A')]],prPages:[[pr(),other()]],runPagesByHead:{[H]:ci(H,pendingA),[H2]:ci(H2,pendingB)}};
+  const a=shell('state',fixture);
+  assert.equal(a.status,0,a.stderr);assert.equal(a.values.target_mode,'REQUEST');assert.equal(a.values.active_pr,'595');
+  assert.equal(a.values.selected_request,key('A'));assert.equal(a.values.request_comment_id,'1');
+  assert.match(a.calls,new RegExp('head_sha='+H+'&'));assert.doesNotMatch(a.calls,new RegExp('head_sha='+H2+'&'));
+  assert.equal(a.values.ci_pending,String(pendingA));
+  const decision=shell('decision',{pages:[[req('A')]]},{STATE_FINGERPRINT:a.values.fingerprint,UNRESOLVED_REQUEST:a.values.unresolved_request,CI_PENDING:a.values.ci_pending});
+  assert.equal(decision.status,0,decision.stderr);assert.equal(decision.values.reason,pendingA?'CI_PENDING':'STATE_CHANGED');
+ });
+}
+test('#3455: requested current main uses own CI despite newer unrelated PR',()=>{
+ const a=shell('state',{pages:[[req('MAIN',{head:M,pr:null,base:null})]],prPages:[[other()]],runPagesByHead:{[M]:ci(M),[H2]:ci(H2,true)}});
+ assert.equal(a.status,0,a.stderr);assert.equal(a.values.target_mode,'REQUEST');assert.equal(a.values.active_pr,'');
+ assert.equal(a.values.active_head,M);assert.match(a.calls,new RegExp('head_sha='+M+'&'));assert.equal(a.values.ci_pending,'false');
+});
+test('#3455: base-only change at same auto head changes fingerprint',()=>{
+ const one=shell('state',{pages:[[]]}),two=shell('state',{pages:[[]],prPages:[[pr({base:{sha:H2,ref:'main'}})]]});
+ assert.equal(one.status,0,one.stderr);assert.equal(two.status,0,two.stderr);
+ assert.notEqual(one.values.fingerprint,two.values.fingerprint);
+});
+test('#3455: malformed or wrong-head CI rows are not evidence and produce no outputs',()=>{
+ const a=shell('state',{pages:[[req()]],runPages:ci(H2)});
+ assert.notEqual(a.status,0);assert.equal(a.text,'');
+});
+test('#3455: selected request and exact CI target are bound in the Claude prompt',()=>{
+ assert.match(WORKFLOW,/Selected request comment ID: \$\{\{ steps\.state\.outputs\.request_comment_id/);
+ assert.match(WORKFLOW,/Selected unanswered Claude request: \$\{\{ steps\.state\.outputs\.selected_request/);
+ assert.match(WORKFLOW,/process only the selected exact CROSS_MODEL_REQUEST comment ID and tuple/);
+ assert.match(WORKFLOW,/literal case-sensitive fields reviewed_head:, reviewed_base:/);
 });
