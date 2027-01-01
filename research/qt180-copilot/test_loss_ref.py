@@ -33,9 +33,13 @@ class LossesTest(unittest.TestCase):
             (2, Decimal("0.28"), Decimal("1080")),
         )
 
+    def test_large_finite_decimal(self):
+        self.assertEqual(losses([Decimal("1e400")]),
+                         (0, Decimal(0), Decimal("1e403")))
+
     def test_invalid_inputs(self):
         for values in ([], [-1], [-1.1], [float("nan")], [float("inf")],
-                       [float("-inf")]):
+                       [float("-inf")], [Decimal("NaN")], [Decimal("Infinity")]):
             with self.subTest(values=values), self.assertRaises(ValueError):
                 losses(values)
 

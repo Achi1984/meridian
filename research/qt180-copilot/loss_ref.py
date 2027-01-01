@@ -1,5 +1,6 @@
 """Independent compounded loss-series and drawdown reference."""
 
+from decimal import Decimal
 from math import isfinite
 
 
@@ -16,7 +17,8 @@ def losses(returns):
     longest = streak = 0
     drawdown = 0
     for r in returns:
-        if not isfinite(r) or r <= -1:
+        finite = r.is_finite() if isinstance(r, Decimal) else isfinite(r)
+        if not finite or r <= -1:
             raise ValueError("returns must be finite and greater than -1")
         streak = streak + 1 if r < 0 else 0
         longest = max(longest, streak)
