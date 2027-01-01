@@ -1,0 +1,38 @@
+name: Nasdaq drivers
+on:
+  pull_request:
+    paths: ['scripts/drivers/**', '.github/workflows/drivers.yml']
+permissions:
+  contents: read
+jobs:
+  minute:
+    timeout-minutes: 8
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: |
+          for f in NQ/1min/NQ_1min_{2024-06-21_2024-12-31,2025-01-01_2025-12-31,2026-01-01_2026-10-08}; do
+            curl -fsSL --retry 2 "https://raw.githubusercontent.com/kfccolonel1/BARS/b8f2d8ab36e44c289036ce093bf7c9f04073a7d9/${f}_stitched.csv" -o bars
+            sha256sum bars >> hashes.txt
+            awk -F, 'NR==1 || substr($1,12,5) ~ /^(16:59|17:|18:|19:|22:59)/' bars > "${f##*/}.csv"
+          done
+          diff scripts/drivers/hashes.txt hashes.txt
+          python -m unittest discover -s scripts/drivers -v
+          python scripts/drivers/analyze.py
+          diff scripts/drivers/summary.csv summary.csv
+          diff scripts/drivers/attribution.csv attribution.csv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: drivers-results
+          path: |
+            ledger.csv
+            sessions.csv
+            summary.csv
+            attribution.csv
+            coverage.csv
+          retention-days: 30
