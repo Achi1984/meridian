@@ -56,3 +56,13 @@ Liegt die untere Grenze des 90-%-Bereichs für Kelly bei null oder darunter, wir
 - Keine Nachjustierung nach Sicht der Ergebnisse. Fehlversuche und technische Ausfälle werden dokumentiert.
 - Änderungen an diesem Dokument nur vor dem jeweiligen Ergebnis, mit Datum und Grund.
 - Daten bis Oktober 2026 sind bekannt und kein unabhängiger Nachweis.
+
+## Ergänzung vor Schritt 3 · 01.01.2027
+
+Nur offene Datendetails, festgelegt vor jeder Ergebnisrechnung. Regel, Größe und Kosten bleiben gleich.
+
+- Signal: Binance-Spot 1d. Ausführung: Eröffnung der 5-Minuten-Kerze um 00:10 UTC im Binance USD-M Perp. Binance dient als Ersatz für OKX X-Perps.
+- Funding: Binance-Archiv, zum Kurs der 5-Minuten-Kerze am Abrechnungszeitpunkt. Funding um 00:00 trifft noch die alte Position.
+- Rückgang aus 5-Minuten-Hoch und -Tief je Teilkonto, für das Gesamtkonto zeitgleich aus den ungünstigen Extremen. Das ist vorsichtig gerechnet.
+- Ende: Bewertung zum letzten Schluss am 31.12.2026 inklusive Ausstiegskosten. Alle Dateien mit SHA-256 geprüft, bei Lücken Abbruch ohne Ergebnis.
+- Code: `research/okx-xperp-v1/step3.py`, vor dem Lauf committet.
