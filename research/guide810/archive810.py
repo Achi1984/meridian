@@ -20,17 +20,21 @@ def quotes(y):
         req=urllib.request.Request(u._replace(scheme='https').geturl(),headers={'User-Agent':'Meridian-paper/1'})
         with urllib.request.urlopen(req,timeout=90) as raw,gzip.GzipFile(fileobj=raw) as gz:
             lines=io.TextIOWrapper(gz,encoding='utf-8-sig')
-            header=next(lines)
-            if not header.startswith('"timeMs","exchTimeMs"'):
-                return {'header':header[:240],'example':next(lines)[:200]}
+            header=next(csv.reader([next(lines)]))
+            base=int('bidPx0' not in header)
+            keys=['timeMs','exchTimeMs']+[s+str(base) for s in ('bidPx','bidSz','bidCnt','askPx','askSz','askCnt')]
+            if not set(keys)<=set(header):
+                return {'fields':header}
+            indices=list(map(header.index,keys))
             for line in lines:
-                a,b,_=line.split(',',2)
+                row=line.rstrip().split(',')
+                a,b=(row[i] for i in indices[:2])
                 if min(int(a),int(b))<todo[0]:
                     continue
                 while todo and min(int(a),int(b))>=todo[0]:
                     t=todo.pop(0)
                     if max(int(a),int(b))-t<=5000:
-                        out[t]=line.strip().split(',')[:8]
+                        out[t]=[row[i] for i in indices]
                 if not todo:
                     break
     return out
