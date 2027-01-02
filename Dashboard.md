@@ -1,16 +1,16 @@
 # Meridian · Morgenbericht V12.170
 
-Auswertung 2027-01-01 UTC · Test 2026-12-07 bis 2026-12-31 exklusiv. Vergleich ab 2026-11-13. Je 24 Tage und 1.000 USDT, keine Übernahme von Gewinnen.
+Auswertung 2027-01-02 UTC · Test 2026-12-08 bis 2027-01-01 exklusiv. Vergleich ab 2026-11-14. Je 24 Tage und 1.000 USDT, keine Übernahme von Gewinnen.
 
 Weitere Prüfung · keine Variante qualifiziert. Kein automatischer Start.
 
 | Hypothese | Vorher | Signale | Trades | Brutto | Kosten | Funding | Netto | Stress | Ohne 3 | DD % | p Holm |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Gegenbewegung | -14.68 | 128 | 94 | +26.26 | 12.55 | +0.05 | +13.76 | +1.21 | +3.97 | 2.11 | 1.0000 |
-| Funding | +2.15 | 18 | 18 | +2.91 | 2.40 | +0.00 | +0.52 | -1.88 | -5.75 | 0.51 | 1.0000 |
+| Gegenbewegung | -16.38 | 127 | 92 | +28.51 | 12.28 | +0.08 | +16.30 | +4.02 | +5.35 | 2.11 | 1.0000 |
+| Funding | -5.23 | 20 | 20 | +4.31 | 2.66 | +0.00 | +1.65 | -1.02 | -4.62 | 0.37 | 1.0000 |
 | Preisdifferenz | -4.14 | 0 | 0 | +0.00 | 0.00 | +0.00 | +0.00 | +0.00 | +0.00 | 0.00 | 1.0000 |
-| Relative Stärke | +9.82 | 32 | 27 | -2.63 | 5.40 | +0.01 | -8.02 | -13.42 | -17.89 | 1.56 | 1.0000 |
-| Volumenausbruch | -21.14 | 343 | 198 | -20.09 | 26.43 | +0.02 | -46.51 | -72.94 | -55.31 | 5.13 | 1.0000 |
+| Relative Stärke | +9.98 | 30 | 25 | -4.30 | 5.00 | +0.01 | -9.29 | -14.30 | -17.46 | 1.55 | 1.0000 |
+| Volumenausbruch | -25.58 | 358 | 198 | -11.27 | 26.43 | +0.02 | -37.69 | -64.12 | -46.55 | 4.62 | 1.0000 |
 
 ## Fünf feste Regeln
 
@@ -28,4 +28,4 @@ Acht Dreitagesblöcke einschließlich Pausen. Einseitiger Vorzeichentest auf pos
 
 7/7 bestanden · Blitzcrash, Doppelauftrag nach Neustart, Veralteter Kurs, Falsche Zeitzone, Stopp verpasst, API-Zeitüberschreitung, Teilausführung
 
-[Daten und Prüfsummen](report.json) · [Simulierte Trades](journal.csv) · [GitHub-Lauf](https://github.com/Achi1984/meridian/actions/runs/53077271714)
+[Daten und Prüfsummen](report.json) · [Simulierte Trades](journal.csv) · [GitHub-Lauf](https://github.com/Achi1984/meridian/actions/runs/53237165687)
