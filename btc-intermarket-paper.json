@@ -249,20 +249,446 @@
         "bidQty": 0.26706606
       },
       "qty": 0.002099598641442416,
-      "exitDue": 1797141600
+      "exitDue": 1797141600,
+      "net": 1.6910556074779635,
+      "exit": {
+        "exchangeAt": 1797144578.7,
+        "receivedAt": 1797144578.7744868,
+        "ask": 48496.7,
+        "askQty": 0.58483176,
+        "bid": 48496.6,
+        "bidQty": 0.11410417
+      },
+      "delaySeconds": 2978.7000000476837
+    },
+    "2026-12-13": {
+      "signal": {
+        "through": 1797120000,
+        "closes": [
+          46966.4,
+          47626.1
+        ],
+        "long": true
+      },
+      "context": {
+        "source": "Yahoo ETF adjusted closes",
+        "sessions": [
+          "2026-12-10",
+          "2026-12-11"
+        ],
+        "readings": {
+          "SPY": {
+            "closes": [
+              703.5,
+              705.2899780273438
+            ],
+            "return": 0.002544389520033663
+          },
+          "GLD": {
+            "closes": [
+              338.1400146484375,
+              340.7900085449219
+            ],
+            "return": 0.00783697220584667
+          },
+          "SLV": {
+            "closes": [
+              39.27000045776367,
+              39.31999969482422
+            ],
+            "return": 0.0012732171244642654
+          },
+          "UUP": {
+            "closes": [
+              30.270000457763672,
+              30.170000076293945
+            ],
+            "return": -0.003303613477286138
+          }
+        },
+        "errors": {},
+        "allow": true,
+        "votes": [
+          true,
+          true,
+          false
+        ]
+      },
+      "decisionAt": 1797144579.4053512,
+      "entry": {
+        "exchangeAt": 1797144579.55,
+        "receivedAt": 1797144579.6281886,
+        "ask": 48496.7,
+        "askQty": 0.4815607,
+        "bid": 48496.6,
+        "bidQty": 0.11410417
+      },
+      "qty": 0.0020593182393532426,
+      "exitDue": 1797228000,
+      "net": -2.3362535293808264,
+      "exit": {
+        "exchangeAt": 1797231794.702,
+        "receivedAt": 1797231794.7843113,
+        "ask": 47487.1,
+        "askQty": 0.02197037,
+        "bid": 47487.0,
+        "bidQty": 0.57978419
+      },
+      "delaySeconds": 3794.701999902725
+    },
+    "2026-12-14": {
+      "signal": {
+        "through": 1797206400,
+        "closes": [
+          47626.1,
+          47599.7
+        ],
+        "long": false
+      },
+      "context": {
+        "source": "Yahoo ETF adjusted closes",
+        "sessions": [
+          "2026-12-10",
+          "2026-12-11"
+        ],
+        "readings": {
+          "SPY": {
+            "closes": [
+              703.5,
+              705.2899780273438
+            ],
+            "return": 0.002544389520033663
+          },
+          "GLD": {
+            "closes": [
+              338.1400146484375,
+              340.7900085449219
+            ],
+            "return": 0.00783697220584667
+          },
+          "SLV": {
+            "closes": [
+              39.27000045776367,
+              39.31999969482422
+            ],
+            "return": 0.0012732171244642654
+          },
+          "UUP": {
+            "closes": [
+              30.270000457763672,
+              30.170000076293945
+            ],
+            "return": -0.003303613477286138
+          }
+        },
+        "errors": {},
+        "allow": true,
+        "votes": [
+          true,
+          true,
+          false
+        ]
+      },
+      "decisionAt": 1797231795.3121476
+    },
+    "2026-12-15": {
+      "signal": {
+        "through": 1797292800,
+        "closes": [
+          47599.7,
+          45742.2
+        ],
+        "long": false
+      },
+      "context": {
+        "source": "Yahoo ETF adjusted closes",
+        "sessions": [
+          "2026-12-11",
+          "2026-12-14"
+        ],
+        "readings": {
+          "SPY": {
+            "closes": [
+              705.2899780273438,
+              697.4299926757812
+            ],
+            "return": -0.011144331546502961
+          },
+          "GLD": {
+            "closes": [
+              340.7900085449219,
+              335.3599853515625
+            ],
+            "return": -0.0159336337838778
+          },
+          "SLV": {
+            "closes": [
+              39.31999969482422,
+              37.75
+            ],
+            "return": -0.03992878196870586
+          },
+          "UUP": {
+            "closes": [
+              30.170000076293945,
+              30.299999237060547
+            ],
+            "return": 0.00430888831414844
+          }
+        },
+        "errors": {},
+        "allow": false,
+        "votes": [
+          false,
+          false,
+          false
+        ]
+      },
+      "decisionAt": 1797317583.966025
+    },
+    "2026-12-16": {
+      "signal": {
+        "through": 1797379200,
+        "closes": [
+          45742.2,
+          44304.0
+        ],
+        "long": false
+      },
+      "context": {
+        "source": "Yahoo ETF adjusted closes",
+        "sessions": [
+          "2026-12-14",
+          "2026-12-15"
+        ],
+        "readings": {},
+        "errors": {
+          "SPY": "ValueError: duplicate or invalid close",
+          "GLD": "ValueError: duplicate or invalid close",
+          "SLV": "ValueError: duplicate or invalid close",
+          "UUP": "ValueError: duplicate or invalid close"
+        },
+        "allow": null
+      },
+      "decisionAt": 1797403261.528009
+    },
+    "2026-12-17": {
+      "signal": {
+        "through": 1797465600,
+        "closes": [
+          44304.0,
+          44040.3
+        ],
+        "long": false
+      },
+      "context": {
+        "source": "Yahoo ETF adjusted closes",
+        "sessions": [
+          "2026-12-15",
+          "2026-12-16"
+        ],
+        "readings": {
+          "SPY": {
+            "closes": [
+              688.5700073242188,
+              696.1500244140625
+            ],
+            "return": 0.011008346296260685
+          },
+          "GLD": {
+            "closes": [
+              339.1300048828125,
+              335.0899963378906
+            ],
+            "return": -0.011912860810761705
+          },
+          "SLV": {
+            "closes": [
+              38.58000183105469,
+              38.25
+            ],
+            "return": -0.008553701798662328
+          },
+          "UUP": {
+            "closes": [
+              30.260000228881836,
+              30.5
+            ],
+            "return": 0.00793125476876555
+          }
+        },
+        "errors": {},
+        "allow": true,
+        "votes": [
+          true,
+          false,
+          true
+        ]
+      },
+      "decisionAt": 1797489702.4303973
+    },
+    "2026-12-18": {
+      "signal": {
+        "through": 1797552000,
+        "closes": [
+          44040.3,
+          44844.4
+        ],
+        "long": true
+      },
+      "context": {
+        "source": "Yahoo ETF adjusted closes",
+        "sessions": [
+          "2026-12-16",
+          "2026-12-17"
+        ],
+        "readings": {
+          "SPY": {
+            "closes": [
+              696.1500244140625,
+              719.1400146484375
+            ],
+            "return": 0.03302447666180175
+          },
+          "GLD": {
+            "closes": [
+              335.0899963378906,
+              339.19000244140625
+            ],
+            "return": 0.012235537164115629
+          },
+          "SLV": {
+            "closes": [
+              38.25,
+              39.290000915527344
+            ],
+            "return": 0.0271895664190156
+          },
+          "UUP": {
+            "closes": [
+              30.5,
+              30.34000015258789
+            ],
+            "return": -0.005245896636462577
+          }
+        },
+        "errors": {},
+        "allow": true,
+        "votes": [
+          true,
+          true,
+          true
+        ]
+      },
+      "decisionAt": 1797576169.5087285,
+      "entry": {
+        "exchangeAt": 1797576169.6,
+        "receivedAt": 1797576169.6522145,
+        "ask": 44824.1,
+        "askQty": 0.28233478,
+        "bid": 44824.0,
+        "bidQty": 0.26968465
+      },
+      "qty": 0.0022280456017732065,
+      "exitDue": 1797660000,
+      "net": 4.531530211807819,
+      "exit": {
+        "exchangeAt": 1797662327.308,
+        "receivedAt": 1797662327.3838544,
+        "ask": 46977.4,
+        "askQty": 0.050993,
+        "bid": 46977.3,
+        "bidQty": 1.12423214
+      },
+      "delaySeconds": 2327.308000087738
+    },
+    "2026-12-19": {
+      "signal": {
+        "through": 1797638400,
+        "closes": [
+          44844.4,
+          45740.8
+        ],
+        "long": true
+      },
+      "context": {
+        "source": "Yahoo ETF adjusted closes",
+        "sessions": [
+          "2026-12-17",
+          "2026-12-18"
+        ],
+        "readings": {
+          "SPY": {
+            "closes": [
+              716.8030395507812,
+              727.3900146484375
+            ],
+            "return": 0.014769712896713028
+          },
+          "GLD": {
+            "closes": [
+              339.19000244140625,
+              333.989990234375
+            ],
+            "return": -0.01533067652231146
+          },
+          "SLV": {
+            "closes": [
+              39.290000915527344,
+              38.5099983215332
+            ],
+            "return": -0.019852445299533783
+          },
+          "UUP": {
+            "closes": [
+              30.34000015258789,
+              30.489999771118164
+            ],
+            "return": 0.0049439557605763795
+          }
+        },
+        "errors": {},
+        "allow": false,
+        "votes": [
+          true,
+          false,
+          false
+        ]
+      },
+      "decisionAt": 1797662328.2538884,
+      "entry": {
+        "exchangeAt": 1797662328.358,
+        "receivedAt": 1797662328.4351676,
+        "ask": 46980.3,
+        "askQty": 0.31841983,
+        "bid": 46980.2,
+        "bidQty": 0.90229131
+      },
+      "qty": 0.002125787593064377,
+      "exitDue": 1797746400,
+      "net": -1.0275603975284184,
+      "exit": {
+        "exchangeAt": 1797748806.255,
+        "receivedAt": 1797748806.3091302,
+        "ask": 46618.7,
+        "askQty": 0.17003491,
+        "bid": 46618.6,
+        "bidQty": 0.3353144
+      },
+      "delaySeconds": 2406.255000114441
     }
   },
   "failures": [],
-  "lastCheckedAt": 1797058153.7090337,
+  "lastCheckedAt": 1797849473.1942315,
   "summary": {
-    "decisions": 4,
-    "closedBaseline": 1,
-    "paired": 1,
+    "decisions": 11,
+    "closedBaseline": 5,
+    "paired": 5,
     "closedContextUnknown": 0,
-    "open": 1,
-    "baselineAllNet": -3.980050998555839,
-    "pairedBaselineNet": -3.980050998555839,
-    "pairedFilterNet": -3.980050998555839,
-    "filteredOut": 0
+    "open": 0,
+    "baselineAllNet": -1.1212791061793013,
+    "pairedBaselineNet": -1.1212791061793013,
+    "pairedFilterNet": -0.09371870865088283,
+    "filteredOut": 1
   }
 }

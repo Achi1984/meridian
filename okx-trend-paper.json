@@ -1,0 +1,128 @@
+{
+ "asOf": 1798893532991,
+ "books": {
+  "basis": {
+   "coins": {
+    "BTC": {
+     "before": 500.0,
+     "cash": 499.61138661982375,
+     "entry": 47118.8,
+     "fees": 0.4,
+     "funding": -0.01138661982369743,
+     "qty": -0.005305737837126582
+    },
+    "ETH": {
+     "before": 500.0,
+     "cash": 499.5969319766459,
+     "entry": 1540.35,
+     "fees": 0.4,
+     "funding": 0.003068023354084911,
+     "qty": -0.16230077579770832
+    }
+   },
+   "costPerSide": 0.0016,
+   "halt": false,
+   "maxDrawdown": 0.009356623905695471,
+   "peak": 1006.5096952605488,
+   "stoppedAt": null,
+   "trades": [
+    {
+     "coin": "BTC",
+     "entry": 47118.8,
+     "entryAt": 1798848600000,
+     "side": -1
+    },
+    {
+     "coin": "ETH",
+     "entry": 1540.35,
+     "entryAt": 1798848600000,
+     "side": -1
+    }
+   ]
+  },
+  "stress": {
+   "coins": {
+    "BTC": {
+     "before": 500.0,
+     "cash": 499.2113866198237,
+     "entry": 47118.8,
+     "fees": 0.8,
+     "funding": -0.01138661982369743,
+     "qty": -0.005305737837126582
+    },
+    "ETH": {
+     "before": 500.0,
+     "cash": 499.1969319766459,
+     "entry": 1540.35,
+     "fees": 0.8,
+     "funding": 0.003068023354084911,
+     "qty": -0.16230077579770832
+    }
+   },
+   "costPerSide": 0.0032,
+   "halt": false,
+   "maxDrawdown": 0.00936406767751119,
+   "peak": 1005.7096952605489,
+   "stoppedAt": null,
+   "trades": [
+    {
+     "coin": "BTC",
+     "entry": 47118.8,
+     "entryAt": 1798848600000,
+     "side": -1
+    },
+    {
+     "coin": "ETH",
+     "entry": 1540.35,
+     "entryAt": 1798848600000,
+     "side": -1
+    }
+   ]
+  }
+ },
+ "contracts": {
+  "BTC": "BTC-USD_UM_XPERP-310404",
+  "ETH": "ETH-USD_UM_XPERP-310404"
+ },
+ "cursor": 1798893300000,
+ "daily": [],
+ "error": null,
+ "id": "MERIDIAN-TREND-OKX-PAPER",
+ "marks": {
+  "BTC": 46969.4,
+  "ETH": 1528.19
+ },
+ "signals": {
+  "2027-01-02": {
+   "BTC": -1,
+   "ETH": -1
+  }
+ },
+ "stale": false,
+ "startMs": 1798848000000,
+ "summary": {
+  "basis": {
+   "closed": 0,
+   "equity": 1001.178999270503,
+   "maxDrawdownPct": 0.9356623905695471,
+   "net": 1.1789992705030272,
+   "open": {
+    "BTC": -0.005305737837126582,
+    "ETH": -0.16230077579770832
+   },
+   "stoppedAt": null
+  },
+  "stress": {
+   "closed": 0,
+   "equity": 999.5834252779694,
+   "maxDrawdownPct": 0.936406767751119,
+   "net": -0.4165747220306457,
+   "open": {
+    "BTC": -0.005305737837126582,
+    "ETH": -0.16230077579770832
+   },
+   "stoppedAt": null
+  }
+ },
+ "version": 1
+}
