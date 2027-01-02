@@ -1,16 +1,16 @@
 # MR09 · Short nach Freigabe im Bärenmarkt
 
-Paper · 2027-01-02T00:32:36+00:00 · MR-Daten 53218530687
+Paper · 2027-01-02T01:16:10+00:00 · MR-Daten 53225550479
 
-Start 1.000 USDT · Equity 1010.03 · Netto +10.03
-Kosten inkl. Ausstiegsreserve 0.472 · Funding +0.759 · Netto bei doppelten Kosten +9.555
+Start 1.000 USDT · Equity 1009.74 · Netto +9.74
+Kosten inkl. Ausstiegsreserve 0.472 · Funding +0.759 · Netto bei doppelten Kosten +9.271
 Maximaler Rückgang 3.34 % · Offen 2 · Geschlossen 1
 
-Freigabefenster · SUI eröffnet
+Kalender unvollständig
 
 ## Positionen
-- EIGEN · Short · offen · +8.499 USDT
-- SUI · Short · offen · -0.179 USDT
+- EIGEN · Short · offen · +8.292 USDT
+- SUI · Short · offen · -0.255 USDT
 - H · Short · geschlossen · +1.707 USDT
 
 ## Nächste erfasste Termine
