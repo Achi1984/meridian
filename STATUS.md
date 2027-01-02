@@ -50,6 +50,7 @@ cubrik-Agents, geplante Aufgaben, Northflank. Neueste zuerst, höchstens zehn Ei
 
 | Datum | Wer | Was |
 |---|---|---|
+| 02.01.2027 | Claude | D2: Limit auf 2 Positionen je Instrument (Freigabe Christoph). Grund: das ETH-Long vom 31.12. wurde wegen der MT-Position auf ETH/USDC abgelehnt |
 | 02.01.2027 | Codex | [#3946](https://github.com/Achi1984/meridian/issues/3946) · ChatGPT bündelt QT/BTC, QF, TTF, Guide und WT um 06, 12, 18 und 23 Uhr Wien. Nur Offline-Forschung, keine Aktivierungen. |
 | 31.12.2026 | Codex | #3404 · Build 37, 48adba74 mit Widget nach bestandenen Prüfungen einmalig über temporary_signing ausschließlich an Meridian Achi Intern. |
 | 31.12.2026 | Codex | #3393 · Nach Build 35 einmalig 5d5cb568 mit XRP, Tacho, Kursverläufen, Positionsskala und Icons nach bestandenen Prüfungen über temporary_signing ausschließlich an Meridian Achi Intern. |
