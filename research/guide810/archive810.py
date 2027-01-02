@@ -20,7 +20,9 @@ def quotes(y):
         req=urllib.request.Request(u._replace(scheme='https').geturl(),headers={'User-Agent':'Meridian-paper/1'})
         with urllib.request.urlopen(req,timeout=90) as raw,gzip.GzipFile(fileobj=raw) as gz:
             lines=io.TextIOWrapper(gz,encoding='utf-8-sig')
-            assert next(lines).startswith('"timeMs","exchTimeMs"')
+            header=next(lines)
+            if not header.startswith('"timeMs","exchTimeMs"')
+                return {'header':header[:240],'example':next(lines)[:200]}
             for line in lines:
                 a,b,_=line.split(',',2)
                 if min(int(a),int(b))<todo[0]:
