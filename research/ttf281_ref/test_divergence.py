@@ -6,6 +6,8 @@ from divergence import divergence
 class DivergenceTest(unittest.TestCase):
     def test_rising_close_and_falling_volume(self):
         closes = [100] * 14
+        closes[0] = 102
+        closes[-2] = 102
         closes[-1] = 101
         self.assertTrue(divergence(closes, [10] * 7 + [9] * 7))
 
