@@ -1,11 +1,58 @@
 {
- "asOf": "2027-01-01T00:46:51+00:00",
+ "asOf": "2027-01-02T00:40:42+00:00",
  "id": "MERIDIAN-D2-OKX-DEMO",
  "mode": "live",
  "venue": "OKX EEA demo (x-simulated-trading)",
- "actions": [],
+ "actions": [
+  {
+   "coin": "XRP",
+   "kind": "entry",
+   "body": {
+    "instId": "XRP-USD_UM_XPERP-310801",
+    "tdMode": "cross",
+    "side": "sell",
+    "ordType": "market",
+    "sz": "33749",
+    "clOrdId": "MD2XRP20270102E",
+    "attachAlgoOrds": [
+     {
+      "slTriggerPx": "0.798",
+      "slOrdPx": "-1",
+      "slTriggerPxType": "index"
+     }
+    ]
+   },
+   "sent": true,
+   "ordId": "4239536897867771905",
+   "sCode": "0"
+  },
+  {
+   "coin": "DOGE",
+   "kind": "entry",
+   "body": {
+    "instId": "DOGE-USD_UM_XPERP-310516",
+    "tdMode": "cross",
+    "side": "sell",
+    "ordType": "market",
+    "sz": "45329",
+    "clOrdId": "MD2DOGE20270102E",
+    "attachAlgoOrds": [
+     {
+      "slTriggerPx": "0.04906",
+      "slOrdPx": "-1",
+      "slTriggerPxType": "index"
+     }
+    ]
+   },
+   "sent": true,
+   "ordId": "4239536933133479937",
+   "sCode": "0"
+  }
+ ],
  "notes": [
-  "keine X-Perp im Demo-Konto: SOL, AVAX"
+  "keine X-Perp im Demo-Konto: SOL, AVAX",
+  "XRP: Signal Short am 2027-01-01, Schluss 0.72925, Stop 0.7981",
+  "DOGE: Signal Short am 2027-01-01, Schluss 0.0439419, Stop 0.0491"
  ],
  "errors": [],
  "positions": [
@@ -14,17 +61,17 @@
    "instId": "BTC-USD_UM_XPERP-310328",
    "pos": "0.5475",
    "avgPx": "50788",
-   "upl": "-865.7617500000016"
+   "upl": "-2278.96875"
   },
   {
    "coin": "ETH",
    "instId": "ETH-USD_UM_XPERP-310328",
    "pos": "13858",
    "avgPx": "1587.58",
-   "upl": "117.51584000000027"
+   "upl": "-815.266139999999"
   }
  ],
- "equityUsd": "393722.26933829475",
+ "equityUsd": "387091.81486384704",
  "instruments": {
   "BTC": "BTC-USD_UM_XPERP-310328",
   "ETH": "ETH-USD_UM_XPERP-310328",
