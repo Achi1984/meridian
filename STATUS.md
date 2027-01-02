@@ -12,6 +12,8 @@
 
 ## In Arbeit
 
+- **[Meridian 24/7 #3981](https://github.com/Achi1984/meridian/issues/3981)** · Ab 02.01.2027 verteilt Scout je 20 Forschungspakete auf neue Strategien (8), Marktphasen (4), Datenqualität und Ausführung (3), Risiko (2), Integration (2) und Audits (1). Start mit Daten und Marktphasen. [Modul 01](research/strategy-engine/integrated01/README.md) arbeitet ausschließlich offline. Keine Kosten- oder Handelsfreigabe.
+
 Maßgeblich sind immer die [offenen PRs](https://github.com/Achi1984/meridian/pulls). Hier steht nur, was dort nicht erkennbar ist.
 
 - **Pionex #3084 / #3099** · Konto- und Bot-Abruf melden `APIKEY_EXPIRED`. Die Wallet wird bei Teilausfällen gesondert geprüft. Bis zum bestätigten Live-Abgleich bleibt die Risikodeckung offen.
