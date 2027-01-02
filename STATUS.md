@@ -1,6 +1,6 @@
 # Meridian · Status
 
-**Zuerst lesen.** Gemeinsamer Stand für Christoph, ChatGPT und Claude. Höchstens eine Seite, Altes löschen statt anhängen. Regeln: [AGENTS.md](AGENTS.md). Stand 01.01.2027, Wien.
+**Zuerst lesen.** Gemeinsamer Stand für Christoph, ChatGPT und Claude. Höchstens eine Seite, Altes löschen statt anhängen. Regeln: [AGENTS.md](AGENTS.md). Stand 02.01.2027, Wien.
 
 ## Zuständig
 
@@ -11,6 +11,8 @@
 | Ziele, Freigaben, Geld, Start und Stopp von Agents | Christoph |
 
 ## In Arbeit
+
+- **Autonome Forschung [#3969](https://github.com/Achi1984/meridian/issues/3969)** · Seit 02.01.2027 prüft der bestehende Auftrag offene Ergebnisse und dokumentiert bei Prozessfehlern Ursache, Korrektur und Wirkung im nächsten passenden Lauf. Die Berichte um 08 und 20 Uhr Wien behalten die Top 10. Handelsregeln und Freigaben bleiben unverändert.
 
 Maßgeblich sind immer die [offenen PRs](https://github.com/Achi1984/meridian/pulls). Hier steht nur, was dort nicht erkennbar ist.
 
@@ -51,7 +53,7 @@ cubrik-Agents, geplante Aufgaben, Northflank. Neueste zuerst, höchstens zehn Ei
 | Datum | Wer | Was |
 |---|---|---|
 | 02.01.2027 | Claude | D2: Limit auf 2 Positionen je Instrument (Freigabe Christoph). Grund: das ETH-Long vom 31.12. wurde wegen der MT-Position auf ETH/USDC abgelehnt |
-| 02.01.2027 | Codex | [#3946](https://github.com/Achi1984/meridian/issues/3946) · ChatGPT bündelt QT/BTC, QF, TTF, Guide und WT um 06, 12, 18 und 23 Uhr Wien. Nur Offline-Forschung, keine Aktivierungen. |
+| 02.01.2027 | Codex | [#3946](https://github.com/Achi1984/meridian/issues/3946) · ChatGPT prüft stündlich QT/BTC, QF, TTF, Guide, WT und neue Strategien [NS](https://github.com/Achi1984/meridian/issues/3953). Berichte im Chat um 08 und 20 Uhr Wien sowie bei wichtigen Blockaden oder Durchbrüchen. Nur Offline-Forschung, keine Aktivierungen. |
 | 31.12.2026 | Codex | #3404 · Build 37, 48adba74 mit Widget nach bestandenen Prüfungen einmalig über temporary_signing ausschließlich an Meridian Achi Intern. |
 | 31.12.2026 | Codex | #3393 · Nach Build 35 einmalig 5d5cb568 mit XRP, Tacho, Kursverläufen, Positionsskala und Icons nach bestandenen Prüfungen über temporary_signing ausschließlich an Meridian Achi Intern. |
 | 31.12.2026 | Codex | #3393 · Rollout #3391 auf bestehendem Northflank-Dienst freigegeben. Native Liquidationswarnung unter 5 % als Standard, 1–10 % pro bestätigtem Gerät. Web-Push unverändert. |
