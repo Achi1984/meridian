@@ -1,6 +1,6 @@
 # Meridian · Winners
 
-**02.01.2027 12:03 UTC** · Paper & Vorwärtstests · USDT
+**02.01.2027 12:19 UTC** · Paper & Vorwärtstests · USDT
 
 **25 von 25 aktuell** · 5 offen · 149 abgeschlossen
 
@@ -16,7 +16,7 @@
 
 Drei anfangs gleiche Anteile. Tägliche Auswahl nach Stressrendite seit jeweiligem Kontostart. Nur spätere Wertänderungen zählen. Bei Datenlücken bleibt die Bewertung offen.
 
-Ausschlüsse nach erstem Grund · 19 × Weniger als 30 Abschlüsse, 5 × Vorwärtstest, 1 × Kein Gewinn nach Kosten und Stress, 6 × Kein aktueller Stand, 1 × Unvollständige Kostendaten oder abweichendes Kontomodell
+Ausschlüsse nach erstem Grund · 23 × Weniger als 30 Abschlüsse, 5 × Vorwärtstest, 1 × Kein Gewinn nach Kosten und Stress, 1 × Unvollständige Kostendaten oder abweichendes Kontomodell, 2 × Kein aktueller Stand
 
 ## Ältere Paperkonten · USDT
 
@@ -24,11 +24,11 @@ Je 1.000 USDT Startkapital. Varianten überschneiden sich und werden separat aus
 
 | Konto | Netto gesamt | Realisiert mit Beleg | Stress¹ | Belegt / Zu | Offen | Stand |
 |---|---:|---:|---:|---:|---:|---|
-| [BTC Short compound](https://github.com/Achi1984/meridian/blob/paper-dashboard-data/btc-compound-paper.json) | – | +45,91 | +40,70 | 13 / 14 | 1 | veraltet · Fundinglücke |
-| [BTC Short fixed](https://github.com/Achi1984/meridian/blob/paper-dashboard-data/btc-compound-paper.json) | – | +46,05 | +41,00 | 13 / 14 | 1 | veraltet · Fundinglücke |
-| [BTC Long compound](https://github.com/Achi1984/meridian/blob/paper-dashboard-data/btc-compound-paper.json) | – | – | – | 0 / 1 | 0 | veraltet · archiviert · Fundinglücke |
-| [BTC Long fixed](https://github.com/Achi1984/meridian/blob/paper-dashboard-data/btc-compound-paper.json) | – | – | – | 0 / 1 | 0 | veraltet · archiviert · Fundinglücke |
-| [Top 100](https://github.com/Achi1984/meridian/blob/paper-dashboard-data/top100-runner-paper.json) | -49,30 | -45,63 | – | 118 / 118 | 2 | aktuell |
+| [BTC Short compound](https://github.com/Achi1984/meridian/blob/paper-dashboard-data/btc-compound-paper.json) | – | +45,91 | +40,70 | 13 / 14 | 1 | aktuell · Fundinglücke |
+| [BTC Short fixed](https://github.com/Achi1984/meridian/blob/paper-dashboard-data/btc-compound-paper.json) | – | +46,05 | +41,00 | 13 / 14 | 1 | aktuell · Fundinglücke |
+| [BTC Long compound](https://github.com/Achi1984/meridian/blob/paper-dashboard-data/btc-compound-paper.json) | – | – | – | 0 / 1 | 0 | aktuell · archiviert · Fundinglücke |
+| [BTC Long fixed](https://github.com/Achi1984/meridian/blob/paper-dashboard-data/btc-compound-paper.json) | – | – | – | 0 / 1 | 0 | aktuell · archiviert · Fundinglücke |
+| [Top 100](https://github.com/Achi1984/meridian/blob/paper-dashboard-data/top100-runner-paper.json) | -48,62 | -45,63 | – | 118 / 118 | 2 | aktuell |
 | [Top 100 A · alle](https://github.com/Achi1984/meridian/blob/paper-dashboard-data/top100-runner-stable-ab-state.json) | -32,33 | -52,70 | – | 80 / 80 | 5 | veraltet |
 | [Top 100 B · ohne USD-Stablecoins](https://github.com/Achi1984/meridian/blob/paper-dashboard-data/top100-runner-stable-ab-state.json) | -39,64 | -60,00 | – | 80 / 80 | 5 | veraltet |
 
@@ -58,31 +58,31 @@ Mit Kerzendaten nachgerechnet · 0 Konten. Je Marktfenster zählt die erste verf
 
 | Konto | Laufzeit h | Alter h | Einstiege | Pro Tag | Abgelehnt | Verpasst | Befund |
 |---|---:|---:|---:|---:|---:|---:|---|
-| ALGO-PAPER | 292,8 | 0,3 | 11 | 0,90 | – | – | 0 offen, 11 abgeschlossen |
-| ALGO-120 | 290,8 | 0,3 | 9 | 0,74 | – | – | 0 offen, 9 abgeschlossen |
-| ALGO-240 | 290,2 | 0,3 | 8 | 0,66 | – | – | 0 offen, 8 abgeschlossen |
-| ICP-PAPER | 291,0 | 0,3 | 1 | 0,08 | – | – | 0 offen, 1 abgeschlossen |
-| ICP-120 | 290,8 | 0,3 | 1 | 0,08 | – | – | 0 offen, 1 abgeschlossen |
-| ICP-240 | 290,2 | 0,3 | 1 | 0,08 | – | – | 0 offen, 1 abgeschlossen |
-| ENA-240 | 290,0 | 0,3 | 8 | 0,66 | – | – | 0 offen, 8 abgeschlossen |
-| ETC-240 | 290,0 | 0,3 | 2 | 0,17 | – | – | 0 offen, 2 abgeschlossen |
-| LTC-240 | 290,0 | 0,3 | 2 | 0,17 | – | – | 0 offen, 2 abgeschlossen |
-| ENA-480 | 287,2 | 0,3 | 7 | 0,58 | – | – | 0 offen, 7 abgeschlossen |
-| LTC-480 | 287,2 | 0,3 | 2 | 0,17 | – | – | 0 offen, 2 abgeschlossen |
-| ICP-480 | 287,2 | 0,3 | 1 | 0,08 | – | – | 0 offen, 1 abgeschlossen |
-| ETC-480 | 287,0 | 0,6 | 2 | 0,17 | – | – | 0 offen, 2 abgeschlossen |
-| ALGO-480 | 287,0 | 0,3 | 7 | 0,59 | – | – | 0 offen, 7 abgeschlossen |
-| PORTFOLIO-5000 | 287,0 | 0,3 | 19 | 1,59 | 0 | – | 0 offen, 19 abgeschlossen |
-| CORR-5000 | 284,0 | 0,3 | 17 | 1,44 | 3 | – | 0 offen, 17 abgeschlossen |
-| MAKER108 | 283,8 | 0,3 | 46 | 3,89 | 253 | 23 | 0 offen, 46 abgeschlossen |
-| YOUNG-FIXED | 282,5 | 0,3 | 0 | 0,00 | 16 | 77 | Einstiege abgelehnt |
-| YOUNG-ADAPTIVE | 282,5 | 0,3 | 0 | 0,00 | 16 | 77 | Einstiege abgelehnt |
-| PHASE-SWITCH | 264,0 | 12,1 | 0 | 0,00 | – | 0 | Kein eindeutiger Grund dokumentiert |
-| PHASE-BULL | 264,0 | 12,1 | 0 | 0,00 | – | 0 | Kein eindeutiger Grund dokumentiert |
-| MR07 | 280,5 | 0,8 | 3 | 0,26 | – | – | 1 offen, 2 abgeschlossen |
-| MR08 | 280,5 | 0,8 | 3 | 0,26 | – | – | 2 offen, 1 abgeschlossen |
-| MR09 | 280,5 | 0,8 | 3 | 0,26 | – | – | 2 offen, 1 abgeschlossen |
-| MR10 | 280,5 | 0,8 | 1 | 0,09 | – | – | 0 offen, 1 abgeschlossen |
+| ALGO-PAPER | 293,0 | 0,3 | 11 | 0,90 | – | – | 0 offen, 11 abgeschlossen |
+| ALGO-120 | 291,2 | 0,1 | 9 | 0,74 | – | – | 0 offen, 9 abgeschlossen |
+| ALGO-240 | 290,8 | 0,1 | 8 | 0,66 | – | – | 0 offen, 8 abgeschlossen |
+| ICP-PAPER | 291,5 | 0,1 | 1 | 0,08 | – | – | 0 offen, 1 abgeschlossen |
+| ICP-120 | 291,2 | 0,1 | 1 | 0,08 | – | – | 0 offen, 1 abgeschlossen |
+| ICP-240 | 290,8 | 0,1 | 1 | 0,08 | – | – | 0 offen, 1 abgeschlossen |
+| ENA-240 | 290,5 | 0,1 | 8 | 0,66 | – | – | 0 offen, 8 abgeschlossen |
+| ETC-240 | 290,5 | 0,1 | 2 | 0,17 | – | – | 0 offen, 2 abgeschlossen |
+| LTC-240 | 290,5 | 0,1 | 2 | 0,17 | – | – | 0 offen, 2 abgeschlossen |
+| ENA-480 | 287,8 | 0,1 | 7 | 0,58 | – | – | 0 offen, 7 abgeschlossen |
+| LTC-480 | 287,8 | 0,1 | 2 | 0,17 | – | – | 0 offen, 2 abgeschlossen |
+| ICP-480 | 287,8 | 0,1 | 1 | 0,08 | – | – | 0 offen, 1 abgeschlossen |
+| ETC-480 | 287,5 | 0,3 | 2 | 0,17 | – | – | 0 offen, 2 abgeschlossen |
+| ALGO-480 | 287,2 | 0,3 | 7 | 0,58 | – | – | 0 offen, 7 abgeschlossen |
+| PORTFOLIO-5000 | 287,2 | 0,3 | 19 | 1,59 | 0 | – | 0 offen, 19 abgeschlossen |
+| CORR-5000 | 284,2 | 0,3 | 17 | 1,44 | 3 | – | 0 offen, 17 abgeschlossen |
+| MAKER108 | 284,0 | 0,3 | 46 | 3,89 | 253 | 23 | 0 offen, 46 abgeschlossen |
+| YOUNG-FIXED | 282,8 | 0,3 | 0 | 0,00 | 16 | 77 | Einstiege abgelehnt |
+| YOUNG-ADAPTIVE | 282,8 | 0,3 | 0 | 0,00 | 16 | 77 | Einstiege abgelehnt |
+| PHASE-SWITCH | 264,0 | 12,3 | 0 | 0,00 | – | 0 | Kein eindeutiger Grund dokumentiert |
+| PHASE-BULL | 264,0 | 12,3 | 0 | 0,00 | – | 0 | Kein eindeutiger Grund dokumentiert |
+| MR07 | 281,5 | 0,0 | 3 | 0,26 | – | – | 1 offen, 2 abgeschlossen |
+| MR08 | 281,5 | 0,0 | 3 | 0,26 | – | – | 2 offen, 1 abgeschlossen |
+| MR09 | 281,5 | 0,0 | 3 | 0,26 | – | – | 2 offen, 1 abgeschlossen |
+| MR10 | 281,5 | 0,0 | 1 | 0,09 | – | – | 0 offen, 1 abgeschlossen |
 
 Laufzeit vom Start bis zur letzten Beobachtung einschließlich möglicher Lücken. Alter seit dieser Beobachtung. Einstiege sind offene plus abgeschlossene Trades. Tagesraten erst ab 24 Stunden. Ein Strich bedeutet fehlende oder nicht anwendbare Daten.
 
@@ -110,9 +110,9 @@ Entwicklungsdaten · letzter LS11-Ausstieg 14.12.2026 UTC · je 1.000 USDT simul
 
 | Markt | UTC | Spread bp | Tiefe USDT | Kosten 100 | Kosten 1.000 | Hinweis |
 |---|---|---:|---:|---:|---:|---|
-| ETH | 02.01. 11:47 | 0,07 | 233130,32 | 0,14 | 1,41 | Stichprobe |
-| SOL | 02.01. 11:47 | 1,74 | 1914061,46 | 0,16 | 1,57 | Stichprobe |
-| LTC | 02.01. 11:47 | 2,60 | 139362,84 | 0,17 | 1,66 | Stichprobe |
+| ETH | 02.01. 12:08 | 0,07 | 135958,94 | 0,14 | 1,41 | Stichprobe |
+| SOL | 02.01. 12:08 | 1,74 | 1463772,84 | 0,16 | 1,57 | Stichprobe |
+| LTC | 02.01. 12:08 | 2,60 | 136307,29 | 0,17 | 1,66 | Stichprobe |
 
 Sofortiger Kauf und Verkauf im selben Buch, je 7 bp Taker-Gebühr, inklusive Spread und sichtbarer Preisstufen. Tiefe der dünneren Seite bis 20 bp, maximal zehn Stufen. Hinweise bei mehr als 8 bp Spread oder unter 5.000 USDT belegter Tiefe. Momentaufnahme ohne Handelsfreigabe.
 
@@ -153,9 +153,9 @@ Gesamtnetto enthält offene Bewertungen. Stress verdoppelt die ausgewiesenen Han
 | [YOUNG-ADAPTIVE](https://github.com/Achi1984/meridian/blob/v12-young-adaptive/state.json) | 0,00 | 0,00 | 0,00 | 0,00 | 0 / 0 | aktuell |
 | [PHASE-SWITCH](https://github.com/Achi1984/meridian/blob/v12-phase-switch/state.json) | 0,00 | 0,00 | 0,00 | 0,00 | 0 / 0 | aktuell |
 | [PHASE-BULL](https://github.com/Achi1984/meridian/blob/v12-phase-bull/state.json) | 0,00 | 0,00 | 0,00 | 0,00 | 0 / 0 | aktuell |
-| [MR07](https://github.com/Achi1984/meridian/blob/mr-paper-mr07/state.json) | 19,60 | 1,96 | 19,14 | 2,29 | 1 / 2 | aktuell |
-| [MR08](https://github.com/Achi1984/meridian/blob/mr-paper-mr08/state.json) | 7,72 | 0,77 | 7,24 | 3,35 | 2 / 1 | aktuell |
-| [MR09](https://github.com/Achi1984/meridian/blob/mr-paper-mr09/state.json) | 7,40 | 0,74 | 6,92 | 3,34 | 2 / 1 | aktuell |
+| [MR07](https://github.com/Achi1984/meridian/blob/mr-paper-mr07/state.json) | 19,09 | 1,91 | 18,63 | 2,29 | 1 / 2 | aktuell |
+| [MR08](https://github.com/Achi1984/meridian/blob/mr-paper-mr08/state.json) | 7,38 | 0,74 | 6,91 | 3,35 | 2 / 1 | aktuell |
+| [MR09](https://github.com/Achi1984/meridian/blob/mr-paper-mr09/state.json) | 7,05 | 0,70 | 6,57 | 3,34 | 2 / 1 | aktuell |
 | [MR10](https://github.com/Achi1984/meridian/blob/mr-paper-mr10/state.json) | 20,12 | 2,01 | 19,94 | 2,83 | 0 / 1 | aktuell |
 
 ### Vorwärtstests
@@ -178,7 +178,7 @@ Archiv und Kontozähler stimmen überein.
 
 Die Originalereignisse belegen keine hypothetischen Ausführungen.
 
-**Separate Beobachtung** · 02.01.2027 12:00 UTC · aktuell · verpasste Zeitfenster 30
+**Separate Beobachtung** · 02.01.2027 12:15 UTC · aktuell · verpasste Zeitfenster 30
 
 capacity × 11, correlation × 43, depth × 26, late × 2, marketable × 68, queue unknown × 23, volume × 59
 
