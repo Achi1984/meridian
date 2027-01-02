@@ -1,6 +1,6 @@
 # Meridian · Strategievergleich
 
-**Daten bis 02.01.2027 13:00 UTC** · Nur Paper · USDT · Stundenabschluss exklusiv
+**Daten bis 02.01.2027 14:00 UTC** · Nur Paper · USDT · Stundenabschluss exklusiv
 
 ## V12.150 · Eigenständiges Kombi-Portfolio
 
@@ -36,7 +36,7 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 
 | Markt / Regel | Zu | Offen | Netto | Stress | Kosten | Funding | Max. DD % |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| ALGO/1 | 17 | 1 | +172,22 | +146,88 | 25.34 | -0,18 | 9.38 |
+| ALGO/1 | 17 | 1 | +154,89 | +129,56 | 25.33 | -0,18 | 9.38 |
 | ALGO/0.5 | 23 | 0 | +108,02 | +75,72 | 32.30 | +0,30 | 10.50 |
 | ALGO/1.5 | 13 | 0 | +85,52 | +67,25 | 18.27 | +0,05 | 7.74 |
 | ALGO/2 | 8 | 0 | +41,70 | +30,46 | 11.24 | -0,01 | 4.90 |
@@ -67,7 +67,7 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 | Schwelle | Märkte | Zu gesamt | Ø Netto | Ø Stress |
 |---|---:|---:|---:|---:|
 | 0.5 | 5 | 79 | -62,40 | -83,63 |
-| 1 | 5 | 52 | -30,63 | -44,96 |
+| 1 | 5 | 52 | -34,09 | -48,42 |
 | 1.5 | 5 | 34 | -30,29 | -39,55 |
 | 2 | 5 | 21 | -13,43 | -19,17 |
 | adaptive | 5 | 34 | -37,79 | -47,01 |
@@ -76,14 +76,14 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 
 | Markt / Regel | Zu | Offen | Netto | Stress | Kosten | Funding | Max. DD % |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| BTC/fixed | 2 | 1 | +13,88 | +11,56 | 2.32 | +0,04 | 0.83 |
-| BTC/compound | 2 | 1 | +13,77 | +11,46 | 2.31 | +0,04 | 0.83 |
-| SOL/fixed | 2 | 0 | +4,20 | +2,36 | 1.84 | -0,06 | 1.34 |
-| SOL/compound | 2 | 0 | +4,18 | +2,34 | 1.84 | -0,05 | 1.34 |
-| ENA/compound | 2 | 0 | -7,78 | -8,74 | 0.96 | -0,00 | 1.27 |
-| ENA/fixed | 2 | 0 | -7,79 | -8,75 | 0.97 | -0,00 | 1.27 |
-| ETH/compound | 3 | 0 | -10,33 | -12,53 | 2.19 | +0,01 | 1.22 |
-| ETH/fixed | 3 | 0 | -10,36 | -12,56 | 2.20 | +0,01 | 1.22 |
+| BTC/fixed | 2 | 1 | +15,01 | +12,69 | 2.32 | +0,04 | 0.83 |
+| BTC/compound | 2 | 1 | +14,89 | +12,58 | 2.31 | +0,04 | 0.83 |
+| SOL/fixed | 2 | 1 | +3,28 | +0,27 | 3.02 | -0,06 | 1.34 |
+| SOL/compound | 2 | 1 | +3,26 | +0,24 | 3.02 | -0,05 | 1.34 |
+| ENA/compound | 2 | 1 | -7,87 | -9,35 | 1.49 | -0,00 | 1.28 |
+| ENA/fixed | 2 | 1 | -7,88 | -9,37 | 1.49 | -0,00 | 1.28 |
+| ETH/compound | 3 | 1 | -10,52 | -13,56 | 3.03 | +0,01 | 1.24 |
+| ETH/fixed | 3 | 1 | -10,55 | -13,60 | 3.05 | +0,01 | 1.24 |
 | ALGO/compound | 3 | 0 | -12,78 | -14,19 | 1.41 | +0,02 | 1.47 |
 | ALGO/fixed | 3 | 0 | -12,84 | -14,25 | 1.41 | +0,02 | 1.48 |
 | ICP/compound | 3 | 0 | -14,50 | -16,18 | 1.68 | +0,00 | 1.45 |
