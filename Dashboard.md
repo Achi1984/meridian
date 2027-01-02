@@ -1,6 +1,6 @@
 # Meridian · Winners
 
-**02.01.2027 02:32 UTC** · Paper & Vorwärtstests · USDT
+**02.01.2027 02:47 UTC** · Paper & Vorwärtstests · USDT
 
 **25 von 25 aktuell** · 5 offen · 148 abgeschlossen
 
@@ -58,31 +58,31 @@ Mit Kerzendaten nachgerechnet · 0 Konten. Je Marktfenster zählt die erste verf
 
 | Konto | Laufzeit h | Alter h | Einstiege | Pro Tag | Abgelehnt | Verpasst | Befund |
 |---|---:|---:|---:|---:|---:|---:|---|
-| ALGO-PAPER | 283,2 | 0,3 | 11 | 0,93 | – | – | 0 offen, 11 abgeschlossen |
-| ALGO-120 | 281,2 | 0,3 | 9 | 0,77 | – | – | 0 offen, 9 abgeschlossen |
-| ALGO-240 | 280,8 | 0,3 | 8 | 0,68 | – | – | 0 offen, 8 abgeschlossen |
-| ICP-PAPER | 281,5 | 0,3 | 1 | 0,09 | – | – | 0 offen, 1 abgeschlossen |
-| ICP-120 | 281,2 | 0,3 | 1 | 0,09 | – | – | 0 offen, 1 abgeschlossen |
-| ICP-240 | 280,8 | 0,3 | 1 | 0,09 | – | – | 0 offen, 1 abgeschlossen |
-| ENA-240 | 280,5 | 0,3 | 8 | 0,68 | – | – | 0 offen, 8 abgeschlossen |
-| ETC-240 | 280,5 | 0,3 | 2 | 0,17 | – | – | 0 offen, 2 abgeschlossen |
-| LTC-240 | 280,5 | 0,3 | 2 | 0,17 | – | – | 0 offen, 2 abgeschlossen |
-| ENA-480 | 277,8 | 0,3 | 7 | 0,60 | – | – | 0 offen, 7 abgeschlossen |
-| LTC-480 | 277,8 | 0,3 | 2 | 0,17 | – | – | 0 offen, 2 abgeschlossen |
-| ICP-480 | 277,8 | 0,3 | 1 | 0,09 | – | – | 0 offen, 1 abgeschlossen |
-| ETC-480 | 278,0 | 0,0 | 2 | 0,17 | – | – | 0 offen, 2 abgeschlossen |
-| ALGO-480 | 277,5 | 0,3 | 7 | 0,61 | – | – | 0 offen, 7 abgeschlossen |
-| PORTFOLIO-5000 | 277,5 | 0,3 | 19 | 1,64 | 0 | – | 0 offen, 19 abgeschlossen |
-| CORR-5000 | 274,5 | 0,3 | 17 | 1,49 | 3 | – | 0 offen, 17 abgeschlossen |
-| MAKER108 | 274,2 | 0,3 | 45 | 3,94 | 250 | 23 | 0 offen, 45 abgeschlossen |
-| YOUNG-FIXED | 273,0 | 0,3 | 0 | 0,00 | 16 | 76 | Einstiege abgelehnt |
-| YOUNG-ADAPTIVE | 273,0 | 0,3 | 0 | 0,00 | 16 | 76 | Einstiege abgelehnt |
-| PHASE-SWITCH | 264,0 | 2,5 | 0 | 0,00 | – | 0 | Kein eindeutiger Grund dokumentiert |
-| PHASE-BULL | 264,0 | 2,5 | 0 | 0,00 | – | 0 | Kein eindeutiger Grund dokumentiert |
-| MR07 | 271,5 | 0,2 | 3 | 0,27 | – | – | 1 offen, 2 abgeschlossen |
-| MR08 | 271,5 | 0,2 | 3 | 0,27 | – | – | 2 offen, 1 abgeschlossen |
-| MR09 | 271,5 | 0,2 | 3 | 0,27 | – | – | 2 offen, 1 abgeschlossen |
-| MR10 | 271,5 | 0,2 | 1 | 0,09 | – | – | 0 offen, 1 abgeschlossen |
+| ALGO-PAPER | 283,5 | 0,3 | 11 | 0,93 | – | – | 0 offen, 11 abgeschlossen |
+| ALGO-120 | 281,5 | 0,3 | 9 | 0,77 | – | – | 0 offen, 9 abgeschlossen |
+| ALGO-240 | 281,0 | 0,3 | 8 | 0,68 | – | – | 0 offen, 8 abgeschlossen |
+| ICP-PAPER | 281,8 | 0,3 | 1 | 0,09 | – | – | 0 offen, 1 abgeschlossen |
+| ICP-120 | 281,5 | 0,3 | 1 | 0,09 | – | – | 0 offen, 1 abgeschlossen |
+| ICP-240 | 281,0 | 0,3 | 1 | 0,09 | – | – | 0 offen, 1 abgeschlossen |
+| ENA-240 | 280,8 | 0,3 | 8 | 0,68 | – | – | 0 offen, 8 abgeschlossen |
+| ETC-240 | 280,8 | 0,3 | 2 | 0,17 | – | – | 0 offen, 2 abgeschlossen |
+| LTC-240 | 280,8 | 0,3 | 2 | 0,17 | – | – | 0 offen, 2 abgeschlossen |
+| ENA-480 | 278,0 | 0,3 | 7 | 0,60 | – | – | 0 offen, 7 abgeschlossen |
+| LTC-480 | 278,0 | 0,3 | 2 | 0,17 | – | – | 0 offen, 2 abgeschlossen |
+| ICP-480 | 278,0 | 0,3 | 1 | 0,09 | – | – | 0 offen, 1 abgeschlossen |
+| ETC-480 | 278,2 | 0,0 | 2 | 0,17 | – | – | 0 offen, 2 abgeschlossen |
+| ALGO-480 | 277,8 | 0,3 | 7 | 0,60 | – | – | 0 offen, 7 abgeschlossen |
+| PORTFOLIO-5000 | 277,8 | 0,3 | 19 | 1,64 | 0 | – | 0 offen, 19 abgeschlossen |
+| CORR-5000 | 274,8 | 0,3 | 17 | 1,48 | 3 | – | 0 offen, 17 abgeschlossen |
+| MAKER108 | 274,5 | 0,3 | 45 | 3,93 | 251 | 23 | 0 offen, 45 abgeschlossen |
+| YOUNG-FIXED | 273,2 | 0,3 | 0 | 0,00 | 16 | 76 | Einstiege abgelehnt |
+| YOUNG-ADAPTIVE | 273,2 | 0,3 | 0 | 0,00 | 16 | 76 | Einstiege abgelehnt |
+| PHASE-SWITCH | 264,0 | 2,8 | 0 | 0,00 | – | 0 | Kein eindeutiger Grund dokumentiert |
+| PHASE-BULL | 264,0 | 2,8 | 0 | 0,00 | – | 0 | Kein eindeutiger Grund dokumentiert |
+| MR07 | 271,5 | 0,5 | 3 | 0,27 | – | – | 1 offen, 2 abgeschlossen |
+| MR08 | 271,5 | 0,5 | 3 | 0,27 | – | – | 2 offen, 1 abgeschlossen |
+| MR09 | 271,5 | 0,5 | 3 | 0,27 | – | – | 2 offen, 1 abgeschlossen |
+| MR10 | 271,5 | 0,5 | 1 | 0,09 | – | – | 0 offen, 1 abgeschlossen |
 
 Laufzeit vom Start bis zur letzten Beobachtung einschließlich möglicher Lücken. Alter seit dieser Beobachtung. Einstiege sind offene plus abgeschlossene Trades. Tagesraten erst ab 24 Stunden. Ein Strich bedeutet fehlende oder nicht anwendbare Daten.
 
@@ -110,9 +110,9 @@ Entwicklungsdaten · letzter LS11-Ausstieg 14.12.2026 UTC · je 1.000 USDT simul
 
 | Markt | UTC | Spread bp | Tiefe USDT | Kosten 100 | Kosten 1.000 | Hinweis |
 |---|---|---:|---:|---:|---:|---|
-| ETH | 02.01. 02:21 | 0,06 | 141239,94 | 0,14 | 1,41 | Stichprobe |
-| SOL | 02.01. 02:21 | 1,72 | 1280780,77 | 0,16 | 1,57 | Stichprobe |
-| LTC | 02.01. 02:21 | 2,57 | 115808,82 | 0,17 | 1,69 | Stichprobe |
+| ETH | 02.01. 02:33 | 0,06 | 146265,86 | 0,14 | 1,41 | Stichprobe |
+| SOL | 02.01. 02:33 | 1,72 | 1193778,89 | 0,16 | 1,57 | Stichprobe |
+| LTC | 02.01. 02:33 | 2,58 | 106216,17 | 0,18 | 1,91 | Stichprobe |
 
 Sofortiger Kauf und Verkauf im selben Buch, je 7 bp Taker-Gebühr, inklusive Spread und sichtbarer Preisstufen. Tiefe der dünneren Seite bis 20 bp, maximal zehn Stufen. Hinweise bei mehr als 8 bp Spread oder unter 5.000 USDT belegter Tiefe. Momentaufnahme ohne Handelsfreigabe.
 
@@ -170,15 +170,15 @@ Gesamtnetto enthält offene Bewertungen. Stress verdoppelt die ausgewiesenen Han
 
 ## Abgelehnte Maker-Signale
 
-**Originalkonto** · 250 Ablehnungen · capacity × 4, correlation × 46, depth × 32, late × 16, marketable × 65, queue unknown × 28, volume × 59
+**Originalkonto** · 251 Ablehnungen · capacity × 4, correlation × 46, depth × 32, late × 16, marketable × 66, queue unknown × 28, volume × 59
 
-AAVE × 4, ADA × 4, ALGO × 11, ARB × 6, AVAX × 3, BCH × 3, BNB × 1, BTW × 39, CC × 25, CRO × 2, DOGE × 3, DOT × 4, ENA × 4, ETC × 3, ETH × 2, GRAM × 1, HBAR × 4, HYPE × 4, ICP × 1, LINK × 3, LTC × 1, MORPHO × 5, NEAR × 10, OKB × 4, ONDO × 5, PEPE × 5, PIEVERSE × 16, PUMP × 6, QNT × 9, SHIB × 2, SKY × 4, SOL × 2, SUI × 5, TAO × 6, UNI × 3, VVV × 10, WLD × 9, XLM × 2, XRP × 2, ZEC × 17
+AAVE × 4, ADA × 4, ALGO × 11, ARB × 6, AVAX × 3, BCH × 3, BNB × 1, BTW × 39, CC × 25, CRO × 2, DOGE × 3, DOT × 4, ENA × 4, ETC × 3, ETH × 2, GRAM × 1, HBAR × 4, HYPE × 4, ICP × 1, LINK × 3, LTC × 1, MORPHO × 5, NEAR × 10, OKB × 4, ONDO × 5, PEPE × 5, PIEVERSE × 16, PUMP × 6, QNT × 9, SHIB × 2, SKY × 4, SOL × 2, SUI × 5, TAO × 7, UNI × 3, VVV × 10, WLD × 9, XLM × 2, XRP × 2, ZEC × 17
 
 Archiv und Kontozähler stimmen überein.
 
 Die Originalereignisse belegen keine hypothetischen Ausführungen.
 
-**Separate Beobachtung** · 02.01.2027 02:30 UTC · aktuell · verpasste Zeitfenster 30
+**Separate Beobachtung** · 02.01.2027 02:45 UTC · aktuell · verpasste Zeitfenster 30
 
 capacity × 11, correlation × 43, depth × 25, late × 2, marketable × 67, queue unknown × 23, volume × 58
 
