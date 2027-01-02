@@ -1,6 +1,6 @@
 # Meridian · Strategievergleich
 
-**Daten bis 02.01.2027 07:00 UTC** · Nur Paper · USDT · Stundenabschluss exklusiv
+**Daten bis 02.01.2027 08:00 UTC** · Nur Paper · USDT · Stundenabschluss exklusiv
 
 ## V12.150 · Eigenständiges Kombi-Portfolio
 
@@ -51,11 +51,11 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 | ETC/1.5 | 3 | 0 | -45,98 | -49,99 | 4.01 | -0,27 | 7.57 |
 | ENA/2 | 8 | 0 | -53,95 | -64,53 | 10.58 | +0,01 | 8.27 |
 | LTC/1.5 | 4 | 0 | -55,65 | -61,05 | 5.40 | -0,19 | 7.17 |
-| ENA/0.5 | 18 | 1 | -64,16 | -89,74 | 25.58 | -0,30 | 10.40 |
 | ICP/adaptive | 3 | 0 | -70,62 | -74,68 | 4.06 | -0,05 | 7.64 |
 | LTC/adaptive | 5 | 0 | -71,15 | -77,85 | 6.70 | -0,19 | 8.65 |
 | ICP/1 | 9 | 0 | -78,74 | -90,62 | 11.89 | +0,06 | 9.53 |
 | ICP/0.5 | 16 | 0 | -80,57 | -101,67 | 21.10 | -0,02 | 10.97 |
+| ENA/0.5 | 18 | 1 | -85,15 | -110,71 | 25.56 | -0,30 | 11.24 |
 | ENA/1.5 | 13 | 0 | -91,07 | -108,33 | 17.26 | -0,16 | 10.46 |
 | LTC/1 | 7 | 0 | -92,91 | -102,14 | 9.23 | -0,28 | 10.79 |
 | ENA/1 | 15 | 0 | -111,98 | -131,86 | 19.87 | -0,24 | 12.22 |
@@ -66,7 +66,7 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 
 | Schwelle | Märkte | Zu gesamt | Ø Netto | Ø Stress |
 |---|---:|---:|---:|---:|
-| 0.5 | 5 | 77 | -64,56 | -85,51 |
+| 0.5 | 5 | 77 | -68,75 | -89,70 |
 | 1 | 5 | 52 | -29,46 | -43,51 |
 | 1.5 | 5 | 34 | -30,29 | -39,55 |
 | 2 | 5 | 21 | -13,43 | -19,17 |
@@ -76,8 +76,8 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 
 | Markt / Regel | Zu | Offen | Netto | Stress | Kosten | Funding | Max. DD % |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| BTC/fixed | 2 | 1 | +14,79 | +12,47 | 2.32 | +0,01 | 0.83 |
-| BTC/compound | 2 | 1 | +14,68 | +12,37 | 2.31 | +0,01 | 0.83 |
+| BTC/fixed | 2 | 1 | +16,16 | +13,84 | 2.32 | +0,01 | 0.83 |
+| BTC/compound | 2 | 1 | +16,03 | +13,72 | 2.31 | +0,01 | 0.83 |
 | SOL/fixed | 2 | 0 | +4,20 | +2,36 | 1.84 | -0,06 | 1.34 |
 | SOL/compound | 2 | 0 | +4,18 | +2,34 | 1.84 | -0,05 | 1.34 |
 | ENA/compound | 2 | 0 | -7,78 | -8,74 | 0.96 | -0,00 | 1.27 |
