@@ -3,7 +3,7 @@
 **Läuft** · 18 gemeinsame NYSE-Handelstage.
 
 Testzeitraum 2026-12-07 bis 2027-01-08.
-Marktdaten bis 2026-12-31. Berechnet am 2027-01-01T10:20:57.071764+00:00 (UTC).
+Marktdaten bis 2026-12-31. Berechnet am 2027-01-02T10:20:23.250423+00:00 (UTC).
 
 | Papierkonto | Liquidationswert (USD) | Netto-PnL (USD) | Max. Rückgang |
 |---|---:|---:|---:|
