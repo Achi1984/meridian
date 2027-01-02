@@ -1,4 +1,4 @@
-"""Synthetic, offline journal countercalculation; not an execution estimate."""
+"""Synthetic offline journal countercalculation, with weeks starting Monday UTC."""
 from datetime import datetime, timedelta, timezone
 from fractions import Fraction
 
@@ -52,7 +52,7 @@ def calculate(entry, exit_at, requested, reserved, lot, journal_notional, journa
 
 
 def weekly(cases):
-    """Group by entry week; carryovers are a subset, not an additional scenario."""
+    """Group by entry week; carryovers are a subset, and open carryovers are unknown."""
     groups = {}
     for case in cases:
         key = case['phase'], case['week']

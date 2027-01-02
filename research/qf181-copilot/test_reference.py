@@ -69,8 +69,20 @@ class ReferenceTest(unittest.TestCase):
                          Fraction(-3, 10))
         same_week_old = case(entry=datetime(2026, 12, 31, 23, tzinfo=UTC),
                              exit_at=MONDAY)
-        self.assertIn(('technical', week_date(2026, 12, 28)), weekly([same_week_old, crossing]))
-        self.assertIn(('forward', week_date(2026, 12, 28)), weekly([same_week_old, crossing]))
+        split = weekly([same_week_old, crossing])
+        self.assertEqual(set(split), {('technical', week_date(2026, 12, 28)),
+                                      ('forward', week_date(2026, 12, 28))})
+        self.assertEqual([group['cases'] for group in split.values()], [1, 1])
+
+    def test_exact_utc_phase_boundary(self):
+        boundary = datetime(2027, 1, 1, tzinfo=UTC)
+        for entry, phase in ((boundary - timedelta(seconds=1), 'technical'),
+                             (boundary, 'forward'),
+                             (datetime(2027, 1, 1, 0, 30,
+                                       tzinfo=timezone(timedelta(hours=1))), 'technical')):
+            with self.subTest(entry=entry):
+                row = case(entry=entry, exit_at=boundary + timedelta(days=1))
+                self.assertEqual(row['phase'], phase)
 
     def test_weekly_gains_and_losses_not_netted_before_classification(self):
         loss = case(exit_at=SUNDAY + timedelta(seconds=1), journal_net='-5')
