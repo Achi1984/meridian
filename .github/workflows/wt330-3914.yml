@@ -13,7 +13,7 @@ jobs:
       fail-fast: false
       matrix:
         coin: [SOL, AVAX, LINK]
-        part: [archive]
+        part: [retry]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -29,7 +29,7 @@ jobs:
       - run: |
           cd research/wt330
           python3 -m pip install --quiet pyarrow==22.0.0 zstandard==0.25.0
-          python3 -u fetch330.py ${{ matrix.coin }} ${{ matrix.part }}
+          python3 -u retry330.py ${{ matrix.coin }} ${{ matrix.part }}
       - uses: actions/upload-artifact@v4
         with:
           name: wt330-${{ matrix.coin }}-${{ matrix.part }}

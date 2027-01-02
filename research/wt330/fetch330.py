@@ -1,4 +1,4 @@
-"""UTC SOLUSDT monthly archive partition, same WT240 checks."""
+"""May 2026 USD-M archive and market context, same WT240 checks."""
 from datetime import datetime,timezone
 import sys,time,hashlib,io,json
 from pathlib import Path
@@ -8,13 +8,13 @@ from history import stamp, BAR, f, _month, index, SHIFT
 
 H=3600000
 BASE='https://api.cryptohftdata.com/download?file=binance_futures/'
-def fetch(s):
+def fetch(s,selected=None):
     assert s in ("SOL","LINK","AVAX")
     START=stamp(2026,5,2)
     count=504
     import pyarrow.parquet as pq
     files={}
-    for i in range(count):
+    for i in (range(count) if selected is None else selected):
         key=datetime.fromtimestamp((START+i*H)/1000,timezone.utc).strftime(f'%Y-%m-%d/%H/{s}USDT_liquidations.parquet')
         now=time.monotonic()
         try:
