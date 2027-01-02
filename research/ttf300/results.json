@@ -1,0 +1,480 @@
+{
+  "hashes": {
+    "daily.csv": "8e2ec532a49d9d842a024ebcb0e55f68a8465fed1ad5d35a9356daf1f9060258",
+    "rules.py": "2673238f33c58cd9aa9555e25fe7a11e79bde0e5e2521137f5b62dcfda17d54b",
+    "run300.py": "b1e787eabcd45d8102f5445c73ac1c6a2619138315ef1344db3e9d3faef3da63",
+    "weekly.csv": "0f1170004710871e1aa42979ba99691c8172b688d9d4fda96b41683ebd8a8d73"
+  },
+  "original": {
+    "21bp_lag0": {
+      "base": {
+        "better": 0,
+        "changed": 0,
+        "cost": 316.44,
+        "dd": -27.357,
+        "end": 2879.62,
+        "events": {
+          "bear": 22,
+          "cut": 28
+        },
+        "missed_gain_pp": 0,
+        "saved_loss_pp": 0,
+        "worse": 0,
+        "years": {
+          "2022": 0.0,
+          "2023": 74.933,
+          "2024": 75.581,
+          "2025": 9.446,
+          "2026": -14.338
+        }
+      },
+      "joint": {
+        "better": 19,
+        "changed": 49,
+        "cost": 315.24,
+        "dd": -27.598,
+        "end": 2017.42,
+        "events": {
+          "bear": 22,
+          "cut": 70
+        },
+        "missed_gain_pp": 45.866,
+        "saved_loss_pp": 19.76,
+        "worse": 30,
+        "years": {
+          "2022": 0.0,
+          "2023": 57.373,
+          "2024": 58.089,
+          "2025": -0.488,
+          "2026": -18.513
+        }
+      },
+      "profit": {
+        "better": 12,
+        "changed": 19,
+        "cost": 300.68,
+        "dd": -27.055,
+        "end": 2499.81,
+        "events": {
+          "bear": 22,
+          "cut": 45
+        },
+        "missed_gain_pp": 27.865,
+        "saved_loss_pp": 6.093,
+        "worse": 7,
+        "years": {
+          "2022": 0.0,
+          "2023": 60.678,
+          "2024": 66.205,
+          "2025": 9.176,
+          "2026": -14.261
+        }
+      }
+    },
+    "21bp_lag1": {
+      "base": {
+        "better": 0,
+        "changed": 0,
+        "cost": 298.94,
+        "dd": -27.35,
+        "end": 2661.94,
+        "events": {
+          "bear": 22,
+          "cut": 28
+        },
+        "missed_gain_pp": 0,
+        "saved_loss_pp": 0,
+        "worse": 0,
+        "years": {
+          "2022": 0.0,
+          "2023": 82.661,
+          "2024": 50.415,
+          "2025": 6.296,
+          "2026": -8.853
+        }
+      },
+      "joint": {
+        "better": 23,
+        "changed": 49,
+        "cost": 338.61,
+        "dd": -29.747,
+        "end": 2219.31,
+        "events": {
+          "bear": 22,
+          "cut": 70
+        },
+        "missed_gain_pp": 43.268,
+        "saved_loss_pp": 27.645,
+        "worse": 26,
+        "years": {
+          "2022": 0.0,
+          "2023": 92.768,
+          "2024": 30.006,
+          "2025": 1.539,
+          "2026": -12.785
+        }
+      },
+      "profit": {
+        "better": 8,
+        "changed": 19,
+        "cost": 268.11,
+        "dd": -25.203,
+        "end": 2184.44,
+        "events": {
+          "bear": 22,
+          "cut": 45
+        },
+        "missed_gain_pp": 25.674,
+        "saved_loss_pp": 1.407,
+        "worse": 11,
+        "years": {
+          "2022": 0.0,
+          "2023": 52.143,
+          "2024": 50.254,
+          "2025": 6.593,
+          "2026": -10.354
+        }
+      }
+    },
+    "7bp_lag0": {
+      "base": {
+        "better": 0,
+        "changed": 0,
+        "cost": 111.48,
+        "dd": -26.387,
+        "efficiency": {
+          "nonpositive": {
+            "avg_pct": 0.6798245098966266,
+            "n": 53,
+            "wins": 23
+          },
+          "positive": {
+            "avg_pct": 1.1781356384688588,
+            "n": 84,
+            "wins": 41
+          }
+        },
+        "end": 3155.56,
+        "events": {
+          "bear": 22,
+          "cut": 28
+        },
+        "missed_gain_pp": 0,
+        "saved_loss_pp": 0,
+        "without_top3": 1690.04,
+        "worse": 0,
+        "years": {
+          "2022": 0.0,
+          "2023": 79.134,
+          "2024": 81.391,
+          "2025": 12.306,
+          "2026": -13.527
+        }
+      },
+      "joint": {
+        "better": 20,
+        "changed": 49,
+        "cost": 112.21,
+        "dd": -24.272,
+        "efficiency": {
+          "nonpositive": {
+            "avg_pct": 0.420732441324263,
+            "n": 53,
+            "wins": 22
+          },
+          "positive": {
+            "avg_pct": 0.9160572093774324,
+            "n": 84,
+            "wins": 34
+          }
+        },
+        "end": 2257.28,
+        "events": {
+          "bear": 22,
+          "cut": 70
+        },
+        "missed_gain_pp": 46.045,
+        "saved_loss_pp": 20.515,
+        "without_top3": 1209.37,
+        "worse": 29,
+        "years": {
+          "2022": 0.0,
+          "2023": 62.477,
+          "2024": 64.152,
+          "2025": 2.602,
+          "2026": -17.512
+        }
+      },
+      "profit": {
+        "better": 12,
+        "changed": 19,
+        "cost": 106.33,
+        "dd": -26.005,
+        "efficiency": {
+          "nonpositive": {
+            "avg_pct": 0.6797910466645928,
+            "n": 53,
+            "wins": 23
+          },
+          "positive": {
+            "avg_pct": 0.9843113978989456,
+            "n": 84,
+            "wins": 40
+          }
+        },
+        "end": 2759.37,
+        "events": {
+          "bear": 22,
+          "cut": 45
+        },
+        "missed_gain_pp": 27.646,
+        "saved_loss_pp": 6.237,
+        "without_top3": 1599.74,
+        "worse": 7,
+        "years": {
+          "2022": 0.0,
+          "2023": 65.157,
+          "2024": 72.181,
+          "2025": 12.033,
+          "2026": -13.387
+        }
+      }
+    }
+  },
+  "transfer": {
+    "21bp_lag0": {
+      "base": {
+        "better": 0,
+        "changed": 0,
+        "cost": 180.73,
+        "dd": -25.262,
+        "end": 1484.27,
+        "events": {
+          "bear": 17,
+          "cut": 23
+        },
+        "missed_gain_pp": 0,
+        "saved_loss_pp": 0,
+        "worse": 0,
+        "years": {
+          "2022": 0.0,
+          "2023": 13.34,
+          "2024": 52.531,
+          "2025": -3.762,
+          "2026": -10.788
+        }
+      },
+      "joint": {
+        "better": 17,
+        "changed": 33,
+        "cost": 207.55,
+        "dd": -25.155,
+        "end": 1379.82,
+        "events": {
+          "bear": 17,
+          "cut": 55
+        },
+        "missed_gain_pp": 22.472,
+        "saved_loss_pp": 21.198,
+        "worse": 16,
+        "years": {
+          "2022": 0.0,
+          "2023": 12.077,
+          "2024": 43.495,
+          "2025": -1.382,
+          "2026": -13.001
+        }
+      },
+      "profit": {
+        "better": 9,
+        "changed": 18,
+        "cost": 179.29,
+        "dd": -27.95,
+        "end": 1286.13,
+        "events": {
+          "bear": 17,
+          "cut": 39
+        },
+        "missed_gain_pp": 25.811,
+        "saved_loss_pp": 7.661,
+        "worse": 9,
+        "years": {
+          "2022": 0.0,
+          "2023": 8.034,
+          "2024": 44.513,
+          "2025": -5.759,
+          "2026": -12.586
+        }
+      }
+    },
+    "21bp_lag1": {
+      "base": {
+        "better": 0,
+        "changed": 0,
+        "cost": 181.78,
+        "dd": -28.454,
+        "end": 1470.02,
+        "events": {
+          "bear": 17,
+          "cut": 23
+        },
+        "missed_gain_pp": 0,
+        "saved_loss_pp": 0,
+        "worse": 0,
+        "years": {
+          "2022": 0.0,
+          "2023": 19.93,
+          "2024": 41.534,
+          "2025": -7.323,
+          "2026": -6.553
+        }
+      },
+      "joint": {
+        "better": 15,
+        "changed": 33,
+        "cost": 195.97,
+        "dd": -29.061,
+        "end": 1225.68,
+        "events": {
+          "bear": 17,
+          "cut": 55
+        },
+        "missed_gain_pp": 34.328,
+        "saved_loss_pp": 16.895,
+        "worse": 18,
+        "years": {
+          "2022": 0.0,
+          "2023": 15.731,
+          "2024": 20.721,
+          "2025": -2.409,
+          "2026": -10.105
+        }
+      },
+      "profit": {
+        "better": 8,
+        "changed": 18,
+        "cost": 175.4,
+        "dd": -26.682,
+        "end": 1281.5,
+        "events": {
+          "bear": 17,
+          "cut": 39
+        },
+        "missed_gain_pp": 23.464,
+        "saved_loss_pp": 6.802,
+        "worse": 10,
+        "years": {
+          "2022": 0.0,
+          "2023": 6.552,
+          "2024": 44.042,
+          "2025": -9.036,
+          "2026": -8.21
+        }
+      }
+    },
+    "7bp_lag0": {
+      "base": {
+        "better": 0,
+        "changed": 0,
+        "cost": 63.08,
+        "dd": -22.822,
+        "efficiency": {
+          "nonpositive": {
+            "avg_pct": 0.8187477898213483,
+            "n": 53,
+            "wins": 24
+          },
+          "positive": {
+            "avg_pct": 0.2507798471715417,
+            "n": 84,
+            "wins": 38
+          }
+        },
+        "end": 1612.47,
+        "events": {
+          "bear": 17,
+          "cut": 23
+        },
+        "missed_gain_pp": 0,
+        "saved_loss_pp": 0,
+        "without_top3": 908.19,
+        "worse": 0,
+        "years": {
+          "2022": 0.0,
+          "2023": 16.083,
+          "2024": 56.946,
+          "2025": -1.654,
+          "2026": -10.005
+        }
+      },
+      "joint": {
+        "better": 17,
+        "changed": 33,
+        "cost": 73.14,
+        "dd": -22.171,
+        "efficiency": {
+          "nonpositive": {
+            "avg_pct": 0.6850887684663796,
+            "n": 53,
+            "wins": 24
+          },
+          "positive": {
+            "avg_pct": 0.247019115259825,
+            "n": 84,
+            "wins": 37
+          }
+        },
+        "end": 1525.94,
+        "events": {
+          "bear": 17,
+          "cut": 55
+        },
+        "missed_gain_pp": 22.18,
+        "saved_loss_pp": 22.117,
+        "without_top3": 859.61,
+        "worse": 16,
+        "years": {
+          "2022": 0.0,
+          "2023": 15.602,
+          "2024": 48.307,
+          "2025": 1.17,
+          "2026": -12.025
+        }
+      },
+      "profit": {
+        "better": 9,
+        "changed": 18,
+        "cost": 62.8,
+        "dd": -25.591,
+        "efficiency": {
+          "nonpositive": {
+            "avg_pct": 0.818466823358822,
+            "n": 53,
+            "wins": 24
+          },
+          "positive": {
+            "avg_pct": 0.056937142285785565,
+            "n": 84,
+            "wins": 39
+          }
+        },
+        "end": 1407.62,
+        "events": {
+          "bear": 17,
+          "cut": 39
+        },
+        "missed_gain_pp": 25.254,
+        "saved_loss_pp": 7.773,
+        "without_top3": 887.73,
+        "worse": 9,
+        "years": {
+          "2022": 0.0,
+          "2023": 11.224,
+          "2024": 48.912,
+          "2025": -3.691,
+          "2026": -11.755
+        }
+      }
+    }
+  }
+}
