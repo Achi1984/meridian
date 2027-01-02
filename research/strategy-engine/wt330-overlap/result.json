@@ -1,0 +1,61 @@
+{
+  "envelope": {
+    "blocks": 6,
+    "cross_market": {
+      "AVAX-LINK": {
+        "equal": 76,
+        "offset": 4265
+      },
+      "AVAX-SOL": {
+        "equal": 32,
+        "offset": 2370
+      },
+      "LINK-SOL": {
+        "equal": 36,
+        "offset": 2360
+      }
+    },
+    "cross_offset": 8995,
+    "largest_block": 199,
+    "markets": {
+      "AVAX": 241,
+      "LINK": 224,
+      "SOL": 132
+    },
+    "max_disjoint": 53,
+    "shared_starts": 116,
+    "signals": 597,
+    "starts": 467,
+    "within_market": 4878
+  },
+  "known": {
+    "blocks": 6,
+    "cross_market": {
+      "AVAX-LINK": {
+        "equal": 4,
+        "offset": 19
+      },
+      "AVAX-SOL": {
+        "equal": 4,
+        "offset": 147
+      },
+      "LINK-SOL": {
+        "equal": 7,
+        "offset": 107
+      }
+    },
+    "cross_offset": 273,
+    "largest_block": 54,
+    "markets": {
+      "AVAX": 19,
+      "LINK": 18,
+      "SOL": 109
+    },
+    "max_disjoint": 33,
+    "shared_starts": 13,
+    "signals": 146,
+    "starts": 132,
+    "within_market": 424
+  },
+  "sha256": "c383f2330d5d6ab8e034518d3366a045a08cc58806b88bf46d9f64c35e9536e4"
+}
