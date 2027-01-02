@@ -21,7 +21,7 @@ def quotes(y):
         with urllib.request.urlopen(req,timeout=90) as raw,gzip.GzipFile(fileobj=raw) as gz:
             lines=io.TextIOWrapper(gz,encoding='utf-8-sig')
             header=next(lines)
-            if not header.startswith('"timeMs","exchTimeMs"')
+            if not header.startswith('"timeMs","exchTimeMs"'):
                 return {'header':header[:240],'example':next(lines)[:200]}
             for line in lines:
                 a,b,_=line.split(',',2)
