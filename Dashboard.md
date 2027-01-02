@@ -1,6 +1,6 @@
 # Meridian · Winners
 
-**02.01.2027 02:20 UTC** · Paper & Vorwärtstests · USDT
+**02.01.2027 02:32 UTC** · Paper & Vorwärtstests · USDT
 
 **25 von 25 aktuell** · 5 offen · 148 abgeschlossen
 
@@ -58,31 +58,31 @@ Mit Kerzendaten nachgerechnet · 0 Konten. Je Marktfenster zählt die erste verf
 
 | Konto | Laufzeit h | Alter h | Einstiege | Pro Tag | Abgelehnt | Verpasst | Befund |
 |---|---:|---:|---:|---:|---:|---:|---|
-| ALGO-PAPER | 283,0 | 0,3 | 11 | 0,93 | – | – | 0 offen, 11 abgeschlossen |
-| ALGO-120 | 281,2 | 0,1 | 9 | 0,77 | – | – | 0 offen, 9 abgeschlossen |
-| ALGO-240 | 280,8 | 0,1 | 8 | 0,68 | – | – | 0 offen, 8 abgeschlossen |
-| ICP-PAPER | 281,5 | 0,1 | 1 | 0,09 | – | – | 0 offen, 1 abgeschlossen |
-| ICP-120 | 281,2 | 0,1 | 1 | 0,09 | – | – | 0 offen, 1 abgeschlossen |
-| ICP-240 | 280,8 | 0,1 | 1 | 0,09 | – | – | 0 offen, 1 abgeschlossen |
-| ENA-240 | 280,5 | 0,1 | 8 | 0,68 | – | – | 0 offen, 8 abgeschlossen |
-| ETC-240 | 280,5 | 0,1 | 2 | 0,17 | – | – | 0 offen, 2 abgeschlossen |
-| LTC-240 | 280,5 | 0,1 | 2 | 0,17 | – | – | 0 offen, 2 abgeschlossen |
-| ENA-480 | 277,8 | 0,1 | 7 | 0,60 | – | – | 0 offen, 7 abgeschlossen |
-| LTC-480 | 277,8 | 0,1 | 2 | 0,17 | – | – | 0 offen, 2 abgeschlossen |
-| ICP-480 | 277,2 | 0,6 | 1 | 0,09 | – | – | 0 offen, 1 abgeschlossen |
-| ETC-480 | 277,5 | 0,3 | 2 | 0,17 | – | – | 0 offen, 2 abgeschlossen |
-| ALGO-480 | 277,2 | 0,3 | 7 | 0,61 | – | – | 0 offen, 7 abgeschlossen |
-| PORTFOLIO-5000 | 277,2 | 0,3 | 19 | 1,64 | 0 | – | 0 offen, 19 abgeschlossen |
-| CORR-5000 | 274,2 | 0,3 | 17 | 1,49 | 3 | – | 0 offen, 17 abgeschlossen |
-| MAKER108 | 274,0 | 0,3 | 45 | 3,94 | 250 | 23 | 0 offen, 45 abgeschlossen |
-| YOUNG-FIXED | 272,8 | 0,3 | 0 | 0,00 | 16 | 76 | Einstiege abgelehnt |
-| YOUNG-ADAPTIVE | 272,8 | 0,3 | 0 | 0,00 | 16 | 76 | Einstiege abgelehnt |
-| PHASE-SWITCH | 264,0 | 2,3 | 0 | 0,00 | – | 0 | Kein eindeutiger Grund dokumentiert |
-| PHASE-BULL | 264,0 | 2,3 | 0 | 0,00 | – | 0 | Kein eindeutiger Grund dokumentiert |
-| MR07 | 271,5 | 0,0 | 3 | 0,27 | – | – | 1 offen, 2 abgeschlossen |
-| MR08 | 271,5 | 0,0 | 3 | 0,27 | – | – | 2 offen, 1 abgeschlossen |
-| MR09 | 271,5 | 0,0 | 3 | 0,27 | – | – | 2 offen, 1 abgeschlossen |
-| MR10 | 271,5 | 0,0 | 1 | 0,09 | – | – | 0 offen, 1 abgeschlossen |
+| ALGO-PAPER | 283,2 | 0,3 | 11 | 0,93 | – | – | 0 offen, 11 abgeschlossen |
+| ALGO-120 | 281,2 | 0,3 | 9 | 0,77 | – | – | 0 offen, 9 abgeschlossen |
+| ALGO-240 | 280,8 | 0,3 | 8 | 0,68 | – | – | 0 offen, 8 abgeschlossen |
+| ICP-PAPER | 281,5 | 0,3 | 1 | 0,09 | – | – | 0 offen, 1 abgeschlossen |
+| ICP-120 | 281,2 | 0,3 | 1 | 0,09 | – | – | 0 offen, 1 abgeschlossen |
+| ICP-240 | 280,8 | 0,3 | 1 | 0,09 | – | – | 0 offen, 1 abgeschlossen |
+| ENA-240 | 280,5 | 0,3 | 8 | 0,68 | – | – | 0 offen, 8 abgeschlossen |
+| ETC-240 | 280,5 | 0,3 | 2 | 0,17 | – | – | 0 offen, 2 abgeschlossen |
+| LTC-240 | 280,5 | 0,3 | 2 | 0,17 | – | – | 0 offen, 2 abgeschlossen |
+| ENA-480 | 277,8 | 0,3 | 7 | 0,60 | – | – | 0 offen, 7 abgeschlossen |
+| LTC-480 | 277,8 | 0,3 | 2 | 0,17 | – | – | 0 offen, 2 abgeschlossen |
+| ICP-480 | 277,8 | 0,3 | 1 | 0,09 | – | – | 0 offen, 1 abgeschlossen |
+| ETC-480 | 278,0 | 0,0 | 2 | 0,17 | – | – | 0 offen, 2 abgeschlossen |
+| ALGO-480 | 277,5 | 0,3 | 7 | 0,61 | – | – | 0 offen, 7 abgeschlossen |
+| PORTFOLIO-5000 | 277,5 | 0,3 | 19 | 1,64 | 0 | – | 0 offen, 19 abgeschlossen |
+| CORR-5000 | 274,5 | 0,3 | 17 | 1,49 | 3 | – | 0 offen, 17 abgeschlossen |
+| MAKER108 | 274,2 | 0,3 | 45 | 3,94 | 250 | 23 | 0 offen, 45 abgeschlossen |
+| YOUNG-FIXED | 273,0 | 0,3 | 0 | 0,00 | 16 | 76 | Einstiege abgelehnt |
+| YOUNG-ADAPTIVE | 273,0 | 0,3 | 0 | 0,00 | 16 | 76 | Einstiege abgelehnt |
+| PHASE-SWITCH | 264,0 | 2,5 | 0 | 0,00 | – | 0 | Kein eindeutiger Grund dokumentiert |
+| PHASE-BULL | 264,0 | 2,5 | 0 | 0,00 | – | 0 | Kein eindeutiger Grund dokumentiert |
+| MR07 | 271,5 | 0,2 | 3 | 0,27 | – | – | 1 offen, 2 abgeschlossen |
+| MR08 | 271,5 | 0,2 | 3 | 0,27 | – | – | 2 offen, 1 abgeschlossen |
+| MR09 | 271,5 | 0,2 | 3 | 0,27 | – | – | 2 offen, 1 abgeschlossen |
+| MR10 | 271,5 | 0,2 | 1 | 0,09 | – | – | 0 offen, 1 abgeschlossen |
 
 Laufzeit vom Start bis zur letzten Beobachtung einschließlich möglicher Lücken. Alter seit dieser Beobachtung. Einstiege sind offene plus abgeschlossene Trades. Tagesraten erst ab 24 Stunden. Ein Strich bedeutet fehlende oder nicht anwendbare Daten.
 
@@ -110,9 +110,9 @@ Entwicklungsdaten · letzter LS11-Ausstieg 14.12.2026 UTC · je 1.000 USDT simul
 
 | Markt | UTC | Spread bp | Tiefe USDT | Kosten 100 | Kosten 1.000 | Hinweis |
 |---|---|---:|---:|---:|---:|---|
-| ETH | 02.01. 02:08 | 0,06 | 278477,92 | 0,14 | 1,41 | Stichprobe |
-| SOL | 02.01. 02:08 | 1,72 | 1153456,31 | 0,16 | 1,57 | Stichprobe |
-| LTC | 02.01. 02:08 | 2,57 | 110127,02 | 0,17 | 1,67 | Stichprobe |
+| ETH | 02.01. 02:21 | 0,06 | 141239,94 | 0,14 | 1,41 | Stichprobe |
+| SOL | 02.01. 02:21 | 1,72 | 1280780,77 | 0,16 | 1,57 | Stichprobe |
+| LTC | 02.01. 02:21 | 2,57 | 115808,82 | 0,17 | 1,69 | Stichprobe |
 
 Sofortiger Kauf und Verkauf im selben Buch, je 7 bp Taker-Gebühr, inklusive Spread und sichtbarer Preisstufen. Tiefe der dünneren Seite bis 20 bp, maximal zehn Stufen. Hinweise bei mehr als 8 bp Spread oder unter 5.000 USDT belegter Tiefe. Momentaufnahme ohne Handelsfreigabe.
 
@@ -178,11 +178,11 @@ Archiv und Kontozähler stimmen überein.
 
 Die Originalereignisse belegen keine hypothetischen Ausführungen.
 
-**Separate Beobachtung** · 02.01.2027 02:15 UTC · aktuell · verpasste Zeitfenster 30
+**Separate Beobachtung** · 02.01.2027 02:30 UTC · aktuell · verpasste Zeitfenster 30
 
-capacity × 11, correlation × 43, depth × 25, late × 2, marketable × 66, queue unknown × 23, volume × 58
+capacity × 11, correlation × 43, depth × 25, late × 2, marketable × 67, queue unknown × 23, volume × 58
 
-Bewertete Ausführungen 0 · ohne Füllung 13 · offen oder unbelegt 53 · ungültige Herkunft oder Zeit 0
+Bewertete Ausführungen 0 · ohne Füllung 13 · offen oder unbelegt 54 · ungültige Herkunft oder Zeit 0
 
 | Positive Alternativen | Vermiedene Verluste | Differenz | Stress |
 |---:|---:|---:|---:|
