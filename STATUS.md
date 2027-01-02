@@ -1,6 +1,6 @@
 # Meridian · Status
 
-**Zuerst lesen.** Gemeinsamer Stand für Christoph, ChatGPT und Claude. Höchstens eine Seite, Altes löschen statt anhängen. Regeln: [AGENTS.md](AGENTS.md). Stand 01.01.2027, Wien.
+**Zuerst lesen.** Gemeinsamer Stand für Christoph, ChatGPT und Claude. Höchstens eine Seite, Altes löschen statt anhängen. Regeln: [AGENTS.md](AGENTS.md). Stand 02.01.2027, Wien.
 
 ## Zuständig
 
@@ -17,6 +17,8 @@ Maßgeblich sind immer die [offenen PRs](https://github.com/Achi1984/meridian/pu
 - **Pionex #3084 / #3099** · Konto- und Bot-Abruf melden `APIKEY_EXPIRED`. Die Wallet wird bei Teilausfällen gesondert geprüft. Bis zum bestätigten Live-Abgleich bleibt die Risikodeckung offen.
 
 - **M5 #3236** · [Zwischenarchiv](https://github.com/Achi1984/meridian/tree/352085f4d2145009d58d2b737d4b94e2edf4f30d). Early wird nur nach abschließendem Archivabgleich im gemeinsamen Lauf eingefroren. Die Quittung `archive/paper-bots/top100-runner-early/stopped.json` auf `paper-archive` ist maßgeblich. Eine verlorene Dashboard-Kopie wird nur bei identischen Journalen wiederhergestellt. Fehlt die Verlustbedingung, läuft Early weiter. Bei ungeklärtem Archivstatus pausieren nur die Early-Buchungen. Der Paarvergleich endet am letzten Early-Stand. Offene Positionen bleiben als offen erfasst. Die anderen Arme und Discovery laufen weiter.
+
+- **Neue Strategien [#3971](https://github.com/Achi1984/meridian/issues/3971)** · Ab 02.01.2027 ist jeder zweite reguläre Forschungslauf für neue Ansätze und deren unabhängige Prüfung vorgesehen. Die fünf übrigen Stränge wechseln sich ab. Zeitplan und Berichte mit Top 10 bleiben bestehen. Keine Handelsfreigaben.
 
 ## Paper-Betrieb und offene Entscheidungen
 
@@ -51,7 +53,7 @@ cubrik-Agents, geplante Aufgaben, Northflank. Neueste zuerst, höchstens zehn Ei
 | Datum | Wer | Was |
 |---|---|---|
 | 02.01.2027 | Claude | D2: Limit auf 2 Positionen je Instrument (Freigabe Christoph). Grund: das ETH-Long vom 31.12. wurde wegen der MT-Position auf ETH/USDC abgelehnt |
-| 02.01.2027 | Codex | [#3946](https://github.com/Achi1984/meridian/issues/3946) · ChatGPT bündelt QT/BTC, QF, TTF, Guide und WT um 06, 12, 18 und 23 Uhr Wien. Nur Offline-Forschung, keine Aktivierungen. |
+| 02.01.2027 | Codex | [#3946](https://github.com/Achi1984/meridian/issues/3946) · ChatGPT prüft stündlich QT/BTC, QF, TTF, Guide, WT und neue Strategien [NS](https://github.com/Achi1984/meridian/issues/3953). Berichte im Chat um 08 und 20 Uhr Wien sowie bei wichtigen Blockaden oder Durchbrüchen. Nur Offline-Forschung, keine Aktivierungen. |
 | 31.12.2026 | Codex | #3404 · Build 37, 48adba74 mit Widget nach bestandenen Prüfungen einmalig über temporary_signing ausschließlich an Meridian Achi Intern. |
 | 31.12.2026 | Codex | #3393 · Nach Build 35 einmalig 5d5cb568 mit XRP, Tacho, Kursverläufen, Positionsskala und Icons nach bestandenen Prüfungen über temporary_signing ausschließlich an Meridian Achi Intern. |
 | 31.12.2026 | Codex | #3393 · Rollout #3391 auf bestehendem Northflank-Dienst freigegeben. Native Liquidationswarnung unter 5 % als Standard, 1–10 % pro bestätigtem Gerät. Web-Push unverändert. |
