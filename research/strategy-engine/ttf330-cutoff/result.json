@@ -1,0 +1,56 @@
+{
+  "issue": 3961,
+  "diagnostics": 1,
+  "failed_calendar_prototypes": 1,
+  "new_rules": 0,
+  "distinct_starts": 63,
+  "cost_paths_bp": [
+    7,
+    21
+  ],
+  "matching_rows": 126,
+  "sites": [
+    "comparison",
+    "export"
+  ],
+  "unchanged_matrices": 252,
+  "positive_controls": 240,
+  "by_year": {
+    "2024": [
+      "2024-07-01",
+      "2024-11-18",
+      21
+    ],
+    "2025": [
+      "2025-07-07",
+      "2025-11-24",
+      21
+    ],
+    "2026": [
+      "2026-07-06",
+      "2026-11-23",
+      21
+    ]
+  },
+  "carried_starts": 32,
+  "entry_at_cut": 0,
+  "exit_at_cut": 2,
+  "exact_events": [
+    {
+      "start": "2025-11-24",
+      "carried": [
+        "WLD"
+      ],
+      "exits_at_cut": 1,
+      "entries_at_cut": 0
+    },
+    {
+      "start": "2026-07-06",
+      "carried": [
+        "WLD"
+      ],
+      "exits_at_cut": 1,
+      "entries_at_cut": 0
+    }
+  ]
+}
