@@ -222,7 +222,7 @@
       "closedTrades": 33,
       "drawdownPct": 2.44,
       "lastClosedAt": "2026-09-15T13:32:08.385Z",
-      "lastScanAt": "2027-01-02T12:31:07.581Z",
+      "lastScanAt": "2027-01-02T12:42:07.280Z",
       "lifecycle": "RETIRED_NO_EDGE",
       "name": "CHALLENGER V3",
       "openTrades": 0,
@@ -437,7 +437,7 @@
       },
       "estimatedCosts": null,
       "fundingIncome": null,
-      "lastCheckedAt": "2027-01-02T12:30:37.379Z",
+      "lastCheckedAt": "2027-01-02T12:41:37.675Z",
       "lastSettlement": {
         "at": "2026-10-09T16:00:00.000Z",
         "income": 0.14,
@@ -474,27 +474,27 @@
   },
   "engine": {
     "errors": 0,
-    "lastCycleAt": "2027-01-02T12:31:13.276Z",
-    "lastSignalScanAt": "2027-01-02T12:31:18.085Z",
+    "lastCycleAt": "2027-01-02T12:42:36.780Z",
+    "lastSignalScanAt": "2027-01-02T12:42:16.378Z",
     "marketFresh": true,
     "running": true,
     "state": "RUNNING"
   },
   "executionImpact": false,
-  "generatedAt": "2027-01-02T12:31:36.584Z",
+  "generatedAt": "2027-01-02T12:42:53.078Z",
   "publicReadOnly": true,
   "researchR42": [
     {
       "closedTrades": 1,
       "dataHealth": {
-        "collectedAt": 1798892939982,
+        "collectedAt": 1798893539678,
         "dataErrors": [],
         "requestErrors": []
       },
       "id": "momentum",
       "lastClosedAt": "2026-09-19T11:03:27.782Z",
       "lastMarkedAt": null,
-      "lastScanAt": "2027-01-02T12:28:59.983Z",
+      "lastScanAt": "2027-01-02T12:38:59.775Z",
       "lifecycle": "SEALED",
       "openTrades": 0,
       "pnl": -105.39056320242707,
@@ -519,14 +519,14 @@
     {
       "closedTrades": 0,
       "dataHealth": {
-        "collectedAt": 1798892939982,
+        "collectedAt": 1798893539678,
         "dataErrors": [],
         "requestErrors": []
       },
       "id": "pairs",
       "lastClosedAt": null,
       "lastMarkedAt": null,
-      "lastScanAt": "2027-01-02T12:29:00.077Z",
+      "lastScanAt": "2027-01-02T12:38:59.780Z",
       "lifecycle": "SEALED",
       "openTrades": 0,
       "pnl": 0,
@@ -539,14 +539,14 @@
     {
       "closedTrades": 0,
       "dataHealth": {
-        "collectedAt": 1798892939982,
+        "collectedAt": 1798893539678,
         "dataErrors": [],
         "requestErrors": []
       },
       "id": "squeeze",
       "lastClosedAt": null,
       "lastMarkedAt": null,
-      "lastScanAt": "2027-01-02T12:29:00.079Z",
+      "lastScanAt": "2027-01-02T12:38:59.781Z",
       "lifecycle": "WAITING_DATA",
       "openTrades": 0,
       "pnl": 0,
@@ -559,14 +559,14 @@
     {
       "closedTrades": 0,
       "dataHealth": {
-        "collectedAt": 1798892939982,
+        "collectedAt": 1798893539678,
         "dataErrors": [],
         "requestErrors": []
       },
       "id": "carry",
       "lastClosedAt": null,
       "lastMarkedAt": null,
-      "lastScanAt": "2027-01-02T12:29:00.081Z",
+      "lastScanAt": "2027-01-02T12:38:59.783Z",
       "lifecycle": "WAITING_ENTRY",
       "openTrades": 0,
       "pnl": 0,
