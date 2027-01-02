@@ -1,0 +1,47 @@
+{
+  "Guide": {
+    "PF182": {
+      "period": "2024+2025+2026",
+      "triple": 11.583,
+      "triple_ex3": -5.098
+    },
+    "PF184": {
+      "period": "23+D24+D25",
+      "triple": -23.934,
+      "triple_ex3": -40.407
+    }
+  },
+  "QF": {
+    "affected": 0,
+    "cutoff": 1798871400000,
+    "eligible_weeks": [],
+    "entries": 1,
+    "synchronized_pairs": 0
+  },
+  "QT_BTC": {
+    "btc_signals": 126,
+    "by_year": {
+      "2022": 5,
+      "2023": 7,
+      "2024": 17,
+      "2025": 30,
+      "2026": 24
+    },
+    "qt_rows": 747,
+    "shared_events": 83,
+    "variants": 9
+  },
+  "TTF": {
+    "distinct_weeks": 63,
+    "rows": 126
+  },
+  "WT": {
+    "markets": {
+      "AVAX": 241,
+      "LINK": 224,
+      "SOL": 132
+    },
+    "signals": 597,
+    "utc_slots": 467
+  }
+}
