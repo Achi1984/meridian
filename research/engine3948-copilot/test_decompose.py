@@ -27,11 +27,12 @@ class DecomposeTest(unittest.TestCase):
         self.assertAlmostEqual(fsum(result.values()), stressed(new) - stressed(old),
                                delta=1e-8)
 
-    def test_end_and_coin_are_part_of_the_key(self):
+    def test_start_end_and_coin_are_part_of_the_key(self):
         old = [(1, "BTC", 1, 2, 10, 1)]
-        new = [(1, "BTC", 1, 3, 5, 1), (1, "ETH", 1, 2, 2, 0.5)]
+        new = [(1, "BTC", 1, 3, 5, 1), (1, "ETH", 1, 2, 2, 0.5),
+               (0, "BTC", 1, 2, 4, 1)]
         self.assertEqual(decompose(old, new),
-                         {"resized": 0, "added": 4, "removed": -8})
+                         {"resized": 0, "added": 6, "removed": -8})
 
     def test_empty_and_identical_inputs(self):
         fill = (1, "BTC", 1, 2, 10, 1)
