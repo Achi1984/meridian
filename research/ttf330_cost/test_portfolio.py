@@ -40,6 +40,22 @@ class PortfolioCostTests(unittest.TestCase):
         self.assertAlmostEqual(trade.equity + trade.fee, 100)
         self.assertEqual(trade.cash, 0)
 
+    def test_zero_return_conservation_with_changing_cash_weights(self):
+        for fee_rate in (0.0007, 0.0021):
+            with self.subTest(fee_rate=fee_rate):
+                result = simulate(
+                    ((0, 0), (0, 0), (0, 0)),
+                    ((0.4, 0.4), (0.1, 0.7), (0.3, 0.2)),
+                    fee_rate,
+                    1000,
+                )
+                fees = sum(week.rebalance.fee for week in result.weeks)
+                self.assertAlmostEqual(result.final_cash, 1000 - fees - result.terminal_fee)
+                for week in result.weeks:
+                    trade = week.rebalance
+                    self.assertAlmostEqual(sum(trade.positions) + trade.cash, trade.equity)
+                    self.assertAlmostEqual(trade.fee, fee_rate * trade.turnover)
+
     def test_no_trades_cash_zero_cost_and_empty_period(self):
         trade = rebalance((20, 30), 50, (0.2, 0.3), 0.0021)
         self.assertAlmostEqual(trade.turnover, 0)
