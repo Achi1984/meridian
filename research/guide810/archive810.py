@@ -23,8 +23,10 @@ def quotes(y):
             header=next(csv.reader([next(lines)]))
             base=int('bidPx0' not in header)
             keys=['timeMs','exchTimeMs']+[s+str(level) for level in range(base,base+5) for s in ('bidPx','bidSz','bidCnt','askPx','askSz','askCnt')]
+            if 'bid_1_px' in header:
+                keys=header[:2]+[f'{s}_{i}_{field}' for i in range(1,6) for s in ('bid','ask') for field in ('px','qty','ordCnt')]
             if not set(keys)<=set(header):
-                return {'fields':header}
+                raise ValueError('unsupported depth schema')
             indices=list(map(header.index,keys))
             for line in lines:
                 row=line.rstrip().split(',')
