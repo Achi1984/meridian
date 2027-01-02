@@ -50,7 +50,7 @@ cubrik-Agents, geplante Aufgaben, Northflank. Neueste zuerst, höchstens zehn Ei
 
 | Datum | Wer | Was |
 |---|---|---|
-| 02.01.2027 | Codex | [Meridian Scout](https://github.com/Achi1984/meridian/issues/3946) startet stündlich. Ab 15 Uhr Wien in [zehn Läufen](https://github.com/Achi1984/meridian/issues/3979) bis zu vier Pakete nacheinander, danach wieder [höchstens zwei](https://github.com/Achi1984/meridian/issues/3975). Berichte um 08 und 20 Uhr Wien. |
+| 02.01.2027 | Codex | [Meridian Scout](https://github.com/Achi1984/meridian/issues/3946) startet stündlich. Ab 15 Uhr Wien zehn Starts mit [bis zu vier](https://github.com/Achi1984/meridian/issues/3979), danach zehn mit [bis zu acht Paketen](https://github.com/Achi1984/meridian/issues/3980), anschließend wieder höchstens zwei. Berichte um 08 und 20 Uhr Wien mit Arbeitsweise und Investitionsbedarf. Ausgaben nur nach Freigabe. |
 | 02.01.2027 | Claude | D2: Limit auf 2 Positionen je Instrument (Freigabe Christoph). Grund: das ETH-Long vom 31.12. wurde wegen der MT-Position auf ETH/USDC abgelehnt |
 | 02.01.2027 | Codex | [#3946](https://github.com/Achi1984/meridian/issues/3946) · ChatGPT bündelt QT/BTC, QF, TTF, Guide und WT um 06, 12, 18 und 23 Uhr Wien. Nur Offline-Forschung, keine Aktivierungen. |
 | 31.12.2026 | Codex | #3404 · Build 37, 48adba74 mit Widget nach bestandenen Prüfungen einmalig über temporary_signing ausschließlich an Meridian Achi Intern. |
