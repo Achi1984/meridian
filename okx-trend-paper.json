@@ -1,85 +1,126 @@
 {
- "asOf": 1798828795597,
+ "asOf": 1798850806583,
  "books": {
   "basis": {
    "coins": {
     "BTC": {
      "before": 500.0,
-     "cash": 500.0,
-     "entry": 0.0,
-     "fees": 0.0,
+     "cash": 499.6,
+     "entry": 47118.8,
+     "fees": 0.4,
      "funding": 0.0,
-     "qty": 0.0
+     "qty": -0.005305737837126582
     },
     "ETH": {
      "before": 500.0,
-     "cash": 500.0,
-     "entry": 0.0,
-     "fees": 0.0,
+     "cash": 499.6,
+     "entry": 1540.35,
+     "fees": 0.4,
      "funding": 0.0,
-     "qty": 0.0
+     "qty": -0.16230077579770832
     }
    },
    "costPerSide": 0.0016,
    "halt": false,
-   "maxDrawdown": 0.0,
-   "peak": 1000.0,
+   "maxDrawdown": 0.005276891481383994,
+   "peak": 1006.3787992825503,
    "stoppedAt": null,
-   "trades": []
+   "trades": [
+    {
+     "coin": "BTC",
+     "entry": 47118.8,
+     "entryAt": 1798848600000,
+     "side": -1
+    },
+    {
+     "coin": "ETH",
+     "entry": 1540.35,
+     "entryAt": 1798848600000,
+     "side": -1
+    }
+   ]
   },
   "stress": {
    "coins": {
     "BTC": {
      "before": 500.0,
-     "cash": 500.0,
-     "entry": 0.0,
-     "fees": 0.0,
+     "cash": 499.2,
+     "entry": 47118.8,
+     "fees": 0.8,
      "funding": 0.0,
-     "qty": 0.0
+     "qty": -0.005305737837126582
     },
     "ETH": {
      "before": 500.0,
-     "cash": 500.0,
-     "entry": 0.0,
-     "fees": 0.0,
+     "cash": 499.2,
+     "entry": 1540.35,
+     "fees": 0.8,
      "funding": 0.0,
-     "qty": 0.0
+     "qty": -0.16230077579770832
     }
    },
    "costPerSide": 0.0032,
    "halt": false,
-   "maxDrawdown": 0.0,
-   "peak": 1000.0,
+   "maxDrawdown": 0.005281098191688094,
+   "peak": 1005.5787992825502,
    "stoppedAt": null,
-   "trades": []
+   "trades": [
+    {
+     "coin": "BTC",
+     "entry": 47118.8,
+     "entryAt": 1798848600000,
+     "side": -1
+    },
+    {
+     "coin": "ETH",
+     "entry": 1540.35,
+     "entryAt": 1798848600000,
+     "side": -1
+    }
+   ]
   }
  },
  "contracts": {
   "BTC": "BTC-USD_UM_XPERP-310404",
   "ETH": "ETH-USD_UM_XPERP-310404"
  },
- "cursor": 1798848000000,
+ "cursor": 1798850700000,
  "daily": [],
  "error": null,
  "id": "MERIDIAN-TREND-OKX-PAPER",
- "signals": {},
+ "marks": {
+  "BTC": 46607.1,
+  "ETH": 1527.93
+ },
+ "signals": {
+  "2027-01-02": {
+   "BTC": -1,
+   "ETH": -1
+  }
+ },
  "stale": false,
  "startMs": 1798848000000,
  "summary": {
   "basis": {
    "closed": 0,
-   "equity": 1000.0,
-   "maxDrawdownPct": 0.0,
-   "net": 0.0,
-   "open": {},
+   "equity": 1003.1382908413639,
+   "maxDrawdownPct": 0.5276891481383994,
+   "net": 3.138290841363869,
+   "open": {
+    "BTC": -0.005305737837126582,
+    "ETH": -0.16230077579770832
+   },
    "stoppedAt": null
   },
   "stress": {
    "closed": 0,
-   "equity": 1000.0,
-   "maxDrawdownPct": 0.0,
-   "net": 0.0,
-   "open": {},
+   "equity": 1001.5458599960625,
+   "maxDrawdownPct": 0.5281098191688094,
+   "net": 1.545859996062518,
+   "open": {
+    "BTC": -0.005305737837126582,
+    "ETH": -0.16230077579770832
+   },
    "stoppedAt": null
   }
  },
