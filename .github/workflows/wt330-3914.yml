@@ -13,7 +13,7 @@ jobs:
       fail-fast: false
       matrix:
         coin: [SOL, AVAX, LINK]
-        part: [archive, context]
+        part: [archive]
     steps:
       - uses: actions/checkout@v4
         with:

@@ -15,7 +15,7 @@ def fetch(s):
     import pyarrow.parquet as pq
     files={}
     for i in range(count):
-        key=datetime.fromtimestamp((START+i*H)/1000,timezone.utc).strftime(f'%Y-%m-%d/%H/{s}_liquidations.parquet')
+        key=datetime.fromtimestamp((START+i*H)/1000,timezone.utc).strftime(f'%Y-%m-%d/%H/{s}USDT_liquidations.parquet')
         now=time.monotonic()
         try:
             with urlopen(BASE+key,timeout=18) as res: raw=res.read(2000001)
@@ -44,7 +44,7 @@ def fetch(s):
         except Exception as exc:
             files[i]=[None,str(exc)]
             print('HOUR',i,str(exc)[:160])
-            if getattr(exc,'code',0) in (401,403,429) or i>=4 and not any(v[0] for v in files.values()):break
+            if getattr(exc,'code',0) in (401,403,429):break
         time.sleep(max(0,1.04+now-time.monotonic()))
     return files
 
