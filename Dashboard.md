@@ -1,17 +1,17 @@
 # Meridian V12.171–175 · Paarvergleich und Marktdaten
 
-Historische OKX-Simulation · 2026-12-07 bis 2026-12-31 exklusiv, Vergleich ab 2026-11-13. UTC, je 1.000 USDT, getrennte Konten.
+Historische OKX-Simulation · 2026-12-08 bis 2027-01-01 exklusiv, Vergleich ab 2026-11-14. UTC, je 1.000 USDT, getrennte Konten.
 
 ## V12.172, 174 und 175 · ETH/BTC und SOL/BTC
 
 | Regel | Vorher | Paare | Blockiert | Brutto | Kosten | Funding | Netto | Stress | Ohne 3 | DD % |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Relative Stärke | -15.16 | 26 | 0 | -0.70 | 10.40 | +0.02 | -11.08 | -21.49 | -17.00 | 1.55 |
-| Relative Stärke + Hürde | -15.16 | 26 | 0 | -0.70 | 10.40 | +0.02 | -11.08 | -21.49 | -17.00 | 1.55 |
-| Claude | -22.90 | 26 | 0 | +6.81 | 10.40 | -0.00 | -3.60 | -14.00 | -8.67 | 0.78 |
-| Claude + Hürde | -23.50 | 22 | 10 | +6.28 | 8.80 | -0.00 | -2.53 | -11.34 | -7.60 | 0.63 |
-| Codex | -23.50 | 15 | 0 | +3.47 | 6.02 | -0.00 | -2.55 | -8.57 | -8.17 | 0.76 |
-| Codex + Hürde | -25.80 | 13 | 3 | -0.29 | 5.21 | -0.00 | -5.50 | -10.71 | -8.50 | 0.62 |
+| Relative Stärke | -9.46 | 25 | 0 | -5.88 | 10.01 | +0.02 | -15.87 | -25.88 | -18.66 | 1.62 |
+| Relative Stärke + Hürde | -9.46 | 25 | 0 | -5.88 | 10.01 | +0.02 | -15.87 | -25.88 | -18.66 | 1.62 |
+| Claude | -23.41 | 27 | 0 | +11.64 | 10.80 | -0.00 | +0.84 | -9.96 | -4.38 | 0.78 |
+| Claude + Hürde | -24.01 | 23 | 10 | +11.11 | 9.20 | -0.00 | +1.91 | -7.29 | -3.31 | 0.63 |
+| Codex | -18.53 | 14 | 0 | +2.48 | 5.61 | -0.01 | -3.13 | -8.74 | -6.87 | 0.75 |
+| Codex + Hürde | -26.71 | 12 | 2 | +4.54 | 4.80 | -0.00 | -0.27 | -5.07 | -4.00 | 0.46 |
 
 Je 500 USDT pro Paar. Bei Einstieg maximal 125 USDT je Seite, gleicher Nominalwert, keine Beta-Absicherung. Nächste Viertelstunden-Eröffnung, beide Seiten nach 4 h zur Eröffnung schließen. Kein Einstieg ohne vollständigen Ausstieg im Fenster. Je Ausführung 5 bp Gebühr und 3 bp Slippage. Funding mit historischen Sätzen zum Eröffnungskurs. Stress verdoppelt Handelskosten. Ohne 3 entfernt bis zu drei größte Nettogewinner bei identischen Mengen.
 
@@ -27,22 +27,22 @@ OKX wie V12.170 mit 1,5 % Stopp und vier Stunden Höchstdauer. Kauf- bzw. Verkau
 
 | Variante | Signale | Trades | Kosten | Netto | Stress | Ohne 3 |
 |---|---:|---:|---:|---:|---:|---:|
-| Alle | 343 | 198 | 26.43 | -46.51 | -72.94 | -55.31 |
-| Kontrolle Umsatz | 343 | 198 | 26.43 | -46.51 | -72.94 | -55.31 |
-| Taker-Richtung | 229 | 157 | 20.96 | -33.83 | -54.79 | -42.64 |
-| Kontrolle Buch und OI | 343 | 198 | 26.43 | -46.51 | -72.94 | -55.31 |
-| Taker + Buch | 77 | 68 | 9.08 | -14.34 | -23.41 | -21.10 |
-| Taker + Buch + OI | 24 | 23 | 3.07 | -9.54 | -12.61 | -12.27 |
+| Alle | 358 | 198 | 26.43 | -37.69 | -64.12 | -46.55 |
+| Kontrolle Umsatz | 358 | 198 | 26.43 | -37.69 | -64.12 | -46.55 |
+| Taker-Richtung | 238 | 157 | 20.96 | -26.69 | -47.65 | -35.50 |
+| Kontrolle Buch und OI | 358 | 198 | 26.43 | -37.69 | -64.12 | -46.55 |
+| Taker + Buch | 78 | 67 | 8.95 | -10.15 | -19.09 | -17.30 |
+| Taker + Buch + OI | 23 | 22 | 2.93 | -10.95 | -13.88 | -13.36 |
 
 ## V12.171 · Öffentliche OKX-Stichprobe
 
-Start 2027-01-01 03:53:44 UTC · Liquidationen empty · BTC/ETH/SOL 0 · andere 0. Nur veröffentlichte Ereignisse im Messfenster, kein vollständiger Tageswert. Keine Rückübertragung in die Historie.
+Start 2027-01-02 03:54:03 UTC · Liquidationen ok · BTC/ETH/SOL 0 · andere 2. Nur veröffentlichte Ereignisse im Messfenster, kein vollständiger Tageswert. Keine Rückübertragung in die Historie.
 Bybit separat · empty · BTC/ETH/SOL 0. Fehler bedeuten fehlende Daten, leere Stichproben bedeuten keine empfangenen Ereignisse.
 
 | Markt | OI USD | Buchanteil Bid % | Taker-Käufe % | Historische Buch- / Umsatz- / OI-Punkte |
 |---|---:|---:|---:|---|
-| BTC | 1675856118 | 79.6 | 85.0 | 2304 / 2304 / 2304 von je 2304 |
-| ETH | 1039177431 | 63.0 | 96.3 | 2304 / 2304 / 2304 von je 2304 |
-| SOL | 177209352 | 54.5 | 94.2 | 2304 / 2304 / 2304 von je 2304 |
+| BTC | 1600274860 | 71.0 | 92.7 | 2304 / 2304 / 2304 von je 2304 |
+| ETH | 1029021537 | 53.8 | 64.4 | 2304 / 2304 / 2304 von je 2304 |
+| SOL | 178804833 | 46.0 | 97.5 | 2304 / 2304 / 2304 von je 2304 |
 
-[Prüfdaten](report.json) · [Einzeltrades](trades.json) · [Lauf](https://github.com/Achi1984/meridian/actions/runs/53084915406)
+[Prüfdaten](report.json) · [Einzeltrades](trades.json) · [Lauf](https://github.com/Achi1984/meridian/actions/runs/53244722311)

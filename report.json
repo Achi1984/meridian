@@ -1,79 +1,79 @@
 {
   "prior": {
     "momentum": {
-      "gross": -0.4053185025785008,
-      "cost": 14.769798811222755,
-      "funding": 0.014329162806424413,
-      "net": -15.160788150994835,
-      "count": 37,
-      "stress": -29.93058696221759,
-      "without3": -25.74276233151039,
-      "dd": 1.902376515894011,
-      "attempts": 37,
+      "gross": 6.498274988438464,
+      "cost": 15.963613541007424,
+      "funding": 0.005158227874384411,
+      "net": -9.460180324694578,
+      "count": 40,
+      "stress": -25.423793865702002,
+      "without3": -20.3550660505545,
+      "dd": 1.8971574535181501,
+      "attempts": 40,
       "blocked": 0,
       "markets": {
         "ETH": {
-          "gross": -3.861604785547339,
-          "cost": 4.393364647775998,
+          "gross": -3.919879067811059,
+          "cost": 4.793974881239927,
           "funding": 0.003785346316107873,
-          "net": -8.25118408700723,
-          "count": 11,
-          "stress": -12.644548734783228,
-          "without3": -12.196151571037882
+          "net": -8.710068602734879,
+          "count": 12,
+          "stress": -13.504043483974804,
+          "without3": -12.65503608676553
         },
         "SOL": {
-          "gross": 3.456286282968838,
-          "cost": 10.376434163446756,
-          "funding": 0.01054381649031654,
-          "net": -6.909604063987603,
-          "count": 26,
-          "stress": -17.28603822743436,
-          "without3": -17.49157824450316
+          "gross": 10.418154056249524,
+          "cost": 11.169638659767498,
+          "funding": 0.0013728815582765377,
+          "net": -0.7501117219596992,
+          "count": 28,
+          "stress": -11.919750381727198,
+          "without3": -11.64499744781962
         }
       }
     },
     "momentum_gate": {
-      "gross": -0.4053185025785008,
-      "cost": 14.769798811222755,
-      "funding": 0.014329162806424413,
-      "net": -15.160788150994835,
-      "count": 37,
-      "stress": -29.93058696221759,
-      "without3": -25.74276233151039,
-      "dd": 1.902376515894011,
-      "attempts": 37,
+      "gross": 6.498274988438464,
+      "cost": 15.963613541007424,
+      "funding": 0.005158227874384411,
+      "net": -9.460180324694578,
+      "count": 40,
+      "stress": -25.423793865702002,
+      "without3": -20.3550660505545,
+      "dd": 1.8971574535181501,
+      "attempts": 40,
       "blocked": 0,
       "markets": {
         "ETH": {
-          "gross": -3.861604785547339,
-          "cost": 4.393364647775998,
+          "gross": -3.919879067811059,
+          "cost": 4.793974881239927,
           "funding": 0.003785346316107873,
-          "net": -8.25118408700723,
-          "count": 11,
-          "stress": -12.644548734783228,
-          "without3": -12.196151571037882
+          "net": -8.710068602734879,
+          "count": 12,
+          "stress": -13.504043483974804,
+          "without3": -12.65503608676553
         },
         "SOL": {
-          "gross": 3.456286282968838,
-          "cost": 10.376434163446756,
-          "funding": 0.01054381649031654,
-          "net": -6.909604063987603,
-          "count": 26,
-          "stress": -17.28603822743436,
-          "without3": -17.49157824450316
+          "gross": 10.418154056249524,
+          "cost": 11.169638659767498,
+          "funding": 0.0013728815582765377,
+          "net": -0.7501117219596992,
+          "count": 28,
+          "stress": -11.919750381727198,
+          "without3": -11.64499744781962
         }
       }
     },
     "claude": {
-      "gross": -11.752063618591025,
-      "cost": 11.161996251664348,
-      "funding": 0.01091135713497926,
-      "net": -22.903148513120396,
-      "count": 28,
-      "stress": -34.06514476478475,
-      "without3": -25.95206249003822,
-      "dd": 2.6331143501573284,
-      "attempts": 28,
+      "gross": -12.663314081862492,
+      "cost": 10.761700689825853,
+      "funding": 0.011966460114057668,
+      "net": -23.41304831157429,
+      "count": 27,
+      "stress": -34.174749001400144,
+      "without3": -26.461962288492114,
+      "dd": 2.4047789868482217,
+      "attempts": 27,
       "blocked": 0,
       "markets": {
         "ETH": {
@@ -86,26 +86,26 @@
           "without3": -12.910529350315356
         },
         "SOL": {
-          "gross": -5.638611585589354,
-          "cost": 5.988114285865058,
-          "funding": -0.004520653646646741,
-          "net": -11.631246525101059,
-          "count": 15,
-          "stress": -17.619360810966118,
-          "without3": -14.680160502018882
+          "gross": -6.549862048860821,
+          "cost": 5.5878187240265635,
+          "funding": -0.0034655506675683343,
+          "net": -12.141146323554953,
+          "count": 14,
+          "stress": -17.728965047581518,
+          "without3": -15.190060300472776
         }
       }
     },
     "claude_gate": {
-      "gross": -13.952965913780757,
-      "cost": 9.560524308995074,
-      "funding": 0.01142807530841931,
-      "net": -23.502062147467413,
-      "count": 24,
-      "stress": -33.06258645646248,
-      "without3": -26.550976124385237,
-      "dd": 2.6929760196151564,
-      "attempts": 30,
+      "gross": -14.864216377052223,
+      "cost": 9.16022874715658,
+      "funding": 0.012483178287497716,
+      "net": -24.011961945921307,
+      "count": 23,
+      "stress": -33.17219069307789,
+      "without3": -27.06087592283913,
+      "dd": 2.464661870168172,
+      "attempts": 29,
       "blocked": 6,
       "markets": {
         "ETH": {
@@ -118,416 +118,433 @@
           "without3": -12.997996287562005
         },
         "SOL": {
-          "gross": -6.350937609343266,
-          "cost": 5.585088039840193,
-          "funding": -8.201138938803212e-05,
-          "net": -11.936107660572846,
-          "count": 14,
-          "stress": -17.52119570041304,
-          "without3": -14.985021637490668
+          "gross": -7.262188072614732,
+          "cost": 5.1847924780016985,
+          "funding": 0.0009730915896903744,
+          "net": -12.44600745902674,
+          "count": 13,
+          "stress": -17.63079993702844,
+          "without3": -15.494921435944562
         }
       }
     },
     "codex": {
-      "gross": -11.173959177332659,
-      "cost": 12.340412184116555,
-      "funding": 0.0127803395272655,
-      "net": -23.50159102192195,
-      "count": 31,
-      "stress": -35.842003206038505,
-      "without3": -28.766975623233108,
-      "dd": 2.8304440964061928,
-      "attempts": 31,
+      "gross": -6.60995315003737,
+      "cost": 11.94122004031697,
+      "funding": 0.01885664813021458,
+      "net": -18.532316542224127,
+      "count": 30,
+      "stress": -30.473536582541097,
+      "without3": -25.704736277756854,
+      "dd": 2.490773180045247,
+      "attempts": 30,
       "blocked": 0,
       "markets": {
         "ETH": {
-          "gross": -8.240669127113568,
-          "cost": 4.783337713976697,
+          "gross": -9.141301806431025,
+          "cost": 5.182948381794374,
           "funding": 0.020120068238528514,
-          "net": -13.00388677285174,
-          "count": 12,
-          "stress": -17.787224486828435,
-          "without3": -16.76493917618459
+          "net": -14.304130119986873,
+          "count": 13,
+          "stress": -19.487078501781248,
+          "without3": -18.06518252331972
         },
         "SOL": {
-          "gross": -2.9332900502190897,
-          "cost": 7.557074470139858,
-          "funding": -0.007339728711263014,
-          "net": -10.497704249070209,
-          "count": 19,
-          "stress": -18.054778719210066,
-          "without3": -14.907815138248955
+          "gross": 2.531348656393655,
+          "cost": 6.758271658522597,
+          "funding": -0.0012634201083139365,
+          "net": -4.228186422237255,
+          "count": 17,
+          "stress": -10.986458080759853,
+          "without3": -10.877277904727961
         }
       }
     },
     "codex_gate": {
-      "gross": -15.872956809960858,
-      "cost": 9.949167302764234,
-      "funding": 0.01834249437409565,
-      "net": -25.803781618351,
+      "gross": -16.77985806056735,
+      "cost": 9.948830579523786,
+      "funding": 0.018657137378445533,
+      "net": -26.710031502712688,
       "count": 25,
-      "stress": -35.752948921115234,
-      "without3": -30.213892507529746,
-      "dd": 3.0119536667801983,
-      "attempts": 32,
-      "blocked": 7,
+      "stress": -36.658862082236475,
+      "without3": -31.120142391891434,
+      "dd": 2.7054587326984625,
+      "attempts": 33,
+      "blocked": 8,
       "markets": {
         "ETH": {
-          "gross": -10.791068835061317,
-          "cost": 3.178028236791864,
+          "gross": -11.691701514378773,
+          "cost": 3.577638904609542,
           "funding": 0.019830038291493907,
-          "net": -13.94926703356169,
-          "count": 8,
-          "stress": -17.127295270353553,
-          "without3": -14.503019268049805
+          "net": -15.249510380696822,
+          "count": 9,
+          "stress": -18.827149285306366,
+          "without3": -15.803262615184938
         },
         "SOL": {
-          "gross": -5.081887974899542,
-          "cost": 6.7711390659723705,
-          "funding": -0.001487543917398253,
-          "net": -11.854514584789309,
-          "count": 17,
-          "stress": -18.625653650761677,
-          "without3": -16.264625473968053
+          "gross": -5.088156546188575,
+          "cost": 6.371191674914244,
+          "funding": -0.0011729009130483734,
+          "net": -11.460521122015868,
+          "count": 16,
+          "stress": -17.831712796930113,
+          "without3": -15.870632011194614
         }
       }
     }
   },
   "test": {
     "momentum": {
-      "gross": -0.7000350699836271,
-      "cost": 10.404454149506748,
-      "funding": 0.021062931735917494,
-      "net": -11.083426287754458,
-      "count": 26,
-      "stress": -21.487880437261204,
-      "without3": -16.99691246653269,
-      "dd": 1.5452450789549044,
-      "attempts": 26,
+      "gross": -5.881230639748247,
+      "cost": 10.009097712380422,
+      "funding": 0.0166703532457061,
+      "net": -15.873657998882964,
+      "count": 25,
+      "stress": -25.882755711263385,
+      "without3": -18.663716067572786,
+      "dd": 1.6234884842238895,
+      "attempts": 25,
       "blocked": 0,
       "markets": {
         "ETH": {
-          "gross": 0.34410358584032447,
-          "cost": 4.010718650627777,
+          "gross": -0.06894084586549287,
+          "cost": 4.010699455198751,
           "funding": -0.015161985917304605,
-          "net": -3.6817770507047585,
+          "net": -4.094802286981549,
           "count": 10,
-          "stress": -7.692495701332536,
-          "without3": -6.3005592205409675
+          "stress": -8.105501742180302,
+          "without3": -6.713584456817758
         },
         "SOL": {
-          "gross": -1.0441386558239516,
-          "cost": 6.39373549887897,
-          "funding": 0.0362249176532221,
-          "net": -7.401649237049699,
-          "count": 16,
-          "stress": -13.795384735928668,
-          "without3": -10.97820566104545
+          "gross": -5.812289793882754,
+          "cost": 5.998398257181671,
+          "funding": 0.0318323391630107,
+          "net": -11.778855711901414,
+          "count": 15,
+          "stress": -17.777253969083084,
+          "without3": -12.060708126955141
         }
       }
     },
     "momentum_gate": {
-      "gross": -0.7000350699836271,
-      "cost": 10.404454149506748,
-      "funding": 0.021062931735917494,
-      "net": -11.083426287754458,
-      "count": 26,
-      "stress": -21.487880437261204,
-      "without3": -16.99691246653269,
-      "dd": 1.5452450789549044,
-      "attempts": 26,
+      "gross": -5.881230639748247,
+      "cost": 10.009097712380422,
+      "funding": 0.0166703532457061,
+      "net": -15.873657998882964,
+      "count": 25,
+      "stress": -25.882755711263385,
+      "without3": -18.663716067572786,
+      "dd": 1.6234884842238895,
+      "attempts": 25,
       "blocked": 0,
       "markets": {
         "ETH": {
-          "gross": 0.34410358584032447,
-          "cost": 4.010718650627777,
+          "gross": -0.06894084586549287,
+          "cost": 4.010699455198751,
           "funding": -0.015161985917304605,
-          "net": -3.6817770507047585,
+          "net": -4.094802286981549,
           "count": 10,
-          "stress": -7.692495701332536,
-          "without3": -6.3005592205409675
+          "stress": -8.105501742180302,
+          "without3": -6.713584456817758
         },
         "SOL": {
-          "gross": -1.0441386558239516,
-          "cost": 6.39373549887897,
-          "funding": 0.0362249176532221,
-          "net": -7.401649237049699,
-          "count": 16,
-          "stress": -13.795384735928668,
-          "without3": -10.97820566104545
+          "gross": -5.812289793882754,
+          "cost": 5.998398257181671,
+          "funding": 0.0318323391630107,
+          "net": -11.778855711901414,
+          "count": 15,
+          "stress": -17.777253969083084,
+          "without3": -12.060708126955141
         }
       }
     },
     "claude": {
-      "gross": 6.805061909686083,
-      "cost": 10.402209628062643,
-      "funding": -0.000593715834979924,
-      "net": -3.597741434211539,
-      "count": 26,
-      "stress": -13.999951062274182,
-      "without3": -8.670516958111383,
-      "dd": 0.7848029153248115,
-      "attempts": 26,
+      "gross": 11.635028544535526,
+      "cost": 10.796402029051233,
+      "funding": -0.0008250693245831693,
+      "net": 0.8378014461597101,
+      "count": 27,
+      "stress": -9.958600582891522,
+      "without3": -4.375498882477075,
+      "dd": 0.7828933180517472,
+      "attempts": 27,
       "blocked": 0,
       "markets": {
         "ETH": {
-          "gross": 5.462278706300477,
-          "cost": 6.406962673004826,
+          "gross": 6.362238141680731,
+          "cost": 6.808740966277907,
           "funding": 0.006784762367670914,
-          "net": -0.9378992043366774,
-          "count": 16,
-          "stress": -7.344861877341503,
-          "without3": -4.240164064292887
+          "net": -0.43971806222950427,
+          "count": 17,
+          "stress": -7.248459028507411,
+          "without3": -3.7419829221857133
         },
         "SOL": {
-          "gross": 1.3427832033856062,
-          "cost": 3.9952469550578167,
-          "funding": -0.007378478202650839,
-          "net": -2.6598422298748616,
+          "gross": 5.272790402854795,
+          "cost": 3.987661062773326,
+          "funding": -0.007609831692254084,
+          "net": 1.2775195083892144,
           "count": 10,
-          "stress": -6.655089184932678,
-          "without3": -6.384258607343015
+          "stress": -2.710141554384112,
+          "without3": -3.9357808202475706
         }
       }
     },
     "claude_gate": {
-      "gross": 6.278927423775958,
-      "cost": 8.804978778692107,
-      "funding": -0.004092111966681252,
-      "net": -2.53014346688283,
-      "count": 22,
-      "stress": -11.335122245574937,
-      "without3": -7.602918990782674,
-      "dd": 0.6304627441004129,
-      "attempts": 32,
+      "gross": 11.1088940586254,
+      "cost": 9.199171179680697,
+      "funding": -0.0043234654562844975,
+      "net": 1.905399413488419,
+      "count": 23,
+      "stress": -7.293771766192278,
+      "without3": -3.307900915148366,
+      "dd": 0.6289279508770229,
+      "attempts": 33,
       "blocked": 10,
       "markets": {
         "ETH": {
-          "gross": 4.936144220390352,
-          "cost": 4.80973182363429,
+          "gross": 5.836103655770605,
+          "cost": 5.2115101169073705,
           "funding": 0.0032863662359695865,
-          "net": 0.12969876299203142,
-          "count": 12,
-          "stress": -4.680033060642258,
-          "without3": -2.227423462702885
+          "net": 0.6278799050992045,
+          "count": 13,
+          "stress": -4.583630211808166,
+          "without3": -1.9753729441195036
         },
         "SOL": {
-          "gross": 1.3427832033856062,
-          "cost": 3.9952469550578167,
-          "funding": -0.007378478202650839,
-          "net": -2.6598422298748616,
+          "gross": 5.272790402854795,
+          "cost": 3.987661062773326,
+          "funding": -0.007609831692254084,
+          "net": 1.2775195083892144,
           "count": 10,
-          "stress": -6.655089184932678,
-          "without3": -6.384258607343015
+          "stress": -2.710141554384112,
+          "without3": -3.9357808202475706
         }
       }
     },
     "codex": {
-      "gross": 3.4690584542852236,
-      "cost": 6.017095227712075,
-      "funding": -0.004886725253606052,
-      "net": -2.552923498680458,
-      "count": 15,
-      "stress": -8.570018726392533,
-      "without3": -8.165714169578965,
-      "dd": 0.7565723591264839,
-      "attempts": 15,
+      "gross": 2.4813107047364777,
+      "cost": 5.60948773068831,
+      "funding": -0.0066943561589941514,
+      "net": -3.134871382110826,
+      "count": 14,
+      "stress": -8.744359112799136,
+      "without3": -6.865470822443832,
+      "dd": 0.7507499183823652,
+      "attempts": 14,
       "blocked": 0,
       "markets": {
         "ETH": {
-          "gross": -0.9186377952558116,
-          "cost": 3.6140675547447425,
+          "gross": -0.018005115938355416,
+          "cost": 3.2144568869270653,
           "funding": -0.004250149829471382,
-          "net": -4.536955499830026,
-          "count": 9,
-          "stress": -8.151023054574768,
-          "without3": -6.647546340943627
+          "net": -3.236712152694892,
+          "count": 8,
+          "stress": -6.451169039621957,
+          "without3": -5.347302993808492
         },
         "SOL": {
-          "gross": 4.387696249541035,
-          "cost": 2.4030276729673323,
-          "funding": -0.0006365754241346702,
-          "net": 1.984032001149568,
+          "gross": 2.499315820674833,
+          "cost": 2.395030843761245,
+          "funding": -0.00244420632952277,
+          "net": 0.10184077058406638,
           "count": 6,
-          "stress": -0.4189956718177643,
-          "without3": -2.420107947548989
+          "stress": -2.2931900731771786,
+          "without3": -2.4201079475489893
         }
       }
     },
     "codex_gate": {
-      "gross": -0.28658587065785074,
-      "cost": 5.210345853760867,
-      "funding": -0.0036161341632577016,
-      "net": -5.500547858581975,
-      "count": 13,
-      "stress": -10.710893712342841,
-      "without3": -8.501922326583637,
-      "dd": 0.6189129437500607,
-      "attempts": 16,
-      "blocked": 3,
+      "gross": 4.541300331020574,
+      "cost": 4.803401352520654,
+      "funding": -0.0037881698401302797,
+      "net": -0.2658891913402089,
+      "count": 12,
+      "stress": -5.069290543860863,
+      "without3": -3.996488631673215,
+      "dd": 0.4644856989252988,
+      "attempts": 14,
+      "blocked": 2,
       "markets": {
         "ETH": {
-          "gross": 1.1413518310282844,
-          "cost": 2.8079811765770857,
+          "gross": 2.0419845103457406,
+          "cost": 2.408370508759408,
           "funding": -0.0013439635106075095,
-          "net": -1.6679733090594089,
-          "count": 7,
-          "stress": -4.475954485636494,
-          "without3": -3.6333365919392033
+          "net": -0.36772996192427526,
+          "count": 6,
+          "stress": -2.776100470683683,
+          "without3": -2.3330932448040698
         },
         "SOL": {
-          "gross": -1.4279377016861352,
-          "cost": 2.4023646771837814,
-          "funding": -0.002272170652650192,
-          "net": -3.8325745495225667,
+          "gross": 2.499315820674833,
+          "cost": 2.395030843761245,
+          "funding": -0.00244420632952277,
+          "net": 0.10184077058406638,
           "count": 6,
-          "stress": -6.234939226706349,
-          "without3": -4.868585734644434
+          "stress": -2.2931900731771786,
+          "without3": -2.4201079475489893
         }
       }
     }
   },
   "volume": {
     "all": {
-      "signals": 343,
-      "gross": -20.09339327361169,
-      "cost": 26.43288616704448,
-      "funding": 0.01908106291021727,
-      "net": -46.50719837774595,
+      "signals": 358,
+      "gross": -11.274863031219953,
+      "cost": 26.432420705444184,
+      "funding": 0.019909037574311433,
+      "net": -37.68737469908983,
       "count": 198,
-      "stress": -72.94008454479044,
-      "without3": -55.314284431266216
+      "stress": -64.11979540453402,
+      "without3": -46.553796229705014
     },
     "buy_control": {
-      "signals": 343,
-      "gross": -20.09339327361169,
-      "cost": 26.43288616704448,
-      "funding": 0.01908106291021727,
-      "net": -46.50719837774595,
+      "signals": 358,
+      "gross": -11.274863031219953,
+      "cost": 26.432420705444184,
+      "funding": 0.019909037574311433,
+      "net": -37.68737469908983,
       "count": 198,
-      "stress": -72.94008454479044,
-      "without3": -55.314284431266216
+      "stress": -64.11979540453402,
+      "without3": -46.553796229705014
     },
     "buy": {
-      "signals": 229,
-      "gross": -12.867818917202632,
-      "cost": 20.958037860666053,
-      "funding": -0.00913759846448654,
-      "net": -33.83499437633317,
+      "signals": 238,
+      "gross": -5.71304433720745,
+      "cost": 20.95917208021429,
+      "funding": -0.01808351211519697,
+      "net": -26.690299929536938,
       "count": 157,
-      "stress": -54.793032236999224,
-      "without3": -42.642080429853436
+      "stress": -47.64947200975123,
+      "without3": -35.4973859830572
     },
     "control": {
-      "signals": 343,
-      "gross": -20.09339327361169,
-      "cost": 26.43288616704448,
-      "funding": 0.01908106291021727,
-      "net": -46.50719837774595,
+      "signals": 358,
+      "gross": -11.274863031219953,
+      "cost": 26.432420705444184,
+      "funding": 0.019909037574311433,
+      "net": -37.68737469908983,
       "count": 198,
-      "stress": -72.94008454479044,
-      "without3": -55.314284431266216
+      "stress": -64.11979540453402,
+      "without3": -46.553796229705014
     },
     "book": {
-      "signals": 77,
-      "gross": -5.265068132012506,
-      "cost": 9.075950149789497,
-      "funding": 0.004795260596874432,
-      "net": -14.336223021205129,
-      "count": 68,
-      "stress": -23.412173170994627,
-      "without3": -21.104119946885046
+      "signals": 78,
+      "gross": -1.194604147944659,
+      "cost": 8.945993322343442,
+      "funding": -0.007816767437748555,
+      "net": -10.14841423772585,
+      "count": 67,
+      "stress": -19.094407560069293,
+      "without3": -17.30155426169947
     },
     "oi": {
-      "signals": 24,
-      "gross": -6.476944134819621,
-      "cost": 3.0660068038521446,
-      "funding": 0.0033265682622224714,
-      "net": -9.539624370409543,
-      "count": 23,
-      "stress": -12.605631174261688,
-      "without3": -12.268679128733183
+      "signals": 23,
+      "gross": -8.009438450201625,
+      "cost": 2.932327343859598,
+      "funding": -0.0038617569323533885,
+      "net": -10.945627550993576,
+      "count": 22,
+      "stress": -13.877954894853174,
+      "without3": -13.362880454845431
     }
   },
-  "end": 1798675200000,
-  "created": 1798775624853,
-  "run": "53084915406",
-  "commit": "15feb1c02efd4a42205fb32ac414a1ac84a55bb7",
+  "end": 1798761600000,
+  "created": 1798862043509,
+  "run": "53244722311",
+  "commit": "d1ab5f6c64be8cb5502d02553bf2201de1f66927",
   "flow": {
-    "started": 1798775624854,
-    "ended": 1798775677278,
+    "started": 1798862043509,
+    "ended": 1798862095692,
     "markets": {
       "BTC": {
         "status": "ok",
         "symbol": "BTC-USDT-SWAP",
-        "observed": 1798775677134,
-        "oi_ts": 1798775676625,
-        "book_ts": 1798775676852,
-        "oi_contracts": 3405872.420000013,
-        "oi_usd": 1675856118.3885863,
-        "ask": 49214.9,
-        "bid": 49214.8,
-        "spread_bps": 0.02031907036159712,
-        "bid_depth": 1734.46,
-        "ask_depth": 444.06,
-        "bid_fraction": 0.7961643684703377,
+        "observed": 1798862095686,
+        "oi_ts": 1798862095197,
+        "book_ts": 1798862095402,
+        "oi_contracts": 3385299.030000015,
+        "oi_usd": 1600274860.3683972,
+        "ask": 47271.4,
+        "bid": 47271.3,
+        "spread_bps": 0.021154462480666363,
+        "bid_depth": 808.8100000000001,
+        "ask_depth": 330.8,
+        "bid_fraction": 0.7097252568861276,
         "trades": 100,
-        "trade_first": 1798775673255,
-        "trade_last": 1798775675965,
-        "buy_fraction": 0.8496749402340203
+        "trade_first": 1798862078983,
+        "trade_last": 1798862092678,
+        "buy_fraction": 0.9266759705182299
       },
       "ETH": {
         "status": "ok",
         "symbol": "ETH-USDT-SWAP",
-        "observed": 1798775677277,
-        "oi_ts": 1798775676626,
-        "book_ts": 1798775676854,
-        "oi_contracts": 6528234.540000016,
-        "oi_usd": 1039177430.5462825,
-        "ask": 1592.15,
-        "bid": 1592.14,
-        "spread_bps": 0.06280834974195758,
-        "bid_depth": 5032.59,
-        "ask_depth": 2961.51,
-        "bid_fraction": 0.6295380343002964,
+        "observed": 1798862095687,
+        "oi_ts": 1798862095193,
+        "book_ts": 1798862095406,
+        "oi_contracts": 6668318.290000014,
+        "oi_usd": 1029021536.9213521,
+        "ask": 1543.38,
+        "bid": 1543.37,
+        "spread_bps": 0.06479306714323012,
+        "bid_depth": 4044.97,
+        "ask_depth": 3470.1099999999997,
+        "bid_fraction": 0.5382470978352858,
         "trades": 100,
-        "trade_first": 1798775671316,
-        "trade_last": 1798775676133,
-        "buy_fraction": 0.9628121447165155
+        "trade_first": 1798862092303,
+        "trade_last": 1798862094156,
+        "buy_fraction": 0.644048496086325
       },
       "SOL": {
         "status": "ok",
         "symbol": "SOL-USDT-SWAP",
-        "observed": 1798775677135,
-        "oi_ts": 1798775676632,
-        "book_ts": 1798775676852,
-        "oi_contracts": 2954966.680000001,
-        "oi_usd": 177209351.79960006,
-        "ask": 59.98,
-        "bid": 59.97,
-        "spread_bps": 1.667361400583245,
-        "bid_depth": 57882.89,
-        "ask_depth": 48294.64,
-        "bid_fraction": 0.5451519733035793,
+        "observed": 1798862095691,
+        "oi_ts": 1798862095204,
+        "book_ts": 1798862095409,
+        "oi_contracts": 3081248.200000001,
+        "oi_usd": 178804833.04600006,
+        "ask": 58.03,
+        "bid": 58.02,
+        "spread_bps": 1.7233950883236553,
+        "bid_depth": 47860.92,
+        "ask_depth": 56100.93,
+        "bid_fraction": 0.4603700299677237,
         "trades": 100,
-        "trade_first": 1798775638500,
-        "trade_last": 1798775674869,
-        "buy_fraction": 0.9415088454258639
+        "trade_first": 1798862066368,
+        "trade_last": 1798862090884,
+        "buy_fraction": 0.9752791606694104
       }
     },
     "liquidations": {
-      "status": "empty",
-      "started": 1798775626349,
-      "ended": 1798775676349,
+      "status": "ok",
+      "started": 1798862044926,
+      "ended": 1798862094926,
       "events": [],
-      "other": [],
+      "other": [
+        {
+          "symbol": "TURBO-USDT-SWAP",
+          "ts": 1798862063861,
+          "side": "sell",
+          "contracts": 75.8,
+          "bk_px": 0.0005323,
+          "received": 1798862065059
+        },
+        {
+          "symbol": "TURBO-USDT-SWAP",
+          "ts": 1798862064269,
+          "side": "sell",
+          "contracts": 17.9,
+          "bk_px": 0.0005314,
+          "received": 1798862066322
+        }
+      ],
       "count": 0,
-      "other_count": 0,
+      "other_count": 2,
       "server": "ws.okx.com"
     },
     "bybit": {
-      "started": 1798775625665,
-      "ended": 1798775675817,
+      "started": 1798862044288,
+      "ended": 1798862094438,
       "status": "empty",
       "events": [],
       "count": 0
@@ -538,19 +555,19 @@
       "hours": 8,
       "bars": 5376,
       "funding": 168,
-      "sha256": "deef756b1252487afcd171636a84cf977c4bdec53f10af86ffcfd62118b26f4e"
+      "sha256": "26c0d9beba4a3ccd577ad5f5a1e32e71ec9b2eafa6865c9577c07573a82fca33"
     },
     "ETH": {
       "hours": 8,
       "bars": 5376,
       "funding": 168,
-      "sha256": "1dc6b56224cafb3febe6525df7c6f05ab4e0d233fee86db5a4ea07fed7509ced"
+      "sha256": "3200c4fb863e1bdcf1dbf86be06bda918d899dd44afec2e14e9a6f97a4c853b5"
     },
     "SOL": {
       "hours": 8,
       "bars": 5376,
       "funding": 168,
-      "sha256": "f677cf19eb911f8778ca694f4bbfe0b50ca3fd3e48d80bbe937fb15962dc0720"
+      "sha256": "f31b585564f4ffb88413f567ccaa67ce929e29ca11653e1306f1d013d87d4a21"
     }
   },
   "archives": {
@@ -562,12 +579,9 @@
       },
       "expected": 2304,
       "errors": {
-        "https://data.binance.vision/data/futures/um/daily/liquidationSnapshot/BTCUSDT/BTCUSDT-liquidationSnapshot-2026-12-30.zip": "HTTPError HTTP Error 404: Not Found"
+        "https://data.binance.vision/data/futures/um/daily/liquidationSnapshot/BTCUSDT/BTCUSDT-liquidationSnapshot-2026-12-31.zip": "HTTPError HTTP Error 404: Not Found"
       },
       "files": {
-        "https://data.binance.vision/data/futures/um/daily/klines/BTCUSDT/15m/BTCUSDT-15m-2026-12-06.zip": "ee9f2efe0754cb7457b1ce0d58898932746914da814e984671a395b91dceba70",
-        "https://data.binance.vision/data/futures/um/daily/metrics/BTCUSDT/BTCUSDT-metrics-2026-12-06.zip": "ccf56e20347bd221170529ec87439fd1101e7cd18e3766b492366718081b8ac5",
-        "https://data.binance.vision/data/futures/um/daily/bookDepth/BTCUSDT/BTCUSDT-bookDepth-2026-12-06.zip": "ac12ceeaa9480102ec5ebaa3bbee5907fa78b9f2caa146cc529a122dd3d4d7fc",
         "https://data.binance.vision/data/futures/um/daily/klines/BTCUSDT/15m/BTCUSDT-15m-2026-12-07.zip": "b2012a4bc6616b5f8e26cb307a9b2c892cf7b6690d754cca39763bb0e8e6a820",
         "https://data.binance.vision/data/futures/um/daily/metrics/BTCUSDT/BTCUSDT-metrics-2026-12-07.zip": "7adff15d085addf73fd85d1a1694875c9cbe4a7f7417293c9052cf1a798b6681",
         "https://data.binance.vision/data/futures/um/daily/bookDepth/BTCUSDT/BTCUSDT-bookDepth-2026-12-07.zip": "90c94c44143792538b141d0a63f2556fb30476685920ac46580cc407e857aa32",
@@ -639,7 +653,10 @@
         "https://data.binance.vision/data/futures/um/daily/bookDepth/BTCUSDT/BTCUSDT-bookDepth-2026-12-29.zip": "278b5726bbc188dff65fd1c076e4d4ec9b768bbde8f84cf644344f25425f2e1b",
         "https://data.binance.vision/data/futures/um/daily/klines/BTCUSDT/15m/BTCUSDT-15m-2026-12-30.zip": "ed62236e72b3fedbe9eb7dc47ae782f3bac4b48c72eec38d32ef519c498de15f",
         "https://data.binance.vision/data/futures/um/daily/metrics/BTCUSDT/BTCUSDT-metrics-2026-12-30.zip": "1059493db9847a9b15c227e050243cd58680649f62e82c7ac01134f5bab49d4c",
-        "https://data.binance.vision/data/futures/um/daily/bookDepth/BTCUSDT/BTCUSDT-bookDepth-2026-12-30.zip": "241003d418a0cddef7a22eb6aa440c40154a0d13178f62efc7e914f5bdc749b5"
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/BTCUSDT/BTCUSDT-bookDepth-2026-12-30.zip": "241003d418a0cddef7a22eb6aa440c40154a0d13178f62efc7e914f5bdc749b5",
+        "https://data.binance.vision/data/futures/um/daily/klines/BTCUSDT/15m/BTCUSDT-15m-2026-12-31.zip": "4621cfb92849e22717e46a369a24e7e2be09302c413a3f0e4ffd6bbb86171429",
+        "https://data.binance.vision/data/futures/um/daily/metrics/BTCUSDT/BTCUSDT-metrics-2026-12-31.zip": "958910dcf4c103f872f4afea543dafeb6603025060778c4935ff4a0c362efc6b",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/BTCUSDT/BTCUSDT-bookDepth-2026-12-31.zip": "c17672d4002de6141059d7797c4822aac0dbbea54ba42ef361b22ce5614d5721"
       },
       "liquidation_probe": {},
       "rule": "Binance USD-M als externes Signal. Letztes gemeinsames −1/+1-%-Band vor Einstieg (Bid/Ask nach Vorzeichen, höchstens 90 s alt, beide Seiten aktiv), Anteil der Taker-Käufe in der abgeschlossenen Viertelstunde, OI-Änderung von −20 bis −5 Minuten. Lücken bleiben offen."
@@ -652,12 +669,9 @@
       },
       "expected": 2304,
       "errors": {
-        "https://data.binance.vision/data/futures/um/daily/liquidationSnapshot/ETHUSDT/ETHUSDT-liquidationSnapshot-2026-12-30.zip": "HTTPError HTTP Error 404: Not Found"
+        "https://data.binance.vision/data/futures/um/daily/liquidationSnapshot/ETHUSDT/ETHUSDT-liquidationSnapshot-2026-12-31.zip": "HTTPError HTTP Error 404: Not Found"
       },
       "files": {
-        "https://data.binance.vision/data/futures/um/daily/klines/ETHUSDT/15m/ETHUSDT-15m-2026-12-06.zip": "f5768f25e18c735a389f91b11be776748ea89ca61f54ba117604aea9ccd75c8c",
-        "https://data.binance.vision/data/futures/um/daily/metrics/ETHUSDT/ETHUSDT-metrics-2026-12-06.zip": "8cc033d67c9367ade992fd8895faa1d839a7726d03745af679d59a19c9bafa20",
-        "https://data.binance.vision/data/futures/um/daily/bookDepth/ETHUSDT/ETHUSDT-bookDepth-2026-12-06.zip": "80c6dddb2db41560483d7edd7d35f046d71087091158fec04b494498870c8ff6",
         "https://data.binance.vision/data/futures/um/daily/klines/ETHUSDT/15m/ETHUSDT-15m-2026-12-07.zip": "592f34d06f5788e2691d8955f3adcc91081be7a273d7aa75026e29cdbae1d465",
         "https://data.binance.vision/data/futures/um/daily/metrics/ETHUSDT/ETHUSDT-metrics-2026-12-07.zip": "00240a627b04ea9b550d630c89bfb670423def799c7bb19685bf0ff1924344ac",
         "https://data.binance.vision/data/futures/um/daily/bookDepth/ETHUSDT/ETHUSDT-bookDepth-2026-12-07.zip": "490c4e079fcf391e7441676e20cf80593b0d98efcf3dbd0221fbd89c94bb3841",
@@ -729,7 +743,10 @@
         "https://data.binance.vision/data/futures/um/daily/bookDepth/ETHUSDT/ETHUSDT-bookDepth-2026-12-29.zip": "7840dec1f0cee5af2fb225b6f1d62ae55d5c2eb4bc8912239ae8bc86ead998fb",
         "https://data.binance.vision/data/futures/um/daily/klines/ETHUSDT/15m/ETHUSDT-15m-2026-12-30.zip": "bd258c6f767c4d527a8edfab928f09540cf15ef8b8c97078d250806ed077111b",
         "https://data.binance.vision/data/futures/um/daily/metrics/ETHUSDT/ETHUSDT-metrics-2026-12-30.zip": "f3eaf272ecca49b132ad52662d421d29662288baf4e7b028900b323813f27ce9",
-        "https://data.binance.vision/data/futures/um/daily/bookDepth/ETHUSDT/ETHUSDT-bookDepth-2026-12-30.zip": "aec8db44763d6f0c3438e314d9ec8d1963a1e4a900c53696dc739b43cbe61a1c"
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/ETHUSDT/ETHUSDT-bookDepth-2026-12-30.zip": "aec8db44763d6f0c3438e314d9ec8d1963a1e4a900c53696dc739b43cbe61a1c",
+        "https://data.binance.vision/data/futures/um/daily/klines/ETHUSDT/15m/ETHUSDT-15m-2026-12-31.zip": "7a6f4d4d8677ae6a99ef5fb20872749b46dbcb31921222834fb0de518c624eec",
+        "https://data.binance.vision/data/futures/um/daily/metrics/ETHUSDT/ETHUSDT-metrics-2026-12-31.zip": "025a0ec299c75c6e0c607ccf367c42a4716140c94f2bcaa363eb8d276ddcdf10",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/ETHUSDT/ETHUSDT-bookDepth-2026-12-31.zip": "6908a7f86cd21c95d3f40e7655f61edf96bf3f052900cf67e03a1ceae984a3a5"
       },
       "liquidation_probe": {},
       "rule": "Binance USD-M als externes Signal. Letztes gemeinsames −1/+1-%-Band vor Einstieg (Bid/Ask nach Vorzeichen, höchstens 90 s alt, beide Seiten aktiv), Anteil der Taker-Käufe in der abgeschlossenen Viertelstunde, OI-Änderung von −20 bis −5 Minuten. Lücken bleiben offen."
@@ -742,12 +759,9 @@
       },
       "expected": 2304,
       "errors": {
-        "https://data.binance.vision/data/futures/um/daily/liquidationSnapshot/SOLUSDT/SOLUSDT-liquidationSnapshot-2026-12-30.zip": "HTTPError HTTP Error 404: Not Found"
+        "https://data.binance.vision/data/futures/um/daily/liquidationSnapshot/SOLUSDT/SOLUSDT-liquidationSnapshot-2026-12-31.zip": "HTTPError HTTP Error 404: Not Found"
       },
       "files": {
-        "https://data.binance.vision/data/futures/um/daily/klines/SOLUSDT/15m/SOLUSDT-15m-2026-12-06.zip": "461dcce4b22e24c751280741a84643af086d0d57159bf6e2a4157e31b28e67bf",
-        "https://data.binance.vision/data/futures/um/daily/metrics/SOLUSDT/SOLUSDT-metrics-2026-12-06.zip": "5b6ee97a392af7954ac22d941cf138178dd680741922454e8e30f32b0e6f53ec",
-        "https://data.binance.vision/data/futures/um/daily/bookDepth/SOLUSDT/SOLUSDT-bookDepth-2026-12-06.zip": "0d9ff97d07389bac58c35cb754934c35751f982dea27c709d7826fc957b54d49",
         "https://data.binance.vision/data/futures/um/daily/klines/SOLUSDT/15m/SOLUSDT-15m-2026-12-07.zip": "b576286a02a1002c5371aa4c094d620c956a1ab86de21e1cc7dd906cff238ba0",
         "https://data.binance.vision/data/futures/um/daily/metrics/SOLUSDT/SOLUSDT-metrics-2026-12-07.zip": "7dcea8ec38eae84415a45d6ed9277e0110e0d1b2ac44588673799a6ae764757e",
         "https://data.binance.vision/data/futures/um/daily/bookDepth/SOLUSDT/SOLUSDT-bookDepth-2026-12-07.zip": "f83a80d3cdb0b4f7bfe3f40ed4bc985da6664e2854adc7c4a7539296a6e45cbe",
@@ -819,7 +833,10 @@
         "https://data.binance.vision/data/futures/um/daily/bookDepth/SOLUSDT/SOLUSDT-bookDepth-2026-12-29.zip": "5e480851bcbdcb377dd39f2d045eef1bd82f1db7ce85a0c69cd3b025f87271c8",
         "https://data.binance.vision/data/futures/um/daily/klines/SOLUSDT/15m/SOLUSDT-15m-2026-12-30.zip": "79fdff99c08acf60a8e5449551f7a200ae50492027d46d11139d02ac44a86226",
         "https://data.binance.vision/data/futures/um/daily/metrics/SOLUSDT/SOLUSDT-metrics-2026-12-30.zip": "90821b318bd2f0c84947884f864b6c7579a2b055f3ee93e5330008ccf0a7cdc0",
-        "https://data.binance.vision/data/futures/um/daily/bookDepth/SOLUSDT/SOLUSDT-bookDepth-2026-12-30.zip": "9226c2007c7df917168cdb8d4278dd0ce5522eaad4b5a105b7bbb61b300ace4e"
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/SOLUSDT/SOLUSDT-bookDepth-2026-12-30.zip": "9226c2007c7df917168cdb8d4278dd0ce5522eaad4b5a105b7bbb61b300ace4e",
+        "https://data.binance.vision/data/futures/um/daily/klines/SOLUSDT/15m/SOLUSDT-15m-2026-12-31.zip": "a449eb0fd8f3a7672ac865210f62d6262872d7d89149d5b387aa010a55c48b18",
+        "https://data.binance.vision/data/futures/um/daily/metrics/SOLUSDT/SOLUSDT-metrics-2026-12-31.zip": "f5dc9e117cc0a21d73a2f9a5b822ac3c3a5fb9c12a9b04961935752f44fce386",
+        "https://data.binance.vision/data/futures/um/daily/bookDepth/SOLUSDT/SOLUSDT-bookDepth-2026-12-31.zip": "ef2ed90675f6c15a02b19441af9be351b01465ad569c518b22b19e8360ac240c"
       },
       "liquidation_probe": {},
       "rule": "Binance USD-M als externes Signal. Letztes gemeinsames −1/+1-%-Band vor Einstieg (Bid/Ask nach Vorzeichen, höchstens 90 s alt, beide Seiten aktiv), Anteil der Taker-Käufe in der abgeschlossenen Viertelstunde, OI-Änderung von −20 bis −5 Minuten. Lücken bleiben offen."
