@@ -1,0 +1,37 @@
+name: WT330 validation
+on:
+  pull_request:
+    paths: ['research/wt330/**']
+permissions:
+  contents: read
+jobs:
+  replay:
+    if: github.head_ref == 'research/wt330-3914'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        coin: [SOL, AVAX, LINK]
+        part: [archive, context]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/lab102
+            scripts/basket96
+            research/wt36
+            research/wt30
+            research/wt60
+            research/wt90
+            research/wt330
+      - run: |
+          cd research/wt330
+          python3 -m pip install --quiet pyarrow==22.0.0 zstandard==0.25.0
+          python3 -u fetch330.py ${{ matrix.coin }} ${{ matrix.part }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wt330-${{ matrix.coin }}-${{ matrix.part }}
+          retention-days: 1
+          path: research/wt330/*${{ matrix.part }}.json
