@@ -1,6 +1,6 @@
 # Meridian · Strategievergleich
 
-**Daten bis 02.01.2027 08:00 UTC** · Nur Paper · USDT · Stundenabschluss exklusiv
+**Daten bis 02.01.2027 09:00 UTC** · Nur Paper · USDT · Stundenabschluss exklusiv
 
 ## V12.150 · Eigenständiges Kombi-Portfolio
 
@@ -8,7 +8,7 @@ Start 21.12.2026 21:00 UTC · 1.000 USDT · 50 % Reversal, 50 % Short. Freie Ant
 
 | Kontowert | Netto | Stress netto | Freier Anteil |
 |---:|---:|---:|---:|
-| +1041,08 | +41,08 | +25,64 | 50% |
+| +1041,05 | +41,05 | +24,91 | 50% |
 
 | Richtung | Bester Kandidat | 21 Tage Stress | 9 Tage netto | 9 Tage Stress | Aufnahme |
 |---|---|---:|---:|---:|---|
@@ -38,7 +38,7 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 |---|---:|---:|---:|---:|---:|---:|---:|
 | ALGO/1 | 17 | 0 | +178,07 | +154,12 | 23.94 | -0,18 | 9.38 |
 | ALGO/1.5 | 13 | 0 | +85,52 | +67,25 | 18.27 | +0,05 | 7.74 |
-| ALGO/0.5 | 22 | 0 | +82,16 | +51,28 | 30.88 | +0,30 | 10.50 |
+| ALGO/0.5 | 22 | 1 | +82,11 | +49,83 | 32.28 | +0,30 | 10.50 |
 | ALGO/2 | 8 | 0 | +41,70 | +30,46 | 11.24 | -0,01 | 4.90 |
 | ALGO/adaptive | 11 | 0 | +37,58 | +22,14 | 15.44 | +0,03 | 6.18 |
 | LTC/2 | 2 | 0 | -1,21 | -4,00 | 2.79 | +0,00 | 1.82 |
@@ -55,8 +55,8 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 | LTC/adaptive | 5 | 0 | -71,15 | -77,85 | 6.70 | -0,19 | 8.65 |
 | ICP/1 | 9 | 0 | -78,74 | -90,62 | 11.89 | +0,06 | 9.53 |
 | ICP/0.5 | 16 | 0 | -80,57 | -101,67 | 21.10 | -0,02 | 10.97 |
-| ENA/0.5 | 18 | 1 | -85,15 | -110,71 | 25.56 | -0,30 | 11.24 |
 | ENA/1.5 | 13 | 0 | -91,07 | -108,33 | 17.26 | -0,16 | 10.46 |
+| ENA/0.5 | 18 | 1 | -92,10 | -117,66 | 25.56 | -0,28 | 12.82 |
 | LTC/1 | 7 | 0 | -92,91 | -102,14 | 9.23 | -0,28 | 10.79 |
 | ENA/1 | 15 | 0 | -111,98 | -131,86 | 19.87 | -0,24 | 12.22 |
 | LTC/0.5 | 13 | 0 | -125,07 | -141,94 | 16.87 | -0,37 | 12.79 |
@@ -66,7 +66,7 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 
 | Schwelle | Märkte | Zu gesamt | Ø Netto | Ø Stress |
 |---|---:|---:|---:|---:|
-| 0.5 | 5 | 77 | -68,75 | -89,70 |
+| 0.5 | 5 | 77 | -70,15 | -91,38 |
 | 1 | 5 | 52 | -29,46 | -43,51 |
 | 1.5 | 5 | 34 | -30,29 | -39,55 |
 | 2 | 5 | 21 | -13,43 | -19,17 |
@@ -76,8 +76,8 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 
 | Markt / Regel | Zu | Offen | Netto | Stress | Kosten | Funding | Max. DD % |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| BTC/fixed | 2 | 1 | +16,16 | +13,84 | 2.32 | +0,01 | 0.83 |
-| BTC/compound | 2 | 1 | +16,03 | +13,72 | 2.31 | +0,01 | 0.83 |
+| BTC/fixed | 2 | 1 | +14,49 | +12,17 | 2.32 | +0,04 | 0.83 |
+| BTC/compound | 2 | 1 | +14,38 | +12,06 | 2.31 | +0,04 | 0.83 |
 | SOL/fixed | 2 | 0 | +4,20 | +2,36 | 1.84 | -0,06 | 1.34 |
 | SOL/compound | 2 | 0 | +4,18 | +2,34 | 1.84 | -0,05 | 1.34 |
 | ENA/compound | 2 | 0 | -7,78 | -8,74 | 0.96 | -0,00 | 1.27 |
@@ -90,8 +90,8 @@ Nachgeprüfte Lückenstunden 7 · davon Abrechnungstermine 0 · ungeklärte Absc
 | ICP/fixed | 3 | 0 | -14,57 | -16,26 | 1.69 | +0,00 | 1.46 |
 | ETC/compound | 5 | 0 | -22,24 | -27,01 | 4.78 | +0,02 | 2.22 |
 | ETC/fixed | 5 | 0 | -22,44 | -27,26 | 4.82 | +0,02 | 2.24 |
-| LTC/compound | 8 | 0 | -38,05 | -43,49 | 5.44 | +0,15 | 3.83 |
-| LTC/fixed | 8 | 0 | -38,69 | -44,23 | 5.53 | +0,16 | 3.89 |
+| LTC/compound | 8 | 1 | -40,28 | -46,26 | 5.98 | +0,15 | 4.05 |
+| LTC/fixed | 8 | 1 | -41,01 | -47,11 | 6.10 | +0,16 | 4.12 |
 
 ## Historischer Vergleich über 30 Tage
 
