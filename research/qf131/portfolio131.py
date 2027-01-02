@@ -104,20 +104,26 @@ if __name__ == '__main__':
     end = time.time_ns() // 1000000 // MIN * MIN
     begin = end // DAY * DAY - 2*DAY
     trades, opens, pins = ledger.snapshot()
-    boundaries = {a: (ledger.raw(pins[a], 'wld-breakout-forward.json')['next_ms']
+    progress = {a: (ledger.raw(pins[a], 'wld-breakout-forward.json')['next_ms']
                       if a == 'WLD' else ledger.raw(pins[a], 'state.json')['next'])
-                  for a in opens}
+                  for a in (pins if '--qf200' in sys.argv else opens)}
+    boundaries = {a:progress[a] for a in opens}
     rows, books = inputs(begin-MIN, end) if '--archive' in sys.argv else ([], [])
     result = report(trades, opens, pins, boundaries, rows, books, begin, end)
     print(json.dumps(result, allow_nan=False, indent=2))
-    if '--sync141' in sys.argv or '--qf180' in sys.argv:
+    if any(opt in sys.argv for opt in ('--sync141','--qf180','--qf200')):
         sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'qf141-sync'))
         from sync141 import replay
         positions = {(p['arm'],p['start']):p for p in trades + list(opens.values())}
         sync = replay(result, rows, [b for b in books if 'trigger' in b], positions)
         Path('sync141.json').write_text(json.dumps(sync, allow_nan=False, indent=2))
-        if '--qf180' in sys.argv:
+        if '--qf180' in sys.argv or '--qf200' in sys.argv:
             sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'qf180'))
             from consolidate import consolidate
             combined = consolidate(result, sync, positions, rows, books)
             Path('qf180.json').write_text(json.dumps(combined, allow_nan=False, indent=2))
+            if '--qf200' in sys.argv:
+                sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'qf181'))
+                import release
+                costs = release.report(trades, opens, progress, books, result, combined)
+                Path('qf200.json').write_text(json.dumps(costs, allow_nan=False, indent=2))
